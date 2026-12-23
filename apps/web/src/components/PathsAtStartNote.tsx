@@ -6,15 +6,12 @@
  * shared with the appliance, and the question reads billing. The self-host
  * build carries neither, and never asks, so its *Start* stays as it is.
  */
-import React from 'react';
+import type React from 'react';
 import type { PathsAtStartProps } from './PathsAtStart.tsx';
+import { lazyPart } from './lazy-part.tsx';
 
 const PathsAtStart =
-  import.meta.env.VITE_EDITION === 'selfhost' ? null : React.lazy(() => import('./PathsAtStart.tsx'));
+  import.meta.env.VITE_EDITION === 'selfhost' ? null : lazyPart(() => import('./PathsAtStart.tsx'));
 
 export const PathsAtStartNote: React.FC<PathsAtStartProps> = (props) =>
-  PathsAtStart ? (
-    <React.Suspense fallback={null}>
-      <PathsAtStart {...props} />
-    </React.Suspense>
-  ) : null;
+  PathsAtStart ? <PathsAtStart {...props} /> : null;

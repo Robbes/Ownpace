@@ -134,7 +134,7 @@ describe('the command line deploy-live.sh runs', () => {
       const ok = cli([TEMPLATE_FILE, ISSUER, good]);
       expect(ok).toEqual({
         status: 0,
-        out: 'Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, as the template states them\n',
+        out: 'Cache-Control, Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, as the template states them\n',
       });
 
       const odd = 'max-age=1; preload';

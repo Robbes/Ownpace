@@ -60,9 +60,16 @@ const RENDERED = parseNginx(
   TEMPLATE_PATH,
 );
 
-/** What the managed image sends with its page, by header name as the template writes it. */
+/**
+ * What the managed image sends with its page, by header name as the template
+ * writes it. Not the page's `Cache-Control`: how long an answer may be kept
+ * differs from file to file, on the appliance too (`static-ui.ts`), and
+ * `a-tab-left-open-across-a-deploy` holds the two to one rule.
+ */
 const MANAGED: Readonly<Record<string, string>> = Object.fromEntries(
-  (headersFor(RENDERED, '/') ?? []).map((h) => [h.name, h.value.replace(/\s+;/g, ';').trim()]),
+  (headersFor(RENDERED, '/') ?? [])
+    .filter((h) => h.name !== 'Cache-Control')
+    .map((h) => [h.name, h.value.replace(/\s+;/g, ';').trim()]),
 );
 
 /** Left off on the appliance, each for its reason (0158 D11). */

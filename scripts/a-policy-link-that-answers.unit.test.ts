@@ -342,15 +342,16 @@ describe('one setting, from the deployment to the bundle', () => {
   }
 
   it('a value the links cannot use stops the web build, naming the setting', () => {
-    // The grant page reads the setting while it renders, and the web app has no
-    // error boundary, so a refusal there is a blank page for every recipient.
-    // The build is where the owner meets it instead. The value is the OTA
-    // site's with its scheme left off, the typo the .env example invites.
+    // The grant page reads the setting while it renders, so a refusal there
+    // takes the page away from every recipient (`FaultBoundary.tsx` says so in
+    // its place). The build is where the owner meets it instead. The value is
+    // the OTA site's with its scheme left off, the typo the .env example
+    // invites.
     const refused = resolveWebBuild('www.ota.ownpace.eu');
     expect(
       refused.ok,
       `vite build accepted ${SETTING}=www.ota.ownpace.eu, which legal-links.ts refuses\n` +
-        'while the grant page renders: that bundle blanks the page for every recipient.',
+        'while the grant page renders: that bundle has no grant page for any recipient.',
     ).toBe(false);
     expect(refused.message).toContain(SETTING);
   });

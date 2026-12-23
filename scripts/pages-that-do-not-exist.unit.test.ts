@@ -39,7 +39,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -101,7 +101,24 @@ describe('the site answers a wrong address with a page about it', () => {
     expect(nl.html).toMatch(/niets van u verloren/i);
     // And a way out, not a dead end.
     expect(en.html).toMatch(/href="\/"/);
-    expect(nl.html).toMatch(/href="\/nl"/);
+    expect(nl.html).toMatch(/<a class="cta" href="\/nl\/"/);
+  });
+
+  it('links no address of its own that is not a page: `/nl` was one', () => {
+    // The Dutch 404's one way out led to `/nl`. nginx answers a directory
+    // without its slash with a redirect, and that redirect names http://,
+    // since the front ends TLS: two more round trips on the way home.
+    const files = new Set(pages().map((p) => `/${p.file}`));
+    for (const p of pages()) {
+      for (const [, href] of p.html.matchAll(/\bhref="(\/[^"#?]*)/g)) {
+        if (href!.startsWith('/brand/')) {
+          expect(existsSync(join(SITE, href!)), `${p.file} links ${href}, which is no file of site/brand`).toBe(true);
+          continue;
+        }
+        const file = href!.endsWith('/') ? `${href}index.html` : href!;
+        expect(files.has(file), `${p.file} links ${href}, which is no page the build writes`).toBe(true);
+      }
+    }
   });
 
   it('keeps the 404 out of the navigation', () => {

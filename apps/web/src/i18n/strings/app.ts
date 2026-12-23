@@ -74,6 +74,15 @@ export const en = {
   'reload.newer':
     'A newer version of this page is available: reload the page to continue; anything you have not saved yet is lost.',
   'reload.button': 'Reload the page',
+  // In place of the app, a page or a part of one that could not be drawn
+  // (workplan 0145, `FaultBoundary.tsx`): what happened, then what a reload
+  // costs, then `reload.button`. *Updated* only when the site says it serves
+  // another build. The Dutch says no *u*: the app's own stands around a
+  // person's pages too, which may say *je*.
+  'fault.updated': 'Ownpace has been updated. This part of the page needs the new version.',
+  'fault.notLoaded': 'This part of the page could not be loaded. Check your connection first.',
+  'fault.wrong': 'Something went wrong on this page.',
+  'fault.reload': 'Reload the page; anything you have not saved yet is lost.',
   'common.loading': 'Loading…',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
@@ -195,6 +204,10 @@ export const nl: Record<keyof typeof en, string> = {
   'reload.newer':
     'Er is een nieuwere versie van deze pagina. Laad de pagina opnieuw; wat u niet had opgeslagen, gaat daarbij verloren.',
   'reload.button': 'Pagina opnieuw laden',
+  'fault.updated': 'Ownpace is bijgewerkt. Voor dit deel van de pagina is de nieuwe versie nodig.',
+  'fault.notLoaded': 'Dit deel van de pagina kon niet worden geladen. Controleer eerst de verbinding.',
+  'fault.wrong': 'Er ging iets mis op deze pagina.',
+  'fault.reload': 'Laad de pagina opnieuw; wat nog niet was opgeslagen, gaat daarbij verloren.',
   'common.loading': 'Laden…',
   'common.cancel': 'Annuleren',
   'common.close': 'Sluiten',
