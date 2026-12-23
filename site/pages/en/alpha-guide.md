@@ -120,9 +120,9 @@ This is how it works for family and acquaintances you help.
 ### When Google asks again {#google-again}
 
 While Ownpace's app at Google is in Google's test phase, a Google connection stops after about
-seven days. Then go to *Accounts*. On that account, choose *Reconnect*, then *Connect with
-Google*, and then *Check and replace*. The migration carries on where it stopped. Nothing is
-lost.
+seven days. Does a migration stop because of it? Then you receive an email. Go to *Accounts*. On
+that account, choose *Reconnect*, and then *Connect with Google*. The migration carries on where
+it stopped. Nothing is lost.
 
 Is it a family member's account? Then make a new grant link for that person, and tell them first
 again.

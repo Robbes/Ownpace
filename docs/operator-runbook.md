@@ -385,15 +385,16 @@ owner. The owner connection `operator.sh` composes is used only to read the hold
 
 ## Email notifications (workplan 0030)
 
-Four things send email on managed, all through the operator's own SMTP relay configured in
-`.env`, which `managed.yml` hands the API and the worker:
+These send email on managed, all through the operator's own SMTP relay configured in `.env`,
+which `managed.yml` hands the API and the worker:
 
 - **`managed-digest`** — a scheduled task, daily at **08:00 UTC**. It asks each active tenant
   whether today is its day (cadence is per tenant, chosen on the Tenants screen: daily, weekly
   on Monday, or off) and mails that tenant's **active owners and admins** a summary of what is
-  waiting: pending drift decisions, the deletions/moves/failures queues, and mappings sitting in
-  READY_FOR_CUTOVER. Counted from the same ledger calls the screens read, and read as that tenant,
-  under row security: only the list of active tenants is read across them.
+  waiting: pending drift decisions, the deletions/moves/failures queues, migrations with a data
+  type that failed and waits for somebody, and mappings sitting in READY_FOR_CUTOVER. Counted
+  from the same ledger calls the screens read, and read as that tenant, under row security: only
+  the list of active tenants is read across them.
 - **the rollback notice** — only when `run-rollback` is submitted with `notifyUsers: true`.
 - **the first-copy email** — once per person, from the pass that finishes the
   last first copy of their migrations: *everything has arrived*, naming the person and each data
@@ -403,6 +404,19 @@ Four things send email on managed, all through the operator's own SMTP relay con
   without SMTP, so switching SMTP on later sends nothing about earlier copies. The pass logs
   `[first-copy] <mapping>: sent`, or `not_yet`, `already`, `nobody`, `no_channel`,
   `no_recipients`. A migration with no person sends none.
+- **the mail about a migration that stopped** (2026-12-23) — from the pass that failed, when a
+  data type stopped for a cause that only a person can end. At once when a sign-in has ended, as
+  Google's does after about seven days while its app is in Google's test phase; at the third
+  pass in a row for another cause, such as an account that refuses. Never for one that ends by
+  itself: a rate limit, a daily allowance, the network, a fault of ours. To the tenant's
+  **active owners and admins**, in its language: the migration, the person, the account, that
+  nothing is lost and nothing was changed in either account, and the page where it is put
+  right, with a link made from `WEB_URL`. **Once per streak**, read from the run rows, until the
+  data type gets through again; two data types on one account that ended are one mail. A pass
+  that failed logs `[needs-you] <mapping>: sent`, or `nothing_new`, `not_running`, `no_channel`,
+  `no_recipients`; a mail that did not go is tried again at the next failing pass. So you need
+  not tell a tester that Google asks again: the mail does, and *Reconnect* or a new grant link
+  starts the next pass at once.
 - **`managed-cadence-email`** — a scheduled task, daily at **07:30 UTC**.
   A migration with no schedule of its own (*Automatic*) looks every hour for 14 days after
   everything is in step, then every 6 hours, then once a day from day 30. Each morning this
@@ -2827,8 +2841,9 @@ steps for a tester's report. The items below are causes it points to.
   each), the tick starts the next one 15 minutes after the last one started, or at the tick after
   it ends, whatever the schedule says. The tick's summary line counts them as `firstCopies`. Once
   every data type has completed a pass the schedule applies again. Three things still hold a first
-  copy back: a pass still running (never two at once), the back-off after
-  failures (`failing-backoff.ts`), and the caps (`MAX_PASSES_IN_FLIGHT`,
+  copy back: a pass still running (never two at once), the back-off after passes in which nothing
+  got through (`failing-backoff.ts`; a pass that failed on one data type and copied another does
+  not count, since 2026-12-23), and the caps (`MAX_PASSES_IN_FLIGHT`,
   `MAX_PASSES_PER_ORGANISATION`). Failed items do not keep it going: the pass that parks them still
   completes. A data type waiting for a provider's daily download ceiling waits until its window
   resets, and one with a collection its source would not list follows the schedule
@@ -2851,6 +2866,11 @@ steps for a tester's report. The items below are causes it points to.
   words in the migration's own run history, where most failures are also written. A job's own
   lines go to the worker's output only: `docker compose -f deploy/compose/managed.yml logs -f
   worker`, gone with the worker's container.
+- **A pass failed once and was not tried again after a few seconds:** by design where a data type
+  met a sign-in the provider refused, a rate limit or a spent daily allowance (`auth_expired`,
+  `rate_limited`, `quota_exceeded`; since 2026-12-23). The answer is the same ten seconds later, and
+  a provider may lock an account that is asked too often. The tick starts the next pass in its
+  turn. Most other failures of a pass are tried three times, 5 and 10 seconds apart.
 ### Which services the managed gate actually speaks for
 
 `smoke-managed.sh` says `unhealthy: none`, and that sentence is narrower than

@@ -2,7 +2,44 @@
 
 > **In one line:** Email-only notifications: the `Notifier` port and nodemailer SMTP transport, EN/NL templates, ad hoc events (decision raised, runs failing, verification, finish, rollback), daily/weekly attention digests via `summariseQueues`, cadence on the Tenants screen.
 
-## Status — 2026-08-03 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: managed tells of a migration that stopped until somebody acts (T2), and the digest
+names it (T3).** `runs_failing` has one sender, the appliance's pass. On managed a migration whose
+passes kept failing told nobody, and the digest read queues only, so it was silent about it too.
+While the service's Google app is in Google's test phase a Google connection ends after about seven
+days, so this was the ordinary case.
+
+- **The mail** is `migration_needs_you`, sent by the pass that failed, once its run row is closed
+  (`apps/worker/src/jobs/the-needs-you-email.ts`), to the organisation's active owners and admins,
+  in its language, as the first-copy mail reads them.
+- **For a cause only a person can end** (`onlyAPersonEnds` in `packages/shared/src/needs-a-person.ts`,
+  what the failing ladder's `SELF_HEALING_CATEGORIES` leaves): at once for a sign-in that has ended
+  (`auth_expired`), and at the third pass in a row, the appliance's threshold, for any other. A rate
+  limit, a daily allowance, the network and a fault of ours send nothing.
+- **Once per streak, read from the run rows.** A failed pass writes what failed on its row
+  (`run.stats.failed`: the category and the side of each data type, never the provider's words). A
+  data type's streak runs from the last pass in which it got through, so a calendar that has been
+  refused for weeks does not silence a sign-in that ends today. Passes are counted, not rows: the
+  runner's quick retries of one pass count once. One account that ended is one mail, however many
+  data types read it. A mail that could not go marks its row (`notTold`), and the next failing pass
+  sends it. No table and no migration.
+- **What it says:** the migration and whose, the account that stopped, that nothing is lost and
+  nothing was changed in either account, that it carries on after the button the account's row
+  shows, or after a new grant link where the person connected the account themselves, and a link to
+  that page. During the Alpha, for a Google sign-in, one sentence more: Google ends a connection
+  after about seven days, and that is normal.
+- **The digest names it:** a data type whose last pass failed for such a cause, while its passes
+  still run, on both editions (`readFailingUntilSomebodyActs` in `@openmig/ledger`,
+  `failingUntilSomebodyActs` in shared). It is one line per migration, and one thing in the count,
+  as on *Needs you* (0153's Status).
+- **The worker needs `WEB_URL`** for the link, and `managed.yml` hands it over. Without it the mail
+  names the page and links none.
+- **Known limits.** A worker stopped between closing the row and sending loses that mail. A
+  migration that was failing before this release is told at its first failing pass after it.
+- **Proved by** `a-connection-that-ended-is-told-once` (worker, 27), `a-failed-type-ends-no-pass`
+  (worker), `notifications` and `a-stopped-migration-the-digest-names` (shared),
+  `a-data-type-waiting-for-somebody` (ledger) and `a-stopped-migration-on-the-appliance`.
 
 | Task | Status | Evidence |
 |---|---|---|

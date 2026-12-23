@@ -2,7 +2,14 @@
 
 > **In one line:** What a tester is told: a Dutch tester guide, a known-limitations page guarded by the feature matrix, corrected read-only wording on site and grant page, `APPLY_FLAG_WARNING`, a support contact, Request access on sign-in, organisation closure.
 
-## Status — 2026-12-21 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: the guide on Google asking again has a step less, and names the mail (T1).** *When
+Google asks again* / *Als Google opnieuw vraagt* told the reader to press *Reconnect*, then *Connect
+with Google*, and then *Check and replace*. The connection is now stored and tested as soon as Google
+has answered (0140 T2 (b)), so the third step is gone. The passage also says that an email comes when
+a migration stops for it (0030 T2). T1's read does not cover the two changed sentences yet: they wait
+for the owner.
 
 **2026-12-21: the guide's bullet on who takes part says the conditions' §1 (T1).** The guide's
 bullet under *Wat de Alpha is* / *What the Alpha is* still said *Alleen voor huishoudens* / *Households
