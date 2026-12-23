@@ -56,6 +56,7 @@ export function wantsSomeone(m: MappingAttention): boolean {
     m.readyForCutover ||
     m.sharingOpen > 0 ||
     (m.graceEnded?.length ?? 0) > 0 ||
+    (m.failing?.length ?? 0) > 0 ||
     (m.blindSpots?.length ?? 0) > 0
   );
 }
@@ -171,6 +172,21 @@ export const AttentionSummary: React.FC<{
                   the row, and it is what the digest used to print at them. */}
               <div className="text-gray-900 font-medium break-words">{m.name ?? m.mappingId}</div>
               <ul className="mt-1 ml-4 space-y-1 text-sm list-disc text-gray-700">
+                {/* It failed until somebody acts (2026-12-23): first, as the
+                    digest says it, and to the migration's own page, whose card
+                    says why and holds the way to Accounts. */}
+                {(m.failing?.length ?? 0) > 0 && (
+                  <li>
+                    <Link
+                      to={`/mappings/${encodeURIComponent(m.mappingId)}`}
+                      className="text-blue-700 hover:underline"
+                    >
+                      {t('attention.failing', {
+                        kinds: m.failing!.map((d) => t(DOMAIN_STRING_KEY[d])).join(', '),
+                      })}
+                    </Link>
+                  </li>
+                )}
                 {m.pendingDecisions > 0 && (
                   <Count n={m.pendingDecisions} one="attention.decisions.one" many="attention.decisions" />
                 )}

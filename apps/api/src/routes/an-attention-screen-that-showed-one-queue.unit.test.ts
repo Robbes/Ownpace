@@ -224,6 +224,23 @@ describe('the collector, on the rules a screen full of migrations depends on', (
     expect(out.mappings[1]!.blindSpots).toEqual([expect.stringMatching(unread('The grace periods'))]);
   });
 
+  it('names what failed until somebody acts, and a failed read of it as a blind spot (2026-12-23)', async () => {
+    // A migration whose sign-in ended has nothing in any queue. The screen said
+    // that every migration was running by itself.
+    const out = await collectTenantAttention(
+      [row('a'), row('b')],
+      readers({
+        failing: async (id) => {
+          if (id === 'b') throw new Error('the ledger is locked');
+          return ['email', 'calendar'];
+        },
+      }),
+    );
+    expect(out.mappings[0]!.failing).toEqual(['email', 'calendar']);
+    expect(wantsAttention(out.mappings[0]!)).toBe(true);
+    expect(out.mappings[1]!.blindSpots).toEqual([expect.stringMatching(unread('What the last passes failed on'))]);
+  });
+
   it('asks the decision queue ONCE across three migrations', async () => {
     // The bug this forbids: three migrations, one drift decision, and a
     // screen that says three. Counted once, on the first that reports.

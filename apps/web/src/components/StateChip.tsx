@@ -80,9 +80,11 @@ export const STATE_TABLE = {
    *  The colours follow the lifecycle's where the two meet: paused is
    *  yellow, the copying phases blue, and the ends emerald. *Kept in step*
    *  is the green of a lane that runs. *Not started* is grey, because
-   *  nothing is wrong with it. */
+   *  nothing is wrong with it. *Failed* is the pass's own word and red, from
+   *  the table below: the card on the migration's page says it already. */
   stage: {
     not_started: { key: 'state.stage.not_started', tone: 'gray' },
+    failed: { key: 'confirm.state.failed', tone: 'red' },
     paused: { key: 'state.stage.paused', tone: 'yellow' },
     copying: { key: 'state.stage.copying', tone: 'blue' },
     kept_in_step: { key: 'state.stage.kept_in_step', tone: 'green' },
@@ -158,6 +160,9 @@ export type StateOf<E extends StateEntity> = keyof (typeof STATE_TABLE)[E] & str
  */
 export const PERSON_STAGE_KEY: Readonly<Record<Stage, StringKey>> = {
   not_started: 'view.person.stage.not_started',
+  // A person's page says what happened in a line of its own (*renew*, below the
+  // title); its chip says that nothing is being copied now, in its own words.
+  failed: 'view.person.stage.paused',
   paused: 'view.person.stage.paused',
   copying: 'view.person.stage.copying',
   kept_in_step: 'view.person.stage.kept_in_step',

@@ -216,7 +216,8 @@ const LiveProgress: React.FC<{
               {stage ? (
                 <>
                   <StateChip entity="stage" state={stage} />
-                  {d.state === 'failed' && <StateChip entity="domain" state={d.state} />}
+                  {/* Once: a stage that says Failed needs no second chip for it. */}
+                  {d.state === 'failed' && stage !== 'failed' && <StateChip entity="domain" state={d.state} />}
                 </>
               ) : (
                 <StateChip entity="domain" state={d.state} />

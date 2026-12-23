@@ -241,6 +241,26 @@ describe('a grace period nobody chose at (0128 D7)', () => {
   });
 });
 
+describe('a migration that failed until somebody acts (2026-12-23)', () => {
+  it('is emailed on its own, naming each data type', async () => {
+    const d = deps({ listMoves: async () => [], failingUntilSomebodyActs: async () => ['email', 'file'] });
+    await runDigest(d);
+    expect(d.sent).toHaveLength(1);
+    expect(d.sent[0]!.message.body).toContain('failed, and does not go on without you (its page says what you can do): Email, Files');
+  });
+
+  it('turns an unreadable one into a blind spot, not a quiet morning', async () => {
+    const d = deps({
+      listMoves: async () => [],
+      failingUntilSomebodyActs: async () => {
+        throw new Error('the ledger is locked');
+      },
+    });
+    await runDigest(d);
+    expect(d.sent[0]!.message.body).toContain('what the last passes failed on: the ledger is locked');
+  });
+});
+
 describe('tenants are separate', () => {
   it('counts a pending decision once per tenant, not once per mapping', async () => {
     const countPendingDecisions = vi.fn(async () => 3);
