@@ -3,8 +3,7 @@
 - **Status:** Accepted 2026-08-20 — owner decision in conversation ("Ok, i picked ownpace.eu"),
   closing the naming question opened by [ADR-0039](./0039-no-open-core-and-what-ops-privacy-means.md)'s
   finding that the trademark is the mission-compatible moat; updated three times the same day;
-  amended once since (2026-10-03: who owns the mark, the EU filing, no backup brand, and the cosign
-  regexp).
+  amended on 2026-10-03 and 2026-12-23 (the mark is registered): *Amendment log*.
 - **Date:** 2026-08-20
 - **Deciders:** owner
 - **Relates to:** [ADR-0001](./0001-license-apache-2.0.md) (Apache-2.0 §6 grants no trade-mark
@@ -61,8 +60,8 @@
   regexp accepts **both** repository names and no other
   (`a-signature-checked-under-either-name.unit.test.ts`).
 - **The mark is Archico B.V.'s; the copyright stays The Ownpace authors'** (owner, 2026-10-03).
-  `NOTICE` names the owner `TRADEMARK.md` names, claims no registration (no `®`), and states what
-  needs **no** permission as explicitly as what does: `scripts/notice-and-trademark.unit.test.ts`.
+  `NOTICE` names the owner `TRADEMARK.md` names, says the mark is registered (`®`), and states
+  what needs **no** permission as explicitly as what does: `scripts/notice-and-trademark.unit.test.ts`.
 - **An EU application follows the Benelux one**, after the two searches *The trade-mark check*
   names; **the post-cutover backup has no brand of its own**, being the continuous lane of
   ADR-0014 (owner, 2026-10-03: *"yes"*).
@@ -224,6 +223,21 @@ one, and the two searches *The trade-mark check* says no `contains` search cover
 the phonetic and visual neighbours) run before it is filed. There is no backup product to brand:
 keeping copying after cutover is ADR-0014's continuous lane, a part of Ownpace, priced as a path.
 
+## Amendment 2026-12-23 — the mark is registered
+
+The word mark, filed on 2026-08-30 with the Benelux office as application 1556706 in Archico
+B.V.'s name, is registered. The office's mail, which the owner passed on on 2026-12-23, says the
+® may now be used. The rule that `NOTICE` claims no registration was written for an application,
+and would now hide a right the company holds.
+
+- `NOTICE`, `TRADEMARK.md`, the README and every page's footer on the site say *registered*, with
+  ®. They do not say where (the owner, 2026-12-23: *"leave out the Benelux mention"*).
+  `TRADEMARK.md` keeps the application number, by which the register finds the mark, and an EU
+  application follows (*Amendment 2026-10-03*).
+- `scripts/notice-and-trademark.unit.test.ts` holds the three files to it: the name with ®, no ™
+  left, and the application number in `NOTICE` and `TRADEMARK.md`.
+  `site/a-footer-that-names-the-company.unit.test.ts` holds the footer.
+
 ## Amendment log
 
 - **2026-08-20** — The owner extended the decision: the repository and every copyright header take
@@ -242,3 +256,6 @@ keeping copying after cutover is ADR-0014's continuous lane, a part of Ownpace, 
 - **2026-10-03, last** — The EU application follows the Benelux one, and the post-cutover backup
   has no brand of its own (owner: *"yes"*); nothing is left open. Record: the same amendment, *The
   two items still open, closed the same day*.
+- **2026-12-23** — The mark is registered. `NOTICE`, `TRADEMARK.md`, the README and the site's
+  footer say so, with ®, under the same guard and the footer's. Record: *Amendment 2026-12-23 — the
+  mark is registered*.

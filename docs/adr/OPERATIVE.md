@@ -416,8 +416,8 @@ live in [README.md](./README.md), the register.
   regexp accepts **both** repository names and no other
   (`a-signature-checked-under-either-name.unit.test.ts`).
 - **The mark is Archico B.V.'s; the copyright stays The Ownpace authors'** (owner, 2026-10-03).
-  `NOTICE` names the owner `TRADEMARK.md` names, claims no registration (no `®`), and states what
-  needs **no** permission as explicitly as what does: `scripts/notice-and-trademark.unit.test.ts`.
+  `NOTICE` names the owner `TRADEMARK.md` names, says the mark is registered (`®`), and states
+  what needs **no** permission as explicitly as what does: `scripts/notice-and-trademark.unit.test.ts`.
 - **An EU application follows the Benelux one**, after the two searches *The trade-mark check*
   names; **the post-cutover backup has no brand of its own**, being the continuous lane of
   ADR-0014 (owner, 2026-10-03: *"yes"*).

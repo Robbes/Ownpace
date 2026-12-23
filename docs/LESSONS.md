@@ -3988,6 +3988,10 @@ reading a file drops off its entry by itself.
 
 - [a-secret-no-environment-holds](../scripts/a-secret-no-environment-holds.unit.test.ts) — A SECRET NO ENVIRONMENT HOLDS (workplan 0163 T1, the second half of its step 2; the owner's D2 of 2026-11-20).
 
+### `site/a-footer-that-names-the-company.unit.test.ts`
+
+- [notice-and-trademark](../scripts/notice-and-trademark.unit.test.ts) — NOTICE carries the one restriction this project places on an otherwise permissive licence (ADR-0040), so it gets a guard.
+
 ### `site/app-screen/screen.json`
 
 - [the-app-screen-written-whole-or-not-at-all](../scripts/the-app-screen-written-whole-or-not-at-all.unit.test.ts) — THE APP SCREEN, WRITTEN WHOLE OR NOT AT ALL (workplan 0006 §AD: an outside, read-only check of 2026-12-20, RSK-01).
@@ -8035,6 +8039,7 @@ NOTICE carries the one restriction this project places on an otherwise permissiv
 Reads:
 
 - `TRADEMARK.md`
+- `site/a-footer-that-names-the-company.unit.test.ts`
 
 ### [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts)
 
