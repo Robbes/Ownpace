@@ -28,8 +28,20 @@ three choices it left to the building:
   the API, which a header never did, and a read is not always free of effects (`GET /api/me`
   claims an invitation). `session-cookie.ts` holds the rule with the cookie.
 
-The sign-out's end-session address is the API's now (`POST /api/session/end`), and
-`signOutUrl` left `oidc.ts`; its three cases of no address moved to the API's test with it. The
+The sign-out is a navigation now: the page leaves for `GET /api/session/end`, which expires the
+cookie and answers `303` to the issuer's end-session address built from the token the cookie
+held, or to the sign-in page; `signOutUrl` left `oidc.ts`, and its cases of no address moved to
+the API's test. **A review of the pull request on 2026-12-23** found the first version answering
+that address as JSON from `POST /api/session/end`: the address carries the token as
+`id_token_hint`, so any script on the page could have read the token from it, which is the one
+thing T2 is for. No answer a script can read carries the token now; `POST /api/session/end` only
+drops the cookie, for a sign-in that failed after the hand-over (the callback and the paste box
+call it, so a refusal on the screen leaves no live cookie). The same review had the cookie read
+by its exact name only once (a lookalike, or a second of the name, is no sign-in), every
+cookie-signed answer marked `Cache-Control: private, no-store`, and tests for the tenant gate on
+the cookie, the cap of a day and the hour, and the store's migration. The token is in a script
+once, at sign-in, when the page hands it over: that is the second way's cost, and `SECURITY.md`
+says so. The
 two recipes that copied the token from the browser console (`docs/managed-bring-up.md`,
 `docs/soverin-supervised-run.md`) copy the cookie's value from the browser's list of cookies,
 since no script reads it; `a-placeholder-with-no-way-to-fill-it` reads the cookie's name from the

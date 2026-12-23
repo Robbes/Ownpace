@@ -28,7 +28,7 @@ import { isPersonLinkToken, verifyPersonLink } from '@openmig/managed';
 import { LINK_CHECK_UNAVAILABLE, LINK_REFUSAL, NOT_A_MEMBER, log, withoutTrailing } from '@openmig/shared';
 import { configurationFault, serverFault } from '../server-fault.ts';
 import { writeRefusal, type DoorFields, type Refusal } from '../write-refusal.ts';
-import { crossSiteRefusal, crossSiteSaid, sessionCookieOf } from '../session-cookie.ts';
+import { NOT_TO_BE_KEPT, crossSiteRefusal, crossSiteSaid, sessionCookieOf } from '../session-cookie.ts';
 
 /**
  * The refusals of the doors every signed-in request passes, in the one shape
@@ -69,6 +69,9 @@ function tokenOrRefusal(req: Request, res: Response): string | null {
     return null;
   }
   if (carried.via === 'cookie') {
+    // Kept by no cache, as an answer to a request that carried `Authorization`
+    // is not; a refusal below included.
+    res.setHeader('Cache-Control', NOT_TO_BE_KEPT);
     const why = crossSiteRefusal(req);
     if (why) {
       writeRefusal(res, 403, crossSiteSaid(why));

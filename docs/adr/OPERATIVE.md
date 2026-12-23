@@ -481,8 +481,8 @@ live in [README.md](./README.md), the register.
   (`scripts/idp-wiring.unit.test.ts`); on managed, for an issuer at `scheme://host[:port]` with
   its token endpoint on that origin (workplan 0158 D8).
 - **Signing out ends the ISSUER'S session, not only this tab's**: RP-Initiated Logout, the API
-  building the address from the sign-in cookie's token, with `id_token_hint` and the registered
-  `post_logout_redirect_uri`; the local half first: `SignOut.tsx`,
+  redirecting the sign-out's navigation with the cookie's token as `id_token_hint` and the
+  registered `post_logout_redirect_uri`; the local half first: `SignOut.tsx`,
   `the-sign-in-in-a-cookie.unit.test.ts`.
 - **The answer to a question you asked is not an invitation** (owner, 2026-09-01): a granted
   access request (`tenant_member.origin` `requested`, managed migration 0021) binds at the first

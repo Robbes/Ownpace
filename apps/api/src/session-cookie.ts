@@ -22,6 +22,7 @@
  */
 
 import type { Request } from 'express';
+import { withoutEither } from '@openmig/shared';
 import { appUrl } from './access-notify.ts';
 
 /** The cookie's name: `__Host-`, so a browser refuses it with a Domain, without Secure, or off `/`. */
@@ -32,18 +33,40 @@ const CHANGES_NOTHING = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const ATTRIBUTES = 'Path=/; HttpOnly; Secure; SameSite=Lax';
 
-/** The session cookie's value in a request's `Cookie` header, or undefined. */
+/** Only the white space a `Cookie` header puts between its pairs (RFC 6265 §5.4: `; `). */
+const AROUND = ' \t';
+
+/**
+ * The session cookie's value in a request's `Cookie` header, or undefined.
+ *
+ * Exactly that name, and only once. A name is compared after trimming spaces
+ * and tabs alone: `String.prototype.trim` also strips U+00A0, and a cookie a
+ * sibling host set under a name the browser does not take for `__Host-` (one
+ * that starts with that byte) would then pass for this one, and a longer
+ * `Path` puts it first. Twice is refused as none: a browser keeps one
+ * `__Host-` cookie of a name per host, so a second can only be a lookalike,
+ * and taking either would let it choose who the request signs in as.
+ */
 export function sessionCookieOf(req: Pick<Request, 'headers'>): string | undefined {
   const header = req.headers.cookie;
   if (typeof header !== 'string' || header === '') return undefined;
+  let found: string | undefined;
+  let seen = 0;
   for (const part of header.split(';')) {
     const at = part.indexOf('=');
-    if (at < 0 || part.slice(0, at).trim() !== SESSION_COOKIE) continue;
-    const value = part.slice(at + 1).trim();
-    return value === '' ? undefined : value;
+    if (at < 0 || withoutEither(part.slice(0, at), AROUND) !== SESSION_COOKIE) continue;
+    seen += 1;
+    found = withoutEither(part.slice(at + 1), AROUND);
   }
-  return undefined;
+  return seen === 1 && found !== undefined && found !== '' ? found : undefined;
 }
+
+/**
+ * What a cookie-signed answer, and each of the session routes' answers, says to
+ * caches: keep none of it. A shared cache may keep an answer to a request that
+ * carried a `Cookie`, where it may not one that carried `Authorization`.
+ */
+export const NOT_TO_BE_KEPT = 'private, no-store';
 
 /** The `Set-Cookie` that keeps a verified token until it ends (`exp`, in seconds since 1970). */
 export function sessionCookie(token: string, expiresAtSeconds: number, nowMs: number = Date.now()): string {

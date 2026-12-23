@@ -95,9 +95,14 @@ const PUBLIC: Public[] = [
     reason: 'Where a sign-in becomes the cookie (0158 T2): it takes an ID token in its body and verifies it as `authenticate` does, so the token is its credential; it refuses another site’s request and changes nothing but the answer’s cookie.',
   },
   {
+    door: 'routes/session.ts GET /end',
+    operations: ['GET /api/session/end'],
+    reason: 'The sign-out, as a navigation (0158 T2): it expires the cookie and redirects to the issuer’s end-session address built from it, so a session that has already ended may still sign out; it refuses another site’s request, a link followed included.',
+  },
+  {
     door: 'routes/session.ts POST /end',
     operations: ['POST /api/session/end'],
-    reason: 'The sign-out (0158 T2): it expires the cookie and builds the issuer’s end-session address from it, so a session that has already ended may still sign out; it refuses another site’s request.',
+    reason: 'Drops the sign-in cookie and answers nothing (0158 T2), for a sign-in that failed after the hand-over; it refuses another site’s request.',
   },
   { door: 'routes/scope-manifest.ts GET /', operations: ['GET /api/scope-manifest'], reason: 'What the product carries: the same static rows for everyone, no tenant’s data.' },
   { door: 'routes/provider-accounts.ts GET /', operations: ['GET /api/provider-accounts'], reason: 'Which provider accounts the deployment offers, never their values (the file’s header).' },

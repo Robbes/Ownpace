@@ -23,7 +23,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import AuthCallback from './AuthCallback.tsx';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { completeSignIn } from '../services/oidc.ts';
-import { fetchMe, startSession } from '../services/session.ts';
+import { endSession, fetchMe, startSession } from '../services/session.ts';
 
 const navigateMock = vi.fn();
 vi.mock('react-router', async () => {
@@ -32,7 +32,7 @@ vi.mock('react-router', async () => {
 });
 
 vi.mock('../services/oidc.ts', () => ({ completeSignIn: vi.fn() }));
-vi.mock('../services/session.ts', () => ({ fetchMe: vi.fn(), startSession: vi.fn() }));
+vi.mock('../services/session.ts', () => ({ fetchMe: vi.fn(), startSession: vi.fn(), endSession: vi.fn(async () => undefined) }));
 
 const completeSignInMock = vi.mocked(completeSignIn);
 const fetchMeMock = vi.mocked(fetchMe);
@@ -283,5 +283,8 @@ describe('AuthCallback', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(JSON.stringify({ ...localStorage })).not.toContain('the-token');
     expect(navigateMock).not.toHaveBeenCalled();
+    // And no cookie: the hand-over had set one, and a sign-in the screen calls
+    // failed must not leave it live (workplan 0158 T2).
+    expect(vi.mocked(endSession)).toHaveBeenCalled();
   });
 });

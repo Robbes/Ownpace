@@ -404,35 +404,53 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
 
   /api/session/end:
-    post:
+    get:
       tags: [Account]
-      summary: End the session, here and at the issuer
+      summary: Sign out, here and at the issuer
       description: |
-        The sign-out (workplan 0158 T2). Expires the session cookie and answers
-        with the issuer's end-session address for the token the cookie held,
+        The sign-out, as a NAVIGATION (workplan 0158 T2): the page leaves for
+        this address. Expires the session cookie and answers `303` to the
+        issuer's end-session address for the token the cookie held,
         `id_token_hint` and the registered `post_logout_redirect_uri` with it,
-        so the page can end the issuer's session too. `null` where there is
-        none to build: no cookie, no issuer, an issuer that publishes no
-        end-session endpoint, a discovery document that names another issuer,
-        or one that cannot be read. The cookie is expired either way. Refuses
-        another site's request.
+        so the issuer's session ends too; or to the app's sign-in page where
+        there is none to build: no cookie, no issuer, an issuer that publishes
+        no end-session endpoint, a discovery document that names another
+        issuer, or one that cannot be read. The address carries the token, so
+        it travels only in this answer's `Location`, which no script reads, and
+        the answer has no body. Refuses another site's request, a link followed
+        from another site included.
       security: []
       responses:
-        '200':
-          description: The cookie is expired; where to go to end the issuer's session, if anywhere.
+        '303':
+          description: The cookie is expired; on to the issuer's end-session address, or to the sign-in page.
+          headers:
+            Location:
+              description: Where the browser goes next.
+              schema: { type: string }
+            Set-Cookie:
+              description: The session cookie, expired.
+              schema: { type: string }
+        '403':
+          description: Another site's request (`cross_site`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    post:
+      tags: [Account]
+      summary: Drop the session cookie and stay
+      description: |
+        Expires the session cookie and answers nothing (workplan 0158 T2): for
+        a page that must drop it without leaving, a sign-in that failed after
+        the hand-over. The sign-out itself is the `GET`. Refuses another site's
+        request.
+      security: []
+      responses:
+        '204':
+          description: The cookie is expired.
           headers:
             Set-Cookie:
               description: The session cookie, expired.
               schema: { type: string }
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [endSessionUrl]
-                properties:
-                  endSessionUrl:
-                    type: [string, 'null']
-                    description: The issuer's end-session address, or null.
         '403':
           description: Another site's request (`cross_site`).
           content:

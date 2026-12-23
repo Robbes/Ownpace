@@ -44,8 +44,8 @@
   (`scripts/idp-wiring.unit.test.ts`); on managed, for an issuer at `scheme://host[:port]` with
   its token endpoint on that origin (workplan 0158 D8).
 - **Signing out ends the ISSUER'S session, not only this tab's**: RP-Initiated Logout, the API
-  building the address from the sign-in cookie's token, with `id_token_hint` and the registered
-  `post_logout_redirect_uri`; the local half first: `SignOut.tsx`,
+  redirecting the sign-out's navigation with the cookie's token as `id_token_hint` and the
+  registered `post_logout_redirect_uri`; the local half first: `SignOut.tsx`,
   `the-sign-in-in-a-cookie.unit.test.ts`.
 - **The answer to a question you asked is not an invitation** (owner, 2026-09-01): a granted
   access request (`tenant_member.origin` `requested`, managed migration 0021) binds at the first
@@ -186,13 +186,15 @@ without a prompt: on a shared or borrowed machine, an account handover. Signing 
 (`apps/web/src/components/SignOut.tsx`) therefore also follows the issuer's discovered
 `end_session_endpoint` with `id_token_hint` and the registered `post_logout_redirect_uri`: plain
 RP-Initiated Logout 1.0 with no issuer-specific call, so *Decision* 4 holds. Since workplan 0158
-T2 the API builds that address: no script holds the ID token any more, so `POST /api/session/end`
-expires the sign-in cookie and answers with the address for the token the cookie held, from the
-discovery document of `JWT_ISSUER`, whose `issuer` must be that one. The local half happens
-before the browser leaves for the issuer, so an issuer with no such endpoint, one that refuses,
-or one that cannot be read leaves somebody signed out here rather than stuck
-(`apps/api/src/the-sign-in-in-a-cookie.unit.test.ts`); one that hangs delays it by at most the
-API's five seconds.
+T2 the API builds that address: no script holds the ID token any more, so the browser leaves for
+`GET /api/session/end`, which expires the sign-in cookie and answers `303` to the address for the
+token the cookie held, from the discovery document of `JWT_ISSUER`, whose `issuer` must be that
+one. A redirect and not an answer a script reads, because the address carries the token: as
+JSON, it handed the token to any script on the page (a review of 2026-12-23). The local half
+happens before the browser leaves, so an issuer with no such endpoint, one that refuses, or one
+that cannot be read leaves somebody signed out here rather than stuck: the redirect goes to the
+sign-in page instead (`apps/api/src/the-sign-in-in-a-cookie.unit.test.ts`); one that hangs delays
+it by at most the API's five seconds.
 
 ### 8. The answer to a question you asked is not an invitation
 
@@ -353,10 +355,11 @@ they meant to link.
   entry; *Decision* 6 stays as written.
 - **2026-12-22** — *Decision* 7's address is built by the API (workplan 0158 T2, *The change*,
   item 6, planned on the owner's word of 2026-12-19: item 11, *"rest as advised"*). The sign-in is
-  a cookie no script can read, so the page no longer holds the ID token to hint with;
-  `POST /api/session/end` discovers the end-session endpoint and answers with the address, and
-  `signOutUrl` left `oidc.ts`. Nothing new was decided: the sign-out still ends the issuer's
-  session by plain RP-Initiated Logout. Record: the operative bullets "Every endpoint is
+  a cookie no script can read, so the page no longer holds the ID token to hint with; the browser
+  leaves for `GET /api/session/end`, which discovers the end-session endpoint and answers with a
+  redirect to the address, never as an answer a script reads, and `signOutUrl` left `oidc.ts`.
+  Nothing new was decided: the sign-out still ends the issuer's session by plain RP-Initiated
+  Logout. Record: the operative bullets "Every endpoint is
   DISCOVERED" and "Signing out ends the ISSUER'S session", and *Decision* 7.
 
 The full record, word for word as it read before this consolidation:

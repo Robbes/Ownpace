@@ -13,6 +13,7 @@
  * first real request.
  */
 
+import { withoutTrailing } from '@openmig/shared';
 import apiClient, { signInClient } from './api.ts';
 import type { Acceptance } from './acceptance.ts';
 
@@ -89,13 +90,26 @@ export async function startSession(token: string): Promise<void> {
 }
 
 /**
- * End the session: the API expires the cookie and answers with the issuer's
- * end-session address, which it alone can build now that no script holds the
- * token, or null where there is none to build.
+ * Drop the session cookie and stay on the page: for a sign-in that failed after
+ * the hand-over, so a refusal on the screen leaves no live cookie behind. The
+ * answer carries nothing. The sign-out itself is not this but a navigation to
+ * `signOutAddress()` (`SignOut.tsx`).
  */
-export async function endSession(): Promise<string | null> {
-  const response = await signInClient.post<{ endSessionUrl?: string | null }>('/session/end', {});
-  return response.data.endSessionUrl ?? null;
+export async function endSession(): Promise<void> {
+  await signInClient.post('/session/end', {});
+}
+
+/**
+ * Where the browser goes to sign out (workplan 0158 T2): the API expires the
+ * cookie and answers that navigation with a redirect to the issuer's
+ * end-session address, built from the token the cookie held, or to the sign-in
+ * page. The address carries the token as `id_token_hint`, so it travels only
+ * in the `Location` of an answer to a navigation, which no script reads; an
+ * answer a script could read would hand any script on the page the token.
+ */
+export function signOutAddress(): string {
+  const base = (import.meta as unknown as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL || '/api';
+  return `${withoutTrailing(base, '/')}/session/end`;
 }
 
 export async function fetchMe(): Promise<Me> {

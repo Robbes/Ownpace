@@ -8,7 +8,7 @@ import Login, { decodeTokenClaims } from './Login.tsx';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { beginSignIn, oidcConfig } from '../services/oidc.ts';
-import { fetchMe, startSession } from '../services/session.ts';
+import { endSession, fetchMe, startSession } from '../services/session.ts';
 import { fetchAuthMode } from '../services/auth-mode.ts';
 
 const navigateMock = vi.fn();
@@ -36,7 +36,7 @@ vi.mock('../services/build-identity.ts', () => ({
 }));
 // The paste path now ASKS THE API whether the token is any good, rather than
 // trusting its own decode. That call is what these cases steer.
-vi.mock('../services/session.ts', () => ({ fetchMe: vi.fn(), startSession: vi.fn() }));
+vi.mock('../services/session.ts', () => ({ fetchMe: vi.fn(), startSession: vi.fn(), endSession: vi.fn(async () => undefined) }));
 const fetchMeMock = vi.mocked(fetchMe);
 const startSessionMock = vi.mocked(startSession);
 
@@ -326,6 +326,8 @@ describe('a pasted token is checked with the API, not just decoded', () => {
         'browser to this page with nothing written on it — the reported flash.',
     ).not.toHaveBeenCalled();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    // The hand-over's cookie does not outlive the refusal (workplan 0158 T2).
+    expect(vi.mocked(endSession)).toHaveBeenCalled();
   });
 
   it('does not declare a session before the API has agreed', async () => {

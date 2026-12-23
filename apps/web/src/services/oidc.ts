@@ -213,9 +213,10 @@ export async function beginSignIn(
 }
 
 /**
- * Leave for the issuer's end-session address, so the ISSUER'S session ends
- * too. A function of its own so the sign-out's tests can see it called: a
- * browser's `location` cannot be replaced.
+ * Leave for the sign-out address, which ends the ISSUER'S session too: the
+ * API answers it with a redirect to the issuer's end-session address. A
+ * function of its own so the sign-out's tests can see it called: a browser's
+ * `location` cannot be replaced.
  *
  * ## The defect this exists for
  *
@@ -240,11 +241,12 @@ export async function beginSignIn(
  * with `id_token_hint` ends the session and returns to
  * `post_logout_redirect_uri`. This page built that address from the ID token
  * it kept. It keeps none now: the sign-in is a cookie no script can read, so
- * `POST /api/session/end` (`apps/api/src/routes/session.ts`) expires the
- * cookie and answers with the address, built from the token the cookie held
- * and with the redirect the issuer has registered (`${WEB_URL}/login`, which
- * `setup-zitadel.sh` writes). It answers null where there is no address to
- * build, and the sign-out happens here either way.
+ * the browser leaves for `GET /api/session/end` (`apps/api/src/routes/session.ts`),
+ * which expires the cookie and answers `303` to the address, built from the
+ * token the cookie held and with the redirect the issuer has registered
+ * (`${WEB_URL}/login`, which `setup-zitadel.sh` writes), or to the sign-in page
+ * where there is no address to build. Never as an answer a script reads: the
+ * address carries the token.
  */
 export function leaveForIssuer(url: string): void {
   browser.location.assign(url);

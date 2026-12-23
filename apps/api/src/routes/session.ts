@@ -10,15 +10,22 @@
  * nothing: from then on the browser sends the cookie with every request to
  * this origin by itself, and no script can read it.
  *
- * `POST /api/session/end` expires the cookie and answers with the issuer's
- * end-session address for the token it held, `id_token_hint` and all, so the
- * page can end the issuer's session too: no script holds the token any more
- * to build that address with. `null` where there is none to build (no cookie,
- * no issuer, an issuer that publishes no end-session endpoint, or one that
- * cannot be reached), and the local half has happened anyway.
+ * The sign-out is a NAVIGATION, `GET /api/session/end`: the page leaves for
+ * it, and the API expires the cookie and answers `303` to the issuer's
+ * end-session address for the token the cookie held, `id_token_hint` and all,
+ * so the issuer's session ends too; or to the sign-in page where there is no
+ * address to build (no cookie, no issuer, an issuer that publishes no
+ * end-session endpoint, a document naming another issuer, or one that cannot
+ * be read). The address rides in the `Location` of an answer to a navigation,
+ * which no script reads: answered as JSON, it handed the token to any script
+ * on the page that asked, which is what the cookie is for (a review of
+ * 2026-12-23). `POST /api/session/end` only expires the cookie, with nothing
+ * in the answer, for a page that must drop it and stay: a sign-in that failed
+ * after the hand-over.
  *
- * Both refuse another site's request (`crossSiteRefusal`) whatever it carries:
- * a cross-site sign-in would sign a person's browser in as somebody else.
+ * Every route here refuses another site's request (`crossSiteRefusal`)
+ * whatever it carries: a cross-site sign-in would sign a person's browser in
+ * as somebody else. And no answer here may be kept by a cache.
  */
 
 import { Router, type Request, type Response } from 'express';
@@ -27,6 +34,7 @@ import { log, withoutTrailing } from '@openmig/shared';
 import { appUrl } from '../access-notify.ts';
 import { respondToAuthError, verifyToken } from '../middleware/auth.ts';
 import {
+  NOT_TO_BE_KEPT,
   crossSiteRefusal,
   crossSiteSaid,
   sessionCookie,
@@ -41,6 +49,7 @@ const router = Router();
 const AN_HOUR_IN_SECONDS = 3600;
 
 router.post('/', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', NOT_TO_BE_KEPT);
   const why = crossSiteRefusal(req);
   if (why) return void writeRefusal(res, 403, crossSiteSaid(why));
 
@@ -60,13 +69,25 @@ router.post('/', async (req: Request, res: Response) => {
   res.status(204).end();
 });
 
-router.post('/end', async (req: Request, res: Response) => {
+router.get('/end', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', NOT_TO_BE_KEPT);
   const why = crossSiteRefusal(req);
   if (why) return void writeRefusal(res, 403, crossSiteSaid(why));
 
   const token = sessionCookieOf(req);
   res.append('Set-Cookie', sessionCookieCleared());
-  res.json({ endSessionUrl: token ? await endSessionUrl(token) : null });
+  const issuer = token ? await endSessionUrl(token) : null;
+  const app = appUrl();
+  // No body: what an answer to a navigation says is for the browser alone.
+  res.status(303).location(issuer ?? (app ? `${app}/login` : '/login')).end();
+});
+
+router.post('/end', (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', NOT_TO_BE_KEPT);
+  const why = crossSiteRefusal(req);
+  if (why) return void writeRefusal(res, 403, crossSiteSaid(why));
+  res.append('Set-Cookie', sessionCookieCleared());
+  res.status(204).end();
 });
 
 /** The issuer's end-session endpoint, asked once per issuer and kept. */
