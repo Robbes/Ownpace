@@ -2,7 +2,21 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-22 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: alpha.40 folded (T2), its nights waived in the owner's standing words (T4).**
+`[Unreleased]` is folded into `0.2.0-alpha.40`, dated 2026-12-23, and `package.json`, the API
+description's `info.version` and `scripts/release-line.json` name it. It carries the sign-in in a
+cookie no script can read, with a sign-out no script reads (0158 T2, #2469); Zitadel v4.23.2 on the
+OTA instance and in the pin (#2375); Microsoft's new refresh token stored where the grant it read is
+kept (#2465); invitations and role changes in the audit log (#2467); the self-hosted runner's own
+list of jobs (#2466); and the chunked rewrite on Nextcloud that asks the file for its version
+(#2470). No migration since alpha.39, and no job schema version (49) or pg-boss version moved; the
+identity provider's database moves one way with Zitadel, so live's deploy of it is one-way. The
+nights are waived in the owner's standing words of 2026-12-21, *"For what it matters, ik waive all
+nights for alpha releases."*: `v0.2.0-alpha.40` joins `WAIVER_VERSIONS`; both list guards name it,
+`v0.2.0-alpha.41` is now the version a waiver is refused for, and `docs/release.md` lists it. This
+squash is C, and `main` is frozen from it to the tag.
 
 **2026-12-22: alpha.39 is tagged and published (T2).** The Release tagged alpha.39 on 2026-12-22 at
 22:12 UTC, at C (`bd735532`, the fold, #2463), in Release run 51182784414, whose own preflight
