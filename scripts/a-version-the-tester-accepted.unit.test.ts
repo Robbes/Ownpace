@@ -40,15 +40,25 @@
  * new number"*). So every final text is pinned: `ACCEPTED_WORDS` holds a
  * digest of its words under its number, outside the HTML comments (the
  * lawyer's briefings may change freely) and with runs of white space counted
- * as one. A final text whose words change under the same number fails here.
- * The pin is changed without a new number only while nobody can have accepted
- * that number: while some text in `LEGAL_DRAFTS` is still a draft, since the
- * API then asks nobody. Otherwise give the text a new number, change
- * `LEGAL_VERSIONS`, and pin the new words under the new number. The one other
- * case is the owner's word, before the first tester, that no tester has
- * accepted any version: then the text stays 1.0 and is edited in place, as
- * alpha-version-number (a) says (the owner, 2026-10-14, 2026-10-21 and twice on
- * 2026-11-22, privacy only; the comment beside the pins records each).
+ * as one. A final text whose words change under the same number fails here:
+ * give the text a new number, change `LEGAL_VERSIONS`, and pin the new words
+ * under the new number.
+ *
+ * Until the launch on 2026-12-22 a pin also changed under its number, while
+ * some text was still a draft, since the API then asks nobody, or on the
+ * owner's word that no tester had accepted any version (alpha-version-number
+ * (a); the comments beside the pins record each).
+ *
+ * ## Since the launch, a number is kept only on the owner's recorded decision
+ *
+ * On 2026-12-23 privacy §5 changed under 1.0. The owner had decided to keep the
+ * number, and a comment beside the pin said so; had they not, nothing would
+ * have asked. Now it does, whoever has accepted what: words that are not the
+ * first under their number (`FIRST_WORDS`; for 1.0, the words at the launch)
+ * need a decision in a field of the pin's own, `kept`: that the owner decided,
+ * on which day, and the file it is written in. That file names these words
+ * beside the day, by the start of their digest, so the next change cannot stand
+ * on a decision made for this one.
  *
  * ## What it reads
  *
@@ -73,7 +83,7 @@
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -87,14 +97,47 @@ const FILES = {
   terms: ['terms.md', 'terms.nl.md'],
 } as const;
 
+/** The launch. From this day on, words that change under their number need the owner's `kept`. */
+const LAUNCH = '2026-12-22';
+
+/** How much of a digest names a text's words where a person reads it: its first characters. */
+const NAMED_BY = 12;
+
+/** A final text's words under its number, and the owner's decision to keep that number for them. */
+interface Pin {
+  /** The digest `wordsOf` gives. */
+  readonly words: string;
+  /** Needed once the words are no longer the first ones under this number (`FIRST_WORDS`). */
+  readonly kept?: {
+    readonly by: 'the owner';
+    /** The day the owner decided. */
+    readonly on: string;
+    /** The file it is written in: one paragraph names that day and these words, by `NAMED_BY`. */
+    readonly where: string;
+  };
+}
+
+/**
+ * The first words of each number a tester can accept: for 1.0 the words at the launch, for a later
+ * number the words it was first final with. Never changed. Named short, so that replacing a pin's
+ * digest below does not move them.
+ */
+const FIRST_WORDS: Readonly<Record<string, string>> = {
+  'alpha.md@1.0': '517a714b6059',
+  'alpha.nl.md@1.0': '3857bb59704e',
+  'privacy.md@1.0': 'f6ee0d962294',
+  'privacy.nl.md@1.0': '42a10e7f3fa5',
+  'terms.md@1.0': 'c51009e68216',
+  'terms.nl.md@1.0': '95a253c3d06c',
+};
+
 /**
  * The words of each final text, as a tester accepts them under its number: a
  * sha256 of the file outside its HTML comments, white space collapsed
- * (`wordsOf`). A draft needs none. Changed without a new number only while
- * some text is still a draft, or on the owner's word that no tester has
- * accepted any version (the header says why).
+ * (`wordsOf`). A draft needs none. Words that change take a new number, or the
+ * owner's decision to keep it, in the pin's `kept` (the header says why).
  */
-const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
+const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // The Last updated line is part of the words, in all six files: moving it to the merge day means
   // pinning all six again, in the owner's final-text pull request (0139), before it merges.
   //
@@ -215,8 +258,8 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // acceptance of 1.0 recorded before these words reach a stack counts for them, and only the
   // owner's own and test accounts can hold one. four-changes-that-waited-for-the-lawyer holds the
   // new words and refuses the old ones.
-  'alpha.md@1.0': '517a714b6059fb7ba359fd97fde5ee2c07d112e16006c8044536acd6dbb14bf0',
-  'alpha.nl.md@1.0': '3857bb59704eed9ce085eae65e5139b981ead396d5a909917ec32be834a36ac3',
+  'alpha.md@1.0': { words: '517a714b6059fb7ba359fd97fde5ee2c07d112e16006c8044536acd6dbb14bf0' },
+  'alpha.nl.md@1.0': { words: '3857bb59704eed9ce085eae65e5139b981ead396d5a909917ec32be834a36ac3' },
   // PRIVACY RE-PINNED UNDER 1.0 AGAIN on 2026-11-25, for alpha.21's gift invitations (workplan
   // 0172; the owner's read of the gift's privacy sentence, verbatim: "ok, I take your advice"):
   // §4.4 ends with Gifts (Cadeaus): what is kept of a gift, and nothing of the person it is for;
@@ -241,8 +284,14 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // ("1: yes" to §5's new paragraph, and "2: no, keep 1.0"): §5 says that the app keeps the sign-in
   // in one cookie of its own, `__Host-ownpace-session`, and only the language and a few choices in
   // the browser's storage; the Last updated line moved to 2026-12-23, in both languages.
-  'privacy.md@1.0': '3ca2abc565d889ec29b49cd264f3dc8070ff3441a78220fba4d5346b7f384771',
-  'privacy.nl.md@1.0': 'd64216dc68dd69ef4dad107f60cc13a36a6c456bc5bd94b0e9a934359edffd3a',
+  'privacy.md@1.0': {
+    words: '3ca2abc565d889ec29b49cd264f3dc8070ff3441a78220fba4d5346b7f384771',
+    kept: { by: 'the owner', on: '2026-12-23', where: 'docs/workplans/0158-what-a-browser-may-do-with-the-app.md' },
+  },
+  'privacy.nl.md@1.0': {
+    words: 'd64216dc68dd69ef4dad107f60cc13a36a6c456bc5bd94b0e9a934359edffd3a',
+    kept: { by: 'the owner', on: '2026-12-23', where: 'docs/workplans/0158-what-a-browser-may-do-with-the-app.md' },
+  },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
   // each person counting for 12 migrations at the same time, so §6's Free bullet says "for one
@@ -254,8 +303,8 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // stack counts for them, and only the owner's own and test accounts can hold one.
   // Re-pinned on 2026-12-19 with the other four (the comment above the alpha pins): the Dutch
   // names the free plan Gratis; the English moves only its Last updated line.
-  'terms.md@1.0': 'c51009e68216102ef257816a6a50465717eeb095537df0a28db43c576972739f',
-  'terms.nl.md@1.0': '95a253c3d06ca39da633155d7777c2003dc304a8caac2508852e0692720d3da5',
+  'terms.md@1.0': { words: 'c51009e68216102ef257816a6a50465717eeb095537df0a28db43c576972739f' },
+  'terms.nl.md@1.0': { words: '95a253c3d06ca39da633155d7777c2003dc304a8caac2508852e0692720d3da5' },
 };
 
 /** A text outside its HTML comments, where the lawyer's briefings quote old lines on purpose. */
@@ -268,6 +317,32 @@ function wordsOf(file: string): string {
   const text = proseOf(file).replace(/\s+/g, ' ').trim();
   return createHash('sha256').update(text).digest('hex');
 }
+
+/** Why a final text's words may not stand under its number, or undefined when they may. `record` reads a file, or answers undefined. */
+function notKept(key: string, pin: Pin, record: (where: string) => string | undefined): string | undefined {
+  const first = FIRST_WORDS[key];
+  const named = pin.words.slice(0, NAMED_BY);
+  if (first === undefined) return `FIRST_WORDS names no first words for ${key}: they are '${named}'.`;
+  if (named === first) return undefined;
+  const { kept } = pin;
+  const other = `The words pinned under ${key} (${named}) are not its first (${first})`;
+  if (kept === undefined) {
+    return (
+      `${other}, and the pin does not say that the owner decided to keep the number. Give the text a new number, or, ` +
+      "once the owner has decided, write that down with its day and these words, and add kept: { by: 'the owner', on, where }."
+    );
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(kept.on) || kept.on < LAUNCH) return `${other}, and kept.on, "${kept.on}", is no day since the launch, ${LAUNCH}.`;
+  const text = record(kept.where);
+  if (text === undefined) return `${other}, and kept.where, "${kept.where}", is no file of this repository.`;
+  if (!text.split(/\n\s*\n/).some((paragraph) => paragraph.includes(kept.on) && paragraph.includes(named))) {
+    return `${other}, and no paragraph of ${kept.where} names both ${kept.on} and ${named}: a decision made for other words does not cover these.`;
+  }
+  return undefined;
+}
+
+/** A file of this repository, or undefined. */
+const recordOf = (where: string): string | undefined => (existsSync(join(REPO_ROOT, where)) ? readFileSync(join(REPO_ROOT, where), 'utf8') : undefined);
 
 /** The legal README, whose table says where each text stands. */
 const README = 'site/legal/README.md';
@@ -412,12 +487,36 @@ describe('the versions the app asks a tester to accept', () => {
         `site/legal/${file} changed under ${numberOf(line)}. A tester who accepted ${numberOf(line)} accepted ` +
           'the words pinned in ACCEPTED_WORDS, and would be recorded as having accepted these. Give the text a ' +
           'new number (both languages, and LEGAL_VERSIONS), and pin the new words under it. Change the pin ' +
-          'under the same number only while some text in LEGAL_DRAFTS is still a draft: the API then asks ' +
-          "nobody, so nobody has accepted it. Or on the owner's word, before the first tester, that no " +
-          'tester has accepted any version (the header says how that is recorded).',
-      ).toBe(ACCEPTED_WORDS[key]);
+          "under the same number only on the owner's decision to keep it, with kept beside the words (the header says how).",
+      ).toBe(ACCEPTED_WORDS[key]?.words);
     },
   );
+
+  it.each(Object.entries(ACCEPTED_WORDS))('%s: words that are not the first under their number have the owner’s decision to keep it', (key, pin) => {
+    expect(notKept(key, pin, recordOf)).toBeUndefined();
+  });
+
+  // Until 2026-12-23 a pin was a digest and nothing else, so an edit in place passed with no word of why.
+  it('refuses words changed under their number without that decision, or with one made for other words', () => {
+    const digest = (start: string) => start.padEnd(64, '0');
+    const words = digest('b'.repeat(NAMED_BY));
+    const key = 'terms.md@1.0';
+    const kept = { by: 'the owner', on: '2026-12-23', where: 'docs/a-record.md' } as const;
+    const written = `An entry of another day.\n\n**2026-12-23:** the owner keeps 1.0;\nthe words are pinned as \`${words.slice(0, NAMED_BY)}\`.\n`;
+    const record = (where: string) => (where === kept.where ? written : undefined);
+
+    expect(notKept(key, { words: digest(FIRST_WORDS[key]!) }, record), 'the first words need no decision').toBeUndefined();
+    expect(notKept(key, { words, kept }, record)).toBeUndefined();
+    expect(notKept(key, { words }, record)).toMatch(/does not say that the owner decided to keep the number/);
+    for (const on of ['2026-12-21', '', 'today']) expect(notKept(key, { words, kept: { ...kept, on } }, record), on).toMatch(/is no day since the launch, 2026-12-22/);
+    expect(notKept(key, { words, kept: { ...kept, where: 'docs/elsewhere.md' } }, record)).toMatch(/is no file of this repository/);
+    // The next change re-pins and leaves the decision as it stood: that one was not for these words.
+    expect(notKept(key, { words: digest('c'.repeat(NAMED_BY)), kept }, record)).toMatch(/a decision made for other words does not cover these/);
+    // The day alone, in another paragraph than the words, is not the record of the decision.
+    expect(notKept(key, { words, kept }, () => `2026-12-23\n\n${words.slice(0, NAMED_BY)}`)).toMatch(/names both 2026-12-23 and/);
+    // A number of its own starts its own count.
+    expect(notKept('terms.md@1.1', { words }, record)).toMatch(/FIRST_WORDS names no first words for terms\.md@1\.1/);
+  });
 
   it('every accepted text is a page the site build renders, from that file, in both languages', () => {
     const { sources } = read();

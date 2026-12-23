@@ -25,7 +25,8 @@
  *   - `deploy/compose/box-checks.sh`, every ten minutes, watches the free space
  *     on Docker's filesystem and on live's persisted directory, and the age of
  *     the duties' last pass (the dead man's switch), and once a day sends a
- *     summary of numbers.
+ *     summary of numbers. Since 0142 T4 it also watches whether live's jobs are
+ *     taken, and whether clients wait in its pooler.
  *
  * WHAT IS ASSERTED.
  *
@@ -85,6 +86,20 @@
  *   `BOX_CHECKS_VISITS_TIMEOUT` (stopped, with what it started) or is not in
  *   the checkout is one line too, and never a mail or a failed run.
  *
+ *   The jobs and the pooler (workplan 0142 T4), every run. One SELECT asks
+ *   live's database for the jobs pg-boss would fetch, by pg-boss's own
+ *   conditions, held to the installed release's fetch: a queue with a job due
+ *   for ten minutes, none of whose jobs started in them, while none runs, is
+ *   one message, a second run sends nothing, and jobs that run again are one
+ *   more; a job running keeps it quiet, a hold too, and an answer it cannot
+ *   read is a NOT DONE, never a message. `SHOW POOLS`, asked inside the
+ *   pgbouncer container with the password from its environment, never on a
+ *   command line: clients waiting a second or more at two runs in a row are
+ *   one message, one run alone or a wait under a second none, and the
+ *   console's own pool is never counted. The summary counts the jobs, the jobs
+ *   that failed by queue, and `app_event`'s warnings and errors by level and
+ *   event, in the code's own words only.
+ *
  * The units themselves, and the record `box-duties.sh` writes, are asserted in
  * `a-duty-the-gate-used-to-do.unit.test.ts`, beside the duties' own; the rows
  * in `docs/incident-runbook.md` in `a-runbook-for-every-alert.unit.test.ts`.
@@ -105,6 +120,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -240,7 +256,8 @@ echo "/dev/stub        999999999         1 $avail        1% $mount"
 /**
  * docker: info names the data root; ps finds a stack's service by its compose
  * labels when STUB_RUNNING names the project; exec answers psql by what the
- * SQL asks; system df -v prints SYSTEM_DF.
+ * SQL asks, and the pooler's SHOW POOLS with a header and two pools, the
+ * console's last; system df -v prints SYSTEM_DF.
  */
 const DOCKER_STUB = `#!/usr/bin/env bash
 echo "docker $*" >>"$STUB_LOG"
@@ -268,9 +285,21 @@ case "$1" in
         elif [[ "$sql" == *tenant_closure* ]]; then
           [ -z "\${STUB_PURGE_FAIL:-}" ] || { echo 'psql: ERROR:  relation "tenant_closure" does not exist' >&2; exit 1; }
           echo "\${STUB_PURGE-yes|0}"
+        elif [[ "$sql" == *platform_pause* ]]; then
+          [ -z "\${STUB_JOBS_FAIL:-}" ] || { echo 'psql: ERROR:  relation "pgboss.job" does not exist' >&2; exit 1; }
+          echo "\${STUB_JOBS-0|0|0|0|0|-|0|-}"
+        elif [[ "$sql" == *"state = 'failed'"* ]]; then
+          echo "\${STUB_FAILED-0|-}"
+        elif [[ "$sql" == *"level = 'error'"* ]]; then
+          echo "\${STUB_EVENTS-yes|0|0|-}"
         else
           echo "\${STUB_COUNTS:-yes|1234|567890|12345|678|42}"
         fi ;;
+      *-pgbouncer)
+        [ -z "\${STUB_POOLS_FAIL:-}" ] || { echo 'psql: error: connection to the pooler failed: Connection refused' >&2; exit 2; }
+        echo "\${STUB_POOL_HEADER:-database|user|cl_active|cl_waiting|cl_active_cancel_req|cl_waiting_cancel_req|sv_active|sv_active_cancel|sv_being_canceled|sv_idle|sv_used|sv_tested|sv_login|maxwait|maxwait_us|pool_mode|load_balance_hosts}"
+        echo "app|app_user|4|\${STUB_POOL_WAITING:-0}|0|0|25|0|0|0|0|0|0|\${STUB_POOL_MAXWAIT:-0}|250000|transaction|"
+        echo "pgbouncer|pgbouncer|1|7|0|0|0|0|0|0|0|0|0|99|0|statement|" ;;
     esac ;;
   system)
     [ -z "\${STUB_SYSTEM_DF_FAIL:-}" ] || { echo "Error response from daemon: a disk usage operation is already running" >&2; exit 1; }
@@ -829,11 +858,22 @@ describe('one summary a day, numbers only', () => {
     // Ten and fifty minutes on: not tried, and not gathered again.
     for (const later of [NOW + 600, NOW + 3000]) {
       writeFileSync(s.log, '');
+      writeFileSync(s.sqlLog, '');
       const r = checks(s, [], { STUB_NOW: String(later) });
       expect(r.status, r.out).toBe(0);
       expect(r.out).toContain(`tried again from ${iso(NOW + HOUR)}`);
       expect(told(s)).toEqual([]);
-      expect(calls(s, 'docker').filter((l) => l.startsWith('docker system') || l.startsWith('docker exec'))).toEqual([]);
+      expect(calls(s, 'docker').filter((l) => l.startsWith('docker system'))).toEqual([]);
+      // Only the ten-minute checks ask: the jobs, and the pooler.
+      expect(calls(s, 'docker').filter((l) => l.startsWith('docker exec')).map((l) => l.split(' ')[3])).toEqual([
+        'id-ownpace-live-postgres',
+        'id-ownpace-live-pgbouncer',
+      ]);
+      const asked = readFileSync(s.sqlLog, 'utf8');
+      expect(asked).toContain('platform_pause');
+      for (const summarys of ['pg_database_size', 'tenant_closure', "state = 'failed'", "level = 'error'", 'FROM run_event']) {
+        expect(asked, summarys).not.toContain(summarys);
+      }
     }
     // --summary does not wait.
     expect(checks(s, ['--summary'], { STUB_NOW: String(NOW + 3000) }).status).toBe(0);
@@ -1006,6 +1046,296 @@ describe('one summary a day, numbers only', () => {
   });
 });
 
+// ===========================================================================
+// The jobs and the pooler (workplan 0142 T4)
+// ===========================================================================
+
+/** What check_jobs' one SELECT answers: hold|due|running|past their limit|oldest due, s|most due|stuck queues|which. */
+const JOBS = {
+  none: '0|0|0|0|0|-|0|-',
+  stuck: '0|7|0|0|1500|run-verification 5, run-discovery 2|1|run-verification 5',
+  busy: '0|9|3|0|1500|run-delta-sync 9|1|run-delta-sync 9',
+  held: '1|7|0|0|1500|run-verification 7|1|run-verification 7',
+};
+
+const PG_BOSS_PLANS = join(
+  dirname(createRequire(join(ROOT, 'packages', 'scheduler', 'package.json')).resolve('pg-boss/package.json')),
+  'dist',
+  'plans.js',
+);
+
+describe('the jobs: one message when jobs are due and none runs, one when they run again (workplan 0142 T4)', () => {
+  it('a queue with a job due for ten minutes and none started, while none runs, is one message; a second run sends nothing; jobs that run again are one more', () => {
+    const s = stage();
+    dutiesPassed(s);
+    const r = checks(s, [], { STUB_JOBS: JOBS.stuck });
+    expect(r.status, r.out).toBe(0);
+    const sent = told(s);
+    expect(sent.map((m) => `${m.name}: ${m.detail}`)).toEqual([
+      'Jobs waiting, none running: 7 due, the oldest for 25 minutes, none running',
+    ]);
+    const body = sent[0]!.body;
+    expect(body).toContain('none of whose jobs started in that time: run-verification 5');
+    expect(body).toContain('./deploy/compose/operator.sh jobs');
+    expect(body).toContain('docker compose -f deploy/compose/managed.yml logs --since 30m worker');
+    expect(body).toContain('No hold is on.');
+    expectNothingIdentifying(body, 'the message');
+
+    clearTold(s);
+    expect(checks(s, [], { STUB_JOBS: JOBS.stuck, STUB_NOW: String(NOW + 600) }).status).toBe(0);
+    expect(told(s), 'said once, not every ten minutes').toEqual([]);
+
+    expect(checks(s, [], { STUB_NOW: String(NOW + 1200) }).status).toBe(0);
+    expect(told(s).map((m) => `${m.name}: ${m.detail}`)).toEqual(['Jobs running again: 0 due, 0 running']);
+    clearTold(s);
+    expect(checks(s, [], { STUB_NOW: String(NOW + 1800) }).status).toBe(0);
+    expect(told(s)).toEqual([]);
+    expect(readFileSync(join(s.persist, 'box-checks', 'jobs'), 'utf8').trim()).toBe('ok');
+  });
+
+  it('a worker busy at its limit is not a stall: with a job running nothing is told, and a stall it told stays told', () => {
+    const s = stage();
+    dutiesPassed(s);
+    expect(checks(s, [], { STUB_JOBS: JOBS.busy }).status).toBe(0);
+    expect(told(s)).toEqual([]);
+    expect(existsSync(join(s.persist, 'box-checks', 'jobs')), 'busy is neither stuck nor ok').toBe(false);
+
+    writeState(s, 'jobs', 'stuck');
+    expect(checks(s, [], { STUB_JOBS: JOBS.busy }).status).toBe(0);
+    expect(told(s), 'a queue still stuck is not "running again"').toEqual([]);
+    expect(readFileSync(join(s.persist, 'box-checks', 'jobs'), 'utf8').trim()).toBe('stuck');
+  });
+
+  it('while a hold is on, a deploy’s window, nothing is told, what it remembers stays, and the summary says why', () => {
+    const s = stage();
+    dutiesPassed(s);
+    writeState(s, 'jobs', 'ok');
+    expect(checks(s, [], { STUB_JOBS: JOBS.held }).status).toBe(0);
+    expect(told(s)).toEqual([]);
+    expect(readFileSync(join(s.persist, 'box-checks', 'jobs'), 'utf8').trim()).toBe('ok');
+
+    writeState(s, 'jobs', 'stuck');
+    expect(checks(s, ['--summary'], { STUB_JOBS: JOBS.held }).status).toBe(0);
+    expect(told(s).map((m) => m.name), 'no "running again" under a hold').toEqual(['Daily summary']);
+    expect(told(s)[0]!.body).toContain(
+      'Jobs: 7 due, 0 running; the oldest due for 25 minutes, the queues with most: run-verification 7; ' +
+        'none started in ten minutes in: run-verification 7 (a hold is on, so nothing is told)',
+    );
+    expect(readFileSync(join(s.persist, 'box-checks', 'jobs'), 'utf8').trim()).toBe('stuck');
+  });
+
+  it('jobs it cannot read are a NOT DONE and a failed exit, never a message, and never "none due"', () => {
+    for (const extra of [
+      { STUB_JOBS_FAIL: '1' },
+      { STUB_JOBS: '0|7|0|0|1500|run-verification 5; DROP|1|run-verification 5' },
+      { STUB_JOBS: '0|seven|0|0|1500|-|0|-' },
+      { STUB_JOBS: '' },
+    ]) {
+      const s = stage();
+      dutiesPassed(s);
+      const r = checks(s, [], extra);
+      expect(r.status, JSON.stringify(extra)).toBe(1);
+      expect(r.out).toContain('NOT DONE: the jobs');
+      expect(told(s)).toEqual([]);
+      expect(existsSync(join(s.persist, 'box-checks', 'jobs'))).toBe(false);
+    }
+    const s = stage();
+    dutiesPassed(s);
+    const r = checks(s, ['--summary'], { STUB_JOBS_FAIL: '1' });
+    expect(r.status, r.out).toBe(1);
+    const body = told(s)[0]!.body;
+    expect(body).toContain('Jobs: not read');
+    expect(body).toMatch(/What could not be read[\s\S]*the jobs/);
+  });
+
+  it('asks as pg-boss fetches: created or retry, its start passed, not blocked, its queue not paused; stuck is ten minutes without a start; running is within its own time limit', () => {
+    const s = stage();
+    dutiesPassed(s);
+    checks(s);
+    const sql = readFileSync(s.sqlLog, 'utf8');
+    const jobs = sql.split(/^-- /m).find((chunk) => chunk.includes('platform_pause')) ?? '';
+    for (const part of [
+      "j.state IN ('created', 'retry')",
+      'NOT j.blocked',
+      'j.start_after <= now()',
+      'q.paused_on IS NOT NULL',
+      "s.started_on >= now() - interval '10 minutes'",
+      "oldest <= now() - interval '10 minutes'",
+      "state = 'active' AND started_on + expire_seconds * interval '1 second' > now()",
+      'platform_pause WHERE ended_at IS NULL',
+    ]) {
+      expect(jobs, part).toContain(part);
+    }
+    // pg-boss's own fetch: if a release changes what a waiting job is, this
+    // fails, and the box checks' question is changed with it.
+    const plans = readFileSync(PG_BOSS_PLANS, 'utf8');
+    const fetch = plans.slice(plans.indexOf('const baseConditionsFor = (a) => ['), plans.indexOf("].filter(Boolean).join('\\n          AND ');", plans.indexOf('const baseConditionsFor = (a) => [')));
+    expect(fetch, 'pg-boss fetches no baseConditionsFor any more').toContain('${a}.name');
+    expect(fetch).toContain("${a}.state < '${JOB_STATES.active}'");
+    expect(fetch).toContain('NOT ${a}.blocked');
+    expect(fetch).toContain('pauseGate');
+    expect(fetch).toContain('${a}.start_after <= ${schema}.job_now()');
+    expect(fetch.split('\n').filter((l) => l.trim().startsWith('`') || l.trim().startsWith('!') || l.trim().startsWith('has') || l.trim() === 'pauseGate,'), 'pg-boss added a condition to its fetch').toHaveLength(7);
+    expect(plans).toContain("pq.paused_on IS NOT NULL");
+    expect(plans).toContain("CLOCK_FUNCTION_BODY = 'SELECT pg_catalog.now();'");
+  });
+});
+
+describe('the pooler: one message when clients wait at two runs in a row, one when none waits (workplan 0142 T4)', () => {
+  it('one run with clients waiting is the journal’s; two in a row are one message; a third sends nothing; none waiting is one more', () => {
+    const s = stage();
+    dutiesPassed(s);
+    const waiting = { STUB_POOL_WAITING: '3', STUB_POOL_MAXWAIT: '4' };
+    const first = checks(s, [], waiting);
+    expect(first.status, first.out).toBe(0);
+    expect(first.out).toContain('a second run in a row with clients waiting tells the owner');
+    expect(told(s)).toEqual([]);
+
+    expect(checks(s, [], { ...waiting, STUB_NOW: String(NOW + 600) }).status).toBe(0);
+    const sent = told(s);
+    expect(sent.map((m) => `${m.name}: ${m.detail}`)).toEqual([
+      'Connections waiting: 3 clients waiting, the longest for 4 seconds',
+    ]);
+    expect(sent[0]!.body).toContain('query_wait_timeout');
+    expect(sent[0]!.body).toContain('docker compose -f deploy/compose/managed.yml logs --since 30m pgbouncer');
+    expectNothingIdentifying(sent[0]!.body, 'the message');
+
+    clearTold(s);
+    expect(checks(s, [], { ...waiting, STUB_NOW: String(NOW + 1200) }).status).toBe(0);
+    expect(told(s)).toEqual([]);
+    expect(checks(s, [], { STUB_NOW: String(NOW + 1800) }).status).toBe(0);
+    expect(told(s).map((m) => `${m.name}: ${m.detail}`)).toEqual(['Connections free again: none waiting']);
+  });
+
+  it('one run with clients waiting between two without is never a message', () => {
+    const s = stage();
+    dutiesPassed(s);
+    checks(s, [], { STUB_POOL_WAITING: '2', STUB_POOL_MAXWAIT: '9' });
+    checks(s, [], { STUB_NOW: String(NOW + 600) });
+    checks(s, [], { STUB_NOW: String(NOW + 1200) });
+    expect(told(s)).toEqual([]);
+    expect(readFileSync(join(s.persist, 'box-checks', 'pool'), 'utf8').trim()).toBe('ok');
+  });
+
+  it('a wait under a second is a blip, and the console’s own pool is never counted', () => {
+    const s = stage();
+    dutiesPassed(s);
+    const blip = { STUB_POOL_WAITING: '5', STUB_POOL_MAXWAIT: '0' };
+    checks(s, [], blip);
+    checks(s, [], { ...blip, STUB_NOW: String(NOW + 600) });
+    expect(told(s)).toEqual([]);
+    checks(s, ['--summary'], { ...blip, STUB_NOW: String(NOW + 1200) });
+    const body = told(s)[0]!.body;
+    // The console's row waits 7 clients for 99 seconds in the stub: neither is read.
+    expect(body).toContain(
+      'The pooler: 0 clients waiting a second or more now; the longest wait a check saw since the last summary: 0 seconds',
+    );
+  });
+
+  it('is asked inside the pgbouncer container, as its healthcheck asks, with the password from that container’s environment and never on a command line', () => {
+    const s = stage();
+    dutiesPassed(s);
+    checks(s);
+    const execs = calls(s, 'docker').filter((l) => l.startsWith('docker exec -i id-ownpace-live-pgbouncer '));
+    expect(execs).toEqual([
+      'docker exec -i id-ownpace-live-pgbouncer sh -c PGPASSWORD="$PGBOUNCER_AUTH_PASSWORD" psql -X -q -A -F "|" -P footer=off -h 127.0.0.1 -p 6432 -U pgbouncer_auth -d pgbouncer',
+    ]);
+    expect(readFileSync(s.log, 'utf8')).not.toContain(SENTINEL);
+    const said = readFileSync(s.sqlLog, 'utf8').split(/^-- .*$/m).map((c) => c.trim()).filter(Boolean);
+    expect(said.filter((c) => c.includes('SHOW'))).toEqual(['SHOW POOLS;']);
+    // The healthcheck asks the same, as the same user.
+    expect(readFileSync(join(COMPOSE_DIR, 'managed.yml'), 'utf8')).toContain(
+      'PGPASSWORD=$${PGBOUNCER_AUTH_PASSWORD} psql -h 127.0.0.1 -p 6432 -U pgbouncer_auth -d pgbouncer',
+    );
+    expect(readFileSync(join(COMPOSE_DIR, 'pgbouncer', 'pgbouncer.ini'), 'utf8')).toMatch(/^stats_users = pgbouncer_auth$/m);
+  });
+
+  it('a pooler it cannot read is a NOT DONE and a failed exit, never a message', () => {
+    for (const extra of [
+      { STUB_POOLS_FAIL: '1' },
+      { STUB_POOL_HEADER: 'database|user|cl_active' },
+      { STUB_POOL_WAITING: 'many' },
+      { STUB_RUNNING: 'ownpace-managed' },
+    ]) {
+      const s = stage();
+      dutiesPassed(s);
+      const r = checks(s, [], extra);
+      expect(r.status, JSON.stringify(extra)).toBe(1);
+      expect(r.out).toContain('NOT DONE: the pooler');
+      expect(told(s)).toEqual([]);
+      expect(existsSync(join(s.persist, 'box-checks', 'pool'))).toBe(false);
+    }
+  });
+});
+
+describe('the summary counts the jobs, those that failed, the warnings and errors, and the pooler’s longest wait (workplan 0142 T4)', () => {
+  it('names only the code’s own words, with counts, and sets the longest wait back once it is sent', () => {
+    const s = stage();
+    dutiesPassed(s);
+    writeState(s, 'pool-longest', '17');
+    const r = checks(s, ['--summary'], {
+      STUB_JOBS: '0|2|1|0|30|run-delta-sync 2|0|-',
+      STUB_FAILED: '4|run-verification 3, managed-digest 1',
+      STUB_EVENTS: 'yes|2|11|graph.throttled 6, caldav.retry 5, sync.error 2',
+      STUB_POOL_MAXWAIT: '3',
+    });
+    expect(r.status, r.out).toBe(0);
+    const body = told(s)[0]!.body;
+    expect(body).toContain('Jobs: 2 due, 1 running; the oldest due for 0 minutes, the queues with most: run-delta-sync 2');
+    expect(body).toContain(
+      'Jobs failed in the last 24 hours: 4 (the queues with most: run-verification 3, managed-digest 1; ' +
+        './deploy/compose/operator.sh jobs failures <queue> says why)',
+    );
+    expect(body).toContain(
+      'Warnings and errors in the last 24 hours: 2 errors, 11 warnings (the events with most: graph.throttled 6, caldav.retry 5, sync.error 2)',
+    );
+    expect(body).toContain(
+      'The pooler: 0 clients waiting a second or more now; the longest wait a check saw since the last summary: 17 seconds',
+    );
+    expect(readFileSync(join(s.persist, 'box-checks', 'pool-longest'), 'utf8').trim()).toBe('0');
+    expectNothingIdentifying(body, 'the summary');
+    // The failures are pg-boss's final state, of the last day; the events app_event's, of the last day.
+    const sql = readFileSync(s.sqlLog, 'utf8');
+    expect(sql).toContain("WHERE state = 'failed' AND completed_on >= now() - interval '24 hours'");
+    expect(sql).toMatch(/FROM app_event\s+WHERE at >= now\(\) - interval '24 hours'/);
+  });
+
+  it('a day without failures or events says 0, and a longer wait seen now is kept', () => {
+    const s = stage();
+    dutiesPassed(s);
+    writeState(s, 'pool-longest', '2');
+    checks(s, ['--summary'], { STUB_POOL_MAXWAIT: '5' });
+    const body = told(s)[0]!.body;
+    expect(body).toContain('Jobs: 0 due, 0 running\n');
+    expect(body).toContain('Jobs failed in the last 24 hours: 0\n');
+    expect(body).toContain('Warnings and errors in the last 24 hours: 0 errors, 0 warnings\n');
+    expect(body).toContain('the longest wait a check saw since the last summary: 5 seconds');
+  });
+
+  it('a role that row security binds gives no events, and says why; a word that is not the code’s own is "not read", never sent', () => {
+    let s = stage();
+    dutiesPassed(s);
+    checks(s, ['--summary'], { STUB_EVENTS: 'no|0|0|-' });
+    expect(told(s)[0]!.body).toMatch(/Warnings and errors in the last 24 hours: not given: [^\n]*row security/);
+
+    for (const extra of [
+      { STUB_EVENTS: 'yes|1|0|Graph Error 1' },
+      { STUB_EVENTS: 'yes|1|0|tenant 5f0c@example.test 1' },
+      { STUB_FAILED: '1|run verification 1' },
+    ]) {
+      s = stage();
+      dutiesPassed(s);
+      const r = checks(s, ['--summary'], extra);
+      expect(r.status, JSON.stringify(extra)).toBe(1);
+      const body = told(s)[0]!.body;
+      expect(body).toMatch(/: not read/);
+      expect(body).not.toContain('Graph Error');
+      expect(body).not.toContain('example.test');
+      expect(body).not.toContain('run verification');
+    }
+  });
+});
+
 describe('the copy before an update: copy-before-update.sh deletes it once proven, and the owner is told once (workplan 0132 T9)', () => {
   const copyCalls = (s: Stage): string[] => calls(s, 'copy-before-update.sh');
   /** What it remembers of a deleted copy whose mail is not sent yet. */
@@ -1030,7 +1360,9 @@ describe('the copy before an update: copy-before-update.sh deletes it once prove
     dutiesPassed(s);
     const r = checks(s, ['--summary']);
     expect(r.status, r.out).toBe(0);
-    expect(summaryOf(s)).toMatch(/^On ownpace-live\n( {2}.*\n){3} {2}The copy before an update: none here$/m);
+    // Live's rows, the beat, the purge's count, the jobs, those that failed, the
+    // warnings and errors, and the pooler come first (0142 T4 added four).
+    expect(summaryOf(s)).toMatch(/^On ownpace-live\n( {2}.*\n){7} {2}The copy before an update: none here$/m);
   });
 
   it('a copy deleted is one "Update proven": the tag, the times, the passes, the number of files, and their names in the journal only', () => {

@@ -23,8 +23,9 @@
  *             the API contract's version, the changelog folded, CI's and
  *             Security Scan's push runs on C, an image scan on main at C
  *             that leaves nothing a release would refuse (since 2026-12-02),
- *             a windows-payload run on C whose `smoke` passed, the nights;
- *             and notes: the
+ *             a windows-payload run on C whose `smoke` passed, the nights,
+ *             and one green run of each E2E gate on C, whatever is waived
+ *             (since 2026-12-23); and notes: the
  *             approval, the open code-scanning alerts on main by tool and
  *             category, main after C, the release before, what this does not
  *             check. When a run of C that has not ended is all that refuses,
@@ -52,6 +53,10 @@
  * says in its output `waived` whether it did, which binds the tag job; and the
  * verdict's summary says, under its title, whether the nights were waived,
  * held, or were never read. Every other check refuses as it does without it.
+ * It waives the wait for the nights, not the proof (since 2026-12-23): on that
+ * day v0.2.0-alpha.41 was tagged, its nights waived, on a commit neither E2E
+ * gate had run, and nothing had asked. So one green run of each gate on C is a
+ * check of its own (`gateGreen`), which nights that hold pass by themselves.
  *
  * THE WAIT (the owner, 2026-12-23: "Release preflight waiting for C's checks:
  * yes"; workplan 0146 T2). Release run #88, dispatched nine minutes after the
@@ -59,7 +64,8 @@
  * on a push to main usually takes 37 minutes, so a release was dispatched
  * twice, or half an hour late. Now a check that refuses only because a run of C
  * has not ended says which run, and the check step reads that check again every
- * minute until the run ends, for 75 minutes at most (`WAIT`). It waits only
+ * minute until the run ends, for 75 minutes at most (`WAIT`): CI, Security Scan,
+ * the image scan, the Windows run and the two E2E gates. It waits only
  * while nothing else refuses: a changelog not folded, a run that is red or was
  * never started, or nights that do not hold are refused at once, as before,
  * since no wait changes them. A run that ends red ends the wait, whatever else
@@ -83,7 +89,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { github, pass, refuse, note, report, output, short, getAll, slimAlert } from './release-github.mjs';
 import { parseSemVer, compareSemVer, restOfLineAfter } from './release-names-agree.mjs';
-import { readNights, readWaiver, waiveNights } from './release-nights.mjs';
+import { COUNTED, readNights, readWaiver, waiveNights } from './release-nights.mjs';
 import { tagDecision, peelTag } from './release-cut-tag.mjs';
 import { withoutTokens } from './release-upgrade-gates.mjs';
 import { checkRelease } from './release-verify.mjs';
@@ -114,6 +120,8 @@ export const EXPECTED_CHECKS = {
     'scan-green-on-main',
     'image-scan-clear',
     'windows-smoke-green',
+    'e2e-managed-green',
+    'e2e-selfhost-green',
     'nights',
     'callees-dispatchable',
     'upgrade-ledger',
@@ -135,9 +143,12 @@ export const FOLD_WINDOW = { daysBefore: 7, daysAfter: 1 };
  * is read again, and how long at most, in milliseconds. CI's push run on main
  * is the longest of them: of sixty green ones from 2026-12-19 to 2026-12-23 the
  * median took 37 minutes and the longest 71, queued behind the run of the merge
- * before it. The job's own limit in release.yml outlasts the whole wait, and
- * all four checks read every minute stay under the 1,000 requests an hour
- * GitHub gives a workflow's token.
+ * before it. The E2E gates take less: of the last 110 green runs of each up to
+ * 2026-12-23, E2E (managed) took 6 minutes at the median and E2E (self-hosted)
+ * 10, and the three started together for alpha.40, which run one after another,
+ * had ended after 32. The job's own limit in release.yml outlasts the whole
+ * wait, and all six checks read every minute stay under the 1,000 requests an
+ * hour GitHub gives a workflow's token.
  */
 export const WAIT = { every: 60_000, most: 75 * 60_000 };
 
@@ -485,6 +496,52 @@ export function windowsSmokeGreen(run, jobs, commit) {
   return pass(check, `${name}: ${smoke.name} started C's win-x64 payload and passed (Release runs it again on the tag)`);
 }
 
+/** What starts an E2E gate on a commit's own files. A pull request's run has the same head, and runs a merge. */
+const GATE_EVENTS = ['schedule', 'workflow_dispatch'];
+
+/**
+ * One green run of an E2E gate on C (2026-12-23), whatever is waived: a waiver
+ * waives the wait for scheduled nights, not the proof. `runs` are the gate's
+ * runs on C, newest first, as the API lists them. A dispatched run counts as a
+ * scheduled one does, whichever branch it named, since its head is C.
+ *
+ *   - A re-run is its last attempt: each gate is one job, so it ran whole
+ *     again, on C and with the same inputs.
+ *   - A cancelled run is no answer, and is passed over and named: somebody
+ *     stopped it, or GitHub did, for a newer one in its group or because it ran
+ *     past its time limit, and the record does not say which.
+ *   - A red run refuses though a newer one is green, until it is re-run and
+ *     passes. One run of E2E (self-hosted) drives one of the two databases,
+ *     and the record does not say which: a green run on one would hide a red
+ *     one on the other.
+ *   - A run that has not ended is waited for. Beside a green one it refuses
+ *     nothing, however long it takes.
+ */
+export function gateGreen({ workflow, name, check }, runs, commit) {
+  const ran = runs.filter((r) => r.head_sha === commit && GATE_EVENTS.includes(r.event));
+  const counted = ran.filter((r) => r.conclusion !== 'cancelled');
+  const said = (run) => `${name} run #${run.run_number}`;
+  const cancelled = ran.filter((r) => r.conclusion === 'cancelled').map((r) => `#${r.run_number} was cancelled`);
+  const answer = (line, proof = '') => ({ lines: [line], proof });
+
+  const red = counted.find((r) => r.status === 'completed' && r.conclusion !== 'success');
+  if (red) {
+    return answer(refuse(check, `${said(red)} ended ${red.conclusion} on C: read it, and re-run that run if C was not the cause. A newer green one does not clear it`));
+  }
+  const going = counted.find((r) => r.status !== 'completed');
+  const green = counted.find((r) => r.conclusion === 'success');
+  if (green) {
+    const how = `${green.event}${green.run_attempt > 1 ? `, attempt ${green.run_attempt}` : ''}`;
+    const beside = [...(going ? [`#${going.run_number} is ${going.status}`] : []), ...cancelled];
+    const line = pass(check, `${said(green)} is green on C (${how})${beside.length > 0 ? `; ${beside.join(', ')}` : ''}`);
+    return answer(going ? { ...line, running: { name: said(going), status: going.status } } : line, said(green));
+  }
+  if (going) return answer(stillRunning(check, said(going), going.status));
+  return answer(
+    refuse(check, `no green ${name} run on C ${short(commit)}${cancelled.length > 0 ? ` (${cancelled.join(', ')})` : ''}: dispatch ${workflow} on main while main is at C (Actions, ${name}, Run workflow). A waiver of the nights does not waive it`),
+  );
+}
+
 /** The tag's name, from `tagDecision`. */
 export function tagFree(decision) {
   return decision.action === 'refuse' ? refuse('tag-free', decision.why) : pass('tag-free', decision.why);
@@ -699,6 +756,7 @@ export function waiverSummary(waiver, lines) {
   return (
     `**The counted nights are waived** by ${waiver.actor}, in their words: \`${waiver.reason}\`\n\n` +
     'Nothing else is waived: the names, the version, the changelog fold, C on main’s first-parent line, CI’s full suite on C, ' +
+    `one green run of ${Object.values(COUNTED).map((g) => g.name).join(' and of ')} on C, ` +
     'the gate scan and the approval still hold (docs/release.md, “When the owner waives the nights”).'
   );
 }
@@ -912,6 +970,11 @@ export async function checkStep(client, env, candidate, { earlier = [], now = Da
         const run = await newest('windows-payload.yml', 'event=workflow_dispatch');
         return { lines: [windowsSmokeGreen(run, await jobsOf(run), commit)], proof: run ? `windows-payload run #${run.run_number}` : '' };
       },
+      // The proof no waiver waives. Nights that hold are that proof, and the tag's message names them.
+      ...Object.values(COUNTED).map((gate) => async () => {
+        if (nights.verdict === 'pass') return { lines: [pass(gate.check, `the counted nights ran ${gate.name} green on C`)], proof: '' };
+        return gateGreen(gate, (await client.get(`actions/workflows/${gate.workflow}/runs?head_sha=${commit}&per_page=50`))?.workflow_runs ?? [], commit);
+      }),
     ],
     { refused: [...earlier, ...lines, ...nights.lines].some((l) => l.kind === 'refuse'), now, sleep, say },
   );

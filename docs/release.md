@@ -52,9 +52,8 @@ one line per check, `pass` or `refuse`, every reason at once):
   preflight, it may hold no critical or high finding with a fixed version in an image of a
   production tier or the shipped tier (`scripts/image-scan.mjs`, `IMAGE_TIERS`) that the list does
   not accept, and no such image may lack its report. Not a test-only image's, and not the newest
-  release's own images (`ownpace-<image>-release`): they are what runs now, and this release
-  replaces them. A finding with no fixed version blocks nothing and stays in the scan's report.
-  **The accept list** holds one entry per finding: the image as the scan names it, the CVE or
+  release's own images (`ownpace-<image>-release`): this release replaces them. A finding with no
+  fixed version blocks nothing and stays in the scan's report. **The accept list** holds one entry per finding: the image as the scan names it, the CVE or
   advisory id and the package, with the owner's reason, the day it was decided, `the owner`, and
   its last day, at most 30 days after the decision. It holds through that day (UTC); the day
   after, its finding blocks again and the entry is a refusal of its own until a pull request
@@ -85,15 +84,26 @@ one line per check, `pass` or `refuse`, every reason at once):
   night is missing, and the four scheduled E2E (self-hosted) runs of those
   nights ran C and are green on every attempt. Unless the owner waives them
   (§2, *When the owner waives the nights*): their refusals are then notes.
+- **One green run of each E2E gate on C, whatever is waived**
+  (`e2e-managed-green` and `e2e-selfhost-green`, since 2026-12-23:
+  `v0.2.0-alpha.41` was tagged on a commit neither gate had run). Nights that
+  hold are that proof. Without them, a run counts when its commit is C and its
+  schedule or a dispatch started it, on whatever branch. A re-run counts as its
+  last attempt ended. A cancelled run is no answer: it is passed over and
+  named, since GitHub also cancels one that ran past its time limit. A red one
+  refuses until that run itself is re-run and passes, though a newer one is
+  green: one run of E2E (self-hosted) drives one database, and the record does
+  not say which.
 - **It waits for C's own runs** (since 2026-12-23, the owner's yes): while CI, Security Scan, the
-  image scan or the Windows run on C has not ended, and nothing else refuses, the check step reads
-  that run again every minute until it ends, for 75 minutes at most, and its log says what it waits
-  for. So Release can be dispatched as soon as the Windows run and the image scan of C have been,
-  while CI still runs. It never waits for what a wait cannot change: a changelog not folded, a run
-  that is red or was never started, a CI job that has already failed, a scan that began before C's
-  images were published and nights that do not hold are refused at once. A run that ends red ends
-  the wait. After 75 minutes the run is refused as still running. A note, `waited`, says how long it
-  waited and for what, or why it did not.
+  image scan, the Windows run or a run of either E2E gate on C has not ended, and nothing else
+  refuses, the check step reads that run again every minute until it ends, for 75 minutes at most,
+  and its log says what it waits for. So Release can be dispatched as soon as the Windows run, the
+  image scan and the E2E runs of C have been started, while CI still runs. It never waits for what a
+  wait cannot change: a changelog not folded, a run that is red or was never started, a CI job that
+  has already failed, a scan that began before C's images were published and nights that do not hold
+  are refused at once. A run that ends red ends the wait. After 75 minutes the run is refused as
+  still running, unless a green run of the same gate stands beside it. A note, `waited`, says how
+  long it waited and for what, or why it did not.
 - **Upgrade gates against the PREVIOUS release**, read rather than eyeballed
   (`scripts/release-upgrade-gates.mjs`): each chain's upgrade test runs with
   `UPGRADE_FROM_REF` set to the release before (without it each starts from
@@ -160,6 +170,14 @@ one line per check, `pass` or `refuse`, every reason at once):
       `main` is at C (the freeze keeps it there), and see its `smoke` job
       green. The preflight refuses C without it. Nobody needs a Windows
       machine for it.
+- [ ] **The E2E runs of C, when its nights are waived:** once the fold has
+      merged, on `main` while `main` is at C: Actions → E2E (managed) → Run
+      workflow, and Actions → E2E (self-hosted) → Run workflow twice,
+      `persistence` postgres and then pglite. They run one after another on
+      the self-hosted runner, some 7, 10 and 12 minutes. The preflight refuses
+      C without a green run of each gate, and waits for one that still runs. It
+      cannot tell which database a run drove, so that both ran is yours to
+      see. Once `main` has moved past C, a branch made at C is as good.
 - [ ] `scripts/upgrade-drill.sh` on a Docker host (the box): previous
       release image, real volumes, swap to HEAD in place, healthy after a
       further restart. The drill upgrades the appliance, so it applies and
@@ -280,8 +298,11 @@ A security fix that must go out today waits on these nights and on three
 other waits; [security-fix-fast-path.md](./security-fix-fast-path.md) puts
 every switch and the order on one page.
 
-The owner waives them only for a release no tester runs yet. A waiver replaces
-the tag pushed by hand for that case, so the order above holds.
+The owner has waived them for each alpha since `v0.2.0-alpha.3`, and testers
+run these releases since the launch on 2026-12-22. A waiver covers the wait for
+scheduled nights and never the proof: C still needs one green run of E2E
+(managed) and one of E2E (self-hosted) (§1). It replaces the tag pushed by
+hand, so the order above holds.
 
 **Which versions.** Only those in `WAIVER_VERSIONS` in
 `scripts/release-nights.mjs`, each there with the owner's words and the day:
@@ -320,7 +341,8 @@ says the nights were not read, never that they were waived.
 **What it does not waive.** Everything else refuses as it does without it: C
 on `main`'s first-parent line, the tag free, the names and `openapi.yaml`'s
 version, the changelog folded and dated, C's own push run of CI with the whole
-suite run and Security Scan's push run green, the callees, the upgrade gates,
+suite run and Security Scan's push run green, one green run of each E2E gate on
+C, the image scan and the Windows run of C, the callees, the upgrade gates,
 the gate scan minutes before the tag, and the approval in the `release`
 environment.
 
@@ -591,6 +613,9 @@ Release run, what proved the tag and the waiver, from the tag's message, once.
       once the task runner has run real work for a few days, and set the key
       back before the next deploy
       ([managed-bring-up.md](./managed-bring-up.md#the-deploy-from-alpha2-to-alpha3-runs-twice)).
+- [ ] The *Exposure probe*, run once on `main` after the deploy and before the
+      hold is lifted, is green: what answers from the internet, which nothing
+      on the machine can say (step 10 of *A deploy, step by step*).
 - [ ] Read whether it called the deploy one-way or reversible before lifting
       the hold, which you do yourself. During the alpha a bad deploy is fixed
       forward, with a fix and a new `alpha.N` tag; a reversible one can also be

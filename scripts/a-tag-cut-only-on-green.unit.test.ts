@@ -72,6 +72,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { rehearsalTagName } from './release-dispatch.mjs';
+import { COUNTED } from './release-nights.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -115,6 +116,14 @@ describe(`${RELEASE_FILE}: who can start it, and with what`, () => {
     expect(inputs.mode).toMatchObject({ type: 'choice', default: 'preflight' });
     expect(inputs.mode!.options).toEqual(['preflight', 'rehearse', 'rehearse-tag', 'release', 'verify']);
     expect(inputs.waive_nights).toMatchObject({ type: 'string', required: false, default: '' });
+  });
+
+  // 2026-12-23: v0.2.0-alpha.41's nights were waived and nobody had started a
+  // run in their place. The form is where the releaser is when it matters.
+  it('says beside the waiver what it does not waive: a green run of each E2E gate at the commit, started first', () => {
+    const { description } = (release.on!.workflow_dispatch as { inputs: Record<string, { description: string }> }).inputs.waive_nights!;
+    for (const { name } of Object.values(COUNTED)) expect(description).toContain(name);
+    expect(description).toMatch(/start .* on main first/);
   });
 
   // The owner, 2026-10-30. The text is the owner's words and is read as
