@@ -780,6 +780,17 @@ describe('a renderer that keeps a guide\'s shape (0148 T6 (b)), on fixtures', ()
     expect(lists[0]!.querySelectorAll(':scope > li')).toHaveLength(3);
   });
 
+  it('shows code in a block that scrolls at phone width and takes the focus, fenced or indented (0145 T8 (b))', () => {
+    const { container } = renderFixture(['```', 'a command in a fence', '```', '', '    a line four spaces in'].join('\n'));
+    const blocks = [...container.querySelectorAll('pre')];
+
+    expect(blocks.map((pre) => pre.textContent)).toEqual(['a command in a fence', 'a line four spaces in']);
+    for (const pre of blocks) {
+      expect(pre.className).toContain('overflow-x-auto');
+      expect(pre.getAttribute('tabindex'), `"${pre.textContent}" cannot be scrolled with a keyboard`).toBe('0');
+    }
+  });
+
   it('renders italics, inside bold too, and leaves a lone asterisk as written', () => {
     const { container } = renderFixture(SHAPES);
     const lists = [...container.querySelectorAll('ul')];

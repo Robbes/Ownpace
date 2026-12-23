@@ -58,6 +58,10 @@ de lijst met migraties, elke stap van *Migratie starten* en de links die u ontva
 alarm als een daarvan zijwaarts schuift. De twee pagina's van een link openen ze ook op 320 pixels
 breed. Zo smal is een scherm van 1280 pixels bij 400% zoom.
 
+De tests laten op al deze pagina's ook een automatische toegankelijkheidscontrole (axe) lopen, in
+het Nederlands, op de breedte van een telefoon en van een computer. Ze slaan alarm als die een
+ernstig of kritiek probleem vindt.
+
 In oktober 2026 hebben we elk scherm van de app en elke pagina van deze site bekeken, in het
 Nederlands en het Engels, op een telefoon en op een computer, en een automatische
 toegankelijkheidscontrole (axe) laten lopen over de app in het Engels en over elke pagina van de
@@ -76,9 +80,11 @@ We kennen geen probleem dat we nog niet hebben verholpen. Loopt u er toch tegena
   TalkBack op een Android-telefoon, of met 200% zoom.
 - We hebben nog niet elke app geprobeerd die links in een eigen browser opent, zoals een mail- of
   chatapp. Sommige daarvan blokkeren misschien het venster waarin u bij Google inlogt.
-- Onze automatische tests laten nog niet bij elke wijziging een toegankelijkheidscontrole lopen,
-  en ze draaien in één browser (Chromium), niet in die van Safari. Een probleem dat we hebben
-  verholpen, kan dus terugkomen zonder dat een test het merkt.
+- Onze automatische tests laten de toegankelijkheidscontrole lopen op de pagina's die hierboven
+  staan en op een van onze handleidingen, niet op elke pagina. In WebKit, waarop Safari is gebouwd,
+  openen ze maar twee pagina's: de inlogpagina en de pagina waarop u toestemming geeft. Dat is niet
+  Safari op een iPhone. Op andere pagina's kan een probleem dat we hebben verholpen, terugkomen
+  zonder dat een test het merkt.
 
 ## Meld een drempel {#melden}
 

@@ -121,7 +121,8 @@ export const AlphaVisitorLine: React.FC<{
   return (
     <p className={className ? `${className} ${shape}` : shape}>
       {t('alpha.visitor.line')} {t('alpha.nothingCharged')}{' '}
-      <Link to="/request-access" className="text-site-teal hover:underline">
+      {/* Among other words, so underlined (0159 D5). */}
+      <Link to="/request-access" className="text-site-teal underline underline-offset-2">
         {t('access.title')}
       </Link>
     </p>

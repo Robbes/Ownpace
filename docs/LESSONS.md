@@ -85,6 +85,7 @@ reading a file drops off its entry by itself.
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
 - [a-workflow-zizmor-would-flag](../scripts/a-workflow-zizmor-would-flag.unit.test.ts) — A WORKFLOW ZIZMOR WOULD FLAG (a read-only check of the repository, 2026-11-20: GEN-26, by zizmor 1.30.1's rules; workplan 0119).
 - [an-address-that-was-not-an-example](../scripts/an-address-that-was-not-an-example.unit.test.ts) — AN ADDRESS THAT WAS NOT AN EXAMPLE.
+- [an-iphone-check-that-skipped-itself](../scripts/an-iphone-check-that-skipped-itself.unit.test.ts) — AN IPHONE CHECK THAT SKIPPED ITSELF: the UI suite opens two pages as an iPhone where WebKit is installed and skips them where it is not, so a run that lost WebKit would pass with no iPhone opened (workplan 0145 T8 (c)).
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
 - [ui-build-output](../scripts/ui-build-output.unit.test.ts) — The operating UI is BUILT, and what comes out of the build is a styled page.
 - [workplan-index](../scripts/workplan-index.unit.test.ts) — The workplan index cannot fall behind the plans again (workplan 0147 T1).
@@ -150,6 +151,7 @@ reading a file drops off its entry by itself.
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
 - [a-workflow-step-bash-cannot-parse](../scripts/a-workflow-step-bash-cannot-parse.unit.test.ts) — AN APOSTROPHE IN A COMMENT TOOK THE WHOLE GATE DOWN.
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
+- [an-iphone-check-that-skipped-itself](../scripts/an-iphone-check-that-skipped-itself.unit.test.ts) — AN IPHONE CHECK THAT SKIPPED ITSELF: the UI suite opens two pages as an iPhone where WebKit is installed and skips them where it is not, so a run that lost WebKit would pass with no iPhone opened (workplan 0145 T8 (c)).
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
 - [two-nights-read-from-the-record](../scripts/two-nights-read-from-the-record.unit.test.ts) — TWO NIGHTS READ FROM THE RECORD: the nights a release tag waits for were counted by a person reading two `gh run list` commands, and on 2026-10-06 the alpha was tagged on one green night of two (workplan 0141 T14).
 
@@ -4245,6 +4247,7 @@ reading a file drops off its entry by itself.
 
 ### `test/ui/managed-ui.ui.test.ts`
 
+- [an-iphone-check-that-skipped-itself](../scripts/an-iphone-check-that-skipped-itself.unit.test.ts) — AN IPHONE CHECK THAT SKIPPED ITSELF: the UI suite opens two pages as an iPhone where WebKit is installed and skips them where it is not, so a run that lost WebKit would pass with no iPhone opened (workplan 0145 T8 (c)).
 - [the-home-page-shows-the-app](../scripts/the-home-page-shows-the-app.unit.test.ts) — THE HOME PAGE SHOWS THE APP (workplan 0152 T3: "drawing now, app screen later").
 - [the-issuer-the-bundle-never-learned](../scripts/the-issuer-the-bundle-never-learned.unit.test.ts) — THE ISSUER THE BUNDLE NEVER LEARNED.
 - [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
@@ -7682,6 +7685,16 @@ Reads:
 
 - `apps/selfhost/src/index.ts`
 - `vitest.global-setup.ts`
+
+### [an-iphone-check-that-skipped-itself](../scripts/an-iphone-check-that-skipped-itself.unit.test.ts)
+
+AN IPHONE CHECK THAT SKIPPED ITSELF: the UI suite opens two pages as an iPhone where WebKit is installed and skips them where it is not, so a run that lost WebKit would pass with no iPhone opened (workplan 0145 T8 (c)).
+
+Reads:
+
+- `.github/workflows/ci.yml`
+- `.github/workflows/e2e.yml`
+- `test/ui/managed-ui.ui.test.ts`
 
 ### [an-issue-route-for-the-hosted-service](../scripts/an-issue-route-for-the-hosted-service.unit.test.ts)
 

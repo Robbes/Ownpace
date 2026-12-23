@@ -540,15 +540,17 @@ const ItemView: React.FC<{ blocks: Block[] }> = ({ blocks }) => {
 /** One block, as the page shows it. */
 const BlockView: React.FC<{ block: Block }> = ({ block }) => {
   switch (block.kind) {
+    // A line of code wider than the page scrolls inside its own block; the
+    // block takes the focus, so a keyboard can scroll it too.
     case 'fence':
       return (
-        <pre className="my-3 p-3 bg-gray-900 text-gray-100 rounded overflow-x-auto text-xs">
+        <pre tabIndex={0} className="my-3 p-3 bg-gray-900 text-gray-100 rounded overflow-x-auto text-xs">
           <code>{block.code}</code>
         </pre>
       );
     case 'indented':
       return (
-        <pre className="my-3 p-3 bg-gray-100 rounded overflow-x-auto text-xs">
+        <pre tabIndex={0} className="my-3 p-3 bg-gray-100 rounded overflow-x-auto text-xs">
           <code>{block.code}</code>
         </pre>
       );
