@@ -399,8 +399,8 @@ answer *"everything that matches"*, and every server must support them.
 > card beside them, copied nothing, then or later. It lists the address book
 > whole with `addressbook-query` instead, keeping the removals and the token, for
 > the reason above. A token stored before that is still sent, and the address book
-> listed whole beside it, once. Whether Google's contacts answer this way, as its
-> calendars do, is not measured.
+> listed whole beside it, once. Google's address books were seen to send their
+> cards, and no token, so this was not theirs; which servers do it is not known.
 
 > **Rule.** An object the source cannot read is handed over, never left out
 > (2026-12-23). One with no UID, one whose reading breaks, and one that even the
