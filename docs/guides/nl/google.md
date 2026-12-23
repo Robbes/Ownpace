@@ -14,6 +14,8 @@ Deze handleiding gaat over de Google-kaarten: de kaart **Google-account**, en de
 
 Elke kaart vraagt het adres van het account, onder **Gebruikersnaam**, en een **Refresh-token**, dat **Verbinden met Google** invult: druk op de knop, kies het account bij Google en geef toestemming. Het token komt vanzelf in het veld, en het account wordt in één keer bewaard en getest: de test leest het één keer, via precies wat een ronde zou opbouwen, voordat er iets wordt gemigreerd.
 
+Het account dat zich aanmeldt, moet het account onder **Gebruikersnaam** zijn. Google biedt dat als eerste aan, en vraagt ook het e-mailadres van het account te delen, zodat de twee kunnen worden vergeleken. Meldt een ander account zich aan, dan wordt er niets bewaard, en zegt de pagina welk account zich aanmeldde en welk account u hebt ingevuld. Zegt Google niet welk account zich heeft aangemeld, dan vraagt de pagina het u voordat er iets wordt bewaard. **Opnieuw verbinden**, op de pagina **Accounts**, vergelijkt op dezelfde manier met het bewaarde account: tot dat account zich heeft aangemeld, houdt het de aanmelding die het had.
+
 ### Google-account {#google}
 
 Eén Google-account, één aanmelding. De regel onder de naam van de kaart zegt wat ze bij deze dienst meeneemt: agenda's, contacten en taken, of ook mail en bestanden. Staan er alleen de eerste drie, dan lopen mail en bestanden via de kaarten **Gmail** en **Google Drive** hieronder.

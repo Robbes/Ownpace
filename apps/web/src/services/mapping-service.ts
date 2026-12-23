@@ -957,6 +957,12 @@ export interface TestConnectionResult {
    */
   qualificationPending?: boolean;
   /**
+   * Whose sign-in the account holds (2026-12-23), where that is news: `named`
+   * says which account it is saved as when the sign-in is another one's, and
+   * is absent on an account without an address of its own. `signInText` says it.
+   */
+  signIn?: { signedInAs: string; named?: string };
+  /**
    * What the Test's connections used (workplan 0185 T2): each host, by the
    * name it was asked for, and its TLS version, `null` without TLS. Absent
    * from an API before it. `tlsText` says it.
@@ -1028,6 +1034,13 @@ export interface TestConnectionResult {
  */
 type ConsentLanguage = { locale?: Locale };
 
+/**
+ * Whose sign-in a member's own consent is for (2026-12-23): the address in the
+ * form, and at *Reconnect* the saved account, whose own address the server
+ * then reads. The account that signs in is compared with it.
+ */
+type ConsentAccount = { account: string; connectionId?: string };
+
 export const mappingApi = {
   /**
    * Start the authorization-code round-trip against the customer's own
@@ -1046,7 +1059,8 @@ export const mappingApi = {
           // schema refuses one, and rightly.
           clientId?: string;
           clientSecret?: string;
-        } & ConsentLanguage)
+        } & ConsentAccount &
+          ConsentLanguage)
       // The ACCOUNT ask (workplan 0106 T3b): the ticked faces rather than one
       // source type. A union rather than an optional field, so a caller cannot
       // send both and leave the server to pick — the server's schema is a
@@ -1055,7 +1069,8 @@ export const mappingApi = {
           domains: ReadonlyArray<DiscoveryDomain>;
           clientId?: string;
           clientSecret?: string;
-        } & ConsentLanguage),
+        } & ConsentAccount &
+          ConsentLanguage),
   ): Promise<{
     url: string;
     redirectUri: string;
@@ -1078,7 +1093,7 @@ export const mappingApi = {
    * URIs before the first consent can work.
    */
   dropboxAuthorize: async (
-    p: { clientId?: string; clientSecret?: string } & ConsentLanguage = {},
+    p: { clientId?: string; clientSecret?: string } & ConsentAccount & ConsentLanguage,
   ): Promise<{ url: string; redirectUri: string }> => {
     const response = await apiClient.post('/migrations/dropbox/authorize', p);
     return response.data as { url: string; redirectUri: string };
@@ -1129,7 +1144,8 @@ export const mappingApi = {
       clientId?: string;
       clientSecret?: string;
       tenantId?: string;
-    } & ConsentLanguage,
+    } & ConsentAccount &
+      ConsentLanguage,
   ): Promise<{ url: string; redirectUri: string }> => {
     const response = await apiClient.post('/migrations/microsoft/authorize', p);
     return response.data as { url: string; redirectUri: string };

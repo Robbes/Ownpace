@@ -59,7 +59,7 @@ afterEach(() => {
 async function refusedWith700016(pair: Record<string, string> = {}): Promise<string> {
   const started = await request(app)
     .post('/api/migrations/microsoft/authorize')
-    .send({ domains: ['calendar'], ...pair });
+    .send({ domains: ['calendar'], account: 'someone@example.org', ...pair });
   expect(started.status).toBe(200);
   const state = new URL(started.body.url as string).searchParams.get('state') ?? '';
   const back = await request(app).get('/api/migrations/microsoft/callback').query({
@@ -106,7 +106,7 @@ describe("a failed code exchange, in the owner's words", () => {
     process.env.MICROSOFT_OAUTH_CLIENT_SECRET = 'deployment-app-secret';
     const started = await request(app)
       .post('/api/migrations/microsoft/authorize')
-      .send({ domains: ['email'], locale });
+      .send({ domains: ['email'], account: 'someone@example.org', locale });
     const state = new URL(started.body.url as string).searchParams.get('state') ?? '';
     vi.stubGlobal('fetch', vi.fn(async () => answer));
     try {

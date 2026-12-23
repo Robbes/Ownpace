@@ -1948,6 +1948,12 @@ paths:
         exactly what the latest consent named, so a person who consented to mail
         and then to calendar would otherwise be left with calendar only.
 
+        **Whose sign-in it is for** (workplan 0108 T8 (e)). `account` names the
+        account that is to sign in, and `connectionId` the saved one a
+        *Reconnect* is for. Google is asked to offer it first (`login_hint`)
+        and to say who signed in (`openid` and `userinfo.email`, beside the
+        data), and the callback compares the two.
+
         The client secret is held in process memory keyed by a signed,
         single-use, ten-minute `state` and is never in a URL. An appliance
         reached at a raw IP is refused here rather than at Google's screen,
@@ -1959,6 +1965,8 @@ paths:
             schema:
               type: object
               properties:
+                account: { $ref: '#/components/schemas/ConsentAccount' }
+                connectionId: { $ref: '#/components/schemas/ConsentConnection' }
                 clientId: { type: string, description: The caller's own OAuth client ID. Both halves or neither. }
                 clientSecret: { type: string, writeOnly: true, description: Its secret. Both halves or neither. }
                 sourceType:
@@ -2004,8 +2012,9 @@ paths:
                     description: |
                       Space-joined, in a stable order — the same tick set always
                       produces the same string, so a person can recognise it as
-                      the request they approved yesterday. Always identical to
-                      the URL's own `scope` parameter.
+                      the request they approved yesterday. The data first, then
+                      the two that say who signed in. Always identical to the
+                      URL's own `scope` parameter.
                   domains:
                     type: array
                     description: |
@@ -2020,9 +2029,11 @@ paths:
             configured, naming both ways forward), `no_domains_ticked` (an
             empty tick set), `unknown_domain` (not one of the five),
             `not_on_this_account` (a face this account kind does not serve,
-            naming the source that does), `raw_ip_callback` or
-            `unreachable_callback`.
+            naming the source that does), `raw_ip_callback`,
+            `unreachable_callback` or `account_required` (no account named).
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ConsentConnectionNotFound' }
+        '500': { $ref: '#/components/responses/ConsentNotBegun' }
 
   /api/migrations/google/callback:
     get:
@@ -2036,6 +2047,15 @@ paths:
         Absent, forged, expired and already-used states get one sentence
         between them, because distinguishing them would teach a forger which
         part failed.
+
+        A member's own consent hands the refresh token to the window that
+        opened it, as `ownpace-google-consent`, with who signed in
+        (`signedInAs`), which account was named (`named`), and whether they are
+        the same (`same`), which the page saves at once. When Google says
+        another account signed in, no token is handed over: the page and the
+        window behind it are told who signed in, who was named and what to do
+        (workplan 0108 T8 (e)). When Google does not say, `same` is false and
+        the page asks the person before it saves anything.
 
         A consent begun from a grant link stores the refresh token only when
         the account that signed in, as Google's ID token names it, is the one
@@ -2072,7 +2092,8 @@ paths:
           description: |
             A grant link's consent, signed in with an account other than the one
             the migration reads, or with none Google would name. Nothing was
-            stored and the link still works.
+            stored and the link still works. Or a member's own, signed in with
+            an account other than the one named: nothing was handed back.
           content:
             text/html:
               schema: { type: string }
@@ -2115,13 +2136,20 @@ paths:
         subset of the app's permissions that cannot widen them.
         `token_access_type=offline` is pinned, since without it Dropbox mints
         no refresh token. The secret never appears in the URL.
+
+        **Whose sign-in it is for** (workplan 0108 T8 (e)): `account`, and
+        `connectionId` for a *Reconnect*, as at Google's. Dropbox takes no hint
+        of whom to offer, so whoever this browser is signed in to there is
+        offered; the callback compares.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
               type: object
               properties:
+                account: { $ref: '#/components/schemas/ConsentAccount' }
+                connectionId: { $ref: '#/components/schemas/ConsentConnection' }
                 clientId: { type: string, description: The App key. }
                 clientSecret: { type: string, description: The App secret. }
                 locale:
@@ -2148,8 +2176,11 @@ paths:
           description: |
             `invalid_body`, `half_client_pair` (one half of an App key pair),
             `no_dropbox_client` (nothing sent and nothing configured, naming
-            both ways forward), `raw_ip_callback` or `unreachable_callback`.
+            both ways forward), `raw_ip_callback`, `unreachable_callback` or
+            `account_required` (no account named).
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ConsentConnectionNotFound' }
+        '500': { $ref: '#/components/responses/ConsentNotBegun' }
 
   /api/migrations/dropbox/callback:
     get:
@@ -2160,7 +2191,9 @@ paths:
         expiring `state` — and only a state begun at the Dropbox door: one
         begun at Google's is "not one the wizard is waiting for" here, and
         spent. Answers an HTML page under its own headers that hands the
-        refresh token to the opening window as `ownpace-dropbox-consent`; a
+        refresh token to the opening window as `ownpace-dropbox-consent`, with
+        whose sign-in it is as Google's does, or no token when Dropbox says
+        another account signed in than the one named; a
         grant missing a read scope is refused with the missing one named, and
         one carrying a scope outside the three the URL asks for and
         `sharing.read` is refused with that scope named and nothing stored.
@@ -2183,6 +2216,7 @@ paths:
           content:
             text/html:
               schema: { type: string }
+        '403': { $ref: '#/components/responses/AnotherAccountSignedIn' }
 
   /api/migrations/microsoft/authorize:
     post:
@@ -2209,6 +2243,10 @@ paths:
         `prompt=select_account` is pinned so a person already signed in to the
         wrong account cannot grant it silently. Every scope is read-only. The
         secret never appears in the URL.
+
+        **Whose sign-in it is for** (workplan 0108 T8 (e)): `account`, and
+        `connectionId` for a *Reconnect*, as at Google's. Microsoft is asked to
+        offer it first (`login_hint`), and the callback compares.
       requestBody:
         required: true
         content:
@@ -2224,6 +2262,8 @@ paths:
                   description: |
                     Which faces to consent for; each maps to one Graph read
                     scope. `task` is Microsoft To Do, asked as `Tasks.Read`.
+                account: { $ref: '#/components/schemas/ConsentAccount' }
+                connectionId: { $ref: '#/components/schemas/ConsentConnection' }
                 clientId: { type: string, description: The Application (client) ID. }
                 clientSecret: { type: string, description: The client secret. }
                 tenantId:
@@ -2260,9 +2300,11 @@ paths:
             both ways forward), `invalid_microsoft_tenant` (the tenant sent, or
             this deployment's `MICROSOFT_OAUTH_TENANT`, is in none of the forms
             Microsoft takes: a GUID, a domain name, or "common",
-            "organizations" or "consumers"), `raw_ip_callback` or
-            `unreachable_callback`.
+            "organizations" or "consumers"), `raw_ip_callback`,
+            `unreachable_callback` or `account_required` (no account named).
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ConsentConnectionNotFound' }
+        '500': { $ref: '#/components/responses/ConsentNotBegun' }
 
   /api/migrations/microsoft/callback:
     get:
@@ -2275,7 +2317,9 @@ paths:
         spent. The code is exchanged at the SAME directory the authorize half
         used, carried on that state rather than recomputed. Answers an HTML
         page under its own headers that hands the refresh token to the opening
-        window as `ownpace-microsoft-consent`.
+        window as `ownpace-microsoft-consent`, with whose sign-in it is as
+        Google's does, or no token when Microsoft says another account signed
+        in than the one named.
 
         An `AADSTS` refusal is rendered as a sentence rather than a code: a
         tenant may require an administrator to approve the application, or
@@ -2298,6 +2342,7 @@ paths:
           content:
             text/html:
               schema: { type: string }
+        '403': { $ref: '#/components/responses/AnotherAccountSignedIn' }
 
   /api/migrations/cirrux/authorize:
     post:
@@ -2638,6 +2683,11 @@ paths:
         a sync pass reads. Probed before it is stored, and stored either way
         with the outcome on `status` — a credential that does not work yet is
         worth keeping (somebody is mid-setup) but must not look healthy.
+
+        A Google, Microsoft or Dropbox sign-in is asked whose it is, beside the
+        probe, and is not stored when it is another account's than the username
+        sent (`another_account`; workplan 0108 T8 (e)). Where the provider does
+        not say, it is stored as before.
       requestBody:
         required: true
         content:
@@ -2681,6 +2731,7 @@ paths:
                   ok: { type: boolean }
                   detail: { type: string }
                   reason: { type: string }
+                  signIn: { $ref: '#/components/schemas/WhoseSignIn' }
                   tls: { $ref: '#/components/schemas/TlsVersionsSeen' }
                   guide:
                     type: string
@@ -2709,15 +2760,19 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: |
-            Nothing was probed or stored. `account_closed` (`AccountClosed`):
+            Nothing was stored. `account_closed` (`AccountClosed`):
             the organisation was closed (workplan 0085 T2). Or
             `conditions_not_accepted` (`ConditionsNotAccepted`): while the
             deployment asks, the caller has not yet accepted the current version
-            of each text (workplan 0139 T3).
+            of each text (workplan 0139 T3). Nothing was probed for either. Or
+            `another_account` (`Refusal`): the provider says the sign-in is
+            another account's than the username sent. `message` and `messageNl`
+            name both, and say what to do.
           content:
             application/json:
               schema:
                 anyOf:
+                  - { $ref: '#/components/schemas/Refusal' }
                   - { $ref: '#/components/schemas/AccountClosed' }
                   - { $ref: '#/components/schemas/ConditionsNotAccepted' }
         '429': { $ref: '#/components/responses/TooManyTests' }
@@ -2777,12 +2832,22 @@ paths:
         working connection into a broken one because somebody pasted the wrong
         value is worse than refusing. The stored config is deliberately not
         touched — rotation replaces a secret, not where a migration is rooted.
+        One thing is added to it, never changed: a Google Drive or Dropbox
+        account saved without its address, as each was until 2026-12-23, takes
+        the one sent as `username`.
+
+        A Google, Microsoft or Dropbox sign-in is asked whose it is, beside the
+        probe, and compared with the saved account's own address, whatever
+        `username` says; an account that has none is compared with `username`.
+        Another account's replaces nothing (`another_account`; workplan 0108
+        T8 (e)).
 
         Every probed replacement is recorded in the audit log as
         `connection.credentials_replaced`, with the caller as actor, the
         connection's id, side and kind, and `accountStored`: true in the
         update's own transaction when the new account is stored, false when
-        the probe refused it (workplan 0137 T4). No address, user name or
+        the probe refused it, or the sign-in was another account's (workplan
+        0137 T4). No address, user name or
         password goes in the record. A request refused before the probe
         records nothing, and nor does one whose connection was deleted while
         the new account was probed: nothing is stored, and it answers 404.
@@ -2810,6 +2875,7 @@ paths:
                   ok: { type: boolean }
                   detail: { type: string }
                   reason: { type: string }
+                  signIn: { $ref: '#/components/schemas/WhoseSignIn' }
                   tls: { $ref: '#/components/schemas/TlsVersionsSeen' }
                   guide:
                     type: string
@@ -2871,7 +2937,10 @@ paths:
             (workplan 0085 T2); nothing was probed or replaced. Or
             `conditions_not_accepted` (`ConditionsNotAccepted`): while the
             deployment asks, the caller has not yet accepted the current version
-            of each text (workplan 0139 T3); nothing was probed or replaced.
+            of each text (workplan 0139 T3); nothing was probed or replaced. Or
+            `another_account`: the provider says the new sign-in is another
+            account's than this one; the one it had is still there. `message`
+            and `messageNl` name both, and say what to do.
           content:
             application/json:
               schema:
@@ -2889,6 +2958,10 @@ paths:
         credentials — so a credential that has expired says so here instead of
         in a failing pass. The provider's refusal comes back verbatim, and the
         outcome is recorded on the connection's status.
+
+        A Google, Microsoft or Dropbox account is also asked whose sign-in it
+        holds (`signIn`), except one a person connects through their own grant
+        link, which compared it. Nothing is taken away for it.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -2902,6 +2975,7 @@ paths:
                   ok: { type: boolean }
                   detail: { type: string }
                   reason: { type: string }
+                  signIn: { $ref: '#/components/schemas/WhoseSignIn' }
                   tls: { $ref: '#/components/schemas/TlsVersionsSeen' }
                   guide:
                     type: string
@@ -10451,6 +10525,29 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/TooManyRequests' }
+    ConsentConnectionNotFound:
+      description: |
+        `connection_not_found`: `connectionId` names no saved source of this
+        provider in this organisation. No consent was begun.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ConsentNotBegun:
+      description: |
+        `authorize_failed`: ours. The saved account could not be read, so no
+        consent was begun; its `message` carries a reference to mention.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    AnotherAccountSignedIn:
+      description: |
+        The account that signed in is not the one that was named, by the
+        member's own form or by a grant link's migration. Nothing was handed
+        back or stored, and the page says who signed in, who was named and
+        what to do.
+      content:
+        text/html:
+          schema: { type: string }
     TooManyTests:
       description: |
         More tests than one member makes by hand: sixty an hour, shared by the
@@ -10793,6 +10890,33 @@ components:
             Every path row counted per lifecycle state, e.g. `{"active": 2,
             "paused": 1}` — the breakdown that answers "why is a paused
             migration still holding a slot" without naming any path.
+    ConsentAccount:
+      type: string
+      maxLength: 320
+      description: |
+        The account that is to sign in, as the form names it. Required without
+        `connectionId`. Kept on the pending consent and compared with the
+        account that signs in. With `connectionId` it is used only where that
+        account was saved without an address of its own.
+    ConsentConnection:
+      type: string
+      format: uuid
+      description: |
+        *Reconnect*: the saved account this sign-in is for. Its own address is
+        the one that is compared.
+    WhoseSignIn:
+      type: object
+      description: |
+        Whose sign-in the account holds, where that is news (workplan 0108 T8
+        (e)). `named` is the account it is saved as, and is there only when
+        `signedInAs` is another one; without it, the account has no address of
+        its own. Absent altogether when the sign-in is the account's own, when
+        the provider does not say whose it is, and for an account that signs in
+        with a password or a key.
+      required: [signedInAs]
+      properties:
+        signedInAs: { type: string, description: The account that signed in, as the provider names it. }
+        named: { type: string }
     TlsVersionsSeen:
       type: array
       description: |

@@ -299,6 +299,23 @@ export function tlsText(t: Translate, tls: readonly TlsVersionSeen[] | undefined
 }
 
 /**
+ * WHOSE SIGN-IN AN ACCOUNT HOLDS, where a door found that to be news
+ * (2026-12-23, workplan 0108 T8 (e)): another account's than the one it is
+ * saved as, with the way to put it right, or whose it is where the account has
+ * no address of its own. Null when there is nothing to say.
+ */
+export function signInText(
+  t: Translate,
+  signIn: { readonly signedInAs: string; readonly named?: string } | undefined,
+): string | null {
+  if (!signIn) return null;
+  const account = signIn.signedInAs;
+  return signIn.named === undefined
+    ? t('connections.signIn.whose', { account })
+    : t('connections.signIn.another', { account, named: signIn.named, button: t('connections.reconnect') });
+}
+
+/**
  * WHAT THIS CONNECTION CARRIES — the names, and nothing else (2026-09-07).
  *
  * This line used to mark every face the record mentions: *Email ? · Calendar

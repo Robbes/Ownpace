@@ -350,9 +350,9 @@ async function roundTrip(
 }
 
 const ASK: Record<'google' | 'dropbox' | 'microsoft', Record<string, unknown>> = {
-  google: { sourceType: 'google-contacts', ...PAIR },
-  dropbox: { ...PAIR },
-  microsoft: { domains: ['calendar'], ...PAIR },
+  google: { sourceType: 'google-contacts', account: 'iemand@example.org', ...PAIR },
+  dropbox: { account: 'iemand@example.org', ...PAIR },
+  microsoft: { domains: ['calendar'], account: 'iemand@example.org', ...PAIR },
 };
 
 describe('the callback renders the language the authorize call recorded', () => {

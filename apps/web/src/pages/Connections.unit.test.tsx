@@ -722,7 +722,7 @@ describe('replacing credentials', () => {
       window.dispatchEvent(
         new MessageEvent('message', {
           origin: window.location.origin,
-          data: { type: 'ownpace-google-consent', refreshToken: 'granted-here' },
+          data: { type: 'ownpace-google-consent', refreshToken: 'granted-here', same: true },
         }),
       );
     });
@@ -1209,13 +1209,13 @@ describe('adding a connection through the front door', () => {
       fireEvent.click(button);
       await waitFor(() => expect(googleAuthorize).toHaveBeenCalled());
       // The deployment's client: no pair sent, not even empty strings.
-      expect(googleAuthorize.mock.calls[0]![0]).toEqual({ sourceType: 'gmail', locale: 'en' });
+      expect(googleAuthorize.mock.calls[0]![0]).toEqual({ sourceType: 'gmail', account: 'owner@gmail.com', locale: 'en' });
       expect(opened).toHaveBeenCalled();
 
       // The popup hands the token back; same origin, the flow's own shape.
       window.dispatchEvent(
         new MessageEvent('message', {
-          data: { type: 'ownpace-google-consent', refreshToken: '1//granted' },
+          data: { type: 'ownpace-google-consent', refreshToken: '1//granted', same: true },
           origin: window.location.origin,
         }),
       );
@@ -1258,7 +1258,7 @@ describe('adding a connection through the front door', () => {
       await waitFor(() => expect(button).toBeEnabled());
       fireEvent.click(button);
       await waitFor(() => expect(googleAuthorize).toHaveBeenCalled());
-      expect(googleAuthorize.mock.calls[0]![0]).toEqual({ domains: ['calendar'], locale: 'en' });
+      expect(googleAuthorize.mock.calls[0]![0]).toEqual({ domains: ['calendar'], account: 'owner@gmail.com', locale: 'en' });
     } finally {
       opened.mockRestore();
     }
@@ -1290,7 +1290,11 @@ describe('adding a connection through the front door', () => {
       await waitFor(() => expect(button).toBeEnabled());
       fireEvent.click(button);
       await waitFor(() => expect(microsoftAuthorize).toHaveBeenCalled());
-      expect(microsoftAuthorize.mock.calls[0]![0]).toEqual({ domains: ['calendar', 'task'], locale: 'en' });
+      expect(microsoftAuthorize.mock.calls[0]![0]).toEqual({
+        domains: ['calendar', 'task'],
+        account: 'someone@contoso.example',
+        locale: 'en',
+      });
     } finally {
       opened.mockRestore();
     }
@@ -1336,7 +1340,7 @@ describe('adding a connection through the front door', () => {
       await waitFor(() => expect(button).toBeEnabled());
       fireEvent.click(button);
       await waitFor(() => expect(googleAuthorize).toHaveBeenCalled());
-      expect(googleAuthorize.mock.calls[0]![0]).toEqual({ domains: ['task'], locale: 'en' });
+      expect(googleAuthorize.mock.calls[0]![0]).toEqual({ domains: ['task'], account: 'owner@gmail.com', locale: 'en' });
     } finally {
       opened.mockRestore();
     }
@@ -1374,6 +1378,7 @@ describe('adding a connection through the front door', () => {
       expect(googleAuthorize.mock.calls[0]![0]).toEqual({
         locale: 'en',
         sourceType: 'gmail',
+        account: 'owner@gmail.com',
         clientId: 'cid.apps.googleusercontent.com',
         clientSecret: 'shh',
       });
@@ -1435,7 +1440,11 @@ describe('adding a connection through the front door', () => {
       await waitFor(() => expect(microsoftAuthorize).toHaveBeenCalled());
       // The deployment's registration: no pair sent, not even empty strings —
       // and the ticked face, not a default somebody never chose.
-      expect(microsoftAuthorize.mock.calls[0]![0]).toEqual({ domains: ['calendar'], locale: 'en' });
+      expect(microsoftAuthorize.mock.calls[0]![0]).toEqual({
+        domains: ['calendar'],
+        account: 'someone@contoso.example',
+        locale: 'en',
+      });
       expect(googleAuthorize).not.toHaveBeenCalled();
       expect(dropboxAuthorize).not.toHaveBeenCalled();
       expect(opened.mock.calls[0]?.[1]).toBe('ownpace-microsoft-consent');
@@ -1479,14 +1488,14 @@ describe('adding a connection through the front door', () => {
       await waitFor(() => expect(dropboxAuthorize).toHaveBeenCalled());
       // The deployment's app: no pair sent, not even empty strings — and
       // Dropbox's route, never Google's.
-      expect(dropboxAuthorize.mock.calls[0]![0]).toEqual({ locale: 'en' });
+      expect(dropboxAuthorize.mock.calls[0]![0]).toEqual({ account: 'owner@example.invalid', locale: 'en' });
       expect(googleAuthorize).not.toHaveBeenCalled();
       expect(opened.mock.calls[0]?.[1]).toBe('ownpace-dropbox-consent');
 
       // A Google popup's message is not this form's: same origin, wrong flow.
       window.dispatchEvent(
         new MessageEvent('message', {
-          data: { type: 'ownpace-google-consent', refreshToken: 'not-for-dropbox' },
+          data: { type: 'ownpace-google-consent', refreshToken: 'not-for-dropbox', same: true },
           origin: window.location.origin,
         }),
       );
@@ -1496,7 +1505,7 @@ describe('adding a connection through the front door', () => {
 
       window.dispatchEvent(
         new MessageEvent('message', {
-          data: { type: 'ownpace-dropbox-consent', refreshToken: 'dbx-granted' },
+          data: { type: 'ownpace-dropbox-consent', refreshToken: 'dbx-granted', same: true },
           origin: window.location.origin,
         }),
       );
@@ -1542,7 +1551,7 @@ describe('adding a connection through the front door', () => {
       await waitFor(() => expect(dropboxAuthorize).toHaveBeenCalled());
       window.dispatchEvent(
         new MessageEvent('message', {
-          data: { type: 'ownpace-dropbox-consent', refreshToken: 'dbx-granted' },
+          data: { type: 'ownpace-dropbox-consent', refreshToken: 'dbx-granted', same: true },
           origin: window.location.origin,
         }),
       );
@@ -1585,6 +1594,7 @@ describe('adding a connection through the front door', () => {
       await waitFor(() => expect(dropboxAuthorize).toHaveBeenCalled());
       expect(dropboxAuthorize.mock.calls[0]![0]).toEqual({
         locale: 'en',
+        account: 'owner@example.invalid',
         clientId: 'dbx-app-key',
         clientSecret: 'dbx-app-secret',
       });

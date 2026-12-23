@@ -35,6 +35,7 @@ vi.mock('../../middleware/auth.ts', async (importOriginal) => {
 
 const { default: googleOauthRoutes } = await import('./google-oauth-routes.ts');
 const { GOOGLE_SOURCE_SCOPES } = await import('./google-consent.ts');
+const { SIGNED_IN_ACCOUNT_SCOPES } = await import('./signed-in-account.ts');
 const { GOOGLE_SCOPES_ASKED_BY_DOMAIN } = await import(
   '@openmig/orchestration/account-qualification'
 );
@@ -44,6 +45,8 @@ app.use(express.json());
 app.use('/api/migrations', googleOauthRoutes);
 
 const CLIENT = { clientId: 'client.apps.googleusercontent.com', clientSecret: 'a-test-value' };
+/** Whose account the page names (`a-sign-in-that-was-somebody-elses.unit.test.ts` holds the rest). */
+const ACCOUNT = { account: 'someone@example.org' };
 
 beforeEach(() => {
   // API_URL decides the callback, and a raw IP is refused before anything else
@@ -52,11 +55,18 @@ beforeEach(() => {
 });
 
 const authorize = (body: Record<string, unknown>) =>
-  request(app).post('/api/migrations/google/authorize').send({ ...CLIENT, ...body });
+  request(app).post('/api/migrations/google/authorize').send({ ...CLIENT, ...ACCOUNT, ...body });
 
 /** The scope Google will show, read out of the URL the route answered with. */
-const scopeInUrl = (url: string): string[] =>
+const allInUrl = (url: string): string[] =>
   (new URL(url).searchParams.get('scope') ?? '').split(' ').filter(Boolean);
+
+/** The data asked for: that scope, less the two every consent ends with, which say who signed in. */
+const scopeInUrl = (url: string): string[] => {
+  const all = allInUrl(url);
+  expect(all.slice(-2)).toEqual([...SIGNED_IN_ACCOUNT_SCOPES]);
+  return all.slice(0, -2);
+};
 
 describe('the ticks reach the consent URL', () => {
   it('asks for exactly the two ticked, in the URL and not only in the body', async () => {
@@ -69,7 +79,7 @@ describe('the ticks reach the consent URL', () => {
     // The body's `scope` and the URL's must be the same string. They are two
     // reports of one decision, and a wizard shows the first while a person
     // approves the second.
-    expect(res.body.scope).toBe(scopeInUrl(res.body.url).join(' '));
+    expect(res.body.scope).toBe(allInUrl(res.body.url).join(' '));
   });
 
   it('asks for one when one is ticked', async () => {
@@ -151,7 +161,7 @@ describe('the single-purpose ask is untouched', () => {
     const res = await authorize({ sourceType: 'outlook' });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('invalid_body');
-    expect(res.body.message).toMatch(/^Send \{ sourceType \}/);
+    expect(res.body.message).toMatch(/^Send \{ sourceType, account \}/);
   });
 });
 
@@ -184,7 +194,7 @@ describe('the client this consent runs against', () => {
     else process.env.GOOGLE_OAUTH_CLIENT_SECRET = secret;
   };
   const bare = (body: Record<string, unknown>) =>
-    request(app).post('/api/migrations/google/authorize').send(body);
+    request(app).post('/api/migrations/google/authorize').send({ ...ACCOUNT, ...body });
 
   beforeEach(() => configure(undefined, undefined));
   afterEach(() => configure(before.id, before.secret));

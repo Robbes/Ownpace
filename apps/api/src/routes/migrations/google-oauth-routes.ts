@@ -13,6 +13,10 @@
  * origin only), where it lands in the same field a pasted token does and
  * is stored through the same encrypted path (ADR-0037: one credential
  * store, no special case).
+ *
+ * The authorize call also names the ACCOUNT the sign-in is for (2026-12-23),
+ * and the callback hands nothing back when Google says another one signed in
+ * (`own-sign-in.ts`), as a grant link's has refused since 2026-09-23.
  */
 
 import { Router } from 'express';
@@ -21,6 +25,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { authenticate, getDbPool } from '../../middleware/auth.ts';
 import { closedOrganisation } from '../../closed-organisation.ts';
+import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { EXCHANGE_FOR_A_PERSONS_LINK, EXCHANGE_FOR_THE_LINK_HOLDER, NOTHING_CAME_BACK, NOT_KEPT, inLocale, localeOf, log, resolveGoogleClient, stoppedAtGoogle, type Bilingual, withoutTrailing } from '@openmig/shared';
@@ -55,6 +60,8 @@ import { moreToConnect } from './link-ending.ts';
 // The account-kind ask (workplan 0106 T3b): several faces from ONE Google
 // account, and the scope string built from the ticks and nothing else.
 import { googleAccountConsent, isRefusal } from './google-account-consent.ts';
+import { OWN_ACCOUNT_FIELDS, offeredFirst, ownAccountFor, ownEnding } from './own-sign-in.ts';
+import { SIGNED_IN_ACCOUNT_SCOPES, signedInFromAddress } from './signed-in-account.ts';
 
 const router = idsThatAreNoUuid(Router());
 
@@ -86,6 +93,7 @@ const AuthorizeSchema = z.intersection(
     // letting it through would build a consent URL with `client_id=`.
     clientId: z.string().min(1).optional(),
     clientSecret: z.string().min(1).optional(),
+    ...OWN_ACCOUNT_FIELDS,
   }),
   z.union([
     z.object({
@@ -121,15 +129,15 @@ function webOrigin(): string | undefined {
   }
 }
 
-router.post('/google/authorize', authenticate, (req: AuthenticatedRequest, res: Response) => {
+router.post('/google/authorize', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   const parsed = AuthorizeSchema.safeParse(req.body);
   if (!parsed.success) {
     return void writeRefusal(res, 400, {
       error: 'invalid_body',
       message:
-        'Send { sourceType } and, unless this deployment has its own Google client ' +
+        'Send { sourceType, account } and, unless this deployment has its own Google client ' +
         'configured, { clientId, clientSecret } as well — which source you are connecting ' +
-        'decides the one scope asked for.',
+        'decides the one scope asked for, and the account is compared with the one that signs in.',
     });
   }
 
@@ -152,18 +160,21 @@ router.post('/google/authorize', authenticate, (req: AuthenticatedRequest, res: 
   // function's own words, verbatim: it is the one place that knows why mail
   // and files are not on this account, and a paraphrase here would be a
   // second claim to keep true.
-  let scope: string;
+  let data: string;
   let asked: ReadonlyArray<string> | undefined;
   if ('domains' in parsed.data) {
     const consent = googleAccountConsent(parsed.data.domains);
     if (isRefusal(consent)) {
       return void writeRefusal(res, 400, { error: consent.error, message: consent.reason });
     }
-    scope = consent.scope;
+    data = consent.scope;
     asked = consent.domains;
   } else {
-    scope = GOOGLE_SOURCE_SCOPES[parsed.data.sourceType as GoogleConsentSourceType];
+    data = GOOGLE_SOURCE_SCOPES[parsed.data.sourceType as GoogleConsentSourceType];
   }
+  // And who signed in, beside the data, as a grant link asks it: without it
+  // Google's answer names nobody, and there is nothing to compare.
+  const scope = [data, ...SIGNED_IN_ACCOUNT_SCOPES].join(' ');
 
   const redirectUri = callbackUri(req);
   // Refused HERE, with the two ways out named, rather than at Google's
@@ -182,12 +193,19 @@ router.post('/google/authorize', authenticate, (req: AuthenticatedRequest, res: 
   if (unreachable) {
     return void writeRefusal(res, 400, { error: 'unreachable_callback', message: unreachable });
   }
+  let own;
+  try {
+    own = await ownAccountFor(res, req.tenantId, 'google', parsed.data);
+  } catch (error) {
+    return void serverFault(res, 'authorize_failed', 'starting the Google sign-in', error);
+  }
+  if (!own) return;
   // The language the page was in, so the ending is in it too (workplan 0145
   // T6): recorded on the pending consent, never sent through the redirect.
   const locale = localeOf((req.body as { locale?: unknown } | undefined)?.locale);
-  const state = flows.begin({ clientId, clientSecret, scope, redirectUri, locale });
+  const state = flows.begin({ clientId, clientSecret, scope, redirectUri, own, locale });
   res.json({
-    url: consentUrl({ clientId, scope, redirectUri, state }),
+    url: consentUrl({ clientId, scope, redirectUri, state, ...offeredFirst(own) }),
     redirectUri,
     scope,
     // Echoed only for the account ask, so a wizard can show what it asked
@@ -286,13 +304,19 @@ router.get('/google/callback', async (req: Request, res: Response) => {
   // is not used up (see `grantResultPage`); the owner's ending has no link.
   // `reason` is a pair where we wrote both halves, which since 2026-10-14
   // includes a code exchange's refusal to the owner (`EXCHANGE_FOR_THE_OWNER`).
-  const refuse = (status: number, reason: Bilingual | string, linkAfter?: 'works' | 'unused') => {
+  // `toThePage` is for the page behind the owner's window, which says it too.
+  const refuse = (
+    status: number,
+    reason: Bilingual | string,
+    linkAfter?: 'works' | 'unused',
+    toThePage?: Bilingual,
+  ) => {
     const said = typeof reason === 'string' ? reason : inLocale(reason, locale, register);
     page(
       status,
       anyLink
         ? grantResultPage({ ok: false, reason: said, ...(linkAfter ? { link: linkAfter } : {}) }, locale, register)
-        : consentResultPage({ outcome: { ok: false, reason: said }, locale }),
+        : consentResultPage({ webOrigin: webOrigin(), outcome: { ok: false, reason: said, toThePage }, locale }),
     );
   };
 
@@ -338,7 +362,17 @@ router.get('/google/callback', async (req: Request, res: Response) => {
       log.warn(`[api] an owner's Connect with Google code exchange failed (${outcome.code}): ${outcome.reason}`);
       return refuse(400, EXCHANGE_FOR_THE_OWNER[outcome.code]);
     }
-    return page(200, consentResultPage({ webOrigin: webOrigin(), outcome, locale }));
+    // And whose account it was (2026-12-23): another one's is never handed back.
+    const ending = ownEnding({
+      provider: 'google',
+      own: pending.own,
+      who: signedInFromAddress(outcome.signedInAs),
+      granted: outcome,
+      webOrigin: webOrigin(),
+      locale,
+    });
+    if (!ending.ok) return refuse(403, ending.said, undefined, ending.said);
+    return page(200, ending.html);
   }
 
   if (!outcome.ok) {

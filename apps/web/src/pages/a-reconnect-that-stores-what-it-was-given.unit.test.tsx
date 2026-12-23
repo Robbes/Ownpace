@@ -102,13 +102,13 @@ const connect = async (row: HTMLElement, provider: Provider): Promise<void> => {
   await waitFor(() => expect(ask).toHaveBeenCalledTimes(before + 1));
 };
 
-/** The provider's window hands its answer back to the page that opened it. */
+/** The provider's window hands its answer back to the page that opened it: the named account's. */
 const lands = (provider: Provider, refreshToken = 'given-now') =>
   act(async () => {
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
-        data: { type: `ownpace-${provider}-consent`, refreshToken },
+        data: { type: `ownpace-${provider}-consent`, refreshToken, same: true },
       }),
     );
   });

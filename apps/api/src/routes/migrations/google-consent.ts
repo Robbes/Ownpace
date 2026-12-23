@@ -49,6 +49,7 @@ import { CONSENT_STATE_TTL_MS, EXCHANGE_FOR_THE_LINK_HOLDER, // In the shared pa
 } from '@openmig/shared';
 import type { ProgressPageUrl } from './progress-page-url.ts';
 import { SIGNED_IN_ACCOUNT_SCOPES, accountInIdToken } from './signed-in-account.ts';
+import type { OwnAccount, OwnSignIn } from './own-sign-in.ts';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
 export const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -162,6 +163,14 @@ interface PendingConsent {
      */
     readonly register?: Register;
   };
+  /**
+   * Whose account a MEMBER'S OWN consent is for (2026-12-23): the address the
+   * page named, or for *Reconnect* the saved account's own. The ending
+   * compares the account that signed in with it (`own-sign-in.ts`). Kept here
+   * for `link`'s reason: what the browser comes back with is the browser's to
+   * change. Absent on a link's consent, which names its account itself.
+   */
+  readonly own?: OwnAccount;
   /**
    * The language the page that began this consent was in (workplan 0145 T6),
    * so the ending is rendered in it. Beside `link`, and for the same reason:
@@ -358,10 +367,10 @@ export function consentUrl(p: {
   redirectUri: string;
   state: string;
   /**
-   * The account Google should offer first (0108 T8 (b)): the grant link's
-   * named account, so the person is not asked to pick it out of every account
-   * their browser knows. A convenience only; what binds the grant is the check
-   * at the callback (`signed-in-account.ts`).
+   * The account Google should offer first (0108 T8 (b)): the named account, a
+   * grant link's or a member's own form's, so the person is not asked to pick
+   * it out of every account their browser knows. A convenience only; what
+   * binds the grant is the check at the callback (`signed-in-account.ts`).
    */
   loginHint?: string;
 }): string {
@@ -414,9 +423,9 @@ export type ExchangeResult =
       readonly grantedScopes: ReadonlyArray<string>;
       /**
        * The account that signed in, as Google's ID token vouches for it, or
-       * null when there is none: the owner's consent asks for no `openid`, and
-       * Google's answer then carries no ID token. The grant link's ending
-       * refuses without one (0108 T8 (b)).
+       * null when Google vouches for none. A grant link's ending refuses
+       * without one (0108 T8 (b)); a member's own asks the person
+       * (`own-sign-in.ts`, since 2026-12-23).
        */
       readonly signedInAs: string | null;
     }
@@ -507,11 +516,11 @@ function googleErrorCode(body: string): string | undefined {
  * scope, which no grant can ever contain. A single-scope ask is the
  * one-element case of this, not a separate rule.
  *
- * THE TWO THAT SAY WHO SIGNED IN ARE NOT JUDGED HERE (0108 T8 (b)). A grant
- * link also asks for `openid` and the basic email scope, and their proof is the
- * ID token itself, which the link's ending reads and refuses without. Judging
- * them a second time, by how Google happens to enumerate them, would only add
- * a way for a good grant to be refused.
+ * THE TWO THAT SAY WHO SIGNED IN ARE NOT JUDGED HERE (0108 T8 (b)). Every
+ * consent also asks for `openid` and the basic email scope, and their proof is
+ * the ID token itself, which the ending reads. Judging them a second time, by
+ * how Google happens to enumerate them, would only add a way for a good grant
+ * to be refused.
  */
 export function unsatisfiedScopes(asked: string, granted: ReadonlyArray<string>): string[] {
   // Read off the scope table (`grantSatisfiesAskedScope`) since 2026-09-23,
@@ -528,7 +537,7 @@ export function unsatisfiedScopes(asked: string, granted: ReadonlyArray<string>)
  * Whether Google itself holds these scopes to READING (workplan 0144 T3 (c)):
  * every data scope among them is on `GOOGLE_SCOPES_READ_ONLY_AT_GOOGLE`. The
  * two that say who signed in are left out, as `unsatisfiedScopes` leaves them
- * out: they are asked of every grant link and are not data. No data scope at
+ * out: they are asked of every consent and are not data. No data scope at
  * all is not read-only, because there is then nothing to call it.
  *
  * One judge for the ask and for the grant: `grantLinkAsk` puts it to the
@@ -693,7 +702,7 @@ function shell(body: string, lang: ConsentLocale): string {
 }
 
 /** Each provider as its button names it: *Connect with Google* / *Verbinden met Google*. */
-const PROVIDER_NAME: Readonly<Record<'google' | 'dropbox' | 'microsoft', string>> = {
+export const PROVIDER_NAME: Readonly<Record<'google' | 'dropbox' | 'microsoft', string>> = {
   google: 'Google',
   dropbox: 'Dropbox',
   microsoft: 'Microsoft',
@@ -714,6 +723,7 @@ const OWNER_ENDING: Readonly<
       readonly handingBack: string;
       readonly noOpener: (provider: string) => string;
       readonly noWebOrigin: string;
+      readonly signedInAs: (account: string) => string;
     }
   >
 > = {
@@ -728,6 +738,7 @@ const OWNER_ENDING: Readonly<
     noWebOrigin:
       'No web address is configured for this API, so the token could not be handed back ' +
       'automatically. Copy the refresh token below into the wizard’s Refresh token field:',
+    signedInAs: (account) => `You signed in as ${account}.`,
   },
   nl: {
     failed: 'Toestemming niet afgerond',
@@ -741,6 +752,7 @@ const OWNER_ENDING: Readonly<
     noWebOrigin:
       'Voor deze API is geen webadres ingesteld, dus het token kon niet automatisch worden ' +
       'teruggegeven. Kopieer het refresh-token hieronder naar het veld Refresh-token in de wizard:',
+    signedInAs: (account) => `U hebt zich aangemeld als ${account}.`,
   },
 };
 
@@ -814,12 +826,28 @@ export function browserLocale(req: {
  * it: a code exchange's refusal is the owner's sentence for its code
  * (`EXCHANGE_FOR_THE_OWNER`, Dropbox's `said`), and the provider's own answer
  * goes to the log, never to this page (the owner, 2026-10-14).
+ *
+ * WHOSE SIGN-IN IT IS goes with it (2026-12-23, `own-sign-in.ts`): the message
+ * says whether the named account signed in, and only then does the page save
+ * it at once. Left out, it reads as nobody having asked, and the page asks the
+ * person. A sign-in with another account carries no token at all: the page is
+ * told the refusal, in both languages, and the window stays open to be read.
  */
 export function consentResultPage(p: {
   webOrigin?: string;
   outcome:
-    | { readonly ok: true; readonly refreshToken: string; readonly grantedScopes: ReadonlyArray<string> }
-    | { readonly ok: false; readonly reason: string };
+    | {
+        readonly ok: true;
+        readonly refreshToken: string;
+        readonly grantedScopes: ReadonlyArray<string>;
+        readonly signIn?: OwnSignIn;
+      }
+    | {
+        readonly ok: false;
+        readonly reason: string;
+        /** The refusal for the page behind the window, which says it too. */
+        readonly toThePage?: Bilingual | undefined;
+      };
   /** Whose consent — decides the message type the wizard listens for. Google unless said. */
   provider?: 'google' | 'dropbox' | 'microsoft';
   /** The language the consent began in. English unless it is `nl`. */
@@ -827,19 +855,32 @@ export function consentResultPage(p: {
 }): string {
   const lang = localeOf(p.locale);
   const words = OWNER_ENDING[lang];
+  const provider = p.provider ?? 'google';
+  const type = `ownpace-${provider}-consent`;
   if (!p.outcome.ok) {
+    const told = p.outcome.toThePage;
     return shell(
       `<main style="${PAGE_STYLE}"><h1>${words.failed}</h1>` +
         `<p>${esc(p.outcome.reason)}</p>` +
-        `<p>${words.closeAndRetry}</p></main>`,
+        `<p>${words.closeAndRetry}</p></main>` +
+        (told && p.webOrigin
+          ? '<script>' +
+            `const payload = JSON.parse(${jsString({ type, refused: { message: told.en, messageNl: told.nl } })});` +
+            `const target = JSON.parse(${jsString(p.webOrigin)});` +
+            'if (window.opener) { window.opener.postMessage(payload, target); }' +
+            '</script>'
+          : ''),
       lang,
     );
   }
-  const provider = p.provider ?? 'google';
+  const { signIn } = p.outcome;
   const payload = {
-    type: `ownpace-${provider}-consent`,
+    type,
     refreshToken: p.outcome.refreshToken,
     grantedScopes: p.outcome.grantedScopes,
+    same: signIn?.verdict === 'same',
+    signedInAs: signIn?.signedInAs ?? null,
+    named: signIn?.named ?? null,
   };
   if (p.webOrigin) {
     return shell(
@@ -863,6 +904,7 @@ export function consentResultPage(p: {
   }
   return shell(
     `<main style="${PAGE_STYLE}"><h1>${words.received}</h1>` +
+      (payload.signedInAs === null ? '' : `<p>${esc(words.signedInAs(payload.signedInAs))}</p>`) +
       `<p>${words.noWebOrigin}</p>` +
       `<p><code>${esc(p.outcome.refreshToken)}</code></p></main>`,
     lang,
@@ -1268,10 +1310,10 @@ const GRANT_ENDING_JE: (typeof GRANT_ENDING)['nl'] = {
  * token rides that script, so the hash is per response, and nothing else
  * inline can ever run on this page — and the opener policy is `unsafe-none`,
  * the only value under which a window that went to Google and back still
- * has an opener. A page with no script (an ending that refuses, the
- * copy-paste degradation, the link holder's page without a progress link)
- * permits no script at all; the link holder's page with one permits only its
- * Copy link script (2026-11-24).
+ * has an opener. A page with no script (an ending that refuses and has
+ * nothing to tell the page behind it, the copy-paste degradation, the link
+ * holder's page without a progress link) permits no script at all; the link
+ * holder's page with one permits only its Copy link script (2026-11-24).
  *
  * Not loosened in `index.ts` on purpose: this is the one response the API
  * makes that needs an inline script, and the one that needs its opener.
