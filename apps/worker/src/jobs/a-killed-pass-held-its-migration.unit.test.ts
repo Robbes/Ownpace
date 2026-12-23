@@ -299,13 +299,13 @@ describe('a pass the queue starts again after its worker died', () => {
 });
 
 describe('the tick asks the runner after every open row', () => {
-  const sweep = (runner: JobRunnerPort) => cutOff.closeRunsCutOff(asTheTick, runner, tick.STALE_RUN_AFTER_MS);
+  const closeThem = (runner: JobRunnerPort) => cutOff.closeRunsCutOff(asTheTick, runner, tick.STALE_RUN_AFTER_MS);
 
   it('closes the row of a job that is over, and leaves the row of one that is live', async () => {
     const over = await openRow(3, JOB);
     const live = await openRow(3, ANOTHER_JOB);
 
-    expect(await sweep(runnerSaying({ [JOB]: 'finished', [ANOTHER_JOB]: 'live' }))).toBe(1);
+    expect(await closeThem(runnerSaying({ [JOB]: 'finished', [ANOTHER_JOB]: 'live' }))).toBe(1);
 
     await expectCutOff(over);
     expect((await rowOf(live)).status).toBe('running');
@@ -326,7 +326,7 @@ describe('the tick asks the runner after every open row', () => {
       return { running: mapping!.running, inFlight: inFlight.length };
     };
     expect(await seen()).toEqual({ running: true, inFlight: 1 });
-    await sweep(runnerSaying({ [JOB]: 'finished' }));
+    await closeThem(runnerSaying({ [JOB]: 'finished' }));
     expect(await seen()).toEqual({ running: false, inFlight: 0 });
   });
 
@@ -335,7 +335,7 @@ describe('the tick asks the runner after every open row', () => {
     const old = await openRow(121, ANOTHER_JOB);
     const down = new Error('the jobs schema could not be reached');
 
-    expect(await sweep(runnerSaying({ [JOB]: down, [ANOTHER_JOB]: down }))).toBe(1);
+    expect(await closeThem(runnerSaying({ [JOB]: down, [ANOTHER_JOB]: down }))).toBe(1);
 
     expect((await rowOf(young)).status).toBe('running');
     await expectCutOff(old);
@@ -346,7 +346,7 @@ describe('the tick asks the runner after every open row', () => {
     const old = await openRow(121, null);
     const runner = runnerSaying({});
 
-    expect(await sweep(runner)).toBe(1);
+    expect(await closeThem(runner)).toBe(1);
 
     expect(runner.asked).toEqual([]);
     expect((await rowOf(young)).status).toBe('running');
@@ -355,7 +355,7 @@ describe('the tick asks the runner after every open row', () => {
 
   it('never closes the row of a live job for its age: its next attempt will', async () => {
     const old = await openRow(300, JOB);
-    expect(await sweep(runnerSaying({ [JOB]: 'live' }))).toBe(0);
+    expect(await closeThem(runnerSaying({ [JOB]: 'live' }))).toBe(0);
     expect((await rowOf(old)).status).toBe('running');
   });
 
@@ -369,13 +369,13 @@ describe('the tick asks the runner after every open row', () => {
         return 'finished';
       },
     };
-    expect(await sweep(closesFirst)).toBe(0);
+    expect(await closeThem(closesFirst)).toBe(0);
     expect(await rowOf(id)).toMatchObject({ status: 'succeeded', stats: { kept: 1 } });
   });
 
   it('asks nothing while no row is open', async () => {
     const runner = runnerSaying({});
-    expect(await sweep(runner)).toBe(0);
+    expect(await closeThem(runner)).toBe(0);
     expect(runner.asked).toEqual([]);
   });
 
@@ -383,7 +383,7 @@ describe('the tick asks the runner after every open row', () => {
     await openRow(30, A_THIRD_JOB);
     await openRow(20, A_THIRD_JOB);
     const runner = runnerSaying({ [A_THIRD_JOB]: 'finished' });
-    expect(await sweep(runner)).toBe(2);
+    expect(await closeThem(runner)).toBe(2);
     expect(runner.asked).toEqual([A_THIRD_JOB]);
   });
 });

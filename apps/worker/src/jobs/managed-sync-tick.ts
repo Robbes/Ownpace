@@ -720,7 +720,7 @@ export const managedSyncTickRun = leavesAReference(
 
     // ROWS WHOSE PROCESS IS GONE, CLOSED FIRST (`cut-off-runs.ts`; 2026-12-23):
     // before a hold counts what is still in flight, and before a migration is
-    // skipped, or a place taken, for a pass that was killed. A sweep that fails
+    // skipped, or a place taken, for a pass that was killed. Where this fails it
     // costs what it would have saved, never the tick: a row is still not
     // believed past `STALE_RUN_AFTER_MS`.
     let closedCutOff = 0;
