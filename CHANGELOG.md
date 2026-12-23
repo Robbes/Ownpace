@@ -11,6 +11,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `member.role_changed`, in the act's own transaction, with the caller as actor and no address,
   so "who let this person in, and as what" has an answer in the operator's log.
 
+### Changed
+
+- **The identity provider is Zitadel v4.23.2** (workplan 0119). It carries two security fixes: an
+  identity provider intent's success and failure addresses must be on the instance's own domains,
+  and login v1 changes a password only at the flow's change-password step, after every factor.
+  The move is one-way for the identity provider's database; live takes it with this release,
+  after a dump of its identity provider.
+
 ### Fixed
 
 - **A large file rewritten on Nextcloud no longer records the version it replaced.** A file sent

@@ -2,7 +2,17 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-22 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: v4.23.2's count is in, and its three-day floor is waived: the move runs today
+(#2375).** The owner counted `zstd.(*Decoder)` and `huff0.ReadTable` in v4.23.2's binary
+(`/app/zitadel`, in the image whose index is `sha256:4faf6b9c…`): 0 and 0. So CVE-2026-116591's
+acceptance holds for v4.23.2 too, and the seven Zitadel reasons in
+`scripts/image-scan-accepted.json` now name v4.23.2; no entry is added or extended. The owner,
+the same morning: *"Zitadel we do today"*, which waives the floor that would have ended on
+2026-12-25 at 17:05 UTC. The order: today's scheduled E2E (managed) on `main`, still on v4.20.6,
+runs first; then the owner's dump of the OTA instance's identity provider, E2E (managed) on this
+branch, the hand check, and the merge right after it. Live takes it with alpha.40's deploy.
 
 **2026-12-22: the identity provider's pin moves on to Zitadel v4.23.2, past v4.22.1, v4.23.0 and
 v4.23.1, for alpha.39 (#2375).** v4.23.0 was published on 2026-12-22, before v4.22.1's move had run

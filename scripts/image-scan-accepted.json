@@ -5,7 +5,7 @@
       "image": "zitadel",
       "id": "CVE-2026-78661",
       "package": "golang.org/x/net",
-      "reason": "In Zitadel's own binary (golang.org/x/net v0.61.0, fixed in 0.62.0), which only a Zitadel release can clear, and none has: v4.22.1, its newest, still carries v0.61.0 (the image scan, 2026-12-18). The owner's standing decision is to wait for that release, which the pin watch raises (2026-11-27, of v4.20.6 keeping it: \"Keep it\"); the owner's \"Scan 2: a\" of 2026-12-02 put it on this list, and \"Go findings: yes\" of 2026-12-18 kept it there.",
+      "reason": "In Zitadel's own binary (golang.org/x/net v0.61.0, fixed in 0.62.0), which only a Zitadel release can clear, and none has: v4.23.2, its newest, still carries v0.61.0 (its go.mod, read 2026-12-22). The owner's standing decision is to wait for that release, which the pin watch raises (2026-11-27, of v4.20.6 keeping it: \"Keep it\"); the owner's \"Scan 2: a\" of 2026-12-02 put it on this list, and \"Go findings: yes\" of 2026-12-18 kept it there.",
       "decided": "2026-12-18",
       "by": "the owner",
       "expires": "2027-01-17"
@@ -14,7 +14,7 @@
       "image": "zitadel",
       "id": "CVE-2026-116591",
       "package": "github.com/klauspost/compress",
-      "reason": "In Zitadel's own binary (v4.20.6: github.com/klauspost/compress v1.19.1, fixed in 1.20.2), which only a Zitadel release can clear, and none has: v4.22.1, its newest, still carries v1.19.1 (the image scan, 2026-12-18). Its flaw is in the zstd decoder, which is not in the binary: the owner counted neither zstd.(*Decoder) nor huff0.ReadTable in it (workplan 0119, 2026-12-13). We wait for Zitadel's release, which the pin watch raises; the owner's \"Yes\" of 2026-12-13 put it on this list, and \"Go findings: yes\" of 2026-12-18 kept it there.",
+      "reason": "In Zitadel's own binary (v4.23.2: github.com/klauspost/compress v1.19.1, fixed in 1.20.2), which only a Zitadel release can clear, and none has: v4.23.2, its newest, still carries v1.19.1 (its go.mod, read 2026-12-22). Its flaw is in the zstd decoder, which is not in the binary: the owner counted neither zstd.(*Decoder) nor huff0.ReadTable in it (workplan 0119: v4.20.6 on 2026-12-13, v4.23.2 on 2026-12-23). We wait for Zitadel's release, which the pin watch raises; the owner's \"Yes\" of 2026-12-13 put it on this list, and \"Go findings: yes\" of 2026-12-18 kept it there.",
       "decided": "2026-12-18",
       "by": "the owner",
       "expires": "2027-01-17"
@@ -23,7 +23,7 @@
       "image": "zitadel",
       "id": "CVE-2026-97044",
       "package": "golang.org/x/net",
-      "reason": "In Zitadel's own binary (v4.20.6: golang.org/x/net v0.61.0, fixed in 0.64.0), which only a Zitadel release can clear, and none has: v4.22.1, its newest, still carries v0.61.0 (the image scan, 2026-12-18). Its flaw spends CPU converting a long, invalid host name to ASCII: at worst a slowdown, nothing read or changed (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
+      "reason": "In Zitadel's own binary (v4.23.2: golang.org/x/net v0.61.0, fixed in 0.64.0), which only a Zitadel release can clear, and none has: v4.23.2, its newest, still carries v0.61.0 (its go.mod, read 2026-12-22). Its flaw spends CPU converting a long, invalid host name to ASCII: at worst a slowdown, nothing read or changed (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
       "decided": "2026-12-18",
       "by": "the owner",
       "expires": "2027-01-17"
@@ -32,7 +32,7 @@
       "image": "zitadel",
       "id": "CVE-2026-97044",
       "package": "stdlib",
-      "reason": "In Zitadel's own binary (v4.20.6: Go 1.26.10, fixed in 1.26.12), which only a Zitadel release can clear, and none has: v4.22.1, its newest, still carries Go 1.26.10 (the image scan, 2026-12-18). Its flaw spends CPU converting a long, invalid host name to ASCII: at worst a slowdown, nothing read or changed (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
+      "reason": "In Zitadel's own binary (v4.23.2: Go 1.26.10, fixed in 1.26.12), which only a Zitadel release can clear, and none has: v4.23.2, its newest, still carries Go 1.26.10 (its go.mod, read 2026-12-22). Its flaw spends CPU converting a long, invalid host name to ASCII: at worst a slowdown, nothing read or changed (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
       "decided": "2026-12-18",
       "by": "the owner",
       "expires": "2027-01-17"
@@ -41,7 +41,7 @@
       "image": "zitadel",
       "id": "CVE-2026-97048",
       "package": "stdlib",
-      "reason": "In Zitadel's own binary (v4.20.6: Go 1.26.10, fixed in 1.26.12), which only a Zitadel release can clear, and none has: v4.22.1, its newest, still carries Go 1.26.10 (the image scan, 2026-12-18). Its flaw makes form parsing allocate too much for a crafted Content-Type, which anyone who reaches the sign-in page can send: at worst a slowdown, nothing read or changed (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
+      "reason": "In Zitadel's own binary (v4.23.2: Go 1.26.10, fixed in 1.26.12), which only a Zitadel release can clear, and none has: v4.23.2, its newest, still carries Go 1.26.10 (its go.mod, read 2026-12-22). Its flaw makes form parsing allocate too much for a crafted Content-Type, which anyone who reaches the sign-in page can send: at worst a slowdown, nothing read or changed (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
       "decided": "2026-12-18",
       "by": "the owner",
       "expires": "2027-01-17"
@@ -50,7 +50,7 @@
       "image": "zitadel",
       "id": "CVE-2026-97049",
       "package": "stdlib",
-      "reason": "In Zitadel's own binary (v4.20.6: Go 1.26.10, fixed in 1.26.12), which only a Zitadel release can clear, and none has: v4.22.1, its newest, still carries Go 1.26.10 (the image scan, 2026-12-18). Its flaw keeps a long Content-Disposition header in memory while a multipart form is read: at worst memory spent, nothing read or changed (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
+      "reason": "In Zitadel's own binary (v4.23.2: Go 1.26.10, fixed in 1.26.12), which only a Zitadel release can clear, and none has: v4.23.2, its newest, still carries Go 1.26.10 (its go.mod, read 2026-12-22). Its flaw keeps a long Content-Disposition header in memory while a multipart form is read: at worst memory spent, nothing read or changed (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
       "decided": "2026-12-18",
       "by": "the owner",
       "expires": "2027-01-17"
@@ -59,7 +59,7 @@
       "image": "zitadel",
       "id": "CVE-2026-97053",
       "package": "stdlib",
-      "reason": "In Zitadel's own binary (v4.20.6: Go 1.26.10, fixed in 1.26.12), which only a Zitadel release can clear, and none has: v4.22.1, its newest, still carries Go 1.26.10 (the image scan, 2026-12-18). Its flaw reaches only a client set to use an https:// proxy, and our compose files set no proxy for Zitadel: not reached (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
+      "reason": "In Zitadel's own binary (v4.23.2: Go 1.26.10, fixed in 1.26.12), which only a Zitadel release can clear, and none has: v4.23.2, its newest, still carries Go 1.26.10 (its go.mod, read 2026-12-22). Its flaw reaches only a client set to use an https:// proxy, and our compose files set no proxy for Zitadel: not reached (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
       "decided": "2026-12-18",
       "by": "the owner",
       "expires": "2027-01-17"
