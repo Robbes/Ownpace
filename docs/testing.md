@@ -1090,14 +1090,13 @@ phases, by one step word for word: a named release (v1.0.14), each architecture'
 by its SHA-256 before anything is unpacked, and the version the binary prints.
 
 **How long a pull request waits (read on 2026-12-23).** For `ci-complete`: the other required
-workflows end one to two and a half minutes after a push, in the median of their last twelve
-passing runs.
+workflows end within two and a half minutes, in the median of the last twelve passing runs of each.
 
 | What was read | What it took |
 |---|---|
 | CI, ten pull requests while the suites still waited for each other | 23m43s in the median, 20m54s to 24m53s |
-| CI, the first two after the suites started together | 11m42s and 11m57s |
-| The longest path of those two | `detect-changes`, 20 s; then the first of three integration shards, 9 to 11 minutes where the other two took 3 to 4 |
+| CI, the first three after the suites started together | 10m24s, 11m42s and 11m57s |
+| The longest path of those three | `detect-changes`, 20 s; then the first of three integration shards, 9 to 11 minutes where the other two took 3 to 4 |
 | The longest test files | integration: 260 s and 180 s, both in that first shard, of some 630 s for all 127; unit: 279 s, 155 s, 139 s and 129 s |
 | Setting up, in every job that installs | 25 to 30 s: checkout 3 to 8, pnpm 5 to 7, Node 5, the store 3, `pnpm install` 5 to 8 |
 | Pulling and starting the containers, on every integration runner | 45 to 75 s |

@@ -31,8 +31,8 @@ integration tests are dealt by the seconds they take (T12).**
 - **zizmor reports on every pull request.** Its trigger had a `paths:` filter, so it could not be
   a required check: one that never reports leaves every merge waiting. It has none now and takes
   about 17 seconds. Whether it is required is the owner's to say (`docs/testing.md`).
-- **The longest leg was two long files in one shard (T12).** On the two pull-request runs after
-  the entry below, the first integration shard took 9 to 11 minutes and the other two 3 to 4:
+- **The longest leg was two long files in one shard (T12).** On the first three pull-request runs
+  after the entry below, the first integration shard took 9 to 11 minutes and the other two 3 to 4:
   vitest deals files by the hash of their paths, and the two that take 260 and 180 seconds fell
   together. `vitest.shards.ts` deals them by their seconds, with no runner more.
   `docs/testing.md` has what a run takes, where the time goes, and what would help most next.
