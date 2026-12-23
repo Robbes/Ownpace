@@ -6,6 +6,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **A migration that waits its turn says so** (0143 T1). As many passes run at once as the machine
+  was sized for, and a migration that was due past that waited with nothing on any screen: somebody
+  who had pressed *Start* saw a migration that did not move. The list, the person's page and the
+  migration's own now say *"Waiting its turn: the next pass starts by itself as soon as there is
+  room."* The sync tick names the ones it held in what it returns, the API reads the newest tick's
+  from the job queue, and marks the organisation's own; never how many others wait.
+
 - **The box checks say when live's jobs wait and none runs, and when clients wait in its pooler**
   (0142 T4). Every ten minutes, a queue with a job due for ten minutes or more, none of whose jobs
   started in that time, while no job runs, is one mail, *Jobs waiting, none running*, and *Jobs
@@ -35,25 +42,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the phone itself, and the walk on two phones stays. On GitHub's runner, which every pull request
   and `main` use, a WebKit that is missing fails the run. The accessibility statement says what is
   read this way, and what is not.
-
-- **The managed gate signs in by the cookie, as a browser does** (0158 T2, 0179 T9). Since alpha.40
-  a browser signs in by a cookie no script can read. The nightly gate went on signing every request
-  by header, which the API reads first, so a stack on which nobody could sign in with a browser
-  would have passed. It now hands the token over through the web's own address, checks the cookie's
-  attributes, reads and changes something with the cookie alone, has another site's change refused,
-  and signs out, after which the next read is a 401.
-
-- **The managed gate presses *End*, *Keep copying* and *Read everything back*** (0179 T10). None of
-  the three had been pressed on a real stack. The gate ends one data type and keeps another, on two
-  migrations of its own, and waits for the scheduled tick: what was kept runs again, and what ended
-  does not. Before that, everything one of them copied is read back until it says it is done with
-  nothing missing. It takes one to two minutes a night, and what it adds it takes back.
-
-- **The app's database is restored on the test stack every night** (0134 T5). The copy live takes
-  before an update is its one way back, and no gate had ever restored one of the app's database.
-  After the smoke, the gate dumps it with that copy's own command, restores it into a second
-  database beside it, runs both migration chains on that, compares the rows of every table, and
-  drops it again (`restore-drill.sh`). The database in use is only read. On live it is refused.
 
 - **What runs on the machine is read before a merge** (0163 T13). A new check, `deploy-files`, has
   Docker Compose read every compose file in `deploy/`, in each set it is used in, with settings
@@ -113,12 +101,39 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The support mailbox has its monthly step** (privacy §9). The policy says support mail goes 6
   months after its question is resolved, and nothing said who deletes it or how.
 
+- **The managed gate signs in by the cookie, as a browser does** (0158 T2, 0179 T9). Since alpha.40
+  a browser signs in by a cookie no script can read. The nightly gate went on signing every request
+  by header, which the API reads first, so a stack on which nobody could sign in with a browser
+  would have passed. It now hands the token over through the web's own address, checks the cookie's
+  attributes, reads and changes something with the cookie alone, has another site's change refused,
+  and signs out, after which the next read is a 401.
+
+- **The managed gate presses *End*, *Keep copying* and *Read everything back*** (0179 T10). None of
+  the three had been pressed on a real stack. The gate ends one data type and keeps another, on two
+  migrations of its own, and waits for the scheduled tick: what was kept runs again, and what ended
+  does not. Before that, everything one of them copied is read back until it says it is done with
+  nothing missing. It takes one to two minutes a night, and what it adds it takes back.
+
+- **The app's database is restored on the test stack every night** (0134 T5). The copy live takes
+  before an update is its one way back, and no gate had ever restored one of the app's database.
+  After the smoke, the gate dumps it with that copy's own command, restores it into a second
+  database beside it, runs both migration chains on that, compares the rows of every table, and
+  drops it again (`restore-drill.sh`). The database in use is only read. On live it is refused.
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
   1556706, is registered. `NOTICE`, `TRADEMARK.md` and the README say so, with ®, and every page's
   footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
   Dutch pages. The guard that forbade the ® now holds that they do (ADR-0040, amended 2026-12-23).
+
+- **A pull request has its checks in about half the time** (0163 T12). CI ran its longest suites one
+  after the other: the integration tests waited for the unit tests, and the browser tests for the
+  linter, though neither read anything of what it waited for. They now start together, the unit
+  tests over eight runners where they had four, and the integration tests over three for each
+  architecture where they had one, dealt over them by the seconds they take: the two longest had
+  fallen to one runner. The first three took 10 to 12 minutes, where the median was 24. CI only:
+  nothing deployed changes.
 
 - **The release's preflight waits for the commit's own checks** (0146 T2). Dispatched while CI
   still ran on the commit, which then took some 37 minutes after a merge, it refused, and the
@@ -173,14 +188,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   a secret beside something a stranger chose, and its size, compressed, would give the secret away
   (BREACH).
 
-- **A pull request has its checks in about half the time** (0163 T12). CI ran its longest suites one
-  after the other: the integration tests waited for the unit tests, and the browser tests for the
-  linter, though neither read anything of what it waited for. They now start together, the unit
-  tests over eight runners where they had four, and the integration tests over three for each
-  architecture where they had one, dealt over them by the seconds they take: the two longest had
-  fallen to one runner. The first three took 10 to 12 minutes, where the median was 24. CI only:
-  nothing deployed changes.
-
 - **Checks that could not fail where they should do now** (0163 T13, 0178 T10, 0141 T13). A pull
   request that changes any file but a workplan runs the unit tests: twelve files that tests read
   were left out, `.gitleaks.toml` and `.dockerignore` among them, so a change to one of those alone
@@ -209,6 +216,43 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   to do. The appliance's digest does too.
 
 ### Fixed
+
+- **"Read everything back" finishes on a large account, and a killed one no longer locks its
+  button** (0117 T2). It was one job of an hour, some 36,000 items at ten reads a second. On a
+  larger account it was killed every time, began at the first item again at the next press, and
+  left a run row that said *running*, which every later press joined. A read-back now goes in parts
+  of 50 minutes. Each one writes down what it read and asks for the next, which reads what is not
+  read yet, until everything is. *Confirmed* says how far it is over all the parts, and one that was
+  cut off reads as that, with the button working. Two presses still give one read-back, also while
+  the first waits to start. It reads what was in the new system when it began: an item copied while
+  it ran was called missing. The appliance reads back by the same rules.
+
+- **A read-back no longer holds the migration's passes** (0117 D9). The sync tick took an open
+  read-back for a pass: it started none beside it, and counted the schedule from it. D9 has the two
+  run side by side and share the provider's rate.
+
+- **A pass that was killed no longer holds its migration for two hours** (0143 T1). A deploy, a
+  worker out of memory and a run at its time limit leave a run row that says *running*. The tick
+  believed it for two hours: no pass for that migration, and a place taken under the cap. The row is
+  closed now by the same job's next attempt, or by the tick about a minute after the job queue says
+  the job is over, never while its process may still run, whichever worker it runs on. The run's
+  history says it was cut off, and that what it copied is kept. The appliance closes the rows its
+  last process left open when it starts.
+
+- **Access that was taken back is not used by a count, a check or a read-back that is running**
+  (0108 T8 (c)). A pass asks between items whether it must stop, and stopped within a quarter of a
+  minute after somebody withdrew their permission. A count and a check read on to their end, and a
+  read-back too. They ask the same question now, by the function that already stopped them when an
+  organisation was closed (0139 T7).
+
+- **A file that is too slow for one pass waits for a person** (0143 T4). A pass is ended after an
+  hour and a file is copied in one go, so a file under the 10 GB limit over a slow connection
+  started again from its first byte on every pass, and nobody was told. After three passes that
+  ended while it was being copied it is parked, with a sentence that says what happened and what to
+  do: copy it by hand, or press *Try again* once the connection is faster.
+
+- ***Last active* says when something was last copied** (0154 T1). It was when the pass took up the
+  data type, so a first copy that was copying read *last active 40 minutes ago*.
 
 - **The clock watch fails while the Microsoft client secret has no expiry date recorded** (0142). It
   noted *no date* and was green, and on that date every Microsoft connection would have failed its

@@ -33,7 +33,15 @@ import {
 } from '@openmig/scheduler/pg-boss';
 import { log } from '@openmig/shared';
 import type { RunContext as JobRunContext } from '../jobs/run-context.ts';
-import { isPgBossRef, pgBossRunner, verdictOfStatus, waitBudgetMs, WAIT_POLL_MS, type ProducerLike } from './pg-boss-context.ts';
+import {
+  isPgBossRef,
+  pgBossRunner,
+  PROCESS_GONE_AFTER_MS,
+  verdictOfStatus,
+  waitBudgetMs,
+  WAIT_POLL_MS,
+  type ProducerLike,
+} from './pg-boss-context.ts';
 import { onPgBoss } from './serve-job.ts';
 import {
   DEFAULT_MAX_PASSES_IN_FLIGHT,
@@ -241,6 +249,25 @@ describe('what a job asks of its runner, through the pg-boss context', () => {
     expect(verdictOfStatus(status('cancelled'))).toBe('finished');
     expect(verdictOfStatus(null)).toBe('finished');
     expect(verdictOfStatus({ ...status('queued'), state: 'paused' as never })).toBe('unknown');
+  });
+
+  it('reads a run that failed or was cancelled as live until its worker has had time to end its process', () => {
+    // pg-boss marks a cancel at once, and gives a claim up half a minute after
+    // its last beat; the worker hears of either at a beat, and kills the
+    // process then (2026-12-23). A verdict that said "finished" sooner let a
+    // row be closed, and the next pass be asked for, beside a pass still going.
+    const at = new Date('2026-12-23T12:00:00Z');
+    const seconds = (n: number): Date => new Date(at.getTime() + n * 1000);
+    const heartbeat = Math.max(...JOB_CATALOG.map((job) => job.heartbeatSeconds));
+    expect(PROCESS_GONE_AFTER_MS).toBeGreaterThanOrEqual(2 * heartbeat * 1000);
+    for (const state of ['failed', 'cancelled'] as const) {
+      const ended = { ...status(state), completedAt: at };
+      expect(verdictOfStatus(ended, at), state).toBe('live');
+      expect(verdictOfStatus(ended, seconds(PROCESS_GONE_AFTER_MS / 1000 - 1)), state).toBe('live');
+      expect(verdictOfStatus(ended, seconds(PROCESS_GONE_AFTER_MS / 1000)), state).toBe('finished');
+    }
+    // One that completed answered from a process the worker saw exit.
+    expect(verdictOfStatus({ ...status('completed'), completedAt: at }, at)).toBe('finished');
   });
 
   it('never asks pg-boss about a Trigger.dev ref: unknown, without opening a producer', async () => {

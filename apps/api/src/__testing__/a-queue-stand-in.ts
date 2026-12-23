@@ -14,9 +14,11 @@
  *
  * `record(taskId, payload, options)` is told each enqueue, the options as the
  * producer is handed them (`pgBossOptionsFor`: `serializeBy`, `idempotency`,
- * `tags`), and its answer is the run's id. It may throw, as a producer that could not enqueue would. A run is
- * cancelled as found. The real catalog is kept: the producer is declared with
- * it, as `job-runner.ts` declares the real one.
+ * `joinUnsettled`, `tags`), and its answer is the run's id, or that id and
+ * whether it was joined. It may throw, as a producer that could not enqueue would. A run is
+ * cancelled as found, and no run has completed (so no migration waits its
+ * turn). The real catalog is kept: the producer is declared with it, as
+ * `job-runner.ts` declares the real one.
  *
  * The API refuses to make a producer without a jobs URL, and asks before it
  * imports this module, so each test sets one in its `vi.hoisted` (one that
@@ -29,7 +31,7 @@ export type Recorded = (
   taskId: string,
   payload: Record<string, unknown>,
   options: Readonly<Record<string, unknown>>,
-) => string | Promise<string>;
+) => string | { readonly runId: string; readonly joined: boolean } | Promise<string>;
 
 /** A run's id, as pg-boss would give it: a UUID, numbered. */
 export function aRunId(n: number): string {
@@ -50,11 +52,15 @@ export function aQueueStandIn(
       payload: Record<string, unknown>,
       options: Readonly<Record<string, unknown>> = {},
     ): Promise<{ runId: string; joined: boolean }> {
-      return { runId: await record(taskId, payload, options), joined: false };
+      const said = await record(taskId, payload, options);
+      return typeof said === 'string' ? { runId: said, joined: false } : said;
     }
     async cancel(runId: string): Promise<boolean> {
       cancelled(runId);
       return true;
+    }
+    async lastCompleted(): Promise<{ completedAt: Date; returned: unknown } | null> {
+      return null;
     }
   }
   return { ...actual, PgBossProducer };

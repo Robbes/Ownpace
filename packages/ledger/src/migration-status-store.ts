@@ -432,6 +432,9 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
         itemsSynced: sql<number>`COUNT(CASE WHEN ${inArray(schemaPg.item.status, [...SYNCED_STATUSES])} THEN 1 END)`,
         itemsFailed: sql<number>`COUNT(CASE WHEN ${schemaPg.item.status} = 'failed' THEN 1 END)`,
         bytesTransferred: sql<number | null>`COALESCE(SUM(CASE WHEN ${inArray(schemaPg.item.status, [...SYNCED_STATUSES])} THEN ${schemaPg.item.sizeBytes} ELSE 0 END), 0)`,
+        // GREATEST passes over a null: a copy never written again has no
+        // `last_synced_at`, and its first time is when it was made.
+        lastItemAt: sql<string | Date | null>`MAX(GREATEST(${schemaPg.item.firstSeenAt}, ${schemaPg.item.lastSyncedAt}))`,
         // Its owner stopped it (0128 T4): the stop on its path, not the word a
         // pass wrote. A pass already copying this data type when it was
         // stopped finishes it and writes `completed`; the strip must still say
@@ -497,6 +500,7 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
       completedAt: row.status.completedAt instanceof Date
         ? row.status.completedAt.toISOString()
         : row.status.completedAt ?? undefined,
+      ...(row.lastItemAt ? { lastItemAt: new Date(row.lastItemAt).toISOString() } : {}),
       lastError: row.status.lastError ?? undefined,
       // Read back through the guard rather than cast: the column is `text`
       // with no CHECK (the values are product vocabulary, revisable without a

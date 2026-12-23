@@ -341,8 +341,20 @@ export const runDeltaSyncRun = leavesAReference(
     const orchestratorRef = context.runId;
     let runId: string;
     try {
-      runId = await withTenant(pool, tenantId, async (db) =>
-        new RunStore(db).startRun({
+      runId = await withTenant(pool, tenantId, async (db) => {
+        const runs = new RunStore(db);
+        // THE ROW THIS JOB'S EARLIER ATTEMPT LEFT, WHERE IT WAS KILLED
+        // (2026-12-23): closed here, in the transaction that opens this one's.
+        // Left open it held the migration, and a place among the passes at
+        // once, for two hours beside the attempt that took its place. Certain,
+        // because the queue hands a job to one attempt at a time
+        // (`cut-off-runs.ts`), and only this job's rows are touched.
+        if (orchestratorRef) {
+          for (const id of await runs.closeCutOff({ tenantId, mappingId, orchestratorRef })) {
+            log.warn(`[delta-sync] mapping ${mappingId}: run ${id}, an earlier attempt of this job, was cut off; its row is closed as failed.`);
+          }
+        }
+        return runs.startRun({
           tenantId,
           mappingId,
           kind: 'incremental',
@@ -358,8 +370,8 @@ export const runDeltaSyncRun = leavesAReference(
           // a row left behind by a killed worker blocks a promised erasure for
           // ever. This is what makes the question answerable.
           ...(orchestratorRef ? { orchestratorRef } : {}),
-        }),
-      );
+        });
+      });
     } catch (error) {
       // Deleted after the question above and before this insert: the
       // insert's own refusal says it is gone, and the pass ends the same way.
@@ -466,9 +478,9 @@ export const runDeltaSyncRun = leavesAReference(
      * or throws — including an abort that unwinds as an exception. It does NOT
      * run when the process is killed outright, which is what a `maxDuration`
      * kill or an OOM does. That case is why the soft deadline exists (so the
-     * kill is not reached) AND why `managed-sync-tick` now treats a long-stale
-     * `running` row as not running. Three layers, because the cheap two do not
-     * cover the case that actually wedged a mapping.
+     * kill is not reached), why the row is closed for the pass once its process
+     * is certainly gone (`cut-off-runs.ts`, since 2026-12-23), AND why
+     * `managed-sync-tick` treats a long-stale `running` row as not running.
      */
     let runClosed = false;
     const closeRun = async (outcome: 'succeeded' | 'failed', errors: number): Promise<void> => {

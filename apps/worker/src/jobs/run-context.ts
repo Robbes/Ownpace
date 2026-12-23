@@ -7,14 +7,16 @@
  * its catalog), worked by the `worker` service. Each job exports its run,
  * wrapped in `leavesAReference`, which is handed a {@link RunContext}, and what
  * a run asks of its runner goes through the context's {@link JobRunnerPort}.
- * Four jobs ask anything:
+ * Five jobs ask anything:
  *
- * - the sync tick enqueues passes, one at a time per migration;
+ * - the sync tick enqueues passes, one at a time per migration, and asks after
+ *   the runs whose rows are open (`cut-off-runs.ts`);
  * - a cutover's preparation enqueues its final sync and waits for it;
  * - the purge of closed organisations asks after a run by its id, and cancels
  *   it;
  * - a pass writes the runner's own id for itself on its run row, as
- *   `orchestrator_ref`.
+ *   `orchestrator_ref`;
+ * - so does a part of a read-back, and it enqueues the next one.
  *
  * The port's one implementation is the pg-boss runner's
  * (`apps/worker/src/runner/pg-boss-context.ts`). Until alpha.18 a second one,
@@ -27,6 +29,7 @@
 
 import type { OrchestratorVerdict } from '@openmig/shared';
 import type { DeltaSyncOutput } from './final-sync.ts';
+import type { ConfirmationJobPayload } from './run-confirmation.ts';
 import type { DeltaSyncJobPayload } from './run-delta-sync.ts';
 
 /** What a run is handed besides its payload. */
@@ -45,12 +48,20 @@ export interface RunContext {
   readonly runner: JobRunnerPort;
 }
 
-/** How a pass is put on its queue. */
+/** How a pass is put on its queue, and a part of a read-back on its own. */
 export interface PassOptions {
-  /** One run at a time per value: the migration's id (the queue's singleton key). */
+  /** One run at a time per value: the queue's singleton key, a pass's the migration's id. */
   readonly serializeBy: string;
   /** What the run is filed under, for whoever looks: `tenant:…`, `mapping:…`. Ids, never words. */
   readonly tags: readonly string[];
+  /** Not before this many seconds from now. Absent is at once. */
+  readonly startAfterSeconds?: number;
+}
+
+/** What a run may put on a queue, by the queue: a pass, or the next part of a read-back (2026-12-23). */
+export interface Enqueueable {
+  readonly 'run-delta-sync': DeltaSyncJobPayload;
+  readonly 'run-confirmation': ConfirmationJobPayload;
 }
 
 /** How a run ended: what it returned, or what it failed with once its own attempts were spent. */
@@ -63,8 +74,12 @@ export interface JobRunnerPort {
    * beat is named after it. pg-boss alone since alpha.18 (0167 T9).
    */
   readonly name: 'pg-boss';
-  /** Put a pass on its queue, and answer with the runner's id for it once it is there. */
-  enqueue(queue: 'run-delta-sync', payload: DeltaSyncJobPayload, options: PassOptions): Promise<{ readonly runId: string }>;
+  /** Put a run on its queue, and answer with the runner's id for it once it is there. */
+  enqueue<Q extends keyof Enqueueable>(
+    queue: Q,
+    payload: Enqueueable[Q],
+    options: PassOptions,
+  ): Promise<{ readonly runId: string }>;
   /** Put a pass on its queue, and wait for it to settle. */
   enqueueAndWait(
     queue: 'run-delta-sync',

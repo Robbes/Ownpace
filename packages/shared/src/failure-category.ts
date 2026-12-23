@@ -203,7 +203,9 @@ export const FAILURE_CATEGORIES = [
    * (workplan 0143 T4). The source would have handed it over and the
    * destination was never asked, as with `policy_refused`, but no setting on
    * the migration changes the answer. The limit is the deployment's, and the
-   * remedy is to copy the file by hand.
+   * remedy is to copy the file by hand. A file under the limit that three
+   * passes were still copying when they ended is the same refusal, found out
+   * by trying (`fileTooSlow`, 2026-12-23).
    *
    * Never matched from prose: STATED by the code that refused, like
    * `policy_refused`.

@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 import type { DomainDiscovery, DiscoveryCollection, ListOptions, SyncCursor } from '@openmig/shared';
-import { refuseOnceClosed, type OrganisationIsOpen } from './while-the-organisation-is-open.ts';
+import { refuseOnceAccessEnded, type AccessEndedNow } from './while-the-organisation-is-open.ts';
 
 /**
  * Pre-sync discovery (workplan 0013 T1).
@@ -66,12 +66,13 @@ export interface DiscoverOptions<F, I> {
    */
   readonly isExcluded?: (folder: F) => string | undefined;
   /**
-   * Is the organisation still open? (workplan 0139 T7) Asked before each
-   * collection is listed. The source was built before the count began, so a
-   * close while it runs is not seen by the builders that refuse one. Once the
-   * answer is no, the count throws the close's own refusal: the listing in
-   * flight finishes, no other collection is listed, and no partial count is
-   * returned to stand for the whole. Absent means nobody asks.
+   * Has the migration's access ended: its organisation closed (workplan 0139
+   * T7), or its grant taken back? Asked before each collection is listed. The
+   * source was built before the count began, so neither is seen by the
+   * builders that refuse it while the count runs. Once it has, the count
+   * throws the builders' own refusal: the listing in flight finishes, no other
+   * collection is listed, and no partial count is returned to stand for the
+   * whole. Absent means nobody asks.
    *
    * NOT asked during `listFolders`, which comes first. For a mailbox that is
    * one listing of its folders; a file source walks its whole folder tree
@@ -80,7 +81,7 @@ export interface DiscoverOptions<F, I> {
    * the count (the review of 2026-09-29). Asking inside the walk is each
    * connector's own change, and is not made.
    */
-  readonly organisationIsOpen?: OrganisationIsOpen;
+  readonly accessEnded?: AccessEndedNow;
 }
 
 /** What the destination already holds, and how much of it we will adopt. */
@@ -187,7 +188,7 @@ export async function discoverSource<F, I>(
     // a number nobody produced.
     const excluded = options.isExcluded?.(folder);
     // Each collection is one read of the account: asked about before it.
-    await refuseOnceClosed(options.organisationIsOpen);
+    await refuseOnceAccessEnded(options.accessEnded);
     // Metadata-only: listSince returns item descriptors; bodies come from fetch(), never called here.
     const window = options.window;
     const listed = window

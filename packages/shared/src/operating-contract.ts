@@ -349,7 +349,8 @@ export interface DomainStatusReport {
    */
   readonly pausedReason?: PauseReason;
   /**
-   * When a pass last touched this domain — `migration_status.updated_at`.
+   * When a pass last touched this domain: the later of
+   * `migration_status.updated_at` and the last item a pass recorded.
    *
    * NOT the same claim as `lastSyncedAt`, which is a COMPLETION and is the
    * only honest source for "this domain is up to date as of". Every screen
@@ -358,9 +359,12 @@ export interface DomainStatusReport {
    * counter beside it climbs — a working migration that looks dead, which is
    * the same silence a pause was, one step earlier.
    *
-   * Written by every state change a pass makes (in progress, paused,
-   * completed, failed, skipped), so it answers exactly "when did we last do
-   * something here" and nothing more.
+   * The row is written by every state change a pass makes (in progress, paused,
+   * completed, failed, skipped), so between the first and the next of those it
+   * says when the pass began: a first copy that was copying at that moment
+   * read *last active 40 minutes ago* (2026-12-23). An item is recorded as it
+   * is copied, so the two together answer "when did we last do something here"
+   * and nothing more.
    *
    * Optional in the TYPE and always present in what `buildDomainStatusReports`
    * produces: a status row cannot exist without having been written. The
@@ -504,7 +508,8 @@ export function buildDomainStatusReports(
       ...(s.lastErrorReference ? { lastErrorReference: s.lastErrorReference } : {}),
       ...(s.lastPassMetrics ? { lastPass: s.lastPassMetrics } : {}),
       ...(s.pausedReason ? { pausedReason: s.pausedReason } : {}),
-      lastActiveAt: s.updatedAt,
+      lastActiveAt:
+        s.lastItemAt !== undefined && Date.parse(s.lastItemAt) > Date.parse(s.updatedAt) ? s.lastItemAt : s.updatedAt,
       ...(s.stoppedByOwner === true ? { stoppedByOwner: true as const } : {}),
     };
   });
@@ -1409,6 +1414,21 @@ export interface RunReport {
   readonly finishedAt: string | null;
   readonly itemsProcessed: number;
   readonly errors: number;
+  /**
+   * The run was cut off (2026-12-23): its process was killed before it could
+   * close this row, so somebody else closed it (`RunStore.closeCutOff`). It
+   * reads `failed` with no `finishedAt`, and `itemsProcessed` is what the run
+   * had noted, which for a pass is nothing. Absent on every other run.
+   */
+  readonly cutOff?: true;
+  /**
+   * One part of a read-back (2026-12-23; `read-back.ts`), on a `confirm` run
+   * only. `itemsProcessed` is this run's own; `before` is how many items of the
+   * read-back were done when it began, so the two together say how far the
+   * read-back is. `continues`: this run stopped in time and a next one reads
+   * on, so the read-back is not over though the run is.
+   */
+  readonly readBack?: { readonly before: number; readonly continues?: true };
   readonly createdAt: string;
   readonly events: ReadonlyArray<RunEventReport>;
   /** True when the events shown are the newest N of more (0036 T3) — silent
@@ -1434,13 +1454,20 @@ export interface RunsResponse {
  * lifecycle is two switch statements that drift.
  *
  * And one more, `stopped`, which only a confirmation reaches (workplan 0139
- * T7): the organisation was closed while the pass ran, so it read nothing more
- * and its run closed `cancelled` (`runConfirmationPass`'s rule 5). Not
- * `failed`, because nothing failed, and not `done`, because it did not finish:
- * the rows it did not reach read `unchecked`. A verification the close stops
- * throws the close's own refusal and is `failed` with that sentence as its
- * error, because it has no verdict to show; a confirmation keeps every answer
- * it had, so saying *failed* over them would be a claim about them.
+ * T7): the migration's access ended while the pass ran, so it read nothing
+ * more and its run closed `cancelled` (`runConfirmationPass`'s rule 5). The
+ * organisation was closed, or the person who gave the access took it back
+ * (2026-12-23). Not `failed`, because nothing failed, and not `done`, because
+ * it did not finish: the rows it did not reach read `unchecked`. A verification
+ * stopped the same way throws the builders' refusal and is `failed` with that
+ * sentence as its error, because it has no verdict to show; a confirmation
+ * keeps every answer it had, so saying *failed* over them would be a claim
+ * about them.
+ *
+ * And a read-back whose process was killed is `stopped` too (2026-12-23), by a
+ * deploy or for want of memory: nothing it read was wrong, and what it read
+ * stays. A read-back runs in parts (`read-back.ts`); this is where the whole
+ * of it is, since its own beginning, and `running` between two parts as well.
  *
  * **`never-run` is not cosmetic here.** Before any pass, every row's answer is
  * NULL and reads `unchecked` — and after a pass that could not reach the target
@@ -1463,8 +1490,12 @@ export type ConfirmationPassState =
       readonly state: 'stopped';
       readonly startedAt: string;
       readonly finishedAt: string;
-      /** Why it stopped. The one reason today: the organisation was closed. */
-      readonly because: 'organisation-closed';
+      /**
+       * Why it stopped: the organisation was closed, the grant was taken back,
+       * or the read-back was cut off (2026-12-23). Cut off, nobody saw it end,
+       * and `finishedAt` is the last that is known of it: say when it began.
+       */
+      readonly because: 'organisation-closed' | 'grant-withdrawn' | 'cut-off';
     };
 
 /**
@@ -1547,10 +1578,12 @@ export interface ConfirmedListQueue {
  * feeds (workplan 0117 T2, D7(a)).
  *
  * `started: false` is not an error. It means a pass was already under way for
- * that mapping and this request JOINED it — the same idempotent-action shape as
- * `VerifyStartResponse` and `POST .../start`'s `activated: false`. A second
- * pass over the same account would pay for every byte twice to answer a
- * question already being answered.
+ * that mapping, or waiting to start, and this request JOINED it — the same
+ * idempotent-action shape as `VerifyStartResponse` and `POST .../start`'s
+ * `activated: false`. A second pass over the same account would pay for every
+ * byte twice to answer a question already being answered. A row left `running`
+ * by a process that is gone is not joined: it is closed, and a pass starts
+ * (2026-12-23).
  *
  * `runId` is the LEDGER run when one is known, which is when a pass was already
  * running. A pass this call starts has no run row yet — the worker (or the

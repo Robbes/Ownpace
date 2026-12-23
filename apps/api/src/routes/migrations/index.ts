@@ -102,6 +102,7 @@ import type { TokenRevoker } from '@openmig/shared';
 import { cutoverBeginRefusal, prepareTransition } from '@openmig/core/cutover-state';
 import { enqueueFailedSentence, enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
 import { freePaceRefusal, paceFor, paceOfOrganisation, scheduleRefusalAtPace } from './free-pace.ts';
+import { whichWaitTheirTurn } from './waits-its-turn.ts';
 import { recordVisit } from './visits.ts';
 import { pressSyncNow } from './sync-now.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
@@ -2610,8 +2611,10 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
  * migration's own page uses: the rows `buildDomainStatusReports` builds for
  * `GET /:mappingId`, the phases a pass is gated by (`readPathPhases`), and the
  * run `…/verify/report` serves (`runReportOf`). A data type the migration does
- * not copy (`skipped`) has no line, as on the migration's page. Registered
- * before `/:mappingId`, which would take *progress* for an id.
+ * not copy (`skipped`) has no line, as on the migration's page. And whether a
+ * migration waits its turn for a pass (`whichWaitTheirTurn`), which the runner
+ * knows and the ledger does not. Registered before `/:mappingId`, which would
+ * take *progress* for an id.
  */
 /**
  * GET /api/migrations/pace (workplan 0157 T5)
@@ -2695,7 +2698,10 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
       }
       return out;
     });
-    res.json({ mappings } satisfies ProgressReport);
+    const waiting = await whichWaitTheirTurn(tenantId, mappings.map((m) => m.mappingId), getSharedPool());
+    res.json({
+      mappings: mappings.map((m) => (waiting.has(m.mappingId) ? { ...m, waitsForItsTurn: true as const } : m)),
+    } satisfies ProgressReport);
   } catch (error) {
     serverFault(res, 'progress_read_failed', 'reading where each migration is', error);
   }

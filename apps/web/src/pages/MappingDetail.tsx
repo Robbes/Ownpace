@@ -48,7 +48,7 @@ import SchedulePanel from '../components/SchedulePanel.tsx';
 import MigrationKindsPanel from '../components/MigrationKindsPanel.tsx';
 import CompletionReportDownload from '../components/CompletionReportDownload.tsx';
 import LiveProgress from '../components/LiveProgress.tsx';
-import { lineStages, stagesByDomain } from '../components/MigrationLines.tsx';
+import { WaitsForItsTurn, lineStages, stagesByDomain } from '../components/MigrationLines.tsx';
 import StateChip from '../components/StateChip.tsx';
 import { CopyEverything } from '../components/CopyEverything.tsx';
 import { connectionKindName } from '../components/ProviderTile.tsx';
@@ -576,6 +576,8 @@ const MappingDetail: React.FC = () => {
           provider={providerName(sourceType ?? '', 'source', locale)}
         />
       )}
+      {/* Due, and waiting for a free pass (2026-12-23): why nothing moves. */}
+      <WaitsForItsTurn className="mt-2 text-sm text-gray-700" progress={lines} />
       {/* Free's pace, and this migration's next pass by it (0157 T5). */}
       <PaceLine
         className="mt-2 text-sm text-gray-700"

@@ -7,10 +7,11 @@
  * The rule behind the number: the largest file must finish inside one pass at
  * the slowest rate this machine sees. A pass stops taking new work at 50
  * minutes and is killed at 60 (`pass-deadline.ts`), so 10 GB needs about 25 to
- * 30 Mbit/s, sustained from source to target. A slower file is killed with the
- * pass and starts again on the next one; counting those attempts is T4's half
- * after the alpha. The owner chose the number on 2026-09-27: *"Max it at 10 GB
- * per file."* T9's rehearsal measures the rate.
+ * 30 Mbit/s, sustained from source to target. A slower file is cut off with the
+ * pass and starts again on the next one, and after three such passes it is
+ * parked for a person (`slow-files.ts` in `@openmig/core`, 2026-12-23). The
+ * owner chose the number on 2026-09-27: *"Max it at 10 GB per file."* T9's
+ * rehearsal measures the rate.
  *
  * Only `build-deps-from-mapping.ts` reads it, which only the managed tasks run:
  * the appliance passes no limit and refuses nothing.

@@ -147,6 +147,15 @@ const STATE: Readonly<
   },
 };
 
+/** Why a pass stopped, each with its own sentence: total, so a new reason is a compile error here. */
+const PASS_STOPPED: Readonly<
+  Record<Extract<ConfirmedListQueue['lastPass'], { state: 'stopped' }>['because'], StringKey>
+> = {
+  'organisation-closed': 'confirmed.passStopped.closed',
+  'grant-withdrawn': 'confirmed.passStopped.withdrawn',
+  'cut-off': 'confirmed.passStopped.cutOff',
+};
+
 /** What was compared. Named, never scored — see the file header. */
 const CLAIM: Readonly<Record<ClaimKind, StringKey>> = {
   'byte-hash': 'confirmed.claim.byteHash',
@@ -469,13 +478,15 @@ function PassLine({
     );
   }
   if (p.state === 'stopped') {
-    // Stopped by the close of this organisation (workplan 0139 T7): not a
-    // failure, and not a finished check either. What it confirmed before the
-    // close stands, and the rest read unchecked, so it is dated by the moment
-    // it stopped and says why, in the page's own words.
+    // Stopped because the access ended, by the close of this organisation
+    // (workplan 0139 T7) or by the person who gave it: not a failure, and not
+    // a finished check either. What it confirmed before that stands, and the
+    // rest read unchecked, so it is dated by the moment it stopped and says
+    // why, in the page's own words. One that was cut off has no such moment,
+    // and is dated by its beginning.
     return (
       <p className="text-xs text-gray-500">
-        {t('confirmed.passStopped.closed')} {dateTime(p.finishedAt)}
+        {t(PASS_STOPPED[p.because])} {dateTime(p.because === 'cut-off' ? p.startedAt : p.finishedAt)}
       </p>
     );
   }
@@ -598,7 +609,9 @@ function Mapping({
  * over 7,468 real items took twenty-seven on 2026-09-13, so the watch expired
  * with the pass a fifth done and the screen went quiet while the work carried
  * on. Now the CONFIRM run's own status ends the watch, and this cap catches
- * only a run row that never closes at all.
+ * only a run row that never closes at all. A read-back of many hours reaches it
+ * too (2026-12-23): the list is then read once more, says that it still runs,
+ * and the watch begins again.
  */
 const POLL_MS = 5000;
 const MAX_POLLS = 720;
@@ -607,7 +620,12 @@ const MAX_POLLS = 720;
 const CONFIRM_KIND = 'confirm';
 
 const isConfirm = (r: RunReport): boolean => r.kind === CONFIRM_KIND;
-const isOpen = (r: RunReport): boolean => r.status === 'running' || r.status === 'pending';
+/**
+ * The read-back this run is a part of still goes on: the run is open, or it
+ * ended to continue in a next one, which has no row yet (2026-12-23).
+ */
+const goesOn = (r: RunReport): boolean =>
+  r.status === 'running' || r.status === 'pending' || r.readBack?.continues === true;
 
 const Confirmed: React.FC = () => {
   const { mappingId } = useParams<{ mappingId: string }>();
@@ -688,8 +706,9 @@ const Confirmed: React.FC = () => {
           .then(({ runs }) => {
             const pass = runs.find(isConfirm);
             if (pass === undefined || pass.id === priorRunId) return;
-            if (isOpen(pass)) {
-              setChecked(pass.itemsProcessed);
+            if (goesOn(pass)) {
+              // Of the whole read-back: what its earlier parts got through too.
+              setChecked((pass.readBack?.before ?? 0) + pass.itemsProcessed);
               return;
             }
             done();
@@ -757,7 +776,7 @@ const Confirmed: React.FC = () => {
           // request joined it — an outcome, not an error, and the screen says
           // which.
           setJoined(Object.values(r).some((v) => v.started === false));
-          watch(id, prior !== undefined && !isOpen(prior) ? prior.id : undefined);
+          watch(id, prior !== undefined && !goesOn(prior) ? prior.id : undefined);
         }),
       )
       .catch((err: unknown) => {

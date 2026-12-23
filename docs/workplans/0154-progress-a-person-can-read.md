@@ -4,6 +4,14 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: *last active* means it, and a migration that waits says so (T1).** *Last active* on a
+row of the live strip was `migration_status.updated_at`, written when a pass takes a data type up and
+when it ends it, so a first copy in the middle of its hour read *last active 40 minutes ago*. It is
+the later of that and the last item recorded now, from the read that counts the items
+(`getStatus`, `buildDomainStatusReports`). And the progress read says of a migration that it waits
+its turn for a pass, which the lines and the migration's page show as *Waiting its turn: the next
+pass starts by itself as soon as there is room.* (0143 T1).
+
 **2026-12-23: a data type that waits for somebody is *Failed*, no longer *Kept in step* (T1).** The
 stage was read from the lifecycle and the first copy, never from the last pass. So a migration whose
 sign-in had ended stood in the Migrations list as *Kept in step*, in green, while nothing was.

@@ -2082,6 +2082,12 @@ router.patch(
  * leave a row claiming `running` that no job is behind, since it never writes
  * one.
  *
+ * **One read-back however often it is pressed (2026-12-23).** A press joins the
+ * part that is running, by its row; with no row yet, or between two parts, it
+ * joins the job that waits, in the enqueue itself. A row left by a part that was
+ * killed is no read-back: `runningConfirmation` closes one older than a part
+ * can be, so it never holds the button.
+ *
  * **Its own concurrency key, sharing the tenant's budget.** A confirmation
  * queued behind every sync would be serialised with them, which is stronger
  * than D9 asks; D9 makes them contend for the PROVIDER's allowance, not for a
@@ -2115,14 +2121,15 @@ router.post('/:mappingId/confirm', authenticate, async (req: AuthenticatedReques
       const run = await enqueue(taskId, payload, {
         tags: [`tenant:${s.tenantId}`, `mapping:${s.mappingId}`],
         concurrencyKey: `confirm:${s.mappingId}`,
+        joinUnsettled: true,
       });
-      // 202 and no `runId`: the run row is the WORKER's, opened when the job
+      // No `runId` either way: the run row is the WORKER's, opened when the job
       // runs, because `runConfirmationPass` owns the rule that a run row always
       // closes. Nothing here can hand one back without inventing it — the
       // screen reads `lastPass` on the list instead.
-      void run;
-      const started: ConfirmStartResponse = { [s.mappingId]: { started: true } };
-      res.status(202).json(started);
+      const answer: ConfirmStartResponse = { [s.mappingId]: { started: run.joined !== true } };
+      if (run.joined) res.json(answer);
+      else res.status(202).json(answer);
     } catch (err) {
       // Nothing to unwind: this route wrote no row. Say the start did not
       // happen rather than leaving the page to poll for a pass nobody queued,

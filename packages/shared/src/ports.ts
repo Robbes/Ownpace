@@ -3355,6 +3355,12 @@ export interface MigrationStatus {
   readonly startedAt: string;
   readonly updatedAt: string;
   readonly completedAt?: string;
+  /**
+   * When a pass last recorded an item of this data type (2026-12-23), which
+   * moves on while a pass copies; `updatedAt` is written when it begins the
+   * data type and when it ends it. Absent when no item was ever recorded.
+   */
+  readonly lastItemAt?: string;
   readonly lastError?: string;
   /**
    * What KIND of failure `lastError` was — one of six (workplan 0110 T3).

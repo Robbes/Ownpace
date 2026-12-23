@@ -982,7 +982,7 @@ describe("the tick's interlock across runners, its pg-boss half", () => {
           return { runId: randomUUID() };
         },
         enqueueAndWait: () => Promise.reject(new Error('the tick does not wait')),
-        verdict: () => Promise.reject(new Error('the tick does not ask')),
+        verdict: () => Promise.reject(new Error('no run is asked after here')),
         cancel: () => Promise.reject(new Error('the tick does not cancel')),
       },
     };

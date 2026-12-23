@@ -87,7 +87,9 @@ describe('a run closed before its last findings were written', () => {
     // (rule 3), and written before the row says why the pass stopped.
     const w = world(5);
     let asked = 0;
-    const result = await pass(w, { organisationIsOpen: async () => (asked += 1) <= 2 });
+    const result = await pass(w, {
+      accessEnded: async () => ((asked += 1) <= 2 ? null : { because: 'organisation_closed' }),
+    });
 
     expect(result.stoppedBecause).toBe('organisation_closed');
     expect(w.closed).toEqual([expect.objectContaining({ outcome: 'cancelled', writtenByThen: 2 })]);

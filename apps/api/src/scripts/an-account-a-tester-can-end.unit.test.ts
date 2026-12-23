@@ -163,6 +163,12 @@ beforeEach(async () => {
       ]);
     }
     await sql(`INSERT INTO run (tenant_id, kind, status) VALUES ($1, 'incremental', 'queued')`, [tenantId]);
+    // And a read-back, which names its job since 2026-12-23: it stops itself
+    // before its next item and keeps what it read, so no close kills it.
+    await sql(`INSERT INTO run (tenant_id, kind, status, orchestrator_ref) VALUES ($1, 'confirm', 'running', $2)`, [
+      tenantId,
+      refOf(tenantId, 'a-read-back'),
+    ]);
   }
 });
 

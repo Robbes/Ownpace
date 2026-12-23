@@ -47,6 +47,7 @@ import { applyTargetFolderPrefix,
 import { runDomainSync, type DomainSyncResult } from './domain-sync.ts';
 import { eventInWindow, fileInWindow, type PassWindow } from '@openmig/shared';
 import { fileTooLarge } from './largest-file.ts';
+import { SlowFiles } from './slow-files.ts';
 
 /**
  * Does this target apply `targetFolderPrefix` itself?
@@ -571,6 +572,8 @@ export interface FileSyncDeps extends PassClock, SourceAuthority {
  */
 export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult> {
   const { tenantId, mappingId, source, target, ledger, cursors, concurrency } = deps;
+  // A file the pass's end cuts off, pass after pass, is refused in the end (0143 T4).
+  const slow = new SlowFiles(deps);
 
   return runDomainSync<FileSource, FileTargetWriter, RawFileItem, FileFolder>({
     tenantId,
@@ -625,7 +628,11 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
       // refusal already known.
       const refusedThere = target.refuseBeforeRead?.(item.item);
       if (refusedThere) throw refusedThere;
-      const fetched = item.content ? { content: item.content } : await source.fetch(item.item);
+      const key = fileNaturalKeyHash(item.item.path);
+      await slow.refuseIfTooSlow(key, item.item);
+      const fetched = item.content
+        ? { content: item.content }
+        : await slow.copying('read', key, () => source.fetch(item.item));
       const content = fetched.content;
       const body = 'body' in fetched ? fetched.body : undefined;
       if (!content && !body) {
@@ -647,8 +654,11 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
         sizeBytes: content?.length || body?.sizeBytes || (item.item?.size ?? 0),
       };
     },
-    upsert: async (parentId, raw, _item, options) =>
-      target.upsertFile(parentId, raw as RawFileItem, options),
+    // A large file's bytes move here, out of the source and into the target.
+    upsert: async (parentId, raw, item, options) =>
+      slow.copying('write', fileNaturalKeyHash(item.item.path), () =>
+        target.upsertFile(parentId, raw as RawFileItem, options),
+      ),
     naturalKey: (item) => fileNaturalKeyHash(item.item.path),
     // The same function over the names the document would have under another
     // export policy, so the loop compares like with like (0042 T8 (b)).
@@ -768,5 +778,5 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
     // its collections are made at their first marked file. A move between two
     // marked names is still reported, which a snapshot's is not.
     ...(source.markedOnly ? { markedOnly: true } : {}),
-  });
+  }).finally(() => slow.stop());
 }
