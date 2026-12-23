@@ -2,11 +2,13 @@
 # provisioning token's clock, the backstop of the copy before an update
 # (0139), the exposure check, the organisation count, the site's (0139 T10),
 # the accounts nobody let in (0135 T8), the support screens' searches kept
-# a year (0139 T6) and the site's visits, counted as totals (privacy §4.5). A
-# user unit, started by ownpace-box-duties.timer; the install steps are in
-# docs/managed-bring-up.md, "Live's daily duties". A run that fails, by its
-# exit or by TimeoutStartSec, starts ownpace-tell-owner@ for this unit, which
-# mails the owner (workplan 0142 T3). OnFailure= belongs here, in [Unit].
+# a year (0139 T6), the site's visits, counted as totals (privacy §4.5), the
+# settings behind the privacy policy's sentences (0139) and Docker's images
+# and build cache (0143 T7). A user unit, started by ownpace-box-duties.timer;
+# the install steps are in docs/managed-bring-up.md, "Live's daily duties". A
+# run that fails, by its exit or by TimeoutStartSec, starts
+# ownpace-tell-owner@ for this unit, which mails the owner (workplan 0142 T3).
+# OnFailure= belongs here, in [Unit].
 [Unit]
 Description=ownpace-live: the duties the nightly gate does for the OTA stack
 OnFailure=ownpace-tell-owner@%n.service
@@ -16,6 +18,6 @@ Type=oneshot
 WorkingDirectory=%h/ownpace-live
 ExecStart=%h/ownpace-live/deploy/compose/box-duties.sh
 SyslogIdentifier=ownpace-box-duties
-# Eight duties of at most 20 minutes each (BOX_DUTY_TIMEOUT), and room to say
+# Ten duties of at most 20 minutes each (BOX_DUTY_TIMEOUT), and room to say
 # which failed.
-TimeoutStartSec=170min
+TimeoutStartSec=210min

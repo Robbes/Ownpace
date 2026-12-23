@@ -41,6 +41,7 @@ reading the stage fails that guard until it has a line here.
 | Compose: `deploy/compose/managed.yml` | `${OWNPACE_STAGE:-}` from live's `.env` | Handed to the api's environment, to the worker's (`worker.environment`, with `OWNPACE_BILLING_FROM` and the `MONEYBIRD_*` keys), and, as `VITE_OWNPACE_STAGE`, to the web image's build. | The same, empty. The api and the worker take it when their containers are recreated, and the bring-up recreates the worker whenever it replaces the api's container; the web only when its image is rebuilt. |
 | The env check: `deploy/compose/ensure-env-secrets.sh` | `env_value` from the stack's `.env`, as the bring-up's env phase and the gate's Fill step run it | A blank `BACKUP_RETENTION_DAYS` is written as `0` off live, where no copy is kept, so the API can start; on live it writes nothing and names 7 (workplan 0134). | Nothing: the API only warns about a blank line, and a value written during the alpha stays. |
 | The live deploy: `deploy/compose/deploy-live.sh` | `env_value` from live's `.env` (`SITE_STAGE`); and, for its refusal, as Compose hands it to the api, trimmed and in any case | Hands `alpha` to the site build, and refuses a `.env` that sets `MOLLIE_API_KEY` (workplan 0131 §3 T3). | Hands it an empty stage, and takes Mollie's key. Its refusal of a host in `OWNPACE_REACHABLE_HOSTS` holds after the alpha too (workplan 0136 T2). |
+| The settings check: `deploy/compose/settings-check.sh`, daily (the duty `settings`) and in `deploy-check.sh after` | what live's running api and worker were started with | Passes while both hold `alpha` and the privacy policy in the checkout says *During the Alpha we make no backups*. | Passes while both are empty and the policy no longer says it, in either language. So the policy's new text goes out in the release that ends the alpha: with one changed and not the other, the check fails every day until they agree. |
 | The OTA site: `deploy/compose/www.yml` | the OTA stack's `.env` | `alpha`, as live's: the tester guide and the line, as on live's site. | Emptied on the OTA stack first, as the rehearsal. |
 
 ## Before: what must be true first
@@ -293,6 +294,9 @@ Before lifting the hold:
    docker container inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(docker compose -f deploy/compose/managed.yml ps -q api)" | grep '^OWNPACE_STAGE='   # OWNPACE_STAGE=
    docker container inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(docker compose -f deploy/compose/managed.yml ps -q worker)" | grep '^OWNPACE_STAGE='   # OWNPACE_STAGE=
    ```
+
+   `./deploy/compose/settings-check.sh` asks the same of both, and whether the privacy policy this
+   release publishes agrees: `ok: OWNPACE_STAGE` twice.
 
 2. **The api asks nobody to accept the texts.** Its start log has neither
    `[api] asking every member to accept` nor `[api] OWNPACE_STAGE=alpha`:
