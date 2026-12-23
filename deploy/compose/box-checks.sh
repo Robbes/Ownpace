@@ -33,6 +33,14 @@
 #                man's switch. A day's run at 13:17 UTC that failed has had its
 #                own mail through OnFailure=; this is the one for the run that
 #                never came.
+#   the erasures whether an organisation that was closed is still there two
+#                hours after the day its data had to go (privacy §9; workplans
+#                0085, 0142). The purge runs every hour; when it fails on one, or
+#                holds back because of a pass it could not be sure had ended, the
+#                worker's log says so and nothing else did. One mail for each
+#                organisation ("Erasure overdue"), with its id, and one more when
+#                none is left ("Erasures up to date"). By the purge's own
+#                condition.
 #   the jobs     whether live's job worker takes the jobs that are due
 #                (workplan 0142 T4, on pg-boss since alpha.18). A queue with a
 #                job due for ten minutes or more, none of whose jobs started in
@@ -79,14 +87,17 @@
 #
 # ONCE A DAY, at its first run from 07:00 UTC, or now with --summary: "Daily
 # summary", numbers only. Free space; the duties' last run and last pass,
-# their timer, and the provisioning token's date (ZITADEL_PAT_EXPIRY); the
+# their timer, the provisioning token's date (ZITADEL_PAT_EXPIRY), and what the
+# duty `images` removed (the record image-prune.sh leaves); the
 # size of every database in each stack's postgres (trigger-db's too until
 # alpha.18, which removed Trigger.dev), live's and
 # the OTA stack's (managed.yml's own name); the five largest volumes of the two
 # stacks; on live, the rows of run, run_event, item and app_event, the age of
-# the sync tick's beat (0142 T2), how many organisations the purge passes by
+# the sync tick's beat (0142 T2), whether a hold on new passes is on and since
+# when, how many organisations' erasure is overdue, how many the purge passes by
 # because their status and closure disagree (0006 §AF, question 7: a count,
-# never which), the jobs due and running and those that failed in the last 24
+# never which) and how many it erased in the last 24 hours, whose two steps by
+# hand are then due, the jobs due and running and those that failed in the last 24
 # hours, by queue, the warnings and errors of the last 24 hours, by event
 # (app_event's names and counts, never a reference or an organisation), the
 # pooler's clients waiting now and the longest wait a check saw since the last
@@ -109,14 +120,16 @@
 # the owner the image created, the way deploy-live.sh's db_read asks. It sends
 # SELECTs only and composes no connection string; docs/rls-guide.md §2 lists
 # it among those that hold the owner at the machine, because its counts span
-# every organisation. Live's row counts, and its count of organisations the
-# purge passes by, are given only when that role passes row security (a
-# superuser), or they would count no organisation's rows.
+# every organisation. Live's row counts, its counts of organisations and the
+# hold are given only when that role passes row security (a superuser), or they
+# would count none.
 # copy-before-update.sh reads live's database the same way for the copy's
 # proof.
 #
 # NOTHING SECRET, NO ADDRESS. It sends and prints numbers, mount points, the
-# names of databases, volumes and duties, release tags, and dates. Of the .env's values it
+# names of databases, volumes and duties, release tags, and dates; and in
+# "Erasure overdue" the ids of the organisations, which name nobody and which
+# the purge's own lines in the worker's log carry. Of the .env's values it
 # reads ALERT_DISK_FREE_GB, a number, and ZITADEL_PAT_EXPIRY, a date, and
 # prints that date. What a tool said when it failed goes to the journal, not
 # into a mail.
@@ -155,6 +168,8 @@ MSG_DISK_LOW='Disk below the floor'
 MSG_DISK_UNREAD='Disk not read'
 MSG_DISK_OK='Disk recovered'
 MSG_DUTIES_LATE='Daily duties late'
+MSG_PURGE_OVERDUE='Erasure overdue'
+MSG_PURGE_OK='Erasures up to date'
 MSG_JOBS_STUCK='Jobs waiting, none running'
 MSG_JOBS_OK='Jobs running again'
 MSG_POOL_WAIT='Connections waiting'
@@ -172,6 +187,9 @@ SUMMARY_RETRY_SECONDS=3600
 # the code's own (pg-boss's queue names; app_event's check), the counts digits.
 QUEUES_RE='^(-|[A-Za-z0-9_./-]+ [0-9]+(, [A-Za-z0-9_./-]+ [0-9]+)*)$'
 EVENTS_RE='^(-|[a-z][a-z0-9_.-]{0,63} [0-9]+(, [a-z][a-z0-9_.-]{0,63} [0-9]+)*)$'
+# Ids of organisations, as Postgres prints them, or none.
+UUID_RE='[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+IDS_RE="^(${UUID_RE}( ${UUID_RE})*)?\$"
 
 say() { echo "[box-checks] $*"; }
 fail_line() { echo "[box-checks] $*" >&2; }
@@ -435,6 +453,71 @@ EOF
   state_set duties "$now" || true
 }
 
+# ------------------------------------------------------------- the erasures --
+
+# check_purge — the closed organisations that are still there two hours after
+# the day their data had to go (the header). Sets OVERDUE_LINE for the summary.
+#
+# The condition is the purge's own (apps/worker/src/jobs/managed-purge-closed.ts)
+# with two hours for its hourly run to come by, a deploy's window included:
+# scripts/a-disk-that-says-it-is-filling.unit.test.ts holds the two to one. A
+# rollback makes what it brought back due from that moment, so the purge has its
+# turn first there too. The ids told are remembered: each is told once, another
+# one is told whatever the count, and none left is one more. An answer it cannot
+# read costs this check and its line, never a mail, and forgets nothing.
+check_purge() {
+  local su n hours ids was id shown news=''
+  OVERDUE_LINE='Organisations whose erasure is overdue: not read'
+  ask_live 'the overdue erasures' <<'SQL' || return 0
+SELECT (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END
+          FROM pg_roles WHERE rolname = current_user),
+       count(*),
+       coalesce(floor(extract(epoch FROM now() - min(c.purge_after)) / 3600)::bigint, 0),
+       coalesce(string_agg(t.id::text, ' ' ORDER BY c.purge_after, t.id), '-')
+  FROM tenant t
+  JOIN tenant_closure c ON c.tenant_id = t.id
+ WHERE t.status = 'closed' AND c.purge_after <= now() - interval '2 hours';
+SQL
+  IFS='|' read -r su n hours ids <<<"$OUT"
+  if [ "$su" = no ]; then
+    OVERDUE_LINE='Organisations whose erasure is overdue: not given: the role psql used is bound by row security, and would count none'
+    return 0
+  fi
+  [ "$ids" != - ] || ids=''
+  if ! [[ "$su" = yes && "$n" =~ ^[0-9]+$ && "$hours" =~ ^[0-9]+$ && "$ids" =~ $IDS_RE ]] || [ "$(wc -w <<<"$ids")" -ne "$n" ]; then
+    fail_line "the overdue erasures: an answer this cannot read"
+    PROBLEMS+=("the overdue erasures")
+    return 0
+  fi
+  OVERDUE_LINE="Organisations whose erasure is overdue: ${n}"
+  [ "$n" = 0 ] || OVERDUE_LINE+=", the oldest ${hours} hours past its day: live's worker log says why (incident runbook, \"${MSG_PURGE_OVERDUE}\")"
+  was="$(state_get purge)"
+  for id in $ids; do
+    [[ " ${was} " == *" ${id} "* ]] || news=1
+  done
+  if [ -n "$news" ]; then
+    shown="$(tr ' ' '\n' <<<"$ids" | sed -n '1,10s/^/  /p')"
+    [ "$n" -le 10 ] || shown+=$'\n'"  and $((n - 10)) more"
+    tell "$MSG_PURGE_OVERDUE" "${n} closed and not erased, the oldest ${hours} hours past its day" <<EOF || return 0
+An organisation that is closed is erased on the day it was given: the privacy policy promises it (section 9), and the purge looks every hour, whatever the hold. ${n} closed organisation(s) are still here more than two hours past that day, the oldest by ${hours} hours. By id:
+
+${shown}
+
+The purge failed on it, held back because of a pass it could not be sure had ended, or did not run. Live's worker says which, by the id. Look first, from ~/${COMPOSE_PROJECT}:
+  docker compose -f deploy/compose/managed.yml logs --since 3h worker 2>&1 | grep -F '[purge]'
+  ./deploy/compose/operator.sh jobs failures managed-purge-closed
+This says it once for each organisation; the last mail is the one that says none is overdue.
+EOF
+  elif [ "$n" = 0 ] && [ -n "$was" ]; then
+    tell "$MSG_PURGE_OK" 'none overdue' <<EOF || return 0
+No organisation that was closed is past the day its data had to go any more.
+
+Two steps by hand follow an erasure: its Google addresses off Google's list of test users, and its members' sign-in accounts (docs/operator-runbook.md, "Access, and the part only they can do").
+EOF
+  fi
+  [ "$ids" = "$was" ] || state_set purge "$ids" || true
+}
+
 # ------------------------------------------------- the copy before an update --
 
 # What copy-before-update.sh delete-if-proven may put in its one line: times
@@ -599,6 +682,21 @@ psql_in() {
   docker exec -i "$1" sh -c 'psql -X -q -At -F "|" -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 }
 
+# ask_live <what> — the SQL on stdin, asked of live's database, its answer in
+# OUT. False when it could not be asked: why is in the journal, and <what>
+# among what could not be read.
+ask_live() {
+  if ! container "$COMPOSE_PROJECT" postgres </dev/null || [ -z "$CONTAINER" ]; then
+    fail_line "${1}: no running postgres in ${COMPOSE_PROJECT} was found"
+  elif ! capture psql_in "$CONTAINER"; then
+    fail_line "${1}: ${ERR_TEXT}"
+  else
+    return 0
+  fi
+  PROBLEMS+=("$1")
+  return 1
+}
+
 # db_sizes <project> — sets DB_LINE: each database in the stack's postgres, in MB.
 db_sizes() {
   local p="$1" svc sizes parts=() joined=''
@@ -714,6 +812,88 @@ SQL
     fail_line "the organisations the purge passes by: an answer this cannot read"
     PROBLEMS+=("the organisations the purge passes by")
   fi
+}
+
+# erased_lately — sets ERASED_LINE: how many of live's organisations the purge
+# erased in the last 24 hours, from the receipts it completes (erasure_record,
+# which names nobody). Two steps by hand are due on that day, and nothing else
+# says that it has come. Its own query, as above.
+erased_lately() {
+  local su n
+  ERASED_LINE='Organisations erased in the last 24 hours: not read'
+  ask_live 'the organisations erased' <<'SQL' || return 0
+SELECT (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END
+          FROM pg_roles WHERE rolname = current_user),
+       (SELECT count(*) FROM erasure_record WHERE purged_at >= now() - interval '24 hours');
+SQL
+  IFS='|' read -r su n <<<"$OUT"
+  if [ "$su" = no ]; then
+    ERASED_LINE='Organisations erased in the last 24 hours: not given: the role psql used is bound by row security, and would count none'
+  elif [ "$su" = yes ] && [ "$n" = 0 ]; then
+    ERASED_LINE='Organisations erased in the last 24 hours: none'
+  elif [ "$su" = yes ] && [[ "$n" =~ ^[1-9][0-9]*$ ]]; then
+    ERASED_LINE="Organisations erased in the last 24 hours: ${n}. Two steps by hand are due for each: its Google addresses off Google's list of test users, and its members' sign-in accounts (operator runbook, \"Access, and the part only they can do\")"
+  else
+    fail_line "the organisations erased: an answer this cannot read"
+    PROBLEMS+=("the organisations erased")
+  fi
+}
+
+# hold_on — sets HOLD_LINE: whether a hold on new passes is on
+# (platform_pause), and since when. One left on after the work it was for stops
+# every migration, and told nobody. Its own query, as above.
+hold_on() {
+  local su n since hours
+  HOLD_LINE='The hold on new passes: not read'
+  ask_live 'the hold on new passes' <<'SQL' || return 0
+SELECT (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END
+          FROM pg_roles WHERE rolname = current_user),
+       count(*),
+       coalesce(to_char(min(started_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '-'),
+       coalesce(floor(extract(epoch FROM now() - min(started_at)) / 3600)::bigint, 0)
+  FROM platform_pause
+ WHERE ended_at IS NULL;
+SQL
+  IFS='|' read -r su n since hours <<<"$OUT"
+  if [ "$su" = no ]; then
+    HOLD_LINE='The hold on new passes: not given: the role psql used is bound by row security, and would see none'
+  elif [ "$su" = yes ] && [ "$n" = 0 ] && [ "$since" = - ]; then
+    HOLD_LINE='The hold on new passes: none'
+  elif [ "$su" = yes ] && [[ "$n" =~ ^[1-9][0-9]*$ && "$since" =~ $ISO_RE && "$hours" =~ ^[0-9]+$ ]]; then
+    HOLD_LINE="The hold on new passes: on since ${since}, ${hours} hours: no new pass starts until it is lifted in the app (Support, Hold new passes)"
+  else
+    fail_line "the hold on new passes: an answer this cannot read"
+    PROBLEMS+=("the hold on new passes")
+  fi
+}
+
+# images_removed — sets IMAGES_LINE, from the line the daily duty `images`
+# leaves of its last run (image-prune.sh says its fields).
+images_removed() {
+  local line='' f="${PERSIST}/image-prune/last" size='[0-9]+(\.[0-9]+)?' stamp result nameless old cache before after
+  IMAGES_LINE='Images and build cache: no run of the duty images is recorded yet'
+  [ -e "$f" ] || return 0
+  line="$(sed -n '1p' "$f")" || line=''
+  read -r _ stamp result nameless old cache before after <<<"$line"
+  if ! [[ "$line" =~ ^[0-9]+\ [^\ ]+\ (removed|failed|off)\ [0-9]+\ [0-9]+\ (-|${size}[kMGT]?B)\ (-|${size})\ (-|${size})$ && "$stamp" =~ $ISO_RE ]]; then
+    IMAGES_LINE='Images and build cache: not read'
+    fail_line "the duty images: its record is not one this reads (${f})"
+    PROBLEMS+=("what the duty images removed")
+    return 0
+  fi
+  case "$result" in
+    off) IMAGES_LINE="Images and build cache: nothing is removed (IMAGE_PRUNE=false in live's .env)" ;;
+    failed) IMAGES_LINE="Images and build cache: the run at ${stamp} failed; the duties' journal says why" ;;
+    removed)
+      if [ "$cache" = - ]; then cache='build cache removed (how much of it was not read)'; else cache="${cache} of build cache removed"; fi
+      IMAGES_LINE="Images and build cache: at ${stamp}, ${nameless} image(s) without a name, ${old} old version(s) and ${cache}"
+      if [ "$before" = - ] || [ "$after" = - ]; then
+        IMAGES_LINE+='; the free space was not read'
+      else
+        IMAGES_LINE+="; ${before} GB free before, ${after} GB after"
+      fi
+      ;;
+  esac
 }
 
 # largest_volumes — sets VOLUME_LINES: the five largest volumes of the two
@@ -1065,9 +1245,12 @@ send_summary() {
     db_sizes "$p"
     databases+="  ${p}: ${DB_LINE}"$'\n'
   done
+  images_removed
   largest_volumes
   live_rows
+  hold_on
   purge_passes_by
+  erased_lately
   jobs_failed
   live_events
   body="Live's machine, ${COMPOSE_PROJECT}, at $(utc "$NOW"). Numbers only.
@@ -1080,6 +1263,7 @@ The daily duties
   Last pass: ${last_pass}
   Their timer (ownpace-box-duties.timer): $(timer_state)
   $(token_line)
+  ${IMAGES_LINE}
 
 Databases, per stack
 ${databases%$'\n'}
@@ -1090,7 +1274,10 @@ ${VOLUME_LINES}
 On ${COMPOSE_PROJECT}
   ${ROWS_LINE}
   ${BEAT_LINE}
+  ${HOLD_LINE}
+  ${OVERDUE_LINE}
   ${PURGE_LINE}
+  ${ERASED_LINE}
   ${JOBS_LINE}
   ${FAILED_LINE}
   ${EVENTS_LINE}
@@ -1123,6 +1310,7 @@ check_disk docker "Docker's data root" "$DOCKER_ROOT"
 check_disk persistent "live's persisted directory" "$PERSIST"
 check_duties
 check_copy
+check_purge
 check_jobs
 check_pool
 if summary_due; then send_summary; fi
@@ -1132,4 +1320,4 @@ if [ "${#PROBLEMS[@]}" -gt 0 ]; then
   for p in "${PROBLEMS[@]}"; do fail_line "NOT DONE: ${p}"; done
   exit 1
 fi
-say "checked: ${#SEEN_MOUNTS[@]} filesystem(s) against ${FLOOR_GB} GB, the duties' last pass, the copy before an update, the jobs, the pooler"
+say "checked: ${#SEEN_MOUNTS[@]} filesystem(s) against ${FLOOR_GB} GB, the duties' last pass, the copy before an update, the erasures, the jobs, the pooler"

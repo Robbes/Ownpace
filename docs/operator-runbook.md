@@ -2292,7 +2292,10 @@ window, the retention promise, what was purged per table, the Moneybird numbers
 of the invoice copies it deleted, and which invoices were kept.
 
 The record is written **at close**, not at purge, so a purge that never ran
-leaves `purged_at` NULL — the signal that something owed did not happen.
+leaves `purged_at` NULL — the signal that something owed did not happen. On
+live the box checks look for it every ten minutes: a closed organisation still
+there two hours after its day is a mail, *Erasure overdue*, with its id and
+where to look ([incident-runbook.md](./incident-runbook.md)).
 
 **An organisation the purge passes by.** The purge erases an organisation only
 when both halves say so: its status is `closed` and its closure row's day has

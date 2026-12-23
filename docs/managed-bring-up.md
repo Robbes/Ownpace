@@ -4575,7 +4575,7 @@ journalctl --user -u 'ownpace-tell-owner@*' -n 20 --no-pager
 
 ### Who is told: a failed run, a run that never came, and the disk
 
-Seven things reach you by mail, through the relay and the
+Eight things reach you by mail, through the relay and the
 addresses the status page's alerts use (*8d*: `ALERT_SMTP_*`, `ALERT_FROM` and
 `ALERT_TO`, falling back to `SMTP_*`, `NOTIFY_FROM` and `NOTIFY_TO`), sent by
 [`tell-owner.sh`](../deploy/compose/tell-owner.sh). It passes curl the relay
@@ -4583,7 +4583,8 @@ and the login in a config on a file descriptor, never on a command line, uses
 STARTTLS, required, on 587 and implicit TLS on 465 (or with `SMTP_SECURE=true`
 on `SMTP_PORT`), and refuses a `.env` that is not live's. A body holds
 numbers, the names of duties, databases, volumes, job queues and events,
-release tags, mount points and dates: no address, and no value from the `.env` but the floor and
+release tags, mount points and dates, and in *Erasure overdue* the ids of
+organisations: no name, no address, and no value from the `.env` but the floor and
 `ZITADEL_PAT_EXPIRY`'s date.
 Each message has a row under its name in the
 [incident runbook](./incident-runbook.md#one-row-per-alert).
@@ -4624,6 +4625,15 @@ Each message has a row under its name in the
   other copy is deleted until it is. A kept copy is no mail: the summary says
   why. An answer it cannot read is in the journal and a failed run, never a
   mail.
+- **An erasure that is overdue** (privacy §9; workplan 0142). An organisation
+  that is closed is erased on the day it was given, by a purge that looks every
+  hour; one it fails on, or holds back from, was a line in the worker's log and
+  nowhere else. The same run asks live's database, by the purge's own condition,
+  which closed organisations are still there two hours after that day. Each is
+  told once, by its id, in one mail, *Erasure overdue*, whatever the hold;
+  another one is told again, and *Erasures up to date* follows when none is
+  left. An answer it cannot read is in the journal and a failed run, never a
+  mail.
 - **The jobs** (workplan 0142 T4). The same run asks live's database how the
   jobs stand on pg-boss. A queue with a job due for ten minutes or more
   (created or retrying, its start passed, not blocked, its queue not paused:
@@ -4653,13 +4663,16 @@ Each message has a row under its name in the
   run counts again; the daily duty `visits` fails loudly if the database
   cannot be written.
 - **One summary a day,** at its first run from 07:00 UTC: *Daily summary*,
-  numbers only. Free space; the duties' last run and pass, their timer and
-  the token's date; every database of each stack's `postgres`, live's and the
+  numbers only. Free space; the duties' last run and pass, their timer,
+  the token's date and what the duty `images` removed; every database of each stack's `postgres`, live's and the
   OTA stack's, by size; the five largest volumes
   of the two stacks; live's rows of `run`, `run_event`, `item` and
-  `app_event`, the age of the sync tick's beat, how many organisations the
-  purge passes by because their status and closure disagree (a count, never
-  which: the operator runbook's *An organisation the purge passes by*), the
+  `app_event`, the age of the sync tick's beat, whether a hold on new passes
+  is on and since when, how many organisations' erasure is overdue, how many
+  the purge passes by because their status and closure disagree (a count, never
+  which: the operator runbook's *An organisation the purge passes by*), how
+  many it erased in the last 24 hours, whose two steps by hand are due that day
+  (the operator runbook's *Access, and the part only they can do*), the
   jobs due and running, those that failed in the last 24 hours by queue,
   live's warnings and errors of the last 24 hours by event name (`app_event`:
   counts and the code's own words, never a reference or an organisation), the
@@ -6179,6 +6192,10 @@ confirmation, or a deletion or move to follow through, was never queued.
 The hold is platform-wide — there is no per-tenant hold. Every hold is kept,
 with who started it, who lifted it and what it said, so *"when were we down and
 what did we tell people"* has an answer afterwards.
+
+**A hold left on** stops every migration and shows as nothing but that note. On
+live the box checks' *Daily summary* says each morning whether one is on, and
+since when.
 
 ---
 
