@@ -36,7 +36,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import config from '../vitest.config.ts';
-import { ByTheSecondsTheyTake, LONG, dealt } from '../vitest.shards.ts';
+import { ByTheSecondsTheyTake, LONG, OTHERS, dealt } from '../vitest.shards.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = execFileSync('git', ['ls-files', '--', '*.integration.test.ts'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n');
@@ -48,7 +48,7 @@ const SHARDS = (() => {
   return Math.max(...lists.map((l) => l.length));
 })();
 
-const secondsOf = (files: ReadonlyArray<string>) => files.reduce((n, f) => n + (LONG[f] ?? 1), 0);
+const secondsOf = (files: ReadonlyArray<string>) => files.reduce((n, f) => n + (LONG[f] ?? OTHERS), 0);
 
 describe('the integration tests, dealt by the seconds they take', () => {
   it('puts every file in one shard and no more, whatever the order of the list and the number of shards (1)', () => {

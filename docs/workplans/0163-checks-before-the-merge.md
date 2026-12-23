@@ -38,8 +38,10 @@ integration tests are dealt by the seconds they take (T12).**
 - **The longest leg was two long files in one shard (T12).** On the first three pull-request runs
   after the entry below, the first integration shard took 9 to 11 minutes and the other two 3 to 4:
   vitest deals files by the hash of their paths, and the two that take 260 and 180 seconds fell
-  together. `vitest.shards.ts` deals them by their seconds, with no runner more.
-  `docs/testing.md` has what a run takes, where the time goes, and what would help most next.
+  together. `vitest.shards.ts` deals them by their seconds, with no runner more, and the three took
+  5 to 6½ minutes on its own pull request. What is left is waiting for a runner, when other pull
+  requests run too: up to five minutes that evening. `docs/testing.md` has what a run takes, where
+  the time goes, and what would help most next.
 
 **2026-12-23: the checks run beside each other (T12, new).** Every merge here waits for CI on a
 branch that has `main` in it, and only one can go at a time, so how long a pull request waits is

@@ -11,7 +11,7 @@
  * two under four, and a pull request waits for the last.
  *
  * So a file that takes long is dealt by its seconds, each to the shard with
- * the least so far, the longest first; every other file counts as one second.
+ * the least so far, the longest first; every other file counts as `OTHERS`.
  * The unit tests keep vitest's own split: their longest file takes most of a
  * shard's time by itself, and no dealing makes that shorter.
  *
@@ -38,9 +38,12 @@ export const LONG: Readonly<Record<string, number>> = {
   'packages/connectors/src/carddav-source.integration.test.ts': 11,
 };
 
+/** What any other file adds to its shard, its loading and the gap before it included: read from the first run split so, that day. */
+export const OTHERS = 1.5;
+
 /** The files of each of `count` shards. The same for the same files, in whatever order they are listed. */
 export function dealt(files: ReadonlyArray<string>, count: number): string[][] {
-  const seconds = (file: string) => LONG[file] ?? 1;
+  const seconds = (file: string) => LONG[file] ?? OTHERS;
   const shards = Array.from({ length: count }, () => ({ seconds: 0, files: [] as string[] }));
   for (const file of [...new Set(files)].sort((a, b) => seconds(b) - seconds(a) || (a < b ? -1 : 1))) {
     const least = shards.reduce((x, y) => (y.seconds < x.seconds ? y : x));

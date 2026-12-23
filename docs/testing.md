@@ -1104,6 +1104,7 @@ workflows end within two and a half minutes, in the median of the last twelve pa
 | CI, ten pull requests while the suites still waited for each other | 23m43s in the median, 20m54s to 24m53s |
 | CI, the first three after the suites started together | 10m24s, 11m42s and 11m57s |
 | The longest path of those three | `detect-changes`, 20 s; then the first of three integration shards, 9 to 11 minutes where the other two took 3 to 4 |
+| The three integration shards with their files dealt by the seconds they take (1, below) | 5 to 6½ minutes each |
 | The longest test files | integration: 260 s and 180 s, both in that first shard, of some 630 s for all 127; unit: 279 s, 155 s, 139 s and 129 s |
 | Setting up, in every job that installs | 25 to 30 s: checkout 3 to 8, pnpm 5 to 7, Node 5, the store 3, `pnpm install` 5 to 8 |
 | Pulling and starting the containers, on every integration runner | 45 to 75 s |
@@ -1122,8 +1123,10 @@ What helps most, in this order:
 
 More shards are not free. GitHub runs at most 20 jobs of this repository at once, and one push
 starts more than that. Of 2,270 jobs on GitHub's runners from 22 to 23 December, one that was
-created while 20 others ran waited 47 s in the median and up to 105; on an idle repository, 3 s. A
-runner more also pulls and starts its own containers, or installs, before its first test.
+created while 20 others ran waited 47 s in the median and up to 105; on an idle repository, 3 s.
+With the suites over 14 runners it can be minutes: on a pull request pushed that evening while
+others and `main` ran too, eight of the 14 waited about three to five. A runner more also pulls
+and starts its own containers, or installs, before its first test.
 
 **The second Nextcloud major.** The integration tier, the dev stack and the demo run Nextcloud
 35, and the leg runs 34, which a customer who has not upgraded still runs.
