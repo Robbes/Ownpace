@@ -615,15 +615,22 @@ A workflow a branch adds, a push from a branch, and a job the list does not
 name are refused. `scripts/a-runner-that-takes-only-its-jobs.unit.test.ts`
 holds the list to the workflows, both ways.
 
-- **Install it** as the runner's account, from a checkout of `main`:
-  `./deploy/runner/install-job-hook.sh`. It finds the one runner directory
+- **Install it** as the runner's account, from live's checkout, at the release
+  live runs: `./deploy/runner/install-job-hook.sh`. Every deploy does it at
+  step 9 of *A deploy, step by step* (`docs/managed-bring-up.md`), while the
+  runner is stopped, so its start takes it. It finds the one runner directory
   under `$HOME`, or takes its path. It copies the script into that directory
   and names it in the runner's `.env`, which the runner reads when it starts,
   so restart the runner when no job runs; the script prints the command for a
-  runner installed as a service.
+  runner installed as a service. A workflow `main` adds for the runner
+  between two releases is refused there until live's next deploy installs a
+  list that names it.
 - **Check it**: `./deploy/runner/install-job-hook.sh --check` says `OK` once the
-  `.env` names the hook and the hook is the checkout's. After a change to the
-  list reaches `main`, it says `STALE`: install again.
+  `.env` names the hook, the hook is the checkout's, and, for a runner
+  installed as a service, the service started after the hook was put in
+  place. `STALE`: the checkout's list is another, install again. `NOT IN
+  USE`: the runner started before it, restart the runner when no job runs.
+  `deploy-check.sh afternoon` runs it after every deploy (*runner's list*).
 - **See it work**: a job on the runner prints `job-started: … on the list.` in
   its log before its first step. A dispatch of `e2e-live-target.yml` on a
   branch fails there instead, with `job-started: refused`.

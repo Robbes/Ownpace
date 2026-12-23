@@ -5377,10 +5377,13 @@ tag and a waiver in `deploys.log`, once (docs/release.md §5). From
    address; signed in, *Support* shows the *Numbers* card, *Records* and
    *Organisations*; a *Test* on an account of each provider your organisation
    has passes, its *Connection security:* line saying TLS 1.3.
-9. **The CI runner on:**
+9. **The CI runner on, with this tag's list** (`deploy/runner/job-started.sh`,
+   which the runner runs before every job and reads when it starts; the
+   operator runbook's *The runner's own list*). The install comes first, while
+   the runner is stopped, so the start takes it:
 
    ```bash
-   u="$(systemctl list-unit-files --no-legend 'actions.runner.*' | awk '{ print $1 }')"; [ -n "$u" ] && sudo systemctl start $u
+   ./deploy/runner/install-job-hook.sh && u="$(systemctl list-unit-files --no-legend 'actions.runner.*' | awk '{ print $1 }')"; [ -n "$u" ] && sudo systemctl start $u
    ```
 
 10. **The hold lifted**, in the app, after looking.
@@ -5389,8 +5392,9 @@ tag and a waiver in `deploys.log`, once (docs/release.md §5). From
 11. **After the first daily duties since the deploy** (13:17 UTC):
     `./deploy/compose/deploy-check.sh afternoon <tag>`. The deploy still the
     one that took, the hold lifted since, the duties passed since, their
-    timers and the runner on, the copy kept and why or deleted and by whom,
-    the visits' files, the queues.
+    timers and the runner on, its own list this tag's and taken by the runner
+    that runs, the copy kept and why or deleted and by whom, the visits'
+    files, the queues.
 
 **The first deploy of a release that carries the script, from one that does
 not.** `before` runs the running release's copy, as `deploy-live.sh` runs the

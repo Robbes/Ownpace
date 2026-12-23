@@ -2103,10 +2103,12 @@ reading a file drops off its entry by itself.
 
 ### `deploy/runner/install-job-hook.sh`
 
+- [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
 - [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
 
 ### `deploy/runner/job-started.sh`
 
+- [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
 - [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
 
 ### `deploy/selfhost/README.md`
@@ -4839,6 +4841,8 @@ Reads:
 - `deploy/compose/www-live.sh`
 - `deploy/compose/www-nginx.conf`
 - `deploy/compose/www.yml`
+- `deploy/runner/install-job-hook.sh`
+- `deploy/runner/job-started.sh`
 
 ### [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts)
 

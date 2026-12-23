@@ -1659,6 +1659,15 @@ workflows. The operator runbook's *The runner's own list* has the owner's steps:
 the runner, `chmod 700 ~/.persistent`. A dispatch of an E2E lane on a branch still runs that
 branch's files; it needs write access to the repository, which the owner alone grants.
 
+**The list after a release, for alpha.41 (2026-12-23).** Step 9 of *A deploy, step by step*
+installs the list from the tag before the runner starts, and `deploy-check.sh afternoon` runs
+`install-job-hook.sh --check`, which now also says whether the runner's service started after the
+list was put in place (*NOT IN USE* when it did not: it runs every job without it). So a release
+that changes the list brings it to the runner, and a runner that did not take it is said the
+afternoon after. The operator runbook installs it from live's checkout at the release live runs,
+where it said a checkout of `main`: a workflow `main` adds for the runner waits for the next
+deploy.
+
 ---
 
 ## AG — Twenty-nine findings read one by one (an outside, read-only check, 2026-12-22)
