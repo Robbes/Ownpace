@@ -97,7 +97,8 @@ vi.mock('../services/oidc.ts', async (importOriginal) => {
 
 vi.mock('../services/session.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/session.ts')>();
-  return { ...actual, fetchMe: () => me.answer() };
+  // The cookie the API sets for the token (workplan 0158 T2) is not this file's subject.
+  return { ...actual, fetchMe: () => me.answer(), startSession: async () => {} };
 });
 
 // The pages outside the layout carry the build stamp, which asks the server

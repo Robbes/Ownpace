@@ -16,29 +16,27 @@
  * next person lands on the screen, and could accept the texts on your behalf.
  * So the two buttons share this, rather than one of them remembering it.
  *
- * THE LOCAL HALF HAPPENS FIRST AND UNCONDITIONALLY. The remote leg can be
- * absent (no issuer configured — the paste-a-token door has no remote
- * session), unsupported (no `end_session_endpoint` published) or unreachable,
- * and none of those may leave somebody still signed in HERE. So the URL is
- * asked for before the state is cleared — it needs the ID token — and followed
- * after, if there is one. Without one, the sign-in page.
+ * THE LOCAL HALF FIRST, THEN A NAVIGATION (workplan 0158 T2). `logout()`
+ * clears what the page keeps; then the browser leaves for the API's sign-out
+ * address (`signOutAddress`), which expires the cookie no script can read and
+ * answers with a redirect: to the issuer's end-session address, built from the
+ * token the cookie held, or to the sign-in page where there is none (no issuer
+ * configured — the paste-a-token door has no remote session — none published,
+ * or one that cannot be read). A navigation and not a request a script reads,
+ * because that address carries the token as `id_token_hint`. And a sign-out
+ * that cannot reach the API shows the browser's own error, rather than a
+ * sign-in page that says signed out over a cookie still live.
  */
 
 import React from 'react';
-import { useNavigate } from 'react-router';
 import { useAuthStore } from '../stores/auth-store.ts';
-import { leaveForIssuer, signOutUrl } from '../services/oidc.ts';
+import { leaveForIssuer } from '../services/oidc.ts';
+import { signOutAddress } from '../services/session.ts';
 
 export function useSignOut(): () => void {
-  const token = useAuthStore((s) => s.token);
   const logout = useAuthStore((s) => s.logout);
-  const navigate = useNavigate();
   return React.useCallback(() => {
-    void (async () => {
-      const url = await signOutUrl(token);
-      logout();
-      if (url) leaveForIssuer(url);
-      else void navigate('/login', { replace: true });
-    })();
-  }, [token, logout, navigate]);
+    logout();
+    leaveForIssuer(signOutAddress());
+  }, [logout]);
 }

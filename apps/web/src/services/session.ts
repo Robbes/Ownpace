@@ -13,6 +13,7 @@
  * first real request.
  */
 
+import { withoutTrailing } from '@openmig/shared';
 import apiClient, { signInClient } from './api.ts';
 import type { Acceptance } from './acceptance.ts';
 
@@ -77,12 +78,44 @@ export interface Invitation {
  * platform operator's normal state and also the state of somebody whose
  * invitation has not bound.
  */
-export async function fetchMe(token: string): Promise<Me> {
-  // `signInClient`, NOT `apiClient` — the stored token must not override the one
-  // just exchanged, and a 401 has to reach AuthCallback so it can say why.
-  const response = await signInClient.get<Me>('/me', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+/**
+ * Hand the ID token just received to the API, ONCE (workplan 0158 T2). The API
+ * verifies it and answers with a cookie no script can read; nothing here keeps
+ * the token, and from then on the browser sends the cookie with each request
+ * to this origin by itself. `signInClient`, so a refusal reaches the page that
+ * can say why.
+ */
+export async function startSession(token: string): Promise<void> {
+  await signInClient.post('/session', { token });
+}
+
+/**
+ * Drop the session cookie and stay on the page: for a sign-in that failed after
+ * the hand-over, so a refusal on the screen leaves no live cookie behind. The
+ * answer carries nothing. The sign-out itself is not this but a navigation to
+ * `signOutAddress()` (`SignOut.tsx`).
+ */
+export async function endSession(): Promise<void> {
+  await signInClient.post('/session/end', {});
+}
+
+/**
+ * Where the browser goes to sign out (workplan 0158 T2): the API expires the
+ * cookie and answers that navigation with a redirect to the issuer's
+ * end-session address, built from the token the cookie held, or to the sign-in
+ * page. The address carries the token as `id_token_hint`, so it travels only
+ * in the `Location` of an answer to a navigation, which no script reads; an
+ * answer a script could read would hand any script on the page the token.
+ */
+export function signOutAddress(): string {
+  const base = (import.meta as unknown as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL || '/api';
+  return `${withoutTrailing(base, '/')}/session/end`;
+}
+
+export async function fetchMe(): Promise<Me> {
+  // `signInClient`, NOT `apiClient`: a 401 has to reach AuthCallback so it can
+  // say why, rather than send the page to /login first. The cookie goes by itself.
+  const response = await signInClient.get<Me>('/me');
   return response.data;
 }
 
@@ -95,14 +128,12 @@ export async function fetchMe(token: string): Promise<Me> {
  * the honest answer — until you decide — is what doing nothing already means.
  */
 export async function answerInvitation(
-  token: string,
   tenantId: string,
   answer: 'accept' | 'decline',
 ): Promise<{ tenantId: string; outcome: 'accepted' | 'declined' }> {
   const response = await apiClient.post<{ tenantId: string; outcome: 'accepted' | 'declined' }>(
     `/invitations/${tenantId}/${answer}`,
     {},
-    { headers: { Authorization: `Bearer ${token}` } },
   );
   return response.data;
 }

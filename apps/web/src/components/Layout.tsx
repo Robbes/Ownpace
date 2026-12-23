@@ -201,13 +201,13 @@ const Layout: React.FC = () => {
     staleTime: 60_000,
   });
   const { user, operator, tenantCount } = useAuthStore();
-  const token = useAuthStore((s) => s.token);
+  const signedIn = useAuthStore((s) => s.isAuthenticated);
   // Whether the service takes problem reports (workplan 0130): the link is
   // offered only when a report could reach somebody.
   const reporting = useQuery({
     queryKey: ['problem-reports', 'available'],
     queryFn: fetchReportingAvailable,
-    enabled: !selfHostEdition && token != null,
+    enabled: !selfHostEdition && signedIn,
     staleTime: 5 * 60_000,
   });
   const reportingAvailable = reporting.data === true;

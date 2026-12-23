@@ -470,9 +470,9 @@ live in [README.md](./README.md), the register.
   unprompted; Microsoft creates no account by itself; a provider may be an account's only method
   (owner, 2026-10-03). **Federation belongs in the issuer**:
   `scripts/a-second-door-with-the-linking-decided.unit.test.ts`.
-- **Every endpoint is DISCOVERED, never composed**: `jwks_uri` by the API; `authorization_endpoint`,
-  `token_endpoint` and `end_session_endpoint` by the browser, a **PUBLIC client, no secret**,
-  whose PKCE verifier (S256) never leaves its tab. A document naming another `issuer` is
+- **Every endpoint is DISCOVERED, never composed**: `jwks_uri` and `end_session_endpoint` by the
+  API; `authorization_endpoint` and `token_endpoint` by the browser, a **PUBLIC client, no
+  secret**, whose PKCE verifier (S256) never leaves its tab. A document naming another `issuer` is
   refused; `JWT_JWKS_URI` is the escape hatch:
   `issuer-is-replaceable.unit.test.ts`, `oidc.unit.test.ts`.
 - **Zitadel is the accepted issuer**, self-hosted, pinned, upgraded deliberately
@@ -480,10 +480,10 @@ live in [README.md](./README.md), the register.
   rebuild: `JWT_ISSUER`, `JWT_AUDIENCE`, `VITE_OIDC_ISSUER`, `VITE_OIDC_CLIENT_ID`
   (`scripts/idp-wiring.unit.test.ts`); on managed, for an issuer at `scheme://host[:port]` with
   its token endpoint on that origin (workplan 0158 D8).
-- **Signing out ends the ISSUER'S session, not only this tab's**: RP-Initiated Logout through the
-  discovered `end_session_endpoint`, with `id_token_hint` and the registered
-  `post_logout_redirect_uri`. The local half happens before the browser leaves for the issuer:
-  `apps/web/src/components/SignOut.tsx`, `oidc.unit.test.ts`.
+- **Signing out ends the ISSUER'S session, not only this tab's**: RP-Initiated Logout, the API
+  redirecting the sign-out's navigation with the cookie's token as `id_token_hint` and the
+  registered `post_logout_redirect_uri`; the local half first: `SignOut.tsx`,
+  `the-sign-in-in-a-cookie.unit.test.ts`.
 - **The answer to a question you asked is not an invitation** (owner, 2026-09-01): a granted
   access request (`tenant_member.origin` `requested`, managed migration 0021) binds at the first
   VERIFIED sign-in; an invitation (`invited`, the default) still asks:

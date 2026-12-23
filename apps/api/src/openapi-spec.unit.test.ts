@@ -64,6 +64,7 @@ const MOUNTS: ReadonlyArray<{ prefix: string; files: string[]; mountedIn?: strin
   // same pairing `/health` and `/version` have.
   { prefix: '/ready', files: ['src/routes/ready.ts'] },
   { prefix: '/api/ready', files: ['src/routes/ready.ts'] },
+  { prefix: '/api/session', files: ['src/routes/session.ts'] },
   { prefix: '/api/me', files: ['src/routes/me.ts'] },
   { prefix: '/api/invitations', files: ['src/routes/invitations.ts'] },
   { prefix: '/api/access-requests', files: ['src/routes/access-requests.ts'] },

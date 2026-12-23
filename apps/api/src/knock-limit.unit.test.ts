@@ -192,6 +192,12 @@ describe('the premise this number is sized against', () => {
     //                        the account holder types, with limits of its own
     //                        (thirty tests an hour per caller, five refused
     //                        logins per card per link), and is no signup
+    //   the sign-in's      — 0158 T2, twice: `POST /api/session` takes an ID
+    //   cookie, set and      token the issuer signed and verifies it as
+    //   ended                `authenticate` does, and `POST /api/session/end`
+    //                        expires the cookie; each refuses another site's
+    //                        request, writes no row, and lets nobody in who
+    //                        was not already
     //
     // A TENTH is the question. If it is a self-service signup, this number is
     // no longer sized for the door in front of it, and raising it is only half
@@ -211,6 +217,8 @@ describe('the premise this number is sized against', () => {
       'routes/grant.ts PUT /:link/address-changes/:ref',
       'routes/grant.ts PUT /:link/password',
       'routes/link-reports.ts POST /:link/report',
+      'routes/session.ts POST /',
+      'routes/session.ts POST /end',
       'routes/view.ts POST /:link/withdraw',
       'routes/view.ts PUT /:link/address-changes/:ref',
     ]);

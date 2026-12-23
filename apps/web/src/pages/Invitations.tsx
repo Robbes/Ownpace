@@ -68,7 +68,7 @@ const Invitations: React.FC = () => {
   const { dateTime } = useFormatters();
   const navigate = useNavigate();
   const signOut = useSignOut();
-  const token = useAuthStore((s) => s.token);
+  const signedIn = useAuthStore((s) => s.isAuthenticated);
   const tenantCount = useAuthStore((s) => s.tenantCount);
   const operator = useAuthStore((s) => s.operator);
   const email = useAuthStore((s) => s.user?.email);
@@ -86,34 +86,33 @@ const Invitations: React.FC = () => {
   // in another tab, or withdrawn, and a stale list here would offer somebody a
   // button that 404s — which reads as a broken product rather than as a race.
   useEffect(() => {
-    if (!token) return;
+    if (!signedIn) return;
     void (async () => {
       try {
-        const me = await fetchMe(token);
+        const me = await fetchMe();
         setWaiting(me.invitations ?? []);
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
         setWaiting([]);
       }
     })();
-  }, [token]);
+  }, [signedIn]);
 
   const answer = async (tenantId: string, choice: 'accept' | 'decline') => {
-    if (!token) return;
+    if (!signedIn) return;
     setBusy(tenantId);
     setError(null);
     try {
-      await answerInvitation(token, tenantId, choice);
+      await answerInvitation(tenantId, choice);
       // Re-read rather than patch the list locally: accepting changes what this
       // subject may do, and the server is the only thing that knows what it
       // became. A client that guessed would be right until it was not.
-      const me = await fetchMe(token);
+      const me = await fetchMe();
       // The name from the address, as the two sign-in doors derive it
       // (`Login.tsx`, `AuthCallback.tsx`): the sidebar showed the whole
       // address twice until the next sign-in.
       const address = me.email ?? me.userId;
       loginToStore(
-        token,
         {
           id: me.userId,
           email: address,

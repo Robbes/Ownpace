@@ -2,7 +2,56 @@
 
 > **In one line:** The managed app, and the appliance's screens, tell the browser which scripts may run in it, where it may send, that no page may frame it, that it is reached over HTTPS only, and that no request carries its address as a Referer; and the sign-in moves out of the browser's storage.
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-22 (update this block at the end of every session)
+
+**2026-12-22: T2 built, for alpha.40; its pull request waits for the owner.** An outside,
+read-only check of 2026-12-22 named the token in `localStorage` again (RSK-02), and T2 went to
+alpha.40 with that check's other answers (0006 §AG). Built as *The change* below says, with the
+three choices it left to the building:
+
+- **The page hands the token to the API once**, the second way, at the issuer's callback as the
+  paste box does: `POST /api/session` (`apps/api/src/routes/session.ts`) verifies it as every
+  request is verified (`verifyToken`) and answers with the cookie. The first way, the API making
+  the code exchange itself, needs the API to know the web client's id: a new setting in every
+  stack's environment and in the deploy's checks. The second needs none, and the token is in a
+  script for one request.
+- **The header wins.** A request that carries `Authorization: Bearer` is read by it and is never
+  held to the cross-site check, which a page on another site cannot pass with a header it cannot
+  set; one whose `Authorization` is not a bearer is refused without the cookie being read. The
+  managed smoke, the scan of the running API and the second identity sign as before.
+- **The cross-site check sits where the cookie is read**: in `tokenOrRefusal`
+  (`apps/api/src/middleware/auth.ts`), so every route signed in by the cookie has it, and in both
+  session routes, whatever they carry. A request that changes something passes on
+  `Sec-Fetch-Site: same-origin`, else on an `Origin` that is `WEB_URL`'s, else is refused (`403`,
+  `cross_site`). A read is refused too when `Sec-Fetch-Site` says `cross-site` or `same-site`:
+  the cookie is `SameSite=Lax`, so it rides along when a person follows another site's link to
+  the API, which a header never did, and a read is not always free of effects (`GET /api/me`
+  claims an invitation). `session-cookie.ts` holds the rule with the cookie.
+
+The sign-out is a navigation now: the page leaves for `GET /api/session/end`, which expires the
+cookie and answers `303` to the issuer's end-session address built from the token the cookie
+held, or to the sign-in page; `signOutUrl` left `oidc.ts`, and its cases of no address moved to
+the API's test. **A review of the pull request on 2026-12-23** found the first version answering
+that address as JSON from `POST /api/session/end`: the address carries the token as
+`id_token_hint`, so any script on the page could have read the token from it, which is the one
+thing T2 is for. No answer a script can read carries the token now; `POST /api/session/end` only
+drops the cookie, for a sign-in that failed after the hand-over (the callback and the paste box
+call it, so a refusal on the screen leaves no live cookie). The same review had the cookie read
+by its exact name only once (a lookalike, or a second of the name, is no sign-in), every
+cookie-signed answer marked `Cache-Control: private, no-store`, and tests for the tenant gate on
+the cookie, the cap of a day and the hour, and the store's migration. The token is in a script
+once, at sign-in, when the page hands it over: that is the second way's cost, and `SECURITY.md`
+says so. The
+two recipes that copied the token from the browser console (`docs/managed-bring-up.md`,
+`docs/soverin-supervised-run.md`) copy the cookie's value from the browser's list of cookies,
+since no script reads it; `a-placeholder-with-no-way-to-fill-it` reads the cookie's name from the
+API. What holds T2: `apps/api/src/the-sign-in-in-a-cookie.unit.test.ts`,
+`apps/web/src/services/a-link-page-that-carries-no-cookie.unit.test.ts`, the UI suite's *SIGNS IN
+WITH A COOKIE NO SCRIPT CAN READ* (in Chromium, over the built bundle: the cookie kept and sent,
+the screen's data back on it, nothing a script reads), and
+`scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts`. Privacy §5's new words, in
+both languages, are the owner's of 2026-12-23 (*"1: yes"*, and *"2: no, keep 1.0"*): still 1.0,
+edited in place. It merges after E2E (managed) on the branch and one sign-in on the OTA stack.
 
 **2026-12-19: T2 planned now, to be built in alpha.35.** The sign-in token in a cookie no script
 can read was put to the owner on 2026-12-19, as item 11 of a numbered list of what blocked work,
@@ -283,7 +332,7 @@ issuer, 0 violations, and a worker started by hand afterwards was refused with `
 | Task | Status | Notes |
 |---|---|---|
 | T1 The headers on the app | ✅ **Built 2026-10-05** | D1 to D10. The policy and four headers on every page, asset and `version.json`; none added to `/api/`; zod without `eval`; the issuer from the build argument; the API at a path of the app's origin. Guarded by the template's reading, a run on the real nginx, the UI suite under the policy, and the smoke's check through the image. |
-| T2 The sign-in out of the browser's storage | 📋 **Decided 2026-12-19: planned now, built in alpha.35** (§T2, *The change for alpha.35*) — *was:* 📋 **Decided 2026-12-06: later**, after alpha.32, not in it | The owner, 2026-12-19, item 11, as advised (Status). The owner, 2026-12-06: *"6 later"* (Status). §T2. A cookie no script can read, set by the API at sign-in, with a defence against cross-site requests. Until then the policy narrows what an injected script could do with the token (§*What the policy does for the token meanwhile*). |
+| T2 The sign-in out of the browser's storage | 🔨 **Built 2026-12-22, for alpha.40**, a draft pull request that merges on the owner's word on privacy §5 (Status) — *was:* 📋 **Decided 2026-12-19: planned now, built in alpha.35** (§T2, *The change for alpha.35*); 📋 **Decided 2026-12-06: later**, after alpha.32, not in it | The owner, 2026-12-19, item 11, as advised (Status). The owner, 2026-12-06: *"6 later"* (Status). §T2. A cookie no script can read, set by the API at sign-in, with a defence against cross-site requests. Until then the policy narrows what an injected script could do with the token (§*What the policy does for the token meanwhile*). |
 | T3 The appliance's screens under a policy | ✅ **Merged 2026-12-08 at 10:34 UTC** as #2363 (`ec950eac`), for alpha.32 — *was:* 📋 **Decided 2026-12-06 for alpha.32** | The owner, 2026-12-06: *"5 yes"* (Status). §T3, D11. The managed image's policy without the sign-in host, `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer the appliance makes; no HSTS. Held by its own guard (the constant to the template word for word, and a real appliance's answers read off the wire) and its own run (`test/ui/appliance-ui.ui.test.ts`: the real appliance serves the built bundle, 0 violations). *Was:* the appliance served the bundle from Node (`apps/selfhost/src/static-ui.ts`) with `content-type` and `cache-control` only, and its API had no helmet. |
 | T4 The headers seen through NetBird on live | ✅ **Merged** as #1845 on 2026-11-08 (`0536708e`), and its outside half ✅ **proven** the same day: the owner's dispatch of the probe, run 42448301600 on `200185fd`, found `https://app.ownpace.eu/` carrying the policy, HSTS and the three beside them, each once, as the template at `59b91458`, the commit live's `/version.json` names (alpha.6), states them with `https://id.ownpace.eu`: the first proof through the front (Status, 2026-11-08, later). `deploy-live.sh`'s half ✅ **ran** at live's deploy of alpha.8 on 2026-11-14, the first started from alpha.7: alpha.7's script, the checkout's, printed `the app's page: Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, as the template states them` (Status, 2026-11-14), and again at alpha.9's on 2026-11-15, alpha.8's script, at alpha.10's on 2026-11-16, alpha.9's, at alpha.11's on 2026-11-18, alpha.10's, at alpha.12's on 2026-11-20, alpha.11's, and at alpha.14's on 2026-11-22, alpha.12's, whose *the deploy took … and answered every check* each prints only with the headers held to the template (Status, 2026-11-15, 2026-11-16, 2026-11-18, 2026-11-20 and 2026-11-22) — *was:* `deploy-live.sh`'s half to run from the first deploy started from alpha.7 (2026-11-08 to 2026-11-14); 🔨 **Built 2026-11-08**, on branch `claude/ownpace-public-readiness-y7orc6-a7-headers`, not merged; 📋 **Proposed** | §T4. `scripts/app-headers.mjs` holds the app's page to its template. The outside probe reads `https://app.ownpace.eu/` through NetBird's proxy, against the template at live's own commit, from its first dispatch after the merge; `deploy-live.sh` reads it after each deploy, against the tag's, from the first deploy started from alpha.7. *Was:* the smoke read them from the image on the gate's stack, over plain http on loopback, and nothing read them at live's https address; `deploy-live.sh` asked `/version.json` there and threw the headers away. |
 
@@ -495,7 +544,7 @@ How it is held:
   policy on each page, naming the stack's issuer, the four beside it, and one policy on
   `/api/health`.
 
-## T2 — the sign-in out of the browser's storage (planned for alpha.35)
+## T2 — the sign-in out of the browser's storage (built 2026-12-22, for alpha.40)
 
 Move the sign-in into a cookie no script can read: `HttpOnly`, `Secure`, `SameSite`, host-only
 with the `__Host-` prefix, as 0091 asks of any cookie. The API would set it at sign-in, and the

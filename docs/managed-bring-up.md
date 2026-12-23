@@ -1334,19 +1334,19 @@ curl -fsS -H "Authorization: Bearer <token>" http://localhost:3001/api/me
 ```
 
    <a id="where-the-token-comes-from"></a>
-   **Where `<token>` comes from.** The web app already holds one: after signing
-   in it keeps the token under `auth_token` in `localStorage`, on its own
-   origin. Open the app, then in the browser console:
-
-   ```js
-   copy(localStorage.getItem('auth_token'))   // Chrome/Firefox: straight to the clipboard
-   localStorage.getItem('auth_token')         // or just read it
-   ```
+   **Where `<token>` comes from.** Your browser already holds one: after you
+   sign in it keeps the token in the cookie `__Host-ownpace-session`, on the
+   app's origin (workplan 0158 T2). No script can read that cookie, the
+   console included, which is the point of it, so copy it from the browser's
+   own list of cookies: open the app, open the developer tools, then
+   **Application → Cookies** (Chrome, Edge) or **Storage → Cookies** (Firefox),
+   pick the app's address, and copy the **Value** of `__Host-ownpace-session`.
 
    It must be **that** value. It is the OIDC **ID token** — `completeSignIn`
-   returns `id_token` and the app sends exactly it — and the API validates the
-   ID token's claims. An access token minted for the same account, from the
-   same provider, is a different token and is refused, which reads as a broken
+   returns `id_token`, the app hands exactly it to `POST /api/session` once,
+   and the API keeps it in the cookie — and the API validates the ID token's
+   claims. An access token minted for the same account, from the same
+   provider, is a different token and is refused, which reads as a broken
    appointment rather than as the wrong credential.
 
    It is short-lived. If either curl here answers `401`, the token has expired:

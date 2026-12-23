@@ -8,7 +8,7 @@ import { useLocale } from '../i18n/index.tsx';
 import { LOCALES, type Locale } from '../i18n/strings.ts';
 import { beginSignIn, oidcConfig } from '../services/oidc.ts';
 import { fetchAuthMode, type AuthMode } from '../services/auth-mode.ts';
-import { fetchMe } from '../services/session.ts';
+import { endSession, fetchMe, startSession } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
 import { serverMessage } from '../services/api.ts';
 import StatusLink from '../components/StatusLink.tsx';
@@ -267,20 +267,22 @@ const Login: React.FC = () => {
     setVerifying(true);
     void (async () => {
       try {
-        // `fetchMe` goes through `signInClient`, so a refusal REJECTS here
-        // instead of redirecting to this very page — see api.ts.
-        const me = await fetchMe(pasted);
+        // Handed to the API once, which keeps it in a cookie no script reads
+        // (workplan 0158 T2). Both calls go through `signInClient`, so a
+        // refusal REJECTS here instead of redirecting to this very page.
+        await startSession(pasted);
+        const me = await fetchMe();
         if (me.tenants.length === 0 && me.operator !== true) {
           // The same state AuthCallback names, reached the same way. Routing
           // for invitations is deliberately not duplicated here: an invitation
           // binds on a verified email from the provider, which is not something
-          // a pasted seed token carries.
+          // a pasted seed token carries. Not signed in, so no cookie stays.
+          void endSession().catch(() => undefined);
           setTokenError(t('login.noOrganisation'));
           return;
         }
         const email = me.email ?? me.userId;
         loginToStore(
-          pasted,
           {
             id: me.userId,
             email,
@@ -302,6 +304,9 @@ const Login: React.FC = () => {
         // by being thrown out of a screen that was never theirs.
         void navigate(me.tenants.length === 0 ? '/access-requests' : '/mappings');
       } catch (err: unknown) {
+        // A cookie the hand-over may already have set must not outlive a
+        // sign-in the screen refused (workplan 0158 T2).
+        void endSession().catch(() => undefined);
         // The API's own sentence — "Invalid token" and "Token expired" are
         // different problems with different remedies, and on a stack with an
         // issuer the answer names the real one.

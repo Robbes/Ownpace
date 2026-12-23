@@ -3,9 +3,10 @@
  * The HTTP client for somebody who has no account (workplan 0108 T4, 0122 T4).
  *
  * A **separate axios instance** from `api.ts`'s, and that is the whole reason
- * this file exists. `apiClient` attaches a `Bearer` from `localStorage` on every
- * request and signs the caller out on a 401 — both wrong here, in ways that
- * would be quiet:
+ * this file exists. A request from `apiClient` carries the sign-in (once a
+ * header from `localStorage`, now the cookie the browser adds by itself,
+ * workplan 0158 T2) and signs the caller out on a 401 — both wrong here, in
+ * ways that would be quiet:
  *
  *  - The person opening a link has no session. If they happen to be signed in
  *    to Ownpace in the same browser — an owner testing their own link, most
@@ -46,8 +47,18 @@ import axios from 'axios';
 export const LINK_API_BASE: string =
   (import.meta as unknown as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL || '/api';
 
+/**
+ * NO COOKIE EITHER (workplan 0158 T2). The sign-in is a cookie now, and a
+ * request to the same origin carries cookies unless told otherwise.
+ * XMLHttpRequest, axios's default in a browser, cannot be told; the `fetch`
+ * adapter can, and with `withCredentials: false` it sends
+ * `credentials: 'omit'`. So a link page carries no sign-in, even in a browser
+ * that is signed in to Ownpace.
+ */
 export const linkClient = axios.create({
   baseURL: LINK_API_BASE,
   timeout: 30_000,
   headers: { 'Content-Type': 'application/json' },
+  adapter: 'fetch',
+  withCredentials: false,
 });

@@ -275,18 +275,19 @@ WHAT THIS MINTS"* (`deploy/compose/smoke-managed.sh`). So this step uses
        belongs to 2 organisations. Name one in the x-ownpace-tenant
        header."*
      - **How it is made.** Sign in to the OTA stack's web app as that
-       person, and copy the token the app holds, in the browser console:
-       `localStorage.getItem('auth_token')`
-       ([`managed-bring-up.md`](./managed-bring-up.md#where-the-token-comes-from)).
-       It is the identity provider's ID token for that person. An access
-       token for the same person is a different token, and the API refuses
-       it.
+       person, and copy the **Value** of the cookie `__Host-ownpace-session`
+       from the browser's list of cookies, in its developer tools
+       ([`managed-bring-up.md`](./managed-bring-up.md#where-the-token-comes-from)
+       says where). No script can read it, the console included. It is the
+       identity provider's ID token for that person. An access token for
+       the same person is a different token, and the API refuses it.
      - **How long it lives.** Until its `exp` claim, which the identity
        provider sets; `managed-bring-up.md` calls it short-lived. In the
-       same console, this prints the moment it ends:
+       browser console, with the value you copied pasted between the
+       quotes, this prints the moment it ends:
 
        ```js
-       const t = localStorage.getItem('auth_token');
+       const t = '<the value you copied>';
        new Date(JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000)
        ```
 
