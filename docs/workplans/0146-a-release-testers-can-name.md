@@ -4,6 +4,27 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: the preflight waits for C's own runs, and `images.yml` signs the index it
+pushed (T2).** Both come from alpha.41's release.
+- **The wait.** Release run #88, dispatched nine minutes after the fold merged, refused one thing:
+  C's CI run was in progress. The owner, asked about a preflight that waits: *"Release preflight
+  waiting for C's checks: yes"*. While a run of C that has not ended is all that refuses, the check
+  step now reads it again every minute, for 75 minutes at most: of sixty green push runs of CI on
+  `main` from 2026-12-19 to 2026-12-23 the median took 37 minutes and the longest 71. What a wait
+  cannot change is refused at once, as before, and a run that ends red ends the wait. The image
+  scan counts while it runs: its report job is listed only at the end, and until now a scan still
+  running read as none. It is proven against a stand-in record, not yet by a dispatch: the next
+  `preflight` or `release` run is its first.
+- **The signature.** Release run #89 tagged and published alpha.41, and its verify refused it: the
+  index its version tag names had no signature for `api`, `web` and `selfhost`. `publish` read the
+  index it had just pushed back by its `sha-<commit>` tag. `main`'s run had written that tag for the
+  same commit, and ghcr still answered it with that index, which was signed a second time and whose
+  SBOM files went to the release. Now the digest is the sum of the index's own bytes, as
+  `imagetools create --dry-run` prints them; the index is read back by it; and the last step asks
+  every tag, for three minutes at most, whether it names that index. With buildx v0.39.1 and a
+  registry made to lag, the old steps signed the index before and the new ones the right one. What
+  became of alpha.41's own signatures is recorded with its tag.
+
 **2026-12-23: alpha.41 folded (T2), its nights waived in the owner's standing words (T4).**
 `[Unreleased]` is folded into `0.2.0-alpha.41`, dated 2026-12-23, and `package.json`, the API
 description's `info.version` and `scripts/release-line.json` name it. It carries a new screen's
