@@ -640,8 +640,10 @@ What they teach, for any test against a database or a clock:
     person or a migration answers 409 `one_person_here` with its reason (ADR-0050).
   Its logic is held off the stack by `test/e2e/owner-flows-lib.unit.test.ts`, against a fake
   appliance and Nextcloud (`test/e2e/owner-flows-fake.ts`), one break at a time.
-- `e2e-managed.yml` — nightly (03:30 UTC) and on dispatch, on the machine: the managed-edition
-  gate, run against a long-lived configured stack, so it does not prove bring-up from scratch.
+- `e2e-managed.yml` — nightly (asked for at 03:30 UTC; GitHub starts it hours later: the fourteen
+  of 10 to 23 December 2026 began between 09:29 and 23:35 UTC) and on dispatch, on the machine: the
+  managed-edition gate, run against a long-lived configured stack, so it does not prove bring-up
+  from scratch.
   The jobs run on pg-boss, in the `worker` service (ADR-0054); alpha.18 removed Trigger.dev's
   plane and the `job_runner` input that chose it (workplan 0167 T9). After the bring-up it runs
   **the restore drill on the identity provider's database**, `dump-idp.sh --drill`: a dump of

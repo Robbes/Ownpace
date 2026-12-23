@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-22: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39, AG read with its fixes for alpha.39; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-23: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39, AG read with its fixes for alpha.39, AH built for alpha.42; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -38,6 +38,7 @@
 | AE — A base image read again under IMG-1, and thirty places in the history under DATA-4 (dumps, exports and personal data), listed by an outside, read-only check on 2026-12-21 | ✅ Read 2026-12-22 (§AE): nothing to change. IMG-1 is fixed in the build (#2447); DATA-4's places are the ledger's first schema migrations, in the history only, schema statements and no data. A real family's name in five tests replaced by an invented one (#2454) | read, owner advised |
 | AF — Fourteen questions of an outside, read-only check on 2026-12-22: three documents reviewed on 2026-11-20 with files changed since, the API's instances, the erasure receipts, closures with one date, an exception a pull request adds, skipped items in billing, the purge's role, the audit log, the runner's stored configuration, live's Moneybird administration, and the organisation's sector and size | ✅ Answered 2026-12-22 (§AF): two documents corrected in this pull request; six proposals for alpha.39, two of them database privileges; the runner's is the owner's decision, decided 2026-12-22 and built for alpha.40 as the runner's own list; sector and size are the owner's to answer | answered, owner advised; the runner's list decided (*"A, B: yes."*) |
 | AG — Twenty-nine findings of an outside, read-only check on 2026-12-22 at 17:53, on `d4aee5be`: RSK-11 (7), IMG-1 (1), SBOM-1 (2), RSK-02 (3), MIG-1 (2), CQ-15 (3), RSK-07 (1), QUAL-4 (10, measured) | ✅ Read 2026-12-22 (§AG): seven true and fixed for alpha.39 in one pull request (an env check's whitespace, a refused pair printed, Zitadel's masterkey on its command line, the demo Nextcloud's known admin password, a doubled status code, an unused optional sign-in, a DNS wait that read only SPF); two true and left for alpha.40 (the sign-in token in the browser's storage, 0158 T2; Microsoft's rotated refresh token, built for alpha.40 on 2026-12-22, ADR-0052 amended on the owner's *"A, B: yes."*), both fixed in it (#2469, #2465; §AG, 2026-12-23); the rest on purpose or not right | read, owner advised; ADR-0052's amendment decided |
+| AH — A sweep of what the alpha still needed, on 2026-12-23, at `974caed5`: 35 things to fix or build at once, 26 for during the alpha, 21 gaps in CI, 22 records out of date and 14 questions for the owner | ✅ Built 2026-12-23, for alpha.42 (§AH), in #2481 to #2498: the 35 but for what waits for the owner's word, and most of the 26. The records are corrected | asked for, 2026-12-23; what waits for the owner is listed in §AH |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1748,6 +1749,100 @@ Each was read on `main` at `5afeaf0b`, where every quoted line was as quoted.
   `apps/web/package.json` has a test command.
 
 **Advised.** The owner was given the list with a resolution per line on 2026-12-22.
+
+---
+
+## AH — A sweep of what the alpha still needed (2026-12-23)
+
+**Evidence.** The owner asked on 2026-12-23: *"Do a full sweep of what we still need to solve or
+fix, or add in CI as part of the alpha."* That afternoon the code was read at `974caed5`
+(`v0.2.0-alpha.41`) in nineteen parts, one for each area. Each finding that was listed was read a
+second time in the code, and four were shown by a small test. Nothing was changed, started or run
+against a stack: live and the test stack were read from this repository's records and from public
+runs. The list held 35 things to fix or build at once, 26 for during the alpha, 21 gaps in CI, 22
+records that were out of date, and 14 questions for the owner. The last forty runs of each
+end-to-end gate, nights and dispatches together, were green, and no way was found for one
+organisation to read another's data.
+
+By weight, the 35: the release and the next deploy (4), a connection that ends (3), what happens to
+data at the destination (4), dead ends and sentences that say more than the code does (9), limits
+(2), work that was under way (4), small checks in CI (7) and words (2).
+
+**Built the same day, for alpha.42.** What and how is in each plan's Status. #2484, #2485 and #2488
+merged in #2487; #2486 and #2489 to #2492 in #2495; #2493, #2494, #2496 and #2497 in #2498.
+
+- **The release** (0146, 0139, 0142, 0132): an image is signed under the index its tags name, and the
+  preflight waits for the commit's own checks (#2481). With its nights waived, a release still needs
+  a green run of each gate on its commit; words changed under a legal text's number need the owner's
+  recorded decision; and two dates nobody watched are watched (#2483). alpha.41's three images stay
+  without a signature, and the upgrade gate passes that release over (#2498).
+- **CI** (0163, 0178, 0141, 0119, 0145): a pull request's suites start together (#2482). The compose
+  files, the shell scripts and the files that tests read are checked before a merge, a leak that the
+  second identity reads fails a pull request, and two images pinned by a tag alone have a digest
+  (#2486). An accessibility checker reads the first screens, and two of them also open as an iPhone
+  and as an Android phone (#2487).
+- **The nightly gate** (0158, 0179, 0134): it signs in by the cookie, presses *End*, *Keep copying*
+  and *Read everything back*, and restores the app's database (#2496).
+- **A deploy and its way back** (0134, 0139, 0186, 0187): a rollback goes through again and ends by
+  telling the testers, a kept copy's last day is said before the deploy, a key rotation takes a copy
+  of its own, and the demo's scripts refuse live (#2485).
+- **A connection that ends** (0030, 0140, 0143, 0153, 0154): one mail says so, *Reconnect* stores
+  what it was given, a person's new link starts the migration at once, and one data type that fails
+  no longer slows the others (#2492).
+- **Data at the destination** (0164, 0055, 0162, 0114, 0110, 0160, 0174): a mail that is alive in
+  another folder is not offered as deleted, and what a pass could not read is said (#2489). A contact
+  deleted at Microsoft is a deletion, a change link that is refused starts its folder again, and a
+  full destination says that it is full (#2491).
+- **What the operator hears** (0142, 0143, 0139, 0155): an overdue erasure, a hold that is on and
+  settings that a published sentence rests on; Docker's unused images go, and a person's question
+  about their own data has its queries (#2490).
+- **The app and its mails** (0093, 0095, 0128, 0144, 0145, 0154, 0158, 0168, 0170, 0171, 0182):
+  closing an organisation from the screen tells the operator (#2484); a tab left open across a deploy
+  says so (#2488); the limits stand before *Start*, and the first-copy mail, the report and *End* say
+  what is so (#2493); an account has one organisation, refusals are in the reader's language, and a
+  sign-in that ends brings the person back (#2494).
+- **The jobs** (0108, 0117, 0143): *Read everything back* finishes on a large account, a pass that
+  was killed lets go of what it held, and a file too slow for one pass waits for a person (#2497).
+- **Two limits**: what a *Test* reads of an answer (0136 T8), and how many announcement mails an
+  organisation sends in a day (0104 T3) (#2498).
+
+**Waits for the owner's word.**
+1. Does somebody whom a recommendation code let in count as let in by the owner? 0138 T3's step 3
+   waits until the service admits others, and a code has let people in at once since alpha.21.
+2. Twelve migrations for one organisation: a family of five can need more (0143 T2).
+3. A second lock at the network layer: a plan for it, or one lock accepted in writing (0136 T4 is
+   moot).
+4. What a member may do, and the acts for owners alone (0137, open questions 2 and 3): the role
+   gates wait for them.
+5. ADR-0032 says that Ownpace mails nobody outside the organisation; the announcement of shares
+   carried by hand does (0104 T3).
+6. The amendment for the deployment's own Microsoft registration, and for Google's *Testing* during
+   the alpha, which the owner decided and two ADRs still forbid (0140 T4).
+7. Whether ten wrong sign-in codes in a row lock an account, as ten wrong passwords do, and the
+   privacy policy then says so (0135 T4b).
+8. Two sentences for the legal texts: the mail that invites somebody opens the app with their
+   address filled in, as the mail that lets somebody in does (privacy §4.5), and an owner can close
+   their organisation in the app (Alpha §10, terms §11).
+9. Whether code scanning leaves this repository's own tests out (0178 T6), and whether zizmor is a
+   required check (0163 T13).
+10. Four small steps: `Schemathesis` in the ruleset on `main` (0178 T8), `CLOCK_WATCH_ENTRA_EXPIRES`
+    (0142), one run of the outside probe with the next deploy (0132 T3), and the test with two events
+    on Infomaniak, whose guests are copied since the owner's decision of 2026-11-20 (0161 T2).
+
+**Later, during the alpha**, as it stood that evening: the member's own *Connect with Google* held to
+the address they typed, as a person's link is; calendars that somebody shares (0171 T6 and T7); a
+hold for one organisation (0143 T2d); the page of known limits (0144 T2); and an organisation's own
+name in the mails it sends, which its owner writes (the invitation names who sent it).
+
+**After the alpha:** the export of the migration records as a command and a button (0155), accepting
+new conditions at the end, backups off the machine and the move to another host (0134 T5), a
+bring-up from nothing proved by a run, a browser against the real managed API (0179 T7), the
+lawyer's pass (0139 T1), signing the Windows app (0015), pruning of run rows (0143 T6), dashboards
+(0142 T9) and a help center (0151). Microsoft's publisher verification (0140 T5) need not wait for
+the alpha's end: it has a lead time.
+
+**The records.** The 22 were each read again against the code, and corrected where they stood, with
+this section or in the pull requests above, but for what only the owner changes.
 
 ---
 

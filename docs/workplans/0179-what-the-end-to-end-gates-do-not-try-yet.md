@@ -13,9 +13,8 @@ gate that walked round a missing signature by itself would hide the next one. It
 an entry to go once two releases have followed it. No gate starts from alpha.41, then; its
 migrations are in the chain that runs from alpha.40.
 
-**2026-12-23: T9 and T10 built; not merged, and their managed E2E is owed.** On the branch
-`claude/ownpace-public-readiness-y7orc6-a42-smoke`, one pull request with 0134 T5's drill of the
-app's database. Both are new sections of `smoke-managed.sh`, as D1 (a) says.
+**2026-12-23: T9 and T10 built, and green on the real stack.** Merged in #2498, with 0134 T5's drill
+of the app's database (#2496). Both are new sections of `smoke-managed.sh`, as D1 (a) says.
 
 - **T9, signing in as a browser does (G13).** Since alpha.40 a browser signs in by a cookie no
   script can read (0158 T2). The smoke signed every request by header, which the API reads first,
@@ -35,13 +34,14 @@ app's database. Both are new sections of `smoke-managed.sh`, as D1 (a) says.
   `scripts/an-ending-nobody-pressed-on-a-real-stack.unit.test.ts` runs T10's against a stand-in
   that keeps state, 33 cases; 31 single breaks of the two sections each turn one of them red. Both
   sections also passed against this build's API, worker and tick on a local PostgreSQL 16, a small
-  DAV server standing in for Nextcloud, and so did the run after one killed halfway. **Not proved
-  yet:** the real stack, its nginx and its Nextcloud. That is the managed E2E.
+  DAV server standing in for Nextcloud, and so did the run after one killed halfway.
+- **Proved on the real stack**, its nginx and its Nextcloud, by E2E (managed) dispatched twice that
+  evening: run 51433328715 (#726) on this change alone, `cbd54800`, and run 51439580615 (#727) on
+  #2498, `3d0d5456`. Both were green.
 - **What they add to a night.** The ten scheduled runs of 2026-12-14 to 2026-12-23 took 5 to 7.5
-  of the job's 60 minutes, their smoke 3 min 11 s to 3 min 24 s. T9 is eight requests, a second or
-  two. T10 took 21 to 79 s off the stack: two first passes and a read-back, then up to a minute
-  for the tick. T3's section, with two first passes and no tick, takes 13 to 15 s there. So one to
-  two minutes a night together.
+  of the job's 60 minutes, their smoke 3 min 11 s to 3 min 24 s. In both runs above the smoke took
+  4 min 33 s, some 80 s more, most of it T10's: two first passes and a read-back, then up to a
+  minute for the tick. The whole run took 8 minutes.
 
 **2026-12-01: T5's upgrade gate on the PGlite night too (0181 T4).** The gate ran on the Postgres
 night and a Postgres dispatch only, as D2 (a) advised until it held. #2290 runs it on both nights
@@ -203,8 +203,8 @@ lines and §4.2 were read again there.
 | T6 The owner's appliance flows | builder | ✅ Merged as #2224 (`7eb28f3a`), E2E 46153849618 and 46154752493 passed (the gate about 75 s) | The maintainer's yes of 2026-11-28. G9, G7, G8 as asked; G6 as built, the maintainer's *"G6: a"* (Status of 2026-11-28). |
 | T7 A real browser against the real managed API | — | 🕓 After alpha.22 | D4 (b). *(2026-12-23: the sign-in's server side, by the cookie, is T9's; the browser itself still waits.)* |
 | T8 Soverin | — | 🕓 Later | D3 (a): stand-ins first, a real account later. |
-| T9 Signing in by the cookie, as a browser does, on the managed smoke | builder | 🔨 Built 2026-12-23, not merged; its managed E2E is owed | G13. A section of its own, through the web's address. |
-| T10 *End*, *Keep copying* and *Read everything back*, on the managed smoke | builder | 🔨 Built 2026-12-23, not merged; its managed E2E is owed | G14. Two migrations of its own, and the next tick. |
+| T9 Signing in by the cookie, as a browser does, on the managed smoke | builder | ✅ Merged in #2498, E2E (managed) 51433328715 and 51439580615 passed | G13. A section of its own, through the web's address. |
+| T10 *End*, *Keep copying* and *Read everything back*, on the managed smoke | builder | ✅ Merged in #2498, the same two runs passed | G14. Two migrations of its own, and the next tick. |
 
 ## 1. In short
 

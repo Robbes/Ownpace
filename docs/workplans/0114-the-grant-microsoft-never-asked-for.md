@@ -5,8 +5,8 @@
 ## Status — 2026-12-23 (update this block at the end of every session)
 
 **2026-12-23: a deletion at Microsoft is read as one, and a change link Microsoft no longer takes
-starts that folder again.** Built, in review as a draft pull request, for both editions, since the
-appliance reads through the same classes. Against Microsoft's documented wire shape
+starts that folder again.** Merged in #2495 (`d9cb0c05`), for both editions, since the appliance
+reads through the same classes. Against Microsoft's documented wire shape
 (`https://learn.microsoft.com/en-us/graph/delta-query-overview` and the pages for contacts, messages
 and drive items, read 2026-12-23), not yet against a live account.
 

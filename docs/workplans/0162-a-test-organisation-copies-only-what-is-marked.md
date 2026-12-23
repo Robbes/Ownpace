@@ -4,8 +4,8 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
-**2026-12-23: two things this plan left, changed for every migration** (0164's entry of the same
-day has the branch).
+**2026-12-23: two things this plan left, changed for every migration**, with 0164's entry of the
+same day, in #2495 (`2f161233`).
 - **A Dropbox rename.** T1 found, and left, that without a marker a renamed file's tombstone is
   read as the bin. The handles of the listed files are now gathered for every file pass, and the
   bin passes over a row whose file is listed under another name that has no copy here yet: its old

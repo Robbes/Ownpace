@@ -4,9 +4,8 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
-**2026-12-23: an item on record in a second place is not offered as deleted.** On
-`claude/ownpace-public-readiness-y7orc6-a42-engine`, from `main` at `a8e799a`, one draft pull
-request. T3 knew one false positive, a mail in the bin and alive in a live folder, which the
+**2026-12-23: an item on record in a second place is not offered as deleted.** Merged in #2495
+(`2f161233`). T3 knew one false positive, a mail in the bin and alive in a live folder, which the
 architecture's §11.1 said the next pass that lists it clears. With cursors no later pass lists it, so
 it stood; and where the mail is in two folders its row holds the only copy of both, which *Delete all
 of these here too* removed and no pass made again (`created` 0, `reappearedAfterRemoval` 1).

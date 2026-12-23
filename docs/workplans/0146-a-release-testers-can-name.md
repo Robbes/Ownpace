@@ -47,6 +47,29 @@ pushed (T2).** Both come from alpha.41's release.
   registry made to lag, the old steps signed the index before and the new ones the right one. What
   became of alpha.41's own signatures is recorded with its tag.
 
+**2026-12-23: alpha.41 is tagged and published, three of its images without a signature; alpha.42 is
+the version to take (T2).** The Release tagged alpha.41 on 2026-12-23 at 17:05 UTC, at C
+(`974caed5`, the fold, #2478), in Release run 51388741889 (#89), after the owner's approval; its own
+preflight refused nothing. The run before it, 51369895436 (#88), had refused one thing: C's CI run
+was still in progress. Its tag message names *Proved by: CI run #7539, Security Scan run #7820 on
+main, its image scan, Security Scan run #7821, windows-payload run #137* and the gate scan, run
+51389325338, and carries the owner's waiver line. At C, before the dispatch: the image scan of C,
+run #7821, begun after C's Images run (#3713) published `:edge`. Neither E2E (managed) nor E2E
+(self-hosted) had run at C; the preflight refuses that from the next release on (*a waiver waives
+the wait for the nights, not the proof*, above). The release was published as a prerelease with its
+ten assets at 17:07 UTC.
+- **What the verify said, at 17:14 UTC.** For `api`, `web` and `selfhost`: no signature on the index
+  the version tag names, and SBOM files on the release that describe another index. `worker` passed.
+- **The cause** is the one above, *the preflight waits for C's own runs*: `publish` read the index it
+  had pushed back by its `sha-<commit>` tag, which `main`'s own run had written for the same commit,
+  and signed that one a second time. The images themselves are right: each version tag names the
+  index the tag's own run (#3714) pushed.
+- **They stay without one.** So a check of their signature fails, an operator's before an install
+  (`deploy/selfhost/README.md`) as much as the release's own, and Release run #89 stays red on
+  `verify`. Nobody should take alpha.41. The version to take is alpha.42, the first with the fix
+  (#2481, `a8e799ab`). The upgrade gate of E2E (self-hosted) passes alpha.41 over and starts from
+  alpha.40 (0179).
+
 **2026-12-23: alpha.41 folded (T2), its nights waived in the owner's standing words (T4).**
 `[Unreleased]` is folded into `0.2.0-alpha.41`, dated 2026-12-23, and `package.json`, the API
 description's `info.version` and `scripts/release-line.json` name it. It carries a new screen's
