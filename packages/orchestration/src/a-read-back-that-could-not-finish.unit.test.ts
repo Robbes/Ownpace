@@ -33,7 +33,8 @@
  * use. The target is a stand-in, and so is the clock: a read takes a minute.
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
+import { runConfirmationPass } from '@openmig/core';
 import { createPgliteDb, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver, LedgerConnection } from '@openmig/ledger';
 import {
@@ -240,6 +241,9 @@ beforeEach(async () => {
   for (const key of FILES) await copied('file', key);
 });
 
+/** Two cases stop the real clock, which is the database's too. */
+afterEach(() => vi.restoreAllMocks());
+
 describe('a read-back larger than one job can read', () => {
   it('stops taking items at its deadline, keeps what it read, and asks for the next part before its row closes', async () => {
     const result = await part('one', 4);
@@ -336,8 +340,11 @@ describe('a read-back larger than one job can read', () => {
   });
 });
 
-/** A few real milliseconds of the stand-in clock's minutes: how long a test waits for a part to end. */
-const A_MOMENT = 50 / MINUTE;
+/**
+ * A second of the stand-in clock's minutes, which a test really waits: long
+ * enough, on a busy machine too, for the read it is about to have begun.
+ */
+const A_MOMENT = 1_000 / MINUTE;
 
 describe('a large file that is still being read when the hour is nearly up', () => {
   it('is left to the next part, which begins with it: the job ends by itself, and is not killed', async () => {
@@ -374,6 +381,39 @@ describe('a large file that is still being read when the hour is nearly up', () 
     expect(await unread()).toEqual([]);
   });
 
+  it('begins no read once the part has ended, also when it ended while the pass asked whether it may go on', async () => {
+    const asked: string[] = [];
+    let itMay: () => void = () => {};
+    const result = await runConfirmationPass({
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      domains: ['email'],
+      ledger: {
+        async *itemsToConfirm() {
+          for (const key of MAILS) yield { itemId: key, naturalKeyHash: key, status: 'copied', contentHash: null };
+        },
+        record: () => Promise.resolve(),
+      },
+      runs: { startRun: () => Promise.resolve('run'), finishRun: () => Promise.resolve(), noteProgress: () => Promise.resolve() },
+      readerFor: () => ({ isPresent: (item) => Promise.resolve(asked.push(item.naturalKeyHash) > 0) }),
+      // Before the second mail the answer comes only after the part has ended.
+      accessEnded: () => (asked.length === 0 ? Promise.resolve(null) : new Promise((resolve) => (itMay = () => resolve(null)))),
+      part: {
+        readBack: { id: 'one', since: new Date(clock).toISOString(), before: 0 },
+        deadline: MINUTE,
+        endsBy: MINUTE,
+        // All the time there is for the first mail, and next to none for the second.
+        now: () => (asked.length === 0 ? 0 : MINUTE - 10),
+        carryOn: () => Promise.resolve(),
+      },
+    });
+    expect(result).toMatchObject({ recorded: 1, outOfTime: 'continues' });
+
+    itMay();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(asked).toEqual([MAILS[0]]);
+  });
+
   it('is written down within a minute of its answer, so a part that is killed has lost little', async () => {
     const [run] = await q<{ id: string }>(
       `INSERT INTO run (tenant_id, mapping_id, kind, status) VALUES ($1, $2, 'confirm', 'running') RETURNING id`,
@@ -390,7 +430,6 @@ describe('a large file that is still being read when the hour is nearly up', () 
     const later = Date.now() + MINUTE;
     vi.spyOn(Date, 'now').mockReturnValue(later);
     await answered(2);
-    vi.restoreAllMocks();
     expect(await unread()).toHaveLength(7);
   });
 
@@ -437,6 +476,14 @@ describe('a read-back that would get nowhere', () => {
 });
 
 describe('an item copied after the read-back began', () => {
+  it('is another matter than one copied just before, in the same millisecond, which is read', async () => {
+    // The embedded database counts in whole milliseconds, so the two moments are one there.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    await q(`UPDATE item SET first_seen_at = now(), last_synced_at = now() WHERE mapping_id = $1 AND natural_key = 'd.txt'`, [MAPPING]);
+    await part('one', 60);
+    expect(await unread()).toEqual([]);
+  });
+
   it('is not asked about, and never called missing', async () => {
     copiedLater = ['<arrived-later@example.org>'];
     await readEverythingBack('one', 60);

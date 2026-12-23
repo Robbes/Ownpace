@@ -399,6 +399,9 @@ export async function runConfirmationPass(args: {
         );
         return;
       }
+      // The part ended while that was asked: nobody waits for this row, and
+      // the next part reads it.
+      if (outOfTime) return;
       handed = row;
       yield row;
     }

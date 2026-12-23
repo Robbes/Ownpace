@@ -279,10 +279,12 @@ async function openPart(args: {
       .limit(1);
     const begun = readBackPartOf(newest?.stats);
 
-    // By the database's clock, which dates the copies it is compared with. Up
-    // to the next whole millisecond, since that is all a date here holds.
+    // By the database's clock, which dates the copies it is compared with. The
+    // next whole millisecond, since that is all a date here holds, and past
+    // this one, since that is all the embedded database counts in: a copy
+    // written in the same millisecond was written before the read-back began.
     const clock = (await db.execute(sql`SELECT extract(epoch FROM now()) * 1000 AS ms`)) as unknown as { rows: Array<{ ms: string | number }> };
-    const since = begun?.since ?? new Date(Math.ceil(Number(clock.rows[0]!.ms))).toISOString();
+    const since = begun?.since ?? new Date(Math.floor(Number(clock.rows[0]!.ms)) + 1).toISOString();
 
     // A data type its owner switched off meanwhile is read no further.
     const reads = args.wanted.filter((d) => begun?.domains?.includes(d) ?? true);
