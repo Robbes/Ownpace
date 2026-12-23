@@ -70,7 +70,7 @@ import {
 } from '../services/operating-service.ts';
 import { referenceIn, serverMessage } from '../services/api.ts';
 import { SendItToUs } from '../components/SendItToUs.tsx';
-import { waitingOn } from '../services/needs-you.ts';
+import { waitingOn, whereItWaits } from '../services/needs-you.ts';
 import { checksOf } from '../services/cutover-steps.ts';
 import StateChip from '../components/StateChip.tsx';
 import { PaceLine } from '../components/PaceLine.tsx';
@@ -423,7 +423,10 @@ const Person: React.FC = () => {
         {needs === undefined ? (
           attentionQuery.isLoading ? null : <p className="mt-1 text-sm text-gray-600">{t('people.needsUnknown')}</p>
         ) : needs > 0 ? (
-          <a href="#before-you-switch" className="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline">
+          <a
+            href={whereItWaits(migrations.map((m) => attention?.get(m.id)))}
+            className="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline"
+          >
             {t('people.needsYou', { n: needs })} →
           </a>
         ) : null}
@@ -431,7 +434,11 @@ const Person: React.FC = () => {
 
       {!selfHost && !person.implicit && <ThisIsMe person={person} />}
 
-      <section data-app-screen="migrations" className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6">
+      <section
+        id="migrations"
+        data-app-screen="migrations"
+        className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 scroll-mt-20"
+      >
         {migrations.length === 0 ? (
           <p className="text-sm text-gray-500">{t('people.noneYet')}</p>
         ) : (

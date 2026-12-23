@@ -28,6 +28,15 @@
  * bound holds rather than trusting the interval literal to be in the right
  * place.
  *
+ * ## One data type that fails is not the migration failing (2026-12-23)
+ *
+ * A pass goes on past a data type that failed, and its run row then says
+ * `failed`. Counted by that word alone, one data type that kept failing held
+ * the whole migration to one pass a day, mail that copied well included. So a
+ * pass in which some data type got through ends the count, as the appliance
+ * has always decided it: the row still says `failed`, and the ladder counts
+ * only the passes in which nothing got through.
+ *
  * ## And a third column: whether its first copy is finished (workplan 0156 T5)
  *
  * The owner, 2026-10-03: a daily schedule is right *"after all sync was done
@@ -109,6 +118,25 @@ async function run(
      SELECT $1, $2, $5, $3, s, s, s
        FROM (SELECT now() - ($4::int * interval '1 minute') AS s) t`,
     [TENANT, MAPPING, status, minutesAgo, kind],
+  );
+}
+
+/**
+ * A pass that closed `failed`, as `run-delta-sync.ts` closes one: how many data
+ * types failed, and the seconds of each one that got through.
+ */
+async function failedPass(minutesAgo: number, gotThrough: readonly string[]): Promise<void> {
+  const stats = {
+    itemsProcessed: gotThrough.length,
+    errors: 1,
+    domainSeconds: Object.fromEntries(gotThrough.map((domain) => [domain, 12.5])),
+    domainMetrics: {},
+  };
+  await conn.query(
+    `INSERT INTO run (tenant_id, mapping_id, kind, status, started_at, finished_at, created_at, stats)
+     SELECT $1, $2, 'incremental', 'failed', s, s, s, $4::jsonb
+       FROM (SELECT now() - ($3::int * interval '1 minute') AS s) t`,
+    [TENANT, MAPPING, minutesAgo, JSON.stringify(stats)],
   );
 }
 
@@ -259,6 +287,55 @@ describe('how many passes have failed since the last one worked', () => {
     await run('succeeded', FAILURE_WINDOW_MINUTES + 60);
     for (const minutesAgo of [45, 30, 15]) await run('failed', minutesAgo);
     expect(Number((await ask()).consecutive_failures)).toBe(3);
+  });
+});
+
+describe('one data type that keeps failing does not slow the rest (2026-12-23)', () => {
+  /** What the tick decides for this mapping now, from the two columns it reads. */
+  const held = async (): Promise<boolean> => {
+    const row = await ask();
+    return heldBackByFailures(
+      {
+        consecutiveFailures: Number(row.consecutive_failures),
+        anySelfHealing: row.any_self_healing,
+        lastStartedAt: row.last_started,
+      },
+      new Date(),
+    );
+  };
+
+  it('keeps the cadence of a migration whose calendar fails every pass while its mail copies', async () => {
+    // Twelve passes a quarter of an hour apart: the ladder's bottom rung, one
+    // pass a day, when each was counted as the migration failing.
+    await clearRuns();
+    for (let n = 12; n >= 1; n--) await failedPass(n * 15, ['email']);
+    expect(Number((await ask()).consecutive_failures)).toBe(0);
+    expect(await held()).toBe(false);
+  });
+
+  it('still counts, and still slows, a migration none of whose data types gets through', async () => {
+    await clearRuns();
+    for (let n = 12; n >= 1; n--) await failedPass(n * 15, []);
+    expect(Number((await ask()).consecutive_failures)).toBe(12);
+    expect(await held()).toBe(true);
+  });
+
+  it('counts from the last pass in which something got through, as it counts from the last that worked', async () => {
+    await clearRuns();
+    for (const minutesAgo of [120, 105, 90]) await failedPass(minutesAgo, []);
+    await failedPass(75, ['contact', 'email']);
+    for (const minutesAgo of [60, 45, 30]) await failedPass(minutesAgo, []);
+    expect(Number((await ask()).consecutive_failures)).toBe(3);
+  });
+
+  it('reads a failed row that kept no clocks as nothing having got through', async () => {
+    // A pass that died before its first data type, and a row from before the
+    // clocks were kept: neither says that anything copied.
+    await clearRuns();
+    for (const minutesAgo of [45, 30, 15]) await run('failed', minutesAgo);
+    await conn.query(`UPDATE run SET stats = '{"errors": 1}'::jsonb WHERE mapping_id = $1`, [MAPPING]);
+    expect(Number((await ask()).consecutive_failures)).toBe(3);
+    await clearRuns();
   });
 });
 

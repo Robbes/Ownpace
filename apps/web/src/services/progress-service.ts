@@ -12,7 +12,13 @@
  * does not know (see `MappingDomainStatusSchema`).
  */
 import { z } from 'zod';
-import { DISCOVERY_DOMAINS, DOMAIN_STATES, progressFromStatus, type ProgressReport } from '@openmig/shared';
+import {
+  DISCOVERY_DOMAINS,
+  DOMAIN_STATES,
+  FAILURE_CATEGORIES,
+  progressFromStatus,
+  type ProgressReport,
+} from '@openmig/shared';
 import apiClient from './api.ts';
 import { isSelfHost } from './edition.ts';
 import { fetchStatus, fetchVerifyReport } from './operating-service.ts';
@@ -22,6 +28,8 @@ const DomainProgressSchema = z.object({
   state: z.enum(DOMAIN_STATES),
   phase: z.string(),
   stopped: z.literal(true).optional(),
+  // A category this build does not know is left out, and the line says what it can without it.
+  lastErrorCategory: z.enum(FAILURE_CATEGORIES).optional().catch(undefined),
   itemsSynced: z.number(),
   itemsFound: z.number().optional(),
   itemsAdopted: z.number().optional(),

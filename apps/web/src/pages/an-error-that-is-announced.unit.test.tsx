@@ -49,10 +49,11 @@ import { LocaleProvider } from '../i18n/index.tsx';
 import { STRINGS } from '../i18n/strings.ts';
 import type { ConnectionSummary } from '../services/mapping-service.ts';
 
-const { create, googleAuthorize, add, list, clients } = vi.hoisted(() => ({
+const { create, googleAuthorize, add, rotate, list, clients } = vi.hoisted(() => ({
   create: vi.fn(),
   googleAuthorize: vi.fn(),
   add: vi.fn(),
+  rotate: vi.fn(),
   list: vi.fn(),
   clients: vi.fn(),
 }));
@@ -70,7 +71,7 @@ vi.mock('../services/mapping-service', () => ({
   connectionsApi: {
     list,
     add,
-    rotate: vi.fn(),
+    rotate,
     test: vi.fn(),
     remove: vi.fn(),
   },
@@ -316,7 +317,10 @@ describe('an error that is announced (0145 T4)', () => {
         expect(screen.queryByRole('alert'), 'the old refusal came back as a new alert, with nothing pressed').toBeNull();
         expect(googleAuthorize).toHaveBeenCalledTimes(1);
 
-        // The consent lands after a new refusal: a status, where the page draws it.
+        // The consent lands after a new refusal: a status, where the page draws
+        // it, for as long as the server takes to store and test what was given
+        // (2026-12-23; here, longer than this test).
+        rotate.mockReturnValue(new Promise(() => {}));
         fireEvent.click(again);
         await screen.findByText(REFUSED);
         theAlert(REFUSED);

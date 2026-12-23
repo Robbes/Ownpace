@@ -4,6 +4,13 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: the guide on Google asking again has a step less, and names the mail (T1).** *When
+Google asks again* / *Als Google opnieuw vraagt* told the reader to press *Reconnect*, then *Connect
+with Google*, and then *Check and replace*. The connection is now stored and tested as soon as Google
+has answered (0140 T2 (b)), so the third step is gone. The passage also says that an email comes when
+a migration stops for it (0030 T2). T1's read does not cover the two changed sentences yet: they wait
+for the owner.
+
 **2026-12-23: an owner closes their organisation from the screen (T8; open question 5).** Asked, the
 owner answered: *"Close an organisation from the screen (0144 T8): yes. We need it."* T8 is built as
 §3 says it, and §3 now says how. What the plan did not have:

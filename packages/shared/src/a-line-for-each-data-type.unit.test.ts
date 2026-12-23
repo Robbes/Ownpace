@@ -56,6 +56,15 @@ describe('a data type’s line facts', () => {
     expect('stopped' in domainProgressOf(row(), { phase: 'active', stopped: false })).toBe(false);
   });
 
+  it('carries why its last pass failed, and never what an older one left on the row (2026-12-23)', () => {
+    // Without it the line could not tell a sign-in that ended from a blip, and said *Kept in step* of both.
+    const failed = row({ state: 'failed', lastErrorCategory: 'auth_expired', lastError: 'the provider’s words' });
+    const line = domainProgressOf(failed, { phase: 'active' });
+    expect(line.lastErrorCategory).toBe('auth_expired');
+    expect(JSON.stringify(line)).not.toContain('the provider’s words');
+    expect('lastErrorCategory' in domainProgressOf({ ...failed, state: 'in_progress' }, { phase: 'active' })).toBe(false);
+  });
+
   it('leaves out what nobody counted, rather than saying 0', () => {
     const line = domainProgressOf(row({ itemsFound: undefined, bytesFound: undefined }), { phase: 'active' });
     expect('itemsFound' in line).toBe(false);

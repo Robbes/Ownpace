@@ -101,6 +101,8 @@ export * from './refusal-shape.ts';
 export * from './grant-withdrawal.ts';
 export * from './organisation-closed.ts';
 export * from './failure-category.ts';
+// Which causes only a person can end: the back-off, the mails and the screens ask it alike.
+export * from './needs-a-person.ts';
 export * from './needs-decision.ts';
 export * from './stated-failure-category.ts';
 export * from './unread-collections.ts';

@@ -169,6 +169,22 @@ describe('each row in a person’s own words (D14)', () => {
   });
 });
 
+describe('a data type whose sign-in ended, on a person’s page (2026-12-23)', () => {
+  // The chip said *Copied, and kept up to date* over the line that asks for a
+  // new permission. In a person's own words it is on hold; the line says why.
+  const ENDED = row({ state: 'failed', stage: 'failed', lastErrorCategory: 'auth_expired', failedSide: 'source' });
+
+  it.each([
+    ['en', 'On hold'],
+    ['nl', 'Ligt stil'],
+  ] as const)('says it lies still, in %s, and never the member’s word', async (locale, word) => {
+    readMock.mockResolvedValue(person({ migrations: [migration({ domains: [ENDED] })] }));
+    renderPage(locale);
+    expect(await screen.findByText(word)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Failed|Mislukt|kept up to date|wordt bijgehouden/);
+  });
+});
+
 describe('no price on a person’s page (T6.3)', () => {
   const AT_THE_CEILING = row({
     stage: 'paused',

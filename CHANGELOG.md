@@ -44,6 +44,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   linted, against a committed list of what it finds: a finding more fails, and so does one fewer.
   CI only: nothing deployed changes.
 
+- **A migration that stops until somebody acts is told by mail, once** (0030 T2). On managed a
+  migration whose passes kept failing told nobody. While the service's Google app is in Google's
+  test phase a Google connection ends after about seven days, and every migration on it then
+  failed in silence, tried less and less often. The pass that fails now mails the organisation's
+  active owners and admins, in its language: at once when a sign-in has ended, and at the third
+  pass in a row for another cause that only a person can end. A rate limit, a daily allowance, the
+  network and a fault of ours send nothing. It is one mail until the data type gets through again.
+  It names the migration, the person and the provider, says that nothing is lost and nothing was
+  changed in either account, and links the page where the migration is put right. During the Alpha
+  it says that Google ends a connection after about seven days, and that this is normal. The worker
+  now needs `WEB_URL`, which `managed.yml` hands it, for the link.
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
@@ -131,6 +143,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Cirrux sends the browser back to now asks who is signed in to Ownpace there, before anything is
   exchanged, and stores the sign-in only for the member who pressed *Connect Cirrux Drive*. Anyone
   else reads that nothing was stored, and what to do. A person's own link works as before.
+
+- **A data type that waits for somebody says so on every screen** (0153 T3, 0154 T1, 0030 T3). The
+  Migrations list went on saying *Kept in step*, in green, for a migration whose sign-in had ended,
+  and neither *Needs you* nor the digest counted it. Its stage is now *Failed* (*Mislukt*), and *On
+  hold* (*Ligt stil*) on the person's own page. The menu, *Needs you*, the person's card and the
+  digest count it as one thing that waits, name its data types, and link its page, which says what
+  to do. The appliance's digest does too.
 
 ### Fixed
 
@@ -280,6 +299,31 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   person's link already said it plainly. They now start with *"The server did not accept these
   sign-in details. Check them and test again."*, in English and Dutch, and what the server answered
   follows as it came.
+
+- **Reconnect stores the connection it was given** (0140 T2 (b)). The Accounts page said *Consent
+  received — saving and testing this connection.* and saved nothing: the token was in the form, and
+  nothing was stored until *Check and replace* was pressed too. A consent that lands for a
+  *Reconnect* is now stored and tested at once, for Google, Microsoft and Dropbox, and the
+  migrations on the account carry on. When that fails the page says so, and the form stays to try
+  again. A consent for a new account keeps its form.
+
+- **A new grant link restarts the migration at once** (0153 T5 (b)). A person who connected again
+  through a new link had their grant stored, and a migration that had stopped waited for its next
+  pass, up to a day. Each running migration the grant reaches is now asked for a pass at once, as
+  after a *Reconnect* on the Accounts page, and so is each running migration into an account whose
+  Cirrux Drive its owner connects again. And a grant that lands while new passes are held, for an
+  update, no longer leaves its migration unstarted for good: it starts once the hold is over.
+
+- **One data type that keeps failing no longer slows the whole migration** (0143 T5). After three,
+  six and twelve failed passes a migration is tried once an hour, every four hours and once a day,
+  and a pass in which one data type failed counted, though another copied. So a calendar the
+  destination refused held the mail to one pass a day. Only a pass in which nothing got through
+  counts now. The run still says that it failed, and on what.
+
+- **A sign-in the provider refused is not tried again within seconds** (0143 T5). A pass that ended
+  on a refused sign-in, a rate limit or a spent daily allowance was run again after 5 and 10
+  seconds, three tries in a row at a provider that may lock an account for it. It now fails once,
+  and waits for its next turn.
 
 ### Security
 

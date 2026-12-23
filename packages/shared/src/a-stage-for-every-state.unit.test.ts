@@ -19,12 +19,17 @@
  * - *Ready to switch* asks Finish's own decision, so a failure that blocks
  *   Finish keeps a data type at *Kept in step*;
  * - a person's stage is the least advanced, and a data type that has not
- *   started does not pull back the ones that have.
+ *   started does not pull back the ones that have;
+ * - a data type whose last pass failed until somebody acts is never *Kept in
+ *   step*, *Copying* or *Ready to switch* (2026-12-23): the Migrations list
+ *   said a green *Kept in step* of a Google account whose sign-in had ended.
  */
 
 import { describe, it, expect } from 'vitest';
 import { MAPPING_LIFECYCLES } from './operating-contract.ts';
 import { DOMAIN_STATES } from './ports.ts';
+import { FAILURE_CATEGORIES } from './failure-category.ts';
+import { onlyAPersonEnds } from './needs-a-person.ts';
 import { leastAdvancedStage, STAGE_PHASES, STAGES, stageOf, type StageFacts } from './stage.ts';
 
 const facts = (over: Partial<StageFacts>): StageFacts => ({ phase: 'active', completedOnce: false, ...over });
@@ -91,10 +96,44 @@ describe("0154 T1 (a)'s table", () => {
   });
 });
 
+describe('a data type whose last pass failed until somebody acts', () => {
+  const ended = { domainState: 'failed', lastErrorCategory: 'auth_expired', completedOnce: true } as const;
+
+  it.each([
+    ['running, once in step', facts(ended), 'failed'],
+    ['running, its first copy not finished', facts({ ...ended, completedOnce: false }), 'failed'],
+    ['running, its check passed', facts({ ...ended, checkPassed: true }), 'failed'],
+    ['kept after the switch', facts({ ...ended, phase: 'continuous' }), 'failed'],
+    // Its last pass is the one running now, and the cause is an older one's.
+    ['a pass over it running now', facts({ ...ended, domainState: 'in_progress' }), 'kept_in_step'],
+    // Nobody expects a pass of these, or something else is said of them.
+    ['paused', facts({ ...ended, phase: 'paused' }), 'paused'],
+    ['stopped by its owner', facts({ ...ended, stopped: true }), 'paused'],
+    ['in cutover', facts({ ...ended, phase: 'cutover' }), 'switching'],
+    ['finished', facts({ ...ended, phase: 'done' }), 'done'],
+  ] as [string, StageFacts, string][])('%s', (_what, given, stage) => {
+    expect(stageOf(given)).toBe(stage);
+  });
+
+  it('is told by who can end the cause: a person, and not one that clears by itself', () => {
+    for (const lastErrorCategory of FAILURE_CATEGORIES) {
+      expect(stageOf(facts({ ...ended, lastErrorCategory })), lastErrorCategory).toBe(
+        onlyAPersonEnds(lastErrorCategory) ? 'failed' : 'kept_in_step',
+      );
+    }
+  });
+
+  it('is what a person hears first, before a data type that is held or still copying', () => {
+    expect(leastAdvancedStage(['kept_in_step', 'failed', 'paused', 'copying'])).toBe('failed');
+    expect(leastAdvancedStage(['not_started', 'failed'])).toBe('failed');
+  });
+});
+
 describe("a person's stage", () => {
   it('orders the stages from least to most advanced', () => {
     expect([...STAGES]).toEqual([
       'not_started',
+      'failed',
       'paused',
       'copying',
       'kept_in_step',

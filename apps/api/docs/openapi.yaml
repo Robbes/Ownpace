@@ -2379,8 +2379,10 @@ paths:
         row's lock, with the audit line `connection.cirrux_drive_connected`.
         It is never handed to the page: it rotates on every refresh, and the
         server writes each successor back (ADR-0052). The account is then
-        measured again, and the page tells the opening window only that the
-        Drive is connected, as `ownpace-cirrux-drive`, with the account's id.
+        measured again, each running migration into it is asked for a pass at
+        once, as after a stored rotation, and the page tells the opening
+        window only that the Drive is connected, as `ownpace-cirrux-drive`,
+        with the account's id.
       security: []
       parameters:
         - { name: state, in: query, schema: { type: string } }
@@ -4636,6 +4638,13 @@ paths:
         ending runs is decided by the server's own pending state, never by
         anything in the redirect — and in this one the refresh token is stored
         against the mapping and shown to nobody.
+
+        Once a grant is stored, by any of these sign-ins or by a password, a
+        migration it reaches that has never run starts by itself where its
+        person's move was ever started, and one that runs is asked for a pass
+        at once, behind *Sync now*'s own gates: it may have been failing on the
+        sign-in this grant renews. While an operator hold is open no pass
+        starts, and one that never ran starts once the hold is lifted.
 
         Beside the data scopes, the consent asks for `openid` and
         `https://www.googleapis.com/auth/userinfo.email`, and names the
@@ -6975,6 +6984,13 @@ paths:
         chose (workplan 0128 D7): still in their cutover, no longer copying,
         and waiting on End or Keep copying on the Finish page. Absent when none.
 
+        `failing` names the data types whose last pass failed for a cause only
+        a person can end, while their passes still run: a sign-in that ended, a
+        destination that refuses. Not a rate limit, a spent daily allowance, a
+        network that did not reach or a fault of the service, which clear
+        without anybody. Such a migration has nothing in any queue, and is one
+        thing that waits. Its own page says why. Absent when none.
+
         A migration whose status is `done` is omitted entirely — a finished
         migration keeps its history and stops nagging. A queue that could not
         be READ is reported as a blind spot carrying the reason, never as zero.
@@ -7411,7 +7427,9 @@ paths:
                             never ran, and nothing of theirs was ever started,
                             so the owner reviews
                             and starts it once its count is in. `ran_before`:
-                            it ran, and lost its way in since.
+                            it ran, and lost its way in since. Once both of
+                            its sides have one again a pass of it starts,
+                            unless the owner paused it.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
           description: '`person_not_found`: this organisation has no such person.'
@@ -11362,6 +11380,12 @@ components:
                     state: { type: string }
                     phase: { type: string }
                     stopped: { type: boolean, enum: [true] }
+                    lastErrorCategory:
+                      type: string
+                      description: |
+                        Why its last pass failed, only while `state` is `failed`: the category,
+                        never the provider's words. A line whose cause only a person can end is
+                        `failed`, not kept in step.
                     itemsSynced: { type: integer }
                     itemsFound: { type: integer }
                     itemsAdopted: { type: integer }
@@ -11531,7 +11555,7 @@ components:
         state: { type: string }
         stage:
           type: string
-          enum: [not_started, paused, copying, kept_in_step, ready_to_switch, switching, done]
+          enum: [not_started, failed, paused, copying, kept_in_step, ready_to_switch, switching, done]
           description: Absent for a phase the stage table does not place.
         itemsSynced: { type: integer }
         itemsFailed: { type: integer }

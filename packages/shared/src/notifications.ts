@@ -191,6 +191,14 @@ export interface MappingAttention {
    */
   readonly graceEnded?: readonly DiscoveryDomain[];
   /**
+   * The data types whose last pass failed for a cause only a person can end
+   * (2026-12-23; `onlyAPersonEnds`): a sign-in that ended, a destination that
+   * refuses. Nothing is in any queue, and the migration does not go on without
+   * its owner. One thing that waits, however many data types it names. Absent
+   * when none.
+   */
+  readonly failing?: readonly DiscoveryDomain[];
+  /**
    * Anything this summary could NOT read, in the server's own words.
    *
    * Present means the digest is INCOMPLETE, and rule 2 above makes that
@@ -248,6 +256,8 @@ export interface QueueReads {
   readonly sharingOpen?: number;
   /** The data types whose grace period ended while nobody chose (0128 D7); absent = none. */
   readonly graceEnded?: readonly DiscoveryDomain[];
+  /** The data types that failed until somebody acts (2026-12-23); absent = none. */
+  readonly failing?: readonly DiscoveryDomain[];
   /** Whatever could not be read, in the server's own words. */
   readonly blindSpots: readonly string[];
 }
@@ -314,6 +324,7 @@ export function summariseQueues(mapping: MappingRef, reads: QueueReads): Mapping
     autoApplied: reads.autoApplied ?? 0,
     sharingOpen: reads.sharingOpen ?? 0,
     ...(reads.graceEnded !== undefined && reads.graceEnded.length > 0 ? { graceEnded: reads.graceEnded } : {}),
+    ...(reads.failing !== undefined && reads.failing.length > 0 ? { failing: reads.failing } : {}),
     ...(reads.blindSpots.length > 0 ? { blindSpots: reads.blindSpots } : {}),
   };
 }
@@ -332,6 +343,9 @@ export function wantsAttention(m: MappingAttention): boolean {
     m.sharingOpen > 0 ||
     // D7: a grace period that ended while nobody chose is said, by itself.
     (m.graceEnded?.length ?? 0) > 0 ||
+    // A migration that stopped until its owner acts is in none of the queues
+    // above, and is the one that most needs saying (2026-12-23).
+    (m.failing?.length ?? 0) > 0 ||
     (m.blindSpots?.length ?? 0) > 0
   );
 }
@@ -380,6 +394,8 @@ interface DigestLines {
   readonly autoApplied: string;
   readonly sharingOpen: string;
   readonly graceEnded: string;
+  /** *Failed*, the word on the data type's own card (`confirm.state.failed`). */
+  readonly failing: string;
   readonly couldNotRead: string;
   readonly footer: string;
 }
@@ -408,6 +424,7 @@ const LINE: Record<NotificationLocale, DigestLines> = {
     sharingOpen: 'rows open on the sharing checklist',
     graceEnded:
       'grace period ended without a decision, so migration ended (on the Finish page: end each or keep it active):',
+    failing: 'failed, and does not go on without you (its page says what you can do):',
     couldNotRead: 'COULD NOT BE READ — this summary is incomplete:',
     footer:
       'You are receiving this because you configured to receive a summary. ' +
@@ -426,6 +443,7 @@ const LINE: Record<NotificationLocale, DigestLines> = {
     sharingOpen: 'regels open op de Delen-checklist',
     graceEnded:
       'overgangsperiode voorbij en geen keuze gemaakt, dus het migreren staat uit (Op de afrondingspagina: beëindig alles, of laat de migratie actief):',
+    failing: 'mislukt, en gaat niet verder zonder u (op de pagina van de migratie staat wat u kunt doen):',
     couldNotRead: 'KON NIET GELEZEN WORDEN — deze samenvatting is onvolledig:',
     footer:
       'U ontvangt dit omdat u ingesteld hebt staan een samenvatting te willen ontvangen. ' +
@@ -486,6 +504,10 @@ export function renderDigest(
 
   for (const m of waiting) {
     lines.push(`${t.migration}: ${mappingLabel({ id: m.mappingId, name: m.name })}`);
+    // First: the rest waits in a queue while the migration goes on, and this one does not.
+    if (m.failing !== undefined && m.failing.length > 0) {
+      lines.push(`  - ${t.failing} ${m.failing.map((d) => DATA_TYPE_WORD[locale][d]).join(', ')}`);
+    }
     if (m.pendingDecisions > 0) lines.push(`  - ${m.pendingDecisions} ${t.decisions}`);
     if (m.deletionsWaiting > 0) lines.push(`  - ${m.deletionsWaiting} ${t.deletions}`);
     if (m.movesWaiting > 0) lines.push(`  - ${m.movesWaiting} ${t.moves}`);
@@ -1033,6 +1055,30 @@ export type NotificationEvent =
     }
   | {
       /**
+       * A migration stopped, and only a person can start it again (2026-12-23):
+       * the sign-in at one of its accounts ended, or its passes keep failing for
+       * another cause that does not clear by itself (`onlyAPersonEnds`).
+       *
+       * Managed's half of `runs_failing`, which is the appliance's. Sent by the
+       * pass that failed (`the-needs-you-email.ts` in the worker), once for each
+       * time it starts failing: at once for a sign-in, at the third pass for the
+       * rest. Addressed to whoever runs the migrations, so it names the
+       * migration and whose it is.
+       *
+       * It carries no `lastError`, unlike the appliance's. What a provider says
+       * can name a person's folders and files, and a migration of an account
+       * somebody granted through a link is not its owner's to read (ADR-0035
+       * decision 5). The migration's page shows what may be shown.
+       */
+      readonly kind: 'migration_needs_you';
+      readonly mapping: MappingRef;
+      /** Whose migration, by the name the owner gave them; absent when it is nobody's. */
+      readonly person?: string;
+      /** What stopped it. One in almost every mail; two when both its accounts did. */
+      readonly stopped: readonly StoppedOn[];
+    }
+  | {
+      /**
        * A withdrawal from the paid contract, received (workplan 0111 T7,
        * decision 15; terms §7). The acknowledgement article 11a of the Consumer
        * Rights Directive asks for, on a durable medium: what the consumer sent
@@ -1172,6 +1218,44 @@ export type NotificationEvent =
       readonly subjects: readonly string[];
     };
 
+/** What brings a stopped migration back, by the button or the page that does it. */
+export type WayBack =
+  /** *Reconnect*, on the row of an account whose provider has a consent. */
+  | 'reconnect'
+  /** *Replace credentials*, on every other row. */
+  | 'replace_credentials'
+  /** *Connect Cirrux Drive*, for the files of a Cirrux account. */
+  | 'connect_cirrux_drive'
+  /** One of the first two, where the pass could not tell which account it was. */
+  | 'either_button'
+  /** A new grant link for the person who connected the account themselves. */
+  | 'new_grant_link'
+  /** The migration's own page, which says what went wrong. */
+  | 'its_page';
+
+/** One thing a migration stopped on, as `migration_needs_you` says it. */
+export interface StoppedOn {
+  /** The sign-in at an account ended, or its passes keep failing for another cause. */
+  readonly why: 'expired' | 'failing';
+  /** The data types that stopped, in the product's order. */
+  readonly domains: readonly DiscoveryDomain[];
+  /** Which side the pass placed it on; absent when it could not tell. */
+  readonly side?: 'source' | 'target';
+  /** The provider's name, in the mail's language; both accounts' where the side is not known. */
+  readonly accounts: readonly string[];
+  readonly wayBack: WayBack;
+  /** Who gets the new link (`new_grant_link`), by the name the owner gave them. */
+  readonly linkFor?: string;
+  /** The page where it is put right. Absent when the sender knows no address: the mail names the page. */
+  readonly url?: string;
+  /**
+   * During the Alpha, for a Google account: Google ends the connection after
+   * about seven days, while the service's app there is in Google's test phase.
+   * The mail says it is expected.
+   */
+  readonly googleEndsIt?: boolean;
+}
+
 /**
  * One outage, one email (workplan 0030 T2).
  *
@@ -1253,6 +1337,7 @@ const EVENT: {
     member_invited: 'Ownpace — you are invited to join an organisation',
     first_copy_complete: 'Ownpace — everything has arrived',
     looking_less_often: 'Ownpace — everything is in step, so we look less often',
+    migration_needs_you: 'Ownpace — a migration needs you',
     contract_withdrawn: 'Ownpace — we received your withdrawal',
     order_confirmed: 'Ownpace — your order',
     credit_running_out: 'Ownpace — your credit is running out',
@@ -1270,6 +1355,7 @@ const EVENT: {
     member_invited: 'Ownpace — u bent uitgenodigd deel te nemen',
     first_copy_complete: 'Ownpace — alles is aangekomen',
     looking_less_often: 'Ownpace — alles is bijgewerkt, dus we doen het wat rustiger aan',
+    migration_needs_you: 'Ownpace — een migratie wacht op u',
     contract_withdrawn: 'Ownpace — uw herroeping is ontvangen',
     order_confirmed: 'Ownpace — uw bestelling',
     credit_running_out: 'Ownpace — uw tegoed raakt op',
@@ -1330,6 +1416,24 @@ interface EventLines {
   readonly nowSixHourly: string;
   readonly nowDaily: string;
   readonly moreOften: string;
+  /** A migration that stopped until somebody acts (`migration_needs_you`). */
+  readonly needsExpired: string;
+  readonly needsOneExpired: string;
+  readonly needsStopped: string;
+  readonly needsGoogleEndsIt: string;
+  readonly needsKeepsFailing: string;
+  readonly needsAtSource: string;
+  readonly needsAtTarget: string;
+  readonly needsNothingLost: string;
+  /** `{button}` is the row's own button; `needsEither` names both. */
+  readonly needsButton: string;
+  readonly needsReconnect: string;
+  readonly needsReplace: string;
+  readonly needsCirruxDrive: string;
+  readonly needsEither: string;
+  /** `{person}` is who connected the account. */
+  readonly needsNewLink: string;
+  readonly needsItsPage: string;
   readonly withdrawnReceived: string;
   readonly withdrawnConfirms: string;
   readonly withdrawnSent: string;
@@ -1364,6 +1468,7 @@ interface EventLines {
   readonly creditInvoiced: string;
   readonly creditAnotherYear: string;
   readonly and: string;
+  readonly or: string;
   readonly domain: Readonly<Record<DiscoveryDomain, string>>;
 }
 
@@ -1494,6 +1599,34 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     moreOften:
       'Choose more often any time, under \'How often to look for changes\' on each migration in the app. ' +
       'Open a migration and we look every hour again, for 14 days.',
+    // A migration that stopped until somebody acts (2026-12-23), in the words
+    // of the card on its page and of the Accounts page's rows: *has expired*,
+    // *stopped*, the button by its own name, and *carries on from where it
+    // stopped* (`failure.authExpired`, `connections.standing.*`). The Alpha's
+    // sentence is one, so that what Google does every seven days does not read
+    // as a fault. "Because of this": a pass that could not sign in, or was
+    // refused, copied and removed nothing by it; the mail says no more.
+    needsExpired: 'The connection to this account has expired:',
+    needsOneExpired: 'The connection to one of these accounts has expired:',
+    needsStopped: 'Stopped because of it:',
+    needsGoogleEndsIt:
+      'During the Alpha, Google ends a connection after about seven days: that is normal, and nothing is broken.',
+    needsKeepsFailing: 'This migration keeps failing on:',
+    needsAtSource: 'It goes wrong at the old account:',
+    needsAtTarget: 'It goes wrong at the destination:',
+    needsNothingLost: 'Nothing is lost, and nothing was changed in either account because of this.',
+    needsButton:
+      'On the Accounts page in the app, press {button} on this account. The migration then carries on from where it stopped.',
+    needsReconnect: 'Reconnect',
+    needsReplace: 'Replace credentials',
+    needsCirruxDrive: 'Connect Cirrux Drive',
+    needsEither:
+      'On the Accounts page in the app, press Reconnect or Replace credentials, whichever its row shows. ' +
+      'The migration then carries on from where it stopped.',
+    needsNewLink:
+      '{person} connected this account themselves. Make them a new grant link on their page in the app, and send it to them. ' +
+      'Once they have used it, the migration carries on from where it stopped.',
+    needsItsPage: 'Open the migration in the app. Its page says what went wrong and what you can do.',
     // The acknowledgement of a withdrawal (0111 T7; terms §7): what was sent
     // and when, then what follows from it, in the terms' own words.
     withdrawnReceived: 'We received your withdrawal from the contract on',
@@ -1540,6 +1673,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     creditAnotherYear:
       'To keep paying ahead, buy another year under A year ahead on the Billing page in the app: six months of the monthly price, for twelve months at half price.',
     and: 'and',
+    or: 'or',
     domain: { email: 'email', calendar: 'calendar', contact: 'contacts', file: 'files', task: 'tasks' },
   },
   nl: {
@@ -1614,6 +1748,27 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     moreOften:
       'Kies hoe vaak moet worden gecontroleerd op wijzigingen via \'Frequentie om naar wijzigingen te kijken\' per migratie in de app. ' +
       'Opent u een migratie, dan kijken we weer 14 dagen elk uur.',
+    needsExpired: 'De verbinding met dit account is verlopen:',
+    needsOneExpired: 'De verbinding met een van deze accounts is verlopen:',
+    needsStopped: 'Daardoor gestopt:',
+    needsGoogleEndsIt:
+      'Tijdens de Alpha beëindigt Google een verbinding na ongeveer zeven dagen: dat is normaal, er is niets stuk.',
+    needsKeepsFailing: 'Deze migratie blijft mislukken bij:',
+    needsAtSource: 'Het gaat mis bij het oude account:',
+    needsAtTarget: 'Het gaat mis bij de bestemming:',
+    needsNothingLost: 'Er gaat niets verloren, en in geen van beide accounts is hierdoor iets veranderd.',
+    needsButton:
+      "Kies in de app op de pagina Accounts bij dit account '{button}'. De migratie gaat dan verder waar die stopte.",
+    needsReconnect: 'Opnieuw verbinden',
+    needsReplace: 'Inloggegevens vervangen',
+    needsCirruxDrive: 'Cirrux Drive verbinden',
+    needsEither:
+      "Kies in de app op de pagina Accounts 'Opnieuw verbinden' of 'Inloggegevens vervangen', welke van de twee er bij het account staat. " +
+      'De migratie gaat dan verder waar die stopte.',
+    needsNewLink:
+      '{person} heeft dit account zelf verbonden. Maak in de app op de pagina van {person} een nieuwe toegangslink, en stuur die zelf. ' +
+      'Zodra {person} de link heeft gebruikt, gaat de migratie verder waar die stopte.',
+    needsItsPage: 'Open de migratie in de app. Op die pagina staat wat er misging en wat u kunt doen.',
     withdrawnReceived: 'We hebben uw herroeping van de overeenkomst ontvangen op',
     withdrawnConfirms: 'Met deze e-mail bevestigen we dat.',
     withdrawnSent: 'Wat u stuurde:',
@@ -1652,6 +1807,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     creditAnotherYear:
       'Wilt u vooruit blijven betalen, koop dan nog een jaar onder Een jaar vooruit op de pagina Facturering in de app: zes keer de maandprijs, voor twaalf maanden tegen de halve prijs.',
     and: 'en',
+    or: 'of',
     domain: { email: 'e-mail', calendar: 'agenda', contact: 'contacten', file: 'bestanden', task: 'taken' },
   },
 };
@@ -1794,6 +1950,44 @@ function byCodeLine(b: { readonly grantedByCode: string; readonly grantedByCodeF
   return name ? b.grantedByCodeFrom.replace('{giver}', () => name) : b.grantedByCode;
 }
 
+/** Words as a sentence lists them: `email, calendar and files`. */
+function listed(words: readonly string[], and: string): string {
+  return words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} ${and} ${words[words.length - 1]}`;
+}
+
+/** What a migration stopped on: the account or the cause, and the data types (`migration_needs_you`). */
+function stoppedLines(b: EventLines, s: StoppedOn): string[] {
+  const types = listed(s.domains.map((d) => b.domain[d]), b.and);
+  const accounts = s.accounts.join(` ${b.or} `);
+  if (s.why === 'failing') {
+    const at = s.side === undefined ? undefined : s.side === 'source' ? b.needsAtSource : b.needsAtTarget;
+    return [`${b.needsKeepsFailing} ${types}.`, ...(at !== undefined && accounts !== '' ? [`${at} ${accounts}.`] : [])];
+  }
+  return [
+    // An account whose name is not known is still named by the sentence, which then ends there.
+    accounts === ''
+      ? b.needsExpired.replace(/:$/, '.')
+      : `${s.accounts.length > 1 ? b.needsOneExpired : b.needsExpired} ${accounts}.`,
+    `${b.needsStopped} ${types}.`,
+    ...(s.googleEndsIt ? [b.needsGoogleEndsIt] : []),
+  ];
+}
+
+/** What brings it back, and the page it is done on, where the sender knows its address. */
+function wayBackLines(b: EventLines, s: StoppedOn): string[] {
+  const button = (name: string): string => b.needsButton.replace('{button}', () => name);
+  const said: Record<WayBack, string> = {
+    reconnect: button(b.needsReconnect),
+    replace_credentials: button(b.needsReplace),
+    connect_cirrux_drive: button(b.needsCirruxDrive),
+    either_button: b.needsEither,
+    // Split and joined, so a name that looks like a replacement pattern (`$&`) is written as it is.
+    new_grant_link: b.needsNewLink.split('{person}').join(s.linkFor ?? ''),
+    its_page: b.needsItsPage,
+  };
+  return [said[s.wayBack], ...(s.url === undefined ? [] : [s.url])];
+}
+
 /** One immediate event, rendered. Always sends — these are not summaries. */
 export function renderEvent(
   event: NotificationEvent,
@@ -1885,9 +2079,7 @@ export function renderEvent(
       lines.push('', `${b.invitedPrivacy} ${event.privacyPolicy}`);
       break;
     case 'first_copy_complete': {
-      const words = event.domains.map((d) => b.domain[d]);
-      const said =
-        words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} ${b.and} ${words[words.length - 1]}`;
+      const said = listed(event.domains.map((d) => b.domain[d]), b.and);
       if (event.person) lines.push(`${b.person}: ${event.person}`, '');
       lines.push(`${b.arrived} ${said}.`, '');
       lines.push(b.arrivedKept);
@@ -1908,6 +2100,20 @@ export function renderEvent(
       }
       lines.push(b.moreOften);
       break;
+    case 'migration_needs_you': {
+      lines.push(`${b.migration}: ${mappingLabel(event.mapping)}`);
+      if (event.person) lines.push(`${b.person}: ${event.person}`);
+      for (const s of event.stopped) lines.push('', ...stoppedLines(b, s));
+      // Before what to do: a reader who learns that something stopped asks first
+      // whether they lost anything.
+      lines.push('', b.needsNothingLost);
+      for (const s of event.stopped) {
+        const [what, ...where] = wayBackLines(b, s);
+        // Two of them: each says which account it is about.
+        lines.push('', event.stopped.length > 1 ? `${s.accounts.join(` ${b.or} `)}: ${what}` : what!, ...where);
+      }
+      break;
+    }
     case 'contract_withdrawn':
       lines.push(`${b.grantedOrganisation}: ${event.organisation}`, '');
       lines.push(`${b.withdrawnReceived} ${event.withdrawnAt}. ${b.withdrawnConfirms}`, '');
@@ -1981,13 +2187,15 @@ export function renderEvent(
   // just said what to do (0111 T11).
   // Nor under the operator's notice of a let-in, which has just said that
   // nothing waits for them (0177 §8), or of an owner's own close, whose two
-  // steps are taken outside the app (0144 T8).
+  // steps are taken outside the app (0144 T8). Nor after a migration that
+  // stopped, whose mail ends with the page to open and the button to press.
   const nothingWaits = event.kind === 'access_requested' && event.withCode === true;
   if (
     readerHasAnApp &&
     !nothingWaits &&
     event.kind !== 'first_copy_complete' &&
     event.kind !== 'looking_less_often' &&
+    event.kind !== 'migration_needs_you' &&
     event.kind !== 'contract_withdrawn' &&
     event.kind !== 'order_confirmed' &&
     event.kind !== 'credit_running_out' &&

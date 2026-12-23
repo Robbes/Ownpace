@@ -61,7 +61,7 @@ import { idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import { eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
-import { PgLedger, PgDecisionStore, readGraceEndedWithoutAChoice } from '@openmig/ledger';
+import { PgLedger, PgDecisionStore, readFailingUntilSomebodyActs, readGraceEndedWithoutAChoice } from '@openmig/ledger';
 import {
   asTenantId,
   asMappingId,
@@ -119,7 +119,7 @@ export interface AttentionMappingRow {
   readonly status: string | null;
 }
 
-/** The five reads, per mapping. Each may throw; each throw is a blind spot. */
+/** The reads, per mapping. Each may throw; each throw is a blind spot. */
 export interface AttentionReaders {
   deletions(mappingId: string): Promise<readonly DeletionRow[]>;
   moves(mappingId: string): Promise<readonly MoveRow[]>;
@@ -131,6 +131,11 @@ export interface AttentionReaders {
    * reports none.
    */
   graceEnded?(mappingId: string): Promise<readonly DiscoveryDomain[]>;
+  /**
+   * The data types whose last pass failed for a cause only a person can end
+   * (2026-12-23), as the digest names them. Optional, as the read above is.
+   */
+  failing?(mappingId: string): Promise<readonly DiscoveryDomain[]>;
   /** Tenant-wide, and asked ONCE per answer whether or not a mapping reports. */
   pendingDecisions(): Promise<number>;
 }
@@ -203,6 +208,9 @@ export async function collectTenantAttention(
     const graceEnded = read.graceEnded
       ? await guarded('the grace periods', () => read.graceEnded!(row.id), [] as readonly DiscoveryDomain[])
       : [];
+    const failing = read.failing
+      ? await guarded('what the last passes failed on', () => read.failing!(row.id), [] as readonly DiscoveryDomain[])
+      : [];
 
     // A drift decision about a new mailbox belongs to no mapping yet, so every
     // mapping claiming it would multiply one decision by however many
@@ -226,6 +234,7 @@ export async function collectTenantAttention(
           autoApplied: 0,
           sharingOpen,
           graceEnded,
+          failing,
           blindSpots,
         },
       ),
@@ -290,6 +299,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
           (await ledger.listShareGrants(tenant, asMappingId(id))).filter((g) => g.state === 'open')
             .length,
         graceEnded: async (id) => (await readGraceEndedWithoutAChoice(db, tenantId, id)).map((g) => g.domain),
+        failing: async (id) => (await readFailingUntilSomebodyActs(db, tenantId, id)).map((f) => f.domain),
         pendingDecisions: async () =>
           (await decisions.list(tenant, { status: 'pending' })).length,
       });

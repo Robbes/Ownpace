@@ -375,8 +375,13 @@ on whether you have started their move:
 - **Started**: you have started one of their migrations, though you may have paused it since or
   it may have finished. Each migration of theirs that was waiting for this grant starts by itself,
   ones you added later included. The record of it names the grant, not you.
+- **Running**: a migration of theirs that runs looks for changes at once, so one that had stopped
+  on a connection that ended goes on without waiting for its next turn.
 - **Paused**: a migration you paused after it ran stays paused. Pausing their other migrations
   does not keep a waiting one from starting when the grant lands.
+
+While whoever runs your Ownpace holds new passes, for an update, a grant is stored all the same. A
+migration that was waiting for it starts once the hold is over.
 
 The person's page says which applies beside each migration of theirs that waits for the grant:
 *Waits for Anna to connect, then starts by itself*; *Waits for Anna to connect. Once they have,

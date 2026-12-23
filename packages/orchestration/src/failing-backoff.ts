@@ -54,8 +54,8 @@
  * somebody to act (`auth_expired`, `source_refused`, `target_refused`,
  * `format_refused`, `internal_address`, `unknown`, and our own refusals) are
  * worth asking about less. That list is not maintained here —
- * it is the complement of the set below, so the two refusals added on
- * 2026-09-17 landed on the needs-a-person side with no edit to this file.
+ * it is the complement of `SELF_HEALING_CATEGORIES`, so the two refusals added
+ * on 2026-09-17 landed on the needs-a-person side with no edit to this file.
  * Correctly: somebody has to re-enable downloading on the file, or pick an
  * export format the destination will store, and asking every fifteen minutes
  * in the meantime is asking a question that has already been answered.
@@ -66,33 +66,13 @@
  * shortly, and the file half costs one request per pass to keep trying.
  */
 
-import type { FailureCategory } from '@openmig/shared';
-
 /**
- * The causes that clear WITHOUT the person doing anything: by themselves, or,
- * for a fault of ours, once we have put it right.
- *
- * Derived from what each category means rather than from a hand-kept list of
- * the others: a category not named here is one whose remedy is a person, and
- * the union is checked against `FAILURE_CATEGORIES` by the guard so a new
- * category cannot be added and silently treated as needing a human — or,
- * worse, as healing itself.
+ * The causes that clear WITHOUT the person doing anything, and so keep their
+ * cadence. In shared since 2026-12-23, because the screens and the mails ask
+ * the same question of a cause (`onlyAPersonEnds`); named here still, for the
+ * callers that slow a migration by it.
  */
-export const SELF_HEALING_CATEGORIES: ReadonlySet<FailureCategory> = new Set([
-  // The provider asked us to slow down. It clears in minutes.
-  'rate_limited',
-  // A daily ceiling is spent. It clears tomorrow, and 0090 T4 already refuses
-  // before the lockout rather than after. A destination with no room left is
-  // `target_full`, and is not here: only a person clears that.
-  'quota_exceeded',
-  // The network did not reach. Transient by definition.
-  'network',
-  // A fault of ours: our own database, or a run's fault we keep as a sentence
-  // of ours (workplan 0182 T10). Nothing the person does clears it, and the
-  // migration carries on at once when we have put it right; the owner chose
-  // the normal pace for it, as for a rate limit (their 3 (a), 2026-12-02).
-  'fault_on_our_side',
-]);
+export { SELF_HEALING_CATEGORIES } from '@openmig/shared';
 
 /**
  * The ladder, in minutes of minimum gap between attempts.
@@ -153,11 +133,18 @@ export const FAILURE_WINDOW_MINUTES = 7 * 24 * 60;
 /** What the tick knows about a mapping's recent failing. */
 export interface FailingState {
   /**
-   * Failed data-moving passes since the last successful one, within
-   * `FAILURE_WINDOW_MINUTES`; 0 when the last pass worked. Discovery, verify
-   * and cutover runs are not counted on either side — they are real failures
-   * and belong on the customer's screen, but they say nothing about whether
-   * COPYING is broken, which is the only thing this ladder throttles.
+   * Failed data-moving passes since the last one in which some data type got
+   * through, within `FAILURE_WINDOW_MINUTES`; 0 when something did in the last
+   * pass. Discovery, verify and cutover runs are not counted on either side —
+   * they are real failures and belong on the customer's screen, but they say
+   * nothing about whether COPYING is broken, which is the only thing this
+   * ladder throttles.
+   *
+   * SOME DATA TYPE, not every one (2026-12-23): a pass that failed on the
+   * calendar and copied the mail is no evidence that the migration cannot
+   * copy, and slowing it held the mail back with the calendar. Its run row
+   * still says `failed`; the tick reads what got through beside it. The
+   * appliance has decided it this way from the start.
    */
   readonly consecutiveFailures: number;
   /**

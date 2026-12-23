@@ -176,9 +176,9 @@ Zo werkt het voor familie en kennissen die u helpt.
 ### Als Google opnieuw vraagt {#google-opnieuw}
 
 Zolang de app van Ownpace bij Google in de testfase staat, stopt een koppeling met Google na
-ongeveer zeven dagen. Ga dan naar *Accounts*. Kies bij dat account *Opnieuw verbinden*, dan
-*Verbinden met Google*, en dan *Controleren en vervangen*. De migratie gaat verder waar ze
-stopte. Er gaat niets verloren.
+ongeveer zeven dagen. Stopt daardoor een migratie? Dan krijgt u een e-mail. Ga naar *Accounts*.
+Kies bij dat account *Opnieuw verbinden*, en dan *Verbinden met Google*. De migratie gaat verder
+waar ze stopte. Er gaat niets verloren.
 
 Is het het account van een familielid? Maak dan een nieuwe toegangslink voor die persoon, en
 vertel het weer eerst.

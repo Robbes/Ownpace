@@ -27,7 +27,9 @@
  * which the route and the machine's press for live's pass check
  * (`scripts/live-pass.ts`, workplan 0132 T9) both call, and a stored rotation
  * too, for the migrations failing on the connection it repaired
- * (`routes/connections.ts`). Held, each of those presses is refused here.
+ * (`routes/connections.ts`), and a stored grant, for the running migrations it
+ * reaches (`routes/migrations/start-when-granted.ts`). Held, each of those
+ * presses is refused here.
  *
  * ## Asked before the first write
  *
@@ -83,8 +85,9 @@
  * One start has nobody to answer: a migration that starts by itself when its
  * person's grant lands (`start-when-granted.ts`; ADR-0035's amendment, the
  * owner's answer of 2026-10-03). `enqueueIfFree` asks the same two questions
- * and says which stopped it instead of answering 409, and the migration then
- * stays as it was, for the owner to start.
+ * and says which stopped it instead of answering 409. A closed organisation's
+ * migration then stays as it was. Under a hold it becomes active and nothing is
+ * enqueued, so the tick starts it once the hold is lifted (2026-12-23).
  */
 
 import type { Response } from 'express';
