@@ -79,6 +79,7 @@ reading a file drops off its entry by itself.
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
 - [a-secret-a-pull-request-could-add](../scripts/a-secret-a-pull-request-could-add.unit.test.ts) — A SECRET A PULL REQUEST COULD ADD (workplan 0163 T6; the owner's decision D4 of 2026-11-20: gitleaks may ignore test-file paths and the one placeholder doc, with no inline ignore comments, and fails the build).
 - [a-secret-no-environment-holds](../scripts/a-secret-no-environment-holds.unit.test.ts) — A SECRET NO ENVIRONMENT HOLDS (workplan 0163 T1, the second half of its step 2; the owner's D2 of 2026-11-20).
+- [a-shard-nobody-ran](../scripts/a-shard-nobody-ran.unit.test.ts) — A SHARD NOBODY RAN: a suite split over several runners, whose list of runners and whose `--shard=N/M` disagree, leaves test files that no runner runs, and every check stays green.
 - [a-tag-cut-only-on-green](../scripts/a-tag-cut-only-on-green.unit.test.ts) — A TAG CUT ONLY ON GREEN: `v0.2.0-alpha.1` published signed images and a Windows zip while its own Security Scan was red, because nothing a tag fires waits for anything else (workplan 0146, Status of 2026-10-23).
 - [a-tag-that-already-pointed-elsewhere](../scripts/a-tag-that-already-pointed-elsewhere.unit.test.ts) — A TAG THAT ALREADY POINTED ELSEWHERE: a release tag is what `deploy-live.sh` trusts, and the workflow that cuts it has to know, at the moment it cuts it, that the name is free or already its own at the same commit, and that what it prove…
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
@@ -154,6 +155,7 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/exposure-probe.yml`
 
+- [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
 - [a-probe-that-knows-every-port](../scripts/a-probe-that-knows-every-port.unit.test.ts) — A PROBE THAT KNOWS EVERY PORT (workplan 0132 T3 (c)).
 - [a-secret-kept-where-its-job-is](../scripts/a-secret-kept-where-its-job-is.unit.test.ts) — A SECRET KEPT WHERE ITS JOB IS (workplan 0163 T1; the owner's decision D2 of 2026-11-20: move the secrets into GitHub environments, and D7, which took the O365 lane and its seven secrets out).
 - [a-secret-no-environment-holds](../scripts/a-secret-no-environment-holds.unit.test.ts) — A SECRET NO ENVIRONMENT HOLDS (workplan 0163 T1, the second half of its step 2; the owner's D2 of 2026-11-20).
@@ -1290,6 +1292,7 @@ reading a file drops off its entry by itself.
 
 - [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
+- [a-promise-the-architecture-keeps](../scripts/a-promise-the-architecture-keeps.unit.test.ts) — A PROMISE THE ARCHITECTURE KEEPS (workplan 0142 T8).
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 - [two-stacks-on-one-box](../scripts/two-stacks-on-one-box.unit.test.ts) — TWO STACKS ON ONE BOX, AND EVERY NAME FOLLOWS ITS PROJECT (workplan 0132 T1, D7, D9).
 
@@ -1497,6 +1500,7 @@ reading a file drops off its entry by itself.
 ### `deploy/compose/gatus.yaml`
 
 - [a-dependabot-directory-with-nothing-to-read](../scripts/a-dependabot-directory-with-nothing-to-read.unit.test.ts) — A DEPENDABOT DIRECTORY WITH NOTHING TO READ: `.github/dependabot.yml` listed `/deploy/compose` for its `docker-compose` updater from 2026-09-06, and in seven weeks of Mondays it never moved one image there (workplan 0146 T8).
+- [a-promise-the-architecture-keeps](../scripts/a-promise-the-architecture-keeps.unit.test.ts) — A PROMISE THE ARCHITECTURE KEEPS (workplan 0142 T8).
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
 - [an-alert-someone-reads](../scripts/an-alert-someone-reads.unit.test.ts) — AN ALERT SOMEONE READS (workplan 0142 T1).
@@ -2275,6 +2279,7 @@ reading a file drops off its entry by itself.
 
 - [a-doc-a-test-reads-that-ci-skipped](../scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts) — A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
+- [a-promise-the-architecture-keeps](../scripts/a-promise-the-architecture-keeps.unit.test.ts) — A PROMISE THE ARCHITECTURE KEEPS (workplan 0142 T8).
 
 ### `docs/box-setup.md`
 
@@ -2353,6 +2358,7 @@ reading a file drops off its entry by itself.
 
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 - [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
+- [a-promise-the-architecture-keeps](../scripts/a-promise-the-architecture-keeps.unit.test.ts) — A PROMISE THE ARCHITECTURE KEEPS (workplan 0142 T8).
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 - [a-test-marker-only-a-create-writes](../scripts/a-test-marker-only-a-create-writes.unit.test.ts) — A TEST MARKER ONLY A CREATE WRITES: a migration's marker is written when it is made and never again, which 0070's trigger guarantees, and this guard warns of any update that names it before the merge (workplan 0162 T1, §3; the owner's §2…
 - [an-alert-someone-reads](../scripts/an-alert-someone-reads.unit.test.ts) — AN ALERT SOMEONE READS (workplan 0142 T1).
@@ -2430,6 +2436,7 @@ reading a file drops off its entry by itself.
 ### `docs/release.md`
 
 - [a-chain-that-only-grows](../scripts/a-chain-that-only-grows.unit.test.ts) — A CHAIN THAT ONLY GROWS: nothing said when pre-release ended, so nothing refused a squash, an edit or a deletion of a migration a release had shipped, and the squash script's own advice was to drop a database that would not start (workpl…
+- [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
 - [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts) — A DEPLOY THE OWNER WAITED HOURS TO PROVE (workplan 0132 T9; the owner, 2026-10-28).
 - [a-drill-that-keeps-its-mapping](../scripts/a-drill-that-keeps-its-mapping.unit.test.ts) — The upgrade drill's appliances start with the mapping the drill wrote for them (workplan 0146's Status, 0025 T5).
 - [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
@@ -2540,6 +2547,10 @@ reading a file drops off its entry by itself.
 ### `docs/workplans/0139-the-legal-gate-for-the-alpha.md`
 
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
+
+### `docs/workplans/0158-what-a-browser-may-do-with-the-app.md`
+
+- [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 
 ### `docs/workplans/README.md`
 
@@ -4504,8 +4515,10 @@ A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certifi
 Reads:
 
 - `.github/workflows/clock-watch.yml`
+- `.github/workflows/exposure-probe.yml`
 - `docs/managed-bring-up.md`
 - `docs/microsoft-setup.md`
+- `docs/release.md`
 - `docs/testing.md`
 - `scripts/clock-watch.mjs`
 - `site/security-txt.mjs`
@@ -6199,6 +6212,17 @@ Reads:
 
 - `deploy/compose/setup-zitadel.sh`
 
+### [a-promise-the-architecture-keeps](../scripts/a-promise-the-architecture-keeps.unit.test.ts)
+
+A PROMISE THE ARCHITECTURE KEEPS (workplan 0142 T8).
+
+Reads:
+
+- `deploy/compose/box-checks.sh`
+- `deploy/compose/gatus.yaml`
+- `docs/architecture/solution-architecture.md`
+- `docs/incident-runbook.md`
+
 ### [a-proof-that-was-written-down](../scripts/a-proof-that-was-written-down.unit.test.ts)
 
 A PROOF THAT WAS WRITTEN DOWN (workplan 0141 T1, with 0131 T2 (a)).
@@ -6843,6 +6867,14 @@ Reads:
 - `docs/stalwart-integration-fix.md`
 - `scripts/a-demo-on-a-real-address.unit.test.ts`
 
+### [a-shard-nobody-ran](../scripts/a-shard-nobody-ran.unit.test.ts)
+
+A SHARD NOBODY RAN: a suite split over several runners, whose list of runners and whose `--shard=N/M` disagree, leaves test files that no runner runs, and every check stays green.
+
+Reads:
+
+- `.github/workflows/ci.yml`
+
 ### [a-sign-in-button-added-by-hand](../scripts/a-sign-in-button-added-by-hand.unit.test.ts)
 
 A SIGN-IN BUTTON ADDED BY HAND (workplan 0140 T10, the follow-up its Status of 2026-10-21 left open).
@@ -7210,6 +7242,7 @@ Reads:
 
 - `apps/api/src/conditions-not-accepted.ts`
 - `apps/web/src/services/legal-links.ts`
+- `docs/workplans/0158-what-a-browser-may-do-with-the-app.md`
 - `packages/managed/src/legal-versions.ts`
 - `site/build.mjs`
 - `site/legal/README.md`

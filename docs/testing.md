@@ -472,11 +472,16 @@ What they teach, for any test against a database or a clock:
   120 seconds, and one that runs out fails a run in which every assertion would have held.
 
 ## CI mapping (.github/workflows)
-- `ci.yml` — `detect-changes -> docs-hygiene + fixture-uuid-check + migration-lint + lint +
-  unit-tests (parallel) -> integration-tests`;
-  on a pull request `unit-tests` is split over four hosted runners (`vitest --shard=N/4`, about
-  6 minutes instead of 11), and on a push it is one run, on arm64 like every push job (GitHub's
-  `ubuntu-24.04-arm` during the alpha, the self-hosted runner otherwise; see Runners below);
+- `ci.yml` — `detect-changes -> migration-lint + lint + unit-tests + ui-tests + integration-tests`,
+  each beside the others, with `docs-hygiene` and `fixture-uuid-check` waiting for nothing. Until
+  2026-12-23 `ui-tests` waited for `lint` and `integration-tests` for `unit-tests`, though neither
+  read anything of what it waited for, and a pull request took about 24 minutes to its verdict.
+  On a pull request two suites are split over hosted runners: `unit-tests` over eight (`vitest
+  --shard=N/8`; four until that day), and `integration-tests` over three for each of its two
+  architectures, each runner with containers of its own. On a push each is one run, on arm64 like
+  every push job (GitHub's `ubuntu-24.04-arm` during the alpha, the self-hosted runner otherwise;
+  see Runners below), under the names a release reads. `scripts/a-shard-nobody-ran.unit.test.ts`
+  runs the steps and holds that a split suite is run whole;
   docs-hygiene enforces the root `.md` allowlist and
   that the canonical docs exist; **`fixture-uuid-check`** enforces unique test-fixture UUIDs
   across the tree (the remediation from `docs/test-fixture-uuid-collision-audit.md` — a colliding
@@ -506,14 +511,16 @@ What they teach, for any test against a database or a clock:
   history. Held by `scripts/a-secret-a-pull-request-could-add.unit.test.ts`, which runs the report
   against a stubbed gitleaks and git.
 - `ui-tests` (ci.yml job; real Chromium over the built bundle; every code-changing pull request
-  and on main) — `pnpm test:ui`, after `lint`, running while `unit-tests` does.
+  and on main) — `pnpm test:ui`, beside the other suites.
 - `security-scan.yml` — pnpm audit + osv-scanner (fails on a package OSV records as malicious, lists
   the rest) + Trivy (SARIF) + CycloneDX SBOM; daily + PR + push + manual;
   SBOM attached to release tags. On the daily run (06:00 UTC; Mondays alone until 2026-12-02) and
   on dispatch only, and on GitHub-hosted runners, it also scans every container image the stacks run:
   the `image:` lines of `managed.yml`, `dev.yml`, `www.yml` and the appliance's compose file, the
   images the scripts name, and Ownpace's images at `:edge` and at the
-  newest release tag, all as linux/arm64 (`scripts/image-scan.mjs list`). (Until alpha.18 it
+  newest release tag, all as linux/arm64 (`scripts/image-scan.mjs list`). So it reads what `main`
+  and the newest release name: while live is on an older release, a pin of it that `main` has moved
+  since is read by no scan. (Until alpha.18 it
   also scanned the Trigger.dev tasks' image, `trigger-task-base`, and the plane's images.) A leg that builds an image a script or a compose file builds
   here checks out under `src/`: Trivy reads a `.trivyignore` and a `trivy.yaml` from its working
   directory unless told otherwise, so on that leg too it reads none of the repository's, and a file
@@ -662,7 +669,9 @@ What they teach, for any test against a database or a clock:
   with no night missing, and the four scheduled `e2e.yml` runs of those nights ran it and are
   green too. A dispatched run does not count, and a red scheduled run starts the count again.
   T14 is the one statement of it; `scripts/release-nights.mjs` reads it, and the Release
-  workflow refuses to tag a commit it does not hold for. A tag pushed by hand is the owner's
+  workflow refuses to tag a commit it does not hold for. Where the owner waives those nights,
+  Release still refuses a commit without one green run of each of the two, for which a dispatched
+  run counts (`docs/release.md` §1, since 2026-12-23). A tag pushed by hand is the owner's
   break-glass, with the acceptance written in the deploy log.
 - `e2e-live-target.yml` — nightly (04:30 UTC) and on dispatch, on the machine: the soft lane against
   a target we do not host. Red means investigate; it never runs on a pull request, so it blocks
@@ -672,12 +681,15 @@ What they teach, for any test against a database or a clock:
   serve; `www.ownpace.eu`'s and its `security.txt` `Expires` once the repository variable
   `CLOCK_WATCH_SITE` is `required`; and the Entra client secret's date from
   `CLOCK_WATCH_ENTRA_EXPIRES`. It keeps one issue open while a certificate has fewer than 14
-  days left or does not verify, while `security.txt` lacks exactly one `Expires`, or while
-  either of the others has fewer than 30, and closes it when none of that holds. The OTA names
+  days left or does not verify, while `security.txt` lacks exactly one `Expires`, while
+  either of the others has fewer than 30, or while the outside probe's last green run on `main`
+  (`exposure-probe.yml`, below) is older than 14 days, and closes it when none of that holds.
+  While the secret has no date recorded, every run fails and the issue says so (both since
+  2026-12-23). The OTA names
   are reported, never counted, and a clock it could not read fails the run and leaves an open
   issue as it is. Its log names names and dates, never an address.
 - `exposure-probe.yml` — dispatch only, never scheduled, on a GitHub-hosted runner: the probe
-  from outside. It tries every port the two stacks, the site and the demo publish, derived from
+  from outside, run once after each deploy of live. It tries every port the two stacks, the site and the demo publish, derived from
   the files, on the addresses the production and OTA names resolve to, and passes when only 443
   answers on the production names, over TLS, with live's issuer, and each of `app.`, `id.`,
   `status.` and `www.ownpace.eu` answers a visitor's first page itself, not a sign-in page in
@@ -971,7 +983,7 @@ required separately. Requiring `ci-complete` alone silently un-gates them.
 
 **What `ci-complete` requires: every gate that should have run, run and passed.** For each job in
 its `needs`, `SHOULD_RUN` in `ci.yml` states whether that job should have run for this event and
-this change — the job's own `if:`, and for a job with none, the line of what it needs. A job that
+this change — the job's own `if:`, and `true` for a job with none. A job that
 should have run must end in `success`; a job that had no reason to run must end in `skipped` (or
 `success`); anything else fails the run, whatever GitHub calls it. `detect-changes` is always
 expected, because when it does not succeed everything it gates is skipped for the wrong reason;
@@ -989,14 +1001,14 @@ documentation for `needs.<job_id>.result` does not list. `ci-complete` carries n
 against recorded runs, that `abandoned` one among them, and every event and change, and goes
 red when the two disagree.
 
-Do **not** require `integration-tests (ubuntu-24.04)` / `(ubuntu-24.04-arm)`, nor
+Do **not** require `integration-tests (ubuntu-24.04, 1)` or another of its legs, nor
 `build (api|web|selfhost|worker, amd64|arm64)`, `publish (api|web|selfhost|worker)`,
 `build (postgres, amd64|arm64)`, `build (pgbouncer, amd64|arm64)` or
 `build (nginx, amd64|arm64)` from `images.yml`, nor `DAV suites on the second Nextcloud major` from `nextcloud-second-major.yml`,
 nor `Build (deploy/compose/goaccess)` from `script-images.yml`, nor `zizmor` from `zizmor.yml`.
 None is reported at all on some
 pull requests —
-a skipped matrix job reports once under the literal `integration-tests (${{ matrix.runner }})`,
+a skipped matrix job reports once under its `name:` as the file writes it, `${{ … }}` and all,
 and the other four workflows have a `paths:` filter — so a docs-only PR blocks forever on "Expected — waiting
 for status to be reported", with nothing queued in Actions to explain it. Full rationale is the
 `SCOPE:` comment above `ci-complete` in `ci.yml`. `Semgrep` from `semgrep.yml`, `hadolint`
@@ -1042,7 +1054,8 @@ run on GitHub-hosted runners — and `push` keeps its `branches: [main]` filter,
 that true.
 
 Runners: on a pull request every `ci.yml` job is GitHub-hosted, with integration on both
-`ubuntu-24.04` and `ubuntu-24.04-arm` for every code-changing pull request; after merge to `main`
+`ubuntu-24.04` and `ubuntu-24.04-arm` for every code-changing pull request, three runners each;
+after merge to `main`
 the same jobs run once, on arm64. During the alpha that is GitHub's hosted `ubuntu-24.04-arm`, for
 `security-scan.yml`'s push scan too, and a
 dispatch of either on a branch runs its push jobs there, to prove that path before a merge. The
