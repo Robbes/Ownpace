@@ -6,6 +6,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **A first visit to the app downloads 0.6 MB instead of 2.1 MB** (workplan 0145). The web image's
+  nginx sent the app's script, stylesheet and page as they are; it now compresses them for a
+  browser that asks (gzip, with `Vary: Accept-Encoding`). Never an answer of the API: one can hold
+  a secret beside something a stranger chose, and its size, compressed, would give the secret away
+  (BREACH).
+
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
   1556706, is registered. `NOTICE`, `TRADEMARK.md` and the README say so, with ®, and every page's
   footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
@@ -17,13 +23,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   run again every minute, for 75 minutes at most. What a wait cannot change is still refused at
   once, and a run that ends red ends the wait.
 
-- **A first visit to the app downloads 0.6 MB instead of 2.1 MB** (workplan 0145). The web image's
-  nginx sent the app's script, stylesheet and page as they are; it now compresses them for a
-  browser that asks (gzip, with `Vary: Accept-Encoding`). Never an answer of the API: one can hold
-  a secret beside something a stranger chose, and its size, compressed, would give the secret away
-  (BREACH).
-
 ### Fixed
+
+- **A published image is signed under the index its tags name** (0146 T2). The images' workflow
+  read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
+  from `main`'s run for the same commit, and for 0.2.0-alpha.41 the registry answered that older
+  index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
+  went to the release, while the version's own index had no signature. The digest is now the sum of
+  the index's own bytes, and the run fails when a tag still names another one after three minutes.
 
 - **A tab left open across a deploy no longer goes blank** (workplan 0145). The app's files are
   named by their contents, so such a tab asks for a name that is gone the first time it opens
@@ -43,13 +50,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **The Dutch 404 page's way home is the Dutch home page** (`/nl/`). It led to `/nl`, which costs a
   redirect.
-
-- **A published image is signed under the index its tags name** (0146 T2). The images' workflow
-  read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
-  from `main`'s run for the same commit, and for 0.2.0-alpha.41 the registry answered that older
-  index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
-  went to the release, while the version's own index had no signature. The digest is now the sum of
-  the index's own bytes, and the run fails when a tag still names another one after three minutes.
 
 ### Security
 
