@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS (workplan 0135 T4).
+ * A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS OR CODES (workplan 0135 T4).
  *
  * After T1 and T2, the accounts that can make an address the API trusts
  * without mail reaching it are the ones with `user.write` in the first
@@ -14,18 +14,20 @@
  *
  * The owner's answers, 2026-10-17: *"The lockout limit: I proposed 10 wrong
  * passwords."* and *"Two-factor sign-in: yes. Offer, but not requireding."*
- * So `setup-zitadel.sh`, on every run:
+ * And for wrong codes the same ten, since 2026-12-24: upstream's
+ * `MaxOTPAttempts` is a nought too, so whoever had somebody's password could
+ * try codes without end. So `setup-zitadel.sh`, on every run:
  *
- * - **Locks an account after 10 wrong passwords.** The instance's lockout
- *   policy, `PUT /admin/v1/policies/password/lockout` (the path `admin.proto`
- *   declares at v4.19.4) with `maxPasswordAttempts`, written only when it
- *   differs, because the update replaces both of its fields and Zitadel
- *   refuses one that changes nothing; `maxOtpAttempts` goes back as it was
- *   read. `GET /admin/v1/policies/lockout` writes the number as a string,
- *   since it is a uint64 there, and leaves out a nought. It is read back on
- *   the instance and on what the project's organisation resolves
+ * - **Locks an account after 10 wrong passwords, or 10 wrong codes.** The
+ *   instance's lockout policy, `PUT /admin/v1/policies/password/lockout` (the
+ *   path `admin.proto` declares at v4.19.4) with `maxPasswordAttempts` and
+ *   `maxOtpAttempts`, written only when one of them differs, because the
+ *   update replaces both of its fields and Zitadel refuses one that changes
+ *   nothing. `GET /admin/v1/policies/lockout` writes the numbers as strings,
+ *   since they are uint64 there, and leaves out a nought. They are read back
+ *   on the instance and on what the project's organisation resolves
  *   (`GET /management/v1/policies/lockout`), whose own policy would stand in
- *   front of the instance's. The number is one constant in the script, and
+ *   front of the instance's. Each number is one constant in the script, and
  *   `managed.yml` gives a fresh instance the same.
  * - **Offers a second factor and forces none.** The login policy people
  *   resolve has `forceMfa` and `forceMfaLocalOnly` both false, read back on
@@ -82,6 +84,8 @@ function assignment(name: string): string {
 
 /** The owner's number, 2026-10-17. */
 const WRONG_PASSWORDS = 10;
+/** The same for wrong codes, from an authenticator app or by mail (the owner, 2026-12-24). */
+const WRONG_CODES = 10;
 
 const zitadelEnv = (): Record<string, unknown> => {
   const compose = parseYaml(readFileSync(join(REPO_ROOT, 'deploy/compose/managed.yml'), 'utf8')) as {
@@ -128,7 +132,7 @@ interface Lockout {
 }
 
 /**
- * Lock after the script's own number, against a provider holding `instance`
+ * Lock after the script's own numbers, against a provider holding `instance`
  * (and the project organisation's own policy, or null where it inherits).
  */
 function lockout(instance: Lockout, organisation: Lockout | null = null, takes = true) {
@@ -153,41 +157,49 @@ function lockout(instance: Lockout, organisation: Lockout | null = null, takes =
     '  esac',
     '}',
     assignment('SIGN_IN_LOCKOUT_PASSWORDS'),
-    fn('lockout_passwords'),
+    assignment('SIGN_IN_LOCKOUT_CODES'),
+    fn('lockout_limits'),
     fn('set_sign_in_lockout'),
-    'set_sign_in_lockout "$SIGN_IN_LOCKOUT_PASSWORDS"',
+    'set_sign_in_lockout "$SIGN_IN_LOCKOUT_PASSWORDS" "$SIGN_IN_LOCKOUT_CODES"',
   ]);
 }
 
 const LOCKOUT_PUT = 'PUT /admin/v1/policies/password/lockout ';
 
-describe('the lockout: an account is locked after ten wrong passwords', () => {
-  it('is the owner’s number, one constant in the script', () => {
+describe('the lockout: an account is locked after ten wrong passwords or codes', () => {
+  it('is the owner’s numbers, one constant each in the script', () => {
     expect(assignment('SIGN_IN_LOCKOUT_PASSWORDS'), 'the script names no number of wrong passwords').toBe(
       `SIGN_IN_LOCKOUT_PASSWORDS=${WRONG_PASSWORDS}`,
     );
+    expect(assignment('SIGN_IN_LOCKOUT_CODES'), 'the script names no number of wrong codes').toBe(
+      `SIGN_IN_LOCKOUT_CODES=${WRONG_CODES}`,
+    );
   });
 
-  it('on upstream’s instance, which locks nobody: written once, the codes’ limit kept, and read back', () => {
+  it('on upstream’s instance, which locks nobody: both written, once, and read back', () => {
     const { code, said, writes, after } = lockout({});
     expect(code, said).toBe(0);
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(writes[0]!.replace(LOCKOUT_PUT, ''))).toEqual({ maxPasswordAttempts: WRONG_PASSWORDS, maxOtpAttempts: 0 });
-    expect(after.instance).toEqual({ maxPasswordAttempts: WRONG_PASSWORDS, maxOtpAttempts: 0 });
-    expect(said).toContain(`${WRONG_PASSWORDS} wrong passwords`);
+    expect(JSON.parse(writes[0]!.replace(LOCKOUT_PUT, ''))).toEqual({ maxPasswordAttempts: WRONG_PASSWORDS, maxOtpAttempts: WRONG_CODES });
+    expect(after.instance).toEqual({ maxPasswordAttempts: WRONG_PASSWORDS, maxOtpAttempts: WRONG_CODES });
+    expect(said).toContain(`${WRONG_PASSWORDS} wrong passwords or ${WRONG_CODES} wrong codes`);
   });
 
-  it('hands the codes’ limit back as it was read, since the update replaces both', () => {
-    const { code, said, writes } = lockout({ maxPasswordAttempts: 3, maxOtpAttempts: 5 });
+  it.each([
+    ['whose passwords lock already, as every stack set up before', { maxPasswordAttempts: WRONG_PASSWORDS }],
+    ['whose codes lock after another number', { maxPasswordAttempts: WRONG_PASSWORDS, maxOtpAttempts: 5 }],
+    ['whose passwords lock after another number', { maxPasswordAttempts: 3, maxOtpAttempts: WRONG_CODES }],
+  ])('on an instance %s: both become ten', (_which, instance) => {
+    const { code, said, after } = lockout(instance);
     expect(code, said).toBe(0);
-    expect(JSON.parse(writes[0]!.replace(LOCKOUT_PUT, ''))).toEqual({ maxPasswordAttempts: WRONG_PASSWORDS, maxOtpAttempts: 5 });
+    expect(after.instance).toEqual({ maxPasswordAttempts: WRONG_PASSWORDS, maxOtpAttempts: WRONG_CODES });
   });
 
-  it('writes nothing when it already reads ten, which Zitadel would refuse as NotChanged', () => {
-    const { code, said, writes } = lockout({ maxPasswordAttempts: WRONG_PASSWORDS });
+  it('writes nothing when both already read ten, which Zitadel would refuse as NotChanged', () => {
+    const { code, said, writes } = lockout({ maxPasswordAttempts: WRONG_PASSWORDS, maxOtpAttempts: WRONG_CODES });
     expect(code, said).toBe(0);
     expect(writes).toEqual([]);
-    expect(said).toContain(`${WRONG_PASSWORDS} wrong passwords`);
+    expect(said).toContain(`${WRONG_PASSWORDS} wrong passwords or ${WRONG_CODES} wrong codes`);
   });
 
   it('stops, naming it, when the write does not take', () => {
@@ -203,6 +215,13 @@ describe('the lockout: an account is locked after ten wrong passwords', () => {
     expect(said).toContain('own lockout policy');
     expect(said).toContain('DELETE');
     expect(said).toContain('/management/v1/policies/lockout');
+  });
+
+  it('stops too when only the codes’ limit of that policy differs', () => {
+    const { code, said } = lockout({}, { maxPasswordAttempts: WRONG_PASSWORDS, maxOtpAttempts: 0 });
+    expect(code).not.toBe(0);
+    expect(said).toContain('own lockout policy');
+    expect(said).toContain('0 wrong codes');
   });
 
   it('prints no token: its remedies say $PAT by name', () => {
@@ -343,17 +362,18 @@ describe('the bring-up', () => {
     const login = code.search(/^policy_is_right\(\) \{/m);
     const notice = code.search(/^set_sign_in_notice "\$SIGN_IN_SITE"$/m);
     const offered = code.search(/^offer_second_factor$/m);
-    const locked = code.search(/^set_sign_in_lockout "\$SIGN_IN_LOCKOUT_PASSWORDS"$/m);
+    const locked = code.search(/^set_sign_in_lockout "\$SIGN_IN_LOCKOUT_PASSWORDS" "\$SIGN_IN_LOCKOUT_CODES"$/m);
     expect(offered, 'nothing offers a second factor').toBeGreaterThan(login);
     expect(locked, 'nothing sets the lockout').toBeGreaterThan(notice);
     const summary = code.slice(code.lastIndexOf('cat <<EOF'));
     expect(summary).toMatch(/second factor offered, not forced/);
-    expect(summary).toMatch(/\$\{SIGN_IN_LOCKOUT_PASSWORDS\} wrong passwords/);
+    expect(summary).toMatch(/\$\{SIGN_IN_LOCKOUT_PASSWORDS\} wrong passwords or \$\{SIGN_IN_LOCKOUT_CODES\} wrong codes/);
   });
 
-  it('a fresh instance locks after the same number from its first start, and forces no second factor', () => {
+  it('a fresh instance locks after the same numbers from its first start, and forces no second factor', () => {
     const env = zitadelEnv();
     expect(env.ZITADEL_DEFAULTINSTANCE_LOCKOUTPOLICY_MAXPASSWORDATTEMPTS).toBe(String(WRONG_PASSWORDS));
+    expect(env.ZITADEL_DEFAULTINSTANCE_LOCKOUTPOLICY_MAXOTPATTEMPTS).toBe(String(WRONG_CODES));
     expect(env.ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_FORCEMFA).toBe('false');
   });
 });

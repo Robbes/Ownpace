@@ -89,6 +89,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   addresses it carried. That holds for a line that quotes only the error's words as well, in every
   package, the worker and the API. The owner's own pages keep the server's words whole.
 
+### Security
+
+- **Ten wrong codes lock a sign-in account, as ten wrong passwords do** (0135 T4b). The sign-in
+  service locked nobody for wrong codes, its maker's default, so whoever had somebody's password
+  could try codes from an authenticator app without end. The bring-up sets the limit and reads it
+  back; an operator unlocks the account at the person's request.
+
 ## [0.2.0-alpha.42] - 2026-12-24
 
 What the Alpha still needed before its first testers from outside. An owner closes their
