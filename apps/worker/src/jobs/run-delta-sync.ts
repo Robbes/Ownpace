@@ -455,6 +455,29 @@ export const runDeltaSyncRun = leavesAReference(
     const domainSeconds: Record<string, number> = {};
 
     /**
+     * Notes on the open row which data types got through so far (2026-12-23).
+     *
+     * A pass that is killed never reaches `finishRun`, so its row said nothing
+     * of the mail it had copied for half an hour, and the back-off counted it as
+     * a pass in which nothing got through: the sixth such row in a sequence made
+     * the next pass wait four hours, the twelfth a day. Nothing is billed for
+     * the note, since the usage figures count a row by its `finished_at`, which
+     * nobody writes for a pass that was killed.
+     *
+     * Best-effort, like the close below: a note that does not land must not be
+     * what the data type that just finished fails with.
+     */
+    const noteWhatGotThrough = async (): Promise<void> => {
+      try {
+        await withTenant(pool, tenantId, async (db) => {
+          await new RunStore(db).noteProgress(runId, { domainSeconds });
+        });
+      } catch (noteErr) {
+        log.warn('Failed to note on the run row which data types got through:', noteErr);
+      }
+    };
+
+    /**
      * WHERE EACH DATA TYPE'S PASS SPENT ITS TIME (2026-09-28), beside
      * `domainSeconds` in `run.stats`. The loop measures it (`PassMetrics`)
      * and this runner used to drop it: `markCompleted` was called without it,
@@ -1299,6 +1322,7 @@ export const runDeltaSyncRun = leavesAReference(
           domainSeconds[domain] =
             (domainSeconds[domain] ?? 0) +
             (Date.now() - domainPassStartedAt.getTime()) / 1000;
+          await noteWhatGotThrough();
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
           // Recorded for the operator's log page (0129 T1): metadata only, and

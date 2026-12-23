@@ -18,18 +18,31 @@
  * 3. **Once.** The claim on `person.first_copy_announced_at` (managed migration
  *    0038). Only the pass whose update changed the row sends, so two passes of
  *    one person's migrations finishing together on two runners send one mail.
+ *    *Copy everything* takes the claim back (`copy-everything.ts`, the API):
+ *    a person told of their other migrations while one of theirs was being
+ *    broadened hears of the whole of it when its older items are in.
  * 4. **To whom.** The organisation's active owners and admins, in its language,
  *    as the digest reads them (`managed-digest.ts`): the people who run the
  *    migrations, and the mail names the person.
  *
  * 5. **What it says** is counts, taken once, after the claim is won
  *    (`readFirstCopyCounts`): what arrived, what was left as it was, and what
- *    could not be copied, with where that is read. Not *everything*.
+ *    was not copied, with where that is read. Not *everything*. A migration's
+ *    counts are said only of the data types its first copy asks for, so one
+ *    stopped in one of their migrations is not counted from there because
+ *    another of theirs copies it (`countFirstCopy`).
  *
  * 6. **At Free's pace** (workplan 0157 T5): on Free, outside the alpha, the mail
  *    says that keeping in step is one pass a day, and where a higher tier is.
  *    The tier is the one the month bills, read in the claim's transaction as
  *    the Billing page reads it (`billedTierNow`).
+ *
+ * 7. **Nothing of keeping in step where something of theirs waits for
+ *    somebody** (2026-12-23): a password no longer accepted on another of
+ *    their migrations is in the digest's subject the same morning
+ *    (`readFailingUntilSomebodyActs`, as the digest and *Needs you* read it).
+ *    This mail then says neither that they are kept in step nor that nothing
+ *    needs attention.
  *
  * The claim is made before the send and stands whatever the send does. An
  * announcement is for something that happened, and a channel switched on next
@@ -39,7 +52,13 @@
  */
 import type { Pool } from 'pg';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { readFirstCopyCounts, readFirstCopyFacts, withTenant, type LedgerDriver } from '@openmig/ledger';
+import {
+  readFailingUntilSomebodyActs,
+  readFirstCopyCounts,
+  readFirstCopyFacts,
+  withTenant,
+  type LedgerDriver,
+} from '@openmig/ledger';
 import { person, personMigration } from '@openmig/managed/schema-managed';
 import { billedTierNow, holdsAtCeiling, leastMinutesBetweenPasses, FREE_PASS_EVERY_MINUTES } from '@openmig/managed';
 import {
@@ -49,7 +68,7 @@ import {
   log,
   readTenantNotificationPrefs,
   renderEvent,
-  type FirstCopyFacts,
+  type CountedFirstCopy,
   type NotificationLocale,
   type TenantId,
   type NotificationMessage,
@@ -105,10 +124,9 @@ export async function announceFirstCopy(
       .select({ mappingId: personMigration.mappingId })
       .from(personMigration)
       .where(and(eq(personMigration.personId, mine.personId), eq(personMigration.tenantId, tenantId)));
-    const facts: FirstCopyFacts[] = [];
+    const facts: Array<CountedFirstCopy['facts']> = [];
     for (const m of theirs) facts.push(await readFirstCopyFacts(db, tenantId, m.mappingId));
-    const first = firstCopyOf(facts);
-    if (!first.complete) return 'not_yet' as const;
+    if (!firstCopyOf(facts).complete) return 'not_yet' as const;
 
     const [claimed] = await db
       .update(person)
@@ -117,8 +135,12 @@ export async function announceFirstCopy(
       .returning({ name: person.displayName });
     if (!claimed) return 'already' as const;
 
-    const counted: Awaited<ReturnType<typeof readFirstCopyCounts>>[] = [];
-    for (const m of theirs) counted.push(await readFirstCopyCounts(db, tenantId, m.mappingId));
+    const counted: CountedFirstCopy[] = [];
+    let stopped = false;
+    for (const [i, m] of theirs.entries()) {
+      counted.push({ facts: facts[i]!, counts: await readFirstCopyCounts(db, tenantId, m.mappingId) });
+      stopped ||= (await readFailingUntilSomebodyActs(db, tenantId, m.mappingId)).length > 0;
+    }
     const recipients = rowsOf<{ email: string }>(
       await db.execute(
         sql`SELECT email FROM tenant_member
@@ -138,8 +160,9 @@ export async function announceFirstCopy(
       to: recipients,
       locale: readTenantNotificationPrefs(organisation?.settings).locale,
       person: claimed.name,
-      counts: countFirstCopy(first.domains, counted),
+      counts: countFirstCopy(counted),
       onePassADay,
+      stopped,
     };
   });
   if (typeof claim === 'string') return claim;
@@ -154,6 +177,7 @@ export async function announceFirstCopy(
         person: claim.person,
         counts: claim.counts,
         ...(claim.onePassADay ? { onePassADay: true } : {}),
+        ...(claim.stopped ? { stopped: true } : {}),
       },
       claim.locale,
     ),

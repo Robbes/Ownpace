@@ -250,7 +250,9 @@ describe('POST /:mappingId/domains/:domain/end and /keep', () => {
     const res = await press('keep', 'email');
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ error: 'keep_refused', refused: 'not_running' });
-    expect(res.body.message).toContain("'paused'");
+    // In words, and not by the state's code (0182).
+    expect(res.body.message).toContain('it is paused now or has not started yet');
+    expect(res.body.message).not.toContain("'paused'");
     expect(res.body.forceable).toBeUndefined();
 
     await place('cutover');

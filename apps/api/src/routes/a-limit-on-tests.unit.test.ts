@@ -236,6 +236,9 @@ describe('at once: each test holds what the server sent while it reads it', () =
     target.mockImplementation(async () => ({ ok: false, reason: 'stubbed', outcome: { code: 'providerRefused' } }));
   });
 
+  /** A press that has to be refused at once: one that connects after all would wait for a server nobody lets go. */
+  const refusedAtOnce = (press: request.Test): request.Test => press.timeout({ response: 2_000 });
+
   /** Start this many, and wait until each has reached the server. */
   async function underWay(tests: ReadonlyArray<request.Test>): Promise<Array<Promise<request.Response>>> {
     const before = answer.length;
@@ -247,7 +250,7 @@ describe('at once: each test holds what the server sent while it reads it', () =
   it(`${TESTS_AT_ONCE} run, and the next is refused before it connects, until one has answered`, async () => {
     const started = await underWay(Array.from({ length: TESTS_AT_ONCE }, () => test()));
 
-    const refused = await test();
+    const refused = await refusedAtOnce(test());
     expect(refused.status).toBe(429);
     expect(refused.body).toEqual({
       error: 'tests_under_way',
@@ -255,7 +258,8 @@ describe('at once: each test holds what the server sent while it reads it', () =
     });
     expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
     expect(target).toHaveBeenCalledTimes(TESTS_AT_ONCE);
-    expect((await DOORS['the permission report']!('a-member')).status, 'the doors share it').toBe(429);
+    const report = await refusedAtOnce(DOORS['the permission report']!('a-member'));
+    expect(report.status, 'the doors share it').toBe(429);
 
     answer[0]!();
     expect((await started[0]!).status).toBe(200);
@@ -265,7 +269,7 @@ describe('at once: each test holds what the server sent while it reads it', () =
   it('it is per member, and a refused press is not one of the hour’s', async () => {
     resetProbeTestLimit({ ...PROBE_TEST_LIMIT, max: TESTS_AT_ONCE + 1 });
     const started = await underWay(Array.from({ length: TESTS_AT_ONCE }, () => test()));
-    for (let i = 0; i < 3; i++) expect((await test()).body.error).toBe('tests_under_way');
+    for (let i = 0; i < 3; i++) expect((await refusedAtOnce(test())).body.error).toBe('tests_under_way');
     expect(await underWay([test('another-member')])).toHaveLength(1);
 
     for (const go of answer) go();
@@ -280,7 +284,8 @@ describe('at once: each test holds what the server sent while it reads it', () =
     const gone = await underWay(Array.from({ length: TESTS_AT_ONCE }, () => test().timeout({ response: 100 })));
     for (const one of gone) await expect(one).rejects.toThrow();
 
-    expect((await test()).body.error, 'nobody waits for them, and they still run').toBe('tests_under_way');
+    const refused = await refusedAtOnce(test());
+    expect(refused.body.error, 'nobody waits for them, and they still run').toBe('tests_under_way');
 
     for (const go of answer) go();
     target.mockImplementation(async () => ({ ok: false, reason: 'stubbed', outcome: { code: 'providerRefused' } }));

@@ -87,10 +87,11 @@ import {
 } from '@openmig/shared';
 import { SecretStore } from '@openmig/core/secret-store';
 import {
+  A_FINISHED_MIGRATION_COPIES_NOTHING_MORE,
   A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER,
   RECENT_ONLY_FIELD,
   RECENT_WINDOW_DAYS,
-  WINDOWED_DOMAINS,
+  copiesOnlyRecent,
   isWindowedDomain,
   parseRecentOnly,
   readWindowView,
@@ -103,6 +104,7 @@ import { revokeCredentialRow } from '@openmig/orchestration/revoke-stored-creden
 import type { TokenRevoker } from '@openmig/shared';
 import { cutoverBeginRefusal, prepareTransition } from '@openmig/core/cutover-state';
 import { enqueueFailedSentence, enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
+import { countEverythingAgain, forgetWhatTheWindowSaid } from './copy-everything.ts';
 import { freePaceRefusal, paceFor, paceOfOrganisation, scheduleRefusalAtPace } from './free-pace.ts';
 import { whichWaitTheirTurn } from './waits-its-turn.ts';
 import { recordVisit } from './visits.ts';
@@ -2668,12 +2670,16 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
     }
     const mappings = await withTenantDb(tenantId, getSharedPool(), async (db) => {
       const rows = await db
-        .select({ id: schema.mailboxMapping.id, status: schema.mailboxMapping.status })
+        .select({
+          id: schema.mailboxMapping.id,
+          status: schema.mailboxMapping.status,
+          override: schema.mailboxMapping.sourceConfigOverride,
+        })
         .from(schema.mailboxMapping)
         .where(eq(schema.mailboxMapping.tenantId, tenantId))
         .orderBy(schema.mailboxMapping.createdAt, schema.mailboxMapping.id);
       const out: MigrationProgressReport[] = [];
-      for (const { id: mappingId, status } of rows) {
+      for (const { id: mappingId, status, override } of rows) {
         const [statuses, adopted, discovery, scopeRows, phases, runs] = await Promise.all([
           new PgMigrationStatusStore(db).getStatus(tenantId as TenantId, mappingId as MappingId),
           new PgLedger(db).countAdoptedByDomain(tenantId as TenantId, mappingId as MappingId),
@@ -2715,6 +2721,8 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
             .filter((r) => r.state !== 'skipped')
             .map((r) => domainProgressOf(r, phases ? phases.phaseOf(r.domain) : { phase: status })),
           check: checkFactsOf(runReportOf(runs[0]), mappingId),
+          // Never *Ready to switch* while it copies only the last 90 days (0170 D8).
+          ...(copiesOnlyRecent(override) ? { recentOnly: true as const } : {}),
         });
       }
       return out;
@@ -3695,6 +3703,12 @@ router.put(
          * Restating what it is changes nothing.
          */
         const broadens = body.recentOnly === false && wasRecentOnly;
+        // Not once it is finished (2026-12-23): no pass runs over it any more,
+        // so nothing older would come, and its report and its first copy would
+        // say that something still did.
+        if (broadens && previousStatus === 'done') {
+          return { kind: 'finished_copies_nothing' } as const;
+        }
         if (body.recentOnly === true && !wasRecentOnly) {
           return { kind: 'recent_narrowing' } as const;
         }
@@ -3812,12 +3826,10 @@ router.put(
             )
           )
           .returning();
-        // The older items come next, so the first copy is open again: nothing
-        // says it is done, and the pass that finishes it tells its person
-        // (2026-12-23).
-        if (row && broadens) {
-          await new PgMigrationStatusStore(db).reopenFirstCopy(asTenantId(tenantId), asMappingId(mappingId), WINDOWED_DOMAINS);
-        }
+        // The older items come next, so what was said of the last 90 days goes:
+        // the first copy is open again, and the check, the counts and the mail
+        // about it are of what is no longer the whole (2026-12-23).
+        if (row && broadens) await forgetWhatTheWindowSaid(db, tenantId, mappingId);
         // Only when the row existed AND the status actually moved — the helper
         // drops a from === to change, because a PATCH restating the status a
         // mapping already has is a request, not a transition.
@@ -3836,9 +3848,18 @@ router.put(
             await movePathsWithMapping(db, tenantId, mappingId, { from: previousStatus, to: updateData.status });
           }
         }
-        return { kind: 'updated', row } as const;
+        return { kind: 'updated', row, broadened: broadens } as const;
       });
 
+      if (outcome.kind === 'finished_copies_nothing') {
+        writeRefusal(
+          res,
+          409,
+          { error: 'lifecycle_refused', ...messagePair(A_FINISHED_MIGRATION_COPIES_NOTHING_MORE) },
+          { code: 'finished', from: 'done' },
+        );
+        return;
+      }
       if (outcome.kind === 'recent_narrowing') {
         // The table's own refusal, as every revision refused here is given.
         writeRefusal(
@@ -3916,6 +3937,11 @@ router.put(
       if (!updated) {
         writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
         return;
+      }
+      // Counted again now that it copies everything: after the transaction, and
+      // nothing that becomes of it undoes the press.
+      if (outcome.broadened) {
+        await countEverythingAgain(pool, { tenantId, mappingId, updatedAt: updated.updatedAt });
       }
 
       res.json({

@@ -41,6 +41,7 @@ It is meant for trying destinations with your current data before you decide. Ma
 When you have chosen a destination, open that migration's page and press **Copy everything**. It asks once: **Copy everything older too? What is there stays.** Press **Copy everything** again to go ahead.
 
 - The migration does not start over. Its next pass copies the older items; what is already at the destination stays as it is, and nothing is copied twice. Until they are in, its stage reads **Copying** again.
+- A check you made before compared the last 90 days only, so it no longer counts: check the migration again once the older items are in.
 - Then it goes on as any migration of everything: kept in step, checked, and switched over under **Finish** when you are ready.
 - There is no way back. A migration of everything does not become one of only the last 90 days; for that, start a new migration.
 

@@ -27,13 +27,50 @@ first item. What it is now, on both editions:
 - **A dead row is closed.** One older than its job may take is closed as failed by the next press and
   shown as cut off by the list before that; the tick closes it sooner (0143, the same day). Two
   presses give one read-back, also while the first still waits in the queue.
+- ***Cut off* is said once nothing of it is left.** Two hours after a part closed, the list called
+  the read-back cut off, while its next part can wait longer than that: one part runs at a time on
+  the whole stack, and an operator's hold can take hours. It asks the queue first now
+  (`goesOnInTheQueue`), and goes by the rows where the queue cannot say. The appliance asks itself.
+- **One next part a job, and a press that starts its own.** A job asks for its next part by a key of
+  its own, so an attempt that takes over from one that was killed as it closed its row does not put a
+  second one on the queue. And a press does not join a job of a read-back that is over
+  (`readBackThatIsOver`): it reads nothing, and the page waited for it for up to an hour.
+- **A deploy does not wait for a part that waits.** Under a hold a part puts itself back every five
+  minutes, as a job for later. `deploy-live.sh` and `deploy-check.sh` counted that job as in flight,
+  so live could not be deployed while any read-back was unfinished. They leave out a job that waits
+  for its time; it stays in the queue, also through a move of pg-boss's own schema, and the worker
+  after the deploy takes it.
+- **Not counted among the passes in flight, on purpose.** A part takes one of the two places the
+  worker has beside its passes. Counted, it would hold every migration for hours where one pass at a
+  time may run; the runbook says what it costs, which is a tick that starts later while a cutover's
+  final sync runs as well.
 - ***Confirmed* says how far it is** over all the parts, and dates a read-back by its beginning.
 - **It no longer holds the copying (D9).** The sync tick took an open `confirm` run for a pass, so a
   read-back of hours would have held the migration's passes for hours.
 
-Guards: `packages/orchestration/src/a-read-back-that-could-not-finish.unit.test.ts` (20 cases over
+Guards: `packages/orchestration/src/a-read-back-that-could-not-finish.unit.test.ts` (24 cases over
 PGlite), `apps/worker/src/jobs/a-read-back-asks-for-its-next-part.unit.test.ts`,
-`apps/api/src/a-read-back-pressed-twice.unit.test.ts`, and `Confirmed.unit.test.tsx`.
+`apps/api/src/a-read-back-pressed-twice.unit.test.ts`, `Confirmed.unit.test.tsx`, and, on a real
+PostgreSQL, `packages/scheduler/src/pg-boss/job-runner.integration.test.ts`.
+
+**2026-12-23, the review of the same change: two rules of 0143 that were too strict (T4, T5).** Its
+plan says how each works; this is what the review changed.
+
+- **A file is too slow when it had nearly a whole pass** (0143 T4, `slow-files.ts`). It was when it
+  had been copied for half an hour as the pass ended. During the mail's first copy the files begin
+  near the 26th minute of every pass, so a file that needs 36 minutes was given up on after three,
+  and it is in with the first pass after the mail's. What counts now is that the pass began it in its
+  first quarter of an hour. Files of one folder share the connection, up to four at once, so once two
+  or more of them have been noted that folder is copied one file at a time, until those are in or
+  given up on. **The gap that stays:** where the other data types take more than the first quarter of
+  an hour of every pass for good, a file that never fits is tried on every pass, as it was before.
+- **A pass that was cut off after its mail got through does not slow the migration** (0143 T5,
+  `failing-backoff.ts`). Which data types got through was written when the run closed, which a killed
+  pass never does. Each writes its seconds as it ends now. The usage figures still count nothing for
+  such a pass: they go by a run's end time, and it has none.
+
+Guards: `packages/core/src/a-file-too-slow-for-one-pass.unit.test.ts`, and in `apps/worker/src/jobs`
+`a-killed-pass-held-its-migration` and `a-migration-that-keeps-asking`.
 
 **2026-11-01, records: T2 and T5 were merged in September.** Docs only, on the branch
 `claude/ownpace-public-readiness-y7orc6-e9-records`. Both rows carried 🔨, built and not merged, while each said its

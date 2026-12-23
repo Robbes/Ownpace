@@ -733,9 +733,11 @@ export const person = pgTable(
     email: text('email'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     /**
-     * When the email saying everything of theirs has arrived was claimed
-     * (workplan 0154 T7, migration 0038): once per person, by the pass that
-     * found the last first copy in. NULL until then.
+     * When the email saying their first copy is done was claimed (workplan
+     * 0154 T7, migration 0038): once per person, by the pass that found the
+     * last first copy in. NULL until then, and again after *Copy everything*
+     * on a migration of theirs (2026-12-23): the older items are a first copy
+     * still to come, and the mail is sent when they are in.
      */
     firstCopyAnnouncedAt: timestamp('first_copy_announced_at', { withTimezone: true }),
     /**

@@ -67,6 +67,7 @@ import {
   withGranteesNewAddress,
 } from '@openmig/shared';
 import {
+  readBackThatIsOver,
   readConfirmedList,
   streamConfirmedListCsv,
   runningConfirmation,
@@ -117,6 +118,7 @@ import type {
 } from '@openmig/shared';
 import { authenticate, getDbPool, requireRole, withTenantDb } from '../../middleware/auth.ts';
 import { enqueueFailedSentence, enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
+import { goesOnInTheQueue } from '../../job-runner.ts';
 import { resolveConfirmationJob } from './job-resolution.ts';
 import {
   announceByHandShares,
@@ -1383,7 +1385,13 @@ router.post('/:mappingId/finish', authenticate, async (req: AuthenticatedRequest
       return void writeRefusal(
         res,
         409,
-        { error: 'finish_refused', message: sentenceThenHint(transition.refuse, transition.hint) },
+        {
+          error: 'finish_refused',
+          message: sentenceThenHint(transition.refuse, transition.hint),
+          // Its Dutch where the sentence is ours in both languages, as the
+          // update's refusals and each data type's End and Keep say it.
+          ...(transition.refuseNl !== undefined ? { messageNl: transition.refuseNl } : {}),
+        },
         { code: transition.code },
       );
     }
@@ -2112,7 +2120,8 @@ router.patch(
  * part that is running, by its row; with no row yet, or between two parts, it
  * joins the job that waits, in the enqueue itself. A row left by a part that was
  * killed is no read-back: `runningConfirmation` closes one older than a part
- * can be, so it never holds the button.
+ * can be, so it never holds the button. Nor is a job of a read-back that is over
+ * (`readBackThatIsOver`): it would read nothing, so the press starts its own.
  *
  * **Its own concurrency key, sharing the tenant's budget.** A confirmation
  * queued behind every sync would be serialised with them, which is stronger
@@ -2139,6 +2148,8 @@ router.post('/:mappingId/confirm', authenticate, async (req: AuthenticatedReques
       return void res.status(200).json(joined);
     }
 
+    const over = await readBackThatIsOver(scopeOf(s));
+
     const enqueue = await enqueueUnlessHeld(res, s.tenantId, pool());
     if (!enqueue) return;
 
@@ -2147,7 +2158,11 @@ router.post('/:mappingId/confirm', authenticate, async (req: AuthenticatedReques
       const run = await enqueue(taskId, payload, {
         tags: [`tenant:${s.tenantId}`, `mapping:${s.mappingId}`],
         concurrencyKey: `confirm:${s.mappingId}`,
-        joinUnsettled: true,
+        // Whose read-back a job is of, as the job itself reads it (`run-confirmation.ts`).
+        joinUnsettled:
+          over === undefined
+            ? true
+            : { unless: (job) => ((job.payload as { readBackId?: string }).readBackId ?? job.runId) === over },
       });
       // No `runId` either way: the run row is the WORKER's, opened when the job
       // runs, because `runConfirmationPass` owns the rule that a run row always
@@ -2225,7 +2240,10 @@ router.get(
       // answer (which carries every mapping in its config directory) and this
       // one with the same code.
       const body: ConfirmedListResponse = {
-        [s.mappingId]: await readConfirmedList(scopeOf(s), s.lifecycle),
+        [s.mappingId]: await readConfirmedList(
+          { ...scopeOf(s), goesOn: () => goesOnInTheQueue('run-confirmation', `confirm:${s.mappingId}`) },
+          s.lifecycle,
+        ),
       };
       res.json(body);
     } catch (error) {

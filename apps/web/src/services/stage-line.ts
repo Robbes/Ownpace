@@ -26,7 +26,8 @@
  *
  * READY TO SWITCH IS NEVER GUESSED. It needs the check passed, as the Finish
  * page reads it, and the failures that block Finish counted: where they could
- * not be counted, the line stays *Kept in step* (hard rule 9).
+ * not be counted, the line stays *Kept in step* (hard rule 9). A migration of
+ * only the last 90 days never says it (the owner's D8, workplan 0170).
  *
  * Pure, so a test can hold every rule; the component draws what this returns.
  */
@@ -78,6 +79,8 @@ export interface LineFacts extends SentenceFacts {
   readonly check: CheckFacts;
   /** The failures that block Finish, or undefined when they could not be counted. */
   readonly failuresWaiting: number | undefined;
+  /** It copies only the last 90 days: not switched over before *Copy everything* (workplan 0170, D8). */
+  readonly recentOnly?: boolean;
 }
 
 /** A data type's stage, from its own facts. */
@@ -91,6 +94,7 @@ export function lineStage(f: LineFacts): Stage | undefined {
     completedOnce: Boolean(row?.lastSyncedAt),
     checkPassed: f.check.state === 'passed' && f.failuresWaiting !== undefined,
     unresolvedFailures: f.failuresWaiting ?? 0,
+    ...(f.recentOnly ? { recentOnly: true } : {}),
   });
 }
 
@@ -192,16 +196,6 @@ export function linesProgressOf(
 // ---------------------------------------------------------------------------
 // THE LAST 90 DAYS FIRST (workplan 0170 §7.2, §7.3)
 // ---------------------------------------------------------------------------
-
-/**
- * A data type's stage in a migration of only the last 90 days: never *Ready to
- * switch*. Such a migration is not switched over before it is broadened (the
- * owner's D8, *"no, not before"*), so a passed check leaves it *Kept in step*,
- * for its last 90 days. Every other stage, and every other migration, as read.
- */
-export function windowStage(stage: Stage | undefined, window: MigrationWindowView | undefined): Stage | undefined {
-  return window?.recentOnly === true && stage === 'ready_to_switch' ? 'kept_in_step' : stage;
-}
 
 /** One part of the window's line; the page says it in the reader's language. */
 export type WindowPart =

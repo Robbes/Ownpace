@@ -875,8 +875,9 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       detail: 'Not copied; move a message to another folder and it comes along.',
       more:
         'We go by the folders your old provider itself marks as trash and spam, whatever they are ' +
-        'called there, Deleted Items or Junk for example. A folder it does not mark is copied like ' +
-        'any other. The count before you start says how much stays behind, and in which folders.',
+        'called there, Deleted Items or Junk for example. A folder inside one of them, such as one ' +
+        'you deleted, stays behind too. Every other folder is copied. The count before you start ' +
+        'says how much stays behind, and in which folders.',
       appliesTo: ['google', 'microsoft', 'standards', 'imap'],
       domains: ['email'],
       nl: {
@@ -884,9 +885,9 @@ export const SCOPE_MANIFEST: ScopeManifest = {
         detail: 'Worden niet gekopieerd; een bericht in een andere map komt wel mee.',
         more:
           'We gaan af op de mappen die uw oude aanbieder zelf als prullenbak en spam aanmerkt, hoe ' +
-          'ze daar ook heten, bijvoorbeeld Verwijderde items of Ongewenste e-mail. Een map die niet ' +
-          'zo is aangemerkt, wordt gekopieerd zoals elke andere. De telling voordat u start, zegt ' +
-          'hoeveel er achterblijft, en in welke mappen.',
+          'ze daar ook heten, bijvoorbeeld Verwijderde items of Ongewenste e-mail. Een map daarin, ' +
+          'zoals een map die u hebt verwijderd, blijft ook achter. Elke andere map wordt gekopieerd. ' +
+          'De telling voordat u start, zegt hoeveel er achterblijft, en in welke mappen.',
       },
     },
     {

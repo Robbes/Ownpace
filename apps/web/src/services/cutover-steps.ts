@@ -34,9 +34,15 @@
  * - Confirmed follows the check: *Not yet* until it passes, then *Done*, a list
  *   ready to read. It is never a queue, so it has no count.
  * - Finish needs the person while a migration is in its cutover or ready to
- *   switch (a passed check, and no failure that blocks Finish, as the stage
- *   reads it), and is done when every one has switched. Where one is kept in
- *   step after its switch, the row says so.
+ *   switch, and is done when every one has switched. Ready is a passed check,
+ *   no failure that blocks Finish, and what its own lines say: one of its data
+ *   types at least *Ready to switch*, and none still at its first copy or
+ *   stopped by a failure. A check on its own is not enough: after *Copy
+ *   everything* the older items are still to come, and the migration's line
+ *   says *Copying* (2026-12-23). A migration of only the last 90 days is never
+ *   ready, because no line of it says so (workplan 0170, D8). A data type its
+ *   owner stopped does not hold the others back. Where one is kept in step
+ *   after its switch, the row says so.
  *
  * A check the progress read did not reach is unread, never *not run* (hard
  * rule 9): *"nobody ran it"* and *"we could not ask"* are different claims.
@@ -45,7 +51,7 @@
  *
  * Pure, so a test can hold every rule; the list draws what this returns.
  */
-import { isAfterCutover, type CheckFacts, type MappingAttention } from '@openmig/shared';
+import { isAfterCutover, leastAdvancedStage, type CheckFacts, type MappingAttention, type Stage } from '@openmig/shared';
 
 export type StepKey = 'deletions' | 'moves' | 'failures' | 'sharing' | 'check' | 'confirmed' | 'finish';
 export type StepState = 'done' | 'needsYou' | 'notYet';
@@ -59,15 +65,12 @@ export interface StepsMigration {
    */
   readonly status: string | undefined;
   /**
-   * Nothing has run yet: the migration's stage is *Not started*. An empty
-   * queue then says nothing was compared, so it is *Not yet*, never *Done*.
+   * The stage of each of its data types, as its lines draw them (`lineStages`),
+   * so the steps and the lines cannot say two things of one migration. *Not
+   * started* for all of them: an empty queue then says nothing was compared,
+   * so it is *Not yet*, never *Done*. Finish asks for *Ready to switch* here.
    */
-  readonly notStarted?: boolean;
-  /**
-   * Only its last 90 days, not yet broadened (workplan 0170): never switched
-   * over before *Copy everything* (the owner's D8), so its Finish waits.
-   */
-  readonly recentOnly?: boolean;
+  readonly stages?: ReadonlyArray<Stage | undefined>;
 }
 
 /**
@@ -129,7 +132,7 @@ export function cutoverSteps(
   checks: ReadonlyMap<string, CheckFacts> | undefined,
 ): Step[] {
   const lifecycleUnread = migrations.some((m) => m.status === undefined);
-  const noneStarted = migrations.length > 0 && migrations.every((m) => m.notStarted === true);
+  const noneStarted = migrations.length > 0 && migrations.every((m) => leastAdvancedStage(m.stages ?? []) === 'not_started');
   const read = (m: StepsMigration): MappingAttention | 'unread' => {
     const a = attention?.get(m.id);
     return a === undefined || (a.blindSpots?.length ?? 0) > 0 ? 'unread' : a;
@@ -204,13 +207,16 @@ export function cutoverSteps(
 
   const inCutover = migrations.filter((m) => m.status === 'cutover').length;
   const allSwitched = migrations.length > 0 && migrations.every(switched);
-  // READY TO SWITCH, as the stage reads it (`stageOf`): active, the check
-  // passed, and no failure that blocks Finish. Failures that could not be
-  // counted are never none, so such a migration is never ready (hard rule 9).
+  // READY TO SWITCH, as its lines say it (see the header): active, the check
+  // passed, no failure that blocks Finish, and nothing it copies still at its
+  // first copy or failed. Failures that could not be counted are never none,
+  // so such a migration is never ready (hard rule 9).
   const readyToSwitch = (m: StepsMigration): boolean => {
-    if (m.recentOnly === true || m.status !== 'active' || factsOf(m)?.state !== 'passed') return false;
+    if (m.status !== 'active' || factsOf(m)?.state !== 'passed') return false;
     const a = read(m);
-    return a !== 'unread' && a.failuresWaiting === 0;
+    if (a === 'unread' || a.failuresWaiting > 0) return false;
+    const stages = m.stages ?? [];
+    return stages.includes('ready_to_switch') && !stages.some((s) => s === 'copying' || s === 'failed');
   };
   const confirmed: Step = {
     key: 'confirmed',

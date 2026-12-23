@@ -23,6 +23,8 @@ import {
   A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED,
   A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER,
   A_RECENT_ONLY_MIGRATION_SWITCHES_OVER,
+  ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED,
+  ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER,
   finishTransition,
   recentOnlyIsSwitchedOver,
   updateTransition,
@@ -120,6 +122,7 @@ describe('D8: a 90-day migration is not switched over until it is broadened', ()
       for (const force of [false, true]) {
         expect(finishTransition(status, 0, force, undefined, true)).toEqual({
           refuse: A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED.en,
+          refuseNl: A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED.nl,
           hint: 'Nothing was changed.',
           code: 'recent_only',
         });
@@ -140,6 +143,19 @@ describe('D8: a 90-day migration is not switched over until it is broadened', ()
     for (const refusal of [A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER, A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED]) {
       expect(refusal.en).toMatch(/Copy everything/);
       expect(refusal.nl).toMatch(/Alles kopiëren/);
+    }
+  });
+
+  // The appliance has no such press: until 2026-12-23 its doors named one all the same.
+  it('names the mapping file and the restart where there is no such press, on the appliance', () => {
+    for (const refusal of [
+      ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER,
+      ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED,
+    ]) {
+      expect(refusal.en).toMatch(/remove recentOnly from its mapping file and restart first/);
+      expect(refusal.nl).toMatch(/haal eerst recentOnly uit het mappingbestand en herstart/);
+      expect(refusal.en).not.toMatch(/Copy everything/);
+      expect(refusal.nl).not.toMatch(/Alles kopiëren/);
     }
   });
 });

@@ -306,9 +306,9 @@ read, and parked for a person with a sentence that names the file and its size a
 by hand. The Failures page files it as *too large*. *Review and start* says the limit before a
 migration starts, with how many migrations an organisation may have (`GET /api/limits`). A file
 under that limit can still be too slow for a pass, over a slow connection: once three passes ended
-while it was being copied, each after half an hour of it or more, it is not started again and is
-parked the same way. *Try again* gives it three more. The appliance has no such limits, and no
-runner that ends a pass.
+while it was being copied, each of which began it in its first quarter of an hour, it is not started
+again and is parked the same way. *Try again* gives it three more. The appliance has no such limits,
+and no runner that ends a pass.
 
 **Not a source, and it is a measured no rather than a `?`: iCloud Drive** (`apple`,
 workplan 0115). Apple publishes **no API for iCloud Drive — to anyone**, not just to us:

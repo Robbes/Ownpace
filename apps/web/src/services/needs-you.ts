@@ -20,14 +20,17 @@
  * checklist, which is worked after finishing and blocks nothing.
  *
  * A COUNT THAT COULD NOT BE TAKEN IS UNDEFINED, never zero (hard rule 9): a
- * failed read, or a queue the read could not look in (a blind spot).
+ * failed read, or a queue the read could not look in (a blind spot). Not a
+ * finished migration's, whose row holds its sharing checklist and nothing
+ * counted here: one of those that could not be read left the menu with no
+ * number for everything else (2026-12-23). *Needs you* names it itself.
  */
 import type { MappingAttention, TenantAttention } from '@openmig/shared';
 
 /** What waits on a person about one of their migrations. Undefined when it could not be counted. */
 export function waitingOn(a: MappingAttention | undefined, attentionRead: boolean): number | undefined {
   if (!attentionRead) return undefined;
-  if (!a) return 0;
+  if (!a || a.finished === true) return 0;
   if ((a.blindSpots?.length ?? 0) > 0) return undefined;
   return (
     a.failuresWaiting + a.deletionsWaiting + a.movesWaiting + (a.graceEnded?.length ?? 0) + (hasStopped(a) ? 1 : 0)

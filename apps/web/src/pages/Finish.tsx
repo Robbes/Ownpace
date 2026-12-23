@@ -46,7 +46,10 @@
  * offers none: no step 4, no *End* or *Keep copying*. In their place it says
  * that the switch-over comes after *Copy everything*, and links to where that
  * is chosen: the migration's page on managed, the guide's section on the
- * mapping file on the appliance. Once broadened, the page is as it was.
+ * mapping file on the appliance. Once broadened, the page is as it was. Past
+ * its cutover the list has no presses for the same reason, and says it too: in
+ * the continuous lane *Copy everything* comes first, and a finished migration
+ * copies nothing more, so everything takes a new one (2026-12-23).
  */
 
 import React from 'react';
@@ -80,6 +83,20 @@ import { serverMessage } from '../services/api.ts';
 import { isSelfHost } from '../services/edition.ts';
 
 type PassState = 'running' | 'finished' | 'queued' | { readonly failed: string };
+
+/** Where *Copy everything* is: on the migration's page, or, on the appliance, in its mapping file. */
+const WhereCopyEverythingIs: React.FC<{ mappingId: string; onItsPage: boolean }> = ({ mappingId, onItsPage }) => {
+  const t = useT();
+  return onItsPage ? (
+    <Link to={`/mappings/${encodeURIComponent(mappingId)}`} className={PROSE_LINK}>
+      {t('finish.recentOnly.link')}
+    </Link>
+  ) : (
+    <Link to="/docs/start#self-hosted" className={PROSE_LINK}>
+      {t('finish.recentOnly.link.selfHost')}
+    </Link>
+  );
+};
 
 /** What each lifecycle's line says; a paused one that never ran has a line of its own (`neverStarted`). */
 const LIFECYCLE_NOTE_KEY: Record<MappingLifecycle, StringKey> = {
@@ -333,6 +350,7 @@ const Finish: React.FC = () => {
         // Only the last 90 days (0170 D8): no switch-over before Copy
         // everything, so neither step 4 nor the endings are offered.
         const recentOnly = m.window?.recentOnly === true;
+        const copyEverythingOnItsPage = perMapping && !isSelfHost();
         const mailWaits =
           !recentOnly && (m.endings?.some((e) => e.domain === 'email' && e.phase === 'active') ?? false);
         const needingDecision = m.needingDecision;
@@ -411,6 +429,17 @@ const Finish: React.FC = () => {
             {(m.lifecycle === 'done' || m.lifecycle === 'continuous') && m.endings && m.endings.length > 0 && (
               <div className="mt-3 p-3 bg-gray-50 border border-gray-200 rounded">
                 <p className="text-sm font-medium text-gray-900">{t('finish.each.title')}</p>
+                {/* Only the last 90 days (0170, D8): why the list has no press. */}
+                {recentOnly && (
+                  <div data-finish-recent-only className="mt-1 text-sm text-gray-700">
+                    <p>{t(m.lifecycle === 'done' ? 'finish.recentOnly.done' : 'finish.recentOnly.lane')}</p>
+                    {m.lifecycle !== 'done' && (
+                      <p className="mt-1">
+                        <WhereCopyEverythingIs mappingId={id} onItsPage={copyEverythingOnItsPage} />
+                      </p>
+                    )}
+                  </div>
+                )}
                 <EachDataTypeEnds mappingId={id} endings={m.endings} deliveryMoved />
               </div>
             )}
@@ -698,15 +727,7 @@ const Finish: React.FC = () => {
                     <div data-finish-recent-only>
                       <p>{t('finish.recentOnly.body')}</p>
                       <p className="mt-1">
-                        {perMapping && !isSelfHost() ? (
-                          <Link to={`/mappings/${encodeURIComponent(id)}`} className={PROSE_LINK}>
-                            {t('finish.recentOnly.link')}
-                          </Link>
-                        ) : (
-                          <Link to="/docs/start#self-hosted" className={PROSE_LINK}>
-                            {t('finish.recentOnly.link.selfHost')}
-                          </Link>
-                        )}
+                        <WhereCopyEverythingIs mappingId={id} onItsPage={copyEverythingOnItsPage} />
                       </p>
                     </div>
                   </Step>

@@ -12,7 +12,6 @@ import {
   lineStage,
   linesProgressOf,
   windowParts,
-  windowStage,
   type LineFacts,
 } from './stage-line.ts';
 
@@ -69,6 +68,14 @@ describe('each data type’s own stage', () => {
 
   it('is ready to switch when the check passed and nothing blocks Finish', () => {
     expect(lineStage(facts({ check: PASSED }))).toBe('ready_to_switch');
+  });
+
+  /** The owner's D8 (workplan 0170): "no, not before" Copy everything. */
+  it('is never ready to switch while it copies only the last 90 days, and every other stage is as read', () => {
+    expect(lineStage(facts({ check: PASSED, recentOnly: true }))).toBe('kept_in_step');
+    const copying = row({ state: 'in_progress', lastSyncedAt: undefined });
+    expect(lineStage(facts({ row: copying, check: PASSED, recentOnly: true }))).toBe('copying');
+    expect(lineStage(facts({ row: row({ phase: 'done' }), recentOnly: true }))).toBe('done');
   });
 
   /** Hard rule 9: a count that could not be read never opens the way. */
@@ -200,8 +207,7 @@ describe('a migration’s lines’ facts, from the two reads', () => {
 
 /**
  * THE LAST 90 DAYS FIRST (workplan 0170 §7.2, §7.3): what a migration's window
- * says under its name, in each of its states, and the stage a migration of
- * only the last 90 days never reaches (D8).
+ * says under its name, in each of its states.
  */
 describe('the window (0170)', () => {
   const view = (over: Partial<MigrationWindowView> = {}): MigrationWindowView => ({
@@ -212,13 +218,6 @@ describe('the window (0170)', () => {
     ...over,
   });
   const kinds = (parts: ReturnType<typeof windowParts>) => parts.map((p) => p.kind);
-
-  it('never says Ready to switch of a 90-day migration, and changes nothing else', () => {
-    expect(windowStage('ready_to_switch', view({ recentOnly: true }))).toBe('kept_in_step');
-    expect(windowStage('copying', view({ recentOnly: true }))).toBe('copying');
-    expect(windowStage('ready_to_switch', view())).toBe('ready_to_switch');
-    expect(windowStage('ready_to_switch', undefined)).toBe('ready_to_switch');
-  });
 
   it('a 90-day migration, kept in step: for the last 90 days', () => {
     const w = view({ recentOnly: true, in: ['email', 'file'] });

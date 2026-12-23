@@ -7,7 +7,7 @@
 
 export interface Skipped {
   readonly version: string;
-  readonly why: 'no tag published' | 'its tag is this build';
+  readonly why: 'no tag published' | 'its tag is this build' | `its image was published unsigned: ${string}`;
 }
 
 export interface PreviousRelease {
@@ -27,11 +27,15 @@ export declare function tagCommitsFrom(lsRemote: string): Map<string, string>;
 /** The image a release was published as (ADR-0040). */
 export declare function registryFor(version: string): string;
 
-/** The newest release whose tag is published and is not `head`; throws when none is left. */
+/** The releases whose appliance image was published without a signature, each with the reason. */
+export declare const PUBLISHED_UNSIGNED: Readonly<Record<string, string>>;
+
+/** The newest release whose tag is published, is not `head` and has a signed image; throws when none is left. */
 export declare function previousRelease(input: {
   readonly versions: readonly string[];
   readonly tags: ReadonlyMap<string, string>;
   readonly head: string;
+  readonly unsigned?: Readonly<Record<string, string>>;
 }): PreviousRelease;
 
 /** The last release whose appliance wrote PostgreSQL 18 (workplan 0181). */

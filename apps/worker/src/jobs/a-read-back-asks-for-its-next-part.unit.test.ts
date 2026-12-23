@@ -14,9 +14,11 @@
  *  - the next part carries the id of the job that began the read-back, an id
  *    and nothing else, on the migration's own lane;
  *  - every attempt of a job is the same read-back, so one that takes over from
- *    a killed one reads on;
- *  - under an operator's hold no part starts: it puts itself back, opens no run
- *    row, and so never keeps a drain waiting;
+ *    a killed one reads on, and asks for the same next part, not for another;
+ *  - under an operator's hold no part starts: it opens no run row, and puts
+ *    itself back for five minutes later. What is then on the queue is a job that
+ *    waits for its time, which a deploy does not wait for (`deploy-live.sh`; the
+ *    real queue's half is in `job-runner.integration.test.ts`);
  *  - the run row names its job, so the tick can ask the runner after it.
  *
  * Driven: the job's own run over a real ledger (PGlite, both chains) as
@@ -101,6 +103,9 @@ async function query<R = Record<string, unknown>>(text: string, params: unknown[
     conn.release();
   }
 }
+
+/** By which the queue hands back a next part that this job asked for before. */
+const askedForBy = (job: string) => ({ idempotency: { key: `after:${job}`, ttlSeconds: 86_400 } });
 
 /** The runner: what it was asked to put on a queue. */
 let enqueued: unknown[][] = [];
@@ -226,7 +231,7 @@ describe('the job of a read-back larger than it can read', () => {
       [
         'run-confirmation',
         { tenantId: TENANT, mappingId: MAPPING, readBackId: JOB },
-        { serializeBy: `confirm:${MAPPING}`, tags: [`tenant:${TENANT}`, `mapping:${MAPPING}`] },
+        { serializeBy: `confirm:${MAPPING}`, tags: [`tenant:${TENANT}`, `mapping:${MAPPING}`], ...askedForBy(JOB) },
       ],
     ]);
     expect(await runRows()).toMatchObject([
@@ -259,10 +264,21 @@ describe('the job of a read-back larger than it can read', () => {
     expect([...stand.reads].sort()).toEqual([...stand.mails].sort());
     expect((await runRows()).map((r) => r.status)).toEqual(['failed', 'succeeded']);
   });
+
+  it('asks for one next part, by one key, however many of its attempts ask, and the next part by its own', async () => {
+    outOfTimeAfter(1);
+    await aJob(JOB);
+    // The attempt was killed after it asked, before it closed its row.
+    await query(`UPDATE run SET status = 'running', finished_at = NULL, stats = stats #- '{readBack,continues}' WHERE tenant_id = $1`, [TENANT]);
+    stand.onRead = () => void (ahead += READ_BACK_PART_DEADLINE_MS);
+    await aJob(JOB);
+    await aJob(NEXT_JOB, { readBackId: JOB });
+    expect(enqueued.map(([, , options]) => options)).toMatchObject([askedForBy(JOB), askedForBy(JOB), askedForBy(NEXT_JOB)]);
+  });
 });
 
 describe('a part under an operator’s hold', () => {
-  it('puts itself back for later and opens no run row, so the drain ends', async () => {
+  it('puts itself back for later and opens no run row, so what is left of it waits for its time', async () => {
     await query(`INSERT INTO platform_pause (message, started_by) VALUES ('a deploy', 'test')`);
     expect(await aJob(NEXT_JOB, { readBackId: JOB })).toEqual({ started: false, reason: 'platform_held' });
     expect(stand.reads).toEqual([]);
@@ -271,7 +287,12 @@ describe('a part under an operator’s hold', () => {
       [
         'run-confirmation',
         { tenantId: TENANT, mappingId: MAPPING, readBackId: JOB },
-        { serializeBy: `confirm:${MAPPING}`, tags: [`tenant:${TENANT}`, `mapping:${MAPPING}`], startAfterSeconds: 300 },
+        {
+          serializeBy: `confirm:${MAPPING}`,
+          tags: [`tenant:${TENANT}`, `mapping:${MAPPING}`],
+          startAfterSeconds: 300,
+          ...askedForBy(NEXT_JOB),
+        },
       ],
     ]);
   });

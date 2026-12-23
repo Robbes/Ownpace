@@ -50,6 +50,8 @@ describe('the stage on a progress link, from the facts the owner’s line reads'
     expect(viewStageOf(row({ lastSyncedAt: done }), { phase: 'active' }, passed, 0)).toBe('ready_to_switch');
     // A failure waiting on a decision blocks Finish, as on the owner's page.
     expect(viewStageOf(row({ lastSyncedAt: done }), { phase: 'active' }, passed, 2)).toBe('kept_in_step');
+    // Nor while it copies only the last 90 days (2026-12-23): no door switches it over then.
+    expect(viewStageOf(row({ lastSyncedAt: done }), { phase: 'active' }, passed, 0, true)).toBe('kept_in_step');
   });
 
   it('reads each data type’s own phase: switching, done, not started', () => {

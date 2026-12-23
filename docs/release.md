@@ -268,6 +268,13 @@ the Actions tab leaves on: a dispatch on a tag that asks for the image scans is
 refused (§4). A run you cancel stops: only the gate
 branch and the rehearsal tag are cleaned up after it.
 
+**When `verify` finds a published image without a signature**, that release is
+no start for an upgrade: an operator's check refuses the image, and so does the
+upgrade gate of E2E (self-hosted), on every commit after the tag. Name the
+version in `PUBLISHED_UNSIGNED` in `scripts/previous-release.mjs`, with the
+reason. The gate then starts from the release before it, and the next version
+can be proven. Happened once, with `v0.2.0-alpha.41`.
+
 **The other modes:** `rehearse` is the preflight plus the gate scan, and no
 tag; while the nights pick no commit it needs `commit` set to a commit on
 `main`'s first-parent line (`main`'s head, for instance). A commit that is not

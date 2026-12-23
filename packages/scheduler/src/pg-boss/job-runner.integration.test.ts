@@ -26,6 +26,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { fork, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import type { PgBoss } from 'pg-boss';
@@ -427,24 +428,37 @@ describe('a read-back pressed twice is one, and its next part can wait (2026-12-
     let finish!: () => void;
     const finished = new Promise<void>((resolve) => (finish = resolve));
     let next: string | null = null;
-    await r.work<{ mappingId: string; part?: number }, string>(queue, async (payload) => {
+    let askedAgain: unknown;
+    await r.work<{ mappingId: string; part?: number }, string>(queue, async (payload, { runId }) => {
       if (payload.mappingId !== 'm9' || payload.part !== undefined) return 'read';
       // The running part asks for the next one itself, which does not join it.
-      next = (await r.enqueue(queue, { mappingId: 'm9', part: 2 }, { serializeBy: 'confirm:m9', startAfterSeconds: 2 })).runId;
+      // Its next attempt, after a kill, asks by the same key, and gets that one.
+      const nextPart = () =>
+        r.enqueue(
+          queue,
+          { mappingId: 'm9', part: 2 },
+          { serializeBy: 'confirm:m9', startAfterSeconds: 2, idempotency: { key: `after:${runId}`, ttlSeconds: 86_400 } },
+        );
+      next = (await nextPart()).runId;
+      askedAgain = await nextPart();
       going();
       await finished;
       return 'read on in the next part';
     });
     await started;
     expect(next).not.toBe(first!.runId);
+    expect(askedAgain).toEqual({ runId: next, joined: true });
     // Pressed while it runs, and while only the next part waits: both joined.
     expect((await r.enqueue(queue, { mappingId: 'm9' }, asked)).joined).toBe(true);
     const asOf = Date.now();
     finish();
     await settled(r, queue, first!.runId!);
     expect(await r.enqueue(queue, { mappingId: 'm9' }, asked)).toEqual({ runId: next, joined: true });
+    // What the list of a read-back asks before it says that one was cut off.
+    expect(await r.unsettled(queue, 'confirm:m9')).toBe(true);
     const second = await settled(r, queue, next!);
     expect(second.state).toBe('completed');
+    expect(await r.unsettled(queue, 'confirm:m9')).toBe(false);
     // Not before the time it was given.
     expect(second.startedAt!.getTime()).toBeGreaterThan(asOf);
     expect(second.startedAt!.getTime() - second.createdAt.getTime()).toBeGreaterThanOrEqual(2_000);
@@ -452,6 +466,55 @@ describe('a read-back pressed twice is one, and its next part can wait (2026-12-
     const later = await r.enqueue(queue, { mappingId: 'm9' }, asked);
     expect(later.joined).toBe(false);
     expect([first!.runId, next]).not.toContain(later.runId);
+  }, 60_000);
+
+  it('passes over a run that has nothing left for whoever asks, and joins the one it starts instead', async () => {
+    const r = newRunner();
+    const queue = 'join-unless';
+    await r.start([{ name: queue, policy: 'singleton' }]);
+    const key = { serializeBy: 'confirm:m13' };
+    const leftOver = await r.enqueue(queue, { readBackId: 'over' }, key);
+    const joinUnsettled = {
+      unless: ({ payload }: { payload: unknown }) => (payload as { readBackId?: string }).readBackId === 'over',
+    };
+    const press = await r.enqueue(queue, {}, { ...key, joinUnsettled });
+    expect(press.joined).toBe(false);
+    expect(press.runId).not.toBe(leftOver.runId);
+    expect(await r.enqueue(queue, {}, { ...key, joinUnsettled })).toEqual({ runId: press.runId, joined: true });
+  });
+
+  it('is not waited for by a deploy while it waits for its time, and the worker after the deploy takes it', async () => {
+    // What deploy-live.sh asks of the queue before it replaces the worker, in its own words, on this schema.
+    const script = readFileSync(new URL('../../../../deploy/compose/deploy-live.sh', import.meta.url), 'utf8');
+    const asked = /\(SELECT CASE WHEN to_regclass\('pgboss\.job'\)[\s\S]*?::text END\)(?= AS pgboss_waiting)/.exec(script)?.[0];
+    expect(asked, 'the question is not in deploy-live.sh').toBeDefined();
+    const waitedFor = async (): Promise<number> =>
+      Number((await admin.query<{ n: string }>(`SELECT ${asked!.replaceAll('pgboss.', `${SCHEMA}.`)} AS n`)).rows[0]!.n);
+
+    const queue = 'held-again';
+    const before = newRunner();
+    await before.start([{ name: queue, policy: 'singleton' }]);
+    const others = await waitedFor();
+    const { runId } = await before.enqueue(queue, { mappingId: 'm11' }, { serializeBy: 'confirm:m11', startAfterSeconds: 6 });
+    expect(await waitedFor()).toBe(others);
+    // One that may start is waited for, as it was.
+    const due = await before.enqueue(queue, { mappingId: 'm12' }, { serializeBy: 'confirm:m12' });
+    expect(await waitedFor()).toBe(others + 1);
+    expect(await before.cancel(due.runId!)).toBe(true);
+
+    // The deploy: that worker goes, and a new one comes up on the same queue.
+    await before.stop();
+    const after = newRunner();
+    await after.start([{ name: queue, policy: 'singleton' }]);
+    const taken: string[] = [];
+    await after.work<{ mappingId: string }, string>(queue, async ({ mappingId }) => {
+      taken.push(mappingId);
+      return 'read on';
+    });
+    const next = await settled(after, queue, runId!);
+    expect(next.state).toBe('completed');
+    expect(taken).toEqual(['m11']);
+    expect(next.startedAt!.getTime() - next.createdAt.getTime()).toBeGreaterThanOrEqual(6_000);
   }, 60_000);
 
   it('refuses to join without the key to join by', async () => {

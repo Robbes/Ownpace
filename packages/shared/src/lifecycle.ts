@@ -88,6 +88,41 @@ export const A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED: Bilingual = {
 };
 
 /**
+ * The two above, as the appliance says them. It has no *Copy everything* to
+ * press: the 90 days are set in the migration's mapping file, and a restart
+ * without them copies the older items (workplan 0170 §5.4), in the words of
+ * the guide's section on it. Until 2026-12-23 both doors named the button.
+ */
+export const ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER: Bilingual = {
+  en:
+    'This migration copies only the last 90 days, so it is not switched over yet: remove recentOnly ' +
+    'from its mapping file and restart first, and switch over once the older items are in.',
+  nl:
+    'Deze migratie kopieert alleen de afgelopen 90 dagen, dus nog geen overstap: haal eerst recentOnly ' +
+    'uit het mappingbestand en herstart, en stap over als de oudere items erin staan.',
+};
+
+/** The same at the appliance's doors that finish it: Finish, and each data type's End and Keep copying. */
+export const ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED: Bilingual = {
+  en:
+    'This migration copies only the last 90 days, so it is not finished yet: remove recentOnly from ' +
+    'its mapping file and restart first, and finish once the older items are in.',
+  nl:
+    'Deze migratie kopieert alleen de afgelopen 90 dagen, dus nog niet afronden: haal eerst recentOnly ' +
+    'uit het mappingbestand en herstart, en rond af als de oudere items erin staan.',
+};
+
+/**
+ * *Copy everything* on a migration that is finished (2026-12-23): no pass runs
+ * over it any more, so nothing older would come, and its report and its first
+ * copy would say that something still did.
+ */
+export const A_FINISHED_MIGRATION_COPIES_NOTHING_MORE: Bilingual = {
+  en: 'This migration is finished, so it copies nothing more. To copy everything, start a new migration.',
+  nl: 'Deze migratie is afgerond en kopieert dus niets meer. Begin een nieuwe migratie om alles te kopiëren.',
+};
+
+/**
  * *Start* on a migration that ended, switched over or is doing so, on both
  * editions. One sentence for the three states, and no state's code in it: a
  * person reads it (2026-12-23; the English named the code until then).
@@ -595,8 +630,9 @@ export type UpdateTransition =
       readonly refuse: string;
       /**
        * The same refusal in Dutch, where its sentence is ours in both
-       * languages: a test migration's (`A_TEST_IS_NOT_SWITCHED_OVER`). The
-       * door answers it as `messageNl`, and a page shows its reader's half.
+       * languages: a test migration's (`A_TEST_IS_NOT_SWITCHED_OVER`), and
+       * one of only the last 90 days. The door answers it as `messageNl`,
+       * and a page shows its reader's half.
        */
       readonly refuseNl?: string;
       readonly hint: string;
@@ -731,7 +767,13 @@ export type FinishTransition =
   | { readonly finish: true }
   /** Already finished — say so without pretending work was done. */
   | { readonly finish: false; readonly alreadyDone: true }
-  | { readonly refuse: string; readonly hint: string; readonly code: FinishRefuseCode };
+  | {
+      readonly refuse: string;
+      /** The same refusal in Dutch, where its sentence is ours in both languages, as an update's is (`UpdateTransition`). */
+      readonly refuseNl?: string;
+      readonly hint: string;
+      readonly code: FinishRefuseCode;
+    };
 
 /**
  * Decide whether a migration may be marked finished.
@@ -775,10 +817,12 @@ export function finishTransition(
 ): FinishTransition {
   if (status === 'done') return { finish: false, alreadyDone: true };
   if (testMarker !== undefined) {
-    return { refuse: A_TEST_IS_NOT_FINISHED.en, hint: 'Nothing was changed.', code: 'test_migration' };
+    const { en, nl } = A_TEST_IS_NOT_FINISHED;
+    return { refuse: en, refuseNl: nl, hint: 'Nothing was changed.', code: 'test_migration' };
   }
   if (!recentOnlyIsSwitchedOver(recentOnly)) {
-    return { refuse: A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED.en, hint: 'Nothing was changed.', code: 'recent_only' };
+    const { en, nl } = A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED;
+    return { refuse: en, refuseNl: nl, hint: 'Nothing was changed.', code: 'recent_only' };
   }
   if (status === 'paused') {
     // Surface-neutral wording (0038 T7): the old hint said "remove it from

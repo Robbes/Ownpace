@@ -651,6 +651,12 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
   readonly cursors?: CursorStore;
   readonly concurrency?: number;
   /**
+   * Whether this collection's items are taken one at a time instead of
+   * `concurrency` at once: large files that hold each other up
+   * (`SlowFiles.slowTogether`, 0143 T4). Absent, none is.
+   */
+  readonly oneAtATime?: (items: readonly Item[]) => Promise<boolean>;
+  /**
    * The source endpoint's daily download meter (workplan 0090 T4). Absent
    * means no ceiling and no gate. When present, the pass reads it before
    * each fetch and STOPS at zero remaining — a scheduled pause
@@ -991,6 +997,13 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * never a "nothing was deleted".
    */
   readonly listDiscardedKeys?: () => Promise<DiscardedListing>;
+  /**
+   * Whether a collection is out of scope now, asked of where a copy in the bin
+   * was made from (2026-12-23). An item copied out of the bin itself, before
+   * its folder was left out, was deleted already when it was copied, so its
+   * being there says nothing new. Absent, every copy in the bin is a deletion.
+   */
+  readonly leftOutCollection?: (collection: string) => boolean;
   /**
    * Derive the natural-key hash once the raw item is in hand. Required if
    * `naturalKey` can return undefined.
@@ -1478,6 +1491,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     ledger,
     cursors,
     concurrency = DEFAULT_CONCURRENCY,
+    oneAtATime,
     listFolders,
     listSince,
     fetchRaw,
@@ -1501,6 +1515,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     formerNaturalKeys,
     listCollectionKeys,
     listDiscardedKeys,
+    leftOutCollection,
     sourceIsAuthorityOnExistence,
     stillTheAuthority,
     downloadMeter,
@@ -2476,7 +2491,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       ? ledgerReadAhead(items, naturalKey, (keys) => findMany(tenantId, mappingId, domain, keys), domain)
       : undefined;
 
-    await mapWithConcurrency(items, concurrency, async (item, index) => {
+    await mapWithConcurrency(items, (await oneAtATime?.(items)) ? 1 : concurrency, async (item, index) => {
       // Paused: the rest of this folder's items are tomorrow's work. Not
       // scanned, not failed — they were never looked at. (Items already in
       // flight when the pause lands still finish; the overshoot is bounded
@@ -3952,6 +3967,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           discarded: discarded.keys,
           isAlive,
           renamedWithoutACopy,
+          ...(leftOutCollection ? { leftOutCollection } : {}),
         })),
       );
     }
@@ -4408,6 +4424,10 @@ async function resolveReportedRemovals(args: {
  * renamed out of a test migration's marker reached the queue as `trashed` while
  * it was still there (workplan 0162).
  *
+ * And a seventh, for mail: one copied from a folder that is left out now
+ * (`leftOutCollection`, 2026-12-23). A folder inside the trash was copied like
+ * any other until then, and what it holds was deleted before it was copied.
+ *
  * WHAT IS LEFT, stated rather than hidden. Where a listing names only what
  * changed (Graph's delta, a 90-day migration's window), nothing says that a
  * message is still where it was copied from, so a copy of it, made and binned
@@ -4424,8 +4444,9 @@ async function resolveDiscardedItems(args: {
   /** Whether the pass saw the item anywhere, set aside or behind a cursor included. */
   isAlive: (naturalKeyHash: string) => boolean;
   renamedWithoutACopy: (row: LedgerRecord) => Promise<boolean>;
+  leftOutCollection?: (collection: string) => boolean;
 }): Promise<ItemDeletion[]> {
-  const { tenantId, mappingId, domain, ledger, discarded, isAlive, renamedWithoutACopy } = args;
+  const { tenantId, mappingId, domain, ledger, discarded, isAlive, renamedWithoutACopy, leftOutCollection } = args;
 
   const out: ItemDeletion[] = [];
   for (const key of new Set(discarded)) {
@@ -4434,6 +4455,7 @@ async function resolveDiscardedItems(args: {
     // Refusals 1, 2 and 5, in the one rule the other channel reads too.
     if (!aRemovalCanBeReported(row)) continue;
     if (await renamedWithoutACopy(row)) continue;
+    if (row.collection !== undefined && leftOutCollection?.(row.collection)) continue;
 
     const recorded = await ledger.recordTrashedDeletion(tenantId, mappingId, domain, key);
     if (!recorded) continue;

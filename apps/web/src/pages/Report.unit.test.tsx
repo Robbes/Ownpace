@@ -115,11 +115,12 @@ describe('a migration’s report, as a page', () => {
       'De kopie is klaar, maar niet elk item kon mee. Aangekomen: 18.444. Kon niet mee: 10.',
     ],
     [
+      // Of what it carries (2026-12-23): it carries no files or calendars, and its contacts came whole.
       'last_90_days_only',
-      'Only the last 90 days of mail, files and calendars: what is older is still only on the old system. ' +
-        'Arrived: 18,444. Could not migrate: 10.',
-      "Alleen de afgelopen 90 dagen van e-mail, bestanden en agenda's: wat ouder is, staat alleen nog op het oude systeem. " +
-        'Aangekomen: 18.444. Kon niet mee: 10.',
+      'Only the last 90 days of email: what is older is still only on the old system. ' +
+        'Arrived: 18,444. Could not migrate: 10. Some items still wait on your decision.',
+      'Alleen de afgelopen 90 dagen van e-mail: wat ouder is, staat alleen nog op het oude systeem. ' +
+        'Aangekomen: 18.444. Kon niet mee: 10. Sommige items wachten nog op uw beslissing.',
     ],
     [
       'complete',
@@ -139,6 +140,18 @@ describe('a migration’s report, as a page', () => {
     renderAt();
     expect(await screen.findByText(nl)).toBeInTheDocument();
     expect(screen.getByText('Hiervan 7 bewust achtergelaten.')).toBeInTheDocument();
+  });
+
+  it('names every data type that has a window, and no decision where none waits', async () => {
+    const more = ['file', 'calendar'].map((domain) => ({ ...REPORT.domains[1]!, domain: domain as 'file' | 'calendar' }));
+    const queues = { ...REPORT.queues, deletionsOpen: 0, failuresNeedingDecision: 0 };
+    fetchReportMock.mockResolvedValue({
+      report: { ...REPORT, domains: [...REPORT.domains, ...more], queues, verdict: 'last_90_days_only' },
+      markdown: '',
+    });
+    renderAt();
+    const said = await screen.findByText(/^Only the last 90 days of email, files, and calendar:/);
+    expect(said.textContent).not.toMatch(/decision|contacts/);
   });
 
   /**

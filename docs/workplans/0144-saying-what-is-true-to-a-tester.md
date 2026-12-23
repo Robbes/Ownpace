@@ -4,6 +4,23 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: five more sentences that were not right (T1, T2).** Found in a review of the
+entries below, before they merged.
+
+- **Billing** said, above a list that gives every tier its own limits, that the limits are the same
+  on every tier. It says now that the list counts from the end of the Alpha, and that the Alpha has
+  limits of its own, which a person sees before they start.
+- **The largest file** of a deployment set below a gigabyte read *0.488 GB*. It is said in whole
+  megabytes: *500 MB*.
+- **Trash and Spam.** *A folder it does not mark is copied like any other* was not true of a folder
+  inside one of them. Such a folder, one deleted in Outlook for example, stays behind now, in the
+  copy and in the count, and the sentence says so (0162's entry of the same day).
+- **The Apple card's Dutch** said that reminders are *onleesbaar*, a word for bad handwriting: they
+  *kunnen niet mee*.
+- **The first-copy email** and the 90 days' refusals: 0154's and 0170's entries of the same day.
+
+The new Dutch is the owner's to read, with the rest.
+
 **2026-12-23: the guide on Google asking again has a step less, and names the mail (T1).** *When
 Google asks again* / *Als Google opnieuw vraagt* told the reader to press *Reconnect*, then *Connect
 with Google*, and then *Check and replace*. The connection is now stored and tested as soon as Google

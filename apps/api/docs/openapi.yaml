@@ -3399,6 +3399,11 @@ paths:
         as many passes run as may, so its own starts by itself on a later
         minute (workplan 0143 T1). It says nothing of how many others wait.
 
+        `recentOnly` is there, and `true`, while the migration copies only the
+        last 90 days (workplan 0170). Such a migration is never ready to
+        switch, whatever its `check` says: no door switches it over before it
+        is broadened.
+
         A data type the migration does not copy has no row.
       responses:
         '200':
@@ -3526,10 +3531,16 @@ paths:
         own read says it as `targetFolderPrefix`, or null.
 
         `recentOnly: false` broadens a migration that copies only the last 90
-        days to everything (workplan 0170 §5.3): always allowed; the older items
-        are copied next, and what is already there stays. The first copy of its
-        mail, files and calendars is open again: they have no `lastSyncedAt`
-        until a pass has copied the older items too. `recentOnly: true` on
+        days to everything (workplan 0170 §5.3): allowed until it is finished;
+        the older items are copied next, and what is already there stays. What
+        was said of the 90 days goes with them. The first copy of its mail,
+        files and calendars is open again: they have no `lastSyncedAt` until a
+        pass has copied the older items too. Their counts are gone, and a new
+        count is asked for. Its check reads as not run until one is run again.
+        And the mail about its person's first copy is sent when the older items
+        are in. On a finished migration it is a `409` `lifecycle_refused` with
+        `code: finished`, in English and Dutch: no pass runs over one, so
+        nothing older would come. `recentOnly: true` on
         a migration of everything is a `409` `revision_refused` on
         `recentOnly`, whether or not it has copied anything: start a new
         migration to try a destination with the last 90 days. Restating what a
@@ -3587,7 +3598,9 @@ paths:
             that declares its cutover, from active or paused, or enters the
             lane, from cutover or done, is refused; pausing is not). A
             `test_migration` refusal carries its sentence in Dutch too, as
-            `messageNl`. Nothing was written.
+            `messageNl`, and so does `finished` where a finished migration was
+            asked to copy everything (`recentOnly: false`). Nothing was
+            written.
 
             `account_closed` (`AccountClosed`, workplan 0085 T2): a move into a
             state that runs passes (`continuous`), for an organisation that was
@@ -3603,7 +3616,7 @@ paths:
                     properties:
                       error: { type: string, enum: [revision_refused, lifecycle_refused, duplicate_mapping] }
                       message: { type: string }
-                      messageNl: { type: string, description: 'The same sentence in Dutch, on a test_migration or recent_only refusal.' }
+                      messageNl: { type: string, description: 'The same sentence in Dutch, on a test_migration or recent_only refusal, and on a finished migration asked to copy everything.' }
                       code:
                         type: string
                         enum: [own_door, after_cutover, finished, before_cutover, unknown, test_migration, recent_only]
@@ -7129,7 +7142,8 @@ paths:
             never started), `recent_only` (it copies only the last 90 days, workplan
             0170 D8: broaden it first), or `test_migration` (a test migration
             is never finished, workplan 0162 T3: delete it when the test is
-            over). `force` goes over neither of the last two.
+            over). `force` goes over neither of the last two, and both are said
+            in Dutch too, as `messageNl`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -11662,6 +11676,7 @@ components:
                       state: { type: string, enum: [could_not_run, passed, not_passed] }
                       at: { type: string, format: date-time }
               waitsForItsTurn: { type: boolean, enum: [true] }
+              recentOnly: { type: boolean, enum: [true] }
     PersonProgressPage:
       type: object
       description: |

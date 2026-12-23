@@ -49,7 +49,8 @@
  *
  *   Its SQL is the real schema's. Every statement a run sent the stub is run
  *   again on PGlite with both migration chains applied, and answers in the
- *   shape the script reads.
+ *   shape the script reads. The jobs it waits for are the ones deploy-live.sh
+ *   waits for, asked in the same words.
  *
  * HOW IT RUNS. Each case gets its own copy of a real git repository and its
  * bare `origin`, with three annotated releases, as the Release workflow cuts
@@ -1897,6 +1898,48 @@ describe("every statement it sends runs on the real schema, and answers in the s
           }
         }
       } finally {
+        await db.close();
+      }
+    },
+    PGLITE_CASE_MS,
+  );
+
+  it(
+    "the jobs it waits for are deploy-live.sh's, in the same words, and a read-back's next part is none of them (2026-12-23)",
+    async () => {
+      // Two copies of one question: read from a pipe, this script has the
+      // running release's helpers, so it cannot take the words from one of them.
+      const asks = (name: string): string => {
+        const text = readFileSync(join(REPO_ROOT, 'deploy/compose', name), 'utf8');
+        const all = [...text.matchAll(/'SELECT count\(\*\) AS n FROM pgboss\.job (WHERE (?:''|[^'])*)'/g)];
+        expect(all, name).toHaveLength(1);
+        return all[0]![1]!;
+      };
+      expect(asks('deploy-check.sh')).toBe(asks('deploy-live.sh'));
+
+      const s = stage('hold');
+      run(s, ['hold']);
+      const sql = readFileSync(s.sqlLog, 'utf8')
+        .split('\n-- (end of one psql call)\n')
+        .find((q) => /^-- deploy-check: hold$/m.test(q));
+      expect(sql, 'hold sent no statement').toBeDefined();
+      const db = new PGlite(dataDir, { extensions: { pgcrypto } });
+      const waiting = async (): Promise<string> =>
+        String((await db.query(sql!, [], { rowMode: 'array' })).rows.find((row) => row[0] === 'waiting')![1]);
+      try {
+        await db.exec('BEGIN');
+        expect(await waiting()).toBe('-');
+        await db.exec(`CREATE SCHEMA pgboss;
+          CREATE TABLE pgboss.schedule (name text NOT NULL);
+          CREATE TABLE pgboss.job (name text NOT NULL, state text NOT NULL, start_after timestamptz NOT NULL DEFAULT now());
+          INSERT INTO pgboss.schedule VALUES ('managed-sync-tick');
+          INSERT INTO pgboss.job (name, state) VALUES ('managed-sync-tick', 'created'), ('run-delta-sync', 'completed');
+          INSERT INTO pgboss.job VALUES ('run-confirmation', 'created', now() + interval '5 minutes');`);
+        expect(await waiting(), 'a job that waits for its time was waited for').toBe('0');
+        await db.exec("INSERT INTO pgboss.job (name, state) VALUES ('run-confirmation', 'created'), ('run-verification', 'active');");
+        expect(await waiting()).toBe('2');
+      } finally {
+        await db.exec('ROLLBACK');
         await db.close();
       }
     },

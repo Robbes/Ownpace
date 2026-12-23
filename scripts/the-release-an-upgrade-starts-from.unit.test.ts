@@ -13,6 +13,10 @@
  *  - a release whose tag is this very commit is this build, not the one before
  *    it: the night after a release, on the tagged commit, the gate upgrades
  *    from the release before, so it never upgrades a build onto itself;
+ *  - a release whose image was published without a signature is named, with the
+ *    reason, and passed over (2026-12-23, 0.2.0-alpha.41): both the check an
+ *    operator is told to make and the gate's own refuse that image. The list is
+ *    written by hand, and an entry goes once two releases have followed it;
  *  - the image is named after the repository's name at that release (ADR-0040:
  *    `open-migrate-selfhost` up to 0.1.0-rc, `ownpace-selfhost` after).
  */
@@ -24,6 +28,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   LAST_RELEASE_ON_POSTGRESQL_18,
+  PUBLISHED_UNSIGNED,
   carryOverRelease,
   previousRelease,
   registryFor,
@@ -111,6 +116,32 @@ describe('the release an upgrade starts from', () => {
     const from = previousRelease({ versions: releasesIn(CHANGELOG), tags: unpublished, head: HEAD });
     expect(from.version).toBe('0.2.0-alpha.20');
     expect(from.skipped).toEqual([{ version: '0.2.0-alpha.21', why: 'no tag published' }]);
+  });
+
+  it('passes over a release whose image was published unsigned, and says why', () => {
+    const versions = releasesIn(CHANGELOG);
+    const unsigned = { '0.2.0-alpha.21': 'its index was never signed' };
+    const from = previousRelease({ versions, tags, head: HEAD, unsigned });
+    expect(from.version).toBe('0.2.0-alpha.20');
+    expect(from.skipped).toEqual([
+      { version: '0.2.0-alpha.21', why: 'its image was published unsigned: its index was never signed' },
+    ]);
+    // On that release's own commit it is this build, like any other.
+    expect(previousRelease({ versions, tags, head: A21, unsigned }).skipped).toEqual([
+      { version: '0.2.0-alpha.21', why: 'its tag is this build' },
+    ]);
+    // And with nothing named, as on every release before, the newest is the start.
+    expect(previousRelease({ versions, tags, head: HEAD, unsigned: {} }).version).toBe('0.2.0-alpha.21');
+  });
+
+  it('keeps a release on that list only while an upgrade could still start from it', () => {
+    const versions = releasesIn(readFileSync(join(REPO_ROOT, 'CHANGELOG.md'), 'utf8'));
+    for (const [version, why] of Object.entries(PUBLISHED_UNSIGNED)) {
+      // Two newer releases, and nothing starts there any more: take the entry out.
+      expect(versions.indexOf(version), `${version} in PUBLISHED_UNSIGNED`).toBeGreaterThanOrEqual(0);
+      expect(versions.indexOf(version), `${version} in PUBLISHED_UNSIGNED`).toBeLessThan(2);
+      expect(why.length, `the reason for ${version}`).toBeGreaterThan(40);
+    }
   });
 
   it('refuses, naming what it passed over, when no release is left', () => {

@@ -193,6 +193,28 @@ describe('PgDiscoveryStore (0013 T2)', () => {
     expect(recounted?.lastError).toBeUndefined();
   });
 
+  it('forgets the counts of the data types it is asked about, and no other’s (as app_user)', async () => {
+    // Copy everything (workplan 0170 §5.3): mail, files and calendars were
+    // counted over the last 90 days, contacts whole.
+    const forget = (as: TenantId) =>
+      withTenant(appPool, as, (txDb) =>
+        new PgDiscoveryStore(txDb).forgetDiscovery(TENANT_A, MAPPING_A, ['email', 'file', 'calendar']),
+      );
+    const store = new PgDiscoveryStore(db);
+    for (const domain of ['email', 'file', 'contact'] as const) {
+      await store.upsertDiscovery(TENANT_A, MAPPING_A, domain, { collections: 1, items: 10 });
+    }
+    await store.upsertDiscovery(TENANT_B, MAPPING_B, 'email', { collections: 1, items: 10 });
+
+    // Asked by another organisation, nothing goes.
+    await forget(TENANT_B);
+    expect(await store.getDiscovery(TENANT_A, MAPPING_A)).toHaveLength(3);
+
+    await forget(TENANT_A);
+    expect((await store.getDiscovery(TENANT_A, MAPPING_A)).map((r) => r.domain)).toEqual(['contact']);
+    expect(await store.getDiscovery(TENANT_B, MAPPING_B)).toHaveLength(1);
+  });
+
   it('enforces RLS: a tenant cannot see another tenant’s discovery (as app_user)', async () => {
     // Insert tenant A's discovery as app_user within tenant A's context (exercises the INSERT policy).
     await withTenant(appPool, TENANT_A, async (txDb) => {

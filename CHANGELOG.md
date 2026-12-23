@@ -108,8 +108,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   numbers come from `GET /api/limits` (signed in), which reads each through the function that
   enforces it; `deploy/compose/managed.yml` hands the api the worker's `LARGEST_FILE_MB` and
   `MAX_PASSES_PER_ORGANISATION` for it, so the next bring-up recreates the api. The Billing page no
-  longer says that every tier is free *whatever its concurrency*. The appliance has none of these
-  limits and says none.
+  longer says that every tier is free *whatever its concurrency*, and says that the limits it lists
+  count from the end of the Alpha. The appliance has none of these limits and says none.
 
 - **A migration that waits its turn says so** (0143 T1). As many passes run at once as the machine
   was sized for, and a migration that was due past that waited with nothing on any screen: somebody
@@ -275,6 +275,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
   went to the release, while the version's own index had no signature. The digest is now the sum of
   the index's own bytes, and the run fails when a tag still names another one after three minutes.
+  The three images of alpha.41 are the right ones, but checking their signature fails: take
+  alpha.42. The nightly gate that upgrades the release before passes alpha.41 over and says why.
 
 - **During the Alpha a close no longer speaks of backups that expire** (0134 T1, 0144 T8). The
   Alpha conditions say that none are made, apart from one copy before each update, kept up to 7
@@ -429,7 +431,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   six and twelve failed passes a migration is tried once an hour, every four hours and once a day,
   and a pass in which one data type failed counted, though another copied. So a calendar the
   destination refused held the mail to one pass a day. Only a pass in which nothing got through
-  counts now. The run still says that it failed, and on what.
+  counts now, and one that was cut off once a data type had got through is no such pass either. The
+  run still says that it failed, and on what.
 
 - **A sign-in the provider refused is not tried again within seconds** (0143 T5). A pass that ended
   on a refused sign-in, a rate limit or a spent daily allowance was run again after 5 and 10
@@ -472,38 +475,59 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The first-copy email says what arrived, and is not sent while there is more to come**
   (workplans 0154 T7, 0170). It said *"Everything has arrived"* for a migration of only the last 90
   days, and with items that could not be copied. It now counts per data type what arrived, what was
-  left as it is and what could not be copied, and says where to read why. It waits while one of a
+  left as it is and what was not copied, and says where to read why. It waits while one of a
   person's migrations copies only the last 90 days; *Copy everything* reopens the first copy of
   mail, files and calendars, and the pass that finishes it sends the email. It is still sent once
-  per person.
+  per person, and once more after *Copy everything* to somebody who had it before. While one of
+  their migrations has stopped until somebody acts, it says neither that things are kept in step
+  nor that nothing needs attention.
 
 - **The report says *Complete* only when nothing was left** (workplan 0154). A migration of only the
   last 90 days read *Complete*, and so did one whose items failed or were left behind. Those are now
   `last_90_days_only` and `complete_with_items_not_copied`, two new values of `report.verdict`. Once
-  the copy is done, the sentence says how many items arrived, and how many could not migrate.
+  the copy is done, the sentence says how many items arrived, and how many could not migrate. Of the
+  last 90 days it names the data types they apply to, and says when items still wait on a decision.
 
 - **Mail in Trash and Spam is no longer counted as if it would come along** (workplan 0162).
   Discovery counted both, no pass ever copied them, and nothing said so: a finished mailbox stayed
   at *100 of about 150*. Both editions now leave them out of the count. *Review and start* says how
   many messages stay behind, in which folders, and to move a message to another folder to take it
   along; the list of what does not migrate and the site's pages name them. A migration's stored
-  count changes at its next count.
+  count changes at its next count. A folder inside Trash or Spam, such as one deleted in Outlook,
+  was copied as a folder of its own, and now stays behind too; what was copied that way stays, and
+  is not reported as deleted. At Microsoft 365 a folder of the person's own that is called *Junk* or
+  *Trash* was left behind for its name, and is copied now.
 
 - ***End* asks once more, and says what ends** (workplan 0128 T3). It was one press, which a member
   cannot take back, on a page whose *Deletions* line said that undoing the cutover would bring a
   copy back. The first press now says what stops and that it cannot be undone, and the second ends
-  it. The line says what to do instead.
+  it. The line says what to do instead. For mail, both presses of *End* and of *Keep* wait for the
+  tick that delivery goes to the new system.
 
 - **A finished migration's open shares are on *Needs you*, and an unread count is not a zero**
   (ADR-0032, workplan 0154 T5). Shares are settled after finishing, and a finished migration was
   left out of `/attention`, so they were nowhere; its steps showed every queue *Done* with a zero
   nobody had counted. Its open shares are now reported, marked `finished`, and its deletions, moves
-  and failures say that they are no longer reported. The digest emails are unchanged.
+  and failures say that they are no longer reported. Where those shares could not be read, the menu
+  still counts what waits on the other migrations. The digest emails are unchanged.
 
 - **A migration of only the last 90 days cannot be ended, kept or finished** (workplan 0170 D8). The
   switch-over was refused for one, and *End*, *Keep* and *Finish* were not, so it could be closed as
   if it were whole. All three are now refused, `recent_only`, in both languages and on both editions,
-  with *Copy everything* named as what comes first.
+  with what comes first: *Copy everything*, or on the appliance its mapping file. *Finish* says why
+  its data types have no press, also when it is kept copying after a switch-over, or finished.
+
+- **No page says *Ready to switch* of a migration of only the last 90 days** (workplan 0170 D8). Its
+  own page knew. The Migrations list, the person's page and the page behind a progress link did not,
+  and the steps said *Finish: Needs you*. All of them read *Kept in step* now, from one rule, for
+  which `GET /api/migrations/progress` says `recentOnly`.
+
+- ***Copy everything* takes back what was said of the 90 days** (workplan 0170). A check that had
+  compared 90 days with 90 days went on as *Passed*, so the steps asked for the switch-over while
+  nothing older had been copied, and the page set what was copied against a count of the 90 days. The
+  check and the counts of mail, files and calendars go with the press now, in one transaction, and a
+  new count is asked for. It is not offered on a finished migration, and is refused there: no pass
+  runs for one, so nothing older would come.
 
 - **A shared calendar is a step for a person** (workplan 0171 T7, ADR-0032). The sharing checklist
   offered to apply one, through the new system's share call for files with the calendar's name for a
@@ -531,9 +555,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   left a run row that said *running*, which every later press joined. A read-back now goes in parts
   of 50 minutes. Each one writes down what it read and asks for the next, which reads what is not
   read yet, until everything is. *Confirmed* says how far it is over all the parts, and one that was
-  cut off reads as that, with the button working. Two presses still give one read-back, also while
-  the first waits to start. It reads what was in the new system when it began: an item copied while
-  it ran was called missing. The appliance reads back by the same rules.
+  cut off reads as that, once no part of it waits or runs any more, with the button working. Two
+  presses still give one read-back, also while the first waits to start. It reads what was in the
+  new system when it began: an item copied while it ran was called missing. A deploy of live waits
+  for the part that runs and not for the next one, which waits in the queue and goes on after it.
+  The appliance reads back by the same rules.
 
 - **A read-back no longer holds the migration's passes** (0117 D9). The sync tick took an open
   read-back for a pass: it started none beside it, and counted the schedule from it. D9 has the two
@@ -544,8 +570,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   believed it for two hours: no pass for that migration, and a place taken under the cap. The row is
   closed now by the same job's next attempt, or by the tick about a minute after the job queue says
   the job is over, never while its process may still run, whichever worker it runs on. The run's
-  history says it was cut off, and that what it copied is kept. The appliance closes the rows its
-  last process left open when it starts.
+  history calls it *Cut off* (*Afgebroken*), not *Failed*, and says that what it copied is kept. The
+  appliance closes the rows its last process left open when it starts.
 
 - **Access that was taken back is not used by a count, a check or a read-back that is running**
   (0108 T8 (c)). A pass asks between items whether it must stop, and stopped within a quarter of a
@@ -556,8 +582,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A file that is too slow for one pass waits for a person** (0143 T4). A pass is ended after an
   hour and a file is copied in one go, so a file under the 10 GB limit over a slow connection
   started again from its first byte on every pass, and nobody was told. After three passes that
-  ended while it was being copied it is parked, with a sentence that says what happened and what to
-  do: copy it by hand, or press *Try again* once the connection is faster.
+  began it in their first quarter of an hour, and ended while it was being copied, it is parked,
+  with a sentence that says what happened and what to do: copy it by hand, or press *Try again* once
+  the connection is faster. A file that comes up behind the first copy of the mail is not judged by
+  that pass, and two or more slow files of one folder are copied one at a time before any of them is
+  given up on.
 
 - ***Last active* says when something was last copied** (0154 T1). It was when the pass took up the
   data type, so a first copy that was copying read *last active 40 minutes ago*.

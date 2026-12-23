@@ -41,6 +41,7 @@ Dit is bedoeld om bestemmingen met uw actuele gegevens uit te proberen voordat u
 Hebt u een bestemming gekozen, open dan de pagina van die migratie en druk op **Alles kopiëren**. Er wordt één keer gevraagd: **Ook alles wat ouder is kopiëren? Wat er staat, blijft.** Druk nog eens op **Alles kopiëren** om door te gaan.
 
 - De migratie begint niet opnieuw. Haar volgende ronde kopieert de oudere items; wat al bij de bestemming staat, blijft zoals het is, en niets wordt twee keer gekopieerd. Tot ze erin staan, is de fase weer **Wordt gemigreerd**.
+- Een verificatie van daarvoor vergeleek alleen de afgelopen 90 dagen, en telt niet meer: verifieer de migratie opnieuw als de oudere items erin staan.
 - Daarna gaat ze verder zoals elke migratie van alles: ze wordt bijgehouden, geverifieerd, en stapt over bij **Afronden** zodra u zover bent.
 - Terug kan niet. Een migratie van alles wordt geen migratie van alleen de afgelopen 90 dagen; begin daarvoor een nieuwe migratie.
 

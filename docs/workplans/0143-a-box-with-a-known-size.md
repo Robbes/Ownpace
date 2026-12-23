@@ -20,12 +20,12 @@ T4).** Three things §1 and §3 describe that nothing answered.
   The row says `failed` with `stats.cutOff` and no end time, so the usage figures count nothing for
   it, and the migration's page says *This pass was cut off before it was done.*
 - **A file too slow for one pass is parked after three** (T4's half below the limit;
-  `packages/core/src/slow-files.ts`). Two minutes before a pass is killed, each file it has been
-  copying for half an hour is noted among the migration's cursors, and the note is taken back when
-  the file ends by itself. After three, the next pass does not start it: it is a `too_large` decision
-  with a sentence of its own. Neither a deploy nor a file that came up late in its pass counts, and
-  *Try again* gives it three more passes. The category's words say both cases now. No copy resumes:
-  that is still 0120's.
+  `packages/core/src/slow-files.ts`). Two minutes before a pass is killed, each file still being
+  copied that the pass began in its first quarter of an hour is noted among the migration's cursors,
+  and the note is taken back when the file ends by itself. After three, the next pass does not start
+  it: it is a `too_large` decision with a sentence of its own. Neither a deploy nor a file that came
+  up later in its pass counts, and *Try again* gives it three more passes. The category's words give
+  one reason for both cases: too large to copy in one pass. No copy resumes: that is still 0120's.
 - **A migration the tick held says so** (T1 step 3). The tick returns the ids of the migrations it
   held for a free pass, the runner keeps what a run returned, and `GET /api/migrations/progress`
   marks the organisation's own (`apps/api/src/routes/migrations/waits-its-turn.ts`): *Waiting its

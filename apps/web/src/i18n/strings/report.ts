@@ -111,8 +111,10 @@ export const en = {
     'The copy is done, but not every item could be copied. Arrived: {arrived}. Could not migrate: {notCopied}.',
   'migrationReport.verdict.decisionsPending':
     'The copy is done, but some items still wait on your decision. Arrived: {arrived}. Could not migrate: {notCopied}.',
+  // {types}: the data types it carries that have a window, never contacts or tasks.
   'migrationReport.verdict.recentOnly':
-    'Only the last 90 days of mail, files and calendars: what is older is still only on the old system. Arrived: {arrived}. Could not migrate: {notCopied}.',
+    'Only the last 90 days of {types}: what is older is still only on the old system. Arrived: {arrived}. Could not migrate: {notCopied}.',
+  'migrationReport.verdict.recentOnly.decisions': 'Some items still wait on your decision.',
   'migrationReport.verdict.inProgress': 'Still under way: this is where it stands, not a closing report.',
   'migrationReport.arrived.heading': 'What arrived',
   'migrationReport.col.type': 'Type',
@@ -232,7 +234,8 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.verdict.decisionsPending':
     'De kopie is klaar, maar sommige items wachten nog op uw beslissing. Aangekomen: {arrived}. Kon niet mee: {notCopied}.',
   'migrationReport.verdict.recentOnly':
-    "Alleen de afgelopen 90 dagen van e-mail, bestanden en agenda's: wat ouder is, staat alleen nog op het oude systeem. Aangekomen: {arrived}. Kon niet mee: {notCopied}.",
+    'Alleen de afgelopen 90 dagen van {types}: wat ouder is, staat alleen nog op het oude systeem. Aangekomen: {arrived}. Kon niet mee: {notCopied}.',
+  'migrationReport.verdict.recentOnly.decisions': 'Sommige items wachten nog op uw beslissing.',
   'migrationReport.verdict.inProgress': 'Nog bezig: dit is de tussenstand.',
   'migrationReport.arrived.heading': 'Wat er is aangekomen',
   'migrationReport.col.type': 'Type',

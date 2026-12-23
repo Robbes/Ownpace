@@ -33,9 +33,10 @@ Guards, each seen to fail with its part taken out: `an-answer-that-never-ended.u
 the count, unpacked bytes, two Tests at once, the end, the way back for a refused answer),
 `a-mail-server-that-never-stopped.unit.test.ts` (9, against servers on this machine),
 `probe-connection.unit.test.ts` (the deadline closes the connection), `a-limit-on-tests.unit.test.ts`
-(four, the fifth refused before it connects, the browser that left), `in-turn.unit.test.ts`, and
-`a-rule-nothing-switched-on.unit.test.ts` (the API switches the size on before it listens, and
-nothing else does).
+(four, the fifth refused before it connects, the browser that left), `in-turn.unit.test.ts`,
+`a-measuring-with-an-end.unit.test.ts` (3: two minutes, 32 MB for all its kinds of data together,
+two at once for one organisation) and `a-rule-nothing-switched-on.unit.test.ts` (the API switches
+the size on before it listens, and nothing else does).
 
 **2026-11-24, build: the Test answer and the sharing refusal say less, and the OTA stack keeps names
 of its own.** On the branch `claude/ownpace-public-readiness-y7orc6-neutral-refusals`, for alpha.19;

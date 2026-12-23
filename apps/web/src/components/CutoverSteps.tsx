@@ -22,7 +22,8 @@
  * Finish says the mail's switch only where a migration carries mail; one
  * that moves no mail switches to the new system and ends. One of only the
  * last 90 days is not switched over before it is broadened (workplan 0170,
- * D8), so Finish says *After Copy everything* until it is. Once every
+ * D8), so Finish says *After Copy everything* until it is, unless another of a
+ * person's is ready to switch: the row is then about that one. Once every
  * migration has switched and one is kept in step after it, Finish says that.
  *
  * While a read is on its way its rows say nothing yet. A read that failed says
@@ -31,7 +32,7 @@
  */
 import React from 'react';
 import { Link } from 'react-router';
-import type { CheckFacts, MappingAttention } from '@openmig/shared';
+import type { CheckFacts, MappingAttention, Stage } from '@openmig/shared';
 import { cutoverSteps, type CheckSaid, type Step, type StepState } from '../services/cutover-steps.ts';
 import { SCREENS } from '../pages/hub-screens.ts';
 import { useT, useFormatters, type StringKey } from '../i18n/index.tsx';
@@ -67,8 +68,8 @@ export interface StepsRow {
   readonly id: string;
   readonly status: string | undefined;
   readonly label: string;
-  /** Nothing has run yet (its stage is *Not started*): an empty queue is then not yet done. */
-  readonly notStarted?: boolean;
+  /** The stage of each of its data types, as its lines draw them (`lineStages`). */
+  readonly stages?: ReadonlyArray<Stage | undefined>;
   /** The data types it carries; undefined where they are not known, and Finish then names the mail. */
   readonly domains?: readonly string[];
   /**
@@ -77,6 +78,10 @@ export interface StepsRow {
    */
   readonly recentOnly?: boolean;
 }
+
+/** Before *Copy everything*: of only the last 90 days, and not finished with them. */
+const waitsForEverything = (m: StepsRow): boolean =>
+  m.recentOnly === true && m.status !== 'done' && m.status !== 'continuous';
 
 /** Which reads are still on their way: the rows resting on one say nothing yet. */
 export interface StepsPending {
@@ -151,10 +156,10 @@ export const CutoverSteps: React.FC<{
     if (step.key === 'finish') {
       if (step.state === undefined) return t('person.step.unread');
       if (step.state === 'done') return step.continuous ? t('person.step.finish.continuous') : t('person.step.finish.done');
-      if (migrations.some((m) => m.recentOnly === true)) return t('person.step.finish.recentOnly');
+      if (step.state === 'notYet' && migrations.some(waitsForEverything)) return t('person.step.finish.recentOnly');
       return noMail ? t('person.step.finish.notYet.noMail') : t('person.step.finish.notYet');
     }
-    if (step.closed) return t('person.step.closed');
+    if (step.closed) return t(migrations.length > 1 ? 'person.step.closed.many' : 'person.step.closed');
     if (step.count === undefined) return t('person.step.unread');
     if (step.count === 0) return t('person.step.none');
     if (step.key === 'failures') {

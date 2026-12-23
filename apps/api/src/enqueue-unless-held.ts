@@ -84,12 +84,19 @@
  *
  * ## A start nobody pressed
  *
- * One start has nobody to answer: a migration that starts by itself when its
- * person's grant lands (`start-when-granted.ts`; ADR-0035's amendment, the
- * owner's answer of 2026-10-03). `enqueueIfFree` asks the same two questions
- * and says which stopped it instead of answering 409. A closed organisation's
- * migration then stays as it was. Under a hold it becomes active and nothing is
- * enqueued, so the tick starts it once the hold is lifted (2026-12-23).
+ * Two starts have nobody to answer, and `enqueueIfFree` asks the same two
+ * questions for them and says which stopped it instead of answering 409.
+ *
+ * A migration that starts by itself when its person's grant lands
+ * (`start-when-granted.ts`; ADR-0035's amendment, the owner's answer of
+ * 2026-10-03). A closed organisation's migration then stays as it was. Under a
+ * hold it becomes active and nothing is enqueued, so the tick starts it once
+ * the hold is lifted (2026-12-23).
+ *
+ * And the count after *Copy everything* (`copy-everything.ts`, 2026-12-23):
+ * the press was answered by the change it made, and stands. Stopped, the
+ * migration is not counted again, and its pages say that the total is not
+ * known.
  */
 
 import type { Response } from 'express';
@@ -115,7 +122,7 @@ export interface EnqueueAsked {
   /** A duration, as `job-resolution.ts` writes it: `<n>s`, `<n>m`, `<n>h` or `<n>d`. */
   readonly idempotencyKeyTTL?: string;
   /** Hand back a run with this `concurrencyKey` that has not ended, waiting or running, and start none. */
-  readonly joinUnsettled?: boolean;
+  readonly joinUnsettled?: EnqueueOptions['joinUnsettled'];
 }
 
 /**
@@ -175,9 +182,9 @@ export async function enqueueUnlessHeld(
 }
 
 /**
- * `enqueueUnlessHeld` for a start nobody pressed: the same two questions, in
- * the same order, with nobody to answer. Hands back the enqueue, or says what
- * stopped it.
+ * `enqueueUnlessHeld` for a start with nobody to answer: the same two
+ * questions, in the same order. Hands back the enqueue, or says what stopped
+ * it.
  */
 export async function enqueueIfFree(
   tenantId: string,
@@ -311,7 +318,7 @@ export function pgBossOptionsFor(options: EnqueueAsked): EnqueueOptions {
     ...(options.idempotencyKey !== undefined
       ? { idempotency: { key: options.idempotencyKey, ttlSeconds: durationSeconds(options.idempotencyKeyTTL!) } }
       : {}),
-    ...(options.joinUnsettled ? { joinUnsettled: true } : {}),
+    ...(options.joinUnsettled ? { joinUnsettled: options.joinUnsettled } : {}),
     ...(options.tags ? { tags: [...options.tags] } : {}),
   };
 }

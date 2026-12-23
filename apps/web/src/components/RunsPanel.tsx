@@ -48,7 +48,7 @@ const RunRow: React.FC<{ run: RunReport }> = ({ run }) => {
   return (
     <li className="border border-gray-200 rounded-lg bg-white p-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <StateChip entity="run" state={run.status} />
+        <StateChip entity="run" state={run.cutOff === true ? 'cut_off' : run.status} />
         <span className="text-sm text-gray-700">
           {run.startedAt ? formatDateTime(run.startedAt, locale) : formatDateTime(run.createdAt, locale)}
         </span>

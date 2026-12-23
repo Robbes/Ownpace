@@ -17,7 +17,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { PathEndingChoice, StatusReport } from '@openmig/shared';
@@ -308,6 +308,33 @@ describe('the cutover order', () => {
     fireEvent.click(button);
     confirmEnd();
     await waitFor(() => expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'email', 'end', false));
+  });
+
+  // 2026-12-23: with the question open, the tick taken off again left its
+  // button to press, and mail ended before its delivery had moved.
+  it.each([
+    ['end', END_MAIL, /^Yes, end email$/],
+    ['keep', /^Keep migrating email$/, STRINGS.en['lane.confirm']],
+  ] as const)('the second press of %s waits for the delivery as the first does', async (ending, first, second) => {
+    fetchStatus.mockResolvedValue(statusReport('active'));
+    endOrKeepDataType.mockResolvedValue({ changed: true });
+    renderScreen();
+
+    const tick = await screen.findByLabelText(/Delivery now goes to the new system/);
+    fireEvent.click(tick);
+    fireEvent.click(screen.getByRole('button', { name: first }));
+    expect(screen.getByRole('button', { name: second })).toBeEnabled();
+
+    fireEvent.click(tick);
+    const waiting = screen.getByRole('button', { name: second });
+    expect(waiting).toBeDisabled();
+    expect(waiting).toHaveAccessibleDescription(STRINGS.en['finish.button.disabledTitle']);
+    fireEvent.click(waiting);
+    expect(endOrKeepDataType).not.toHaveBeenCalled();
+
+    fireEvent.click(tick);
+    fireEvent.click(screen.getByRole('button', { name: second }));
+    await waitFor(() => expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'email', ending, false));
   });
 
   // 2026-12-23: End was one press, beside a Keep that asks twice, and nothing
@@ -627,6 +654,11 @@ describe('the failure queue', () => {
     ).toBeInTheDocument();
     // Now it does, with the cost stated above it.
     const force = screen.getByRole('button', { name: 'End email anyway, leaving them behind' });
+    // Which waits for the delivery too, should the tick be taken off (2026-12-23).
+    const tick = screen.getByLabelText(/Delivery now goes to the new system/);
+    fireEvent.click(tick);
+    expect(force).toBeDisabled();
+    fireEvent.click(tick);
     endOrKeepDataType.mockResolvedValue({ changed: true, migration: { from: 'active', to: 'done' } });
     fireEvent.click(force);
     await waitFor(() => expect(endOrKeepDataType).toHaveBeenLastCalledWith('acme-mail', 'email', 'end', true));
@@ -1248,6 +1280,64 @@ describe('only the last 90 days is not switched over (workplan 0170, D8)', () =>
     expect(link.getAttribute('href')).toBe('/docs/start#self-hosted');
     expect(screen.queryByRole('button', { name: END_MAIL })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  /**
+   * PAST ITS CUTOVER (2026-12-23): the server offers its data types neither
+   * End nor Keep, for the same reason, and the list stood there with no press
+   * and no word on why.
+   */
+  describe('past its cutover, says why no data type has a press', () => {
+    const past = (lifecycle: 'done' | 'continuous') => {
+      const endings = MAIL_ENDING[lifecycle].map((e) => ({ ...e, offers: [] }));
+      fetchFailures.mockResolvedValue({ 'acme-mail': { ...emptyQueue['acme-mail'], migrationStatus: lifecycle } });
+      fetchMappingDataTypes.mockResolvedValue({ domains: [], endings, window: windowOf(true) });
+      fetchStatus.mockResolvedValue({
+        ...statusReport(lifecycle, 0, endings),
+        mappings: [{ ...statusReport(lifecycle, 0, endings).mappings[0]!, window: windowOf(true) }],
+      });
+    };
+    const box = () => document.querySelector('[data-finish-recent-only]') as HTMLElement;
+
+    it('in the lane: Copy everything comes first, with where it is', async () => {
+      past('continuous');
+      renderPerMapping();
+      expect(
+        await screen.findByText('This migration copies only the last 90 days. Ending it comes after Copy everything.'),
+      ).toBeInTheDocument();
+      expect(within(box()).getByRole('link')).toHaveAttribute('href', '/mappings/acme-mail');
+      expect(screen.queryByRole('button', { name: END_MAIL })).toBeNull();
+    });
+
+    it('in the lane on the appliance: the guide’s section on its mapping file', async () => {
+      editionFlag.selfhost = true;
+      past('continuous');
+      renderScreen();
+      await screen.findByText(/Ending it comes after Copy everything/);
+      expect(within(box()).getByRole('link')).toHaveAttribute('href', '/docs/start#self-hosted');
+    });
+
+    it('finished: it copies nothing more, so everything takes a new migration, and no link to press', async () => {
+      past('done');
+      renderPerMapping();
+      expect(
+        await screen.findByText(
+          'This migration finished with only the last 90 days. To copy everything, start a new migration.',
+        ),
+      ).toBeInTheDocument();
+      expect(within(box()).queryByRole('link')).toBeNull();
+      expect(STRINGS.nl['finish.recentOnly.done']).toBe(
+        'Deze migratie is afgerond met alleen de afgelopen 90 dagen. Begin een nieuwe migratie om alles te kopiëren.',
+      );
+    });
+
+    it('says nothing of it once broadened: the presses are there', async () => {
+      fetchFailures.mockResolvedValue({ 'acme-mail': { ...emptyQueue['acme-mail'], migrationStatus: 'continuous' } });
+      fetchMappingDataTypes.mockResolvedValue({ domains: [], endings: MAIL_ENDING.continuous, window: windowOf(false) });
+      renderPerMapping();
+      expect(await screen.findByRole('button', { name: END_MAIL })).toBeInTheDocument();
+      expect(box()).toBeNull();
+    });
   });
 
   it('says it in Dutch to a Dutch reader', async () => {

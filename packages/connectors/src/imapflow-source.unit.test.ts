@@ -55,6 +55,7 @@ let mailboxes: Array<{
   name: string;
   flags: Set<string>;
   specialUse?: string;
+  delimiter?: string;
 }>;
 let messages: FakeMessage[];
 let boxState: { uidValidity: bigint; uidNext: number; exists: number; highestModseq?: bigint };
@@ -294,6 +295,38 @@ describe('special-use', () => {
     ];
     const folders = await source().listFolders();
     expect(folders.map((f) => f.specialUse)).toEqual(['normal', 'normal']);
+  });
+
+  // 2026-12-23: a folder deleted in a mail program goes into Trash with its
+  // mail and no role of its own, and was copied like any other.
+  it('says which Trash or Spam a folder lies in, at any depth, and of no folder that only sounds like it', async () => {
+    const box = (path: string, flags: string[] = [], delimiter = '.') => ({
+      path,
+      name: path.split(delimiter).at(-1)!,
+      flags: new Set(flags),
+      delimiter,
+    });
+    mailboxes = [
+      box('INBOX'),
+      box('INBOX.Prullenbak', ['\\Trash']),
+      box('INBOX.Prullenbak.Oud'),
+      box('INBOX.Prullenbak.Oud.2019'),
+      box('INBOX.Prullenbak-archief'),
+      // A container the pass never opens still says what is in it.
+      box('INBOX.Spam', ['\\Junk', '\\Noselect']),
+      box('INBOX.Spam.Nieuwsbrieven'),
+      box('INBOX.Projecten.Trash'),
+    ];
+    const folders = await source().listFolders();
+    expect(folders.map((f) => [f.path, f.specialUse, f.insideOf])).toEqual([
+      ['INBOX', 'normal', undefined],
+      ['INBOX.Prullenbak', 'trash', undefined],
+      ['INBOX.Prullenbak.Oud', 'normal', 'trash'],
+      ['INBOX.Prullenbak.Oud.2019', 'normal', 'trash'],
+      ['INBOX.Prullenbak-archief', 'normal', undefined],
+      ['INBOX.Spam.Nieuwsbrieven', 'normal', 'junk'],
+      ['INBOX.Projecten.Trash', 'normal', undefined],
+    ]);
   });
 
   it('falls back to INBOX when the server lists nothing but can open it', async () => {

@@ -15,9 +15,10 @@ lists, before each listing and each sample of a verification, and before each it
 A discovery and a verification end with the refusal the builders give; a read-back closes its row
 `cancelled`, and *Confirmed* says that the permission was taken back. A read-back, or any part of
 one, that begins after the withdrawal closes the same way, where it left every data type out and
-called itself done. Not asked: whether the migration is paused, which is where one that was not
-started yet is counted. Guard: `apps/worker/src/jobs/a-run-that-read-on-after-the-close.unit.test.ts`,
-eight more cases.
+called itself done. Once access is given again, a press starts a read-back of its own, also while a
+job of the closed one is still on the queue (0117 T2). Not asked: whether the migration is paused,
+which is where one that was not started yet is counted. Guard:
+`apps/worker/src/jobs/a-run-that-read-on-after-the-close.unit.test.ts`, eight more cases.
 
 **2026-10-05, later: the web image's error log writes critical errors only.** The owner, on the
 known gap below: *"critical errors only"*, the recommended choice.
