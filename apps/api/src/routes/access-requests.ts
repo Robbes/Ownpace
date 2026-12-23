@@ -49,11 +49,11 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { withSubject, withSubjectAndTenant, tenant as tenantTable } from '@openmig/ledger';
 import { accessRequest, tenantMember } from '@openmig/managed/schema-managed';
-import { giveBackDeclinedGift } from '@openmig/managed';
+import { giveBackDeclinedGift, settingsInLanguage } from '@openmig/managed';
 import { authenticateSubject, getDbPool } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { log } from '@openmig/shared';
+import { log, messagePair, type Bilingual } from '@openmig/shared';
 import {
   accessGrantedEvent,
   appUrl,
@@ -61,6 +61,7 @@ import {
   tellOperator,
   type TellOutcome,
 } from '../access-notify.ts';
+import { ALREADY_IN_AN_ORGANISATION } from '../one-organisation.ts';
 import { serverFault } from '../server-fault.ts';
 import { refuseInvalid } from '../refuse-invalid.ts';
 import { writeRefusal } from '../write-refusal.ts';
@@ -81,6 +82,16 @@ const router = idsThatAreNoUuid(Router(), {
 const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'No subject on this request' } as const;
 const REQUEST_ID_REQUIRED = { error: 'request_id_required', message: 'Name exactly one request id.' } as const;
 const NO_SUCH_REQUEST = { error: 'access_request_not_found', message: 'No such access request.' } as const;
+
+/** The knock's own, past its limit, in both languages: the form shows it to whoever filled it in. */
+const TOO_MANY_KNOCKS: Bilingual = {
+  en:
+    'That is more requests than we expected from one place. Try again later, or write ' +
+    'to us directly — nothing is lost.',
+  nl:
+    'Dat waren meer aanvragen dan wij van één plek verwachten. Probeer het later opnieuw, of ' +
+    'schrijf ons rechtstreeks. Er gaat niets verloren.',
+};
 
 let _dbPool: Pool | null = null;
 function getSharedPool(): Pool {
@@ -182,12 +193,7 @@ router.post('/', async (req: Request, res: Response) => {
     if (!limiter().take(callerKey(req))) {
       const retryAfter = limiter().retryAfterSeconds(callerKey(req));
       res.set('Retry-After', String(retryAfter));
-      writeRefusal(res, 429, {
-        error: 'too_many_access_requests',
-        message:
-          'That is more requests than we expected from one place. Try again later, or write ' +
-          'to us directly — nothing is lost.',
-      });
+      writeRefusal(res, 429, { error: 'too_many_access_requests', ...messagePair(TOO_MANY_KNOCKS) });
       return;
     }
 
@@ -228,10 +234,10 @@ router.post('/', async (req: Request, res: Response) => {
      * Migration 0002 deliberately left `email` non-unique, and was right about
      * why: "somebody who asked a year ago may ask again". That reasoning is
      * about requests made in SEQUENCE. Several open at once is a different
-     * thing — queue noise for the operator reading it, and worse, granting two
-     * of them creates TWO ORGANISATIONS with that person as owner of both,
-     * after which `/api/me` returns two tenants and `resolveTenant` refuses to
-     * guess. Migration 0020's partial unique index forbids it.
+     * thing — queue noise for the operator reading it, and until 2026-12-23,
+     * when a grant began to ask first, two of them granted were TWO
+     * ORGANISATIONS with that person as owner of both. Migration 0020's partial
+     * unique index forbids it.
      *
      * THE RULE LIVES IN THE DATABASE BECAUSE IT CANNOT LIVE HERE. This route is
      * anonymous and `access_request` has no SELECT policy at all — knocking is
@@ -471,17 +477,6 @@ const DecisionSchema = z.object({
   note: z.string().trim().max(2000).optional(),
   /** What to call the organisation. Defaults to what they told us. */
   organisationName: z.string().trim().min(1).max(200).optional(),
-  /**
-   * Grant even though this address already owns an organisation.
-   *
-   * Granting is an unconditional `INSERT INTO tenant`, so a second grant to one
-   * person makes a SECOND organisation with them as owner of both — after which
-   * `/api/me` returns two tenants and `resolveTenant` refuses to choose. That is
-   * occasionally what somebody means (a second company, a family and a
-   * business) and never what a double-press means, so it is refused by default
-   * and this makes it deliberate.
-   */
-  alsoCreateSecondOrganisation: z.literal(true).optional(),
 });
 
 /**
@@ -526,8 +521,9 @@ type NotifiedOutcome = TellOutcome | 'skipped';
  * do. Inventing one keyed on their email would mean anybody who can create an
  * account with that address gets the organisation. So the row is written the
  * way `members.ts` already writes one (`status: 'invited'`, a `pending:` user
- * id), and `claimInvitations` binds it to a real subject on first sign-in —
- * only against an email the issuer says it VERIFIED.
+ * id), and `claimRequestedMembership` binds it to a real subject on first
+ * sign-in — only against an email the issuer says it VERIFIED, and only for
+ * somebody in no organisation yet.
  */
 router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -552,10 +548,14 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
     const tenantId = randomUUID();
 
     const outcome = await withSubjectAndTenant(getSharedPool(), userId, tenantId, async (db) => {
+      // LOCKED, so a second press waits here and then reads what the first one
+      // decided. Read without a lock, two presses at the same moment both found
+      // it open and made two organisations (2026-12-23).
       const [request] = await db
         .select(QUEUE_COLUMNS)
         .from(accessRequest)
-        .where(eq(accessRequest.id, id));
+        .where(eq(accessRequest.id, id))
+        .for('update');
 
       // Invisible and absent are the same answer here, deliberately: a
       // non-operator must not be able to tell whether an id exists.
@@ -563,7 +563,15 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
       if (request.state !== 'open') return { kind: 'decided', state: request.state } as const;
 
       /**
-       * DOES THIS ADDRESS ALREADY OWN ONE?
+       * IS THIS ADDRESS IN AN ORGANISATION ALREADY, OR INVITED TO ONE?
+       *
+       * An account has one organisation (`one-organisation.ts`), so a grant to
+       * somebody who has one makes an organisation they can never open. It was
+       * refused only for an OWNER, with a field that went ahead anyway, and
+       * going ahead locked them out of both (2026-12-23). An open invitation
+       * counts, as it does for a recommendation's code (managed 0066): one of
+       * the two would be refused at the door, and here the operator can ask
+       * which they want.
        *
        * Read through `support_tenant_members`, not `tenant_member`: this
        * transaction runs scoped to the NEW tenant, so tenant RLS would hide
@@ -578,24 +586,25 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
        * decides it too. Three copies of a rule would be two too many; this
        * follows the one that was already there.
        *
-       * Removed members do not count: somebody taken off an organisation does
-       * not own it any more, and refusing on their behalf would strand a real
-       * grant.
+       * Removed and declined rows do not count: somebody taken off an
+       * organisation, or who said no to one, is not in it. Nor does a row
+       * waiting in an organisation that is closed or being erased, which takes
+       * nobody in (0139 T7 (b)).
        */
-      const owned = await db.execute(
-        sql`SELECT t.tenant_name
+      const held = await db.execute(
+        sql`SELECT DISTINCT t.tenant_name
               FROM public.support_tenant_members m
               JOIN public.support_tenants t ON t.tenant_id = m.tenant_id
              WHERE lower(btrim(m.email)) = lower(btrim(${request.email}))
-               AND m.role = 'owner'
-               AND m.status <> 'removed'
+               AND (m.status IN ('active', 'suspended')
+                    OR (m.status = 'invited' AND t.tenant_status IN ('active', 'suspended')))
              ORDER BY t.tenant_name`,
       );
-      const already = (owned.rows as Array<{ tenant_name: string }>).map((r) => r.tenant_name);
-      if (already.length > 0 && parsed.data.alsoCreateSecondOrganisation !== true) {
+      const already = (held.rows as Array<{ tenant_name: string }>).map((r) => r.tenant_name);
+      if (already.length > 0) {
         // Refused BEFORE the insert, so nothing half-happens: no tenant, no
         // membership, and the request stays open for whatever is decided next.
-        return { kind: 'alreadyOwns', organisations: already } as const;
+        return { kind: 'inOneAlready', organisations: already } as const;
       }
 
       // THE OWNER'S OWN NUMBER (workplan 0177 §20.4; the owner, 2026-11-26,
@@ -606,7 +615,10 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
       const name =
         parsed.data.organisationName ?? request.organisation ?? request.name ?? request.email;
 
-      await db.insert(tenantTable).values({ id: tenantId, name, status: 'active', settings: {} });
+      // Its mails in the language they asked in, until its owner chooses.
+      await db
+        .insert(tenantTable)
+        .values({ id: tenantId, name, status: 'active', settings: settingsInLanguage(request.locale) });
 
       await db.insert(tenantMember).values({
         tenantId,
@@ -643,25 +655,21 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
       return { kind: 'granted', tenantId, name, email: request.email, locale: request.locale } as const;
     });
 
-    if (outcome.kind === 'alreadyOwns') {
-      // 409, and it names them: an operator deciding whether this is a double
-      // press or a genuine second organisation needs to know WHICH ones already
-      // exist, and a bare "already owns one" sends them to go and look.
+    if (outcome.kind === 'inOneAlready') {
+      // 409, and it names them: what to do next depends on WHICH one it is, and
+      // a bare "already in one" sends the operator to go and look. In English
+      // only, as every operator's screen is (ADR-0013).
       writeRefusal(
         res,
         409,
         {
-          error: 'already_an_owner',
+          error: ALREADY_IN_AN_ORGANISATION,
           message:
-            `That address already owns ${outcome.organisations.length === 1 ? 'an organisation' : 'organisations'}: ` +
-            `${outcome.organisations.join(', ')}. Granting again creates another one, with them as owner of both.`,
+            `That address is already in, or invited to: ${outcome.organisations.join(', ')}. An account can ` +
+            'belong to only one organisation, so nothing was created and the request stays open. Ask them ' +
+            'which one they want.',
         },
-        {
-          organisations: outcome.organisations,
-          // What to send to mean it anyway. Named in the body so the client does
-          // not have to carry a copy of this route's vocabulary.
-          confirmWith: 'alsoCreateSecondOrganisation',
-        },
+        { organisations: outcome.organisations },
       );
       return;
     }

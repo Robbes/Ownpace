@@ -21,6 +21,7 @@ import {
   __setMembershipsLookupForTests,
 } from './auth.ts';
 import type { JwtPayload } from './auth.ts';
+import { IN_MORE_THAN_ONE } from '../one-organisation.ts';
 
 /** A refusal as `resolveTenant` hands it to the writer. */
 interface Refused {
@@ -95,10 +96,16 @@ describe('resolveTenant', () => {
     const refusal = (result as { refusal: Refused }).refusal;
     // 400, not 403: they are allowed in, they just have not said where.
     expect(refusal.status).toBe(400);
-    // What the writer answers (workplan 0182 T3): a code, and the sentence,
-    // which says how to answer.
-    expect(refusal.said.error).toBe('tenant_required');
-    expect(refusal.said.message).toContain(TENANT_HEADER);
+    // What the writer answers (workplan 0182 T3): a code, and the sentence in
+    // both languages. It is for the person, who cannot send a header, so it
+    // names none (2026-12-23): it said *"Name one in the x-ownpace-tenant
+    // header"* on every screen of somebody in two organisations.
+    expect(refusal.said).toEqual({
+      error: 'tenant_required',
+      message: IN_MORE_THAN_ONE.en,
+      messageNl: IN_MORE_THAN_ONE.nl,
+    });
+    expect(JSON.stringify(refusal.said)).not.toContain(TENANT_HEADER);
     // The client has to ask a person which organisation, so it needs the
     // list: the door's own field, beside them.
     expect(refusal.fields).toEqual({

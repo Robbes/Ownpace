@@ -2,7 +2,30 @@
 
 > **In one line:** Invite-only onboarding: the `access_request` table and public `POST /api/access-requests` with its rate limit, the RequestAccess and AccessRequests screens, Zitadel OIDC sign-in with PKCE, `GET /api/me`, and grant and invitation claim under RLS.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: an account has one organisation, at every door (T5, T7).** Somebody in two
+organisations could open neither. The API refuses a request that does not say which one it acts on
+(*The refusal is the interesting rule*, below), and the web app has no page that asks, so every
+signed-in screen answered 400 `tenant_required`, in English, about a header. Two family members who
+each ask for access, and one who accepts the other's invitation, is all it takes. Until the app
+lets a person choose, no door adds a second organisation. Each refuses in the transaction that
+would write it:
+
+- *Join* on an invitation (`acceptInvitation`), which leaves the invitation open (0099);
+- *Grant access*, for an address that is in an organisation in any role, or is invited to one.
+  *Create a second organisation* is gone from the queue, and the field it sent does nothing;
+- the first sign-in after a grant (`claimRequestedMembership`): it takes up one, the oldest, and
+  only for somebody in none;
+- the statement `operator.sh` prints to put somebody in an organisation by hand. No operator's
+  command makes an organisation;
+- a recommendation's code refused it already (`already_in`, managed 0066), which a test holds now.
+
+The first two answer 409 `already_in_an_organisation`, *Join* in both languages with what to do.
+Somebody in two from before reads on those screens what is so and what to do, in their language.
+How one of the two ends is in the operator runbook, *Somebody in two organisations*.
+`one-organisation-per-account.integration.test.ts` holds each door on a real database, and the
+managed smoke asks the running API for a second grant and counts the organisations.
 
 **2026-12-18, index pass (0147 T3):** T2's row says `access-requests.integration.test.ts` has *5
 cases, **not run***. That was true where the row was written, with no container runtime. CI's
@@ -261,6 +284,10 @@ be guessed. Taking the first would silently serve somebody the wrong organisatio
 mail, and there is no error afterwards — it just looks like their data. So it refuses
 with 400 (they are allowed in; they have not said where) and **names the choices**,
 because a client that must ask a person which organisation needs the list.
+
+*2026-12-23:* no web page ever asked, so somebody in two was locked out of both. The refusal still
+names the choices, for a program; its sentence is for the person now, and no door adds a second
+organisation (Status).
 
 `GET /api/me` is the other half: the one route that works before a tenant is known.
 

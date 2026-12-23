@@ -83,19 +83,6 @@ export const OPERATOR_STRINGS = {
     'A short refusal in their language, without reason or your note; untick for junk.',
   'accessQueue.tellThemHelp.why':
     'This form is public, so anyone can register made-up addresses. Granting always emails them, and only someone who signs in with that verified address gets in.',
-  // THE OVERRIDE (owner decision 2026-08-31). Granting a person who already
-  // owns an organisation creates a SECOND one with them as owner of both, and
-  // `/api/me` then has two tenants for somebody who asked once and pressed
-  // twice. The server refuses and names what they already own; this is the
-  // operator saying they meant it. Not a checkbox beside the button — a
-  // deliberate second press, after seeing the list.
-  'accessQueue.alreadyOwnsHeading': 'This address already owns an organisation',
-  'accessQueue.alreadyOwnsHelp':
-    'Granting again creates another organisation with them as owner of both; usually a double press.',
-  'accessQueue.alreadyOwnsHelp.why':
-    'The app then has to ask them which they meant every time they sign in. If it is genuinely a second organisation, say so below.',
-  'accessQueue.grantAnyway': 'Create a second organisation',
-  'accessQueue.grantAnywayCancel': 'Leave it as it is',
   'accessQueue.mailSent': 'We emailed {email}.',
   'accessQueue.mailOff': 'Nobody was emailed — this deployment sends no mail. Tell {email} yourself.',
   'accessQueue.mailFailed':

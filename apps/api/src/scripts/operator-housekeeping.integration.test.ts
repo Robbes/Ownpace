@@ -286,6 +286,39 @@ describe('an organisation with nobody in it', () => {
   });
 });
 
+describe('putting somebody back in by hand', () => {
+  /** What the operator pastes: the remedy's own lines, its two placeholders filled in. */
+  const pasted = (tenantId: string): string => {
+    const remedy = checkByKind('empty-tenant')!.remedy({
+      id: tenantId,
+      label: '',
+      note: '',
+      count: 1,
+      otherCount: 0,
+      ageDays: 0,
+    });
+    const sql = remedy.slice(remedy.indexOf('BEGIN;'));
+    expect(sql.trimEnd().endsWith('COMMIT;'), 'the statement is not the end of the remedy').toBe(true);
+    return sql.replaceAll('<subject>', `${MARK}-back`).replaceAll('<email>', `${MARK}-back@example.test`);
+  };
+
+  it('adds them to the organisation, and never to a second one', async () => {
+    // One account, one organisation (2026-12-23): the statement is the one
+    // door with no code of ours in front of it, so it has to ask by itself.
+    for (const id of [HOLDING_TENANT, INVITED_TENANT]) {
+      await pool.query(`INSERT INTO tenant (id, name) VALUES ($1, $2)`, [id, `${MARK} ${id}`]);
+      await pool.query(pasted(id));
+    }
+    const { rows } = await pool.query(
+      `SELECT tenant_id::text, email, role, status FROM tenant_member WHERE user_id = $1`,
+      [`${MARK}-back`],
+    );
+    expect(rows).toEqual([
+      { tenant_id: HOLDING_TENANT, email: `${MARK}-back@example.test`, role: 'owner', status: 'active' },
+    ]);
+  });
+});
+
 describe('an organisation with people in it and no owner', () => {
   beforeEach(async () => {
     await pool.query(`INSERT INTO tenant (id, name) VALUES ($1, $2)`, [

@@ -191,6 +191,38 @@ const closeCommand = (tenantId: string): string =>
   `./deploy/compose/operator.sh close ${tenantId} 0 --by <your-subject> --reference '<what you act on>'`;
 
 /**
+ * THE STATEMENT THAT PUTS SOMEBODY IN AN ORGANISATION BY HAND, line by line, for
+ * the operator to paste: `empty-tenant`'s remedy, and the way back `leave`
+ * prints (`operator.ts`).
+ *
+ * NEVER INTO A SECOND ONE (2026-12-23). An account has one organisation
+ * (`one-organisation.ts`), and two are a lockout from both. Every other door
+ * asks before it writes; this one has no code of ours in front of it, so the
+ * statement asks by itself, and adds nobody (`INSERT 0 0`) when the subject is
+ * in an organisation already.
+ *
+ * Each value comes as a SQL literal, quotes and all, or as a placeholder for
+ * the operator to fill in.
+ */
+export function joinByHand(literal: {
+  readonly tenant: string;
+  readonly subject: string;
+  readonly email: string;
+  readonly role: string;
+  readonly status: string;
+}): readonly string[] {
+  return [
+    'BEGIN;',
+    `SELECT set_config('app.current_tenant', ${literal.tenant}, true);`,
+    'INSERT INTO tenant_member (tenant_id, user_id, email, role, status, joined_at)',
+    `SELECT ${literal.tenant}::uuid, ${literal.subject}, ${literal.email}, ${literal.role}, ${literal.status}, now()`,
+    ' WHERE NOT EXISTS (SELECT 1 FROM tenant_member',
+    `                    WHERE user_id = ${literal.subject} AND status IN ('active', 'suspended'));`,
+    'COMMIT;',
+  ];
+}
+
+/**
  * Every question `operator.sh check` asks, in the order it asks them.
  *
  * ORDERED BY WHO IS HURT. An ownerless organisation has real people in it who
@@ -470,12 +502,17 @@ export const HOUSEKEEPING_CHECKS: readonly HousekeepingCheck[] = [
             `        ${closeCommand(row.id)}`
           : 'it holds nothing — remove it:\n' +
             '        ./deploy/compose/operator.sh clean empty-tenant --confirm'
-        : 'it holds work. Put somebody back in rather than deleting it:\n' +
-          '        BEGIN;\n' +
-          `        SELECT set_config('app.current_tenant', '${row.id}', true);\n` +
-          '        INSERT INTO tenant_member (tenant_id, user_id, email, role, status, joined_at)\n' +
-          `        VALUES ('${row.id}'::uuid, '<subject>', '<email>', 'owner', 'active', now());\n` +
-          '        COMMIT;',
+        : 'it holds work. Put somebody back in rather than deleting it. Somebody who is in\n' +
+          '        an organisation already is not added (INSERT 0 0): an account has only one.\n' +
+          joinByHand({
+            tenant: `'${row.id}'`,
+            subject: "'<subject>'",
+            email: "'<email>'",
+            role: "'owner'",
+            status: "'active'",
+          })
+            .map((line) => `        ${line}`)
+            .join('\n'),
     clean: {
       // THE SECOND GATE, and the whole reason `can` exists. Deleting a tenant
       // cascades roughly twenty-five tables — invoices among them, which are

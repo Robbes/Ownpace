@@ -17,6 +17,24 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   run again every minute, for 75 minutes at most. What a wait cannot change is still refused at
   once, and a run that ends red ends the wait.
 
+- **An account has one organisation, until the app lets a person choose** (0093). Somebody in two
+  could open neither: the web app never says which one it means, so the API refused every signed-in
+  screen, in English, about a header. Now no door adds a second one: *Join* on an invitation, *Grant
+  access* on a request, the first sign-in after a grant and the statement `operator.sh` prints each
+  refuse it before anything is written, as a recommendation's code did already. The first two answer
+  409 `already_in_an_organisation`, and the invitation page says why and what to do, in English and
+  Dutch. *Create a second organisation* is gone from the access queue, and
+  `alsoCreateSecondOrganisation` does nothing. Somebody in two from before reads on those screens
+  what is so and what to do, in their language. **For the operator:** how one of the two ends is in
+  the runbook, *Somebody in two organisations*.
+
+- **A new organisation's mails begin in the language its first person used** (0095). They were
+  English until somebody chose a language on the *Team* page, also for a person who had asked for
+  access in Dutch. A grant now writes the request's language into the new organisation, and a
+  recommendation's code the language of its door. **For the operator:** for the organisations from
+  before, the runbook has one statement that first shows what it would change (*The language of an
+  organisation from before 2026-12-23*).
+
 ### Fixed
 
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow

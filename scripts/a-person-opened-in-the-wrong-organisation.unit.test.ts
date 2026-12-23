@@ -15,9 +15,11 @@
  *
  * ## The three facts that make it one
  *
- *  1. The block DELIBERATELY grants twice for one address, because the search
- *     crossing organisations is the property it exists to prove.
- *  2. Granting writes `pending:${randomUUID()}` into `tenant_member`
+ *  1. The block DELIBERATELY invites one address to two organisations, because
+ *     the search crossing organisations is the property it exists to prove. It
+ *     granted twice for that; since 2026-12-23 a grant refuses the second, and
+ *     the gate writes it by hand.
+ *  2. An invitation holds a `pending:` placeholder in `tenant_member`
  *     (`access-requests.ts`) — the person has no subject until they sign in. So
  *     the two rows carry the SAME email and DIFFERENT user_ids.
  *  3. `GET /api/support/people` orders by `m.email`. Two rows, one email: the

@@ -13,7 +13,7 @@ import jwt from 'jsonwebtoken';
 import { jwtVerify, createRemoteJWKSet, decodeJwt, errors as joseErrors } from 'jose';
 import type { AuthenticatedRequest, MappingLinkRequest, PersonLinkRequest } from '../types/api.ts';
 import { Pool } from 'pg';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, asc, inArray, sql } from 'drizzle-orm';
 import {
   withTenant as ledgerWithTenant,
   withSubject as ledgerWithSubject,
@@ -25,7 +25,8 @@ import {
 } from '@openmig/ledger';
 import { platformOperator, tenantMember } from '@openmig/managed/schema-managed';
 import { isPersonLinkToken, verifyPersonLink } from '@openmig/managed';
-import { LINK_CHECK_UNAVAILABLE, LINK_REFUSAL, NOT_A_MEMBER, log, withoutTrailing } from '@openmig/shared';
+import { LINK_CHECK_UNAVAILABLE, LINK_REFUSAL, NOT_A_MEMBER, log, messagePair, withoutTrailing } from '@openmig/shared';
+import { IN_MORE_THAN_ONE } from '../one-organisation.ts';
 import { configurationFault, serverFault } from '../server-fault.ts';
 import { writeRefusal, type DoorFields, type Refusal } from '../write-refusal.ts';
 import { NOT_TO_BE_KEPT, crossSiteRefusal, crossSiteSaid, sessionCookieOf } from '../session-cookie.ts';
@@ -90,10 +91,19 @@ const NOT_AUTHENTICATED = { error: 'not_signed_in', message: 'Authentication req
  * sentence is the code's own, never the verifier's text (0182 §3): the
  * issuer's refusals said jose's words behind `Token verification failed: `
  * until 0182 T3's last group, and the log keeps them now
- * (`respondToAuthError`).
+ * (`respondToAuthError`). In both languages: the page the sign-in service
+ * sends the browser back to shows them.
  */
-const TOKEN_EXPIRED = { error: 'token_expired', message: 'Token expired' } as const;
-const INVALID_TOKEN = { error: 'invalid_token', message: 'Invalid token' } as const;
+const TOKEN_EXPIRED = {
+  error: 'token_expired',
+  message: 'Token expired',
+  messageNl: 'Het token is verlopen',
+} as const;
+const INVALID_TOKEN = {
+  error: 'invalid_token',
+  message: 'Invalid token',
+  messageNl: 'Het token is ongeldig',
+} as const;
 
 /**
  * Whoever asked is no member of this organisation: `not_a_member`, the code
@@ -688,6 +698,29 @@ function itsOrganisationTakesMembers() {
 }
 
 /**
+ * IN AN ORGANISATION ALREADY (2026-12-23): asked by the two doors below that
+ * write a membership for this account, in the transaction that writes it
+ * (`one-organisation.ts` says why an account has only one).
+ *
+ * Every organisation counts, a closed one included, and `suspended` beside
+ * `active`: `resolveTenant` counts the subject's active rows whatever their
+ * organisation's state, and a suspended one becomes active again by one UPDATE.
+ *
+ * BEHIND A LOCK ON THE ACCOUNT, held to the end of the transaction. Two
+ * invitations accepted at the same moment would each read "in none" and both
+ * write. The rows are the subject's own (`own_membership_select`, 0003).
+ */
+async function inAnOrganisationAlready(db: PgDatabase, userId: string): Promise<boolean> {
+  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`member:${userId}`}, 0))`);
+  const mine = await db
+    .select({ id: tenantMember.id })
+    .from(tenantMember)
+    .where(and(eq(tenantMember.userId, userId), inArray(tenantMember.status, ['active', 'suspended'])))
+    .limit(1);
+  return mine.length > 0;
+}
+
+/**
  * The verified address to match invitations by, or nothing.
  *
  * Nothing unless the issuer asserted `email_verified: true`, and nothing for a
@@ -832,14 +865,21 @@ export async function pendingInvitations(
  * organisation, so they are sent to ask for access rather than into one that
  * starts nothing. A reopen before the erasure binds it at the next sign-in.
  *
+ * ONE, AND ONLY FOR SOMEBODY IN NONE (2026-12-23). It bound every requested row
+ * of the address at once, and whoever had a membership already got another, so
+ * a person granted twice, or in their family's organisation when their own was
+ * granted, was locked out of all of them (`one-organisation.ts`). The oldest
+ * binds; the others stay `invited`, where the operator's housekeeping lists
+ * them (`stale-invitation`).
+ *
  * ## Called at ONE moment
  *
  * `GET /api/me`, before the memberships are read. That is the one call every
  * sign-in makes, and the state this exists for — granted, never signed in — is
  * exactly the state somebody is in the first time they arrive.
  *
- * Returns how many rows bound, so the caller knows whether re-reading the
- * memberships is worth a second round trip. Zero is the ordinary answer.
+ * Returns how many rows bound, nought or one. Nought is the ordinary answer,
+ * and it costs the one read that finds nothing to take up.
  */
 export async function claimRequestedMembership(
   userId: string,
@@ -852,20 +892,31 @@ export async function claimRequestedMembership(
   const bound = await ledgerWithSubject(
     getAuthPool(),
     userId,
-    async (db) =>
-      await db
+    async (db) => {
+      const theirs = and(
+        addressedTo(address),
+        eq(tenantMember.status, 'invited'),
+        eq(tenantMember.origin, 'requested'),
+        // Not into one closed, or being erased, before they came.
+        itsOrganisationTakesMembers(),
+      );
+      const [first] = await db
+        .select({ id: tenantMember.id, tenantId: tenantMember.tenantId })
+        .from(tenantMember)
+        .where(theirs)
+        .orderBy(asc(tenantMember.invitedAt), asc(tenantMember.id))
+        .limit(1);
+      if (!first) return [];
+      if (await inAnOrganisationAlready(db, userId)) {
+        log.info(`[auth] ${userId} is in an organisation already; the one granted to them (${first.tenantId}) waits`);
+        return [];
+      }
+      return await db
         .update(tenantMember)
         .set({ userId, status: 'active', joinedAt: new Date() })
-        .where(
-          and(
-            addressedTo(address),
-            eq(tenantMember.status, 'invited'),
-            eq(tenantMember.origin, 'requested'),
-            // Not into one closed, or being erased, before they came.
-            itsOrganisationTakesMembers(),
-          ),
-        )
-        .returning({ tenantId: tenantMember.tenantId }),
+        .where(and(eq(tenantMember.id, first.id), theirs))
+        .returning({ tenantId: tenantMember.tenantId });
+    },
     { verifiedEmail: address },
   );
 
@@ -875,8 +926,12 @@ export async function claimRequestedMembership(
   return bound.length;
 }
 
-/** What became of an answer. `notFound` covers invisible and absent alike. */
-export type InvitationAnswer = 'accepted' | 'declined' | 'notFound';
+/**
+ * What became of an answer. `notFound` covers invisible and absent alike;
+ * `inOneAlready` is an acceptance refused because the account has an
+ * organisation, with nothing written.
+ */
+export type InvitationAnswer = 'accepted' | 'declined' | 'notFound' | 'inOneAlready';
 
 /**
  * Say yes to ONE named organisation.
@@ -887,6 +942,10 @@ export type InvitationAnswer = 'accepted' | 'declined' | 'notFound';
  * The policy does the authorising (migration 0006). This narrows the statement
  * to one tenant, and to one that still takes somebody in; it does not decide
  * who may run it.
+ *
+ * AND NOT A SECOND ORGANISATION (2026-12-23, `one-organisation.ts`): somebody
+ * in one already is refused before anything is written. Only for an invitation
+ * that is really theirs: one that is not there stays `notFound` for everybody.
  */
 export async function acceptInvitation(
   userId: string,
@@ -897,33 +956,37 @@ export async function acceptInvitation(
   const address = verifiedAddress(email, emailVerified);
   if (!address) return 'notFound';
 
-  const bound = await ledgerWithSubject(
+  const answer = await ledgerWithSubject(
     getAuthPool(),
     userId,
-    async (db) =>
-      await db
+    async (db): Promise<InvitationAnswer> => {
+      const offered = and(
+        eq(tenantMember.tenantId, tenantId),
+        addressedTo(address),
+        eq(tenantMember.status, 'invited'),
+        // The row that was offered, and none in an organisation this
+        // subject is already in: 404, not UNIQUE's 500 (see the helper).
+        firstOpenInvitationNotYetJoined(address, userId),
+        // Nor in one that is closed or being erased: 404, as for a row
+        // that is not offered (see the helper).
+        itsOrganisationTakesMembers(),
+      );
+      if (await inAnOrganisationAlready(db, userId)) {
+        const [theirs] = await db.select({ id: tenantMember.id }).from(tenantMember).where(offered).limit(1);
+        return theirs ? 'inOneAlready' : 'notFound';
+      }
+      const bound = await db
         .update(tenantMember)
         .set({ userId, status: 'active', joinedAt: new Date() })
-        .where(
-          and(
-            eq(tenantMember.tenantId, tenantId),
-            addressedTo(address),
-            eq(tenantMember.status, 'invited'),
-            // The row that was offered, and none in an organisation this
-            // subject is already in: 404, not UNIQUE's 500 (see the helper).
-            firstOpenInvitationNotYetJoined(address, userId),
-            // Nor in one that is closed or being erased: 404, as for a row
-            // that is not offered (see the helper).
-            itsOrganisationTakesMembers(),
-          ),
-        )
-        .returning({ tenantId: tenantMember.tenantId }),
+        .where(offered)
+        .returning({ tenantId: tenantMember.tenantId });
+      return bound.length === 0 ? 'notFound' : 'accepted';
+    },
     { verifiedEmail: address },
   );
 
-  if (bound.length === 0) return 'notFound';
-  log.info(`[auth] ${userId} accepted an invitation to ${tenantId}`);
-  return 'accepted';
+  if (answer === 'accepted') log.info(`[auth] ${userId} accepted an invitation to ${tenantId}`);
+  return answer;
 }
 
 /**
@@ -1020,7 +1083,11 @@ export const TENANT_HEADER = 'x-ownpace-tenant';
  * Several memberships and no explicit choice is the one case that cannot be
  * guessed. Picking the first would silently serve somebody the wrong
  * organisation's mail; so it refuses, and the refusal NAMES the choices, because
- * a client that has to ask which tenant needs to know what the options are.
+ * a client that has to ask which tenant needs to know what the options are. Its
+ * sentence is for the person: the web app sends no header, so naming one is a
+ * program's answer (2026-12-23), and since that day no door gives an account a
+ * second organisation (`one-organisation.ts`). Whoever has two from before reads
+ * it on every screen.
  *
  * An id the caller named, in the header or the claim, is answered in lower
  * case, the one spelling the database gives a uuid. The database reads either
@@ -1050,12 +1117,7 @@ export async function resolveTenant(
   return {
     refusal: {
       status: 400,
-      said: {
-        error: 'tenant_required',
-        message:
-          `This account belongs to ${memberships.length} organisations. Name one in the ` +
-          `${TENANT_HEADER} header.`,
-      },
+      said: { error: 'tenant_required', ...messagePair(IN_MORE_THAN_ONE) },
       // The choices, beside the refusal: a client that has to ask which
       // organisation needs to know what the options are.
       fields: { tenants: memberships.map((m) => ({ tenantId: m.tenantId, role: m.role })) },

@@ -90,3 +90,5 @@ export * from './legal-acceptance.ts';
 // An organisation marked as a test, and its marker (workplan 0162 T1, managed migration 0062).
 export * from './test-organisation.ts';
 export * from './gift-store.ts';
+// The language a new organisation's mails are in: its first person's.
+export * from './mail-language.ts';

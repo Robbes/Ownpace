@@ -2,7 +2,13 @@
 
 > **In one line:** Invitations answered Join, Decline or Not now, never silently claimed (managed migration 0008, `Invitations.tsx`), Zitadel sign-in in `smoke-managed.sh`, then a managed-stack fix log: `triggerdb` backup drill, image pins, build version, Mailpit, healthchecks.
 
-## Status — 2026-08-23 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: *Join* does not add a second organisation.** The web app cannot let a person choose
+between two, so whoever joined a second one could open neither (0093's Status). Accepting is
+refused now when the account is in an organisation already: 409 `already_in_an_organisation`,
+nothing written, the invitation still open. The page shows why and what to do, in the reader's
+language. Somebody whose invitation is not there still gets the same 404 as everybody.
 
 | Task | Status | Evidence |
 |---|---|---|

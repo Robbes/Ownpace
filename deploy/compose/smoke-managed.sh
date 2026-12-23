@@ -4872,8 +4872,8 @@ if [ -n "${STACK_ISSUER:-}" ]; then
       echo "a second knock is answered the same (HTTP ${gk2}) and is not a second row (open=${open_rows})"
     else
       echo "the duplicate knock: HTTP ${gk2} (first was ${gk}), open rows for the address = ${open_rows}, expected 1"
-      echo "    Two open requests from one address become two organisations if both are granted,"
-      echo "    and /api/me then returns two tenants for somebody who asked once and pressed twice."
+      echo "    An operator reads the queue, and somebody who asked once and pressed twice is in it"
+      echo "    twice: one can be granted, and the other only refused or declined."
       fail_at
     fi
 
@@ -4926,23 +4926,20 @@ if [ -n "${STACK_ISSUER:-}" ]; then
         fi
       fi
 
-      # ---------- AND THE REFUSAL THE OPERATOR CAN ANSWER ----------
+      # ---------- AND THE SECOND ORGANISATION IT REFUSES ----------
       #
-      # The queue's second decision, and the one with a wrong answer that
-      # cannot be taken back. Granting an address that already owns an
-      # organisation creates a SECOND one with that person as owner of both;
-      # `/api/me` then returns two tenants, `resolveTenant` refuses to guess,
-      # and the app has to ask somebody which they meant on every sign-in —
-      # for a person who asked once and pressed twice. The owner found exactly
-      # that in their own queue on 2026-08-31.
+      # An account has one organisation (2026-12-23). Somebody in two is asked
+      # on every screen which one they mean, by a header the app does not send,
+      # so granting an address that has one makes an organisation its person
+      # cannot open and closes the first to them as well. Until that day the
+      # route refused only an OWNER, and named a field that went ahead anyway.
       #
-      # So the route refuses, names what they already own, and says which field
-      # means it anyway. Every part of that was proved against PGlite and in the
-      # browser against a mocked API. Nothing had ever asked the real route, and
-      # the refusal reads through `support_tenant_members` — a view whose whole
-      # protection is one EXISTS against `platform_operator`, on a transaction
-      # scoped to a tenant that does not exist yet. That is not a shape a unit
-      # test can stand up.
+      # So the route refuses, names the organisation they have, and writes
+      # nothing. The integration tests prove that against PostgreSQL; this asks
+      # the API as it is deployed, on its own database role and behind
+      # PgBouncer, because the refusal reads through `support_tenant_members`: a
+      # view whose whole protection is one EXISTS against `platform_operator`,
+      # on a transaction scoped to a tenant that does not exist yet.
       #
       # The first knock is granted by now, so migration 0020's index allows
       # another: it forbids two OPEN at once, never a second ask after a
@@ -4959,60 +4956,47 @@ if [ -n "${STACK_ISSUER:-}" ]; then
       if [ -z "$again_id" ]; then
         echo "the second ask never reached the queue — nothing to refuse"; fail_at
       else
-        # IT REFUSES, AND IT NAMES THEM. A bare "already owns one" sends an
-        # operator off to go and look; the names are what they weigh.
-        r="$(http POST "$API/api/access-requests/${again_id}/grant" "$OP_TOKEN" \
-          "$(jq -nc --arg n "$GRANT_ORG 2" '{organisationName:$n}')")"
-        code="${r%% *}"; body="${r#* }"
-        conf="$(jq -r '.confirmWith // empty' <<<"$body" 2>/dev/null || true)"
-        named="$(jq -r --arg o "$GRANT_ORG" '[.organisations[]?] | index($o) // empty' <<<"$body" 2>/dev/null || true)"
-        # Counted BEFORE the override, so the number below means something.
         before="$(q "SELECT count(*) FROM tenant WHERE name LIKE 'Smoke Grant %'" 2>/dev/null || echo '?')"
-        if [ "$code" = "409" ] && [ "$conf" = "alsoCreateSecondOrganisation" ] && [ -n "$named" ]; then
-          echo "granting a second time is refused, and names what they own: HTTP 409, confirmWith=${conf}"
-        else
-          echo "the already-owns refusal: HTTP ${code}, confirmWith='${conf}', names the first org: '${named}' — ${body:0:240}"
-          echo "    Without it, one address pressed twice becomes an owner of two organisations"
-          echo "    and every later sign-in has to ask them which they meant."
-          fail_at
-        fi
+
+        # IT REFUSES, AND IT NAMES THEM. A bare "already in one" sends an
+        # operator off to go and look; the names are what they weigh. Asked
+        # twice: plainly, and with the field that used to go ahead anyway, which
+        # is no field any more and changes nothing.
+        for also in '{}' '{"alsoCreateSecondOrganisation":true}'; do
+          r="$(http POST "$API/api/access-requests/${again_id}/grant" "$OP_TOKEN" \
+            "$(jq -nc --arg n "$GRANT_ORG 2" --argjson also "$also" '{organisationName:$n} + $also')")"
+          code="${r%% *}"; body="${r#* }"
+          refusal="$(jq -r '.error // empty' <<<"$body" 2>/dev/null || true)"
+          named="$(jq -r --arg o "$GRANT_ORG" '[.organisations[]?] | index($o) // empty' <<<"$body" 2>/dev/null || true)"
+          if [ "$code" = "409" ] && [ "$refusal" = "already_in_an_organisation" ] && [ -n "$named" ]; then
+            echo "granting a second time is refused, and names the one they have: HTTP 409, ${refusal}"
+          else
+            echo "a second grant (${also}): HTTP ${code}, error='${refusal}', names the first org: '${named}' — ${body:0:240}"
+            echo "    Without the refusal, one address has two organisations and its person can open"
+            echo "    neither of them."
+            fail_at
+          fi
+        done
 
         # AND IT WROTE NOTHING WHILE REFUSING. The check runs before the insert
         # precisely so nothing half-happens; a refusal that had already made the
-        # tenant would be worse than no refusal at all.
+        # tenant would be worse than no refusal at all. Two counts that could not
+        # be read are equal as well, so a '?' is no pass.
         during="$(q "SELECT count(*) FROM tenant WHERE name LIKE 'Smoke Grant %'" 2>/dev/null || echo '?')"
-        if [ "$during" = "$before" ]; then
+        if [ "$during" = "$before" ] && [ "$before" != "?" ]; then
           echo "the refusal provisioned nothing: organisations before/after = ${before}/${during}"
         else
           echo "the refusal PROVISIONED something: organisations before/after = ${before}/${during}"; fail_at
         fi
 
-        # THE OVERRIDE, WHICH IS THE HALF THAT HAD NO WAY TO BE SENT AT ALL
-        # until the screen grew a button today. `z.literal(true)`, so the field
-        # is present or absent and never `false`: a flag that can say no invites
-        # a client to send it by default and turns a deliberate second press
-        # into a checkbox nobody reads.
-        r="$(http POST "$API/api/access-requests/${again_id}/grant" "$OP_TOKEN" \
-          "$(jq -nc --arg n "$GRANT_ORG 2" '{organisationName:$n, alsoCreateSecondOrganisation:true}')")"
-        code="${r%% *}"; body="${r#* }"
-        second_tenant="$(jq -r '.tenantId // empty' <<<"$body" 2>/dev/null || true)"
-        after="$(q "SELECT count(*) FROM tenant WHERE name LIKE 'Smoke Grant %'" 2>/dev/null || echo '?')"
-        # INTEGERS OR NOTHING. `q` answers '?' when psql could not run, and
-        # `$(( ? + 1 ))` is a bash syntax error that prints noise and leaves the
-        # comparison opaque — an unreadable count would look like a specific
-        # disagreement. Anything non-numeric becomes -1, which fails the test
-        # below and reports the value it actually got.
-        case "$before" in ''|*[!0-9]*) before=-1 ;; esac
-        case "$after"  in ''|*[!0-9]*) after=-1  ;; esac
-        if [ "$code" = "201" ] && [ -n "$second_tenant" ] && [ "$second_tenant" != "$new_tenant" ] &&
-           [ "$before" -ge 0 ] && [ "$after" = "$((before + 1))" ]; then
-          echo "meaning it anyway creates the second organisation: ${second_tenant} (organisations ${before} -> ${after})"
-        else
-          echo "the override: HTTP ${code}, tenantId='${second_tenant}' (first was '${new_tenant}'), organisations ${before} -> ${after}"
-          echo "    The refusal names this field as the way to mean it. If the field does not work,"
-          echo "    the refusal is a dead end and the only way past it is a hand-written POST."
-          fail_at
-        fi
+        # THE SECOND ORGANISATION, BY THIS GATE'S OWN HAND. No door writes one
+        # any more, and somebody may have two from before that day: the search
+        # below is how an operator sees it, so it has to find both. Named after
+        # the first, so the take-back below removes it too.
+        second_tenant="$(q "SELECT gen_random_uuid()" 2>/dev/null || true)"
+        q "INSERT INTO tenant (id, name, status) VALUES ('${second_tenant}', '${GRANT_ORG} 2', 'active')" >/dev/null 2>&1 || true
+        q "INSERT INTO tenant_member (tenant_id, user_id, email, role, status, invited_at)
+           VALUES ('${second_tenant}', 'pending:smoke-$$-second', '${GRANT_EMAIL}', 'owner', 'invited', now())" >/dev/null 2>&1 || true
       fi
 
       # ---------- FINDING A PERSON, AND THE LOG THAT SAYS YOU DID ----------
@@ -5054,13 +5038,13 @@ if [ -n "${STACK_ISSUER:-}" ]; then
         found="$(jq -r --arg e "$GRANT_EMAIL" '[.people[]? | select(.email == $e)] | length' <<<"$body" 2>/dev/null || echo -1)"
         # EVERY ORGANISATION THIS RUN CREATED, not a count.
         #
-        # The block above deliberately makes a SECOND one for this same address
-        # — that is what the override is — so the person owns two by now, and a
-        # search that returned only one would be failing at the only job this
-        # route has. Asking for both is therefore stronger than asking for a
-        # number, and it does not go red when the block above changes how many
-        # it makes. MEASURED THE HARD WAY: this asserted `1`, and E2E (managed)
-        # #104 answered `matches=2` — the product being right.
+        # The block above deliberately makes a SECOND one for this same address,
+        # so the person is invited to two by now, and a search that returned
+        # only one would be failing at the only job this route has. Asking for
+        # both is therefore stronger than asking for a number, and it does not go
+        # red when the block above changes how many it makes. MEASURED THE HARD
+        # WAY: this asserted `1`, and E2E (managed) #104 answered `matches=2` —
+        # the product being right.
         in_first="$(jq -r --arg e "$GRANT_EMAIL" --arg t "$new_tenant" \
           '[.people[]? | select(.email == $e and .tenant_id == $t)] | length' <<<"$body" 2>/dev/null || echo 0)"
         in_second="$(jq -r --arg e "$GRANT_EMAIL" --arg t "${second_tenant:-}" \
@@ -5099,9 +5083,9 @@ if [ -n "${STACK_ISSUER:-}" ]; then
         # are different things to anybody reading the log afterwards.
         # THE PERSON IN *THIS* ORGANISATION, not whichever row came back first.
         #
-        # This block deliberately made TWO organisations for one address, and
-        # granting mints `pending:<uuid>` fresh each time (access-requests.ts),
-        # so the two rows carry the SAME email and DIFFERENT user_ids. The
+        # This block deliberately made TWO organisations for one address, each
+        # invitation with a `pending:` placeholder of its own, so the two rows
+        # carry the SAME email and DIFFERENT user_ids. The
         # search orders by `m.email`, which cannot break that tie, and Postgres
         # is free to return either first — so selecting on the address alone was
         # a coin flip that then POSTed the second organisation's user against
@@ -5421,9 +5405,10 @@ if [ -n "${STACK_ISSUER:-}" ]; then
     # anything — and both answer 409. What a gate has to prove is not the
     # status code but what did NOT happen behind it.
     #
-    # Granting twice makes a second organisation with one person owning both,
-    # and every later sign-in has to ask them which they meant; the route's own
-    # 409 names it — "either create a second organisation or lose the first".
+    # Granting twice would make a second organisation with one person owning
+    # both, who can then open neither (an account has one, 2026-12-23); the
+    # route's own 409 names it — "either create a second organisation or lose
+    # the first".
     # Declining twice mails somebody a refusal they have already read. Granting
     # something that was declined turns a no into an organisation.
     #

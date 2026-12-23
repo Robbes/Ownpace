@@ -27,6 +27,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
 import type { NextFunction, Request, Response } from 'express';
 import { NOT_A_MEMBER, log } from '@openmig/shared';
+import { IN_MORE_THAN_ONE } from '../one-organisation.ts';
 
 /** The invitations `pendingInvitations` reads, as the ledger would hand them back. */
 const waiting = vi.hoisted(() => ({
@@ -125,7 +126,7 @@ describe('authenticate and authenticateSubject: no token, or one that is not our
   ] as const)('%s: an expired token is 401 token_expired', async (_name, door) => {
     const got = await through(door, bearer(sign({ tenantId: A }, { expiresIn: '-1s' })));
     expect(got.status).toBe(401);
-    expect(got.body).toEqual({ error: 'token_expired', message: 'Token expired' });
+    expect(got.body).toEqual({ error: 'token_expired', message: 'Token expired', messageNl: 'Het token is verlopen' });
   });
 
   it.each([
@@ -135,7 +136,7 @@ describe('authenticate and authenticateSubject: no token, or one that is not our
     const forged = jwt.sign({ sub: 'user-1', email: 'u@example.com', tenantId: A }, 'another-key', { algorithm: 'HS256' });
     const got = await through(door, bearer(forged));
     expect(got.status).toBe(401);
-    expect(got.body).toEqual({ error: 'invalid_token', message: 'Invalid token' });
+    expect(got.body).toEqual({ error: 'invalid_token', message: 'Invalid token', messageNl: 'Het token is ongeldig' });
   });
 
   it("a token without a claim it must carry is 401 invalid_token in the code's own sentence, and the log says which check", async () => {
@@ -144,7 +145,7 @@ describe('authenticate and authenticateSubject: no token, or one that is not our
       const withoutEmail = jwt.sign({ sub: 'user-1', tenantId: A }, SECRET, { algorithm: 'HS256' });
       const got = await through(authenticate, bearer(withoutEmail));
       expect(got.status).toBe(401);
-      expect(got.body).toEqual({ error: 'invalid_token', message: 'Invalid token' });
+      expect(got.body).toEqual({ error: 'invalid_token', message: 'Invalid token', messageNl: 'Het token is ongeldig' });
       expect(warned).toHaveBeenCalledWith('[auth] refused a token (invalid_token): Missing required claims in token payload');
     } finally {
       warned.mockRestore();
@@ -213,7 +214,9 @@ describe('authenticate: which organisation, and whether this subject is in it', 
     expect(got.status).toBe(400);
     expect(got.body).toEqual({
       error: 'tenant_required',
-      message: `This account belongs to 2 organisations. Name one in the ${TENANT_HEADER} header.`,
+      // For the person, in both languages, and no header (2026-12-23).
+      message: IN_MORE_THAN_ONE.en,
+      messageNl: IN_MORE_THAN_ONE.nl,
       tenants: [
         { tenantId: A, role: 'owner' },
         { tenantId: B, role: 'member' },

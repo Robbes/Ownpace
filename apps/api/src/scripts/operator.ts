@@ -84,6 +84,7 @@ import {
   checkByKind,
   HOUSEKEEPING_CHECKS,
   HOUSEKEEPING_KINDS,
+  joinByHand,
   notCleanableRefusal,
   unknownKindRefusal,
   type HousekeepingCheck,
@@ -867,13 +868,18 @@ async function main(): Promise<void> {
             log.info(
               `    ${row.tenant_name} now has NO members, and nobody can reach it through\n` +
                 '    the product: every route resolves the tenant from a membership. To put\n' +
-                '    yourself back, over this same owner connection:\n\n' +
-                '      BEGIN;\n' +
-                `      SELECT set_config('app.current_tenant', ${sqlLit(row.tenant_id)}, true);\n` +
-                '      INSERT INTO tenant_member (tenant_id, user_id, email, role, status, joined_at)\n' +
-                `      VALUES (${sqlLit(row.tenant_id)}::uuid, ${sqlLit(userId)}, ` +
-                `${sqlLit(row.email)}, ${sqlLit(row.role)}, ${sqlLit(row.status)}, now());\n` +
-                '      COMMIT;\n\n' +
+                '    yourself back, over this same owner connection, while you are in no other\n' +
+                '    organisation (else it answers INSERT 0 0 and adds nothing):\n\n' +
+                joinByHand({
+                  tenant: sqlLit(row.tenant_id),
+                  subject: sqlLit(userId),
+                  email: sqlLit(row.email),
+                  role: sqlLit(row.role),
+                  status: sqlLit(row.status),
+                })
+                  .map((line) => `      ${line}\n`)
+                  .join('') +
+                '\n' +
                 '    The audit_log row just written holds what the membership was, but\n' +
                 '    not its address, if the values above ever need checking against\n' +
                 '    something other than this terminal.',

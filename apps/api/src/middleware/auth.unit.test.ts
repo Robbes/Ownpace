@@ -203,7 +203,7 @@ describe('authenticate — managed JWKS path, refusing a bad token', () => {
     expect(passed).toBe(false);
     // In the one shape (workplan 0182 T3): a code, and its own sentence. Which
     // check refused the token is the log's to say (0182 §3).
-    expect(body).toEqual({ error: 'invalid_token', message: 'Invalid token' });
+    expect(body).toEqual({ error: 'invalid_token', message: 'Invalid token', messageNl: 'Het token is ongeldig' });
     expect(warned).toHaveBeenCalledWith(expect.stringMatching(/^\[auth\] refused a token \(invalid_token\): .*signature/));
   });
 
@@ -271,7 +271,7 @@ describe('authenticate — managed JWKS path, refusing a bad token', () => {
     expect(passed).toBe(false);
     // The code a program reads to sign in again, and its sentence, as the
     // self-host path's expired token answers them (workplan 0182 T3).
-    expect(body).toEqual({ error: 'token_expired', message: 'Token expired' });
+    expect(body).toEqual({ error: 'token_expired', message: 'Token expired', messageNl: 'Het token is verlopen' });
   });
 
   it('REJECTS a token missing a required claim', async () => {
@@ -292,7 +292,7 @@ describe('authenticate — managed JWKS path, refusing a bad token', () => {
     const { status, passed, body } = await run(incomplete);
     expect(status).toBe(401);
     expect(passed).toBe(false);
-    expect(body).toEqual({ error: 'invalid_token', message: 'Invalid token' });
+    expect(body).toEqual({ error: 'invalid_token', message: 'Invalid token', messageNl: 'Het token is ongeldig' });
     // The claim it lacks is named in the log, for whoever brings the issuer up.
     expect(warned).toHaveBeenCalledWith(expect.stringMatching(/^\[auth\] refused a token \(invalid_token\): .*"email"/));
   });
@@ -333,8 +333,8 @@ describe("authenticate — managed JWKS path, a refused token said in the code's
   // in the log: a refused sign-in has several causes an operator can fix, and
   // which check refused the token is how they are told apart (the web's
   // `sign-in-could-not-say-why.unit.test.ts`).
-  const INVALID = { error: 'invalid_token', message: 'Invalid token' };
-  const EXPIRED = { error: 'token_expired', message: 'Token expired' };
+  const INVALID = { error: 'invalid_token', message: 'Invalid token', messageNl: 'Het token is ongeldig' };
+  const EXPIRED = { error: 'token_expired', message: 'Token expired', messageNl: 'Het token is verlopen' };
 
   /** What jose itself says of a token, asked as `verifyManagedToken` asks it; undefined when it accepts it. */
   async function joseSays(token: string): Promise<string | undefined> {
