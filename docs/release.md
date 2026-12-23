@@ -582,9 +582,11 @@ Release run, what proved the tag and the waiver, from the tag's message, once.
       container the lists leave out, nor a tag whose script predates
       `EXPOSURE_NOT_OURS` on a machine that needs it: the deploy does not take.
 - [ ] With the hold on and the drain done, `deploy-live.sh --dry-run <tag>`
-      said one-way or reversible, and moved nothing. If one-way, and you want
-      a way back that is not forward, dump live's database then, before the
-      deploy.
+      said one-way or reversible, and moved nothing. If one-way, the way back
+      that is not forward is the copy `deploy-live.sh` takes itself, right
+      before its checkout. No dump by hand: one left in the checkout makes the
+      deploy refuse, and one anywhere else is deleted by nothing, while the
+      privacy policy (§9) says a copy goes within 7 days.
 - [ ] The script said the deploy took: `/api/version` on live names the tag's
       commit and version, `/api/ready` answers 200, `/api/auth/mode` answers
       `managed`, and the exposure check passed.

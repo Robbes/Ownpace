@@ -5422,7 +5422,9 @@ tag and a waiver in `deploys.log`, once (docs/release.md §5). From
    site's container and its log: `./deploy/compose/site-visits.sh` (it writes
    a report and `totals.tsv`; the operator runbook's *Counting visits to the
    website*).
-5. **`./deploy/compose/deploy-check.sh before <tag>`**, until it says
+5. **`./deploy/compose/deploy-check.sh before <tag>`** (while live runs
+   alpha.37 or earlier, which has no such script: the command below these
+   steps), until it says
    `ALL OK`. Its `hold` line stops until the drain is done and the hold is
    five minutes old: run it again then. It reads the checkout and
    `deploys.log`, the tag and its message, this shell's Node, pnpm and umask,
@@ -5481,7 +5483,9 @@ tag and a waiver in `deploys.log`, once (docs/release.md §5). From
     one that took, the hold lifted since, the duties passed since, their
     timers and the runner on, its own list this tag's and taken by the runner
     that runs, the copy kept and why or deleted and by whom, the visits'
-    files, the queues.
+    files, the queues. A migration's own run that failed is said and stops
+    nothing (an expired password is enough for one), unless no pass has
+    succeeded since the deploy at all.
 
 **The first deploy of a release that carries the script, from one that does
 not.** `before` runs the running release's copy, as `deploy-live.sh` runs the

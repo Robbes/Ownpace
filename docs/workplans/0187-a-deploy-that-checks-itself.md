@@ -4,6 +4,24 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: two stops that were not the deploy's.** The path from alpha.37 to the next release was
+read against the scripts and the code, before the first deploy that uses this one (T6).
+
+- `after` and `afternoon` counted every run that failed since the hold, a migration's own included.
+  One tester's expired password fails a pass, so the afternoon after a deploy could have said
+  `STOP jobs` for a reason its page had already told that tester. The queues somebody asks for
+  (`run-…`) are now said and stop nothing; one of the service's own (`managed-…`) still does, and so
+  does an afternoon on which runs failed and no pass has succeeded since the deploy.
+- `after` asked whether each migration was applied after the hold of *this* deploy began. A deploy
+  that did not take may have applied them; with that hold lifted and a later one for the deploy that
+  took, it would have said `applied before the hold began` for good. It now asks whether a hold was
+  on when the file was applied, whichever.
+
+The steps say how to run `before` while live has no copy of the script (step 5), and
+`docs/release.md` and the operator runbook no longer ask for a dump by hand on live:
+`deploy-live.sh` takes the copy itself, and nothing would delete that dump. Two cases more, 54 in
+all.
+
 **2026-12-23: `after` also holds the settings to the privacy policy.** Merged in #2495 (`cc0d681f`).
 `after` has a 21st check, `settings`: `settings-check.sh` (0139), which compares what the api and
 the worker run with against the policy of the tag.
@@ -63,7 +81,7 @@ from a pipe (§6), and T7, what that first real run shows.
 | T1 `before <tag>` | ✅ Built 2026-12-22 | S. The checkout and deploys.log, the tag and its message, the shell, `.env`'s keys, the runner, the timers and duties, the copy and the take's dry run, the hold, the database, the images, the site, the worker's size, the app, the credentials and keys, the deploy's dry run. |
 | T2 `after <tag>`, and 6d's one line | ✅ Built 2026-12-22 | S. The deploy, the copy, the containers and their images, the site and every file it serves, the migrations, pg-boss, row security, the queues, the tick, the sign-in service, the credentials and keys, the visits; the Release cited once. |
 | T3 `afternoon <tag>` and `hold` | ✅ Built 2026-12-22 | S. The first daily duties since the deploy, the hold lifted, the runner on, the copy kept and why or deleted and by whom, the queues; the hold and the drain. |
-| T4 The guard | ✅ Written 2026-12-22 | S. `scripts/a-deploy-that-checks-itself.unit.test.ts`, 45 cases since the read of 2026-12-22. |
+| T4 The guard | ✅ Written 2026-12-22 | S. `scripts/a-deploy-that-checks-itself.unit.test.ts`, 54 cases since 2026-12-23. |
 | T5 The docs | ✅ Written 2026-12-22 | S. docs/managed-bring-up.md, *A deploy, step by step*; the runbook's Upgrade; docs/release.md §5; the changelog. |
 | T6 The first deploy with it | 📋 The next deploy | S. From alpha.37, whose checkout has no copy of the script: `before` from the tag's copy, through a pipe (§6). |
 | T7 What the first real run shows | ⏳ The owner's run | S. A check a stub answered and live answers otherwise is fixed in the script, with a case. |
@@ -137,8 +155,8 @@ STOP for every check that needed it, never an ok.
 | after | api and worker, worker size, images, site | `OPENMIG_COMMIT` the tag's, the jobs on the runner job-runner.sh reads, both healthy; the worker at its size; the database, the pooler and the sign-in service on the images the tag's `managed.yml` names; the site on the image its `www.yml` names, healthy, started in this deploy's hold, no process as root. |
 | after | settings | `settings-check.sh`: `OWNPACE_STAGE`, `BACKUP_RETENTION_DAYS`, `LEDGER_RETENTION_DAYS` and `ZAMMAD_URL`, as the api's and the worker's containers have them, agree with the checkout's privacy policy in both languages. |
 | after | site pages | Every file of `site/dist` served on loopback byte for byte; every page stamped `v<version> · <commit>`; the home page sent the strict policy `www-nginx.conf` states. |
-| after | migrations, pg-boss, row security | Each chain ending at the tag's last file; every file the tag adds over the release before applied after the hold began; pg-boss's schema the tag's; every table the tag's migrations FORCE row security on forced. |
-| after | jobs, tick, schema refusals | `operator.sh jobs`: every queue made; no run failed since the hold that covered the deploy began (pg-boss's own counter keeps a week of failures); the tick's beat within five minutes (`TICK_LATE_AFTER_MS`); no `pg-boss schema version` refusal in the worker's and the api's logs since the hold began. |
+| after | migrations, pg-boss, row security | Each chain ending at the tag's last file; every file the tag adds over the release before applied while a hold was on; pg-boss's schema the tag's; every table the tag's migrations FORCE row security on forced. |
+| after | jobs, tick, schema refusals | `operator.sh jobs`: every queue made; no run of the service's own (`managed-…`) failed since the hold that covered the deploy began (pg-boss's own counter keeps a week of failures), and how many of migrations' runs (`run-…`) did, which stops only an afternoon without one pass that succeeded; the tick's beat within five minutes (`TICK_LATE_AFTER_MS`); no `pg-boss schema version` refusal in the worker's and the api's logs since the hold began. |
 | after | sign-in service | `setup-zitadel.sh --count-organisations`: one organisation. |
 | after, afternoon | visits | The box checks' `visits:` lines since the deploy, the last one a count (`site-visits.sh --today` exit 0); today's day total in the database; in the afternoon, `totals.tsv` and `trends.html` beside the reports. |
 | afternoon | deploy, hold, daily duties, timers, runner, copy, jobs | Still the tag's `took` and checkout; no hold open, one lifted since the deploy; the duties passed after the deploy; the timers and the runner on; the copy kept (and why) or deleted (and by whom, from the box checks' or the duties' journal); the queues. |

@@ -26,10 +26,11 @@
  *   Each finding stops it, by its own check, and the run exits 1: a tag that
  *   is lightweight, or not origin's; the copy's note that does not agree with
  *   its directory or with deploys.log; the hold still on after the deploy; a
- *   migration the tag adds that is not applied, or applied before the hold
- *   began; pg-boss's schema not at the tag's version; a page the site does
+ *   migration the tag adds that is not applied, or applied while no hold was
+ *   on; pg-boss's schema not at the tag's version; a page the site does
  *   not serve as it was built; the key the api and the worker hold not the
- *   one .env names; a queue with a failed run; a count of the visits that
+ *   one .env names; one of the service's own queues with a failed run (a
+ *   tester's expired password is not the deploy's); a count of the visits that
  *   failed; a container that runs another commit; a setting behind the privacy
  *   policy that does not agree with it (`settings-check.sh`).
  *
@@ -93,6 +94,7 @@ import { fileURLToPath } from 'node:url';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { PgliteEngine } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
+import { JOB_CATALOG } from '../packages/scheduler/src/pg-boss/catalog.ts';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const COMPOSE_DIR = join(REPO_ROOT, 'deploy', 'compose');
@@ -1445,11 +1447,11 @@ describe('before: what stops a deploy before anything moves', () => {
 
 describe('after: what the deploy left that is not what the tag says', () => {
   it(
-    'a migration the tag adds that is not applied, or applied before the hold began',
+    'a migration the tag adds that is not applied, or applied while no hold was on',
     () => {
       for (const [state, said] of [
         ['not-applied', /0003_the_numbers\.sql not applied/],
-        ['before-hold', /0003_the_numbers\.sql applied before the hold/],
+        ['no-hold', /0003_the_numbers\.sql applied while no hold was on/],
       ] as const) {
         const s = stage('after');
         writeFileSync(
@@ -1581,6 +1583,38 @@ describe('after: what the deploy left that is not what the tag says', () => {
       const t = stage('after');
       writeFileSync(join(t.stub, 'operator.jobs.out'), JOBS_OUT().replace(/^managed-digest .*$/m, 'managed-digest             not made yet'));
       expect(lineOf(run(t, ['after', NEXT.tag]), 'jobs')).toMatch(/not made yet/);
+    },
+    CASE_MS,
+  );
+
+  it(
+    "a migration's own failed run is said and stops nothing, one of the service's own beside it does, and so does an afternoon on which no pass succeeded",
+    () => {
+      const failedNew = (s: Stage, phase: string, value: string, passes = 0): void => {
+        const file = join(s.stub, 'sql', phase);
+        writeFileSync(file, readFileSync(file, 'utf8').replace('failed_new|none', `failed_new|${value}`).replace('passes_since|0', `passes_since|${passes}`));
+      };
+      const said = (phase: 'after' | 'afternoon', value: string, passes?: number): { line: string | undefined; stops: string[] } => {
+        const s = stage(phase);
+        failedNew(s, phase, value, passes);
+        const r = run(s, [phase, NEXT.tag]);
+        return { line: lineOf(r, 'jobs'), stops: stopsOf(r) };
+      };
+      const goesOn = "ok   jobs: 2 queues, none of the service's own failed; 3 run(s) of migrations did";
+      expect(said('after', 'run-confirmation:1 run-delta-sync:2')).toEqual({ line: goesOn, stops: [] });
+      expect(said('afternoon', 'run-confirmation:1 run-delta-sync:2', 5)).toEqual({ line: goesOn, stops: [] });
+      expect(said('afternoon', 'run-delta-sync:2', 0)).toEqual({
+        line: 'STOP jobs: 2 run(s) of migrations failed since the hold, no pass succeeded',
+        stops: ['jobs'],
+      });
+      for (const phase of ['after', 'afternoon'] as const) {
+        expect(said(phase, 'managed-digest:1 run-delta-sync:2', 5), phase).toEqual({
+          line: 'STOP jobs: failed since the hold: managed-digest:1',
+          stops: ['jobs'],
+        });
+      }
+      // The names are the catalog's: a queue somebody asks for, and a schedule of the service's own.
+      for (const job of JOB_CATALOG) expect(job.name.startsWith('run-'), job.name).toBe(job.kind === 'on-demand');
     },
     CASE_MS,
   );
@@ -1938,6 +1972,42 @@ describe("every statement it sends runs on the real schema, and answers in the s
         expect(await waiting(), 'a job that waits for its time was waited for').toBe('0');
         await db.exec("INSERT INTO pgboss.job (name, state) VALUES ('run-confirmation', 'created'), ('run-verification', 'active');");
         expect(await waiting()).toBe('2');
+      } finally {
+        await db.exec('ROLLBACK');
+        await db.close();
+      }
+    },
+    PGLITE_CASE_MS,
+  );
+
+  it(
+    'a file the tag adds counts as applied under a hold when any hold was on then, the one of a deploy that did not take included (2026-12-23)',
+    async () => {
+      const s = stage('after');
+      run(s, ['after', NEXT.tag]);
+      const sql = readFileSync(s.sqlLog, 'utf8')
+        .split('\n-- (end of one psql call)\n')
+        .find((q) => /^-- deploy-check: after$/m.test(q));
+      expect(sql, 'after sent no statement').toBeDefined();
+      const db = new PGlite(dataDir, { extensions: { pgcrypto } });
+      const file = async (): Promise<string> =>
+        String((await db.query(sql!, [], { rowMode: 'array' })).rows.find((row) => row[0] === 'new:managed:0003_the_numbers.sql')![1]);
+      const at = (msAgo: number) => `'${iso(msAgo)}'::timestamptz`;
+      const applied = (msAgo: number) =>
+        db.exec(`DELETE FROM managed_schema_migrations WHERE version = '0003_the_numbers.sql';
+          INSERT INTO managed_schema_migrations (version, applied_at) VALUES ('0003_the_numbers.sql', ${at(msAgo)});`);
+      try {
+        await db.exec('BEGIN');
+        expect(await file()).toBe('not-applied');
+        // The first run's hold, lifted after it did not take; then the hold of the run that took.
+        await db.exec(`INSERT INTO platform_pause (started_at, ended_at, started_by) VALUES
+          (${at(AT.holdStarted + 3 * HOUR)}, ${at(AT.holdStarted + 2 * HOUR)}, 'a test'), (${at(AT.holdStarted)}, NULL, 'a test');`);
+        await applied(AT.holdStarted - MIN);
+        expect(await file()).toBe('in-hold');
+        await applied(AT.holdStarted + 2.5 * HOUR);
+        expect(await file(), 'applied by the run that did not take, under its own hold').toBe('in-hold');
+        await applied(AT.holdStarted + HOUR);
+        expect(await file(), 'applied between the two holds').toBe('no-hold');
       } finally {
         await db.exec('ROLLBACK');
         await db.close();
