@@ -60,6 +60,19 @@ const router = idsThatAreNoUuid(Router({ mergeParams: true }), {
 export const MEMBER_REMOVED_ACTION = 'member.removed';
 
 /**
+ * AN INVITATION AND A ROLE CHANGE ARE RECORDED TOO (workplan 0137 T4, open
+ * question 4). Beside `member.removed`, in the same transaction as the act,
+ * with the caller as actor and, as every membership record, no address:
+ * `member.invited` names the new row and the role it offers;
+ * `member.role_changed` names the row, its subject, the role it had and the
+ * role it has, and is written only when the role changed. An invitation sent
+ * again changes no membership and is not recorded.
+ * `an-invitation-and-a-role-change-are-recorded.unit.test.ts` holds them.
+ */
+export const MEMBER_INVITED_ACTION = 'member.invited';
+export const MEMBER_ROLE_CHANGED_ACTION = 'member.role_changed';
+
+/**
  * A refusal a membership change answers with, decided inside its transaction:
  * its status, and what it says in the one shape, `error` a code and `message`
  * the sentence (workplan 0182 T3).
@@ -315,6 +328,13 @@ router.post(
           status: 'invited',
           invitedAt: new Date(),
         }).returning();
+        // The record, in the invitation's own transaction: both or neither.
+        await new PgLedger(db).recordAuditEvent(tenantId as TenantId, {
+          actor: req.userId ?? 'unknown',
+          action: MEMBER_INVITED_ACTION,
+          entity: 'member',
+          detail: { memberId: inserted[0]!.id, role: body.role, via: 'the Team page' },
+        });
         return { inserted: inserted[0] } as const;
       });
 
@@ -626,7 +646,24 @@ router.patch(
             )
           )
           .returning();
-        return updated ? { updated } : { refused: memberNotFound };
+        if (!updated) return { refused: memberNotFound };
+        // The record, in the change's own transaction, only for a change.
+        if (target.role !== body.role) {
+          await new PgLedger(db).recordAuditEvent(tenantId as TenantId, {
+            actor: req.userId ?? 'unknown',
+            action: MEMBER_ROLE_CHANGED_ACTION,
+            entity: 'member',
+            detail: {
+              memberId: updated.id,
+              userId: target.userId,
+              from: target.role,
+              to: body.role,
+              status: target.status,
+              via: 'the Team page',
+            },
+          });
+        }
+        return { updated };
       });
 
       if (outcome.refused) {

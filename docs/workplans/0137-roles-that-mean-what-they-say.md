@@ -2,7 +2,24 @@
 
 > **In one line:** Role enforcement in the managed API: a role matrix amending ADR-0035, `requireRole` on write routes with a route-table guard, owner-role guards, audit rows for deletes, credential swaps and cutover preparation, viewer-aware web buttons.
 
-## Status — 2026-10-29 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: open question 4 answered yes.** Asked on the morning list whether invitations and
+role changes are recorded in the audit log, the owner answered: *"3: yes"*. The rows built the
+day before (below) merge with it.
+
+**2026-12-22: open question 4's rows built, waiting on the owner's answer.** The go-live list of
+2026-12-21 asked the owner to accept, for now, that invitations and role changes are not
+recorded during the Alpha. On 2026-12-22 the owner asked for what go-live with the alpha needs,
+and the plan's recommendation is yes, so the two rows are built, on their own branch: one
+`audit_log` row in the act's own transaction, with the caller as actor and no address.
+`member.invited` carries `{ memberId, role, via }` and `member.role_changed` carries
+`{ memberId, userId, from, to, status, via }`, written only when the role changed. A refused
+invitation or change records nothing, and a record that cannot be written leaves no invitation
+or changed role behind (`an-invitation-and-a-role-change-are-recorded.unit.test.ts`, on PGlite as
+`app_user`). An invitation sent again changes no membership and is not recorded. Accepting and
+declining an invitation are recorded as before: the auth path's log line, no row. It merges on
+the owner's yes to open question 4.
 
 **2026-10-21: T4 built, without the membership rows, in #1648, merged 2026-10-21 (`efcaeef8`).**
 Four acts now leave one `audit_log` row with the caller as actor, so the operator's log page says
@@ -281,7 +298,7 @@ links, and until T2 lands the product offers owner and admin only.
 | T1 The role matrix, written down | 📋 **Proposed** (D1, D2) | §3. An amendment to ADR-0035: which acts are owner only, owner and admin, or open to every role, and what a member may do that a viewer may not. |
 | T2 Every write route names its roles, and a guard fails when one does not | 📋 **Proposed** (D2) | §3. Named role constants on 34 of the 36 ungated writes, and an allowlist with reasons for the other two; a route-table guard in `scripts/` that fails today. |
 | T3 The owner role is guarded on every door | ✅ **done**: (b) and (c), decided 2026-10-04, in #1484, merged 2026-10-04 (`7126b8e3`); (a) the invite half in #1137, merged 2026-09-24 — *was:* 🔨 **(b) and (c) built on branch `claude/ownpace-public-readiness-y7orc6-the-owner-guarded-on-every-door`, not merged** | §3. An admin cannot invite as owner (done). The last-owner guard counts active owners only, in one locked transaction. Only an owner can demote or remove an owner; an admin gets 403. The owner's answer: *"(b) and (c) together (Recommended)"*, not *"(b) only"*. |
-| T4 Who deleted it, who replaced the password, who prepared the cutover | ✅ **done** without the membership rows, in #1648, merged 2026-10-21 (`efcaeef8`); `member.invited` and `member.role_changed` wait on open question 4 — *was:* 📋 **Proposed** | §3. An `audit_log` row with the actor for deleting a migration or a connection, replacing credentials, and preparing a cutover. |
+| T4 Who deleted it, who replaced the password, who prepared the cutover | ✅ **done** without the membership rows, in #1648, merged 2026-10-21 (`efcaeef8`); `member.invited` and `member.role_changed` 🔨 **built 2026-12-22 on their own branch**, on the owner's yes to open question 4 of 2026-12-23 (*"3: yes"*) — *was:* 📋 **Proposed** | §3. An `audit_log` row with the actor for deleting a migration or a connection, replacing credentials, and preparing a cutover. |
 | T5 The web app shows a viewer no button it cannot press | 📋 **Proposed**, after T2 | §3. One table in the web app that mirrors T1, checked against the API's. |
 | T6 A viewer and a member are refused, and a test says so | 📋 **Proposed**, with T2 | §3. 403 cases for every gated write, driven by T2's table; the migrations suite stops asserting that a member may delete. |
 | T7 Until T2 lands: nobody is invited or moved below admin | ✅ **done** in #1294, merged 2026-09-28 (`a1625f08`); the check run on `ownpace-live` on 2026-10-29, exit 0 (0139 Status, 2026-10-29) — *was:* the check not yet run on `ownpace-live` — *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-an-owner-or-an-admin-for-the-alpha`, not merged** (2026-09-28) | §3 and the Status block. The invite and role-change routes answer 400 `owner_or_admin_only` for any role but owner and admin; the Team page offers those two, defaults to admin and says what an admin can do; `operator.sh check role-below-admin` lists the rows below admin and exits 1 while there is one. T2's PR undoes it. |
@@ -784,9 +801,10 @@ last, because it mirrors T2's table.
    Preparing a cutover stays owner and admin, since executing it is the operator's step. The
    owner may prefer owner only. Changing or removing an owner was decided on its own on 2026-10-04,
    with T3 (c).
-4. **Membership changes in the audit log (T4)?** Invitations, role changes and removals are not
-   recorded today. *Recommended:* yes, in the same PR as T4.
-   T4 merged without them on 2026-10-21 (#1648), so a yes is now a pull request of its own.
+4. **Membership changes in the audit log (T4)?** ✅ **Answered 2026-12-23: yes.** The owner:
+   *"3: yes"*. Invitations, role changes and removals were not recorded. *Recommended:* yes, in
+   the same PR as T4. T4 merged without them on 2026-10-21 (#1648), so the yes is a pull request
+   of its own, built on 2026-12-22 (Status).
    Removals are recorded as `member.removed` since 2026-09-29 (0135 T8, §3 T4).
 5. **May an admin withdraw an invitation as owner (T3 (c))?** ✅ **Answered 2026-10-04: (a).**
    The owner: *"0137, open question 5: no"*. Asked after the build, because the owner's answer
