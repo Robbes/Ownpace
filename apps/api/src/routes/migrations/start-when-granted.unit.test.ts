@@ -353,6 +353,9 @@ describe('Start on a migration that waits for its grant', () => {
       expect(res.body.message).toMatch(
         / It starts by itself once Anna has connected: another migration of theirs has been started\.$/,
       );
+      expect(res.body.messageNl).toMatch(
+        /^Deze migratie kan nog niet starten: .* Zodra Anna verbonden is, start deze vanzelf: een andere migratie van deze persoon is al gestart\.$/,
+      );
     }
     expect(await statusOf(DRAFT)).toBe('paused');
   });
@@ -363,6 +366,7 @@ describe('Start on a migration that waits for its grant', () => {
     expect(res.body.error).toBe('awaiting_grant');
     expect(res.body.startsWhenGranted).toBeUndefined();
     expect(res.body.message).not.toMatch(/starts by itself/);
+    expect(res.body.messageNl).not.toMatch(/start deze vanzelf/);
     expect(res.body).not.toHaveProperty('reason');
   });
 });

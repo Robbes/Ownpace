@@ -20,7 +20,7 @@
 import type { Pool } from 'pg';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
-import { grantWithdrawnRefusal } from '@openmig/shared';
+import { grantWithdrawnRefusal, messagePair } from '@openmig/shared';
 import { withTenantDb } from '../../middleware/auth.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
 import { enqueueUnlessHeld, type Enqueue } from '../../enqueue-unless-held.ts';
@@ -80,6 +80,7 @@ export async function pressSyncNow(
     writeRefusal(res, 409, {
       error: 'paused',
       message: 'Mapping is paused — review the discovery counts and start it first (POST /start).',
+      messageNl: 'Deze migratie is gepauzeerd. Kies eerst Controleer en start.',
     });
     return null;
   }
@@ -88,8 +89,7 @@ export async function pressSyncNow(
   // by the builder. Said here, where the owner pressed the button.
   const withdrawnAt = mappings[0]?.grantWithdrawnAt;
   if (withdrawnAt) {
-    const withdrawn = grantWithdrawnRefusal(withdrawnAt).en;
-    writeRefusal(res, 409, { error: 'grant_withdrawn', message: withdrawn });
+    writeRefusal(res, 409, { error: 'grant_withdrawn', ...messagePair(grantWithdrawnRefusal(withdrawnAt)) });
     return null;
   }
 

@@ -139,6 +139,7 @@ import { writeWithBackpressure } from '@openmig/orchestration/write-with-backpre
 import {
   localeOf,
   log,
+  messagePair,
   permissionsNotDiscoverable,
   shareLimitOf,
   shareRefusalKind,
@@ -3886,7 +3887,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           return writeRefusal(
             res,
             409,
-            { error: `${ending}_refused`, message: pathEndingRefusalReason(outcome, domain as DiscoveryDomain) },
+            { error: `${ending}_refused`, ...messagePair(pathEndingRefusalReason(outcome, domain as DiscoveryDomain)) },
             { ...outcome, ...(outcome.refused === 'unresolved_failures' ? { forceable: true } : {}) },
           );
         }

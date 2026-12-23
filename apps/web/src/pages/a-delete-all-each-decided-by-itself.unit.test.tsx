@@ -683,9 +683,11 @@ describe('each row decided by itself, and what the page says afterwards', () => 
     expect(await screen.findByText(done(2, 2, 0, nl, 1))).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: new RegExp(`^${nl['deletions.all.removed']}`) })).toBeInTheDocument();
     expect(within(group(nl['deletions.all.alreadyRemoved'])).getByText(nl['deletions.refused.alreadyApplied'])).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 4, name: new RegExp(`^${nl['deletions.all.notRemoved']}`) })).toBeInTheDocument();
-    expect(screen.getByText(nl['deletions.refused.editedOnTarget'])).toBeInTheDocument();
-    expect(screen.getByText(nl['deletions.refused.notOurs'])).toBeInTheDocument();
+    const notDeleted = group(nl['deletions.all.notRemoved']);
+    expect(within(notDeleted).getByText(nl['deletions.refused.editedOnTarget'])).toBeInTheDocument();
+    expect(within(notDeleted).getByText(nl['deletions.refused.notOurs'])).toBeInTheDocument();
+    // The row above says the same; it said the server's English (2026-12-23).
+    expect(screen.getAllByText(nl['deletions.refused.editedOnTarget'])).toHaveLength(2);
     expect(
       screen.getByText('The copy on the target was already there before this migration ran. (not_ours)'),
     ).toHaveAttribute('lang', 'en');

@@ -181,6 +181,7 @@ describe('Sync now on a paused migration', () => {
       expect(paused.body).toEqual({
         error: 'paused',
         message: 'Mapping is paused — review the discovery counts and start it first (POST /start).',
+        messageNl: 'Deze migratie is gepauzeerd. Kies eerst Controleer en start.',
       });
       expect(enqueued).toEqual([]);
     } finally {

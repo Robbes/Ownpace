@@ -42,6 +42,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **Refusals that a Dutch reader met in English are in Dutch** (0182). *Start* after the switch,
+  after a withdrawal and while a permission or a password is missing; *Sync now* on a paused
+  migration and after a withdrawal; *End* and *Keep copying*, the refusal over open failures among
+  them; the default sentence of a hold; and a refused *Delete it here too*. Five places that did
+  get the Dutch and showed the English beside it read it now. A fault on our side is in Dutch on the
+  link pages and in the queues too, with its reference.
+
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow
   read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
   from `main`'s run for the same commit, and for 0.2.0-alpha.41 the registry answered that older

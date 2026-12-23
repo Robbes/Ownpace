@@ -40,6 +40,7 @@
 import { sql } from 'drizzle-orm';
 import {
   rollUpPhases,
+  type Bilingual,
   type DiscoveryDomain,
   type MappingId,
   type PathEndingChoice,
@@ -293,28 +294,52 @@ export async function readGraceEndedWithoutAChoice(
   );
 }
 
+/** The data types by their Dutch names, for the sentences below; the English says the code. */
+const NAME_NL: Record<DiscoveryDomain, string> = {
+  email: 'e-mail',
+  calendar: "agenda's",
+  contact: 'contacten',
+  file: 'bestanden',
+  task: 'taken',
+};
+
 /**
- * The refusal in words, the same on both editions. The page words its own,
- * from the code.
+ * The refusal in words, the same on both editions, and in both languages: the
+ * Finish page shows it as served, in its reader's own.
  */
-export function pathEndingRefusalReason(refusal: PathEndingRefusal, domain: DiscoveryDomain): string {
+export function pathEndingRefusalReason(refusal: PathEndingRefusal, domain: DiscoveryDomain): Bilingual {
+  const name = NAME_NL[domain];
   switch (refusal.refused) {
     case 'not_found':
-      return 'Mapping not found';
+      return { en: 'Mapping not found', nl: 'Deze migratie is niet gevonden.' };
     case 'not_running':
-      return (
-        `${domain} is ended or kept once its migration has started, and this one is ` +
-        `'${refusal.status}'. Start it, or resume it, first.`
-      );
+      return {
+        en:
+          `${domain} is ended or kept once its migration has started, and this one is ` +
+          `'${refusal.status}'. Start it, or resume it, first.`,
+        nl:
+          `Beëindigen of blijven migreren (${name}) kan pas als de migratie is gestart, en deze is ` +
+          `'${refusal.status}'. Start of hervat de migratie eerst.`,
+      };
     case 'not_a_path':
-      return `This migration does not carry ${domain}.`;
+      return { en: `This migration does not carry ${domain}.`, nl: `Deze migratie migreert geen ${name}.` };
     case 'stopped':
-      return `${domain} is stopped. Resume it first to keep copying it, or end it.`;
+      return {
+        en: `${domain} is stopped. Resume it first to keep copying it, or end it.`,
+        nl: `Het migreren van ${name} is gestopt. Hervat het eerst om het te laten doorgaan, of beëindig het.`,
+      };
     case 'unresolved_failures':
-      return (
-        `${refusal.count} item(s) of ${domain} could not be migrated and are awaiting a decision. ` +
-        'Resolve them first (retry each item, or accept it to leave it behind), or end it anyway, ' +
-        'which leaves them unmigrated, knowingly.'
-      );
+      return {
+        en:
+          `${refusal.count} item(s) of ${domain} could not be migrated and are awaiting a decision. ` +
+          'Resolve them first (retry each item, or accept it to leave it behind), or end it anyway, ' +
+          'which leaves them unmigrated, knowingly.',
+        nl:
+          (refusal.count === 1
+            ? `1 item (${name}) kon niet worden gemigreerd en wacht op uw beslissing. `
+            : `${refusal.count} items (${name}) konden niet worden gemigreerd en wachten op uw beslissing. `) +
+          'Beslis eerst per item: probeer het opnieuw, of migreer zonder dit item. Of beëindig het toch: ' +
+          `dan laat u ${refusal.count === 1 ? 'dit' : 'ze'} bewust achter.`,
+      };
   }
 }
