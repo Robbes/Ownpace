@@ -564,6 +564,9 @@ export const en = {
   'attention.readyForCutover': 'checked and ready to finish',
   // A grace period that ended while nobody chose (0128 D7, T5 slice 7c).
   'attention.graceEnded': 'grace period over and nobody chose, so no longer copying: {kinds}',
+  // A migration that stopped until somebody acts, as the digest says it, and
+  // with the word on the data type's own card (`confirm.state.failed`).
+  'attention.failing': 'failed, and does not go on without you: {kinds}',
   'attention.sharingOpen': 'rows open on the sharing checklist',
   'attention.sharingOpen.one': 'row open on the sharing checklist',
   'attention.couldNotRead': 'One queue could not be read, so these numbers may be low.',
@@ -934,6 +937,7 @@ export const nl: Record<keyof typeof en, string> = {
   'attention.failures.one': 'item dat niet gemigreerd kon worden',
   'attention.readyForCutover': 'gecontroleerd en klaar om af te ronden',
   'attention.graceEnded': 'overgangsperiode voorbij en niets gekozen, migraties die uit staan: {kinds}',
+  'attention.failing': 'mislukt, en gaat niet verder zonder u: {kinds}',
   'attention.sharingOpen': 'regels open op de deel-checklist',
   'attention.sharingOpen.one': 'regel open op de deel-checklist',
   'attention.couldNotRead': 'Eén wachtrij kon niet gelezen worden; deze aantallen kunnen te laag zijn.',

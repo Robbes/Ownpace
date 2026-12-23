@@ -326,6 +326,7 @@ export function viewStageOf(
     phase: path.phase,
     ...(path.stopped === true || report.stoppedByOwner === true ? { stopped: true } : {}),
     domainState: report.state,
+    ...(report.lastErrorCategory ? { lastErrorCategory: report.lastErrorCategory } : {}),
     completedOnce: Boolean(report.lastSyncedAt),
     checkPassed: check.state === 'passed',
     unresolvedFailures: failuresWaiting,

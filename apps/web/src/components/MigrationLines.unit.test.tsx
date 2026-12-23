@@ -64,6 +64,35 @@ describe('a migration’s lines, in Dutch', () => {
   });
 });
 
+describe('a data type whose sign-in ended (2026-12-23)', () => {
+  const ended = (): LinesProgress => {
+    const p = progress({ state: 'not_run' });
+    const [email, calendar] = p.report.domains;
+    return {
+      ...p,
+      report: { ...p.report, domains: [{ ...email!, state: 'failed', lastErrorCategory: 'auth_expired' }, calendar!] },
+    };
+  };
+
+  it('says Failed, the word on the migration’s own page, and never Kept in step', () => {
+    render(
+      <LocaleProvider>
+        <MigrationLines migration={MAIL} progress={ended()} />
+      </LocaleProvider>,
+    );
+    const line = document.querySelector<HTMLElement>('[data-domain="email"]')!;
+    expect(within(line).getByText('Failed')).toBeInTheDocument();
+    expect(within(line).getByText('18,234 of ~19,000 · last pass 2 minutes ago')).toBeInTheDocument();
+    expect(screen.queryByText('Kept in step')).not.toBeInTheDocument();
+  });
+
+  it('nl: Mislukt', () => {
+    inDutch(ended());
+    expect(screen.getByText('Mislukt')).toBeInTheDocument();
+    expect(screen.queryByText('Wordt bijgehouden')).not.toBeInTheDocument();
+  });
+});
+
 describe('a line says which way it goes, to a screen reader too', () => {
   // The arrow is drawn (aria-hidden) and each tile's letter is hidden, so the
   // line was heard as *Gmail Soverin*: nothing said which was the source.

@@ -14,11 +14,22 @@
  * migration of theirs was started, which the owner did once its count was in,
  * and it counts though it is paused or finished since. Before that first
  * Start, a grant only makes the counts appear, and the owner presses Start.
- * Three things stay as they are:
+ * Two things stay as they are:
  *
  *  - a move nothing of which was ever started;
- *  - a migration that ran before and was paused: the owner's pause stands;
- *  - a migration that is running already: its next pass reads the new grant.
+ *  - a migration that ran before and was paused: the owner's pause stands.
+ *
+ * ## One that runs already is asked for a pass at once (2026-12-23)
+ *
+ * It was left to its next pass, which reads the new grant. But a migration whose
+ * person's sign-in has ended fails every pass, and the back-off widens the gap
+ * between them to as much as a day (`failing-backoff.ts`): the person signed in
+ * again on a new link, and nothing ran, while their page still said that the
+ * connection had stopped. So each migration the grant was written to that runs
+ * gets a press of *Sync now* (`carryOnWhenGranted`), as a Reconnect on the
+ * Accounts page gives one (`carryOnAfterRotation` in `routes/connections.ts`,
+ * 2026-11-15): through `pressSyncNow`, the button's own gates and its one
+ * enqueue. Never one that is paused, finished or closed, nor while a hold is on.
  *
  * ## After the grant, never inside it
  *
@@ -29,14 +40,23 @@
  *
  * ## As *Start* does
  *
- * The close and the operator hold are asked first (`enqueueIfFree`), so a held
- * or closed organisation starts nothing and the migration stays a draft. Then,
+ * The close and the operator hold are asked first (`enqueueIfFree`), and a
+ * closed organisation starts nothing: the migration stays a draft. Then,
  * per migration and in its own transaction, the row is locked, the question is
  * asked again, and the migration moves as *Start* moves it: `active`, its paths
  * with the month's peak (`movePathsWithMapping`), and the change recorded
  * `via: 'grant'` by the link (`GRANT_ACTOR`), in the same transaction. Its
  * first pass is enqueued after, as *Start* enqueues it; one that cannot be is
  * logged, and the tick picks the active migration up on its own cadence.
+ *
+ * ## While a hold is on, it moves and no pass starts (2026-12-23)
+ *
+ * *Start* refuses during a hold, and the person who pressed it presses again.
+ * Here nobody does: nothing comes back to a draft its grant has already landed
+ * on, so it stayed a draft for good, though the person's page said that it
+ * starts by itself. So the migration becomes active, and nothing is enqueued.
+ * The tick starts nothing while the hold is on, and an active migration that
+ * never ran is due on its first run after.
  *
  * ## Past the agreed tier, it waits (workplan 0109 T6)
  *
@@ -70,11 +90,12 @@
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import * as schema from '@openmig/ledger';
-import { recordMappingStatusChange, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
+import { readPathPhases, recordMappingStatusChange, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import { person, personLink, personMigration } from '@openmig/managed/schema-managed';
-import { log } from '@openmig/shared';
+import { log, loggableError } from '@openmig/shared';
 import { withTenantDb } from '../../middleware/auth.ts';
 import { enqueueIfFree } from '../../enqueue-unless-held.ts';
+import type { Answerable } from '../../types/api.ts';
 import { GRANT_ACTOR } from './grant-ending.ts';
 import { resolveSyncJob } from './job-resolution.ts';
 import { PathsNeedAYes, movePathsWithMapping } from './path-lifecycle-wiring.ts';
@@ -84,6 +105,7 @@ import {
   type GrantRole,
   type GrantWay,
 } from './person-grant-subject.ts';
+import { pressSyncNow } from './sync-now.ts';
 import { hasAWayInOnBothSides } from './withdrawal-hold.ts';
 
 // `hasAWayInOnBothSides` lives in `withdrawal-hold.ts`, which the endings
@@ -282,9 +304,9 @@ export async function awaitingTheirGrant(
 }
 
 /**
- * Start each of these migrations that has never run, when its person's move
- * is running; the grant has just landed on them. Answers the ones it started.
- * Never throws: see the header.
+ * Start each of these migrations that has never run, when its person's move was
+ * ever started, and ask for a pass of each that runs already; the grant has just
+ * landed on them. Answers the ones it started. Never throws: see the header.
  */
 export async function startWhenGranted(
   source: Pool | LedgerDriver,
@@ -294,8 +316,8 @@ export async function startWhenGranted(
   if (input.mappingIds.length === 0) return [];
   try {
     const free = await enqueueIfFree(tenantId, source);
-    if ('stopped' in free) {
-      log.info(`[api] a grant landed while the organisation was ${free.stopped}: nothing starts by itself`);
+    if ('stopped' in free && free.stopped === 'closed') {
+      log.info('[api] a grant landed while the organisation was closed: nothing starts by itself');
       return [];
     }
 
@@ -333,6 +355,10 @@ export async function startWhenGranted(
       });
       if (moved) started.push(mappingId);
     }
+    if ('stopped' in free) {
+      log.info(`[api] a grant landed while a hold was on: ${started.length} migration(s) start once it is lifted`);
+      return started;
+    }
 
     for (const mappingId of started) {
       // As *Start*: no `domains`, so the pass reads the migration's own scope.
@@ -346,9 +372,78 @@ export async function startWhenGranted(
         log.error(`[api] mapping ${mappingId} started when granted, and its first pass could not be enqueued:`, error);
       }
     }
+    await carryOnWhenGranted(source, {
+      tenantId,
+      mappingIds: input.mappingIds.filter((mappingId) => !started.includes(mappingId)),
+    });
     return started;
   } catch (error) {
     log.error('[api] starting the migrations a grant landed on failed:', error);
     return [];
   }
+}
+
+/**
+ * Ask for a pass of each of these migrations that runs, by *Sync now*'s own
+ * press, and leave the rest alone: a grant they were failing without has just
+ * been stored (see the header). Whether one runs is asked as the pass itself
+ * asks it (`readPathPhases`, its `anyRuns`), because the button's gates let a
+ * finished migration through. What a gate refuses waits for the tick, and is
+ * logged by its code. Never throws, and one press that fails stops no other.
+ */
+async function carryOnWhenGranted(
+  source: Pool | LedgerDriver,
+  input: { readonly tenantId: string; readonly mappingIds: readonly string[] },
+): Promise<void> {
+  const { tenantId } = input;
+  for (const mappingId of input.mappingIds) {
+    try {
+      const phases = await withTenantDb(tenantId, source, (db) => readPathPhases(db, tenantId, mappingId));
+      if (!phases?.anyRuns) continue;
+      // What a gate wrote, kept instead of sent: nobody is answered here.
+      let refusal: unknown;
+      const kept: Answerable = {
+        status: () => ({
+          json: (body) => {
+            refusal = body;
+            return undefined;
+          },
+        }),
+      };
+      if (await pressSyncNow(kept, tenantId, mappingId, {}, source)) continue;
+      const { error: code } = refusal as { error?: string };
+      log.info(`[api] a grant landed on mapping ${mappingId}, and its pass waits for the tick: ${code}`);
+    } catch (error) {
+      log.error(
+        `[api] a grant landed on mapping ${mappingId}, and a pass could not be asked for:`,
+        loggableError(error),
+      );
+    }
+  }
+}
+
+/**
+ * The same for a grant the OWNER stored on a destination, with *Connect Cirrux
+ * Drive* on the Accounts page: each running migration that writes into that
+ * account. The page says there that the files carry on from where they stopped.
+ */
+export async function carryOnIntoAccount(
+  source: Pool | LedgerDriver,
+  input: { readonly tenantId: string; readonly connectionId: string },
+): Promise<void> {
+  const { tenantId, connectionId } = input;
+  let into: ReadonlyArray<{ readonly id: string }>;
+  try {
+    into = await withTenantDb(tenantId, source, (db) =>
+      db
+        .select({ id: schema.mailboxMapping.id })
+        .from(schema.mailboxMapping)
+        .innerJoin(schema.mailbox, eq(schema.mailbox.id, schema.mailboxMapping.targetMailboxId))
+        .where(and(eq(schema.mailbox.connectionId, connectionId), eq(schema.mailboxMapping.tenantId, tenantId))),
+    );
+  } catch (error) {
+    log.error(`[api] a grant is stored on ${connectionId}, and what runs into it could not be read:`, loggableError(error));
+    return;
+  }
+  await carryOnWhenGranted(source, { tenantId, mappingIds: into.map((m) => m.id) });
 }

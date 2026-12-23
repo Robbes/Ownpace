@@ -24,7 +24,7 @@
 import { createServer, type Server, type ServerResponse, type IncomingMessage } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
-import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
+import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
 // Import the in-process scheduler by its own subpath, so self-host never loads
 // managed code — hard rule 5. The managed runner, pg-boss's, has a subpath of
 // its own; the package index re-exported the Trigger.dev client until alpha.18.
@@ -749,6 +749,16 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           readGraceEndedWithoutAChoice(tdb, tenantId, m.mailboxMappingId),
         );
         return ended.map((g) => g.domain);
+      },
+      // A migration that stopped until somebody acts (2026-12-23), by the read
+      // the managed edition counts it with.
+      failingUntilSomebodyActs: async (c) => {
+        const m = byId(c);
+        const tenantId = m.config.tenantId as string;
+        const failing = await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
+          readFailingUntilSomebodyActs(tdb, tenantId, m.mailboxMappingId),
+        );
+        return failing.map((f) => f.domain);
       },
       countPendingDecisions: async (tenantId) =>
         (await new PgDecisionStore(db).list(tenantId as TenantId, { status: 'pending' })).length,

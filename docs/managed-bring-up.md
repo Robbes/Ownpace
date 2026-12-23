@@ -1955,7 +1955,9 @@ with `invalid_grant` on a schedule nobody changed.
 the moment to avoid needing it: set the consent screen to **Production** for a
 personal Google account, or **Internal** for a Workspace one, before any real
 migration. Testing with up to 100 listed users is fine for *trying* the
-button — it is not a publishing status to run a customer on.
+button — it is not a publishing status to run a customer on. While it is in Testing, the first pass
+that meets an ended connection mails the organisation's owners and admins what to press
+([operator-runbook.md](./operator-runbook.md), *Email notifications*).
 
 #### What it looks like when it worked
 

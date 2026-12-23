@@ -2,7 +2,26 @@
 
 > **In one line:** Provider consent for testers on `ownpace-live`: its Google OAuth client, test users, Testing or Production, a Microsoft registration ADR and publisher verification, read-only Dropbox scope, Box and Apple as experimental, the sign-in buttons.
 
-## Status — 2026-11-24 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: a Reconnect stores what it was given, at once (T2 (b)).** After the consent the
+Accounts page said *Consent received — saving and testing this connection.* and saved nothing: the
+token was in the form, and nothing was stored until *Check and replace* was pressed too. So a
+connection that had just been renewed stayed ended.
+
+- **Built.** A consent that lands for a Reconnect is stored and tested as it lands, for every
+  provider whose consent lands in the page: Google, Microsoft and Dropbox. The migrations that were
+  failing on the account then carry on at once, as since 2026-11-15. The sentence it showed is now
+  true. When the store or the test fails the page says so, and the form stays, with the token
+  filled in, to try again.
+- **Only the button that asked takes the answer.** Every consent on the page hears the same
+  message from the provider's window. The last button that was pressed takes it, and takes it once,
+  so a consent given for a new account never replaces another account's credentials.
+- **Unchanged.** A new account keeps its form, and a token pasted by hand waits for *Check and
+  replace*.
+- **Beside it, the same day:** a grant that lands through a person's link starts their migration's
+  next pass at once too (0153's Status), and a mail says when a connection has ended (0030's).
+- **Proved by** `a-reconnect-that-stores-what-it-was-given` (web, 15).
 
 **2026-11-24: the owner's hand test of a person's grant link on OTA, and three changes from it
 (T3 (a)).** The owner opened a person's grant link on the OTA instance and signed in with their

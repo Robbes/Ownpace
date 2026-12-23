@@ -2,7 +2,33 @@
 
 > **In one line:** Sizing the reference machine for the alpha's two stacks: Trigger.dev machine presets, a pass cap in `managed-sync-tick`, per-organisation limits, streamed files to `JmapFileTarget`, a largest-file refusal, plane retention and a measured load rehearsal.
 
-## Status — 2026-11-23 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: one data type that keeps failing no longer slows the whole migration, and three
+answers are not asked again at once (T5).** This settles what the entry of 2026-11-19 below left to
+watch.
+
+- **The ladder counts the passes in which nothing got through.** A pass with a failed data type
+  closes its run row `failed`, and the run page, the history, the operator's numbers and a deploy's
+  proof need it to. The tick's ladder counted that word, so one calendar a destination refused held
+  a migration's mail to one pass a day. The tick now ends the streak at the newest pass that
+  succeeded or in which a data type got through (`A_DATA_TYPE_GOT_THROUGH` in
+  `managed-sync-tick.ts`), read from `run.stats.domainSeconds`, which a pass keeps for each data
+  type that ended without failing. The row says `failed` as before. It is the appliance's rule,
+  where a pass fails when every data type did. A migration whose every data type fails backs off as
+  before.
+- **A sign-in that was refused, a rate limit and a spent daily allowance are not asked again after
+  5 and 10 seconds.** The runner tries a failed run three times. For these three the answer is the
+  same ten seconds later, and a provider may lock an account that is asked too often. A pass that
+  failed on one of them now fails once and waits for its next turn (`NOT_ASKED_AGAIN_AT_ONCE` in
+  `what-a-run-leaves.ts`). One such data type is enough, since a retry runs the whole pass. The
+  ladder then climbs one step a pass, as it was written to: with the retries, four failed passes
+  took a migration to one pass a day, and now twelve do. Every other failure, and every other job,
+  is tried again as before.
+- **What it costs.** A data type that keeps failing beside others that copy is tried at the
+  migration's own pace, as on the appliance. There is no back-off per data type.
+- **Proved by** `a-migration-that-keeps-asking`, `a-deliberate-stop-that-was-retried` and
+  `a-failed-type-ends-no-pass`, in the worker.
 
 **2026-11-23, night: T9's sample reads the workers (0167 T9's leftover).** `rehearse-capacity.sh
 --sample` counted `runner-*` containers, which no stack has started since alpha.18, so its task
@@ -48,11 +74,11 @@ its turn. A pass now goes on with the data types it has not started yet:
   `run` over PGlite, with the five passes scripted. Calendar fails, and task, email and file still
   run in order. Two failures are both named, in the pass order. A stop after a failure still
   stops. With the re-throw put back, 6 of its 7 cases fail.
-- **Still to watch:** a pass with any failed data type counts as a failed pass, so the tick's
-  failing-backoff ladder (`failing-backoff.ts`) still spaces such a mapping's passes out, to one
-  a day after twelve, unless one of its data types failed for a reason that clears by itself.
-  Mail now moves on every pass that runs, but while calendars keep failing, passes run that much
-  less often.
+- **Still to watch** (settled 2026-12-23, the entry above): a pass with any failed data type
+  counts as a failed pass, so the tick's failing-backoff ladder (`failing-backoff.ts`) still spaces
+  such a mapping's passes out, to one a day after twelve, unless one of its data types failed for a
+  reason that clears by itself. Mail now moves on every pass that runs, but while calendars keep
+  failing, passes run that much less often.
 
 **2026-11-08, records: two notes caught up with what merged.** Docs only, on the branch
 `claude/ownpace-public-readiness-y7orc6-a7-records-cleanup`, merged as #1844 (`200185fd`). The entry

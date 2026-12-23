@@ -291,6 +291,25 @@ export const FIRST_COPY_UNFINISHED = `EXISTS (SELECT 1 FROM scope_selection s
                   AND NOT COALESCE(starts_with(ms.last_error, $6::text), false))`;
 
 /**
+ * WHETHER SOME DATA TYPE GOT THROUGH A PASS (2026-12-23), as a SQL condition on
+ * a `run` row named `ok`: the pass kept the seconds of at least one data type
+ * (`run.stats.domainSeconds`), which `run-delta-sync.ts` writes for a data type
+ * whose pass returned and never for one that failed.
+ *
+ * What the back-off counts, and not what the row says. A pass goes on past a
+ * data type that failed (0143 T5), and then closes its row `failed`, so the run
+ * history, the operator's numbers and a deploy's proof all read a failure. The
+ * ladder counted that word, so one data type that kept failing held the whole
+ * migration to one pass a day: a calendar whose password had changed, and mail
+ * that arrived a day late. The appliance never did: there a migration fails
+ * when every data type of a pass did. So here too, by what the row already
+ * keeps, and no row says less than it did. A migration none of whose data types
+ * gets through is counted, and slowed, as before.
+ */
+const A_DATA_TYPE_GOT_THROUGH = `(jsonb_typeof(ok.stats -> 'domainSeconds') = 'object'
+                                                             AND ok.stats -> 'domainSeconds' <> '{}'::jsonb)`;
+
+/**
  * The mappings this tick considers, and what it believes about each.
  *
  * Exported so `a-run-row-that-outlived-its-pass.unit.test.ts` can read the two
@@ -363,6 +382,11 @@ export const ACTIVE_MAPPINGS_SQL = `SELECT m.id, m.tenant_id, m.schedule,
               -- mapping whose discovery failed a dozen times before somebody
               -- fixed it. They are the billable kinds for the same reason they
               -- are the throttled ones: they are the passes that move data.
+              --
+              -- And only the passes in which NOTHING got through (2026-12-23),
+              -- the appliance's rule: a pass that failed on one data type
+              -- and copied another ends the count, as one that worked does
+              -- (A_DATA_TYPE_GOT_THROUGH above). Its row still says 'failed'.
               (SELECT count(*) FROM run r
                 WHERE r.tenant_id = m.tenant_id AND r.mapping_id = m.id
                   AND r.started_at > now() - ($3::int * interval '1 minute')
@@ -373,7 +397,7 @@ export const ACTIVE_MAPPINGS_SQL = `SELECT m.id, m.tenant_id, m.schedule,
                           WHERE ok.tenant_id = m.tenant_id AND ok.mapping_id = m.id
                             AND ok.started_at > now() - ($3::int * interval '1 minute')
                             AND ok.kind = ANY($4::text[])
-                            AND ok.status = 'succeeded'),
+                            AND (ok.status = 'succeeded' OR ${A_DATA_TYPE_GOT_THROUGH})),
                         '-infinity'::timestamptz)) AS consecutive_failures,
               -- ANY domain, not every one: a mapping with one self-healing
               -- cause will move again shortly, and keeping its cadence costs

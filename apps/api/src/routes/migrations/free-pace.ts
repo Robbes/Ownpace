@@ -38,7 +38,7 @@
 import type { Pool } from 'pg';
 import { and, eq, sql } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
-import type { PgDatabase } from '@openmig/ledger';
+import type { LedgerDriver, PgDatabase } from '@openmig/ledger';
 import {
   billedTierNow,
   FREE_PASS_EVERY_MINUTES,
@@ -74,7 +74,12 @@ async function leastMinutesIn(db: PgDatabase, tenantId: string, now: Date): Prom
 }
 
 /** The pace of this migration now: the tier's floor, and when it lets the next pass run. */
-export async function paceFor(tenantId: string, mappingId: string, pool: Pool, now: Date = new Date()): Promise<Pace> {
+export async function paceFor(
+  tenantId: string,
+  mappingId: string,
+  pool: Pool | LedgerDriver,
+  now: Date = new Date(),
+): Promise<Pace> {
   if (!holdsAtCeiling(process.env.OWNPACE_STAGE)) return { leastMinutesBetweenPasses: 0, nextPassAt: null };
   return withTenantDb(tenantId, pool, async (db) => {
     const least = await leastMinutesIn(db, tenantId, now);
@@ -126,7 +131,7 @@ export async function paceOfOrganisation(
 export async function freePaceRefusal(
   tenantId: string,
   mappingId: string,
-  pool: Pool,
+  pool: Pool | LedgerDriver,
   now: Date = new Date(),
 ): Promise<FreePaceRefusal | undefined> {
   const { nextPassAt } = await paceFor(tenantId, mappingId, pool, now);

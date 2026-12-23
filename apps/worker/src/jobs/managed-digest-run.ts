@@ -83,6 +83,11 @@ export interface DigestDeps {
    */
   graceEndedWithoutAChoice?(tenantId: string, mappingId: string): Promise<readonly DiscoveryDomain[]>;
   /**
+   * The data types whose last pass failed for a cause only a person can end
+   * (2026-12-23). Optional, as the one above.
+   */
+  failingUntilSomebodyActs?(tenantId: string, mappingId: string): Promise<readonly DiscoveryDomain[]>;
+  /**
    * When this tenant's digest of this cadence last actually went out;
    * undefined = never. The window "since the last summary" used to be
    * computed as now-minus-cadence, which double-counts after a late run and
@@ -159,6 +164,13 @@ async function attentionFor(
         [] as readonly DiscoveryDomain[],
       )
     : [];
+  const failing = deps.failingUntilSomebodyActs
+    ? await guarded(
+        'what the last passes failed on',
+        () => deps.failingUntilSomebodyActs!(tenantId, mapping.id),
+        [] as readonly DiscoveryDomain[],
+      )
+    : [];
 
   return summariseQueues(mapping, {
     deletions,
@@ -169,6 +181,7 @@ async function attentionFor(
     autoApplied,
     sharingOpen,
     graceEnded,
+    failing,
     blindSpots,
   });
 }

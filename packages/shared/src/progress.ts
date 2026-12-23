@@ -25,6 +25,7 @@
  */
 
 import type { DiscoveryDomain } from './discovery.ts';
+import type { FailureCategory } from './failure-category.ts';
 import type { DomainStatusReport, StatusReport, VerificationRunReport } from './operating-contract.ts';
 import type { DomainState } from './ports.ts';
 
@@ -37,6 +38,12 @@ export interface DomainProgress {
   readonly phase: string;
   /** Its owner stopped it (0128 T4). Absent while it runs. */
   readonly stopped?: true;
+  /**
+   * Why its last pass failed (2026-12-23), for the stage: the category, never
+   * the words. Only while its state is `failed`; a row keeps an older failure
+   * while a pass runs, and that says nothing of where it is now.
+   */
+  readonly lastErrorCategory?: FailureCategory;
   readonly itemsSynced: number;
   /** What discovery found (0154 T2); absent when it could not count. */
   readonly itemsFound?: number;
@@ -129,6 +136,7 @@ export function domainProgressOf(row: DomainStatusReport, path: PhaseFacts): Dom
     state: row.state,
     phase: path.phase,
     ...(path.stopped === true || row.stoppedByOwner === true ? { stopped: true as const } : {}),
+    ...(row.state === 'failed' && row.lastErrorCategory !== undefined ? { lastErrorCategory: row.lastErrorCategory } : {}),
     itemsSynced: row.itemsSynced,
     ...(row.itemsFound !== undefined ? { itemsFound: row.itemsFound } : {}),
     ...(row.itemsAdopted !== undefined ? { itemsAdopted: row.itemsAdopted } : {}),

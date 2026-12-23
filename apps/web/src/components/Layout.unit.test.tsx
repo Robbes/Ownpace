@@ -619,6 +619,14 @@ describe('the count beside Needs you', () => {
     expect(needsYou().textContent?.trim()).toBe('Needs you');
   });
 
+  it('counts a migration that failed until somebody acts as one thing, however many data types it is (2026-12-23)', async () => {
+    attentionFetch.mockResolvedValue({
+      mappings: [quiet('m1', { failing: ['email', 'calendar', 'contact'] }), quiet('m2', { movesWaiting: 1 })],
+    });
+    renderLayout('/mappings');
+    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('2 waiting on you'));
+  });
+
   it("counts the organisation's decisions when no migration reported", async () => {
     attentionFetch.mockResolvedValue({ mappings: [], tenant: { pendingDecisions: 1 } });
     renderLayout('/mappings');

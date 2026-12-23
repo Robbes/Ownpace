@@ -131,4 +131,12 @@ describe('the grace periods nobody chose at are asked of the ledger', () => {
       /graceEndedWithoutAChoice: async \(tenantId, mappingId\) =>\s*\(await withTenant\(pool, tenantId, \(tdb\) => readGraceEndedWithoutAChoice\(tdb, tenantId, mappingId\)\)\)/,
     );
   });
+
+  it('and hands it the read of what failed until somebody acts, the same way (2026-12-23)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./managed-digest.ts', import.meta.url), 'utf8');
+    expect(source).toMatch(
+      /failingUntilSomebodyActs: async \(tenantId, mappingId\) =>\s*\(await withTenant\(pool, tenantId, \(tdb\) => readFailingUntilSomebodyActs\(tdb, tenantId, mappingId\)\)\)/,
+    );
+  });
 });

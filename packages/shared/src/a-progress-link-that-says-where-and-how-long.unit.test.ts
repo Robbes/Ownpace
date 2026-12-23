@@ -65,6 +65,12 @@ describe('the stage on a progress link, from the facts the owner’s line reads'
     );
   });
 
+  it('says failed, and not kept in step, where the last pass failed until somebody acts (2026-12-23)', () => {
+    const ended = row({ state: 'failed', lastSyncedAt: done, lastErrorCategory: 'auth_expired' });
+    expect(viewStageOf(ended, { phase: 'active' }, notRun, 0)).toBe('failed');
+    expect(viewStageOf({ ...ended, lastErrorCategory: 'network' }, { phase: 'active' }, notRun, 0)).toBe('kept_in_step');
+  });
+
   it('says no stage for a data type the migration does not carry, or a phase it cannot place', () => {
     expect(viewStageOf(row({ state: 'skipped' }), { phase: 'active' }, notRun, 0)).toBeUndefined();
     expect(viewStageOf(row(), { phase: 'somewhere new' }, notRun, 0)).toBeUndefined();

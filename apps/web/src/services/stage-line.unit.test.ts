@@ -53,6 +53,11 @@ describe('each data type’s own stage', () => {
     expect(lineStage(facts({ row: row({ stopped: true }) }))).toBe('paused');
   });
 
+  it('has failed when its last pass did for a cause only a person can end (2026-12-23)', () => {
+    expect(lineStage(facts({ row: row({ state: 'failed', lastErrorCategory: 'auth_expired' }) }))).toBe('failed');
+    expect(lineStage(facts({ row: row({ state: 'failed', lastErrorCategory: 'rate_limited' }) }))).toBe('kept_in_step');
+  });
+
   it('is its own phase, not the migration’s', () => {
     expect(lineStage(facts({ row: row({ phase: 'cutover' }) }))).toBe('switching');
     expect(lineStage(facts({ row: row({ phase: 'done' }) }))).toBe('done');
@@ -136,6 +141,13 @@ describe('the sentence under it', () => {
     ]);
     // A counted zero is not worth a part.
     expect(lineParts('copying', facts({ row: row({ itemsAdopted: 0 }) }), 'en').map((p) => p.kind)).toEqual(['ofAbout']);
+  });
+
+  it('failed: how far, and the last pass that worked (2026-12-23)', () => {
+    expect(lineParts('failed', facts({ row: row({ state: 'failed' }) }), 'en')).toEqual([
+      { kind: 'ofAbout', done: 18_234, total: 19_000 },
+      { kind: 'lastPass', at: '2026-10-03T10:00:00.000Z' },
+    ]);
   });
 
   it('paused: how far, and the last pass', () => {

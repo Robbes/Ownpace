@@ -60,7 +60,7 @@ import { linesProgressOf } from '../services/stage-line.ts';
 import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
 import type { Locale } from '../i18n/strings.ts';
 import { Hint } from '../components/Hint.tsx';
-import { waitingOn } from '../services/needs-you.ts';
+import { waitingOn, whereItWaits } from '../services/needs-you.ts';
 
 
 /** The names on one side of a person's migrations, once each, in the order met. */
@@ -478,7 +478,11 @@ const Mappings: React.FC = () => {
                     attentionQuery.isLoading ? null : <span className="text-sm text-gray-600">{t('people.needsUnknown')}</span>
                   ) : needs > 0 ? (
                     <Link
-                      to={person.implicit ? '/decisions' : `/people/${encodeURIComponent(person.id)}#before-you-switch`}
+                      to={
+                        person.implicit
+                          ? '/decisions'
+                          : `/people/${encodeURIComponent(person.id)}${whereItWaits(migrations.map((m) => attentionById.get(m.id)))}`
+                      }
                       className="text-sm font-medium text-blue-700 hover:underline"
                     >
                       {t('people.needsYou', { n: needs })} →

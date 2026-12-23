@@ -24,13 +24,20 @@
  * for its runner (`runDeltaSyncRun`, workplan 0167 T6), called with a
  * context of its own; the task's pool
  * is the PGlite driver; the five passes and their builders are scripted; and the
- * first-copy email, which reads managed tables, is counted instead of sent.
+ * two mails a pass may send, which read managed tables, are counted instead.
  * Everything between them is the pass's own: the order, the shares of time, the
  * read before each data type, the status rows, the run row and its events, the
  * app events, and the error the plane is handed.
  *
  * It failed before the change: after calendar threw, task, email and file were
  * never called and their status rows never written.
+ *
+ * **And the row says why, and somebody is asked to be told (2026-12-23).** The
+ * run row keeps each failed data type's category and side (`stats.failed`),
+ * never the words, and the pass then asks once whether the organisation must
+ * hear of it (`sayItNeedsYou`): after the row is closed, since the rows are what
+ * the answer is read from, on both ways a pass with a failure ends, and never
+ * so that a mail changes what the pass fails with.
  *
  * The folder names are invented.
  */
@@ -57,6 +64,10 @@ const stand = vi.hoisted(() => {
     stepFailsBefore: undefined as string | undefined,
     /** How often the pass asked about the first copy. */
     firstCopyAsked: 0,
+    /** Each time the pass asked whether somebody must hear, the run row as it stood. */
+    needsYouAsked: [] as Array<{ runId: string; status: unknown; failed: unknown }>,
+    /** The mail fails. */
+    needsYouFails: false,
   };
   /** A scripted pass for one data type: noted, then failing as told, or finishing two items. */
   const pass =
@@ -102,6 +113,25 @@ vi.mock('./the-first-copy-email.ts', async (importOriginal) => ({
   announceFirstCopy: () => {
     stand.s.firstCopyAsked += 1;
     return Promise.resolve('not_yet');
+  },
+}));
+
+// So does the mail about a migration that stopped: noted, with its run row as it stood.
+vi.mock('./the-needs-you-email.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./the-needs-you-email.ts')>()),
+  sayItNeedsYou: async (_pool: unknown, _tenantId: string, _mappingId: string, runId: string) => {
+    const conn = await (stand.s.driver as LedgerDriver).acquire();
+    try {
+      const { rows } = await conn.query<{ status: string; failed: unknown }>(
+        `SELECT status, stats -> 'failed' AS failed FROM run WHERE id = $1`,
+        [runId],
+      );
+      stand.s.needsYouAsked.push({ runId, status: rows[0]?.status, failed: rows[0]?.failed });
+    } finally {
+      conn.release();
+    }
+    if (stand.s.needsYouFails) throw new Error('the mail server hung up');
+    return 'nothing_new';
   },
 }));
 
@@ -254,6 +284,8 @@ beforeEach(async () => {
   stand.s.onFail = undefined;
   stand.s.stepFailsBefore = undefined;
   stand.s.firstCopyAsked = 0;
+  stand.s.needsYouAsked = [];
+  stand.s.needsYouFails = false;
   events.length = 0;
   setAppEventSink({ record: async (event) => void events.push(event) });
   // No data ceiling to read: the alpha's stage, as the tests of the first copy set it.
@@ -417,6 +449,77 @@ describe('a pass in which two data types fail', () => {
         `Reference ${rows.calendar!.last_error_reference}. ` +
         `email sync failed (network). Reference ${rows.email!.last_error_reference}.`,
     );
+  });
+});
+
+describe('what a failed pass keeps and asks (2026-12-23)', () => {
+  /** What the row keeps of each data type that failed. */
+  const keptFor = async (): Promise<unknown> =>
+    (await query<{ failed: unknown }>(`SELECT stats -> 'failed' AS failed FROM run WHERE mapping_id = $1`, [MAPPING]))[0]!.failed;
+
+  it('keeps why each data type failed on the run row, without the words, and asks once the row is closed', async () => {
+    stand.s.failing = { email: emailTimedOut, calendar: calendarRefused };
+
+    await aPass();
+
+    const why = {
+      calendar: { category: 'target_refused', side: 'target' },
+      email: { category: 'network', side: 'source' },
+    };
+    expect(await keptFor()).toEqual(why);
+    const [run] = await query<{ id: string }>('SELECT id FROM run WHERE mapping_id = $1', [MAPPING]);
+    expect(stand.s.needsYouAsked).toEqual([{ runId: run!.id, status: 'failed', failed: why }]);
+  });
+
+  it('asks too when something else ended the pass after a data type failed', async () => {
+    stand.s.failing = { calendar: calendarRefused };
+    stand.s.stepFailsBefore = 'task';
+
+    await aPass();
+
+    const why = { calendar: { category: 'target_refused', side: 'target' } };
+    expect(await keptFor()).toEqual(why);
+    expect(stand.s.needsYouAsked.map(({ status, failed }) => ({ status, failed }))).toEqual([{ status: 'failed', failed: why }]);
+  });
+
+  it('keeps nothing and asks nobody when nothing failed', async () => {
+    await runPass({ tenantId: TENANT, mappingId: MAPPING }, { runner: NOTHING_ASKED });
+
+    expect(await keptFor()).toBeNull();
+    expect(stand.s.needsYouAsked).toEqual([]);
+  });
+
+  it('fails as it would have when the mail does not go', async () => {
+    stand.s.failing = { calendar: calendarRefused };
+    stand.s.needsYouFails = true;
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const thrown = await aPass();
+
+    const rows = await statusRows();
+    expect((thrown as Error).message).toBe(
+      `calendar sync failed (target_refused). Reference ${rows.calendar!.last_error_reference}.`,
+    );
+    expect(said.mock.calls.some((c) => c.join(' ').includes('the mail server hung up')), 'and the log says it').toBe(true);
+    said.mockRestore();
+  });
+});
+
+describe('a pass whose sign-in was refused (2026-12-23)', () => {
+  it('fails once, so the provider is not asked for the same sign-in twice more in fifteen seconds', async () => {
+    const refused = () => withFailureSide('source', new Error('400 Bad Request: {"error":"invalid_grant"}'));
+    stand.s.failing = { contact: refused, calendar: refused, task: refused, email: refused, file: refused };
+
+    const thrown = await aPass();
+
+    const rows = await statusRows();
+    expect(rows.email!.last_error_category).toBe('auth_expired');
+    expect(thrown).toBeInstanceOf(RunNotRetried);
+    // Said as it always was, every data type named: what changed is only that it is not run again.
+    expect((thrown as Error).message).toContain(
+      `email sync failed (auth_expired). Reference ${rows.email!.last_error_reference}.`,
+    );
+    expect((await theRun()).status).toBe('failed');
   });
 });
 

@@ -2,7 +2,33 @@
 
 > **In one line:** The Migrations page lists people: one flow (who, from where, what, to where) takes a person from one or more old accounts to a new home and creates their migrations underneath, and protocols, kinds and ids stay off screen until needed. Four faults the audit found go first.
 
-## Status — 2026-12-22 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: a stored grant starts the next pass at once, a grant during a hold is not lost, and
+*Needs you* counts a migration that stopped (T5 (b), T3 (c)).**
+
+- **A migration that runs.** A grant that landed on one was left to its next pass, which reads the
+  new grant. But a migration whose person's sign-in had ended fails every pass, and the back-off
+  slows it to as little as one a day: the person connected again, and nothing ran, while their page
+  still said that the connection had stopped. Now each running migration the grant reaches gets
+  *Sync now*'s own press (`pressSyncNow`, from `start-when-granted.ts`), as a Reconnect on the
+  Accounts page gives one since 2026-11-15. Never one that is paused, finished or closed, and never
+  while a hold is on. The owner's own *Connect Cirrux Drive* gives it too, to each running migration
+  into that account.
+- **During an operator hold.** A grant that landed then started nothing, and nothing came back to it:
+  the migration stayed a draft for good, while the person's page said that it starts by itself. It
+  now becomes active, with its paths and the record of it, and no pass starts. The tick starts it
+  once the hold is lifted. A closed organisation still starts nothing.
+- ***Needs you* counts it.** A data type that failed for a cause only a person can end is in no
+  queue, so the menu, the card and the page said that nothing waited. It is now one thing per
+  migration (`failing` on `GET /api/attention`): *failed, and does not go on without you: Email,
+  Calendar* / *mislukt, en gaat niet verder zonder u: E-mail, Agenda*, linked to the migration's own
+  page, which says why. A migration that is paused or past its cutover is not counted.
+- **Left as it is.** A grant or a Reconnect that lands during a hold on a migration that RUNS waits,
+  after the hold, for the pace the back-off gave it.
+- **Proved by** `start-when-granted` (+6), `connect-cirrux-drive` (+2) and
+  `a-stopped-migration-needs-you` (api), and `AttentionSummary`, `Layout`, `Mappings` and `Person`
+  (web).
 
 **2026-12-22: the Accounts page asks the company question too, and a new account starts with every
 face ticked.** On go-live day the owner, adding a Google account on the Accounts page, asked why an
@@ -814,7 +840,8 @@ per migration: *"Per person"*.
   - a move nothing of which runs (not started yet, or paused) starts nothing, and neither does a
     migration paused after it ran;
   - a closed organisation or an operator hold starts nothing (`enqueueIfFree`, the hold's door
-    with nobody to answer).
+    with nobody to answer). *Since 2026-12-23 a grant during a hold makes the migration active, and
+    the tick starts it once the hold is lifted.*
 - ***Start* on a migration that waits** says, when its person's move runs, that it starts by
   itself once they have connected (`startsWhenGranted: true`).
 - ***Start a migration*'s last screen** may start once one count is in. It starts the counted

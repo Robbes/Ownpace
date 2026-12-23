@@ -55,7 +55,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { activeOrganisations, openTaskPools } from './task-pools.ts';
-import { PgLedger, PgDecisionStore, readGraceEndedWithoutAChoice, tenantScopedDb, withTenant } from '@openmig/ledger';
+import { PgLedger, PgDecisionStore, readFailingUntilSomebodyActs, readGraceEndedWithoutAChoice, tenantScopedDb, withTenant } from '@openmig/ledger';
 import { log, createNotifier, asTenantId, asMappingId } from '@openmig/shared';
 import { notifierFromEnv, smtpTransport } from '@openmig/connectors';
 import { runDigest, type DigestDeps, type DigestTenant, type DigestMapping } from './managed-digest-run.ts';
@@ -177,6 +177,12 @@ export function digestLedgerOn(pool: Pool, organisations: () => Promise<readonly
     graceEndedWithoutAChoice: async (tenantId, mappingId) =>
       (await withTenant(pool, tenantId, (tdb) => readGraceEndedWithoutAChoice(tdb, tenantId, mappingId))).map(
         (g) => g.domain,
+      ),
+    // A migration that stopped until somebody acts (2026-12-23), by the read
+    // *Needs you* counts it with.
+    failingUntilSomebodyActs: async (tenantId, mappingId) =>
+      (await withTenant(pool, tenantId, (tdb) => readFailingUntilSomebodyActs(tdb, tenantId, mappingId))).map(
+        (f) => f.domain,
       ),
     lastDigestSentAt: (tenantId, cadence) =>
       storesOf(tenantId).ledger.latestAuditEventAt(asTenantId(tenantId), {

@@ -20,6 +20,8 @@
  * - **It finishes for the person who began it** (2026-12-23): signed in, in the
  *   browser Cirrux sends back, and still a member. Anybody else, or nobody,
  *   and the code is not exchanged.
+ * - **The files go on at once** (2026-12-23): each running migration into the
+ *   account is asked for a pass, as after a Reconnect, and a paused one is not.
  * - **Nothing is stored** for another issuer, Cirrux's own refusal, a state
  *   begun elsewhere, or an organisation closed since the consent began (asked
  *   before the code is exchanged).
@@ -65,13 +67,17 @@ vi.mock('../../middleware/auth.ts', async (importOriginal) => {
   };
 });
 
-vi.hoisted(() => {
+const { enqueued } = vi.hoisted(() => {
   // The API refuses to make its producer without a jobs URL (__testing__/a-queue-stand-in.ts).
   process.env.JOBS_DATABASE_URL ??= 'postgres://ownpace_jobs@jobs.stand-in.invalid:6432/none';
+  return { enqueued: [] as Array<{ taskId: string; mappingId: unknown }> };
 });
 vi.mock('@openmig/scheduler/pg-boss', async (importOriginal) => {
   const { aQueueStandIn, aRunId } = await import('../../__testing__/a-queue-stand-in.ts');
-  return aQueueStandIn(await importOriginal(), () => aRunId(1));
+  return aQueueStandIn(await importOriginal(), (taskId: string, payload: Record<string, unknown>) => {
+    enqueued.push({ taskId, mappingId: payload.mappingId });
+    return aRunId(1);
+  });
 });
 
 // The app password's own faces reach IMAP and DAV servers, which are not this
@@ -201,6 +207,7 @@ beforeEach(async () => {
   process.env.WEB_URL = 'https://app.example.test';
   process.env.CIRRUX_OAUTH_CLIENT_ID = 'the-deployment-client';
   measured.length = 0;
+  enqueued.length = 0;
   cirrux = new FakeCirrux({ refreshToken: 'none-yet' });
   cirrux.liveRefresh = undefined;
   vi.stubGlobal('fetch', cirrux.fetch);
@@ -444,6 +451,64 @@ describe('the callback', () => {
     expect(res.status).toBe(400);
     expect(res.text).toContain('is not on your Accounts page any more');
     expect(await auditLines()).toEqual([]);
+  });
+});
+
+describe('the migrations into the account, once its Drive is connected (2026-12-23)', () => {
+  /** Into the Cirrux account: one that runs, and one its owner paused. */
+  const RUNS = `${P}31`;
+  const PAUSED = `${P}32`;
+  /** Running too, into another account. */
+  const ELSEWHERE = `${P}33`;
+
+  /** Where all three copy from. */
+  const SOURCE = `${P}14`;
+
+  beforeEach(async () => {
+    await sql(
+      `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status, secret_ref)
+       VALUES ($1, $2, 'source', 'dropbox', 'Dropbox', '{}'::jsonb, 'connected', $3)`,
+      [SOURCE, TENANT, sealed({ refreshToken: 'dbx-refresh' })],
+    );
+    for (const [i, [id, connection, status]] of [
+      [RUNS, CIRRUX, 'active'],
+      [PAUSED, CIRRUX, 'paused'],
+      [ELSEWHERE, NEXTCLOUD, 'active'],
+    ].entries()) {
+      const from = `${P}4${i}`;
+      const to = `${P}5${i}`;
+      await sql(
+        `INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address)
+         VALUES ($1, $3, $4, 'user', $6), ($2, $3, $5, 'user', $6)`,
+        [from, to, TENANT, SOURCE, connection, `anna-${i}@example.com`],
+      );
+      await sql(
+        `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, status)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [id, TENANT, from, to, status],
+      );
+      await sql(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, 'file', true)`, [
+        TENANT,
+        id,
+      ]);
+    }
+  });
+  afterEach(async () => {
+    // Its mailboxes and migrations go with it.
+    await sql('DELETE FROM connection WHERE id = $1', [SOURCE]);
+  });
+
+  it('asks for a pass of the one that runs, and of no other', async () => {
+    const { state, code } = await consented(cirrux);
+    expect(enqueued, 'the consent alone, before anything is stored, asked for a pass').toEqual([]);
+    expect((await callback({ state, code })).status).toBe(200);
+    expect(enqueued).toEqual([{ taskId: 'run-delta-sync', mappingId: RUNS }]);
+  });
+
+  it('asks for none when nothing was stored', async () => {
+    const { state } = await consented(cirrux);
+    expect((await callback({ state, code: 'a-code-cirrux-never-gave' })).status).toBe(400);
+    expect(enqueued).toEqual([]);
   });
 });
 

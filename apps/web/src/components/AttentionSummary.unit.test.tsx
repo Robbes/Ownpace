@@ -115,6 +115,15 @@ describe('the line the owner came looking for', () => {
   });
 });
 
+describe('a migration that failed until somebody acts (2026-12-23)', () => {
+  it('is on the list by itself, naming each data type, and links the migration, which says what to do', () => {
+    show([mapping({ failing: ['email', 'calendar'] })]);
+    expect(screen.queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
+    const link = screen.getByText('failed, and does not go on without you: Email, Calendar').closest('a');
+    expect(link?.getAttribute('href')).toBe(`/mappings/${UUID}`);
+  });
+});
+
 describe('what it does not say', () => {
   it('leaves out a migration with nothing waiting, and counts it instead', () => {
     show([mapping({ failuresWaiting: 1 }), mapping({ mappingId: 'quiet-1', name: 'Quiet' })]);
