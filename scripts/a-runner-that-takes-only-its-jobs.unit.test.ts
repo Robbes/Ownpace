@@ -28,12 +28,17 @@
  *     the machine.
  *  4. The installer, on a runner directory made for the test: it installs,
  *     `--check` says OK, a hook that differs is STALE, and `--remove` leaves
- *     the `.env` as it found it but for the line.
+ *     the `.env` as it found it but for the line. Where the runner runs as a
+ *     service, `--check` also says whether the running service took the
+ *     hook: one started before the hook was put in place is NOT IN USE, a
+ *     start it cannot read is UNKNOWN, and a service that is not running is
+ *     no problem, since it takes the hook when it starts. Live's
+ *     `deploy-check.sh afternoon` runs it.
  */
 
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync, appendFileSync, rmSync, existsSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync, appendFileSync, rmSync, existsSync, statSync, mkdirSync, chmodSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -200,6 +205,81 @@ describe('the installer, on a runner directory made for the test', () => {
 
       appendFileSync(join(dir, '.service'), 'actions.runner.example.service\n');
       expect(run(dir).stdout).toContain('sudo systemctl restart');
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('--check says whether the running service took the hook, by when each began', () => {
+    const home = mkdtempSync(join(tmpdir(), 'runner-home-'));
+    try {
+      const dir = join(home, 'runner');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, '.runner'), '{}\n');
+      writeFileSync(join(dir, '.env'), 'LANG=C.UTF-8\n');
+      writeFileSync(join(dir, '.service'), 'actions.runner.example.service\n');
+      // systemctl, as `show -p <property> --value <unit>` answers for that unit alone.
+      const bin = join(home, 'bin');
+      mkdirSync(bin);
+      writeFileSync(
+        join(bin, 'systemctl'),
+        [
+          '#!/usr/bin/env bash',
+          'printf "%s\\n" "$*" >>"$HOME/systemctl.log"',
+          '[ "$1" = show ] && [ "$2" = -p ] && [ "$4" = --value ] && [ "$5" = actions.runner.example.service ] || exit 1',
+          'case "$3" in',
+          '  ActiveState) echo "$STUB_STATE" ;;',
+          '  ActiveEnterTimestamp) echo "$STUB_STARTED" ;;',
+          '  *) exit 1 ;;',
+          'esac',
+          '',
+        ].join('\n'),
+      );
+      chmodSync(join(bin, 'systemctl'), 0o755);
+      const run = (env: Record<string, string>, ...args: string[]) =>
+        spawnSync('bash', [INSTALLER, ...args], {
+          env: { PATH: `${bin}:${process.env.PATH ?? '/usr/bin:/bin'}`, HOME: home, ...env },
+          encoding: 'utf8',
+        });
+      expect(run({}).status).toBe(0);
+      const hook = join(dir, 'ownpace-job-started.sh');
+      const put = Math.floor(Date.UTC(2026, 11, 25, 18, 40, 0) / 1000);
+      utimesSync(hook, put, put);
+      // As systemd prints it: `Fri 2026-12-25 18:41:00 UTC`.
+      const stamp = (epoch: number) => {
+        const d = new Date(epoch * 1000);
+        const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()];
+        return `${day} ${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 19)} UTC`;
+      };
+
+      const after = run({ STUB_STATE: 'active', STUB_STARTED: stamp(put + 60) }, '--check');
+      expect(after.status, after.stdout + after.stderr).toBe(0);
+      expect(after.stdout).toContain("the runner's service started after it was put in place");
+
+      const before = run({ STUB_STATE: 'active', STUB_STARTED: stamp(put - 60) }, '--check');
+      expect(before.status).toBe(1);
+      expect(before.stdout).toContain('NOT IN USE');
+      expect(before.stdout).toContain('Restart it when no job runs');
+
+      const stopped = run({ STUB_STATE: 'inactive', STUB_STARTED: stamp(put - 60) }, '--check');
+      expect(stopped.status, 'a service that is not running takes the hook when it starts').toBe(0);
+      expect(stopped.stdout).toContain("the runner's service is not running (inactive)");
+
+      for (const started of ['', 'n/a', 'not a time']) {
+        const unknown = run({ STUB_STATE: 'active', STUB_STARTED: started }, '--check');
+        expect(unknown.status, `a start of "${started}"`).toBe(1);
+        expect(unknown.stdout, `a start of "${started}"`).toContain('UNKNOWN');
+      }
+
+      // A stale hook is said first, and no start is asked about it.
+      writeFileSync(join(home, 'systemctl.log'), '');
+      rmSync(hook, { force: true });
+      writeFileSync(hook, '#!/usr/bin/env bash\nexit 0\n', { mode: 0o500 });
+      const stale = run({ STUB_STATE: 'active', STUB_STARTED: stamp(put + 60) }, '--check');
+      expect(stale.status).toBe(1);
+      expect(stale.stdout).toContain('STALE');
+      expect(stale.stdout).not.toContain('NOT IN USE');
+      expect(readFileSync(join(home, 'systemctl.log'), 'utf8')).toBe('');
     } finally {
       rmSync(home, { recursive: true, force: true });
     }

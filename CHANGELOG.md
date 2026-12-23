@@ -6,6 +6,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **A deploy's afternoon check says whether the runner's own list is the release's, and in use**
+  (0006 §AF, question 12). `deploy-check.sh afternoon` runs `install-job-hook.sh --check`, which
+  now also says whether the runner's service started after the list was put in place: a runner
+  started before it runs every job without it. Step 9 of *A deploy, step by step* installs the
+  list from the tag before the runner starts, so a release that changes the list brings it to the
+  runner.
+
 - **The daily summary counts the organisations the purge passes by** (0006 §AF, question 7). The
   box checks' *Daily summary* says how many of live's organisations the hourly purge passes by
   because their status and closure disagree, never which: the purge's warning in live's log names

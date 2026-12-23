@@ -19,8 +19,12 @@
 # service, its `.service` file names the unit, and the restart is printed.
 #
 # --check exits 0 only when the `.env` names the hook, the hook is there and
-# runnable, and it is byte for byte this checkout's; run it after pulling a
-# new list. --remove takes the line out of `.env` and deletes the hook; the
+# runnable, it is byte for byte this checkout's, and, where the runner runs as
+# a service (its `.service` file names the unit), the service started after
+# the hook was put in place, so the running runner uses it. A service that is
+# not running takes the hook when it starts, and is no problem here. Run it
+# after pulling a new list; live's deploy runs it in `deploy-check.sh
+# afternoon`. --remove takes the line out of `.env` and deletes the hook; the
 # runner takes every job again from its next start.
 #
 # What it prints stays on this machine's terminal: the runner directory is
@@ -101,8 +105,41 @@ case "$mode" in
       say "STALE: ${HOOK_NAME} differs from this checkout's deploy/runner/job-started.sh. Run this script without --check to update it."
       problems=1
     fi
+    # In use: the runner reads its .env when it starts, so one started before
+    # the hook was put in place runs every job without it until it starts
+    # again. The hook's own time is when it was put in place: the install
+    # writes it anew each time.
+    in_use=''
+    if [ "$problems" -eq 0 ] && [ -f "${dir}/.service" ]; then
+      unit="$(head -n 1 "${dir}/.service")"
+      state="$(systemctl show -p ActiveState --value "$unit" 2>/dev/null)" || state=''
+      if [ "$state" != active ]; then
+        say "the runner's service is not running (${state:-its state could not be read}): it takes the hook when it starts."
+      else
+        started="$(systemctl show -p ActiveEnterTimestamp --value "$unit" 2>/dev/null)" || started=''
+        # date reads an empty string as today's midnight: only a time is a time.
+        started_at=''
+        if [ -n "$started" ] && [ "$started" != n/a ]; then
+          started_at="$(date -d "$started" +%s 2>/dev/null)" || started_at=''
+        fi
+        put_at="$(stat -c %Y "$hook" 2>/dev/null)" || put_at=''
+        if ! [[ "$started_at" =~ ^[0-9]+$ ]] || ! [[ "$put_at" =~ ^[0-9]+$ ]]; then
+          say "UNKNOWN: when the runner's service started, or when the hook was put in place, could not be read."
+          problems=1
+        elif [ "$started_at" -lt "$put_at" ]; then
+          say "NOT IN USE: the runner's service started before the hook was put in place, and runs without it. Restart it when no job runs."
+          problems=1
+        else
+          in_use=1
+        fi
+      fi
+    fi
     if [ "$problems" -eq 0 ]; then
-      say "OK: the runner's .env names the hook, and it is this checkout's. (A runner started before it was set does not use it yet.)"
+      if [ -n "$in_use" ]; then
+        say "OK: the runner's .env names the hook, it is this checkout's, and the runner's service started after it was put in place."
+      else
+        say "OK: the runner's .env names the hook, and it is this checkout's. (A runner started before it was set does not use it yet.)"
+      fi
     fi
     exit "$problems"
     ;;
