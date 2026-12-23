@@ -2,7 +2,45 @@
 
 > **In one line:** Telling the operator when `ownpace-live` fails: an alert channel, Gatus alerts on the Ownpace status rows, a `managed-sync-tick` heartbeat, disk, queue and PgBouncer watches, an off-machine probe and `docs/incident-runbook.md`.
 
-## Status — 2026-10-22 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: T4 built, for alpha.42**, next in §4's order after T3; not merged. The jobs run on
+pg-boss since alpha.18, so `box-checks.sh` reads the queue itself, from live's database, and the
+tick and its beat stay as they are: the text under T4 was written for Trigger.dev's
+`queues.retrieve` and T2's row, and is kept as it was.
+
+- **The jobs**, every ten minutes. A queue with a job due for ten minutes or more (what pg-boss
+  fetches: created or retry, its start passed, not blocked, its queue not paused), none of whose
+  jobs started in those ten minutes, while no job runs, is one mail, *Jobs waiting, none running*,
+  naming the queues; *Jobs running again* follows. Not *queued > 0 and running = 0 for ten
+  minutes*: the sync tick's job is done in a second, so a check almost always sees none running,
+  and on pg-boss a stuck queue shows as its own jobs not starting. A job counts as running until
+  its own time limit has passed. While a hold is on, nothing is told.
+- **The pooler**, every ten minutes: `SHOW POOLS` inside the `pgbouncer` container, as its
+  healthcheck asks, with the password from that container's environment. Clients that waited a
+  second or more (a pool's `maxwait` of 1 or more, so a blip is not counted) at two runs in a row
+  are one mail, *Connections waiting*, then *Connections free again*. The daily summary carries
+  the longest wait a check saw since the last one.
+- **Recorded failures**, in the daily summary: 0129's `app_event` warnings and errors of the last
+  24 hours, by level and by event name, and pg-boss's jobs that failed in the last 24 hours, by
+  queue. Counts, and the code's own words.
+- **Guards.** `a-disk-that-says-it-is-filling` gains thirteen cases: the stall told once and its
+  end, a busy worker, a hold, answers it cannot read, the pooler twice in a row, one run alone, a
+  blip and the console's own pool, the password never on a command line, and the summary's lines.
+  One of them holds the box checks' question to pg-boss's own fetch conditions in the installed
+  release, so a release that changes what a waiting job is fails it. The incident runbook has a
+  row for each of the four new mails (`a-runbook-for-every-alert`). `a-queue-that-says-it-is-waiting`
+  and the T2 function test are not built: nothing in the tick changes.
+- Live takes it with the first tag that carries it. Nothing is installed by hand: the units stay
+  as they are, and they run the checkout's `box-checks.sh`.
+
+**2026-12-23: T8 built, in the same PR as T4.** §19 of the architecture document is two lists, as
+T8 asks: what is built, each with the file that does it (T1 to T4 and T6 among them), and what is
+not, citing 0026 row 19 and T9. §18 marks its observability stack an option, not deployed.
+`scripts/a-promise-the-architecture-keeps.unit.test.ts` holds it: both lists, every path the Built
+list names in the tree, the Not built list's dashboards, alerts and service levels with the two
+decisions, and §18's mark; each rule fails when broken. §22.1's *"per-tenant migration success in
+observability"* stays where T8 leaves it, in the bullet 0132 T6 rewrites.
 
 **2026-10-22, recorded: T3 merged** as #1664 on 2026-10-21 (`6bd020f6`), with no branch E2E:
 nothing the nightly gate or the OTA stack runs changed. Live takes it with the first tag that
@@ -287,11 +325,11 @@ watch's issue reaches the owner (0141, 0146).
 | T1 The status page tells the owner when an Ownpace row goes red | 🔨 **Built 2026-09-27**, merged as #1263: e-mail on every Ownpace row, off unless `ALERT_ENABLED`, through the product's relay — *was:* 📋 **Proposed** (D1) | §3. **Alpha minimum.** An `alerting` block in `gatus.yaml`, with an address and a switch, as the Website row already has. Alerts on the Ownpace rows only. The switch is on in live's `.env` and off on the OTA stack. |
 | T2 A tick that says it ran | 🔨 **(a) built 2026-09-27**, merged as #1244: the beat and `GET /api/ready/scheduler`; the Gatus row, on the public page (open question 3), built 2026-09-27, merged as #1252 — *was:* 📋 **Proposed** (D1) | §3. **Alpha minimum.** The tick rewrites one row each minute. `GET /api/ready/scheduler` reads it, and a status row with an alert reads that route. `/api/ready` stays as it is. |
 | T3 The disk, and what grows on it | ✅ **done** in #1664, merged 2026-10-21 (`6bd020f6`): `tell-owner.sh`, `box-checks.sh` every ten minutes (the floor, the duties' dead man's switch, a summary a day), `OnFailure=` on the duties' unit; ⏳ **Owner** installs the units and sends the test mail after the deploy of a tag that carries it — *was:* 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-owner-told`, not merged (2026-10-21); 📋 **Proposed** | §3. After the first invitation; **the first to add** if the owner wants one more. A free-space floor every ten minutes and one summary a day. Also gives 0132 T7's daily duties a voice. What to do about the growth belongs to 0143. |
-| T4 What is waiting: queued runs, pooler waits, recorded failures | 📋 **Proposed** | §3. After the first invitation. Queue counts written with T2's heartbeat, `SHOW POOLS`, and a daily count of 0129's recorded failures. |
+| T4 What is waiting: queued runs, pooler waits, recorded failures | 🔨 **built 2026-12-23, for alpha.42**, on pg-boss: `box-checks.sh` tells a stuck queue and clients waiting in the pooler, every ten minutes, and the daily summary counts failed jobs and `app_event`'s warnings and errors (Status) — *was:* 📋 **Proposed** | §3. After the first invitation. Queue counts written with T2's heartbeat, `SHOW POOLS`, and a daily count of 0129's recorded failures. |
 | T5 Something off the machine that can say "down" | 📋 **Proposed**; the host is the owner's | §3. After the first invitation. A second copy of the same `gatus.yaml` on a small EU host, watching the public addresses. Until then, testers are the outside probe (§4). |
 | T6 What to do when an alert or a tester says something is wrong | 🔨 **Built 2026-09-27**, merged as #1252: the runbook with a row per status row, 0143 T2d's step and the hand-over to 0139 T8, linked from the operator runbook, and its guard — *was:* 📋 **Proposed** (D1, D2, D4, D5) | §3. **Alpha minimum.** `docs/incident-runbook.md`: a row for every alert, the steps when a tester reports trouble with their data (with 0143 T2d's step for stopping one organisation), and the hand-over to 0139 T8's breach procedure. |
 | T7 A lane that checked nothing is not green | ⛔ **Moved 2026-09-24** to 0141 T13(c) | §3. 0141 plans the same change: an unarmed night shows the lane job as skipped. Kept here as a pointer so the number does not move. |
-| T8 The architecture document says what is watched | 📋 **Proposed** | §3. After the first invitation, with T1. §18 and §19 say what is built and what is not. |
+| T8 The architecture document says what is watched | 🔨 **built 2026-12-23, for alpha.42**, with T4: §19 as two lists, §18's stack an option, and the guard (Status) — *was:* 📋 **Proposed** | §3. After the first invitation, with T1. §18 and §19 say what is built and what is not. |
 | T9 Dashboards, alert rules on stalls, auth failures and throttling, SLOs | 🅿️ **Parked (trigger: the first paying customer, or 0143's capacity measurements exist, whichever comes first)** | §3. 0026 row 19 still holds for everything beyond "has it stopped". |
 
 ## 1. What there is today
@@ -718,6 +756,10 @@ stubbed `df`, `docker` and `tell-owner.sh` on `PATH`, as `seed-managed.unit.test
 It fails today, because the script does not exist.
 
 ### T4 — what is waiting: queued runs, pooler waits, recorded failures
+
+*Built 2026-12-23 on pg-boss, where the jobs run since alpha.18. The Status entry of that day says
+what was built and how it differs from the text below, which was written for Trigger.dev and is
+kept as it was.*
 
 **The queue.** The tick runs on live's task plane every minute, and already points the SDK at
 the plane's API (`configure({ baseURL })`). It reads `queues.retrieve` for `delta-sync` and
