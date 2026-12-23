@@ -52,6 +52,15 @@ export interface ScanImage {
   floating: boolean;
   /** Set when no registry serves the image: the directory its leg builds it from (`deploy/compose/goaccess`, `deploy/compose/postgres`). */
   context?: string;
+  /** Its findings already judged, which its leg does not send to code scanning (`withJudged`); left out when it has none. */
+  judged?: JudgedFinding[];
+}
+
+/** A finding already judged, by id and package. One marked `unfixed` is judged only while it has no fixed version. */
+export interface JudgedFinding {
+  id: string;
+  package: string;
+  unfixed?: true;
 }
 
 /** What one Trivy JSON report says. */
@@ -141,6 +150,8 @@ export declare const ACCEPT_FILE: string;
 export declare const ACCEPT_DAYS: number;
 export declare const ACCEPT_BY: string;
 export declare const ACCEPT_FIELDS: string[];
+/** The fields of an entry of the file's other list, `unfixed`: a finding nobody can fix yet, read and out of reach. */
+export declare const UNFIXED_FIELDS: string[];
 export declare const GATED_TIERS: Tier[];
 export declare const GATE_FILE: string;
 export declare const GATE_ARTIFACT: string;
@@ -157,6 +168,18 @@ export interface AcceptEntry {
   by: string;
   /** The last day it holds, `YYYY-MM-DD` (UTC), at most ACCEPT_DAYS after `decided`. */
   expires: string;
+}
+
+/** One finding with no fixed version, read and found out of reach: why, when, and to when that reading stands. */
+export interface UnfixedEntry {
+  image: string;
+  id: string;
+  package: string;
+  reason: string;
+  /** The day it was read, `YYYY-MM-DD`. */
+  read: string;
+  /** The last day the reading stands, `YYYY-MM-DD` (UTC), at most ACCEPT_DAYS after `read`. */
+  until: string;
 }
 
 /** What the report job writes as GATE_FILE: every image, and the findings of those that gate. */
@@ -196,8 +219,14 @@ export interface GateJudgement {
 /** Whether an image's findings can refuse a release: a gated tier, and not the newest release's own image. */
 export declare function gatesRelease(image: { name: string; tier: Tier | string }): boolean;
 export declare function utcDay(now?: Date): string;
-/** The accept list's text: the entries that hold up, and what is wrong with any that do not. */
-export declare function readAccepted(text: string | null | undefined, options?: { today?: string }): { entries: AcceptEntry[]; problems: string[] };
+/** The accept list's text: the entries that hold up, the findings with no fix that were read, and what is wrong with any that do not hold up. */
+export declare function readAccepted(text: string | null | undefined, options?: { today?: string }): { entries: AcceptEntry[]; unfixed: UnfixedEntry[]; problems: string[] };
+/** The listed images, each with its findings already judged that hold on `today`: what its leg does not send to code scanning. */
+export declare function withJudged(images: ScanImage[], lists: { entries: AcceptEntry[]; unfixed: UnfixedEntry[] }, today: string): ScanImage[];
+/** The `unfixed` entries that say nothing any more, each with why: no such finding without a fix in this scan, or past their last day. */
+export declare function staleUnfixed(unfixed: UnfixedEntry[], summary: Pick<Summary, 'read'>, today: string): Array<{ entry: UnfixedEntry; why: string }>;
+/** The summary's section on the findings with no fix that were read; empty for a list with none. */
+export declare function unfixedLines(unfixed: UnfixedEntry[], summary: Pick<Summary, 'read'>, today: string): string[];
 export declare function gateDocument(
   images: ScanImage[],
   summary: Pick<Summary, 'read'>,

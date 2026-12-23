@@ -63,6 +63,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   hold is lifted. No step named it, and nothing said when it had not run for long. The daily clock
   watch now keeps its issue open while the last green run on `main` is older than 14 days.
 
+- **Code scanning lists what still needs somebody** (0119). The daily image scan sent it the findings
+  the owner had accepted every morning, beside the ones nobody had read. It now leaves out what
+  `scripts/image-scan-accepted.json` has judged, to the last day of each entry. The file has a second
+  list for that, of findings no version fixes yet that were read and found out of reach; a release
+  never reads it, and one of them is sent again once a fix is named. The scan's report and the
+  release's gate read every finding, as before.
+
 ### Fixed
 
 - **The clock watch fails while the Microsoft client secret has no expiry date recorded** (0142). It

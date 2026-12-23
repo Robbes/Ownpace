@@ -1027,9 +1027,9 @@ describe('a live that is as it should be passes every phase, and says so last', 
       expect(lineOf(r, 'copy')).toMatch(/gone by \d{4}-\d\d-\d\d/);
       const cited = deploysLog(s).split('\n').filter((l) => l.startsWith('# '));
       expect(cited).toHaveLength(1);
-      expect(cited[0]).toMatch(
-        new RegExp(`^# \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ ${NEXT.tag.replace(/\./g, '\\.')} ${commitOf(NEXT)}: Release run `),
-      );
+      const at = /^# \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ /.exec(cited[0]!)?.[0];
+      expect(at, cited[0]).toBeDefined();
+      expect(cited[0]!.slice(at!.length).startsWith(`${NEXT.tag} ${commitOf(NEXT)}: Release run `), cited[0]).toBe(true);
       expect(cited[0]).toContain(`Release run ${RELEASE_RUN}; Proved by: ${PROVED_BY}; ${WAIVER}`);
       expect(cited[0]).not.toContain('\t');
     },

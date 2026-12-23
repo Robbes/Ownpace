@@ -33,8 +33,25 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 
+/**
+ * The text without its HTML comments, found by scanning rather than by a regular expression that
+ * CodeQL reads as an incomplete HTML sanitizer: nothing is sanitized here, the files are our own. A
+ * comment ends at the first `-->` after its `<!--`, as in Markdown, and one left open runs to the end.
+ */
+function withoutComments(text: string): string {
+  let out = '';
+  let at = 0;
+  for (let open = text.indexOf('<!--'); open !== -1; open = text.indexOf('<!--', at)) {
+    out += text.slice(at, open);
+    const close = text.indexOf('-->', open + 4);
+    if (close === -1) return out;
+    at = close + 3;
+  }
+  return out + text.slice(at);
+}
+
 /** A legal text outside its HTML comments, where the briefings quote old lines on purpose. */
-const proseOf = (path: string): string => read(path).replace(/<!--[\s\S]*?-->/g, '');
+const proseOf = (path: string): string => withoutComments(read(path));
 
 /** Code with its comments taken out, roughly: block comments, and whole lines that are comments. */
 const codeOf = (text: string): string =>
