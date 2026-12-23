@@ -33,6 +33,8 @@ const emptyLedger = {
   // A refused write is recorded as a failure, on its first attempt.
   recordFailure: async () => ({ attemptCount: 1 }),
   placedItems: async () => [],
+  // Asked at the end of a pass, to take back a claim of deletion that is wrong.
+  listDeletions: async () => [],
 } as unknown as Ledger;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

@@ -393,6 +393,12 @@ export class ImapFlowSource implements SourceConnector {
    * The keyword cursor (`nextKeywordCursor`) is the mailbox's HIGHESTMODSEQ
    * as the listing opened it, under its UIDVALIDITY, so a renumbered mailbox
    * drops it; the content cursor is untouched. No QRESYNC.
+   *
+   * And every message below the cursor is still here, changed or not
+   * (`alsoHere`, by Message-ID): the full listing sees them all, and the sync
+   * loop asks it before it reads a message in the bin as deleted. Not one
+   * flagged `\Deleted`, which its owner deleted and some clients leave where it
+   * is. Not from a window's listing, which does not see the whole folder.
    */
   private async listSinceInternal(
     client: ImapFlow,
@@ -433,6 +439,7 @@ export class ImapFlowSource implements SourceConnector {
 
       const items: MailItem[] = [];
       const keywordChanges: MailItem[] = [];
+      const alsoHere: string[] = [];
       let maxUidNext = uidNext;
       let unkeyable = 0;
       // CONDSTORE (workplan 0171 §5.3): the MODSEQ the last pass compared up
@@ -462,8 +469,9 @@ export class ImapFlowSource implements SourceConnector {
           // wanted now (0171 §5.3). Unchanged since the keyword cursor, it is
           // not even compared. One with no Message-ID has no key to compare
           // under without reading its bytes, and is passed over.
-          if (changedSince !== undefined && typeof msg.modseq === 'bigint' && msg.modseq <= changedSince) continue;
           const knownId = messageIdFromEnvelopeValue(msg.envelope?.messageId);
+          if (knownId && !flaggedDeleted(msg)) alsoHere.push(knownId);
+          if (changedSince !== undefined && typeof msg.modseq === 'bigint' && msg.modseq <= changedSince) continue;
           if (knownId) keywordChanges.push(this.itemOf(msg, folder, knownId));
           continue;
         }
@@ -495,6 +503,7 @@ export class ImapFlowSource implements SourceConnector {
         },
         ...(unkeyable > 0 ? { unkeyable } : {}),
         ...(keywordChanges.length > 0 ? { keywordChanges } : {}),
+        ...(since === undefined ? { alsoHere } : {}),
         ...(highestModseq !== undefined
           ? { nextKeywordCursor: { value: encodeKeywordCursor(uidValidity, highestModseq) } }
           : {}),
@@ -981,6 +990,11 @@ export function isCertificateError(error: unknown): boolean {
     message.includes('unable to verify the first certificate') ||
     message.includes('certificate has expired')
   );
+}
+
+/** Flagged `\Deleted` (RFC 3501 §2.3.2; flags are compared without case): deleted, and not yet expunged. */
+function flaggedDeleted(msg: ListedMessage): boolean {
+  return [...(msg.flags ?? [])].some((flag) => flag.toLowerCase() === '\\deleted');
 }
 
 /** What the IMAP source's listing answers (`SourceConnector.listSince`). */

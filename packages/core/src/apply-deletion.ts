@@ -37,7 +37,9 @@
  *    `trashed` (we found it in the owner's bin). Never `inferred`, however many
  *    passes it has been absent: a throttled listing, a permissions blip and a
  *    connector having a bad ten minutes all look identical to a deletion, and
- *    acting on that is the worst thing this product could do.
+ *    acting on that is the worst thing this product could do. And not for an
+ *    item the source also holds elsewhere (`isAlsoElsewhere`): what was said
+ *    is about one place, and the item may be alive in the other.
  * 4. **We wrote it.** `copied` or `updated` only. `adopted` bytes are the
  *    customer's own — they were on the target before we arrived — and removing
  *    them would delete data this migration never created.
@@ -85,6 +87,7 @@ import {
   applyTargetFolderPrefix,
   canConfirmPresence,
   canRemove,
+  isAlsoElsewhere,
   isOnTarget,
   log,
   sameFingerprintVersion,
@@ -354,6 +357,8 @@ export async function evaluateApplyDeletion(
           : 'Nothing says this item was deleted on the source.',
     };
   }
+  const elsewhere = elsewhereCheck(row);
+  if (elsewhere) return elsewhere;
 
   // GATE 4: it is ours to remove.
   const ownership = ownershipCheck(row);
@@ -437,6 +442,8 @@ export async function applyDeletion(
           : 'Nothing says this item was deleted on the source.',
     };
   }
+  const elsewhere = elsewhereCheck(row);
+  if (elsewhere) return elsewhere;
 
   // GATE 4: it is ours to remove.
   const ownership = ownershipCheck(row);
@@ -795,6 +802,35 @@ function keptCheck(row: {
       "Somebody already looked at this deletion and chose to keep the target's copy, so it will " +
       'not be removed now. If that was the wrong call, delete it in the target system yourself — ' +
       'this decision is not re-opened here.',
+  };
+}
+
+/**
+ * Gate 3's other half (2026-12-23): the evidence is about one place, and a pass
+ * has seen the item in another.
+ *
+ * One mail in *Inbox* and in *Sent* is one row and one copy. The bin, or a
+ * removal the source reports, says that one of them went, and the row cannot
+ * tell which; removing the copy would take the only one there is of a mail that
+ * may be alive, and no later pass makes it again (the row is a tombstone). No
+ * pass claims such a row any more; this refuses a claim an earlier version
+ * left, and a press from a page read before.
+ *
+ * `not_confirmed`, the code for evidence that is not there: that is what it
+ * is, and a run over many stops at it, because its list is no longer true.
+ */
+function elsewhereCheck(
+  row: Pick<LedgerRecord, 'movedToCollection' | 'movedToNaturalKeyHash'>,
+): Extract<ApplyDeletionOutcome, { ok: false }> | undefined {
+  if (!isAlsoElsewhere(row)) return undefined;
+  return {
+    ok: false,
+    code: 'not_confirmed',
+    reason:
+      'The old system was last seen to hold this item in another place than the one it was copied ' +
+      'from. So finding it in the bin there, or removed from one place, does not say that it is gone, ' +
+      'and nothing was removed: this is the only copy of it here. If you are sure it is gone, delete ' +
+      'it in the target system yourself.',
   };
 }
 

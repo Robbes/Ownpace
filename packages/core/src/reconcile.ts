@@ -111,8 +111,19 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     },
     // A window's `since` reaches the source only when there is one, so every
     // other pass asks exactly what it always asked (workplan 0170 §3.5).
-    listSince: (folder, cursor, options) =>
-      options ? source.listSince(folder, cursor, options) : source.listSince(folder, cursor),
+    //
+    // And the messages it saw and did not hand over, by the key each has in the
+    // ledger, so the loop can tell a message that is still there from one that
+    // is gone (`alsoHere`).
+    listSince: async (folder, cursor, options) => {
+      const { alsoHere, ...listed } = await (options
+        ? source.listSince(folder, cursor, options)
+        : source.listSince(folder, cursor));
+      return {
+        ...listed,
+        ...(alsoHere ? { alsoHere: alsoHere.filter(isUsableMessageId).map(naturalKeyHash) } : {}),
+      };
+    },
     // KEPT IN STEP (workplan 0171 §5.3). A message's version is its keywords,
     // `kw:` and the sorted keywords, recorded in the row's `source_version`
     // when it is written; a known message whose keywords changed at the source

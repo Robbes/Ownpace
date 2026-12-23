@@ -181,6 +181,21 @@ export interface SourceConnector {
      */
     keywordChanges?: ReadonlyArray<MailItem>;
     /**
+     * The Message-IDs of the messages this folder still holds that `items`
+     * leaves out, because an earlier pass listed them (below the cursor),
+     * changed since or not. Asked one thing: whether a message that is also in
+     * the bin, or that the source reported removed from another folder, is
+     * alive somewhere. Never copied, and never counted.
+     *
+     * The IMAP source fills it: its listing fetches the whole folder on every
+     * pass, and until 2026-12-23 it dropped what it saw below the cursor, so a
+     * claim that a live message was deleted was never taken back. A message
+     * flagged `\Deleted` is left out: its owner deleted it, whatever the client
+     * still shows. Absent from a listing that did not see the whole folder
+     * (Graph's delta, a window's), which is "not known", never "not here".
+     */
+    alsoHere?: ReadonlyArray<string>;
+    /**
      * The keyword cursor to keep once every change in `keywordChanges` is
      * settled: the mailbox's HIGHESTMODSEQ as the listing found it, with its
      * UIDVALIDITY. Only from a source with CONDSTORE.
@@ -2203,11 +2218,22 @@ export interface Ledger {
     domain: DiscoveryDomain,
     naturalKeyHash: string,
   ): Promise<void>;
-  /** Items the source has stopped showing — confirmed ones first. */
+  /**
+   * Items the source has stopped showing — confirmed ones first.
+   *
+   * An open claim on an item the source also holds elsewhere counts for
+   * nothing (`isAlsoElsewhere`): it is no evidence, so a row that has nothing
+   * else is not listed. Every reader asks here (the queue, the digests, the
+   * mass-deletion breaker), so a claim made before that rule stops counting
+   * everywhere at once, without waiting for a pass.
+   *
+   * `everyClaim` lists those too. For the pass, which takes them back.
+   */
   listDeletions(
     tenantId: TenantId,
     mappingId: MappingId,
     domain?: DiscoveryDomain,
+    options?: { readonly everyClaim?: boolean },
   ): Promise<ItemDeletion[]>;
   /**
    * The copies on the target that an earlier export policy left, still ours
@@ -2297,6 +2323,30 @@ export type FailureAction = 'retry' | 'accept';
  * answer.
  */
 export const MAX_ITEM_ATTEMPTS = 5;
+
+/**
+ * Does the old system also hold this item somewhere other than where its copy
+ * was made from? A pass listed it in a second collection under the same key and
+ * wrote that on its row (`recordMove`): a mail in *Inbox* and in *Sent*, an
+ * event in two calendars.
+ *
+ * WHILE THAT IS ON RECORD, NOTHING SAYS THE ITEM IS GONE (2026-12-23). A bin,
+ * or a removal the source reports, is about one place, and the row knows only
+ * the first: its folder, its handle. The item may be alive in the second, whose
+ * listing names it no more once it is behind the cursor. So no deletion is
+ * claimed for such a row, a claim made before counts for nothing, and no press
+ * removes its copy, which is the only one there is and which no later pass
+ * makes again. Refusal 5 of `resolveReportedRemovals` (workplan 0164 T2), read
+ * wherever a claim is made, shown or acted on.
+ *
+ * Not a file that was renamed (`movedToNaturalKeyHash`): a file's key is its
+ * path, so its new name has a row, and a copy, of its own.
+ */
+export function isAlsoElsewhere(
+  row: Pick<LedgerRecord, 'movedToCollection' | 'movedToNaturalKeyHash'>,
+): boolean {
+  return row.movedToCollection !== undefined && row.movedToNaturalKeyHash === undefined;
+}
 
 /**
  * Does this ledger status mean the item IS on the target?
