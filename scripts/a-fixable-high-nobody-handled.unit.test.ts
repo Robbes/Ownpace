@@ -99,6 +99,7 @@ import {
   type ScanImage,
   type UnfixedEntry,
 } from './image-scan.mjs';
+import { IMAGE_REPORT_JOB, imageScanClear } from './release-preflight.mjs';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = join(REPO_ROOT, 'scripts/image-scan.mjs');
@@ -195,7 +196,7 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
 
   it('is the file the scan and the preflight read, and reads with no problem', () => {
     expect(ACCEPT_FILE).toBe('scripts/image-scan-accepted.json');
-    expect(real.problems).toEqual([]);
+    expect([...real.problems, ...real.unfixedProblems]).toEqual([]);
     expect(ACCEPT_FIELDS).toEqual(['image', 'id', 'package', 'reason', 'decided', 'by', 'expires']);
     expect(ACCEPT_DAYS).toBe(30);
     expect(ACCEPT_BY).toBe('the owner');
@@ -358,8 +359,8 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
   });
 
   it('reads a good entry as it is, and a list with none as an empty one', () => {
-    expect(readAccepted(list(entry()), { today: TODAY })).toEqual({ entries: [entry()], unfixed: [], problems: [] });
-    expect(readAccepted(list(), { today: TODAY })).toEqual({ entries: [], unfixed: [], problems: [] });
+    expect(readAccepted(list(entry()), { today: TODAY })).toEqual({ entries: [entry()], unfixed: [], problems: [], unfixedProblems: [] });
+    expect(readAccepted(list(), { today: TODAY })).toEqual({ entries: [], unfixed: [], problems: [], unfixedProblems: [] });
   });
 
   it('takes an npm package named with its scope, whose "@" is no address, and still refuses a backtick in one', () => {
@@ -538,16 +539,39 @@ describe('a finding nobody can fix yet: read, out of reach, and off code scannin
       JSON.stringify({ about: 'x', accepted: [entry()], unfixed: [unfixed({ image: 'zitadel', id: 'CVE-2026-78661', package: 'golang.org/x/net' })] }),
       /unfixed entry 1 \(zitadel CVE-2026-78661\): zitadel CVE-2026-78661 golang\.org\/x\/net is listed twice/,
     ],
-  ])('refuses %s, by name, and the entry keeps nothing off the list', (_, text, why) => {
-    const { unfixed: kept, problems } = readAccepted(text, { today: TODAY });
-    expect(problems.join('\n')).toMatch(why);
+  ])('refuses %s, by name, and the entry keeps nothing off the list and stops no release', (_, text, why) => {
+    const { unfixed: kept, problems, unfixedProblems } = readAccepted(text, { today: TODAY });
+    expect(unfixedProblems.join('\n')).toMatch(why);
     if (!/twice/.test(String(why))) expect(kept).toEqual([]);
+    // What a release refuses on is said apart, and nothing of this list is in it.
+    expect(problems).toEqual([]);
+  });
+
+  it('is judged by no release: the preflight says the same of a list whose other half is in the wrong as of one with none', () => {
+    const clean = { ...DOC, images: DOC.images.filter((i) => i.name === 'zitadel') };
+    const ended = { status: 'completed', conclusion: 'success' };
+    const verdict = (text: string) =>
+      imageScanClear({
+        commit: DOC.commit,
+        run: { id: 1, run_number: 1, event: 'workflow_dispatch', ...ended, head_sha: DOC.commit, created_at: `${AT}T12:00:00Z`, run_started_at: `${AT}T12:00:00Z` },
+        report: { name: IMAGE_REPORT_JOB, ...ended },
+        images: { id: 2, run_number: 2, event: 'push', ...ended, head_sha: DOC.commit, updated_at: `${AT}T11:00:00Z` },
+        doc: clean,
+        docError: null,
+        accepted: readAccepted(text, { today: AT }),
+        today: AT,
+      });
+    const wrong = [unfixed({ image: 'zitadel' }, plus(AT, 5), 10), unfixed({ image: 'zitadel', id: 'a flaw' }), 'not an entry'];
+    const alone = verdict(JSON.stringify({ about: 'x', accepted: [entry()] }));
+    expect(alone.map((l) => l.kind)).toEqual(['pass', 'note']);
+    expect(readAccepted(JSON.stringify({ about: 'x', accepted: [entry()], unfixed: wrong }), { today: AT }).unfixedProblems).toHaveLength(3);
+    expect(verdict(JSON.stringify({ about: 'x', accepted: [entry()], unfixed: wrong }))).toEqual(alone);
   });
 
   it('accepts nothing for a release: a finding with a fix still blocks, though this list names it', () => {
     const text = listUnfixed(unfixed({ id: 'CVE-2026-140044', package: 'busybox' }));
-    const { entries, unfixed: kept, problems } = readAccepted(text, { today: AT });
-    expect([entries, kept.length, problems]).toEqual([[], 1, []]);
+    const { entries, unfixed: kept, problems, unfixedProblems } = readAccepted(text, { today: AT });
+    expect([entries, kept.length, problems, unfixedProblems]).toEqual([[], 1, [], []]);
     const { blocking } = judgeGate(DOC, entries, AT);
     expect(blocking.map((b) => `${b.image} ${b.finding.id} ${b.finding.pkg}`)).toContain('nginx CVE-2026-140044 busybox');
   });
@@ -698,6 +722,18 @@ describe('the report job and a pull request’s leg, from the command line', () 
     expect(r.stdout.split('\n').filter((l) => l.startsWith('::notice::'))).toEqual([
       `::notice::${ACCEPT_FILE}, unfixed, nginx CVE-2026-60001 zlib-dev: this scan reads no such finding without a fix, so the entry can go.`,
     ]);
+  });
+
+  it('the report warns of an entry of the other list that does not hold up, and refuses nothing for it', () => {
+    const files = { ...REPORTS, 'trivy-image-nginx.json': trivy('nginx (alpine 3.24.4)', 'os-pkgs', []), 'trivy-image-postgres-selfhost.json': trivy('db (alpine 3.24.4)', 'os-pkgs', []) };
+    const env = { IMAGES: JSON.stringify(IMAGES), GITHUB_SHA: 'd'.repeat(40), GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '1' };
+    const wrong = JSON.stringify({ about: 'x', accepted: [entry({}, TODAY)], unfixed: [unfixed({ reason: 'no fix yet' }, TODAY)] });
+    const r = run(['report', '$DIR', '--accepted', join('$DIR', 'accepted.json')], env, { ...files, 'accepted.json': wrong });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout.split('\n').filter((l) => l.startsWith('::warning::'))).toEqual([
+      `::warning::The accept list (${ACCEPT_FILE}): unfixed entry 1 (nginx CVE-2026-60001): its reason says too little (10 characters): say why it is out of reach`,
+    ]);
+    expect(r.summary).toContain('**Nothing blocks a release from this commit**');
   });
 
   it("a pull request's leg fails on a finding a release would refuse, naming it, and passes on one the list accepts", () => {
