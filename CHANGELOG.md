@@ -13,6 +13,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **A large file rewritten on Nextcloud no longer records the version it replaced.** A file sent
+  in pieces is assembled by a final `MOVE`, and Nextcloud has answered a rewrite's `MOVE` with
+  the ETag the file had before, seen twice in the integration runs on arm64. Recorded, that
+  version was stale at once, and the next rewrite would have been refused as if the owner had
+  edited the file. When a rewrite is answered with the version it replaced, the writer now asks
+  the file for its version and records that.
 - **A Microsoft grant no longer ends 90 days after the person's consent** (0006 §AG, RSK-02;
   ADR-0052 amended on the owner's *"A, B: yes."*). Microsoft answers every refresh with a new
   refresh token and lets the old one run out on its own 90 days; the token provider kept

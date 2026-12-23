@@ -160,6 +160,12 @@ interface NextcloudOptions {
   readonly singlePutStatus?: number;
   /** A 413 body, as Apache in front of Sabre sends it. */
   readonly refusalBody?: string;
+  /**
+   * A MOVE over a file answers with the ETag the file had before, as Nextcloud
+   * did on two arm64 runs (2026-12-21, 2026-12-23), while the file itself has
+   * the new one, which a HEAD answers.
+   */
+  readonly moveAnswersReplaced?: boolean;
 }
 
 /**
@@ -251,7 +257,8 @@ function fakeNextcloud(options: NextcloudOptions = {}) {
           const etag = `assembled-${etags}`;
           files.set(destination, { bytes: whole, etag });
           uploads.delete(transfer);
-          return answer(held === undefined ? 201 : 204, { ETag: `"${etag}"`, 'OC-ETag': `"${etag}"` });
+          const said = options.moveAnswersReplaced && held !== undefined && held !== 'dir' ? held.etag : etag;
+          return answer(held === undefined ? 201 : 204, { ETag: `"${said}"`, 'OC-ETag': `"${said}"` });
         }
         return answer(405);
       }
@@ -513,6 +520,29 @@ describe('the same answers as the single PUT', () => {
     expect(result).toEqual({ targetId: 'clip.mp4', created: false, updated: true, targetVersion: 'assembled-1' });
     const held = nc.files.get('clip.mp4');
     expect(held !== 'dir' && held?.bytes).toEqual(content);
+  });
+
+  it('a rewrite answered with the version it replaced records what the file says it is now', async () => {
+    // Nextcloud did this on two arm64 runs. Recording the answer would make
+    // our version stale at once, and the next rewrite would be refused as if
+    // the owner had edited the file.
+    const nc = fakeNextcloud({ existing: { 'clip.mp4': { etag: 'ours' } }, moveAnswersReplaced: true });
+    const content = bytesOf(PIECE * 2);
+    const result = await writerFor(nc.client).upsertFile('', itemOf('clip.mp4', streamedBody(content)), {
+      overwrite: true,
+      expectedTargetVersion: 'ours',
+    });
+
+    expect(nc.of('MOVE')[0]!.status).toBe(204);
+    expect(nc.of('HEAD', 'files'), 'the file was not asked for its version').toHaveLength(1);
+    expect(result).toEqual({ targetId: 'clip.mp4', created: false, updated: true, targetVersion: 'assembled-1' });
+
+    // And the next rewrite carries the version the file has, so it is taken.
+    const again = await writerFor(nc.client).upsertFile('', itemOf('clip.mp4', streamedBody(bytesOf(PIECE * 2 + 1))), {
+      overwrite: true,
+      expectedTargetVersion: result.targetVersion!,
+    });
+    expect(again).toMatchObject({ updated: true });
   });
 
   it("a rewrite over the owner's edit is a conflict, and nothing is assembled", async () => {
