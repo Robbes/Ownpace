@@ -53,6 +53,11 @@ function mappingEvents(mapping: { id: string; name?: string | null }): Notificat
     { kind: 'migration_finished', mapping },
     { kind: 'rollback_finished', mapping, reason: 'the target rejected 4% of messages' },
     { kind: 'decision_raised', mapping, summary: 'a folder was renamed' },
+    {
+      kind: 'migration_needs_you',
+      mapping,
+      stopped: [{ why: 'expired', side: 'source', domains: ['email'], accounts: ['Gmail'], wayBack: 'reconnect' }],
+    },
   ];
 }
 

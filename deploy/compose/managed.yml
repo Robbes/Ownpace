@@ -1476,6 +1476,10 @@ services:
       NOTIFY_FROM: ${NOTIFY_FROM:-}
       NOTIFY_TO: ${NOTIFY_TO:-}
       NOTIFY_LOCALE: ${NOTIFY_LOCALE:-}
+      # Where the mail about a migration that stopped sends its reader
+      # (2026-12-23): the api's address, without its localhost default. Empty,
+      # the mail names the page and carries no link.
+      WEB_URL: ${WEB_URL:-}
       LEDGER_RETENTION_DAYS: ${LEDGER_RETENTION_DAYS:-}
       LEDGER_RUN_RETENTION_DAYS: ${LEDGER_RUN_RETENTION_DAYS:-}
       LARGEST_FILE_MB: ${LARGEST_FILE_MB:-}

@@ -24,6 +24,7 @@ import {
   renderEvent,
   wantsAttention,
   type MappingAttention,
+  type StoppedOn,
 } from './notifications.ts';
 import { addressFromRegistrationLink } from './registration-link.ts';
 
@@ -232,6 +233,11 @@ describe('immediate events', () => {
       { kind: 'first_copy_complete', person: 'Anna Jansen', domains: ['email'] },
       { kind: 'looking_less_often', migrations: [{ mapping: { id: 'm' }, step: 'six-hourly' }] },
       {
+        kind: 'migration_needs_you',
+        mapping: { id: 'm' },
+        stopped: [{ why: 'failing', domains: ['calendar'], accounts: [], wayBack: 'its_page' }],
+      },
+      {
         kind: 'contract_withdrawn',
         organisation: 'o',
         name: 'n',
@@ -408,6 +414,91 @@ describe('everything is in step, so we look less often (0157 T7)', () => {
       expect(body).not.toContain('Open the app to act on this.');
       expect(body).not.toContain('Open de app om actie te ondernemen.');
     }
+  });
+});
+
+/**
+ * A MIGRATION THAT STOPPED UNTIL SOMEBODY ACTS (2026-12-23). When it is sent,
+ * and to whom, is the worker's (`a-connection-that-ended-is-told-once`); this
+ * holds what it says: the migration and whose it is, which provider, that
+ * nothing was lost, and the button that brings it back, by the name on it.
+ */
+describe('a migration that stopped until somebody acts', () => {
+  const mapping = { id: 'm', name: 'Gmail to Nextcloud' };
+  const google = {
+    why: 'expired',
+    side: 'source',
+    domains: ['email', 'calendar'],
+    accounts: ['Gmail'],
+    wayBack: 'reconnect',
+    url: 'https://app.example.org/connections',
+  } as const;
+  const said = (stopped: readonly StoppedOn[], locale: 'en' | 'nl') =>
+    renderEvent({ kind: 'migration_needs_you', mapping, person: 'Anna Jansen', stopped }, locale).body;
+
+  /** What the web app writes on a button or a menu entry, English and then Dutch. */
+  const nameOf = (file: string, key: string): string[] => {
+    const strings = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'web', 'src', 'i18n', 'strings', file),
+      'utf8',
+    );
+    return [...strings.matchAll(new RegExp(`'${key.replaceAll('.', '\\.')}': '([^']+)'`, 'g'))].map((m) => m[1]!);
+  };
+
+  it('names the way back by the button the app has for it, in each language', () => {
+    // The mail cannot import the web app's dictionary, so it reads it: a button
+    // renamed there would otherwise send the reader to one that is not there.
+    for (const [wayBack, file, key] of [
+      ['reconnect', 'connect.ts', 'connections.reconnect'],
+      ['replace_credentials', 'connect.ts', 'connections.rotate'],
+      ['connect_cirrux_drive', 'connect.ts', 'account.cirrux.connect'],
+    ] as const) {
+      const [en, nl] = nameOf(file, key);
+      expect(en, `${key} was not found in the web app's words`).toBeDefined();
+      expect(said([{ ...google, wayBack }], 'en'), key).toContain(`press ${en} on this account. The migration then carries on from where it stopped.`);
+      expect(said([{ ...google, wayBack }], 'nl'), key).toContain(`bij dit account '${nl}'. De migratie gaat dan verder waar die stopte.`);
+    }
+    for (const locale of ['en', 'nl'] as const) {
+      const either = said(
+        [{ why: 'expired', domains: ['email'], accounts: ['Gmail', 'Nextcloud'], wayBack: 'either_button' }],
+        locale,
+      );
+      const at = locale === 'en' ? 0 : 1;
+      expect(either).toContain(nameOf('connect.ts', 'connections.reconnect')[at]);
+      expect(either).toContain(nameOf('connect.ts', 'connections.rotate')[at]);
+      expect(either).toContain(nameOf('app.ts', 'nav.connections')[at]);
+    }
+  });
+
+  it('says that nothing was lost before it says what to do, and ends on the page to open', () => {
+    const lines = said([google], 'en').split('\n');
+    const lost = lines.indexOf('Nothing is lost, and nothing was changed in either account because of this.');
+    const todo = lines.findIndex((l) => l.includes('press Reconnect'));
+    expect(lost).toBeGreaterThan(-1);
+    expect(todo).toBeGreaterThan(lost);
+    expect(lines.at(-1)).toBe('https://app.example.org/connections');
+  });
+
+  it('does not close with "open the app to act on this": it has just said what to do', () => {
+    expect(said([google], 'en')).not.toContain('Open the app to act on this.');
+    expect(said([google], 'nl')).not.toContain('Open de app om actie te ondernemen.');
+  });
+
+  it('says of two accounts that stopped which one each step is for', () => {
+    const both = said(
+      [google, { ...google, side: 'target', domains: ['file'], accounts: ['Cirrux'], wayBack: 'connect_cirrux_drive' }],
+      'en',
+    );
+    expect(both).toContain('Gmail: On the Accounts page in the app, press Reconnect on this account.');
+    expect(both).toContain('Cirrux: On the Accounts page in the app, press Connect Cirrux Drive on this account.');
+    expect(both.match(/Nothing is lost/g)).toHaveLength(1);
+  });
+
+  it('writes a name as it is, whatever it looks like', () => {
+    const body = said([{ ...google, wayBack: 'new_grant_link', linkFor: '$& de Vries' }], 'nl');
+    expect(body).toContain('$& de Vries heeft dit account zelf verbonden.');
+    expect(body).toContain('Zodra $& de Vries de link heeft gebruikt, gaat de migratie verder waar die stopte.');
+    expect(body).not.toContain('{person}');
   });
 });
 

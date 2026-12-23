@@ -39,6 +39,7 @@ import {
 import { leavesAReference, planeErrorFor, planeErrorForEach, type RecordedFailure } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { announceFirstCopy } from './the-first-copy-email.ts';
+import { sayItNeedsYou, type WhyItFailed } from './the-needs-you-email.ts';
 import type {
   TenantId,
   MappingId,
@@ -404,6 +405,31 @@ export const runDeltaSyncRun = leavesAReference(
      */
     const failures: Array<RecordedFailure & { readonly domain: string }> = [];
 
+    const whyItFailed = ({ error, recorded }: RecordedFailure): WhyItFailed => {
+      const side = failureSideOf(error);
+      return { category: recorded.category, ...(side !== undefined ? { side } : {}) };
+    };
+
+    /**
+     * DOES SOMEBODY HAVE TO HEAR OF IT? (2026-12-23.) Asked on both ways out of
+     * a pass in which a data type failed, once its run row is closed: the rows
+     * are what tells a cause that is new from one that was told. Never allowed
+     * to change what the pass fails with, as the first copy's mail is not: a
+     * mail that did not go is owed by the next pass that fails.
+     */
+    const sayWhatNeedsAPerson = async (): Promise<void> => {
+      if (failures.length === 0) return;
+      try {
+        const said = await sayItNeedsYou(pool, tenantId, mappingId, runId);
+        log.info(`[needs-you] ${mappingId}: ${said}`);
+      } catch (err) {
+        log.error(
+          `[needs-you] ${mappingId}: could not tell its organisation that it stopped:`,
+          err instanceof Error ? err.message : err,
+        );
+      }
+    };
+
     /**
      * Seconds per domain for THIS run, closed over by the domain loop and
      * handed to `finishRun` below.
@@ -448,9 +474,14 @@ export const runDeltaSyncRun = leavesAReference(
     const closeRun = async (outcome: 'succeeded' | 'failed', errors: number): Promise<void> => {
       if (runClosed) return;
       runClosed = true;
+      // Why each data type failed (2026-12-23): its category and side, never the
+      // words. `migration_status` keeps only the last pass's, and whether a cause
+      // is new, or has stood for three passes, is a question about several
+      // (`the-needs-you-email.ts`).
+      const why = failures.length > 0 ? { failed: Object.fromEntries(failures.map((f) => [f.domain, whyItFailed(f)])) } : {};
       try {
         await withTenant(pool, tenantId, async (db) => {
-          await new RunStore(db).finishRun(runId, outcome, { itemsProcessed, errors, domainSeconds, domainMetrics });
+          await new RunStore(db).finishRun(runId, outcome, { itemsProcessed, errors, domainSeconds, domainMetrics, ...why });
         });
       } catch (finishErr) {
         // Best-effort — never mask the real error with a bookkeeping one.
@@ -1317,6 +1348,7 @@ export const runDeltaSyncRun = leavesAReference(
       if (firstFailed !== undefined) {
         await closeRun('failed', failures.length);
         await sayTheFirstCopy();
+        await sayWhatNeedsAPerson();
         throw planeErrorForEach([firstFailed, ...alsoFailed]);
       }
 
@@ -1342,9 +1374,12 @@ export const runDeltaSyncRun = leavesAReference(
     } catch (error) {
       // Close the run row as failed so history shows the failure instead of a
       // row stuck in `running` forever, counting what ended the pass and each
-      // data type that failed before it. A no-op for the pass's own error from
-      // above, which closed the row itself.
-      await closeRun('failed', failures.length + 1);
+      // data type that failed before it. Not for the pass's own error from
+      // above, which closed the row itself and asked who must hear.
+      if (!runClosed) {
+        await closeRun('failed', failures.length + 1);
+        await sayWhatNeedsAPerson();
+      }
       // A deliberate stop fails ONCE; everything else still retries. And
       // neither carries the words. The rules and the reasons are on
       // `planeErrorFor`, which hands the pass's own error from above through,
