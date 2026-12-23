@@ -595,6 +595,10 @@ reading a file drops off its entry by itself.
 
 - [a-verify-that-measured-a-race](../scripts/a-verify-that-measured-a-race.unit.test.ts) — A verify that measured a race, and reported the race as a result.
 
+### `apps/api/src/routes/password-test.ts`
+
+- [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
+
 ### `apps/api/src/routes/permissions.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
@@ -2874,6 +2878,10 @@ reading a file drops off its entry by itself.
 - [a-refusal-that-pastes-its-envelope](../scripts/a-refusal-that-pastes-its-envelope.unit.test.ts) — A FIX WRITTEN ONCE AND APPLIED TO ONE OF THIRTEEN SITES.
 - [the-decode-that-was-waiting-in-the-next-connector](../scripts/the-decode-that-was-waiting-in-the-next-connector.unit.test.ts) — The same UTF-8 round trip, sitting in a second connector for three weeks.
 
+### `packages/connectors/src/zip-test-writer.ts`
+
+- [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
+
 ### `packages/core/package.json`
 
 - [a-bill-of-materials-that-read-one-package-json](../scripts/a-bill-of-materials-that-read-one-package-json.unit.test.ts) — A BILL OF MATERIALS THAT READ ONE PACKAGE.JSON: alpha.18's `bom.json` lacked 56 production packages the apps import, and nothing said so (workplan 0006 §Q).
@@ -4362,6 +4370,7 @@ reading a file drops off its entry by itself.
 ### `test/e2e/seed-dav-source.mjs`
 
 - [a-domain-the-self-hosted-gate-never-sees](../scripts/a-domain-the-self-hosted-gate-never-sees.unit.test.ts) — The self-hosted gate seeds every domain the appliance it starts is configured to sync (workplan 0113 T8).
+- [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
 
 ### `test/e2e/seed-imap-source.mjs`
 
@@ -5531,8 +5540,11 @@ Reads:
 - `.github/workflows/codeql.yml`
 - `.github/workflows/security-scan.yml`
 - `.github/workflows/semgrep.yml`
+- `apps/api/src/routes/password-test.ts`
 - `docs/testing.md`
+- `packages/connectors/src/zip-test-writer.ts`
 - `scripts/codeql-report.mjs`
+- `test/e2e/seed-dav-source.mjs`
 
 ### [a-folder-that-is-one-row-not-two-hundred](../scripts/a-folder-that-is-one-row-not-two-hundred.unit.test.ts)
 

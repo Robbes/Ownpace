@@ -2,7 +2,14 @@
 
 > **In one line:** Whether this repository needs more static analysis (SAST) and a test of the running app (DAST): each class of fault against what catches it today, the tools weighed, and four guards, CodeQL and Schemathesis advised, each with its first step, its proof and what blocks.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: CodeQL leaves the tests out (T6).** The owner's yes. The tests type bad input,
+stand-in servers and shell lines on purpose, and none of them ships, so an alert there was read and
+dismissed by hand each time. Both configurations in `.github/codeql/` leave out `**/*.test.ts`,
+`**/*.test.tsx` and `test`; some 1,070 source files stay. The report knows the same list, so any
+other tracked file that was not extracted still fails the job. The alerts open in tests close with
+the first run on `main`.
 
 **2026-12-23, later: a leak the second identity reads fails a pull request and a dispatch (T10,
 §7).** It asks for the first organisation's records with the second's sign-in, so an answer that
@@ -409,7 +416,7 @@ one before it to be quiet on `main`.
 | T3 Guard: every door either signs in, or is public in the code and in the API description alike | builder | ✅ Merged, alpha.21 (#2191, `11e1df10`) | §5.1 G3. The static half of class 9. Blocks. M. By the analyst session, after alpha.21's builds (D9). |
 | T4 Guard: a secret-named key handed to the logger | builder | ✅ Merged, alpha.21 (#2191, `11e1df10`) | §5.1 G4. Measured first; blocks only if quiet. S. By the analyst session, after alpha.21's builds (D9). |
 | T5 CodeQL, report only: push to `main`, weekly, dispatch | builder | ✅ Merged, alpha.21 (#2194, `b31ccaaf`; #2202 after its first runs) | §4.1, §8 step 2. D1. Not on pull requests. `codeql.yml`, its report, its fixture and its guard; the Status entry of that day. |
-| T6 CodeQL's first list, read alert by alert | builder | 🔄 Read in alpha.21; three changes merged (#2203, #2205, #2207); 102 alerts dismissed by the maintainer 2026-11-27 (96, then six more: five of CodeQL's, one of Semgrep's); the whole API's request limit merged for alpha.22 as #2221 (`3eca6e43`; the maintainer's decision of 2026-11-27) | §8 step 2. As 0166 read Trivy's and Semgrep's. 312 alerts under 17 queries on `b31ccaaf`; the Status entry of that evening. |
+| T6 CodeQL's first list, read alert by alert | builder | 🔄 Read in alpha.21; three changes merged (#2203, #2205, #2207); 102 alerts dismissed by the maintainer 2026-11-27 (96, then six more: five of CodeQL's, one of Semgrep's); the whole API's request limit merged for alpha.22 as #2221 (`3eca6e43`; the maintainer's decision of 2026-11-27); the tests are left out since 2026-12-24 (Status) | §8 step 2. As 0166 read Trivy's and Semgrep's. 312 alerts under 17 queries on `b31ccaaf`; the Status entry of that evening. |
 | T7 Schemathesis against the API on a GitHub-hosted runner, nightly, report only | builder | ✅ Merged, alpha.21 (#2192, `18901d3f`); first hosted run 45926079250, green | §6, §8 step 3. D3, D4. With a known-bad fixture it must flag. M. By a new session, after alpha.21's builds (D9). |
 | T8 Schemathesis on every pull request, two checks blocking | builder | ✅ **Merged 2026-12-19** (#2412, `a9e4b4f2`), for alpha.34; ⏳ **Owner**: `Schemathesis` in the ruleset on `main`, which names seven checks and not this one (read 2026-12-23) | §8 step 4. After T7 is quiet on `main` for 14 nights (D4), so it may fall after alpha.21's release. S. **The owner's step, after #2412 merges:** `Schemathesis` added to the required checks of the repository ruleset on `main` (the owner, 2026-12-19, item 5, as advised; Status, 2026-12-19). |
 | T9 CodeQL queries that may block, one at a time | builder | 📋 Planned | §8 step 5. After T6's reading and the owner's word per query (D8), so it may fall after alpha.21's release. S each. |

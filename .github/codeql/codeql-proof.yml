@@ -4,3 +4,7 @@
 # nothing to code scanning. scripts/a-flow-across-files-nothing-followed.unit.test.ts
 # holds the two alike.
 name: Ownpace
+paths-ignore:
+  - '**/*.test.ts'
+  - '**/*.test.tsx'
+  - test
