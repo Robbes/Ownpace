@@ -842,7 +842,7 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
     const ledger = new MemoryLedger();
     await rowsOf(ledger);
     await ledger.upsertShareGrants(TENANT, MAPPING, [
-      { grantHash: 'before', subject: 'calendar', onLabel: 'Family', grantee: 'dan@example.nl', role: 'write', viaLink: false, raw: '{}', verdict: 'clean', verdictTarget: 'a Nextcloud calendar share with write access' },
+      { grantHash: 'before', subject: 'calendar', onLabel: 'Family', grantee: 'dan@example.org', role: 'write', viaLink: false, raw: '{}', verdict: 'clean', verdictTarget: 'a Nextcloud calendar share with write access' },
     ]);
     const asked: string[] = [];
     const all = {

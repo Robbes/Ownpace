@@ -86,8 +86,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **The report says *Complete* only when nothing was left** (workplan 0154). A migration of only the
   last 90 days read *Complete*, and so did one whose items failed or were left behind. Those are now
-  `last_90_days_only` and `complete_with_items_not_copied`, two new values of `report.verdict`, and
-  each verdict says how many arrived and how many could not migrate.
+  `last_90_days_only` and `complete_with_items_not_copied`, two new values of `report.verdict`. Once
+  the copy is done, the sentence says how many items arrived, and how many could not migrate.
 
 - **Mail in Trash and Spam is no longer counted as if it would come along** (workplan 0162).
   Discovery counted both, no pass ever copied them, and nothing said so: a finished mailbox stayed
@@ -124,8 +124,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **Sentences that said more than the code does** (workplan 0144). The password card said that
   nobody can see a password again: no screen shows it, it is stored encrypted, and whoever runs the
   server has the key and could technically read it. The list of what migrates promised mail *tags*
-  and *every field* of a contact: it now names the seven marks that travel and what a Microsoft
-  contact brings, and says that a calendar somebody shares with you arrives as your own copy. The
+  and *every field* of a contact: it now names the marks that travel and what a Microsoft contact
+  brings, and says that a calendar somebody shares with you arrives as your own copy. The
   site's page for a mail provider said that calendars and contacts do not move; they do, over CalDAV
   and CardDAV. The Apple card promised reminders that no app but Apple's can read. The page about a
   recommendation said that each person in the Alpha may recommend somebody; only the people Ownpace
