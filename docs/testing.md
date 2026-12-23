@@ -553,9 +553,17 @@ What they teach, for any test against a database or a clock:
   it tags (`docs/release.md` §1). It fails nothing there. **On a pull request that changes an
   image** (an image's pin line, a build context of an image built here, or an app's Dockerfile),
   three jobs scan that image as the daily legs do and fail on a finding a release would refuse,
-  naming it, by the same rule and the pull request's own accept list; a pull request that changes
-  no image ends at the first of them, in seconds. Nothing of it goes to code scanning. Their one
-  check is `image-gate`. Held by `scripts/a-fixable-high-nobody-handled.unit.test.ts`.
+  naming it, by the same rule and the accept list of the branch it merges into; a pull request that
+  changes no image ends at the first of them, in seconds. Nothing of it goes to code scanning. Their
+  one check is `image-gate`. **What code scanning is not sent** (since 2026-12-23, workplan 0119): a
+  finding `scripts/image-scan-accepted.json` has judged, through its last day, so that code
+  scanning's list holds what still needs somebody. Those are the findings the owner accepted, and
+  the ones on the file's other list, `unfixed`: no version fixes them yet, and each was read and
+  found out of reach, with why, the day it was read and its last day, at most 30 days later. One of
+  these is sent again as soon as Trivy names a fixed version for it. `image-scan.mjs list` writes
+  each image's judged findings into its leg's matrix entry, by id and package, and the leg takes
+  them out of a copy of its report before that copy becomes SARIF; the summary, the gate and the
+  artifact read the whole report. Held by `scripts/a-fixable-high-nobody-handled.unit.test.ts`.
 - `e2e.yml` — nightly (23:30 UTC on the Postgres stack, 01:30 UTC on PGlite) and on dispatch, on
   `[self-hosted, linux, arm64]` (the machine); brings up Stalwart via
   `deploy/selfhost/setup-stalwart.sh` (the two-phase recovery→normal bring-up — not a

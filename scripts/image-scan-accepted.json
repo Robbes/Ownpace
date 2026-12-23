@@ -1,5 +1,5 @@
 {
-  "about": "The image findings the owner accepted while nothing of ours can fix them (the owner's 'Scan 2: a' of 2026-12-02, workplan 0119). Release's preflight refuses a tag while an image it ships has a critical or high finding with a fixed version that no entry here accepts. One entry per finding: the image as the image scan names it, the CVE or advisory id, and the package. Each says why, the day it was decided, who decided (the owner), and the last day it holds (UTC), at most 30 days after the day it was decided; the day after, it is a refusal of its own. Only a reviewed pull request adds or extends one, quoting the owner. scripts/image-scan.mjs reads it, scripts/a-fixable-high-nobody-handled.unit.test.ts holds its shape, and docs/release.md section 1 says how a release reads it.",
+  "about": "The image findings the owner accepted while nothing of ours can fix them (the owner's 'Scan 2: a' of 2026-12-02, workplan 0119). Release's preflight refuses a tag while an image it ships has a critical or high finding with a fixed version that no entry here accepts. One entry per finding: the image as the image scan names it, the CVE or advisory id, and the package. Each says why, the day it was decided, who decided (the owner), and the last day it holds (UTC), at most 30 days after the day it was decided; the day after, it is a refusal of its own. Only a reviewed pull request adds or extends one, quoting the owner. scripts/image-scan.mjs reads it, scripts/a-fixable-high-nobody-handled.unit.test.ts holds its shape, and docs/release.md section 1 says how a release reads it. The other list, unfixed, holds the findings with no fixed version that were read and found out of reach: nobody can fix them yet, so there is nothing to decide, and a release never reads them. Each says why, the day it was read, and the last day that reading stands (UTC), at most 30 days later. Code scanning is sent neither list's findings again while their entries hold, and an unfixed one only until a fixed version is named; the run's summary has them all.",
   "accepted": [
     {
       "image": "zitadel",
@@ -171,6 +171,40 @@
       "decided": "2026-12-18",
       "by": "the owner",
       "expires": "2027-01-17"
+    }
+  ],
+  "unfixed": [
+    {
+      "image": "zitadel",
+      "id": "CVE-2026-37236",
+      "package": "github.com/grpc-ecosystem/grpc-gateway",
+      "reason": "In Zitadel's own binary (v4.23.2: grpc-gateway v1.16.0, which has no fixed version). The flaw lets an X-HTTP-Method-Override header change a request's method after a proxy in front judged it by method. Zitadel serves its calls with grpc-gateway v2.32.0, which is past the flaw, and takes two helpers from v1 (its source, read 2026-12-23); each call checks its own permission, and no proxy of ours judges by method. Only a Zitadel release without v1 clears it, which the pin watch raises.",
+      "read": "2026-12-23",
+      "until": "2027-01-17"
+    },
+    {
+      "image": "ownpace-api-edge",
+      "id": "CVE-2026-146838",
+      "package": "libc6",
+      "reason": "In Debian's glibc, which this image takes from its distroless base. The flaw is an overflow in converting text to the CP1255 charset, which a process does only in the yi_US locale: this image has no such locale, and Node converts text with its own ICU. Debian calls it a minor issue and has no fix for trixie, and the newest base carries the same libc6 (read 2026-12-23). The base that brings the fix is taken as soon as there is one.",
+      "read": "2026-12-23",
+      "until": "2027-01-17"
+    },
+    {
+      "image": "ownpace-worker-edge",
+      "id": "CVE-2026-146838",
+      "package": "libc6",
+      "reason": "In Debian's glibc, which this image takes from its distroless base. The flaw is an overflow in converting text to the CP1255 charset, which a process does only in the yi_US locale: this image has no such locale, and Node converts text with its own ICU. Debian calls it a minor issue and has no fix for trixie, and the newest base carries the same libc6 (read 2026-12-23). The base that brings the fix is taken as soon as there is one.",
+      "read": "2026-12-23",
+      "until": "2027-01-17"
+    },
+    {
+      "image": "ownpace-selfhost-edge",
+      "id": "CVE-2026-146838",
+      "package": "libc6",
+      "reason": "In Debian's glibc, which this image takes from its distroless base. The flaw is an overflow in converting text to the CP1255 charset, which a process does only in the yi_US locale: this image has no such locale, and Node converts text with its own ICU. Debian calls it a minor issue and has no fix for trixie, and the newest base carries the same libc6 (read 2026-12-23). The base that brings the fix is taken as soon as there is one.",
+      "read": "2026-12-23",
+      "until": "2027-01-17"
     }
   ]
 }

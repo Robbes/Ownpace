@@ -59,6 +59,9 @@ one line per check, `pass` or `refuse`, every reason at once):
   after, its finding blocks again and the entry is a refusal of its own until a pull request
   removes it or extends it in the owner's new words. Only a reviewed pull request adds one,
   quoting the owner, and the preflight reads the list at C, so it merges before the fold.
+  The file's other list, `unfixed`, is no decision and the preflight never reads it: findings no
+  version fixes, read and found out of reach, which code scanning is not sent for at most 30 days
+  (docs/testing.md).
   The scan's own runs stay report only: a CVE published overnight never turns `main` red, and
   the scan's summary leads with what a release from its commit would refuse, image by image.
   Between releases a run on `main` that reads a refusal also keeps one issue open,

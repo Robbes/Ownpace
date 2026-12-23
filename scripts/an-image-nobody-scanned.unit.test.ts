@@ -622,6 +622,43 @@ describe('which images it scans', () => {
   });
 });
 
+describe('what is already judged goes with the image into its leg (2026-12-23)', () => {
+  it('the list command writes each image’s judged findings into the matrix, the newest release’s with its :edge image’s, and none that has ended', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'image-scan-list-'));
+    const out = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+      const reason = 'Only its own project can fix it, and has not yet.';
+      const accepted = (image: string, id: string, from: number, to: number) => ({ image, id, package: 'stdlib', reason, decided: day(from), by: 'the owner', expires: day(to) });
+      const file = join(dir, 'accepted.json');
+      writeFileSync(
+        file,
+        JSON.stringify({
+          about: 'a list for this test',
+          accepted: [accepted('gatus', 'CVE-2026-1111', -2, 10), accepted('gatus', 'CVE-2026-2222', -20, -1)],
+          unfixed: [{ image: 'ownpace-api-edge', id: 'CVE-2026-3333', package: 'libc6', reason, read: day(-2), until: day(10) }],
+        }),
+      );
+      expect(await main(['list', '--accepted', file], {}, { net: fakeNet() })).toBe(0);
+      const line = out.mock.calls.map((call) => String(call[0])).find((l) => l.startsWith('images='))!;
+      const images = JSON.parse(line.slice('images='.length)) as ScanImage[];
+      const libc = [{ id: 'CVE-2026-3333', package: 'libc6', unfixed: true }];
+      expect(Object.fromEntries(images.filter((i) => 'judged' in i).map((i) => [i.name, i.judged]))).toEqual({
+        gatus: [{ id: 'CVE-2026-1111', package: 'stdlib' }],
+        'ownpace-api-edge': libc,
+        'ownpace-api-release': libc,
+      });
+      // The report job reads the same list back, and an image with judged findings is an image like any other.
+      expect(imagesFromEnv(JSON.stringify(images)).map((i) => i.name)).toEqual(images.map((i) => i.name));
+    } finally {
+      out.mockRestore();
+      log.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 // ----------------------------------------------------------- reports -----
 
 describe('what a report says', () => {
@@ -1241,7 +1278,7 @@ describe('every image has a tier, and the report leads with production (the owne
     expect(headlineOf(summary.lines).at(-2)).toContain('**not in production**');
     // It comes first: after the one line of counts, before the table, the criticals and the inventory.
     expect(summary.lines.indexOf('### By tier, production first')).toBe(4);
-    expect(summary.lines[2]).toMatch(/^6 listed, 6 scanned, 0 past their end of life, 0 without a report\. .*except a test-only image's, which are in this report alone\.$/);
+    expect(summary.lines[2]).toMatch(/^6 listed, 6 scanned, 0 past their end of life, 0 without a report\. .*except a test-only image's and those `scripts\/image-scan-accepted\.json` has judged, which are in this report alone\.$/);
     // A tier no image is in has no row; one whose report is missing says so in its count.
     const fewer = summarize(
       TIERED.filter((i) => i.tier !== 'shipped'),
@@ -1462,7 +1499,9 @@ describe(`${WORKFLOW_FILE}: the image scan`, () => {
 
   it('turns the JSON into SARIF and uploads it under a category of its own per image', () => {
     const convert = scan!.steps.find((s) => s.run?.includes('trivy convert'))!;
-    expect(convert.run).toMatch(/trivy convert --format sarif --output "trivy-image-\$\{NAME\}\.sarif" "trivy-image-\$\{NAME\}\.json"/);
+    // From a copy without what is already judged (the case after this one), never from the report itself.
+    expect(convert.run).toMatch(/trivy convert --format sarif --output "trivy-image-\$\{NAME\}\.sarif" "code-scanning-\$\{NAME\}\.json"/);
+    expect(convert.env).toEqual({ NAME: '${{ matrix.name }}', JUDGED: '${{ toJSON(matrix.judged) }}' });
     const upload = scan!.steps.find((s) => s.uses?.startsWith('github/codeql-action/upload-sarif@'))!;
     expect(upload.id).toBe('image_upload');
     // Except for a test-only image (the case of the tiers below).
@@ -1470,6 +1509,58 @@ describe(`${WORKFLOW_FILE}: the image scan`, () => {
     expect(upload.with).toMatchObject({ sarif_file: 'trivy-image-${{ matrix.name }}.sarif', category: 'trivy-image-${{ matrix.name }}' });
     const keep = scan!.steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'))!;
     expect(keep.with).toMatchObject({ name: 'trivy-image-${{ matrix.name }}', path: 'trivy-image-${{ matrix.name }}.json', 'if-no-files-found': 'error' });
+  });
+
+  it('leaves out of what code scanning gets exactly the findings already judged, and keeps the report whole (2026-12-23)', () => {
+    const convert = scan!.steps.find((s) => s.run?.includes('trivy convert'))!;
+    const dir = mkdtempSync(join(tmpdir(), 'image-scan-judged-'));
+    try {
+      // A `trivy` that keeps what it was asked to convert, as its SARIF.
+      const bin = join(dir, 'bin');
+      mkdirSync(bin);
+      writeFileSync(join(bin, 'trivy'), '#!/usr/bin/env bash\n[ "$1 $2 $3 $4" = "convert --format sarif --output" ] || exit 9\ncp "$6" "$5"\n');
+      chmodSync(join(bin, 'trivy'), 0o755);
+      const found = (id: string, pkg: string, fixed?: string) => ({ VulnerabilityID: id, PkgName: pkg, InstalledVersion: '1.0', Severity: 'HIGH', ...(fixed === undefined ? {} : { FixedVersion: fixed }) });
+      const report = {
+        SchemaVersion: 2,
+        Metadata: { ImageID: 'sha256:0' },
+        Results: [
+          { Target: 'os', Class: 'os-pkgs', Vulnerabilities: [found('CVE-1-1', 'libc6'), found('CVE-1-1', 'libc-bin'), found('CVE-1-2', 'zlib', '1.1'), found('CVE-1-3', 'libssl3', '')] },
+          { Target: 'app/x', Class: 'lang-pkgs', Vulnerabilities: [found('CVE-1-2', 'golang.org/x/net', '0.62.0'), found('CVE-1-4', 'stdlib', '1.27.9')] },
+          // Trivy writes a place it found nothing in without a list.
+          { Target: 'app/y', Class: 'lang-pkgs' },
+        ],
+      };
+      const run = (judged: unknown, doc: unknown = report) => {
+        const text = JSON.stringify(doc);
+        writeFileSync(join(dir, 'trivy-image-x.json'), text);
+        rmSync(join(dir, 'trivy-image-x.sarif'), { force: true });
+        // As the runner renders the step's env, and bash as GitHub runs a `run:` block with no `shell:`.
+        const env = { PATH: `${bin}:${process.env.PATH}`, NAME: 'x', JUDGED: JSON.stringify(judged, null, 2) };
+        const r = spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', convert.run!], { cwd: dir, env, encoding: 'utf8' });
+        expect(r.status, r.stdout + r.stderr).toBe(0);
+        // What the summary, the release gate and the artifact read is the report as Trivy wrote it.
+        expect(readFileSync(join(dir, 'trivy-image-x.json'), 'utf8')).toBe(text);
+        const sent = JSON.parse(readFileSync(join(dir, 'trivy-image-x.sarif'), 'utf8')) as typeof report;
+        return { said: r.stdout.trim(), sent, ids: (sent.Results ?? []).flatMap((x) => (x.Vulnerabilities ?? []).map((v) => `${v.VulnerabilityID} ${v.PkgName}`)) };
+      };
+      const all = ['CVE-1-1 libc6', 'CVE-1-1 libc-bin', 'CVE-1-2 zlib', 'CVE-1-3 libssl3', 'CVE-1-2 golang.org/x/net', 'CVE-1-4 stdlib'];
+      // Nothing judged: a leg with no `judged` of its own renders as null, and all of it is sent, unchanged.
+      expect(run(null).sent).toEqual(report);
+      expect(run([]).ids).toEqual(all);
+      // An accepted finding goes, with its fix or without; the same id in another package stays.
+      expect(run([{ id: 'CVE-1-2', package: 'golang.org/x/net' }]).ids).toEqual(all.filter((f) => f !== 'CVE-1-2 golang.org/x/net'));
+      expect(run([{ id: 'CVE-1-1', package: 'libc6' }]).ids).toEqual(all.filter((f) => f !== 'CVE-1-1 libc6'));
+      // One read as unfixed goes while no version fixes it, an empty one included, and is back the day one does.
+      const unfixed = [{ id: 'CVE-1-1', package: 'libc6', unfixed: true }, { id: 'CVE-1-3', package: 'libssl3', unfixed: true }, { id: 'CVE-1-4', package: 'stdlib', unfixed: true }];
+      const some = run(unfixed);
+      expect(some.ids).toEqual(['CVE-1-1 libc-bin', 'CVE-1-2 zlib', 'CVE-1-2 golang.org/x/net', 'CVE-1-4 stdlib']);
+      expect(some.said).toBe("x: 4 of 6 findings go to code scanning. The other 2 are judged in scripts/image-scan-accepted.json, and are in this run's summary.");
+      // An image Trivy found nothing in is sent as it is, so code scanning still closes what it had there.
+      expect(run(unfixed, { SchemaVersion: 2, Metadata: {} }).sent).toEqual({ SchemaVersion: 2, Metadata: {} });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("skips the SARIF and its upload exactly for a test-only image, and keeps its JSON for the report (the owner, 2026-11-03)", () => {

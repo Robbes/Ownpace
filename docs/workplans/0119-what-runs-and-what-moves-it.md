@@ -4,6 +4,35 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, evening: code scanning's list, read to the end, and kept to what still needs
+somebody.** The owner: *"Also processess the code scanning results that are listed in GH."* It held
+23 open findings that day.
+- **Fourteen were accepted already** (*"Go findings: yes"*, 2026-12-18): Zitadel's seven and Gatus's
+  seven, on the accept list to 2027-01-17. The scan sent them again every morning all the same.
+- **CVE-2026-37236, critical, in Zitadel's binary: out of reach.** It is in
+  `github.com/grpc-ecosystem/grpc-gateway`, which a request can hand another method with an
+  `X-HTTP-Method-Override` header, after a proxy in front judged it by its method. Read in the
+  modules' published sources: v4.23.2 carries v1.16.0, which has no fixed version, and takes two
+  names from it, the prefix of its metadata and the table from a gRPC code to an HTTP status. Its
+  requests go through v2.32.0, past the flaw (up to v2.28.0). Each of its calls checks its own
+  permission, and no proxy of ours judges a request by its method.
+- **CVE-2026-146838, high, in Debian's `libc6`, in the API, worker and appliance images: out of
+  reach.** An overflow in converting text to the CP1255 charset (GLIBC-SA-2026-0036), which a
+  process does only in the `yi_US` locale. The images carry no such locale, and Node converts text
+  with its own ICU. Debian calls it minor and has no fix for trixie; the newest distroless base has
+  the same `libc6`.
+- **Five were CodeQL's, all in test files**: rewritten so that it finds nothing in them, with every
+  case asking what it asked.
+- **Built with it.** `scripts/image-scan-accepted.json` has a second list, `unfixed`, for a finding
+  that no version fixes and that was read: why it is out of reach, the day, and a last day at most
+  30 days later. It is no decision of the owner's, and a release never reads it. And the image scan
+  leaves what either list has judged out of what it sends to code scanning, to the last day of each;
+  one on `unfixed` is sent again as soon as Trivy names a fixed version. The report, its summary and
+  the release's gate read every finding, as before. `scripts/image-scan-accepted.json` ends on
+  2027-01-17 for all 23 entries, so they are read again before then.
+- **Proven** with stand-in reports and a stand-in `trivy`. Not proven: the list itself getting
+  shorter, which the first image scan on `main` after the merge shows.
+
 **2026-12-23, last: what the image scan does not read, said where it is described.** Comments and
 docs only. The scan takes the pins from the checkout, and Ownpace's own images at `:edge` and at the
 newest release, which the comments called *what live runs*. That holds only once live has deployed

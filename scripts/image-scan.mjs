@@ -64,7 +64,9 @@
  *           workplan 0119), built by its leg under the name `nginx` the
  *           pulled image had.
  *           Each carries its `tier` (`IMAGE_TIERS`, below), and a name with
- *           none fails the list.
+ *           none fails the list. One with findings already judged carries
+ *           those as `judged` (`withJudged`), which its leg leaves out of
+ *           what it sends to code scanning.
  *   report  reads the report each scan wrote, one per image. A missing or
  *           unreadable report is an error and fails the run: a scan that did
  *           not happen must never read like a day without findings. An
@@ -89,7 +91,7 @@
  *           Findings fail nothing: a CVE published upstream on a Sunday
  *           cannot turn main red. They go to code scanning as SARIF, one
  *           category per image, except a test-only image's (the tiers,
- *           below). The log and the job summary lead with the totals of each
+ *           below) and those already judged (`withJudged`). The log and the job summary lead with the totals of each
  *           tier, production first; then they name the critical ones one by
  *           one, and since 2026-11-03 every critical and high one by package
  *           where it sits: with a fix, the version that clears them; without
@@ -949,7 +951,7 @@ export function summarize(images, readFile) {
   const lines = [
     '## Images the stacks run',
     '',
-    `${images.length} listed, ${read.length} scanned, ${eosl} past their end of life, ${missing.length} without a report. Findings fail nothing; a missing report fails the run. They go to code scanning, one category per image (\`trivy-image-<name>\`), except a test-only image's, which are in this report alone.`,
+    `${images.length} listed, ${read.length} scanned, ${eosl} past their end of life, ${missing.length} without a report. Findings fail nothing; a missing report fails the run. They go to code scanning, one category per image (\`trivy-image-<name>\`), except a test-only image's and those \`${ACCEPT_FILE}\` has judged, which are in this report alone.`,
     '',
     ...tierLines(ordered, read),
     '',
@@ -1100,7 +1102,8 @@ export function imagesFromEnv(text) {
  *     on, and the release builds them again from it.
  *   - THE FINDINGS THAT BLOCK: critical and high, with a fixed version
  *     (`readReport`'s `findings`). One with no fixed version blocks nothing
- *     and stays in the report.
+ *     and stays in the report; once somebody has read it, the same file says
+ *     so (`UNFIXED_FIELDS`, below), which changes nothing for a release.
  *   - THE ACCEPT LIST (`ACCEPT_FILE`): one entry per finding (the image as
  *     the list names it, the id, the package), with the owner's reason, the
  *     day it was decided, who decided, and its last day, at most
@@ -1122,6 +1125,18 @@ export const ACCEPT_DAYS = 30;
 export const ACCEPT_BY = 'the owner';
 /** An entry's fields, each required, and no other. */
 export const ACCEPT_FIELDS = ['image', 'id', 'package', 'reason', 'decided', 'by', 'expires'];
+/**
+ * THE FILE'S OTHER LIST, `unfixed` (2026-12-23): a finding with no fixed
+ * version, which nobody can fix yet, that was read and found out of reach.
+ * One entry per finding as above, with why it is out of reach, the day it was
+ * read, and the last day that reading stands, at most `ACCEPT_DAYS` later. It
+ * asks the owner nothing, since there is nothing to decide, and a release
+ * never reads it. What it does is keep the finding off code scanning's list
+ * (`withJudged`), until its last day or until a fixed version is named,
+ * whichever comes first: then the finding is back on the list, and one with a
+ * fix is the gate's.
+ */
+export const UNFIXED_FIELDS = ['image', 'id', 'package', 'reason', 'read', 'until'];
 /** The tiers whose findings a release answers for: what live runs, and what self-hosters run. */
 export const GATED_TIERS = ['production-public', 'production-internal', 'shipped'];
 /** The file the report job writes, and the artifact the run keeps it under, for the preflight. */
@@ -1155,9 +1170,38 @@ const UNPRINTABLE = /[`@\p{Cc}\p{Cf}\u2028\u2029]/u;
 /** A package's name may hold an "@": npm's scoped packages are named so (`@fastify/busboy`). */
 const UNPRINTABLE_NAME = /[`\p{Cc}\p{Cf}\u2028\u2029]/u;
 
+/** What both lists ask of an entry's image, id, package and reason (`why`, what that has to say); `said` tells what is wrong with it. */
+function checkFinding(e, why, said) {
+  const tier = Object.hasOwn(IMAGE_TIERS, e.image) ? IMAGE_TIERS[e.image] : undefined;
+  if (!tier) said(`: ${e.image} is no image the scan lists (IMAGE_TIERS in scripts/image-scan.mjs)`);
+  else if (tier === 'test-only') said(`: ${e.image} is test-only: its findings never block a release`);
+  else if (!gatesRelease({ name: e.image, tier })) said(`: ${e.image} is the newest release's own image, which a release replaces and never reads`);
+  if (!ADVISORY_ID.test(e.id)) said(`: id "${e.id}" is not a CVE or advisory id`);
+  if (/[\r\n]/.test(e.package) || UNPRINTABLE_NAME.test(e.package) || e.package.length > 200) said(`: package "${plain(e.package)}" is not one plain line`);
+  if (/[\r\n\u2028\u2029]/.test(e.reason)) said(': its reason is not one line');
+  else if (UNPRINTABLE.test(e.reason)) said(': its reason holds a backtick, an "@" or a control character');
+  else if (e.reason.trim().length < 20) said(`: its reason says too little (${e.reason.trim().length} characters): say why ${why}`);
+  else if (e.reason.length > 600) said(`: its reason is ${e.reason.length} characters, more than 600`);
+}
+
+/** What both lists ask of an entry's two days: `from` (`was` that day), and `to`, its last, at most `ACCEPT_DAYS` later. */
+function checkDays(e, { from, to, was, again }, today, said) {
+  const first = dayOf(e[from]);
+  const last = dayOf(e[to]);
+  if (Number.isNaN(first)) said(`: ${from} "${plain(e[from])}" is not a day (YYYY-MM-DD)`);
+  if (Number.isNaN(last)) said(`: ${to} "${plain(e[to])}" is not a day (YYYY-MM-DD)`);
+  if (!Number.isNaN(first) && !Number.isNaN(last)) {
+    const days = (last - first) / DAY_MS;
+    if (days <= 0) said(`ends before or on the day it was ${was} (${e[from]} to ${e[to]})`);
+    else if (days > ACCEPT_DAYS) said(`ends ${days} days after the day it was ${was}, more than ${ACCEPT_DAYS}: ${again}`);
+  }
+  if (!Number.isNaN(first) && e[from] > today) said(`was ${was} on ${e[from]}, after today (${today})`);
+}
+
 /**
- * The accept list's text, read: the entries that hold up, and what is wrong
- * with any that do not, each said by name. An entry with a problem accepts
+ * The accept list's text, read: the entries that hold up, the findings with
+ * no fix that were read (`unfixed`, `UNFIXED_FIELDS`), and what is wrong with
+ * any that do not hold up, each said by name. An entry with a problem accepts
  * nothing. `today` (a UTC day) refuses a decision dated after it.
  */
 export function readAccepted(text, { today = utcDay() } = {}) {
@@ -1165,56 +1209,76 @@ export function readAccepted(text, { today = utcDay() } = {}) {
   try {
     doc = JSON.parse(text ?? '');
   } catch {
-    return { entries: [], problems: ['the accept list is not JSON'] };
+    return { entries: [], unfixed: [], problems: ['the accept list is not JSON'] };
   }
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.accepted)) {
-    return { entries: [], problems: ['the accept list holds no "accepted" list'] };
+    return { entries: [], unfixed: [], problems: ['the accept list holds no "accepted" list'] };
   }
   const problems = [];
   for (const key of Object.keys(doc)) {
-    if (key !== 'about' && key !== 'accepted') problems.push(`the accept list has a key it does not know: ${key}`);
+    if (!['about', 'accepted', 'unfixed'].includes(key)) problems.push(`the accept list has a key it does not know: ${key}`);
   }
-  const entries = [];
   const seen = new Set();
-  doc.accepted.forEach((e, i) => {
-    const said = (why) => problems.push(`entry ${i + 1} (${plain(e?.image ?? '?')} ${plain(e?.id ?? '?')})${why.startsWith(':') ? '' : ' '}${why}`);
-    const before = problems.length;
-    if (!e || typeof e !== 'object' || Array.isArray(e)) {
-      said('is not an object');
-      return;
-    }
-    for (const key of Object.keys(e)) if (!ACCEPT_FIELDS.includes(key)) said(`has a field it does not know: ${key}`);
-    for (const field of ACCEPT_FIELDS) {
-      if (typeof e[field] !== 'string' || e[field].trim() === '') said(`has no ${field}`);
-    }
-    if (problems.length > before) return;
-    const tier = Object.hasOwn(IMAGE_TIERS, e.image) ? IMAGE_TIERS[e.image] : undefined;
-    if (!tier) said(`: ${e.image} is no image the scan lists (IMAGE_TIERS in scripts/image-scan.mjs)`);
-    else if (tier === 'test-only') said(`: ${e.image} is test-only: its findings never block a release`);
-    else if (!gatesRelease({ name: e.image, tier })) said(`: ${e.image} is the newest release's own image, which a release replaces and never reads`);
-    if (!ADVISORY_ID.test(e.id)) said(`: id "${e.id}" is not a CVE or advisory id`);
-    if (/[\r\n]/.test(e.package) || UNPRINTABLE_NAME.test(e.package) || e.package.length > 200) said(`: package "${plain(e.package)}" is not one plain line`);
-    if (/[\r\n\u2028\u2029]/.test(e.reason)) said(': its reason is not one line');
-    else if (UNPRINTABLE.test(e.reason)) said(': its reason holds a backtick, an "@" or a control character');
-    else if (e.reason.trim().length < 20) said(`: its reason says too little (${e.reason.trim().length} characters): say why the owner accepts it`);
-    else if (e.reason.length > 600) said(`: its reason is ${e.reason.length} characters, more than 600`);
+  /** The entries of one list that hold up: `name` says one, `why` what its reason gives, `fields` its fields, and `check` what it alone asks. */
+  const readList = (items, { name, why, fields }, check) => {
+    const good = [];
+    items.forEach((e, i) => {
+      const said = (why) => problems.push(`${name} ${i + 1} (${plain(e?.image ?? '?')} ${plain(e?.id ?? '?')})${why.startsWith(':') ? '' : ' '}${why}`);
+      const before = problems.length;
+      if (!e || typeof e !== 'object' || Array.isArray(e)) {
+        said('is not an object');
+        return;
+      }
+      for (const key of Object.keys(e)) if (!fields.includes(key)) said(`has a field it does not know: ${key}`);
+      for (const field of fields) {
+        if (typeof e[field] !== 'string' || e[field].trim() === '') said(`has no ${field}`);
+      }
+      if (problems.length > before) return;
+      checkFinding(e, why, said);
+      check(e, said);
+      const key = `${e.image} ${e.id} ${e.package}`;
+      if (seen.has(key)) said(`: ${key} is listed twice`);
+      seen.add(key);
+      if (problems.length === before) good.push(e);
+    });
+    return good;
+  };
+  const entries = readList(doc.accepted, { name: 'entry', why: 'the owner accepts it', fields: ACCEPT_FIELDS }, (e, said) => {
     if (e.by !== ACCEPT_BY) said(`is decided by "${plain(e.by)}", and only the owner decides`);
-    const decided = dayOf(e.decided);
-    const expires = dayOf(e.expires);
-    if (Number.isNaN(decided)) said(`: decided "${plain(e.decided)}" is not a day (YYYY-MM-DD)`);
-    if (Number.isNaN(expires)) said(`: expires "${plain(e.expires)}" is not a day (YYYY-MM-DD)`);
-    if (!Number.isNaN(decided) && !Number.isNaN(expires)) {
-      const days = (expires - decided) / DAY_MS;
-      if (days <= 0) said(`ends before or on the day it was decided (${e.decided} to ${e.expires})`);
-      else if (days > ACCEPT_DAYS) said(`ends ${days} days after the day it was decided, more than ${ACCEPT_DAYS}: another month is another decision`);
-    }
-    if (!Number.isNaN(decided) && e.decided > today) said(`was decided on ${e.decided}, after today (${today})`);
-    const key = `${e.image} ${e.id} ${e.package}`;
-    if (seen.has(key)) said(`: ${key} is listed twice`);
-    seen.add(key);
-    if (problems.length === before) entries.push(e);
+    checkDays(e, { from: 'decided', to: 'expires', was: 'decided', again: 'another month is another decision' }, today, said);
   });
-  return { entries, problems };
+  if (doc.unfixed !== undefined && !Array.isArray(doc.unfixed)) problems.push('the accept list\'s "unfixed" is no list');
+  const unfixed = readList(Array.isArray(doc.unfixed) ? doc.unfixed : [], { name: 'unfixed entry', why: 'it is out of reach', fields: UNFIXED_FIELDS }, (e, said) =>
+    checkDays(e, { from: 'read', to: 'until', was: 'read', again: 'another month is another reading' }, today, said),
+  );
+  return { entries, unfixed, problems };
+}
+
+/**
+ * WHAT CODE SCANNING IS NOT SENT (2026-12-23). Its list is where the owner
+ * looks for what still needs somebody, and that day 18 of its 23 open findings
+ * were images' that had been judged already: the scan sent them again every
+ * morning, accepted or not. So each listed image carries, as `judged`, the
+ * findings this file has judged and that hold on `today`, by id and package,
+ * and its leg takes those out of the report it turns into SARIF
+ * (security-scan.yml, "Turn the image report into SARIF"). An `unfixed` one is
+ * taken out only while the report names no fixed version for it.
+ *
+ * Nothing else reads it. The leg's own report stays whole, and the run's
+ * summary, the release gate and its issue read that one. After an entry's last
+ * day its finding is sent again, and code scanning opens it again.
+ *
+ * The newest release's own image takes its `:edge` image's entries: the two
+ * are one place in code scanning (`robbes/ownpace-api`), so a finding one of
+ * them still sent would stay on the list.
+ */
+export function withJudged(images, { entries, unfixed }, today) {
+  return images.map((image) => {
+    const name = RELEASE_LEG.test(image.name) ? image.name.replace(/-release$/, '-edge') : image.name;
+    const of = (list, last) => list.filter((e) => e.image === name && today <= e[last]).map((e) => ({ id: e.id, package: e.package }));
+    const judged = [...of(entries, 'expires'), ...of(unfixed, 'until').map((e) => ({ ...e, unfixed: true }))];
+    return judged.length > 0 ? { ...image, judged } : image;
+  });
 }
 
 /** One finding as the gate's lines say it. */
@@ -1388,6 +1452,41 @@ export function gateLines(j, problems = [], { title = '### What a release from t
   ];
   if (not.length) lines.push('', `Not read for a release: ${not.join(' and ')}.`);
   return lines;
+}
+
+/**
+ * The `unfixed` entries (`UNFIXED_FIELDS`) that say nothing any more, each
+ * with why: this scan read their image and found no such finding without a
+ * fix, or their last day has passed.
+ */
+export function staleUnfixed(unfixed, summary, today) {
+  const found = (e) => {
+    const read = summary.read.find((r) => r.image.name === e.image);
+    return !read || read.report.withoutFix.some((p) => p.pkg === e.package && p.ids.includes(e.id));
+  };
+  return unfixed.flatMap((entry) => {
+    if (!found(entry)) return [{ entry, why: 'this scan reads no such finding without a fix, so the entry can go.' }];
+    if (today > entry.until) return [{ entry, why: `it was read on ${entry.read}, to ${entry.until}, and that day has passed: code scanning lists it again. Read it again, or take the entry out.` }];
+    return [];
+  });
+}
+
+/**
+ * The summary's section on the findings with no fix that were read: each with
+ * why it is out of reach and to when that stands, or why its entry says
+ * nothing any more (`staleUnfixed`). Nothing for a list with none.
+ */
+export function unfixedLines(unfixed, summary, today) {
+  if (unfixed.length === 0) return [];
+  const stale = new Map(staleUnfixed(unfixed, summary, today).map(({ entry, why }) => [entry, why]));
+  return [
+    '',
+    '### Read, and no fix to take yet',
+    '',
+    'No package fixes these, so a release does not wait for them. Each was read and found out of reach, and is not sent to code scanning until its last day, or until a fix is named.',
+    '',
+    ...unfixed.map((e) => `- ${entryKey(e)}: ${stale.get(e) ?? `read on ${e.read}, to ${e.until}. ${plain(e.reason)}`}`),
+  ];
 }
 
 /** The summary's lines with the gate's section first, before the tiers' totals. */
@@ -1597,7 +1696,7 @@ const realGh = (args) => execFileSync('gh', args, { encoding: 'utf8', timeout: G
 function acceptedFor(values, root, today) {
   const path = values['--accepted'] ?? join(root, ACCEPT_FILE);
   const text = readText(path);
-  return text === null ? { entries: [], problems: [`${ACCEPT_FILE} is not in this checkout`] } : readAccepted(text, { today });
+  return text === null ? { entries: [], unfixed: [], problems: [`${ACCEPT_FILE} is not in this checkout`] } : readAccepted(text, { today });
 }
 
 /**
@@ -1610,7 +1709,9 @@ export async function main(argv, env, { gh = realGh, net = realNet(), pause, wai
   const [command, ...rest] = argv;
   if (command === 'list') {
     const upstream = env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}.git` : 'origin';
-    const images = await imagesToScan(repoReader(root), net, { upstream, pause: waitFor, now });
+    const { values } = parseArgs(rest);
+    const today = utcDay();
+    const images = withJudged(await imagesToScan(repoReader(root), net, { upstream, pause: waitFor, now }), acceptedFor(values, root, today), today);
     for (const image of images) console.error(`${image.name.padEnd(28)} ${image.tier.padEnd(20)} ${shortRef(image.ref)}  (${image.where})`);
     console.log(`images=${JSON.stringify(images)}`);
     return 0;
@@ -1625,14 +1726,16 @@ export async function main(argv, env, { gh = realGh, net = realNet(), pause, wai
     // The release gate (above): what a release from this commit would refuse, said first, and
     // written for the preflight. Report only: it adds a warning, never a failure.
     const today = utcDay();
-    const { entries, problems } = acceptedFor(values, root, today);
+    const { entries, unfixed, problems } = acceptedFor(values, root, today);
     const doc = gateDocument(images, summary, { commit: env.GITHUB_SHA ?? '', ref: env.GITHUB_REF ?? '', run: env.GITHUB_RUN_ID ?? '', at: new Date().toISOString() });
     const judged = judgeGate(doc, entries, today);
-    const lines = withGate(summary.lines, gateLines(judged, problems));
+    const lines = withGate(summary.lines, [...gateLines(judged, problems), ...unfixedLines(unfixed, summary, today)]);
     const clear = judged.clear && problems.length === 0;
     const warnings = [
       ...(clear ? [] : [`::warning::${gateVerdict({ ...judged, clear }).said} See the summary's first section.`]),
       ...problems.map((p) => `::warning::The accept list (${ACCEPT_FILE}): ${plain(p)}`),
+      // An entry that matches nothing is done with, or it names its package wrongly: said on the run's page too.
+      ...staleUnfixed(unfixed, summary, today).map(({ entry, why }) => `::notice::${ACCEPT_FILE}, unfixed, ${plain(entry.image)} ${plain(entry.id)} ${plain(entry.package)}: ${why}`),
     ];
     for (const line of [...summary.annotations, ...warnings]) console.log(line);
     console.log(lines.join('\n'));
@@ -1717,7 +1820,7 @@ export async function main(argv, env, { gh = realGh, net = realNet(), pause, wai
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
     return errors.length === 0 ? 0 : 1;
   }
-  throw new Error('usage: image-scan.mjs list | report <dir> [--issue] [--gate <file>] [--accepted <file>] | changed <base> [<head>] | gate <report> [--accepted <file>]');
+  throw new Error('usage: image-scan.mjs list [--accepted <file>] | report <dir> [--issue] [--gate <file>] [--accepted <file>] | changed <base> [<head>] | gate <report> [--accepted <file>]');
 }
 
 /** The one image a pull request's leg scanned, as its matrix entry hands it on in `IMAGE`. */
