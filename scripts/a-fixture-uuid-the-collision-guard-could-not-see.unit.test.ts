@@ -15,10 +15,14 @@
  * runs a copy of the script whose root is that tree, and expects exit 1; and
  * a tree whose only repeat is under `node_modules`, which is nobody's fixture,
  * still passes.
+ *
+ * And the script takes its own two temporary files away, in a temporary
+ * directory whose name has a space too (2026-12-23): it handed `rm` the names
+ * without quotes, so there it left both and asked for pieces of their path.
  */
 import { describe, it, expect, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,6 +87,20 @@ describe('a collision in each place the guard did not look', () => {
     const { status, out } = guard(root);
     expect(status, out).toBe(1);
     expect(out).toContain('scripts/a-guard.integration.test.ts');
+  });
+});
+
+describe('what it leaves behind', () => {
+  it('nothing, and it touches no file but its own, in a temporary directory whose name has a space', () => {
+    const root = tree({ 'packages/ledger/src/a.integration.test.ts': fixture('5f400000-0000-4000-8000-000000000003') });
+    const temp = join(root, 'a b');
+    mkdirSync(temp);
+    // What the pieces of an unquoted path would name.
+    writeFileSync(join(root, 'a'), 'somebody else’s');
+    const run = spawnSync('bash', [join(root, 'scripts/check-fixture-uuid-collisions.sh')], { encoding: 'utf-8', env: { ...process.env, TMPDIR: temp } });
+    expect(run.status, `${run.stdout}${run.stderr}`).toBe(0);
+    expect(readdirSync(temp)).toEqual([]);
+    expect(readdirSync(root)).toContain('a');
   });
 });
 

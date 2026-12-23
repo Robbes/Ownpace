@@ -321,7 +321,7 @@ interface Row {
   readonly holds?: (svc: Service, entry: Entry) => string[];
 }
 
-const ZITADEL = 'ghcr.io/zitadel/zitadel:v4.23.2';
+const ZITADEL = 'ghcr.io/zitadel/zitadel:v4.23.2@sha256:4faf6b9c782592d2292f608baa730b9f93d24bba0104d0eb77475e7f6be95323';
 const MAILPIT =
   'axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721';
 /**

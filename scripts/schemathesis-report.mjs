@@ -3,9 +3,9 @@
 
 /**
  * SCHEMATHESIS AGAINST THE API, ON A STACK THIS RUN COMPOSES ITSELF: TWO OF
- * ITS CHECKS FAIL A PULL REQUEST AND A DISPATCH, AND THE NIGHT'S RUN ON MAIN
- * REPORTS ONLY (workplan 0178 T7 and T8; the owner's decisions D3 (a) and
- * D4 (a) of 2026-11-26).
+ * ITS CHECKS, AND A LEAK THE SECOND IDENTITY READS, FAIL A PULL REQUEST AND A
+ * DISPATCH, AND THE NIGHT'S RUN ON MAIN REPORTS ONLY (workplan 0178 T7, T8 and
+ * T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
  *
  * The API's description, `apps/api/docs/openapi.yaml`, says which operations
  * need sign-in and what each may answer. Nothing else in this repository asks
@@ -38,10 +38,12 @@
  *     scheduled runs there flagged no operation under either. A red job is
  *     read before the merge, and holds the merge once the ruleset requires
  *     its check; a night's run reads the fault after it.
+ *   - ON THE SAME RUNS, A LEAK THE SECOND IDENTITY BELOW READS
+ *     (`OTHERS_BLOCKS`; 0178 §7, since 2026-12-23).
  *   - NOTHING ELSE. The scheduled run on `main`, alone, reports only,
  *     whatever it finds (`REPORTS_ONLY_ON`; D4 (a): nightly and report only,
  *     then per pull request). The conformance checks, a code not in `CODES`
- *     and the second identity below fail nothing on any event.
+ *     and the second identity's other verdicts fail nothing on any event.
  *
  * ONE READING, ONE VERDICT UNDER THE ONE CHECK NAME, which is why a dispatch
  * fails as a pull request does. The job is named `Schemathesis` on every
@@ -79,10 +81,13 @@
  * `scripts/another-organisations-ids.mjs` asks every operation that takes an
  * id for the FIRST organisation's ids with the SECOND organisation's owner's
  * token, by the path and by the organisation header, and each must refuse.
- * Report only, on every event. Plan 0178 §7 has it block "once quiet, with
- * the two above", and §8 step 4 and D4 (a) name the two checks only; T8 was
- * built as the latter say, so a leak read on a pull request is a warning in
- * a green job until the owner says which holds. Its own proof comes first:
+ * A LEAK FAILS THE JOB where the two checks do, as plan 0178 §7 has it ("once
+ * quiet, with the two above"): the 26 scheduled runs on `main` from
+ * 2026-11-27 to 2026-12-23 read none. Until 2026-12-23 one read on a pull
+ * request was a warning in a green job. A door that answers with nothing of
+ * the first organisation's in it (`answered`) fails nothing. What it asks
+ * comes from the description and the seeded rows, never from Schemathesis's
+ * seed, so a re-run asks the same. Its own proof comes first:
  * the fixture's `another-organisation.yaml` has one door that serves
  * whichever organisation the path names and one that refuses, and the first
  * must be read as a leak and the second as a refusal, or the check is not
@@ -169,6 +174,9 @@ const BLOCKED_BY = {
 };
 export const BLOCKS = Object.keys(BLOCKED_BY);
 
+/** What the second identity read as a leak, as a blocked pull request is told it. */
+const LEAKED = "a door answered the second organisation's owner with the first organisation's data";
+
 /**
  * The one event whose run they do not fail, as `GITHUB_EVENT_NAME` names it:
  * the night's run on `main`, where they are counted and warned about (WHAT
@@ -177,7 +185,7 @@ export const BLOCKS = Object.keys(BLOCKED_BY);
  */
 export const REPORTS_ONLY_ON = 'schedule';
 
-/** What every summary's table says of a check in `BLOCKS`, whichever event wrote it. */
+/** What every summary's tables say of what fails the job, whichever event wrote them. */
 const GATED = "Every run but the night's";
 
 /** The checks whose API operations the public summary counts and never names: all of them. */
@@ -271,6 +279,13 @@ export const MIN_ASKS = 100;
 
 /** The verdicts of the second identity, in the order the summary lists them. */
 export const VERDICTS = ['leak', 'answered', 'other', 'refused'];
+
+/**
+ * The verdict that fails the job on every run but the night's, as `BLOCKS`
+ * does (WHAT FAILS THE JOB, above): the second organisation's owner was
+ * served the first organisation's data.
+ */
+export const OTHERS_BLOCKS = ['leak'];
 
 /** The verdicts whose API operations the public summary counts and never names: all of them, and the operations not asked too. */
 export const OTHERS_WITHHELD = VERDICTS;
@@ -489,20 +504,21 @@ export function unflagged(reading, faults = FIXTURE.faults) {
 /**
  * The verdict, the summary and the log's lines. Exit 1 when the scan did not
  * finish (`stopped`, the proof's or the API's), on every event; exit 1 too
- * when a check of `BLOCKS` flags an operation, unless `event` is
- * `REPORTS_ONLY_ON`; else 0, whatever was found (WHAT FAILS THE JOB, above).
+ * when a check of `BLOCKS` flags an operation or the second identity reads
+ * one as a verdict of `OTHERS_BLOCKS`, unless `event` is `REPORTS_ONLY_ON`;
+ * else 0, whatever was found (WHAT FAILS THE JOB, above).
  */
 export function report({ image = '', event = '', stopped = null, proof = null, othersProof = null, others = null, scan = null }) {
   const gated = event !== REPORTS_ONLY_ON;
   const lines = [];
-  const md = [`## Schemathesis against the API (${gated ? 'two checks fail this run' : 'report only'})`, ''];
+  const md = [`## Schemathesis against the API (${gated ? 'two checks and a leak fail this run' : 'report only'})`, ''];
   const two = `\`${BLOCKS.join('` or `')}\``;
   md.push(
     `Image \`${image || 'not set'}\`${event ? `, on \`${event}\`` : ''}. ${
       gated
-        ? `On this run the job fails when ${two} flags an operation, as on every run but the night's on \`main\`, and when the scan did not finish. Nothing else found here fails it`
-        : `Nothing found here fails this run, the night's on \`main\`: it fails only when the scan did not finish. On a pull request and on a dispatch ${two} flagging an operation fails the job too`
-    } (workplan 0178 T7 and T8).`,
+        ? `On this run the job fails when ${two} flags an operation or the second identity reads one as a leak, as on every run but the night's on \`main\`, and when the scan did not finish. Nothing else found here fails it`
+        : `Nothing found here fails this run, the night's on \`main\`: it fails only when the scan did not finish. On a pull request and on a dispatch ${two} flagging an operation, or the second identity reading one as a leak, fails the job too`
+    } (workplan 0178 T7, T8 and T10).`,
     '',
   );
   // Where a failed run's verdict goes: first, above the proof and the counts.
@@ -539,13 +555,13 @@ export function report({ image = '', event = '', stopped = null, proof = null, o
   if (others.stopped) return fail(`the second identity on the API: ${others.stopped}`);
   if (others.asked.length < MIN_ASKS) return fail(`the second identity made ${plural(others.asked.length, 'ask')} of the API, fewer than the ${MIN_ASKS} a finished check of ${API_DESCRIPTION} makes`);
   md.push(`### The second identity on the API: ${plural(others.asked.length, 'ask')}, the first organisation's ids with the second's token`, '');
-  md.push('| Verdict | Asks | Operations |', '|---|---|---|');
-  for (const v of VERDICTS) md.push(`| ${v} | ${others.asked.filter((a) => a.verdict === v).length} | ${withVerdict(others, v).length} |`);
-  md.push(`| not asked | — | ${others.notAsked.length} |`, '');
-  for (const v of ['leak', 'answered']) {
-    const ops = withVerdict(others, v);
-    if (ops.length) lines.push(`::warning::second identity: ${plural(ops.length, 'operation')} read as ${v}; see the summary`);
-  }
+  md.push('| Verdict | Asks | Operations | Blocks |', '|---|---|---|---|');
+  for (const v of VERDICTS) md.push(`| ${v} | ${others.asked.filter((a) => a.verdict === v).length} | ${withVerdict(others, v).length} | ${OTHERS_BLOCKS.includes(v) ? GATED : 'Never'} |`);
+  md.push(`| not asked | — | ${others.notAsked.length} | Never |`, '');
+  const leaks = OTHERS_BLOCKS.flatMap((v) => withVerdict(others, v)).length;
+  if (leaks) lines.push(`${gated ? '::error::' : '::warning::'}second identity: ${plural(leaks, 'operation')} read as a leak (${LEAKED})${gated ? ', which fails this run' : ''}; see the summary`);
+  const answered = withVerdict(others, 'answered').length;
+  if (answered) lines.push(`::warning::second identity: ${plural(answered, 'operation')} read as answered; see the summary`);
   md.push('**No operation of the API is named here, under any verdict.** This summary is public. Repeat the check on a stack of your own (docs/testing.md, *Schemathesis*) and hand what it finds to the maintainer privately.', '');
   lines.push(`second identity: ${VERDICTS.map((v) => `${v} ${others.asked.filter((a) => a.verdict === v).length}`).join(', ')}, not asked ${others.notAsked.length}`);
   if (!scan) return fail('the scan of the API did not run');
@@ -563,20 +579,29 @@ export function report({ image = '', event = '', stopped = null, proof = null, o
   if (counted.length || other.length) {
     md.push('**No operation of the API is named here, under any check.** This summary is public: an operation `ignored_auth` flags may be a door that answers without sign-in, and the rest are put to the owner first. Reproduce the run with its seed on a stack of your own (docs/testing.md, *Schemathesis*) and hand what it finds to the maintainer privately.', '');
   }
-  // What blocks: on every run but the night's, either check of `BLOCKS` with an operation flagged (WHAT FAILS THE JOB, above).
+  // What blocks: on every run but the night's, either check of `BLOCKS` with an operation flagged, or a leak (WHAT FAILS THE JOB, above).
   const blocking = gated ? BLOCKS.filter((c) => flagged(scan, c).length) : [];
   for (const check of counted) {
     const n = plural(flagged(scan, check).length, 'operation');
     lines.push(blocking.includes(check) ? `::error::${check}: ${n} flagged (${BLOCKED_BY[check]}), which fails this run; see the summary` : `::warning::${check}: ${n} flagged; see the summary`);
   }
   lines.push(`Schemathesis tested ${plural(scan.tested, 'operation')}; ${CHECKS.map((c) => `${c} ${flagged(scan, c).length}`).join(', ')}`);
-  if (blocking.length) {
+  if (blocking.length || (gated && leaks)) {
     // A dispatch is no pull request, and is not told it is one.
     const pr = event === 'pull_request';
+    const found = [
+      ...blocking.map((c) => `\`${c}\` flags ${plural(flagged(scan, c).length, 'operation')} (${BLOCKED_BY[c]})`),
+      ...(leaks ? [`the second identity reads ${plural(leaks, 'operation')} as a leak (${LEAKED})`] : []),
+    ];
+    // The two are seen in two ways: Schemathesis's cases come from its seed, the second identity's asks do not.
+    const toSee = [
+      ...(blocking.length ? [`To see which Schemathesis flags, repeat the scan with seed \`${scan.seed}\` on a stack of your own (docs/testing.md, *Schemathesis*)${pr ? ', and fix it in this pull request' : ''}. Only a run given that seed repeats this scan: ${pr ? "a re-run of a pull request's job" : 'any other'} draws a new seed and may not reach the same input, so a green re-run is not a fix.`] : []),
+      ...(leaks ? [`To see which the second identity reads, repeat its check on a stack of your own (docs/testing.md, *Schemathesis*)${pr ? ', and fix it in this pull request' : ''}. It asks the same on every run, so a re-run changes nothing.`] : []),
+    ];
     md.splice(
       verdictAt,
       0,
-      `${pr ? '**This pull request is blocked:**' : '**This run fails:**'} ${blocking.map((c) => `\`${c}\` flags ${plural(flagged(scan, c).length, 'operation')} (${BLOCKED_BY[c]})`).join(', and ')}. No operation is named here, since this summary is public. To see which, repeat the scan with seed \`${scan.seed}\` on a stack of your own (docs/testing.md, *Schemathesis*)${pr ? ', and fix it in this pull request' : ''}. Only a run given that seed repeats this scan: ${pr ? "a re-run of a pull request's job" : 'any other'} draws a new seed and may not reach the same input, so a green re-run is not a fix. ${pr ? "If `main` answers the same way, that is the maintainer's to hear privately (SECURITY.md), not in a pull request's conversation." : "A fault `main` has too is the maintainer's to hear privately (SECURITY.md)."}`,
+      `${pr ? '**This pull request is blocked:**' : '**This run fails:**'} ${found.join(', and ')}. No operation is named here, since this summary is public. ${toSee.join(' ')} ${pr ? "If `main` answers the same way, that is the maintainer's to hear privately (SECURITY.md), not in a pull request's conversation." : "A fault `main` has too is the maintainer's to hear privately (SECURITY.md)."}`,
       '',
     );
     return { code: 1, lines, markdown: `${md.join('\n')}\n` };

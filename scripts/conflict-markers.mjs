@@ -8,14 +8,14 @@
  * tells the story, the rules and what this cannot see. It lives here, in plain
  * `.mjs` with nothing but Node's own modules, for one reason. The guard runs in
  * `unit-tests`, and `detect-changes` skips that job for a change to the
- * workplans, `docs/architecture/**` and a few root files alone. 176 of the 567
+ * workplans alone. 176 of the 567
  * files that conflicted in the merges replayed on 2026-10-03 were workplan
- * bodies on those paths, so a conflict a docs-only pull request leaves in one
+ * bodies, so a conflict a docs-only pull request leaves in one
  * would merge green and turn the next, unrelated pull request red: #772's shape,
  * which `.github/workflows/ci.yml` and `a-doc-a-test-reads-that-ci-skipped`
- * exist to stop. `docs-hygiene` runs on every change and installs nothing;
- * `lessons.mjs` and `workplan-index.mjs` run there for the same reason, and
- * now this does too.
+ * exist to stop. `docs-hygiene` runs on every change, and runs this before it
+ * installs anything; `lessons.mjs` and `workplan-index.mjs` run there for the
+ * same reason, and now this does too.
  *
  * Usage, from any directory (it finds the repository by its own location):
  *

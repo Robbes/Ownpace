@@ -274,8 +274,9 @@ describe('it says what it cannot do', () => {
 describe('the service that serves it', () => {
   it('pins a version rather than following a moving tag', () => {
     // `stable` and `latest` both move under you, which for the thing that tells
-    // you whether anything is wrong is the wrong place to find out.
-    expect(gatus().image).toMatch(/^ghcr\.io\/twin\/gatus:v\d+\.\d+\.\d+$/);
+    // you whether anything is wrong is the wrong place to find out. By its index
+    // digest too since 2026-12-23: a tag can be pushed again.
+    expect(gatus().image).toMatch(/^ghcr\.io\/twin\/gatus:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
   });
 
   it('does not wait for what it is watching before it starts', () => {

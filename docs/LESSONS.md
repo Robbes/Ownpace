@@ -20,6 +20,7 @@ reading a file drops off its entry by itself.
 
 ### `.claude/hooks/session-start.sh`
 
+- [a-script-nothing-linted](../scripts/a-script-nothing-linted.unit.test.ts) — A SCRIPT NOTHING LINTED (2026-12-23).
 - [a-start-up-hook-read-as-a-risk](../scripts/a-start-up-hook-read-as-a-risk.unit.test.ts) — A START-UP HOOK READ AS A RISK, AND KEPT, BECAUSE IT DOES ONE THING.
 
 ### `.claude/settings.json`
@@ -59,6 +60,7 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/ci.yml`
 
+- [a-compose-file-nothing-read-before-the-merge](../scripts/a-compose-file-nothing-read-before-the-merge.unit.test.ts) — A COMPOSE FILE NOTHING READ BEFORE THE MERGE (2026-12-23).
 - [a-conflict-left-in-a-file](../scripts/a-conflict-left-in-a-file.unit.test.ts) — A MERGE CONFLICT LEFT IN A FILE, AND ONE QUOTED ON PURPOSE.
 - [a-doc-a-test-reads-that-ci-skipped](../scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts) — A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
@@ -76,7 +78,7 @@ reading a file drops off its entry by itself.
 - [a-release-that-names-itself](../scripts/a-release-that-names-itself.unit.test.ts) — A RELEASE THAT NAMES ITSELF: nothing checked that a tag, the root `package.json` and `CHANGELOG.md` name the same release before the tag published images and a release (workplan 0146 T2).
 - [a-run-that-was-cancelled-and-called-green](../scripts/a-run-that-was-cancelled-and-called-green.unit.test.ts) — A RUN THAT WAS CANCELLED, AND A GREEN TICK OVER THE TREE IT WAS TESTING.
 - [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 - [a-secret-a-pull-request-could-add](../scripts/a-secret-a-pull-request-could-add.unit.test.ts) — A SECRET A PULL REQUEST COULD ADD (workplan 0163 T6; the owner's decision D4 of 2026-11-20: gitleaks may ignore test-file paths and the one placeholder doc, with no inline ignore comments, and fails the build).
 - [a-secret-no-environment-holds](../scripts/a-secret-no-environment-holds.unit.test.ts) — A SECRET NO ENVIRONMENT HOLDS (workplan 0163 T1, the second half of its step 2; the owner's D2 of 2026-11-20).
 - [a-shard-nobody-ran](../scripts/a-shard-nobody-ran.unit.test.ts) — A SHARD NOBODY RAN: a suite split over several runners, whose list of runners and whose `--shard=N/M` disagree, leaves test files that no runner runs, and every check stays green.
@@ -87,6 +89,7 @@ reading a file drops off its entry by itself.
 - [an-address-that-was-not-an-example](../scripts/an-address-that-was-not-an-example.unit.test.ts) — AN ADDRESS THAT WAS NOT AN EXAMPLE.
 - [an-iphone-check-that-skipped-itself](../scripts/an-iphone-check-that-skipped-itself.unit.test.ts) — AN IPHONE CHECK THAT SKIPPED ITSELF: the UI suite opens two pages as an iPhone where WebKit is installed and skips them where it is not, so a run that lost WebKit would pass with no iPhone opened (workplan 0145 T8 (c)).
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
+- [two-long-files-in-one-shard](../scripts/two-long-files-in-one-shard.unit.test.ts) — TWO LONG FILES IN ONE SHARD (2026-12-23).
 - [ui-build-output](../scripts/ui-build-output.unit.test.ts) — The operating UI is BUILT, and what comes out of the build is a styled page.
 - [workplan-index](../scripts/workplan-index.unit.test.ts) — The workplan index cannot fall behind the plans again (workplan 0147 T1).
 
@@ -104,6 +107,7 @@ reading a file drops off its entry by itself.
 
 - [a-credential-the-next-step-printed](../scripts/a-credential-the-next-step-printed.unit.test.ts) — A CREDENTIAL THE NEXT STEP PRINTED.
 - [a-gate-on-a-version-nothing-ships](../scripts/a-gate-on-a-version-nothing-ships.unit.test.ts) — A GATE ON A VERSION NOTHING SHIPS.
+- [a-lane-that-stood-down-is-not-green](../scripts/a-lane-that-stood-down-is-not-green.unit.test.ts) — A LANE THAT STOOD DOWN IS NOT GREEN (workplan 0141 T13 (c), 2026-12-23).
 - [a-merge-that-ran-beside-the-socket](../scripts/a-merge-that-ran-beside-the-socket.unit.test.ts) — A MERGE THAT RAN BESIDE THE SOCKET: every push to `main` ran CI on the self-hosted runner, which holds the Docker socket of the machine live and its testers' credentials are on (workplan 0132, open question 1).
 - [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
@@ -221,7 +225,7 @@ reading a file drops off its entry by itself.
 ### `.github/workflows/schemathesis.yml`
 
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 
 ### `.github/workflows/script-images.yml`
 
@@ -287,6 +291,7 @@ reading a file drops off its entry by itself.
 
 ### `AGENTS.md`
 
+- [a-doc-a-test-reads-that-ci-skipped](../scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts) — A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
 - [a-machine-called-by-its-product-name](../scripts/a-machine-called-by-its-product-name.unit.test.ts) — A MACHINE CALLED BY ITS PRODUCT NAME.
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [adr-operative](../scripts/adr-operative.unit.test.ts) — The operative layer cannot drift from its source (ADR-0038).
@@ -312,6 +317,7 @@ reading a file drops off its entry by itself.
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
 - [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [an-image-that-carries-no-list-of-itself](../scripts/an-image-that-carries-no-list-of-itself.unit.test.ts) — AN IMAGE THAT CARRIES NO LIST OF ITSELF: the release's `bom.json` lists npm packages, and nothing listed the operating-system packages the published images are built on (SBOM-1, the image half; the owner's decision of 2026-11-24, for alp…
 - [one-way-to-report-a-vulnerability](../scripts/one-way-to-report-a-vulnerability.unit.test.ts) — ONE WAY TO REPORT A VULNERABILITY (workplan 0139 T9).
@@ -326,7 +332,7 @@ reading a file drops off its entry by itself.
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
 - [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts) — A TAG THAT FLOATS, AND THAT NOTHING EVER PULLS AGAIN, RUNS WHATEVER COPY THE MACHINE PULLED FIRST (workplan 0119 §4; the lifecycle survey of 2026-10-21).
 - [a-gate-on-a-version-nothing-ships](../scripts/a-gate-on-a-version-nothing-ships.unit.test.ts) — A GATE ON A VERSION NOTHING SHIPS.
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
 - [a-worker-image-on-the-apis-base](../scripts/a-worker-image-on-the-apis-base.unit.test.ts) — A WORKER IMAGE ON ANOTHER BASE THAN THE API'S (workplan 0167 T7).
 - [an-api-image-with-nothing-to-exec](../scripts/an-api-image-with-nothing-to-exec.unit.test.ts) — AN API IMAGE WITH NOTHING TO EXEC (workplan 0146 T13a, the readers first, and T13, the switch).
@@ -419,7 +425,7 @@ reading a file drops off its entry by itself.
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-refusal-that-links-its-guide](../scripts/a-refusal-that-links-its-guide.unit.test.ts) — A REFUSAL THAT LINKS ITS GUIDE (workplan 0148 T7, the second half).
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 - [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
 - [identity-in-the-gate](../scripts/identity-in-the-gate.unit.test.ts) — The identity provider is actually part of the managed gate (workplan 0099).
@@ -692,7 +698,7 @@ reading a file drops off its entry by itself.
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 - [a-secret-handed-to-the-logger](../scripts/a-secret-handed-to-the-logger.unit.test.ts) — A SECRET HANDED TO THE LOGGER: no code in `apps/` or `packages/` hands the logger a value named as a credential or a mail address, outside a named list (workplan 0178 §5.1, G4; the owner's D2 of 2026-11-26: measured first, then blocking …
 - [identity-in-the-gate](../scripts/identity-in-the-gate.unit.test.ts) — The identity provider is actually part of the managed gate (workplan 0099).
 - [lessons](../scripts/lessons.unit.test.ts) — The lessons index cannot drift from the guards it indexes.
@@ -1265,6 +1271,7 @@ reading a file drops off its entry by itself.
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
 - [a-pull-that-never-came-back](../scripts/a-pull-that-never-came-back.unit.test.ts) — A PULL THAT NEVER CAME BACK (live's deploy of alpha.2, 2026-10-28).
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
+- [a-script-nothing-linted](../scripts/a-script-nothing-linted.unit.test.ts) — A SCRIPT NOTHING LINTED (2026-12-23).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [a-sign-in-button-added-by-hand](../scripts/a-sign-in-button-added-by-hand.unit.test.ts) — A SIGN-IN BUTTON ADDED BY HAND (workplan 0140 T10, the follow-up its Status of 2026-10-21 left open).
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
@@ -1384,6 +1391,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/dev.yml`
 
+- [a-compose-file-nothing-read-before-the-merge](../scripts/a-compose-file-nothing-read-before-the-merge.unit.test.ts) — A COMPOSE FILE NOTHING READ BEFORE THE MERGE (2026-12-23).
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-dependabot-directory-with-nothing-to-read](../scripts/a-dependabot-directory-with-nothing-to-read.unit.test.ts) — A DEPENDABOT DIRECTORY WITH NOTHING TO READ: `.github/dependabot.yml` listed `/deploy/compose` for its `docker-compose` updater from 2026-09-06, and in seven weeks of Mondays it never moved one image there (workplan 0146 T8).
 - [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts) — A TAG THAT FLOATS, AND THAT NOTHING EVER PULLS AGAIN, RUNS WHATEVER COPY THE MACHINE PULLED FIRST (workplan 0119 §4; the lifecycle survey of 2026-10-21).
@@ -1555,7 +1563,7 @@ reading a file drops off its entry by itself.
 
 - [a-connection-the-docs-did-not-know-about](../scripts/a-connection-the-docs-did-not-know-about.unit.test.ts) — A SENTENCE IN A DOCUMENT HAS NOTHING CHECKING IT, and this one was wrong for a month.
 - [a-password-the-repository-knows](../scripts/a-password-the-repository-knows.unit.test.ts) — A PASSWORD THE REPOSITORY KNOWS (workplan 0132 T2).
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 - [the-end-of-the-alpha-empties-the-task-history](../scripts/the-end-of-the-alpha-empties-the-task-history.unit.test.ts) — THE END OF THE ALPHA EMPTIES THE TASK RUNNER'S HISTORY (docs/ending-the-alpha.md, *The switch* and *Checks*; site/legal/privacy.md §9).
 
 ### `deploy/compose/live-pass-check.sh`
@@ -1616,6 +1624,7 @@ reading a file drops off its entry by itself.
 
 - [a-ceiling-the-screen-could-not-see](../scripts/a-ceiling-the-screen-could-not-see.unit.test.ts) — A DECLARATION THE SERVER HONOURED AND THE SCREEN COULD NOT SEE.
 - [a-client-the-worker-never-got](../scripts/a-client-the-worker-never-got.unit.test.ts) — A CLIENT THE API HAS AND THE WORKER DOES NOT.
+- [a-compose-file-nothing-read-before-the-merge](../scripts/a-compose-file-nothing-read-before-the-merge.unit.test.ts) — A COMPOSE FILE NOTHING READ BEFORE THE MERGE (2026-12-23).
 - [a-country-both-builds-know-about](../scripts/a-country-both-builds-know-about.unit.test.ts) — A COUNTRY BOTH BUILDS KNOW ABOUT (workplan 0176 D16 (a), §22.5; the owner, 2026-11-26: *"P16: a"*).
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-database-that-counts-its-queries](../scripts/a-database-that-counts-its-queries.unit.test.ts) — A DATABASE THAT COUNTS ITS QUERIES (workplan 0143 T8).
@@ -1650,6 +1659,7 @@ reading a file drops off its entry by itself.
 - [a-plane-removed](../scripts/a-plane-removed.unit.test.ts) — A PLANE REMOVED, AND WHAT IT LEFT REMOVED BY NAME (workplan 0167 T9; ADR-0054).
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 - [a-pooler-file-another-workflow-deleted](../scripts/a-pooler-file-another-workflow-deleted.unit.test.ts) — A POOLER FILE ANOTHER WORKFLOW DELETED (2026-11-03, workplan 0132).
+- [a-pooler-that-can-open-more-than-postgres-takes](../scripts/a-pooler-that-can-open-more-than-postgres-takes.unit.test.ts) — A POOLER THAT CAN OPEN MORE THAN POSTGRES TAKES (2026-12-23).
 - [a-port-published-on-purpose](../scripts/a-port-published-on-purpose.unit.test.ts) — A PORT PUBLISHED ON PURPOSE.
 - [a-port-the-gate-assumed](../scripts/a-port-the-gate-assumed.unit.test.ts) — A PORT THE GATE ASSUMED.
 - [a-previous-key-both-processes-hold](../scripts/a-previous-key-both-processes-hold.unit.test.ts) — A PREVIOUS KEY BOTH PROCESSES HOLD (workplan 0186 T2, §4).
@@ -1793,7 +1803,7 @@ reading a file drops off its entry by itself.
 - [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts) — A TAG THAT FLOATS, AND THAT NOTHING EVER PULLS AGAIN, RUNS WHATEVER COPY THE MACHINE PULLED FIRST (workplan 0119 §4; the lifecycle survey of 2026-10-21).
 - [a-gate-on-a-version-nothing-ships](../scripts/a-gate-on-a-version-nothing-ships.unit.test.ts) — A GATE ON A VERSION NOTHING SHIPS.
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
 
 ### `deploy/compose/redact-evidence.sh`
@@ -1905,6 +1915,7 @@ reading a file drops off its entry by itself.
 - [a-project-for-one-organisation](../scripts/a-project-for-one-organisation.unit.test.ts) — A PROJECT FOR ONE ORGANISATION (workplan 0135 T2).
 - [a-provider-skipped-in-silence](../scripts/a-provider-skipped-in-silence.unit.test.ts) — A PROVIDER SKIPPED IN SILENCE IS A BUTTON SOMEBODY LOOKS FOR.
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
+- [a-script-nothing-linted](../scripts/a-script-nothing-linted.unit.test.ts) — A SCRIPT NOTHING LINTED (2026-12-23).
 - [a-second-door-with-the-linking-decided](../scripts/a-second-door-with-the-linking-decided.unit.test.ts) — A SECOND DOOR, WITH THE LINKING DECIDED FIRST (workplan 0102 T2).
 - [a-second-factor-for-the-keys](../scripts/a-second-factor-for-the-keys.unit.test.ts) — A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS (workplan 0135 T4).
 - [a-sign-in-button-added-by-hand](../scripts/a-sign-in-button-added-by-hand.unit.test.ts) — A SIGN-IN BUTTON ADDED BY HAND (workplan 0140 T10, the follow-up its Status of 2026-10-21 left open).
@@ -2131,7 +2142,9 @@ reading a file drops off its entry by itself.
 ### `deploy/runner/job-started.sh`
 
 - [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
+- [a-lane-that-stood-down-is-not-green](../scripts/a-lane-that-stood-down-is-not-green.unit.test.ts) — A LANE THAT STOOD DOWN IS NOT GREEN (workplan 0141 T13 (c), 2026-12-23).
 - [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
+- [a-script-nothing-linted](../scripts/a-script-nothing-linted.unit.test.ts) — A SCRIPT NOTHING LINTED (2026-12-23).
 
 ### `deploy/selfhost/README.md`
 
@@ -2498,6 +2511,10 @@ reading a file drops off its entry by itself.
 
 - [a-refusal-that-links-its-guide](../scripts/a-refusal-that-links-its-guide.unit.test.ts) — A REFUSAL THAT LINKS ITS GUIDE (workplan 0148 T7, the second half).
 
+### `docs/soverin-supervised-run.md`
+
+- [a-lane-that-stood-down-is-not-green](../scripts/a-lane-that-stood-down-is-not-green.unit.test.ts) — A LANE THAT STOOD DOWN IS NOT GREEN (workplan 0141 T13 (c), 2026-12-23).
+
 ### `docs/stalwart-integration-fix.md`
 
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
@@ -2518,7 +2535,7 @@ reading a file drops off its entry by itself.
 - [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
 - [a-pattern-that-reads-in-proportion](../scripts/a-pattern-that-reads-in-proportion.unit.test.ts) — A PATTERN THAT READS IN PROPORTION TO ITS TEXT (JS-04, an outside, read-only check).
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 - [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
 
 ### `docs/windows-appliance-runbook.md`
@@ -2577,7 +2594,7 @@ reading a file drops off its entry by itself.
 
 ### `every-pr-check-is-classified.unit.test.ts`
 
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 
 ### `packages/connectors/package.json`
 
@@ -3572,7 +3589,7 @@ reading a file drops off its entry by itself.
 
 ### `scripts/another-organisations-ids.mjs`
 
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 
 ### `scripts/app-headers.mjs`
 
@@ -3599,6 +3616,10 @@ reading a file drops off its entry by itself.
 ### `scripts/codeql-report.mjs`
 
 - [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
+
+### `scripts/compose-files.mjs`
+
+- [a-compose-file-nothing-read-before-the-merge](../scripts/a-compose-file-nothing-read-before-the-merge.unit.test.ts) — A COMPOSE FILE NOTHING READ BEFORE THE MERGE (2026-12-23).
 
 ### `scripts/conflict-markers.mjs`
 
@@ -3746,7 +3767,7 @@ reading a file drops off its entry by itself.
 
 ### `scripts/fixtures/schemathesis-known-bad/server.mjs`
 
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 
 ### `scripts/gate-coverage.unit.test.ts`
 
@@ -3800,9 +3821,14 @@ reading a file drops off its entry by itself.
 
 - [a-doc-a-test-reads-that-ci-skipped](../scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts) — A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
 
+### `scripts/live-target-lane.ts`
+
+- [a-lane-that-stood-down-is-not-green](../scripts/a-lane-that-stood-down-is-not-green.unit.test.ts) — A LANE THAT STOOD DOWN IS NOT GREEN (workplan 0141 T13 (c), 2026-12-23).
+
 ### `scripts/live-target-nightly.ts`
 
 - [a-credential-the-next-step-printed](../scripts/a-credential-the-next-step-printed.unit.test.ts) — A CREDENTIAL THE NEXT STEP PRINTED.
+- [a-lane-that-stood-down-is-not-green](../scripts/a-lane-that-stood-down-is-not-green.unit.test.ts) — A LANE THAT STOOD DOWN IS NOT GREEN (workplan 0141 T13 (c), 2026-12-23).
 
 ### `scripts/llms-docs.mjs`
 
@@ -3812,6 +3838,7 @@ reading a file drops off its entry by itself.
 
 - [a-database-without-a-container](../scripts/a-database-without-a-container.unit.test.ts) — A DATABASE YOU CAN ASK, ON A MACHINE WITH NO CONTAINER RUNTIME.
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
+- [a-script-nothing-linted](../scripts/a-script-nothing-linted.unit.test.ts) — A SCRIPT NOTHING LINTED (2026-12-23).
 
 ### `scripts/machine-product-name.mjs`
 
@@ -3870,6 +3897,10 @@ reading a file drops off its entry by itself.
 
 - [the-release-an-upgrade-starts-from](../scripts/the-release-an-upgrade-starts-from.unit.test.ts) — THE RELEASE AN UPGRADE STARTS FROM (workplan 0179 T5; the maintainer's D2 (a) of 2026-11-27): the upgrade gate must name it the same way every night, or a green night proves an upgrade from nobody knows what.
 
+### `scripts/readers-of-what-ci-skips.mjs`
+
+- [a-doc-a-test-reads-that-ci-skipped](../scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts) — A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
+
 ### `scripts/redact-evidence.unit.test.ts`
 
 - [a-secret-a-pull-request-could-add](../scripts/a-secret-a-pull-request-could-add.unit.test.ts) — A SECRET A PULL REQUEST COULD ADD (workplan 0163 T6; the owner's decision D4 of 2026-11-20: gitleaks may ignore test-file paths and the one placeholder doc, with no inline ignore comments, and fails the build).
@@ -3909,6 +3940,7 @@ reading a file drops off its entry by itself.
 
 ### `scripts/release-nights.mjs`
 
+- [a-lane-that-stood-down-is-not-green](../scripts/a-lane-that-stood-down-is-not-green.unit.test.ts) — A LANE THAT STOOD DOWN IS NOT GREEN (workplan 0141 T13 (c), 2026-12-23).
 - [two-nights-read-from-the-record](../scripts/two-nights-read-from-the-record.unit.test.ts) — TWO NIGHTS READ FROM THE RECORD: the nights a release tag waits for were counted by a person reading two `gh run list` commands, and on 2026-10-06 the alpha was tagged on one green night of two (workplan 0141 T14).
 
 ### `scripts/release-preflight.mjs`
@@ -3948,7 +3980,7 @@ reading a file drops off its entry by itself.
 
 ### `scripts/schemathesis-report.mjs`
 
-- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 
 ### `scripts/seed-managed.unit.test.ts`
 
@@ -3957,6 +3989,14 @@ reading a file drops off its entry by itself.
 ### `scripts/semgrep-report.mjs`
 
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
+
+### `scripts/shellcheck-known.json`
+
+- [a-script-nothing-linted](../scripts/a-script-nothing-linted.unit.test.ts) — A SCRIPT NOTHING LINTED (2026-12-23).
+
+### `scripts/shellcheck-report.mjs`
+
+- [a-script-nothing-linted](../scripts/a-script-nothing-linted.unit.test.ts) — A SCRIPT NOTHING LINTED (2026-12-23).
 
 ### `scripts/shoot-the-app-screen.mjs`
 
@@ -3996,6 +4036,7 @@ reading a file drops off its entry by itself.
 
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-drill-that-keeps-its-mapping](../scripts/a-drill-that-keeps-its-mapping.unit.test.ts) — The upgrade drill's appliances start with the mapping the drill wrote for them (workplan 0146's Status, 0025 T5).
+- [a-script-nothing-linted](../scripts/a-script-nothing-linted.unit.test.ts) — A SCRIPT NOTHING LINTED (2026-12-23).
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
 
 ### `scripts/what-a-browser-may-do-with-the-app.unit.test.ts`
@@ -4283,6 +4324,14 @@ reading a file drops off its entry by itself.
 - [a-nextcloud-the-demo-does-not-run](../scripts/a-nextcloud-the-demo-does-not-run.unit.test.ts) — A NEXTCLOUD THE DEMO DOES NOT RUN: a customer's own server may run a major no suite here ran against (35 while the demo ran 34, workplan 0119, Status of 2026-10-25; 34 since the demo's move, T5).
 - [an-integration-test-is-handed-its-database](../scripts/an-integration-test-is-handed-its-database.unit.test.ts) — AN INTEGRATION TEST IS HANDED ITS DATABASE.
 
+### `vitest.shards.ts`
+
+- [two-long-files-in-one-shard](../scripts/two-long-files-in-one-shard.unit.test.ts) — TWO LONG FILES IN ONE SHARD (2026-12-23).
+
+### `vitest.unit-reads.ts`
+
+- [a-doc-a-test-reads-that-ci-skipped](../scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts) — A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
+
 ## 2. By guard — what each one is about
 
 ### [a-base-image-that-carried-what-nothing-runs](../scripts/a-base-image-that-carried-what-nothing-runs.unit.test.ts)
@@ -4547,6 +4596,17 @@ Reads:
 - `packages/managed/migrations/0001_the_managed_service.sql`
 - `scripts/how-migrations-are-authored.mjs`
 - `scripts/squash-migrations.sh`
+
+### [a-compose-file-nothing-read-before-the-merge](../scripts/a-compose-file-nothing-read-before-the-merge.unit.test.ts)
+
+A COMPOSE FILE NOTHING READ BEFORE THE MERGE (2026-12-23).
+
+Reads:
+
+- `.github/workflows/ci.yml`
+- `deploy/compose/dev.yml`
+- `deploy/compose/managed.yml`
+- `scripts/compose-files.mjs`
 
 ### [a-conflict-left-in-a-file](../scripts/a-conflict-left-in-a-file.unit.test.ts)
 
@@ -4943,6 +5003,7 @@ A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
 Reads:
 
 - `.github/workflows/ci.yml`
+- `AGENTS.md`
 - `apps/web/src/pages/end-user-docs.unit.test.tsx`
 - `deploy/compose/env-upsert.sh`
 - `docs/LESSONS.md`
@@ -4961,7 +5022,9 @@ Reads:
 - `scripts/adr-operative.unit.test.ts`
 - `scripts/lessons.unit.test.ts`
 - `scripts/pasteable-hints.unit.test.ts`
+- `scripts/readers-of-what-ci-skips.mjs`
 - `site/build.mjs`
+- `vitest.unit-reads.ts`
 
 ### [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts)
 
@@ -5552,6 +5615,19 @@ Reads:
 - `packages/orchestration/src/build-deps-from-mapping.ts`
 - `packages/orchestration/src/orchestration.ts`
 
+### [a-lane-that-stood-down-is-not-green](../scripts/a-lane-that-stood-down-is-not-green.unit.test.ts)
+
+A LANE THAT STOOD DOWN IS NOT GREEN (workplan 0141 T13 (c), 2026-12-23).
+
+Reads:
+
+- `.github/workflows/e2e-live-target.yml`
+- `deploy/runner/job-started.sh`
+- `docs/soverin-supervised-run.md`
+- `scripts/live-target-lane.ts`
+- `scripts/live-target-nightly.ts`
+- `scripts/release-nights.mjs`
+
 ### [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts)
 
 A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
@@ -6132,6 +6208,14 @@ Reads:
 - `deploy/compose/stack-kind.sh`
 - `docs/managed-bring-up.md`
 
+### [a-pooler-that-can-open-more-than-postgres-takes](../scripts/a-pooler-that-can-open-more-than-postgres-takes.unit.test.ts)
+
+A POOLER THAT CAN OPEN MORE THAN POSTGRES TAKES (2026-12-23).
+
+Reads:
+
+- `deploy/compose/managed.yml`
+
 ### [a-port-published-on-purpose](../scripts/a-port-published-on-purpose.unit.test.ts)
 
 A PORT PUBLISHED ON PURPOSE.
@@ -6653,12 +6737,13 @@ Reads:
 
 ### [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts)
 
-A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 
 Reads:
 
 - `.github/workflows/ci.yml`
 - `.github/workflows/schemathesis.yml`
+- `SECURITY.md`
 - `apps/api/Dockerfile`
 - `apps/api/src/middleware/auth.ts`
 - `apps/api/src/scripts/seed-managed.ts`
@@ -6708,6 +6793,21 @@ Reads:
 - `apps/web/src/pages/ReportProblem.tsx`
 - `deploy/compose/www-nginx.conf`
 - `docs/managed-bring-up.md`
+
+### [a-script-nothing-linted](../scripts/a-script-nothing-linted.unit.test.ts)
+
+A SCRIPT NOTHING LINTED (2026-12-23).
+
+Reads:
+
+- `.claude/hooks/session-start.sh`
+- `deploy/compose/bootstrap-managed.sh`
+- `deploy/compose/setup-zitadel.sh`
+- `deploy/runner/job-started.sh`
+- `scripts/local-pg.sh`
+- `scripts/shellcheck-known.json`
+- `scripts/shellcheck-report.mjs`
+- `scripts/upgrade-drill.sh`
 
 ### [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts)
 
@@ -8069,7 +8169,7 @@ The catch-all reader (0105 T2) — what must hold before a live nightly can lean
 
 ### [live-target-lane](../scripts/live-target-lane.unit.test.ts)
 
-The soft lane's decisions (0105 T4): stand-down loudly-but-green, red on half-configuration, silence never claimed without a positive control, the day-after sweep, and tag families that cannot collide.
+The soft lane's decisions (0105 T4): red with nothing configured and on half-configuration, silence never claimed without a positive control, the day-after sweep, and tag families that cannot collide.
 
 ### [managed-env-contract](../scripts/managed-env-contract.unit.test.ts)
 
@@ -8741,6 +8841,15 @@ TWO DRAWS OF A ONE-BYTE WOBBLE CAN AGREE, AND THE SCRIPT WOULD HAVE CALLED THAT 
 Reads:
 
 - `scripts/drive-export-stability.ts`
+
+### [two-long-files-in-one-shard](../scripts/two-long-files-in-one-shard.unit.test.ts)
+
+TWO LONG FILES IN ONE SHARD (2026-12-23).
+
+Reads:
+
+- `.github/workflows/ci.yml`
+- `vitest.shards.ts`
 
 ### [two-nights-read-from-the-record](../scripts/two-nights-read-from-the-record.unit.test.ts)
 

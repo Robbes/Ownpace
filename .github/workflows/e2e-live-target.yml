@@ -9,10 +9,19 @@ name: E2E (live target)
 #     uptime. This lane answers "does the world behave".
 #   - Red here means INVESTIGATE. It triggers on schedule and dispatch only —
 #     never on a PR — so it blocks nothing by construction.
-#   - Unconfigured, the lane STANDS DOWN loudly-but-green: the driver prints
-#     exactly which variables would arm it and exits 0. HALF-configured is
-#     red, naming exactly the missing variables — a checker somebody started
-#     to set up and left is a mistake, not a choice.
+#   - UNARMED, THE JOB IS SKIPPED (0141 T13 (c), 2026-12-23): it runs only
+#     when the repository variable LIVE_TARGET_ARMED is `true`, so a night
+#     that tried nothing shows as skipped and its run ends `skipped`. Until
+#     then it took the machine, found no setting there, said so in its log and
+#     ended green, 118 runs of 118. A variable and not a job that asks the
+#     machine: that would be a second job on the self-hosted runner.
+#   - ARMED WITH NOTHING CONFIGURED IS RED, and so is HALF-configured, naming
+#     exactly the missing variables — a checker somebody started to set up and
+#     left is a mistake, not a choice.
+#
+# TO ARM IT, step H of docs/soverin-supervised-run.md: the LIVE_* settings
+# below on the machine, and LIVE_TARGET_ARMED set to `true` (Settings, Secrets
+# and variables, Actions, Variables). Unset the variable to stand it down.
 #
 # What a full run does (scripts/live-target-lane.ts holds the decisions,
 # unit-tested; live-target-nightly.ts is plumbing):
@@ -69,6 +78,10 @@ permissions:
 
 jobs:
   live-target:
+    # Skipped unless armed (the header). Its name is on the runner's own list,
+    # deploy/runner/job-started.sh. Held by
+    # scripts/a-lane-that-stood-down-is-not-green.unit.test.ts.
+    if: vars.LIVE_TARGET_ARMED == 'true'
     runs-on: [self-hosted, linux, arm64]
     timeout-minutes: 45
     steps:
@@ -87,9 +100,8 @@ jobs:
         # Same persistence convention as e2e-managed.yml, same reason: the
         # checkout runs `git clean -ffdx` by design, so anything that must
         # survive lives OUTSIDE it. A missing file or no LIVE_* lines is the
-        # driver's honest stand-down, not an error here — the lane's whole
-        # posture is that unarmed is a state it can SAY, not one the workflow
-        # has to fail around.
+        # driver's to say, and it fails: this job runs only when somebody
+        # armed the lane (the header).
         #
         # READ HERE, IN THE STEP THAT NEEDS THEM, AND NEVER THROUGH $GITHUB_ENV.
         # This used to append the LIVE_* lines to $GITHUB_ENV in a step of its
@@ -131,7 +143,7 @@ jobs:
             done
             echo "armed from ${ENV_FILE} (${armed} LIVE_* key(s))"
           else
-            echo "no persisted .env at ${PERSIST_DIR} — the driver will stand down and say so"
+            echo "no persisted .env at ${PERSIST_DIR} — the driver will say what is missing, and fail"
           fi
           exec pnpm exec tsx scripts/live-target-nightly.ts
         env:

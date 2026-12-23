@@ -633,7 +633,9 @@ holds the list to the workflows, both ways.
   `deploy-check.sh afternoon` runs it after every deploy (*runner's list*).
 - **See it work**: a job on the runner prints `job-started: … on the list.` in
   its log before its first step. A dispatch of `e2e-live-target.yml` on a
-  branch fails there instead, with `job-started: refused`.
+  branch fails there instead, with `job-started: refused`, while that lane is
+  armed (the repository variable `LIVE_TARGET_ARMED`). Unarmed, its job is
+  skipped and never reaches the runner.
 - **Take it out**: `./deploy/runner/install-job-hook.sh --remove`, then restart
   the runner.
 - **What it does not stop**: an E2E lane dispatched on a branch runs that

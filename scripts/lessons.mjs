@@ -106,6 +106,10 @@ export function guardFiles(dir = GUARD_DIR) {
  * the guards. Found on 2026-09-01 by rebasing: files written and indexed while
  * untracked appeared the moment they were committed. The output must be a
  * function of the tree, or it cannot be a build artifact.
+ *
+ * And each path ONCE: in the middle of a merge git lists a file in conflict
+ * once for the base and once for each side, which read as three files of one
+ * name, so an index regenerated then left it out (2026-12-23).
  */
 export function repoIndex(root = REPO_ROOT) {
   const listing = execFileSync(
@@ -116,7 +120,7 @@ export function repoIndex(root = REPO_ROOT) {
   const byBase = new Map();
   const all = new Set();
   for (const path of listing.split('\n')) {
-    if (!path) continue;
+    if (!path || all.has(path)) continue;
     all.add(path);
     const base = basename(path);
     if (byBase.has(base)) byBase.set(base, null); // ambiguous from here on

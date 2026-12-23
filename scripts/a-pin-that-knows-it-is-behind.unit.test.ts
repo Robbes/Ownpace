@@ -279,8 +279,19 @@ describe('what it compares', () => {
     expect(COMPOSE).toBe('deploy/compose/managed.yml');
     const lines = [...MANAGED_YML.matchAll(/^\s*image:\s*ghcr\.io\/zitadel\/zitadel:(\S+)\s*$/gm)];
     expect(lines).toHaveLength(1);
-    expect(readPin(MANAGED_YML)).toBe(lines[0]![1]);
+    // Its tag, which upstream's releases are compared with, and not the digest beside it.
+    expect(readPin(MANAGED_YML)).toBe(lines[0]![1]!.split('@')[0]);
     expect(readPin(MANAGED_YML)).toMatch(/^v\d+\.\d+\.\d+$/);
+  });
+
+  it('reads the tag of a pin by tag and index digest, and refuses a digest cut short', () => {
+    const digest = `sha256:${'a'.repeat(64)}`;
+    expect(readPin(`    image: ghcr.io/zitadel/zitadel:v4.19.1@${digest}\n`)).toBe('v4.19.1');
+    expect(() => readPin(`    image: ghcr.io/zitadel/zitadel:v4.19.1@${digest.slice(0, -1)}\n`)).toThrow(/0 times/);
+  });
+
+  it('tells whoever moves the identity provider to move its tag and its index digest together', () => {
+    expect(issueBody({ pin: 'v4.19.1', newest: 'v4.20.0' })).toMatch(/moves the pin, its tag and its index digest together/);
   });
 
   it('refuses a file with no pin, with two, or with a tag that is not a release', () => {
