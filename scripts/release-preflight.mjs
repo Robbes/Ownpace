@@ -27,7 +27,8 @@
  *             and notes: the
  *             approval, the open code-scanning alerts on main by tool and
  *             category, main after C, the release before, what this does not
- *             check
+ *             check. When a run of C that has not ended is all that refuses,
+ *             it waits for it (since 2026-12-23, THE WAIT below)
  *   callees   after the install: the workflows Release dispatches, read with
  *             the candidate's own YAML parser, take the inputs it passes
  *   verdict   counts; refuses a check that never ran and a step that ended
@@ -52,6 +53,19 @@
  * verdict's summary says, under its title, whether the nights were waived,
  * held, or were never read. Every other check refuses as it does without it.
  *
+ * THE WAIT (the owner, 2026-12-23: "Release preflight waiting for C's checks:
+ * yes"; workplan 0146 T2). Release run #88, dispatched nine minutes after the
+ * fold of alpha.41 merged, refused one thing: C's CI run "is in_progress". CI
+ * on a push to main usually takes 37 minutes, so a release was dispatched
+ * twice, or half an hour late. Now a check that refuses only because a run of C
+ * has not ended says which run, and the check step reads that check again every
+ * minute until the run ends, for 75 minutes at most (`WAIT`). It waits only
+ * while nothing else refuses: a changelog not folded, a run that is red or was
+ * never started, or nights that do not hold are refused at once, as before,
+ * since no wait changes them. A run that ends red ends the wait, whatever else
+ * still runs. What is read, and what refuses, is what it was: the wait decides
+ * when.
+ *
  * None of this is a boundary against C's own code. C's names check and its
  * install run in this job before the check and the verdict, and can rewrite
  * their environment (through `$GITHUB_ENV`), the lines file and the summary.
@@ -65,6 +79,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFil
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { github, pass, refuse, note, report, output, short, getAll, slimAlert } from './release-github.mjs';
 import { parseSemVer, compareSemVer, restOfLineAfter } from './release-names-agree.mjs';
@@ -115,10 +130,30 @@ export const EXPECTED_CHECKS = {
 export const RESOLVE_CHECKS = ['inputs', 'waiver', 'dispatched-from-main', 'commit', 'previous-release', 'candidate-on-main', 'step-resolve', 'step-worktree'];
 /** The changelog section's date: the day the fold merged, in the owner's zone. */
 export const FOLD_WINDOW = { daysBefore: 7, daysAfter: 1 };
+/**
+ * THE WAIT for a run of C that has not ended (the header): how often its check
+ * is read again, and how long at most, in milliseconds. CI's push run on main
+ * is the longest of them: of sixty green ones from 2026-12-19 to 2026-12-23 the
+ * median took 37 minutes and the longest 71, queued behind the run of the merge
+ * before it. The job's own limit in release.yml outlasts the whole wait, and
+ * all four checks read every minute stay under the 1,000 requests an hour
+ * GitHub gives a workflow's token.
+ */
+export const WAIT = { every: 60_000, most: 75 * 60_000 };
 
 const bare = (version) => version.replace(/^v/, '');
 const DAY = 86_400_000;
 const utcDay = (d) => new Date(typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00Z` : d).toISOString().slice(0, 10);
+
+/**
+ * A refusal whose one reason is a run of C that has not ended. It carries the
+ * run, by the name the line gives it: the check step waits for these, and for
+ * no other refusal.
+ */
+const stillRunning = (check, name, status, sentence = `${name} is ${status}`) => ({ ...refuse(check, sentence), running: { name, status } });
+
+/** What a job that ended without passing did, as the lines say it. */
+const endedHow = (job) => (job.conclusion === 'skipped' ? 'was skipped' : `ended ${job.conclusion}`);
 
 // ---------------------------------------------------------------------------
 // The checks, pure
@@ -214,12 +249,21 @@ export function openapiAgrees(openapi, version) {
     : refuse('openapi-agrees', `apps/api/docs/openapi.yaml's info.version is ${said ?? 'missing'}, not ${bare(version)}`);
 }
 
-/** C's own push run of CI on main, with the suite actually run (owner decision 6). */
+/**
+ * C's own push run of CI on main, with the suite actually run (owner decision
+ * 6). A run that has not ended is waited for, unless a job it needs has
+ * already ended without passing: that run cannot pass, and says so now.
+ */
 export function ciGreen(run, jobs, commit) {
   if (!run) return refuse('ci-green', `no CI push run on main for C ${short(commit)}`);
   const name = `CI run #${run.run_number} on main`;
   if (run.head_sha !== commit) return refuse('ci-green', `${name} ran ${short(run.head_sha)}, not C ${short(commit)}`);
-  if (run.status !== 'completed') return refuse('ci-green', `${name} is ${run.status}`);
+  if (run.status !== 'completed') {
+    const required = REQUIRED_CI_JOBS.flat();
+    const failed = (jobs ?? []).filter((j) => required.includes(j.name) && j.conclusion && j.conclusion !== 'success');
+    if (failed.length === 0) return stillRunning('ci-green', name, run.status);
+    return refuse('ci-green', `${name} is ${run.status}, and ${failed.map((j) => `${j.name} ${endedHow(j)}`).join('; ')} already`);
+  }
   if (run.conclusion !== 'success') return refuse('ci-green', `${name} ended ${run.conclusion}`);
   const problems = [];
   const ran = [];
@@ -228,8 +272,7 @@ export function ciGreen(run, jobs, commit) {
     const found = (jobs ?? []).find((j) => names.includes(j.name));
     const job = found?.name ?? names.join(' or ');
     if (!found) problems.push(`${job} did not run`);
-    else if (found.conclusion === 'skipped') problems.push(`${job} was skipped`);
-    else if (found.conclusion !== 'success') problems.push(`${job} ended ${found.conclusion}`);
+    else if (found.conclusion !== 'success') problems.push(`${job} ${endedHow(found)}`);
     else ran.push(job);
   }
   return problems.length === 0
@@ -241,9 +284,8 @@ export function scanGreenOnMain(run, commit) {
   if (!run) return refuse('scan-green-on-main', `no Security Scan push run on main for C ${short(commit)}`);
   const name = `Security Scan run #${run.run_number} on main`;
   if (run.head_sha !== commit) return refuse('scan-green-on-main', `${name} ran ${short(run.head_sha)}, not C`);
-  if (run.status !== 'completed' || run.conclusion !== 'success') {
-    return refuse('scan-green-on-main', `${name} is ${run.status === 'completed' ? `red (${run.conclusion})` : run.status}`);
-  }
+  if (run.status !== 'completed') return stillRunning('scan-green-on-main', name, run.status);
+  if (run.conclusion !== 'success') return refuse('scan-green-on-main', `${name} is red (${run.conclusion})`);
   return pass('scan-green-on-main', `${name} is green on C (the gate scan runs again minutes before the tag)`);
 }
 
@@ -272,10 +314,11 @@ const findingSaid = (image, f) =>
  * `image_scans` on or the daily schedule, read against C's own accept list
  * on the day of this run. It refuses:
  *
- *   - no such run, one still running, or one whose report job did not pass
- *     (an image left no report);
+ *   - no such run, one still running (which is waited for), or one whose
+ *     report job did not pass (an image left no report);
  *   - a run that began before C's own Images run had published `:edge`,
- *     which the scan reads as what C ships, or Images that are not green on C;
+ *     which the scan reads as what C ships, or Images that are not green on C:
+ *     said of a scan still running too, since no wait makes that one good;
  *   - a run that keeps no gate document, or one of another commit;
  *   - a problem of the accept list at C;
  *   - each critical or high finding with a fixed version, in an image of a
@@ -294,15 +337,17 @@ export function imageScanClear({ commit, run, report, images, doc, docError, acc
     ];
   }
   const name = `Security Scan run #${run.run_number}`;
-  if (run.status !== 'completed' || report?.status !== 'completed') return [refuse(check, `${name} on main is ${run.status === 'completed' ? report?.status ?? 'unread' : run.status}: run the preflight again once it has finished`)];
+  const ended = run.status === 'completed' && report?.status === 'completed';
   const lines = [];
-  if (report.conclusion !== 'success') {
+  if (ended && report.conclusion !== 'success') {
     lines.push(refuse(check, `${name}’s ${IMAGE_REPORT_JOB} ended ${report.conclusion}: an image scan left no report, so what C ships was not all read (read the run)`));
   }
   const began = run.run_started_at ?? run.created_at;
   if (!images) lines.push(refuse(check, `no Images push run on main for C ${short(commit)}, so :edge is not known to be C’s images`));
-  else if (images.status !== 'completed' || images.conclusion !== 'success') {
-    lines.push(refuse(check, `Images run #${images.run_number} on C ended ${images.conclusion ?? images.status}, so :edge is not C’s images: re-run it, then the image scan`));
+  else if (images.status !== 'completed') {
+    lines.push(refuse(check, `Images run #${images.run_number} on C is ${images.status}, so :edge is not C’s images yet: dispatch the image scan once it is green`));
+  } else if (images.conclusion !== 'success') {
+    lines.push(refuse(check, `Images run #${images.run_number} on C ended ${images.conclusion}, so :edge is not C’s images: re-run it, then the image scan`));
   } else if (!(began >= images.updated_at)) {
     lines.push(
       refuse(
@@ -310,6 +355,10 @@ export function imageScanClear({ commit, run, report, images, doc, docError, acc
         `${name} began at ${began}, before Images run #${images.run_number} had published C’s images (${images.updated_at}): its :edge legs may have read the images before C; dispatch it again`,
       ),
     );
+  }
+  if (!ended) {
+    const status = run.status === 'completed' ? report?.status ?? 'unread' : run.status;
+    return lines.length > 0 ? lines : [stillRunning(check, name, status, `${name} on main is ${status}: run the preflight again once it has finished`)];
   }
   if (!doc) {
     lines.push(refuse(check, `${name} on main has no ${GATE_FILE} the preflight can read (${oneLine(docError)}): dispatch the image scan again on main at C`));
@@ -373,6 +422,10 @@ export function unzipOne(bytes, name) {
  * run never scans one, so its jobs are not read, and a dispatch with
  * `image_scans` off skips the report job), its report job, C's Images push
  * run, and the gate document its report job kept, or why there is none.
+ * GitHub lists a job once the jobs it needs have ended, so a run still going
+ * may have no report job yet: it counts, with none, until it ends without one
+ * or skips it. Until 2026-12-23 it was passed over, and the preflight said
+ * there was no image scan while one ran.
  */
 export async function readImageScan(client, commit) {
   const runs = (await client.get(`actions/workflows/security-scan.yml/runs?head_sha=${commit}&branch=main&per_page=20`))?.workflow_runs ?? [];
@@ -381,9 +434,9 @@ export async function readImageScan(client, commit) {
   for (const candidate of runs.filter((r) => r.head_sha === commit && (r.event === 'workflow_dispatch' || r.event === 'schedule'))) {
     const jobs = (await client.get(`actions/runs/${candidate.id}/jobs?filter=latest&per_page=100`))?.jobs ?? [];
     const job = jobs.find((j) => j.name === IMAGE_REPORT_JOB);
-    if (!job || job.conclusion === 'skipped') continue;
+    if (job ? job.conclusion === 'skipped' : candidate.status === 'completed') continue;
     run = candidate;
-    report = job;
+    report = job ?? null;
     break;
   }
   const images = (await client.get(`actions/workflows/images.yml/runs?head_sha=${commit}&event=push&branch=main&per_page=5`))?.workflow_runs?.[0] ?? null;
@@ -422,7 +475,7 @@ export function windowsSmokeGreen(run, jobs, commit) {
   }
   const name = `windows-payload run #${run.run_number}`;
   if (run.head_sha !== commit) return refuse(check, `${name} ran ${short(run.head_sha)}, not C ${short(commit)}`);
-  if (run.status !== 'completed') return refuse(check, `${name} is ${run.status}`);
+  if (run.status !== 'completed') return stillRunning(check, name, run.status);
   if (run.conclusion !== 'success') return refuse(check, `${name} ended ${run.conclusion}`);
   const smoke = (jobs ?? []).find((j) => WINDOWS_SMOKE_JOB.test(j.name ?? ''));
   if (!smoke) return refuse(check, `${name} is green and has no smoke job: nothing in it started the payload on Windows`);
@@ -754,11 +807,64 @@ export async function resolveStep(client, env) {
 }
 
 /**
+ * The checks that read a run of C, and THE WAIT (the header) for a run that
+ * has not ended. `reads` answer `{ lines, proof }` each. While every refusal
+ * is of a run still going, and `refused` says nothing else refused, the checks
+ * those runs hold are read again every `WAIT.every`, `WAIT.most` at most; the
+ * others keep the answer they gave. A read that throws in the wait is tried
+ * again at the next: the client gives up on a 5xx after four tries, and on a
+ * dropped connection at once. What it waited for, or why it did not, is a note.
+ */
+async function readUntilEnded(reads, { refused, now, sleep, say }) {
+  const answers = [];
+  for (const read of reads) answers.push(await read());
+  const going = (answer) => answer.lines.filter((l) => l.running).map((l) => l.running);
+  const runs = () => answers.flatMap(going);
+  const names = (list) => list.map((r) => `${r.name} (${r.status})`).join(' and ');
+  const notEnded = (list) => `${names(list)} ${list.length === 1 ? 'has' : 'have'} not ended`;
+  const refusedAnyway = () => refused || answers.some((a) => a.lines.some((l) => l.kind === 'refuse' && !l.running));
+  const result = (lines) => ({
+    lines: [...answers.flatMap((a) => a.lines), ...lines].map(({ kind, check, sentence }) => ({ kind, check, sentence })),
+    proof: answers.map((a) => a.proof).filter(Boolean).join(', '),
+  });
+
+  const first = runs();
+  if (first.length === 0) return result([]);
+  if (refusedAnyway()) return result([note('waited', `did not wait, though ${notEnded(first)}: something else refuses already, and no wait changes that`)]);
+
+  const began = now();
+  const minutes = () => Math.round((now() - began) / 60_000);
+  say(`Waiting for ${names(first)}: nothing else refuses. Read again every minute, for ${WAIT.most / 60_000} minutes at most.`);
+  for (let turn = 1; runs().length > 0 && !refusedAnyway() && now() - began < WAIT.most; turn += 1) {
+    await sleep(Math.min(WAIT.every, WAIT.most - (now() - began)));
+    for (const [i, read] of reads.entries()) {
+      const before = going(answers[i]);
+      if (before.length === 0) continue;
+      try {
+        answers[i] = await read();
+      } catch (err) {
+        say(`Could not read ${names(before)} (${err instanceof Error ? err.message : String(err)}): read again in the next minute.`);
+        continue;
+      }
+      if (going(answers[i]).length === 0) say(`${before.map((r) => r.name).join(' and ')} ended, ${minutes()} minutes into the wait.`);
+    }
+    if (turn % 10 === 0 && runs().length > 0) say(`Still waiting for ${names(runs())}, ${minutes()} minutes so far.`);
+  }
+  const left = runs();
+  const waited = `waited ${minutes()} minutes for ${names(first)}`;
+  if (left.length === 0) return result([note('waited', waited)]);
+  if (refusedAnyway()) return result([note('waited', `${waited}, and stopped at a refusal: ${notEnded(left)}`)]);
+  return result([note('waited', `${waited}, the longest it waits, and ${notEnded(left)}`)]);
+}
+
+/**
  * The check step, with C checked out in `candidate`. The nights are read for
  * C, and under the owner's waiver their refusals are notes (`waiveNights`).
  * `waived` is whether they were: the tag job uses the waiver only then.
+ * `earlier` holds the lines of the steps before this one: a refusal among
+ * them is a reason not to wait for a run of C.
  */
-export async function checkStep(client, env, candidate) {
+export async function checkStep(client, env, candidate, { earlier = [], now = Date.now, sleep = (ms) => delay(ms), say = (text) => console.log(text) } = {}) {
   const { VERSION: version, COMMIT: commit, PREVIOUS: previous, MODE: mode } = env;
   const lines = [];
 
@@ -776,25 +882,40 @@ export async function checkStep(client, env, candidate) {
   lines.push(openapiAgrees(readCandidate('apps/api/docs/openapi.yaml'), version));
   lines.push(...changelogFolded(readCandidate('CHANGELOG.md'), version, new Date()));
 
-  const newest = async (workflow) =>
-    (await client.get(`actions/workflows/${workflow}/runs?head_sha=${commit}&event=push&branch=main&per_page=5`))?.workflow_runs?.[0] ?? null;
-  const ci = await newest('ci.yml');
-  const ciJobs = ci ? (await client.get(`actions/runs/${ci.id}/jobs?filter=latest&per_page=100`))?.jobs ?? [] : null;
-  lines.push(ciGreen(ci, ciJobs, commit));
-  const scan = await newest('security-scan.yml');
-  lines.push(scanGreenOnMain(scan, commit));
-  // The image scan of C, against C's own accept list, today (2026-12-02, the owner's "Scan 2: a").
-  const imageScan = await readImageScan(client, commit);
-  const today = gateDay();
-  lines.push(...imageScanClear({ commit, ...imageScan, accepted: readAccepted(readCandidate(ACCEPT_FILE) || null, { today }), today }));
-  // Dispatched, not pushed: windows-payload.yml has no push trigger on main.
-  const windows = (await client.get(`actions/workflows/windows-payload.yml/runs?head_sha=${commit}&event=workflow_dispatch&per_page=5`))?.workflow_runs?.[0] ?? null;
-  const windowsJobs = windows ? (await client.get(`actions/runs/${windows.id}/jobs?filter=latest&per_page=100`))?.jobs ?? [] : null;
-  lines.push(windowsSmokeGreen(windows, windowsJobs, commit));
-
+  // Read before the runs of C, so that nights that do not hold refuse at once and are not waited past.
   const { waiver } = readWaiver({ text: env.WAIVE_NIGHTS, mode, actor: env.GITHUB_ACTOR, version });
   const nights = waiveNights(await readNights(client, { commit }), waiver);
-  lines.push(...nights.lines);
+
+  const newest = async (workflow, query) => (await client.get(`actions/workflows/${workflow}/runs?head_sha=${commit}&${query}&per_page=5`))?.workflow_runs?.[0] ?? null;
+  const jobsOf = async (run) => (run ? (await client.get(`actions/runs/${run.id}/jobs?filter=latest&per_page=100`))?.jobs ?? [] : null);
+  const runs = await readUntilEnded(
+    [
+      async () => {
+        const run = await newest('ci.yml', 'event=push&branch=main');
+        return { lines: [ciGreen(run, await jobsOf(run), commit)], proof: run ? `CI run #${run.run_number}` : '' };
+      },
+      async () => {
+        const run = await newest('security-scan.yml', 'event=push&branch=main');
+        return { lines: [scanGreenOnMain(run, commit)], proof: run ? `Security Scan run #${run.run_number} on main` : '' };
+      },
+      // The image scan of C, against C's own accept list, today (2026-12-02, the owner's "Scan 2: a").
+      async () => {
+        const record = await readImageScan(client, commit);
+        const today = gateDay();
+        return {
+          lines: imageScanClear({ commit, ...record, accepted: readAccepted(readCandidate(ACCEPT_FILE) || null, { today }), today }),
+          proof: record.run ? `its image scan, Security Scan run #${record.run.run_number}` : '',
+        };
+      },
+      // Dispatched, not pushed: windows-payload.yml has no push trigger on main.
+      async () => {
+        const run = await newest('windows-payload.yml', 'event=workflow_dispatch');
+        return { lines: [windowsSmokeGreen(run, await jobsOf(run), commit)], proof: run ? `windows-payload run #${run.run_number}` : '' };
+      },
+    ],
+    { refused: [...earlier, ...lines, ...nights.lines].some((l) => l.kind === 'refuse'), now, sleep, say },
+  );
+  lines.push(...runs.lines, ...nights.lines);
 
   if (mode !== 'verify') {
     try {
@@ -816,15 +937,7 @@ export async function checkStep(client, env, candidate) {
     lines.push(note('previous-release', gaps.length === 0 ? `${previous}'s release is complete` : `${previous}'s release: ${gaps.join('; ')}`));
   }
   lines.push(...notChecked());
-  const proof = [
-    ci ? `CI run #${ci.run_number}` : '',
-    scan ? `Security Scan run #${scan.run_number} on main` : '',
-    imageScan.run ? `its image scan, Security Scan run #${imageScan.run.run_number}` : '',
-    windows ? `windows-payload run #${windows.run_number}` : '',
-  ]
-    .filter(Boolean)
-    .join(', ');
-  return { lines, proof, waived: nights.waived === true };
+  return { lines, proof: runs.proof, waived: nights.waived === true };
 }
 
 /**
@@ -882,7 +995,7 @@ async function main(argv) {
       return 0;
     }
     case 'check': {
-      const { lines, proof, waived } = await checkStep(client, env, candidate);
+      const { lines, proof, waived } = await checkStep(client, env, candidate, { earlier: readLines(env.RELEASE_LINES) });
       report(lines);
       output({ proof, waived: waived ? 'true' : 'false' });
       return 0;

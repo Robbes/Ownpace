@@ -439,7 +439,8 @@ jobs:
   # the tags the metadata names (`edge` and `sha-<commit>` on main, the
   # version and `sha-<commit>` on a tag). Nothing is built or copied: the
   # platforms' manifests are the ones `build` pushed. Then the signature, by
-  # the index's digest, and the SBOMs read back from it, as `build` did.
+  # the index's digest, and the SBOMs read back from it, as `build` did; and
+  # last, that every tag names that index.
   publish:
     name: publish (${{ matrix.image }})
     needs: build
@@ -513,11 +514,23 @@ jobs:
 
       # One index of the two platforms' images, pushed under every tag the
       # metadata names. Three attempts, 60 and 120 seconds apart, for ghcr's
-      # secondary rate limit (`build` says why); a third failure is the
-      # job's. Then the index is read back by its `sha-<commit>` tag, three
-      # times at most, 30 and 60 seconds apart: it must hold linux/amd64 and
-      # linux/arm64, and its digest is what the steps below sign and read. The
-      # metadata reaches the shell through `env:`.
+      # secondary rate limit (`build` says why); a third failure is the job's.
+      # The metadata reaches the shell through `env:`.
+      #
+      # THE DIGEST IS THE INDEX'S OWN SUM, NEVER WHAT A TAG ANSWERS (workplan
+      # 0146 T2, 2026-12-23). Until then the index was read back by its
+      # `sha-<commit>` tag, and the steps below signed the digest that answered.
+      # On a release that tag exists already: main's run for the same commit
+      # made it. On v0.2.0-alpha.41 (run #3714) ghcr still answered it with
+      # main's index, a second or two after the push, for three of the four
+      # images: main's index was signed a second time and its SBOMs were
+      # attached to the release, and the index the version tag names had no
+      # signature. Release's verify refused it. So the index is made twice from
+      # the same digests: first with `--dry-run`, which prints the bytes the
+      # push after it sends (and a newline, which the shell drops), their sum
+      # being its digest. An index short of a platform is refused there, before
+      # a tag moves. Then it is read back by that digest, which can be absent
+      # for a moment and never stale: it is what the steps below sign and read.
       - name: Join the two platforms under the image's tags
         id: join
         env:
@@ -544,6 +557,24 @@ jobs:
             echo "::error::the metadata names no tag, or not one sha- tag, for ownpace-${IMAGE}: ${META_JSON}"
             exit 1
           fi
+          index=''
+          for attempt in 1 2 3; do
+            if index="$(docker buildx imagetools create --dry-run "${tags[@]}" "${sources[@]}")"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::imagetools could not make ownpace-${IMAGE}'s index of its two platforms three times, and nothing was pushed under a tag. Re-run this job: both platforms' images are pushed, by digest, and wait for it."
+              exit 1
+            fi
+            echo "::warning::imagetools create --dry-run failed (attempt ${attempt}/3), retrying in $(( attempt * 60 ))s"
+            sleep $(( attempt * 60 ))
+          done
+          joined="sha256:$(printf '%s' "$index" | sha256sum | cut -d ' ' -f 1)"
+          platforms="$(jq -r '[.manifests[]? | select(.platform.os == "linux") | "linux/" + .platform.architecture] | sort | join(" ")' <<< "$index")"
+          if [ "$platforms" != "linux/amd64 linux/arm64" ]; then
+            echo "::error::the index of ownpace-${IMAGE} would hold '${platforms}', not both platforms: nothing was pushed under a tag."
+            exit 1
+          fi
           for attempt in 1 2 3; do
             if docker buildx imagetools create "${tags[@]}" "${sources[@]}"; then
               break
@@ -557,23 +588,22 @@ jobs:
           done
           manifest=''
           for attempt in 1 2 3; do
-            if manifest="$(docker buildx imagetools inspect "$own" --format '{{json .Manifest}}')"; then
+            if manifest="$(docker buildx imagetools inspect "${repo}@${joined}" --format '{{json .Manifest}}')"; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
-              echo "::error::imagetools could not read ${own} back three times. Re-run this job: the join is done again, to the same index."
+              echo "::error::${repo}@${joined} could not be read back three times, so the index the tags name is not known to be the one this job made. Re-run this job: the join is done again, to the same index."
               exit 1
             fi
-            echo "::warning::imagetools inspect ${own} failed (attempt ${attempt}/3), retrying in $(( attempt * 30 ))s"
+            echo "::warning::imagetools inspect ${repo}@${joined} failed (attempt ${attempt}/3), retrying in $(( attempt * 30 ))s"
             sleep $(( attempt * 30 ))
           done
-          joined="$(jq -r '.digest // ""' <<< "$manifest")"
-          platforms="$(jq -r '[.manifests[]? | select(.platform.os == "linux") | "linux/" + .platform.architecture] | sort | join(" ")' <<< "$manifest")"
-          if [[ ! "$joined" =~ ^sha256:[0-9a-f]{64}$ ]] || [ "$platforms" != "linux/amd64 linux/arm64" ]; then
-            echo "::error::${own} is not the index of both platforms after the join (digest '${joined}', platforms '${platforms}')."
+          back="$(jq -r '.digest // ""' <<< "$manifest")"
+          if [ "$back" != "$joined" ]; then
+            echo "::error::${repo}@${joined} reads back as '${back}'."
             exit 1
           fi
-          echo "${own} is ${joined}: ${platforms}"
+          echo "ownpace-${IMAGE} is ${joined}: ${platforms}"
           echo "digest=${joined}" >> "$GITHUB_OUTPUT"
 
       - name: Install cosign
@@ -685,6 +715,36 @@ jobs:
           path: ${{ runner.temp }}/image-sbom/
           if-no-files-found: error
           retention-days: 90
+
+      # WHAT A PULL GETS IS WHAT WAS SIGNED (2026-12-23, as the join says): each
+      # tag the join pushed is asked which index it names, and it must be the
+      # one signed above. Last, so that a slow registry never keeps an index
+      # unsigned. ghcr can answer a tag it already had with the index before,
+      # for a second or two: six reads, over three minutes, and a tag that
+      # still names another index then fails the job, since whoever pulls it
+      # gets that one.
+      - name: Every tag names the index that was signed
+        env:
+          BUILT_DIGEST: ${{ steps.join.outputs.digest }}
+          META_JSON: ${{ steps.meta.outputs.json }}
+        run: |
+          set -euo pipefail
+          mapfile -t tags < <(jq -r '.tags[]' <<< "$META_JSON")
+          for tag in "${tags[@]}"; do
+            for pause in 10 20 30 60 60 0; do
+              named="$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -r '.digest // ""')" || named=''
+              if [ -n "$named" ] && [ "$named" = "$BUILT_DIGEST" ]; then
+                echo "${tag} is ${named}"
+                continue 2
+              fi
+              if [ "$pause" -eq 0 ]; then
+                echo "::error::${tag} names '${named}' three minutes after the join, not ${BUILT_DIGEST}, which was signed. Re-run this job: the join is done again, to the same index."
+                exit 1
+              fi
+              echo "${tag} answers '${named}', not yet ${BUILT_DIGEST}: read again in ${pause}s"
+              sleep "$pause"
+            done
+          done
 
   # THE IMAGES' SBOMS, ATTACHED TO THE RELEASE (SBOM-1, 2026-11-24), next to
   # bom.json: one SPDX file per published image and platform, the files every

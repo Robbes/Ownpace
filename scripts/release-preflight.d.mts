@@ -18,6 +18,10 @@ export declare const EXPECTED_CHECKS: { full: string[]; verify: string[] };
 /** The resolve step's checks: a refusal of one ends a rehearsal at the preflight. */
 export declare const RESOLVE_CHECKS: string[];
 export declare const FOLD_WINDOW: { daysBefore: number; daysAfter: number };
+/** How often a run of C that has not ended is read again, and for how long at most, in milliseconds. */
+export declare const WAIT: { every: number; most: number };
+/** A check's line; `running` names the run of C whose not having ended is its only reason to refuse. */
+export type CheckLine = Line & { running?: { name: string; status: string } };
 
 export declare function validateInputs(inputs: { version: string; commit: string; mode: string }): Line[];
 export declare function dispatchedFromMain(options: { ref?: string; workflowRef?: string; repository?: string }): Line;
@@ -29,8 +33,8 @@ export declare function ciGreen(
   run: Partial<Run> | null,
   jobs: Array<{ name: string; status?: string; conclusion: string | null }> | null,
   commit: string,
-): Line;
-export declare function scanGreenOnMain(run: Partial<Run> | null, commit: string): Line;
+): CheckLine;
+export declare function scanGreenOnMain(run: Partial<Run> | null, commit: string): CheckLine;
 /** The image scan's report job in security-scan.yml, by the name it runs under. */
 export declare const IMAGE_REPORT_JOB: string;
 type RunLike = Partial<Run> & { id?: number; run_number?: number; event?: string; created_at?: string; run_started_at?: string; updated_at?: string };
@@ -49,7 +53,7 @@ export declare function imageScanClear(options: ImageScanRecord & {
   accepted: { entries: AcceptEntry[]; problems: string[] };
   /** The day of the preflight, `YYYY-MM-DD` (UTC). */
   today: string;
-}): Line[];
+}): CheckLine[];
 export declare function readImageScan(client: Client, commit: string): Promise<ImageScanRecord>;
 /** One file out of a zip's bytes, by `unzip`. */
 export declare function unzipOne(bytes: Uint8Array, name: string): string;
@@ -60,7 +64,7 @@ export declare function windowsSmokeGreen(
   run: Partial<Run> | null,
   jobs: Array<{ name: string; status?: string; conclusion: string | null }> | null,
   commit: string,
-): Line;
+): CheckLine;
 export declare function tagFree(decision: Decision): Line;
 export declare function refUnambiguous(options: {
   version: string;
@@ -100,11 +104,16 @@ export declare function verdict(options: {
   /** The owner's waiver of the nights, read from the input; null or absent when there is none. */
   waiver?: Waiver | null;
 }): { refused: number; exitCode: 0 | 1; summary: string; lines: Line[]; extra: Line[] };
-/** The check step, with the environment the workflow gives it and C checked out in `candidate`. */
+/**
+ * The check step, with the environment the workflow gives it and C checked out in `candidate`. It
+ * waits for a run of C that has not ended while nothing else refuses, `earlier` included: the lines
+ * of the steps before it. `now`, `sleep` and `say` are the seams the guard uses.
+ */
 export declare function checkStep(
   client: Client,
   env: Record<string, string | undefined>,
   candidate: string,
+  options?: { earlier?: Line[]; now?: () => number; sleep?: (ms: number) => Promise<unknown>; say?: (text: string) => void },
 ): Promise<{
   lines: Line[];
   proof: string;

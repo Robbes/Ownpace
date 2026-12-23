@@ -23,6 +23,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
   Dutch pages. The guard that forbade the ® now holds that they do (ADR-0040, amended 2026-12-23).
 
+- **The release's preflight waits for the commit's own checks** (0146 T2). Dispatched while CI
+  still ran on the commit, which takes some 37 minutes after a merge, it refused, and the release
+  had to be dispatched again. While a run that has not ended is all that refuses, it now reads that
+  run again every minute, for 75 minutes at most. What a wait cannot change is still refused at
+  once, and a run that ends red ends the wait.
+
+### Fixed
+
+- **A published image is signed under the index its tags name** (0146 T2). The images' workflow
+  read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
+  from `main`'s run for the same commit, and for 0.2.0-alpha.41 the registry answered that older
+  index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
+  went to the release, while the version's own index had no signature. The digest is now the sum of
+  the index's own bytes, and the run fails when a tag still names another one after three minutes.
+
 ## [0.2.0-alpha.41] - 2026-12-23
 
 A new screen's heading takes the keyboard's focus, so a screen reader says which screen opened,
