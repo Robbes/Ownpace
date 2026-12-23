@@ -20,7 +20,13 @@ import { runMigrations } from './migrate.ts';
 import { withTenant } from './db.ts';
 import type { LedgerDriver } from './driver.ts';
 import { PATH_PHASE_ACTION } from './a-cutover-of-one-data-type.ts';
-import { endOrKeepPath, pathEndingRefusalReason, readPathEndingChoices, type PathEnding } from './an-ending-per-data-type.ts';
+import {
+  endOrKeepPath,
+  pathEndingRefusalReason,
+  readPathEndingChoices,
+  type PathEnding,
+  type PathEndingRefusal,
+} from './an-ending-per-data-type.ts';
 import { readPathStopFacts } from './a-stop-per-data-type.ts';
 
 // UUID family 0128e100-…, unused elsewhere in the repo.
@@ -215,6 +221,31 @@ describe('each data type ended or kept on its own, and the migration its roll-up
   });
 });
 
+describe('a refusal in words', () => {
+  // The Finish page shows the reader's own half on both editions; End over
+  // open failures was English to a Dutch one (2026-12-23).
+  it('says each in both languages, the data type by its name in Dutch', () => {
+    const refusals: PathEndingRefusal[] = [
+      { refused: 'not_found' },
+      { refused: 'not_running', status: 'paused' },
+      { refused: 'not_a_path' },
+      { refused: 'stopped' },
+      { refused: 'unresolved_failures', count: 1 },
+      { refused: 'unresolved_failures', count: 3 },
+    ];
+    for (const refusal of refusals) {
+      const { en, nl } = pathEndingRefusalReason(refusal, 'contact');
+      expect(en).not.toBe('');
+      expect(nl, refusal.refused).not.toBe(en);
+      if (refusal.refused !== 'not_found') expect(nl, refusal.refused).toMatch(/contacten/i);
+      expect(nl, refusal.refused).not.toMatch(/\bcontact\b|item\(s\)/);
+    }
+    expect(pathEndingRefusalReason({ refused: 'unresolved_failures', count: 1 }, 'file').nl).toMatch(
+      /^1 item \(bestanden\) kon niet worden gemigreerd en wacht op uw beslissing\./,
+    );
+  });
+});
+
 describe('what holds a data type back', () => {
   it('its own open failures hold End back, and a forced End goes through, recorded as forced', async () => {
     // Forced with nothing open is no force: nothing is recorded as forced.
@@ -222,9 +253,9 @@ describe('what holds a data type back', () => {
 
     const refused = await press('calendar', 'end', { unresolvedFailures: 2 });
     expect(refused).toEqual({ refused: 'unresolved_failures', count: 2 });
-    expect(pathEndingRefusalReason(refused as { refused: 'unresolved_failures'; count: number }, 'calendar')).toMatch(
-      /^2 item\(s\) of calendar could not be migrated and are awaiting a decision\./,
-    );
+    const said = pathEndingRefusalReason(refused as { refused: 'unresolved_failures'; count: number }, 'calendar');
+    expect(said.en).toMatch(/^2 item\(s\) of calendar could not be migrated and are awaiting a decision\./);
+    expect(said.nl).toMatch(/^2 items \(agenda's\) konden niet worden gemigreerd en wachten op uw beslissing\./);
     expect(await paths()).toMatchObject({ calendar: { state: 'active' } });
 
     expect(await press('calendar', 'end', { unresolvedFailures: 2, force: true })).toMatchObject({
@@ -302,7 +333,7 @@ describe('a migration of only the last 90 days', () => {
         expect(await phaseRecords()).toEqual([]);
         expect(await paths()).toMatchObject({ calendar: { state: status }, file: { state: status } });
       }
-      expect(pathEndingRefusalReason({ refused: 'recent_only' }, 'calendar')).toBe(A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED.en);
+      expect(pathEndingRefusalReason({ refused: 'recent_only' }, 'calendar')).toEqual(A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED);
       // One ended before this rule is not kept copying either, and stays ended.
       await place('done');
       expect(await press('calendar', 'keep')).toEqual({ refused: 'recent_only' });

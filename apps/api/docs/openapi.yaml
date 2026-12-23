@@ -475,7 +475,8 @@ paths:
         It also has one side effect: **an invitation is claimed here.** When the
         caller belongs to nothing, a `tenant_member` row addressed to their
         email and still carrying a `pending:` placeholder is bound to their
-        subject — but only against an address the issuer says it VERIFIED,
+        subject (the oldest, where there are more: an account has one
+        organisation) — but only against an address the issuer says it VERIFIED,
         since otherwise whoever registers an address inherits what was granted
         to it. The address is compared in any case and without the spaces
         around it (managed migration 0059).
@@ -553,7 +554,9 @@ paths:
         implicitly for ALL of them, on the way through `/api/me` — reading your
         own account joined you to things, and there was no moment at which
         anybody could decline. Accepting is now something a person does, once,
-        on purpose.
+        on purpose. And an account has one organisation (2026-12-23): somebody
+        in one already is refused with a `409`, because the app cannot let a
+        person choose between two yet, and somebody in two could open neither.
 
         Authorised by policy, not by this route (migration 0006). The row must
         be an open invitation addressed to the address in `app.current_email`,
@@ -579,6 +582,15 @@ paths:
             or one to an organisation they already belong to.
             The same answer on purpose: distinguishing them would tell anybody
             who asked whether an address has an invitation at an organisation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: |
+            `already_in_an_organisation`: this caller is in an organisation
+            already, and an account has one. Nothing was written, and the
+            invitation stays open. Said in English and Dutch (`message`,
+            `messageNl`), with what to do.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -668,7 +680,8 @@ paths:
         '429':
           description: |
             More requests than expected from one place
-            (`too_many_access_requests`). Carries `Retry-After`.
+            (`too_many_access_requests`), said in English and Dutch (`message`,
+            `messageNl`). Carries `Retry-After`.
           headers:
             Retry-After:
               schema: { type: integer }
@@ -763,8 +776,11 @@ paths:
         '409':
           description: |
             Already decided (`already_decided`): deciding twice would create a
-            second organisation or lose the first. Or the address already owns
-            one (`already_an_owner`, with `organisations` and `confirmWith`).
+            second organisation or lose the first. Or the address is in an
+            organisation already, in any role, or has an invitation to one open
+            (`already_in_an_organisation`, with `organisations`, their names):
+            an account has one organisation, so nothing is created, the request
+            stays open, and no field of this body goes ahead anyway.
             Never for the owner's own number (workplan 0177 D17): the owner
             keeps count, and a grant past it is written like any other.
           content:
@@ -3598,7 +3614,8 @@ paths:
             for a migration that has never run, whose person's move was ever
             started, also carries `startsWhenGranted: true`, and its `message`
             says it starts by itself once that person has connected (ADR-0035's
-            amendment, start when granted). `platform_held`: an operator hold
+            amendment, start when granted). These three are said in English and
+            in Dutch (`message`, `messageNl`). `platform_held`: an operator hold
             is open (`PlatformHeld`). `account_closed`: the organisation was
             closed (`AccountClosed`, workplan 0085 T2). `paths_need_a_yes`: the
             start would hold more migrations at the same time than the agreed
@@ -3836,8 +3853,8 @@ paths:
             not switched over before it is broadened, workplan 0170 D8;
             `force` does not go over it), or `test_migration` (a test
             migration is never finished, workplan 0162 T3: delete it when the
-            test is over). Those last two are said in both languages:
-            `message` in English, `messageNl` in Dutch.
+            test is over). Each is said in both languages: `message` in
+            English, `messageNl` in Dutch.
 
   /api/migrations/{mappingId}/domains/{domain}/keep:
     parameters:
@@ -3891,7 +3908,7 @@ paths:
             `not_a_path`, `stopped` (resume it first, or end it),
             `recent_only` (only the last 90 days, workplan 0170 D8), or
             `test_migration` (a test migration is never finished, workplan
-            0162 T3), those two in both languages, as End says them. Or
+            0162 T3), each in both languages, as End says them. Or
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and nothing was written. Ending one is not
             refused for that.
@@ -3949,8 +3966,9 @@ paths:
         '409':
           description: |
             Nothing was enqueued. The migration is paused (`paused`: review
-            discovery and start it first), its grant was withdrawn
-            (`grant_withdrawn`), or an operator hold is open (`platform_held`,
+            discovery and start it first) or its grant was withdrawn
+            (`grant_withdrawn`), both said in English and in Dutch (`message`,
+            `messageNl`); or an operator hold is open (`platform_held`,
             `PlatformHeld`), or the organisation was closed (`account_closed`,
             `AccountClosed`, workplan 0085 T2). `anyOf`, not `oneOf`: those two
             bodies are an `Error` too.
@@ -10332,7 +10350,8 @@ components:
         No token, or one that is not ours (workplan 0182 T3): `not_signed_in`
         (no bearer token, or no organisation on the request), `token_expired`
         (*Token expired*), or `invalid_token` (*Invalid token*, whichever check
-        refused the token; the API's log says which).
+        refused the token; the API's log says which). The last two carry their
+        Dutch too, `messageNl`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -11716,11 +11735,13 @@ components:
       description: |
         A door that enqueues a task, while an operator hold is open. `message`
         carries the operator's own words, verbatim, or a default when they
-        typed none. Nothing was started and nothing was written; press again
-        once the hold is lifted.
+        typed none; only the default, which is ours, has a `messageNl`. Nothing
+        was started and nothing was written; press again once the hold is
+        lifted.
       properties:
         error: { type: string, enum: [platform_held] }
         message: { type: string }
+        messageNl: { type: string, description: The default sentence in Dutch. Absent beside the operator's own words. }
         since: { type: string, format: date-time, description: When the hold began. }
       required: [error, message, since]
 

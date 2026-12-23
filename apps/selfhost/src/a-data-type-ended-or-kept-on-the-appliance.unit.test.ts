@@ -174,6 +174,7 @@ describe('a data type ended or kept on the appliance', () => {
       expect((await press(booted.base, 'end', 'contact')).body).toEqual({
         error: 'end_refused',
         message: 'This migration does not carry contact.',
+        messageNl: 'Deze migratie migreert geen contacten.',
         refused: 'not_a_path',
       });
       const photos = await press(booted.base, 'end', 'photos');
@@ -205,6 +206,9 @@ describe('a data type ended or kept on the appliance', () => {
         message:
           '1 item(s) of calendar could not be migrated and are awaiting a decision. Resolve them first (retry each ' +
           'item, or accept it to leave it behind), or end it anyway, which leaves them unmigrated, knowingly.',
+        messageNl:
+          "1 item (agenda's) kon niet worden gemigreerd en wacht op uw beslissing. Beslis eerst per item: probeer het " +
+          'opnieuw, of migreer zonder dit item. Of beëindig het toch: dan laat u dit bewust achter.',
         refused: 'unresolved_failures',
         count: 1,
         forceable: true,

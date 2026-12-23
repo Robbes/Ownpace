@@ -61,8 +61,12 @@ of* it.
    nothing started, each keyed on its `error`. Any other answer is said as not
    known. Each one's words stay as served under *Technical details*, marked
    `lang="en"` only where they are the server's: a not-known line can be the
-   page's own sentence, in the reader's language. The row itself still shows
-   the `message` as served, as a single press does.
+   page's own sentence, in the reader's language. The row itself, and a single
+   press, show an English reader the `message` as served, and a Dutch reader
+   the server's `messageNl` where it sent one, else the same sentence of the
+   dictionary by the same `code` (2026-12-23; `refusedDeletionWords`), with
+   the code after it on a receipt. What an operator typed for a hold, and a
+   code the page has no words for, stay as served.
 
    **A Test at an address the tester typed is the one place the client says
    the `reason` itself** (workplan 0136 T3). On managed, that `reason` is not

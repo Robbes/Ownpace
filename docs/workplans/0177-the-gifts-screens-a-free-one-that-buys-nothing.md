@@ -942,6 +942,7 @@ person; no promise the service cannot keep. The subjects stay.
 *There is no link or code in this email: it is safe to forward* goes from this mail. It holds
 a link, and a mail that calls itself safe is what a false one says too (R2). The mail that
 invites a member into an organisation keeps the sentence: that mail is not this plan's (§17).
+*2026-12-23:* gone from that mail too (0095's Status).
 
 | | EN | NL |
 |---|---|---|
@@ -1331,6 +1332,7 @@ The owner's. After step A is on a stack the owner can reach.
   the gift's door. One thing changes on it: *I have a gift code* becomes a link (§5).
 - **The mail that invites a member into an organisation.** It ends on the same sentence about
   a link (`notifications.ts:1705`), and holds a link too. For whoever next touches that mail.
+  *Done 2026-12-23* (0095's Status).
 - **The screens after signing in:** the three texts to accept, and *Start a migration*.
 - **What a paid code buys, and its price.** 0172's G2, with payments.
 - **Taking a person out again.** A lost card can be withdrawn while it is unused (§9). Once

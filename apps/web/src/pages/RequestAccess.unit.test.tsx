@@ -6,7 +6,8 @@
  * The property worth pinning is not that the form renders — it is WHAT IT
  * SENDS. A blank optional field must not travel as an empty string: the columns
  * are nullable precisely so "left blank" and "typed nothing" stay different,
- * and a row full of `''` is one a human then has to squint at.
+ * and a row full of `''` is one a human then has to squint at. What it says
+ * when a request is refused is `a-front-door-that-says-why.unit.test.tsx`.
  */
 
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -18,7 +19,8 @@ import RequestAccess from './RequestAccess.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
 
 const postMock = vi.fn();
-vi.mock('../services/api.ts', () => ({
+vi.mock('../services/api.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/api.ts')>()),
   default: { post: (...args: unknown[]) => postMock(...args) },
 }));
 
@@ -251,19 +253,6 @@ describe('RequestAccess', () => {
 
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
     expect(postMock.mock.calls[0]![1]).toMatchObject({ locale: 'en' });
-  });
-
-  it("shows the server's own sentence when it refuses", async () => {
-    // A 429 says how long to wait; paraphrasing it would lose that.
-    postMock.mockRejectedValue(new Error('Request failed with status code 429'));
-    const user = userEvent.setup();
-    renderPage();
-
-    await user.type(screen.getByLabelText(/email address/i), 'someone@example.test');
-    await user.click(screen.getByRole('button', { name: /send request/i }));
-
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('429');
   });
 });
 

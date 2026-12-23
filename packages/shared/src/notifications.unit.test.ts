@@ -948,22 +948,6 @@ describe('the yes mail, as the owner chose it (workplan 0177 §8, D11 (a))', () 
   it.each(LOCALES)('keeps the same subject, in %s', (locale) => {
     expect(renderEvent(byCode, locale).subject).toBe(renderEvent(asked, locale).subject);
   });
-
-  it('the mail that invites a member keeps its sentence about a link (0177 §17)', () => {
-    const invited = {
-      kind: 'member_invited',
-      organisation: 'Familie de Vries',
-      appUrl: 'https://app.ownpace.eu',
-      email: 'invited@example.test',
-      privacyPolicy: 'https://www.ownpace.eu/privacy.html',
-    } as const;
-    expect(renderEvent(invited, 'en').body).toContain(
-      'There is no link or code in this email: it is safe to forward, it grants nobody anything.',
-    );
-    expect(renderEvent(invited, 'nl').body).toContain(
-      'Deze e-mail bevat geen link of code: u kunt hem gerust doorsturen, het geeft niemand toegang.',
-    );
-  });
 });
 
 describe('the no mail, one text in both languages (workplan 0177 §8, D12 (a))', () => {

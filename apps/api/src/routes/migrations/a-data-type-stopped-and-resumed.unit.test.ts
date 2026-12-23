@@ -210,7 +210,11 @@ describe('Start on a migration after its cutover', () => {
     await place('cutover');
     const res = await request(app).post(`/api/migrations/${MAPPING}/start`).send({});
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: 'after_cutover', message: "Cannot start a mapping in 'cutover' state" });
+    expect(res.body).toEqual({
+      error: 'after_cutover',
+      message: "Cannot start a mapping in 'cutover' state",
+      messageNl: 'Deze migratie is al overgestapt, of daarmee bezig, en kan niet opnieuw worden gestart.',
+    });
     expect(await sql(`SELECT status FROM mailbox_mapping WHERE id = $1`, [MAPPING])).toEqual([{ status: 'cutover' }]);
   });
 });

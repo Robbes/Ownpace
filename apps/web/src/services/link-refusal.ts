@@ -16,10 +16,15 @@
  * The English is the sentence `serverMessage` would show, `message`. Under
  * `nl` this reads the Dutch half OF THAT SENTENCE, `messageNl`, so the two
  * languages can never be two different refusals. A
- * server sentence without a Dutch half (an older server, a fault, a sentence
- * nobody has paired yet) is shown in the English as served, rather than as
- * nothing. That one rule is `refusalSentence`, which every reader of these
- * pages' refusals reads a body by, whether axios or `fetch` brought it.
+ * server sentence without a Dutch half (an older server, a sentence nobody has
+ * paired yet) is shown in the English as served, rather than as nothing. That
+ * one rule is `refusalSentence`, which every reader of these pages' refusals
+ * reads a body by, whether axios or `fetch` brought it.
+ *
+ * A fault on our side has no Dutch half on any route: its sentence is one, in
+ * English, with a reference in it (`faultOnOurSide`). Since 2026-12-23 these
+ * pages say it as the signed-in ones do (`serverMessage`): in the page's own
+ * language, with that reference.
  *
  * A failure the server wrote no sentence for is the page's own, from the
  * dictionary, in the page's language (0145 T6, review). Until then it fell
@@ -31,6 +36,8 @@
  */
 
 import axios from 'axios';
+import { referenceInFaultOnOurSide } from '@openmig/shared';
+import type { TemplateVars } from '../i18n/fill.ts';
 import type { Locale, StringKey } from '../i18n/strings.ts';
 
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v !== '';
@@ -75,7 +82,11 @@ function saidByThePage(data: unknown): boolean {
   return Array.isArray(d.details) || d.error === 'route_not_found';
 }
 
-export function linkRefusal(err: unknown, locale: Locale, t: (key: StringKey) => string): string {
+export function linkRefusal(
+  err: unknown,
+  locale: Locale,
+  t: (key: StringKey, vars?: TemplateVars) => string,
+): string {
   if (!axios.isAxiosError(err)) {
     // Not a request that failed: a subject or an answer this page could not
     // read, which is a bug or a newer server, and nothing the reader can fix.
@@ -85,6 +96,8 @@ export function linkRefusal(err: unknown, locale: Locale, t: (key: StringKey) =>
   if (!err.response) return t('link.unreachable');
   const data: unknown = err.response.data;
   if (saidByThePage(data)) return t('link.unreadable');
+  const fault = err.response.status === 500 ? referenceInFaultOnOurSide(refusalSentence(data, 'en') ?? '') : undefined;
+  if (fault !== undefined) return t('answer.fault', { reference: fault });
   // An answer with no sentence in it is the page's own failure to say.
   return refusalSentence(data, locale) ?? t('link.unreadable');
 }

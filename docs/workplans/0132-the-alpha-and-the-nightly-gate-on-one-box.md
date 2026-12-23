@@ -3699,8 +3699,9 @@ receipt is still queued, a running confirmation. Discovery's join is Trigger.dev
 key, decided inside the enqueue, so while a hold is open a discovery press is refused even when it
 would only have joined a count begun in the last 15 minutes. A hold that cannot be read answers
 500, never "no hold" (hard rule 9). When the operator typed no sentence, the door says an English
-default, as this API's other refusals are in English; the banner keeps its own default in the
-reader's language. The OpenAPI spec documents the 409 at all eight doors.
+default, as this API's other refusals are in English (since 2026-12-23 in Dutch too, 0182's
+Status); the banner keeps its own default in the reader's language. The OpenAPI spec documents the
+409 at all eight doors.
 
 *The guard*, `apps/api/src/a-hold-that-holds-every-door.unit.test.ts`, 38 cases since the review
 fixes below (30 at first). The sweep: the one enqueue call is in the function; no other file

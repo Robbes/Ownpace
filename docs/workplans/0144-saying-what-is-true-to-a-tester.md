@@ -56,6 +56,17 @@ document; who may recommend somebody during the Alpha (the page about a recommen
 and, on *Finish*, a migration paused half way, which was told it was never started. The new Dutch is
 the owner's to read.
 
+**2026-12-23: the guide's Google section says what *Access blocked* means (T1).** The app links
+that section above the first Google sign-in (`AlphaGoogleLine.tsx`), and says it tells what to do.
+The section told of Google's first warning only: that Google lets in nobody but the addresses on
+its list of test users stood in *Voordat u begint* / *Before you start*, which the link does not
+open. It now ends on one sentence: *Meldt Google «Toegang geblokkeerd»? Dan staat uw adres
+waarschijnlijk nog niet op de lijst van testgebruikers bij Google: mail het naar
+support@ownpace.eu, en probeer het opnieuw na ons antwoord.* It says *waarschijnlijk* because
+Google's page opens with the same words for other causes, as seen on 2026-09-01
+(`google-consent.ts`). `AlphaGoogleLine.unit.test.tsx` holds the sentence in both languages, in the
+section the link opens. The owner reads the Dutch in the pull request.
+
 **2026-12-21: the guide's bullet on who takes part says the conditions' §1 (T1).** The guide's
 bullet under *Wat de Alpha is* / *What the Alpha is* still said *Alleen voor huishoudens* / *Households
 only*, with *uw gezin* / *your family's*, while the Alpha conditions' §1 says *Alleen particulieren* /
@@ -541,7 +552,8 @@ code; nine fixed, one in part.
 - **Google first, with a channel.** The bullet is first in *Voordat u begint* and names
   `support@ownpace.eu`. Step 5 says to connect Google only after we answer.
 - **Google's warning screen.** A `###` *Als u Google koppelt* says a warning comes, that this is
-  expected, and to tick everything. It quotes no Google words (above).
+  expected, and to tick everything. It quotes no Google words (above; since 2026-12-23 two of
+  them, *Toegang geblokkeerd*, Status).
 - **Deletions.** It now says what a deletion is (something deleted in the old account), and
   names the second button and its default, in short sentences. Both languages say
   *knop*/*button*.

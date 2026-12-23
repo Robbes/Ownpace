@@ -43,7 +43,6 @@ import {
   PATH_ADDED_ACTION,
   pathEndingChoices,
   pathEndingRefusalReason,
-  pathEndingRefusalReasonNl,
   pathStopRefusalReason,
   type PathEnding,
   readPathStopFacts,
@@ -73,6 +72,7 @@ import {
   isArchiveProvider,
   isProviderAccountKind,
   log,
+  messagePair,
   newReference,
   parseArchiveSource,
   recordAppEvent,
@@ -4537,7 +4537,7 @@ async function awaitingGrant(
   tenantId: string,
   mappingId: string,
   mappingSecretRef: string | null,
-): Promise<string | null> {
+): Promise<Bilingual | null> {
   // Both sides since workplan 0174 §4.2: the source's grant or password, and
   // the destination's password and granted faces, read from the same rows a
   // person's grant page reads (`readGrantRows`).
@@ -4710,7 +4710,11 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
     // are exactly the ones where that becomes true. `isAfterCutover` carries
     // that reasoning; two inline comparisons carried none of it.
     if (isAfterCutover(mapping.status)) {
-      return void writeRefusal(res, 409, { error: 'after_cutover', message: `Cannot start a mapping in '${mapping.status}' state` });
+      return void writeRefusal(res, 409, {
+        error: 'after_cutover',
+        message: `Cannot start a mapping in '${mapping.status}' state`,
+        messageNl: 'Deze migratie is al overgestapt, of daarmee bezig, en kan niet opnieuw worden gestart.',
+      });
     }
 
     // A closed organisation (0085 T2), before the grant's refusals and before
@@ -4732,8 +4736,8 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
     // would say "go ahead" and start reading the account the person has just
     // said no to. The builder refuses it too; this is where the owner hears it.
     if (mapping.grantWithdrawnAt) {
-      const withdrawn = grantWithdrawnRefusal(mapping.grantWithdrawnAt).en;
-      return void writeRefusal(res, 409, { error: 'grant_withdrawn', message: withdrawn });
+      const withdrawn = grantWithdrawnRefusal(mapping.grantWithdrawnAt);
+      return void writeRefusal(res, 409, { error: 'grant_withdrawn', ...messagePair(withdrawn) });
     }
     const waiting = await awaitingGrant(tenantId, mappingId, mapping.sourceSecretRef);
     if (waiting) {
@@ -4744,14 +4748,17 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
       const whose = await withTenantDb(tenantId, getSharedPool(), (db) =>
         startsWhenGrantedFor(db, tenantId, mappingId, mapping.status),
       );
-      const said =
+      const said: Bilingual =
         whose === undefined
           ? waiting
-          : `${waiting} It starts by itself once ${whose} has connected: another migration of theirs has been started.`;
+          : {
+              en: `${waiting.en} It starts by itself once ${whose} has connected: another migration of theirs has been started.`,
+              nl: `${waiting.nl} Zodra ${whose} verbonden is, start deze vanzelf: een andere migratie van deze persoon is al gestart.`,
+            };
       return void writeRefusal(
         res,
         409,
-        { error: 'awaiting_grant', message: said },
+        { error: 'awaiting_grant', ...messagePair(said) },
         whose === undefined ? undefined : { startsWhenGranted: true },
       );
     }
@@ -5079,15 +5086,10 @@ function endOrKeepRoute(ending: PathEnding) {
             { refused: outcome.refused },
           );
         }
-        const messageNl = pathEndingRefusalReasonNl(outcome);
         return void writeRefusal(
           res,
           409,
-          {
-            error: `${ending}_refused`,
-            message: pathEndingRefusalReason(outcome, domain),
-            ...(messageNl === undefined ? {} : { messageNl }),
-          },
+          { error: `${ending}_refused`, ...messagePair(pathEndingRefusalReason(outcome, domain)) },
           { ...outcome, ...(outcome.refused === 'unresolved_failures' ? { forceable: true } : {}) },
         );
       }

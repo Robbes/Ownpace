@@ -138,7 +138,7 @@ describe('awaitingGrantRefusal, per role', () => {
 
   it('holds a password source with no password, and lets one with a password or an app password go', () => {
     for (const kind of PASSWORD_SOURCE_KINDS) {
-      expect(awaitingGrantRefusal({ ...none, sourceKind: kind, sourceCredentialKeys: ['username'] }), kind).toMatch(
+      expect(awaitingGrantRefusal({ ...none, sourceKind: kind, sourceCredentialKeys: ['username'] })?.en, kind).toMatch(
         /nobody has given the password of the account it copies from/,
       );
       expect(awaitingGrantRefusal({ ...none, sourceKind: kind, sourceCredentialKeys: ['password'] }), kind).toBeNull();
@@ -157,7 +157,7 @@ describe('awaitingGrantRefusal, per role', () => {
       sourceCredentialKeys: ['password'],
       target: target('soverin', []),
     });
-    expect(refusal).toMatch(/its destination has no password/);
+    expect(refusal?.en).toMatch(/its destination has no password/);
     expect(
       awaitingGrantRefusal({ ...none, sourceKind: 'imap', sourceCredentialKeys: ['password'], target: target('soverin', ['password']) }),
     ).toBeNull();
@@ -170,7 +170,8 @@ describe('awaitingGrantRefusal, per role', () => {
       sourceCredentialKeys: ['password'],
       target: target('cirrux', ['password'], ['file']),
     });
-    expect(refusal).toMatch(/Cirrux Drive is not connected on its destination/);
+    expect(refusal?.en).toMatch(/Cirrux Drive is not connected on its destination/);
+    expect(refusal?.nl).toMatch(/Cirrux Drive is nog niet verbonden met de bestemming/);
     expect(
       awaitingGrantRefusal({
         ...none,
@@ -187,7 +188,28 @@ describe('awaitingGrantRefusal, per role', () => {
       ...none,
       target: target('jmap', []),
     });
-    expect(refusal).toMatch(/nobody has connected its Google account/);
+    expect(refusal?.en).toMatch(/nobody has connected its Google account/);
+  });
+
+  // Start shows the reader's own half; it showed a Dutch owner the English of
+  // every one of these (2026-12-23).
+  it('says each in both languages, the Dutch of the same thing', () => {
+    const connected = { sourceKind: 'imap', sourceCredentialKeys: ['password'] };
+    const each = [
+      { ...none, sourceKind: 'imap', sourceCredentialKeys: ['username'] },
+      { ...none, sourceKind: 'gmail' },
+      { ...none, sourceKind: 'dropbox' },
+      { ...none, sourceKind: 'microsoft' },
+      { ...none, ...connected, target: target('soverin', []) },
+      { ...none, ...connected, target: target('cirrux', ['password'], ['file']) },
+    ].map((waits) => awaitingGrantRefusal(waits));
+    expect(new Set(each.map((said) => said?.en)).size).toBe(6);
+    expect(new Set(each.map((said) => said?.nl)).size).toBe(6);
+    for (const said of each) {
+      expect(said?.en).toMatch(/^This migration cannot start yet: .*grant link/);
+      expect(said?.nl).toMatch(/^Deze migratie kan nog niet starten: .*toegangslink/);
+      expect(said?.nl).not.toMatch(/grant link|provider|connection|password/i);
+    }
   });
 
   it('holds nothing for a migration with no destination: Start has its own refusal for that', () => {

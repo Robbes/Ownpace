@@ -271,9 +271,9 @@ WHAT THIS MINTS"* (`deploy/compose/smoke-managed.sh`). So this step uses
      - **Whose.** The tenant owner's from A. For each mapping the lane calls
        `POST /api/migrations/<id>/sync` and names no organisation, so the
        API takes the person's only membership (`resolveTenant`). A person
-       in two organisations on this stack is refused with *"This account
-       belongs to 2 organisations. Name one in the x-ownpace-tenant
-       header."*
+       in two organisations on this stack is refused (400
+       `tenant_required`), and no door adds a second one any more
+       ([`operator-runbook.md`](./operator-runbook.md#somebody-in-two-organisations)).
      - **How it is made.** Sign in to the OTA stack's web app as that
        person, and copy the **Value** of the cookie `__Host-ownpace-session`
        from the browser's list of cookies, in its developer tools

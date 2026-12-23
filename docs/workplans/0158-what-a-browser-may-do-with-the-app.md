@@ -25,6 +25,24 @@ no-cache`, and T4's two readers hold it to that too, since they read every heade
 states. Live's deploy of the first release with this, which reads the tag's own template, is the
 first to ask whether the front passes that line on.
 
+**2026-12-23: a sign-in that ends says so, and signing in again brings the person back (T2).** The
+cookie ends when the token does, after a day at most. The first request after that sent the browser
+to the sign-in page with nothing on it to say why, and whoever signed in again was on the list of
+migrations, wherever they had been. The sign-in page says it in one sentence now, and both ways of
+signing in lead back to that page, its query and its place on the page too. An open invitation is
+still asked first. What is kept, and how (`apps/web/src/services/sign-in-ended.ts`):
+
+- the page and the person's subject, in the tab's own storage (`sessionStorage`), as the sign-in
+  keeps its two values. It is gone when somebody signs in, signs out or closes the tab;
+- only for that person: somebody else who signs in there lands where everybody lands;
+- only a page of this app. It is written from the browser's own address, so no link and no
+  parameter can name one, and it is checked again when it is read;
+- not after a membership that ended (`not_a_member`), where there is nothing to come back to.
+
+Privacy §5 is not changed. It names the language and a few choices as what the browser's storage
+holds; this is kept like the sign-in's own two values, which it does not name either. Whether it
+should name them is the owner's. `a-sign-in-that-ends.unit.test.tsx` holds this over the real pages.
+
 **2026-12-23: T2 merged, and released in alpha.40 (records).** Docs only. Merged at 07:47 UTC as
 #2469 (`c9e16d47`), after E2E (managed) #721 on its branch and one sign-in on the OTA stack (the
 owner, 2026-12-23: *"OTA ok"*), and folded into alpha.40 (#2471), tagged that morning (0146).

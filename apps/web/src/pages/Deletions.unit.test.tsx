@@ -26,6 +26,7 @@ import {
   QUEUE_EFFECTS,
   decisionEffectFields,
   deletionRemovedEffect,
+  faultOnOurSide,
 } from '@openmig/shared';
 
 const {
@@ -502,6 +503,92 @@ describe('the apply button itself', () => {
       await screen.findByText("No migrated item under that natural key in any of this mapping's enabled domains."),
     ).toBeInTheDocument();
     expect(screen.queryByText('item_not_found')).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * A REFUSED DELETE, IN THE READER'S LANGUAGE (2026-12-23). One press said the
+ * server's English to a Dutch reader, though the server had the Dutch of some
+ * refusals, and the dictionary has a sentence for the code of every other: the
+ * one a *Delete all of these here too* run says of the same row.
+ */
+describe('a refused *Delete it here too*, in the reader’s language', () => {
+  const EDITED = 'Somebody has edited this item in the new system since we copied it, so it was left alone.';
+  const CLOSED = { en: 'This organisation was closed on 2026-12-01.', nl: 'Deze organisatie is op 2026-12-01 gesloten.' };
+  afterEach(() => window.localStorage.clear());
+
+  const pressIt = async (locale: 'en' | 'nl') => {
+    window.localStorage.setItem('ownpace.locale', locale);
+    fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion({ naturalKeyHash: 'hr1' })] }));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <Deletions receiptPollMs={10} />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+    fireEvent.click(await screen.findByText(STRINGS[locale]['deletions.apply']));
+    fireEvent.click(await screen.findByText(STRINGS[locale]['deletions.applyArmed']));
+  };
+
+  it.each([
+    ['en', EDITED],
+    ['nl', STRINGS.nl['deletions.refused.editedOnTarget']],
+  ] as const)('says a gate’s refusal in %s: as served in English, from the dictionary in Dutch', async (locale, said) => {
+    applyDeletion.mockRejectedValue(new DecisionRefusedError({ error: 'edited_on_target', message: EDITED }, 409));
+    await pressIt(locale);
+    expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+
+  it.each(['en', 'nl'] as const)('says the server’s own sentence in %s where it sent both', async (locale) => {
+    applyDeletion.mockRejectedValue(
+      new DecisionRefusedError({ error: 'account_closed', message: CLOSED.en, messageNl: CLOSED.nl }, 409),
+    );
+    await pressIt(locale);
+    expect(await screen.findByText(CLOSED[locale])).toBeInTheDocument();
+  });
+
+  it('says what an operator typed for a hold as they typed it', async () => {
+    const typed = 'Wij werken Ownpace bij tot 15:00.';
+    applyDeletion.mockRejectedValue(new DecisionRefusedError({ error: 'platform_held', message: typed }, 409));
+    await pressIt('nl');
+    expect(await screen.findByText(typed)).toBeInTheDocument();
+  });
+
+  it('says a fault of ours in Dutch with its reference, which the dictionary’s sentence for the code has not', async () => {
+    applyDeletion.mockRejectedValue(
+      new DecisionRefusedError(
+        { error: 'removal_not_queued', message: faultOnOurSide('queuing this removal', '0a1b2c3d') },
+        502,
+      ),
+    );
+    await pressIt('nl');
+    expect(await screen.findByText(STRINGS.nl['answer.fault'].replace('{reference}', '0a1b2c3d'))).toBeInTheDocument();
+  });
+
+  it('says a code this page has no words for as served, in Dutch too', async () => {
+    applyDeletion.mockRejectedValue(new DecisionRefusedError({ error: 'a_gate_from_later', message: EDITED }, 409));
+    await pressIt('nl');
+    expect(await screen.findByText(EDITED)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', EDITED],
+    ['nl', STRINGS.nl['deletions.refused.editedOnTarget']],
+  ] as const)('says what the job refused later in %s, with the code to quote', async (locale, said) => {
+    applyDeletion.mockResolvedValue({ mode: 'queued', receipt: { state: 'queued', requestedAt: '2026-12-23T12:00:00Z' } });
+    fetchApplyReceipt.mockResolvedValue({
+      state: 'refused',
+      requestedAt: '2026-12-23T12:00:00Z',
+      finishedAt: '2026-12-23T12:00:03Z',
+      code: 'edited_on_target',
+      reason: EDITED,
+    });
+    await pressIt(locale);
+    expect(await screen.findByText(`${said} (edited_on_target)`)).toBeInTheDocument();
   });
 });
 

@@ -21,6 +21,30 @@
  */
 
 import { withoutTrailing } from '@openmig/shared';
+import { tActive } from '../i18n/active-locale.ts';
+import type { StringKey } from '../i18n/strings.ts';
+
+/**
+ * A FAILURE BETWEEN THIS PAGE AND THE SIGN-IN SERVICE, IN THE READER'S WORDS
+ * (2026-12-23). The sentences here were English, about an address and a
+ * setting, and the two pages that show them are the first ones a tester meets.
+ * The dictionary says what is so and what to do. What it was about, an address
+ * and what was answered there, goes to the browser's console, for whoever set
+ * the service up; never a code or a token.
+ */
+function signInFailure(key: StringKey, detail: string): Error {
+  console.warn('the sign-in service:', detail);
+  return new Error(tActive(key));
+}
+
+/** `fetch`, whose own refusal is the browser's English (*Failed to fetch*) when nothing answers. */
+async function ask(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    throw signInFailure('login.oidcFailed', `no answer from ${url}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
 
 type ViteEnv = {
   readonly VITE_OIDC_ISSUER?: string;
@@ -77,25 +101,23 @@ export function discover(issuer: string): Promise<Endpoints> {
   if (cached) return cached;
   const pending = (async () => {
     const url = `${issuer}/.well-known/openid-configuration`;
-    const response = await fetch(url);
+    const response = await ask(url);
     if (!response.ok) {
-      throw new Error(
-        `The sign-in service did not answer at ${url} (${response.status}). ` +
-          'VITE_OIDC_ISSUER must be the issuer URL the provider publishes.',
+      throw signInFailure(
+        'login.oidcFailed',
+        `${url} answered ${response.status}. VITE_OIDC_ISSUER must be the issuer URL the provider publishes.`,
       );
     }
-    const document = (await response.json()) as Partial<Endpoints> & { issuer?: string };
+    // A page of HTML there is no such document: it names no issuer.
+    const document = (await response.json().catch(() => ({}))) as Partial<Endpoints> & { issuer?: string };
     if (document.issuer !== issuer) {
       // Same check the API makes, and for the same reason (OIDC Discovery §4.3):
       // a document that declares a different issuer is not this issuer, and
       // following its endpoints would send somebody's credentials elsewhere.
-      throw new Error(
-        `The sign-in service at ${url} declares a different issuer ` +
-          `(${String(document.issuer)}). Refusing to send anyone there.`,
-      );
+      throw signInFailure('login.oidc.misconfigured', `${url} declares a different issuer (${String(document.issuer)})`);
     }
     if (!document.authorization_endpoint || !document.token_endpoint) {
-      throw new Error(`The sign-in service at ${url} published no usable endpoints.`);
+      throw signInFailure('login.oidc.misconfigured', `${url} published no usable endpoints`);
     }
     return document as Endpoints;
   })().catch((error: unknown) => {
@@ -188,7 +210,7 @@ export async function beginSignIn(
   config: OidcConfig | null = oidcConfig(),
   options: SignInOptions = {},
 ): Promise<void> {
-  if (!config) throw new Error('Sign-in is not configured (VITE_OIDC_ISSUER / VITE_OIDC_CLIENT_ID).');
+  if (!config) throw new Error(tActive('login.providerNotBuilt'));
 
   const { authorization_endpoint } = await discover(config.issuer);
   const verifier = randomString();
@@ -285,7 +307,7 @@ export async function completeSignIn(
   search: string,
   config: OidcConfig | null = oidcConfig(),
 ): Promise<string> {
-  if (!config) throw new Error('Sign-in is not configured.');
+  if (!config) throw new Error(tActive('login.providerNotBuilt'));
 
   const params = new URLSearchParams(search);
   const verifier = sessionStorage.getItem(VERIFIER_KEY);
@@ -301,18 +323,14 @@ export async function completeSignIn(
   }
 
   const state = params.get('state');
-  if (!expectedState || state !== expectedState) {
-    throw new Error(
-      'This sign-in did not start in this browser tab. Start again from the sign-in page.',
-    );
-  }
+  if (!expectedState || state !== expectedState) throw new Error(tActive('login.oidc.otherTab'));
 
   const code = params.get('code');
-  if (!code) throw new Error('The sign-in service returned no authorization code.');
-  if (!verifier) throw new Error('This tab has no sign-in in progress. Start again.');
+  if (!code) throw signInFailure('login.oidc.notCompleted', 'it sent the browser back with no authorization code');
+  if (!verifier) throw new Error(tActive('login.oidc.otherTab'));
 
   const { token_endpoint } = await discover(config.issuer);
-  const response = await fetch(token_endpoint, {
+  const response = await ask(token_endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -330,9 +348,9 @@ export async function completeSignIn(
     error_description?: string;
   };
   if (!response.ok || !body.id_token) {
-    throw new Error(
-      body.error_description || body.error || `The sign-in service refused the exchange (${response.status}).`,
-    );
+    const words = body.error_description || body.error;
+    if (words) throw new Error(words);
+    throw signInFailure('login.oidc.notCompleted', `${token_endpoint} refused the exchange (${response.status})`);
   }
   return body.id_token;
 }

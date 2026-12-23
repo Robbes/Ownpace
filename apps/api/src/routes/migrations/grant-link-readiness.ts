@@ -48,6 +48,7 @@ import {
   microsoftScopesFor,
   providerAccountDomains,
   signsInToMailApart,
+  type Bilingual,
   type DiscoveryDomain,
   type WizardTargetType,
 } from '@openmig/shared';
@@ -600,63 +601,93 @@ export function awaitingGrantRefusal(r: {
   readonly sourceCredentialKeys?: ReadonlyArray<string>;
   /** The destination, judged per role since 0174 §4.2. Absent: not judged. */
   readonly target?: TargetGrantReadiness;
-}): string | null {
+}): Bilingual | null {
   return sourceAwaitingRefusal(r) ?? (r.target ? targetAwaitingRefusal(r.target) : null);
 }
 
-/** The source's half of `awaitingGrantRefusal`. */
-function sourceAwaitingRefusal(r: Parameters<typeof awaitingGrantRefusal>[0]): string | null {
+/** The source's half of `awaitingGrantRefusal`. In both languages: Start shows the reader's own. */
+function sourceAwaitingRefusal(r: Parameters<typeof awaitingGrantRefusal>[0]): Bilingual | null {
   const provider = grantProviderOfKind(r.sourceKind);
   if (provider === null) {
     if (r.sourceCredentialKeys === undefined || !isPasswordKind('source', r.sourceKind)) return null;
     if (SOURCE_PASSWORD_KEYS.some((k) => r.sourceCredentialKeys!.includes(k))) return null;
-    return (
-      'This migration cannot start yet: nobody has given the password of the account it copies ' +
-      'from. Create a grant link and send it to the person being migrated — they type it ' +
-      'themselves, and it never reaches you. (If the account is yours, add the password to it on ' +
-      'the Accounts page.)'
-    );
+    return {
+      en:
+        'This migration cannot start yet: nobody has given the password of the account it copies ' +
+        'from. Create a grant link and send it to the person being migrated — they type it ' +
+        'themselves, and it never reaches you. (If the account is yours, add the password to it on ' +
+        'the Accounts page.)',
+      nl:
+        'Deze migratie kan nog niet starten: niemand heeft het wachtwoord gegeven van het account ' +
+        'waaruit wordt gemigreerd. Maak een toegangslink en stuur die naar degene die gemigreerd ' +
+        'wordt: die typt het wachtwoord zelf, en u krijgt het niet te zien. (Is het account van u, ' +
+        'vul het wachtwoord dan in op de pagina Accounts.)',
+    };
   }
   if (r.hasRefreshToken || r.hasServiceAccountKey) return null;
   if (provider.id === 'dropbox') {
-    return (
-      'This migration cannot start yet: nobody has connected its Dropbox. Create a grant ' +
-      'link and send it to the person being migrated — they sign in themselves, and their ' +
-      'password never reaches you or us.'
-    );
+    return {
+      en:
+        'This migration cannot start yet: nobody has connected its Dropbox. Create a grant ' +
+        'link and send it to the person being migrated — they sign in themselves, and their ' +
+        'password never reaches you or us.',
+      nl: `Deze migratie kan nog niet starten: de Dropbox is nog niet verbonden. ${SEND_THEM_A_LINK_NL}`,
+    };
   }
   if (provider.id === 'microsoft') {
-    return (
-      'This migration cannot start yet: nobody has connected its Microsoft account. Create a ' +
-      'grant link and send it to the person being migrated — they sign in themselves, and ' +
-      'their password never reaches you or us.'
-    );
+    return {
+      en:
+        'This migration cannot start yet: nobody has connected its Microsoft account. Create a ' +
+        'grant link and send it to the person being migrated — they sign in themselves, and ' +
+        'their password never reaches you or us.',
+      nl: `Deze migratie kan nog niet starten: het Microsoft-account is nog niet verbonden. ${SEND_THEM_A_LINK_NL}`,
+    };
   }
-  return (
-    'This migration cannot start yet: nobody has connected its Google account. Create a ' +
-    'grant link and send it to the person being migrated — they sign in themselves, and ' +
-    'their password never reaches you or us. (You can also paste a refresh token on the ' +
-    'source connection if the account is one you administer.)'
-  );
+  return {
+    en:
+      'This migration cannot start yet: nobody has connected its Google account. Create a ' +
+      'grant link and send it to the person being migrated — they sign in themselves, and ' +
+      'their password never reaches you or us. (You can also paste a refresh token on the ' +
+      'source connection if the account is one you administer.)',
+    nl:
+      `Deze migratie kan nog niet starten: het Google-account is nog niet verbonden. ${SEND_THEM_A_LINK_NL} ` +
+      '(Beheert u dit account zelf, dan kunt u op de pagina Accounts ook een refresh-token bij het ' +
+      'account plakken.)',
+  };
 }
 
+/** What to do about a source somebody signs in to, in the Dutch of the three sentences above. */
+const SEND_THEM_A_LINK_NL =
+  'Maak een toegangslink en stuur die naar degene die gemigreerd wordt: die meldt zich zelf aan, en ' +
+  'het wachtwoord komt nooit bij u of bij ons.';
+
 /** The destination's half of `awaitingGrantRefusal`. */
-function targetAwaitingRefusal(t: TargetGrantReadiness): string | null {
+function targetAwaitingRefusal(t: TargetGrantReadiness): Bilingual | null {
   const missing = targetMissing(t);
   if (missing === null) return null;
   if (missing.password) {
-    return (
-      'This migration cannot start yet: its destination has no password. Create a grant link ' +
-      'and send it to the person whose account it is — they type it themselves, and it never ' +
-      'reaches you. (If the account is yours, add the password to it on the Accounts page.)'
-    );
+    return {
+      en:
+        'This migration cannot start yet: its destination has no password. Create a grant link ' +
+        'and send it to the person whose account it is — they type it themselves, and it never ' +
+        'reaches you. (If the account is yours, add the password to it on the Accounts page.)',
+      nl:
+        'Deze migratie kan nog niet starten: de bestemming heeft nog geen wachtwoord. Maak een ' +
+        'toegangslink en stuur die naar degene van wie het account is: die typt het wachtwoord ' +
+        'zelf, en u krijgt het niet te zien. (Is het account van u, vul het wachtwoord dan in op ' +
+        'de pagina Accounts.)',
+    };
   }
   if (missing.grants.length > 0) {
-    const names = missing.grants.map((g) => g.grant).join(' and ');
-    return (
-      `This migration cannot start yet: ${names} is not connected on its destination. Connect ` +
-      'it on the Accounts page, or send a grant link to the person whose account it is.'
-    );
+    const names = missing.grants.map((g) => g.grant);
+    return {
+      en:
+        `This migration cannot start yet: ${names.join(' and ')} is not connected on its destination. Connect ` +
+        'it on the Accounts page, or send a grant link to the person whose account it is.',
+      nl:
+        `Deze migratie kan nog niet starten: ${names.join(' en ')} is nog niet verbonden met de bestemming. ` +
+        'Verbind het op de pagina Accounts, of stuur een toegangslink naar degene van wie het account is.',
+    };
   }
   return null;
 }

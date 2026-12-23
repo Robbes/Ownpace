@@ -43,7 +43,8 @@
 import React, { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
-import apiClient from '../services/api.ts';
+import axios from 'axios';
+import apiClient, { serverMessage } from '../services/api.ts';
 import { useT, useLocale } from '../i18n/index.tsx';
 import type { StringKey } from '../i18n/index.tsx';
 import BuildStamp from '../components/BuildStamp.tsx';
@@ -93,6 +94,17 @@ interface AccessRequestBody {
   tier?: string;
   locale: string;
   [TRAP_FIELD]?: string;
+}
+
+/**
+ * Whether the server refused what was filled in, rather than the request. Its
+ * sentence is then the schema's English, summed up for a program
+ * (`refuseInvalid` in the API, its issues as `details`).
+ */
+function refusedAField(err: unknown): boolean {
+  if (!axios.isAxiosError(err)) return false;
+  const body = err.response?.data as { details?: unknown } | null | undefined;
+  return Array.isArray(body?.details);
 }
 
 const RequestAccess: React.FC = () => {
@@ -386,9 +398,10 @@ const RequestAccess: React.FC = () => {
           {send.isError && (
             <p role="alert" className="text-sm text-red-600">
               {t('access.failed')}{' '}
-              {/* The server's own sentence, verbatim where there is one — a 429
-                  says how long to wait, and paraphrasing it would lose that. */}
-              {send.error instanceof Error ? send.error.message : t('access.failedFallback')}
+              {/* The server's own sentence, in the reader's language: a 429
+                  says what to do instead, and paraphrasing it would lose that.
+                  A field it could not use is the page's to say. */}
+              {refusedAField(send.error) ? t('access.checkFields') : serverMessage(send.error)}
             </p>
           )}
 

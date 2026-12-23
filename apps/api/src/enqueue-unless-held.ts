@@ -61,9 +61,9 @@
  *
  * The operator's own words, verbatim (ADR-0024's prose boundary). During the
  * alpha the operator writes them in Dutch when starting the hold (0132 D6, T6
- * step 2). When they typed none, the door says `HELD_DEFAULT`, in English, as
- * this API's other refusals are. The banner above every screen has its own
- * default in the reader's language (`pause.hold.default` in the web app).
+ * step 2). When they typed none, the door says `HELD_DEFAULT`, which is ours
+ * and so in both languages (2026-12-23). The banner above every screen has its
+ * own default in the reader's language (`pause.hold.default` in the web app).
  *
  * ## A closed organisation (0085 T2)
  *
@@ -97,7 +97,7 @@ import type { Pool } from 'pg';
 import type { LedgerDriver } from '@openmig/ledger';
 import { readOpenPause, readOrganisationClosure } from '@openmig/managed';
 import type { EnqueueOptions } from '@openmig/scheduler/pg-boss';
-import { log } from '@openmig/shared';
+import { log, messagePair, type Bilingual } from '@openmig/shared';
 import { withTenantDb } from './middleware/auth.ts';
 import { accountClosedAnswer, refuseAsClosed } from './closed-organisation.ts';
 import { jobRunner, pgBossProducer } from './job-runner.ts';
@@ -131,8 +131,12 @@ export type Enqueue = (
 ) => Promise<{ readonly id: string; readonly joined?: boolean }>;
 
 /** What a held door says when the operator typed no sentence. */
-export const HELD_DEFAULT =
-  'We have paused copying while we update the platform. Nothing was started. Try again when copying resumes.';
+export const HELD_DEFAULT: Bilingual = {
+  en: 'We have paused copying while we update the platform. Nothing was started. Try again when copying resumes.',
+  nl:
+    'We hebben het migreren gepauzeerd terwijl we het platform bijwerken. Er is niets gestart. Probeer het ' +
+    'opnieuw zodra het migreren verdergaat.',
+};
 
 /** The organisation's close and the platform hold, read in one transaction, the close first. */
 async function whatStopsAStart(tenantId: string, source: Pool | LedgerDriver) {
@@ -163,8 +167,8 @@ export async function enqueueUnlessHeld(
   if (hold) {
     // The operator's sentence once, as `message` (workplan 0182 T3), where
     // `reason` said it a second time; never an empty one.
-    const sentence = hold.message?.trim() ? hold.message : HELD_DEFAULT;
-    writeRefusal(res, 409, { error: 'platform_held', message: sentence }, { since: hold.startedAt });
+    const said = hold.message?.trim() ? { message: hold.message } : messagePair(HELD_DEFAULT);
+    writeRefusal(res, 409, { error: 'platform_held', ...said }, { since: hold.startedAt });
     return null;
   }
   return enqueue;

@@ -90,6 +90,7 @@ import {
   type ApplyEachResult,
   type ApplyReceipt,
   type DecisionEffectFields,
+  type DecisionRefused,
   type ItemDeletion,
   type NotTried,
 } from '@openmig/shared';
@@ -101,6 +102,7 @@ import {
   type ApplyOutcome,
 } from '../../services/operating-service.ts';
 import { serverMessage } from '../../services/api.ts';
+import { refusalWords } from '../../services/refusal-words.ts';
 import type { ItemOutcome } from './QueueScreen.tsx';
 import { ServedEffect, servedOf } from './primitives.tsx';
 import { CONFIRM_GUARD_MS } from './confirm-guard.ts';
@@ -221,6 +223,32 @@ const REFUSED: Readonly<Record<string, StringKey>> = {
  */
 export function deletionRefusalKey(code: string): StringKey | undefined {
   return Object.prototype.hasOwnProperty.call(REFUSED, code) ? REFUSED[code] : undefined;
+}
+
+/**
+ * What one row says of its refused delete (2026-12-23). An English reader
+ * reads the gates' own words, as served, and so did a Dutch one, in English.
+ * A Dutch reader reads the server's Dutch where it sent one (or a fault of
+ * ours, with its reference), and else the dictionary's sentence for the code,
+ * which is what a run's list says of the same row. What an operator typed for
+ * a hold is said as they typed it, and a code this page has no words for as
+ * served.
+ */
+export function refusedDeletionWords(
+  refusal: DecisionRefused,
+  locale: string,
+  t: (key: StringKey) => string,
+): string {
+  const served = refusalWords(refusal, locale);
+  const key = deletionRefusalKey(refusal.error);
+  if (locale !== 'nl' || key === undefined || refusal.error === 'platform_held') return served;
+  return refusal.message !== undefined && served !== refusal.message ? served : t(key);
+}
+
+/** The same for what the job refused later, on its receipt: its `reason`, with the code beside it. */
+export function refusedReceiptFor(receipt: ApplyReceipt, locale: string, t: (key: StringKey) => string): ApplyReceipt {
+  if (receipt.state !== 'refused') return receipt;
+  return { ...receipt, reason: refusedDeletionWords({ error: receipt.code, message: receipt.reason }, locale, t) };
 }
 
 const isTerminal = (r: ApplyReceipt): boolean =>
@@ -461,7 +489,10 @@ export const DeleteAllPanel: React.FC<{
     } catch (err) {
       const answer = answerOf(err);
       if (answer) {
-        setOutcome(hash, { state: 'refused', text: answer.reason });
+        setOutcome(hash, {
+          state: 'refused',
+          text: err instanceof DecisionRefusedError ? refusedDeletionWords(err.refusal, locale, t) : answer.reason,
+        });
         return answer;
       }
       if (err instanceof DecisionRefusedError) {

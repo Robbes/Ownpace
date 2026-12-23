@@ -13,8 +13,13 @@
  * §2.4), a bare `reason`, and a `hint`. No server says any of them.
  */
 
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
+import { faultOnOurSide } from '@openmig/shared';
+import { publishLocale } from '../i18n/active-locale.ts';
+import { STRINGS } from '../i18n/strings.ts';
 import { refusalSentence, refusalWords, sentenceForThePerson } from './refusal-words.ts';
+
+afterEach(() => publishLocale('en'));
 
 /** The API's rate limit, in its own words (`api-rate-limit.ts`, held there by `api.unit.test.ts`). */
 const TOO_MANY_EN =
@@ -75,6 +80,24 @@ describe('a refusal on these routes, in its words', () => {
     expect(refusalWords(asUnknown({ error: 'target_refused', reason: SHARE_EN, reasonNl: SHARE_NL }), 'nl')).toBe(
       'target_refused',
     );
+  });
+
+  // Five screens called it without a language, and showed a Dutch reader the
+  // English of a refusal that had come with its Dutch (2026-12-23).
+  it('says it in the language the screen is in, when the caller names none', () => {
+    const refused = { error: 'target_refused', message: SHARE_EN, messageNl: SHARE_NL };
+    publishLocale('nl');
+    expect(refusalWords(refused)).toBe(SHARE_NL);
+    publishLocale('en');
+    expect(refusalWords(refused)).toBe(SHARE_EN);
+  });
+
+  it('says a fault of ours in the reader’s language, with its reference, as `serverMessage` does', () => {
+    const fault = { error: 'keep_failed', message: faultOnOurSide('keeping this copy', '0a1b2c3d') };
+    publishLocale('nl');
+    expect(refusalWords(fault)).toBe(STRINGS.nl['answer.fault'].replace('{reference}', '0a1b2c3d'));
+    publishLocale('en');
+    expect(refusalWords(fault)).toBe(STRINGS.en['answer.fault'].replace('{reference}', '0a1b2c3d'));
   });
 
   it('says the English to a Dutch reader where no Dutch came', () => {
