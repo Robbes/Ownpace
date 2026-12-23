@@ -1264,7 +1264,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    *    the PUT's `If-Match: *` would be checked against `.file` here too. An
    *    absent version carries none, as the PUT carries none.
    *  - THE ETAG the MOVE answers with is recorded, as the PUT's is: Nextcloud
-   *    sends `ETag` and `OC-ETag` on the assembly (measured).
+   *    sends `ETag` and `OC-ETag` on the assembly (measured). Except on a
+   *    rewrite answered with the very version it replaced, which the file is
+   *    asked for again (a `HEAD`): Nextcloud has answered that way.
    *  - THE HASH is the whole file's: one read of the source, through one
    *    hasher, cut into pieces as it passes (`ChunkSlicer`).
    *
@@ -1428,7 +1430,16 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       if (moved.status === 201 || moved.status === 204) {
         // Nextcloud removes the upload folder itself once it has assembled it.
         assembled = true;
-        const version = readVersion(moved);
+        const answered = readVersion(moved);
+        // A REWRITE ANSWERED WITH THE VERSION IT REPLACED is asked again, of the
+        // file itself. Nextcloud's integration runs saw the MOVE over our own
+        // file answer the ETag it had before, twice on arm64 (2026-12-21 and
+        // 2026-12-23), a byte longer and all. Recorded, that version would be
+        // stale at once, and the next rewrite would carry it and be refused as
+        // if the owner had edited the file. What the file answers is recorded,
+        // whatever it is; the MOVE's answer where it answers none.
+        const replaced = overwrite && ifMatch !== undefined && answered !== undefined && `"${answered}"` === ifMatch;
+        const version = replaced ? (readVersion(await this.headOf(filePath)) ?? answered) : answered;
         return {
           path: filePath,
           contentHash: hasher.digest(),
