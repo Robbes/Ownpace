@@ -342,7 +342,9 @@ async function confirmedRowsOf(db: PgDatabase, tenantId: string) {
  * the new addresses here too*. Read as a pass reads it: the data type's phase
  * (`sourceStillDecides`) and the press against the table's press digest. One
  * answer for the confirmed list, verification and the report, so none of
- * them says "the next pass" of a copy that waits for a person.
+ * them says "the next pass" of a copy that waits for a person. Nor the press
+ * of a data type that has ended: no pass runs for it, so a press, made or not,
+ * changes nothing there.
  */
 export async function readAddressChangeWaitsFor(
   db: PgDatabase,
@@ -354,7 +356,10 @@ export async function readAddressChangeWaitsFor(
   const pressCovers =
     phases.addressChangesApplied !== undefined &&
     phases.addressChangesApplied === addressTablePressDigest(await confirmedRowsOf(db, tenantId));
-  return (domain) => (!pressCovers && !sourceStillDecides(phases, domain) ? 'press' : 'pass');
+  return (domain) => {
+    if (phases.phaseOf(domain).phase === 'done') return 'ended';
+    return !pressCovers && !sourceStillDecides(phases, domain) ? 'press' : 'pass';
+  };
 }
 
 /** A copy that waits for a change, in SQL: `waitsForAnAddressChange` of its two columns. */

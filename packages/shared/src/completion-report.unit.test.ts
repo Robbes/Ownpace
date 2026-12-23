@@ -118,6 +118,35 @@ describe('the verdict is derived, never hand-set', () => {
       buildCompletionReport(inputs({ moves: [move({ acknowledgedAt: 'x' })] })).verdict,
     ).toBe('complete');
   });
+
+  // 2026-12-23: *complete* was said over an item still failing, and over one
+  // somebody decided to leave behind. Neither is on the new system.
+  it('an item that could not be copied is not complete: still tried, or left behind by a decision', () => {
+    const retrying = buildCompletionReport(
+      inputs({ domains: [domain({ itemsFailed: 2 })], failures: [failure({ needsDecision: false })] }),
+    );
+    expect(retrying.verdict).toBe('complete_with_items_not_copied');
+    const left = buildCompletionReport(inputs({ leftBehind: { email: 3 } }));
+    expect(left.verdict).toBe('complete_with_items_not_copied');
+    expect(left.domains[0]).toMatchObject({ itemsFailed: 0, itemsLeftBehind: 3 });
+    // Waiting on a decision comes first: that is what the reader can do.
+    expect(buildCompletionReport(inputs({ domains: [domain({ itemsFailed: 1 })], failures: [failure()] })).verdict).toBe(
+      'complete_with_decisions_pending',
+    );
+    // A stopped data type holds no verdict back, but what it could not copy did not arrive either.
+    expect(
+      buildCompletionReport(inputs({ domains: [domain(), domain({ domain: 'file', state: 'stopped', itemsFailed: 4 })] })).verdict,
+    ).toBe('complete_with_items_not_copied');
+  });
+
+  it('a migration of only the last 90 days is never complete, whatever its window holds (2026-12-23)', () => {
+    expect(buildCompletionReport(inputs({ recentOnly: true })).verdict).toBe('last_90_days_only');
+    expect(buildCompletionReport(inputs({ recentOnly: true, failures: [failure()] })).verdict).toBe('last_90_days_only');
+    expect(buildCompletionReport(inputs({ recentOnly: true, domains: [domain({ state: 'in_progress' })] })).verdict).toBe(
+      'in_progress',
+    );
+    expect(buildCompletionReport(inputs({ recentOnly: false })).verdict).toBe('complete');
+  });
 });
 
 describe('the queue summary counts what the screens count', () => {
@@ -160,6 +189,34 @@ describe('the Markdown document', () => {
     expect(md).toContain('| email | completed | 100 | 0 | 12345 |');
     expect(md).toContain('Moves open: **1**');
     expect(md).toContain('not closed until they are answered');
+  });
+
+  // Counts, never *everything* (2026-12-23): what arrived, what could not be
+  // copied, and what is only the last 90 days, in the sentence read first.
+  it('says each verdict in counts', () => {
+    const said = (over: Partial<CompletionReportInputs>) => renderCompletionReportMarkdown(buildCompletionReport(inputs(over)));
+    const two = [domain({ itemsSynced: 1200 }), domain({ domain: 'file', itemsSynced: 34 })];
+    expect(said({ domains: two })).toContain(
+      '## Verdict: complete\n\nThe copy is done. Arrived: 1234. Nothing failed, and no queue is waiting on a decision.',
+    );
+    expect(said({ domains: [two[0]!, domain({ domain: 'file', itemsFailed: 2 })], leftBehind: { email: 5 } })).toContain(
+      '## Verdict: complete with items not copied\n\n' +
+        'The copy is done, but not every item could be copied. Arrived: 1300. Could not be copied: 7, by data type below.',
+    );
+    expect(said({ domains: two, moves: [move()] })).toContain(
+      '## Verdict: complete with decisions pending\n\nThe copy is done, but items are still waiting on an owner decision',
+    );
+    expect(said({ domains: two, recentOnly: true })).toContain(
+      '## Verdict: last 90 days only\n\nThis migration copies only the last 90 days of mail, files and calendars: what is ' +
+        'older is still only on the old system. Arrived: 1234. Could not be copied: 0.',
+    );
+    for (const over of [{ domains: two }, { domains: two, recentOnly: true }]) expect(said(over)).not.toMatch(/everything/i);
+  });
+
+  it('counts what a decision left behind, last in the table, where an older reader’s columns stay put', () => {
+    const md = renderCompletionReportMarkdown(buildCompletionReport(inputs({ leftBehind: { email: 3 } })));
+    expect(md).toContain('| domain | state | items synced | failed | bytes | last synced | found | left as it was | left behind |');
+    expect(md).toContain('| email | completed | 100 | 0 | 12345 | — | — | 0 | 3 |');
   });
 
   it('says what a skipped domain means instead of leaving a hole', () => {

@@ -34,11 +34,16 @@
  * Refused while the migration is paused or never started, for a data type it
  * does not carry, and for Keep while its owner has it stopped: resume it first,
  * or end it. Ending a stopped data type clears the stop, which the ending
- * supersedes, so that it can be kept later.
+ * supersedes, so that it can be kept later. Refused too while the migration
+ * copies only the last 90 days (2026-12-23): either press is a data type's
+ * cutover, and such a migration is not switched over before it is broadened
+ * (workplan 0170 D8), its contacts and tasks no more than the rest.
  */
 
 import { sql } from 'drizzle-orm';
 import {
+  A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED,
+  recentOnlyIsSwitchedOver,
   rollUpPhases,
   type DiscoveryDomain,
   type MappingId,
@@ -77,6 +82,8 @@ export type PathEndingRefusal =
   | { readonly refused: 'not_running'; readonly status: string }
   | { readonly refused: 'not_a_path' }
   | { readonly refused: 'stopped' }
+  /** It copies only the last 90 days (workplan 0170 D8). Never forced. */
+  | { readonly refused: 'recent_only' }
   | { readonly refused: 'unresolved_failures'; readonly count: number };
 
 export type PathEndingOutcome =
@@ -141,12 +148,12 @@ export function decidePathEnding(
   const phase = believedPhase(facts, path);
   if (!PHASES_A_DATA_TYPE_ENDS_FROM.includes(phase)) return { refused: 'not_running', status: phase };
 
+  if (phase === (ending === 'end' ? 'done' : 'continuous')) return { changes: false, phase };
+  if (!recentOnlyIsSwitchedOver(facts.recentOnly === true)) return { refused: 'recent_only' };
   if (ending === 'end') {
-    if (phase === 'done') return { changes: false, phase };
     if (unresolvedFailures > 0 && !force) return { refused: 'unresolved_failures', count: unresolvedFailures };
     return { changes: true, phase, stopped: path.stopped, believeTheStatus, steps: ['done'], forced: unresolvedFailures > 0 };
   }
-  if (phase === 'continuous') return { changes: false, phase };
   if (path.stopped) return { refused: 'stopped' };
   return {
     changes: true,
@@ -295,7 +302,8 @@ export async function readGraceEndedWithoutAChoice(
 
 /**
  * The refusal in words, the same on both editions. The page words its own,
- * from the code.
+ * from the code. Its Dutch, where the sentence is ours in both, is
+ * `pathEndingRefusalReasonNl`.
  */
 export function pathEndingRefusalReason(refusal: PathEndingRefusal, domain: DiscoveryDomain): string {
   switch (refusal.refused) {
@@ -310,6 +318,8 @@ export function pathEndingRefusalReason(refusal: PathEndingRefusal, domain: Disc
       return `This migration does not carry ${domain}.`;
     case 'stopped':
       return `${domain} is stopped. Resume it first to keep copying it, or end it.`;
+    case 'recent_only':
+      return A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED.en;
     case 'unresolved_failures':
       return (
         `${refusal.count} item(s) of ${domain} could not be migrated and are awaiting a decision. ` +
@@ -317,4 +327,9 @@ export function pathEndingRefusalReason(refusal: PathEndingRefusal, domain: Disc
         'which leaves them unmigrated, knowingly.'
       );
   }
+}
+
+/** The same refusal in Dutch, for the doors' `messageNl`; undefined where only the English is written. */
+export function pathEndingRefusalReasonNl(refusal: PathEndingRefusal): string | undefined {
+  return refusal.refused === 'recent_only' ? A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED.nl : undefined;
 }

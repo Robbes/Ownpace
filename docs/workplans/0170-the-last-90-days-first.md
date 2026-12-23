@@ -2,7 +2,15 @@
 
 > **In one line:** Every first copy of mail, files and calendars brings the last 90 days first, then the rest; a migration can also be set to only the last 90 days (plus all contacts and tasks), to try destinations with fresh data, and broadened to everything later without starting over.
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: D8 holds at every door that ends a migration.** *"D8: no, not before"* stopped the
+switch-over of a migration of only the last 90 days; *End* and *Keep* of a data type, and *Finish*
+of the whole migration, did not ask, so it could be ended as if it were whole. All three now refuse
+it, `recent_only`, on both editions, never forced, naming *Copy everything*; the Finish page offers
+neither. So somebody who wants only those 90 days pauses or deletes the migration and does not
+finish it, contacts and tasks included. *Copy everything* also reopens the first copy of the data
+types a window reaches, and the first-copy email waits for it (0154's entry of the same day).
 
 **2026-12-06: the merged rows brought up to date.** Read from GitHub: T1 merged as #2115
 (`709c85b2`), T2 as #2114 (`c550ae18`), T3 as #2113 (`b4e90fa5`), T4 as #2117 (`1b520d7c`) and T5

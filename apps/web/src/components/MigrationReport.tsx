@@ -20,6 +20,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import {
   accessThatOutlivesErasure,
+  arrivedAndNot,
   checkFactsOf,
   type DiscoveryDomain,
   type VerificationDomain,
@@ -43,8 +44,16 @@ const CHECKED_AS: Readonly<Record<DiscoveryDomain, VerificationDomain>> = {
 
 const VERDICT: Readonly<Record<ReadReport['verdict'], { key: StringKey; tone: string }>> = {
   complete: { key: 'migrationReport.verdict.complete', tone: 'bg-green-50 text-green-900 border-green-200' },
+  complete_with_items_not_copied: {
+    key: 'migrationReport.verdict.notAllCopied',
+    tone: 'bg-amber-50 text-amber-900 border-amber-200',
+  },
   complete_with_decisions_pending: {
     key: 'migrationReport.verdict.decisionsPending',
+    tone: 'bg-amber-50 text-amber-900 border-amber-200',
+  },
+  last_90_days_only: {
+    key: 'migrationReport.verdict.recentOnly',
     tone: 'bg-amber-50 text-amber-900 border-amber-200',
   },
   in_progress: { key: 'migrationReport.verdict.inProgress', tone: 'bg-gray-50 text-gray-800 border-gray-200' },
@@ -86,6 +95,7 @@ export const MigrationReport: React.FC<{
   const notPart = report.domains.filter((d) => d.state === 'skipped');
   const word = (d: DiscoveryDomain) => t(DOMAIN_STRING_KEY[d]).toLocaleLowerCase(locale);
   const verdict = VERDICT[report.verdict];
+  const total = arrivedAndNot(report);
   const access = accessThatOutlivesErasure([report.sourceType, report.targetType], locale);
   const heading = 'text-base font-semibold text-gray-900';
   // The check's table, narrow first: at a phone's width its columns keep a
@@ -115,7 +125,9 @@ export const MigrationReport: React.FC<{
 
   return (
     <div className="space-y-6" data-report={report.mappingId}>
-      <p className={`rounded border px-3 py-2 text-sm ${verdict.tone}`}>{t(verdict.key)}</p>
+      <p className={`rounded border px-3 py-2 text-sm ${verdict.tone}`}>
+        {t(verdict.key, { arrived: number(total.arrived), notCopied: number(total.notCopied) })}
+      </p>
 
       <section>
         <H className={heading}>{t('migrationReport.arrived.heading')}</H>
@@ -157,9 +169,16 @@ export const MigrationReport: React.FC<{
                   <Count label={t('migrationReport.col.arrived')}>{number(d.itemsSynced)}</Count>
                   <Count label={t('migrationReport.col.leftAsIs')}>{number(d.itemsAdopted ?? 0)}</Count>
                   <Count label={t('migrationReport.col.couldNotCome')} last>
-                    {number(d.itemsFailed)}
+                    {number(d.itemsFailed + (d.itemsLeftBehind ?? 0))}
                   </Count>
                 </tr>
+                {d.itemsLeftBehind !== undefined && d.itemsLeftBehind > 0 && (
+                  <tr className="block sm:table-row">
+                    <td colSpan={5} className="block pb-2 text-sm text-gray-700 sm:table-cell">
+                      {t('migrationReport.leftBehind', { n: number(d.itemsLeftBehind) })}
+                    </td>
+                  </tr>
+                )}
                 {d.itemsFailed > 0 && (
                   <tr className="block sm:table-row">
                     <td colSpan={5} className="block pb-2 text-sm text-gray-700 sm:table-cell">

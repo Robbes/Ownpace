@@ -446,6 +446,10 @@ describe('after cutover', () => {
     expect(
       await screen.findByText(STRINGS.en['queue.afterCutover'].replace('{dataTypes}', 'Files')),
     ).toBeInTheDocument();
+    // No way back is promised: nobody who reads it can undo a cutover (2026-12-23).
+    expect(STRINGS.en['queue.afterCutover']).toMatch(/delete it on the new system yourself\.$/);
+    expect(STRINGS.en['queue.afterCutover']).not.toMatch(/undo/i);
+    expect(STRINGS.nl['queue.afterCutover']).not.toMatch(/terug|ongedaan/i);
     expect(screen.getByRole('button', { name: /Leave it where it is/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Remove the old copy/ })).not.toBeInTheDocument();
   });

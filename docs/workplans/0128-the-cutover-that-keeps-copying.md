@@ -2,7 +2,12 @@
 
 > **In one line:** The cutover (`run-cutover`, `cutover-gate.ts`): a final sync over every data type via `run-delta-sync`, passes during the grace period, a cutover per data type (`path_lifecycle`), ending or keeping each data type in the continuous lane, and per-data-type stop and resume on both editions.
 
-## Status — 2026-10-11 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: *End* is two presses too (T3).** *Keep migrating* asked twice and *End*, which a member
+cannot take back, did not. The first press says what stops and that it cannot be undone, and that
+*Keep migrating* is still there afterwards, for new items only; the second ends it. *End* and *Keep*
+are also refused for a migration of only the last 90 days (0170 D8).
 
 **2026-10-05, built 2026-10-11: D1 (a) narrowed — after cutover, a change at the old system
 no longer overwrites the copy on the new one.** D1 (a) and T2 below said that after cutover

@@ -20,7 +20,9 @@
  * - Deletions, Moves and Failures need the person while anything waits in
  *   them, and are done when nothing does. Where none of the migrations has
  *   started, nothing was compared yet, so an empty queue is *Not yet*, not
- *   *Done*.
+ *   *Done*. A finished migration's are no longer read by anybody: it counts
+ *   in none of the three, and where every one is finished the row says they
+ *   no longer report, and claims no state (2026-12-23).
  * - Sharing is worked after finishing, so it is *Not yet* until every one of
  *   the migrations has switched (done, or kept in step after its switch); then
  *   it needs the person while rows are open.
@@ -38,6 +40,8 @@
  *
  * A check the progress read did not reach is unread, never *not run* (hard
  * rule 9): *"nobody ran it"* and *"we could not ask"* are different claims.
+ * So is a migration the attention read does not list: its queues are unread,
+ * and not empty.
  *
  * Pure, so a test can hold every rule; the list draws what this returns.
  */
@@ -82,14 +86,20 @@ export interface Step {
   readonly key: StepKey;
   /** What waits in this step across the migrations; undefined when it could not be read. */
   readonly count: number | undefined;
-  /** Each migration's own count for this step, for the row's links. */
-  readonly perMigration: ReadonlyArray<{ readonly id: string; readonly count: number | undefined }>;
+  /** Each migration's own count for this step, for the row's links; `closed` where its queue no longer reports. */
+  readonly perMigration: ReadonlyArray<{
+    readonly id: string;
+    readonly count: number | undefined;
+    readonly closed?: true;
+  }>;
   /** Undefined when the count could not be read: a state from half a read would be a guess. */
   readonly state: StepState | undefined;
   /** The check row's words; undefined on the other rows, and where the check could not be read. */
   readonly check?: CheckSaid;
   /** On Finish, once done: one of the migrations is kept in step after its switch. */
   readonly continuous?: boolean;
+  /** Every migration is finished, so this queue no longer reports: neither counted nor unread. */
+  readonly closed?: true;
 }
 
 const QUEUE: Readonly<Record<'deletions' | 'moves' | 'failures' | 'sharing', keyof MappingAttention>> = {
@@ -120,22 +130,26 @@ export function cutoverSteps(
 ): Step[] {
   const lifecycleUnread = migrations.some((m) => m.status === undefined);
   const noneStarted = migrations.length > 0 && migrations.every((m) => m.notStarted === true);
-  const read = (m: StepsMigration): MappingAttention | 'unread' | undefined => {
-    if (attention === undefined) return 'unread';
-    const a = attention.get(m.id);
-    if (a && (a.blindSpots?.length ?? 0) > 0) return 'unread';
-    return a;
+  const read = (m: StepsMigration): MappingAttention | 'unread' => {
+    const a = attention?.get(m.id);
+    return a === undefined || (a.blindSpots?.length ?? 0) > 0 ? 'unread' : a;
   };
 
   const queueStep = (key: 'deletions' | 'moves' | 'failures' | 'sharing'): Step => {
+    // Sharing is worked after finishing; the other three stop reporting then.
+    const closed = (m: StepsMigration): boolean => key !== 'sharing' && m.status === 'done';
     const perMigration = migrations.map((m) => {
+      if (closed(m)) return { id: m.id, count: undefined, closed: true as const };
       const a = read(m);
-      if (a === 'unread') return { id: m.id, count: undefined };
-      return { id: m.id, count: a ? Number(a[QUEUE[key]] ?? 0) : 0 };
+      return { id: m.id, count: a === 'unread' ? undefined : Number(a[QUEUE[key]] ?? 0) };
     });
-    const count = perMigration.some((p) => p.count === undefined)
+    if (migrations.length > 0 && migrations.every(closed)) {
+      return { key, count: undefined, perMigration, state: undefined, closed: true };
+    }
+    const counted = perMigration.filter((p) => p.closed !== true);
+    const count = counted.some((p) => p.count === undefined)
       ? undefined
-      : perMigration.reduce((sum, p) => sum + (p.count ?? 0), 0);
+      : counted.reduce((sum, p) => sum + (p.count ?? 0), 0);
     let state: StepState | undefined;
     if (count === undefined) state = undefined;
     else if (key === 'sharing') {
@@ -196,7 +210,7 @@ export function cutoverSteps(
   const readyToSwitch = (m: StepsMigration): boolean => {
     if (m.recentOnly === true || m.status !== 'active' || factsOf(m)?.state !== 'passed') return false;
     const a = read(m);
-    return a !== 'unread' && Number(a?.failuresWaiting ?? 0) === 0;
+    return a !== 'unread' && a.failuresWaiting === 0;
   };
   const confirmed: Step = {
     key: 'confirmed',

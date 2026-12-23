@@ -3,10 +3,11 @@
  * WHEN A PERSON'S FIRST COPY IS IN (workplan 0154 T7): every migration of
  * theirs has a data type that counts, and every one that counts has had a pass
  * reach the end. A stopped data type and one waiting to start do not count;
- * a migration with nothing that counts has not arrived.
+ * a migration with nothing that counts has not arrived, and neither has one of
+ * only the last 90 days (2026-12-23): what is older is still at the old address.
  */
 import { describe, it, expect } from 'vitest';
-import { firstCopyOf, type FirstCopyDataType } from './first-copy.ts';
+import { countFirstCopy, firstCopyOf, type FirstCopyDataType } from './first-copy.ts';
 
 const dt = (domain: FirstCopyDataType['domain'], over: Partial<FirstCopyDataType> = {}): FirstCopyDataType => ({
   domain,
@@ -65,6 +66,17 @@ describe('a person’s first copy', () => {
     expect(firstCopyOf([{ dataTypes: [dt('email', { phase: 'paused' })] }]).complete).toBe(true);
   });
 
+  it('is not in while one of them copies only the last 90 days, whatever that window holds (2026-12-23)', () => {
+    // The window's own pass marks its data types completed (workplan 0170
+    // §3.2 5), so the person was told that everything had arrived with three
+    // months of it there.
+    const recent = { dataTypes: [dt('email'), dt('contact')], recentOnly: true };
+    expect(firstCopyOf([recent]).complete).toBe(false);
+    expect(firstCopyOf([{ dataTypes: [dt('file')] }, recent]).complete).toBe(false);
+    // Broadened, and the older items copied too: it is in.
+    expect(firstCopyOf([{ ...recent, recentOnly: false }]).complete).toBe(true);
+  });
+
   it('is not in for a migration made and never started, or for nobody’s migrations at all', () => {
     // Paused before its first pass: nothing has arrived, whatever else has.
     expect(
@@ -74,5 +86,24 @@ describe('a person’s first copy', () => {
     // Every data type waiting to start: none counts, so none has arrived.
     expect(firstCopyOf([{ dataTypes: [dt('file', { phase: 'ready', completed: false })] }]).complete).toBe(false);
     expect(firstCopyOf([]).complete).toBe(false);
+  });
+});
+
+describe('what a first copy came to, across a person’s migrations (2026-12-23)', () => {
+  it('adds each data type’s counts, in the product’s order, and names one with nothing in it', () => {
+    expect(
+      countFirstCopy(
+        ['email', 'contact', 'file'],
+        [
+          { email: { arrived: 100, leftAsIs: 0, notCopied: 2 }, file: { arrived: 7, leftAsIs: 0, notCopied: 0 } },
+          { email: { arrived: 50, leftAsIs: 3, notCopied: 1 } },
+        ],
+      ),
+    ).toEqual([
+      { domain: 'email', arrived: 150, leftAsIs: 3, notCopied: 3 },
+      // Copied to the end with nothing in it: 0, never left out.
+      { domain: 'contact', arrived: 0, leftAsIs: 0, notCopied: 0 },
+      { domain: 'file', arrived: 7, leftAsIs: 0, notCopied: 0 },
+    ]);
   });
 });

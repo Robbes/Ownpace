@@ -363,6 +363,23 @@ const FILES_MORE = {
 } as const;
 
 /**
+ * What a JMAP destination cannot do for a contact, shared by both Contacts
+ * rows: it is about the destination, whichever provider the contact left.
+ */
+const CONTACTS_AT_JMAP = {
+  en:
+    'One difference to know before you switch over: a JMAP destination cannot hand a ' +
+    'contact back exactly as it was written, so there the check afterwards does not compare ' +
+    'their contents. It checks how many there are and that each one is there instead, and ' +
+    'the report says so for every run.',
+  nl:
+    'Eén verschil om te weten voordat u overstapt: een JMAP-bestemming kan een contact niet ' +
+    'teruggeven precies zoals het werd geschreven, dus daar vergelijkt de verificatie achteraf ' +
+    'hun inhoud niet. Ze kijkt dan hoeveel het er zijn en of elk ervan er staat, en het ' +
+    'rapport zegt dat elke keer.',
+} as const;
+
+/**
  * The line both Permissions rows open with, in each language. Shared rather
  * than typed twice, because a reader who sees both providers' rows on the
  * appliance should read one promise, not two that drifted.
@@ -434,7 +451,16 @@ export const SCOPE_MANIFEST: ScopeManifest = {
   // files* is named under *does not migrate*, with the way round it. And the
   // online archive, which neither mail source reads and which Microsoft's
   // default policy fills with mail older than two years, is named beside it.
-  version: '2026-11-24',
+  //
+  // Bumped on 2026-12-23, because four rows said more than the code does.
+  // *Trash and Spam* is named under *does not migrate*: no pass ever copied
+  // those folders (`DEFAULT_EXCLUDE_SPECIAL_USE`), and Email said *every
+  // folder*. Email's *tags* went: seven marks travel (`MailKeyword`) and no
+  // tag or category does. Contacts said *every field*: a Microsoft contact is
+  // written from the fields the source reads, and has a row of its own that
+  // names them. And *Shared calendars* is named under *partial*: each person's
+  // migration makes a copy of its own (workplan 0171 T6 plans more).
+  version: '2026-12-23',
   migrates: [
     // MAIL, CALENDARS AND CONTACTS, for the families that carry them (2026-10-16).
     // Read from the code, not from memory: Google (its account, and `gmail`),
@@ -446,13 +472,28 @@ export const SCOPE_MANIFEST: ScopeManifest = {
     // (`SOURCE_TYPE_DOMAINS`). With no `appliesTo` these were shown to those
     // three as well.
     {
+      // The marks are `MailKeyword`'s seven, as each source gives them
+      // (`mapImapFlagsToKeywords`; Microsoft's own mail source gives read,
+      // flagged and draft). A label is a folder over IMAP, and a message
+      // under several is copied once.
       item: 'Email',
-      detail: 'Every folder, Sent, Drafts and Archive included, with flags, tags and dates.',
+      detail: 'Every folder but Trash and Spam, with dates and what you read or flagged.',
+      more:
+        'Sent, Drafts and Archive are folders like any other. The marks for answered, forwarded ' +
+        'and spam come along where your old account gives them to us; your mail program’s own ' +
+        'tags and colour categories do not. Where your old account works with labels, each label ' +
+        'arrives as a folder, and a message with several labels arrives once, in one of them.',
       appliesTo: ['google', 'microsoft', 'standards', 'imap'],
       domains: ['email'],
       nl: {
         item: 'E-mail',
-        detail: 'Elke map, ook Verzonden, Concepten en Archief, met markeringen, labels en datums.',
+        detail: 'Elke map behalve prullenbak en spam, met datums en wat u las of markeerde.',
+        more:
+          'Verzonden, Concepten en Archief zijn mappen zoals elke andere. De markeringen voor ' +
+          'beantwoord, doorgestuurd en spam komen mee als uw oude account ze aan ons doorgeeft; ' +
+          'de eigen tags en kleurcategorieën van uw mailprogramma komen niet mee. Werkt uw oude ' +
+          'account met labels, dan komt elk label aan als map, en een bericht met meerdere labels ' +
+          'één keer, in een van die mappen.',
       },
     },
     {
@@ -463,25 +504,40 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       nl: { item: 'Agenda', detail: 'Afspraken, ook terugkerende, met hun deelnemers.' },
     },
     {
+      // A card as the server gives it, written on unchanged.
       item: 'Contacts',
       detail: 'Address books and contacts.',
-      appliesTo: ['google', 'microsoft', 'standards'],
+      appliesTo: ['google', 'standards'],
       domains: ['contact'],
       more:
-        'Every field comes across, including ones the destination has no field of its own for. ' +
-        'One difference to know before you switch over: a JMAP destination cannot hand a ' +
-        'contact back exactly as it was written, so there the check afterwards does not compare ' +
-        'their contents. It checks how many there are and that each one is there instead, and ' +
-        'the report says so for every run.',
+        'Each contact comes across as your old account gives it to us, including fields the ' +
+        `destination has no place of its own for. ${CONTACTS_AT_JMAP.en}`,
       nl: {
         item: 'Contacten',
         detail: 'Adresboeken en contacten.',
         more:
-          'Elk veld komt mee, ook velden waarvoor de bestemming zelf geen vak heeft. Eén verschil ' +
-          'om te weten voordat u overstapt: een JMAP-bestemming kan een contact niet teruggeven ' +
-          'precies zoals het werd geschreven, dus daar vergelijkt de verificatie achteraf hun ' +
-          'inhoud niet. Ze kijkt dan hoeveel het er zijn en of elk ervan er staat, en het ' +
-          'rapport zegt dat elke keer.',
+          'Elk contact komt mee zoals uw oude account het aan ons doorgeeft, ook met velden ' +
+          `waarvoor de bestemming zelf geen vak heeft. ${CONTACTS_AT_JMAP.nl}`,
+      },
+    },
+    {
+      // Microsoft gives fields, not a card: `mapContactToVCardFields` makes
+      // one, from these and no others.
+      item: 'Contacts',
+      detail: 'Address books and contacts.',
+      appliesTo: ['microsoft'],
+      domains: ['contact'],
+      more:
+        'Of each contact we copy the name, phone numbers, email and postal addresses, company, ' +
+        'department, job title, birthday, notes, categories and photo. Other fields, such as a ' +
+        `nickname, a web page or the names of a partner and children, do not come across. ${CONTACTS_AT_JMAP.en}`,
+      nl: {
+        item: 'Contacten',
+        detail: 'Adresboeken en contacten.',
+        more:
+          'Van elk contact kopiëren we de naam, telefoonnummers, e-mail- en postadressen, bedrijf, ' +
+          'afdeling, functie, verjaardag, notities, categorieën en foto. Andere velden, zoals een ' +
+          `bijnaam, een webpagina of de namen van een partner en kinderen, komen niet mee. ${CONTACTS_AT_JMAP.nl}`,
       },
     },
     {
@@ -566,6 +622,30 @@ export const SCOPE_MANIFEST: ScopeManifest = {
     },
   ],
   partial: [
+    {
+      // Every calendar an account lists is copied, one somebody else shared
+      // with it included, and nothing reads whose it is (2026-12-23; workplan
+      // 0171 §4.1). T6 and T7 there plan to leave it to its owner and to carry
+      // the sharing; until then, this is what happens.
+      item: 'Shared calendars',
+      detail: 'Copied as your own, separate copy; the sharing itself does not come along.',
+      more:
+        'A calendar somebody shares with you is copied with your own calendars, and nobody else ' +
+        'sees that copy. When two people who share a calendar both migrate, each gets a copy, and ' +
+        'a change in the one does not reach the other. After the switch, choose one of the copies ' +
+        'and share that one again at the new provider.',
+      appliesTo: ['google', 'microsoft', 'standards'],
+      domains: ['calendar'],
+      nl: {
+        item: "Gedeelde agenda's",
+        detail: 'Gekopieerd als uw eigen, losse kopie; het delen zelf komt niet mee.',
+        more:
+          "Een agenda die iemand met u deelt, wordt samen met uw eigen agenda's gekopieerd, en " +
+          'niemand anders ziet die kopie. Migreren twee mensen die een agenda delen, dan krijgt ' +
+          'elk een kopie, en een wijziging in de ene komt niet in de andere. Kies na de overstap ' +
+          'één van de kopieën en deel die opnieuw bij de nieuwe aanbieder.',
+      },
+    },
     {
       // Apple's Reminders (2026-10-16): Partial, not Migrates. Since iOS 13 and
       // macOS Catalina an upgraded Reminders list leaves iCloud's CalDAV for a
@@ -786,6 +866,29 @@ export const SCOPE_MANIFEST: ScopeManifest = {
   // `scripts/leaving-pages-say-what-the-app-says.unit.test.ts`). Reword the
   // Dutch `item` freely; renaming an English one is a change on the site too.
   doesNotMigrate: [
+    {
+      // First, because every migration of mail meets it (2026-12-23): left
+      // behind since the copy was built, counted with the rest before *Start*,
+      // and never said. The rule is the provider's own mark on the folder
+      // (`mailFolderLeftOut`), not its name.
+      item: 'Trash and Spam',
+      detail: 'Not copied; move a message to another folder and it comes along.',
+      more:
+        'We go by the folders your old provider itself marks as trash and spam, whatever they are ' +
+        'called there, Deleted Items or Junk for example. A folder it does not mark is copied like ' +
+        'any other. The count before you start says how much stays behind, and in which folders.',
+      appliesTo: ['google', 'microsoft', 'standards', 'imap'],
+      domains: ['email'],
+      nl: {
+        item: 'Prullenbak en spam',
+        detail: 'Worden niet gekopieerd; een bericht in een andere map komt wel mee.',
+        more:
+          'We gaan af op de mappen die uw oude aanbieder zelf als prullenbak en spam aanmerkt, hoe ' +
+          'ze daar ook heten, bijvoorbeeld Verwijderde items of Ongewenste e-mail. Een map die niet ' +
+          'zo is aangemerkt, wordt gekopieerd zoals elke andere. De telling voordat u start, zegt ' +
+          'hoeveel er achterblijft, en in welke mappen.',
+      },
+    },
     {
       // NOT YET, and said so (2026-11-24, the owner). The drive source reads
       // the signed-in person's own OneDrive and nothing else: no site, no

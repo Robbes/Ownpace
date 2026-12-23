@@ -2,7 +2,13 @@
 
 > **In one line:** A declared table of address changes (old to new), shared by every migration of one family or team, applied to contacts' `EMAIL`, calendar `ORGANIZER`/`ATTENDEE` and share grantees, never to mail bytes or free text. The plan covers its step in *Start a migration* and the proposed ADR-0055.
 
-## Status — 2026-11-24 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: the press of D5 is not offered for a data type that has ended.** It counted what the
+last pass of an ended data type left waiting, and no pass runs for one, so the press changed
+nothing. The page offers it for the data types it reaches, and says of the others that they keep the
+old address and that *Keep migrating* comes first; `readAddressChangeWaitsFor` answers `ended`, so
+the report and *Check* say the same. The confirmed list counts such a copy as it did.
 
 **2026-11-24: *I am also changing my email address* says when to tick it.** The owner, on the
 OTA stack's *Where does it go?*: the box stood *"without any explanation (i icon) or 'why'"*. The

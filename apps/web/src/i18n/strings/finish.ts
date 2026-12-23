@@ -15,7 +15,12 @@ export const en = {
     'answered. Check the address; this is not a migration, nothing to finish.',
   'finish.readError.one': 'Could not read the migration.',
   'finish.readError.many': 'Could not read the migrations.',
+  // *Paused* is a draft's word too. A draft's line is `neverStarted`; this one
+  // is for a migration paused half way (2026-12-23), and names the button its
+  // own page has (`mappings.action.reviewAndStart`).
   'finish.note.paused':
+    'Paused, so nothing is copied now. Choose Review and start on its page to go on, and finish it here after that.',
+  'finish.note.neverStarted':
     'Never started, so there is nothing to finish. Remove the migration to retire it.',
   'finish.note.active':
     'Syncing on a schedule. Items still arriving on the old system are being migrated across.',
@@ -143,6 +148,11 @@ export const en = {
   // {kindWord} is the data type lower-cased, as a word mid-sentence is
   // ('End email'); the Dutch starts with the data type and keeps {kind}.
   'finish.ending.end': 'End {kindWord}',
+  // End's second press (2026-12-23). What it ends, that nothing takes it back,
+  // and the one thing left: Keep migrating, by its button's own words.
+  'finish.ending.end.ask':
+    'After this, what is new or changed in your old account is no longer copied; what is copied stays. You cannot undo this. You can still choose Keep migrating {kindWord} later; then only new items come across.',
+  'finish.ending.end.confirm': 'Yes, end {kindWord}',
   'finish.ending.keep': 'Keep migrating {kindWord}',
   'finish.ending.forceButton': 'End {kindWord} anyway, leaving them behind',
   'finish.ending.stopped':
@@ -163,6 +173,8 @@ export const nl: Record<keyof typeof en, string> = {
   'finish.readError.one': 'De migratie kon niet worden gelezen.',
   'finish.readError.many': 'De migraties konden niet worden gelezen.',
   'finish.note.paused':
+    'Gepauzeerd: er wordt nu niets gemigreerd. Kies Controleer en start op de pagina van de migratie om door te gaan, en rond de migratie daarna hier af.',
+  'finish.note.neverStarted':
     'Nooit gestart, dus niets af te ronden. Verwijder de migratie om op te ruimen.',
   'finish.note.active':
     'Synchroniseert volgens schema. Items die nog op het oude systeem binnenkomen, worden gemigreerd naar het nieuwe.',
@@ -271,6 +283,9 @@ export const nl: Record<keyof typeof en, string> = {
   'finish.ending.phase.done': 'Beëindigd',
   'finish.ending.phase.continuous': 'Blijft migreren na de overstap',
   'finish.ending.end': '{kind} beëindigen',
+  'finish.ending.end.ask':
+    'Hierna wordt wat nieuw of gewijzigd is in uw oude account niet meer gekopieerd; wat gekopieerd is, blijft staan. U kunt dit niet ongedaan maken. Later kunt u nog wel kiezen voor {kind} blijven migreren; dan komen alleen nieuwe items mee.',
+  'finish.ending.end.confirm': 'Ja, {kindWord} beëindigen',
   'finish.ending.keep': '{kind} blijven migreren',
   'finish.ending.forceButton': '{kind} toch beëindigen en achterlaten',
   'finish.ending.stopped':

@@ -6,13 +6,22 @@
  * type in the migration's scope, with its phase (its path's state, or the
  * migration's status where it has no path, as `readPathPhases` falls back),
  * whether its owner stopped it, and whether a pass over it reached the end
- * (`completed_at`). One statement by unique keys, at most five rows, and none
- * of the counts the status read takes over the item table.
+ * (`completed_at`); and whether the migration copies only the last 90 days,
+ * from the setting both editions keep in the row's override (workplan 0170
+ * §5.1). One statement by unique keys, at most five rows, and none of the
+ * counts the status read takes over the item table: those are
+ * `readFirstCopyCounts`', for the one mail that says them.
  */
-import { and, eq } from 'drizzle-orm';
-import type { DiscoveryDomain, FirstCopyFacts } from '@openmig/shared';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import {
+  copiesOnlyRecent,
+  type DiscoveryDomain,
+  type FirstCopyCounts,
+  type FirstCopyFacts,
+} from '@openmig/shared';
 import * as schemaPg from './schema-pg.ts';
 import type { PgDatabase } from './db-types.ts';
+import { SYNCED_STATUSES } from './migration-status-store.ts';
 
 export async function readFirstCopyFacts(
   db: PgDatabase,
@@ -29,6 +38,7 @@ export async function readFirstCopyFacts(
       stoppedAt: p.stoppedAt,
       completedAt: ms.completedAt,
       status: schemaPg.mailboxMapping.status,
+      override: schemaPg.mailboxMapping.sourceConfigOverride,
     })
     .from(s)
     .innerJoin(schemaPg.mailboxMapping, eq(schemaPg.mailboxMapping.id, s.mappingId))
@@ -42,5 +52,34 @@ export async function readFirstCopyFacts(
       stopped: r.stoppedAt !== null,
       completed: r.completedAt !== null,
     })),
+    recentOnly: copiesOnlyRecent(rows[0]?.override),
   };
+}
+
+/** What a first copy could not copy: still tried or waiting for a decision, or left behind by one. */
+const NOT_COPIED_STATUSES = ['failed', 'left_behind'] as const;
+
+/**
+ * What one migration's copy came to, per data type, for the first-copy mail
+ * (2026-12-23): `arrived` as the status page counts it, what was left as it
+ * was, and what was not copied, a decision to leave it included. One read
+ * over the item table, taken once, by the pass that won the claim.
+ */
+export async function readFirstCopyCounts(
+  db: PgDatabase,
+  tenantId: string,
+  mappingId: string,
+): Promise<Partial<Record<DiscoveryDomain, FirstCopyCounts>>> {
+  const i = schemaPg.item;
+  const rows = await db
+    .select({
+      domain: i.domain,
+      arrived: sql`count(*) FILTER (WHERE ${inArray(i.status, [...SYNCED_STATUSES])})`.mapWith(Number),
+      leftAsIs: sql`count(*) FILTER (WHERE ${i.status} = 'adopted')`.mapWith(Number),
+      notCopied: sql`count(*) FILTER (WHERE ${inArray(i.status, [...NOT_COPIED_STATUSES])})`.mapWith(Number),
+    })
+    .from(i)
+    .where(and(eq(i.tenantId, tenantId), eq(i.mappingId, mappingId)))
+    .groupBy(i.domain);
+  return Object.fromEntries(rows.map(({ domain, ...counts }) => [domain, counts]));
 }

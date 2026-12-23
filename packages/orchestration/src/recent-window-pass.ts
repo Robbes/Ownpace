@@ -20,8 +20,10 @@
  *
  * A data type with no record whose first copy has already finished
  * (`copiedOnce`, `migration_status.completed_at`) is past the point a window
- * was for, and is never given one: every migration made before this, and
- * every 90-day migration broadened after its window was in.
+ * was for, and is never given one: every migration made before this. Nor is
+ * one of a 90-day migration broadened after its window was in: its first copy
+ * is open again (`reopenFirstCopy`), and its record says `in`, so its next
+ * pass is the ordinary one.
  */
 
 import {
@@ -124,8 +126,10 @@ export async function runWithWindow<R extends WindowedResult>(args: {
   const windowPass = await run(plan);
   const isIn = windowPass.windowComplete === true;
   if (isIn) await cursors?.set(tenantId, mappingId, key, { value: formatWindowRecord({ since, state: 'in' }) });
-  // A 90-day migration is complete when its window is in: the caller treats
-  // it as any pass, and its own pause, stop or unread collection decides.
+  // A 90-day migration's pass is done when its window is in: the caller treats
+  // it as any pass, and its own pause, stop or unread collection decides. Done
+  // is not everything: no first-copy mail goes out on it, and its report and
+  // its doors say 90 days (`firstCopyOf`, `buildCompletionReport`, 0170 D8).
   if (plan.only) return { result: windowPass, firstCopyOwed: false };
   if (!isIn) return { result: windowPass, firstCopyOwed: true };
   const rest = await run(undefined);

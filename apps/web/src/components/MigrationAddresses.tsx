@@ -17,7 +17,8 @@
  *    neither, so neither is in what it offers to apply.
  *  - PAST THE SWITCH, A PRESS (D5): *Apply the new addresses here too*,
  *    wherever copies wait for it (`addressChangesWaiting`), in both editions,
- *    and never once the migration is done, when no pass runs to apply it. On
+ *    and never for a data type that has ended, or once the migration is done:
+ *    no pass runs to apply it. Those are said apart, with what comes first. On
  *    the edition's own path (`applyAddressChangesHere`). Shown when the last
  *    row is gone too, so copies that still carry a removed change can go back
  *    to what the source says. The press names the table this page read, by
@@ -32,6 +33,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useFormatters, useT } from '../i18n/index.tsx';
 import { serverMessage } from '../services/api.ts';
 import { applyAddressChangesHere, fetchAddressChanges, pressDigestOf } from '../services/address-change-service.ts';
+import type { EndingChoiceView } from '../services/mapping-service.ts';
 
 /** A data type's pass row, as much of it as this reads. */
 interface PassRow {
@@ -55,11 +57,13 @@ export const MigrationAddresses: React.FC<{
   mappingId: string;
   /** The migration's lifecycle: once it is done, no pass runs to apply a press. */
   lifecycle: string | undefined;
+  /** Where each data type is at its ending, as the server says it: one that is `done` runs no pass either. */
+  endings?: readonly Pick<EndingChoiceView, 'domain' | 'phase'>[] | undefined;
   /** The data types it moves. */
   domains: ReadonlyArray<string>;
   /** Each data type's pass row, for its last pass's counts. */
   domainStatus: ReadonlyArray<PassRow> | undefined;
-}> = ({ mappingId, lifecycle, domains, domainStatus }) => {
+}> = ({ mappingId, lifecycle, endings, domains, domainStatus }) => {
   const t = useT();
   const { number } = useFormatters();
   const table = useQuery({ queryKey: ['address-changes'], queryFn: fetchAddressChanges, retry: false });
@@ -70,13 +74,16 @@ export const MigrationAddresses: React.FC<{
   const rows = domainStatus ?? [];
   const changedLastPass = lastPassSum(rows, 'addressChanged');
   const carried = lastPassSum(rows, 'addressChangesCarried') ?? 0;
-  const waiting = lastPassSum(rows, 'addressChangesWaiting') ?? 0;
+  const hasEnded = (d: PassRow) =>
+    lifecycle === 'done' || (endings ?? []).some((e) => e.domain === d.domain && e.phase === 'done');
+  const waiting = lastPassSum(rows.filter((d) => !hasEnded(d)), 'addressChangesWaiting') ?? 0;
+  const ended = lastPassSum(rows.filter(hasEnded), 'addressChangesWaiting') ?? 0;
   const unguarded = lastPassSum(rows, 'addressChangesUnguarded') ?? 0;
   const left = lastPassSum(rows, 'addressChangesLeft') ?? 0;
   const used = carried > 0 || (changedLastPass ?? 0) > 0;
   // The press needs the table this page read: its digest is what it sends.
-  const pressable = waiting > 0 && lifecycle !== 'done' && table.data !== undefined;
-  if (!used && !pressable && unguarded === 0 && left === 0) return null;
+  const pressable = waiting > 0 && table.data !== undefined;
+  if (!used && !pressable && unguarded === 0 && left === 0 && ended === 0) return null;
   const apply = async () => {
     if (!table.data) return;
     setApplying(true);
@@ -105,6 +112,11 @@ export const MigrationAddresses: React.FC<{
       {left > 0 && (
         <p className="mt-1" data-address-left>
           {t('addresses.mapping.left', { count: number(left) })}
+        </p>
+      )}
+      {ended > 0 && (
+        <p className="mt-1" data-address-ended>
+          {t('addresses.mapping.ended', { count: number(ended) })}
         </p>
       )}
       {pressable && (

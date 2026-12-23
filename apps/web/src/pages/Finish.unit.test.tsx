@@ -12,7 +12,8 @@
  *
  * Since 0128 T5 slice 7b the last step lists the migration's data types, each
  * with its own End and Keep migrating (the owner's D3 and D8), and step 4 asks
- * for mail only: only mail's buttons wait for it.
+ * for mail only: only mail's buttons wait for it. Each is two presses, the
+ * first saying what it does (End since 2026-12-23).
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -150,6 +151,8 @@ beforeEach(() => {
 });
 
 const END_MAIL = /^End email$/;
+/** End's second press, which is the one that ends it (2026-12-23). */
+const confirmEnd = (kind = 'email') => fireEvent.click(screen.getByRole('button', { name: `Yes, end ${kind}` }));
 
 describe('the migration state, said in words (workplan 0153 T1 (d))', () => {
   afterEach(() => {
@@ -303,7 +306,71 @@ describe('the cutover order', () => {
     expect(button).toBeEnabled();
 
     fireEvent.click(button);
+    confirmEnd();
     await waitFor(() => expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'email', 'end', false));
+  });
+
+  // 2026-12-23: End was one press, beside a Keep that asks twice, and nothing
+  // brings a data type back from it.
+  it('ends a data type in two presses, the first saying what ends and that it cannot be undone', async () => {
+    fetchStatus.mockResolvedValue(
+      statusReport('active', 0, [{ domain: 'calendar', phase: 'active', stopped: false, offers: ['end', 'keep'] }]),
+    );
+    endOrKeepDataType.mockResolvedValue({ changed: true });
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End calendar' }));
+    expect(endOrKeepDataType).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        'After this, what is new or changed in your old account is no longer copied; what is copied stays. You cannot ' +
+          'undo this. You can still choose Keep migrating calendar later; then only new items come across.',
+      ),
+    ).toBeInTheDocument();
+
+    // Not now takes it back to where it was, and Keep asks in its place, never beside it.
+    fireEvent.click(screen.getByRole('button', { name: STRINGS.en['lane.cancel'] }));
+    expect(screen.queryByText(/You cannot undo this/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'End calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep migrating calendar' }));
+    expect(screen.queryByText(/You cannot undo this/)).not.toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en['lane.intro'])).toBeInTheDocument();
+    expect(endOrKeepDataType).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'End calendar' }));
+    confirmEnd('calendar');
+    await waitFor(() => expect(endOrKeepDataType).toHaveBeenCalledTimes(1));
+    expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'calendar', 'end', false);
+  });
+
+  it('says it in Dutch', async () => {
+    globalThis.localStorage.setItem('ownpace.locale', 'nl');
+    try {
+      fetchStatus.mockResolvedValue(
+        statusReport('active', 0, [{ domain: 'calendar', phase: 'active', stopped: false, offers: ['end', 'keep'] }]),
+      );
+      render(
+        <LocaleProvider>
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <MemoryRouter>
+              <Finish />
+            </MemoryRouter>
+          </QueryClientProvider>
+        </LocaleProvider>,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Agenda beëindigen' }));
+      expect(
+        screen.getByText(
+          'Hierna wordt wat nieuw of gewijzigd is in uw oude account niet meer gekopieerd; wat gekopieerd is, blijft ' +
+            'staan. U kunt dit niet ongedaan maken. Later kunt u nog wel kiezen voor Agenda blijven migreren; dan ' +
+            'komen alleen nieuwe items mee.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ja, agenda beëindigen' })).toBeInTheDocument();
+      expect(endOrKeepDataType).not.toHaveBeenCalled();
+    } finally {
+      globalThis.localStorage.removeItem('ownpace.locale');
+    }
   });
 
   it('asks step 4 for mail only: the calendars end and keep copying without it', async () => {
@@ -320,6 +387,7 @@ describe('the cutover order', () => {
     const calendars = screen.getByRole('button', { name: 'End calendar' });
     expect(calendars).toBeEnabled();
     fireEvent.click(calendars);
+    confirmEnd('calendar');
     await waitFor(() => expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'calendar', 'end', false));
   });
 
@@ -552,6 +620,7 @@ describe('the failure queue', () => {
     expect(screen.queryByText(/anyway, leaving them behind/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: END_MAIL }));
+    confirmEnd();
 
     expect(
       await screen.findByText('3 item(s) of email could not be migrated and are awaiting a decision.'),
@@ -565,13 +634,39 @@ describe('the failure queue', () => {
 });
 
 describe('a migration that cannot be finished', () => {
+  /** Paused, with its mail as a pass left it: not one item, or half way. */
+  const paused = (mail: Partial<StatusReport['mappings'][number]['domains'][number]>): StatusReport => {
+    const report = statusReport('paused');
+    const [m] = report.mappings;
+    return { ...report, mappings: [{ ...m!, domains: [{ ...m!.domains[0]!, ...mail }] }] };
+  };
+
   it('offers nothing for one that was never started', async () => {
-    fetchStatus.mockResolvedValue(statusReport('paused'));
+    fetchStatus.mockResolvedValue(paused({ state: 'pending', itemsSynced: 0 }));
     renderScreen();
 
     expect(await screen.findByText(/Never started, so there is nothing to finish/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: END_MAIL })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Keep migrating/ })).not.toBeInTheDocument();
+  });
+
+  // 2026-12-23: a migration paused at 900 of 3,000 messages was told it was
+  // never started, and to remove it.
+  it.each([
+    ['between two passes', { state: 'in_progress', itemsSynced: 900 }],
+    ['once its first copy was in', { state: 'completed', itemsSynced: 3000, lastSyncedAt: '2026-12-01T10:00:00.000Z' }],
+  ] as const)('says one paused %s is paused, how it goes on, and nothing of removing it', async (_when, mail) => {
+    fetchStatus.mockResolvedValue(paused(mail));
+    renderScreen();
+
+    expect(
+      await screen.findByText(
+        'Paused, so nothing is copied now. Choose Review and start on its page to go on, and finish it here after that.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Never started/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/[Rr]emove the migration/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: END_MAIL })).not.toBeInTheDocument();
   });
 
   it('shows a finished one as finished, with no checklist, and each data type it can keep copying', async () => {
@@ -612,6 +707,31 @@ describe('the per-mapping mode (workplan 0019 T5)', () => {
     expect(fetchStatus).not.toHaveBeenCalled();
     // The queues were asked about THIS mapping, not everything.
     expect(fetchFailures).toHaveBeenCalledWith('acme-mail');
+  });
+
+  it('says a migration paused half way is paused, and so where its data types could not be read', async () => {
+    fetchFailures.mockResolvedValue({ 'acme-mail': { ...emptyQueue['acme-mail'], migrationStatus: 'paused' } });
+    const mail = { domain: 'email', itemsFailed: 0, bytesTransferred: 0, itemsRetrying: 0, itemsNeedingDecision: 0 };
+    for (const [read, note] of [
+      [() => Promise.resolve({ domains: [{ ...mail, state: 'in_progress', itemsSynced: 900 }] }), /^Paused, so/],
+      [() => Promise.resolve({ domains: [{ ...mail, state: 'pending', itemsSynced: 0 }] }), /^Never started/],
+      // Not known to be never started, so not told to remove it (hard rule 9).
+      [() => Promise.reject(new Error('no')), /^Paused, so/],
+    ] as const) {
+      fetchMappingDataTypes.mockImplementation(read);
+      const { unmount } = renderPerMapping();
+      expect(await screen.findByText(note)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('says neither while its data types are still being read', async () => {
+    fetchFailures.mockResolvedValue({ 'acme-mail': { ...emptyQueue['acme-mail'], migrationStatus: 'paused' } });
+    fetchMappingDataTypes.mockReturnValue(new Promise(() => {}));
+    renderPerMapping();
+
+    expect(await screen.findByRole('heading', { name: 'acme-mail' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Never started|^Paused, so/)).not.toBeInTheDocument();
   });
 
   it('offers each data type’s ending from this migration’s own payload', async () => {
@@ -673,6 +793,7 @@ describe('force is offered only when the refusal explained it (0038 T1)', () => 
 
     fireEvent.click(await screen.findByLabelText(/Delivery now goes to the new system/));
     fireEvent.click(screen.getByRole('button', { name: END_MAIL }));
+    confirmEnd();
 
     expect(await screen.findByText(/network timeout/)).toBeInTheDocument();
     // The missing test the fleet named: clicking force after a timeout would
@@ -681,6 +802,7 @@ describe('force is offered only when the refusal explained it (0038 T1)', () => 
     // A plain retry, force=false.
     endOrKeepDataType.mockResolvedValue({ changed: true });
     fireEvent.click(screen.getByRole('button', { name: END_MAIL }));
+    confirmEnd();
     await waitFor(() => expect(endOrKeepDataType).toHaveBeenLastCalledWith('acme-mail', 'email', 'end', false));
   });
 
@@ -697,6 +819,7 @@ describe('force is offered only when the refusal explained it (0038 T1)', () => 
 
     fireEvent.click(await screen.findByLabelText(/Delivery now goes to the new system/));
     fireEvent.click(screen.getByRole('button', { name: END_MAIL }));
+    confirmEnd();
 
     expect(await screen.findByText(/once its migration has started/)).toBeInTheDocument();
     expect(screen.queryByText(/anyway, leaving them behind/)).not.toBeInTheDocument();
@@ -1036,6 +1159,7 @@ describe('a test migration on the Finish page (workplan 0162 T3)', () => {
     fireEvent.click(
       screen.getByRole('button', { name: locale === 'en' ? END_MAIL : /^E-mail beëindigen$/ }),
     );
+    fireEvent.click(screen.getByRole('button', { name: locale === 'en' ? 'Yes, end email' : 'Ja, e-mail beëindigen' }));
 
     expect(await screen.findByText(NOT_FINISHED[locale])).toBeInTheDocument();
     expect(screen.queryByText(NOT_FINISHED[locale === 'en' ? 'nl' : 'en'])).not.toBeInTheDocument();

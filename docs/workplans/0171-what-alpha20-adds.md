@@ -2,7 +2,15 @@
 
 > **In one line:** alpha.20's six features: Apple's export read (Experimental), grant links for Microsoft, Dropbox and Apple, shared calendars left to their owner and re-shared, flag changes kept in step, free space checked before Start, aliases and MX checked on Finish.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: the defect of §4.1 is closed without T7, and a shared calendar is named for what it
+is.** A calendar's share row went to Nextcloud's share API for files with the calendar's name for a
+path. The mapping table now calls it `manual` on every target, with who shares it and at what level,
+and a row stored as `clean` before is judged again when it is read (`asJudgedNow`), so no press
+sends one. T7 turns the verdict back for the targets it builds a calendar share for (§4.6). The
+scope manifest says under *Partial* that a calendar somebody shares with you arrives as your own
+copy, which T6 would change.
 
 **2026-12-18, index pass (0147 T3): T2 is merged.** Docs only. T2's row said *Built 2026-12-06, in
 review (draft, for alpha.31)*. It merged on 2026-12-07 at 07:59 UTC as #2354 (`6521e1a6`), and is in
@@ -521,7 +529,7 @@ people's migrations then each make an unshared copy of the same family calendar.
   `createShare`, which on Nextcloud is the **files** share API
   (`packages/connectors/src/nextcloud-ocs.ts:187`;
   `operating-routes.ts:561-655`). A Graph calendar row would be sent to it with its label as a
-  file path. Read, not run.
+  file path. Read, not run. *Closed 2026-12-23: the row is a person's step (Status).*
 
 ### 4.2 Whose calendar it is (T6)
 

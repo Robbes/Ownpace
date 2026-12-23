@@ -237,7 +237,9 @@ export async function discoverSource<F, I>(
             folderHasBytes = true;
           }
         }
-        options.onNaturalKey?.(item);
+        // Not a left-out collection's: the destination's copy of a message
+        // that is not coming is not one we keep for it (2026-12-23).
+        if (excluded === undefined) options.onNaturalKey?.(item);
       }
     }
 

@@ -230,7 +230,11 @@ describe('immediate events', () => {
       { kind: 'verification_finished', mapping: { id: 'm' }, passed: true },
       { kind: 'migration_finished', mapping: { id: 'm' } },
       { kind: 'rollback_finished', mapping: { id: 'm' }, reason: 'r' },
-      { kind: 'first_copy_complete', person: 'Anna Jansen', domains: ['email'] },
+      {
+        kind: 'first_copy_complete',
+        person: 'Anna Jansen',
+        counts: [{ domain: 'email', arrived: 1, leftAsIs: 0, notCopied: 0 }],
+      },
       { kind: 'looking_less_often', migrations: [{ mapping: { id: 'm' }, step: 'six-hourly' }] },
       {
         kind: 'migration_needs_you',
@@ -283,25 +287,78 @@ describe('immediate events', () => {
 
 /**
  * THE FIRST COPY, ONE MAIL PER PERSON (workplan 0154 T7; the owner: "One per
- * person"). Who it is about and each data type that arrived, that it keeps
- * up until the switch, and that nothing is needed — so no "act on this".
+ * person"). Who it is about and, per data type, how many arrived, how many
+ * were left as they are and how many could not be copied, with where to read
+ * which and why; that it keeps up until the switch; and what to do next. It
+ * counts, and never says that everything arrived (2026-12-23): it went out
+ * over items that could not be copied, in those words.
  */
-describe('everything has arrived — the first copy, once per person (0154 T7)', () => {
-  const anna = { kind: 'first_copy_complete', person: 'Anna Jansen', domains: ['email', 'calendar', 'contact'] } as const;
+describe('the first copy is done, once per person (0154 T7)', () => {
+  const anna = {
+    kind: 'first_copy_complete',
+    person: 'Anna Jansen',
+    counts: [
+      { domain: 'email', arrived: 18_234, leftAsIs: 0, notCopied: 0 },
+      { domain: 'calendar', arrived: 120, leftAsIs: 0, notCopied: 0 },
+      { domain: 'contact', arrived: 210, leftAsIs: 402, notCopied: 0 },
+    ],
+  } as const;
+  /** The same first copy, with three files that could not be copied. */
+  const withFailures = {
+    ...anna,
+    counts: [...anna.counts, { domain: 'file', arrived: 900, leftAsIs: 1, notCopied: 3 }],
+  } as const;
 
-  it('names the person and each data type that arrived, in both languages', () => {
+  it('names the person and counts each data type, in both languages', () => {
     const en = renderEvent(anna, 'en');
-    expect(en.subject).toBe('Ownpace — everything has arrived');
+    expect(en.subject).toBe('Ownpace — the first copy is done');
     expect(en.body).toContain('Person: Anna Jansen');
-    expect(en.body).toContain('Everything has arrived: email, calendar and contacts.');
+    expect(en.body).toContain(
+      'The first copy is done. What arrived:\n  - email: 18,234\n  - calendar: 120\n  - contacts: 210 (402 left as they are)\n',
+    );
     expect(en.body).toContain('It is kept in step until you switch. Nothing needs your attention urgently.');
     const nl = renderEvent(anna, 'nl');
-    expect(nl.subject).toBe('Ownpace — alles is aangekomen');
+    expect(nl.subject).toBe('Ownpace — de eerste kopie is klaar');
     expect(nl.body).toContain('Persoon: Anna Jansen');
-    expect(nl.body).toContain('Alles is aangekomen: e-mail, agenda en contacten.');
+    expect(nl.body).toContain(
+      'De eerste kopie is klaar. Dit is aangekomen:\n  - e-mail: 18.234\n  - agenda: 120\n  - contacten: 210 (402 ongemoeid gelaten)\n',
+    );
     expect(nl.body).toContain(
       'Het wordt bijgehouden tot u overstapt. Er is niets dat dringend uw aandacht vraagt.',
     );
+  });
+
+  it('never says that everything arrived: Trash and Spam stay behind, whatever the counts', () => {
+    for (const event of [anna, withFailures]) {
+      for (const [locale, word] of [['en', /everything/i], ['nl', /\balles\b/i]] as const) {
+        const said = renderEvent(event, locale);
+        expect(said.subject, locale).not.toMatch(word);
+        expect(said.body, locale).not.toMatch(word);
+      }
+    }
+  });
+
+  it('says how many could not be copied, and that the report says which and why', () => {
+    const en = renderEvent(withFailures, 'en').body;
+    expect(en).toContain('  - files: 900 (1 left as it is, 3 could not be copied)\n');
+    expect(en).toContain(
+      'What could not be copied, and why, is in the report: open the migration in the app and choose The report.',
+    );
+    // Three files may be waiting on them, so not "nothing needs your attention".
+    expect(en).toContain('It is kept in step until you switch.');
+    expect(en).not.toContain('Nothing needs your attention urgently.');
+    const nl = renderEvent(withFailures, 'nl').body;
+    expect(nl).toContain('  - bestanden: 900 (1 ongemoeid gelaten, 3 konden niet mee)\n');
+    expect(nl).toContain(
+      'Wat niet mee kon, en waarom, staat in het rapport: open de migratie in de app en kies Het rapport.',
+    );
+    expect(nl).not.toContain('Er is niets dat dringend uw aandacht vraagt.');
+    // One alone, in each language.
+    const one = { ...anna, counts: [{ domain: 'email', arrived: 5, leftAsIs: 0, notCopied: 1 }] } as const;
+    expect(renderEvent(one, 'en').body).toContain('  - email: 5 (1 could not be copied)\n');
+    expect(renderEvent(one, 'nl').body).toContain('  - e-mail: 5 (1 kon niet mee)\n');
+    // Nothing failed: no word of the report.
+    expect(renderEvent(anna, 'en').body).not.toContain('could not be copied');
   });
 
   it('says what to do next, when the reader is ready: the Check step (owner, 2026-10-18)', () => {
@@ -317,22 +374,29 @@ describe('everything has arrived — the first copy, once per person (0154 T7)',
     // Its own paragraph, after Free's pace: "that is one pass a day" explains
     // keeping in step, and must still follow the sentence it explains.
     const free = renderEvent({ ...anna, onePassADay: true }, 'en').body;
-    expect(free).toContain('Nothing needs your attention urgently.\nOn Free that is one pass a day.');
+    expect(free).toContain('It is kept in step until you switch. Nothing needs your attention urgently.\nOn Free that is one pass a day.');
     expect(free).toContain('in the app.\n\nWhen you are ready, check what arrived');
+    // And where something could not be copied, it still explains keeping in step.
+    expect(renderEvent({ ...withFailures, onePassADay: true }, 'en').body).toContain(
+      'It is kept in step until you switch.\nOn Free that is one pass a day.',
+    );
   });
 
-  it('names the step by the name the app gives it, in each language', () => {
+  it('names the step and the report by the names the app gives them, in each language', () => {
     // The mail cannot import the web app's dictionary, so it reads it: a step
     // renamed on the migration's page would otherwise send the reader to a
     // button that no longer exists.
-    const migrations = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'web', 'src', 'i18n', 'strings', 'migrations.ts'),
-      'utf8',
-    );
-    const names = [...migrations.matchAll(/'hub\.check\.name': '([^']+)'/g)].map((m) => m[1]);
-    expect(names).toEqual(['Check', 'Verificatie']);
-    expect(renderEvent(anna, 'en').body).toContain(`choose ${names[0]}.`);
-    expect(renderEvent(anna, 'nl').body).toContain(`kies ${names[1]}.`);
+    const web = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'web', 'src', 'i18n', 'strings');
+    const namesOf = (file: string, key: string) =>
+      [...readFileSync(join(web, file), 'utf8').matchAll(new RegExp(`'${key.replaceAll('.', '\\.')}': '([^']+)'`, 'g'))].map((m) => m[1]);
+    const check = namesOf('migrations.ts', 'hub.check.name');
+    expect(check).toEqual(['Check', 'Verificatie']);
+    expect(renderEvent(anna, 'en').body).toContain(`choose ${check[0]}.`);
+    expect(renderEvent(anna, 'nl').body).toContain(`kies ${check[1]}.`);
+    const report = namesOf('report.ts', 'migrationReport.open');
+    expect(report).toEqual(['The report', 'Het rapport']);
+    expect(renderEvent(withFailures, 'en').body).toContain(`choose ${report[0]}.`);
+    expect(renderEvent(withFailures, 'nl').body).toContain(`kies ${report[1]}.`);
   });
 
   it('says one data type on its own, and names nobody for the appliance’s one person', () => {
@@ -345,8 +409,11 @@ describe('everything has arrived — the first copy, once per person (0154 T7)',
       'Op Gratis is dat één ronde per dag. Bij een hoger pakket kijken we tot maximaal iedere 15 minuten naar wijzigingen: pas het pakket aan via Facturering in de app.',
     );
     expect(renderEvent(anna, 'en').body).not.toContain('On Free');
-    const msg = renderEvent({ kind: 'first_copy_complete', domains: ['file'] }, 'en');
-    expect(msg.body).toContain('Everything has arrived: files.');
+    const msg = renderEvent(
+      { kind: 'first_copy_complete', counts: [{ domain: 'file', arrived: 12, leftAsIs: 0, notCopied: 0 }] },
+      'en',
+    );
+    expect(msg.body).toContain('What arrived:\n  - files: 12\n');
     expect(msg.body).not.toContain('Person:');
   });
 

@@ -20,8 +20,10 @@ import {
   revisionSnapshotOf,
 } from './config-revision.ts';
 import {
+  A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED,
   A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER,
   A_RECENT_ONLY_MIGRATION_SWITCHES_OVER,
+  finishTransition,
   recentOnlyIsSwitchedOver,
   updateTransition,
 } from './lifecycle.ts';
@@ -112,6 +114,22 @@ describe('D8: a 90-day migration is not switched over until it is broadened', ()
     }
   });
 
+  // 2026-12-23: Finish took a migration of three months as if it were whole.
+  it('refuses to finish it, whatever its state and forced or not', () => {
+    for (const status of ['paused', 'active', 'cutover', 'continuous']) {
+      for (const force of [false, true]) {
+        expect(finishTransition(status, 0, force, undefined, true)).toEqual({
+          refuse: A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED.en,
+          hint: 'Nothing was changed.',
+          code: 'recent_only',
+        });
+      }
+    }
+    // One finished before this rule stays finished, and is told so.
+    expect(finishTransition('done', 0, false, undefined, true)).toEqual({ finish: false, alreadyDone: true });
+    expect(finishTransition('active', 0, false, undefined, false)).toEqual({ finish: true });
+  });
+
   it('leaves a migration of everything, and pausing a 90-day one, as they were', () => {
     expect(updateTransition('active', 'cutover')).toEqual({ apply: true, from: 'active', to: 'cutover' });
     expect(updateTransition('active', 'cutover', undefined, false)).toEqual({ apply: true, from: 'active', to: 'cutover' });
@@ -119,7 +137,9 @@ describe('D8: a 90-day migration is not switched over until it is broadened', ()
   });
 
   it('names the press that comes first', () => {
-    expect(A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER.en).toMatch(/Copy everything/);
-    expect(A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER.nl).toMatch(/Alles kopiëren/);
+    for (const refusal of [A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER, A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED]) {
+      expect(refusal.en).toMatch(/Copy everything/);
+      expect(refusal.nl).toMatch(/Alles kopiëren/);
+    }
   });
 });

@@ -210,6 +210,40 @@ describe('POST /:mappingId/domains/:domain/end and /keep', () => {
     }
   });
 
+  // 2026-12-23: its sharing checklist is worked after the ending (ADR-0032),
+  // and the attention screen left the migration out from that moment on.
+  it('once all of it ended, is on the attention screen for its open sharing rows, and only while there are any', async () => {
+    await press('end', 'email');
+    await press('end', 'calendar');
+    try {
+      for (const [hash, state] of [
+        ['a', 'open'],
+        ['b', 'open'],
+        ['c', 'skipped'],
+      ]) {
+        await sql(
+          `INSERT INTO share_grant (tenant_id, mapping_id, grant_hash, subject, on_label, grantee, role, raw, verdict, verdict_target,
+                                    state, state_reason, decided_by, decided_at)
+           VALUES ($1, $2, $3, 'drive_item', 'Shared', 'pat@example.invalid', 'read', '{}', 'clean', 'a share',
+                   $4, $5, $6, CASE WHEN $4 = 'open' THEN NULL ELSE now() END)`,
+          [TENANT, MAPPING, hash, state, state === 'open' ? null : 'not needed', state === 'open' ? null : 'pat'],
+        );
+      }
+      for (const path of ['/api/attention', '/api/attention?all=true']) {
+        expect((await request(app).get(path)).body.mappings, path).toEqual([
+          expect.objectContaining({ mappingId: MAPPING, finished: true, sharingOpen: 2 }),
+        ]);
+      }
+    } finally {
+      await sql(`DELETE FROM share_grant WHERE mapping_id = $1`, [MAPPING]);
+    }
+    // Every row settled: nothing waits, and only a screen that asks for all of them is told of it.
+    expect((await request(app).get('/api/attention')).body.mappings).toEqual([]);
+    expect((await request(app).get('/api/attention?all=true')).body.mappings).toEqual([
+      expect.objectContaining({ mappingId: MAPPING, finished: true, sharingOpen: 0 }),
+    ]);
+  });
+
   it('refuses while the migration is not running, in words, and answers what is not there', async () => {
     await place('paused');
     const res = await press('keep', 'email');

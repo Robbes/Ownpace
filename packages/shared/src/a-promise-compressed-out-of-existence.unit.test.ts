@@ -25,13 +25,16 @@
  *  - that permissions are inventoried and NOT applied for them;
  *  - that who else could open or send from a mailbox cannot be read at all,
  *    so they must note it themselves before they switch over;
- *  - that a shared mailbox needs application permissions on the source.
+ *  - that a shared mailbox needs application permissions on the source;
+ *  - that mail in Trash and Spam is not copied, and how to bring a message
+ *    along (2026-12-23).
  *
  * Each may be worded any way at all, and it may sit in `detail` or behind the
  * fold. It may not vanish.
  */
 
 import { describe, it, expect } from 'vitest';
+import { DEFAULT_EXCLUDE_SPECIAL_USE } from './config.ts';
 import { SCOPE_MANIFEST, type ScopeManifestEntry } from './scope-manifest.ts';
 
 const COLUMNS = ['migrates', 'partial', 'doesNotMigrate'] as const;
@@ -42,7 +45,7 @@ const everyEntry = (): ScopeManifestEntry[] => COLUMNS.flatMap((c) => [...SCOPE_
 const wholeOf = (entry: ScopeManifestEntry): string => `${entry.detail} ${entry.more ?? ''}`;
 
 /** Every word of the manifest a reader can reach, however it is laid out. */
-const everything = (): string => everyEntry().map(wholeOf).join('\n');
+const everything = (): string => everyEntry().map((e) => `${e.item}. ${wholeOf(e)}`).join('\n');
 
 describe('the line is one line', () => {
   it('keeps every `detail` to something a column can show', () => {
@@ -109,6 +112,12 @@ describe('the caveats a customer acts on are still there', () => {
     ['the online archive is not migrated', /mail in the online archive is not migrated/i],
     ['…and its folders can be moved into the mailbox first', /move the online archive’s folders into the mailbox/i],
     ['Google Photos come from a Takeout export', /Google Takeout export/i],
+    // 2026-12-23. No pass copies them, and nothing said so.
+    ['mail in Trash and Spam is not copied', /Trash and Spam\. Not copied/i],
+    ['…and a message moved to another folder is', /move a message to another folder and it comes along/i],
+    ['tags and colour categories of mail do not travel', /tags and colour categories do not/i],
+    ['a shared calendar arrives as a separate copy', /your own, separate copy/i],
+    ['…so it is shared again after the switch', /share that one again at the new provider/i],
   ];
 
   for (const [what, pattern] of MUST_SURVIVE) {
@@ -136,5 +145,25 @@ describe('the caveats a customer acts on are still there', () => {
     // write are the two the repository has already had to retract.
     expect(everything()).not.toMatch(/Proton/i);
     expect(everything()).not.toMatch(/reversible subset is auto-applied/i);
+  });
+
+  // 2026-12-23. *Every folder, … with flags, tags and dates* and *Every field
+  // comes across*, where seven marks travel (`MailKeyword`), Trash and Spam
+  // never do (`DEFAULT_EXCLUDE_SPECIAL_USE`), and a Microsoft contact is a
+  // card built from the fields the source reads (`mapContactToVCardFields`).
+  it('promises no more of a message or a contact than what is carried', () => {
+    const rows = (item: string) => SCOPE_MANIFEST.migrates.filter((e) => e.item === item);
+    expect(DEFAULT_EXCLUDE_SPECIAL_USE).toEqual(['trash', 'junk']);
+    const [mail] = rows('Email');
+    expect(mail!.detail).toMatch(/^Every folder but Trash and Spam/);
+    expect(mail!.nl!.detail).toMatch(/^Elke map behalve prullenbak en spam/);
+    for (const text of [everything(), ...everyEntry().map((e) => `${e.nl?.detail} ${e.nl?.more}`)]) {
+      expect(text).not.toMatch(/every field|elk veld/i);
+      expect(text).not.toMatch(/flags, tags/i);
+    }
+    // Microsoft's contacts have a row of their own, which says which fields stay.
+    const microsoft = rows('Contacts').find((e) => e.appliesTo?.includes('microsoft'));
+    expect(microsoft?.appliesTo).toEqual(['microsoft']);
+    expect(microsoft?.more).toMatch(/nickname[^.]*do not/i);
   });
 });

@@ -1037,9 +1037,11 @@ async function verifyDataType(
         `Every one of the ${sourceSamples.length} sampled ${dataType} item(s) waits for an address ` +
         `change to reach it, so no content was compared. The cutover is held. ` +
         'Check again after ' +
-        (address?.waitsFor === 'press'
-          ? 'pressing Apply the new addresses here too, on the migration\'s page, and the pass after it.'
-          : 'the next pass.'),
+        (address?.waitsFor === 'ended'
+          ? 'choosing Keep migrating on the Finish page, pressing Apply the new addresses here too, on the migration\'s page, and the pass after it.'
+          : address?.waitsFor === 'press'
+            ? 'pressing Apply the new addresses here too, on the migration\'s page, and the pass after it.'
+            : 'the next pass.'),
     });
   } else if (contentHeld) {
     // Samples were drawn, and the target, which can hash, answered not one of
@@ -1108,16 +1110,20 @@ async function verifyDataType(
     // Said in a person's words: what they wait for, and no decision's number
     // (the screens' review S11). Past the data type's cutover a change waits
     // for a person's press, never for "the next pass" (D5; S4). Only those a
-    // pass or the press reaches: the rest are said below (0168).
+    // pass or the press reaches: the rest are said below (0168). Of a data type
+    // that has ended neither does, until its owner keeps it migrating.
     const waitingSampled = olderSampled;
     issues.push({
       id: `ADDRESS_OLDER_TABLE_${dataType}`,
       severity: 'WARNING',
       message:
-        `${waitingCount} ${dataType} item(s) wait for an address change to reach them, ` +
-        (address.waitsFor === 'press'
-          ? 'which past the switch happens only when somebody presses Apply the new addresses here too, on the migration\'s page. '
-          : 'which the next pass writes. ') +
+        (address.waitsFor === 'ended'
+          ? `${waitingCount} ${dataType} item(s) keep the old address: this data type has ended, so no pass makes the change. ` +
+            'To make it, choose Keep migrating on the Finish page first, then press Apply the new addresses here too, on the migration\'s page. '
+          : `${waitingCount} ${dataType} item(s) wait for an address change to reach them, ` +
+            (address.waitsFor === 'press'
+              ? 'which past the switch happens only when somebody presses Apply the new addresses here too, on the migration\'s page. '
+              : 'which the next pass writes. ')) +
         'None of them is counted as a match' +
         (waitingSampled > 0 ? `; ${waitingSampled} sampled item(s) were set aside for it.` : '.'),
     });
@@ -1193,7 +1199,7 @@ async function verifyDataType(
             ...(unguardedCount > 0 ? { unguarded: unguardedCount } : {}),
             ...(leftCount > 0 ? { left: leftCount } : {}),
             ...(address.waitsFor !== undefined && waitingCount > 0
-              ? { waitsFor: address.waitsFor === 'press' ? ('press' as const) : ('pass' as const) }
+              ? { waitsFor: address.waitsFor === 'press' || address.waitsFor === 'ended' ? address.waitsFor : ('pass' as const) }
               : {}),
           },
         }

@@ -856,6 +856,22 @@ export class PgLedger implements Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
   ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>> {
+    // The ONE status, and both of the things that wear it — see the port.
+    return this.countByDomain(tenantId, mappingId, 'adopted');
+  }
+
+  async countLeftBehindByDomain(
+    tenantId: TenantId,
+    mappingId: MappingId,
+  ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>> {
+    return this.countByDomain(tenantId, mappingId, 'left_behind');
+  }
+
+  private async countByDomain(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    status: 'adopted' | 'left_behind',
+  ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>> {
     // GROUPED, not five queries: the migration page asks for every domain at
     // once and a per-domain call would put five round trips on a page load
     // that already makes two.
@@ -869,15 +885,14 @@ export class PgLedger implements Ledger {
         and(
           eq(schemaPg.item.tenantId, tenantId),
           eq(schemaPg.item.mappingId, mappingId),
-          // The ONE status, and both of the things that wear it — see the port.
-          eq(schemaPg.item.status, 'adopted'),
+          eq(schemaPg.item.status, status),
         ),
       )
       .groupBy(schemaPg.item.domain);
     const counts: Partial<Record<DiscoveryDomain, number>> = {};
     for (const r of rows) {
       // A zero cannot come out of `count(*)` with a GROUP BY — a domain with no
-      // adopted rows produces no row here at all, which is exactly the absence
+      // such rows produces no row here at all, which is exactly the absence
       // the caller needs to tell from a counted zero.
       counts[r.domain as DiscoveryDomain] = r.count;
     }

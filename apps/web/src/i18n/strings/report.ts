@@ -103,8 +103,16 @@ export const en = {
   'migrationReport.person.title': 'Report: {name}',
   'migrationReport.lead': 'What was found, what arrived, what could not come and why, and what the check compared.',
   'migrationReport.loadFailed': 'Could not read this report.',
-  'migrationReport.verdict.complete': 'Complete: everything has arrived, and nothing waits on a decision.',
-  'migrationReport.verdict.decisionsPending': 'Everything has arrived, but some items still wait on your decision.',
+  // The verdict in counts, never *everything* (2026-12-23): {arrived} and
+  // {notCopied} are the sums of the columns *Arrived* and *Could not migrate*.
+  'migrationReport.verdict.complete':
+    'The copy is done. Arrived: {arrived}. Nothing failed, and nothing waits on a decision.',
+  'migrationReport.verdict.notAllCopied':
+    'The copy is done, but not every item could be copied. Arrived: {arrived}. Could not migrate: {notCopied}.',
+  'migrationReport.verdict.decisionsPending':
+    'The copy is done, but some items still wait on your decision. Arrived: {arrived}. Could not migrate: {notCopied}.',
+  'migrationReport.verdict.recentOnly':
+    'Only the last 90 days of mail, files and calendars: what is older is still only on the old system. Arrived: {arrived}. Could not migrate: {notCopied}.',
   'migrationReport.verdict.inProgress': 'Still under way: this is where it stands, not a closing report.',
   'migrationReport.arrived.heading': 'What arrived',
   'migrationReport.col.type': 'Type',
@@ -112,6 +120,7 @@ export const en = {
   'migrationReport.col.arrived': 'Arrived',
   'migrationReport.col.leftAsIs': 'Left as it was',
   'migrationReport.col.couldNotCome': 'Could not migrate',
+  'migrationReport.leftBehind': 'Of these, {n} left behind by a decision.',
   'migrationReport.notCounted': 'not counted',
   'migrationReport.why': 'Why:',
   'migrationReport.seeWhich': 'See which, and why',
@@ -216,8 +225,14 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.person.title': 'Rapport: {name}',
   'migrationReport.lead': 'Wat is aangetroffen, gemigreerd en gecontroleerd? Wat kwam niet mee en waarom?',
   'migrationReport.loadFailed': 'Dit rapport kon niet worden gelezen.',
-  'migrationReport.verdict.complete': 'Compleet: alles is aangekomen en niets wacht op uw beslissing.',
-  'migrationReport.verdict.decisionsPending': 'Alles is aangekomen, maar sommige items wachten nog op uw beslissing.',
+  'migrationReport.verdict.complete':
+    'De kopie is klaar. Aangekomen: {arrived}. Er is niets mislukt, en niets wacht op uw beslissing.',
+  'migrationReport.verdict.notAllCopied':
+    'De kopie is klaar, maar niet elk item kon mee. Aangekomen: {arrived}. Kon niet mee: {notCopied}.',
+  'migrationReport.verdict.decisionsPending':
+    'De kopie is klaar, maar sommige items wachten nog op uw beslissing. Aangekomen: {arrived}. Kon niet mee: {notCopied}.',
+  'migrationReport.verdict.recentOnly':
+    "Alleen de afgelopen 90 dagen van e-mail, bestanden en agenda's: wat ouder is, staat alleen nog op het oude systeem. Aangekomen: {arrived}. Kon niet mee: {notCopied}.",
   'migrationReport.verdict.inProgress': 'Nog bezig: dit is de tussenstand.',
   'migrationReport.arrived.heading': 'Wat er is aangekomen',
   'migrationReport.col.type': 'Type',
@@ -225,6 +240,7 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.col.arrived': 'Aangekomen',
   'migrationReport.col.leftAsIs': 'Ongemoeid gelaten',
   'migrationReport.col.couldNotCome': 'Kon niet mee',
+  'migrationReport.leftBehind': 'Hiervan {n} bewust achtergelaten.',
   'migrationReport.notCounted': 'niet geteld',
   'migrationReport.why': 'Waarom:',
   'migrationReport.seeWhich': 'Bekijk welke, en waarom',

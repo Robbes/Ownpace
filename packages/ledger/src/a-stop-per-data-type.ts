@@ -46,7 +46,7 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { DISCOVERY_DOMAINS } from '@openmig/shared';
+import { copiesOnlyRecent, DISCOVERY_DOMAINS } from '@openmig/shared';
 import type { DiscoveryDomain, MappingId, PathStopChoice, TenantId } from '@openmig/shared';
 import type { PgDatabase } from './db-types.ts';
 import { PgLedger } from './ledger.ts';
@@ -113,6 +113,12 @@ export interface PathStopFacts {
    * caller that builds the facts by hand.
    */
   readonly testMarker?: string;
+  /**
+   * It copies only the last 90 days, until its owner broadens it (workplan
+   * 0170). None of its data types is ended or kept before that (D8), here as
+   * at the cutover's doors. Absent for a migration of everything.
+   */
+  readonly recentOnly?: true;
 }
 
 /** What the door would do: refuse, change nothing, or change it in `phase`. */
@@ -159,7 +165,7 @@ export async function readPathStopFacts(
   const forUpdate = lock ? sql`FOR UPDATE` : sql``;
   const [mapping] = rowsOf(
     await db.execute(sql`
-      SELECT status, test_marker FROM mailbox_mapping
+      SELECT status, test_marker, source_config_override FROM mailbox_mapping
        WHERE id = ${mappingId} AND tenant_id = ${tenantId}
        ${forUpdate}`),
   );
@@ -186,6 +192,7 @@ export async function readPathStopFacts(
       return row === undefined ? { domain, stopped: false } : { domain, ...row };
     }),
     ...(mapping.test_marker == null ? {} : { testMarker: String(mapping.test_marker) }),
+    ...(copiesOnlyRecent(mapping.source_config_override) ? { recentOnly: true as const } : {}),
   };
 }
 

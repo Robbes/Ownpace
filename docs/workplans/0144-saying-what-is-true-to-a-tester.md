@@ -37,6 +37,25 @@ owner answered: *"Close an organisation from the screen (0144 T8): yes. We need 
 The Dutch of the section, of the line at the top of the pages and of the guide's two bullets waits
 for the owner's read.
 
+**2026-12-23: the limits are said before *Start*, in a short place; the page of T2 stays proposed
+(T2, T1).** A person met each limit instead of reading it. *Review and start* and the check step of
+*Start a migration* now say four in one list (`LimitsBeforeStart.tsx`): the largest file, mail in
+Trash and Spam, how many migrations an organisation can have at once, and that they take turns. The
+numbers are the deployment's (`GET /api/limits`), each read through the function that enforces it,
+so none is typed twice; the Billing page no longer says every tier is free *whatever its
+concurrency*. The guide says, in *Voordat u begint* / *Before you start*, that Trash and Spam stay
+behind, and in step 6 what the last screen tells. T2's page, held to the feature matrix, is not
+built.
+
+**2026-12-23: sentences that said more than the code does.** Said as they are now: who could still
+read a password typed on a link's page (0174 §5.8's `grant.password.nobody`, and the same promise in
+eight guides in both languages); the marks and the contact fields that travel, and that a calendar
+somebody shares with you arrives as your own copy (`scope-manifest.ts`); calendars and contacts on
+the site's page for a mail provider; reminders on the Apple card, the site and the operator's Apple
+document; who may recommend somebody during the Alpha (the page about a recommendation, 0177 D18);
+and, on *Finish*, a migration paused half way, which was told it was never started. The new Dutch is
+the owner's to read.
+
 **2026-12-21: the guide's bullet on who takes part says the conditions' §1 (T1).** The guide's
 bullet under *Wat de Alpha is* / *What the Alpha is* still said *Alleen voor huishoudens* / *Households
 only*, with *uw gezin* / *your family's*, while the Alpha conditions' §1 says *Alleen particulieren* /

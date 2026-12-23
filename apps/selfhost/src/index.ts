@@ -24,7 +24,7 @@
 import { createServer, type Server, type ServerResponse, type IncomingMessage } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
-import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
+import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingRefusalReasonNl, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
 // Import the in-process scheduler by its own subpath, so self-host never loads
 // managed code — hard rule 5. The managed runner, pg-boss's, has a subpath of
 // its own; the package index re-exported the Trigger.dev client until alpha.18.
@@ -51,7 +51,7 @@ import {
   qualificationReportLines,
   qualifyAccount,
 } from '@openmig/orchestration/account-qualification';
-import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, googleMailboxDelegationNotRead, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, firstCopyOf, readWindowView, ignoredDeleteSwitchWarning, type FirstCopyFacts } from '@openmig/shared';
+import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, googleMailboxDelegationNotRead, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, type FirstCopyFacts } from '@openmig/shared';
 // The operating contract (ADR-0026): the queue shapes and the operator-facing
 // prose that goes with them, shared with the UI and the managed edition so the
 // three cannot drift apart in the explanations that stop somebody destroying
@@ -204,6 +204,7 @@ import {
   applyAllOpenShareGrants,
   applyShareGrantsInFolder,
   applyShareGrant,
+  asJudgedNow,
   markShareGrant,
   refreshShareGrants,
   summariseShareGrants,
@@ -225,6 +226,7 @@ const detectorHttpClient: HttpClient = {
 };
 import {
   collectAttention as collectAttentionFrom,
+  collectFinished,
   collectTenantAttention,
   attentionForScreen,
 } from './digest-collect.ts';
@@ -647,9 +649,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
    * EVERYTHING ARRIVED, SAID ONCE (workplan 0154 T7; the owner: "One per
    * person"). The appliance's one person is every migration it has, so the
    * first-copy email goes out on the pass that finishes the last of their
-   * first copies, and names each data type (`firstCopyOf`). A pass says it
-   * only when it was not so as the pass began, which a restart cannot repeat
-   * for copies that arrived before it; the flag keeps two passes finishing
+   * first copies, and counts each data type (`firstCopyOf`); never while one
+   * of them copies only the last 90 days (2026-12-23). A pass says it only
+   * when it was not so as the pass began, which a restart cannot repeat for
+   * copies that arrived before it; the flag keeps two passes finishing
    * together to one mail. Read one migration at a time: the appliance's
    * driver holds one scope at once.
    */
@@ -663,6 +666,17 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       );
     }
     return firstCopyOf(facts);
+  };
+  /** What the first copies came to, per data type, for that one mail (2026-12-23). */
+  const whatArrived = async (domains: readonly DiscoveryDomain[]) => {
+    const counted: Awaited<ReturnType<typeof readFirstCopyCounts>>[] = [];
+    for (const x of mappings) {
+      const tenantId = x.config.tenantId as string;
+      counted.push(
+        await withTenant(persistenceBackend.driver, tenantId, (tdb) => readFirstCopyCounts(tdb, tenantId, x.mailboxMappingId)),
+      );
+    }
+    return countFirstCopy(domains, counted);
   };
 
   const byId = (c: { mappingId: string }): LoadedMapping => {
@@ -950,6 +964,16 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       const stored = (rows[0] as { source_config_override?: Record<string, unknown> | null } | undefined)
         ?.source_config_override;
       const decided = anchorRecentOnly(m.config.recentOnly, stored, new Date());
+      if (decided.setting === undefined && decided.write !== undefined) {
+        // Broadened: the older items come next, so the first copy is open
+        // again, as managed's *Copy everything* opens it (2026-12-23). Before
+        // the setting goes off the row, so a boot cut short between the two
+        // finds the setting still there and does both again.
+        await statusStore.reopenFirstCopy(m.config.tenantId as TenantId, m.mailboxMappingId as MappingId, WINDOWED_DOMAINS);
+        log.info(
+          `[selfhost] ${m.config.mappingId}: no longer copies only the last 90 days. The next pass copies what is older.`,
+        );
+      }
       if (decided.write !== undefined) {
         await client.query(`UPDATE mailbox_mapping SET source_config_override = $2 WHERE id = $1`, [
           m.mailboxMappingId,
@@ -1244,13 +1268,15 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       );
 
       if (arrivedBefore === false && !firstCopySaid) {
-        const after = await everythingArrived().catch((err: unknown) => {
-          log.warn(`[first-copy] could not read the first copy: ${err instanceof Error ? err.message : String(err)}`);
-          return undefined;
-        });
-        if (after?.complete && !firstCopySaid) {
+        const counts = await everythingArrived()
+          .then((after) => (after.complete ? whatArrived(after.domains) : undefined))
+          .catch((err: unknown) => {
+            log.warn(`[first-copy] could not read the first copy: ${err instanceof Error ? err.message : String(err)}`);
+            return undefined;
+          });
+        if (counts && !firstCopySaid) {
           firstCopySaid = true;
-          await tell({ kind: 'first_copy_complete', domains: after.domains });
+          await tell({ kind: 'first_copy_complete', counts });
         }
       }
     } catch (err) {
@@ -2735,8 +2761,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           summary: summariseShareGrants(grants),
           // The Dutch line beside the stored English, as managed answers it,
           // and the grantee's new address from the address table (ADR-0055).
+          // A row stored under a verdict the table no longer gives is served
+          // as it is judged now, as managed serves it.
           grants: grants.map((g) =>
-            withGranteesNewAddress({ ...g, verdictTargetNl: verdictTargetFor(g, 'nl') }, addressChanges),
+            withGranteesNewAddress({ ...asJudgedNow(g), verdictTargetNl: verdictTargetFor(g, 'nl') }, addressChanges),
           ),
           ...(lifecycle === 'done' ? { reportingClosed: REPORTING_CLOSED } : {}),
         });
@@ -3210,10 +3238,15 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         //
         // The rule itself lives in `attentionForScreen`, beside the collector,
         // because a rule in a handler is a rule with no test.
+        //
+        // And each finished migration's sharing checklist, which is worked
+        // after finishing (2026-12-23). It is no report of a running one, so
+        // the organisation's rule reads `collected` alone.
+        const listed = [...collected, ...(await collectFinished(collectDeps()))];
         return sendJson(
           res,
           200,
-          await attentionForScreen(collected, all ? collected : collected.filter(wantsAttention), () =>
+          await attentionForScreen(collected, all ? listed : listed.filter(wantsAttention), () =>
             collectTenantAttention(collectDeps()),
           ),
         );
@@ -3372,6 +3405,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           moves: await ledger.listMoves(tId, mId),
           deletions: await ledger.listDeletions(tId, mId),
           failures,
+          leftBehind: await ledger.countLeftBehindByDomain(tId, mId),
+          recentOnly: m.config.recentOnly !== undefined,
           // The checklist's closing state (ADR-0032, 0052 T6b) — same rows
           // the Sharing screen shows, so document and page cannot disagree.
           sharing: (({ applied, doneManual, skipped, open, openManual }) => ({
@@ -3937,10 +3972,15 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         );
         if ('refused' in outcome) {
           if (outcome.refused === 'not_found') return writeRefusal(res, 404, UNKNOWN_MAPPING);
+          const messageNl = pathEndingRefusalReasonNl(outcome);
           return writeRefusal(
             res,
             409,
-            { error: `${ending}_refused`, message: pathEndingRefusalReason(outcome, domain as DiscoveryDomain) },
+            {
+              error: `${ending}_refused`,
+              message: pathEndingRefusalReason(outcome, domain as DiscoveryDomain),
+              ...(messageNl === undefined ? {} : { messageNl }),
+            },
             { ...outcome, ...(outcome.refused === 'unresolved_failures' ? { forceable: true } : {}) },
           );
         }
@@ -4140,7 +4180,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           m.mailboxMappingId as MappingId,
         );
         const unresolved = failures.filter((f) => f.needsDecision).length;
-        const transition = finishTransition(status, unresolved, force);
+        // Not while it copies only the last 90 days (workplan 0170 D8). No test
+        // marker: this edition has no test migrations.
+        const transition = finishTransition(status, unresolved, force, undefined, m.config.recentOnly !== undefined);
 
         if ('refuse' in transition) {
           // As the API says Finish refused (0182 T3): the sentence that was

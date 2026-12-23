@@ -234,6 +234,17 @@ describe('the giver’s page, the card and the site’s page say recommendation 
     expect(nl['card.title']).toMatch(/\baanbeveling\b/);
   });
 
+  // Until 2026-12-23 the page told a recommended person that each person in the
+  // Alpha may recommend one, and the giver's page refused them (0177 D18).
+  it.each([
+    ['en', en['give.onlyAfterAlpha']],
+    ['nl', nl['give.onlyAfterAlpha']],
+  ] as const)('the site’s page, in %s, says who may recommend during the Alpha, as the giver’s page does', (locale, rule) => {
+    const text = SITE[locale].replace(/\s+/g, ' ');
+    expect(text).toContain(rule);
+    expect(text).not.toMatch(/may recommend one person|mag één persoon aanbevelen/);
+  });
+
   it.each(['en', 'nl'] as const)('the site’s page, in %s, from its title on', (locale) => {
     const title = SITE[locale].split('\n').find((line) => line.startsWith('# ')) ?? '';
     expect(title).toMatch(locale === 'en' ? /\b[Rr]ecommendation\b/ : /\b[Aa]anbeveling\b/);

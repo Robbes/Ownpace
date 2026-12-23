@@ -27,6 +27,7 @@ const LineSchema = z.object({
   stoppedByOwner: z.literal(true).optional(),
   itemsFound: z.number().optional(),
   itemsAdopted: z.number().optional(),
+  itemsLeftBehind: z.number().optional(),
 });
 
 export const CompletionReportSchema = z.object({
@@ -73,7 +74,13 @@ export const CompletionReportSchema = z.object({
       said: z.object({ heading: SaidSchema, lines: z.array(SaidSchema) }),
     })
     .optional(),
-  verdict: z.enum(['complete', 'complete_with_decisions_pending', 'in_progress']),
+  verdict: z.enum([
+    'complete',
+    'complete_with_items_not_copied',
+    'complete_with_decisions_pending',
+    'last_90_days_only',
+    'in_progress',
+  ]),
 });
 
 export type ReadReport = z.infer<typeof CompletionReportSchema>;

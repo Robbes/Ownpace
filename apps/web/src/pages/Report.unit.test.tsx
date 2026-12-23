@@ -46,6 +46,10 @@ const REPORT: ReadReport = {
   verdict: 'complete_with_decisions_pending',
 };
 
+/** The verdict on that report, in counts and never as *everything* (2026-12-23). */
+const PENDING =
+  'The copy is done, but some items still wait on your decision. Arrived: 18,444. Could not migrate: 3.';
+
 const check = (canProceedToCutover: boolean) => ({
   state: 'done',
   startedAt: daysAgo(2),
@@ -88,7 +92,7 @@ describe('a migration’s report, as a page', () => {
   it('says the verdict, and per data type what was found, arrived, left as it was and could not come', async () => {
     renderAt();
     expect(await screen.findByRole('heading', { level: 2, name: 'The report' })).toBeInTheDocument();
-    expect(await screen.findByText('Everything has arrived, but some items still wait on your decision.')).toBeInTheDocument();
+    expect(await screen.findByText(PENDING)).toBeInTheDocument();
     const mail = within(line('email'));
     // The state rides with the type's name, so a phone keeps it without a column of its own.
     expect(within(mail.getByText('Email').closest('td')!).getByText('Completed')).toBeInTheDocument();
@@ -101,6 +105,42 @@ describe('a migration’s report, as a page', () => {
     expect(screen.getByText('Not part of this migration: tasks.')).toBeInTheDocument();
   });
 
+  // 2026-12-23: it said *Complete: everything has arrived* over an item still
+  // failing, over one a decision left behind, and over a migration of only
+  // the last 90 days.
+  it.each([
+    [
+      'complete_with_items_not_copied',
+      'The copy is done, but not every item could be copied. Arrived: 18,444. Could not migrate: 10.',
+      'De kopie is klaar, maar niet elk item kon mee. Aangekomen: 18.444. Kon niet mee: 10.',
+    ],
+    [
+      'last_90_days_only',
+      'Only the last 90 days of mail, files and calendars: what is older is still only on the old system. ' +
+        'Arrived: 18,444. Could not migrate: 10.',
+      "Alleen de afgelopen 90 dagen van e-mail, bestanden en agenda's: wat ouder is, staat alleen nog op het oude systeem. " +
+        'Aangekomen: 18.444. Kon niet mee: 10.',
+    ],
+    [
+      'complete',
+      'The copy is done. Arrived: 18,444. Nothing failed, and nothing waits on a decision.',
+      'De kopie is klaar. Aangekomen: 18.444. Er is niets mislukt, en niets wacht op uw beslissing.',
+    ],
+  ] as const)('says %s in counts, in both languages', async (verdict, en, nl) => {
+    const domains = REPORT.domains.map((d) => (d.domain === 'contact' ? { ...d, itemsLeftBehind: 7 } : d));
+    fetchReportMock.mockResolvedValue({ report: { ...REPORT, domains, verdict }, markdown: '' });
+    const { unmount } = renderAt();
+    expect(await screen.findByText(en)).toBeInTheDocument();
+    // What a decision left behind did not arrive: in the same column, and said.
+    expect(within(line('contact')).getByText('7')).toBeInTheDocument();
+    expect(screen.getByText('Of these, 7 left behind by a decision.')).toBeInTheDocument();
+    unmount();
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    renderAt();
+    expect(await screen.findByText(nl)).toBeInTheDocument();
+    expect(screen.getByText('Hiervan 7 bewust achtergelaten.')).toBeInTheDocument();
+  });
+
   /**
    * The frame's header is the page's one h1 ("Report — Anna — Gmail to
    * Soverin"); the page under it said the migration's name again as a second
@@ -108,7 +148,7 @@ describe('a migration’s report, as a page', () => {
    */
   it('leaves the h1 to the frame: the page is an h2, its sections h3 beneath it', async () => {
     renderAt();
-    await screen.findByText('Everything has arrived, but some items still wait on your decision.');
+    await screen.findByText(PENDING);
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['The report']);
     expect(screen.getByRole('heading', { level: 3, name: 'What arrived' })).toBeInTheDocument();
@@ -161,7 +201,7 @@ describe('a migration’s report, as a page', () => {
   it('says the check could not be read, or was not run, as that', async () => {
     fetchVerifyReportMock.mockRejectedValue(new Error('the database is unreachable'));
     const { unmount } = renderAt();
-    await screen.findByText('Everything has arrived, but some items still wait on your decision.');
+    await screen.findByText(PENDING);
     expect(await screen.findByText('Could not be read')).toBeInTheDocument();
     unmount();
 
@@ -237,7 +277,7 @@ describe('a migration’s report, as a page', () => {
 
   it('says nothing of addresses where the report carries no change', async () => {
     renderAt();
-    await screen.findByText('Everything has arrived, but some items still wait on your decision.');
+    await screen.findByText(PENDING);
     expect(screen.queryByRole('heading', { name: 'Addresses changed' })).not.toBeInTheDocument();
   });
 
@@ -245,7 +285,9 @@ describe('a migration’s report, as a page', () => {
     window.localStorage.setItem('ownpace.locale', 'nl');
     renderAt();
     expect(
-      await screen.findByText('Alles is aangekomen, maar sommige items wachten nog op uw beslissing.'),
+      await screen.findByText(
+        'De kopie is klaar, maar sommige items wachten nog op uw beslissing. Aangekomen: 18.444. Kon niet mee: 3.',
+      ),
     ).toBeInTheDocument();
     expect(within(line('email')).getByText('18.300')).toBeInTheDocument();
     expect(within(line('contact')).getByText('niet geteld')).toBeInTheDocument();

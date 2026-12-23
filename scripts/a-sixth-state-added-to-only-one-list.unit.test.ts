@@ -288,7 +288,8 @@ describe('but the DOOR into the lane is deliberately still shut', () => {
     // press opens the sentence with the price, the second acts.
     const rows = read('apps/web/src/components/finish/EachDataTypeEnds.tsx');
     expect(rows).toMatch(/e\.offers\.includes\('keep'\)/);
-    expect(rows).toMatch(/onClick=\{\(\) => setKeepAsked\(e\.domain\)\}/);
+    // One question at a time for End and Keep since 2026-12-23; Keep's opens it.
+    expect(rows).toMatch(/onClick=\{\(\) => setAsked\(\{ domain: e\.domain, ending: 'keep' \}\)\}/);
     expect(rows).toMatch(/lane\.why/);
   });
 });

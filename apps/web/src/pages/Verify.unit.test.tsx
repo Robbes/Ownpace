@@ -797,6 +797,25 @@ describe('a new address in what the check found (workplan 0168)', () => {
     expect(screen.queryAllByText(/ADR-\d{4}/).filter((el) => el.closest('details') === null)).toEqual([]);
   });
 
+
+  // A data type that has ended is changed by no pass and no press: the check
+  // told its reader to press all the same (2026-12-23).
+  it.each([
+    ['en', '2 contacts items keep the old address: this data type has ended, so no pass changes them. To change them, choose Keep migrating contacts on the Finish page first.', 'Every sampled calendar item keeps an old address, so nothing was compared. This data type has ended'],
+    ['nl', '2 items (contacten) houden het oude adres: dit gegevenstype is beëindigd, dus geen ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst contacten blijven migreren op de pagina Afronden.', 'Elk item (agenda) uit de steekproef houdt een oud adres, dus is er niets vergeleken. Dit gegevenstype is beëindigd'],
+  ] as const)('says in %s what comes first for a data type that has ended', async (locale, older, notCompared) => {
+    const before = { contacts: REPORT.contacts, calendar: REPORT.calendar };
+    REPORT.contacts = { ...before.contacts, addressChanges: { digest: null, changed: 1, older: 2, waitsFor: 'ended' } } as never;
+    REPORT.calendar = { ...before.calendar, addressChanges: { digest: null, changed: 0, older: 3, waitsFor: 'ended' } } as never;
+    try {
+      await renderIn(locale);
+      expect(shown(older)).toHaveLength(1);
+      expect(shown(notCompared)).toHaveLength(1);
+    } finally {
+      Object.assign(REPORT, before);
+    }
+  });
+
   /**
    * NO VERSION TO GUARD THE WRITE, AND CHANGED AFTER THE SWITCH (the owner,
    * 2026-11-23; ADR-0055 decisions 5 and 6). Neither waits for anything: they

@@ -3435,14 +3435,17 @@ paths:
 
         `recentOnly: false` broadens a migration that copies only the last 90
         days to everything (workplan 0170 §5.3): always allowed; the older items
-        are copied next, and what is already there stays. `recentOnly: true` on
+        are copied next, and what is already there stays. The first copy of its
+        mail, files and calendars is open again: they have no `lastSyncedAt`
+        until a pass has copied the older items too. `recentOnly: true` on
         a migration of everything is a `409` `revision_refused` on
         `recentOnly`, whether or not it has copied anything: start a new
         migration to try a destination with the last 90 days. Restating what a
         migration already is changes nothing. A migration that copies only the
         last 90 days is not switched over (workplan 0170 D8): a `status` of
         `cutover` or `continuous` is a `409` `lifecycle_refused` with `code:
-        recent_only`, in English and Dutch.
+        recent_only`, in English and Dutch. Nor is it finished, or one of its
+        data types ended or kept: those doors answer `recent_only` too.
 
         Fields that cannot change on a migration that already holds items are
         REFUSED rather than dropped: the source or target system, the source
@@ -3828,10 +3831,13 @@ paths:
             `not_running` (the migration or the data type is paused or never
             started; `status` names it), `not_a_path` (the migration does not
             carry this data type), `unresolved_failures` (`count` of its
-            own failures waiting on a decision; `forceable` true), or
-            `test_migration` (a test migration is never finished, workplan
-            0162 T3: delete it when the test is over). That last one is said
-            in both languages: `message` in English, `messageNl` in Dutch.
+            own failures waiting on a decision; `forceable` true),
+            `recent_only` (the migration copies only the last 90 days, and is
+            not switched over before it is broadened, workplan 0170 D8;
+            `force` does not go over it), or `test_migration` (a test
+            migration is never finished, workplan 0162 T3: delete it when the
+            test is over). Those last two are said in both languages:
+            `message` in English, `messageNl` in Dutch.
 
   /api/migrations/{mappingId}/domains/{domain}/keep:
     parameters:
@@ -3882,9 +3888,10 @@ paths:
         '409':
           description: |
             `keep_refused`, with `refused` and a `message`: `not_running`,
-            `not_a_path`, `stopped` (resume it first, or end it), or
+            `not_a_path`, `stopped` (resume it first, or end it),
+            `recent_only` (only the last 90 days, workplan 0170 D8), or
             `test_migration` (a test migration is never finished, workplan
-            0162 T3; in both languages, as End says it). Or
+            0162 T3), those two in both languages, as End says them. Or
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and nothing was written. Ending one is not
             refused for that.
@@ -4278,6 +4285,11 @@ paths:
       description: |
         Per domain: collections, items and bytes, each stamped with when it was
         measured. A domain that could not be read reports that, with the reason.
+
+        `items` is what will be copied. Mail in the folders the provider marks
+        as Trash and Spam is not, and is counted apart as `excludedItems`,
+        absent when there is none; each such folder's row in `perCollection`
+        carries `excluded`, `trash` or `junk`.
       responses:
         '200':
           description: The counts.
@@ -5794,7 +5806,9 @@ paths:
         Every grant the §14.2 inventory discovered for this migration, held as
         checklist rows (ADR-0032): `open` rows wait on the owner; settled rows
         (`applied` / `done_manual` / `skipped`) keep who decided and when. The
-        summary is the progress line. Decisions survive rescans.
+        summary is the progress line. Decisions survive rescans. A calendar's
+        row is `manual`: the target's share API takes files and folders, so a
+        person shares the calendar and ticks the row off (2026-12-23).
       parameters:
         - { name: mappingId, in: path, required: true, schema: { type: string } }
       responses:
@@ -5832,7 +5846,8 @@ paths:
                           type: string
                           description: >-
                             What it corresponds to on the target, or what to do
-                            instead, in English, as stored (a refusal quotes it).
+                            instead, in English, as stored (a refusal quotes it),
+                            or as judged now where the stored verdict no longer holds.
                         verdictTargetNl:
                           type: string
                           description: >-
@@ -6233,14 +6248,22 @@ paths:
         same content as data, which the report page draws in the reader's
         language (workplan 0154 T5). Each of its `domains` lines carries
         `itemsFound`, what discovery found of the data type, where a count
-        exists (absent, never 0, where none does), and `itemsAdopted`, what
-        was left as it already was.
+        exists (absent, never 0, where none does), `itemsAdopted`, what was
+        left as it already was, and `itemsLeftBehind`, what a decision left
+        behind, which is no failure any more and did not arrive either.
+
+        `report.verdict` is `complete` only when every data type finished,
+        nothing waits on a decision, and nothing failed or was left behind.
+        Otherwise it is `complete_with_items_not_copied`,
+        `complete_with_decisions_pending`, `last_90_days_only` (the migration
+        copies only those, workplan 0170) or `in_progress`.
 
         `report.addressChanges` (ADR-0055; workplan 0168 §6.3) is *Addresses
         changed*: how many address changes the organisation confirmed, per
-        data type how many copies carry a new address and how many wait for
-        the next pass, and that mail was copied unchanged, with each sentence
-        in English and Dutch under `said`. Counts only, never an address.
+        data type how many copies carry a new address, how many do not yet and
+        what those wait for (the next pass, a press past the switch, or, once
+        the data type has ended, *Keep migrating* first), and that mail was
+        copied unchanged, with each sentence in English and Dutch under `said`. Counts only, never an address.
         Absent when the organisation confirmed no change and no copy carries
         one.
       parameters:
@@ -6979,10 +7002,11 @@ paths:
         '409':
           description: |
             `finish_refused`, with a stable `code`: `unresolved_failures` (decisions
-            are still outstanding; `force` goes over them), `paused` (never
-            started), or `test_migration` (a test migration is never
-            finished, workplan 0162 T3: delete it when the test is over;
-            `force` does not go over it).
+            are still outstanding; `force` goes over them), `paused` (paused, or
+            never started), `recent_only` (it copies only the last 90 days, workplan
+            0170 D8: broaden it first), or `test_migration` (a test migration
+            is never finished, workplan 0162 T3: delete it when the test is
+            over). `force` goes over neither of the last two.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -7011,17 +7035,20 @@ paths:
         without anybody. Such a migration has nothing in any queue, and is one
         thing that waits. Its own page says why. Absent when none.
 
-        A migration whose status is `done` is omitted entirely — a finished
-        migration keeps its history and stops nagging. A queue that could not
-        be READ is reported as a blind spot carrying the reason, never as zero.
+        The queues of a migration whose status is `done` are not read — a
+        finished migration keeps its history and stops nagging. Its sharing
+        checklist is worked after finishing (ADR-0032), so it is listed for its
+        open rows, `sharingOpen`, with `finished: true`: the other counts on
+        that line are zero because nobody read them. A queue that could not be
+        READ is reported as a blind spot carrying the reason, never as zero.
 
         A pending drift decision belongs to the ORGANISATION, not to a
         migration, so it is counted once. When a migration reports, it rides on
         the first one; when none does — a tenant whose every migration is
         `done`, which is the tenant nobody is watching — it comes back under
         `tenant` instead, so it is not lost. `tenant` is therefore present only
-        when `mappings` is empty and something is actually waiting, and it is
-        never removed by `all`.
+        when `mappings` lists none but finished ones and something is actually
+        waiting, and it is never removed by `all`.
       parameters:
         - name: all
           in: query
@@ -7859,6 +7886,36 @@ paths:
             application/json:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/limits:
+    get:
+      tags: [Discovery]
+      summary: What this deployment holds a migration to
+      description: |
+        The numbers *Review and start* and the check step of *Start a migration*
+        say before a migration starts (2026-12-23). The deployment's own, the
+        same for every organisation and every tier, and each read through the
+        code that enforces it: a listed file larger than `largestFileBytes`
+        (`LARGEST_FILE_MB`) is refused before a byte is read, a create past
+        `unfinishedMigrations` (`MAX_MIGRATIONS_PER_ORGANISATION`) is refused,
+        and the sync tick starts a due migration only while fewer than
+        `copiedAtOnce` (`MAX_PASSES_PER_ORGANISATION`) of its organisation are
+        being copied. A pass somebody starts by hand is not held back by the
+        last one. The appliance has none of these limits.
+      responses:
+        '200':
+          description: The three limits.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [largestFileBytes, unfinishedMigrations, copiedAtOnce]
+                properties:
+                  largestFileBytes: { type: integer, minimum: 1, description: The largest file a pass copies. }
+                  unfinishedMigrations: { type: integer, minimum: 1, description: The migrations one organisation may have that are not finished. }
+                  copiedAtOnce: { type: integer, minimum: 1, description: The migrations of one organisation copied at the same time. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { description: '`limits_failed`: a setting that is no number; the reference finds it in the log.' }
 
   /api/provider-accounts:
     get:

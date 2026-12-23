@@ -47,6 +47,12 @@ export interface CompletionDomainLine {
   readonly itemsFound?: number;
   /** What was left as it already was on the destination (0124 T2). */
   readonly itemsAdopted?: number;
+  /**
+   * What a decision left behind (`left_behind`, §11.2): no longer a failure,
+   * and not on the new system either, so it is counted beside `itemsFailed`
+   * (2026-12-23). Absent where nothing was.
+   */
+  readonly itemsLeftBehind?: number;
 }
 
 /** The queues, summarised — open items are the reasons a migration is not done. */
@@ -95,7 +101,8 @@ export interface CompletionSharingSummary {
  * address as the table says (`changed`) and how many wait for a change a pass
  * found should reach them (`older`): for the next pass, or, past the data
  * type's cutover, for somebody to press *Apply the new addresses here too*
- * (`waitsFor`, D5), save those with no version to guard the write, which are
+ * (`waitsFor`, D5), or, once it has ended, for its owner to keep it migrating,
+ * save those with no version to guard the write, which are
  * left as they are (`unguarded`, S1), and those whose source changed after the
  * switch, which no press rewrites (`left`; ADR-0055 decision 6, the owner's (b)
  * of 2026-11-23). Counts only: the report narrates counts, never the addresses
@@ -148,11 +155,19 @@ export function addressChangesSaid(changes: CompletionAddressChanges): Completio
     // Past the data type's cutover no pass makes the change: it waits for a
     // person's press (D5; the screens' review S4).
     const press = d.waitsFor === 'press';
+    // Ended, it has no pass a press could reach: what comes first is said.
+    const ended = d.waitsFor === 'ended';
+    const one = waiting === 1;
     lines.push({
       en:
         `${name.en}: ${d.changed} ${d.changed === 1 ? 'copy carries' : 'copies carry'} a new address.` +
-        (waiting > 0
-          ? ` ${waiting} ${waiting === 1 ? 'waits' : 'wait'} ` +
+        (waiting > 0 && ended
+          ? ` ${waiting} ${one ? 'keeps' : 'keep'} the old address: this data type has ended here, so no pass ` +
+            `changes ${one ? 'it' : 'them'}. To change ${one ? 'it' : 'them'}, choose Keep migrating ` +
+            `${name.en.toLowerCase()} on the Finish page first.`
+          : '') +
+        (waiting > 0 && !ended
+          ? ` ${waiting} ${one ? 'waits' : 'wait'} ` +
             (press ? 'for somebody to press Apply the new addresses here too.' : 'for the next pass.')
           : '') +
         (unguarded > 0
@@ -165,8 +180,13 @@ export function addressChangesSaid(changes: CompletionAddressChanges): Completio
           : ''),
       nl:
         `${name.nl}: ${d.changed} ${d.changed === 1 ? 'kopie heeft' : "kopieën hebben"} een nieuw adres.` +
-        (waiting > 0
-          ? ` ${waiting} ${waiting === 1 ? 'wacht' : 'wachten'} ` +
+        (waiting > 0 && ended
+          ? ` ${waiting} ${one ? 'houdt' : 'houden'} het oude adres: dit gegevenstype is hier beëindigd, dus geen ` +
+            `ronde wijzigt ${one ? 'die' : 'ze'} nog. Kies eerst ${name.nl} blijven migreren op de pagina Afronden ` +
+            `om ${one ? 'die' : 'ze'} te wijzigen.`
+          : '') +
+        (waiting > 0 && !ended
+          ? ` ${waiting} ${one ? 'wacht' : 'wachten'} ` +
             (press ? 'tot iemand drukt op De nieuwe adressen hier ook toepassen.' : 'op de volgende ronde.')
           : '') +
         (unguarded > 0
@@ -201,6 +221,10 @@ export interface CompletionReportInputs {
   readonly moves: ReadonlyArray<ItemMove>;
   readonly deletions: ReadonlyArray<ItemDeletion>;
   readonly failures: ReadonlyArray<ItemFailure>;
+  /** How many items of each data type a decision left behind (`countLeftBehindByDomain`). */
+  readonly leftBehind?: Readonly<Partial<Record<DomainStatusReport['domain'], number>>>;
+  /** It copies only the last 90 days, until its owner broadens it (workplan 0170). */
+  readonly recentOnly?: boolean;
   readonly applied?: CompletionAppliedSummary;
   readonly sharing?: CompletionSharingSummary;
   /** The address table's part (ADR-0055), where the edition read it. */
@@ -226,11 +250,19 @@ export interface CompletionReport {
   readonly addressChanges?: CompletionAddressChanges & { readonly said: CompletionAddressChangesSaid };
   /**
    * The one-sentence verdict, derived, never hand-set: "complete" only when
-   * every enabled domain completed AND nothing is waiting on a decision. A
-   * report that says done while a queue holds open items would be the exact
-   * silence the queues exist to prevent.
+   * every enabled domain completed, nothing is waiting on a decision AND no
+   * item failed or was left behind. A report that says done while a queue
+   * holds open items would be the exact silence the queues exist to prevent,
+   * and one that says complete over an item that is not on the new system
+   * would be untrue (2026-12-23). A migration of only the last 90 days is
+   * never complete: what is older is still at the old system (workplan 0170).
    */
-  readonly verdict: 'complete' | 'complete_with_decisions_pending' | 'in_progress';
+  readonly verdict:
+    | 'complete'
+    | 'complete_with_items_not_copied'
+    | 'complete_with_decisions_pending'
+    | 'last_90_days_only'
+    | 'in_progress';
   /**
    * The permissions the OWNER still has to withdraw themselves
    * (workplan 0085 T4b — owner's finding, 2026-08-18).
@@ -282,6 +314,19 @@ export function buildCompletionReport(inputs: CompletionReportInputs): Completio
   const allComplete = enabled.length > 0 && enabled.every((d) => d.state === 'completed');
   const decisionsPending =
     queues.movesOpen > 0 || queues.deletionsOpen > 0 || queues.failuresNeedingDecision > 0;
+  const domains = inputs.domains.map((d): CompletionDomainLine => ({
+    domain: d.domain,
+    state: d.state,
+    itemsSynced: d.itemsSynced,
+    itemsFailed: d.itemsFailed,
+    bytesTransferred: d.bytesTransferred,
+    ...(d.lastSyncedAt ? { lastSyncedAt: d.lastSyncedAt } : {}),
+    ...(d.lastError ? { lastError: d.lastError } : {}),
+    ...(d.stoppedByOwner === true ? { stoppedByOwner: true as const } : {}),
+    ...(d.itemsFound !== undefined ? { itemsFound: d.itemsFound } : {}),
+    ...(d.itemsAdopted ? { itemsAdopted: d.itemsAdopted } : {}),
+    ...(inputs.leftBehind?.[d.domain] ? { itemsLeftBehind: inputs.leftBehind[d.domain] } : {}),
+  }));
 
   return {
     mappingId: inputs.mappingId,
@@ -292,18 +337,7 @@ export function buildCompletionReport(inputs: CompletionReportInputs): Completio
     targetType: inputs.targetType,
     lifecycle: inputs.lifecycle,
     generatedAt: inputs.generatedAt,
-    domains: inputs.domains.map((d) => ({
-      domain: d.domain,
-      state: d.state,
-      itemsSynced: d.itemsSynced,
-      itemsFailed: d.itemsFailed,
-      bytesTransferred: d.bytesTransferred,
-      ...(d.lastSyncedAt ? { lastSyncedAt: d.lastSyncedAt } : {}),
-      ...(d.lastError ? { lastError: d.lastError } : {}),
-      ...(d.stoppedByOwner === true ? { stoppedByOwner: true as const } : {}),
-      ...(d.itemsFound !== undefined ? { itemsFound: d.itemsFound } : {}),
-      ...(d.itemsAdopted ? { itemsAdopted: d.itemsAdopted } : {}),
-    })),
+    domains,
     queues,
     ...(inputs.applied ? { applied: inputs.applied } : {}),
     ...(inputs.sharing ? { sharing: inputs.sharing } : {}),
@@ -312,19 +346,46 @@ export function buildCompletionReport(inputs: CompletionReportInputs): Completio
       : {}),
     verdict: !allComplete
       ? 'in_progress'
-      : decisionsPending
-        ? 'complete_with_decisions_pending'
-        : 'complete',
+      : inputs.recentOnly === true
+        ? 'last_90_days_only'
+        : decisionsPending
+          ? 'complete_with_decisions_pending'
+          : arrivedAndNot({ domains }).notCopied > 0
+            ? 'complete_with_items_not_copied'
+            : 'complete',
   };
 }
 
-const VERDICT_SENTENCES: Record<CompletionReport['verdict'], string> = {
-  complete:
-    'Every enabled domain has completed and no queue is waiting on a decision.',
-  complete_with_decisions_pending:
-    'Every enabled domain has completed, but items are still waiting on an owner decision — ' +
-    'see the queues below. The migration is not closed until they are answered.',
-  in_progress: 'Not every enabled domain has completed. This is a progress snapshot, not a closing document.',
+/**
+ * What the verdict's sentence counts, across the report's lines: what arrived,
+ * and what could not be copied, with what a decision left behind among it. One
+ * sum for the document and the screen (2026-12-23), so neither says
+ * *everything* of a migration the other counts.
+ */
+export function arrivedAndNot(report: {
+  readonly domains: ReadonlyArray<Pick<CompletionDomainLine, 'itemsSynced' | 'itemsFailed' | 'itemsLeftBehind'>>;
+}): { readonly arrived: number; readonly notCopied: number } {
+  return {
+    arrived: report.domains.reduce((n, d) => n + d.itemsSynced, 0),
+    notCopied: report.domains.reduce((n, d) => n + d.itemsFailed + (d.itemsLeftBehind ?? 0), 0),
+  };
+}
+
+const VERDICT_SENTENCES: Record<CompletionReport['verdict'], (n: { arrived: number; notCopied: number }) => string> = {
+  complete: (n) =>
+    `The copy is done. Arrived: ${n.arrived}. Nothing failed, and no queue is waiting on a decision.`,
+  complete_with_items_not_copied: (n) =>
+    `The copy is done, but not every item could be copied. Arrived: ${n.arrived}. ` +
+    `Could not be copied: ${n.notCopied}, by data type below.`,
+  complete_with_decisions_pending: (n) =>
+    'The copy is done, but items are still waiting on an owner decision — see the queues ' +
+    `below. Arrived: ${n.arrived}. Could not be copied: ${n.notCopied}. The migration is not ` +
+    'closed until they are answered.',
+  last_90_days_only: (n) =>
+    'This migration copies only the last 90 days of mail, files and calendars: what is older is ' +
+    `still only on the old system. Arrived: ${n.arrived}. Could not be copied: ${n.notCopied}.`,
+  in_progress: () =>
+    'Not every enabled domain has completed. This is a progress snapshot, not a closing document.',
 };
 
 /** Render the report as the Markdown document an owner downloads and hands over. */
@@ -339,18 +400,19 @@ export function renderCompletionReportMarkdown(report: CompletionReport): string
   lines.push('');
   lines.push(`## Verdict: ${report.verdict.replace(/_/g, ' ')}`);
   lines.push('');
-  lines.push(VERDICT_SENTENCES[report.verdict]);
+  lines.push(VERDICT_SENTENCES[report.verdict](arrivedAndNot(report)));
   lines.push('');
   lines.push('## What moved');
   lines.push('');
-  // Found and left as it was come last, so a reader of an older report
-  // finds the columns they knew where they were (0154 T5).
-  lines.push('| domain | state | items synced | failed | bytes | last synced | found | left as it was |');
-  lines.push('|---|---|---:|---:|---:|---|---:|---:|');
+  // Found, left as it was and left behind come last, so a reader of an older
+  // report finds the columns they knew where they were (0154 T5).
+  lines.push('| domain | state | items synced | failed | bytes | last synced | found | left as it was | left behind |');
+  lines.push('|---|---|---:|---:|---:|---|---:|---:|---:|');
   for (const d of report.domains) {
     lines.push(
       `| ${d.domain} | ${d.state} | ${d.itemsSynced} | ${d.itemsFailed} | ` +
-        `${d.bytesTransferred} | ${d.lastSyncedAt ?? '—'} | ${d.itemsFound ?? '—'} | ${d.itemsAdopted ?? 0} |`,
+        `${d.bytesTransferred} | ${d.lastSyncedAt ?? '—'} | ${d.itemsFound ?? '—'} | ${d.itemsAdopted ?? 0} | ` +
+        `${d.itemsLeftBehind ?? 0} |`,
     );
   }
   const skipped = report.domains.filter((d) => d.state === 'skipped');

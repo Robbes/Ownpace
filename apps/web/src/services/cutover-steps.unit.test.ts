@@ -71,6 +71,47 @@ describe("a person's steps before they switch (0154 T4)", () => {
     expect(through['sharing']).toMatchObject({ count: 0, state: 'done' });
   });
 
+  // 2026-12-23. The three queues of a finished migration are no longer read,
+  // and each read *None*, *Done*: a count nobody took. Its sharing, worked only
+  // then, was read off the same absence.
+  it('claims no count and no state for the queues of a finished migration, which nobody reads any more', () => {
+    const done = byKey(stepsWith([{ id: 'm1', status: 'done' }], read(quiet('m1', { finished: true, sharingOpen: 2 }))));
+    for (const key of ['deletions', 'moves', 'failures']) {
+      expect(done[key], key).toMatchObject({ count: undefined, state: undefined, closed: true });
+    }
+    expect(done['sharing']).toMatchObject({ count: 2, state: 'needsYou' });
+    expect(done['sharing']!.closed).toBeUndefined();
+  });
+
+  it('counts only the migrations that still report where a person has both', () => {
+    const both = byKey(
+      stepsWith(
+        [
+          { id: 'm1', status: 'done' },
+          { id: 'm2', status: 'active' },
+        ],
+        read(quiet('m1', { finished: true }), quiet('m2', { deletionsWaiting: 2 })),
+      ),
+    );
+    expect(both['deletions']).toMatchObject({ count: 2, state: 'needsYou' });
+    expect(both['deletions']!.closed).toBeUndefined();
+    expect(both['deletions']!.perMigration).toEqual([
+      { id: 'm1', count: undefined, closed: true },
+      { id: 'm2', count: 2 },
+    ]);
+    expect(both['moves']).toMatchObject({ count: 0, state: 'done' });
+  });
+
+  // The page asks for every migration, quiet ones too (`?all=true`), so one that
+  // is not in the answer was not asked about: this read it as four empty queues.
+  it('reads a migration the answer does not list as unread, never as nothing waiting', () => {
+    const absent = byKey(stepsWith([{ id: 'm1', status: 'active' }], read()));
+    for (const key of ['deletions', 'moves', 'failures', 'sharing']) {
+      expect(absent[key], key).toMatchObject({ count: undefined, state: undefined });
+      expect(absent[key]!.closed, key).toBeUndefined();
+    }
+  });
+
   it('passes the check when every migration’s check passed, or it is already in or past its cutover', () => {
     const two: StepsMigration[] = [
       { id: 'm1', status: 'active' },
@@ -151,11 +192,6 @@ describe("a person's steps before they switch (0154 T4)", () => {
       { id: 'm1', count: 2 },
       { id: 'm2', count: undefined },
     ]);
-  });
-
-  it('counts nothing for a migration the read did not list, which has nothing waiting', () => {
-    const steps = byKey(stepsWith([{ id: 'm1', status: 'active' }], read()));
-    expect(steps['failures']).toMatchObject({ count: 0, state: 'done' });
   });
 });
 
