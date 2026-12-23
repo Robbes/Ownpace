@@ -53,6 +53,13 @@
 // that is exactly what zod's probe did on every load until the entry turned it
 // off (`apps/web/src/zod-without-eval.ts`).
 //
+// ## Read by axe, and opened as an Android phone and as an iPhone (0145 T8)
+//
+// axe-core, an accessibility checker, reads the screens people meet first, at
+// a desktop's width and at a phone's. Two pages are opened as a Pixel, in this
+// suite's Chromium, and as an iPhone, in WebKit: wherever WebKit is installed,
+// and on GitHub's runner it has to be.
+//
 // ## What this suite cannot see
 //
 // Server-side truth. The same afternoon turned up a mapping list reporting
@@ -65,11 +72,25 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page, type Request } from 'playwright-core';
+import type * as Axe from 'axe-core';
+import {
+  chromium,
+  devices,
+  webkit,
+  type Browser,
+  type BrowserContextOptions,
+  type Locator,
+  type Page,
+  type Request,
+} from 'playwright-core';
 import { envsubst, headersFor, parseNginx } from '../../scripts/nginx-config.mjs';
+import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
+import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
+import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
 import {
   APP_SCREEN_NOW,
   APP_SCREEN_PERSON,
@@ -370,6 +391,11 @@ const FIXTURES: Record<string, unknown> = {
       },
     ],
   },
+  /**
+   * WHETHER THE ORGANISATION IS CLOSED (workplan 0144 T8): every page asks, for
+   * the line at its top, and this one is open.
+   */
+  [`GET /api/tenants/${TENANT}/closure`]: { closed: false },
   /**
    * WHAT NEEDS EACH PERSON, counted on their card (0153 T3 (a)). `?all=true`
    * keeps the quiet migrations, so this one is here with nothing waiting.
@@ -767,6 +793,8 @@ interface Loaded {
   readonly badResponses: string[];
   readonly origins: Set<string>;
   text(): Promise<string>;
+  /** Resolves once the page has had nothing in flight for 500 ms, counted from the call. */
+  settled(): Promise<void>;
 }
 
 /**
@@ -774,6 +802,15 @@ interface Loaded {
  * says it is one, with touch.
  */
 const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+
+/** Every fold on the page, opened: a closed one is not laid out, so what it holds is not measured. */
+async function openEveryFold(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    document.querySelectorAll('details').forEach((d) => {
+      d.open = true;
+    }),
+  );
+}
 
 /**
  * The page fits the phone it is on (workplan 0145 T8 (a)). A phone shows a page
@@ -786,11 +823,7 @@ const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, is
  * count.
  */
 async function expectItFitsAPhone(page: Page, what: string, phoneWidth = PHONE.viewport!.width): Promise<void> {
-  await page.evaluate(() =>
-    document.querySelectorAll('details').forEach((d) => {
-      d.open = true;
-    }),
-  );
+  await openEveryFold(page);
   const width = await page.evaluate(() => ({
     window: window.innerWidth,
     page: document.documentElement.scrollWidth,
@@ -812,9 +845,10 @@ const NARROW: BrowserContextOptions = { viewport: { width: 320, height: 720 }, i
  */
 async function newPage(
   locale: 'en-GB' | 'nl-NL' = 'en-GB',
-  options: Pick<BrowserContextOptions, 'timezoneId' | 'viewport' | 'isMobile' | 'hasTouch'> = {},
+  options: Pick<BrowserContextOptions, 'timezoneId' | 'viewport' | 'isMobile' | 'hasTouch' | 'userAgent' | 'deviceScaleFactor'> = {},
+  on: Browser = browser,
 ): Promise<Page> {
-  const page = await browser.newPage({ ...options, locale });
+  const page = await on.newPage({ ...options, locale });
   page.on('console', (m) => {
     if (m.type() === 'error' && m.text().startsWith('csp: ')) violations.push(`${page.url()} ${m.text()}`);
   });
@@ -830,21 +864,36 @@ async function newPage(
 
 /**
  * Load a route, signed in as an operator unless `signedIn: false`, on a phone
- * when `phone` (PHONE), from another build's server when `base` names one,
- * recording what a user cannot see.
+ * when `phone` (PHONE), from another build's server when `base` names one, as
+ * the `device` and in the browser `on` names (this suite's Chromium unless it
+ * does), recording what a user cannot see.
  */
 async function open(
   path: string,
-  opts: { locale?: 'en' | 'nl'; signedIn?: boolean; clock?: Date; phone?: boolean; narrow?: boolean; base?: string } = {},
+  opts: {
+    locale?: 'en' | 'nl';
+    signedIn?: boolean;
+    clock?: Date;
+    phone?: boolean;
+    narrow?: boolean;
+    base?: string;
+    device?: (typeof devices)[string];
+    on?: Browser;
+  } = {},
 ): Promise<Loaded> {
   const base = opts.base ?? BASE;
-  const page = await newPage(opts.locale === 'nl' ? 'nl-NL' : 'en-GB', {
-    // A page held to a moment reads it in the servers' zone, as the pictures
-    // taken at that moment did (`scripts/shoot-the-app-screen.mjs`).
-    ...(opts.clock ? { timezoneId: 'UTC' } : {}),
-    ...(opts.phone ? PHONE : {}),
-    ...(opts.narrow ? NARROW : {}),
-  });
+  const page = await newPage(
+    opts.locale === 'nl' ? 'nl-NL' : 'en-GB',
+    {
+      // A page held to a moment reads it in the servers' zone, as the pictures
+      // taken at that moment did (`scripts/shoot-the-app-screen.mjs`).
+      ...(opts.clock ? { timezoneId: 'UTC' } : {}),
+      ...(opts.phone ? PHONE : {}),
+      ...(opts.narrow ? NARROW : {}),
+      ...opts.device,
+    },
+    opts.on,
+  );
   if (opts.clock) await page.clock.setFixedTime(opts.clock);
   const errors: string[] = [];
   const badResponses: string[] = [];
@@ -884,8 +933,8 @@ async function open(
     badResponses.push(`${r.url()} (${failure})`);
   });
   const settled = async (): Promise<void> => {
-    const until = Date.now() + 15_000;
-    while ((inFlight > 0 || Date.now() - lastChange < 500) && Date.now() < until) {
+    const from = Date.now();
+    while ((inFlight > 0 || Date.now() - Math.max(from, lastChange) < 500) && Date.now() < from + 15_000) {
       await new Promise((r) => setTimeout(r, 50));
     }
   };
@@ -913,7 +962,7 @@ async function open(
 
   signingIn = false;
   await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 30_000 });
-  return { page, errors, badResponses, origins, text: async () => (await page.textContent('body')) ?? '' };
+  return { page, errors, badResponses, origins, text: async () => (await page.textContent('body')) ?? '', settled };
 }
 
 function expectClean(l: Loaded, what: string): void {
@@ -2413,11 +2462,7 @@ describe("a person's link, walked one thing at a time (0176 T1)", () => {
  * Every fold is opened first, so what it holds is measured too.
  */
 async function smallThings(page: Page): Promise<string[]> {
-  await page.evaluate(() =>
-    document.querySelectorAll('details').forEach((d) => {
-      d.open = true;
-    }),
-  );
+  await openEveryFold(page);
   // A keyboard's focus, so the focus is drawn as a reader with a keyboard sees it.
   await page.keyboard.press('Tab');
   return page.evaluate(() => {
@@ -3324,6 +3369,104 @@ describe('Start a migration, from an own domain to a login on another domain, on
 });
 
 /**
+ * AN OWNER CLOSES THEIR ORGANISATION, ON A PHONE, IN DUTCH (workplan 0144 T8).
+ * The unit tests hold the section's rules. What only a browser shows is each of
+ * its states drawn: the question, the two presses, the answer with everything
+ * it says, and the line it puts at the top of the page, all of it on a phone,
+ * and gone again after the reopen.
+ */
+describe('an owner closes their organisation and reopens it, on a phone (0144 T8)', () => {
+  it('asks twice, says what was promised, and takes it back', async () => {
+    const closure = `GET /api/tenants/${TENANT}/closure`;
+    const wasOpen = FIXTURES[closure];
+    const added: Record<string, unknown> = {
+      [`GET /api/tenants/${TENANT}`]: {
+        id: TENANT,
+        name: 'Acme Families',
+        slug: 'acme-families',
+        createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+      },
+      [`POST /api/tenants/${TENANT}/close`]: new FromBody((body) => {
+        const { windowDays } = body as { windowDays: number };
+        const closedAt = new Date();
+        const close = erasureTimeline({ closedAt, windowDays, backupRetentionDays: 7 });
+        const kinds = ['imap', 'google-drive'];
+        const promise = {
+          purgeAfter: close.purgeAfter.toISOString(),
+          windowDays,
+          backupsExpireAt: close.backupsExpireAt.toISOString(),
+          backupRetentionDays: 7,
+          erasureCompletesText: { en: erasureTimelineText(close, 'en'), nl: erasureTimelineText(close, 'nl') },
+          canReopenUntil: close.purgeAfter.toISOString(),
+          outlivingAccess: { en: accessThatOutlivesErasure(kinds, 'en'), nl: accessThatOutlivesErasure(kinds, 'nl') },
+          neverTouched: { en: erasureScopeText('en'), nl: erasureScopeText('nl') },
+        };
+        FIXTURES[closure] = { closed: true, closedAt: closedAt.toISOString(), ...promise };
+        return { status: 'closed', passesStopped: 0, standingGrants: [], ...promise };
+      }),
+      [`POST /api/tenants/${TENANT}/reopen`]: new FromBody(() => {
+        FIXTURES[closure] = { closed: false };
+        return { status: 'active' };
+      }),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open('/tenants', { locale: 'nl', phone: true });
+      const page = l.page;
+      const section = page.getByRole('region', { name: 'Organisatie sluiten', exact: true });
+      await section.waitFor({ timeout: 15_000 });
+      await expectItFitsAPhone(page, 'the Team page');
+      expect(await section.getByRole('radio', { checked: true }).count(), 'no day is chosen for the owner').toBe(0);
+
+      await section.getByRole('radio', { name: /^Na 30 dagen/ }).check();
+      await section.getByRole('button', { name: 'Organisatie sluiten…', exact: true }).click();
+      expect(apiBodies.slice(bodiesBefore), 'the first press only asks').toEqual([]);
+      await expectItFitsAPhone(page, 'the Team page, asked whether to close');
+      await section.getByRole('button', { name: 'Ja, sluiten', exact: true }).click();
+
+      const closed = page.getByRole('region', { name: 'Deze organisatie is gesloten', exact: true });
+      await closed.waitFor({ timeout: 15_000 });
+      expect(apiBodies.slice(bodiesBefore)).toEqual([
+        { key: `POST /api/tenants/${TENANT}/close`, body: { windowDays: 30 } },
+      ]);
+      const line = page.getByRole('note').filter({ hasText: 'gesloten' });
+      await line.waitFor({ timeout: 10_000 });
+      await closed.getByRole('heading', { name: 'Toegang die alleen u kunt beëindigen' }).waitFor();
+      await expectItFitsAPhone(page, 'the Team page of a closed organisation');
+
+      // The line's link brings the owner to the reopen, and the header that
+      // stays at the top of the window lies over nothing of it.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await line.getByRole('link', { name: 'Organisatie heropenen', exact: true }).click();
+      const heading = closed.getByRole('heading', { name: 'Deze organisatie is gesloten' });
+      await expect
+        .poll(
+          async () => {
+            const [at, header] = [await heading.boundingBox(), await page.locator('header').boundingBox()];
+            return at !== null && header !== null && at.y >= header.y + header.height && at.y < 844;
+          },
+          { timeout: 10_000, message: 'the heading the link names is on the screen, below the header' },
+        )
+        .toBe(true);
+
+      await closed.getByRole('button', { name: 'Heropenen', exact: true }).click();
+      await section.waitFor({ timeout: 15_000 });
+      await section.getByText('Deze organisatie is weer open.').waitFor({ timeout: 10_000 });
+      await expect.poll(() => line.count(), { timeout: 10_000 }).toBe(0);
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'closing and reopening an organisation on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES[closure] = wasOpen;
+    }
+  });
+});
+
+/**
  * THE ALPHA'S BUILD ON A PHONE (workplan 0145 T8 (a), its last part). Live
  * serves the bundle built with `VITE_OWNPACE_STAGE=alpha`, and that build adds
  * what every tester sees first: the Alpha note above every signed-in page
@@ -3429,6 +3572,322 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
   });
 });
 
+/**
+ * AXE READS THE SCREENS PEOPLE MEET FIRST (workplan 0145 T8 (b)). axe-core is
+ * an accessibility checker. It reads a page as the browser laid it out: the
+ * names, roles and contrast that are there, not the ones the source means.
+ * Each screen below is read in Dutch, at a desktop's 1280 pixels and at
+ * PHONE's 390, with every fold open, by axe's rules for WCAG 2.0, 2.1 and 2.2,
+ * levels A and AA. A violation axe calls serious or critical fails the case.
+ *
+ * WHAT A PASS SAYS: axe found nothing serious on these screens. Its lesser
+ * findings, and what it could not decide, are not held here, and no checker
+ * decides every criterion. A walk with a screen reader is still T10's.
+ *
+ * HOW IT GETS INTO THE PAGE. The plan names `page.addScriptTag`. That adds an
+ * inline script, which the policy this file serves the app under refuses
+ * (`script-src 'self'`) and reports, a violation of this test's own making. So
+ * the source is evaluated in the page, over the browser's debugging protocol,
+ * which a page's policy does not govern. The app is read under the policy it
+ * ships with, and no element is added to the page.
+ */
+describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145 T8 (b))', () => {
+  const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+  const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
+
+  /** One address, and the screens it is walked through. */
+  interface Visit<What extends string = string> {
+    /** The case's name; the screen's own when there is one screen. */
+    readonly title?: string;
+    readonly path: string;
+    readonly signedOut?: true;
+    readonly fixtures?: () => Record<string, unknown>;
+    readonly screens: ReadonlyArray<{
+      readonly what: What;
+      /** Resolves once this is the screen shown. */
+      readonly there: (page: Page) => Promise<unknown>;
+      /** Leads on to the next screen. */
+      readonly on?: (page: Page) => Promise<unknown>;
+      /** A desktop has no such screen. */
+      readonly phoneOnly?: true;
+    }>;
+  }
+  const press = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true }).click();
+  const heading = (level: 1 | 2, name: string) => (page: Page) => page.getByRole('heading', { level, name }).waitFor();
+  /** A step of a person's link, by its place in the walk above. */
+  const step = (n: 0 | 1 | 2 | 3) => {
+    const { h1, next } = PERSON_LINK_WALK[n]!;
+    return { there: heading(1, h1.nl), ...(next ? { on: press(next.nl) } : {}) };
+  };
+
+  const VISITS = [
+    { path: '/login', signedOut: true, screens: [{ what: 'the sign-in page', there: (p) => p.waitForSelector('#token') }] },
+    {
+      path: '/request-access?locale=nl',
+      signedOut: true,
+      screens: [{ what: 'the request-access page', there: (p) => p.locator('form').first().waitFor() }],
+    },
+    // One guide, as 0148 T6 asked: Microsoft's, whose command lines are wider than any page.
+    { path: '/docs/microsoft', signedOut: true, screens: [{ what: 'the Microsoft guide', there: (p) => p.locator('pre').first().waitFor() }] },
+    {
+      title: 'Migrations, and on a phone its menu',
+      path: '/mappings',
+      screens: [
+        { what: 'Migrations', there: (p) => p.waitForSelector('[data-migration]') },
+        {
+          what: 'Migrations with its menu open',
+          phoneOnly: true,
+          there: async (p) => {
+            await press('Menu')(p);
+            await p.getByRole('button', { name: 'Sluiten', exact: true }).waitFor();
+          },
+        },
+      ],
+    },
+    {
+      title: 'every screen of Start a migration',
+      path: `/start?person=${PERSON}`,
+      // Anna leaves an address nobody can take along, so the walk has its seventh screen, *Your new address* (0168).
+      fixtures: () => {
+        const { added } = startFlowFixtures();
+        const [from, to] = (added['GET /api/connections'] as { connections: { knownValues: { username: string } }[] }).connections;
+        from!.knownValues.username = 'anna@gmail.com';
+        to!.knownValues.username = 'anna@example.org';
+        return added;
+      },
+      screens: [
+        { what: 'Start a migration, who', there: (p) => p.getByRole('radio', { name: 'Anna' }).waitFor(), on: press('Volgende') },
+        {
+          what: 'Start a migration, from where',
+          there: (p) => p.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).waitFor(),
+          on: async (p) => {
+            await p.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).check();
+            await press('Volgende')(p);
+          },
+        },
+        { what: 'Start a migration, what moves', there: heading(2, 'Wat wilt u migreren?'), on: press('Volgende') },
+        { what: 'Start a migration, the account', there: (p) => p.getByText('anna@gmail.com').first().waitFor(), on: press('Volgende') },
+        { what: 'Start a migration, where it goes', there: heading(2, 'Waar gaat het naartoe?'), on: press('Klaarzetten') },
+        {
+          // Read with an answer, and with the two boxes for somebody moving along.
+          what: 'Start a migration, your new address',
+          there: async (p) => {
+            await p.getByRole('radio', { name: 'Ja', exact: true }).check();
+            await press('Adreswijziging toevoegen')(p);
+          },
+          on: async (p) => {
+            await press('Weghalen')(p);
+            await press('Volgende')(p);
+          },
+        },
+        {
+          what: 'Start a migration, check, then start',
+          there: (p) => p.getByRole('button', { name: 'Starten', exact: true }).waitFor(),
+        },
+      ],
+    },
+    {
+      path: `/grant/${GRANT_LINK}`,
+      signedOut: true,
+      screens: [{ what: "a migration's grant link", there: (p) => p.getByText('Verbind uw account').first().waitFor() }],
+    },
+    {
+      title: "every step of a person's grant link",
+      path: `/grant/${PERSON_GRANT_LINK}`,
+      signedOut: true,
+      screens: [
+        { what: "a person's grant link, step 1", ...step(0) },
+        { what: "a person's grant link, step 2", ...step(1) },
+        { what: "a person's grant link, step 3", ...step(2) },
+        { what: "a person's grant link, step 4", ...step(3) },
+      ],
+    },
+    { path: `/view/${VIEW_LINK}`, signedOut: true, screens: [{ what: "a migration's progress link", there: heading(1, 'Uw migratie') }] },
+    {
+      path: `/view/${PERSON_VIEW_LINK}`,
+      signedOut: true,
+      screens: [{ what: "a person's progress link", there: heading(1, 'Hoe ver is het kopiëren?') }],
+    },
+  ] as const satisfies readonly Visit[];
+  /** The name of a screen read here, so an entry below cannot name another. */
+  type Read = (typeof VISITS)[number]['screens'][number]['what'];
+  const visits: readonly Visit<Read>[] = VISITS;
+
+  interface Known {
+    readonly page: Read;
+    readonly rule: string;
+    readonly task: string;
+  }
+  /**
+   * WHAT AXE FINDS THAT A TASK ALREADY HAS: the screen, axe's name for the
+   * rule and the workplan's task (`0145 T7`). It passes until the task is
+   * done, and then its entry fails, so an entry cannot outlive its violation.
+   * Empty since axe first read these screens, on 2026-12-23.
+   */
+  const KNOWN: readonly Known[] = [];
+
+  interface Found {
+    readonly page: Read;
+    readonly rule: string;
+    readonly says: string;
+  }
+  /** What the list does not name, of what axe found. */
+  const unlisted = (known: readonly Known[], found: readonly Found[]): string[] =>
+    found.filter((f) => !known.some((k) => k.page === f.page && k.rule === f.rule)).map((f) => f.says);
+  /** What the list names on the screens a case read, and axe found at neither width. */
+  const outlived = (known: readonly Known[], read: readonly Read[], found: readonly Found[]): string[] =>
+    known
+      .filter((k) => read.includes(k.page) && !found.some((f) => f.page === k.page && f.rule === k.rule))
+      .map((k) => `KNOWN lists ${k.rule} on ${k.page} for ${k.task}, and axe no longer finds it: take the entry out`);
+
+  /** What axe calls serious or critical on the screen as it stands, one line for each element. */
+  async function axeFinds(page: Page, what: Read): Promise<Found[]> {
+    await openEveryFold(page);
+    // axe reads a colour or a drawer where it is on its way, so what moves is let finish first.
+    await expect
+      .poll(() => page.evaluate(() => document.getAnimations().length), { timeout: 10_000, message: `${what} keeps moving` })
+      .toBe(0);
+    const { width, looked, unfinished, violations } = await page.evaluate(async (values) => {
+      const { axe } = window as unknown as { axe: typeof Axe };
+      // From the top: axe cannot tell what is behind a line that lies under the bar that stays there.
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const r = await axe.run(document, { runOnly: { type: 'tag', values } });
+      return {
+        width: window.innerWidth,
+        looked: [...r.passes, ...r.violations, ...r.incomplete].map((rule) => rule.id),
+        unfinished: r.incomplete.filter((rule) => rule.error).map((rule) => `${rule.id}: ${rule.error?.message}`),
+        violations: r.violations.flatMap(({ id, help, helpUrl, impact, nodes }) =>
+          nodes.map((n) => ({
+            rule: id,
+            impact: n.impact ?? impact,
+            element: `${n.target.join(' ')} ${n.html}`,
+            help: `${help}. ${n.failureSummary ?? ''} ${helpUrl}`.replace(/\s+/g, ' '),
+          })),
+        ),
+      };
+    }, WCAG);
+    // It read this page: its text, and its targets, whose rule axe leaves off unless WCAG 2.2 AA is asked for.
+    expect(looked, `axe did not read ${what}`).toEqual(expect.arrayContaining(['color-contrast', 'target-size']));
+    expect(unfinished, `axe could not finish on ${what}`).toEqual([]);
+    return violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      .map((v) => ({ page: what, rule: v.rule, says: `${v.rule} (${v.impact}) on ${what} at ${width}px: ${v.element} | ${v.help}` }));
+  }
+
+  it.each(visits.map((visit) => [visit.title ?? visit.screens[0]!.what, visit] as const))('%s', async (title, visit) => {
+    const added = visit.fixtures?.() ?? {};
+    Object.assign(FIXTURES, added);
+    const read: Read[] = [];
+    const found: Found[] = [];
+    try {
+      for (const phone of [false, true]) {
+        const l = await open(visit.path, { signedIn: !visit.signedOut, locale: 'nl', phone });
+        await l.page.evaluate(AXE);
+        for (const screen of visit.screens) {
+          if (screen.phoneOnly && !phone) continue;
+          await screen.there(l.page);
+          const here = await axeFinds(l.page, screen.what);
+          read.push(screen.what);
+          found.push(...here);
+          // Softly, so one run says what is wrong on every screen, and what is
+          // wrong here is said also when it stops the walk to the next.
+          expect.soft(unlisted(KNOWN, here), `axe on ${screen.what}`).toEqual([]);
+          if (screen.on) {
+            await screen.on(l.page);
+            // What the next screen asks for has come, as goto waited for the first one's.
+            await l.settled();
+          }
+        }
+        expectClean(l, `${title}, read by axe`);
+        await l.page.close();
+      }
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+    expect(outlived(KNOWN, read, found), 'an entry with no violation left').toEqual([]);
+  });
+
+  it('lets a listed violation through, and refuses an entry whose violation is gone', () => {
+    const found: Found = { page: 'Migrations', rule: 'target-size', says: 'target-size (serious) on Migrations at 390px' };
+    const entry: Known = { page: 'Migrations', rule: 'target-size', task: '0145 T7' };
+    expect(unlisted([], [found])).toEqual([found.says]);
+    expect(unlisted([entry], [found])).toEqual([]);
+    // Listed for another rule, or for another screen, is not listed.
+    expect(unlisted([{ ...entry, rule: 'label' }, { ...entry, page: 'the sign-in page' }], [found])).toEqual([found.says]);
+    expect(outlived([entry], ['Migrations'], [found])).toEqual([]);
+    expect(outlived([entry], ['Migrations'], [])).toEqual([
+      'KNOWN lists target-size on Migrations for 0145 T7, and axe no longer finds it: take the entry out',
+    ]);
+    // A case answers only for the screens it read.
+    expect(outlived([entry], ['the sign-in page'], [])).toEqual([]);
+  });
+});
+
+/**
+ * AS AN ANDROID PHONE AND AS AN IPHONE (workplan 0145 T8 (c)). The sign-in
+ * page and a person's grant link, signed out and in Dutch, each opened once as
+ * each phone: it renders with its stylesheet, fits the phone's width and logs
+ * no error.
+ *
+ * WHAT EACH ONE IS, AND WHAT IT IS NOT:
+ *
+ * - the Pixel is this suite's Chromium with a Pixel's screen, touch and user
+ *   agent. It is not an Android phone, which has fonts, a text size setting
+ *   and a keyboard of its own;
+ * - the iPhone is WebKit, as Playwright builds it for Linux, with an iPhone's
+ *   screen, touch and user agent. WebKit is the engine Safari is built on, so
+ *   a bundle it cannot parse fails here, and so does a page it lays out too
+ *   wide. It is not Safari on an iPhone. What an older iPhone cannot parse,
+ *   iOS's rules for a popup and the browser inside another app are not caught
+ *   here, and stay a walk on a real phone (T0, T10).
+ *
+ * WHERE THE IPHONE RUNS: wherever WebKit is installed. On GitHub's runner CI
+ * installs it and sets UI_WEBKIT=required, so a WebKit that is missing there
+ * fails: on every pull request, and on a push while pushes run there. Anywhere
+ * else the case is skipped, and the output says so. The self-hosted runner has
+ * none, because nothing new is installed on it (0145 D3).
+ */
+describe('opened as an Android phone and as an iPhone, in Dutch (0145 T8 (c))', () => {
+  const PAGES = [
+    { what: 'the sign-in page', path: '/login', h1: 'Aanmelden bij Ownpace' }, // login.title
+    { what: "a person's grant link", path: `/grant/${PERSON_GRANT_LINK}`, h1: PERSON_LINK_WALK[0]!.h1.nl },
+  ] as const;
+
+  /** The page, opened as this device in this browser. */
+  async function expectItOpens({ what, path, h1 }: (typeof PAGES)[number], name: 'Pixel 10' | 'iPhone SE (3rd gen)', on: Browser): Promise<void> {
+    const device = devices[name]!;
+    const l = await open(path, { signedIn: false, locale: 'nl', device, on });
+    await l.page.getByRole('heading', { level: 1, name: h1 }).waitFor({ timeout: 15_000 });
+    // Without its stylesheet a page fits any phone. The app's takes away the margin every browser gives `body`.
+    expect(await l.page.evaluate(() => getComputedStyle(document.body).marginTop), `${what} has no stylesheet on the ${name}`).toBe('0px');
+    await expectItFitsAPhone(l.page, `${what} on the ${name}`, device.viewport.width);
+    expectClean(l, `${what} on the ${name}`);
+    await l.page.close();
+  }
+
+  // Both are narrower than PHONE's 390 pixels: the Pixel is 360 wide, the iPhone 375.
+  it.each(PAGES)('a Pixel 10 opens $what', async (p) => {
+    await expectItOpens(p, 'Pixel 10', browser);
+  });
+
+  const required = process.env.UI_WEBKIT === 'required';
+  const installed = existsSync(webkit.executablePath());
+  if (!required && !installed) {
+    console.warn(
+      '[ui] NOT RUN: the two pages opened as an iPhone. WebKit is not installed here, which fails only ' +
+        "with UI_WEBKIT=required, as CI sets it on GitHub's runner.",
+    );
+  }
+  it.skipIf(!required && !installed).each(PAGES)('an iPhone SE, in WebKit, opens $what', async (p) => {
+    const iphone = await webkit.launch();
+    try {
+      await expectItOpens(p, 'iPhone SE (3rd gen)', iphone);
+    } finally {
+      await iphone.close();
+    }
+  });
+});
+
 describe('the app runs under the policy nginx serves it with (workplan 0158)', () => {
   it('is served with the policy the template names', async () => {
     // The fixture server reads its headers from the template; this holds that
@@ -3460,5 +3919,103 @@ describe('the app runs under the policy nginx serves it with (workplan 0158)', (
 
   it('broke it on no page this file opened', () => {
     expect(violations).toEqual([]);
+  });
+});
+
+/**
+ * A TAB LEFT OPEN ACROSS A DEPLOY, IN A REAL BROWSER (workplan 0145). The
+ * Billing screen and the two notes at *Start* are files of their own, loaded
+ * the first time they are needed. A deploy replaces them under other names, so
+ * a tab from before asks for names that are gone, and nginx says 404. That was
+ * a blank page.
+ */
+describe('a tab left open across a deploy (workplan 0145)', () => {
+  /** The deploy, as that tab meets it: another build is served, and these files are gone. */
+  async function deploy(page: Page, files: RegExp): Promise<{ readonly refused: () => number }> {
+    let refused = 0;
+    await page.route('**/version.json', (route) => route.fulfill({ json: { version: '9.9.9', commit: 'b'.repeat(40) } }));
+    await page.route(files, async (route) => {
+      refused += 1;
+      await route.fulfill({ status: 404, contentType: 'text/html', body: '<h1>404 Not Found</h1>' });
+    });
+    return { refused: () => refused };
+  }
+
+  /** How often the page loads from now on: a reload is one. */
+  function countLoads(page: Page): () => number {
+    let loads = 0;
+    page.on('load', () => {
+      loads += 1;
+    });
+    return () => loads;
+  }
+
+  const brokeThePolicy = (l: Loaded) => l.errors.filter((e) => e.includes('csp: '));
+
+  // Billing holds nothing typed before it is there, so the page reloads by
+  // itself, once. Here the file is still gone after that, so the sentence and
+  // the button must follow, and no second reload.
+  it.each([
+    ['en', 'Billing', 'Ownpace has been updated.', 'Reload the page'], // nav.billing, fault.updated, reload.button
+    ['nl', 'Facturering', 'Ownpace is bijgewerkt.', 'Pagina opnieuw laden'],
+  ] as const)('opening Billing says so and offers a reload, after one by itself (%s)', async (locale, billing, updated, button) => {
+    const BILLING = /\/assets\/Billing-[^/]*\.js$/;
+    const l = await open('/mappings', { locale });
+    const { page } = l;
+    await page.waitForSelector('[data-migration]');
+    const { refused } = await deploy(page, BILLING);
+    const loads = countLoads(page);
+
+    await page.getByRole('link', { name: billing, exact: true }).click();
+    await expect
+      .poll(refused, { timeout: 15_000, message: 'the page did not reload itself and ask for the file again' })
+      .toBe(2);
+    const said = page.getByRole('alert').filter({ hasText: updated });
+    await said.waitFor({ timeout: 15_000 });
+    expect(new URL(page.url()).pathname).toBe('/billing');
+    expect(await page.getByRole('heading', { level: 1 }).allTextContents()).toEqual([billing]);
+    expect(await page.getByRole('link', { name: billing, exact: true }).isVisible(), 'the menu went with the page').toBe(true);
+    expect(await page.innerText('body')).not.toContain('dynamically imported module');
+    // And no more while the person reads.
+    await page.waitForTimeout(1_500);
+    expect(loads(), 'the page reloaded itself other than once').toBe(1);
+
+    // The tab gets the new build: the button brings the page.
+    await page.unroute(BILLING);
+    await said.getByRole('button', { name: button }).click();
+    await expect.poll(loads, { timeout: 15_000 }).toBe(2);
+    await page.waitForLoadState('networkidle');
+    expect(await page.getByText(updated).count(), 'the sentence stayed after the reload').toBe(0);
+    expect(brokeThePolicy(l)).toEqual([]);
+    await page.close();
+  });
+
+  it('at Start, both notes are gone: said once, the page is left to the person, and Start starts', async () => {
+    const { NEW, added } = startFlowFixtures();
+    Object.assign(FIXTURES, added);
+    try {
+      const l = await open('/mappings');
+      const { page } = l;
+      await page.waitForSelector('[data-migration]');
+      const { refused } = await deploy(page, /\/assets\/(?:Ceiling|Paths)AtStart-[^/]*\.js$/);
+      await page.goto(`${BASE}/mappings/${NEW}/confirm`, { waitUntil: 'networkidle', timeout: 30_000 });
+      const loads = countLoads(page);
+
+      const said = page.getByRole('alert').filter({ hasText: 'Ownpace has been updated.' }); // fault.updated
+      await said.first().waitFor({ timeout: 15_000 });
+      expect(refused(), 'one of the two notes was not asked for').toBe(2);
+      expect(await said.count(), 'the same sentence twice, one above the other').toBe(1);
+      expect(await said.getByRole('button', { name: 'Reload the page' }).isVisible()).toBe(true);
+
+      const hitsBefore = apiHits.length;
+      await page.waitForTimeout(1_500);
+      expect(loads(), 'the page reloaded itself under what the person set up').toBe(0);
+      await page.getByRole('button', { name: 'Start migration', exact: true }).click(); // confirm.start
+      await expect.poll(() => apiHits.slice(hitsBefore), { timeout: 15_000 }).toContain(`/api/migrations/${NEW}/start`);
+      expect(brokeThePolicy(l)).toEqual([]);
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
   });
 });

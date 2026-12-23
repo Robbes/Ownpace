@@ -18,6 +18,7 @@ import { useAuthStore } from './stores/auth-store.ts';
 import { useSignedIn } from './stores/signed-in.ts';
 import Layout from './components/Layout.tsx';
 import AcceptanceGate from './components/AcceptanceGate.tsx';
+import { lazyPart } from './components/lazy-part.tsx';
 import Mappings from './pages/Mappings.tsx';
 import Person from './pages/Person.tsx';
 import PersonReport from './pages/PersonReport.tsx';
@@ -82,11 +83,14 @@ import NotFound from './pages/NotFound.tsx';
  * `isSelfHost()` here instead would read the same flag and be correct at
  * runtime, but a function call is opaque to the bundler and the chunk would
  * ship regardless — which is the entire difference this is written for.
+ *
+ * `lazyPart` says so when the file is gone, as it is for a tab left open across
+ * a deploy: until 2026-12-23 that was a blank page (workplan 0145).
  */
 const Billing =
   import.meta.env.VITE_EDITION === 'selfhost'
     ? null
-    : React.lazy(() => import('./pages/Billing.tsx'));
+    : lazyPart(() => import('./pages/Billing.tsx'), { page: 'billing.title', loading: BillingLoading });
 
 /**
  * What Billing's route shows while its chunk arrives: the page's title and a
@@ -95,7 +99,7 @@ const Billing =
  * text (`Layout`'s OWN_H1_PREFIXES), so the page had no heading for that
  * moment (the UX sweep's follow-up, workplan 0159 §6 item 2).
  */
-const BillingLoading: React.FC = () => {
+function BillingLoading(): React.ReactElement {
   const t = useT();
   return (
     <div className="space-y-6">
@@ -106,7 +110,7 @@ const BillingLoading: React.FC = () => {
       </div>
     </div>
   );
-};
+}
 
 // Protected route component
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -670,11 +674,7 @@ const AppRoutes: React.FC = () => {
           path="billing"
           element={
             <ManagedOnly>
-              {Billing ? (
-                <React.Suspense fallback={<BillingLoading />}>
-                  <Billing />
-                </React.Suspense>
-              ) : null}
+              {Billing ? <Billing /> : null}
             </ManagedOnly>
           }
         />

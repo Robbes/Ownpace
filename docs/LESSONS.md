@@ -85,6 +85,7 @@ reading a file drops off its entry by itself.
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
 - [a-workflow-zizmor-would-flag](../scripts/a-workflow-zizmor-would-flag.unit.test.ts) — A WORKFLOW ZIZMOR WOULD FLAG (a read-only check of the repository, 2026-11-20: GEN-26, by zizmor 1.30.1's rules; workplan 0119).
 - [an-address-that-was-not-an-example](../scripts/an-address-that-was-not-an-example.unit.test.ts) — AN ADDRESS THAT WAS NOT AN EXAMPLE.
+- [an-iphone-check-that-skipped-itself](../scripts/an-iphone-check-that-skipped-itself.unit.test.ts) — AN IPHONE CHECK THAT SKIPPED ITSELF: the UI suite opens two pages as an iPhone where WebKit is installed and skips them where it is not, so a run that lost WebKit would pass with no iPhone opened (workplan 0145 T8 (c)).
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
 - [ui-build-output](../scripts/ui-build-output.unit.test.ts) — The operating UI is BUILT, and what comes out of the build is a styled page.
 - [workplan-index](../scripts/workplan-index.unit.test.ts) — The workplan index cannot fall behind the plans again (workplan 0147 T1).
@@ -150,6 +151,7 @@ reading a file drops off its entry by itself.
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
 - [a-workflow-step-bash-cannot-parse](../scripts/a-workflow-step-bash-cannot-parse.unit.test.ts) — AN APOSTROPHE IN A COMMENT TOOK THE WHOLE GATE DOWN.
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
+- [an-iphone-check-that-skipped-itself](../scripts/an-iphone-check-that-skipped-itself.unit.test.ts) — AN IPHONE CHECK THAT SKIPPED ITSELF: the UI suite opens two pages as an iPhone where WebKit is installed and skips them where it is not, so a run that lost WebKit would pass with no iPhone opened (workplan 0145 T8 (c)).
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
 - [two-nights-read-from-the-record](../scripts/two-nights-read-from-the-record.unit.test.ts) — TWO NIGHTS READ FROM THE RECORD: the nights a release tag waits for were counted by a person reading two `gh run list` commands, and on 2026-10-06 the alpha was tagged on one green night of two (workplan 0141 T14).
 
@@ -760,6 +762,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/selfhost/src/static-ui.ts`
 
+- [a-tab-left-open-across-a-deploy](../scripts/a-tab-left-open-across-a-deploy.unit.test.ts) — A TAB LEFT OPEN ACROSS A DEPLOY (workplan 0145).
 - [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
 
 ### `apps/selfhost/src/what-a-browser-may-do.ts`
@@ -796,6 +799,7 @@ reading a file drops off its entry by itself.
 
 - [a-log-that-kept-the-link](../scripts/a-log-that-kept-the-link.unit.test.ts) — A LOG THAT KEPT THE LINK, on the web image's nginx.
 - [a-screenshot-the-front-door-lets-through](../scripts/a-screenshot-the-front-door-lets-through.unit.test.ts) — A SCREENSHOT THE FRONT DOOR LETS THROUGH (workplan 0130).
+- [a-tab-left-open-across-a-deploy](../scripts/a-tab-left-open-across-a-deploy.unit.test.ts) — A TAB LEFT OPEN ACROSS A DEPLOY (workplan 0145).
 - [a-visitor-every-log-called-netbird](../scripts/a-visitor-every-log-called-netbird.unit.test.ts) — A VISITOR EVERY LOG CALLED NETBIRD (the owner, 2026-09-28, ops-trust-proxy (b): *"Keep visitors' addresses in all our logs"*; privacy §4.5).
 - [an-error-log-that-kept-the-link](../scripts/an-error-log-that-kept-the-link.unit.test.ts) — AN ERROR LOG THAT KEPT THE LINK, on the web image's nginx (workplan 0108).
 - [an-nginx-that-carries-only-what-it-loads](../scripts/an-nginx-that-carries-only-what-it-loads.unit.test.ts) — AN NGINX THAT CARRIES ONLY WHAT IT LOADS (workplan 0146 T12a).
@@ -816,6 +820,10 @@ reading a file drops off its entry by itself.
 
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
 - [the-alpha-said-to-a-visitor](../scripts/the-alpha-said-to-a-visitor.unit.test.ts) — THE ALPHA, SAID TO A VISITOR WHO WAS NOT INVITED (workplan 0152 T1 (a), open question 5; the owner, 2026-10-05: *"Do suggestions for non alpha viewers"*).
+
+### `apps/web/src/components/FaultBoundary.tsx`
+
+- [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 
 ### `apps/web/src/components/Layout.tsx`
 
@@ -857,6 +865,10 @@ reading a file drops off its entry by itself.
 ### `apps/web/src/components/WhereItRuns.unit.test.tsx`
 
 - [a-country-both-builds-know-about](../scripts/a-country-both-builds-know-about.unit.test.ts) — A COUNTRY BOTH BUILDS KNOW ABOUT (workplan 0176 D16 (a), §22.5; the owner, 2026-11-26: *"P16: a"*).
+
+### `apps/web/src/components/a-part-that-did-not-load.unit.test.tsx`
+
+- [a-tab-left-open-across-a-deploy](../scripts/a-tab-left-open-across-a-deploy.unit.test.ts) — A TAB LEFT OPEN ACROSS A DEPLOY (workplan 0145).
 
 ### `apps/web/src/components/an-alpha-said-out-loud.unit.test.tsx`
 
@@ -1359,6 +1371,7 @@ reading a file drops off its entry by itself.
 - [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
 - [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
 - [one-rule-for-a-release-tag](../scripts/one-rule-for-a-release-tag.unit.test.ts) — ONE RULE FOR A RELEASE TAG, IN TWO SCRIPTS (workplan 0146 T5, 0132 T6 (a) and T1b).
+- [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 - [the-end-of-the-alpha-empties-the-task-history](../scripts/the-end-of-the-alpha-empties-the-task-history.unit.test.ts) — THE END OF THE ALPHA EMPTIES THE TASK RUNNER'S HISTORY (docs/ending-the-alpha.md, *The switch* and *Checks*; site/legal/privacy.md §9).
 - [the-headers-nobody-read-through-the-front](../scripts/the-headers-nobody-read-through-the-front.unit.test.ts) — THE HEADERS NOBODY READ THROUGH THE FRONT (workplan 0158 T4).
 
@@ -1534,6 +1547,7 @@ reading a file drops off its entry by itself.
 - [job-runner-mode](../scripts/job-runner-mode.unit.test.ts) — ONE READER FOR WHICH RUNNER THE JOBS RUN ON (workplan 0167 T7, ADR-0054).
 - [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
 - [one-rule-for-a-release-tag](../scripts/one-rule-for-a-release-tag.unit.test.ts) — ONE RULE FOR A RELEASE TAG, IN TWO SCRIPTS (workplan 0146 T5, 0132 T6 (a) and T1b).
+- [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 - [smoke-managed-verdict](../scripts/smoke-managed-verdict.unit.test.ts) — What `smoke-managed.sh` is allowed to call a pass.
 - [two-stacks-on-one-box](../scripts/two-stacks-on-one-box.unit.test.ts) — TWO STACKS ON ONE BOX, AND EVERY NAME FOLLOWS ITS PROJECT (workplan 0132 T1, D7, D9).
 
@@ -1548,6 +1562,7 @@ reading a file drops off its entry by itself.
 
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 - [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts) — A DEPLOY THE OWNER WAITED HOURS TO PROVE (workplan 0132 T9; the owner, 2026-10-28).
+- [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
 
 ### `deploy/compose/managed.env.example`
 
@@ -1839,6 +1854,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/seed-demo-dav-content.sh`
 
+- [a-demo-on-a-real-address](../scripts/a-demo-on-a-real-address.unit.test.ts) — A DEMO ON A REAL ADDRESS (workplan 0132 T5, the code that keeps the demo off live).
 - [a-fixture-smaller-than-a-chunk](../scripts/a-fixture-smaller-than-a-chunk.unit.test.ts) — Every fixture was smaller than a chunk, so the buffering was never tested.
 - [a-verify-that-measured-a-race](../scripts/a-verify-that-measured-a-race.unit.test.ts) — A verify that measured a race, and reported the race as a result.
 - [gate-net-zero](../scripts/gate-net-zero.unit.test.ts) — The managed gate takes back what it added.
@@ -2461,7 +2477,9 @@ reading a file drops off its entry by itself.
 
 ### `docs/security-fix-fast-path.md`
 
+- [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
 - [a-refusal-in-a-green-run](../scripts/a-refusal-in-a-green-run.unit.test.ts) — A REFUSAL IN A GREEN RUN: for three days the daily image scan of `main` said that a release from `main` would be refused, and nobody read it (workplan 0119, 2026-12-18).
+- [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
 
 ### `docs/selfhost-ending-the-service.md`
 
@@ -4239,6 +4257,7 @@ reading a file drops off its entry by itself.
 
 ### `test/ui/managed-ui.ui.test.ts`
 
+- [an-iphone-check-that-skipped-itself](../scripts/an-iphone-check-that-skipped-itself.unit.test.ts) — AN IPHONE CHECK THAT SKIPPED ITSELF: the UI suite opens two pages as an iPhone where WebKit is installed and skips them where it is not, so a run that lost WebKit would pass with no iPhone opened (workplan 0145 T8 (c)).
 - [the-home-page-shows-the-app](../scripts/the-home-page-shows-the-app.unit.test.ts) — THE HOME PAGE SHOWS THE APP (workplan 0152 T3: "drawing now, app screen later").
 - [the-issuer-the-bundle-never-learned](../scripts/the-issuer-the-bundle-never-learned.unit.test.ts) — THE ISSUER THE BUNDLE NEVER LEARNED.
 - [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
@@ -4769,6 +4788,7 @@ Reads:
 - `deploy/compose/job-runner.sh`
 - `deploy/compose/managed.yml`
 - `deploy/compose/own-addresses.sh`
+- `deploy/compose/seed-demo-dav-content.sh`
 - `deploy/compose/seed-managed.sh`
 - `deploy/compose/setup-managed-demo.sh`
 - `deploy/compose/shipped-passwords.sh`
@@ -4862,6 +4882,7 @@ Reads:
 - `deploy/compose/www.yml`
 - `deploy/runner/install-job-hook.sh`
 - `deploy/runner/job-started.sh`
+- `docs/security-fix-fast-path.md`
 
 ### [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts)
 
@@ -6069,6 +6090,7 @@ Reads:
 - `apps/api/src/routes/migrations/operating-routes.ts`
 - `apps/selfhost/src/index.ts`
 - `apps/web/Dockerfile`
+- `apps/web/src/components/FaultBoundary.tsx`
 - `apps/web/src/pages/Grant.tsx`
 - `apps/web/src/pages/Grant.unit.test.tsx`
 - `apps/web/src/services/accessibility-link.ts`
@@ -7068,6 +7090,16 @@ Reads:
 - `apps/api/src/routes/migrations/free-pace.ts`
 - `deploy/compose/smoke-managed.sh`
 
+### [a-tab-left-open-across-a-deploy](../scripts/a-tab-left-open-across-a-deploy.unit.test.ts)
+
+A TAB LEFT OPEN ACROSS A DEPLOY (workplan 0145).
+
+Reads:
+
+- `apps/selfhost/src/static-ui.ts`
+- `apps/web/nginx.conf.template`
+- `apps/web/src/components/a-part-that-did-not-load.unit.test.tsx`
+
 ### [a-tag-cut-only-on-green](../scripts/a-tag-cut-only-on-green.unit.test.ts)
 
 A TAG CUT ONLY ON GREEN: `v0.2.0-alpha.1` published signed images and a Windows zip while its own Security Scan was red, because nothing a tag fires waits for anything else (workplan 0146, Status of 2026-10-23).
@@ -7675,6 +7707,16 @@ Reads:
 - `apps/selfhost/src/index.ts`
 - `vitest.global-setup.ts`
 
+### [an-iphone-check-that-skipped-itself](../scripts/an-iphone-check-that-skipped-itself.unit.test.ts)
+
+AN IPHONE CHECK THAT SKIPPED ITSELF: the UI suite opens two pages as an iPhone where WebKit is installed and skips them where it is not, so a run that lost WebKit would pass with no iPhone opened (workplan 0145 T8 (c)).
+
+Reads:
+
+- `.github/workflows/ci.yml`
+- `.github/workflows/e2e.yml`
+- `test/ui/managed-ui.ui.test.ts`
+
 ### [an-issue-route-for-the-hosted-service](../scripts/an-issue-route-for-the-hosted-service.unit.test.ts)
 
 AN ISSUE ROUTE FOR THE HOSTED SERVICE: a tester of the hosted Alpha who lands on GitHub's "New issue" page finds their way to a person first (workplan 0144 T6 (c)).
@@ -8091,10 +8133,12 @@ Reads:
 - `deploy/compose/env-read.sh`
 - `deploy/compose/idp-strays.sh`
 - `deploy/compose/job-runner.sh`
+- `deploy/compose/live-pass-check.sh`
 - `deploy/compose/managed.yml`
 - `deploy/compose/stack-kind.sh`
 - `docs/managed-bring-up.md`
 - `docs/operator-runbook.md`
+- `docs/security-fix-fast-path.md`
 
 ### [one-look-from-the-site-to-the-app](../scripts/one-look-from-the-site-to-the-app.unit.test.ts)
 
@@ -8237,8 +8281,10 @@ THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT 
 Reads:
 
 - `deploy/compose/copy-before-update.sh`
+- `deploy/compose/deploy-live.sh`
 - `deploy/compose/env-read.sh`
 - `deploy/compose/env-upsert.sh`
+- `deploy/compose/job-runner.sh`
 - `deploy/compose/managed.yml`
 - `deploy/compose/operator.sh`
 - `deploy/compose/rotate-secret-key.sh`

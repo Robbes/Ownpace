@@ -78,6 +78,9 @@ vi.mock('../services/operating-service', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/operating-service.ts')>()),
   fetchPeople: vi.fn(async () => ({ people: [], unassigned: [] })),
 }));
+// Closing the organisation has a test of its own
+// (`an-organisation-its-owner-can-close.unit.test.tsx`).
+vi.mock('../components/CloseOrganisation.tsx', () => ({ default: () => null }));
 vi.mock('../stores/auth-store', () => ({
   useAuthStore: () => auth,
 }));

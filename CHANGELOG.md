@@ -23,6 +23,26 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   pooler's longest wait. The incident runbook has a row for each new mail, and the architecture
   document's §19 now lists what is watched and what is not (0142 T8).
 
+- **An owner closes their organisation from the app** (0144 T8). The last section of the *Team*
+  page, for the owner only: choose when the data is erased, at once or after 7, 30 or 90 days, with
+  nothing filled in beforehand, press, and confirm; for *at once* the organisation's name is typed
+  too. It then says on which day the data goes, which access only they can end and where, and what
+  an erasure never touches, and it offers *Reopen* while there is a way back. Every member reads at
+  the top of each page that the organisation was closed, and until when it can be reopened
+  (`GET /api/tenants/{tenantId}/closure`). The operator is mailed, because two steps after the
+  erasure are theirs by hand; the runbook's *Tenant offboarding* now has the one for Google's list
+  of test users, with a statement that finds an address nobody noted. The tester guide says both
+  ways to stop: do it yourself, or ask us.
+
+- **An accessibility checker and two phones in the UI tests** (0145 T8 (b), (c)). axe-core reads
+  the screens people meet first, in Dutch, at a desktop's width and a phone's: signing in, asking
+  for access, a guide, *Migrations*, every screen of *Start a migration*, and the grant and
+  progress links. A serious or critical violation fails the run. The sign-in page and a person's
+  grant link also open as an Android phone, in Chromium, and as an iPhone, in WebKit; neither is
+  the phone itself, and the walk on two phones stays. On GitHub's runner, which every pull request
+  and `main` use, a WebKit that is missing fails the run. The accessibility statement says what is
+  read this way, and what is not.
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
@@ -58,6 +78,36 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The outside probe is a step of every deploy of live** (0132 T3 (c)), run once and green before the
   hold is lifted. No step named it, and nothing said when it had not run for long. The daily clock
   watch now keeps its issue open while the last green run on `main` is older than 14 days.
+
+- **Code scanning lists what still needs somebody** (0119). The daily image scan sent it the findings
+  the owner had accepted every morning, beside the ones nobody had read. It now leaves out what
+  `scripts/image-scan-accepted.json` has judged, to the last day of each entry. The file has a second
+  list for that, of findings no version fixes yet that were read and found out of reach; a release
+  never reads it, and one of them is sent again once a fix is named. The scan's report and the
+  release's gate read every finding, as before.
+
+- **A kept copy's last day is said for what it is** (0134, 0187). On the last day of the copy made
+  before an update, no new update can be deployed, and the daily duties fail to say so.
+  `deploy-check.sh before` read that as something broken. It now says that it is that day, and
+  names the one thing to do and from when: run the duties once when the copy is past its limit,
+  which deletes it. `copy-before-update.sh take` names the time too, and
+  `docs/security-fix-fast-path.md` has the ways through for a fix that cannot wait. A copy is
+  still never kept longer than its limit.
+
+- **After a rollback, the testers are told** (0134). Going back to the copy made before an update
+  undoes what people did in Ownpace after it, and nothing told them. The operator runbook's
+  rollback ends with that step now, and with a mail in Dutch and English: what was undone, from
+  when to when, what to look at again, and that nothing was removed at either provider.
+
+- **The tester guide names both moments a copy is made** (0186). It said that the only one is
+  right before an update. Replacing the key that encrypts the stored access makes one too, and the
+  guide says so in both languages. It is kept no longer than 7 days either.
+
+- **A first visit to the app downloads 0.6 MB instead of 2.1 MB** (workplan 0145). The web image's
+  nginx sent the app's script, stylesheet and page as they are; it now compresses them for a
+  browser that asks (gzip, with `Vary: Accept-Encoding`). Never an answer of the API: one can hold
+  a secret beside something a stranger chose, and its size, compressed, would give the secret away
+  (BREACH).
 
 ### Fixed
 
@@ -109,6 +159,64 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
   went to the release, while the version's own index had no signature. The digest is now the sum of
   the index's own bytes, and the run fails when a tag still names another one after three minutes.
+
+- **During the Alpha a close no longer speaks of backups that expire** (0134 T1, 0144 T8). The
+  Alpha conditions say that none are made, apart from one copy before each update, kept up to 7
+  days; the sentence on when an erasure is complete now says the same, at every door. The dates
+  are unchanged.
+
+- **A rollback to the copy made before an update goes through again** (0134). Its last SQL file does
+  again what was erased, closed, reopened or deleted after the copy. It updated every erasure
+  record, and since 0.2.0-alpha.39 the database refuses any change of a completed one (managed
+  0074). So on a copy that holds one, the file stopped and none of it was done. It now leaves the
+  completed ones as they are, and completes those completed after the copy. For a file written by
+  alpha.39, alpha.40 or alpha.41, the operator runbook's step 6 has the correction.
+
+- **A key rotation takes a copy of its own, and its check does not wear out** (0186).
+  `rotate-secret-key.sh begin` went on with a deploy's kept copy as its way back, which holds the
+  databases from before that deploy. It refuses a copy older than its own start now, and says why.
+  `check`, which `begin` and `retire` ask too, read a line the api and the worker log once, at
+  start, from a log that is capped. It asks Docker which keys their containers were started with,
+  so it answers the same days later. It prints ids, never a key.
+
+- **The demo's scripts refuse live, run by hand too** (0139). `setup-managed-demo.sh`,
+  `seed-managed.sh`, `seed-demo-dav-content.sh` and `setup-stalwart.sh` make accounts whose
+  passwords are in this repository, and nothing stopped one in live's checkout. Each now refuses
+  live's `.env`, or what could be a slip of its marker, before it calls anything, in the words
+  `bootstrap-managed.sh --with-demo` refuses it with.
+
+- **A guide's command lines can be scrolled with a keyboard in Safari too** (0145 T8 (b)). The
+  Microsoft guide's commands are wider than the page and scroll inside their own block, and Safari
+  does not let a keyboard into such a block by itself. The block now takes the focus, as a guide's
+  tables do. axe found it.
+
+- **The Alpha's line above the guides underlines its link** (0145 T8 (b)). A visitor who is not
+  signed in could tell *Request access* from the words beside it by its colour alone. axe found it.
+
+- **A tab left open across a deploy no longer goes blank** (workplan 0145). The app's files are
+  named by their contents, so such a tab asks for a name that is gone the first time it opens
+  Billing or reaches *Start*. nginx answered with the page in the file's place, and nothing in the
+  app caught the fault. A file that is gone is now a 404, and the app says where the part would
+  have been that Ownpace has been updated, in English or Dutch, with a button that reloads. It
+  reloads by itself only on the Billing page, where nothing was typed yet, and once in a tab. A
+  file that did not load for another reason, a dropped line, is not called an update. Any other
+  fault, anywhere in the app, was a blank page too: it now says something went wrong, never in the
+  error's own words, and offers the same button. A browser keeps the app's files for a year and
+  asks for the page again at every visit, so a visit after a deploy gets the new version, as the
+  appliance already had it.
+
+- **A part of a page that takes long to load says so** (workplan 0145). The two notes at *Start*,
+  about the data ceiling and the paths, showed nothing while their file came in. After a second
+  they now show the *Loading…* line other pages show.
+
+- **The Dutch 404 page's way home is the Dutch home page** (`/nl/`). It led to `/nl`, which costs a
+  redirect.
+
+### Security
+
+- **The public site says HTTPS only** (workplan 0158 D12). It sent no `Strict-Transport-Security`.
+  Every answer now carries the app's line: a year, the names below the site's own too, no preload.
+  `www` has no names below it. A test holds the two configurations to one line.
 
 ## [0.2.0-alpha.41] - 2026-12-23
 

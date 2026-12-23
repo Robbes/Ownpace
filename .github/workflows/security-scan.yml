@@ -1112,11 +1112,38 @@ jobs:
 
       # Not for a test-only image (the owner, 2026-11-03; the comments above
       # image-list): its findings are in the report alone.
+      #
+      # AND NOT WHAT IS ALREADY JUDGED (2026-12-23, workplan 0119). Code
+      # scanning's list is where the owner looks for what still needs somebody,
+      # and it held 18 findings that had been judged: 14 the owner accepted, and
+      # four that nobody can fix yet. So the list hands each leg, as `judged`,
+      # what scripts/image-scan-accepted.json has judged and that holds today,
+      # by id and package (`withJudged` in image-scan.mjs), and this step takes
+      # those out of a copy of the report before it turns the copy into SARIF.
+      # One marked `unfixed` goes only while Trivy names no fixed version for
+      # it. The report itself stays whole: the summary, the release gate and
+      # its issue read that one. The day after an entry's last day its finding
+      # is sent again, and code scanning opens it again.
       - name: Turn the image report into SARIF
         if: matrix.tier != 'test-only'
         env:
           NAME: ${{ matrix.name }}
-        run: trivy convert --format sarif --output "trivy-image-${NAME}.sarif" "trivy-image-${NAME}.json"
+          JUDGED: ${{ toJSON(matrix.judged) }}
+        run: |
+          set -euo pipefail
+          jq --argjson judged "$JUDGED" '
+            def is_judged: . as $f | any($judged[]?;
+              .id == $f.VulnerabilityID and .package == $f.PkgName
+              and ((.unfixed | not) or (($f.FixedVersion // "") == "")));
+            if .Results then
+              .Results |= map(if .Vulnerabilities then .Vulnerabilities |= map(select(is_judged | not)) else . end)
+            else . end
+          ' "trivy-image-${NAME}.json" > "code-scanning-${NAME}.json"
+          trivy convert --format sarif --output "trivy-image-${NAME}.sarif" "code-scanning-${NAME}.json"
+          findings() { jq '[.Results[]?.Vulnerabilities[]?] | length' "$1"; }
+          read=$(findings "trivy-image-${NAME}.json")
+          sent=$(findings "code-scanning-${NAME}.json")
+          echo "${NAME}: ${sent} of ${read} findings go to code scanning. The other $((read - sent)) are judged in scripts/image-scan-accepted.json, and are in this run's summary."
 
       - name: Upload the image's SARIF to code scanning
         id: image_upload

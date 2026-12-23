@@ -30,10 +30,10 @@ personally. The Alpha lasts a few weeks.
   those of family and acquaintances you help.
 - **No obligations, on either side.** You may stop at any time. We may stop the Alpha or start it
   over. We tell you at least 7 days in advance by email. The service may falter.
-- **No backups.** Only right before an update do we make one copy. We keep it until the update has
-  been applied successfully, and never longer than 7 days. If the service's records are lost, you
-  connect your accounts again and set up your migrations again. What is already at your new provider
-  stays there.
+- **No backups.** Only right before an update do we make one copy, or right before we replace the key
+  that encrypts the access you gave us. We keep it until the update has been applied successfully,
+  and never longer than 7 days. If the service's records are lost, you connect your accounts again
+  and set up your migrations again. What is already at your new provider stays there.
 - **After the Alpha** the service carries on, under new conditions.
 
 ## Before you start {#before-you-start}
@@ -151,9 +151,12 @@ We help you personally.
 
 You may stop at any time.
 
-- **Ask us to close your account,** by email or with *Report a problem*. There is no button for it
-  yet. Choose when your data is erased: at once, or after 7, 30 or 90 days. We close your account
-  within 7 days, and tell you the date on which your data will be erased.
+- **Close your account yourself.** In the app, at the bottom of the *Team* page, under *Close this
+  organisation*. The owner of the organisation can do that. Choose when your data is erased: at
+  once, or after 7, 30 or 90 days. The page then tells you the date. Until that date you can
+  reopen it on the same page, unless you chose at once.
+- **Or ask us,** by email or with *Report a problem*, and name when your data should be erased. We
+  close your account within 7 days, and tell you the date.
 - **What stays.** The copies at your new provider, and your old account.
 - **What you withdraw yourself.** Access you created yourself at a provider, such as an app
   password or the permission at Microsoft or Dropbox. We tell you which.

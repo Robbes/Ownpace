@@ -307,9 +307,26 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   'terms.nl.md@1.0': { words: '95a253c3d06ca39da633155d7777c2003dc304a8caac2508852e0692720d3da5' },
 };
 
+/**
+ * The text without its HTML comments, found by scanning rather than by a regular expression that
+ * CodeQL reads as an incomplete HTML sanitizer: nothing is sanitized here, the files are our own. A
+ * comment ends at the first `-->` after its `<!--`, as in Markdown, and one left open runs to the end.
+ */
+function withoutComments(text: string): string {
+  let out = '';
+  let at = 0;
+  for (let open = text.indexOf('<!--'); open !== -1; open = text.indexOf('<!--', at)) {
+    out += text.slice(at, open);
+    const close = text.indexOf('-->', open + 4);
+    if (close === -1) return out;
+    at = close + 3;
+  }
+  return out + text.slice(at);
+}
+
 /** A text outside its HTML comments, where the lawyer's briefings quote old lines on purpose. */
 function proseOf(file: string): string {
-  return readFileSync(join(LEGAL, file), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  return withoutComments(readFileSync(join(LEGAL, file), 'utf8'));
 }
 
 /** The digest `ACCEPTED_WORDS` pins: the text outside HTML comments, white space collapsed. */

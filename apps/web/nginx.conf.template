@@ -170,6 +170,29 @@ server {
   # scripts/what-a-browser-may-do-with-the-app.unit.test.ts reads all of this,
   # and runs it on a real nginx where the machine has one.
 
+  # COMPRESSED, THE APP'S OWN FILES AND NOTHING ELSE (workplan 0145,
+  # 2026-12-23). Until then nothing was, and a first visit took 2 MB of script
+  # where gzip makes it 0.57 MB. These lines say how; each location says
+  # whether, so one added later is not compressed until somebody says it may
+  # be. /api/ says `off`: an answer of the API can hold something secret
+  # beside something a stranger chose, and the size of such an answer,
+  # compressed, gives the secret away bit by bit (BREACH). The files below are
+  # the same for everybody.
+  #
+  # - gzip_types: beside HTML, which is always compressed. A script by both its
+  #   names: the image's mime.types decides which one nginx says.
+  # - gzip_min_length: under 1 kB there is nothing to win.
+  # - gzip_comp_level: 5 comes within 1% of 6 on this bundle, for less work.
+  # - gzip_vary: a cache on the way keeps the two forms apart.
+  # - gzip_proxied any: without it, a front that names itself in `Via` would
+  #   switch it off.
+  # scripts/a-tab-left-open-across-a-deploy.unit.test.ts.
+  gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
+  gzip_min_length 1024;
+  gzip_comp_level 5;
+  gzip_vary on;
+  gzip_proxied any;
+
   # The SPA is built with VITE_API_URL=/api (same origin), so the browser's
   # API calls arrive HERE and must be proxied to the api service — without
   # this block they fell through to the SPA fallback and got index.html back
@@ -196,6 +219,8 @@ server {
     # scripts/a-screenshot-the-front-door-lets-through.unit.test.ts compares
     # this with the location nginx chooses for /api/problem-reports.
     client_max_body_size 8m;
+    # Never compressed: see the gzip lines above.
+    gzip off;
     set $api_upstream http://${API_UPSTREAM};
     proxy_pass $api_upstream;
     proxy_http_version 1.1;
@@ -225,9 +250,39 @@ server {
     try_files $uri =404;
   }
 
-  # The page at every address the app has, and its assets.
+  # THE HASHED FILES (workplan 0145, 2026-12-23). The build names each one by
+  # its contents, so a browser keeps it for a year and never asks again. And a
+  # name that is gone is a 404. A tab left open across a deploy asks for the
+  # files of the build before; it got the page in their place, the browser
+  # refused that as a script, and the app went blank. Now the app is told, and
+  # says so (`apps/web/src/components/FaultBoundary.tsx`).
+  #
+  # The cache line is the one without `always`: with it, a browser would keep
+  # the 404 for a year too, and miss the file when a way back to the release
+  # before brings it again.
+  #
+  # The appliance serves the same bundle by the same rules
+  # (`apps/selfhost/src/static-ui.ts`), but for one: there, any address with an
+  # extension is a file. Here a grant link is `<id>.<secret>`, and it opens the
+  # page.
+  location /assets/ {
+    gzip on;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    add_header Content-Security-Policy $ownpace_csp always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    try_files $uri =404;
+  }
+
+  # The page at every address the app has. A browser may keep it and asks each
+  # time whether it is still the one (a 304 while it is), so a visit after a
+  # deploy gets the page that names the new files (workplan 0145).
   location / {
+    gzip on;
     try_files $uri $uri/ /index.html;
+    add_header Cache-Control "no-cache" always;
     add_header Content-Security-Policy $ownpace_csp always;
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;

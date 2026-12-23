@@ -18,8 +18,10 @@
  * every kind of address the app is opened at:
  *
  * - **the app's pages, its assets and `version.json`** carry exactly the five
- *   headers below and no other (`version.json` its `Cache-Control` too), each
- *   with `always`, so an error page carries them too;
+ *   headers below, each with `always`, so an error page carries them too (the
+ *   404 of an asset that is gone among them), and no other but how long the
+ *   answer may be kept (`Cache-Control`), which
+ *   `a-tab-left-open-across-a-deploy` holds;
  * - **`/api/` carries none of them.** helmet already sends each one there, and
  *   the consent callback pages replace helmet's policy with one that allows
  *   their own inline script by hash (`callbackPageHeaders`). A second policy
@@ -110,7 +112,7 @@ const APP_HEADERS = (issuer: string): Readonly<Record<string, string>> => ({
 /** Headers the app must never send: each breaks something it does (workplan 0158 D9). */
 const NEVER = ['Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy'];
 
-/** Addresses the app is opened at, or loads, through `location /` or `= /version.json`. */
+/** Addresses the app is opened at, or loads, through `location /`, `/assets/` or `= /version.json`. */
 const APP_URIS = [
   '/',
   '/index.html',
@@ -126,6 +128,8 @@ const APP_URIS = [
   '/docs',
   '/assets/index-abc123.js',
   '/assets/index-abc123.css',
+  // A file of the build before a deploy: a 404 since 2026-12-23 (0145).
+  '/assets/index-gone000.js',
   '/version.json',
   '/no/such/page',
 ];
@@ -227,10 +231,10 @@ describe('the app is served with what a browser may do with it', () => {
       expect(h!.value, `${uri}: ${name}`).toBe(value);
       expect(h!.always, `${uri}: ${name} without always, so an error page goes without it`).toBe(true);
     }
-    // No sixth: a second, looser policy in report-only mode, or a header that
-    // opens the page to another origin, would pass every line above.
-    const expected = Object.keys(APP_HEADERS('')).map((n) => n.toLowerCase());
-    if (uri === '/version.json') expected.push('cache-control');
+    // No other but `Cache-Control`: a second, looser policy in report-only
+    // mode, or a header that opens the page to another origin, would pass
+    // every line above.
+    const expected = [...Object.keys(APP_HEADERS('')).map((n) => n.toLowerCase()), 'cache-control'];
     expect([...sent.keys()].sort(), `${uri} is sent with a header this file does not name`).toEqual(expected.sort());
   });
 
@@ -509,6 +513,12 @@ describe.skipIf(NGINX === undefined)('and the real nginx sends them', () => {
     const missing = await ask(port, '/version.json');
     expect(missing.status).toBe(404);
     expectTheFive(missing, '/version.json missing');
+  });
+
+  it('/assets/index-gone000.js, a file of the build before a deploy: 404, with the five', async () => {
+    const answer = await ask(port, '/assets/index-gone000.js');
+    expect(answer.status).toBe(404);
+    expectTheFive(answer, '/assets/index-gone000.js');
   });
 
   it("nginx's own redirect carries them too (always)", async () => {

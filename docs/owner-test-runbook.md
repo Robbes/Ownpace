@@ -618,11 +618,14 @@ experimental verdict.
 ## Stage 9 — the same walk on two phones (workplan 0145 T10; `ownpace-live`, before the first invitation)
 
 Stage 8 again, on phones, in Dutch, and with a screen reader. It also produces the list of
-browsers that other apps open a link in. Of the app, the repository opens only the grant and
-progress pages at phone width, and asks only that they do not scroll sideways
-(`test/ui/managed-ui.ui.test.ts`, 0141 T12 (b)); the public site's pages are held the same way
-(`test/ui/site.ui.test.ts`). Nothing runs the app in WebKit or under a screen reader (0145 §1).
-For everything else, this walk is the only check there is.
+browsers that other apps open a link in. Of the app, the repository opens the sign-in and
+request-access pages, *Migrations*, every screen of *Start a migration* and the grant and progress
+links at phone width, asks that they do not scroll sideways, and has axe look for serious problems
+on them (`test/ui/managed-ui.ui.test.ts`, 0145 T8); the public site's pages are held to the width
+too (`test/ui/site.ui.test.ts`). Two pages, the sign-in page and a person's grant link,
+also open in WebKit with an iPhone's screen, which is not Safari on an iPhone. Nothing runs the
+app under a screen reader, on a phone or inside another app. For all of that, this walk is the
+only check there is.
 
 **When.** After Stage 8, on `ownpace-live`, once live runs a release that carries 0145's
 minimum (0146 T5 is how live gets a release). On `main` on 2026-09-27 the minimum is only

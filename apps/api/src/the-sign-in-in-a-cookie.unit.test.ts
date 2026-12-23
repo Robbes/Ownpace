@@ -27,6 +27,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vites
 import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import { apiRateLimit } from './api-rate-limit.ts';
 import {
   SESSION_COOKIE,
   crossSiteRefusal,
@@ -55,7 +56,11 @@ const { authenticate, authenticateSubject, __setMembershipLookupForTests, __setM
 );
 const { default: sessionRoutes, __resetEndSessionCacheForTests } = await import('./routes/session.ts');
 
+/** The API's one request limit, mounted first on `/api` as `index.ts` does, and never reached by these requests. */
+const limit = () => apiRateLimit({ windowMs: 60_000, max: 100_000 });
+
 const app = express();
+app.use('/api', limit());
 app.use(express.json());
 app.use('/api/session', sessionRoutes);
 app.all('/api/whoami', authenticateSubject, (req, res) => {
@@ -325,6 +330,7 @@ describe('the gate in front of every organisation’s routes', () => {
   // the same cross-site rule.
   const TENANT = '0158a0d2-0000-4000-8000-000000000001';
   const gated = express();
+  gated.use('/api', limit());
   gated.use(express.json());
   gated.post('/api/thing', authenticate, (req, res) => {
     res.json({ userId: (req as unknown as { userId?: string }).userId, tenantId: (req as unknown as { tenantId?: string }).tenantId });

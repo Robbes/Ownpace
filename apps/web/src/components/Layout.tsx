@@ -32,6 +32,7 @@ import SiteMark from './SiteMark.tsx';
 import { fetchReportingAvailable } from '../services/problem-report-service.ts';
 import { fetchAttention } from '../services/operating-service.ts';
 import { needsYouTotal } from '../services/needs-you.ts';
+import OrganisationClosedBanner from './OrganisationClosedBanner.tsx';
 import PlatformPauseBanner from './PlatformPauseBanner.tsx';
 import NewVersionPrompt from './NewVersionPrompt.tsx';
 import AlphaNote from './AlphaNote.tsx';
@@ -684,9 +685,13 @@ const Layout: React.FC = () => {
             keyboard float an overlay above the viewport bottom, which hid the
             wizard's Next button behind it with nothing left to scroll to. */}
         <main id="main" tabIndex={-1} className="p-4 pb-24 lg:p-8 lg:pb-8 focus:outline-none">
-          {/* The alpha note (workplan 0131 T1), first: a standing welcome,
-              not a failure, on every signed-in page, in the same amber shape as
-              the hold below. Nothing unless the deployment runs the alpha, and
+          {/* The organisation was closed (workplan 0144 T8), above everything
+              else there is to say: nothing new starts here any more, for
+              anybody in it. Nothing while it is open. */}
+          <OrganisationClosedBanner />
+          {/* The alpha note (workplan 0131 T1): a standing welcome, not a
+              failure, on every signed-in page, in the same amber shape as the
+              hold below. Nothing unless the deployment runs the alpha, and
               never on the appliance. */}
           <AlphaNote className="mb-4" />
           {/* An operator hold, above whatever screen this is (migration

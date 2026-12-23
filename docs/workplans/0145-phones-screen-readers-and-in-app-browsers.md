@@ -4,6 +4,129 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, build: a tab left open across a deploy says so, and a first visit is 0.6 MB, for
+alpha.42.** The reload prompt of 2026-09-29 (below) offers a reload when the site serves a newer
+build. A tab that had not reloaded went blank all the same: the Billing screen and the two notes at
+*Start* are files of their own, a deploy replaces them under other names, the web image's nginx
+answered a name that is gone with the page (`try_files … /index.html`), and nothing in the app
+caught the import that failed. Seen in Chromium on `a8e799ab`'s build, with that answer and with a
+404 alike: an empty `#root`.
+
+- **The serving** (`apps/web/nginx.conf.template`). `location /assets/` answers 404 for a name that
+  is gone. A file that is there is kept for a year (`immutable`), on a line without `always`, so
+  the 404 is not kept. The page is `no-cache`, as `version.json` was. Each carries 0158's five
+  headers. The appliance has answered so since 2026-09-29; its other rule, that any address with an
+  extension is a file, stays off managed, where a grant link is `<id>.<secret>`.
+- **Compressed.** The app's own files, over 1 kB, for a browser that asks, with `Vary`; `/api/`
+  says `gzip off` (BREACH). The first load, page, script and stylesheet: 2,087,179 bytes before,
+  581,102 after (level 5). In Chromium at 1.6 Mbit/s, something is on the screen after 3.6 s, where
+  it took 10.6.
+- **The app.** `FaultBoundary` stands around the app (`App.tsx`) and, through `lazyPart`, around
+  each part loaded on its own; `React.lazy` is called nowhere else. It says one of three things and
+  offers *Reload the page*: Ownpace has been updated, only when `version.json` names another build;
+  this part could not be loaded, when nobody can say why; something went wrong, for any other
+  fault, never in the error's own words. Two notes gone side by side say it once. A part that did
+  not load is asked for again when it is opened again, so a line that came back brings it.
+- **It reloads by itself once in a tab**, remembered in the tab's own storage, and only where all of
+  these hold: the site serves another build, the part is the whole page (Billing), and nothing on
+  the screen can be typed into. Everywhere else the moment is the person's, as with the prompt.
+- **While a part loads slowly.** Billing already drew its heading and a spinner (0159 §6 item 2).
+  The notes at *Start* drew nothing; after a second they show the *Loading…* line other pages show.
+- **The words, for the owner's reading.** EN: *"Ownpace has been updated. This part of the page
+  needs the new version."*, *"This part of the page could not be loaded. Check your connection
+  first."*, *"Something went wrong on this page."*, each followed by *"Reload the page; anything you
+  have not saved yet is lost."* NL: *"Ownpace is bijgewerkt. Voor dit deel van de pagina is de
+  nieuwe versie nodig."*, *"Dit deel van de pagina kon niet worden geladen. Controleer eerst de
+  verbinding."*, *"Er ging iets mis op deze pagina."*, *"Laad de pagina opnieuw; wat nog niet was
+  opgeslagen, gaat daarbij verloren."* No *u*: the app's own boundary stands around a person's pages
+  too, which may say *je*.
+
+The guards, each seen red first and then against mutations, every one of which turned one red:
+`scripts/a-tab-left-open-across-a-deploy.unit.test.ts` (the template's reading, the appliance's
+answers beside it, and a run on the real nginx where there is one; twelve mutations of the
+template), `apps/web/src/components/a-part-that-did-not-load.unit.test.tsx` and
+`apps/web/src/a-fault-that-left-a-blank-page.unit.test.tsx` (twenty-one of the app's), and
+`test/ui/managed-ui.ui.test.ts`, *a tab left open across a deploy*, in Chromium over the built
+bundle (three).
+
+**2026-12-23, build: T8 (b) and (c), for alpha.42: axe reads the screens people meet first, and
+two pages open as an Android phone and as an iPhone.** The owner said yes to open question 4 the
+same day and added the Android run (quoted there). Both are in `test/ui/managed-ui.ui.test.ts`,
+on the bundle that ships, under the policy nginx serves it with:
+
+- **axe (b).** `axe-core` 4.14.1, a root dev dependency that is in no bundle and no image. It
+  reads eighteen screens in Dutch, each at 1280 and at 390 pixels, and the open menu, which only
+  a phone has: the sign-in and request-access pages, the Microsoft guide, *Migrations*, the seven
+  screens of *Start a migration*, a migration's grant link, the four steps of a person's, and both
+  progress links. Its rules are WCAG 2.0, 2.1 and 2.2's, levels A and AA. A violation it calls
+  serious or critical fails the case, and the failure names the rule, the screen, the width, the
+  element and axe's help. A screen is read from its top, with every fold open, once what it asked
+  for has come and nothing on it moves. A reading that did not look at the text and the targets,
+  or could not finish a rule, fails too.
+- **What axe found.** On the pages §3 names, no violation of any impact. On the guides two, both
+  serious and both fixed here, so the list of known violations is empty:
+  - The Microsoft guide's command lines scroll inside their own block, and Safari, says axe, does
+    not let a keyboard into such a block by itself (`scrollable-region-focusable`; Chromium does,
+    tried). A guide's code block now takes the focus, as its tables do
+    (`apps/web/src/pages/Docs.tsx`; guard `Docs.unit.test.tsx`).
+  - In the Alpha's build, the line above every guide told its link, *Request access*, apart by
+    colour alone (`link-in-text-block`). It is underlined now, as 0159 D5 has it
+    (`apps/web/src/components/AlphaNote.tsx`; guard
+    `a-guide-you-can-read-before-you-sign-in.unit.test.tsx`).
+
+  Neither of §3's guesses came true: the step labels went with the wizard (0153 D5), and the
+  actions on *Migrations* are 24 pixels high. What axe left undecided is the contrast of arrows
+  hidden from screen readers. The Alpha's build was read once by hand, on all these screens, the
+  fourteen guides and their list; the suite's axe cases read the build without the Alpha's notes.
+- **Android and iPhone (c).** The sign-in page and a person's grant link, each opened as a Pixel 10
+  (360 pixels wide) in the suite's Chromium, on every run, and as an iPhone SE (375) in WebKit.
+  Each shows its heading, has its stylesheet, fits the width and logs no error. The first is
+  Chromium with a Pixel's screen, touch and user agent; the second is WebKit for Linux with an
+  iPhone's. Neither is the phone itself, so T0 and T10 stay.
+- **CI.** On GitHub's runner `ui-tests` installs WebKit with its system packages and sets
+  `UI_WEBKIT=required`, so a WebKit that is missing fails the suite. The self-hosted runner gets
+  none (D3); there the suite skips the two iPhone cases and says so in its output. The key of the
+  browsers' cache names them, and the job may take 20 minutes (*was* 15). Guard:
+  `scripts/an-iphone-check-that-skipped-itself.unit.test.ts`.
+
+Where the build differs from §3:
+
+- **axe is not added with `page.addScriptTag`.** That puts an inline script in the page, which the
+  policy refuses (`script-src 'self'`, 0158) and reports, and the suite's last case would then
+  fail on a violation of the test's own making. The source is evaluated in the page instead, so
+  the policy the app is tested under stays as it ships.
+- **More is read than §3 lists**: a person's links (0174), the menu, *Your new address* (0168's
+  screen of *Start a migration*), and one guide, which 0148 T6 proposed for this scan.
+- **On the phones the grant link is a person's** (0174), not a migration's: somebody without an
+  account here opens it, on a phone of their own.
+- **WebKit runs on a push too.** §3 skips it there, because a push ran on the self-hosted runner.
+  Since 2026-11-08 a push runs on GitHub's arm64 runner while a switch (`CI_PUSH_ON_SELF_HOSTED`)
+  is off, and that run on `main` is the one a release reads. So the job asks which runner it has,
+  not which event started it. The first version asked for a pull request, and no commit a release
+  is cut from would have opened an iPhone.
+
+**Proved by breaking**, each defect taken out again. For axe: a defect on each of the eighteen
+screens failed its case at both widths (pale text, a label taken away, an ARIA attribute that is
+invalid or not allowed, two targets of 16 pixels side by side, a list item that is none, a pale
+line in a closed fold, the guide's block without its focus), and one in the menu alone failed at
+390 pixels only. So did an entry in the list with no violation left, WCAG 2.2 AA's tag dropped, a
+heading that keeps pulsing, and `page.addScriptTag` after all. For the phones: a line 500 pixels
+wide, an error in the log, no stylesheet, and `UI_WEBKIT=required` with no WebKit. The guard
+refused each of thirteen mutations of `ci.yml`, `e2e.yml` and the suite. A first version read
+*Check, then start* before its warning about the data limit had come, and missed a pale line under
+the bar at the top; that is why a screen is read when it is, and from its top.
+
+**WebKit itself was proved in CI**, since it was not installed where this was built and the iPhone
+cases were run with Chromium in its place there. On the hosted runner (2026-12-23, 19:32 UTC) it
+starts, and both pages pass in it. The job took 5 min 16 s, where `main`'s last three took about
+3 min 50 s: 41 seconds to install WebKit and its system packages, and the rest for the readings and
+the phones.
+
+The statement (`site/pages/en/accessibility.md`, `site/pages/nl/toegankelijkheid.md`) now says
+what axe reads, and under *What we have not checked yet* what it does not, and that two pages open
+in WebKit, which is not Safari on an iPhone; its new Dutch lines are the owner's to read. Stage 9
+of the runbook, `docs/testing.md` and 0131's row say the same.
+
 **2026-12-23, build: T7 (b), for alpha.41: help a finger can reach.** T3 (b)'s focus half is
 merged (#2476, `bdc96af5`); this was the statement's other, and last, known gap, *"some help only
 appears when you hover with a mouse"*. All three parts of §3 (b):
@@ -126,7 +249,8 @@ stays with that pass, and the statement says nothing about the Act.
     files) have not been read through.
 
   **Not checked yet**: T10's walk with VoiceOver and TalkBack and its 200% step (⏳ owner), the
-  in-app browsers (T10, 0140 T3), and T8 (b) and (c), axe and WebKit in CI (open question 4).
+  in-app browsers (T10, 0140 T3), and T8 (b) and (c), axe and WebKit in CI (open question 4)
+  *(2026-12-23: T8 (b) and (c) are built, the entry at the top)*.
   **Not listed as gaps**, because the code shows them done: T1's skip link (0159 T1, #1613,
   `nav.skipToContent`), and T2 as far as it still applies: the chooser cards carry `aria-pressed`
   (`FrontDoorChooser.tsx`), Finish's states are in words (`a-finish-state-said-in-words`), and
@@ -1011,7 +1135,7 @@ only a keyboard, and T9 (a) says so before anyone starts.
 | T5 The consent window opens on the press itself | ✅ **done** in #1308, merged 2026-09-28 (`7e7d89ca`), with T7 (a); T0 found Safari blocking the window it replaces (2026-09-28), and T0's retest after it is the owner's — *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-consent-window-opened-by-the-press`, not merged** (2026-09-28); 📋 **Proposed** | §3. The window opens in the click and is pointed at the provider afterwards. A blocked window says so and offers a link. One shared helper serves both call sites. A same-tab fallback is 🅿️ **Parked (trigger: a phone or browser in T0 or T10 where neither the window nor the link comes back)**. **Before.** |
 | T6 The grant flow and the consent endings in one language | ✅ **done** in #1208, merged 2026-09-27, both halves; the Dutch wording ⏳ **Owner**, before merge — *was:* 📋 **Proposed**; the Dutch wording ⏳ **Owner** | §3. The "reads" phrase comes from the dictionary. The link-holder refusals come in pairs, as `credential-refusals.ts` does it. The endings are rendered in the language the page was in, and the public pages get a language switch. **Before**, the grant half only if grant links are used in the alpha. The grant half is built ahead of 0140's open question 2, and the switch follows open question 2 below as recommended; both answers are still the owner's. |
 | T7 Help a finger can reach | (a) ✅ **done** in #1308, merged 2026-09-28 (`7e7d89ca`), with T5; (b) ✅ **done** in #2477, merged 2026-12-23 (`13a19d5e`), for alpha.41 (Status) — *was:* (b) 🔨 **built 2026-12-23, for alpha.41**; (b) 📋 **Proposed**, after; (a) 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-consent-window-opened-by-the-press`, not merged (2026-09-28); 📋 **Proposed** | §3. (a) The reason a Connect button is greyed out, as text under it, in T5's change: **before**. (b) Verify's help moves into the Hint fold, and the Mappings row actions get names and targets a thumb can hit: **after**. |
-| T8 Checks that run: phone width, axe, WebKit | (a) ✅ **Done**: the grant and progress links at 390 px in #1646, merged 2026-10-21, with 0141 T12 (b); the app's own pages (the sign-in and request-access pages, Migrations with T1's menu focus, every screen of *Start a migration* with T3 (a)'s top and focus) in #1813, merged 2026-11-05; the Alpha's build (its note above Migrations, `AlphaGoogleLine` on *Start a migration* and on a grant link) in #1814, merged 2026-11-05 (`1b203759`; *was:* on branch `claude/ownpace-public-readiness-y7orc6-alpha-phone`, 2026-11-05). (b) and (c) 📋 **Proposed** — *was:* 📋 **Proposed**, all but the grant and progress links | §3. A 390 px case, an axe scan of the key pages and a WebKit run, all in `test/ui`. Adding the dev dependency and the CI minutes is the maintainer's decision. **After.** |
+| T8 Checks that run: phone width, axe, WebKit | (a) ✅ **Done**: the grant and progress links at 390 px in #1646, merged 2026-10-21, with 0141 T12 (b); the app's own pages (the sign-in and request-access pages, Migrations with T1's menu focus, every screen of *Start a migration* with T3 (a)'s top and focus) in #1813, merged 2026-11-05; the Alpha's build (its note above Migrations, `AlphaGoogleLine` on *Start a migration* and on a grant link) in #1814, merged 2026-11-05 (`1b203759`; *was:* on branch `claude/ownpace-public-readiness-y7orc6-alpha-phone`, 2026-11-05). (b) and (c) 🔨 **built 2026-12-23, for alpha.42** (Status) — *was:* (b) and (c) 📋 **Proposed**; 📋 **Proposed**, all but the grant and progress links | §3. A 390 px case, an axe scan of the key pages and a WebKit run, all in `test/ui`, and an Android run the owner added. The dev dependency and the CI minutes: the owner said yes on 2026-12-23 (open question 4). **After.** |
 | T9 An accessibility statement in Dutch and English | (a) 📋 **Proposed**, **before**; (b) ✅ **Merged** as #2076 on 2026-11-23 at about 14:27 UTC (`62d015fa`), built 2026-11-23 on `claude/ownpace-public-readiness-y7orc6-accessibility-statement`, its texts ⏳ **Owner** before publication — *was:* 📋 **Proposed**, **after**; whether the European Accessibility Act applies ⏳ **Owner**, with 0139's legal pass (D4) | §3. (a) One paragraph in 0144 T1's guide. (b) A page on the site: the target, what has been checked, what has not, known limitations, a contact and a date. |
 | T10 The walk on two phones | ✅ **done** in #1215, merged 2026-09-27 (the runbook's Stage 9); ⏳ **Owner** (the walk) — *was:* ⏳ **Owner** (the walk); 📋 **Proposed** (the runbook stage) | §3. An iPhone with Safari and an Android phone with Chrome, both in Dutch, with one pass under VoiceOver and one under TalkBack. It also produces the list of in-app browsers. **Before the first invitation**, on `ownpace-live`, once a release that carries the minimum runs there. |
 
@@ -1589,6 +1713,10 @@ lands first adds them.
   occurs fails too, so the list can only shrink. The review's compile suggests that the wizard's
   step labels will be the first entry, as a contrast violation (T2), and the Mappings icons may
   meet `target-size`. Neither has been run.
+
+  *(2026-12-23: built, with the source evaluated in the page, because the app's own policy refuses
+  the script tag. The list is empty: neither guess came true, and the two violations found, both
+  on the guides, are fixed. The Status entry of that day says what is read.)*
 - **(c) WebKit.** `webkit` from `playwright-core` opens `/login` and a grant link once each, on the
   pull-request leg only. That is GitHub's hosted runner, which installs WebKit with its system
   dependencies there. On a push to `main` the job runs on the self-hosted runner (`ci.yml`:552),
@@ -1596,6 +1724,11 @@ lands first adds them.
   Linux WebKit is not iPhone Safari. It catches a bundle that current WebKit will not parse, and
   WebKit's own layout. It does not catch what an older iPhone will not parse, iOS's popup rules or
   an app's embedded browser, which is why T0 and T10 stay.
+
+  *(2026-12-23: built, and the same two pages open as an Android phone too, which is Chromium with
+  a Pixel's screen, touch and user agent, not Chrome on a phone. A push now runs on GitHub's arm64
+  runner while its switch is off, and opens the iPhone there too; only the self-hosted runner goes
+  without.)*
 - **Considered, not proposed:** `eslint-plugin-jsx-a11y`. It reads source, not the rendered page,
   and many of its rules would have to be switched off. axe in a browser sees the names and the
   contrast that are actually there.
@@ -1730,7 +1863,10 @@ phone, the OS version, the browser and the language. It never records an address
    consent now? Parking is recommended: nothing so far shows the window and the link both failing.
 4. **T8's cost.** Adding `axe-core` as a dev dependency, a WebKit download on the pull-request
    leg, and roughly a minute more of `ui-tests`. Is that acceptable, and is it right to keep WebKit
-   off the self-hosted runner (D3)?
+   off the self-hosted runner (D3)? *Answered 2026-12-23: yes.* The owner: *"Automated
+   accessibility checks and an iPhone (and android) browser test run (0145 T8): yes, also add
+   this."* So all three are accepted, WebKit stays off the self-hosted runner as D3 has it, and an
+   Android run is added.
 5. **The European Accessibility Act (T9).** Add it to the questions for 0139's legal pass: does it
    apply to the managed service, during the alpha and once the service is sold?
 6. **The phones for T10.** Which iPhone and which Android phone does the owner have to hand, and

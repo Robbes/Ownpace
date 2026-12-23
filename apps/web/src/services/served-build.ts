@@ -34,11 +34,12 @@ function base(): string {
 /**
  * The build the site serves now, or null when it cannot say: not reached, not
  * found (a build from before `version.json`), or not the shape it writes.
- * Never from a cache: the question is what the site serves NOW.
+ * Never from a cache: the question is what the site serves NOW. A `signal` that
+ * runs out is a site that cannot say.
  */
-export async function fetchServedBuild(): Promise<BuildIdentity | null> {
+export async function fetchServedBuild(signal?: AbortSignal): Promise<BuildIdentity | null> {
   try {
-    const res = await fetch(`${base()}version.json`, { cache: 'no-store' });
+    const res = await fetch(`${base()}version.json`, { cache: 'no-store', signal });
     if (!res.ok) return null;
     const body: unknown = await res.json();
     if (typeof body !== 'object' || body === null) return null;

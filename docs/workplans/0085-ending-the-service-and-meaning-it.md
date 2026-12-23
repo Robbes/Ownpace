@@ -2,7 +2,13 @@
 
 > **In one line:** Tenant offboarding: close, grace window and purge replacing the cascading tenant DELETE, detached invoices and an `erasure_record`, token revocation also on connection delete, standing-grant reminders, backup retention wording and self-host `forget-me`.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: the close has its owner's own screen (0144 T8).** The last section of the Team page
+presses `POST …/close` and `POST …/reopen`, and shows the answer T1 to T6 built: both dates, the
+sentence, the access that outlives the erasure and what it never touches. `GET …/closure` reads that
+answer back, and every member reads at the top of each page that the organisation was closed. The
+entry below, which says that no page of an owner's closes anything, is from before it.
 
 **2026-12-18, index pass (0147 T3):** T6's row says *"There is no close UI to put it in yet — 0086
 T1 is that front door"*. 0086 T1 became the public site (0091 T2), which closes nothing. A screen on

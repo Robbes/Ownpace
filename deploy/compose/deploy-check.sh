@@ -69,6 +69,13 @@
 #                    and not yet, or none open and when it was last lifted.
 #                    Starting and lifting it stay yours, in the app.
 #
+# A KEPT COPY'S LAST DAY. From 5 days less an hour after the copy was taken
+# until 6 days less an hour, no update is deployed: the take refuses, and the
+# daily run in that day fails on `copies` to say so (copy-before-update.sh).
+# Nothing is broken then. `before` says it is that day, and names the one thing
+# to do and from when: run the duties once when the copy is past its limit,
+# which deletes it and passes. Another duty that failed is still a failure.
+#
 # WHAT STAYS YOURS (docs/managed-bring-up.md, "A deploy, step by step"): the
 # CI runner off before and on after (sudo, so never in here); the hold on and
 # off, in the app; the visits counted by hand right before the deploy
@@ -645,6 +652,12 @@ load_copy() {
 copy_line() {
   printf 'before %s, day %s of 7%s' "$COPY_BEFORE" "$COPY_DAY" "${COPY_GONE_BY:+, gone by ${COPY_GONE_BY%% *}}"
 }
+# copy_past_limit — the minute from which the copy is past its limit
+# (COPY_EXPIRE_AFTER, copy-before-update.sh): a run of the daily duties deletes
+# it then, and so does the next take. Rounded up, so never early.
+copy_past_limit() {
+  date -u -d "@$((COPY_EPOCH + COPY_EXPIRE_AFTER + 60))" '+%F %H:%M UTC'
+}
 
 # ------------------------------------------------------- the box checks' --
 
@@ -943,9 +956,34 @@ duties_record() {
   [[ "$R_EPOCH" =~ ^[0-9]+$ && "$R_STAMP" =~ $ISO_RE && "$R_RESULT" =~ ^(passed|failed|interrupted)$ ]]
 }
 
+# duties_and_the_copy — for a last run that failed on `copies` alone: what the
+# copy says of it, and the one thing to do. It returns when the copy does not
+# explain the failure, which then stays a failure.
+duties_and_the_copy() {
+  local why='' first='Run the daily duties once, and then this again:'
+  case "$COPY_STATE" in
+    none) why="failed: copies, and no copy is here now: run them once more; -v" ;;
+    copy)
+      if [ "$COPY_EPOCH" -gt "$R_EPOCH" ]; then
+        why="failed: copies, for the copy before this one: run them once more; -v"
+      elif [ $(($(now_epoch) - COPY_EPOCH)) -gt "$COPY_EXPIRE_AFTER" ]; then
+        why="the copy is past its limit: run them once now, they delete it; -v"
+      elif [ $((R_EPOCH - COPY_EPOCH)) -gt "$COPY_LAST_DAY_AFTER" ]; then
+        why="only the copy's last day; run them once from $(copy_past_limit); -v"
+        first="On a kept copy's last day the daily duties fail, to say so; nothing else failed. From $(copy_past_limit) the copy is past its limit, and a run of them deletes it and passes. Wait for their timer's${COPY_GONE_BY:+, ${COPY_GONE_BY}}, or run them once yourself from that time, and then this again:"
+      fi
+      ;;
+  esac
+  [ -n "$why" ] || return 0
+  DETAIL="${first}
+systemctl --user start ownpace-box-duties.service"
+  fail "$why"
+}
+
 check_duties() {
   local age
   duties_record || fail "no record of a run in ~/.persistent/<project>/box-duties"
+  [ "${R_RESULT} ${R_NAMES}" != 'failed copies' ] || duties_and_the_copy
   [ "$R_RESULT" != failed ] || fail "the last run, $(hm "$R_STAMP"), failed: ${R_NAMES//,/, }"
   [ "$R_RESULT" = passed ] || fail "the last run, $(hm "$R_STAMP"), was interrupted"
   if [ "$PHASE" = afternoon ]; then
@@ -1016,7 +1054,11 @@ check_copy_take() {
     case "$reason" in
       *'timer'*'is not active'*) fail "refused: the daily duties' timer is not active" ;;
       *'belongs to an update that is proven'*) fail "refused: the copy's update is proven; delete it first" ;;
-      *'the next daily run deletes it'*) fail "refused: the copy's last day; prove its update or roll back" ;;
+      *'the next daily run deletes it'*)
+        # -v shows the take's own words: the ways through, one sooner than that.
+        [ -n "$COPY_EPOCH" ] || fail "refused: the copy's last day; -v says what to do"
+        fail "refused: the copy's last day; a new one from $(copy_past_limit); -v"
+        ;;
       *'symbolic link'*) fail "refused: the copy's directory is a symbolic link" ;;
       '') fail "exit ${rc}; -v says why" ;;
       *) fail "refused; -v says why" ;;

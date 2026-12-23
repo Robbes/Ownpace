@@ -2,7 +2,33 @@
 
 > **In one line:** What a tester is told: a Dutch tester guide, a known-limitations page guarded by the feature matrix, corrected read-only wording on site and grant page, `APPLY_FLAG_WARNING`, a support contact, Request access on sign-in, organisation closure.
 
-## Status — 2026-12-21 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: an owner closes their organisation from the screen (T8; open question 5).** Asked, the
+owner answered: *"Close an organisation from the screen (0144 T8): yes. We need it."* T8 is built as
+§3 says it, and §3 now says how. What the plan did not have:
+
+- **The operator hears of it by mail.** Until now every close was the operator's own, so they knew
+  the day on which two steps are theirs by hand (Alpha conditions §10): the Google addresses taken
+  off Google's list of test users, and the sign-in accounts removed. An owner's own close tells
+  nobody, and with a window of 0 the rows that say who was a member are gone within the hour. So the
+  close mails the operator the organisation's id, the day, and the sign-in subjects, with no name and
+  no address. The runbook's *Tenant offboarding* has both steps in order; the one for Google's list
+  was in the conditions and in no procedure.
+- **The guide has two ways to stop** (T1): *Sluit uw account zelf* / *Close your account yourself*,
+  and *Of vraag het ons* / *Or ask us*, where it said that there was no button.
+- **The sentence on when the erasure is complete is the Alpha's own.** It said that *backups that
+  still contain* the data expire within 7 more days, to somebody who accepted *We make no backups*.
+  While only the operator closed, they sent that sentence on; now an owner reads it on their screen.
+  During the Alpha it says that there are none, apart from one copy before each update, kept up to
+  7 days, in the words of the mail that let them in. Both dates are as before, and at the owner's
+  screen, on the support page and at the command it is the same sentence (`erasureTimelineText`).
+- **The accepted texts are not changed.** Alpha conditions §10 and terms §11 say that a tester asks
+  us to close, which stays true. Saying there that they can also do it themselves is a sentence for
+  the owner to approve.
+
+The Dutch of the section, of the line at the top of the pages and of the guide's two bullets waits
+for the owner's read.
 
 **2026-12-21: the guide's bullet on who takes part says the conditions' §1 (T1).** The guide's
 bullet under *Wat de Alpha is* / *What the Alpha is* still said *Alleen voor huishoudens* / *Households
@@ -852,9 +878,9 @@ T6).
 - T6, a person to write to, before and after sign-in;
 - T7, *Request access* on the sign-in page.
 
-**After the first invitation**, during or after the alpha: T2, T4, T5's screen changes and T8.
-Until they land, the guide carries their advice: keep the old account, start with an empty
-target, and ask the owner to close. What it says about *apply deletions* follows 0149 D1 (T1).
+**After the first invitation**, during or after the alpha: T2, T4, T5's screen changes and T8 (built
+2026-12-23). Until they land, the guide carries their advice: keep the old account, and start with an
+empty target. What it says about *apply deletions* follows 0149 D1 (T1).
 
 Everything a tester reads is written in Dutch first and translated into English (D1).
 
@@ -868,7 +894,7 @@ Everything a tester reads is written in Dutch first and translated into English 
 | T5 A destination that is not empty | ✅ **The advice, before, done** in #1439, merged 2026-10-04 (`d7ffc16e`): T1's guide, *Voordat u begint*, in both languages; 📋 **Proposed** (the confirm screen, after) — *was:* 📋 **Proposed** | §3. The advice goes into T1 (**before**). The confirm screen names what adoption means later, and an IMAP target's exception (**after**). |
 | T6 A person to write to, before and after sign-in | (a) ✅ **done** in #1269, merged 2026-09-28 (`b2703c6f`); live shows it once `VITE_SUPPORT_EMAIL` is in its `.env` and its web image is rebuilt, and since 2026-11-30 (✅ merged 2026-11-30 as #2246, `dd06d59f`; corrected 2026-12-18, 0147 T3 — *was:* 🔨 on branch `claude/ownpace-public-readiness-y7orc6-a24-support-address`, not merged) `deploy-live.sh` and `stand-up-live.sh` refuse live's `.env` while it is empty or not one address (Status, 2026-11-30; the owner, 2026-11-29: *"support yes"*). (c), the GitHub chooser, ✅ **done** in #1600, merged 2026-10-16 (`8a9a269c`) — *was:* (c) built 2026-10-16 (Status), not merged; (a) 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-person-to-write-to`, not merged (2026-09-28); 📋 **Proposed**; the address ⏳ **Owner** (T0) | §3. A support line on the pages outside the app, and in the sidebar when the report form is off. The GitHub chooser gets a route for the hosted service. The report form's settings reach the API since #1148 (2026-09-24) (§1). **Before the first invitation.** |
 | T7 *Request access* on the sign-in page | ✅ **done** in #1213, merged 2026-09-27; *was:* 📋 **Proposed** (D3) | §3. One link under the sign-in button, in the reader's language. **Before the first invitation.** |
-| T8 An owner can close their organisation from the screen | 📋 **Proposed** | §3. The screen for the close route that exists. The operator's path during the alpha and the identity provider's account are 0139 T7's, and the erasure sentence's word on backups is 0134 T1's. **After.** |
+| T8 An owner can close their organisation from the screen | 🔨 **Built 2026-12-23**, for alpha.42; the owner's read of its Dutch is open — *was:* 📋 **Proposed** | §3. The last section of the Team page for the owner, one line at the top of every page for every member, `GET /api/tenants/:tenantId/closure`, and a mail to the operator, who takes the two steps by hand. The operator's own path and the identity provider's account are 0139 T7's. |
 
 ## 1. What there is today
 
@@ -1551,48 +1577,62 @@ nobody let in, are 0135's (T5, T8).
 issuer, `Login` renders a link to `/request-access?locale=nl` in Dutch and
 `/request-access?locale=en` in English.
 
-### T8 — an owner can close their organisation from the screen (proposed; after)
+### T8 — an owner can close their organisation from the screen (built 2026-12-23)
 
-**Where.** A last section on `Tenants.tsx`, *Organisatie sluiten* / *Close this organisation*.
-It is shown to the owner only, on the managed edition only. The route is owner-only already
-(`requireRole('owner')`).
+**Where.** A last section on `Tenants.tsx`, *Organisatie sluiten* / *Close this organisation*
+(`CloseOrganisation.tsx`). It is shown to the owner only, on the managed edition only. The route is
+owner-only already (`requireRole('owner')`).
 
 **What it does.**
 
-1. **The window.** The owner chooses 0, 7, 30 or 90 days from `CLOSE_WINDOWS_DAYS`. Each choice
-   says what it means. For 0, that is *"as soon as the purge next runs, and cannot be undone"*,
-   the route's own words.
+1. **The window.** The owner chooses 0, 7, 30 or 90 days from `CLOSE_WINDOWS_DAYS`, and none is
+   chosen beforehand. Each choice says what it means. For 0, that is *within about an hour, and you
+   cannot undo this*: the purge runs every hour.
 2. **Arming.** The button arms first, as *apply deletions* and auto-apply already do. For a 0-day
-   window, the owner also types the organisation's name.
+   window, the owner also types the organisation's name; a phone's own apostrophe, a capital or a
+   space more is not a wrong name.
 3. **The answer.** After the POST, the screen shows the route's answer in the reader's language:
-   the erasure sentence (which 0134 T1 makes say there are no backups), the access that outlives
-   erasure with where to remove it, what erasure never touches, and until when it can be
-   reopened.
+   the erasure sentence, which during the Alpha says that no backups are made, as the conditions
+   do; the access that outlives erasure with where to remove it; what erasure never touches; and
+   until when it can be reopened.
 4. **Reopen.** While the window is open, the same section offers *Heropenen* / *Reopen*, which
-   calls the existing route.
+   calls the existing route. Both refusals an owner can meet, closed already and too late to
+   reopen, have their Dutch.
+5. **Money.** Outside the Alpha it says that credit left of a year paid ahead ends with the close
+   (terms §8). Nothing is paid during the Alpha, so there it says nothing.
 
 **A read for the closed state.** `GET /api/tenants/:tenantId/closure`, managed only, reads
-`tenant_closure` under the tenant's context. It answers `{ closed: false }`, or the dates, the
-window and the erasure sentence rebuilt from the row. Every member of a closed organisation then
-sees one line at the top: the date of erasure, and that the owner can reopen until then.
+`tenant_closure` and the close's `erasure_record` under the tenant's context
+(`organisationClosure`). It answers `{ closed: false }`, or what the close answered, from the same
+function: the days and the backups' promise as they were written, so a later change of
+`BACKUP_RETENTION_DAYS` moves none of them. Every member of a closed organisation then sees one line
+at the top of each page (`OrganisationClosedBanner`), in the sentence every closed door answers
+with, and the owner a link from it to the reopen.
 
-**What it must not say.** The screen shows the route's own sentences, with 0134 T1's change. It
-says nothing yet about the sign-in account at the identity provider, which erasure does not reach
-today (0139 §1). That line waits for 0135 T8's step and 0139 T7's wording.
+**The operator** is mailed after the answer (`closure-mail.ts`, `organisation_closed`), at most
+three times a day per organisation; a mail that fails changes nothing for the owner and is said in
+the API's log.
 
-**During the alpha** the path is 0139 T7's: the operator closes it, with the command or from the
-organisation's support page (T7 (b), since 2026-11-17), and the guide (T1) says so. Whether
-the screen should come before the first invitation instead is open question 5.
+**What it does not say.** The sign-in account at the identity provider, which the operator removes
+by hand after the erasure (0135 T8): no sentence of the API's says it, and the screen adds none of
+its own. The Alpha conditions (§10) and privacy (§9) do.
 
-**Guards.** Each fails today:
+**Somebody who asks us instead** is closed by the operator, with the command or from the
+organisation's support page (0139 T7), as before.
+
+**Guards:**
 
 - `apps/web/src/pages/an-organisation-its-owner-can-close.unit.test.tsx`: an owner sees the
   section, and an admin, a member and a viewer do not. The POST carries the chosen window and
-  only after arming. The answer's Dutch renders for a Dutch reader. Reopen appears only while
-  `canReopenUntil` is in the future.
-- `apps/api/src/routes/tenants/a-closure-the-screen-can-read.integration.test.ts`: after a close,
-  the read answers the same dates as the close did, and before it, `closed: false`. Another
-  tenant's closure is never visible.
+  only after arming. The answer's Dutch renders for a Dutch reader, and again after a reload.
+  Reopen appears only while `canReopenUntil` is in the future. The line at the top is there for
+  every role, and goes with the reopen.
+- `apps/api/src/routes/tenants/a-closure-the-screen-can-read.unit.test.ts`: after a close, the read
+  answers what the close did, and before it, `closed: false`. Another tenant's closure is never
+  visible. The mail names the accounts the runbook's own statement names, and nobody. *(A unit test
+  on PGlite as `app_user`, with both migration chains, where the plan said an integration test.)*
+- `deploy/compose/smoke-managed.sh` reads the closure back on a real stack after its close and after
+  its reopen, and finds the operator's mail.
 
 ## 4. Order
 
@@ -1609,7 +1649,7 @@ the screen should come before the first invitation instead is open question 5.
 
 **After:** T2 as soon as 0131 T2's table exists. Then T4 and T5's screen changes, one PR each.
 T8 when the owner chooses, and before the paid service, since terms §11 promises a close *"at any
-time"*.
+time"*: built 2026-12-23.
 
 Each code task is its own PR with its guard. The site copy changes only in a PR the owner
 approves.
@@ -1660,7 +1700,8 @@ approves.
    JMAP does. (c) changes what is written and costs a lookup across every folder, so it is for
    after the alpha, if at all.
 5. **The close screen (T8).** After the alpha, with 0139 T7's command as the alpha's path
-   (*recommended*), or before the first invitation?
+   (*recommended*), or before the first invitation? *Answered 2026-12-23, during the alpha: "yes. We
+   need it."*
 6. **The calendar permission.** Who runs the runbook's question zero, and when? If Google's
    CalDAV accepts `calendar.readonly`, the calendar asks for less, T3's sentences name one
    product fewer, and 0141 records it.

@@ -4,6 +4,17 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: the demo's scripts refuse live's checkout, run by hand too.** The follow-up of
+2026-09-29 (*Not on live, as far as the scripts go*, below) is built, for all four scripts that make
+the demo rather than the one it named: `setup-managed-demo.sh`, `seed-managed.sh`,
+`seed-demo-dav-content.sh` and `deploy/selfhost/setup-stalwart.sh`. In live's checkout none refused:
+with the values they need in its `.env`, all four went on to call Docker. Each now asks
+`demo_may_run` (`stack-kind.sh`) before anything else, which refuses what `stack_may_be_live` takes
+for live, in the words `bootstrap-managed.sh` refuses `--with-demo` with. On the OTA stack's `.env`
+each goes on, and so does `setup-stalwart.sh` in a checkout without one.
+`scripts/a-demo-on-a-real-address.unit.test.ts` runs the four against live's `.env` and four slips of
+it: 21 of its 26 new cases failed before the change.
+
 **2026-12-23: a text whose words change under its number needs the owner's recorded decision
 (T3).** Before the launch on 2026-12-22 a text was edited in place under 1.0 on the owner's word that
 no tester had accepted any version. The first edit after it, privacy §5 of 2026-12-23, kept 1.0 on
@@ -1264,9 +1275,9 @@ Docs, comments and one guard's new cases; no behaviour changes, and nothing has 
   The review of this branch found nothing guarding the demo phase's own skip: `deploy-live.sh` runs
   `bootstrap-managed.sh --from data`, which passes through that phase on every deploy, and taking
   the phase's `return 0` out left every guard green. `scripts/a-demo-on-a-real-address.unit.test.ts`
-  now holds it (*Proved*, below). ⏳ **Follow-up**, a behaviour change and so not in this branch:
-  `setup-managed-demo.sh` run by hand is not refused on live's `.env`; it should refuse the way
-  `bootstrap-managed.sh` does (`stack_may_be_live`), with a case in the same guard.
+  now holds it (*Proved*, below). ✅ **Follow-up, built 2026-12-23** (the entry of that day):
+  `setup-managed-demo.sh` run by hand was not refused on live's `.env`; it refuses the way
+  `bootstrap-managed.sh` does (`stack_may_be_live`), with cases in the same guard.
 - **A removed member's sign-in account** (0135 open question 13), the owner: *"Samen number of
   days"*, and, asked the same as which rule, *"7 days"*: removed 7 days after the removal, the
   window an erasure keeps. Built on branch
@@ -1462,8 +1473,8 @@ machine; the compose files are read, and Nextcloud's hook run against a stand-in
   and on a developer's machine, and holds fixtures only. The scripted bring-up starts it only in
   its demo phase and only with `--with-demo` (`setup-managed-demo.sh`), which `deploy-live.sh` and
   `stand-up-live.sh` refuse and `bootstrap-managed.sh` refuses on live's `.env`; run by hand,
-  `setup-managed-demo.sh` is not refused on live's `.env` yet (⏳ a follow-up, in the first entry
-  above). That matches the owner's preference, so the downloads stay on and nothing changes.
+  `setup-managed-demo.sh` refuses it too since 2026-12-23. That matches the owner's preference, so
+  the downloads stay on and nothing changes.
 - **The guard, tightened** (`scripts/a-service-that-phones-home.unit.test.ts`, 40 tests). A key
   with no value (`POSTHOG_PROJECT_KEY:`) reads as passed through from the shell or `.env`; YAML
   merge keys are applied as Compose applies them; every file ClickHouse merges from `config.d` or
@@ -4369,11 +4380,12 @@ terms §11 true in the alpha is an operator command.
   organisation's page under Support, for an operator at a browser rather than at the machine,
   and a reopen while the window is open. Both go through the functions the routes above call
   (`runCloseCommand`, `reopenAccount`), and the list of organisations says which ones nobody uses
-  (managed migration 0060). The owner's own screen stays 0144 T8.
+  (managed migration 0060). The owner's own screen is 0144 T8, built 2026-12-23.
 - **The identity provider's account.** The runbook's *Tenant offboarding* gains 0135 T8's step
   after the purge. Until 0135 T8's script exists, the owner removes the account in the console.
 - **The path a tester takes.** T2 says it: ask the owner through the report form or the support
-  address, and choose a window. The owner closes within a stated number of days.
+  address, and choose a window. The owner closes within a stated number of days. Since 0144 T8 an
+  organisation's own owner can also press it, on the Team page, and the operator is mailed.
 - **The end of the alpha** (0131 T4, option a) uses the same command for every organisation.
 
 **Guard.** `apps/api/src/scripts/an-account-a-tester-can-end.integration.test.ts` fails today,

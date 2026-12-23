@@ -32,8 +32,11 @@
      die u helpt." Since 2026-12-21 this page's bullet under "Wat de Alpha
      is" says it in the conditions' own words (the owner, 2026-12-21: "align
      the guide with §1."), where it said "Alleen voor huishoudens" and "uw
-     gezin". Where the two differ, the conditions apply, as this page's first
-     lines say.
+     gezin". Since 2026-12-23 the bullet on back-ups names both moments a copy
+     is made: before an update, and before the key of the stored access is
+     replaced (deploy/compose/rotate-secret-key.sh begin). The conditions' §6
+     names the update only; whether it follows is the owner's. Where the two
+     differ, the conditions apply, as this page's first lines say.
 
      The target folder is promised for mail, and for files only on a WebDAV
      or Nextcloud destination: only the WebDAV writer applies the folder to
@@ -78,10 +81,11 @@ uitgenodigd. De Alpha duurt enkele weken.
 - **Geen verplichtingen, aan beide kanten.** U mag op elk moment stoppen. Wij mogen de Alpha
   stoppen of opnieuw laten beginnen. Dat melden wij minstens 7 dagen van tevoren per e-mail. De
   dienst kan haperen.
-- **Geen back-ups.** Alleen vlak voor een update maken wij één kopie. Wij bewaren deze tot de update
-  succesvol is doorgevoerd, en nooit langer dan 7 dagen. Gaan de gegevens van de dienst verloren?
-  Dan koppelt u uw accounts opnieuw en zet u uw migraties opnieuw op. Wat al bij uw nieuwe aanbieder
-  staat, blijft daar.
+- **Geen back-ups.** Alleen vlak voor een update maken wij één kopie, of vlak voordat wij de sleutel
+  vervangen waarmee wij uw toegangsgegevens versleutelen. Wij bewaren deze tot de update succesvol is
+  doorgevoerd, en nooit langer dan 7 dagen. Gaan de gegevens van de dienst verloren? Dan koppelt u uw
+  accounts opnieuw en zet u uw migraties opnieuw op. Wat al bij uw nieuwe aanbieder staat, blijft
+  daar.
 - **Na de Alpha** gaat de dienst door, onder nieuwe voorwaarden.
 
 ## Voordat u begint {#voordat-u-begint}
@@ -206,9 +210,12 @@ Wij helpen u persoonlijk.
 
 U mag op elk moment stoppen.
 
-- **Vraag ons uw account te sluiten,** per e-mail of met *Een probleem melden*. Een knop daarvoor
-  is er nog niet. Kies wanneer uw gegevens worden gewist: meteen, of na 7, 30 of 90 dagen. Wij
-  sluiten uw account binnen 7 dagen, en noemen u de datum waarop uw gegevens worden gewist.
+- **Sluit uw account zelf.** Dat kan in de app, onderaan de pagina *Team*, onder *Organisatie
+  sluiten*. De eigenaar van de organisatie kan dat doen. Kies wanneer uw gegevens worden gewist:
+  meteen, of na 7, 30 of 90 dagen. De pagina noemt daarna de datum. Tot die datum kunt u de
+  organisatie op dezelfde pagina heropenen, tenzij u meteen koos.
+- **Of vraag het ons,** per e-mail of met *Een probleem melden*, en noem wanneer uw gegevens
+  moeten worden gewist. Wij sluiten uw account binnen 7 dagen, en noemen u de datum.
 - **Wat blijft.** De kopieën bij uw nieuwe aanbieder, en uw oude account.
 - **Wat u zelf intrekt.** Toegang die u zelf bij een aanbieder maakte, zoals een app-wachtwoord
   of de toestemming bij Microsoft of Dropbox. Wij zeggen u welke.

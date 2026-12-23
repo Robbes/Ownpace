@@ -79,18 +79,19 @@ import type { Pool } from 'pg';
 import { sql } from 'drizzle-orm';
 import { PgLedger, withTenant, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import * as schema from '@openmig/ledger/schema-pg';
-import { closeTenant, reopenTenant, type CloseWindowDays } from '@openmig/managed';
+import { closeTenant, readStandingClosure, reopenTenant, type CloseWindowDays } from '@openmig/managed';
 import {
   accessThatOutlivesErasure,
   backupRetentionDaysFromEnv,
   erasureNeverTouches,
   erasureScopeText,
-  erasureTimeline,
   erasureTimelineText,
   log,
   standingGrantReminders,
+  type ErasureTimeline,
   type TenantId,
 } from '@openmig/shared';
+import { alphaFrom } from './access-notify.ts';
 
 /** The audit action a close is recorded under, at every door. */
 export const ACCOUNT_CLOSED_ACTION = 'tenant.closed';
@@ -113,8 +114,24 @@ export interface CloseAccountRequest {
   /** The tester's request the operator acts on (0139 T7 (a)): a ticket, a date. */
   readonly reference?: string;
   readonly closedAt: Date;
-  /** This deployment's backup retention, as the close promises it (0085 T5). */
+  /** What this deployment keeps of a copy, as the close promises it (0085 T5). */
+  readonly copies: CopiesKept;
+}
+
+/**
+ * What this deployment keeps of a copy once the live service has erased a row:
+ * for how many days, and whether the sentence that says so is the Alpha's
+ * (workplan 0144 T8). There, no backups are made and the days are those of the
+ * one copy before an update, as the Alpha conditions §6 say.
+ */
+export interface CopiesKept {
   readonly backupRetentionDays: number;
+  readonly alpha: boolean;
+}
+
+/** Both read from the process's own environment, so every door says the same. */
+export function copiesKeptFromEnv(env: Readonly<Record<string, string | undefined>>): CopiesKept {
+  return { backupRetentionDays: backupRetentionDaysFromEnv(env.BACKUP_RETENTION_DAYS), alpha: alphaFrom(env) };
 }
 
 /** What a close needs from outside the database. */
@@ -129,15 +146,13 @@ export async function closeAccount(
   request: CloseAccountRequest,
   deps: CloseAccountDeps,
 ) {
-  const { tenantId, windowDays, closedAt, backupRetentionDays } = request;
+  const { tenantId, windowDays, closedAt, copies } = request;
 
   const closed = await withTenant(source, tenantId, async (db) => {
     // The grants only THEY can remove (0085 T4b), read before closing, from
     // the kinds this organisation connected.
-    const kinds = (await db.select({ kind: schema.connection.kind }).from(schema.connection)).map(
-      (r) => r.kind,
-    );
-    const result = await closeTenant(db, tenantId, windowDays, request.closedBy, closedAt, backupRetentionDays);
+    const kinds = await connectedKinds(db);
+    const result = await closeTenant(db, tenantId, windowDays, request.closedBy, closedAt, copies.backupRetentionDays);
     await new PgLedger(db).recordAuditEvent(tenantId as TenantId, {
       actor: request.closedBy,
       action: ACCOUNT_CLOSED_ACTION,
@@ -173,27 +188,40 @@ export async function closeAccount(
   }
 
   const { kinds, result } = closed;
-  // Both dates, and the sentence that explains them. `purgeAfter` alone would
-  // be a true statement that reads as a false one: the live database stops
-  // holding it that day, and the backups do not (0085 T5).
-  const timeline = erasureTimeline({ closedAt, windowDays, backupRetentionDays });
   return {
     status: 'closed' as const,
-    purgeAfter: result.purgeAfter.toISOString(),
-    windowDays: result.windowDays,
-    backupsExpireAt: result.backupsExpireAt.toISOString(),
-    backupRetentionDays: result.backupRetentionDays,
-    erasureCompletesText: {
-      en: erasureTimelineText(timeline, 'en'),
-      nl: erasureTimelineText(timeline, 'nl'),
-    },
-    canReopenUntil: result.windowDays > 0 ? result.purgeAfter.toISOString() : null,
+    ...whatACloseMeans(result, kinds, copies.alpha),
     // How many in-flight passes we asked to stop. Not how many stopped: that is
     // the orchestrator's to confirm, and the purge checks it.
     passesStopped,
     // Kept for callers that already read it. `outlivingAccess` supersedes it
     // and is what new callers should render.
     standingGrants: standingGrantReminders(kinds, 'en'),
+  };
+}
+
+/**
+ * What a close means to the people it was made for: its days, and the
+ * sentences that say them, in both languages.
+ *
+ * One function for the two times it is said, so they cannot differ: at the
+ * close, to whoever pressed it, and afterwards, to every member who opens the
+ * app while it stands (`organisationClosure` below, workplan 0144 T8).
+ */
+function whatACloseMeans(close: ErasureTimeline, kinds: readonly string[], alpha: boolean) {
+  return {
+    purgeAfter: close.purgeAfter.toISOString(),
+    windowDays: close.windowDays,
+    backupsExpireAt: close.backupsExpireAt.toISOString(),
+    backupRetentionDays: close.backupRetentionDays,
+    // Both dates, and the sentence that explains them. `purgeAfter` alone would
+    // be a true statement that reads as a false one: the live database stops
+    // holding it that day, and the backups do not (0085 T5).
+    erasureCompletesText: {
+      en: erasureTimelineText(close, 'en', { alpha }),
+      nl: erasureTimelineText(close, 'nl', { alpha }),
+    },
+    canReopenUntil: close.windowDays > 0 ? close.purgeAfter.toISOString() : null,
     // Everything that keeps working after we have forgotten them: the consents
     // in their providers' consoles AND the app passwords in their own accounts
     // (owner, 2026-08-18). Credentials first: a live app password is a working
@@ -214,6 +242,41 @@ export async function closeAccount(
 
 /** What a close answers. */
 export type ClosedAccount = Awaited<ReturnType<typeof closeAccount>>;
+
+/**
+ * Whether the organisation is closed, and if it is, what its close answered,
+ * rebuilt from what was written (workplan 0144 T8): the owner's screen shows
+ * it again after a reload, and every member sees when the data is erased.
+ *
+ * The days are the close's own, never reckoned again: `readStandingClosure`
+ * reads the promise as it was made, and `copies.backupRetentionDays` stands in
+ * only where the record holds none. An organisation that is not open and has no
+ * closure row answers `closed` with no days, because it was given none.
+ */
+export async function organisationClosure(
+  source: Pool | LedgerDriver,
+  tenantId: string,
+  copies: CopiesKept,
+) {
+  return withTenant(source, tenantId, async (db) => {
+    const standing = await readStandingClosure(db, tenantId, copies.backupRetentionDays);
+    if (!standing) return { closed: false as const };
+    const { closedAt, purgeAfter, promise } = standing;
+    if (!purgeAfter || !promise) {
+      return { closed: true as const, closedAt: closedAt?.toISOString() ?? null, purgeAfter: null };
+    }
+    return {
+      closed: true as const,
+      closedAt: closedAt?.toISOString() ?? null,
+      ...whatACloseMeans({ purgeAfter, ...promise }, await connectedKinds(db), copies.alpha),
+    };
+  });
+}
+
+/** The kinds this organisation connected, in its own context: what outlives an erasure is read from them. */
+async function connectedKinds(db: PgDatabase): Promise<string[]> {
+  return (await db.select({ kind: schema.connection.kind }).from(schema.connection)).map((r) => r.kind);
+}
 
 /** A reopen, as either door asks for it. */
 export interface ReopenAccountRequest {
@@ -352,7 +415,7 @@ export async function runCloseCommand(
       via: 'operator',
       reference: command.reference,
       closedAt: now,
-      backupRetentionDays: backupRetentionDaysFromEnv(env.BACKUP_RETENTION_DAYS),
+      copies: copiesKeptFromEnv(env),
     },
     deps,
   );

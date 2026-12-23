@@ -56,6 +56,9 @@ list, every step of *Start a migration* and the links you receive. They fail whe
 scrolls sideways. They open the two pages of a link at 320 pixels wide too. That is how narrow a
 screen of 1280 pixels is at 400% zoom.
 
+The tests also run an accessibility checker (axe) on all of these pages, in Dutch, at the width
+of a phone and of a desktop. They fail when it finds a serious or critical problem.
+
 In October 2026 we looked at every screen of the app and every page of this site, in English and
 in Dutch, on a phone and on a desktop, and ran an automated accessibility checker (axe) on the
 app in English and on every page of the site. It found text with too little contrast, links told
@@ -73,9 +76,10 @@ We know of no problem that we have not fixed yet. If you run into one, please
   TalkBack on an Android phone, or at 200% zoom.
 - We have not yet tried every app that opens links in its own browser, such as a mail or chat
   app. Some of them may block the window in which you sign in to Google.
-- Our automated tests do not yet run an accessibility checker on every change, and they run in
-  one browser engine (Chromium) only, not in Safari's. A problem we fixed can come back without
-  a test noticing.
+- Our automated tests run the accessibility checker on the pages named above and on one of our
+  guides, not on every page. In WebKit, which Safari is built on, they open two pages only: the
+  sign-in page and the page where you give your permission. That is not Safari on an iPhone. On
+  other pages, a problem we fixed can come back without a test noticing.
 
 ## Tell us about a barrier {#contact}
 

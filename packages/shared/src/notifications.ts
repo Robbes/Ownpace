@@ -1144,6 +1144,32 @@ export type NotificationEvent =
       readonly refundStatus?: string;
       /** A failed refund was booked on the credit note in the books, and must come off it. */
       readonly inTheBooks?: boolean;
+    }
+  | {
+      /**
+       * An owner closed their organisation from the app (workplan 0144 T8).
+       *
+       * The close needs nobody, and the hourly purge erases by itself. Two
+       * steps of that day are still taken by hand, and promised (Alpha
+       * conditions §10, privacy §9): the sign-in accounts at the identity
+       * provider, and the Google addresses on Google's list of test users. Until
+       * T8 the operator made every close, and so knew of each. The purge deletes
+       * the rows that say who was a member, within the hour at a window of 0,
+       * so the subjects are in this mail: after it they are read nowhere here.
+       *
+       * ADDRESSED TO THE OPERATOR (`NOTIFY_TO`), in English, like the knock. It
+       * names nobody: the organisation by its id, and each account by its
+       * subject, the sign-in service's own number for it, which is what
+       * `idp-strays.sh --subject` takes.
+       */
+      readonly kind: 'organisation_closed';
+      readonly organisationId: string;
+      /** The window its owner chose, in days; 0 erases at the next purge. */
+      readonly windowDays: number;
+      /** The day from which the purge erases it, as its owner was told it: `2027-01-22` (UTC). */
+      readonly erasedFrom: string;
+      /** The sign-in accounts of its members, and of the members removed from it. */
+      readonly subjects: readonly string[];
     };
 
 /**
@@ -1208,7 +1234,7 @@ export function createFailureStreakGate(threshold = 3): FailureStreakGate {
  * screens and mail are English; the owner, *"for me as operator English would
  * suffice"*). Every other event is a customer's, in both languages.
  */
-type OperatorEventKind = 'access_requested' | 'money_to_give_back';
+type OperatorEventKind = 'access_requested' | 'money_to_give_back' | 'organisation_closed';
 type CustomerEventKind = Exclude<NotificationEvent['kind'], OperatorEventKind>;
 
 const EVENT: {
@@ -1231,6 +1257,7 @@ const EVENT: {
     order_confirmed: 'Ownpace — your order',
     credit_running_out: 'Ownpace — your credit is running out',
     money_to_give_back: 'Ownpace — money owed back to a customer',
+    organisation_closed: 'Ownpace — an organisation was closed by its owner',
   },
   nl: {
     decision_raised: 'Ownpace — een wijziging vraagt uw beslissing',
@@ -1646,11 +1673,21 @@ const ACCESS_REQUESTED = {
 /** Money owed back to a customer, as the hourly push tells the operator of it. */
 export type MoneyToGiveBackEvent = Extract<NotificationEvent, { readonly kind: 'money_to_give_back' }>;
 
+/** An organisation its owner closed, as the operator is told of it. */
+export type OrganisationClosedEvent = Extract<NotificationEvent, { readonly kind: 'organisation_closed' }>;
+
+/** The operator's kinds, one entry each: a kind added above and missing here does not compile. */
+const TO_THE_OPERATOR: Readonly<Record<OperatorEventKind, true>> = {
+  access_requested: true,
+  money_to_give_back: true,
+  organisation_closed: true,
+};
+
 /** Whether an event is addressed to the operator, and so in English. */
 function isOperatorEvent(
   event: NotificationEvent,
 ): event is Extract<NotificationEvent, { readonly kind: OperatorEventKind }> {
-  return event.kind === 'access_requested' || event.kind === 'money_to_give_back';
+  return event.kind in TO_THE_OPERATOR;
 }
 
 /** The subject, in the event's language: an operator's is English. */
@@ -1663,6 +1700,38 @@ function subjectOf(event: NotificationEvent, locale: NotificationLocale): string
 
 /** An amount in cents as the books write it: `EUR 4.00`. */
 const euros = (cents: number): string => `EUR ${(cents / 100).toFixed(2)}`;
+
+/**
+ * An owner's own close, in the operator's English: what happened, from when
+ * the data goes, and the two steps that are the operator's once it has gone.
+ * Google's list first: the sign-in service still names each account's address
+ * until the second step removes the account.
+ */
+function organisationClosedLines(event: OrganisationClosedEvent): string[] {
+  const lines = [
+    'An owner closed their organisation from the app. No new work starts for it.',
+    '',
+    `Organisation: ${event.organisationId}`,
+    event.windowDays === 0
+      ? 'Its data is erased by the next purge, within the hour. That cannot be undone.'
+      : `Its data is erased on ${event.erasedFrom} (they chose ${event.windowDays} days). Until then its owner can reopen it, and then nothing below is needed.`,
+    '',
+    'Once it is erased, two steps are yours, by hand (Alpha conditions §10, privacy §9):',
+    '',
+    "1. Google's list of test users: take its members' Google addresses off it, and those of the people they helped.",
+  ];
+  if (event.subjects.length === 0) {
+    lines.push('2. No sign-in account: nobody signed in to it.');
+  } else {
+    lines.push("2. The sign-in accounts of its members and of those removed from it. From the stack's checkout:", '');
+    for (const subject of event.subjects) lines.push(`./deploy/compose/idp-strays.sh --subject ${subject} --remove`);
+  }
+  lines.push(
+    '',
+    'The operator runbook says how, under Tenant offboarding, section 4. Keep this mail until both are done: after the purge, nothing here says whose accounts they were.',
+  );
+  return lines;
+}
 
 /** Money owed back, in the operator's English (`OperatorEventKind`). */
 function moneyToGiveBackLines(event: MoneyToGiveBackEvent): string[] {
@@ -1890,6 +1959,9 @@ export function renderEvent(
     case 'money_to_give_back':
       lines.push(...moneyToGiveBackLines(event));
       break;
+    case 'organisation_closed':
+      lines.push(...organisationClosedLines(event));
+      break;
   }
 
   // Every event closes with "open the app to take action" — except the three
@@ -1908,7 +1980,8 @@ export function renderEvent(
   // ask nothing of their reader. Nor after a credit running out, which has
   // just said what to do (0111 T11).
   // Nor under the operator's notice of a let-in, which has just said that
-  // nothing waits for them (0177 §8).
+  // nothing waits for them (0177 §8), or of an owner's own close, whose two
+  // steps are taken outside the app (0144 T8).
   const nothingWaits = event.kind === 'access_requested' && event.withCode === true;
   if (
     readerHasAnApp &&
@@ -1917,7 +1990,8 @@ export function renderEvent(
     event.kind !== 'looking_less_often' &&
     event.kind !== 'contract_withdrawn' &&
     event.kind !== 'order_confirmed' &&
-    event.kind !== 'credit_running_out'
+    event.kind !== 'credit_running_out' &&
+    event.kind !== 'organisation_closed'
   ) {
     lines.push('', b.act);
   }

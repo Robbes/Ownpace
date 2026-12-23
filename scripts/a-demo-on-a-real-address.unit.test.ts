@@ -30,14 +30,20 @@
  *   without `--with-demo`, the demo phase runs neither `setup-managed-demo.sh`
  *   (which starts the demo's Stalwart and provisions its Nextcloud accounts)
  *   nor `seed-managed.sh`, on live's `.env` or the OTA stack's, and no other
- *   part of the script names either, or `setup-stalwart.sh`.
+ *   part of the script names either, or `setup-stalwart.sh`;
+ *   each script of the demo run by hand, `setup-managed-demo.sh`,
+ *   `seed-managed.sh`, `seed-demo-dav-content.sh` and `setup-stalwart.sh`,
+ *   refuses the same `.env`s in the same words, before it calls anything or
+ *   changes the checkout (2026-12-23; none of the four did). On the OTA
+ *   stack's `.env` each goes on, and so does `setup-stalwart.sh` in a checkout
+ *   without one: a developer's, and the self-host end-to-end run's.
  *
  * That last case matters on every deploy, not only at a first bring-up:
  * `deploy-live.sh` runs `bootstrap-managed.sh --from data`, which passes
  * through the demo phase, and only the phase's own first `if` stops it there.
  * The demo's Stalwart is kept on the OTA stack and never on live (workplan
- * 0139, 2026-09-29); these cases are what hold the scripted half of that.
- * `setup-managed-demo.sh` run by hand is not refused on live's `.env` yet.
+ * 0139, 2026-09-29); these cases are what hold the scripted half of that, and
+ * the last block holds the half run by hand.
  *
  * The guard failed first: on `main` every refused case reached preflight. The
  * demo phase's cases were added on 2026-09-29, after a review found that
@@ -47,7 +53,7 @@
 
 import { describe, it, expect, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -163,14 +169,22 @@ const OTA_PASSWORDS = ['POSTGRES_PASSWORD', 'APP_DB_PASSWORD']
 // ensure-env-secrets.sh, a script this checkout leaves out.
 const OTA = `WEB_URL=https://app.example.test\n${OTA_PASSWORDS}JOBS_DB_PASSWORD=${'0f5e0f'.repeat(8)}\n`;
 
+/** Live's `.env`, and what could be a slip of its marker (`stack_may_be_live`). */
+const LIVE_LIKE: Array<[string, string]> = [
+  ["live's marker exactly", LIVE],
+  ['in capitals, quoted, with a space', LIVE.replace('STACK_KIND=production', 'STACK_KIND="Production "')],
+  ['a kind stack-kind.sh does not list as not live', LIVE.replace('STACK_KIND=production', 'STACK_KIND=staging-q7')],
+  ['indented, which the reader does not read', LIVE.replace('STACK_KIND=production', '  STACK_KIND=production')],
+  ['with spaces around =', LIVE.replace('STACK_KIND=production', 'STACK_KIND = production')],
+];
+/** What every refusal of the demo on live says, the bring-up's and each script's own. */
+const SAID = [
+  "live's marker (STACK_KIND=production), or something that could be a slip of it. Its value is not printed.",
+  'ownpace-live never has the demo: ',
+  'only a .env without the key, or with a kind stack-kind.sh lists as not live, takes the demo.',
+];
+
 describe('--with-demo on a .env that is, or could be, live\'s is refused before anything runs', () => {
-  const LIVE_LIKE: Array<[string, string]> = [
-    ["live's marker exactly", LIVE],
-    ['in capitals, quoted, with a space', LIVE.replace('STACK_KIND=production', 'STACK_KIND="Production "')],
-    ['a kind stack-kind.sh does not list as not live', LIVE.replace('STACK_KIND=production', 'STACK_KIND=staging-q7')],
-    ['indented, which the reader does not read', LIVE.replace('STACK_KIND=production', '  STACK_KIND=production')],
-    ['with spaces around =', LIVE.replace('STACK_KIND=production', 'STACK_KIND = production')],
-  ];
   const PLACES: string[][] = [
     ['--with-demo', '--only', 'preflight'],
     ['--only', 'preflight', '--with-demo'],
@@ -186,6 +200,7 @@ describe('--with-demo on a .env that is, or could be, live\'s is refused before 
       expect(r.out).toContain('--with-demo');
       expect(r.out).toContain('STACK_KIND');
       expect(r.out).toMatch(/0132 T5/);
+      for (const words of SAID) expect(r.out).toContain(words);
       expect(r.out, 'the value is never printed').not.toMatch(/staging-q7|"Production "/);
       expect(dockerCalls(c), `docker was called before the refusal (${args.join(' ')})`).toEqual([]);
       expect(r.out).not.toMatch(/=== \[preflight\]/);
@@ -272,5 +287,87 @@ describe('without --with-demo the demo phase starts nothing, on live or anywhere
       '',
     ].join('\n');
     expect(callersOf(script, 'x.sh')).toEqual(['(top level)', 'b']);
+  });
+});
+
+describe("each script of the demo, run by hand, refuses live's .env in the bring-up's words", () => {
+  const BY_HAND = [
+    'deploy/compose/setup-managed-demo.sh',
+    'deploy/compose/seed-managed.sh',
+    'deploy/compose/seed-demo-dav-content.sh',
+    'deploy/selfhost/setup-stalwart.sh',
+  ];
+  const SOURCED = ['env-read.sh', 'job-runner.sh', 'stack-kind.sh', 'managed.yml'];
+  /** What a run could have called. docker fails, so a run that goes on stops at its first call. */
+  const TOOLS = ['docker', 'pnpm', 'curl', 'openssl', 'stalwart-cli'];
+
+  /** A checkout with the real scripts, and `.env` as given; none for `null`. */
+  function byHand(dotEnv: string | null) {
+    const root = mkdtempSync(join(tmpdir(), 'demo-by-hand-'));
+    tempDirs.push(root);
+    for (const f of [...BY_HAND, ...SOURCED.map((x) => `deploy/compose/${x}`)]) {
+      mkdirSync(dirname(join(root, f)), { recursive: true });
+      copyFileSync(join(REPO_ROOT, f), join(root, f));
+      chmodSync(join(root, f), 0o755);
+    }
+    const envFile = join(root, 'deploy', 'compose', '.env');
+    if (dotEnv !== null) writeFileSync(envFile, dotEnv);
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    const log = join(root, 'calls.log');
+    writeFileSync(log, '');
+    for (const tool of TOOLS) {
+      writeFileSync(join(bin, tool), `#!/usr/bin/env bash\nprintf '${tool} %s\\n' "$*" >>"$STUB_LOG"\nexit 1\n`);
+      chmodSync(join(bin, tool), 0o755);
+    }
+    const run = (script: string) => {
+      const r = spawnSync(join(root, script), [], {
+        encoding: 'utf8',
+        env: { PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, HOME: root, LANG: 'C', STUB_LOG: log },
+        cwd: root,
+        timeout: 60_000,
+      });
+      return { status: r.status ?? -1, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+    };
+    const calls = () => readFileSync(log, 'utf8').split('\n').filter(Boolean);
+    const files = () => readdirSync(root, { recursive: true }).map(String).sort();
+    return { root, envFile, run, calls, files };
+  }
+
+  it.each(BY_HAND.flatMap((script) => LIVE_LIKE.map(([label, dotEnv]) => [script, label, dotEnv] as const)))(
+    '%s, %s',
+    (script, _label, dotEnv) => {
+      const c = byHand(dotEnv);
+      const before = c.files();
+      const r = c.run(script);
+      expect(r.status, r.out).toBe(1);
+      expect(r.out).toContain(`refused: ${c.envFile} has a STACK_KIND line`);
+      for (const words of SAID) expect(r.out).toContain(words);
+      expect(r.out, 'the value is never printed').not.toMatch(/staging-q7|"Production "/);
+      expect(c.calls(), 'it called something before the refusal').toEqual([]);
+      expect(c.files(), 'it left something in the checkout').toEqual(before);
+      expect(readFileSync(c.envFile, 'utf8')).toBe(dotEnv);
+    },
+  );
+
+  // What each asks of its own .env before its first call.
+  const OTA_DEMO = `${OTA}NEXTCLOUD_ADMIN_PASSWORD=its-own\nJWT_SECRET=its-own\nSECRET_ENCRYPTION_KEY=its-own\n`;
+  it.each(BY_HAND)("%s goes on in the OTA stack's checkout: the nightly gate's own case", (script) => {
+    const c = byHand(OTA_DEMO);
+    const r = c.run(script);
+    expect(r.out).not.toMatch(/refused/);
+    expect(c.calls().filter((l) => l.startsWith('docker ')), `it never reached docker:\n${r.out}`).not.toEqual([]);
+  });
+
+  it("setup-stalwart.sh goes on without a deploy/compose/.env: a developer's checkout, and the self-host end-to-end run's", () => {
+    const c = byHand(null);
+    const r = c.run('deploy/selfhost/setup-stalwart.sh');
+    expect(r.out).not.toMatch(/refused/);
+    expect(c.calls().filter((l) => l.startsWith('docker ')), `it never reached docker:\n${r.out}`).not.toEqual([]);
+  });
+
+  it('stack-kind.sh lists each of them among the refusals', () => {
+    const header = readFileSync(join(COMPOSE_DIR, 'stack-kind.sh'), 'utf8').split('\nSTACK_KIND_KEY=')[0]!;
+    for (const script of BY_HAND) expect(header).toContain(script.split('/').at(-1)!);
   });
 });

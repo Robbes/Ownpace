@@ -30,7 +30,7 @@
 #      app's own build (0145: /api/version is the API's, handed on by the web
 #      image, and says nothing of the page it serves; a tag cut before 0145
 #      has no /version.json, and cannot pass), the app's page / carries the
-#      policy, HSTS and the three beside them exactly as the tag's
+#      policy, HSTS, the three beside them and its Cache-Control as the tag's
 #      apps/web/nginx.conf.template states them (0158 T4: on live through the
 #      front that ends TLS, as a tester's browser gets them; first run by the
 #      script of alpha.7, so by a deploy from it), /api/ready answers 200,
@@ -1516,9 +1516,10 @@ http_get() {
 
 # app_headers_check <origin> <started-at> — the headers the app's page, `/`,
 # arrives with at <origin>, held to what the tag's apps/web/nginx.conf.template
-# states for it (workplan 0158 T4): the policy, HSTS and the three beside them,
-# each once, with the template's value. The template is read as the web
-# image's nginx renders it, with the issuer the image was built with:
+# states for it (workplan 0158 T4): the policy, HSTS, the three beside them and
+# the page's Cache-Control, each once, with the template's value. The template
+# is read as the web image's nginx renders it, with the issuer the image was
+# built with:
 # VITE_OIDC_ISSUER in live's .env, which the bring-up's sign-in setup writes.
 # On live the origin is the public name, so the answer comes through the front
 # that ends TLS, as a browser's does. The reader is the tag's

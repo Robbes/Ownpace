@@ -61,11 +61,13 @@
 #       here, it takes one. With a copy whose update is not proven, it keeps
 #       that one and takes no other: it is the copy of what ran before, and a
 #       deploy that did not take may already have migrated the database. It
-#       refuses a kept copy the next daily run deletes: the update after
-#       it would have no copy from then on, so prove the previous update and
-#       delete that copy, or roll back from it, first. The rollback's own
-#       deploy, of the release the copy holds (its note's from=), goes ahead
-#       and keeps it. With a copy whose update
+#       refuses a kept copy on its last day, the 24 hours before the backstop
+#       may delete it: the update after it would have no copy from then on, so
+#       prove the previous update and delete that copy, or roll back from it,
+#       first, or wait until the time it names, when a take deletes it first.
+#       A fix that cannot wait: docs/security-fix-fast-path.md, "The copy's
+#       last day". The rollback's own deploy, of the release the copy holds
+#       (its note's from=), goes ahead and keeps it. With a copy whose update
 #       IS proven, it refuses: one copy per update, delete that one first.
 #       Files here without a note (a dump by hand) become part of the new copy.
 #       A part that fails leaves nothing of that run behind, and what was here
@@ -359,6 +361,12 @@ copy_epoch() {
 # 24 hours.
 copy_day() {
   printf '%s' "$(($1 / 86400 + 1))"
+}
+
+# past_limit — the minute from which the copy is past its limit: a daily run
+# deletes it then, and so does a take. Rounded up, so never early.
+past_limit() {
+  date -u -d "@$(($(copy_epoch) + COPY_EXPIRE_AFTER + 60))" '+%Y-%m-%d %H:%M UTC'
 }
 
 # proof_read <took> — one line, `superuser|holds still on|passes since`, read
@@ -699,9 +707,11 @@ cmd_take() {
     if [ "$age" -gt "$COPY_LAST_DAY_AFTER" ] && [ "$TAG" = "${from%% (*}" ]; then
       say "the copy in ${COPY_DIR} is on day $(copy_day "$age"), its last, and ${TAG} is the release it holds (from=): the rollback's deploy. The copy is kept for it."
     elif [ "$age" -gt "$COPY_LAST_DAY_AFTER" ]; then
-      refuse "the copy in ${COPY_DIR}, taken ${taken:-at a time its note does not say} before ${before:-a tag its note does not name}, is on day $(copy_day "$age"), and the next daily run deletes it, proven or not. Its update is not proven: ${WHY}." \
+      refuse "the copy in ${COPY_DIR}, taken ${taken:-at a time its note does not say} before ${before:-a tag its note does not name}, is on day $(copy_day "$age"), its last: from $(past_limit) the next daily run deletes it, proven or not. Its update is not proven: ${WHY}." \
         "Kept for this update too, it would be gone before this update could be proven, and this update would have no copy from then on." \
-        "First prove the previous update and delete its copy (./deploy/compose/copy-before-update.sh delete), or roll back from it (docs/operator-runbook.md, \"The copy before an update\"), whose deploy of ${from:-the release it holds} this lets through. Then run this again."
+        "First prove the previous update and delete its copy (./deploy/compose/copy-before-update.sh delete), or roll back from it (docs/operator-runbook.md, \"The copy before an update\"), whose deploy of ${from:-the release it holds} this lets through. Then run this again." \
+        "Or run this again from $(past_limit): it deletes that copy first then, and takes a new one." \
+        "A fix that cannot wait until then: docs/security-fix-fast-path.md, \"The copy's last day\"."
     fi
     say "a copy is here already, taken ${taken:-at a time its note does not say} before ${before:-a tag its note does not name}, on day $(copy_day "$age") of at most 7, and its update is not proven: ${WHY}."
     say "It is the copy of what ran before, so it is kept, and no second copy is taken. It goes once the update is proven (./deploy/compose/copy-before-update.sh delete), and after day ${COPY_EXPIRE_DAYS} whatever happens."
@@ -925,6 +935,7 @@ cmd_expire() {
   if [ "$age" -gt "$COPY_LAST_DAY_AFTER" ]; then
     fail "day ${day}: the copy in ${COPY_DIR} is kept today, and the next daily run deletes it."
     fail "If its update is not proven, roll back from it today (docs/operator-runbook.md, \"The copy before an update\"). If it is, delete it now: ./deploy/compose/copy-before-update.sh delete"
+    fail "No update can be deployed while it is here. From $(past_limit) a run of the daily duties deletes it."
     return 1
   fi
   say "the copy in ${COPY_DIR} is on day ${day} of at most 7: kept. It goes once its update is proven, and after day ${COPY_EXPIRE_DAYS} whatever happens."
@@ -1083,7 +1094,11 @@ INSERT INTO tenant_closure (tenant_id, closed_at, purge_after, closed_by)
 --    restored database has `withdrawn_at` (managed 0070); in one restored
 --    from before it, by the mark a reopen wrote then, a window of -1, which
 --    0070's purge reads as withdrawn once that release is deployed again
---    (0006 §X, RSK-01 F11).
+--    (0006 §X, RSK-01 F11). A receipt the restored database holds completed is
+--    left as it is: nothing writes one after its purge, so it says the same
+--    here, and since managed 0074 the database refuses any UPDATE of it, which
+--    stopped this whole file. One completed after the copy is still open in
+--    the restored database, and is completed here.
 DO $erasure$
 BEGIN
   -- Every copy kept on live is from after managed 0054: say so, rather than
@@ -1105,7 +1120,8 @@ BEGIN
              withdrawn_at = EXCLUDED.withdrawn_at, backup_retention_days = EXCLUDED.backup_retention_days,
              backups_expire_at = EXCLUDED.backups_expire_at, purged_at = EXCLUDED.purged_at,
              retained_invoice_ids = EXCLUDED.retained_invoice_ids, invoice_numbers = EXCLUDED.invoice_numbers,
-             revocations = EXCLUDED.revocations, purged_counts = EXCLUDED.purged_counts, created_at = EXCLUDED.created_at;
+             revocations = EXCLUDED.revocations, purged_counts = EXCLUDED.purged_counts, created_at = EXCLUDED.created_at
+       WHERE erasure_record.purged_at IS NULL;
   ELSE
     INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at,
                                 purged_at, retained_invoice_ids, invoice_numbers, revocations, purged_counts, created_at)
@@ -1118,7 +1134,8 @@ BEGIN
              backup_retention_days = EXCLUDED.backup_retention_days, backups_expire_at = EXCLUDED.backups_expire_at,
              purged_at = EXCLUDED.purged_at, retained_invoice_ids = EXCLUDED.retained_invoice_ids,
              invoice_numbers = EXCLUDED.invoice_numbers, revocations = EXCLUDED.revocations,
-             purged_counts = EXCLUDED.purged_counts, created_at = EXCLUDED.created_at;
+             purged_counts = EXCLUDED.purged_counts, created_at = EXCLUDED.created_at
+       WHERE erasure_record.purged_at IS NULL;
   END IF;
 END
 $erasure$;

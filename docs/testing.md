@@ -34,6 +34,10 @@ Two exceptions, both because the subject is not a single file:
   invisible to every tier above and ship silently — an uncompiled stylesheet, a bundle calling the
   wrong origin, a dead row — each of which has actually reached production here. It runs on
   **every pull request**, not nightly, because it is cheap and those defects are expensive.
+  In it axe-core reads the screens people meet first, in Dutch, at a desktop's width and a
+  phone's, and the sign-in page and a person's grant link open as an Android phone (Chromium with
+  a Pixel's screen, touch and user agent) and as an iPhone (WebKit for Linux with an iPhone's);
+  neither is the phone itself (workplan 0145 T8).
   Kept out of `pnpm test` because it needs two things the unit gate must not require: a Chromium
   binary and a production `pnpm build` of the web app.
 - **E2E** (on the self-hosted arm64 runner): nightly black-box gates against a
@@ -82,6 +86,9 @@ pnpm test:ui
 Builds the web app and drives the real bundle in Chromium. `PLAYWRIGHT_BROWSERS_PATH` must point
 at a Chromium install; CI caches one by version. Because it builds first, a cold run is slower
 than the whole unit suite — but it is the only tier that sees what a user sees.
+
+Its two iPhone cases need WebKit as well. Where it is not installed they are skipped, and the
+output says so; with `UI_WEBKIT=required`, which CI sets on GitHub's runner, they fail instead.
 
 ### E2E tests (manual, requires Docker and real O365 credentials)
 ```bash
@@ -511,7 +518,10 @@ What they teach, for any test against a database or a clock:
   history. Held by `scripts/a-secret-a-pull-request-could-add.unit.test.ts`, which runs the report
   against a stubbed gitleaks and git.
 - `ui-tests` (ci.yml job; real Chromium over the built bundle; every code-changing pull request
-  and on main) — `pnpm test:ui`, beside the other suites.
+  and on main) — `pnpm test:ui`, beside the other suites. On GitHub's runner, a pull request's
+  always and a push's while the switch is off, it also installs WebKit, with its system packages,
+  and requires it; the self-hosted runner never gets it (0145 D3). Held by
+  `scripts/an-iphone-check-that-skipped-itself.unit.test.ts`.
 - `security-scan.yml` — pnpm audit + osv-scanner (fails on a package OSV records as malicious, lists
   the rest) + Trivy (SARIF) + CycloneDX SBOM; daily + PR + push + manual;
   SBOM attached to release tags. On the daily run (06:00 UTC; Mondays alone until 2026-12-02) and
@@ -553,9 +563,17 @@ What they teach, for any test against a database or a clock:
   it tags (`docs/release.md` §1). It fails nothing there. **On a pull request that changes an
   image** (an image's pin line, a build context of an image built here, or an app's Dockerfile),
   three jobs scan that image as the daily legs do and fail on a finding a release would refuse,
-  naming it, by the same rule and the pull request's own accept list; a pull request that changes
-  no image ends at the first of them, in seconds. Nothing of it goes to code scanning. Their one
-  check is `image-gate`. Held by `scripts/a-fixable-high-nobody-handled.unit.test.ts`.
+  naming it, by the same rule and the accept list of the branch it merges into; a pull request that
+  changes no image ends at the first of them, in seconds. Nothing of it goes to code scanning. Their
+  one check is `image-gate`. **What code scanning is not sent** (since 2026-12-23, workplan 0119): a
+  finding `scripts/image-scan-accepted.json` has judged, through its last day, so that code
+  scanning's list holds what still needs somebody. Those are the findings the owner accepted, and
+  the ones on the file's other list, `unfixed`: no version fixes them yet, and each was read and
+  found out of reach, with why, the day it was read and its last day, at most 30 days later. One of
+  these is sent again as soon as Trivy names a fixed version for it. `image-scan.mjs list` writes
+  each image's judged findings into its leg's matrix entry, by id and package, and the leg takes
+  them out of a copy of its report before that copy becomes SARIF; the summary, the gate and the
+  artifact read the whole report. Held by `scripts/a-fixable-high-nobody-handled.unit.test.ts`.
 - `e2e.yml` — nightly (23:30 UTC on the Postgres stack, 01:30 UTC on PGlite) and on dispatch, on
   `[self-hosted, linux, arm64]` (the machine); brings up Stalwart via
   `deploy/selfhost/setup-stalwart.sh` (the two-phase recovery→normal bring-up — not a

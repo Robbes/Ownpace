@@ -217,6 +217,16 @@ describe('operator.sh close answers what the Close button answers', () => {
   });
 });
 
+describe('the command says what the button says during the Alpha', () => {
+  it('no backups, one copy before each update, in both languages', async () => {
+    const env = { BACKUP_RETENTION_DAYS: '7', OWNPACE_STAGE: 'alpha' };
+    const closed = await runCloseCommand(asOwner, command(), { cancelRun: async () => {} }, NOW, env);
+    const printed = describeClosed(command(), closed).join('\n');
+    expect(printed).toContain('There are no backups, apart from one copy before each update, kept up to 7 days.');
+    expect(printed).toContain('Er worden geen back-ups gemaakt, op één kopie vlak voor elke update na, die hoogstens 7 dagen wordt bewaard.');
+  });
+});
+
 describe('the audit row says who closed it, how, and because of what', () => {
   it('the operator, and the tester’s request, on the row and on the closure', async () => {
     await runCloseCommand(asOwner, command(), { cancelRun: async () => {} }, NOW);
