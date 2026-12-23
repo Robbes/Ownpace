@@ -511,13 +511,13 @@ describe("the app's page, held to the template at live's own commit (0158 T4)", 
   /** A value nobody's template states, which must never reach the log. */
   const ODD = "default-src 'self' https://odd.example";
 
-  it('passes when the page carries the five as the template at live\'s commit states them, and says which commit', async () => {
+  it('passes when the page carries its headers as the template at live\'s commit states them, and says which commit', async () => {
     const { io, lines, templatesAsked } = fakeIo({});
     expect(await runProbe(CONFIG, io), lines.join('\n')).toBe(0);
     expect(templatesAsked).toEqual([LIVE_COMMIT]);
     const line = appLines(lines);
     expect(line).toEqual([
-      `pass  ${APP_PAGE} carries Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, each once, as ${APP_TEMPLATE} at ${LIVE_COMMIT.slice(0, 12)} states them with ${ISSUER} (workplan 0158 T4)`,
+      `pass  ${APP_PAGE} carries Cache-Control, Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, each once, as ${APP_TEMPLATE} at ${LIVE_COMMIT.slice(0, 12)} states them with ${ISSUER} (workplan 0158 T4)`,
     ]);
     expectNoAddress(lines);
   });

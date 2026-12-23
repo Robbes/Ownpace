@@ -266,6 +266,18 @@ entry (`src/zod-without-eval.ts`). The appliance sends the same policy without
 the sign-in host, on every answer it makes, and no HSTS (0158 T3,
 `apps/selfhost/src/what-a-browser-may-do.ts`).
 
+It serves the build's files as the appliance does (workplan 0145). A file under
+`/assets/` is named by its contents, so a browser keeps it for a year, and a
+name that is gone is a 404, never the page. The page and `version.json` are
+asked again every time. So a visit after a deploy gets the new build, and a tab
+left open across one is told that the file it wants is gone. The app then says
+so: every part that is loaded on its own goes through `lazyPart`
+(`src/components/lazy-part.tsx`), which puts a `FaultBoundary` around it, and
+one more stands around the app. The files go out compressed (gzip), and nothing
+from `/api/` does: an answer that holds a secret beside something a stranger
+chose would give the secret away by its size (BREACH).
+`scripts/a-tab-left-open-across-a-deploy.unit.test.ts` holds the serving.
+
 Its logs keep a grant or view link out, except in a critical line (workplan
 0108). The access log writes the link as `:link` and a query as `?...`. The
 error log writes critical errors only (`error_log stderr crit;`): nginx ends

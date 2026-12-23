@@ -30,13 +30,18 @@
  *     for `.xml`, a file this repository does not hold, so the type is named
  *     here, in a location of its own, and the headers are the ones `llms.txt`
  *     is served with.
+ *  6. **Every answer says HTTPS only, with the app's value** (workplan 0158).
+ *     The app has sent Strict-Transport-Security since 2026-10-05; the site
+ *     sent none until 2026-12-23. This reads both files, so the two cannot
+ *     come to say different things: the pages, the files, the redirects and the
+ *     404 each carry the line the app's page carries, with `always`.
  */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chooseLocation, headersFor, parseNginx, type NginxNode } from '../scripts/nginx-config.mjs';
+import { chooseLocation, envsubst, headersFor, parseNginx, type NginxNode } from '../scripts/nginx-config.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FILE = 'deploy/compose/www-nginx.conf';
@@ -81,6 +86,7 @@ describe('the policies', () => {
       expect(body, `${directive} sets headers but drops the Content-Security-Policy`).toContain(
         'Content-Security-Policy',
       );
+      expect(body, `${directive} sets headers but drops Strict-Transport-Security`).toContain('Strict-Transport-Security');
     }
   });
 
@@ -164,6 +170,36 @@ describe('sitemap.xml (the owner, 2026-12-06)', () => {
     expect(sent!.map((h) => h.name)).toEqual(
       expect.arrayContaining(['Content-Security-Policy', 'X-Content-Type-Options', 'Cache-Control', 'Referrer-Policy']),
     );
+  });
+});
+
+describe('HTTPS only, as the app says it (workplan 0158)', () => {
+  const APP = 'apps/web/nginx.conf.template';
+  const HSTS = 'Strict-Transport-Security';
+  const line = (file: string, text: string, uri: string) =>
+    (headersFor(parseNginx(text, file), uri) ?? []).filter((h) => h.name === HSTS);
+
+  it.each([
+    '/',
+    '/pricing.html',
+    '/nl/',
+    '/nl/prijzen.html',
+    '/llms.txt',
+    '/sitemap.xml',
+    '/.well-known/security.txt',
+    '/brand/logo.svg',
+    // The estimate's old addresses, which set no header of their own.
+    '/estimate.html',
+    '/nl/schatting.html',
+    // An address that is not a page, and the page each language gets for it.
+    '/no/such/page',
+    '/404.html',
+    '/nl/404.html',
+  ])("%s carries the app's line, once, with always", (uri) => {
+    const template = readFileSync(join(HERE, '..', APP), 'utf8');
+    const app = line(APP, envsubst(template, { API_UPSTREAM: 'api:3001', VITE_OIDC_ISSUER: '' }), '/');
+    expect(app, `${APP} sends no ${HSTS} with its page, so there is nothing to compare`).toHaveLength(1);
+    expect(line(FILE, conf, uri), `${FILE}: ${uri}`).toEqual(app);
   });
 });
 

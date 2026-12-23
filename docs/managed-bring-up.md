@@ -356,7 +356,8 @@ owner's steps*, step 5). And it asks live's form that founds an organisation,
 `/ui/login/register/org` at `id.ownpace.eu`, and fails unless it answers 404, a
 redirect included: the smoke asks that page on the OTA stack, and never runs on
 live. And it reads the headers of `https://app.ownpace.eu/` as a tester's
-browser gets them, and fails unless the policy, HSTS and the three beside them
+browser gets them, and fails unless the policy, HSTS, the three beside them and
+the page's `Cache-Control` (since 2026-12-23, workplan 0145)
 arrive once each as the app's template states them at the commit live's own
 `/version.json` names. A port the front answers by itself, which never reaches
 the machine, goes in the optional repository variable
@@ -5602,8 +5603,8 @@ could not take or refused. Then it runs `git fetch --tags origin` and
 builds the app's own images with the tag's commit as `GIT_SHA`. Then the checks, at the
 origin in `WEB_URL`: `/api/version` names the tag's commit **and** its version,
 and so does `/version.json`, the web app's own build (a web image that did not
-move beside the API is a deploy that did not take), the app's page `/` carries the policy, HSTS and
-the three beside them once each, as the tag's `apps/web/nginx.conf.template`
+move beside the API is a deploy that did not take), the app's page `/` carries the policy, HSTS,
+the three beside them and its `Cache-Control` once each, as the tag's `apps/web/nginx.conf.template`
 states them with live's `VITE_OIDC_ISSUER` (on live this is the answer through
 NetBird's proxy, over TLS, as a tester's browser gets it;
 `scripts/app-headers.mjs` reads the template, and for a tag cut before it, a

@@ -2225,7 +2225,7 @@ describe('a deploy that took', () => {
       ]);
       // The page carries what the tag's template states, each once (0158 T4).
       expect(r.out).toContain(
-        "[deploy-live]   the app's page: Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, as the template states them",
+        "[deploy-live]   the app's page: Cache-Control, Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, as the template states them",
       );
       expect(called(s, 'exposure-check')).toEqual([`exposure-check --env-file ${join(s.compose, '.env')}`]);
       expect(r.out).toMatch(/the deploy took/);
@@ -2455,7 +2455,7 @@ describe('a deploy that did not take keeps the hold and exits non-zero', () => {
       const s = stage({ releases: [{ ...NEXT, template: longer }] });
       const took = run(s, [NEXT.tag]);
       expect(took.status, took.out).toBe(0);
-      expect(took.out).toContain("the app's page: Content-Security-Policy, Strict-Transport-Security");
+      expect(took.out).toContain("the app's page: Cache-Control, Content-Security-Policy, Strict-Transport-Security");
 
       const t = stage({ releases: [{ ...NEXT, template: longer }] });
       answerPage(t, statedHeaders(readFileSync(join(t.work, ...APP_TEMPLATE.split('/')), 'utf8')));
@@ -2474,7 +2474,7 @@ describe('a deploy that did not take keeps the hold and exits non-zero', () => {
       expect(r.status, r.out).toBe(0);
       expect(existsSync(join(s.work, 'scripts', 'app-headers.mjs')), 'the tag has no reader of its own').toBe(false);
       expect(r.out).toContain(
-        "the app's page: Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, as the template states them",
+        "the app's page: Cache-Control, Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, as the template states them",
       );
       expect(r.out).toMatch(/the deploy took/);
     },

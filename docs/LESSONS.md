@@ -758,6 +758,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/selfhost/src/static-ui.ts`
 
+- [a-tab-left-open-across-a-deploy](../scripts/a-tab-left-open-across-a-deploy.unit.test.ts) — A TAB LEFT OPEN ACROSS A DEPLOY (workplan 0145).
 - [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
 
 ### `apps/selfhost/src/what-a-browser-may-do.ts`
@@ -794,6 +795,7 @@ reading a file drops off its entry by itself.
 
 - [a-log-that-kept-the-link](../scripts/a-log-that-kept-the-link.unit.test.ts) — A LOG THAT KEPT THE LINK, on the web image's nginx.
 - [a-screenshot-the-front-door-lets-through](../scripts/a-screenshot-the-front-door-lets-through.unit.test.ts) — A SCREENSHOT THE FRONT DOOR LETS THROUGH (workplan 0130).
+- [a-tab-left-open-across-a-deploy](../scripts/a-tab-left-open-across-a-deploy.unit.test.ts) — A TAB LEFT OPEN ACROSS A DEPLOY (workplan 0145).
 - [a-visitor-every-log-called-netbird](../scripts/a-visitor-every-log-called-netbird.unit.test.ts) — A VISITOR EVERY LOG CALLED NETBIRD (the owner, 2026-09-28, ops-trust-proxy (b): *"Keep visitors' addresses in all our logs"*; privacy §4.5).
 - [an-error-log-that-kept-the-link](../scripts/an-error-log-that-kept-the-link.unit.test.ts) — AN ERROR LOG THAT KEPT THE LINK, on the web image's nginx (workplan 0108).
 - [an-nginx-that-carries-only-what-it-loads](../scripts/an-nginx-that-carries-only-what-it-loads.unit.test.ts) — AN NGINX THAT CARRIES ONLY WHAT IT LOADS (workplan 0146 T12a).
@@ -814,6 +816,10 @@ reading a file drops off its entry by itself.
 
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
 - [the-alpha-said-to-a-visitor](../scripts/the-alpha-said-to-a-visitor.unit.test.ts) — THE ALPHA, SAID TO A VISITOR WHO WAS NOT INVITED (workplan 0152 T1 (a), open question 5; the owner, 2026-10-05: *"Do suggestions for non alpha viewers"*).
+
+### `apps/web/src/components/FaultBoundary.tsx`
+
+- [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 
 ### `apps/web/src/components/Layout.tsx`
 
@@ -855,6 +861,10 @@ reading a file drops off its entry by itself.
 ### `apps/web/src/components/WhereItRuns.unit.test.tsx`
 
 - [a-country-both-builds-know-about](../scripts/a-country-both-builds-know-about.unit.test.ts) — A COUNTRY BOTH BUILDS KNOW ABOUT (workplan 0176 D16 (a), §22.5; the owner, 2026-11-26: *"P16: a"*).
+
+### `apps/web/src/components/a-part-that-did-not-load.unit.test.tsx`
+
+- [a-tab-left-open-across-a-deploy](../scripts/a-tab-left-open-across-a-deploy.unit.test.ts) — A TAB LEFT OPEN ACROSS A DEPLOY (workplan 0145).
 
 ### `apps/web/src/components/an-alpha-said-out-loud.unit.test.tsx`
 
@@ -6056,6 +6066,7 @@ Reads:
 - `apps/api/src/routes/migrations/operating-routes.ts`
 - `apps/selfhost/src/index.ts`
 - `apps/web/Dockerfile`
+- `apps/web/src/components/FaultBoundary.tsx`
 - `apps/web/src/pages/Grant.tsx`
 - `apps/web/src/pages/Grant.unit.test.tsx`
 - `apps/web/src/services/accessibility-link.ts`
@@ -7035,6 +7046,16 @@ Reads:
 - `apps/api/src/routes/billing/index.ts`
 - `apps/api/src/routes/migrations/free-pace.ts`
 - `deploy/compose/smoke-managed.sh`
+
+### [a-tab-left-open-across-a-deploy](../scripts/a-tab-left-open-across-a-deploy.unit.test.ts)
+
+A TAB LEFT OPEN ACROSS A DEPLOY (workplan 0145).
+
+Reads:
+
+- `apps/selfhost/src/static-ui.ts`
+- `apps/web/nginx.conf.template`
+- `apps/web/src/components/a-part-that-did-not-load.unit.test.tsx`
 
 ### [a-tag-cut-only-on-green](../scripts/a-tag-cut-only-on-green.unit.test.ts)
 

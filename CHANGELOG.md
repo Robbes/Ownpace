@@ -17,7 +17,32 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   run again every minute, for 75 minutes at most. What a wait cannot change is still refused at
   once, and a run that ends red ends the wait.
 
+- **A first visit to the app downloads 0.6 MB instead of 2.1 MB** (workplan 0145). The web image's
+  nginx sent the app's script, stylesheet and page as they are; it now compresses them for a
+  browser that asks (gzip, with `Vary: Accept-Encoding`). Never an answer of the API: one can hold
+  a secret beside something a stranger chose, and its size, compressed, would give the secret away
+  (BREACH).
+
 ### Fixed
+
+- **A tab left open across a deploy no longer goes blank** (workplan 0145). The app's files are
+  named by their contents, so such a tab asks for a name that is gone the first time it opens
+  Billing or reaches *Start*. nginx answered with the page in the file's place, and nothing in the
+  app caught the fault. A file that is gone is now a 404, and the app says where the part would
+  have been that Ownpace has been updated, in English or Dutch, with a button that reloads. It
+  reloads by itself only on the Billing page, where nothing was typed yet, and once in a tab. A
+  file that did not load for another reason, a dropped line, is not called an update. Any other
+  fault, anywhere in the app, was a blank page too: it now says something went wrong, never in the
+  error's own words, and offers the same button. A browser keeps the app's files for a year and
+  asks for the page again at every visit, so a visit after a deploy gets the new version, as the
+  appliance already had it.
+
+- **A part of a page that takes long to load says so** (workplan 0145). The two notes at *Start*,
+  about the data ceiling and the paths, showed nothing while their file came in. After a second
+  they now show the *Loading…* line other pages show.
+
+- **The Dutch 404 page's way home is the Dutch home page** (`/nl/`). It led to `/nl`, which costs a
+  redirect.
 
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow
   read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
@@ -25,6 +50,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
   went to the release, while the version's own index had no signature. The digest is now the sum of
   the index's own bytes, and the run fails when a tag still names another one after three minutes.
+
+### Security
+
+- **The public site says HTTPS only** (workplan 0158 D12). It sent no `Strict-Transport-Security`.
+  Every answer now carries the app's line: a year, the names below the site's own too, no preload.
+  `www` has no names below it. A test holds the two configurations to one line.
 
 ## [0.2.0-alpha.41] - 2026-12-23
 

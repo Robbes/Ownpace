@@ -4,6 +4,51 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, build: a tab left open across a deploy says so, and a first visit is 0.6 MB, for
+alpha.42.** The reload prompt of 2026-09-29 (below) offers a reload when the site serves a newer
+build. A tab that had not reloaded went blank all the same: the Billing screen and the two notes at
+*Start* are files of their own, a deploy replaces them under other names, the web image's nginx
+answered a name that is gone with the page (`try_files … /index.html`), and nothing in the app
+caught the import that failed. Seen in Chromium on `a8e799ab`'s build, with that answer and with a
+404 alike: an empty `#root`.
+
+- **The serving** (`apps/web/nginx.conf.template`). `location /assets/` answers 404 for a name that
+  is gone. A file that is there is kept for a year (`immutable`), on a line without `always`, so
+  the 404 is not kept. The page is `no-cache`, as `version.json` was. Each carries 0158's five
+  headers. The appliance has answered so since 2026-09-29; its other rule, that any address with an
+  extension is a file, stays off managed, where a grant link is `<id>.<secret>`.
+- **Compressed.** The app's own files, over 1 kB, for a browser that asks, with `Vary`; `/api/`
+  says `gzip off` (BREACH). The first load, page, script and stylesheet: 2,087,179 bytes before,
+  581,102 after (level 5). In Chromium at 1.6 Mbit/s, something is on the screen after 3.6 s, where
+  it took 10.6.
+- **The app.** `FaultBoundary` stands around the app (`App.tsx`) and, through `lazyPart`, around
+  each part loaded on its own; `React.lazy` is called nowhere else. It says one of three things and
+  offers *Reload the page*: Ownpace has been updated, only when `version.json` names another build;
+  this part could not be loaded, when nobody can say why; something went wrong, for any other
+  fault, never in the error's own words. Two notes gone side by side say it once. A part that did
+  not load is asked for again when it is opened again, so a line that came back brings it.
+- **It reloads by itself once in a tab**, remembered in the tab's own storage, and only where all of
+  these hold: the site serves another build, the part is the whole page (Billing), and nothing on
+  the screen can be typed into. Everywhere else the moment is the person's, as with the prompt.
+- **While a part loads slowly.** Billing already drew its heading and a spinner (0159 §6 item 2).
+  The notes at *Start* drew nothing; after a second they show the *Loading…* line other pages show.
+- **The words, for the owner's reading.** EN: *"Ownpace has been updated. This part of the page
+  needs the new version."*, *"This part of the page could not be loaded. Check your connection
+  first."*, *"Something went wrong on this page."*, each followed by *"Reload the page; anything you
+  have not saved yet is lost."* NL: *"Ownpace is bijgewerkt. Voor dit deel van de pagina is de
+  nieuwe versie nodig."*, *"Dit deel van de pagina kon niet worden geladen. Controleer eerst de
+  verbinding."*, *"Er ging iets mis op deze pagina."*, *"Laad de pagina opnieuw; wat nog niet was
+  opgeslagen, gaat daarbij verloren."* No *u*: the app's own boundary stands around a person's pages
+  too, which may say *je*.
+
+The guards, each seen red first and then against mutations, every one of which turned one red:
+`scripts/a-tab-left-open-across-a-deploy.unit.test.ts` (the template's reading, the appliance's
+answers beside it, and a run on the real nginx where there is one; twelve mutations of the
+template), `apps/web/src/components/a-part-that-did-not-load.unit.test.tsx` and
+`apps/web/src/a-fault-that-left-a-blank-page.unit.test.tsx` (twenty-one of the app's), and
+`test/ui/managed-ui.ui.test.ts`, *a tab left open across a deploy*, in Chromium over the built
+bundle (three).
+
 **2026-12-23, build: T7 (b), for alpha.41: help a finger can reach.** T3 (b)'s focus half is
 merged (#2476, `bdc96af5`); this was the statement's other, and last, known gap, *"some help only
 appears when you hover with a mouse"*. All three parts of §3 (b):

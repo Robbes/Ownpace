@@ -60,9 +60,10 @@ const versionJson = (): Plugin => {
 // A LEGAL SITE THE LINKS CANNOT USE STOPS THE BUILD (workplan 0139 T10). The
 // grant page reads `VITE_LEGAL_SITE_URL` through `services/legal-links.ts`
 // while it renders, and that module throws on a value that is not an http(s)
-// origin. The web app has no error boundary, so such a bundle would load the
-// grant and then show a blank page to every recipient. The same check runs
-// here, on the env the bundle will carry, so the owner meets it instead.
+// origin. Such a bundle would load the grant and then say *Something went
+// wrong* to every recipient (`FaultBoundary.tsx`; until 2026-12-23, a blank
+// page). The same check runs here, on the env the bundle will carry, so the
+// owner meets it instead.
 const legalSiteChecked = (): Plugin => ({
   name: 'ownpace:legal-site-url',
   configResolved(config) {

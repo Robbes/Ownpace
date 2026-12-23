@@ -1599,7 +1599,7 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
     const body =
       `<h1>${c.notFound.heading}</h1>\n` +
       `<p class="lede">${c.notFound.lede}</p>\n` +
-      `<p><a class="cta" href="${localeRoot(locale) || '/'}">${c.notFound.back}</a></p>\n` +
+      `<p><a class="cta" href="${urlFor(locale, 'home')}">${c.notFound.back}</a></p>\n` +
       `<p class="fineprint">${c.notFound.status} <a href="${STATUS_URL}">${STATUS_URL.replace(/^https?:\/\//, '')}</a></p>`;
     rendered.push({
       locale,

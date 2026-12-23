@@ -115,7 +115,7 @@ const CASES: Readonly<Record<string, string>> = {
   'the API answers later than nginx waits': '"GET /api/grant/:link/slow HTTP/1.1" 504',
   'a body above 8 MB': '"POST /api/grant/:link/report HTTP/1.1" 413',
   'a body nginx keeps on disk (a warning)': '"POST /api/grant/:link/report HTTP/1.1" 200',
-  'a directory, with a query': '"GET /assets/?... HTTP/1.1" 403',
+  'a directory, with a query': '"GET /pictures/?... HTTP/1.1" 403',
   // try_files does not report a file that is not there: no error line, before
   // or after. Here for its 404 in the access log.
   'version.json missing': '"GET /version.json?... HTTP/1.1" 404',
@@ -218,6 +218,9 @@ describe.skipIf(NGINX === undefined)('and the real nginx keeps the link out of e
       files: {
         'index.html': '<!doctype html><title>app</title><div id="root"></div>\n',
         'assets/index-abc123.js': 'export {};\n',
+        // A directory of the build's that is not `/assets/`, whose own
+        // location answers 404 without a line in the error log (0145).
+        'pictures/one.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
         'version.json': '{"version":"0.0.0","commit":""}\n',
       },
       edits: [
@@ -265,7 +268,7 @@ describe.skipIf(NGINX === undefined)('and the real nginx keeps the link out of e
       'a body nginx keeps on disk (a warning)',
       ask(port, 'POST', `/api/grant/${LINK}/report`, Buffer.alloc(64 * 1024, 0x20)),
     );
-    await record('a directory, with a query', ask(port, 'GET', `/assets/?code=${LINK}`));
+    await record('a directory, with a query', ask(port, 'GET', `/pictures/?code=${LINK}`));
     // A critical error, without a link: a directory nginx's workers cannot read.
     mkdirSync(join(served.html, 'unreadable'));
     chmodSync(join(served.html, 'unreadable'), 0);
