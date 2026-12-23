@@ -106,12 +106,6 @@ const NOT_ASKED: Record<string, string> = {
     'their link against the demo Stalwart and Nextcloud, the lock, and the ' +
     'passwords in no log (a-password-link-the-gate-types.unit.test.ts). The ' +
     'sign-in half stays as above.',
-  '/api/session':
-    "the sign-in cookie's two doors (workplan 0158 T2). Signing in sets an " +
-    'HttpOnly cookie and needs a browser to keep it; the smoke signs every ' +
-    'request with Authorization: Bearer, which the API keeps reading first. ' +
-    'Covered by the-sign-in-in-a-cookie.unit.test.ts: the cookie, its ' +
-    'refusals, and what a signed-in request reads.',
   '/api/problem-reports':
     'sending one opens a real ticket on the owner\'s helpdesk, or, without one, ' +
     'mails the support mailbox. A stack this gate talks to has no helpdesk, and ' +

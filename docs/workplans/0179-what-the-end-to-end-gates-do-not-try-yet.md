@@ -2,7 +2,37 @@
 
 > **In one line:** A read of the three E2E workflows and the managed UI smoke as they stand on `main` at `4283d37`: what a person does with Ownpace that no gate tries end to end, in what order to add it, and what each costs on the one self-hosted runner.
 
-## Status — 2026-12-01 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: T9 and T10 built; not merged, and their managed E2E is owed.** On the branch
+`claude/ownpace-public-readiness-y7orc6-a42-smoke`, one pull request with 0134 T5's drill of the
+app's database. Both are new sections of `smoke-managed.sh`, as D1 (a) says.
+
+- **T9, signing in as a browser does (G13).** Since alpha.40 a browser signs in by a cookie no
+  script can read (0158 T2). The smoke signed every request by header, which the API reads first,
+  and never asked `/api/session`, so a stack on which nobody could sign in with a browser would
+  have passed. D4 (b) left the browser out because T2 and T3 cover *"the server side of the same
+  flows"*; for the sign-in that stopped being true with the cookie. The section *signing in by the
+  cookie, as a browser does* hands the token over through the web's own address, holds the cookie
+  to its attributes, reads and changes something with it alone, has another site's change refused
+  by either of its two signs, and signs out. A real browser still waits (T7).
+- **T10, the endings and the read-back (G14).** *End* and *Keep copying* for one data type and
+  *Read everything back* had no caller in the managed gate; T6 ends and keeps on the appliance
+  only. The section *one data type ended, one kept, and everything read back* presses all three
+  on two migrations of its own and then waits for the scheduled tick: what was kept runs again,
+  what ended does not, and the data type beside it does.
+- **Proved off the stack.** `scripts/a-sign-in-the-gate-never-made.unit.test.ts` runs T9's section
+  with the real `curl` against the API's own session routes, 23 cases;
+  `scripts/an-ending-nobody-pressed-on-a-real-stack.unit.test.ts` runs T10's against a stand-in
+  that keeps state, 33 cases; 31 single breaks of the two sections each turn one of them red. Both
+  sections also passed against this build's API, worker and tick on a local PostgreSQL 16, a small
+  DAV server standing in for Nextcloud, and so did the run after one killed halfway. **Not proved
+  yet:** the real stack, its nginx and its Nextcloud. That is the managed E2E.
+- **What they add to a night.** The ten scheduled runs of 2026-12-14 to 2026-12-23 took 5 to 7.5
+  of the job's 60 minutes, their smoke 3 min 11 s to 3 min 24 s. T9 is eight requests, a second or
+  two. T10 took 21 to 79 s off the stack: two first passes and a read-back, then up to a minute
+  for the tick. T3's section, with two first passes and no tick, takes 13 to 15 s there. So one to
+  two minutes a night together.
 
 **2026-12-01: T5's upgrade gate on the PGlite night too (0181 T4).** The gate ran on the Postgres
 night and a Postgres dispatch only, as D2 (a) advised until it held. #2290 runs it on both nights
@@ -162,8 +192,10 @@ lines and §4.2 were read again there.
 | T4 The voice chosen for a person, on the managed smoke | builder | ✅ Merged, #2217 (`dc1ac95a`) | Inside T3's section; both runs passed. |
 | T5 The appliance upgraded from the previous release | builder | ✅ Merged as #2220 (`8858cd67`), E2E 46000058137 and 46001198346 passed | D2 (a): the last steps of `e2e.yml`, Postgres only until #2290 runs them on PGlite too (0181 T4); `selfhost-upgrade.e2e.test.ts`. |
 | T6 The owner's appliance flows | builder | ✅ Merged as #2224 (`7eb28f3a`), E2E 46153849618 and 46154752493 passed (the gate about 75 s) | The maintainer's yes of 2026-11-28. G9, G7, G8 as asked; G6 as built, the maintainer's *"G6: a"* (Status of 2026-11-28). |
-| T7 A real browser against the real managed API | — | 🕓 After alpha.22 | D4 (b). |
+| T7 A real browser against the real managed API | — | 🕓 After alpha.22 | D4 (b). *(2026-12-23: the sign-in's server side, by the cookie, is T9's; the browser itself still waits.)* |
 | T8 Soverin | — | 🕓 Later | D3 (a): stand-ins first, a real account later. |
+| T9 Signing in by the cookie, as a browser does, on the managed smoke | builder | 🔨 Built 2026-12-23, not merged; its managed E2E is owed | G13. A section of its own, through the web's address. |
+| T10 *End*, *Keep copying* and *Read everything back*, on the managed smoke | builder | 🔨 Built 2026-12-23, not merged; its managed E2E is owed | G14. Two migrations of its own, and the next tick. |
 
 ## 1. In short
 
@@ -282,6 +314,8 @@ advised"*. Each answer is the advice below.
 - **D4. The real browser against the real API (T7).** (a) Playwright from the managed gate's
   host against the acceptance stack, one walk of a person's link; (b) wait. **Advice: (b) for
   alpha.22**, as T2 and T3 cover the server side of the same flows at a fraction of the run time.
+  *(2026-12-23: not the sign-in's, since alpha.40's cookie. T9 covers that, still without a
+  browser.)*
 
 ## 4. Costs and limits
 
@@ -360,6 +394,9 @@ time stated in the pull request, and a line in `docs/testing.md`.
 | The export archive; the Nextcloud door; the sharing queue | smoke | managed | Postgres | `smoke-managed.sh:4443`, `:5956`, `:6425-6531` |
 | A person's progress link: issued, opened, refused as a grant, revoked | smoke | managed | Postgres | `smoke-managed.sh:6738-6890` |
 | A person's own passwords on their grant link: five wrong, locked, right, never logged | smoke | managed | Postgres | `smoke-managed.sh:6949`, `:7153` |
+| Signing in by the cookie: the token handed over, the cookie's attributes, another site's change refused, the sign-out (T9, 2026-12-23) | smoke | managed | Postgres | `smoke-managed.sh`, *signing in by the cookie, as a browser does* |
+| One data type ended and one kept, what the next tick then runs, and everything read back (T10, 2026-12-23) | smoke | managed | Postgres | `smoke-managed.sh`, *one data type ended, one kept, and everything read back* |
+| The app's database dumped, restored beside itself, both migration chains run on it, its rows compared (0134 T5, 2026-12-23) | managed workflow | managed | Postgres | `deploy/compose/restore-drill.sh` |
 | The status page; the cutover door; jobs across organisations; one sandbox invoice | smoke | managed | Postgres | `smoke-managed.sh:7364`, `:7456`, `:7636`, `:7682` |
 | Every job on pg-boss completed; no runner started | smoke | managed | Postgres | `smoke-managed.sh:7700` |
 | The managed screens, a person's link walked, the door of a code, the card printed | UI smoke (fixtures) | managed UI | none (fixtures) | `test/ui/managed-ui.ui.test.ts:2228`, `:2592`, `:2695`; fixtures `ci.yml:1026` |
@@ -381,3 +418,5 @@ time stated in the pull request, and a line in `docs/testing.md`.
 | G10 | A person opens their link in a browser and grants, against the real API | A screen that the fixtures pass breaks against a real answer | The managed UI smoke has no services (`ci.yml:1026-1028`); the managed gate has no browser | L |
 | G11 | An owner tests a Soverin account; personal or Suite is found, files only with Suite (0175, alpha.22) | The wrong data types are offered or copied | Not built yet; no gate names Soverin (searched) | M (stand-in), L (real) |
 | G12 | The managed stack brought up from nothing | A new deployment fails on a step only a first bring-up runs | `e2e-managed.yml:52-54` says so itself | L |
+| G13 | A person signs in with a browser, by the cookie alpha.40 brought, and signs out | Nobody can sign in, or a browser that signed out still is, on a green gate | Until T9 `smoke-managed.sh` had no `/api/session`: every request carried `Authorization: Bearer`, which the API reads first | S |
+| G14 | An owner on managed ends or keeps one data type, or reads everything back | What was ended goes on copying, or what was kept stops; a copy that is gone is not named | Until T10 the smoke called none of `…/domains/:domain/end`, `…/keep` and `…/confirm`; G7's appliance half is T6 | M |

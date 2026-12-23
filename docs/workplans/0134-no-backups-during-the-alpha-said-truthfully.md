@@ -4,6 +4,27 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: T5's drill in the managed gate is built, for the app's database; the rest of T5 stays
+parked.** The copy live takes before each update is its one way back, and no gate had ever
+restored one of the app's database: a copy was read back by its list of entries, the gate drilled
+the identity provider's database only, and the migration chains were proved from an empty database
+and from the releases before. `deploy/compose/restore-drill.sh`, a step of `e2e-managed.yml` after the
+smoke, dumps the app's database with that copy's own command, restores it with its owners and
+grants into a second database on the same server, runs both migration chains on that from the
+API's image (nothing to do is the right answer), and compares every table's rows with the snapshot
+the dump was taken in. The second database, `ownpace_restore_drill`, is dropped whatever happens,
+the one in use is only read, and on live it is refused (0139, rec-drill (a)).
+
+- **What it does not drill:** the last step of the way back, `pg_restore --create` over the
+  database in use with the stack stopped, and a new server with its roles first.
+- **Proved off the stack:** `scripts/a-copy-no-gate-had-restored.unit.test.ts`, 29 cases, and 11
+  single breaks of the script that each turn one red; and the script run on a local PostgreSQL 16
+  with both chains applied, in 2 to 3 s: with rows written and deleted meanwhile, with a row, a
+  table and a migration's record taken from the restore, with a dump cut short, and killed
+  halfway. **Not proved yet:** the real stack, on PostgreSQL 18 and with its own size of database.
+- On the branch `claude/ownpace-public-readiness-y7orc6-a42-smoke`, one pull request with 0179's
+  T9 and T10; not merged, and its managed E2E is owed.
+
 **2026-12-23: a rollback that goes through again, a copy's last day said for what it is, and the
 testers told what a rollback undoes.** Four things about the copy made before an update were wrong
 or missing. Each was seen failing first, and is held by a case now.
@@ -463,7 +484,7 @@ runbook's recipe and `docs/deployment.md` as fixed in #1137.
 | T2 The alpha conditions say it, in Dutch first | ✅ **Done**: the paragraph is the Alpha conditions' §6 in both languages, the copy before an update and its 7 days in it (`site/legal/alpha.nl.md`:93, `site/legal/alpha.md`:291), final in #1532, merged 2026-10-07 (`6fa314a1`), on live since 2026-10-28 (0139 T10); the lawyer's pass is before the first paid tier (0139 T1); corrected 2026-11-01 — *was:* 📋 **Decided 2026-09-24** (D1, D2, D3); one sentence added 2026-09-28 for the dump before each deploy (open question 1 (b)) | §3. A paragraph drafted here for 0139's lawyer's pass. 0131 T1's note carries the short form. *(2026-10-04: since the owner's welcome (0131 D4's amendment), both Alpha mails carry the short form, and the conditions §6 the full one. The tester guide names the one copy before an update, but not its 7 days. The note is the owner's welcome only.)* *(2026-11-08: the guide says its 7 days too, in §6's words; Status.)* |
 | T3 What a lost machine costs, written down | ✅ **done** in #1238, merged 2026-09-27: the runbook's section, ADR-0020 amended, the downgrade refusal, no squash in the alpha — *was:* 📋 **Proposed** | §3. A runbook section for the owner. ADR-0020's operative rule is amended to what is built. No squash of either migration chain during the alpha. |
 | T4 The keys and the list of testers, once, off the machine | ⏳ **Owner** (recommended); *2026-10-29: not now, the owner's choice during live's alpha.2 checks: "I don't want the env away from [the machine] now" (0139 Status, 2026-10-29)*; *2026-11-29: the list of testers is the support mailbox, kept until the end of the Alpha and 6 months more (the owner: "Yes. The mailbox")* | §3. A copy of live's `.env` that only the owner can open, taken after live's first bring-up (0132 T1b to T1d) and before the first tester connects. The list of testers, because the access queue that holds it would be lost too. |
-| T5 Backups of both databases, encrypted, off the machine, drilled | 🅿️ **Parked (trigger: before the first paying customer, or when the alpha ends, whichever comes first)** | §3. Both databases and the roles, one retention number for the pruning and the erasure sentence, a restore drill in the managed gate and on live's timer (0132 T7), a dump before each migrating deploy of live (0132 T6), a stated RPO and RTO. The dump before each deploy comes during the alpha already, on the machine (open question 1 (b), 2026-09-28). |
+| T5 Backups of both databases, encrypted, off the machine, drilled | 🅿️ **Parked (trigger: before the first paying customer, or when the alpha ends, whichever comes first)**; its drill in the managed gate 🔨 built 2026-12-23 for the app's database, not merged (Status) | §3. Both databases and the roles, one retention number for the pruning and the erasure sentence, a restore drill in the managed gate and on live's timer (0132 T7), a dump before each migrating deploy of live (0132 T6), a stated RPO and RTO. The dump before each deploy comes during the alpha already, on the machine (open question 1 (b), 2026-09-28). |
 
 ## 1. What there is today
 
@@ -493,6 +514,7 @@ volume `postgres_data`) with `ZITADEL_DATABASE_POSTGRES_DATABASE: ${ZITADEL_DB_N
   (§22.1)"* runs `test/e2e/selfhost-backup-restore.e2e.test.ts`.
 - **What the architecture promises.** Its CI gates list *"**Backup/restore** drill (managed
   DB)"*, and its managed rollout lists *"**DB backup before migrate**"*. Neither is built.
+  *(2026-12-23: the drill is: Status.)*
   `docs/deployment.md` promised the same until #1137, merged 2026-09-24; it now lists the backup
   before migrate as not built. 0132 T6 has the architecture say so too; the drill is T5 here.
 
@@ -971,6 +993,10 @@ Whether growing beyond D2's bounds also fires it is open question 5.
   drill (managed DB)"*. The gate proves the script on the OTA stack on every run. Live's own dumps
   are proven by the same drill on 0132 T7's timer, which that plan's guard
   (`a-duty-the-gate-used-to-do`) then requires, because it is a step the gate does to its stack.
+  *(2026-12-23: built ahead of the rest, as `restore-drill.sh`, for the dump there is today, the
+  copy before an update's. It compares the rows of every table; the roles are the server's own
+  there, and a restore that names one it does not have fails. On live it is refused since 0139's
+  rec-drill (a), so the timer half of this bullet no longer holds.)*
 - **A stated RPO and RTO.** The RPO is at most one day with a daily schedule. The RTO is what the
   drill measures, plus a bring-up. Both go in the runbook, and the retention goes in the privacy
   text's §9 table.

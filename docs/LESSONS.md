@@ -114,6 +114,7 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/e2e-managed.yml`
 
+- [a-copy-no-gate-had-restored](../scripts/a-copy-no-gate-had-restored.unit.test.ts) — A COPY NO GATE HAD RESTORED (workplan 0134 T5, *A drill in the managed gate*; 2026-12-23).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
 - [a-gate-on-a-version-nothing-ships](../scripts/a-gate-on-a-version-nothing-ships.unit.test.ts) — A GATE ON A VERSION NOTHING SHIPS.
 - [a-gate-that-leaves-the-alpha-alone](../scripts/a-gate-that-leaves-the-alpha-alone.unit.test.ts) — A GATE THAT LEAVES THE ALPHA ALONE: the nightly managed gate wrote into whichever persisted `.env` a repository variable named, and would have written into live's (workplan 0132 T1g, D7).
@@ -353,6 +354,7 @@ reading a file drops off its entry by itself.
 
 - [a-bill-of-materials-that-read-one-package-json](../scripts/a-bill-of-materials-that-read-one-package-json.unit.test.ts) — A BILL OF MATERIALS THAT READ ONE PACKAGE.JSON: alpha.18's `bom.json` lacked 56 production packages the apps import, and nothing said so (workplan 0006 §Q).
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
+- [a-sign-in-the-gate-never-made](../scripts/a-sign-in-the-gate-never-made.unit.test.ts) — A SIGN-IN THE GATE NEVER MADE (workplan 0158 T2; 0179 T9, 2026-12-23).
 - [a-verb-three-files-have-to-agree-on](../scripts/a-verb-three-files-have-to-agree-on.unit.test.ts) — A SUB-COMMAND IS A HANDSHAKE BETWEEN THREE FILES, and none of them checks the other two.
 - [a-visitor-every-log-called-netbird](../scripts/a-visitor-every-log-called-netbird.unit.test.ts) — A VISITOR EVERY LOG CALLED NETBIRD (the owner, 2026-09-28, ops-trust-proxy (b): *"Keep visitors' addresses in all our logs"*; privacy §4.5).
 - [an-api-that-runs-as-one-process](../scripts/an-api-that-runs-as-one-process.unit.test.ts) — AN API THAT RUNS AS ONE PROCESS (0006 §AF, question 3: an outside, read-only check of 2026-12-22).
@@ -1337,6 +1339,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/copy-before-update.sh`
 
+- [a-copy-no-gate-had-restored](../scripts/a-copy-no-gate-had-restored.unit.test.ts) — A COPY NO GATE HAD RESTORED (workplan 0134 T5, *A drill in the managed gate*; 2026-12-23).
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 - [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
 - [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
@@ -1441,6 +1444,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/env-read.sh`
 
+- [a-copy-no-gate-had-restored](../scripts/a-copy-no-gate-had-restored.unit.test.ts) — A COPY NO GATE HAD RESTORED (workplan 0134 T5, *A drill in the managed gate*; 2026-12-23).
 - [a-demo-nextcloud-on-the-stacks-postgres](../scripts/a-demo-nextcloud-on-the-stacks-postgres.unit.test.ts) — A DEMO NEXTCLOUD ON THE STACK'S POSTGRES (workplan 0150; the owner, 2026-09-29: "ok, we'll move to postgres", and of the follow-up: "You take that aswell").
 - [a-demo-on-a-real-address](../scripts/a-demo-on-a-real-address.unit.test.ts) — A DEMO ON A REAL ADDRESS (workplan 0132 T5, the code that keeps the demo off live).
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
@@ -1640,6 +1644,7 @@ reading a file drops off its entry by itself.
 - [a-ceiling-the-screen-could-not-see](../scripts/a-ceiling-the-screen-could-not-see.unit.test.ts) — A DECLARATION THE SERVER HONOURED AND THE SCREEN COULD NOT SEE.
 - [a-client-the-worker-never-got](../scripts/a-client-the-worker-never-got.unit.test.ts) — A CLIENT THE API HAS AND THE WORKER DOES NOT.
 - [a-compose-file-nothing-read-before-the-merge](../scripts/a-compose-file-nothing-read-before-the-merge.unit.test.ts) — A COMPOSE FILE NOTHING READ BEFORE THE MERGE (2026-12-23).
+- [a-copy-no-gate-had-restored](../scripts/a-copy-no-gate-had-restored.unit.test.ts) — A COPY NO GATE HAD RESTORED (workplan 0134 T5, *A drill in the managed gate*; 2026-12-23).
 - [a-country-both-builds-know-about](../scripts/a-country-both-builds-know-about.unit.test.ts) — A COUNTRY BOTH BUILDS KNOW ABOUT (workplan 0176 D16 (a), §22.5; the owner, 2026-11-26: *"P16: a"*).
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-database-that-counts-its-queries](../scripts/a-database-that-counts-its-queries.unit.test.ts) — A DATABASE THAT COUNTS ITS QUERIES (workplan 0143 T8).
@@ -1825,6 +1830,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/redact-evidence.sh`
 
+- [a-copy-no-gate-had-restored](../scripts/a-copy-no-gate-had-restored.unit.test.ts) — A COPY NO GATE HAD RESTORED (workplan 0134 T5, *A drill in the managed gate*; 2026-12-23).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
 - [redact-evidence](../scripts/redact-evidence.unit.test.ts) — The redactor, tested against the log it actually has to clean (workplan 0084 T5).
@@ -1864,6 +1870,11 @@ reading a file drops off its entry by itself.
 ### `deploy/compose/reset-demo-mail.sh`
 
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
+
+### `deploy/compose/restore-drill.sh`
+
+- [a-copy-no-gate-had-restored](../scripts/a-copy-no-gate-had-restored.unit.test.ts) — A COPY NO GATE HAD RESTORED (workplan 0134 T5, *A drill in the managed gate*; 2026-12-23).
+- [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
 
 ### `deploy/compose/rotate-db-passwords.sh`
 
@@ -1989,6 +2000,7 @@ reading a file drops off its entry by itself.
 ### `deploy/compose/smoke-managed.sh`
 
 - [a-blip-the-smoke-would-have-failed-on](../scripts/a-blip-the-smoke-would-have-failed-on.unit.test.ts) — The smoke gate's reads of the identity provider ride out a gateway error from the front; its writes are still sent once.
+- [a-copy-no-gate-had-restored](../scripts/a-copy-no-gate-had-restored.unit.test.ts) — A COPY NO GATE HAD RESTORED (workplan 0134 T5, *A drill in the managed gate*; 2026-12-23).
 - [a-count-the-gate-took-for-a-fourth-level](../scripts/a-count-the-gate-took-for-a-fourth-level.unit.test.ts) — A COUNT CALLED `items`, AND A GATE THAT TOOK IT FOR A FOURTH LEVEL.
 - [a-door-and-a-grant-the-gate-walks](../scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts) — A DOOR AND A GRANT THE GATE WALKS (workplan 0179 T2, T3 and T4; the maintainer's D1 (a) of 2026-11-27: new sections of the managed smoke).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
@@ -2004,11 +2016,13 @@ reading a file drops off its entry by itself.
 - [a-publish-that-moved-and-a-caller-that-did-not](../scripts/a-publish-that-moved-and-a-caller-that-did-not.unit.test.ts) — A PUBLISH THAT MOVED AND A CALLER THAT STAYED AT LOCALHOST.
 - [a-restart-nobody-in-the-run-asked-for](../scripts/a-restart-nobody-in-the-run-asked-for.unit.test.ts) — A RESTART NOBODY IN THE RUN ASKED FOR, AND A VERDICT THAT BLAMED WHICHEVER CHECK WAS RUNNING (E2E (managed) #195, 2026-09-23).
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
+- [a-sign-in-the-gate-never-made](../scripts/a-sign-in-the-gate-never-made.unit.test.ts) — A SIGN-IN THE GATE NEVER MADE (workplan 0158 T2; 0179 T9, 2026-12-23).
 - [a-sync-the-gate-pressed-on-free](../scripts/a-sync-the-gate-pressed-on-free.unit.test.ts) — A SYNC THE GATE PRESSED ON FREE (E2E (managed) #238, 2026-10-05).
 - [a-test-marker-only-a-create-writes](../scripts/a-test-marker-only-a-create-writes.unit.test.ts) — A TEST MARKER ONLY A CREATE WRITES: a migration's marker is written when it is made and never again, which 0070's trigger guarantees, and this guard warns of any update that names it before the merge (workplan 0162 T1, §3; the owner's §2…
 - [a-verdict-that-does-not-say-what-failed](../scripts/a-verdict-that-does-not-say-what-failed.unit.test.ts) — A gate that knows what broke and will not say it.
 - [a-verify-that-measured-a-race](../scripts/a-verify-that-measured-a-race.unit.test.ts) — A verify that measured a race, and reported the race as a result.
 - [an-api-image-with-nothing-to-exec](../scripts/an-api-image-with-nothing-to-exec.unit.test.ts) — AN API IMAGE WITH NOTHING TO EXEC (workplan 0146 T13a, the readers first, and T13, the switch).
+- [an-ending-nobody-pressed-on-a-real-stack](../scripts/an-ending-nobody-pressed-on-a-real-stack.unit.test.ts) — AN ENDING NOBODY PRESSED ON A REAL STACK (workplan 0128 T3, 0117 T2; 0179 T10, 2026-12-23).
 - [an-organisation-a-stranger-could-found](../scripts/an-organisation-a-stranger-could-found.unit.test.ts) — AN ORGANISATION A STRANGER COULD FOUND (workplan 0135 T1).
 - [every-service-somebody-starts](../scripts/every-service-somebody-starts.unit.test.ts) — A SERVICE NOBODY EVER STARTED, TWICE.
 - [gate-coverage](../scripts/gate-coverage.unit.test.ts) — What the managed gate actually asks the running stack for.
@@ -2029,6 +2043,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/stack-kind.sh`
 
+- [a-copy-no-gate-had-restored](../scripts/a-copy-no-gate-had-restored.unit.test.ts) — A COPY NO GATE HAD RESTORED (workplan 0134 T5, *A drill in the managed gate*; 2026-12-23).
 - [a-demo-nextcloud-on-the-stacks-postgres](../scripts/a-demo-nextcloud-on-the-stacks-postgres.unit.test.ts) — A DEMO NEXTCLOUD ON THE STACK'S POSTGRES (workplan 0150; the owner, 2026-09-29: "ok, we'll move to postgres", and of the follow-up: "You take that aswell").
 - [a-demo-on-a-real-address](../scripts/a-demo-on-a-real-address.unit.test.ts) — A DEMO ON A REAL ADDRESS (workplan 0132 T5, the code that keeps the demo off live).
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
@@ -4715,6 +4730,21 @@ Reads:
 - `CONTRIBUTING.md`
 - `scripts/an-advisory-nobody-listed.unit.test.ts`
 
+### [a-copy-no-gate-had-restored](../scripts/a-copy-no-gate-had-restored.unit.test.ts)
+
+A COPY NO GATE HAD RESTORED (workplan 0134 T5, *A drill in the managed gate*; 2026-12-23).
+
+Reads:
+
+- `.github/workflows/e2e-managed.yml`
+- `deploy/compose/copy-before-update.sh`
+- `deploy/compose/env-read.sh`
+- `deploy/compose/managed.yml`
+- `deploy/compose/redact-evidence.sh`
+- `deploy/compose/restore-drill.sh`
+- `deploy/compose/smoke-managed.sh`
+- `deploy/compose/stack-kind.sh`
+
 ### [a-count-every-merge-made-stale](../scripts/a-count-every-merge-made-stale.unit.test.ts)
 
 A COUNT EVERY MERGE MADE STALE: both generated indexes opened with a total across every plan or guard, so every merge changed a line that every other open pull request carried too (workplan 0147, 2026-09-28).
@@ -5246,6 +5276,7 @@ Reads:
 - `deploy/compose/redact-evidence.sh`
 - `deploy/compose/refuse-live-env.sh`
 - `deploy/compose/remove-trigger-plane.sh`
+- `deploy/compose/restore-drill.sh`
 - `deploy/compose/seed-managed.sh`
 - `deploy/compose/settings-check.sh`
 - `deploy/compose/setup-zitadel.sh`
@@ -7085,6 +7116,15 @@ Reads:
 - `deploy/compose/stand-up-live.sh`
 - `site/prices.mjs`
 
+### [a-sign-in-the-gate-never-made](../scripts/a-sign-in-the-gate-never-made.unit.test.ts)
+
+A SIGN-IN THE GATE NEVER MADE (workplan 0158 T2; 0179 T9, 2026-12-23).
+
+Reads:
+
+- `apps/api/package.json`
+- `deploy/compose/smoke-managed.sh`
+
 ### [a-signature-checked-under-either-name](../scripts/a-signature-checked-under-either-name.unit.test.ts)
 
 Every documented `cosign verify` accepts the images signed under either of the repository's names, and nothing else (ADR-0040).
@@ -7758,6 +7798,14 @@ Reads:
 - `docs/LESSONS.md`
 - `docs/selfhost-quickstart.md`
 - `scripts/upgrade-drill.sh`
+
+### [an-ending-nobody-pressed-on-a-real-stack](../scripts/an-ending-nobody-pressed-on-a-real-stack.unit.test.ts)
+
+AN ENDING NOBODY PRESSED ON A REAL STACK (workplan 0128 T3, 0117 T2; 0179 T10, 2026-12-23).
+
+Reads:
+
+- `deploy/compose/smoke-managed.sh`
 
 ### [an-env-compose-read-and-bash-could-not](../scripts/an-env-compose-read-and-bash-could-not.unit.test.ts)
 

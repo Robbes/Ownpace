@@ -12,7 +12,8 @@
  * configuration, which cannot be rebuilt without each person) and proves the
  * dump loads into a throwaway database; until alpha.18 the drill was
  * `trigger-version.sh drill`, on Trigger.dev's database, which alpha.18
- * removed with Trigger.dev (workplan 0167 T9). Live, the second
+ * removed with Trigger.dev (workplan 0167 T9). `restore-drill.sh` does the
+ * same for the app's database since 2026-12-23 (workplan 0134 T5). Live, the second
  * stack on the same machine (0132 D7), is never touched by CI (T1g), so it had
  * neither: four days without a manual run of `setup-zitadel.sh` and live's
  * token could leave its window, and past its deadline no successor can be
@@ -44,8 +45,8 @@
  * --remove`, which removes what each deploy leaves of Docker's images and
  * build cache (its own guard is `an-image-nothing-ever-removed`).
  *
- * THE DRILL IS NOT LIVE'S (workplan 0139; the owner's answer rec-drill (a),
- * 2026-09-28): it stays on the test stack, in the gate. On live it kept a daily
+ * THE DRILLS ARE NOT LIVE'S (workplan 0139; the owner's answer rec-drill (a),
+ * 2026-09-28): they stay on the test stack, in the gate. On live one kept a daily
  * dump of the task runner's database, seven of them, which the privacy
  * policy's §9 does not allow: live keeps one copy, made right before an update
  * and gone once the update is proven, never past day 7. So live's second duty
@@ -63,13 +64,13 @@
  *   is not maintenance (the gate's own plumbing, the deploy of `main`, the
  *   tests, the evidence). An unclassified command fails, so a new step is
  *   classified by whoever adds it. Today the maintenance commands are
- *   `setup-zitadel.sh` and `dump-idp.sh --drill`. The first has a form
+ *   `setup-zitadel.sh`, `dump-idp.sh --drill` and `restore-drill.sh`. The first has a form
  *   for live that `box-duties.sh` must run: `setup-zitadel.sh --token-only`
  *   (only the clock, since the rest reconciles the provider's configuration,
- *   which a timer must not do behind the owner's back). The drill has none,
- *   and the table says why: `box-duties.sh` must not name `dump-idp.sh` (the
- *   drill refuses live anyway), nor `trigger-version.sh`, whose drill it used
- *   to run and which alpha.18 removed. The rule reads scripts;
+ *   which a timer must not do behind the owner's back). The drills have none,
+ *   and the table says why: `box-duties.sh` must not name `dump-idp.sh` or
+ *   `restore-drill.sh` (both drills refuse live anyway), nor `trigger-version.sh`,
+ *   whose drill it used to run and which alpha.18 removed. The rule reads scripts;
  *   a duty written inline in a `run:` block is not seen, and the table's own
  *   comment says so.
  *
@@ -227,6 +228,12 @@ const MAINTENANCE: Record<string, { live: string | null; why: string }> = {
     live: null,
     why: "the identity provider's database dumped and restored into a throwaway, on the test stack; never on live, which keeps no daily copy",
   },
+  'restore-drill.sh': {
+    // The same for the app's database (workplan 0134 T5, 2026-12-23), and
+    // refused on live for the same reason.
+    live: null,
+    why: "the app's database dumped with the copy's own command and restored into a throwaway, on the test stack; never on live, which keeps no daily copy",
+  },
 };
 
 /** Commands of the gate that do not maintain the stack, and what each is for. */
@@ -367,11 +374,12 @@ describe("the rule: which of the gate's commands maintain the stack", () => {
     ).toEqual([]);
   });
 
-  it("today the maintenance commands are setup-zitadel.sh and dump-idp.sh's drill", () => {
+  it("today the maintenance commands are setup-zitadel.sh and the two databases' drills", () => {
     const maintenance = [...new Set(found.flatMap((i) => (classify(i)?.maintenance ? [classify(i)?.key] : [])))];
-    expect(maintenance.sort()).toEqual(['dump-idp.sh', 'setup-zitadel.sh']);
-    // The gate's drill is the identity provider's, not Trigger.dev's (0167 T9).
+    expect(maintenance.sort()).toEqual(['dump-idp.sh', 'restore-drill.sh', 'setup-zitadel.sh']);
+    // The identity provider's and the app's (0134 T5), not Trigger.dev's (0167 T9).
     expect(code(read(GATE_REL))).toMatch(/^\s*\.\/deploy\/compose\/dump-idp\.sh --drill\s*$/m);
+    expect(code(read(GATE_REL))).toMatch(/^\s*\.\/deploy\/compose\/restore-drill\.sh\s*$/m);
     expect(code(read(GATE_REL))).not.toMatch(/trigger-version\.sh/);
   });
 });
