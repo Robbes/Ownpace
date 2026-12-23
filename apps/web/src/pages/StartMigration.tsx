@@ -130,6 +130,7 @@ import { CeilingAtStartNote, measuredBytes } from '../components/CeilingAtStartN
 import { PathsAtStartNote } from '../components/PathsAtStartNote.tsx';
 import { needsAcknowledgement } from '../components/confirm/native-refusals.tsx';
 import ScopeManifestPanel from '../components/confirm/ScopeManifestPanel.tsx';
+import { LimitsBeforeStart } from '../components/confirm/LimitsBeforeStart.tsx';
 import AlphaGoogleLine from '../components/AlphaGoogleLine.tsx';
 import { PersonGrantLinkSection, isGoogleKind } from '../components/MappingLinksPanel.tsx';
 import { personLinkApi } from '../services/grant-link-service.ts';
@@ -3327,6 +3328,7 @@ export const CheckStep: React.FC<{
           {t('confirm.manifestError')} {serverMessage(manifest.error)}
         </p>
       )}
+      <LimitsBeforeStart carries={planned.flatMap((m) => m.types)} />
       {/* The data ceiling, before the press (0109 T6): what Start starts, added
           to what has moved. A note, never a block. */}
       {allReady && <CeilingAtStartNote bytes={counted.reduce((sum, m) => sum + (measured[m.id] ?? 0), 0)} />}

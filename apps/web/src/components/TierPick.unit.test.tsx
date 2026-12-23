@@ -140,6 +140,18 @@ describe('the tiers offered', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  // It said *whatever its pace, concurrency or data* while an organisation may
+  // have so many migrations and no more (`GET /api/limits`), on every tier.
+  it.each([
+    ['en', 'The limits are the same on every tier: you see them before you start a migration.'],
+    ['nl', 'De limieten zijn bij elk pakket gelijk: u ziet ze voordat u een migratie start.'],
+  ] as const)('%s: promises no concurrency during the alpha, and says there are limits', async (locale, line) => {
+    getPick.mockResolvedValue({ ...ON_FREE, holds: false });
+    renderCard(locale);
+    const said = await screen.findByText(new RegExp(line));
+    expect(said.textContent).not.toMatch(/concurrency|gelijktijdig/i);
+  });
 });
 
 describe('a pick', () => {

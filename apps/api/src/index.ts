@@ -43,6 +43,7 @@ import permissionRoutes from './routes/permissions.ts';
 import billingRoutes from './routes/billing/index.ts';
 import billingWebhookRoutes from './routes/billing/webhooks.ts';
 import scopeManifestRoutes from './routes/scope-manifest.ts';
+import limitRoutes from './routes/limits.ts';
 import providerAccountRoutes from './routes/provider-accounts.ts';
 import providerClientRoutes from './routes/provider-clients.ts';
 import redirectUriRoutes from './routes/redirect-uris.ts';
@@ -261,6 +262,7 @@ app.use('/api/invitations', invitationRoutes);
 // API Routes
 app.use('/api/tenants', tenantRoutes);
 app.use('/api/scope-manifest', scopeManifestRoutes);
+app.use('/api/limits', limitRoutes);
 /**
  * What one account of each provider kind may serve HERE (ADR-0041).
  *

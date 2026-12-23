@@ -59,24 +59,41 @@ function apiRateLimitNames(): string[] {
   return [...new Set([...body.matchAll(/\benv\.([A-Z][A-Z0-9_]*)\b/g)].map((m) => m[1]!))];
 }
 
-function apiEnvironment(): Record<string, unknown> {
+/**
+ * The settings `GET /api/limits` says before a migration starts (2026-12-23).
+ * Two of them hold in the worker, so the api has to be handed them for the
+ * page alone: without it the page says the default on a deployment that set
+ * another number, and nothing else notices.
+ */
+function saidLimitNames(): string[] {
+  const source = read('apps/api/src/routes/limits.ts');
+  return [...new Set([...source.matchAll(/\bprocess\.env\.([A-Z][A-Z0-9_]*)\b/g)].map((m) => m[1]!))];
+}
+
+function environmentOf(service: 'api' | 'worker'): Record<string, unknown> {
   const doc = parseYaml(read('deploy/compose/managed.yml')) as {
     services: Record<string, { environment?: Record<string, unknown> }>;
   };
-  const env = doc.services?.api?.environment;
-  expect(env, 'managed.yml has no api service with an environment mapping').toBeTruthy();
+  const env = doc.services?.[service]?.environment;
+  expect(env, `managed.yml has no ${service} service with an environment mapping`).toBeTruthy();
   return env!;
 }
 
 describe('the access-request limit can be set on a managed stack', () => {
-  const names = [trustProxyName(), ...knockLimitNames(), ...apiRateLimitNames()];
-  const passed = apiEnvironment();
+  const names = [trustProxyName(), ...knockLimitNames(), ...apiRateLimitNames(), ...saidLimitNames()];
+  const passed = environmentOf('api');
   const example = read('deploy/compose/managed.env.example');
 
   it('finds both knobs, so an empty comparison cannot pass', () => {
     expect(names).toContain('TRUST_PROXY');
     expect(names).toContain('ACCESS_REQUEST_MAX_PER_HOUR');
     expect(names).toContain('API_MAX_REQUESTS_PER_MINUTE');
+    expect(names).toContain('LARGEST_FILE_MB');
+    expect(names).toContain('MAX_PASSES_PER_ORGANISATION');
+  });
+
+  it.each(['LARGEST_FILE_MB', 'MAX_PASSES_PER_ORGANISATION'])('the worker, which holds %s, and the page say one number', (name) => {
+    expect(environmentOf('worker')[name]).toBe(passed[name]);
   });
 
   it('says beside the whole API\'s limit that live is per caller and an empty TRUST_PROXY is one budget', () => {

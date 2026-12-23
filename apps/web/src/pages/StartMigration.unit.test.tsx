@@ -61,6 +61,10 @@ vi.mock('../services/address-change-service', () => ({
   updateAddressChange: vi.fn(),
   deleteAddressChange: vi.fn(),
 }));
+// What this deployment holds a migration to, as the server answers it.
+vi.mock('../services/limits-service', () => ({
+  fetchServiceLimits: vi.fn(async () => ({ largestFileBytes: 10 * 1024 ** 3, unfinishedMigrations: 12, copiedAtOnce: 2 })),
+}));
 vi.mock('../services/mapping-service', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/mapping-service.ts')>()),
   providerAccountsApi: { get: vi.fn() },
@@ -972,6 +976,20 @@ describe('Check, then start (screen 6)', () => {
     expect(await screen.findByText('The person’s page')).toBeInTheDocument();
   });
 
+  it('says the limits on the check screen, once for all it sets up (2026-12-23)', async () => {
+    const user = userEvent.setup();
+    renderAt();
+    await toCheck(user);
+    const list = (await screen.findByRole('heading', { level: 3, name: 'Limits' })).closest('section')!;
+    expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      STRINGS.en['limits.file'].replace('{size}', '10 GB'),
+      STRINGS.en['limits.trashAndSpam'],
+      STRINGS.en['limits.migrations'].replace('{n}', '12'),
+      STRINGS.en['limits.turns'].replace('{n}', '2'),
+    ]);
+    expect(startMock).not.toHaveBeenCalled();
+  });
+
   it('sets up only the last 90 days where that was chosen, and says it on the check screen', async () => {
     const user = userEvent.setup();
     renderAt();
@@ -1484,7 +1502,7 @@ describe('what migrates, for each source on the check screen', () => {
     renderCheck(plan('dropbox', 'dropbox', ['file']));
     const rows = within(await panel());
     expect(await rows.findByText(/— Files and folders\./)).toBeInTheDocument();
-    expect(rows.queryByText(/Every folder, Sent, Drafts and Archive included/)).not.toBeInTheDocument();
+    expect(rows.queryByText(/Every folder but Trash and Spam/)).not.toBeInTheDocument();
     expect(rows.queryByText('Calendar')).not.toBeInTheDocument();
     expect(rows.queryByText('Mail without a message identifier')).not.toBeInTheDocument();
   });
@@ -1492,7 +1510,7 @@ describe('what migrates, for each source on the check screen', () => {
   it('tells an Apple migration about its mail and its Reminders', async () => {
     renderCheck(plan('apple', 'apple', ['email', 'task']));
     const rows = within(await panel());
-    expect(await rows.findByText(/Every folder, Sent, Drafts and Archive included/)).toBeInTheDocument();
+    expect(await rows.findByText(/Every folder but Trash and Spam/)).toBeInTheDocument();
     expect(rows.getByText(/upgraded Apple Reminders cannot be read/)).toBeInTheDocument();
     expect(rows.queryByText(/Microsoft To Do:/)).not.toBeInTheDocument();
   });
@@ -1502,7 +1520,7 @@ describe('what migrates, for each source on the check screen', () => {
     // family and was shown Apple's calendar, contacts and Reminders rows.
     renderCheck(plan('imap', 'imap', ['email']));
     const rows = within(await panel());
-    expect(await rows.findByText(/Every folder, Sent, Drafts and Archive included/)).toBeInTheDocument();
+    expect(await rows.findByText(/Every folder but Trash and Spam/)).toBeInTheDocument();
     expect(rows.getByText('Mail without a message identifier')).toBeInTheDocument();
     for (const item of ['Calendar', 'Contacts', 'Tasks', 'Files']) {
       expect(rows.queryByText(item), item).not.toBeInTheDocument();
@@ -1525,7 +1543,7 @@ describe('what migrates, for each source on the check screen', () => {
     const rows = within(region);
     expect(await rows.findByText(/Events, repeating ones included/)).toBeInTheDocument();
     expect(rows.getByText('Contacts')).toBeInTheDocument();
-    expect(rows.queryByText(/Every folder, Sent, Drafts and Archive included/)).not.toBeInTheDocument();
+    expect(rows.queryByText(/Every folder but Trash and Spam/)).not.toBeInTheDocument();
     expect(rows.queryByText('Google-native files')).not.toBeInTheDocument();
     expect(rows.queryByText('Mail without a message identifier')).not.toBeInTheDocument();
     expect(rows.queryByText(/Google Tasks:/)).not.toBeInTheDocument();

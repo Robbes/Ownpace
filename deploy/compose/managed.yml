@@ -1276,6 +1276,11 @@ services:
       # `migration-cap.ts`, twelve since 2026-12-06 (six from 2026-10-14, five before); a value that is not a whole
       # number of at least 1 stops the api from starting, naming it.
       MAX_MIGRATIONS_PER_ORGANISATION: ${MAX_MIGRATIONS_PER_ORGANISATION:-}
+      # The worker holds these two; the api only says them, on *Review and
+      # start* (`GET /api/limits`). The same value as the worker's, or the page
+      # says a limit that does not hold.
+      LARGEST_FILE_MB: ${LARGEST_FILE_MB:-}
+      MAX_PASSES_PER_ORGANISATION: ${MAX_PASSES_PER_ORGANISATION:-}
       # THE MAIL SETTINGS. Absent here until 2026-08-25, which meant this
       # container could not send a single notification no matter what `.env`
       # said: compose passes NOTHING it has not been told to pass, and
