@@ -451,7 +451,7 @@ describe('a document a test reads is not a docs-only change', () => {
         'assertion. The rule is meant to be narrow: a doc a TEST reads, and nothing else.',
     ).toBe(false);
     // The architecture document was on this list until 2026-12-23, as read by
-    // nobody. Eleven tests open it.
+    // nobody. Eleven tests opened it that day.
     expect(selectedBy(patterns, 'docs/architecture/solution-architecture.md')).toBe(true);
     // ADRs were on this list until 2026-09-16 and have moved to the other one.
     // Not a widening of the rule — a correction of a fact: `adr-operative.mjs`
