@@ -34,13 +34,23 @@
  * private, since a third there (`ZodError`, say) would have changed what
  * Trigger.dev retried. What the plane is handed settles on pg-boss as it did
  * on Trigger.dev.
+ *
+ * **And an answer that five seconds do not change (2026-12-23).** A pass whose
+ * sign-in was refused was run again after five seconds and after ten, so every
+ * pass on a dead connection was three refused sign-ins in a row, at a provider
+ * that may lock an account for that. A provider that asked us to slow down was
+ * asked twice more in fifteen seconds. Such a pass now fails once, and the sync
+ * tick brings the next one. Only for a pass's data types, whose category the
+ * pass recorded, and only for those answers: a network that did not reach and a
+ * fault of ours are still tried again at once.
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { PassAbortError } from '@openmig/core';
 import { settlementFor } from '@openmig/scheduler/pg-boss';
 import * as whatARunLeaves from './what-a-run-leaves.ts';
-import { planeErrorFor, RunNotRetried } from './what-a-run-leaves.ts';
+import { planeErrorFor, planeErrorForEach, RunNotRetried, type RecordedFailure } from './what-a-run-leaves.ts';
+import { FAILURE_CATEGORIES, type FailureCategory } from '@openmig/shared';
 
 const where = { task: 'run-delta-sync' };
 
@@ -110,6 +120,55 @@ describe('everything else still gets another go', () => {
     quiet();
     const once = await planeErrorFor(new PassAbortError('25 items failed in a row'), where);
     expect(await planeErrorFor(once, where)).toBe(once);
+  });
+});
+
+describe('a pass that was given an answer five seconds do not change (2026-12-23)', () => {
+  /** One data type's failure, as the pass's own catch records it. */
+  const failedOn = (domain: string, category: FailureCategory): RecordedFailure => ({
+    error: new Error(`the words of ${domain}`),
+    recorded: { doing: `${domain} sync`, reference: '1a2b3c4d', category },
+  });
+
+  /** The answers that say no to the asking itself: signed out, too much, or enough for today. */
+  const NOT_AGAIN_AT_ONCE: readonly FailureCategory[] = ['auth_expired', 'rate_limited', 'quota_exceeded'];
+
+  it.each(NOT_AGAIN_AT_ONCE)('fails the pass once on %s, and says it as it always did', (category) => {
+    const mapped = planeErrorForEach([failedOn('email', category)]);
+    expect(mapped).toBeInstanceOf(RunNotRetried);
+    expect(settlementFor(mapped)).toBe('deadletter');
+    expect(mapped.message).toBe(`email sync failed (${category}). Reference 1a2b3c4d.`);
+  });
+
+  it.each(FAILURE_CATEGORIES.filter((c) => !NOT_AGAIN_AT_ONCE.includes(c)))('still tries again at once on %s', (category) => {
+    const mapped = planeErrorForEach([failedOn('email', category)]);
+    expect(mapped).not.toBeInstanceOf(RunNotRetried);
+    expect(settlementFor(mapped)).toBe('failed');
+  });
+
+  it('fails once when any of the data types that failed was refused so, since a retry asks for all of them', () => {
+    const mapped = planeErrorForEach([failedOn('calendar', 'network'), failedOn('email', 'auth_expired')]);
+    expect(mapped).toBeInstanceOf(RunNotRetried);
+    expect(mapped.message).toBe(
+      'calendar sync failed (network). Reference 1a2b3c4d. email sync failed (auth_expired). Reference 1a2b3c4d.',
+    );
+  });
+
+  it('fails once when something else ended the pass after a data type was refused so', async () => {
+    quiet();
+    const ended = await planeErrorFor(new Error('Connection terminated unexpectedly'), where, undefined, [
+      failedOn('email', 'auth_expired'),
+    ]);
+    expect(ended).toBeInstanceOf(RunNotRetried);
+  });
+
+  it('leaves the other tasks as they were: a check whose sign-in was refused is still tried again', async () => {
+    // Nobody brings a check, a discovery or a removal its next turn as the tick
+    // brings a pass its next one, so this says nothing about them.
+    quiet();
+    const mapped = await planeErrorFor(new Error('401 Unauthorized'), { task: 'run-verification' });
+    expect(mapped.message).toMatch(/^run-verification failed \(auth_expired\)\./);
+    expect(mapped).not.toBeInstanceOf(RunNotRetried);
   });
 });
 

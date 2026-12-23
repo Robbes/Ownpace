@@ -125,7 +125,9 @@ const isVerdict = (error: unknown): boolean => error instanceof Error && error.n
  * **Everything else is still retried**, and that half matters as much: a thrown
  * pool error, an OOM, a provider 500 are all worth another go, and a blanket
  * abort here would turn one bad minute into a migration that never resumes on
- * its own. The decision is the CLASS, never the words.
+ * its own. The decision is the CLASS, never the words. For the data types of a
+ * pass, and for those alone, three recorded categories decide it too
+ * ({@link NOT_ASKED_AGAIN_AT_ONCE}).
  *
  * **What it says:** what was being done, the category and the reference, for
  * example `email sync failed (target_refused). Reference 1a2b3c4d.` Nothing a
@@ -152,7 +154,7 @@ export async function planeErrorFor(
   if (typeof error === 'object' && error !== null && made.has(error)) return error as Error;
 
   const said = recorded ?? (await recordTaskFailure(error, where));
-  return planeErrorOf([...failedBefore, { error, recorded: said }]);
+  return planeErrorOf([...failedBefore.map(sentenceOfADataType), sentenceOf({ error, recorded: said })]);
 }
 
 /**
@@ -303,20 +305,55 @@ export async function whatTheRowKeeps(
  * **Not retried if any of them may not be.** A retry runs the whole pass again,
  * so a data type that stopped itself after items failed in a row would be run
  * again against a target that had already said no, which is what the first
- * rule of {@link planeErrorFor} exists to stop. The others are named all the
- * same, and the sync tick's failing-backoff ladder brings the next pass. When
- * every one of them is worth another go, the pass is retried, as a pass with
- * one such failure always was.
+ * rule of {@link planeErrorFor} exists to stop. So would one whose sign-in was
+ * refused, or whose provider asked for less ({@link NOT_ASKED_AGAIN_AT_ONCE}).
+ * The others are named all the same, and the sync tick brings the next pass.
+ * When every one of them is worth another go, the pass is retried, as a pass
+ * with one such failure always was.
  *
  * At least one, by its type: a pass in which nothing failed has no error to fail
  * with.
  */
 export function planeErrorForEach(failures: readonly [RecordedFailure, ...RecordedFailure[]]): Error {
-  return planeErrorOf(failures);
+  return planeErrorOf(failures.map(sentenceOfADataType));
 }
 
-/** One failure, as the plane hears it: whether it fails its run once, and its sentence. */
-function sentenceOf({ error, recorded }: RecordedFailure): { readonly failsOnce: boolean; readonly sentence: string } {
+/**
+ * THE ANSWERS A PASS DOES NOT ASK FOR AGAIN AT ONCE (2026-12-23): a sign-in the
+ * provider refused, a provider that asked us to slow down, and a daily ceiling
+ * that is spent.
+ *
+ * Each says no to the asking itself, and five or ten seconds change none of
+ * them. A pass that ended on one was still run again after five seconds and
+ * after ten, so every pass on a dead connection was three refused sign-ins in a
+ * row, at a provider that may lock an account for that, and a provider that had
+ * asked for less was asked twice more. It now fails once and the sync tick
+ * brings the next pass, at the migration's own pace or slower
+ * (`failing-backoff.ts`).
+ *
+ * Read from the category the pass recorded, so from a provider's words where
+ * the throw site stated none. What a wrong reading costs is bounded: no quick
+ * second try, and the next pass at the next tick that is due.
+ *
+ * Only a pass's data types. A check, a discovery or a removal somebody asked
+ * for has no tick behind it to bring the next one.
+ */
+const NOT_ASKED_AGAIN_AT_ONCE: ReadonlySet<FailureCategory> = new Set(['auth_expired', 'rate_limited', 'quota_exceeded']);
+
+/** What the plane hears of one failure: whether it fails its run once, and its sentence. */
+interface SaidOfAFailure {
+  readonly failsOnce: boolean;
+  readonly sentence: string;
+}
+
+/** One data type of a pass: as {@link sentenceOf} says it, and once only on {@link NOT_ASKED_AGAIN_AT_ONCE} too. */
+function sentenceOfADataType(failure: RecordedFailure): SaidOfAFailure {
+  const said = sentenceOf(failure);
+  return { ...said, failsOnce: said.failsOnce || NOT_ASKED_AGAIN_AT_ONCE.has(failure.recorded.category) };
+}
+
+/** One failure, as the plane hears it. */
+function sentenceOf({ error, recorded }: RecordedFailure): SaidOfAFailure {
   const stopped = error instanceof PassAbortError;
   const failsOnce = stopped || isVerdict(error);
   const what = stopped
@@ -327,9 +364,8 @@ function sentenceOf({ error, recorded }: RecordedFailure): { readonly failsOnce:
   return { failsOnce, sentence: `${recorded.doing} ${what} (${recorded.category}). Reference ${recorded.reference}.` };
 }
 
-/** The plane's error for the failures given, in their order: see {@link planeErrorForEach}. */
-function planeErrorOf(failures: readonly RecordedFailure[]): Error {
-  const said = failures.map(sentenceOf);
+/** The plane's error for what is said of each failure, in their order: see {@link planeErrorForEach}. */
+function planeErrorOf(said: readonly SaidOfAFailure[]): Error {
   const sentence = said.map((s) => s.sentence).join(' ');
   const planeError = said.some((s) => s.failsOnce) ? new RunNotRetried(sentence) : new Error(sentence);
   made.add(planeError);
