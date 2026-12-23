@@ -4,6 +4,17 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, build: the public site sends the app's HSTS (D12), and the app's headers stand in one
+more location, for alpha.42.** The site's nginx (`deploy/compose/www-nginx.conf`) sent no
+Strict-Transport-Security; every answer of it now carries the app's line, the redirects and the 404
+too. `site/www-nginx.unit.test.ts` reads both files and holds the one to the other; five mutations
+of the site's file and one of the app's each turned it red. The app's hashed files have a location
+of their own since the same day (0145's Status, *a tab left open across a deploy*), which states the
+five headers again (D6), so a 404 there carries them too. The page now says `Cache-Control:
+no-cache`, and T4's two readers hold it to that too, since they read every header the template
+states. Live's deploy of the first release with this, which reads the tag's own template, is the
+first to ask whether the front passes that line on.
+
 **2026-12-23: T2 merged, and released in alpha.40 (records).** Docs only. Merged at 07:47 UTC as
 #2469 (`c9e16d47`), after E2E (managed) #721 on its branch and one sign-in on the OTA stack (the
 owner, 2026-12-23: *"OTA ok"*), and folded into alpha.40 (#2471), tagged that morning (0146).
@@ -420,8 +431,8 @@ pages replace helmet's policy with one that allows their inline script by hash, 
 opener (`callbackPageHeaders`). A second policy from nginx would be enforced beside theirs, and
 their script would not run: the defect of 2026-09-02 again. So the policy is named once at the
 server's level as `$ownpace_csp`, and `location /` and `location = /version.json` each state it
-with the four others, as the public site's file does. Each has `always`, so nginx's own 404 and
-301 carry them too.
+with the four others, as the public site's file does (and `location /assets/`, since 2026-12-23,
+0145). Each has `always`, so nginx's own 404 and 301 carry them too.
 
 **D7. Zod without `eval`, at the app's entry.** Zod 4 asks once, at the first object schema,
 whether it may build a parser with `new Function`. Under the policy that try is refused, zod
@@ -493,6 +504,23 @@ no HSTS, on every answer (T3, 2026-12-07).**
   it would mean generating the template from a module, a change to the managed image. So the
   appliance keeps a constant, and its guard renders the template without an issuer and requires
   the two to be the same word for word: a change to either alone fails.
+
+**D12. The public site sends the app's HSTS (2026-12-23).** `deploy/compose/www-nginx.conf` says
+`max-age=31536000; includeSubDomains` on every answer, as D2 has it for the app. Of D2's reasons one
+does not hold there: the site has no API on its own name, so no second value to agree with. The
+others do:
+
+- a browser that came by once asks for the site over https alone, for a year, so nobody on the way
+  can answer in its place;
+- `includeSubDomains` covers the names below `www.…`, and there are none;
+- no `preload`, for D2's reason: that list takes the bare domain, and every name under it;
+- over plain http a browser ignores it, so the loopback address the health check asks stays
+  reachable.
+
+**For the names below the domain it changes nothing** while the site is served at `www.…` alone. The
+day the bare domain is served from this file, the same line would cover every name under it, the
+test stack's included, for a year in every browser that came by. That is D2's decision about the
+apex, for the owner, and the file says so at the line.
 
 ## The facts this plan stands on
 

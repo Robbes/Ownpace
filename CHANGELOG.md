@@ -96,6 +96,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   right before an update. Replacing the key that encrypts the stored access makes one too, and the
   guide says so in both languages. It is kept no longer than 7 days either.
 
+- **A first visit to the app downloads 0.6 MB instead of 2.1 MB** (workplan 0145). The web image's
+  nginx sent the app's script, stylesheet and page as they are; it now compresses them for a
+  browser that asks (gzip, with `Vary: Accept-Encoding`). Never an answer of the API: one can hold
+  a secret beside something a stranger chose, and its size, compressed, would give the secret away
+  (BREACH).
+
 ### Fixed
 
 - **The clock watch fails while the Microsoft client secret has no expiry date recorded** (0142). It
@@ -142,6 +148,31 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **The Alpha's line above the guides underlines its link** (0145 T8 (b)). A visitor who is not
   signed in could tell *Request access* from the words beside it by its colour alone. axe found it.
+
+- **A tab left open across a deploy no longer goes blank** (workplan 0145). The app's files are
+  named by their contents, so such a tab asks for a name that is gone the first time it opens
+  Billing or reaches *Start*. nginx answered with the page in the file's place, and nothing in the
+  app caught the fault. A file that is gone is now a 404, and the app says where the part would
+  have been that Ownpace has been updated, in English or Dutch, with a button that reloads. It
+  reloads by itself only on the Billing page, where nothing was typed yet, and once in a tab. A
+  file that did not load for another reason, a dropped line, is not called an update. Any other
+  fault, anywhere in the app, was a blank page too: it now says something went wrong, never in the
+  error's own words, and offers the same button. A browser keeps the app's files for a year and
+  asks for the page again at every visit, so a visit after a deploy gets the new version, as the
+  appliance already had it.
+
+- **A part of a page that takes long to load says so** (workplan 0145). The two notes at *Start*,
+  about the data ceiling and the paths, showed nothing while their file came in. After a second
+  they now show the *Loading…* line other pages show.
+
+- **The Dutch 404 page's way home is the Dutch home page** (`/nl/`). It led to `/nl`, which costs a
+  redirect.
+
+### Security
+
+- **The public site says HTTPS only** (workplan 0158 D12). It sent no `Strict-Transport-Security`.
+  Every answer now carries the app's line: a year, the names below the site's own too, no preload.
+  `www` has no names below it. A test holds the two configurations to one line.
 
 ## [0.2.0-alpha.41] - 2026-12-23
 

@@ -6,17 +6,14 @@
  * as `AppRoutes.tsx` folds the Billing page, so the self-host build carries
  * neither the note nor the billing client behind it.
  */
-import React from 'react';
+import type React from 'react';
+import { lazyPart } from './lazy-part.tsx';
 
 const CeilingAtStart =
-  import.meta.env.VITE_EDITION === 'selfhost' ? null : React.lazy(() => import('./CeilingAtStart.tsx'));
+  import.meta.env.VITE_EDITION === 'selfhost' ? null : lazyPart(() => import('./CeilingAtStart.tsx'));
 
 export const CeilingAtStartNote: React.FC<{ bytes: number }> = ({ bytes }) =>
-  CeilingAtStart ? (
-    <React.Suspense fallback={null}>
-      <CeilingAtStart bytes={bytes} />
-    </React.Suspense>
-  ) : null;
+  CeilingAtStart ? <CeilingAtStart bytes={bytes} /> : null;
 
 /** What a preflight measured, added up: rows without a size, or with an error, count as nothing. */
 export function measuredBytes(

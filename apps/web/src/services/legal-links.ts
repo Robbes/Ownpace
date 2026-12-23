@@ -47,8 +47,9 @@
  *
  * The owner meets the refusal at build time, not a recipient at run time:
  * `vite.config.ts` runs `legalSiteFrom` on the value the bundle would carry and
- * stops the build. The grant page reads this module while it renders, and the
- * web app has no error boundary, so a refusal there would blank the page.
+ * stops the build. The grant page reads this module while it renders, so a
+ * refusal there would leave every recipient with *Something went wrong* in the
+ * page's place (`FaultBoundary.tsx`).
  */
 
 import type { Locale } from '../i18n/strings.ts';

@@ -3921,3 +3921,101 @@ describe('the app runs under the policy nginx serves it with (workplan 0158)', (
     expect(violations).toEqual([]);
   });
 });
+
+/**
+ * A TAB LEFT OPEN ACROSS A DEPLOY, IN A REAL BROWSER (workplan 0145). The
+ * Billing screen and the two notes at *Start* are files of their own, loaded
+ * the first time they are needed. A deploy replaces them under other names, so
+ * a tab from before asks for names that are gone, and nginx says 404. That was
+ * a blank page.
+ */
+describe('a tab left open across a deploy (workplan 0145)', () => {
+  /** The deploy, as that tab meets it: another build is served, and these files are gone. */
+  async function deploy(page: Page, files: RegExp): Promise<{ readonly refused: () => number }> {
+    let refused = 0;
+    await page.route('**/version.json', (route) => route.fulfill({ json: { version: '9.9.9', commit: 'b'.repeat(40) } }));
+    await page.route(files, async (route) => {
+      refused += 1;
+      await route.fulfill({ status: 404, contentType: 'text/html', body: '<h1>404 Not Found</h1>' });
+    });
+    return { refused: () => refused };
+  }
+
+  /** How often the page loads from now on: a reload is one. */
+  function countLoads(page: Page): () => number {
+    let loads = 0;
+    page.on('load', () => {
+      loads += 1;
+    });
+    return () => loads;
+  }
+
+  const brokeThePolicy = (l: Loaded) => l.errors.filter((e) => e.includes('csp: '));
+
+  // Billing holds nothing typed before it is there, so the page reloads by
+  // itself, once. Here the file is still gone after that, so the sentence and
+  // the button must follow, and no second reload.
+  it.each([
+    ['en', 'Billing', 'Ownpace has been updated.', 'Reload the page'], // nav.billing, fault.updated, reload.button
+    ['nl', 'Facturering', 'Ownpace is bijgewerkt.', 'Pagina opnieuw laden'],
+  ] as const)('opening Billing says so and offers a reload, after one by itself (%s)', async (locale, billing, updated, button) => {
+    const BILLING = /\/assets\/Billing-[^/]*\.js$/;
+    const l = await open('/mappings', { locale });
+    const { page } = l;
+    await page.waitForSelector('[data-migration]');
+    const { refused } = await deploy(page, BILLING);
+    const loads = countLoads(page);
+
+    await page.getByRole('link', { name: billing, exact: true }).click();
+    await expect
+      .poll(refused, { timeout: 15_000, message: 'the page did not reload itself and ask for the file again' })
+      .toBe(2);
+    const said = page.getByRole('alert').filter({ hasText: updated });
+    await said.waitFor({ timeout: 15_000 });
+    expect(new URL(page.url()).pathname).toBe('/billing');
+    expect(await page.getByRole('heading', { level: 1 }).allTextContents()).toEqual([billing]);
+    expect(await page.getByRole('link', { name: billing, exact: true }).isVisible(), 'the menu went with the page').toBe(true);
+    expect(await page.innerText('body')).not.toContain('dynamically imported module');
+    // And no more while the person reads.
+    await page.waitForTimeout(1_500);
+    expect(loads(), 'the page reloaded itself other than once').toBe(1);
+
+    // The tab gets the new build: the button brings the page.
+    await page.unroute(BILLING);
+    await said.getByRole('button', { name: button }).click();
+    await expect.poll(loads, { timeout: 15_000 }).toBe(2);
+    await page.waitForLoadState('networkidle');
+    expect(await page.getByText(updated).count(), 'the sentence stayed after the reload').toBe(0);
+    expect(brokeThePolicy(l)).toEqual([]);
+    await page.close();
+  });
+
+  it('at Start, both notes are gone: said once, the page is left to the person, and Start starts', async () => {
+    const { NEW, added } = startFlowFixtures();
+    Object.assign(FIXTURES, added);
+    try {
+      const l = await open('/mappings');
+      const { page } = l;
+      await page.waitForSelector('[data-migration]');
+      const { refused } = await deploy(page, /\/assets\/(?:Ceiling|Paths)AtStart-[^/]*\.js$/);
+      await page.goto(`${BASE}/mappings/${NEW}/confirm`, { waitUntil: 'networkidle', timeout: 30_000 });
+      const loads = countLoads(page);
+
+      const said = page.getByRole('alert').filter({ hasText: 'Ownpace has been updated.' }); // fault.updated
+      await said.first().waitFor({ timeout: 15_000 });
+      expect(refused(), 'one of the two notes was not asked for').toBe(2);
+      expect(await said.count(), 'the same sentence twice, one above the other').toBe(1);
+      expect(await said.getByRole('button', { name: 'Reload the page' }).isVisible()).toBe(true);
+
+      const hitsBefore = apiHits.length;
+      await page.waitForTimeout(1_500);
+      expect(loads(), 'the page reloaded itself under what the person set up').toBe(0);
+      await page.getByRole('button', { name: 'Start migration', exact: true }).click(); // confirm.start
+      await expect.poll(() => apiHits.slice(hitsBefore), { timeout: 15_000 }).toContain(`/api/migrations/${NEW}/start`);
+      expect(brokeThePolicy(l)).toEqual([]);
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
