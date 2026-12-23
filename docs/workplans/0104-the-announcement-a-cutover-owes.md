@@ -2,7 +2,7 @@
 
 > **In one line:** Announcing shares at cutover: `createNextcloudShare` with share-by-mail fallback, one-press `sharing/apply-all` of held share grants so the target platform mails, a Mailpit arrival gate, and a fallback digest via `sharing/announce`.
 
-## Status — 2026-11-20 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
 
 | Task | Status | Evidence |
 |---|---|---|
@@ -13,6 +13,29 @@
 | T3 The fallback digest | ✅ **Done 2026-08-26** | `share-announcement.ts` (shared) + `POST /:mappingId/sharing/announce` on BOTH editions, through 0030's channel (`tellMessage` / the appliance's own notifier). Audience: `done_manual` rows only — applied rows the platform announced, skipped rows carry no access, links have no address and are COUNTED, never dropped. One digest per grantee, their items only (§17). Note required (the "where" comes from the person who carried the shares); Template 6 EN/NL in the templates doc, subjects pinned to the code; a prior press makes the next an explicit `confirmResend`, gated on the audit log (`latestAuditEventAt` widened: actor optional, mappingId filter). |
 | T4 Flags restated | ⬜ proposed | The four cloud silence flags recorded beside `applyShareGrant` (0103 T6) are for any **pre-moment** technical write a future needs — at the chosen moment the apply notifies on purpose. Same flags, opposite press, one policy: mail happens exactly once, when a person chose. |
 | T5 The press meets the target's limit on new shares | ✅ **Merged** 2026-10-28 as #1704 (`3fb0dc29`), after E2E (managed) run 40646321229; in alpha.3 | The product half owed by the 2026-10-25 entry below. A 429 from the target is `ShareLimit` (shared) and its own sentence, in English and Dutch, with when to apply again; `applyAllOpenShareGrants` and `applyShareGrantsInFolder` stop at the first one and answer the rows from there as `waitingForLimit`, open and untried, apart from `refused`; both editions and the Sharing page. The order of the two calls is unchanged, on purpose: see the entry *the product half, built*. E2E (managed) run 40646321229 on its pull request, after the tag (a first try, run 40640465619, was cancelled). |
+
+**2026-12-23, build: how many of T3's mails an organisation may send.** For alpha.42. The fallback
+digest goes to people who have no account with Ownpace, in the presser's own words, and on managed from the
+address the sign-in codes and the invitations also use. It had no number, as the invitations have
+(20 a day, 0156 T3), and it was the one button on the sharing checklist that did not ask whether
+the organisation was closed.
+
+- At most 50 a day for one organisation, over all its migrations
+  (`apps/api/src/routes/migrations/announcement-mails.ts`, counted in the API's process as the
+  invitations are). A press takes the mails it would send, all of them or none: one that does not
+  fit is 429 `announcement_limit`, and sends and records nothing.
+- The same data type is mailed again at most once a day (`announced_again_today`), read from the
+  audit log. The first press after the announcement is free, since correcting a note is what it is
+  for.
+- A closed organisation's press is answered `account_closed`, as every other door answers it.
+- The appliance has neither number: its owner mails from their own server (`limits: null`).
+- Guards: `the-announcement-per-data-type.unit.test.ts` (5 more),
+  `each-data-type-announced-once.integration.test.ts` (2 more, over Postgres), the ledger's
+  `each-data-type-announced-once.unit.test.ts`, `knock-limit.unit.test.ts` (several at once, or none)
+  and `an-organisation-closed-at-every-door.unit.test.ts`.
+
+Open, and the owner's: ADR-0032 says that Ownpace never mails anybody outside the organisation, and
+this mail does. No screen presses it.
 
 **2026-11-20: the folder press fell short of its file once, and the cause is not yet known.** E2E
 (managed) run 44731893238, scheduled, on `main` at `b4d11ee7`, failed on attempt 1 (12:00 to 12:07

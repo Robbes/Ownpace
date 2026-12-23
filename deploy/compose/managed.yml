@@ -1110,6 +1110,12 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     cap_add: []
+    # AT MOST THIS MUCH MEMORY (workplan 0136 T8). The machine's memory is the
+    # database's too. While a Test runs, the api holds what the server somebody
+    # typed has answered, 16 MB at most (what-an-answer-may-take.ts), and its
+    # reading of it. Past the limit the kernel ends the api alone, and Docker
+    # starts it again. Node takes about half of this for its own heap.
+    mem_limit: ${API_MEMORY:-2g}
     environment:
       # NO DEFAULT, on purpose (workplan 0132 T4; the owner, 2026-10-04). The
       # default was `development`, and it won over the image's own

@@ -2281,19 +2281,27 @@ describe('a Test at a typed address reads in the page’s language (0136 T3)', (
     ).toBeTruthy();
   });
 
-  it('the limit on tests says so in Dutch, not in the server’s English', async () => {
+  it.each([
+    [
+      'the limit on tests',
+      'too_many_tests',
+      'You have tested a lot of connections in the last hour. Wait a little, then test again.',
+      STRINGS.nl['probe.tooManyTests'],
+    ],
+    [
+      'four at once',
+      'tests_under_way',
+      'Four of your tests are still running. Wait until one has answered, then test again.',
+      STRINGS.nl['probe.testsUnderWay'],
+    ],
+  ])('%s says so in Dutch, not in the server’s English', async (_what, error, message, dutch) => {
     list.mockResolvedValue([conn()]);
-    testConnection.mockRejectedValue(
-      axiosStatus(429, 'Too Many Requests', {
-        error: 'too_many_tests',
-        reason: 'You have tested a lot of connections in the last hour. Wait a little, then test again.',
-      }),
-    );
+    testConnection.mockRejectedValue(axiosStatus(429, 'Too Many Requests', { error, message }));
     renderInDutch();
 
     fireEvent.click(await screen.findByText(STRINGS.nl['connections.test']));
 
-    expect(await screen.findByText(STRINGS.nl['probe.tooManyTests'])).toBeTruthy();
-    expect(screen.queryByText(/tested a lot of connections/)).toBeNull();
+    expect(await screen.findByText(dutch)).toBeTruthy();
+    expect(screen.queryByText(message)).toBeNull();
   });
 });

@@ -67,6 +67,7 @@ describe('the sentence for each thing that can happen', () => {
     ['unreachable', /^Nothing answered at that address/],
     ['certificate', /certificate did not verify/],
     ['insideOurNetwork', /^We did not connect to that address\. Enter an internet address of the server\.$/],
+    ['tooLarge', /^The server sent far more than a test reads, so the test stopped\. Check the address\./],
     ['unknown', /^The test failed, and what came back is not shown here/],
   ])('%s: a sentence of ours', (kind, words) => {
     expect(whatHappenedSentence({ kind } as WhatHappened)).toMatch(words);

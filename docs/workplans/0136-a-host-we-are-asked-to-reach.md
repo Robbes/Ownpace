@@ -2,7 +2,40 @@
 
 > **In one line:** SSRF defence on managed: connections refuse internal and Docker-network addresses after DNS and on redirects, a demo-host allowlist, probe answers without the remote's body, no archive disk path, the socket proxy off tenant networks.
 
-## Status — 2026-11-24 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23, build: what the answer of a typed host may take (T8).** For alpha.42. T1 decides
+which hosts are reached and T3 what is said of their answer; how much of an answer is read, and for
+how long, was the host's to choose. A Test past its 20 seconds answered its person and went on
+reading behind that answer.
+
+- **An allowance for each Test** (`packages/shared/src/what-an-answer-may-take.ts`): 16 MB, all its
+  answers together, counted as they are read and after a compressed one is unpacked, and an end at
+  the Test's deadline that closes what is still open. `tenantFetch` counts for every client that
+  uses it. imapflow opens its own socket, so it is given limits of its own and is closed at the end
+  (`packages/connectors/src/imap-within-an-allowance.ts`). Every other request the managed API makes
+  at a typed host has 32 MB and two minutes for each answer. Measuring an account's faces has those
+  for all of them together, and an organisation has two measured at once; the next waits its turn.
+- **Four Tests at once for each member** (`apps/api/src/probe-limit.ts`), beside the sixty an hour:
+  429 `tests_under_way`, in both languages. A Test whose browser left still counts until it ends.
+- **The end holds in both editions, the size on managed only.** The appliance's owner tests their
+  own servers from their own machine, and the worker copies files of any size, as they stream by.
+- **The api has a memory limit**, `API_MEMORY`, 2 GB when it is empty, as the worker has had.
+- **The answer:** *"The server sent far more than a test reads, so the test stopped. Check the
+  address. If it is right, send us this reference."*, in Dutch *"De server stuurde veel meer dan een
+  test leest, dus de test is gestopt. Controleer het adres. Klopt het, stuur ons dan deze
+  referentie."* The outcome code is `tooLarge`.
+- **What 16 MB is:** one folder's listing on Nextcloud takes 500 to 700 bytes a file, so a folder
+  with more than 20,000 files directly in it. Measured: a listing of 29,304 files (15.5 MB) is
+  tested in 1.7 seconds. A larger one makes the Test say so, and a pass still copies it.
+
+Guards, each seen to fail with its part taken out: `an-answer-that-never-ended.unit.test.ts` (17:
+the count, unpacked bytes, two Tests at once, the end, the way back for a refused answer),
+`a-mail-server-that-never-stopped.unit.test.ts` (9, against servers on this machine),
+`probe-connection.unit.test.ts` (the deadline closes the connection), `a-limit-on-tests.unit.test.ts`
+(four, the fifth refused before it connects, the browser that left), `in-turn.unit.test.ts`, and
+`a-rule-nothing-switched-on.unit.test.ts` (the API switches the size on before it listens, and
+nothing else does).
 
 **2026-11-24, build: the Test answer and the sharing refusal say less, and the OTA stack keeps names
 of its own.** On the branch `claude/ownpace-public-readiness-y7orc6-neutral-refusals`, for alpha.19;
@@ -1545,6 +1578,19 @@ In `docs/architecture/solution-architecture.md`:
   with its trigger. This is a mechanical correction of a stale line.
 
 No guard pins prose here. T7 is checked by reading.
+
+### T8 — what the answer of a typed host may take
+
+*Added 2026-12-23.* The managed API reads a typed host's answer up to a size and for a time that
+are ours, not the host's.
+
+- A Test reads 16 MB at most, all its answers together, and ends at its deadline: what is still
+  open then is closed.
+- Every other request the managed API makes at a typed host has 32 MB and two minutes.
+- A member has at most four Tests under way, and an organisation at most two measurements.
+- The api's container has a memory limit, so that what it holds is never taken from the database.
+- The appliance keeps the end and not the size. The worker keeps neither: it copies files of any
+  size as they stream by, in a process with a memory limit of its own.
 
 ## 4. Explaining the risk
 

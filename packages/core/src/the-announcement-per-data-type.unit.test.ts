@@ -14,16 +14,21 @@
  *     made for the whole migration, before the waves, announced them all.
  *  3. A press with nothing cut over is refused, naming what waits; without a
  *     mail channel it is refused before anything is read as sent.
+ *  4. On managed (2026-12-23) a press that does not fit in the organisation's
+ *     mails of the day sends none of them, and the same people are mailed
+ *     again at most once a day. The appliance has neither limit.
  */
 
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { MappingId, NotificationMessage, PermissionGrant, TenantId } from '@openmig/shared';
 import { MemoryLedger } from './__testing__/memory.ts';
 import { markShareGrant, refreshShareGrants } from './share-queue.ts';
 import {
+  type AnnouncementLimits,
   NOTIFICATIONS_OFF_REASON,
   alreadyAnnouncedReason,
   announceByHandShares,
+  announcementLimitReason,
   notCutOverToAnnounceReason,
 } from './share-announce.ts';
 
@@ -91,9 +96,10 @@ function press(
   tell = mailbox().tell,
   confirmResend = false,
   privacyPolicy: string | null = null,
+  limits: AnnouncementLimits | null = null,
 ) {
   return announceByHandShares(
-    { tenantId: TENANT, mappingId: MAPPING, ledger, pressedBy: 'owner', isCutOver, channelIsOn: true, tell, privacyPolicy },
+    { tenantId: TENANT, mappingId: MAPPING, ledger, pressedBy: 'owner', isCutOver, channelIsOn: true, tell, privacyPolicy, limits },
     { note: 'It all lives on the new server now.', locale: 'en', confirmResend },
   );
 }
@@ -209,6 +215,98 @@ describe('each data type is announced once', () => {
   });
 });
 
+describe('what one organisation may send (managed, 2026-12-23)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** So many a day, and what was asked of them. */
+  function day(perDay: number): AnnouncementLimits & { readonly asked: number[] } {
+    let left = perDay;
+    const asked: number[] = [];
+    return {
+      perDay,
+      asked,
+      take: (mails) => {
+        asked.push(mails);
+        if (mails > left) return false;
+        left -= mails;
+        return true;
+      },
+    };
+  }
+
+  it('a press takes the mails it sends, one for each person', async () => {
+    const limits = day(2);
+    const mail = mailbox();
+    const both = await press(await carriedByHand(), cutOver('calendar', 'drive_item'), mail.tell, false, null, limits);
+    expect(both).toMatchObject({ ok: true, sent: ['anna@example.invalid', 'cas@example.invalid'] });
+    expect(limits.asked, 'two people, three shares').toEqual([2]);
+  });
+
+  it('one that does not fit sends nothing at all, is not recorded, and says what is left to do', async () => {
+    const ledger = await carriedByHand();
+    const mail = mailbox();
+    const outcome = await press(ledger, cutOver('calendar', 'drive_item'), mail.tell, false, null, day(1));
+    expect(outcome).toEqual({
+      ok: false,
+      code: 'announcement_limit',
+      reason:
+        'This press would mail 2 people, and we send at most 1 of these mails a day for one ' +
+        'organisation. Nothing was sent. Tell them yourself.',
+    });
+    expect(mail.mails).toEqual([]);
+    expect(presses(ledger), 'so the data types are not taken for announced').toEqual([]);
+    expect(announcementLimitReason(2, 50)).toBe(
+      'We send at most 50 of these mails a day for one organisation, and this press would mail 2 more. ' +
+        'Nothing was sent. Press again tomorrow, or tell them yourself.',
+    );
+  });
+
+  it('the same people are mailed again once, to correct a note, and then not until a day later', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T09:00:00Z') });
+    const ledger = await carriedByHand();
+    const limits = day(100);
+    const mail = mailbox();
+    const again = (confirmResend: boolean) =>
+      press(ledger, cutOver('calendar'), mail.tell, confirmResend, null, limits);
+    expect(await again(false)).toMatchObject({ ok: true, resend: false });
+    vi.setSystemTime(new Date('2026-12-01T09:05:00Z'));
+    expect(await again(true), 'the correction').toMatchObject({ ok: true, resend: true });
+
+    vi.setSystemTime(new Date('2026-12-02T09:04:59Z'));
+    expect(await again(true)).toEqual({
+      ok: false,
+      code: 'announced_again_today',
+      reason:
+        "The people of the shares carried by hand on this migration's calendars were mailed again on " +
+        '2026-12-01T09:05:00.000Z, and are mailed again at most once a day. Nothing was sent. ' +
+        'Press again after 2026-12-02T09:05:00.000Z, or tell them yourself.',
+    });
+    expect(mail.mails).toHaveLength(2);
+    expect(limits.asked, 'a refused press takes nothing of the day').toEqual([1, 1]);
+
+    vi.setSystemTime(new Date('2026-12-02T09:05:00Z'));
+    expect(await again(true)).toMatchObject({ ok: true, resend: true });
+  });
+
+  it('one data type mailed again does not keep another from its own', async () => {
+    const ledger = await carriedByHand();
+    const limits = day(100);
+    const now = (subjects: string[], confirmResend = false) =>
+      press(ledger, cutOver(...subjects), mailbox().tell, confirmResend, null, limits);
+    await now(['calendar']);
+    await now(['calendar'], true);
+    expect(await now(['calendar', 'drive_item'])).toMatchObject({ ok: true, alreadyAnnounced: 1 });
+  });
+
+  it('the appliance has neither: its owner mails from their own server', async () => {
+    const ledger = await carriedByHand();
+    await press(ledger, cutOver('calendar'));
+    for (let i = 0; i < 3; i++) {
+      expect(await press(ledger, cutOver('calendar'), mailbox().tell, true)).toMatchObject({ ok: true, resend: true });
+    }
+  });
+});
+
 describe('a press that may not announce', () => {
   it('with none of its data types cut over it is refused, naming the ones that wait, and nothing is sent or recorded', async () => {
     const ledger = await carriedByHand();
@@ -235,6 +333,7 @@ describe('a press that may not announce', () => {
         channelIsOn: false,
         tell: mail.tell,
         privacyPolicy: null,
+        limits: null,
       },
       { note: 'Here.', locale: 'en', confirmResend: false },
     );

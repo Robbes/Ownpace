@@ -210,6 +210,12 @@ describe('what a failure comes to', () => {
     expect(whatHappened(new TypeError('fetch failed', { cause: rule }))).toEqual({ kind: 'insideOurNetwork' });
   });
 
+  it('an answer larger than is read, by its code, wherever in the chain it is', () => {
+    const tooLarge = coded('answer_too_large', 'The server sent more than is read here');
+    expect(whatHappened(tooLarge)).toEqual({ kind: 'tooLarge' });
+    expect(whatHappened(new Error('listing /Photos/', { cause: tooLarge }))).toEqual({ kind: 'tooLarge' });
+  });
+
   it('a refusal comes before a socket code further down its causes', () => {
     const refusal = new RemoteRefusal('x', { protocol: 'dav', status: 502 }, { cause: coded('ECONNRESET') });
     expect(whatHappened(refusal)).toEqual({ kind: 'answered', protocol: 'dav', status: 502 });

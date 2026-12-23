@@ -823,7 +823,8 @@ measured), with 136 MB to spare. That is 2.5 and `2816m` at the default cap of
 3, and 4 and `4352m` at 6. A value `.env` sets is the one used, as in Compose.
 One above the rule (alpha.16's rule was (`MAX_PASSES_IN_FLIGHT` + 1) × 512 MB +
 2,816 MB, `6400m` at 6) is kept, and the bring-up says so in one line, once a
-bring-up:
+bring-up. (The api has a limit too, `API_MEMORY`, 2 GB when `.env` leaves it
+empty: past it the kernel ends the api alone, and Docker starts it again.)
 
 ```text
 WORKER_MEMORY 6400m, from .env, is above the rule's 4352m for MAX_PASSES_IN_FLIGHT 6 (the worker runs at most 8 runs at once), and is kept as set. To take the rule: ./deploy/compose/env-upsert.sh <the .env> WORKER_MEMORY=4352m
@@ -3704,9 +3705,10 @@ the inviter knows to tell them.
 
 **Not sent from any screen.** The fallback announcement for shares carried
 by hand. `POST /api/migrations/:mappingId/sharing/announce` mails each
-grantee if it is called, and no screen in `apps/web` calls it. (A share applied
-on the *Sharing checklist* is announced by the target's own invite, not by
-Ownpace.)
+grantee if it is called, and no screen in `apps/web` calls it: at most 50 mails
+a day for one organisation, the same people again at most once a day, and none
+for an organisation that is closed. (A share applied on the *Sharing
+checklist* is announced by the target's own invite, not by Ownpace.)
 
 **The one rule: a code goes by mail, and only to the address it was sent to.**
 A granted organisation and an invitation both bind to an address the identity

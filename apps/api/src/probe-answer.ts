@@ -23,6 +23,7 @@
  *   address;
  * - the rule for a host a tenant gives us (0136 T1): our sentence, with the
  *   outcome code `insideOurNetwork`, and no host;
+ * - a server that sent more than a Test reads: our sentence;
  * - a certificate that did not verify: our sentence;
  * - anything else: our sentence, and nothing of what came back.
  *
@@ -99,6 +100,11 @@ export function whatHappenedSentence(said: WhatHappened): string {
     // internals"*), and of this one: *"yes, follow-up"*.
     case 'insideOurNetwork':
       return 'We did not connect to that address. Enter an internet address of the server.';
+    case 'tooLarge':
+      return (
+        'The server sent far more than a test reads, so the test stopped. Check the address. ' +
+        'If it is right, send us this reference.'
+      );
     case 'unknown':
       return 'The test failed, and what came back is not shown here. Check the address and the port.';
   }

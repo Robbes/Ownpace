@@ -54,6 +54,7 @@ import { ArchiveUnreadable } from '@openmig/core/archive-reader';
 import { isTemporaryFailure, plainFailureText, providerAnswerFromError, type PlainFailure } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { watchTlsVersions } from '@openmig/shared/tls-versions-seen';
+import { Allowance, MOST_A_TEST_READS } from '@openmig/shared/what-an-answer-may-take';
 import { tlsOlderThanWeAcceptIn, type TlsVersionSeen } from '@openmig/shared';
 import { ARCHIVE_CONNECTION_KIND, archiveReaderForLocation } from './archive-source-factory.ts';
 import { CalDAVSource, CarddavSource, DropboxFileSource, WebdavFileSource } from '@openmig/connectors';
@@ -209,9 +210,9 @@ interface BoundedListable {
 /**
  * HOW LONG A PROBE MAY TAKE before the answer is "it did not answer"
  * (2026-09-02). The web client gives up at 30 s; this leaves the door room
- * to write the row and answer. The work in flight is not cancelled — a
- * provider walk has no abort handle — so a slow probe still finishes in the
- * background; what changes is that the person gets an answer.
+ * to write the row and answer. The work in flight ends with it (2026-12-23):
+ * the connections it still has open to a typed host are closed, where they
+ * went on being read behind the answer for as long as the server sent.
  */
 export const PROBE_DEADLINE_MS = 20_000;
 
@@ -230,22 +231,32 @@ function timedOut(ms: number): ProbeResult {
  * Run one probe under the deadline: the first of the two answers wins. Either
  * way it says the TLS version each of the probe's connections used, so far
  * (workplan 0185 T2).
+ *
+ * And within an allowance of its own (`what-an-answer-may-take.ts`), which
+ * the deadline ends, and which in the managed API is also how much of a typed
+ * host's answers it reads.
  */
 export function withProbeDeadline(
   run: () => Promise<ProbeResult>,
   ms = PROBE_DEADLINE_MS,
 ): Promise<ProbeResult> {
   return new Promise<ProbeResult>((resolve) => {
-    const watched = watchTlsVersions(run);
-    const timer = setTimeout(() => resolve({ ...timedOut(ms), tls: watched.seen() }), ms);
+    const allowance = new Allowance({ bytes: MOST_A_TEST_READS });
+    const watched = watchTlsVersions(() => allowance.run(run));
+    const timer = setTimeout(() => {
+      resolve({ ...timedOut(ms), tls: watched.seen() });
+      allowance.end();
+    }, ms);
     watched.done.then(
       (result) => {
         clearTimeout(timer);
         resolve({ ...result, tls: watched.seen() });
+        allowance.end();
       },
       (err: unknown) => {
         clearTimeout(timer);
         resolve({ ...providerRefused(err), tls: watched.seen() });
+        allowance.end();
       },
     );
   });

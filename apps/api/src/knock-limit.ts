@@ -102,8 +102,8 @@ export function knockLimitFromEnv(env: NodeJS.ProcessEnv = process.env): KnockLi
 }
 
 export interface KnockLimiter {
-  /** True when this caller may proceed; false to refuse with 429. */
-  take(key: string, now?: number): boolean;
+  /** True when this caller may proceed; false to refuse with 429. `knocks` are taken together, or none of them. */
+  take(key: string, now?: number, knocks?: number): boolean;
   /** Seconds until `key` may knock again, for `Retry-After`. */
   retryAfterSeconds(key: string, now?: number): number;
 }
@@ -132,19 +132,16 @@ export function createKnockLimiter(
   };
 
   return {
-    take(key, now = Date.now()) {
+    take(key, now = Date.now(), knocks = 1) {
       // Sweep before inserting, so the map cannot grow without bound on a
       // process that runs for months. Cheap: it only walks on a new window.
       if (windows.size > 10_000) {
         for (const [k, w] of windows) if (now - w.startedAt >= config.windowMs) windows.delete(k);
       }
       const window = current(key, now);
-      if (!window) {
-        windows.set(key, { count: 1, startedAt: now });
-        return true;
-      }
-      if (window.count >= config.max) return false;
-      window.count += 1;
+      if ((window?.count ?? 0) + knocks > config.max) return false;
+      if (window) window.count += knocks;
+      else windows.set(key, { count: knocks, startedAt: now });
       return true;
     },
     retryAfterSeconds(key, now = Date.now()) {

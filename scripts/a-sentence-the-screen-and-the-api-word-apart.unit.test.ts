@@ -33,6 +33,7 @@ const HAPPENINGS: ReadonlyArray<[string, WhatHappened]> = [
   ['nothing that answered', { kind: 'unreachable' }],
   ['a certificate that did not verify', { kind: 'certificate' }],
   ['an address inside our own network', { kind: 'insideOurNetwork' }],
+  ['a server that sent more than a test reads', { kind: 'tooLarge' }],
   ['anything else', { kind: 'unknown' }],
 ];
 

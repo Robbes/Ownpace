@@ -146,6 +146,7 @@ import { writeRefusal } from '../../write-refusal.ts';
 import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { readFailureAnswers, receiptInOurWords, verificationInOurWords } from '../../failure-answer.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
+import { announcementLimits, announcementsAgainAfterSeconds } from './announcement-mails.ts';
 
 // An id that is no UUID is refused under the code its door refuses a row it
 // does not find with (`not-found-by-id.ts`, 0182 T3).
@@ -1002,7 +1003,9 @@ router.post(
  * only on purpose (`confirmResend`), never as a silent duplicate
  * (`announceByHandShares`, 0128 T5). Per grantee: their items only (§17 —
  * least disclosure). Each mail closes with a privacy line and the policy's
- * address, in the mail's language (0139 T4, privacy §4.6).
+ * address, in the mail's language (0139 T4, privacy §4.6). Not for an
+ * organisation that is closed, and at most fifty mails a day for one
+ * (`announcement-mails.ts`).
  */
 router.post(
   '/:mappingId/sharing/announce',
@@ -1021,6 +1024,7 @@ router.post(
             'with the new location. The product cannot know where a by-hand share landed.',
         });
       }
+      if (await refusedAsClosed(res, s.tenantId, pool())) return;
       const locale: NotificationLocale = body.locale === 'nl' ? 'nl' : 'en';
       const decidedBy = req.userId ?? 'unknown';
       const isCutOver = await shareGateOf(s);
@@ -1042,6 +1046,7 @@ router.post(
               (await tellMessage(grantee, locale, message, `the sharing announcement of migration ${s.mappingId}`)) ===
               'sent',
             privacyPolicy,
+            limits: announcementLimits(s.tenantId),
             onError: (m: string, err: unknown) => log.error(m, err),
           },
           { note, locale, confirmResend: body.confirmResend === true },
@@ -1049,6 +1054,12 @@ router.post(
       );
 
       if (!outcome.ok) {
+        if (outcome.code === 'announcement_limit') {
+          log.warn(`[sharing-announce] organisation ${s.tenantId}: a press did not fit in its day's announcement mails`);
+          const again = announcementsAgainAfterSeconds(s.tenantId);
+          if (again > 0) res.set('Retry-After', String(again));
+          return void writeRefusal(res, 429, { error: outcome.code, message: outcome.reason });
+        }
         return void writeRefusal(res, 409, { error: outcome.code, message: outcome.reason });
       }
       res.json({ status: 'ok', pressedBy: decidedBy, ...outcome });

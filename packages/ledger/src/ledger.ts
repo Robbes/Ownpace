@@ -1125,6 +1125,7 @@ export class PgLedger implements Ledger {
       readonly action: string;
       readonly mappingId?: string;
       readonly subject?: string;
+      readonly resend?: true;
     },
   ): Promise<string | undefined> {
     const rows = await this.db
@@ -1145,6 +1146,7 @@ export class PgLedger implements Ledger {
                 sql`(${schemaPg.auditLog.detail} -> 'subjects' IS NULL OR ${schemaPg.auditLog.detail} -> 'subjects' @> ${JSON.stringify([filter.subject])}::jsonb)`,
               ]
             : []),
+          ...(filter.resend === true ? [sql`${schemaPg.auditLog.detail} ->> 'resend' = 'true'`] : []),
         ),
       )
       .orderBy(desc(schemaPg.auditLog.at))

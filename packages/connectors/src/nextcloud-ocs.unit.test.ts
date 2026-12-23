@@ -327,6 +327,16 @@ describe('createNextcloudShare: a refusal carries its parts', () => {
     expect(JSON.stringify(result.ok ? {} : result.said)).not.toContain('10.0.0.7');
   });
 
+  it('a reply too large to read is one that is not shown: the size means nothing to the person sharing', async () => {
+    const flooding: HttpClient = {
+      async request() {
+        throw Object.assign(new Error('The server sent more than is read here'), { code: 'answer_too_large' });
+      },
+    };
+    const result = await createNextcloudShare(OPTIONS(flooding), REQUEST);
+    expect(result).toMatchObject({ ok: false, said: { kind: 'unknown' } });
+  });
+
   it('an address it cannot read is said as such', async () => {
     const result = await createNextcloudShare(
       { ...OPTIONS(sequence([])), webdavUrl: 'not a url' },

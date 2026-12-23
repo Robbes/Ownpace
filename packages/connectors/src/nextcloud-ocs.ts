@@ -107,11 +107,12 @@ interface OcsEnvelope {
 /**
  * What a failure that is no reply comes to, as `whatHappened` sorts it: no
  * address, no message. A refusal with parts never reaches here, since the
- * request itself throws only for the transport.
+ * request itself throws only for the transport. A reply to one share that was
+ * too large to read is said as one that is not shown.
  */
 function transportRefusal(err: unknown): ShareRefused {
   const kind = whatHappened(err).kind;
-  return { kind: kind === 'answered' ? 'unknown' : kind };
+  return { kind: kind === 'answered' || kind === 'tooLarge' ? 'unknown' : kind };
 }
 
 /** The reply's parts, without the kind they were said as. */

@@ -286,6 +286,8 @@ export function imapRefusalWords(
  * - `certificate`: the server's certificate did not verify;
  * - `insideOurNetwork`: the rule for a host a tenant gives us refused it
  *   (0136 T1), the host as typed or one a redirect named;
+ * - `tooLarge`: the server sent more than is read here
+ *   (`what-an-answer-may-take.ts`), so the connection was closed;
  * - `unknown`: everything else.
  */
 export type WhatHappened =
@@ -298,6 +300,7 @@ export type WhatHappened =
   | { readonly kind: 'unreachable' }
   | { readonly kind: 'certificate' }
   | { readonly kind: 'insideOurNetwork' }
+  | { readonly kind: 'tooLarge' }
   | { readonly kind: 'unknown' };
 
 /**
@@ -316,6 +319,13 @@ export type WhatHappenedAnswer = WhatHappened & { readonly reference?: string };
  * is Node's alone, and this one is in the index the browser imports.
  */
 export const HOST_INSIDE_OUR_NETWORK = 'host_inside_our_network';
+
+/**
+ * The code of an answer larger than is read here (`AnswerTooLarge` in
+ * `what-an-answer-may-take.ts`). Here for the same reason: that module is
+ * Node's alone too.
+ */
+export const ANSWER_TOO_LARGE = 'answer_too_large';
 
 /** Socket and transport codes that mean nothing usable answered at the address. */
 const UNREACHABLE_CODES = new Set([
@@ -363,6 +373,7 @@ export function whatHappened(err: unknown): WhatHappened {
     .map((e) => (typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined))
     .filter((c): c is string => typeof c === 'string');
   if (codes.includes(HOST_INSIDE_OUR_NETWORK)) return { kind: 'insideOurNetwork' };
+  if (codes.includes(ANSWER_TOO_LARGE)) return { kind: 'tooLarge' };
   const refusal = links.find((e): e is RemoteRefusal => e instanceof RemoteRefusal);
   if (refusal) {
     return {

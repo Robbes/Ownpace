@@ -813,6 +813,7 @@ export class MemoryLedger implements Ledger {
       readonly action: string;
       readonly mappingId?: string;
       readonly subject?: string;
+      readonly resend?: true;
     },
   ): Promise<string | undefined> {
     // A row listing no subjects was pressed for the whole migration.
@@ -828,7 +829,8 @@ export class MemoryLedger implements Ledger {
           e.action === filter.action &&
           (filter.mappingId === undefined ||
             (e.detail as { mappingId?: string } | undefined)?.mappingId === filter.mappingId) &&
-          (filter.subject === undefined || listsSubject(e.detail, filter.subject)),
+          (filter.subject === undefined || listsSubject(e.detail, filter.subject)) &&
+          (filter.resend === undefined || (e.detail as { resend?: boolean } | undefined)?.resend === true),
       )
       .map((e) => e.at)
       .sort();

@@ -8,7 +8,8 @@
  * a press lists the share subjects it announced, a press that lists none was
  * made for the whole migration before the waves and answers for every
  * subject, a press that announced nothing answers for none, and another
- * migration's presses are not this one's.
+ * migration's presses are not this one's. With `resend` it reads only the
+ * presses that mailed people again.
  *
  * PGlite as `app_user`, under row security, on the real migration chain.
  */
@@ -35,12 +36,13 @@ const pressed = (detail: Record<string, unknown>) =>
     }),
   );
 
-const lastAnnounced = (subject?: string, mappingId = MAPPING) =>
+const lastAnnounced = (subject?: string, mappingId = MAPPING, resend?: true) =>
   withTenant(driver, TENANT, (db) =>
     new PgLedger(db).latestAuditEventAt(TENANT, {
       action: 'share.announce',
       mappingId,
       ...(subject !== undefined ? { subject } : {}),
+      ...(resend !== undefined ? { resend } : {}),
     }),
   );
 
@@ -89,5 +91,20 @@ describe('when a data type’s shares carried by hand were last announced', () =
       whole,
       whole,
     ]);
+  });
+
+  it('with `resend`, only from the presses that mailed people again', async () => {
+    const third = '0128fc00-e29b-41d4-a716-446655440004';
+    await pressed({ mappingId: third, subjects: ['calendar'], resend: false });
+    await pressed({ mappingId: third, subjects: ['calendar'] });
+    expect(await lastAnnounced('calendar', third)).toBeDefined();
+    expect(await lastAnnounced('calendar', third, true)).toBeUndefined();
+
+    await pressed({ mappingId: third, subjects: ['calendar'], resend: true });
+    const again = await lastAnnounced('calendar', third, true);
+    expect(again).toBe(await lastAnnounced('calendar', third));
+    expect(await lastAnnounced('drive_item', third, true)).toBeUndefined();
+    await pressed({ mappingId: third, subjects: ['calendar'], resend: false });
+    expect(await lastAnnounced('calendar', third, true), 'a later first mail changes nothing').toBe(again);
   });
 });

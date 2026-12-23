@@ -1928,6 +1928,8 @@ export interface Ledger {
        * subject.
        */
       readonly subject?: string;
+      /** Narrow to the presses that mailed a data type announced before again. */
+      readonly resend?: true;
     },
   ): Promise<string | undefined>;
   /**
