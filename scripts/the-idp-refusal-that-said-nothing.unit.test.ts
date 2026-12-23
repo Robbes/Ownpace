@@ -33,6 +33,13 @@
  * defended itself. That is the same shape as #519, where a SIGPIPE lesson was
  * written into the function it bit and eighteen other instances survived.
  *
+ * AND ONE THAT RAN ITS OWN WORDS (2026-12-23). The refusal of an issuer on
+ * loopback is a text in double quotes, and two of its phrases stood between
+ * backticks nobody had escaped. bash runs what is between them, so the advice
+ * came out with a hole at each and three errors of bash's above it. `bash -n`
+ * does not look inside backticks. ShellCheck does, and named both on its first
+ * run (`a-script-nothing-linted`).
+ *
  * These tests run the real script with `curl` and `docker` stubbed on PATH, in
  * a COPY of deploy/compose so nothing here can write to the repository's .env.
  */
@@ -163,6 +170,20 @@ function run(env: NodeJS.ProcessEnv): { status: number; stdout: string; stderr: 
 }
 
 // ---------------------------------------------------------------------------
+describe('what this script itself refuses', () => {
+  it('prints the whole of its advice on an issuer on loopback, and runs none of it', () => {
+    const env = join(composeDir, '.env');
+    writeFileSync(env, `${readFileSync(env, 'utf8')}ZITADEL_EXTERNALDOMAIN=localhost\n`);
+    const r = run(stubs('200', '{}'));
+
+    expect(r.status).toBe(1);
+    // The refusal is the first thing on stderr: nothing of bash's before it.
+    expect(r.stderr).toMatch(/^\[setup-zitadel\] FATAL: ZITADEL_EXTERNALDOMAIN is 'localhost'/);
+    expect(r.stderr).toContain('reached `issuer: http://ownpace-idp:3126 (declares its own name)`\nfrom inside');
+    expect(r.stderr).toContain('on an instance initialised as `localhost` and\nnever re-initialised');
+  });
+});
+
 describe('what the identity provider said, when it refused', () => {
   it('names a token this instance will not accept, and where the remedy is', () => {
     const body = '{"code":16,"message":"auth header missing"}';

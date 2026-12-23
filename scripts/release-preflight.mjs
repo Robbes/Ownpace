@@ -61,7 +61,7 @@
  * THE WAIT (the owner, 2026-12-23: "Release preflight waiting for C's checks:
  * yes"; workplan 0146 T2). Release run #88, dispatched nine minutes after the
  * fold of alpha.41 merged, refused one thing: C's CI run "is in_progress". CI
- * on a push to main usually takes 37 minutes, so a release was dispatched
+ * on a push to main usually took 37 minutes then, so a release was dispatched
  * twice, or half an hour late. Now a check that refuses only because a run of C
  * has not ended says which run, and the check step reads that check again every
  * minute until the run ends, for 75 minutes at most (`WAIT`): CI, Security Scan,
@@ -146,7 +146,8 @@ export const FOLD_WINDOW = { daysBefore: 7, daysAfter: 1 };
  * before it. The E2E gates take less: of the last 110 green runs of each up to
  * 2026-12-23, E2E (managed) took 6 minutes at the median and E2E (self-hosted)
  * 10, and the three started together for alpha.40, which run one after another,
- * had ended after 32. The job's own limit in release.yml outlasts the whole
+ * had ended after 32. (Since that day CI's suites run beside each other, and its
+ * first push run so took 24: workplan 0163 T12.) The job's own limit in release.yml outlasts the whole
  * wait, and all six checks read every minute stay under the 1,000 requests an
  * hour GitHub gives a workflow's token.
  */

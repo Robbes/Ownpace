@@ -4,6 +4,16 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: a leak the second identity reads fails a pull request and a dispatch (T10,
+§7).** It asks for the first organisation's records with the second's sign-in, so an answer that
+holds one is a leak. On a pull request that was a warning in a green job, because §7 has it block
+once quiet and §8 step 4 names the two checks only. §7 holds now. It was quiet: the 26 scheduled
+runs from 2026-11-27 to 2026-12-23 read no leak. The night's run on `main` still reports only, and
+the two conformance checks still fail nothing. The summary counts the leaks and names no
+operation, as before (`scripts/schemathesis-report.mjs`, `OTHERS_BLOCKS`). **The owner's step of
+2026-12-19 is still open:** `Schemathesis` in the ruleset on `main`, with GitHub Actions as its
+source. Until then a red one does not stop a merge.
+
 **2026-12-23: T11's trigger came with alpha.40, and its advice stands (records).** Docs only.
 T11, the ZAP scan, is parked until *the app gains cookies* (D5 (a), *"D1–D9: as advised."*), and
 alpha.40 gave it one: the sign-in, set by the API (0158 T2, #2469). Read again for that cookie:
@@ -35,7 +45,7 @@ gives the run's seed; a re-run draws a new seed, so a green re-run is not a fix,
 `every-pr-check-is-classified` holds to the set in both directions. §7 has the second identity block
 with the two checks once quiet, while §8 step 4 and D4 name the two only; T8 was built as those say,
 so a leak read on a pull request is a warning in a green job until the owner says which holds
-(`docs/testing.md`). **Not done yet, the owner's step:** add `Schemathesis` to the required checks
+(`docs/testing.md`). *(2026-12-23: §7 holds; the entry above.)* **Not done yet, the owner's step:** add `Schemathesis` to the required checks
 of the repository ruleset on `main`, with GitHub Actions as its source, as the entry below says.
 Until it is made, a red `Schemathesis` on a pull request does not stop its merge, and
 `docs/testing.md` says the ruleset holds the first seven.
@@ -403,7 +413,7 @@ one before it to be quiet on `main`.
 | T7 Schemathesis against the API on a GitHub-hosted runner, nightly, report only | builder | ✅ Merged, alpha.21 (#2192, `18901d3f`); first hosted run 45926079250, green | §6, §8 step 3. D3, D4. With a known-bad fixture it must flag. M. By a new session, after alpha.21's builds (D9). |
 | T8 Schemathesis on every pull request, two checks blocking | builder | ✅ **Merged 2026-12-19** (#2412, `a9e4b4f2`), for alpha.34; the owner's step, `Schemathesis` in the ruleset on `main`, not done yet (Status, 2026-12-19) | §8 step 4. After T7 is quiet on `main` for 14 nights (D4), so it may fall after alpha.21's release. S. **The owner's step, after #2412 merges:** `Schemathesis` added to the required checks of the repository ruleset on `main` (the owner, 2026-12-19, item 5, as advised; Status, 2026-12-19). |
 | T9 CodeQL queries that may block, one at a time | builder | 📋 Planned | §8 step 5. After T6's reading and the owner's word per query (D8), so it may fall after alpha.21's release. S each. |
-| T10 A second identity: another organisation's ids refused at every door | builder | ✅ Merged, alpha.21 (#2193, `4372445e`); first hosted run 45928370787, green | §6.3, §8 step 6. D7. M. By the T7 session, after T7. |
+| T10 A second identity: another organisation's ids refused at every door | builder | ✅ Merged, alpha.21 (#2193, `4372445e`); first hosted run 45928370787, green; 🔨 a leak fails a pull request, built 2026-12-23 (Status) | §6.3, §8 step 6. D7. M. By the T7 session, after T7. |
 | T11 ZAP, baseline or API scan | — | 🅿️ Parked; its trigger came with alpha.40's sign-in cookie and was read 2026-12-23, the advice stands (Status) | §6.4. D5. Trigger: a cookie no test holds, or pages the server renders beyond today's — *was:* the app gains cookies, or pages the server renders beyond today's. |
 
 ## 1. Why, and the doctrine
@@ -697,7 +707,7 @@ repository's own beside Schemathesis, not a tool. D7.
 | CodeQL | Every query, into code scanning | A named query, once it reports nothing on `main` and the owner agrees (T9, D8) |
 | Schemathesis `ignored_auth`, `not_a_server_error` | Nightly first | Per pull request, after 14 quiet nights on `main` (T8) |
 | Schemathesis conformance checks | Always | Never: a mismatch is a fault of the description, fixed in its own change |
-| The second identity (§6.3) | First runs | Once quiet, with the two above |
+| The second identity (§6.3) | The night's run on `main` | A leak, per pull request, since 2026-12-23: 26 scheduled runs had read none |
 
 ## 8. The steps, in order
 

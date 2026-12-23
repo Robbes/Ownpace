@@ -271,8 +271,8 @@ entry, because DNS answers for both sides.
 AND IF THIS PROVIDER WAS ALREADY INITIALISED under the old name, changing the
 variable IS still enough — this script registers the new origin as a TRUSTED
 domain on the way past, and the instance then answers for it. Measured: E2E
-(managed) #61 reached `issuer: http://ownpace-idp:3126 (declares its own name)`
-from inside the API container, on an instance initialised as `localhost` and
+(managed) #61 reached \`issuer: http://ownpace-idp:3126 (declares its own name)\`
+from inside the API container, on an instance initialised as \`localhost\` and
 never re-initialised.
 
 Only if this script cannot reach the instance AT ALL — no origin it knows still

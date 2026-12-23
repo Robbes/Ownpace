@@ -28,7 +28,7 @@ fi
 # Create temp files
 TEMP_FILE=$(mktemp)
 TEMP_UNIQUE=$(mktemp)
-trap "rm -f $TEMP_FILE $TEMP_UNIQUE" EXIT
+trap 'rm -f "$TEMP_FILE" "$TEMP_UNIQUE"' EXIT
 
 # Extract all UUIDs with their source files
 # Format: UUID FILEPATH (UUID first for easy grouping)

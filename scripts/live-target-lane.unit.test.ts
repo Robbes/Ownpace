@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * The soft lane's decisions (0105 T4): stand-down loudly-but-green, red on
+ * The soft lane's decisions (0105 T4): red with nothing configured and on
  * half-configuration, silence never claimed without a positive control, the
  * day-after sweep, and tag families that cannot collide.
  */
@@ -172,7 +172,7 @@ describe('the config readers keep the notifierFromEnv discipline', () => {
 });
 
 describe('runLane: the postures', () => {
-  it('unconfigured stands down loudly-but-GREEN', async () => {
+  it('unconfigured is RED: an unarmed night is skipped before this runs, so this one was armed', async () => {
     const { deps } = quietDeps({
       catchall: {
         on: false,
@@ -182,8 +182,9 @@ describe('runLane: the postures', () => {
       },
     });
     const result = await runLane(deps);
-    expect(result.ok).toBe(true);
-    expect(result.verdict).toContain('STAND-DOWN');
+    expect(result.ok).toBe(false);
+    expect(result.verdict).toContain('the live catch-all is not configured (…)');
+    expect(result.verdict).toContain('LIVE_TARGET_ARMED');
   });
 
   it('a half-configured catch-all is RED — a mistake, not a choice', async () => {

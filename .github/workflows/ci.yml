@@ -1,6 +1,6 @@
 # Unified CI — TypeScript/Node (pnpm). Mirrors the team convention:
 #   detect-changes -> lint, unit-tests, ui-tests, integration-tests, each beside
-#   the others (since 2026-12-23; docs-hygiene waits for nothing)
+#   the others (since 2026-12-23; docs-hygiene and deploy-files wait for nothing)
 # E2E is a SEPARATE, manual workflow (e2e.yml). A push runs on GitHub's hosted
 # arm64 runner during the alpha, and on the self-hosted runner otherwise (the
 # switch below).
@@ -290,10 +290,10 @@ jobs:
           # went red. The one-line fix could not prove itself either, because
           # THAT pull request was docs-only too.
           #
-          # Deliberately still NOT `docs/**`: workplans and architecture notes
-          # are read by nothing, and un-skipping the suite for them would give
-          # every prose commit a nine-minute test run for no assertion. The
-          # rule is narrow on purpose — a doc a TEST reads is code's business.
+          # Deliberately still NOT `docs/**`: workplans are read by next to
+          # nothing, and un-skipping the suite for them would give every prose
+          # commit a nine-minute test run for no assertion. The rule is narrow
+          # on purpose — a doc a TEST reads is code's business.
           #
           # Widened 2026-09-21, and this time not by remembering. Everything above
           # was a family somebody had noticed after it bit. A scan of all 758 test
@@ -329,8 +329,8 @@ jobs:
           # document now runs the full suite, where thirty-eight of them used to skip
           # it. The alternative is a guard that cannot fire on the commit that breaks
           # it, which is #772 and is what this whole filter exists to have stopped.
-          # Workplans, ADRs and architecture notes are unaffected — they are not
-          # top-level and the narrow rule still holds for them.
+          # Workplans are unaffected — they are not top-level and the narrow rule
+          # still holds for them.
           #
           # `docs/guides/**` added 2026-09-24 (workplan 0148 T1). The customer
           # guides moved out of `docs/*-setup.md` into `docs/guides/<locale>/`,
@@ -353,6 +353,18 @@ jobs:
           # which hold the app's icons and tile colours equal to them, so a redrawn
           # icon alone must run tests.
           #
+          # EVERY FILE BUT THE WORKPLANS since 2026-12-23. Each entry above was
+          # added after a test turned out to read a file this left out, and it
+          # still left out twelve, `.gitleaks.toml`, `.gitignore`,
+          # `.dockerignore`, the hook in `.claude/` and the architecture document
+          # among them. A guard reads each, and a pull request that changed one
+          # of them alone skipped that guard. So the tree is asked now, not a
+          # list: the same guard is red when git tracks a file that no pattern
+          # here selects and that is not a workplan. A workplan alone still runs
+          # no unit test, and docs-hygiene runs the few that read one. Of the
+          # last 300 commits on main, 44 ran no unit test, and each of them would
+          # run none today.
+          #
           # Comments belong HERE and not inside the block scalar below, where a
           # `#` line is a PATTERN rather than a comment.
           files: |
@@ -360,13 +372,23 @@ jobs:
             docs/guides/**
             docs/design/**
             docs/adr/**
+            docs/architecture/**
             README.md
             AGENTS.md
+            CLAUDE.md
             CONTRIBUTING.md
             SECURITY.md
             CHANGELOG.md
             TRADEMARK.md
             NOTICE
+            LICENSE
+            .gitleaks.toml
+            .gitignore
+            .dockerignore
+            .env.example
+            .agents/**
+            .claude/**
+            .github/**
             docs/workplans/0117-the-conveyor-belt-not-the-home.md
             **.ts
             **.tsx
@@ -377,12 +399,7 @@ jobs:
             **.json
             package.json
             pnpm-lock.yaml
-            packages/connectors/**
-            packages/core/**
-            packages/ledger/**
-            packages/orchestration/**
-            packages/testing/**
-            packages/scheduler/**
+            packages/**
             apps/**
             deploy/**
             scripts/**
@@ -561,7 +578,8 @@ jobs:
     name: docs-hygiene
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     # Quality gate for all changes (incl. docs-only)
-    # 0.3 minutes usually, 0.4 at worst.
+    # 0.6 minutes since 2026-12-23, when it began to install and to run the
+    # unit tests that read a workplan; 0.3 usually until then.
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -599,9 +617,9 @@ jobs:
           duplicates=$(git ls-files | tr '[:upper:]' '[:lower:]' | sort | uniq -d)
           if [ -n "$duplicates" ]; then
             echo "::error::Case collision detected! Files that differ only by case:"
-            echo "$duplicates" | while read line; do
+            echo "$duplicates" | while read -r line; do
               echo "  - $line"
-              git ls-files | grep -i "^$line$" | while read f; do
+              git ls-files | grep -i "^$line$" | while read -r f; do
                 echo "    -> $f"
               done
             done
@@ -678,6 +696,29 @@ jobs:
         # Plain node, no install. The rules, and what is skipped and why, are in
         # scripts/a-machine-called-by-its-product-name.unit.test.ts.
         run: node scripts/machine-product-name.mjs --check
+      # The steps above need no install, and a broken one costs none of them
+      # its verdict. The one below runs tests, so the workspace is installed
+      # here, as in lint.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Where pnpm keeps its store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Restore pnpm's store, except on a tag
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          lookup-only: ${{ startsWith(github.ref, 'refs/tags/') }}
+      - run: pnpm install --frozen-lockfile
+      - name: The unit tests that read what the change filter leaves out
+        # HERE for the same reason: a change to a workplan alone skips
+        # `unit-tests`, and some of its tests read one, among them the one that
+        # refuses a private machine's address in any file git tracks. Until
+        # 2026-12-23 a plan could break one of them and merge green. A few
+        # seconds together. The list is scripts/readers-of-what-ci-skips.mjs,
+        # and a test that reads a plan without being on it fails when it runs
+        # (vitest.unit-reads.ts).
+        run: pnpm exec vitest run --project unit $(node scripts/readers-of-what-ci-skips.mjs)
 
   fixture-uuid-check:
     name: fixture-uuid-check
@@ -692,6 +733,47 @@ jobs:
       - name: Check for cross-file UUID collisions
         run: |
           ./scripts/check-fixture-uuid-collisions.sh
+
+  # WHAT RUNS ON THE MACHINE, READ BEFORE A MERGE (2026-12-23). Two questions
+  # nothing in CI asked. Does Docker Compose read every compose file in
+  # `deploy/`, with no variable left unset? Until then it was asked of the
+  # appliance's file alone, in images.yml, and `managed.yml` was first read by
+  # the managed E2E or a bring-up. And what does ShellCheck say of the shell
+  # scripts, which run as root on a machine that holds people's data, and of
+  # the steps of these workflows? Nothing linted them.
+  #
+  # ON EVERY CHANGE, with no `needs:` and no `if:`: it installs nothing, and a
+  # check that says when it may be skipped can be skipped wrongly.
+  #
+  # GITHUB'S RUNNER ALWAYS, whatever the switch in the header says: the
+  # self-hosted runner gets no new job, and the image named here is the one
+  # that carries ShellCheck.
+  deploy-files:
+    name: deploy-files
+    runs-on: ubuntu-24.04
+    # 0.9 minutes on its first run, most of it ShellCheck. 15, as gitleaks has:
+    # its checkout and Node's download each may wait five minutes once.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          check-latest: true # the newest 26.x, not the first one in the runner's tool cache
+          package-manager-cache: false # a tag runs this workflow: no cache restored (zizmor cache-poisoning)
+      - name: Compose reads every compose file in deploy, with no variable unset
+        # In copies of its own, with settings made on the spot
+        # (scripts/compose-files.mjs). A new compose file has to be named there:
+        # scripts/a-compose-file-nothing-read-before-the-merge.unit.test.ts.
+        run: node scripts/compose-files.mjs
+      - name: ShellCheck, against the list of what it finds today
+        # A finding the list does not hold fails this, and so does a listed one
+        # that is gone (scripts/shellcheck-report.mjs, shellcheck-known.json).
+        # After a red step above too, so that one run says everything.
+        if: ${{ !cancelled() }}
+        run: node scripts/shellcheck-report.mjs
 
   migration-lint:
     name: migration-lint (${{ matrix.runner }})
@@ -1580,6 +1662,7 @@ jobs:
       - gitleaks
       - docs-hygiene
       - fixture-uuid-check
+      - deploy-files
       - migration-lint
       - lint
       - unit-tests
@@ -1597,6 +1680,7 @@ jobs:
           "gitleaks": ${{ github.event_name == 'pull_request' }},
           "docs-hygiene": true,
           "fixture-uuid-check": true,
+          "deploy-files": true,
           "migration-lint": ${{ needs.detect-changes.outputs.migrations_changed == 'true' }},
           "lint": ${{ needs.detect-changes.outputs.any_changed == 'true' }},
           "unit-tests": ${{ needs.detect-changes.outputs.any_changed == 'true' }},

@@ -12,10 +12,10 @@
  * It lives here, in plain `.mjs` with Node's own modules and the site's list,
  * for the reason `conflict-markers.mjs` does. A document renamed, removed or
  * retitled is a change to that document, and the change is often docs-only:
- * `detect-changes` skips `unit-tests` for the workplans, `docs/architecture/**`
- * and a few root files alone, so a check that ran only there would let a
+ * `detect-changes` skips `unit-tests` for the workplans alone, and two of the
+ * documents are workplans, so a check that ran only there would let a
  * rename merge green and turn the link dead. `docs-hygiene` runs on every
- * change and installs nothing, and runs this.
+ * change, and runs this before it installs anything.
  *
  * Not in `site/build.mjs`: live's deploy test-builds the site from
  * `git archive <tag> site package.json`, where no document is, and the tests
