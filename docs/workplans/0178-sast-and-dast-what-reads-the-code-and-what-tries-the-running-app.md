@@ -2,7 +2,19 @@
 
 > **In one line:** Whether this repository needs more static analysis (SAST) and a test of the running app (DAST): each class of fault against what catches it today, the tools weighed, and four guards, CodeQL and Schemathesis advised, each with its first step, its proof and what blocks.
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: T11's trigger came with alpha.40, and its advice stands (records).** Docs only.
+T11, the ZAP scan, is parked until *the app gains cookies* (D5 (a), *"D1–D9: as advised."*), and
+alpha.40 gave it one: the sign-in, set by the API (0158 T2, #2469). Read again for that cookie:
+its name and attributes are `__Host-ownpace-session`, `Path=/`, `HttpOnly`, `Secure`,
+`SameSite=Lax`, no `Domain`, and a `Max-Age` that ends with the token; every answer signed in by
+it is `Cache-Control: private, no-store`. `apps/api/src/the-sign-in-in-a-cookie.unit.test.ts`
+holds each of them, and the cookie's cleared form. A baseline scan's cookie rules (no
+`HttpOnly`, no `Secure`, no `SameSite`, a loose `Domain`) would report what that test holds,
+which is D5's reason for (a) and still true. T11 stays parked; its trigger now reads *a cookie
+no test holds, or pages the server renders beyond today's*. The owner can still choose (b) or
+(c).
 
 **2026-12-19: T8 merged for alpha.34: the scan of the running API fails a pull request, and a
 dispatch, on a door without sign-in or a server error.** Merged at 20:40:59 UTC as #2412
@@ -392,7 +404,7 @@ one before it to be quiet on `main`.
 | T8 Schemathesis on every pull request, two checks blocking | builder | ✅ **Merged 2026-12-19** (#2412, `a9e4b4f2`), for alpha.34; the owner's step, `Schemathesis` in the ruleset on `main`, not done yet (Status, 2026-12-19) | §8 step 4. After T7 is quiet on `main` for 14 nights (D4), so it may fall after alpha.21's release. S. **The owner's step, after #2412 merges:** `Schemathesis` added to the required checks of the repository ruleset on `main` (the owner, 2026-12-19, item 5, as advised; Status, 2026-12-19). |
 | T9 CodeQL queries that may block, one at a time | builder | 📋 Planned | §8 step 5. After T6's reading and the owner's word per query (D8), so it may fall after alpha.21's release. S each. |
 | T10 A second identity: another organisation's ids refused at every door | builder | ✅ Merged, alpha.21 (#2193, `4372445e`); first hosted run 45928370787, green | §6.3, §8 step 6. D7. M. By the T7 session, after T7. |
-| T11 ZAP, baseline or API scan | — | 🅿️ Parked | §6.4. D5. Trigger: the app gains cookies, or pages the server renders beyond today's. |
+| T11 ZAP, baseline or API scan | — | 🅿️ Parked; its trigger came with alpha.40's sign-in cookie and was read 2026-12-23, the advice stands (Status) | §6.4. D5. Trigger: a cookie no test holds, or pages the server renders beyond today's — *was:* the app gains cookies, or pages the server renders beyond today's. |
 
 ## 1. Why, and the doctrine
 
