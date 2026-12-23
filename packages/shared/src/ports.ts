@@ -88,6 +88,23 @@ export interface ListOptions {
   readonly keywordCursor?: SyncCursor;
 }
 
+/**
+ * An item a listing FOUND and could not turn into one to copy (2026-12-23):
+ * what the pass records its failure with. See `CalendarSource.listSince`.
+ */
+export interface UnreadableItem {
+  /**
+   * The source's own reference for it: the text the item's row would carry as
+   * its `sourceRef`. Its failure is recorded under this (`keylessItemHash`), and
+   * closed by it once a listing can read the item.
+   */
+  readonly ref: string;
+  /** What its owner calls it, where the listing could still read that. */
+  readonly name?: string | undefined;
+  /** Why it could not be read: what was thrown, or an error with the source's own sentence. */
+  readonly error: unknown;
+}
+
 /** A source mailbox the engine reads from. READ-ONLY. */
 export interface SourceConnector {
   /** Enumerate folders with special-use detection (RFC 6154). */
@@ -270,8 +287,8 @@ export interface CalendarSource {
      *
      * NOT the same thing as mail's `unkeyable`, and the difference is the
      * whole point: an unkeyable message is still migrated, under a key the
-     * sync generates. An unreadable item is LOST. Counting them in one field
-     * would let discovery report a lost item as a carried one.
+     * sync generates. An unreadable item is NOT COPIED. Counting them in one
+     * field would let discovery report a lost item as a carried one.
      *
      * The mail connector settled the rule this exists to keep (see
      * `SourceConnector.listSince`): *"Skipping is honest exactly when the same
@@ -288,6 +305,15 @@ export interface CalendarSource {
      * legitimate, not a blind spot being hidden.
      */
     unreadable?: number;
+    /**
+     * The same items, each by the source's own reference for it, as many as
+     * `unreadable` says. The pass records each as a failure of that item
+     * (2026-12-23): on Failures by its name, tried again with the next listings
+     * up to the limit every item has, and counted by the Check. Until then no
+     * pass looked at the count, so what a listing left out was missing from the
+     * copy with nothing to say so.
+     */
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     /**
      * Source hrefs the server reported as REMOVED on this poll (RFC 6578).
      *
@@ -338,8 +364,8 @@ export interface ContactSource {
      *
      * NOT the same thing as mail's `unkeyable`, and the difference is the
      * whole point: an unkeyable message is still migrated, under a key the
-     * sync generates. An unreadable item is LOST. Counting them in one field
-     * would let discovery report a lost item as a carried one.
+     * sync generates. An unreadable item is NOT COPIED. Counting them in one
+     * field would let discovery report a lost item as a carried one.
      *
      * The mail connector settled the rule this exists to keep (see
      * `SourceConnector.listSince`): *"Skipping is honest exactly when the same
@@ -356,6 +382,8 @@ export interface ContactSource {
      * legitimate, not a blind spot being hidden.
      */
     unreadable?: number;
+    /** The same items, each by its reference. See `CalendarSource.listSince`. */
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     /** Hrefs the server reported as removed. See `CalendarSource.listSince`. */
     removed?: ReadonlyArray<string>;
     /** Items the marker set aside. See `SourceConnector.listSince`. */
@@ -429,8 +457,8 @@ export interface FileSource {
      *
      * NOT the same thing as mail's `unkeyable`, and the difference is the
      * whole point: an unkeyable message is still migrated, under a key the
-     * sync generates. An unreadable item is LOST. Counting them in one field
-     * would let discovery report a lost item as a carried one.
+     * sync generates. An unreadable item is NOT COPIED. Counting them in one
+     * field would let discovery report a lost item as a carried one.
      *
      * The mail connector settled the rule this exists to keep (see
      * `SourceConnector.listSince`): *"Skipping is honest exactly when the same
@@ -447,6 +475,8 @@ export interface FileSource {
      * legitimate, not a blind spot being hidden.
      */
     unreadable?: number;
+    /** The same items, each by its reference. See `CalendarSource.listSince`. */
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     /**
      * Source refs the service REPORTED as deleted on this poll.
      *

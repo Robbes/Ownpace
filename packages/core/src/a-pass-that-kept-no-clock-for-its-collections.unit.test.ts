@@ -35,6 +35,7 @@ const emptyLedger = {
   placedItems: async () => [],
   // Asked at the end of a pass, to take back a claim of deletion that is wrong.
   listDeletions: async () => [],
+  listFailures: async () => [],
 } as unknown as Ledger;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

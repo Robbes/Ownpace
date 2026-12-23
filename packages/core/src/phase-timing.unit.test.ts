@@ -29,6 +29,7 @@ const emptyLedger = {
   placedItems: async () => [],
   // And it claims no deletion, which the end of a pass reads back.
   listDeletions: async () => [],
+  listFailures: async () => [],
 } as unknown as Ledger;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

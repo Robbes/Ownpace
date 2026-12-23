@@ -33,8 +33,10 @@ import {
   DEFAULT_CONCURRENCY,
   addressDigestDue,
   guardsAnAddressRewrite,
+  boundDisplayName,
   keylessItemHash,
   type AddressChangesCounted,
+  type UnreadableItem,
 } from '@openmig/shared';
 import { log, isLevelEnabled, type DiscardedListing, type PassMetrics } from '@openmig/shared';
 import { faultOnOurSide, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
@@ -769,6 +771,14 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
      * collection's items in another's read, which is every other source.
      */
     listedElsewhere?: number;
+    /**
+     * How many items this read FOUND and could not read, and each of them
+     * (`CalendarSource.listSince`). Each is recorded as a failure
+     * (`recordUnreadable`), and a read that found any saw something
+     * (`firstReadSawNothing`).
+     */
+    unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     /**
      * Mail only (workplan 0171 §5.3): items an earlier pass already listed,
      * with their keywords as they are now, to compare with what was last
@@ -1643,6 +1653,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const listedFileRefs = new Map<string, string>();
   const gathersFileRefs = domain === 'file';
   /**
+   * And those of the files a listing found and could not read: still at the
+   * source, under a name this pass does not know. Never missing, and never
+   * binned.
+   */
+  const unreadFileRefs = new Set<string>();
+  /**
    * THE KEYS EACH COLLECTION HOLDS BEYOND WHAT IT HANDED OVER, where its
    * listing saw the whole of it (`alsoHere`): alive, whatever else is said of
    * them.
@@ -2147,6 +2163,86 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     return true;
   };
 
+  /**
+   * The failures that stood when this pass began, by key: where one recorded
+   * before its item had a key is looked for (`closeKeyless`). Asked once, so
+   * that a pass with nothing failed asks nothing more of any item.
+   */
+  const stoodFailed = new Set(
+    (await timed(phases, 'ledgerReadMs', () => ledger.listFailures(tenantId, mappingId, domain))).map(
+      (f) => f.naturalKeyHash,
+    ),
+  );
+  /**
+   * A FAILURE RECORDED BEFORE ITS ITEM HAD A KEY IS OVER once it has one: from
+   * here it is copied under that key, or fails under it. Its attempts go back
+   * to none first, for the day it cannot be read again: a full listing reads a
+   * message without an id every time, and failures with a good read in between
+   * are not five in a row.
+   */
+  const closeKeyless = async (itemRef: string | undefined, naturalKeyHash: string): Promise<void> => {
+    if (itemRef === undefined) return;
+    const keyless = keylessItemHash(domain, itemRef);
+    if (!stoodFailed.delete(keyless)) return;
+    await timed(phases, 'ledgerWriteMs', async () => {
+      await ledger.resolveFailure(tenantId, mappingId, keyless, 'retry');
+      await ledger.supersedeFormerNames(tenantId, mappingId, domain, [
+        { formerNaturalKeyHash: keyless, naturalKeyHash },
+      ]);
+    });
+  };
+
+  /**
+   * AN ITEM A LISTING FOUND AND COULD NOT READ (2026-12-23) is a failure of that
+   * item, recorded under the source's own reference for it and ending as any
+   * other does. The next listing is its next attempt, so the collection's cursor
+   * is held meanwhile, as for a fetch that failed.
+   *
+   * Not one of the failures in a row that end a pass: the listing was read, so
+   * they say nothing of the account, and one calendar full of them must not
+   * keep the others from being copied.
+   */
+  const recordUnreadable = async (item: UnreadableItem, collectionPath: string): Promise<void> => {
+    scanned += 1;
+    const keyless = keylessItemHash(domain, item.ref);
+    const before = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, keyless));
+    if (before && endedBefore(before)) return;
+    failed += 1;
+    const reason = (item.error as Error)?.message ?? String(item.error);
+    const category = statedFailureCategoryOf(item.error);
+    const itemName = boundDisplayName(item.name);
+    const row = await timed(phases, 'ledgerWriteMs', () =>
+      ledger.recordFailure(
+        {
+          tenantId,
+          itemType: domain,
+          mappingId,
+          naturalKeyHash: keyless,
+          naturalKey: item.ref,
+          ...(itemName !== undefined ? { displayName: itemName } : {}),
+          collection: collectionPath,
+          // No `sourceRef`, as for a message that could not be read (below).
+          contentHash: '',
+          targetId: '',
+          createdAt: new Date().toISOString(),
+          sizeBytes: 0,
+          status: 'failed',
+        },
+        reason,
+        { side: 'source', ...(category !== undefined ? { category } : {}) },
+      ),
+    );
+    const attempts = row.attemptCount ?? 1;
+    const parked = attempts >= MAX_ITEM_ATTEMPTS;
+    if (parked) needsDecision += 1;
+    failures.push({ domain, naturalKeyHash: keyless, attempts, lastError: reason, needsDecision: parked });
+    log.warn(
+      `[sync] ${domain}: item ${keyless.slice(0, 12)} was listed and could not be read ` +
+        `(attempt ${attempts}/${MAX_ITEM_ATTEMPTS}): ${reason}` +
+        (parked ? ' — no further automatic retries; awaiting a decision' : ''),
+    );
+  };
+
   for (const folder of folders) {
     // Set mid-pass by the pre-fetch gate below: stop LISTING new folders too.
     // Counted rather than merely broken out of: "stopped with four
@@ -2335,6 +2431,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (ref && key !== undefined) listedFileRefs.set(ref, key);
     }
     if (listing.alsoHere) alsoHere.set(collectionPath, new KeysSeenAlive(listing.alsoHere));
+    if (gathersFileRefs) for (const { ref } of listing.unreadableItems ?? []) unreadFileRefs.add(ref);
 
     // Seed the seen-set with everything the collection holds, so a
     // cursor-limited pass still knows what is THERE and not only what changed.
@@ -2410,7 +2507,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // item again.
       let itemName = displayName?.(item);
       const version = sourceVersion?.(item);
-      if (naturalKeyHash !== undefined) seenHere.add(naturalKeyHash);
+      if (naturalKeyHash !== undefined) {
+        seenHere.add(naturalKeyHash);
+        // Readable now, if a listing before could not read it.
+        if (stoodFailed.size > 0) await closeKeyless(sourceRef?.(item), naturalKeyHash);
+      }
       // The kept files' handles too, whatever becomes of each below: a file
       // listed and then failed is still at the source.
       const fileRef = gathersFileRefs && naturalKeyHash !== undefined ? sourceRef?.(item) : undefined;
@@ -2786,13 +2887,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // says when the one that failed was received.
       const itemRef = naturalKeyHash === undefined ? sourceRef?.(item) : undefined;
       const keyless = itemRef !== undefined ? keylessItemHash(domain, itemRef) : undefined;
-      let failedKeyless = false;
       if (keyless !== undefined) {
         const before = await timed(phases, 'ledgerReadMs', () =>
           ledger.find(tenantId, mappingId, domain, keyless),
         );
         if (before && before.naturalKey === naturalKeyPlain && endedBefore(before)) return;
-        failedKeyless = before?.status === 'failed';
       }
 
       // Everything from the fetch onward is inside the per-item boundary.
@@ -2947,18 +3046,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           // source. The key it was FOUND under, so an old row is not read as
           // gone.
           seenHere.add(derivedKey);
-          // Read, so what failed before it had a key is over: from here it is
-          // copied under that key, or fails under it. Its attempts go back to
-          // none first, because a full listing reads such a message again every
-          // time, and failures with a good read in between are not five in a row.
-          if (keyless !== undefined && failedKeyless) {
-            await timed(phases, 'ledgerWriteMs', async () => {
-              await ledger.resolveFailure(tenantId, mappingId, keyless, 'retry');
-              await ledger.supersedeFormerNames(tenantId, mappingId, domain, [
-                { formerNaturalKeyHash: keyless, naturalKeyHash: derivedKey },
-              ]);
-            });
-          }
+          // Read, so what failed before it had a key is over.
+          await closeKeyless(itemRef, derivedKey);
           // Carried elsewhere and seen again in All Mail: left as it is, as on
           // the keyed path, a failed copy included (it is retried where it
           // was listed first, never written into All Mail's folder).
@@ -3416,6 +3505,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
     });
 
+    // WHAT THIS LISTING FOUND AND COULD NOT READ, after what it could.
+    await mapWithConcurrency(listing.unreadableItems ?? [], concurrency, async (item) => {
+      if (await stopTakingNewWork()) {
+        unfinishedCollections.add(collectionPath);
+        return;
+      }
+      await recordUnreadable(item, collectionPath);
+    });
+
     // THE KNOWN ITEMS' KEYWORDS (workplan 0171 §5.3): the messages an earlier
     // pass listed, with their keywords as the source has them now. Compared
     // with the row's record and patched where the source changed them; never
@@ -3545,6 +3643,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
      * marked item, and treating each of those as "saw nothing" would list it
      * whole again on every pass.
      *
+     * And so does an item the read found and could not read (`unreadable`),
+     * which holds the cursor as a failure, for as long as one does.
+     *
      * Deliberately narrow. Once a cursor EXISTS, an empty answer is the normal
      * incremental case — nothing changed — and must go on advancing, or every
      * pass after the first would re-list the whole account for ever.
@@ -3554,7 +3655,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       items.length === 0 &&
       (removed?.length ?? 0) === 0 &&
       (listedElsewhere ?? 0) === 0 &&
-      (unmarked?.length ?? 0) === 0;
+      (unmarked?.length ?? 0) === 0 &&
+      (listing.unreadable ?? 0) === 0;
     // A PAUSED folder keeps its cursor too, for the same reason a retrying
     // one does: advancing it would retire the items the pause left
     // unprocessed, and the next pass — the one the pause promises — would
@@ -3709,9 +3811,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * has none yet; deleting the old copy left nothing here until the new one
    * went through. Once it has its own copy, the old one is a copy too many, and
    * is offered as it always was. A test migration reads a renamed file as
-   * renamed either way (0162): its new name may be outside the marker.
+   * renamed either way (0162): its new name may be outside the marker. And so is
+   * one that is listed and could not be read, under whatever name it has.
    */
   const renamedWithoutACopy = async (row: LedgerRecord): Promise<boolean> => {
+    if (row.sourceRef !== undefined && unreadFileRefs.has(row.sourceRef)) return true;
     const nameNow = row.sourceRef !== undefined ? listedFileRefs.get(row.sourceRef) : undefined;
     if (nameNow === undefined || nameNow === row.naturalKeyHash) return false;
     if (markedOnly) return true;
@@ -3928,6 +4032,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       createdThisPass,
       listedByIdentity,
       unfinishedCollections,
+      unreadFileRefs,
       markedOnly,
     });
     moved += found.moves.length;
@@ -4474,12 +4579,14 @@ async function detectPathKeyedMoves(args: {
   >;
   /** Collections the pass stopped before finishing: nothing in them is concluded. */
   unfinishedCollections: ReadonlySet<string>;
+  /** The source's handles of files it listed and could not read: there, whatever they are called. */
+  unreadFileRefs: ReadonlySet<string>;
   /** A test migration's marked listing: an unexplained absence proves nothing (0162). */
   markedOnly: boolean;
 }): Promise<{ moves: ItemMove[]; deletions: ItemDeletion[]; drift: number }> {
   const { tenantId, mappingId, domain, ledger, seenByCollection, createdThisPass, listedByIdentity } =
     args;
-  const { unfinishedCollections, movedByTheLoop, markedOnly } = args;
+  const { unfinishedCollections, unreadFileRefs, movedByTheLoop, markedOnly } = args;
 
   // Content hash -> the new items carrying it, consumed as they are matched.
   // Consuming matters: three identical files deleted and one created is one
@@ -4541,6 +4648,14 @@ async function detectPathKeyedMoves(args: {
     // finishes that collection. A collection absent from the source's own
     // folder list is still gone, and read as such below.
     if (unfinishedCollections.has(row.collection)) continue;
+
+    // LISTED, AND NOT READ (2026-12-23): the source named this file and the
+    // listing could not make an item of it, so its key is not among those seen.
+    // It is there, and it stands on Failures; a run of absences ends here.
+    if (row.sourceRef !== undefined && unreadFileRefs.has(row.sourceRef)) {
+      if (row.absentPasses) await ledger.clearAbsent(tenantId, mappingId, domain, row.naturalKeyHash);
+      continue;
+    }
 
     // MOVED UNDER THE SAME KEY, and the item loop has already said so. It
     // listed this key in another collection, `classifyKnownItem` returned

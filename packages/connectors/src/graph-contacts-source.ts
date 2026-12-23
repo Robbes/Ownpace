@@ -21,7 +21,7 @@
  */
 
 import { graphFailure } from './graph-refusal.ts';
-import type { ContactSource, ContactFolder, RawContact, SyncCursor, ContactPhone, ContactEmail, ContactAddress, ContactUrl, EmailType, UrlType, ContactPhoto } from '@openmig/shared';
+import type { ContactSource, ContactFolder, RawContact, SyncCursor, ContactPhone, ContactEmail, ContactAddress, ContactUrl, EmailType, UrlType, ContactPhoto, UnreadableItem } from '@openmig/shared';
 import type { TokenProvider } from '@openmig/shared';
 import type { GraphContactsSourceConfig, GraphContactFolder, GraphContact, GraphContactsDeltaCursor, VCardFieldMapping } from './graph-contacts-source.types.ts';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
@@ -166,9 +166,11 @@ export class GraphContactsSource implements ContactSource {
     items: ReadonlyArray<RawContact>;
     nextCursor: SyncCursor;
     unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
   }> {
     // Cards this listing found and could not turn into a card to migrate.
     let unreadable = 0;
+    const unreadableItems: UnreadableItem[] = [];
     // Parse cursor to get delta link
     let deltaLink: string | undefined;
     
@@ -279,6 +281,7 @@ export class GraphContactsSource implements ContactSource {
         // gate, which then agree and report PASS. `unreadable` is how the
         // skip earns its silence — see `ports.ts`.
         unreadable += 1;
+        unreadableItems.push({ ref: `${collection.sourcePrefix}/${contact.id}`, name: contact.displayName, error });
         log.warn(`Failed to process contact ${contact.id}:`, error);
       }
     }
@@ -299,7 +302,12 @@ export class GraphContactsSource implements ContactSource {
 
     // Omitted rather than sent as 0, so "none failed" and "this listing
     // cannot report" read differently downstream.
-    return { items, nextCursor, ...(unreadable > 0 ? { unreadable } : {}) };
+    return {
+      items,
+      nextCursor,
+      ...(unreadable > 0 ? { unreadable } : {}),
+      ...(unreadable > 0 ? { unreadableItems } : {}),
+    };
   }
 
   /**

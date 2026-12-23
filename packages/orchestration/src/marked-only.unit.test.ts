@@ -279,7 +279,15 @@ describe('events and tasks', () => {
           raw('b', ics(vevent('UID:b', 'SUMMARY:Dentist'))),
           raw('c', ics(['BEGIN:VTODO', 'UID:c', 'SUMMARY:[OWNPACE-TEST] a task', 'END:VTODO'])),
         ],
-        { removed: ['/cal/work/gone.ics'], unreadable: 1 },
+        {
+          removed: ['/cal/work/gone.ics'],
+          unreadable: 3,
+          unreadableItems: [
+            { ref: '/cal/work/x.ics', name: 'Choir [ownpace-test]', error: new Error('no UID') },
+            { ref: '/cal/work/y.ics', name: 'Private appointment', error: new Error('no UID') },
+            { ref: '/cal/work/z.ics', error: new Error('no data') },
+          ],
+        },
       ),
       MARKER,
     );
@@ -287,8 +295,18 @@ describe('events and tasks', () => {
     expect(listed.items.map((i) => i.item.uid)).toEqual(['a', 'c']);
     expect(listed.unmarked?.map((i) => i.item.uid)).toEqual(['b']);
     expect(listed.removed).toEqual(['/cal/work/gone.ics']);
-    expect(listed.unreadable).toBe(1);
+    expect(listed.unreadable).toBe(3);
+    // The pass records these by name on the test's own Failures, so only the
+    // test's: not a private one, and not one nobody can tell from it (2026-12-23).
+    expect(listed.unreadableItems?.map((i) => i.ref)).toEqual(['/cal/work/x.ics']);
     expect(source.markedOnly).toBe(true);
+  });
+
+  it('hands on nothing it could not read when none of it is the test’s', async () => {
+    const extra = { unreadable: 1, unreadableItems: [{ ref: '/cal/work/y.ics', name: 'Private', error: new Error('no UID') }] };
+    const listed = await new MarkedOnlyCalendar(inner([], extra), MARKER).listSince(FOLDER);
+    expect(listed.unreadable).toBe(1);
+    expect('unreadableItems' in listed).toBe(false);
   });
 });
 
@@ -303,6 +321,11 @@ describe('contacts', () => {
         items: [card('a', vcard('a', '[Ownpace-test] Jo')), card('b', vcard('b', 'Private Person'))],
         nextCursor: { value: 't' },
         removed: ['/ab/gone.vcf'],
+        unreadable: 2,
+        unreadableItems: [
+          { ref: '/ab/x.vcf', name: '[Ownpace-test] Bo', error: new Error('no UID') },
+          { ref: '/ab/y.vcf', name: 'Private Person', error: new Error('no UID') },
+        ],
       }),
     };
     const without = new MarkedOnlyContacts(base, MARKER);
@@ -310,6 +333,7 @@ describe('contacts', () => {
     expect(listed.items.map((i) => i.item.uid)).toEqual(['a']);
     expect(listed.unmarked?.map((i) => i.item.uid)).toEqual(['b']);
     expect(listed.removed).toEqual(['/ab/gone.vcf']);
+    expect(listed.unreadableItems?.map((i) => i.ref)).toEqual(['/ab/x.vcf']);
     // The loop asks `source.fetch ? …`: a fetch with nothing behind it would
     // fail every card.
     expect(without.fetch).toBeUndefined();
@@ -356,6 +380,11 @@ describe('files', () => {
     nextCursor: { value: 'full' },
     removed: ['id:gone'],
     listedElsewhere: 4,
+    unreadable: 2,
+    unreadableItems: [
+      { ref: 'id:x', name: '[Ownpace-test] lost.pdf', error: new Error('no folder') },
+      { ref: 'id:y', name: 'private.pdf', error: new Error('no folder') },
+    ],
   };
 
   class FullSource {
@@ -387,6 +416,7 @@ describe('files', () => {
     expect(listed.unmarked?.map((i) => i.item.path)).toEqual(['Docs/taxes.pdf']);
     expect(listed.removed).toEqual(['id:gone']);
     expect(listed.listedElsewhere).toBe(4);
+    expect(listed.unreadableItems?.map((i) => i.ref)).toEqual(['id:x']);
   });
 
   it('answers `listKeys` with every path the folder holds, unfiltered', async () => {

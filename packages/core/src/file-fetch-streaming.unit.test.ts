@@ -54,6 +54,7 @@ const emptyLedger = {
   placedItems: async () => [],
   // And it claims no deletion, which the end of a pass reads back.
   listDeletions: async () => [],
+  listFailures: async () => [],
   recordFailure: async (r: unknown, error: string) => ({
     ...(r as Record<string, unknown>),
     attemptCount: 1,
