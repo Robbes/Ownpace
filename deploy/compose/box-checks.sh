@@ -65,8 +65,10 @@
 # alpha.18, which removed Trigger.dev), live's and
 # the OTA stack's (managed.yml's own name); the five largest volumes of the two
 # stacks; on live, the rows of run, run_event, item and app_event, the age of
-# the sync tick's beat (0142 T2), and the copy before an update: none, kept
-# and why, or deleted. It is also the channel's proof of life: a
+# the sync tick's beat (0142 T2), how many organisations the purge passes by
+# because their status and closure disagree (0006 §AF, question 7: a count,
+# never which), and the copy before an update: none, kept and why, or
+# deleted. It is also the channel's proof of life: a
 # morning without it means this machine, this timer or the relay is broken.
 # One that could not be sent is tried again an hour later, not at every run:
 # each try asks both stacks' databases and Docker's volumes again.
@@ -84,8 +86,9 @@
 # the owner the image created, the way deploy-live.sh's db_read asks. It sends
 # SELECTs only and composes no connection string; docs/rls-guide.md §2 lists
 # it among those that hold the owner at the machine, because its counts span
-# every organisation. Live's row counts are given only when that role passes
-# row security (a superuser), or they would count no organisation's rows.
+# every organisation. Live's row counts, and its count of organisations the
+# purge passes by, are given only when that role passes row security (a
+# superuser), or they would count no organisation's rows.
 # copy-before-update.sh reads live's database the same way for the copy's
 # proof.
 #
@@ -635,6 +638,53 @@ SQL
   fi
 }
 
+# purge_passes_by — sets PURGE_LINE: how many of live's organisations the
+# hourly purge passes by because their status and closure disagree, the ones
+# its warning names each hour (operator runbook, "An organisation the purge
+# passes by"). The condition is findClosuresThatDisagree's in
+# packages/managed/src/offboarding.ts, word for word:
+# scripts/a-disk-that-says-it-is-filling.unit.test.ts holds the two to one. A
+# count, never which: the warning in live's log names each, and a person
+# decides which half is right. Its own query, so an answer it cannot read
+# costs the summary this line and no other.
+purge_passes_by() {
+  local su n
+  PURGE_LINE='Organisations the purge passes by: not read'
+  if ! container "$COMPOSE_PROJECT" postgres || [ -z "$CONTAINER" ]; then
+    fail_line "the organisations the purge passes by: no running postgres in ${COMPOSE_PROJECT} was found"
+    PROBLEMS+=("the organisations the purge passes by")
+    return 0
+  fi
+  if ! capture psql_in "$CONTAINER" <<'SQL'
+SELECT (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END
+          FROM pg_roles WHERE rolname = current_user),
+       (SELECT count(*)
+          FROM tenant t
+          LEFT JOIN tenant_closure c ON c.tenant_id = t.id
+         WHERE t.status = 'deleting' OR (t.status = 'closed') <> (c.tenant_id IS NOT NULL)
+       );
+SQL
+  then
+    fail_line "the organisations the purge passes by: ${ERR_TEXT}"
+    PROBLEMS+=("the organisations the purge passes by")
+    return 0
+  fi
+  IFS='|' read -r su n <<<"$OUT"
+  if [ "$su" = no ]; then
+    PURGE_LINE="Organisations the purge passes by: not given: the role psql used is bound by row security, and would count none"
+  elif [ "$su" != yes ]; then
+    fail_line "the organisations the purge passes by: an answer this cannot read"
+    PROBLEMS+=("the organisations the purge passes by")
+  elif [ "$n" = 0 ]; then
+    PURGE_LINE='Organisations the purge passes by: 0'
+  elif [[ "$n" =~ ^[1-9][0-9]*$ ]]; then
+    PURGE_LINE="Organisations the purge passes by: ${n}: their status and closure disagree. The purge's hourly warning in live's log names each, and a person decides which half is right (operator runbook, \"An organisation the purge passes by\")"
+  else
+    fail_line "the organisations the purge passes by: an answer this cannot read"
+    PROBLEMS+=("the organisations the purge passes by")
+  fi
+}
+
 # largest_volumes — sets VOLUME_LINES: the five largest volumes of the two
 # stacks, largest first, with the sizes `docker system df -v` gives them. The
 # table is read as Docker prints it; a table it cannot find, or a size in a
@@ -708,6 +758,7 @@ send_summary() {
   done
   largest_volumes
   live_rows
+  purge_passes_by
   body="Live's machine, ${COMPOSE_PROJECT}, at $(utc "$NOW"). Numbers only.
 
 Free space (the floor is ${FLOOR_GB} GB, ALERT_DISK_FREE_GB)
@@ -728,6 +779,7 @@ ${VOLUME_LINES}
 On ${COMPOSE_PROJECT}
   ${ROWS_LINE}
   ${BEAT_LINE}
+  ${PURGE_LINE}
   ${COPY_LINE}"
   if [ "${#PROBLEMS[@]}" -gt 0 ]; then
     body+="

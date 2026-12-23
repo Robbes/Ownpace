@@ -4636,8 +4636,11 @@ Each message has a row under its name in the
   the token's date; every database of each stack's `postgres`, live's and the
   OTA stack's, by size; the five largest volumes
   of the two stacks; live's rows of `run`, `run_event`, `item` and
-  `app_event`, the age of the sync tick's beat, and where the copy before an
-  update stands (none here, kept and why, deleted, or not read). It reads
+  `app_event`, the age of the sync tick's beat, how many organisations the
+  purge passes by because their status and closure disagree (a count, never
+  which: the operator runbook's *An organisation the purge passes by*), and
+  where the copy before an update stands (none here, kept and why, deleted,
+  or not read). It reads
   each database with `docker exec` into the container its compose labels
   name, psql over the container's own socket, SELECTs only. A morning
   without it means the machine, the box checks' timer or the relay is
