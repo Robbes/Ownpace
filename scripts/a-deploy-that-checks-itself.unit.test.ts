@@ -112,6 +112,11 @@ const REAL = [
   'www-nginx.conf',
 ];
 const DUTIES_TIMER = 'systemd/ownpace-box-duties.timer';
+/** deploy/runner's files every release commit carries, from this checkout. */
+const RUNNER_FILES = ['job-started.sh', 'install-job-hook.sh'];
+/** The runner's unit, as `systemctl list-units` names it, and its directory under the home. */
+const RUNNER_UNIT = 'actions.runner.example-ownpace.box.service';
+const RUNNER_DIR = 'actions-runner';
 
 const LIVE = 'ownpace-live';
 const CASE_MS = 60_000;
@@ -404,6 +409,19 @@ case "\${args[0]}" in
     [ ! -f "$S/systemctl/runner" ] || cat "$S/systemctl/runner"
     exit 0
     ;;
+  show)
+    # show -p <property> --value <unit>: the runner's state from its line in
+    # list-units, and when it last started from STUB_DIR/systemctl/started.
+    [ "\${args[1]}" = -p ] && [ "\${args[3]}" = --value ] || { echo "systemctl stub: $*" >&2; exit 98; }
+    line=''
+    [ ! -f "$S/systemctl/runner" ] || line="$(grep -F "\${args[4]} " "$S/systemctl/runner" || true)"
+    case "\${args[2]}" in
+      ActiveState) if [ -n "$line" ]; then awk '{ print $3 }' <<<"$line"; else echo inactive; fi ;;
+      ActiveEnterTimestamp) [ ! -f "$S/systemctl/started" ] || cat "$S/systemctl/started" ;;
+      *) echo "systemctl stub: $*" >&2; exit 98 ;;
+    esac
+    exit 0
+    ;;
 esac
 echo "systemctl stub: $*" >&2
 exit 98
@@ -472,6 +490,12 @@ function writeRelease(work: string, r: Release): void {
   );
   writeFileSync(join(compose, 'managed.yml'), managed);
   for (const f of REAL.filter((x) => x.endsWith('.sh'))) chmodSync(join(compose, f), 0o755);
+  // The runner's own list and its installer (0006 §AF, question 12), real.
+  mkdirSync(join(work, 'deploy', 'runner'), { recursive: true });
+  for (const f of RUNNER_FILES) {
+    copyFileSync(join(REPO_ROOT, 'deploy', 'runner', f), join(work, 'deploy', 'runner', f));
+    chmodSync(join(work, 'deploy', 'runner', f), 0o755);
+  }
   for (const name of ['deploy-live', 'operator', 'rotate-secret-key', 'setup-zitadel']) {
     writeExec(join(compose, `${name}.sh`), STAND_IN(name));
   }
@@ -551,6 +575,12 @@ interface Stage {
 }
 
 const iso = (msAgo: number): string => new Date(Date.now() - msAgo).toISOString().replace(/\.\d{3}Z$/, 'Z');
+/** A moment as systemd prints a timestamp: `Fri 2026-12-25 18:41:00 UTC`. */
+const systemdTime = (ms: number): string => {
+  const d = new Date(ms);
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()];
+  return `${day} ${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 19)} UTC`;
+};
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
@@ -789,7 +819,20 @@ function stage(phase: Phase): Stage {
 
   // The runner's units: stopped for the deploy, running again by the afternoon.
   const runnerState = phase === 'afternoon' ? 'active running' : 'inactive dead';
-  writeFileSync(join(stub, 'systemctl', 'runner'), `actions.runner.example-ownpace.box.service loaded ${runnerState} GitHub Actions Runner\n`);
+  writeFileSync(join(stub, 'systemctl', 'runner'), `${RUNNER_UNIT} loaded ${runnerState} GitHub Actions Runner\n`);
+  // Its own list, installed from the deployed checkout two hours ago, while it
+  // was stopped, and the runner started again an hour ago (step 9).
+  const runnerDir = join(home, RUNNER_DIR);
+  mkdirSync(runnerDir, { recursive: true });
+  writeFileSync(join(runnerDir, '.runner'), '{}\n');
+  writeFileSync(join(runnerDir, '.service'), `${RUNNER_UNIT}\n`);
+  const runnerHook = join(runnerDir, 'ownpace-job-started.sh');
+  copyFileSync(join(work, 'deploy', 'runner', 'job-started.sh'), runnerHook);
+  chmodSync(runnerHook, 0o500);
+  writeFileSync(join(runnerDir, '.env'), `LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=${runnerHook}\n`, { mode: 0o600 });
+  const hookPut = new Date(Date.now() - 2 * HOUR);
+  utimesSync(runnerHook, hookPut, hookPut);
+  writeFileSync(join(stub, 'systemctl', 'started'), `${systemdTime(Date.now() - HOUR)}\n`);
 
   // The stand-ins.
   writeFileSync(join(stub, 'operator.secrets.out'), SECRETS_OUT);
@@ -994,12 +1037,13 @@ describe('a live that is as it should be passes every phase, and says so last', 
   );
 
   it(
-    'afternoon: the deploy still the one that took, the hold lifted, the daily duties since, the runner back, the copy and why, the visits, the jobs',
+    "afternoon: the deploy still the one that took, the hold lifted, the daily duties since, the runner back with this tag's list, the copy and why, the visits, the jobs",
     () => {
       const s = stage('afternoon');
       const r = run(s, ['afternoon', NEXT.tag]);
       expect(stopsOf(r), r.out).toEqual([]);
-      expect([...r.verdicts.keys()]).toEqual(['deploy', 'hold', 'daily duties', 'timers', 'runner', 'copy', 'visits', 'jobs']);
+      expect([...r.verdicts.keys()]).toEqual(['deploy', 'hold', 'daily duties', 'timers', 'runner', "runner's list", 'copy', 'visits', 'jobs']);
+      expect(lineOf(r, "runner's list")).toBe("ok   runner's list: this tag's, and the runner started with it");
       expect(r.status).toBe(0);
       expect(r.last).toBe(`ALL OK (${r.verdicts.size} checks)`);
       expect(lineOf(r, 'copy')).toMatch(/kept, day \d of 7: no pass since the deploy yet/);
@@ -1580,10 +1624,69 @@ describe('afternoon: after the first daily duties since the deploy', () => {
     'the runner not started again, and the visits files gone',
     () => {
       const s = stage('afternoon');
-      writeFileSync(join(s.stub, 'systemctl', 'runner'), 'actions.runner.example-ownpace.box.service loaded inactive dead GitHub Actions Runner\n');
+      writeFileSync(join(s.stub, 'systemctl', 'runner'), `${RUNNER_UNIT} loaded inactive dead GitHub Actions Runner\n`);
       rmSync(join(s.persist, 'site-visits', 'trends.html'));
       const r = run(s, ['afternoon', NEXT.tag]);
-      expectStops(r, 'runner', 'visits');
+      expectStops(r, 'runner', "runner's list", 'visits');
+      expect(lineOf(r, "runner's list")).toBe("STOP runner's list: this tag's, but the runner is not running");
+    },
+    CASE_MS,
+  );
+
+  it(
+    "the runner's own list not installed, older than the tag's, or not taken by the runner that runs: each says what to do, and names no directory",
+    () => {
+      const cases: Array<[string, (s: Stage) => void, RegExp]> = [
+        [
+          'not installed',
+          (s) => writeFileSync(join(s.env.HOME!, RUNNER_DIR, '.env'), 'LANG=C.UTF-8\n'),
+          /^STOP runner's list: not installed: deploy\/runner\/install-job-hook\.sh, then restart it$/,
+        ],
+        [
+          "not the tag's",
+          (s) => {
+            const hook = join(s.env.HOME!, RUNNER_DIR, 'ownpace-job-started.sh');
+            rmSync(hook);
+            writeFileSync(hook, '#!/usr/bin/env bash\nexit 0\n', { mode: 0o500 });
+            const put = new Date(Date.now() - 2 * HOUR);
+            utimesSync(hook, put, put);
+          },
+          /^STOP runner's list: not this tag's: deploy\/runner\/install-job-hook\.sh, then restart it$/,
+        ],
+        [
+          'installed after the runner started',
+          (s) => writeFileSync(join(s.stub, 'systemctl', 'started'), `${systemdTime(Date.now() - 3 * HOUR)}\n`),
+          /^STOP runner's list: not in use: the runner started before it; restart it when idle$/,
+        ],
+        [
+          'a start systemd does not give',
+          (s) => writeFileSync(join(s.stub, 'systemctl', 'started'), '\n'),
+          /^STOP runner's list: this tag's; whether the runner took it is not known: -v says why$/,
+        ],
+      ];
+      for (const [what, change, line] of cases) {
+        const s = stage('afternoon');
+        change(s);
+        const r = run(s, ['-v', 'afternoon', NEXT.tag]);
+        expect(stopsOf(r), `${what}: ${r.out}`).toEqual(["runner's list"]);
+        expect(lineOf(r, "runner's list"), what).toMatch(line);
+        expect(r.out, what).not.toContain(s.env.HOME!);
+        expect(r.out, what).not.toContain(RUNNER_DIR);
+      }
+    },
+    CASE_MS,
+  );
+
+  it(
+    'no runner on this machine: nothing to check, and no directory looked for',
+    () => {
+      const s = stage('afternoon');
+      writeFileSync(join(s.stub, 'systemctl', 'runner'), '');
+      rmSync(join(s.env.HOME!, RUNNER_DIR), { recursive: true });
+      const r = run(s, ['afternoon', NEXT.tag]);
+      expect(lineOf(r, 'runner')).toBe('ok   runner: none on this machine');
+      expect(lineOf(r, "runner's list")).toBe("ok   runner's list: no runner on this machine");
+      expect(stopsOf(r), r.out).toEqual([]);
     },
     CASE_MS,
   );

@@ -61,9 +61,10 @@
 #   afternoon <tag>  After the first daily duties since the deploy (13:17 UTC
 #                    by their timer). The deploy still the one that took, the
 #                    hold lifted since, the duties passed since, their timers
-#                    and the runner on again, the copy kept and why or deleted
-#                    and by whom, the visits' files and today's day total, the
-#                    queues.
+#                    and the runner on again, the runner's own list this tag's
+#                    and in use (install-job-hook.sh --check), the copy kept
+#                    and why or deleted and by whom, the visits' files and
+#                    today's day total, the queues.
 #   hold             The hold and the drain, any time: on and drained, or on
 #                    and not yet, or none open and when it was last lifted.
 #                    Starting and lifting it stay yours, in the app.
@@ -848,6 +849,41 @@ check_runner() {
   pass "stopped"
 }
 
+# The runner's own list (deploy/runner/job-started.sh; 0006 §AF, question 12):
+# the runner runs its copy before every job, and a release can change the
+# checkout's. Step 9 of A deploy, step by step installs it from the tag before
+# the runner starts; install-job-hook.sh --check says whether the runner's
+# copy is this checkout's, and whether the running service took it. What it
+# prints is -v's, under a STOP: it names no directory but in a refusal.
+check_runner_list() {
+  local units out rc=0
+  units="$(systemctl list-units --all --no-legend --plain 'actions.runner.*' 2>/dev/null)" ||
+    fail "systemctl could not list the runner's units"
+  [ -n "$units" ] || pass "no runner on this machine"
+  [ -n "$REPO_ROOT" ] && [ -f "${REPO_ROOT}/deploy/runner/install-job-hook.sh" ] ||
+    fail "this checkout has no deploy/runner/install-job-hook.sh"
+  out="$(bash "${REPO_ROOT}/deploy/runner/install-job-hook.sh" --check 2>&1)" || rc=$?
+  DETAIL="$out"
+  case "$rc" in
+    0) ;;
+    1)
+      case "$out" in
+        *'NOT SET:'* | *'MISSING:'*) fail "not installed: deploy/runner/install-job-hook.sh, then restart it" ;;
+        *'STALE:'*) fail "not this tag's: deploy/runner/install-job-hook.sh, then restart it" ;;
+        *'NOT IN USE:'*) fail "not in use: the runner started before it; restart it when idle" ;;
+        *'UNKNOWN:'*) fail "this tag's; whether the runner took it is not known: -v says why" ;;
+        *) fail "not as it should be: -v says why" ;;
+      esac
+      ;;
+    *) fail "the runner's directory could not be read: -v says why" ;;
+  esac
+  case "$out" in
+    *'service started after it'*) pass "this tag's, and the runner started with it" ;;
+    *'service is not running'*) fail "this tag's, but the runner is not running" ;;
+    *) fail "this tag's; whether the runner took it is not known: -v says why" ;;
+  esac
+}
+
 check_env() {
   local mode key line keys
   local -a missing=() comments=()
@@ -1601,6 +1637,7 @@ UNION ALL SELECT 'passes_since', (SELECT count(*)::text FROM run WHERE kind IN (
   check 'daily duties' check_duties
   check timers check_timers
   check runner check_runner
+  check "runner's list" check_runner_list
   check copy check_copy
   check visits check_visits
   check jobs check_jobs
