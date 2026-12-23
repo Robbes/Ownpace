@@ -1209,6 +1209,8 @@ function startFlowFixtures(): { NEW: string; added: Record<string, unknown> } {
       partial: [],
       doesNotMigrate: [],
     },
+    // What the check step says before Start (0144 T2).
+    'GET /api/limits': { largestFileBytes: 10 * 1024 ** 3, unfinishedMigrations: 12, copiedAtOnce: 2 },
     [`POST /api/migrations/${NEW}/start`]: { id: NEW, status: 'active' },
     // The data ceiling (0109 T6): Free with 248 GB moved, so this mailbox's
     // 3.4 GB passes it, and Start says so, and still starts.
@@ -1353,6 +1355,8 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       // never blocks: Start opens all the same.
       await l.page.getByText(/pass your data ceiling of 250 GB/).waitFor({ timeout: 15_000 });
       await l.page.getByText('Move up to Small: €5 a month.', { exact: false }).waitFor();
+      // The limits, in the server's numbers, before the press.
+      await l.page.getByText('Your organisation can have 12 migrations at once', { exact: false }).waitFor();
       const start = l.page.getByRole('button', { name: 'Start', exact: true });
       await expect.poll(() => start.isEnabled(), { timeout: 15_000 }).toBe(true);
       await start.click();
