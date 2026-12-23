@@ -86,12 +86,11 @@ export interface MailItem {
    * for every message. Absent where a listing carries none (Graph's delta
    * asks for no subject).
    *
-   * Read by a test migration's marker (`MarkedOnly`, workplan 0162 §2 (a)):
-   * whether a message is in scope is decided before any body is fetched. The
-   * name a screen shows is still read from the bytes the pass copied
-   * (`displayNameForMessage`). It reaches the ledger in one case (2026-12-23):
-   * a message with no Message-ID whose body could not be fetched, which its
-   * owner could not find by anything else.
+   * Read by a test migration's marker and by nothing else (`MarkedOnly`,
+   * workplan 0162 §2 (a)): whether a message is in scope is decided before
+   * any body is fetched. The name a screen shows is still read from the bytes
+   * the pass copied (`displayNameForMessage`), so nothing here reaches the
+   * ledger.
    */
   readonly subject?: string;
 }

@@ -2,7 +2,6 @@
 import { applyTargetFolderPrefix,
   asWrittenBefore,
   contentHash,
-  boundDisplayName,
   displayNameForMessage,
   ensureMessageId,
   isUsableMessageId,
@@ -283,7 +282,9 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // Until a message without one is read, the folder and the server's own
     // number for it, and when it was received: what a failure to read it is
     // recorded with (2026-12-23). The date tells it from the message a
-    // renumbered mailbox can put under the same number.
+    // renumbered mailbox can put under the same number. Not its Subject, which
+    // the listing may have: one is kept once the message has been fetched, as
+    // the privacy notice says (§4.2).
     naturalKeyText: (item, raw) =>
       raw !== undefined
         ? normalizeMessageId(ensureMessageId((raw as RawMessage).rfc822).messageId)
@@ -291,17 +292,12 @@ export const runShadowPass: RunShadowPass = async (deps) => {
           ? normalizeMessageId((item as MailItem).messageId)
           : `${(item as MailItem).sourceRef} ${(item as MailItem).receivedAt}`,
     // The SUBJECT, which is what a person recognises the message by — and the
-    // only name mail has. From `raw`, once there is one. A message not yet
-    // fetched has no name and the screen shows its identifier, the same
-    // fallback every domain had before #995. Except one with no Message-ID:
-    // it has no identifier its owner could look for either, so a failure to
-    // read it is named by the Subject its listing gives, where it gives one.
-    displayName: (item, raw) =>
-      raw !== undefined
-        ? displayNameForMessage((raw as RawMessage).rfc822)
-        : isUsableMessageId((item as MailItem).messageId)
-          ? undefined
-          : boundDisplayName((item as MailItem).subject),
+    // only name mail has. Only from `raw`: the listing carries a Message-ID, a
+    // folder and a size, and nothing a human would read. A message not yet
+    // fetched therefore has no name and the screen shows its identifier, the
+    // same fallback every domain had before #995.
+    displayName: (_item, raw) =>
+      raw === undefined ? undefined : displayNameForMessage((raw as RawMessage).rfc822),
     contentHash: (raw) => contentHash((raw as RawMessage).rfc822),
     ensureCollection: (folder) =>
       target.ensureMailbox(

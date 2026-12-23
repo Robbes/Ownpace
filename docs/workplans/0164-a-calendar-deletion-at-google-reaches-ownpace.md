@@ -2,7 +2,30 @@
 
 > **In one line:** An event deleted in a Google calendar during a migration reaches *Deleted on the old system* as a reported removal, so its copy can be removed through the gated path: by hand, as today; in bulk, with one confirmation; and by itself only if the owner changes the rule that forbids it.
 
-## Status — 2026-12-12 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: an item on record in a second place is not offered as deleted.** On
+`claude/ownpace-public-readiness-y7orc6-a42-engine`, from `main` at `a8e799a`, one draft pull
+request. T3 knew one false positive, a mail in the bin and alive in a live folder, which the
+architecture's §11.1 said the next pass that lists it clears. With cursors no later pass lists it, so
+it stood; and where the mail is in two folders its row holds the only copy of both, which *Delete all
+of these here too* removed and no pass made again (`created` 0, `reappearedAfterRemoval` 1).
+- **The bin refuses what a reported removal refuses** (`resolveDiscardedItems`, by
+  `aRemovalCanBeReported`): a row on record in a second place under the same key (`isAlsoElsewhere`).
+  Calendars, contacts and tasks have no bin, and their reported removals had the rule. But an item
+  edited where it was copied from lost its second place, and the rule with it; it keeps both now
+  until a listing shows that it left (`changedInPlace`).
+- **Claims from before are refused as well.** `Ledger.listDeletions` leaves an open one out (so the
+  page, the digests, the completion report and the breaker do), `applyDeletion` and
+  `evaluateApplyDeletion` answer `not_confirmed`, which stops a run, and the next pass takes it back
+  (`takeBackClaims`). ADR-0031's unattended removal takes relocations only, and never such a row.
+- **An item seen alive clears a claim, behind a cursor too.** The IMAP listing fetches the whole
+  folder on every pass and now says which messages it still holds (`alsoHere`), one flagged
+  `\Deleted` not among them.
+- **Left**, and said in §11.1 and the runbook: over Graph's delta and in a 90-day migration, a copy
+  of a message, made and binned between two passes, reads as the message binned.
+- Proof: `a-mail-alive-in-another-folder` (18, core) and `a-claim-on-an-item-also-held-elsewhere` (6,
+  PGlite); 13 of the 18 failed before. Ten mutants, all killed.
 
 **2026-12-12: F13 merged for alpha.32.** Ledger 0076's `apply_receipt_one_queued` merged at 22:07:19
 UTC as #2364 (`e0e4cee3`), with 0173 T2 and 0180 L1; its E2E runs are in 0173's entry of the same

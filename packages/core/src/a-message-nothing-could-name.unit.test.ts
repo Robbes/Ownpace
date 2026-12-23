@@ -43,7 +43,7 @@ const SERVER_SAID = 'No body found for message: INBOX:2';
 class FlakyMailbox extends MemorySource {
   failing = new Set<string>();
   fetched: string[] = [];
-  /** Whether the listing gives a Subject, as the IMAP source's envelope does. */
+  /** With a Subject, as the IMAP source's envelope gives it. */
   override async listSince(folder: MailFolder, cursor?: SyncCursor) {
     const listed = await super.listSince(folder, cursor);
     return { ...listed, items: listed.items.map((i) => (i.messageId === '' ? { ...i, subject: 'Factuur 12' } : i)) };
@@ -109,7 +109,7 @@ describe('a message without a Message-ID whose fetch fails', () => {
     expect(m.target.size()).toBe(2);
   });
 
-  it('stands on Failures meanwhile, once, by its Subject and folder, with the server’s words', async () => {
+  it('stands on Failures meanwhile, once, by its folder, with the server’s words', async () => {
     const source = mailbox();
     const m = migration(source);
     source.failing.add('INBOX:2');
@@ -120,8 +120,10 @@ describe('a message without a Message-ID whose fetch fails', () => {
       expect.objectContaining({ domain: 'email', attempts: 2, lastError: SERVER_SAID, needsDecision: false }),
     ]);
     const row = await m.ledger.find(TENANT, MAPPING, 'email', failed[0]!.naturalKeyHash);
-    expect(row).toMatchObject({ status: 'failed', displayName: 'Factuur 12', collection: 'INBOX' });
+    expect(row).toMatchObject({ status: 'failed', collection: 'INBOX' });
     expect(row?.naturalKey, 'the folder and the server’s own reference').toContain('INBOX:2');
+    // The privacy notice (§4.2): a message's subject is kept once it has been fetched.
+    expect(row?.displayName).toBeUndefined();
     expect(row?.sourceRef, 'its own row, once it has one, keeps that handle').toBeUndefined();
   });
 

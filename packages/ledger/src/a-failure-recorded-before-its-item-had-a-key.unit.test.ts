@@ -7,8 +7,8 @@
  * and `an-item-a-listing-could-not-read.unit.test.ts`: the real mail pass, and
  * the real contact pass over the real CardDAV source, on the real tables.
  *
- * What only the tables can say: that such a row stands on Failures under a name
- * and a folder; that the Check counts it, because the item is missing, and
+ * What only the tables can say: that such a row stands on Failures under its
+ * folder, and its name where one may be kept; that the Check counts it, because the item is missing, and
  * counts it no more once it was read or left behind; and that its reference
  * never answers for a copy when the old system reports a removal.
  *
@@ -127,7 +127,7 @@ describe('a message without a Message-ID whose fetch fails', () => {
     }
   }
 
-  it('stands on Failures by name, counts as missing, and is over once it was read', async () => {
+  it('stands on Failures by its folder, counts as missing, and is over once it was read', async () => {
     const source = new FlakyMailbox();
     source.add({ folderPath: 'INBOX', messageId: '<a@example.org>', rfc822: 'Message-ID: <a@example.org>\r\n\r\nhi' });
     source.add({ folderPath: 'INBOX', messageId: '', rfc822: 'Subject: Factuur 12\r\n\r\nthe invoice' });
@@ -137,9 +137,9 @@ describe('a message without a Message-ID whose fetch fails', () => {
 
     await pass();
     await pass();
-    expect(await ledger.listFailures(TENANT, MAPPING, 'email')).toEqual([
+    const standing = await ledger.listFailures(TENANT, MAPPING, 'email');
+    expect(standing).toEqual([
       expect.objectContaining({
-        displayName: 'Factuur 12',
         collection: 'INBOX',
         attempts: 2,
         category: 'network',
@@ -147,6 +147,8 @@ describe('a message without a Message-ID whose fetch fails', () => {
         needsDecision: false,
       }),
     ]);
+    // The listing had its Subject; one is kept once the message has been fetched.
+    expect(standing[0]!.displayName).toBeUndefined();
     expect(await onRecord('email'), 'the Check: two messages, one of them on the target').toBe(2);
     expect(target.size()).toBe(1);
 

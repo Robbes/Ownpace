@@ -2593,11 +2593,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           // A UID really does come back — a declined invitation re-sent, a
           // contact restored from a phone, a calendar re-subscribed, a message
           // dragged out of Deleted Items — and it comes back with the same
-          // natural key. This is also what corrects the one false positive the
-          // bin scan can produce: a message that exists in BOTH the bin and a
-          // live folder is reported as deleted when the live copy was not listed
-          // this pass (a cursor-limited listing shows only what changed), and any
-          // later pass that does list it clears the claim here.
+          // natural key. One that is alive and not handed over, because it is
+          // behind a cursor or set aside, is seen to at the end of the pass
+          // (`takeBackClaims`).
           //
           // Cleared BEFORE the branching
           // below, because the `moved` and `left-behind` branches both return
