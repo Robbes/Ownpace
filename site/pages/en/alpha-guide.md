@@ -75,7 +75,7 @@ personally. The Alpha lasts a few weeks.
    want to sign in with.
 2. We get your access ready, and you receive the email *Ownpace — your access is ready*.
 3. Go to the address after *Sign in here* in that email. Sign in there with the same email
-   address. No account yet? Create one, and confirm the confirmation email.
+   address. No account yet? Create one, and fill in the code that you receive by email.
 4. Accept the Alpha conditions, the [privacy policy](./privacy.html) and the
    [terms of service](./terms.html), with *Accept all three to proceed*.
 5. Under *Migrations*, choose *Start a migration*. The app asks step by step what goes and where,

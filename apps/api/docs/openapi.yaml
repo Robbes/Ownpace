@@ -582,6 +582,7 @@ paths:
             or one to an organisation they already belong to.
             The same answer on purpose: distinguishing them would tell anybody
             who asked whether an address has an invitation at an organisation.
+            Said in English and Dutch (`message`, `messageNl`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -628,7 +629,8 @@ paths:
         '404':
           description: |
             No open invitation for this caller there — or one they cannot see
-            (`invitation_not_found`).
+            (`invitation_not_found`). Said in English and Dutch (`message`,
+            `messageNl`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -10405,8 +10407,9 @@ components:
         Authenticated, but not let in (workplan 0182 T3): this role may not do
         this (`not_permitted`), the subject is no member of the organisation
         (`not_a_member`, or `invitation_unanswered` when an invitation to one
-        waits), or the organisation in the path is not the one the request
-        acts on (`another_organisation`).
+        waits: it says which, and what to do, in Dutch too, `messageNl`), or
+        the organisation in the path is not the one the request acts on
+        (`another_organisation`).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

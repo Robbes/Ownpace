@@ -4,6 +4,14 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, last: the way back from the sign-in service (T2), for alpha.42.** The page a sign-in
+comes back to checks first that the sign-in started in this tab, and says what went wrong in the
+reader's language and in our own words; the service's words go to the browser's console. A sign-in
+that failed before its token was handed over ends nothing: the browser's own sign-in stands. The
+sign-in page's sentence for a sign-in that has ended also says that what was not saved yet has to be
+filled in again, since the page comes back without it. A page to go back to is held to its rule a
+second time, as it is written back.
+
 **2026-12-23, later: the managed gate signs in by the cookie (T2).** Until now no gate did on a
 real stack. The managed smoke signs its requests by header, which the API reads first, so a cookie
 the web's nginx did not pass on, or one a browser refuses to keep, would have left nobody able to

@@ -4,6 +4,15 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: the page for an account in no organisation is one to come back to (T7), for
+alpha.42.** Somebody told there that they are in no organisation yet reloads the page to see whether
+that changed, or comes back to it from the request form. The answer of the sign-in was still in its
+address, so it was used a second time, and the page called a sign-in that had worked a failure and
+signed the person out. The address loses the answer once it is used, and the page, opened without
+one by somebody who is signed in, asks who they are again: let in or invited meanwhile, they go on
+from there. And somebody let in after they signed in has the whole menu at once: the read that takes
+them into their organisation tells the app so, where it kept only the answer about the texts.
+
 **2026-12-23: an account has one organisation, at every door (T5, T7).** Somebody in two
 organisations could open neither. The API refuses a request that does not say which one it acts on
 (*The refusal is the interesting rule*, below), and the web app has no page that asks, so every

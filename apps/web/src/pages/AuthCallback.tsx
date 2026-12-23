@@ -11,11 +11,21 @@
  * It renders almost nothing on purpose. This is a redirect target somebody is
  * passing through, and the only states worth drawing are "working on it" and
  * "it did not work, here is what the service said".
+ *
+ * ## The one page here that stays is one to come back to (2026-12-23)
+ *
+ * Somebody in no organisation yet is told so here, and reloads the page to see
+ * whether that changed, or comes *Back* to it from the request form. The answer
+ * that was used stood in the address still, so each of them exchanged it a
+ * second time: the page called a sign-in that had worked a failure, and signed
+ * them out. So the address loses the answer once it is used, and this page
+ * opened without one, by somebody who is signed in, asks who they are again.
+ * Whoever was let in or invited meanwhile goes on from there.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { completeSignIn } from '../services/oidc.ts';
-import { endSession, fetchMe, startSession } from '../services/session.ts';
+import { endSession, fetchMe, fetchMeSignedIn, startSession, type Me } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
 import { serverMessage } from '../services/api.ts';
 import { requestAccessHref } from '../services/no-organisation.ts';
@@ -26,12 +36,24 @@ import { Hint } from '../components/Hint.tsx';
 import { useSignOut } from '../components/SignOut.tsx';
 import SupportLine from '../components/SupportLine.tsx';
 
+/** This page's own address, without the sign-in service's answer in it. */
+const HERE = '/auth/callback';
+
+/** Whether an address carries an answer of the sign-in service's: a code, or a refusal. */
+const isAnAnswer = (search: string): boolean => {
+  const params = new URLSearchParams(search);
+  return ['code', 'error', 'state'].some((name) => params.has(name));
+};
+
 const AuthCallback: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
+  const { search } = useLocation();
   const signOut = useSignOut();
+  const signedIn = useAuthStore((s) => s.isAuthenticated);
   const loginToStore = useAuthStore((s) => s.login);
-  const [error, setError] = useState<string | null>(null);
+  /** What went wrong, and at which of the two: a sign-in, or asking again who is signed in. */
+  const [failure, setFailure] = useState<{ readonly at: 'signIn' | 'reading'; readonly text: string } | null>(null);
   /**
    * NOT an error, and it used to be drawn as one.
    *
@@ -55,11 +77,22 @@ const AuthCallback: React.FC = () => {
     started.current = true;
 
     void (async () => {
+      const reading = signedIn && !isAnAnswer(search);
+      // Whether the token went to the API: from then on there may be a cookie
+      // for a sign-in this screen goes on to call failed.
+      let handedOver = false;
       try {
-        // The ID token is handed to the API once, which keeps it in a cookie no
-        // script reads (workplan 0158 T2); this page keeps nothing of it.
-        await startSession(await completeSignIn(globalThis.location.search));
-        const me = await fetchMe();
+        let me: Me;
+        if (reading) {
+          me = await fetchMeSignedIn();
+        } else {
+          const token = await completeSignIn(search);
+          // The ID token is handed to the API once, which keeps it in a cookie
+          // no script reads (workplan 0158 T2); this page keeps nothing of it.
+          handedOver = true;
+          await startSession(token);
+          me = await fetchMe();
+        }
 
         // The sidebar shows `name` and `email`; `Login.tsx` derives the display
         // name from the local part, and this does the same so the two ways in
@@ -113,22 +146,25 @@ const AuthCallback: React.FC = () => {
             return;
           }
           setNoOrganisation({ email: me.email ?? null });
+          // This page stays, and its answer is used: out of the address with it.
+          if (search !== '') void navigate(HERE, { replace: true });
           return;
         }
         void navigate(back ?? '/mappings', { replace: true });
       } catch (err) {
         // A cookie the hand-over may already have set must not outlive a
-        // sign-in the screen calls failed (workplan 0158 T2).
-        void endSession().catch(() => undefined);
+        // sign-in the screen calls failed (workplan 0158 T2). And only that
+        // one: a sign-in that never got to the API set none, and the browser's
+        // own is not this page's to end.
+        if (handedOver) void endSession().catch(() => undefined);
         // Why, in the reader's language: "Sign-in failed" tells somebody
         // nothing they can act on. The API's own sentence, or a fault with its
-        // reference; what went wrong at the sign-in service, from the
-        // dictionary (`oidc.ts`); and a refusal that service worded itself,
-        // `access_denied` say, as it sent it.
-        setError(serverMessage(err));
+        // reference; and what went wrong at the sign-in service, from the
+        // dictionary (`oidc.ts`).
+        setFailure({ at: reading ? 'reading' : 'signIn', text: serverMessage(err) });
       }
     })();
-  }, [loginToStore, navigate]);
+  }, [loginToStore, navigate, search, signedIn]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -168,17 +204,20 @@ const AuthCallback: React.FC = () => {
                 and not while the page is still working. */}
             <SupportLine />
           </>
-        ) : error === null ? (
+        ) : failure === null ? (
           <p className="text-sm text-gray-600">{t('login.callback.working')}</p>
         ) : (
           <>
-            <h1 className="text-xl font-semibold text-gray-900">{t('login.callback.failed')}</h1>
+            <h1 className="text-xl font-semibold text-gray-900">
+              {t(failure.at === 'signIn' ? 'login.callback.failed' : 'acceptance.readFailed')}
+            </h1>
             <p role="alert" className="text-sm text-red-600">
-              {error}
+              {failure.text}
             </p>
             <button
               type="button"
-              onClick={() => void navigate('/login', { replace: true })}
+              // A sign-in starts at the sign-in page; a reading starts here, again.
+              onClick={() => void (failure.at === 'signIn' ? navigate('/login', { replace: true }) : navigate(0))}
               className="text-sm text-blue-600 hover:text-blue-500"
             >
               {t('login.callback.again')}

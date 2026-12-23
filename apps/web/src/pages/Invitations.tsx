@@ -34,6 +34,14 @@
  * signed in, as `AuthCallback`'s no-organisation state does, and offers *Sign
  * out*, since the sidebar's is not here.
  *
+ * **An invitation that is not there any more** (2026-12-23): answered in
+ * another window, or withdrawn. The server answers 404, and the buttons stayed
+ * where they were, each press refused as the one before it. So who this person
+ * is gets asked again: somebody who joined in the other window goes on as after
+ * *Join*, a decline of one that is gone is a decline, and anybody else reads the
+ * server's sentence over the list as it is now. Somebody in an organisation has
+ * a way back to it when that list is empty.
+ *
  * Nothing here authorises anything. Policies on `tenant_member` do: the row has
  * to be an open invitation addressed to the address the issuer VERIFIED, and
  * what it may become is pinned from the other side too. A caller answering an
@@ -41,7 +49,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Mail, Check, X } from 'lucide-react';
 import { answerInvitation, fetchMeSignedIn, type Invitation } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
@@ -66,6 +74,10 @@ const ROLE_KEY: Record<string, StringKey> = {
   member: 'role.member',
   viewer: 'role.viewer',
 };
+
+/** Whether an answer was refused because the invitation is not there any more. */
+const isGone = (err: unknown): boolean =>
+  (err as { response?: { data?: { error?: unknown } } })?.response?.data?.error === 'invitation_not_found';
 
 const Invitations: React.FC = () => {
   const { t, locale } = useLocale();
@@ -109,11 +121,23 @@ const Invitations: React.FC = () => {
     setBusy(tenantId);
     setError(null);
     try {
-      await answerInvitation(tenantId, choice);
+      let gone: unknown;
+      try {
+        await answerInvitation(tenantId, choice);
+      } catch (err) {
+        if (!isGone(err)) throw err;
+        gone = err;
+      }
       // Re-read rather than patch the list locally: accepting changes what this
       // subject may do, and the server is the only thing that knows what it
       // became. A client that guessed would be right until it was not.
       const me = await fetchMeSignedIn();
+      if (gone !== undefined && choice === 'accept' && !me.tenants.some((m) => m.tenantId === tenantId)) {
+        // Withdrawn, or declined in another window: the list as it is now, and why.
+        setWaiting(me.invitations ?? []);
+        setError(serverMessage(gone));
+        return;
+      }
       // The name from the address, as the two sign-in doors derive it
       // (`Login.tsx`, `AuthCallback.tsx`): the sidebar showed the whole
       // address twice until the next sign-in.
@@ -183,7 +207,16 @@ const Invitations: React.FC = () => {
         )}
 
         {waiting === null ? null : waiting.length === 0 ? (
-          <p className="text-sm text-gray-600">{t('invite.none')}</p>
+          <div className="space-y-2">
+            <p className="text-sm text-gray-600">{t('invite.none')}</p>
+            {/* The landing page knows where each of them goes. Somebody in no
+                organisation has *Sign out*, below. */}
+            {(tenantCount > 0 || operator) && (
+              <Link to="/" className="text-sm text-blue-600 underline hover:text-blue-500">
+                {t('notFound.back')}
+              </Link>
+            )}
+          </div>
         ) : (
           <ul className="space-y-3">
             {waiting.map((invitation) => (

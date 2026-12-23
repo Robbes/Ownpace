@@ -24,6 +24,7 @@ import {
   renderEvent,
   wantsAttention,
   type MappingAttention,
+  type NotificationEvent,
   type StoppedOn,
 } from './notifications.ts';
 import { addressFromRegistrationLink } from './registration-link.ts';
@@ -1311,5 +1312,26 @@ describe('an organisation its owner closed — addressed to the operator, in Eng
   it('is in English whatever language is asked for, and does not say to open the app', () => {
     expect(renderEvent(closed, 'nl')).toEqual(renderEvent(closed, 'en'));
     expect(renderEvent(closed, 'en').body).not.toMatch(/open the app/i);
+  });
+});
+
+describe('the bring-up document names each mail by its subject (2026-12-23)', () => {
+  // Whoever hands a caught mail on looks for it in the catcher by the subject
+  // the document prints. Two of the Dutch ones were no mail's.
+  it('in both languages', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const table = [
+      ...readFileSync(join(root, 'docs', 'managed-bring-up.md'), 'utf8').matchAll(
+        /^\| \*(Ownpace — [^*]+)\* \(`([a-z_]+)`; Dutch \*([^*]+)\*\) \|/gm,
+      ),
+    ].map(([, en, kind, nl]) => [kind, en, `Ownpace — ${nl}`]);
+    const to = { organisation: 'Jansen', appUrl: 'https://app.example.test', email: 'a@example.test' };
+    const events: NotificationEvent[] = [
+      { kind: 'access_granted', ...to },
+      { kind: 'access_declined' },
+      { kind: 'member_invited', ...to, privacyPolicy: 'https://site.example.test/privacy.html' },
+      { kind: 'looking_less_often', migrations: [{ mapping: { id: 'm' }, step: 'daily' }] },
+    ];
+    expect(table).toEqual(events.map((e) => [e.kind, renderEvent(e, 'en').subject, renderEvent(e, 'nl').subject]));
   });
 });

@@ -4,6 +4,11 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, build: *already has access* leads to an account too (§7), for alpha.42.** Somebody let
+in by a code who came back before making their account, and used the code again, was sent to a
+sign-in page that only signs in. The link carries the address the answer is about, as the yes mail's
+does, so the page offers to make the account beside signing in.
+
 **2026-12-23, records: the entry below is merged.** #2417 merged on 2026-12-21 at 19:09 UTC
 (`33fa9b9d`), once the owner had read its Dutch that evening (0139's Status, 2026-12-21), and is in
 alpha.37, which live runs since the morning of 2026-12-22 (0132).

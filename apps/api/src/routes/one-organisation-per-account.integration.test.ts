@@ -92,12 +92,12 @@ describe('one organisation per account', () => {
     await pool.query(`INSERT INTO tenant (id, name, status, settings) VALUES ($1, $2, $3, '{}')`, [id, name, status]);
   };
 
-  /** Somebody who has joined: their subject on an active row. */
-  const member = async (tenantId: string, sub: string, email: string, role = 'owner') => {
+  /** Somebody who has joined: their subject on a row that is active, or was. */
+  const member = async (tenantId: string, sub: string, email: string, role = 'owner', status = 'active') => {
     await pool.query(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status, joined_at)
-       VALUES ($1, $2, $3, $4, 'active', now())`,
-      [tenantId, sub, email, role],
+       VALUES ($1, $2, $3, $4, $5, now())`,
+      [tenantId, sub, email, role, status],
     );
   };
 
@@ -225,6 +225,21 @@ describe('one organisation per account', () => {
       // Declining is not joining, and stays open to them.
       const declined = await request.post(`/api/invitations/${FAMILY}/decline`).set('Authorization', bearer).send({});
       expect(declined.status).toBe(200);
+    });
+
+    it('counts a membership that is suspended: one UPDATE makes it active again, and then there are two', async () => {
+      const address = `${MARK}sus@example.org`;
+      const bearer = signedIn(`${MARK}sus`, address);
+      await organisation(OWN, 'Sus');
+      await organisation(FAMILY, 'Familie Jansen');
+      await member(OWN, `${MARK}sus`, address, 'owner', 'suspended');
+      await openRow(FAMILY, address, 'invited');
+
+      const joined = await request.post(`/api/invitations/${FAMILY}/accept`).set('Authorization', bearer).send({});
+      expect(joined.status).toBe(409);
+      expect(joined.body.error).toBe(ALREADY_IN_AN_ORGANISATION);
+      expect(await holding(`${MARK}sus`)).toEqual([]);
+      expect(await waitingIn(FAMILY)).toHaveLength(1);
     });
 
     it('answers 404 for an invitation that is not there, whoever asks', async () => {

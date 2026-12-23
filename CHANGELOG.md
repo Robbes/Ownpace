@@ -268,7 +268,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The invitation mail's link opens registration with the address filled in** (0095 T6), as the
   mail that says access is granted does. It linked the bare sign-in page, where somebody without an
   account was offered only *Request access*, for an organisation of their own. Its sentence *There
-  is no link or code in this email* went.
+  is no link or code in this email* went. Its steps are the ones the person meets now: a code from
+  the sign-in service, where it spoke of a confirmation email, and then *Join* or *Decline*.
 
 ### Fixed
 
@@ -307,9 +308,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **Every tick box is inside its card on a phone** (0145 T8 (a)). On the second screen of *Start a
   migration*, in Dutch, the word *Experimenteel* stood beside a long name and pushed the tick box
-  of three cards over the card's edge. The word now follows the name and goes to the next line with
-  it. The phone checks in the UI tests looked at the page's width only, which the margin hid this
-  from; they now also fail on a control or a line of text that reaches over the edge of its card.
+  of two cards over the card's edge, and that of a third into its margin. The word now follows the
+  name and goes to the next line with it. The phone checks in the UI tests looked at the page's
+  width only, which the margin hid this from; they now also fail on a control or a line of text that
+  reaches over the edge of its card.
 
 - **The demo's scripts refuse live, run by hand too** (0139). `setup-managed-demo.sh`,
   `seed-managed.sh`, `seed-demo-dav-content.sh` and `setup-stalwart.sh` make accounts whose
@@ -467,14 +469,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   whoever signed in again was on the list of migrations, wherever they had been. The sign-in page
   now says that the sign-in has ended, and signing in leads back to the page they were on: only for
   the same person, in the same tab, and only to a page of this app. *Invitations* goes there too: it
-  told somebody whose sign-in had ended that nothing was waiting for them.
+  told somebody whose sign-in had ended that nothing was waiting for them. The page comes back
+  without what was not saved yet, and the sign-in page says that as well.
 
 - **The first screens say why, in the reader's language** (0093). *Request access*, sign-in, the
   page after it and *Invitations* showed the transport's own words for a refusal, *Request failed
   with status code 429*, and lost the reference of a fault on our side. They say the API's sentence
   now, and what goes wrong with the sign-in service has sentences of ours, in both languages, a
-  browser that keeps nothing for this site among them. The screen for an account in no organisation
-  has *Sign out*. A guard finds the next page or component that shows a caught error as it is.
+  browser that keeps nothing for this site among them. The page a sign-in comes back to checks first
+  that the sign-in started in this tab. The screen for an account in no organisation has *Sign out*.
+  A guard finds the next page or component that shows a caught error as it is.
+
+- **The first screens lead on, where they stopped** (0093, 0099, 0158, 0177). Somebody who was
+  invited and had not answered yet met a refusal on every page of the app; the app opens the
+  invitation now. An invitation that was answered in another window, or withdrawn, no longer leaves
+  buttons that can only fail. The page that says an account is in no organisation yet can be
+  reloaded and come back to: it asks again, and whoever was let in or invited meanwhile goes on from
+  there, where it had called their sign-in a failure and signed them out. Somebody let in after they
+  signed in has the whole menu at once, not from their next sign-in. And *already has access*, at
+  the code's own door, leads to a sign-in page that also makes the account.
 
 - **Refusals that a Dutch reader met in English are in Dutch** (0182). *Start* after the switch,
   after a withdrawal and while a permission or a password is missing; *Sync now* on a paused

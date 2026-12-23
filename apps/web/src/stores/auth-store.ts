@@ -41,6 +41,20 @@ interface AuthState {
     operator?: boolean,
     tenantCount?: number,
   ) => void;
+  /**
+   * What `GET /api/me` says now of where this person belongs, from a page that
+   * asked it again while they were signed in (2026-12-23). The hints above and
+   * the role, and nothing else: it is no new sign-in, so the faults a report
+   * may name stay. Not for an answer about somebody else, who signed in in
+   * another tab of this browser.
+   */
+  belongsNow: (me: {
+    readonly userId: string;
+    readonly tenantId?: string;
+    readonly role?: string;
+    readonly operator?: boolean;
+    readonly tenants: readonly unknown[];
+  }) => void;
   logout: () => void;
 }
 
@@ -78,6 +92,18 @@ export const useAuthStore = create<AuthState>()(
         forgetUnreadableAnswers();
         set({ isAuthenticated: true, user, tenantId, operator, tenantCount });
       },
+      belongsNow: (me) =>
+        set((state) => {
+          if (state.user?.id !== me.userId) return state;
+          const role = me.role ?? state.user.role;
+          const now = { tenantId: me.tenantId ?? '', operator: me.operator === true, tenantCount: me.tenants.length };
+          const same =
+            now.tenantId === state.tenantId &&
+            now.operator === state.operator &&
+            now.tenantCount === state.tenantCount &&
+            role === state.user.role;
+          return same ? state : { ...now, user: { ...state.user, role } };
+        }),
       logout: () => {
         forgetRecentErrors();
         forgetUnreadableAnswers();

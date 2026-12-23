@@ -77,7 +77,7 @@ import {
   type InvitationAnswer,
 } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
-import { messagePair } from '@openmig/shared';
+import { messagePair, type Bilingual } from '@openmig/shared';
 import { ALREADY_IN_AN_ORGANISATION, IN_ONE_ALREADY } from '../one-organisation.ts';
 import { serverFault } from '../server-fault.ts';
 import { writeRefusal } from '../write-refusal.ts';
@@ -88,6 +88,16 @@ import { writeRefusal } from '../write-refusal.ts';
 const router = idsThatAreNoUuid(Router(), {
   answers: { tenantId: (res: Response) => writeRefusal(res, 404, { error: 'invitation_not_found', message: NOT_FOUND }) },
 });
+
+/**
+ * To somebody whose invitation is not there: answered in another window,
+ * withdrawn, or never theirs. In both languages, because the invitation's own
+ * page shows it.
+ */
+const NONE_OPEN: Bilingual = {
+  en: 'No open invitation for you at that organisation.',
+  nl: 'Er staat voor u geen uitnodiging open bij die organisatie.',
+};
 
 /**
  * The `:tenantId` from the path, or null if it is not one id.
@@ -128,10 +138,7 @@ const answer = (
       if (outcome === 'notFound') {
         // Invisible and absent are the same answer, deliberately — see the
         // header. It is also honest: to this caller, the row is not there.
-        writeRefusal(res, 404, {
-          error: 'invitation_not_found',
-          message: 'No open invitation for you at that organisation.',
-        });
+        writeRefusal(res, 404, { error: 'invitation_not_found', ...messagePair(NONE_OPEN) });
         return;
       }
       if (outcome === 'inOneAlready') {

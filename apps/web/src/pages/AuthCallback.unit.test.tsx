@@ -14,16 +14,28 @@
  *  - **A token is not a session.** `GET /api/me` is what says which
  *    organisation somebody may act on, and if it fails there must be no
  *    half-session left behind holding a token and no tenant.
+ *
+ * And, since the second reading of the first screens (2026-12-23):
+ *
+ *  - **The page that stays is one to come back to.** Somebody in no
+ *    organisation reads it, reloads it, and comes *Back* to it from the
+ *    request form. The used-up answer was still in its address, so each of the
+ *    three called a sign-in that had worked a failure, and signed them out.
+ *  - **A sign-in that never got to the API ends nothing.** The browser's own
+ *    sign-in is left as it was.
  */
 
 import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import AuthCallback from './AuthCallback.tsx';
 import { useAuthStore } from '../stores/auth-store.ts';
+import { STRINGS } from '../i18n/strings.ts';
 import { completeSignIn } from '../services/oidc.ts';
-import { endSession, fetchMe, startSession } from '../services/session.ts';
+import { endSession, fetchMe, fetchMeSignedIn, startSession } from '../services/session.ts';
+
+const EN = STRINGS.en;
 
 const navigateMock = vi.fn();
 vi.mock('react-router', async () => {
@@ -32,30 +44,46 @@ vi.mock('react-router', async () => {
 });
 
 vi.mock('../services/oidc.ts', () => ({ completeSignIn: vi.fn() }));
-vi.mock('../services/session.ts', () => ({ fetchMe: vi.fn(), startSession: vi.fn(), endSession: vi.fn(async () => undefined) }));
+vi.mock('../services/session.ts', () => ({
+  fetchMe: vi.fn(),
+  fetchMeSignedIn: vi.fn(),
+  startSession: vi.fn(),
+  endSession: vi.fn(async () => undefined),
+}));
 
 const completeSignInMock = vi.mocked(completeSignIn);
 const fetchMeMock = vi.mocked(fetchMe);
+const fetchMeSignedInMock = vi.mocked(fetchMeSignedIn);
 const startSessionMock = vi.mocked(startSession);
+const endSessionMock = vi.mocked(endSession);
 
 /** Rendered bare by default; the StrictMode case passes StrictMode as `Wrapper`. */
 const Passthrough: React.FC<{ children: React.ReactNode }> = ({ children }) => <>{children}</>;
 
 const renderCallback = (
   Wrapper: React.ComponentType<{ children: React.ReactNode }> = Passthrough,
+  at = '/auth/callback?code=c&state=s',
 ) =>
   render(
     <Wrapper>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[at]}>
         <AuthCallback />
       </MemoryRouter>
     </Wrapper>,
   );
 
+/** Signed in, in no organisation, as the page that says so leaves the store. */
+const signedInNowhere = () =>
+  useAuthStore
+    .getState()
+    .login({ id: 'nobody-1', email: 'someone@example.test', name: 'someone', role: 'member' }, '', false, 0);
+
 beforeEach(() => {
   navigateMock.mockReset();
   completeSignInMock.mockReset();
   fetchMeMock.mockReset();
+  fetchMeSignedInMock.mockReset();
+  endSessionMock.mockClear();
   startSessionMock.mockReset();
   startSessionMock.mockResolvedValue(undefined);
   useAuthStore.getState().logout();
@@ -177,7 +205,8 @@ describe('AuthCallback', () => {
     expect(
       await screen.findByRole('heading', { name: /not part of an organisation \(family, team, etc\.\) yet/i }),
     ).toBeInTheDocument();
-    expect(navigateMock).not.toHaveBeenCalled();
+    // Nowhere but here: the one navigation takes the answer out of the address.
+    expect(navigateMock.mock.calls).toEqual([['/auth/callback', { replace: true }]]);
   });
 
   it('is not drawn as a failure, because the sign-in did not fail', async () => {
@@ -271,6 +300,19 @@ describe('AuthCallback', () => {
     expect(localStorage.getItem('auth_token')).toBeNull();
   });
 
+  it('ends no sign-in over one that never got to the API', async () => {
+    // Somebody signed in here already, on a page that a second sign-in came
+    // back to: that one failed before it was handed over, and theirs stands.
+    signedInNowhere();
+    completeSignInMock.mockRejectedValue(new Error('The sign-in service did not complete your sign-in. Try again.'));
+
+    renderCallback();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/did not complete your sign-in/);
+    expect(endSessionMock).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
   it('leaves no half-session when the exchange works but /api/me does not', async () => {
     completeSignInMock.mockResolvedValue('the-token');
     fetchMeMock.mockRejectedValue(new Error('No active membership for this tenant'));
@@ -285,6 +327,110 @@ describe('AuthCallback', () => {
     expect(navigateMock).not.toHaveBeenCalled();
     // And no cookie: the hand-over had set one, and a sign-in the screen calls
     // failed must not leave it live (workplan 0158 T2).
-    expect(vi.mocked(endSession)).toHaveBeenCalled();
+    expect(endSessionMock).toHaveBeenCalled();
+  });
+
+  it('nor when the API refused the hand-over itself', async () => {
+    completeSignInMock.mockResolvedValue('the-token');
+    startSessionMock.mockRejectedValue(new Error('Invalid token'));
+
+    renderCallback();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid token');
+    expect(endSessionMock).toHaveBeenCalled();
+  });
+});
+
+describe('the page that stays, reloaded or come back to', () => {
+  const NOWHERE = { userId: 'nobody-1', email: 'someone@example.test', tenants: [], operator: false };
+  const LET_IN = {
+    ...NOWHERE,
+    tenantId: 'tenant-a',
+    role: 'owner',
+    tenants: [{ tenantId: 'tenant-a', role: 'owner' }],
+  };
+  const BARE = '/auth/callback';
+  const nowhere = { name: /not part of an organisation \(family, team, etc\.\) yet/i };
+
+  it('asks who is signed in, and says the same, with no second exchange', async () => {
+    signedInNowhere();
+    fetchMeSignedInMock.mockResolvedValue(NOWHERE);
+
+    renderCallback(Passthrough, BARE);
+
+    expect(await screen.findByRole('heading', nowhere)).toBeInTheDocument();
+    expect(completeSignInMock).not.toHaveBeenCalled();
+    expect(endSessionMock).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it('takes somebody let in meanwhile on, with where they belong', async () => {
+    signedInNowhere();
+    fetchMeSignedInMock.mockResolvedValue(LET_IN);
+
+    renderCallback(Passthrough, BARE);
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/mappings', { replace: true }));
+    expect(useAuthStore.getState()).toMatchObject({ tenantId: 'tenant-a', tenantCount: 1, user: { role: 'owner' } });
+  });
+
+  it('and somebody invited meanwhile to the invitation', async () => {
+    signedInNowhere();
+    fetchMeSignedInMock.mockResolvedValue({
+      ...NOWHERE,
+      invitations: [{ tenantId: 'tenant-b', name: 'Family Jansen', role: 'member', invitedAt: null }],
+    });
+
+    renderCallback(Passthrough, BARE);
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/invitations', { replace: true }));
+  });
+
+  it('says that the account could not be read, not that a sign-in failed, when that is what failed', async () => {
+    signedInNowhere();
+    fetchMeSignedInMock.mockRejectedValue(new Error('No answer.'));
+
+    renderCallback(Passthrough, BARE);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No answer.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(EN['acceptance.readFailed']);
+    expect(endSessionMock).not.toHaveBeenCalled();
+    // Again is this page again, not a second sign-in.
+    screen.getByRole('button', { name: EN['login.callback.again'] }).click();
+    expect(navigateMock).toHaveBeenCalledWith(0);
+  });
+
+  it('is what the way back always was for somebody who is not signed in', async () => {
+    completeSignInMock.mockRejectedValue(new Error(EN['login.oidc.otherTab']));
+
+    renderCallback(Passthrough, BARE);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(EN['login.oidc.otherTab']);
+    expect(fetchMeSignedInMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves its address without the answer that was used', async () => {
+    // Over the real navigation: what a reload asks for afterwards.
+    const { useNavigate } = await vi.importActual<typeof import('react-router')>('react-router');
+    const Follow: React.FC = () => {
+      const go = useNavigate();
+      const { pathname, search } = useLocation();
+      navigateMock.mockImplementation((...to: Parameters<typeof go>) => go(...to));
+      return <p>{`at:${pathname}${search}`}</p>;
+    };
+    completeSignInMock.mockResolvedValue('the-token');
+    fetchMeMock.mockResolvedValue(NOWHERE);
+    render(
+      <MemoryRouter initialEntries={['/auth/callback?code=c&state=s']}>
+        <Follow />
+        <AuthCallback />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('at:/auth/callback')).toBeInTheDocument();
+    // Still the same page, and nothing was asked a second time.
+    expect(screen.getByRole('heading', nowhere)).toBeInTheDocument();
+    expect(completeSignInMock).toHaveBeenCalledTimes(1);
+    expect(fetchMeSignedInMock).not.toHaveBeenCalled();
   });
 });

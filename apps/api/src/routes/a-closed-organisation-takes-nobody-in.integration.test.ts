@@ -247,6 +247,7 @@ describe('a closed organisation takes nobody in', () => {
     expect(waiting.body).toEqual({
       error: 'invitation_unanswered',
       message: 'You have an invitation to Open that has not been answered yet. Accept it and this will work.',
+      messageNl: 'U bent uitgenodigd voor Open en hebt daar nog niet op geantwoord. Doet u mee, dan werkt dit.',
     });
 
     const intoErasing = await request.post(`/api/invitations/${ERASING}/accept`).set('Authorization', bearer).send({});

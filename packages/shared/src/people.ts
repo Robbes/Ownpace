@@ -54,6 +54,12 @@ export const ONE_PERSON_HERE = 'one_person_here';
 export const ANOTHER_MEMBERS = 'another_members';
 /** Whoever asked is no member of this organisation, so no person here can be theirs. */
 export const NOT_A_MEMBER = 'not_a_member';
+/**
+ * Whoever asked is in no organisation yet, and an invitation to one waits for
+ * their answer. The API's gate answers it in the place of `not_a_member`, and
+ * the web app opens the page that has the answer's buttons on it.
+ */
+export const INVITATION_UNANSWERED = 'invitation_unanswered';
 
 /** One of a person's migrations, and where it is. */
 export interface PersonMigration {

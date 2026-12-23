@@ -93,4 +93,14 @@ describe('the refusal the browser signs a dead membership out by is one the API 
   it('names by that constant the code the people routes answer for the same fact', () => {
     expect(shared).toContain("export const NOT_A_MEMBER = 'not_a_member';");
   });
+
+  it('knows an invitation not answered yet by one constant as well, on both sides', () => {
+    // The gate's other 403 (2026-12-23): no dead session, and the browser
+    // opens the page that has the answer's buttons on it.
+    expect(shared).toContain("export const INVITATION_UNANSWERED = 'invitation_unanswered';");
+    expect(importsFromShared(webClient, 'INVITATION_UNANSWERED')).toBe(true);
+    expect(webClient).toMatch(/status === 403 &&\s*error\.response\?\.data\?\.error === INVITATION_UNANSWERED/);
+    expect(importsFromShared(apiAuth, 'INVITATION_UNANSWERED')).toBe(true);
+    expect(apiAuth).toMatch(/writeRefusal\(res, 403, \{ error: INVITATION_UNANSWERED,/);
+  });
 });

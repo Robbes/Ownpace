@@ -33,7 +33,10 @@ export const en = {
   // Above the button, after a request was refused because the sign-in was over
   // (`services/sign-in-ended.ts`). It says no more than that: who signs in
   // next, and whether they come back to their page, is not known here.
-  'login.ended': 'Your sign-in has ended: please sign in again.',
+  // The second sentence since the page comes back without what was typed on it
+  // (2026-12-23): only its address is kept (`sign-in-ended.ts`).
+  'login.ended':
+    'Your sign-in has ended: please sign in again. Anything you had not saved yet has to be filled in again.',
   'login.verifying': 'Checking token…',
   'login.pasteToggle': 'Sign in with a token instead',
   // Not "you should not need this", which was true and too gentle. Once an
@@ -231,7 +234,8 @@ export const nl: Record<keyof typeof en, string> = {
   // ---- Signing in with the configured issuer (ADR-0042) ----
   'login.withProvider': 'Aanmelden',
   'login.redirecting': 'U wordt doorgestuurd om aan te melden…',
-  'login.ended': 'Uw aanmelding is verlopen: meld u opnieuw aan.',
+  'login.ended':
+    'Uw aanmelding is verlopen: meld u opnieuw aan. Wat u nog niet had opgeslagen, vult u opnieuw in.',
   'login.verifying': 'Token wordt gecontroleerd…',
   'login.pasteToggle': 'Aanmelden met een token',
   'login.pasteFallback':

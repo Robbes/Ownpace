@@ -823,9 +823,9 @@ async function openEveryFold(page: Page): Promise<void> {
  * count.
  *
  * AND NOTHING STICKS OUT OF ITS CARD (2026-12-23). The page's margin hides
- * that from the width above: on the second screen of *Start a migration* three
- * cards had their tick box over their own edge, or past it, in Dutch, with
- * every measure here passing.
+ * that from the width above: on the second screen of *Start a migration* two
+ * cards had their tick box over their own edge, in Dutch, with every measure
+ * here passing.
  */
 async function expectItFitsAPhone(page: Page, what: string, phoneWidth = PHONE.viewport!.width): Promise<void> {
   await openEveryFold(page);

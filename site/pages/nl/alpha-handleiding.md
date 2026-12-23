@@ -133,7 +133,8 @@ uitgenodigd. De Alpha duurt enkele weken.
    waarmee u zich wilt aanmelden.
 2. Wij zetten uw toegang klaar, en u krijgt de e-mail *Ownpace — uw toegang staat klaar*.
 3. Ga naar het adres achter *Meld u hier aan* in die e-mail. Meld u daar aan met hetzelfde
-   e-mailadres. Hebt u nog geen account? Maak er dan een aan, en bevestig de bevestigingsmail.
+   e-mailadres. Hebt u nog geen account? Maak er dan een aan, en vul de code in die u per e-mail
+   krijgt.
 4. Aanvaard de Voorwaarden voor de Alpha, de [privacyverklaring](./privacy.html) en de
    [servicevoorwaarden](./voorwaarden.html), met *Allemaal aanvaarden*.
 5. Kies bij *Migraties* voor *Migratie starten*. De app vraagt stap voor stap wat er mee moet en

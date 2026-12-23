@@ -328,16 +328,21 @@ describe('completeSignIn', () => {
       vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ error: 'invalid_grant' }) })),
     );
 
-    await expect(completeSignIn(`?code=abc&state=${state}`, CONFIG)).rejects.toThrow(/invalid_grant/);
+    await expect(completeSignIn(`?code=abc&state=${state}`, CONFIG)).rejects.toThrow(EN['login.oidc.notCompleted']);
     expect(sessionStorage.getItem('oidc_code_verifier')).toBeNull();
     expect(sessionStorage.getItem('oidc_state')).toBeNull();
   });
 
-  it("passes the issuer's own refusal through, rather than paraphrasing it", async () => {
-    await startFlow();
-    await expect(
-      completeSignIn('?error=access_denied&error_description=You+said+no', CONFIG),
-    ).rejects.toThrow(/You said no/);
+  it('reads the state before anything else on the way back, a refusal included', async () => {
+    // It read the refusal first (2026-12-23). Whatever the address says is this
+    // sign-in's answer only when the state is.
+    for (const state of ['', '&state=somebody-elses']) {
+      await startFlow();
+      await expect(
+        completeSignIn(`?error=access_denied&error_description=You+said+no${state}`, CONFIG),
+      ).rejects.toThrow(EN['login.oidc.otherTab']);
+    }
+    expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).not.toContain('You said no');
   });
 
   it('says what to allow when the browser keeps nothing for this site, on the way out and on the way back', async () => {
@@ -371,13 +376,13 @@ describe('a failure, in the reader’s language', () => {
   const html = { ok: true, status: 200, json: async () => JSON.parse('<!doctype html>') };
   const answers = (response: unknown) => vi.stubGlobal('fetch', vi.fn(async () => response));
   const nothing = () => vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
-  /** Into the exchange, with a good document read before it. */
-  const exchange = async (then: () => void) => {
+  /** Back from the service, with a good document read before it: with a code, or as `answer` says. */
+  const exchange = async (then: () => void, answer = 'code=the-code') => {
     stubFetch(DOCUMENT);
     await beginSignIn(CONFIG);
     const state = sessionStorage.getItem('oidc_state')!;
     then();
-    return completeSignIn(`?code=the-code&state=${state}`, CONFIG);
+    return completeSignIn(`?${answer}&state=${state}`, CONFIG);
   };
 
   const FAILURES: ReadonlyArray<[string, () => Promise<unknown>, StringKey, string]> = [
@@ -402,6 +407,24 @@ describe('a failure, in the reader’s language', () => {
       () => exchange(() => answers({ ok: false, status: 400, json: async () => ({}) })),
       'login.oidc.notCompleted',
       '400',
+    ],
+    [
+      'the exchange is refused in the service’s own words',
+      () => exchange(() => answers({ ok: false, status: 400, json: async () => ({ error: 'invalid_grant' }) })),
+      'login.oidc.notCompleted',
+      'invalid_grant',
+    ],
+    [
+      'the service refuses the sign-in, in a sentence of its own',
+      () => exchange(() => {}, 'error=access_denied&error_description=You+said+no'),
+      'login.oidc.notCompleted',
+      'access_denied: You said no',
+    ],
+    [
+      'or by its code alone',
+      () => exchange(() => {}, 'error=access_denied'),
+      'login.oidc.notCompleted',
+      'access_denied',
     ],
   ];
 

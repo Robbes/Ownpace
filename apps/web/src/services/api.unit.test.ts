@@ -604,13 +604,34 @@ describe('the membership 403, and who it is really about', () => {
     expect(state.isAuthenticated).toBe(true);
   });
 
-  it('leaves an invitation not answered yet to the screen: the person has a button to press, not a dead session', async () => {
+  /** Somebody invited who belongs nowhere yet, on any page that needs an organisation. */
+  const UNANSWERED = {
+    error: 'invitation_unanswered',
+    message: 'You have an invitation to Acme that has not been answered yet. Accept it and this will work.',
+  };
+  const browser = () => globalThis as unknown as { location: { href: string; pathname?: string } };
+
+  it('takes somebody whose invitation waits to the page that has its button, still signed in', async () => {
+    // Every page that needs an organisation refused them, in a sentence that
+    // told them to accept it, and nothing on any of them led there (2026-12-23).
     signedInAs(false);
-    const state = await ask(403, {
-      error: 'invitation_unanswered',
-      message: 'You have an invitation to Acme that has not been answered yet. Accept it and this will work.',
-    });
+    const state = await ask(403, UNANSWERED);
     expect(state.isAuthenticated).toBe(true);
+    expect(browser().location.href).toBe('/invitations');
+  });
+
+  it('and leaves them on it once they are there', async () => {
+    signedInAs(false);
+    browser().location.pathname = '/invitations';
+    await ask(403, UNANSWERED);
+    expect(browser().location.href).toBe('');
+  });
+
+  it('but not a platform operator, whose own pages need no organisation', async () => {
+    signedInAs(true);
+    const state = await ask(403, UNANSWERED);
+    expect(state.isAuthenticated).toBe(true);
+    expect(browser().location.href).toBe('');
   });
 
   it('leaves a platform operator signed in — their session was never the problem', async () => {

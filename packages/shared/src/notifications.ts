@@ -1596,11 +1596,13 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     invitedFrom: 'The invitation is from:',
     invitedUseThisAddress:
       'Use this email address:',
+    // The grant mail's words for the code, and the two buttons of the page that
+    // follows, by their names (2026-12-23; the mail's own test reads them there).
     invitedVerify:
-      'If you do not have an account yet, create one with that address and confirm the ' +
-      'confirmation email. You are then asked whether to join the organisation or decline.',
+      'If you do not have an account yet, create one there with that address. The sign-in service then ' +
+      'mails a code to it. With it you confirm that the address is yours. After that, choose Join or Decline.',
     invitedIgnore:
-      'If you did not expect this, you can ignore it: nothing happens unless you sign in and join.',
+      'If you did not expect this, you can ignore it: nothing happens unless you sign in and choose Join.',
     // Privacy §4.6's bullet for the people a customer invites, as the share
     // mail closes with its own (`share-announcement.ts`).
     invitedPrivacy:
@@ -1759,12 +1761,11 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     invitedUseThisAddress:
       'Gebruik dit e-mailadres:',
     invitedVerify:
-      'Heeft u nog geen account, maak er daar dan een aan met dit e-mailadres en bevestig de ' +
-      'bevestigingsmail. Daarna wordt u gevraagd of u wilt deelnemen aan de organisatie of de ' +
-      'uitnodiging afwijst.',
+      'Heeft u nog geen account? Maak er daar dan een aan met dit e-mailadres. De aanmeldservice mailt ' +
+      'daarna een code naar dit e-mailadres. Daarmee bevestigt u dat het van u is. Kies daarna Meedoen of Afwijzen.',
     invitedIgnore:
       'Verwachtte u deze uitnodiging niet, dan kunt u deze e-mail negeren: er gebeurt niets tenzij u zich ' +
-      'aanmeldt en toetreedt.',
+      'aanmeldt en Meedoen kiest.',
     invitedPrivacy:
       'Ownpace, de migratiedienst die dit bericht verstuurde, bewaart uw e-mailadres, de rol waarvoor ' +
       'u bent uitgenodigd en of u bent toegetreden; waarom en hoelang staat in de ' +

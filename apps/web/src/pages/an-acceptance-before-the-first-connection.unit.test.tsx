@@ -37,6 +37,12 @@
  *    texts do, and *afmelden*, as the nav does: the pair of *aanmelden* (the
  *    owner, 2026-10-18; it said *uitloggen* until then).
  *
+ * And, since the second reading of the first screens (2026-12-23):
+ *
+ *  - somebody let in since they signed in has the whole menu. This is the read
+ *    that finds out, and it kept only the answer about the texts, so the app
+ *    went on as if they were in no organisation until their next sign-in.
+ *
  * The links are the site's pages (`services/legal-links.ts`), which
  * `scripts/a-policy-link-that-answers.unit.test.ts` holds to the files the site
  * build writes. Unset, the site is the production one.
@@ -544,5 +550,54 @@ describe('when recording the acceptance fails', () => {
     expect(alert).not.toHaveTextContent(/Something went wrong/);
     expect(alert).toHaveTextContent(/niet vastgelegd/);
     expect(screen.queryByText('screen:dashboard')).not.toBeInTheDocument();
+  });
+});
+
+describe('somebody let in since they signed in', () => {
+  /** As a sign-in from before the grant left it: in no organisation. */
+  const before = (id = 'tester') =>
+    useAuthStore.getState().login({ id, email: 'tester@example.invalid', name: 'tester', role: 'member' }, '', false, 0);
+
+  it('is in their organisation from this read on, which asks once', async () => {
+    before();
+    getMock.mockResolvedValue(me(DUE));
+    renderGate();
+    await links();
+    expect(useAuthStore.getState()).toMatchObject({
+      isAuthenticated: true,
+      tenantId: 'tenant-1',
+      tenantCount: 1,
+      operator: false,
+      user: { id: 'tester', email: 'tester@example.invalid', name: 'tester', role: 'owner' },
+    });
+    // The answer is about the organisation it just told of: no second question.
+    expect(getMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('and so when nothing waits to be accepted', async () => {
+    before();
+    getMock.mockResolvedValue(me(GIVEN));
+    renderGate();
+    expect(await screen.findByText(/screen:dashboard/)).toBeInTheDocument();
+    expect(useAuthStore.getState()).toMatchObject({ tenantId: 'tenant-1', tenantCount: 1 });
+    expect(getMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes nothing where nothing changed, and nothing over somebody else', async () => {
+    useAuthStore.getState().login({ id: 'tester', email: 'tester@example.invalid', name: 'tester', role: 'owner' }, 'tenant-1', false, 1);
+    getMock.mockResolvedValue(me(GIVEN));
+    const written = vi.fn();
+    const stop = useAuthStore.subscribe(written);
+    const { unmount } = renderGate();
+    expect(await screen.findByText(/screen:dashboard/)).toBeInTheDocument();
+    expect(written).not.toHaveBeenCalled();
+    unmount();
+    stop();
+
+    // Another person signed in in another tab: the cookie is theirs, this tab's words are not.
+    before('somebody-else');
+    renderGate();
+    expect(await screen.findByText(/screen:dashboard/)).toBeInTheDocument();
+    expect(useAuthStore.getState()).toMatchObject({ tenantId: '', tenantCount: 0, user: { id: 'somebody-else', role: 'member' } });
   });
 });
