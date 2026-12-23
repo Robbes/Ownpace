@@ -2,7 +2,17 @@
 
 > **In one line:** Telling the operator when `ownpace-live` fails: an alert channel, Gatus alerts on the Ownpace status rows, a `managed-sync-tick` heartbeat, disk, queue and PgBouncer watches, an off-machine probe and `docs/incident-runbook.md`.
 
-## Status — 2026-10-22 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: the clock watch fails without the client secret's date, and says when the outside
+probe has gone stale.** `clock-watch.yml` read the Microsoft Entra client secret's date only once
+the owner had recorded it; without one, each day's run noted *no date* and was green. No date fails
+the run now, with the variable to set and its form, and is listed in the watch's one issue, which
+goes on following the other clocks meanwhile. And the watch reads GitHub's list of the outside
+probe's runs (0132 T3 (c)): past 14 days since the last green one on `main` it is in the issue too,
+with how to run it. It says that and nothing of what a run found. **The owner's step:** set
+`CLOCK_WATCH_ENTRA_EXPIRES`. Not proven: the watch on a schedule with either; its first run on
+`main` shows it.
 
 **2026-10-22, recorded: T3 merged** as #1664 on 2026-10-21 (`6bd020f6`), with no branch E2E:
 nothing the nightly gate or the OTA stack runs changed. Live takes it with the first tag that

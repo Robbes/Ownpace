@@ -4,6 +4,28 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, last: a waiver waives the wait for the nights, not the proof (T2).** alpha.41 was
+tagged at a commit that neither E2E (managed) nor E2E (self-hosted) had run. Its nights were waived.
+For alpha.37 to alpha.40 the runs at C were started by hand in their place; alpha.41's fold did not
+list them as owed, and the preflight did not ask for them.
+- **What it asks now.** One green run of each gate on C, dispatched or scheduled, whatever is waived:
+  the checks `e2e-managed-green` and `e2e-selfhost-green` (`gateGreen`,
+  `scripts/release-preflight.mjs`). Nights that hold are that proof. Without a run it refuses at
+  once, names the gate and says how to start one; a run that still goes is waited for, as C's other
+  runs are. The tag's message names the two runs.
+- **How each run counts,** decided in the building and the owner's to change: a re-run as its last
+  attempt ended; a cancelled one not at all, but named; a red one refuses until that run is re-run
+  and passes, since one run of E2E (self-hosted) drives one database and the record does not say
+  which; a run on another branch whose head is C counts, and a pull request's, which tests a merge,
+  does not.
+- **How long.** Of the last 110 green runs of each, E2E (managed) took 6 minutes at the median and
+  E2E (self-hosted) 10, and the three started together for alpha.40 had ended after 32. The wait's 75
+  minutes and the job's 90 stay as they are. The form says what to start first.
+- **Proven** against stand-in records, and read once against the real one: alpha.41's commit is
+  refused on both gates, alpha.37's and alpha.40's pass. No Release run has used it yet.
+- `docs/release.md` said the owner waives the nights *only for a release no tester runs yet*. Testers
+  run the releases since the launch on 2026-12-22, and it says so now.
+
 **2026-12-23, later: the preflight waits for C's own runs, and `images.yml` signs the index it
 pushed (T2).** Both come from alpha.41's release.
 - **The wait.** Release run #88, dispatched nine minutes after the fold merged, refused one thing:

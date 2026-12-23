@@ -27,9 +27,8 @@
  *     production tier or the shipped tier has a critical or high finding with
  *     a fixed version, unless `scripts/image-scan-accepted.json` accepts it.
  *     Not a test-only image's, and not the newest release's own images
- *     (`ownpace-<image>-release`), which are what runs now and which this
- *     release replaces. A finding with no fixed version blocks nothing and
- *     stays reported. The accept list holds one entry per finding (image, id,
+ *     (`ownpace-<image>-release`), which this release replaces. A finding
+ *     with no fixed version blocks nothing and stays reported. The accept list holds one entry per finding (image, id,
  *     package), each with the owner's reason, the day it was decided, and a
  *     last day at most 30 days after it; the day after, the entry is a refusal
  *     of its own. Only a reviewed pull request adds or extends one.
@@ -142,7 +141,7 @@ const IMAGES: ScanImage[] = [
 const REPORTS: Record<string, string> = {
   'trivy-image-nginx.json': NGINX,
   'trivy-image-zitadel.json': ZITADEL,
-  // The newest release's own web image carries the same BusyBox: what runs now, which this release replaces.
+  // The newest release's own web image, which this release replaces, carries the same BusyBox.
   'trivy-image-ownpace-web-release.json': trivy('web (alpine 3.24.4)', 'os-pkgs', [['CVE-2026-140044', 'HIGH', 'busybox', '1.37.0-r31', '1.37.0-r32']]),
   // A test-only image's fixable high blocks nothing: live never runs it.
   'trivy-image-mailpit.json': trivy('mailpit (alpine 3.24.4)', 'os-pkgs', [['CVE-2026-140044', 'HIGH', 'busybox', '1.37.0-r31', '1.37.0-r32']]),
