@@ -79,6 +79,18 @@
  * that answers no call, and what it exits with and writes is what the gate
  * is given.
  *
+ * ## The wait for C's own runs (2026-12-23)
+ *
+ * Release #88, dispatched nine minutes after alpha.41's fold merged, refused one thing: C's CI run
+ * was still running, as it is for 37 minutes after a merge. The owner had to come back and dispatch
+ * it again, and said yes to a preflight that waits (*"Release preflight waiting for C's checks:
+ * yes"*). It waits only where a wait can help: while every refusal is of a run of C that has not
+ * ended, the checks those runs hold are read again every minute, 75 minutes at most. Anything else
+ * that refuses is said at once, a run that ends red ends the wait, and what refuses is what refused
+ * before. Held here on a clock of its own, over runs that end at a minute each. The image scan's
+ * report job is listed only once the jobs it needs have ended, so a scan still running read as no
+ * scan at all until then; now it is one that runs.
+ *
  * ## The owner's waiver of the nights (2026-10-30)
  *
  * The owner, for alpha.3: *"I approve alpha.3 tag now, we skip the waiting
@@ -106,7 +118,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { execFile, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -145,6 +157,7 @@ import {
   resolveStep,
   checkStep,
   EXPECTED_CHECKS,
+  WAIT,
   IMAGE_REPORT_JOB,
   imageScanClear,
   readImageScan,
@@ -167,6 +180,35 @@ const OTHER = '91b49de91f1ce654b103a5a1b5485aba8926b349';
 const V = 'v0.2.0-alpha.2';
 const kinds = (lines: Line[]) => lines.map((l) => l.kind);
 const refused = (lines: Line[]) => lines.filter((l) => l.kind === 'refuse');
+
+/** A zip of one stored file, as GitHub's artifact download answers it. */
+function zipOf(name: string, text: string): Uint8Array {
+  const data = Buffer.from(text, 'utf8');
+  const file = Buffer.from(name, 'utf8');
+  const crc = crc32(data);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt32LE(crc, 14);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(data.length, 22);
+  local.writeUInt16LE(file.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(data.length, 24);
+  central.writeUInt16LE(file.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + file.length, 12);
+  end.writeUInt32LE(local.length + file.length + data.length, 16);
+  return new Uint8Array(Buffer.concat([local, file, data, central, file, end]));
+}
 
 describe('the inputs', () => {
   it('knows the five modes', () => {
@@ -808,35 +850,6 @@ describe('an image scan on main at C leaves nothing a release would refuse (the 
     ]);
     expect(refusals(read({ doc: doc(CLEAN, OTHER) }))).toEqual([`image-gate.json of Security Scan run #5000 is for ${OTHER.slice(0, 12)}, not C`]);
   });
-
-  /** A zip of one stored file, as GitHub's artifact download answers it. */
-  function zipOf(name: string, text: string): Uint8Array {
-    const data = Buffer.from(text, 'utf8');
-    const file = Buffer.from(name, 'utf8');
-    const crc = crc32(data);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(file.length, 26);
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
-    central.writeUInt16LE(20, 6);
-    central.writeUInt32LE(crc, 16);
-    central.writeUInt32LE(data.length, 20);
-    central.writeUInt32LE(data.length, 24);
-    central.writeUInt16LE(file.length, 28);
-    const end = Buffer.alloc(22);
-    end.writeUInt32LE(0x06054b50, 0);
-    end.writeUInt16LE(1, 8);
-    end.writeUInt16LE(1, 10);
-    end.writeUInt32LE(central.length + file.length, 12);
-    end.writeUInt32LE(local.length + file.length + data.length, 16);
-    return new Uint8Array(Buffer.concat([local, file, data, central, file, end]));
-  }
 
   /** The record: Security Scan's runs at C, newest first, their jobs, Images' run, and the artifact. */
   function recorded(zip: Uint8Array | string, asked: string[] = []): Client {
@@ -1712,5 +1725,291 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
         server.close();
       }
     });
+  });
+});
+
+describe('the wait for C’s own runs (the owner, 2026-12-23: "Release preflight waiting for C’s checks: yes")', () => {
+  const V3 = 'v0.2.0-alpha.3';
+  const TODAY = new Date().toISOString().slice(0, 10);
+  const CI = REQUIRED_CI_JOBS.map((r) => [r].flat()[0]!);
+  /** When a run ends, in minutes of the wait's own clock, and how: one that ended before the wait began ends at 0. */
+  type Plan = { ends: number; conclusion?: string; jobs?: Array<{ name: string; ends: number; conclusion: string }> } | null;
+  type Plans = { ci: Plan; scan: Plan; imageScan: Plan; windows: Plan };
+  const ENDED: Plans = { ci: { ends: 0 }, scan: { ends: 0 }, imageScan: { ends: 0 }, windows: { ends: 0 } };
+  const NGINX: ScanImage = { name: 'nginx', tier: 'production-public', ref: 'nginx:1.31.10-alpine-slim', where: 'deploy/compose/www.yml', floating: false };
+  const clean = JSON.stringify({ SchemaVersion: 2, ArtifactType: 'container_image', Metadata: { OS: { Family: 'alpine', Name: '3.24.4' } }, Results: [{ Target: 'x (alpine 3.24.4)', Class: 'os-pkgs', Vulnerabilities: [] }] });
+  const gate = zipOf(GATE_FILE, JSON.stringify(gateDocument([NGINX], summarize([NGINX], () => clean), { commit: C, ref: 'refs/heads/main', run: '3', at: `${TODAY}T11:34:00Z` })));
+
+  /** C checked out: folded today, its contract naming the version, and nothing accepted. */
+  function candidate(changelog = `# Changelog\n\n## [Unreleased]\n\n## [0.2.0-alpha.3] - ${TODAY}\n\n### Fixed\n\n- Something.\n`): string {
+    const dir = mkdtempSync(join(tmpdir(), 'release-wait-candidate-'));
+    mkdirSync(join(dir, 'apps/api/docs'), { recursive: true });
+    mkdirSync(join(dir, 'scripts'));
+    writeFileSync(join(dir, 'apps/api/docs/openapi.yaml'), 'openapi: 3.1.0\ninfo:\n  title: Ownpace\n  version: 0.2.0-alpha.3\n');
+    writeFileSync(join(dir, 'CHANGELOG.md'), changelog);
+    writeFileSync(join(dir, ACCEPT_FILE), '{"accepted": []}');
+    return dir;
+  }
+
+  /** GitHub's record of C at a minute of the clock: what each path answers. */
+  function answer(path: string, plans: Plans, minute: number, imagesDone = '11:30:12'): unknown {
+    const state = (ends: number, conclusion = 'success') => (minute >= ends ? { status: 'completed', conclusion } : { status: 'in_progress', conclusion: null });
+    const run = (id: number, number: number, event: string, plan: Plan) =>
+      plan
+        ? [{ id, run_number: number, event, head_sha: C, head_branch: 'main', created_at: `${TODAY}T11:32:53Z`, run_started_at: `${TODAY}T11:32:53Z`, updated_at: `${TODAY}T11:40:00Z`, ...state(plan.ends, plan.conclusion) }]
+        : [];
+    const runs: Record<string, unknown[]> = {
+      [`ci.yml/runs?head_sha=${C}&event=push&branch=main&per_page=5`]: run(1, 7539, 'push', plans.ci),
+      [`security-scan.yml/runs?head_sha=${C}&event=push&branch=main&per_page=5`]: run(2, 7807, 'push', plans.scan),
+      [`security-scan.yml/runs?head_sha=${C}&branch=main&per_page=20`]: [...run(3, 7808, 'workflow_dispatch', plans.imageScan), ...run(2, 7807, 'push', plans.scan)],
+      [`images.yml/runs?head_sha=${C}&event=push&branch=main&per_page=5`]: [{ ...run(5, 3713, 'push', { ends: 0 })[0]!, updated_at: `${TODAY}T${imagesDone}Z` }],
+      [`windows-payload.yml/runs?head_sha=${C}&event=workflow_dispatch&per_page=5`]: run(4, 137, 'workflow_dispatch', plans.windows),
+    };
+    if (path.startsWith('actions/workflows/')) return { workflow_runs: runs[path.slice('actions/workflows/'.length)] ?? [] };
+    const jobsOf = /^actions\/runs\/(\d)\/jobs\?filter=latest&per_page=100$/.exec(path)?.[1];
+    if (jobsOf) {
+      const plan = { 1: plans.ci, 3: plans.imageScan, 4: plans.windows }[Number(jobsOf)] ?? null;
+      const named: Record<string, string[]> = { 1: CI, 3: ['image-scan (nginx)', IMAGE_REPORT_JOB], 4: ['build win-x64', 'smoke win-x64 on windows-2025'] };
+      const jobs = named[jobsOf]!.map((name) => plan?.jobs?.find((j) => j.name === name) ?? { name, ends: plan?.ends ?? 0, conclusion: plan?.conclusion ?? 'success' });
+      // GitHub lists a job once the jobs it needs have ended: the image scan's report is not there while the scan runs.
+      return { jobs: jobs.filter((j) => j.name !== IMAGE_REPORT_JOB || minute >= j.ends).map((j) => ({ name: j.name, ...state(j.ends, j.conclusion) })) };
+    }
+    if (path === `actions/runs/3/artifacts?name=${GATE_ARTIFACT}&per_page=10`) return { artifacts: [{ id: 77, name: GATE_ARTIFACT, expired: false }] };
+    if (path.startsWith('code-scanning/')) return [];
+    if (path === `commits/${C}`) return { commit: { committer: { date: `${TODAY}T08:00:00Z` } } };
+    return null;
+  }
+
+  type Options = { env?: Record<string, string>; earlier?: Line[]; changelog?: string; imagesDone?: string; fails?: (path: string, minute: number) => boolean };
+  /** The check step over `plans`, on a clock that only its own sleeps move: what it said, what it asked and when. */
+  async function preflight(plans: Partial<Plans>, { env = {}, earlier = [], changelog, imagesDone, fails = () => false }: Options = {}) {
+    const dir = candidate(changelog);
+    let at = 0;
+    const slept: number[] = [];
+    const asked: Array<{ path: string; minute: number }> = [];
+    const said: string[] = [];
+    const record: Client = {
+      async get(path: string) {
+        asked.push({ path, minute: at / 60_000 });
+        if (fails(path, at / 60_000)) throw new Error('GET answered 502: Bad Gateway');
+        return answer(path, { ...ENDED, ...plans }, at / 60_000, imagesDone);
+      },
+      async send() {
+        throw new Error('the preflight writes nothing');
+      },
+      async bytes(path: string) {
+        asked.push({ path, minute: at / 60_000 });
+        return gate;
+      },
+    };
+    try {
+      const got = await checkStep(record, { VERSION: V3, COMMIT: C, PREVIOUS: '', MODE: 'release', GITHUB_ACTOR: 'example-owner', WAIVE_NIGHTS: 'nobody is in the alpha yet', ...env }, dir, {
+        earlier,
+        now: () => at,
+        sleep: async (ms: number) => {
+          slept.push(ms);
+          at += ms;
+        },
+        say: (text: string) => said.push(text),
+      });
+      const lines = got.lines;
+      return {
+        ...got,
+        refused: refused(lines).map((l) => `${l.check}: ${l.sentence}`),
+        waitedNote: lines.filter((l) => l.check === 'waited').map((l) => l.sentence),
+        minutes: slept.reduce((a, b) => a + b, 0) / 60_000,
+        slept,
+        said,
+        asked,
+        /** How often a workflow's runs were read. */
+        reads: (workflow: string) => asked.filter((a) => a.path.startsWith(`actions/workflows/${workflow}/runs?head_sha=`)).length,
+      };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('reads what it always read, once, and says nothing of a wait when every run of C has ended', async () => {
+    const got = await preflight({});
+    expect(got.refused).toEqual([]);
+    expect([got.minutes, got.waitedNote, got.said]).toEqual([0, [], []]);
+    expect([got.reads('ci.yml'), got.reads('security-scan.yml'), got.reads('images.yml'), got.reads('windows-payload.yml')]).toEqual([1, 2, 1, 1]);
+    expect(got.proof).toBe('CI run #7539, Security Scan run #7807 on main, its image scan, Security Scan run #7808, windows-payload run #137');
+  });
+
+  it('waits for CI on C, read again every minute, and passes once it ends green: Release #88, dispatched 9 minutes into a run of 37', async () => {
+    const got = await preflight({ ci: { ends: 28 } });
+    expect(got.refused).toEqual([]);
+    expect(got.slept).toEqual(Array(28).fill(60_000));
+    expect(got.lines.find((l) => l.check === 'ci-green')!.sentence).toMatch(/^CI run #7539 on main: lint, .* ran and passed on C$/);
+    expect(got.waitedNote).toEqual(['waited 28 minutes for CI run #7539 on main (in_progress)']);
+    expect(got.said[0]).toBe('Waiting for CI run #7539 on main (in_progress): nothing else refuses. Read again every minute, for 75 minutes at most.');
+    expect(got.said.at(-1)).toBe('CI run #7539 on main ended, 28 minutes into the wait.');
+    // Only the check that waits is read again: the others gave their answer.
+    expect([got.reads('ci.yml'), got.reads('security-scan.yml'), got.reads('images.yml'), got.reads('windows-payload.yml')]).toEqual([29, 2, 1, 1]);
+    expect(got.asked.filter((a) => a.path.includes('e2e')).every((a) => a.minute === 0)).toBe(true);
+  });
+
+  it.each([
+    ['Security Scan’s push run', 'scan', 'Security Scan run #7807 on main'],
+    ['the image scan, whose report job GitHub does not list until its needs end', 'imageScan', 'Security Scan run #7808'],
+    ['the Windows run', 'windows', 'windows-payload run #137'],
+  ] as const)('waits for %s as well', async (_, which, name) => {
+    const got = await preflight({ [which]: { ends: 3 } });
+    expect(got.refused).toEqual([]);
+    expect(got.minutes).toBe(3);
+    expect(got.waitedNote).toEqual([`waited 3 minutes for ${name} (in_progress)`]);
+    expect(got.reads('ci.yml')).toBe(1);
+  });
+
+  it('waits for several at once, each until its own end', async () => {
+    const got = await preflight({ ci: { ends: 28 }, imageScan: { ends: 2 }, windows: { ends: 6 } });
+    expect(got.refused).toEqual([]);
+    expect(got.minutes).toBe(28);
+    expect(got.waitedNote).toEqual(['waited 28 minutes for CI run #7539 on main (in_progress) and Security Scan run #7808 (in_progress) and windows-payload run #137 (in_progress)']);
+    expect(got.reads('windows-payload.yml')).toBe(7);
+    expect(got.said).toContain('Still waiting for CI run #7539 on main (in_progress), 10 minutes so far.');
+  });
+
+  const NOT_WAITED = 'did not wait, though CI run #7539 on main (in_progress) has not ended: something else refuses already, and no wait changes that';
+  it.each<[string, Partial<Plans>, Options, RegExp]>([
+    ['the names check refused before it', {}, { earlier: [{ kind: 'refuse', check: 'names-agree', sentence: 'the candidate’s own check refused' }] }, /^ci-green: CI run #7539 on main is in_progress$/],
+    ['the changelog is not folded', {}, { changelog: `## [Unreleased]\n\n- An entry.\n\n## [0.2.0-alpha.3] - ${TODAY}\n` }, /^changelog-folded: \[Unreleased\] still holds 1 lines/],
+    ['the nights do not hold, and nothing waives them', {}, { env: { WAIVE_NIGHTS: '' } }, /^nights: /],
+    ['no Windows run was started', { windows: null }, {}, /^windows-smoke-green: no windows-payload run on C/],
+    ['no image scan was started', { imageScan: null }, {}, /^image-scan-clear: no image scan on main at C/],
+    ['Security Scan on C is red', { scan: { ends: 0, conclusion: 'failure' } }, {}, /^scan-green-on-main: Security Scan run #7807 on main is red \(failure\)$/],
+  ])('says it at once and does not wait when %s: no wait changes that', async (_, plans, options, why) => {
+    const got = await preflight({ ci: { ends: 28 }, ...plans }, options);
+    expect(got.slept).toEqual([]);
+    expect(got.refused.some((r) => why.test(r)), got.refused.join('\n')).toBe(true);
+    // The run that still goes is refused as it was before there was a wait, and a note says why it was not waited for.
+    expect(got.refused).toContain('ci-green: CI run #7539 on main is in_progress');
+    expect(got.waitedNote).toEqual([NOT_WAITED]);
+  });
+
+  it('a run that ends red ends the wait, whatever else still runs', async () => {
+    const got = await preflight({ ci: { ends: 28 }, windows: { ends: 5, conclusion: 'failure' } });
+    expect(got.minutes).toBe(5);
+    expect(got.refused).toEqual(['ci-green: CI run #7539 on main is in_progress', 'windows-smoke-green: windows-payload run #137 ended failure']);
+    expect(got.waitedNote).toEqual([
+      'waited 5 minutes for CI run #7539 on main (in_progress) and windows-payload run #137 (in_progress), and stopped at a refusal: CI run #7539 on main (in_progress) has not ended',
+    ]);
+  });
+
+  it('a CI job that must pass and has already ended otherwise is not waited out, from the start or in the wait', async () => {
+    const lint = (ends: number, conclusion = 'failure') => ({ ci: { ends: 28, jobs: [{ name: 'lint', ends, conclusion }] } });
+    const before = await preflight(lint(0));
+    expect(before.slept).toEqual([]);
+    expect(before.refused).toEqual(['ci-green: CI run #7539 on main is in_progress, and lint ended failure already']);
+    const during = await preflight(lint(7));
+    expect(during.minutes).toBe(7);
+    expect(during.refused).toEqual(['ci-green: CI run #7539 on main is in_progress, and lint ended failure already']);
+    // A docs-only merge skips the suite and still ends green: refused now, not in half an hour.
+    expect((await preflight(lint(0, 'skipped'))).refused).toEqual(['ci-green: CI run #7539 on main is in_progress, and lint was skipped already']);
+  });
+
+  it('stops after 75 minutes, refusing the run as still running, and stays far under the 1,000 requests an hour a workflow’s token has', async () => {
+    const got = await preflight({ ci: { ends: 999 }, scan: { ends: 999 }, imageScan: { ends: 999 }, windows: { ends: 999 } });
+    expect(WAIT).toEqual({ every: 60_000, most: 75 * 60_000 });
+    expect(got.slept).toEqual(Array(75).fill(60_000));
+    expect(got.reads('ci.yml')).toBe(76);
+    expect(got.refused.map((r) => r.split(':')[0])).toEqual(['ci-green', 'scan-green-on-main', 'image-scan-clear', 'windows-smoke-green']);
+    expect(got.refused[2]).toBe('image-scan-clear: Security Scan run #7808 on main is in_progress: run the preflight again once it has finished');
+    expect(got.waitedNote[0]).toMatch(/^waited 75 minutes for .*, the longest it waits, and CI run #7539 on main \(in_progress\) and .* have not ended$/);
+    // No line keeps the marker the wait reads: the lines file holds what it always held.
+    for (const l of got.lines) expect(Object.keys(l).sort()).toEqual(['check', 'kind', 'sentence']);
+    const anHour = got.asked.filter((a) => a.minute < 60).length;
+    expect(anHour).toBeGreaterThan(300);
+    expect(anHour).toBeLessThan(700);
+  });
+
+  it('an answer that fails in the wait is asked for again at the next minute', async () => {
+    const got = await preflight({ ci: { ends: 5 } }, { fails: (path, minute) => path.includes('/ci.yml/') && (minute === 2 || minute === 5) });
+    expect(got.refused).toEqual([]);
+    expect(got.minutes).toBe(6);
+    expect(got.said.filter((s) => s.startsWith('Could not read CI run #7539 on main (in_progress) (GET answered 502'))).toHaveLength(2);
+  });
+
+  it('does not wait for an image scan that began before C’s images were published: however it ends, it read the images before C', async () => {
+    const got = await preflight({ imageScan: { ends: 4 } }, { imagesDone: '11:45:00' });
+    expect(got.slept).toEqual([]);
+    expect(got.refused).toHaveLength(1);
+    expect(got.refused[0]).toMatch(/^image-scan-clear: Security Scan run #7808 began at .*, before Images run #3713 had published C’s images/);
+    // Images themselves still running: the scan of C can only be started after them, so there is nothing to wait for.
+    const images = { id: 5, run_number: 3713, event: 'push', status: 'in_progress', conclusion: null, head_sha: C };
+    const scan = { id: 3, run_number: 7808, event: 'workflow_dispatch', status: 'in_progress', conclusion: null, head_sha: C, run_started_at: `${TODAY}T11:32:53Z` };
+    const lines = imageScanClear({ commit: C, run: scan, report: null, images, doc: null, docError: null, accepted: { entries: [], problems: [] }, today: TODAY });
+    expect(lines).toEqual([{ kind: 'refuse', check: 'image-scan-clear', sentence: 'Images run #3713 on C is in_progress, so :edge is not C’s images yet: dispatch the image scan once it is green' }]);
+  });
+
+  it('passes over a dispatch that scans no image, still running or ended, once GitHub says its report was skipped', async () => {
+    const scan = { event: 'workflow_dispatch', head_sha: C, head_branch: 'main', run_started_at: `${TODAY}T11:32:53Z` };
+    const record = (report: unknown[], status: string): Client => ({
+      async get(path: string) {
+        if (path.startsWith('actions/workflows/security-scan.yml/')) return { workflow_runs: [{ ...scan, id: 9, run_number: 7809, status, conclusion: null }, { ...scan, id: 3, run_number: 7808, status: 'completed', conclusion: 'success' }] };
+        if (path.startsWith('actions/runs/9/jobs')) return { jobs: [{ name: 'security-scan', status: 'in_progress', conclusion: null }, ...report] };
+        return answer(path, ENDED, 0);
+      },
+      async send() {
+        throw new Error('the preflight writes nothing');
+      },
+      bytes: async () => gate,
+    });
+    const skipped = [{ name: IMAGE_REPORT_JOB, status: 'completed', conclusion: 'skipped' }];
+    expect((await readImageScan(record(skipped, 'in_progress'), C)).run?.id).toBe(3);
+    expect((await readImageScan(record([], 'completed'), C)).run?.id).toBe(3);
+    // Not said yet: it may scan the images, so it is the newest, and it runs.
+    const running = await readImageScan(record([], 'in_progress'), C);
+    expect([running.run?.id, running.report]).toEqual([9, null]);
+  });
+
+  it('is given a job that outlasts it: release.yml’s preflight has at least ten minutes besides the longest wait', () => {
+    const release = parse(read('.github/workflows/release.yml')) as { jobs: Record<string, { 'timeout-minutes'?: number }> };
+    expect(release.jobs['preflight']!['timeout-minutes']).toBeGreaterThanOrEqual(WAIT.most / 60_000 + 10);
+  });
+
+  it('run as the workflow runs it, a refusal of the step before is read from the lines file, and it does not wait', async () => {
+    const server = createServer((req, res) => {
+      const path = (req.url ?? '').replace(/^\/repos\/Robbes\/Ownpace\//, '');
+      if (path === 'actions/artifacts/77/zip') {
+        res.writeHead(200).end(Buffer.from(gate));
+        return;
+      }
+      const json = answer(path, { ...ENDED, ci: { ends: 28 } }, 0);
+      res.writeHead(json === null ? 404 : 200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(json ?? { message: 'Not Found' }));
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const dir = candidate();
+    const lines = join(dir, 'lines.jsonl');
+    writeFileSync(lines, `${JSON.stringify({ kind: 'refuse', check: 'names-agree', sentence: 'the candidate’s own check refused' })}\n`);
+    try {
+      await promisify(execFile)(process.execPath, [join(ROOT, 'scripts/release-preflight.mjs'), 'check', '--candidate', dir], {
+        cwd: dir,
+        // A step that waited would sleep a real minute at a time: it is stopped, and that fails.
+        timeout: 20_000,
+        env: {
+          PATH: process.env.PATH ?? '',
+          GITHUB_ACTIONS: 'false',
+          GITHUB_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+          GITHUB_REPOSITORY: 'Robbes/Ownpace',
+          GITHUB_OUTPUT: join(dir, 'output'),
+          RELEASE_LINES: lines,
+          VERSION: V3,
+          COMMIT: C,
+          PREVIOUS: '',
+          MODE: 'release',
+          GITHUB_ACTOR: 'example-owner',
+          WAIVE_NIGHTS: 'nobody is in the alpha yet',
+        },
+      });
+      const written = readFileSync(lines, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Line);
+      expect(refused(written).map((l) => l.check)).toEqual(['names-agree', 'ci-green']);
+      expect(written.filter((l) => l.check === 'waited').map((l) => l.sentence)).toEqual([NOT_WAITED]);
+    } finally {
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
