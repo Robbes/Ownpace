@@ -39,8 +39,17 @@ import { NOT_TO_BE_KEPT, crossSiteRefusal, crossSiteSaid, sessionCookieOf } from
  * required`).
  */
 
-/** No bearer token: `not_signed_in`, every group's code for a request nobody signed in. */
-const NO_BEARER = { error: 'not_signed_in', message: 'Missing or invalid Authorization header' } as const;
+/**
+ * No token, in the header or in the cookie: `not_signed_in`, every group's code
+ * for a request nobody signed in. A person reads the sentence on the page after
+ * a sign-in whose cookie the browser did not keep, so it says that, in both
+ * languages; until 2026-12-23 it named a header.
+ */
+const NO_BEARER = {
+  error: 'not_signed_in',
+  message: 'You are not signed in. Please sign in again. If you see this again, allow cookies for this site.',
+  messageNl: 'U bent niet aangemeld. Meld u opnieuw aan. Ziet u dit weer, sta dan cookies toe voor deze site.',
+} as const;
 
 /**
  * The token a request carries, and how (workplan 0158 T2): its `Authorization:

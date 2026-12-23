@@ -340,6 +340,20 @@ describe('completeSignIn', () => {
     ).rejects.toThrow(/You said no/);
   });
 
+  it('says what to allow when the browser keeps nothing for this site, on the way out and on the way back', async () => {
+    // What a browser throws there is its own English sentence about a property
+    // of a window (2026-12-23).
+    const refused = () => {
+      throw new DOMException("Failed to read the 'sessionStorage' property from 'Window': Access is denied.", 'SecurityError');
+    };
+    vi.stubGlobal('sessionStorage', { getItem: refused, setItem: refused, removeItem: refused });
+    stubFetch(DOCUMENT);
+
+    await expect(beginSignIn(CONFIG)).rejects.toThrow(EN['login.oidc.nothingKept']);
+    expect(assigned, 'left for a sign-in that could not be completed').toEqual([]);
+    await expect(completeSignIn('?code=abc&state=s', CONFIG)).rejects.toThrow(EN['login.oidc.nothingKept']);
+  });
+
   it('refuses a callback carrying a state but no code', async () => {
     const state = await startFlow();
     await expect(completeSignIn(`?state=${state}`, CONFIG)).rejects.toThrow(EN['login.oidc.notCompleted']);

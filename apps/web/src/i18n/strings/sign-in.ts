@@ -56,6 +56,8 @@ export const en = {
     'The sign-in service is not set up correctly, so we do not send you there. Please contact us.',
   'login.oidc.otherTab': 'This sign-in did not start in this browser tab. Start again from the sign-in page.',
   'login.oidc.notCompleted': 'The sign-in service did not complete your sign-in. Try again.',
+  'login.oidc.nothingKept':
+    'Your browser keeps nothing for this site, and signing in needs that. Allow cookies and site data for this site, then try again.',
   // Under the sign-in button (workplan 0144 T7): the way to the request page
   // for somebody who has no account yet. The mirror of `access.backToSignIn`.
   'login.requestAccess': 'No account yet? Request access.',
@@ -239,6 +241,8 @@ export const nl: Record<keyof typeof en, string> = {
     'De aanmeldservice is niet goed ingesteld. Daarom sturen wij u er niet naartoe. Neem contact met ons op.',
   'login.oidc.otherTab': 'Deze aanmelding is niet in dit browsertabblad begonnen. Begin opnieuw op de aanmeldpagina.',
   'login.oidc.notCompleted': 'De aanmeldservice heeft uw aanmelding niet voltooid. Probeer het opnieuw.',
+  'login.oidc.nothingKept':
+    'Uw browser bewaart niets voor deze site, en dat is nodig om aan te melden. Sta cookies en sitegegevens toe voor deze site en probeer het opnieuw.',
   'login.requestAccess': 'Nog geen account? Vraag toegang aan.',
   // ---- De link in de toegangsmail (0095 T6) — zie het Engelse blok. ----
   'login.createAccount': 'Maak uw account aan',

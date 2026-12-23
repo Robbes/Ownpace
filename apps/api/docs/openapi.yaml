@@ -11181,7 +11181,7 @@ components:
           examples: ['paused']
         message:
           type: string
-          examples: ['Mapping is paused — review the discovery counts and start it first (POST /start).']
+          examples: ['This migration is paused. Choose Review and start first.']
         messageNl: { type: string, description: '`message` in Dutch, where the server has it.' }
         details:
           type: array

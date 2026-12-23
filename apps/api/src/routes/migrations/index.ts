@@ -192,6 +192,7 @@ import {
   describeCronScheduleProblem,
   credentialFieldsFor,
   measuredNoRefusal,
+  AN_ENDED_MIGRATION_IS_NOT_STARTED,
   isAfterCutover,
   kindAdditionRefusal,
   kindChoices,
@@ -4712,8 +4713,7 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
     if (isAfterCutover(mapping.status)) {
       return void writeRefusal(res, 409, {
         error: 'after_cutover',
-        message: `Cannot start a mapping in '${mapping.status}' state`,
-        messageNl: 'Deze migratie is al overgestapt, of daarmee bezig, en kan niet opnieuw worden gestart.',
+        ...messagePair(AN_ENDED_MIGRATION_IS_NOT_STARTED),
       });
     }
 

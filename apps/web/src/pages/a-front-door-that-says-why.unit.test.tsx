@@ -177,6 +177,32 @@ describe('the sign-in page, when the sign-in service does not answer', () => {
   });
 });
 
+describe('the sign-in page, in a browser that keeps nothing for this site', () => {
+  it.each(LANGUAGES)('says in %s what to allow, not the browser’s own sentence', async (locale) => {
+    const refused = () => {
+      throw new DOMException("Failed to read the 'sessionStorage' property from 'Window': Access is denied.", 'SecurityError');
+    };
+    vi.stubGlobal('sessionStorage', { getItem: refused, setItem: refused, removeItem: refused });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          issuer: 'https://id.example.org',
+          authorization_endpoint: 'https://id.example.org/oauth/v2/authorize',
+          token_endpoint: 'https://id.example.org/oauth/v2/token',
+        }),
+      })),
+    );
+    open('/login', locale);
+    await userEvent.click(await screen.findByRole('button', { name: STRINGS[locale]['login.withProvider'] }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(STRINGS[locale]['login.oidc.nothingKept']);
+    expect(document.body.textContent).not.toMatch(/sessionStorage/);
+  });
+});
+
 describe('asking for access, when what was filled in is refused', () => {
   it.each(LANGUAGES)('says the page’s own line in %s, not the schema’s English', async (locale) => {
     theWireAnswers({

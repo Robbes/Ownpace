@@ -130,6 +130,22 @@ describe('the sign-in page says it', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(ENDED[locale]);
   });
 
+  it.each(['en', 'nl'] as const)('on the invitations page too, and not that nothing waits, in %s', async (locale) => {
+    // It asks who is signed in for itself, and did so as the sign-in's own
+    // pages do: the refusal stayed on the page, over *Nothing is waiting for
+    // you*, for somebody who was invited.
+    const browser = browserAt('/invitations');
+    signedIn();
+    answers['GET /me'] = { status: 401, data: { error: 'not_signed_in', message: 'You are not signed in.' } };
+    open('/invitations', locale);
+    await waitFor(() => expect(browser.href).toBe('/login'));
+    expect(screen.queryByText(STRINGS[locale]['invite.none'])).toBeNull();
+    expect(signInHasEnded()).toBe(true);
+    cleanup();
+    open('/login', locale);
+    expect(await screen.findByRole('status')).toHaveTextContent(ENDED[locale]);
+  });
+
   it('not to somebody who never was signed in, whose request answered 401', async () => {
     browserAt('/code');
     answers['GET /mappings'] = { status: 401, data: {} };

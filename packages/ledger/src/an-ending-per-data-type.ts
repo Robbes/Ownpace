@@ -322,11 +322,11 @@ export function pathEndingRefusalReason(refusal: PathEndingRefusal, domain: Disc
     case 'not_running':
       return {
         en:
-          `${domain} is ended or kept once its migration has started, and this one is ` +
-          `'${refusal.status}'. Start it, or resume it, first.`,
+          `${domain} is ended or kept once it has started, and it is paused now or has not started ` +
+          'yet. Choose Review and start first.',
         nl:
-          `Beëindigen of blijven migreren (${name}) kan pas als de migratie is gestart, en deze is ` +
-          `'${refusal.status}'. Start of hervat de migratie eerst.`,
+          `Beëindigen of blijven migreren (${name}) kan pas als het migreren ervan is gestart, en dat ` +
+          'is nu gepauzeerd of nog niet begonnen. Kies eerst Controleer en start.',
       };
     case 'not_a_path':
       return { en: `This migration does not carry ${domain}.`, nl: `Deze migratie migreert geen ${name}.` };

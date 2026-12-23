@@ -120,6 +120,17 @@ export async function fetchMe(): Promise<Me> {
 }
 
 /**
+ * Who is signed in, asked by a page of somebody who already is (2026-12-23):
+ * with `apiClient`, so that a sign-in that has ended goes to the sign-in page,
+ * which says so, as on every other page. `fetchMe` is for the pages that sign
+ * somebody in, where the refusal has to be read on the spot.
+ */
+export async function fetchMeSignedIn(): Promise<Me> {
+  const response = await apiClient.get<Me>('/me');
+  return response.data;
+}
+
+/**
  * Answer an invitation.
  *
  * **There is deliberately no `skip` call.** Leaving one unanswered is the

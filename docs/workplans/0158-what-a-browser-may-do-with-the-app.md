@@ -37,7 +37,9 @@ still asked first. What is kept, and how (`apps/web/src/services/sign-in-ended.t
 - only for that person: somebody else who signs in there lands where everybody lands;
 - only a page of this app. It is written from the browser's own address, so no link and no
   parameter can name one, and it is checked again when it is read;
-- not after a membership that ended (`not_a_member`), where there is nothing to come back to.
+- not after a membership that ended (`not_a_member`), where there is nothing to come back to;
+- not to *Invitations*, which a sign-in opens by itself while one waits. That page goes to the
+  sign-in page too when the sign-in has ended.
 
 Privacy §5 is not changed. It names the language and a few choices as what the browser's storage
 holds; this is kept like the sign-in's own two values, which it does not name either. Whether it

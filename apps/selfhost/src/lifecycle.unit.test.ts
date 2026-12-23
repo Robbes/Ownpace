@@ -1,6 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 import { describe, it, expect } from 'vitest';
+import { AN_ENDED_MIGRATION_IS_NOT_STARTED } from '@openmig/shared';
 import { startTransition, finishTransition } from './lifecycle.ts';
 
 describe('startTransition', () => {
@@ -12,16 +13,10 @@ describe('startTransition', () => {
     expect(startTransition('active')).toEqual({ activate: false });
   });
 
-  it('refuses a mapping already in cutover', () => {
-    const result = startTransition('cutover');
-    expect(result).toHaveProperty('conflict');
-    expect((result as { conflict: string }).conflict).toMatch(/cutover/i);
-  });
-
-  it('refuses a mapping already done', () => {
-    const result = startTransition('done');
-    expect(result).toHaveProperty('conflict');
-    expect((result as { conflict: string }).conflict).toMatch(/done/i);
+  it.each(['cutover', 'done', 'continuous'])('refuses a mapping past its cutover (%s), in words and not by that code', (status) => {
+    const result = startTransition(status);
+    expect(result).toEqual({ conflict: AN_ENDED_MIGRATION_IS_NOT_STARTED });
+    for (const said of Object.values(AN_ENDED_MIGRATION_IS_NOT_STARTED)) expect(said).not.toContain(status);
   });
 });
 

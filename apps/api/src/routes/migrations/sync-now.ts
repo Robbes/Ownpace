@@ -82,7 +82,7 @@ export async function pressSyncNow(
   if (mappings[0]?.status === 'paused') {
     writeRefusal(res, 409, {
       error: 'paused',
-      message: 'Mapping is paused — review the discovery counts and start it first (POST /start).',
+      message: 'This migration is paused. Choose Review and start first.',
       messageNl: 'Deze migratie is gepauzeerd. Kies eerst Controleer en start.',
     });
     return null;

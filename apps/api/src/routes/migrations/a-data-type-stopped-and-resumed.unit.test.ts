@@ -19,6 +19,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations, PATH_STATUS_ACTION } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
+import { AN_ENDED_MIGRATION_IS_NOT_STARTED } from '@openmig/shared';
 
 // UUID family 0128f100-…, unused elsewhere in the repo.
 const TENANT = '0128f100-e29b-41d4-a716-446655440001';
@@ -206,14 +207,14 @@ describe('POST /:mappingId/domains/:domain/stop and /resume', () => {
 });
 
 describe('Start on a migration after its cutover', () => {
-  it('is refused with the code of the state it is in, and the sentence it always said (0182 T3)', async () => {
+  it('is refused with the code of the state it is in, and one sentence in both languages (0182 T3)', async () => {
     await place('cutover');
     const res = await request(app).post(`/api/migrations/${MAPPING}/start`).send({});
     expect(res.status).toBe(409);
     expect(res.body).toEqual({
       error: 'after_cutover',
-      message: "Cannot start a mapping in 'cutover' state",
-      messageNl: 'Deze migratie is al overgestapt, of daarmee bezig, en kan niet opnieuw worden gestart.',
+      message: AN_ENDED_MIGRATION_IS_NOT_STARTED.en,
+      messageNl: AN_ENDED_MIGRATION_IS_NOT_STARTED.nl,
     });
     expect(await sql(`SELECT status FROM mailbox_mapping WHERE id = $1`, [MAPPING])).toEqual([{ status: 'cutover' }]);
   });
