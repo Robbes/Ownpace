@@ -92,34 +92,76 @@ terminates TLS for the public names, not with a service. The page runs on the sa
      and not to press *Synchroniseer nu* (*Sync now*) until told.
    - **If one organisation's migrations have to stop at once** (0143 T2d), do it as the database
      owner on live's database. `docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`
-     opens it. Write down the id and status of each of the organisation's migrations in a state
-     that runs passes; the list is what puts each one back:
+     opens it. First list its migrations that are not at rest, and write the list down: it is
+     what puts each one back.
 
      ```sql
-     SELECT id, status FROM mailbox_mapping
-      WHERE tenant_id = '<organisation id>' AND status IN ('active', 'continuous');
+     SELECT m.id, m.status,
+            (SELECT string_agg(COALESCE(c.domain, 'all'), ', ' ORDER BY c.domain) FROM cutover_state c
+              WHERE c.mapping_id = m.id AND c.copies_through_grace
+                AND now() < CASE c.state
+                      WHEN 'GRACE_PERIOD' THEN c.grace_period_started_at + make_interval(hours => c.grace_period_hours)
+                      WHEN 'CUTOVER_IN_PROGRESS' THEN c.updated_at + make_interval(hours => c.grace_period_hours)
+                    END) AS still_copying,
+            (SELECT string_agg(p.domain, ', ' ORDER BY p.domain) FROM path_lifecycle p
+              WHERE p.mapping_id = m.id AND p.state = 'continuous' AND p.stopped_at IS NULL) AS kept_copying
+       FROM mailbox_mapping m
+      WHERE m.tenant_id = '<organisation id>' AND m.status IN ('active', 'continuous', 'cutover')
+      ORDER BY m.id;
      ```
 
-     Then move each by the lifecycle's own table (`updateTransition` in
-     `packages/shared/src/lifecycle.ts`):
+     A migration that is `active` or `continuous` gets passes. One in `cutover` gets them too,
+     while its grace period copies (`still_copying` names the data types, or `all`) or while it
+     keeps a data type copying (`kept_copying`). `paused` and `done` get none. Then stop them all:
 
      ```sql
-     UPDATE mailbox_mapping SET status = 'paused'  WHERE id = '<id>' AND status = 'active';
-     UPDATE mailbox_mapping SET status = 'cutover' WHERE id = '<id>' AND status = 'continuous';
+     BEGIN;
+     UPDATE cutover_state c SET copies_through_grace = false
+       FROM mailbox_mapping m
+      WHERE m.id = c.mapping_id AND m.tenant_id = '<organisation id>'
+        AND m.status IN ('cutover', 'continuous') AND c.copies_through_grace;
+     UPDATE path_lifecycle p SET stopped_at = now()
+       FROM mailbox_mapping m
+      WHERE m.id = p.mapping_id AND m.tenant_id = '<organisation id>'
+        AND m.status = 'cutover' AND p.state = 'continuous' AND p.stopped_at IS NULL;
+     UPDATE mailbox_mapping SET status = 'cutover' WHERE tenant_id = '<organisation id>' AND status = 'continuous';
+     UPDATE mailbox_mapping SET status = 'paused' WHERE tenant_id = '<organisation id>' AND status = 'active';
+     COMMIT;
      ```
 
-     - An `active` migration goes to `paused`: the table's *pause*.
-     - A `continuous` migration goes to `cutover`: the table's *stop*. Never to `paused`. The table
-       refuses it, because after a cutover the source is no longer the authority on what exists
-       (0117 D4). From `paused`, a press of *Start sync* would make it `active` again and bring
-       the deletion detector back.
+     A draft (`paused`, and it never ran) starts by itself when the person it is for gives
+     access, if a migration of theirs was ever started. So end the links they give it with; the
+     organisation can make new ones later:
+
+     ```sql
+     UPDATE person_link SET revoked_at = now() WHERE tenant_id = '<organisation id>' AND purpose = 'grant' AND revoked_at IS NULL;
+     UPDATE mapping_link SET revoked_at = now() WHERE tenant_id = '<organisation id>' AND purpose = 'grant' AND revoked_at IS NULL;
+     ```
+
+     Afterwards, to put one back, once for each line of the list and with what it says there
+     (`'email', 'file'` for two data types, `''` for none):
+
+     ```sql
+     UPDATE mailbox_mapping SET status = '<status>' WHERE id = '<id>' AND status IN ('paused', 'cutover');
+     UPDATE cutover_state SET copies_through_grace = true WHERE mapping_id = '<id>' AND COALESCE(domain, 'all') IN ('<still_copying>');
+     UPDATE path_lifecycle SET stopped_at = NULL WHERE mapping_id = '<id>' AND domain IN ('<kept_copying>');
+     ```
+
+     - The two moves of a status are the lifecycle's own (`updateTransition` in
+       `packages/shared/src/lifecycle.ts`): an `active` migration goes to `paused`, the table's
+       *pause*, and a `continuous` one to `cutover`, the table's *stop*. Never to `paused`. The
+       table refuses it, because after a cutover the source is no longer the authority on what
+       exists (0117 D4). From `paused`, a press of *Start sync* would make it `active` again and
+       bring the deletion detector back.
+     - A migration in `cutover` stays in `cutover`. Its grace period no longer copies, and the
+       data type it kept is stopped, as its owner's own *Stop* would.
      - A pass in flight stops starting new items within about fifteen seconds and finishes the
        ones it has begun (a very large file can take longer), because each pass re-reads its
        migration between data types and every `PASS_REREAD_EVERY_MS` inside one. Until
        2026-09-29 it re-read between data types only, and a pause pressed during a file pass
        waited up to fifty minutes for the pass's own deadline.
-     - The tester can undo it: *Start sync* (*Start synchronisatie*) from `paused`, or entering
-       the lane again from `cutover`.
+     - The tester can undo it: *Start sync* (*Start synchronisatie*) from `paused`, entering
+       the lane again from `cutover`, or resuming a data type that is stopped.
        Write to them, as the owner does anyway.
      - It goes around the route, row security and the status-change record the route writes (0109
        T1). Note the date and the organisation in the incident's record.
