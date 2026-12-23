@@ -34,6 +34,14 @@ tick and its beat stay as they are: the text under T4 was written for Trigger.de
 - Live takes it with the first tag that carries it. Nothing is installed by hand: the units stay
   as they are, and they run the checkout's `box-checks.sh`.
 
+**2026-12-23: T8 built, in the same PR as T4.** §19 of the architecture document is two lists, as
+T8 asks: what is built, each with the file that does it (T1 to T4 and T6 among them), and what is
+not, citing 0026 row 19 and T9. §18 marks its observability stack an option, not deployed.
+`scripts/a-promise-the-architecture-keeps.unit.test.ts` holds it: both lists, every path the Built
+list names in the tree, the Not built list's dashboards, alerts and service levels with the two
+decisions, and §18's mark; each rule fails when broken. §22.1's *"per-tenant migration success in
+observability"* stays where T8 leaves it, in the bullet 0132 T6 rewrites.
+
 **2026-10-22, recorded: T3 merged** as #1664 on 2026-10-21 (`6bd020f6`), with no branch E2E:
 nothing the nightly gate or the OTA stack runs changed. Live takes it with the first tag that
 carries it, and the owner's steps at the end of the entry below are still to do. #1666
@@ -321,7 +329,7 @@ watch's issue reaches the owner (0141, 0146).
 | T5 Something off the machine that can say "down" | 📋 **Proposed**; the host is the owner's | §3. After the first invitation. A second copy of the same `gatus.yaml` on a small EU host, watching the public addresses. Until then, testers are the outside probe (§4). |
 | T6 What to do when an alert or a tester says something is wrong | 🔨 **Built 2026-09-27**, merged as #1252: the runbook with a row per status row, 0143 T2d's step and the hand-over to 0139 T8, linked from the operator runbook, and its guard — *was:* 📋 **Proposed** (D1, D2, D4, D5) | §3. **Alpha minimum.** `docs/incident-runbook.md`: a row for every alert, the steps when a tester reports trouble with their data (with 0143 T2d's step for stopping one organisation), and the hand-over to 0139 T8's breach procedure. |
 | T7 A lane that checked nothing is not green | ⛔ **Moved 2026-09-24** to 0141 T13(c) | §3. 0141 plans the same change: an unarmed night shows the lane job as skipped. Kept here as a pointer so the number does not move. |
-| T8 The architecture document says what is watched | 📋 **Proposed** | §3. After the first invitation, with T1. §18 and §19 say what is built and what is not. |
+| T8 The architecture document says what is watched | 🔨 **built 2026-12-23, for alpha.42**, with T4: §19 as two lists, §18's stack an option, and the guard (Status) — *was:* 📋 **Proposed** | §3. After the first invitation, with T1. §18 and §19 say what is built and what is not. |
 | T9 Dashboards, alert rules on stalls, auth failures and throttling, SLOs | 🅿️ **Parked (trigger: the first paying customer, or 0143's capacity measurements exist, whichever comes first)** | §3. 0026 row 19 still holds for everything beyond "has it stopped". |
 
 ## 1. What there is today

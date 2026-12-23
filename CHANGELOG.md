@@ -13,7 +13,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   or more for a database connection at two checks in a row are one mail, *Connections waiting*,
   then *Connections free again*. The daily summary adds the jobs due and running, those that
   failed in the last day by queue, live's warnings and errors of the last day by event, and the
-  pooler's longest wait. The incident runbook has a row for each new mail.
+  pooler's longest wait. The incident runbook has a row for each new mail, and the architecture
+  document's §19 now lists what is watched and what is not (0142 T8).
 
 - **Help a finger can reach** (0145 T7 (b)). Help that was only a hover text, which a phone does
   not show, a keyboard alone cannot open and not every screen reader reads, is now on the screen or
