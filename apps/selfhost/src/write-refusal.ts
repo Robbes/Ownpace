@@ -40,6 +40,7 @@ import { STATUS_CODES, type ServerResponse } from 'node:http';
 import {
   faultBody,
   refusalBody,
+  type Bilingual,
   type DoorFields,
   type Fault,
   type FaultSaid,
@@ -106,4 +107,24 @@ export function fullStop(sentence: string): string {
  */
 export function sentenceThenHint(sentence: string, hint: string): string {
   return `${fullStop(sentence)} ${hint}`;
+}
+
+/**
+ * What a move of the lifecycle was refused with (`@openmig/shared`), as this
+ * edition says it: the sentence, its Dutch where it has one, and the hint.
+ * The decision is the same on both editions, and its words are managed's. A
+ * migration of only the last 90 days is broadened there by pressing *Copy
+ * everything*, which the appliance does not have, so that refusal is said in
+ * `recentOnly`, which names the mapping file (2026-12-23).
+ */
+export function transitionRefused(
+  transition: { readonly refuse: string; readonly refuseNl?: string; readonly hint: string; readonly code: string },
+  recentOnly: Bilingual,
+): { readonly message: string; readonly messageNl?: string } {
+  const said =
+    transition.code === 'recent_only' ? recentOnly : { en: transition.refuse, nl: transition.refuseNl };
+  return {
+    message: sentenceThenHint(said.en, transition.hint),
+    ...(said.nl !== undefined ? { messageNl: said.nl } : {}),
+  };
 }

@@ -4,6 +4,38 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: what the entry below and *Copy everything* still left.** A review of it found
+such a migration *Ready to switch* on three screens, and what was said of its 90 days still standing
+after *Copy everything*.
+
+- **One reading of D8.** `stageOf` takes `recentOnly`, so whoever reads a stage says *Kept in step*,
+  never *Ready to switch*: the Migrations list, the person's page and its steps, the migration's own
+  page and the page behind a progress link. The progress read carries it
+  (`MigrationProgressReport.recentOnly`): from the setting on managed, from the status's `window` on
+  the appliance. The exception that only the migration's page had, `windowStage`, is gone.
+- ***Copy everything* takes back what was said of the 90 days** (`forgetWhatTheWindowSaid`), in the
+  transaction that takes the setting off: the first copy of mail, files and calendars, their counts,
+  the migration's check, and the claim on the first-copy email, so its person hears once the older
+  items are in. After it a new count is queued; a queue that cannot be reached is logged, and does
+  not undo the press. *End*, *Keep* and *Finish* gain no refusal for a migration whose check is
+  gone: an ordinary first copy has none either, and the steps say *Not run yet*. The appliance does
+  the same at its next start, where the check was in memory and every start counts.
+- **A finished one is not broadened:** no pass runs over it. *Copy everything* is not offered there,
+  and is refused (`code: finished`); on the appliance it keeps the setting it was finished with.
+  *Finish* says why its data types have no press: after *Copy everything* while it is kept copying,
+  or a new migration once it is finished.
+- **The refusals are in Dutch at every door** (`messageNl`), and the appliance's name its mapping
+  file, since it has no *Copy everything* to press.
+- **Left as it was:** deleting such a migration, or giving it to another person, does not ask again
+  for the email it held back. People from before that email have no claim stored (managed migration
+  0038 filled none in), so asking there could tell somebody of a copy that was done long ago.
+- **Proved by** `a-90-day-migration-at-the-doors`, `copy-everything-under-row-security` (a real
+  Postgres: one transaction, as `app_user`), `a-90-day-migration-on-the-appliance`,
+  `a-progress-link-that-says-where-and-how-long`, and on the web `stage-line`, `cutover-steps`,
+  `Mappings`, `Person`, `MappingDetail` and `Finish`.
+
+The new Dutch is the owner's to read.
+
 **2026-12-23: D8 holds at every door that ends a migration.** *"D8: no, not before"* stopped the
 switch-over of a migration of only the last 90 days; *End* and *Keep* of a data type, and *Finish*
 of the whole migration, did not ask, so it could be ended as if it were whole. All three now refuse

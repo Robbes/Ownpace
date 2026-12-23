@@ -55,6 +55,8 @@ export const ProgressReportSchema = z.object({
       domains: z.array(DomainProgressSchema),
       check: CheckFactsSchema,
       waitsForItsTurn: z.literal(true).optional(),
+      // Left out here, and a 90-day migration's lines would say *Ready to switch* (0170, D8).
+      recentOnly: z.literal(true).optional(),
     }),
   ),
 });

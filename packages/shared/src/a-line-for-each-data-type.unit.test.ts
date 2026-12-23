@@ -135,6 +135,17 @@ describe('the appliance’s lines, from its /status', () => {
     expect(progressFromStatus(bare)[0]?.domains.map((d) => d.phase)).toEqual(['active', 'active']);
   });
 
+  it('says of a migration that copies only the last 90 days that it does, and of no other', () => {
+    const windowed = (recentOnly: boolean) =>
+      ({
+        ...status,
+        mappings: [{ ...status.mappings[0]!, window: { recentOnly, since: null, in: [], copying: [] } }],
+      }) as unknown as StatusReport;
+    expect(progressFromStatus(windowed(true))[0]?.recentOnly).toBe(true);
+    expect('recentOnly' in progressFromStatus(windowed(false))[0]!).toBe(false);
+    expect('recentOnly' in progressFromStatus(status)[0]!).toBe(false);
+  });
+
   it('says the check was not run when the appliance holds no report, as after a restart', () => {
     expect(progressFromStatus(status)[0]?.check).toEqual({ state: 'not_run' });
   });

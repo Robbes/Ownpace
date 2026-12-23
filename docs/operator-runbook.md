@@ -398,7 +398,7 @@ which `managed.yml` hands the API and the worker:
 - **the rollback notice** — only when `run-rollback` is submitted with `notifyUsers: true`.
 - **the first-copy email** — once per person, from the pass that finishes the
   last first copy of their migrations: *the first copy is done*, naming the person, and per data
-  type how much arrived, how much was left as it was and how much could not be copied, with where
+  type how much arrived, how much was left as it was and how much was not copied, with where
   that is read (counts since 2026-12-23; before, *everything has arrived*). To the tenant's
   **active owners and admins** in its language. A pass asks only when it has
   just finished a data type's first copy; `person.first_copy_announced_at` (managed migration
@@ -407,7 +407,10 @@ which `managed.yml` hands the API and the worker:
   `[first-copy] <mapping>: sent`, or `not_yet`, `already`, `nobody`, `no_channel`,
   `no_recipients`. A migration with no person sends none, and none goes while one of the person's
   migrations copies only the last 90 days: that is `not_yet`, until *Copy everything* and the
-  pass that has copied the older items.
+  pass that has copied the older items. *Copy everything* also empties that column for the
+  migration's person, so somebody who had the mail before gets it once more then. While one of
+  their migrations has stopped until somebody acts, the mail leaves out that things are kept in
+  step and that nothing needs attention.
 - **the mail about a migration that stopped** (2026-12-23) — from the pass that failed, when a
   data type stopped for a cause that only a person can end. At once when a sign-in has ended, as
   Google's does after about seven days while its app is in Google's test phase; at the third

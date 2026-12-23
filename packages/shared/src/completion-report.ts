@@ -26,6 +26,7 @@ import {
   type OutlivingAccess,
 } from './standing-grants.ts';
 import type { DomainStatusReport } from './operating-contract.ts';
+import { WINDOWED_DOMAINS, type WindowedDomain } from './recent-window.ts';
 import type { AddressChangeWaitsFor, ItemDeletion, ItemFailure, ItemMove } from './ports.ts';
 
 /** One domain's line in the report. */
@@ -256,6 +257,9 @@ export interface CompletionReport {
    * and one that says complete over an item that is not on the new system
    * would be untrue (2026-12-23). A migration of only the last 90 days is
    * never complete: what is older is still at the old system (workplan 0170).
+   * Its sentence names the data types that is true of, and says as well when
+   * something waits on a decision. One that carries only contacts and tasks,
+   * which every pass copies whole, reads as any other.
    */
   readonly verdict:
     | 'complete'
@@ -312,8 +316,6 @@ export function buildCompletionReport(inputs: CompletionReportInputs): Completio
   // instead (0125 T7).
   const enabled = inputs.domains.filter((d) => d.state !== 'skipped' && d.state !== 'stopped');
   const allComplete = enabled.length > 0 && enabled.every((d) => d.state === 'completed');
-  const decisionsPending =
-    queues.movesOpen > 0 || queues.deletionsOpen > 0 || queues.failuresNeedingDecision > 0;
   const domains = inputs.domains.map((d): CompletionDomainLine => ({
     domain: d.domain,
     state: d.state,
@@ -346,9 +348,9 @@ export function buildCompletionReport(inputs: CompletionReportInputs): Completio
       : {}),
     verdict: !allComplete
       ? 'in_progress'
-      : inputs.recentOnly === true
+      : inputs.recentOnly === true && windowedOf({ domains }).length > 0
         ? 'last_90_days_only'
-        : decisionsPending
+        : waitsOnADecision(queues)
           ? 'complete_with_decisions_pending'
           : arrivedAndNot({ domains }).notCopied > 0
             ? 'complete_with_items_not_copied'
@@ -371,7 +373,39 @@ export function arrivedAndNot(report: {
   };
 }
 
-const VERDICT_SENTENCES: Record<CompletionReport['verdict'], (n: { arrived: number; notCopied: number }) => string> = {
+/** Whether anything in the three queues waits on a decision. */
+export function waitsOnADecision(
+  queues: Pick<CompletionQueueSummary, 'movesOpen' | 'deletionsOpen' | 'failuresNeedingDecision'>,
+): boolean {
+  return queues.movesOpen > 0 || queues.deletionsOpen > 0 || queues.failuresNeedingDecision > 0;
+}
+
+/**
+ * The data types a migration of only the last 90 days holds only those of:
+ * the ones it carries that have a window (workplan 0170 §3.1). The document
+ * and the screen name these, and until 2026-12-23 both said *mail, files and
+ * calendars* of a migration that carries one of them.
+ */
+export function windowedOf(report: {
+  readonly domains: ReadonlyArray<Pick<CompletionDomainLine, 'domain' | 'state'>>;
+}): WindowedDomain[] {
+  return WINDOWED_DOMAINS.filter((w) => report.domains.some((d) => d.domain === w && d.state !== 'skipped'));
+}
+
+const WINDOWED_SAID: Readonly<Record<WindowedDomain, string>> = { email: 'mail', file: 'files', calendar: 'calendars' };
+
+/** *mail*, *mail and files*, *mail, files and calendars*. */
+const listed = (words: readonly string[]): string =>
+  words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+
+interface VerdictFacts {
+  readonly arrived: number;
+  readonly notCopied: number;
+  readonly windowed: readonly WindowedDomain[];
+  readonly waits: boolean;
+}
+
+const VERDICT_SENTENCES: Record<CompletionReport['verdict'], (n: VerdictFacts) => string> = {
   complete: (n) =>
     `The copy is done. Arrived: ${n.arrived}. Nothing failed, and no queue is waiting on a decision.`,
   complete_with_items_not_copied: (n) =>
@@ -382,8 +416,9 @@ const VERDICT_SENTENCES: Record<CompletionReport['verdict'], (n: { arrived: numb
     `below. Arrived: ${n.arrived}. Could not be copied: ${n.notCopied}. The migration is not ` +
     'closed until they are answered.',
   last_90_days_only: (n) =>
-    'This migration copies only the last 90 days of mail, files and calendars: what is older is ' +
-    `still only on the old system. Arrived: ${n.arrived}. Could not be copied: ${n.notCopied}.`,
+    `This migration copies only the last 90 days of ${listed(n.windowed.map((d) => WINDOWED_SAID[d]))}: ` +
+    `what is older is still only on the old system. Arrived: ${n.arrived}. Could not be copied: ${n.notCopied}.` +
+    (n.waits ? ' Items are still waiting on an owner decision: see the queues below.' : ''),
   in_progress: () =>
     'Not every enabled domain has completed. This is a progress snapshot, not a closing document.',
 };
@@ -400,7 +435,13 @@ export function renderCompletionReportMarkdown(report: CompletionReport): string
   lines.push('');
   lines.push(`## Verdict: ${report.verdict.replace(/_/g, ' ')}`);
   lines.push('');
-  lines.push(VERDICT_SENTENCES[report.verdict](arrivedAndNot(report)));
+  lines.push(
+    VERDICT_SENTENCES[report.verdict]({
+      ...arrivedAndNot(report),
+      windowed: windowedOf(report),
+      waits: waitsOnADecision(report.queues),
+    }),
+  );
   lines.push('');
   lines.push('## What moved');
   lines.push('');

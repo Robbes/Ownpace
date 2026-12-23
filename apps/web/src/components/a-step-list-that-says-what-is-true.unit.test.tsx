@@ -81,6 +81,30 @@ describe('a finished migration', () => {
     }
   });
 
+  it.each([
+    ['en', 'No longer reported: these migrations are finished'],
+    ['nl', 'Wordt niet meer gemeld: deze migraties zijn afgerond'],
+  ] as const)('says it of several as of several (%s)', (locale, closed) => {
+    window.localStorage.setItem('ownpace.locale', locale);
+    try {
+      render(
+        <LocaleProvider>
+          <MemoryRouter>
+            <CutoverSteps
+              migrations={['m1', 'm2'].map((id) => ({ id, status: 'done', label: id, domains: ['file'] }))}
+              attention={new Map(['m1', 'm2'].map((id) => [id, quiet(id, { finished: true })]))}
+              checks={new Map()}
+              pending={READ}
+            />
+          </MemoryRouter>
+        </LocaleProvider>,
+      );
+      expect(step('failures').textContent).toContain(closed);
+    } finally {
+      window.localStorage.removeItem('ownpace.locale');
+    }
+  });
+
   it('is not listed under a queue it no longer reports, beside one that does', () => {
     drawn(
       [
@@ -142,6 +166,38 @@ describe('Finish, in words that fit the migrations', () => {
   });
 });
 
+/** Only the last 90 days (workplan 0170, D8): no switch before Copy everything. */
+describe('Finish, of a person with a migration of only the last 90 days', () => {
+  const recent: StepsRow = { id: 'm-mail', status: 'active', label: 'Anna mail', domains: ['email'], stages: ['kept_in_step'], recentOnly: true };
+  const files: StepsRow = { id: 'm-files', status: 'active', label: 'Anna files', domains: ['file'], stages: ['copying'] };
+
+  it('says what comes first, beside one that is still copying', () => {
+    drawn([recent, files]);
+    expect(step('finish').textContent).toContain('After Copy everything');
+    expect(step('finish').textContent).toContain('Not yet');
+  });
+
+  it('is about the one that is ready, where another is', () => {
+    render(
+      <MemoryRouter>
+        <CutoverSteps
+          migrations={[recent, { ...files, stages: ['ready_to_switch'] }]}
+          attention={new Map([recent, files].map((m) => [m.id, quiet(m.id)]))}
+          checks={new Map([recent, files].map((m): [string, CheckFacts] => [m.id, { state: 'passed', at: '2026-10-01T09:05:00.000Z' }]))}
+          pending={READ}
+        />
+      </MemoryRouter>,
+    );
+    expect(step('finish').textContent).toContain('Needs you');
+    expect(step('finish').textContent).not.toContain('After Copy everything');
+  });
+
+  it('asks for nothing more of one that finished with its last 90 days', () => {
+    drawn([{ ...recent, status: 'done', stages: ['done'] }, files]);
+    expect(step('finish').textContent).not.toContain('After Copy everything');
+  });
+});
+
 describe('a migration kept in step after its switch', () => {
   it('reads as switched and kept in step, not as one that has to start again', () => {
     drawn([{ id: 'm-box', status: 'continuous', label: 'Box', domains: ['file'] }]);
@@ -193,7 +249,7 @@ describe('a queue’s step, of a person’s several migrations', () => {
   });
 
   it('a migration that never ran: its empty queues are not yet done', () => {
-    drawn([{ id: 'm1', status: 'paused', label: 'Acme', notStarted: true, domains: ['email'] }]);
+    drawn([{ id: 'm1', status: 'paused', label: 'Acme', stages: ['not_started'], domains: ['email'] }]);
     for (const key of ['deletions', 'moves', 'failures']) {
       expect(step(key).textContent, key).toContain('None');
       expect(step(key).textContent, key).toContain('Not yet');

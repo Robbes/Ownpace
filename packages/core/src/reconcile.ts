@@ -22,6 +22,7 @@ import { applyTargetFolderPrefix,
   DEFAULT_CONCURRENCY,
   discardedScanCursorKey,
   keywordVersion,
+  mailFolderLeftOut,
   passClock,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncDeps as _DomainSyncDeps } from './domain-sync.ts';
@@ -48,10 +49,13 @@ export const runShadowPass: RunShadowPass = async (deps) => {
   const { tenantId, mappingId, source, target, ledger, cursors, onCollision } = deps;
   const concurrency = deps.concurrency ?? DEFAULT_CONCURRENCY;
   const excluded = deps.excludeSpecialUse ?? DEFAULT_EXCLUDE_SPECIAL_USE;
-  /** Which special-use roles were actually present and skipped, for the report. */
+  /** Which special-use roles were actually present and skipped, each once, for the report. */
   const excludedCollections: SpecialUse[] = [];
+  /** The folders left out, by path: what a copy made before a folder was left out was copied from. */
+  const leftOut = new Set<string>();
   /**
-   * The owner's BIN folders, captured while filtering them out of the copy.
+   * The owner's BIN folders, captured while filtering them out of the copy:
+   * the trash, and every folder in it, which a person put there by deleting it.
    *
    * Populated by `listFolders` below, and read by `listDiscardedKeys` after it —
    * which is safe because the loop always lists folders first. Empty when the
@@ -96,9 +100,17 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // copying someone's Deleted Items is the same failure as quietly copying it.
     listFolders: async () => {
       const all = await source.listFolders();
-      const keep = all.filter((f) => !excluded.includes(f.specialUse));
+      const keep: MailFolder[] = [];
+      const binned: MailFolder[] = [];
       for (const f of all) {
-        if (excluded.includes(f.specialUse)) excludedCollections.push(f.specialUse);
+        const role = mailFolderLeftOut(f, excluded);
+        if (role === undefined) {
+          keep.push(f);
+          continue;
+        }
+        leftOut.add(f.path);
+        if (!excludedCollections.includes(role)) excludedCollections.push(role);
+        if (role === 'trash') binned.push(f);
       }
       // TRASH ONLY, not every excluded role. A message in Junk was very likely
       // put there by a spam filter rather than by a person, and the entire value
@@ -106,9 +118,12 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       // "deleted" would report the owner's own mail as thrown away on the
       // strength of somebody else's classifier. Junk stays out of scope as
       // content and says nothing about lifecycle.
-      bins = all.filter((f) => f.specialUse === 'trash' && excluded.includes(f.specialUse));
+      bins = binned;
       return keep;
     },
+    // A copy made from one of them, before it was left out, is no deletion:
+    // the message was in the bin when it was copied (2026-12-23).
+    leftOutCollection: (collection) => leftOut.has(collection),
     // A window's `since` reaches the source only when there is one, so every
     // other pass asks exactly what it always asked (workplan 0170 §3.5).
     //

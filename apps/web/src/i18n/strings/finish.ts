@@ -134,6 +134,12 @@ export const en = {
   'finish.recentOnly.body':
     'This migration copies only the last 90 days. Switching over comes after Copy everything.',
   'finish.recentOnly.link': "Copy everything is on the migration's page.",
+  // The same past its cutover, where each data type has no press either: kept
+  // copying in the lane, or finished.
+  'finish.recentOnly.lane':
+    'This migration copies only the last 90 days. Ending it comes after Copy everything.',
+  'finish.recentOnly.done':
+    'This migration finished with only the last 90 days. To copy everything, start a new migration.',
   'finish.recentOnly.link.selfHost': 'How to copy everything on a self-hosted appliance',
   'finish.button.disabledTitle':
     'Confirm step 4 first — finishing before delivery has moved loses anything that arrives afterwards.',
@@ -274,6 +280,10 @@ export const nl: Record<keyof typeof en, string> = {
   'finish.recentOnly.body':
     'Deze migratie kopieert alleen de afgelopen 90 dagen. Overstappen komt na Alles kopiëren.',
   'finish.recentOnly.link': 'Alles kopiëren staat op de pagina van de migratie.',
+  'finish.recentOnly.lane':
+    'Deze migratie kopieert alleen de afgelopen 90 dagen. Beëindigen komt na Alles kopiëren.',
+  'finish.recentOnly.done':
+    'Deze migratie is afgerond met alleen de afgelopen 90 dagen. Begin een nieuwe migratie om alles te kopiëren.',
   'finish.recentOnly.link.selfHost': 'Zo kopieert u alles op een zelf gehoste appliance',
   'finish.button.disabledTitle':
     'Bevestig eerst stap 4; wie afrondt voordat de bezorging is omgezet, verliest alles wat daarna nog op het oude systeem binnenkomt.',

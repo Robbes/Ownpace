@@ -64,6 +64,9 @@ function factsOf(m: Pick<MigrationLineFacts, 'status'>, domain: string, progress
     migrationStatus: m.status,
     check: progress.report.check,
     failuresWaiting: progress.failuresWaiting,
+    // Only the last 90 days: the read says it, so the list, a person's page and
+    // the migration's own page all say *Kept in step* (workplan 0170, D8).
+    ...(progress.report.recentOnly === true ? { recentOnly: true } : {}),
   };
 }
 

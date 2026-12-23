@@ -4,7 +4,8 @@
  * A 90-day migration's anchor on the appliance (workplan 0170 §5.4): written
  * the first time the mapping is recorded, read back on every boot after so a
  * restart never moves the window, used as written when the file names one,
- * and taken off the row when the file is broadened.
+ * and taken off the row when the file is broadened, unless the migration is
+ * finished.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -42,9 +43,20 @@ describe('anchorRecentOnly', () => {
     });
   });
 
-  it('changes nothing for a migration of everything', () => {
-    expect(anchorRecentOnly(undefined, null, LATER)).toEqual({ setting: undefined, write: undefined });
-    expect(anchorRecentOnly(undefined, { userId: '42' }, LATER)).toEqual({ setting: undefined, write: undefined });
+  // 2026-12-23: no pass runs over it, so nothing older would come.
+  it('keeps the setting of a finished migration, whatever the file says', () => {
+    const recentOnly = { days: 90, anchor: FIRST.toISOString() };
+    expect(anchorRecentOnly(undefined, { userId: '42', recentOnly }, LATER, true)).toEqual({
+      setting: recentOnly,
+      write: undefined,
+    });
+  });
+
+  it('changes nothing for a migration of everything, finished or not', () => {
+    for (const finished of [false, true]) {
+      expect(anchorRecentOnly(undefined, null, LATER, finished)).toEqual({ setting: undefined, write: undefined });
+      expect(anchorRecentOnly(undefined, { userId: '42' }, LATER, finished)).toEqual({ setting: undefined, write: undefined });
+    }
   });
 
   it('refuses a stored setting it cannot read, rather than moving the window', () => {

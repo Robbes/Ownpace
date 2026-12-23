@@ -14,12 +14,13 @@
  * next pass of mail, files and calendars then copies the older items. A
  * refusal is the server's own sentence, shown beside the button; the page's
  * reads are forgotten on success, so the chip and this button go with the
- * next read rather than on a guess.
+ * next read rather than on a guess. With them go the check, the report, the
+ * count and how far it is: they spoke of the 90 days (2026-12-23).
  */
 import React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mappingApi } from '../services/mapping-service.ts';
-import { forgetMappingLifecycle } from '../services/mapping-cache.ts';
+import { forgetMappingLifecycle, forgetWhatTheWindowSaid } from '../services/mapping-cache.ts';
 import { serverMessage } from '../services/api.ts';
 import { useT } from '../i18n/index.tsx';
 
@@ -41,7 +42,7 @@ export const CopyEverything: React.FC<{ mappingId: string }> = ({ mappingId }) =
     try {
       await mappingApi.copyEverything(mappingId);
       setAsking(false);
-      await forgetMappingLifecycle(queryClient, mappingId);
+      await Promise.all([forgetMappingLifecycle(queryClient, mappingId), forgetWhatTheWindowSaid(queryClient, mappingId)]);
     } catch (err) {
       setFailed(serverMessage(err));
     } finally {

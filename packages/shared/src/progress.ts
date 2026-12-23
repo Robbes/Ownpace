@@ -122,6 +122,11 @@ export interface MigrationProgressReport {
    * no such limit and never says it.
    */
   readonly waitsForItsTurn?: true;
+  /**
+   * It copies only the last 90 days, until *Copy everything* (workplan 0170):
+   * never *Ready to switch*, whatever its check says. Absent for every other.
+   */
+  readonly recentOnly?: true;
 }
 
 /** What `GET /api/migrations/progress` answers. */
@@ -204,6 +209,7 @@ export function progressFromStatus(
         }),
       ),
       check: checkFactsOf(verify, m.mappingId),
+      ...(m.window?.recentOnly === true ? { recentOnly: true as const } : {}),
     };
   });
 }

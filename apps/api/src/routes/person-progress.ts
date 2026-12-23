@@ -66,6 +66,7 @@ import {
   RATE_PASSES,
   buildDomainStatusReports,
   checkFactsOf,
+  copiesOnlyRecent,
   discoveryForSelection,
   foundByDomain,
   hasCirruxDriveGrant,
@@ -195,6 +196,8 @@ export async function migrationProgress(
     ...((source?.override as Record<string, unknown> | null) ?? {}),
   };
   const host = typeof config.host === 'string' && config.host !== '' ? config.host : undefined;
+  // Never *Ready to switch* on the page behind a link either, while it copies only the last 90 days (0170 D8).
+  const recentOnly = copiesOnlyRecent(source?.override);
   const time = viewTimeOf({
     lifecycle: status as MappingLifecycle,
     reports,
@@ -209,7 +212,7 @@ export async function migrationProgress(
     // Absence, not zero: see `MigrationView.started`.
     started: domainStatus.length > 0,
     domains: reports.map((r) =>
-      viewRowFor(r, viewStageOf(r, phases ? phases.phaseOf(r.domain) : { phase: status }, check, waiting)),
+      viewRowFor(r, viewStageOf(r, phases ? phases.phaseOf(r.domain) : { phase: status }, check, waiting, recentOnly)),
     ),
     ...(source ? { from: source.kind } : {}),
     ...(check.state === 'passed' ? { checkPassedAt: check.at } : {}),

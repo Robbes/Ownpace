@@ -108,8 +108,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   numbers come from `GET /api/limits` (signed in), which reads each through the function that
   enforces it; `deploy/compose/managed.yml` hands the api the worker's `LARGEST_FILE_MB` and
   `MAX_PASSES_PER_ORGANISATION` for it, so the next bring-up recreates the api. The Billing page no
-  longer says that every tier is free *whatever its concurrency*. The appliance has none of these
-  limits and says none.
+  longer says that every tier is free *whatever its concurrency*, and says that the limits it lists
+  count from the end of the Alpha. The appliance has none of these limits and says none.
 
 - **A migration that waits its turn says so** (0143 T1). As many passes run at once as the machine
   was sized for, and a migration that was due past that waited with nothing on any screen: somebody
@@ -475,38 +475,59 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The first-copy email says what arrived, and is not sent while there is more to come**
   (workplans 0154 T7, 0170). It said *"Everything has arrived"* for a migration of only the last 90
   days, and with items that could not be copied. It now counts per data type what arrived, what was
-  left as it is and what could not be copied, and says where to read why. It waits while one of a
+  left as it is and what was not copied, and says where to read why. It waits while one of a
   person's migrations copies only the last 90 days; *Copy everything* reopens the first copy of
   mail, files and calendars, and the pass that finishes it sends the email. It is still sent once
-  per person.
+  per person, and once more after *Copy everything* to somebody who had it before. While one of
+  their migrations has stopped until somebody acts, it says neither that things are kept in step
+  nor that nothing needs attention.
 
 - **The report says *Complete* only when nothing was left** (workplan 0154). A migration of only the
   last 90 days read *Complete*, and so did one whose items failed or were left behind. Those are now
   `last_90_days_only` and `complete_with_items_not_copied`, two new values of `report.verdict`. Once
-  the copy is done, the sentence says how many items arrived, and how many could not migrate.
+  the copy is done, the sentence says how many items arrived, and how many could not migrate. Of the
+  last 90 days it names the data types they apply to, and says when items still wait on a decision.
 
 - **Mail in Trash and Spam is no longer counted as if it would come along** (workplan 0162).
   Discovery counted both, no pass ever copied them, and nothing said so: a finished mailbox stayed
   at *100 of about 150*. Both editions now leave them out of the count. *Review and start* says how
   many messages stay behind, in which folders, and to move a message to another folder to take it
   along; the list of what does not migrate and the site's pages name them. A migration's stored
-  count changes at its next count.
+  count changes at its next count. A folder inside Trash or Spam, such as one deleted in Outlook,
+  was copied as a folder of its own, and now stays behind too; what was copied that way stays, and
+  is not reported as deleted. At Microsoft 365 a folder of the person's own that is called *Junk* or
+  *Trash* was left behind for its name, and is copied now.
 
 - ***End* asks once more, and says what ends** (workplan 0128 T3). It was one press, which a member
   cannot take back, on a page whose *Deletions* line said that undoing the cutover would bring a
   copy back. The first press now says what stops and that it cannot be undone, and the second ends
-  it. The line says what to do instead.
+  it. The line says what to do instead. For mail, both presses of *End* and of *Keep* wait for the
+  tick that delivery goes to the new system.
 
 - **A finished migration's open shares are on *Needs you*, and an unread count is not a zero**
   (ADR-0032, workplan 0154 T5). Shares are settled after finishing, and a finished migration was
   left out of `/attention`, so they were nowhere; its steps showed every queue *Done* with a zero
   nobody had counted. Its open shares are now reported, marked `finished`, and its deletions, moves
-  and failures say that they are no longer reported. The digest emails are unchanged.
+  and failures say that they are no longer reported. Where those shares could not be read, the menu
+  still counts what waits on the other migrations. The digest emails are unchanged.
 
 - **A migration of only the last 90 days cannot be ended, kept or finished** (workplan 0170 D8). The
   switch-over was refused for one, and *End*, *Keep* and *Finish* were not, so it could be closed as
   if it were whole. All three are now refused, `recent_only`, in both languages and on both editions,
-  with *Copy everything* named as what comes first.
+  with what comes first: *Copy everything*, or on the appliance its mapping file. *Finish* says why
+  its data types have no press, also when it is kept copying after a switch-over, or finished.
+
+- **No page says *Ready to switch* of a migration of only the last 90 days** (workplan 0170 D8). Its
+  own page knew. The Migrations list, the person's page and the page behind a progress link did not,
+  and the steps said *Finish: Needs you*. All of them read *Kept in step* now, from one rule, for
+  which `GET /api/migrations/progress` says `recentOnly`.
+
+- ***Copy everything* takes back what was said of the 90 days** (workplan 0170). A check that had
+  compared 90 days with 90 days went on as *Passed*, so the steps asked for the switch-over while
+  nothing older had been copied, and the page set what was copied against a count of the 90 days. The
+  check and the counts of mail, files and calendars go with the press now, in one transaction, and a
+  new count is asked for. It is not offered on a finished migration, and is refused there: no pass
+  runs for one, so nothing older would come.
 
 - **A shared calendar is a step for a person** (workplan 0171 T7, ADR-0032). The sharing checklist
   offered to apply one, through the new system's share call for files with the calendar's name for a

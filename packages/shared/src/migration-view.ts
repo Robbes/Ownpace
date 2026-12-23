@@ -314,13 +314,15 @@ export interface ViewProgressExtras {
  * the owner's line reads (`lineStage` in the web app). Its phase and its stop,
  * its pass state, whether a pass over it completed, whether the check passed,
  * and the failures that block Finish, which is the count `finishTransition`
- * refuses on: those needing a decision, the digest's `failuresWaiting`.
+ * refuses on: those needing a decision, the digest's `failuresWaiting`. And
+ * whether it copies only the last 90 days, which is never *Ready to switch*.
  */
 export function viewStageOf(
   report: DomainStatusReport,
   path: PhaseFacts,
   check: CheckFacts,
   failuresWaiting: number,
+  recentOnly = false,
 ): Stage | undefined {
   return stageOf({
     phase: path.phase,
@@ -330,6 +332,7 @@ export function viewStageOf(
     completedOnce: Boolean(report.lastSyncedAt),
     checkPassed: check.state === 'passed',
     unresolvedFailures: failuresWaiting,
+    recentOnly,
   });
 }
 

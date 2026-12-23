@@ -65,6 +65,8 @@ export interface SeedMessage {
    * that. A real IMAP source reads it from the LIST flags, never from the name.
    */
   readonly specialUse?: MailFolder['specialUse'];
+  /** The Trash or Spam folder this one lies in, as a real source says it. */
+  readonly insideOf?: MailFolder['insideOf'];
   /** When it arrived, ISO 8601; the epoch when not given. A window reads it (0170). */
   readonly receivedAt?: string;
 }
@@ -93,8 +95,12 @@ export class MemorySource implements SourceConnector {
       // with a guessed one — otherwise the first `add` for a path would fix its
       // role forever and seeding order would decide whether the bin is a bin.
       seed.specialUse !== undefined
-        ? { path: seed.folderPath, specialUse }
-        : (this.folders.get(seed.folderPath) ?? { path: seed.folderPath, specialUse });
+        ? { path: seed.folderPath, specialUse, ...(seed.insideOf ? { insideOf: seed.insideOf } : {}) }
+        : (this.folders.get(seed.folderPath) ?? {
+            path: seed.folderPath,
+            specialUse,
+            ...(seed.insideOf ? { insideOf: seed.insideOf } : {}),
+          });
     this.folders.set(seed.folderPath, folder);
 
     // Unique per added message, mirroring the real IMAP source, whose

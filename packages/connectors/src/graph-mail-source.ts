@@ -114,7 +114,13 @@ export class GraphMailSource implements SourceConnector {
    * Well-known folders are resolved FIRST (`{scope}/mailFolders/{wellKnownName}`)
    * so their ids map to roles authoritatively; a tenant that has disabled one
    * (404) simply lacks that role. Nesting is walked breadth-first via
-   * `childFolders`, building IMAP-shaped "Parent/Child" paths.
+   * `childFolders`, building IMAP-shaped "Parent/Child" paths, and what lies in
+   * Deleted Items or Junk Email says so (`insideOf`).
+   *
+   * A folder with no well-known id gets a role by its name. Trash and Junk only
+   * where Graph did not name that folder (2026-12-23): a folder of the person's
+   * own called *Junk*, beside the real Junk Email, was left out of the copy, and
+   * one called *Trash* was read as their bin.
    */
   async listFolders(): Promise<ReadonlyArray<MailFolder>> {
     const roleById = new Map<string, SpecialUse>();
@@ -131,18 +137,26 @@ export class GraphMailSource implements SourceConnector {
       const folder = JSON.parse(res.body) as GraphMailFolder;
       roleById.set(folder.id, role);
     }
+    const resolved = new Set(roleById.values());
+    const roleOf = (f: GraphMailFolder): SpecialUse => {
+      const byId = roleById.get(f.id);
+      if (byId !== undefined) return byId;
+      const byName = specialUseFromName(f.displayName);
+      return (byName === 'trash' || byName === 'junk') && resolved.has(byName) ? 'normal' : byName;
+    };
 
     const folders: MailFolder[] = [];
     const ids = new Map<string, string>();
 
     // Breadth-first walk from the root listing; queue entries carry the
-    // already-built parent path so children get "Parent/Child".
-    const queue: Array<{ url: string; parentPath: string }> = [
+    // already-built parent path so children get "Parent/Child", and the Trash
+    // or Junk they lie in, at any depth.
+    const queue: Array<{ url: string; parentPath: string; insideOf?: 'trash' | 'junk' | undefined }> = [
       { url: `${this.scope}/mailFolders?$top=100`, parentPath: '' },
     ];
 
     while (queue.length > 0) {
-      const { url, parentPath } = queue.shift()!;
+      const { url, parentPath, insideOf } = queue.shift()!;
       let next: string | undefined = url;
       while (next) {
         const res = await this.request({
@@ -157,13 +171,14 @@ export class GraphMailSource implements SourceConnector {
         const page = JSON.parse(res.body) as GraphPage<GraphMailFolder>;
         for (const f of page.value) {
           const path = parentPath ? `${parentPath}/${f.displayName}` : f.displayName;
-          const specialUse = roleById.get(f.id) ?? specialUseFromName(f.displayName);
-          folders.push({ path, name: f.displayName, specialUse });
+          const specialUse = roleOf(f);
+          folders.push({ path, name: f.displayName, specialUse, ...(insideOf !== undefined ? { insideOf } : {}) });
           ids.set(path, f.id);
           if ((f.childFolderCount ?? 0) > 0) {
             queue.push({
               url: `${this.scope}/mailFolders/${f.id}/childFolders?$top=100`,
               parentPath: path,
+              insideOf: specialUse === 'trash' || specialUse === 'junk' ? specialUse : insideOf,
             });
           }
         }

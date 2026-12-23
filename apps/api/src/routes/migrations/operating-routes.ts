@@ -1385,7 +1385,13 @@ router.post('/:mappingId/finish', authenticate, async (req: AuthenticatedRequest
       return void writeRefusal(
         res,
         409,
-        { error: 'finish_refused', message: sentenceThenHint(transition.refuse, transition.hint) },
+        {
+          error: 'finish_refused',
+          message: sentenceThenHint(transition.refuse, transition.hint),
+          // Its Dutch where the sentence is ours in both languages, as the
+          // update's refusals and each data type's End and Keep say it.
+          ...(transition.refuseNl !== undefined ? { messageNl: transition.refuseNl } : {}),
+        },
         { code: transition.code },
       );
     }

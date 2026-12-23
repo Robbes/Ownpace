@@ -146,6 +146,9 @@ describe('the verdict is derived, never hand-set', () => {
       'in_progress',
     );
     expect(buildCompletionReport(inputs({ recentOnly: false })).verdict).toBe('complete');
+    // Contacts and tasks are copied whole in every pass: nothing older stays behind.
+    const whole = [domain({ domain: 'contact' }), domain({ domain: 'task' }), domain({ domain: 'email', state: 'skipped' })];
+    expect(buildCompletionReport(inputs({ recentOnly: true, domains: whole })).verdict).toBe('complete');
   });
 });
 
@@ -207,8 +210,16 @@ describe('the Markdown document', () => {
       '## Verdict: complete with decisions pending\n\nThe copy is done, but items are still waiting on an owner decision',
     );
     expect(said({ domains: two, recentOnly: true })).toContain(
-      '## Verdict: last 90 days only\n\nThis migration copies only the last 90 days of mail, files and calendars: what is ' +
-        'older is still only on the old system. Arrived: 1234. Could not be copied: 0.',
+      '## Verdict: last 90 days only\n\nThis migration copies only the last 90 days of mail and files: what is ' +
+        'older is still only on the old system. Arrived: 1234. Could not be copied: 0.\n',
+    );
+    // Only what it carries: the calendars here were not selected, and the contacts are copied whole.
+    const mailAlone = [two[0]!, domain({ domain: 'calendar', state: 'skipped' }), domain({ domain: 'contact', itemsSynced: 1 })];
+    expect(said({ domains: mailAlone, recentOnly: true })).toContain('only the last 90 days of mail: what is older');
+    // A decision that waits is said too, where the verdict's own word is the 90 days'.
+    expect(said({ domains: [...two, domain({ domain: 'calendar', itemsSynced: 0 })], recentOnly: true, moves: [move()] })).toContain(
+      'only the last 90 days of mail, files and calendars: what is older is still only on the old system. ' +
+        'Arrived: 1234. Could not be copied: 0. Items are still waiting on an owner decision: see the queues below.',
     );
     for (const over of [{ domains: two }, { domains: two, recentOnly: true }]) expect(said(over)).not.toMatch(/everything/i);
   });

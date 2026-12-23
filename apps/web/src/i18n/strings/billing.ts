@@ -92,7 +92,7 @@ export const en = {
   'billing.pick.lowered': 'From {date}, each month bills at least {tier}.',
   'billing.pick.loweredToNone': 'From {date}, what you use decides your tier again.',
   'billing.pick.alpha':
-    'During the Alpha every tier is free, so there is nothing to pick now. The limits are the same on every tier: you see them before you start a migration.',
+    'During the Alpha every tier is free, so there is nothing to pick now. The limits below count from when it ends. Until then the Alpha has its own: you see them before you start a migration.',
   'billing.pick.monthly': '{monthly} a month',
   'billing.pick.room': '{paths} migrations at the same time, up to {data}.',
   'billing.pick.pace':
@@ -327,7 +327,7 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.pick.lowered': 'Vanaf {date} betaalt u als basis elke maand {tier}.',
   'billing.pick.loweredToNone': 'Vanaf {date} bepaalt uw gebruik weer uw pakket.',
   'billing.pick.alpha':
-    'Tijdens de Alpha is elk pakket gratis, er valt dus nu niets te kiezen. De limieten zijn bij elk pakket gelijk: u ziet ze voordat u een migratie start.',
+    'Tijdens de Alpha is elk pakket gratis, er valt dus nu niets te kiezen. De limieten hieronder gelden pas daarna. Nu gelden die van de Alpha: u ziet ze voordat u een migratie start.',
   'billing.pick.monthly': '{monthly} per maand',
   'billing.pick.room': '{paths} migraties gelijktijdig, tot {data}.',
   'billing.pick.pace':

@@ -24,7 +24,9 @@
  * for step 4's tick, because either press is its cutover: ending it before
  * delivery has moved loses what arrives afterwards. No other data type has a
  * delivery to move, so none waits. Why they wait is text under the row, which
- * both buttons point at, never a tooltip a phone cannot open (0145 T7 (a)).
+ * both buttons point at, never a tooltip a phone cannot open (0145 T7 (a)). The
+ * second press waits as the first does: with the question open, taking the tick
+ * off again left its button to press (2026-12-23).
  *
  * ## Each is two presses
  *
@@ -202,7 +204,8 @@ const EachDataTypeEnds: React.FC<{
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || waitsForDelivery}
+                    aria-describedby={showsWhy ? whyId : undefined}
                     onClick={() => void press(e.domain, 'end')}
                     className="inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded bg-blue-700 text-white disabled:opacity-50"
                   >
@@ -231,7 +234,8 @@ const EachDataTypeEnds: React.FC<{
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || waitsForDelivery}
+                    aria-describedby={showsWhy ? whyId : undefined}
                     onClick={() => void press(e.domain, 'keep')}
                     className="px-3 py-1.5 text-sm rounded bg-blue-700 text-white disabled:opacity-50"
                   >
@@ -259,7 +263,8 @@ const EachDataTypeEnds: React.FC<{
                 {s.forceable && (
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || waitsForDelivery}
+                    aria-describedby={showsWhy ? whyId : undefined}
                     onClick={() => void press(e.domain, 'end', true)}
                     className="mt-2 inline-flex items-center gap-1 px-3 py-1 text-xs font-medium rounded border border-amber-600 text-amber-800 hover:bg-amber-50 disabled:opacity-50"
                   >

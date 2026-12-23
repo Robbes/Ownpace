@@ -97,6 +97,66 @@ describe('listFolders', () => {
     expect(byPath.get('Inbox/Receipts')?.specialUse).toBe('normal');
   });
 
+  // 2026-12-23: a folder deleted in Outlook lies in Deleted Items, with its
+  // mail, and was copied like any other.
+  it('says which of Deleted Items and Junk Email a folder lies in, at any depth', async () => {
+    const { client } = fakeClient({
+      ...wellKnownRoutes(),
+      [`${BASE}/me/mailFolders`]: json(200, {
+        value: [
+          { id: 'id-inbox', displayName: 'Inbox', childFolderCount: 1 },
+          { id: 'id-trash', displayName: 'Verwijderde items', childFolderCount: 1 },
+          { id: 'id-junk', displayName: 'Ongewenste e-mail', childFolderCount: 1 },
+        ],
+      }),
+      [`${BASE}/me/mailFolders/id-inbox/childFolders`]: json(200, { value: [{ id: 'id-bills', displayName: 'Rekeningen' }] }),
+      [`${BASE}/me/mailFolders/id-trash/childFolders`]: json(200, {
+        value: [{ id: 'id-old', displayName: 'Oud project', childFolderCount: 1 }],
+      }),
+      [`${BASE}/me/mailFolders/id-old/childFolders`]: json(200, { value: [{ id: 'id-2019', displayName: '2019' }] }),
+      [`${BASE}/me/mailFolders/id-junk/childFolders`]: json(200, { value: [{ id: 'id-news', displayName: 'Nieuws' }] }),
+    });
+
+    const folders = await source(client).listFolders();
+    expect(Object.fromEntries(folders.map((f) => [f.path, f.insideOf]))).toEqual({
+      Inbox: undefined,
+      'Verwijderde items': undefined,
+      'Ongewenste e-mail': undefined,
+      'Inbox/Rekeningen': undefined,
+      'Verwijderde items/Oud project': 'trash',
+      'Verwijderde items/Oud project/2019': 'trash',
+      'Ongewenste e-mail/Nieuws': 'junk',
+    });
+  });
+
+  // 2026-12-23: a person's own *Junk* beside the real Junk Email was left out
+  // of the copy on its name, and their own *Trash* was read as their bin.
+  it('takes a name for Trash or Junk only where Graph did not name that folder, and the other roles as before', async () => {
+    const listing = {
+      [`${BASE}/me/mailFolders`]: json(200, {
+        value: [
+          { id: 'id-trash', displayName: 'Verwijderde items' },
+          { id: 'id-own-trash', displayName: 'Trash' },
+          { id: 'id-own-junk', displayName: 'Junk' },
+          { id: 'id-own-archive', displayName: 'Archive' },
+        ],
+      }),
+    };
+    const roles = async (routes: Record<string, HttpResponse>) =>
+      Object.fromEntries((await source(fakeClient({ ...routes, ...listing }).client).listFolders()).map((f) => [f.path, f.specialUse]));
+
+    expect(await roles(wellKnownRoutes())).toEqual({
+      'Verwijderde items': 'trash',
+      Trash: 'normal',
+      Junk: 'normal',
+      Archive: 'archive',
+    });
+    // No Junk Email on this mailbox: the name is all there is to go by.
+    expect(
+      await roles({ ...wellKnownRoutes(), [`${BASE}/me/mailFolders/junkemail`]: json(404, { error: { code: 'ErrorItemNotFound' } }) }),
+    ).toMatchObject({ Trash: 'normal', Junk: 'junk' });
+  });
+
   it('tolerates a missing well-known folder (404) instead of failing the listing', async () => {
     const routes = wellKnownRoutes();
     routes[`${BASE}/me/mailFolders/archive`] = json(404, { error: { code: 'ErrorItemNotFound' } });

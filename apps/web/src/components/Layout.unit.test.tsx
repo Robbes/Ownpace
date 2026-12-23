@@ -647,6 +647,22 @@ describe('the count beside Needs you', () => {
     await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('Could not count what needs you.'));
   });
 
+  /**
+   * A finished migration's row is its sharing checklist, which the menu does
+   * not count. One that could not be read left the menu with no number for
+   * everything else (2026-12-23).
+   */
+  it('still counts the rest when a finished migration’s sharing checklist could not be read', async () => {
+    attentionFetch.mockResolvedValue({
+      mappings: [
+        quiet('m1', { failuresWaiting: 2 }),
+        quiet('m2', { finished: true, blindSpots: ['the sharing checklist: timeout'] }),
+      ],
+    });
+    renderLayout('/mappings');
+    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('2 waiting on you'));
+  });
+
   it('says it could not count when a queue could not be read', async () => {
     attentionFetch.mockResolvedValue({
       mappings: [quiet('m1', { failuresWaiting: 2, blindSpots: ['the moves queue: timeout'] })],

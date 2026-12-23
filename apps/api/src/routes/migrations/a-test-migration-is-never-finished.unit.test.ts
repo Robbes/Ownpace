@@ -183,6 +183,7 @@ describe('Finish', () => {
     expect(res.body).toEqual({
       error: 'finish_refused',
       message: `${A_TEST_IS_NOT_FINISHED.en} Nothing was changed.`,
+      messageNl: A_TEST_IS_NOT_FINISHED.nl,
       code: 'test_migration',
     });
     expect(await rowsOf(TEST)).toEqual({ status: 'active', paths: ['active'] });

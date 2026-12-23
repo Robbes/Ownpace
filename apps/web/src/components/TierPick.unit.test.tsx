@@ -143,14 +143,21 @@ describe('the tiers offered', () => {
 
   // It said *whatever its pace, concurrency or data* while an organisation may
   // have so many migrations and no more (`GET /api/limits`), on every tier.
+  // Then it said the limits are the same on every tier, above a list that
+  // gives each tier its own (2026-12-23).
   it.each([
-    ['en', 'The limits are the same on every tier: you see them before you start a migration.'],
-    ['nl', 'De limieten zijn bij elk pakket gelijk: u ziet ze voordat u een migratie start.'],
+    [
+      'en',
+      'The limits below count from when it ends. Until then the Alpha has its own: you see them before you start a migration.',
+    ],
+    ['nl', 'De limieten hieronder gelden pas daarna. Nu gelden die van de Alpha: u ziet ze voordat u een migratie start.'],
   ] as const)('%s: promises no concurrency during the alpha, and says there are limits', async (locale, line) => {
     getPick.mockResolvedValue({ ...ON_FREE, holds: false });
     renderCard(locale);
     const said = await screen.findByText(new RegExp(line));
     expect(said.textContent).not.toMatch(/concurrency|gelijktijdig/i);
+    // The limits it speaks of are there, one tier's unlike the next.
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent).join(' ')).toMatch(/24 migrati.*120 migrati/);
   });
 });
 

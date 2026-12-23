@@ -81,8 +81,8 @@ const sourceFiles = (): string[] => shippedFiles(SRC);
 /**
  * Every way a producer enqueues: `enqueue` and `enqueueAndWait` (Trigger.dev's
  * SDK's `tasks.trigger` and the rest, until alpha.18). Not `free.enqueue(`:
- * that is the enqueue `enqueueIfFree` hands back (`start-when-granted.ts`),
- * the function's own, after it asked.
+ * that is the enqueue `enqueueIfFree` hands back (`start-when-granted.ts`,
+ * `copy-everything.ts`), the function's own, after it asked.
  */
 const ENQUEUE_CALL = /(?<!\bfree)\.\s*(enqueue|enqueueAndWait)\s*\(/g;
 
@@ -277,11 +277,13 @@ describe('the sweep: nothing in apps/api/src enqueues except through the one fun
     expect(DOORS.length).toBe(Object.values(DOORS_BY_FILE).reduce((a, b) => a + b, 0));
   });
 
-  it('the one start nobody pressed asks the same two questions, from its one file', () => {
+  it('the two starts with nobody to answer ask the same two questions, each from its one file', () => {
     // A migration that starts by itself when its person's grant lands (ADR-0035's
-    // amendment, start when granted): `enqueueIfFree` asks the close and the hold
-    // as `enqueueUnlessHeld` does, with nobody to answer. Its cases, held
-    // included, are `start-when-granted.unit.test.ts`'s.
+    // amendment, start when granted), and the count after *Copy everything*
+    // (2026-12-23): `enqueueIfFree` asks the close and the hold as
+    // `enqueueUnlessHeld` does, with nobody to answer. Their cases, held
+    // included, are `start-when-granted.unit.test.ts`'s and
+    // `a-90-day-migration-at-the-doors.unit.test.ts`'s.
     const calls: Record<string, number> = {};
     for (const file of sourceFiles()) {
       const rel = relative(SRC, file);
@@ -289,7 +291,10 @@ describe('the sweep: nothing in apps/api/src enqueues except through the one fun
       const count = code(file).match(/\benqueueIfFree\s*\(/g)?.length ?? 0;
       if (count > 0) calls[rel] = count;
     }
-    expect(calls).toEqual({ 'routes/migrations/start-when-granted.ts': 1 });
+    expect(calls).toEqual({
+      'routes/migrations/copy-everything.ts': 1,
+      'routes/migrations/start-when-granted.ts': 1,
+    });
   });
 });
 

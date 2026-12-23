@@ -29,6 +29,7 @@ import {
   asTenantId,
   asMappingId,
   DEFAULT_EXCLUDE_SPECIAL_USE,
+  mailFolderLeftOut,
   type MailFolder,
   type SpecialUse,
 } from '@openmig/shared';
@@ -121,6 +122,58 @@ describe('the default: trash and junk are left behind', () => {
 
     expect(result.created).toBe(1);
     expect(result.excludedCollections).toBeUndefined();
+  });
+});
+
+// 2026-12-23. Deleting a folder in Outlook, and in most mail programs, moves it
+// into Deleted Items as it is: a folder with no role of its own, so a pass
+// copied it, and the count promised it, with what was inside.
+describe('a folder inside Trash or Spam', () => {
+  const withInside = () => {
+    const source = fourFolders();
+    for (const [folderPath, insideOf] of [
+      ['Trash/Old project', 'trash'],
+      ['Junk/Newsletters', 'junk'],
+    ] as const) {
+      source.add({ folderPath, insideOf, messageId: `<${folderPath}@dev.local>`, rfc822: `Subject: ${insideOf}\r\n\r\nbody` });
+    }
+    return source;
+  };
+  const passOver = (source: MemorySource, target: MemoryTarget, excludeSpecialUse?: ReadonlyArray<SpecialUse>) =>
+    runShadowPass({
+      sourceIsAuthorityOnExistence: true,
+      stillTheAuthority: async () => true,
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      source,
+      target,
+      ledger: new MemoryLedger(),
+      ...(excludeSpecialUse ? { excludeSpecialUse } : {}),
+    });
+
+  it('is left behind with it, by the pass and by the count, and named once', async () => {
+    const target = new MemoryTarget();
+    const result = await passOver(withInside(), target);
+    expect(result.created, 'inbox + sent').toBe(2);
+    expect(target.size()).toBe(2);
+    expect(result.excludedCollections).toEqual(['trash', 'junk']);
+
+    const discovery = await discoverSource(withInside(), { isExcluded: (folder) => mailFolderLeftOut(folder) });
+    expect(discovery.items).toBe(2);
+    expect(discovery.excludedItems, 'trash, junk and a folder in each').toBe(4);
+    expect(Object.fromEntries((discovery.perCollection ?? []).map((c) => [c.name, c.excluded]))).toMatchObject({
+      'Trash/Old project': 'trash',
+      'Junk/Newsletters': 'junk',
+    });
+  });
+
+  it('comes along with the one it is in, where that is brought in', async () => {
+    const target = new MemoryTarget();
+    const result = await passOver(withInside(), target, ['junk']);
+    expect(result.created, 'inbox, sent, trash and the folder in it').toBe(4);
+    expect(result.excludedCollections).toEqual(['junk']);
+    // Archive is left out on its own mark alone: what is in it says nothing of it.
+    expect((await passOver(withInside(), new MemoryTarget(), ['archive'])).created).toBe(6);
   });
 });
 

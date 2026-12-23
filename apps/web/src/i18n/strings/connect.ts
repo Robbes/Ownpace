@@ -914,7 +914,7 @@ export const nl: Record<keyof typeof en, string> = {
   'account.microsoft.tenantId.why':
     'Leeg betekent de eigen instelling van Ownpace, die elk werk-, school- of persoonlijk Microsoft-account accepteert. Een registratie voor één specifieke tenant die naar de verkeerde wordt gestuurd, mislukt met een melding dat de toepassing niet is gevonden, wat op een typefout lijkt, maar het niet is.',
   'account.proto.apple.hint':
-    'Eén Apple-account: e-mail, agenda’s en contacten; de meeste herinneringen zijn onleesbaar.',
+    'Eén Apple-account: e-mail, agenda’s en contacten; de meeste herinneringen kunnen niet mee.',
   'account.appleAppPassword': 'App-specifiek wachtwoord',
   'account.appleAppPassword.hint':
     'Niet uw Apple-accountwachtwoord: een app-specifiek wachtwoord van account.apple.com.',

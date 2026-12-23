@@ -90,20 +90,47 @@ describe('a person’s first copy', () => {
 });
 
 describe('what a first copy came to, across a person’s migrations (2026-12-23)', () => {
+  const none = { arrived: 0, leftAsIs: 0, notCopied: 0 };
+
   it('adds each data type’s counts, in the product’s order, and names one with nothing in it', () => {
     expect(
-      countFirstCopy(
-        ['email', 'contact', 'file'],
-        [
-          { email: { arrived: 100, leftAsIs: 0, notCopied: 2 }, file: { arrived: 7, leftAsIs: 0, notCopied: 0 } },
-          { email: { arrived: 50, leftAsIs: 3, notCopied: 1 } },
-        ],
-      ),
+      countFirstCopy([
+        {
+          facts: { dataTypes: [dt('file'), dt('email')] },
+          counts: { email: { arrived: 100, leftAsIs: 0, notCopied: 2 }, file: { ...none, arrived: 7 } },
+        },
+        {
+          facts: { dataTypes: [dt('contact'), dt('email')] },
+          counts: { email: { arrived: 50, leftAsIs: 3, notCopied: 1 } },
+        },
+      ]),
     ).toEqual([
       { domain: 'email', arrived: 150, leftAsIs: 3, notCopied: 3 },
       // Copied to the end with nothing in it: 0, never left out.
-      { domain: 'contact', arrived: 0, leftAsIs: 0, notCopied: 0 },
+      { domain: 'contact', ...none },
       { domain: 'file', arrived: 7, leftAsIs: 0, notCopied: 0 },
+    ]);
+  });
+
+  it('leaves out what a migration copied of a data type that does not count there', () => {
+    // Anna's mail migration arrived; the other one's mail was stopped by its
+    // owner half-way, with two messages refused. Neither the half copy nor the
+    // two are part of what arrived.
+    expect(
+      countFirstCopy([
+        { facts: { dataTypes: [dt('email')] }, counts: { email: { ...none, arrived: 100 } } },
+        {
+          facts: { dataTypes: [dt('calendar'), dt('email', { stopped: true, completed: false })] },
+          counts: { calendar: { ...none, arrived: 5 }, email: { arrived: 40, leftAsIs: 1, notCopied: 2 } },
+        },
+        {
+          facts: { dataTypes: [dt('calendar'), dt('email', { phase: 'done', completed: false })] },
+          counts: { calendar: { ...none, arrived: 1 }, email: { ...none, arrived: 9 } },
+        },
+      ]),
+    ).toEqual([
+      { domain: 'email', ...none, arrived: 100 },
+      { domain: 'calendar', ...none, arrived: 6 },
     ]);
   });
 });

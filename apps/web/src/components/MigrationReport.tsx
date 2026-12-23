@@ -22,6 +22,8 @@ import {
   accessThatOutlivesErasure,
   arrivedAndNot,
   checkFactsOf,
+  waitsOnADecision,
+  windowedOf,
   type DiscoveryDomain,
   type VerificationDomain,
   type VerificationResult,
@@ -126,7 +128,15 @@ export const MigrationReport: React.FC<{
   return (
     <div className="space-y-6" data-report={report.mappingId}>
       <p className={`rounded border px-3 py-2 text-sm ${verdict.tone}`}>
-        {t(verdict.key, { arrived: number(total.arrived), notCopied: number(total.notCopied) })}
+        {t(verdict.key, {
+          arrived: number(total.arrived),
+          notCopied: number(total.notCopied),
+          types: list(windowedOf(report).map(word)),
+        })}
+        {/* The 90 days' own verdict comes before a decision that waits, and leaves it unsaid. */}
+        {report.verdict === 'last_90_days_only' && waitsOnADecision(report.queues) && (
+          <> {t('migrationReport.verdict.recentOnly.decisions')}</>
+        )}
       </p>
 
       <section>
