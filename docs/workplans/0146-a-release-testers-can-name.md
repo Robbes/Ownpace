@@ -4,6 +4,19 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: alpha.41 folded (T2), its nights waived in the owner's standing words (T4).**
+`[Unreleased]` is folded into `0.2.0-alpha.41`, dated 2026-12-23, and `package.json`, the API
+description's `info.version` and `scripts/release-line.json` name it. It carries a new screen's
+heading taking focus (0145 T3 (b), #2476), help a finger can reach (0145 T7 (b), #2477), the
+deploy's afternoon check on the runner's own list (0006 §AF, #2474) and the daily summary's count
+of the organisations the purge passes by (0006 §AF, #2473). No migration since alpha.40, and no job
+schema version (49), pg-boss version or identity provider pin moved; from alpha.37, which live
+runs, its deploy is one-way, as alpha.40's would be. The nights are waived in the owner's standing
+words of 2026-12-21, *"For what it matters, ik waive all nights for alpha releases."*:
+`v0.2.0-alpha.41` joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.42` is now the
+version a waiver is refused for, and `docs/release.md` lists it. This squash is C, and `main` is
+frozen from it to the tag.
+
 **2026-12-23: alpha.40 is tagged and published (T2).** The Release tagged alpha.40 on 2026-12-23 at
 11:07 UTC, at C (`475ef610`, the fold, #2471), in Release run 51316379731, after a run in
 `preflight` mode, 51316089360, and the owner's approval; its own preflight refused nothing. Its tag

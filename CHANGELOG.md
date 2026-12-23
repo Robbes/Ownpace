@@ -16,14 +16,27 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   pooler's longest wait. The incident runbook has a row for each new mail, and the architecture
   document's §19 now lists what is watched and what is not (0142 T8).
 
+## [0.2.0-alpha.41] - 2026-12-23
+
+A new screen's heading takes the keyboard's focus, so a screen reader says which screen opened,
+and help that was only a hover text is on the screen or in a fold a finger can open (workplan
+0145 T3 (b), T7 (b)); the accessibility statement lists no known gap. A deploy's afternoon check
+says whether the self-hosted runner's own list of jobs is the release's and in use, and the daily
+summary counts the organisations the hourly purge passes by (0006 §AF). No migration of the ledger
+or the managed database since alpha.40, and no job schema version (49), pg-boss version or
+identity provider pin moved.
+
+### Added
+
 - **Help a finger can reach** (0145 T7 (b)). Help that was only a hover text, which a phone does
   not show, a keyboard alone cannot open and not every screen reader reads, is now on the screen or
   in a fold. *Check* says what each result means in a fold under its table, *What the results
   mean*, for the results the report has. Folds or lines also say what *left as they are* means on
   the progress strip, *name not recorded* on *Confirmed*, what *Pause* does, and what an earlier
   export is on *Deletions*. *Set up* and *Sharing* say who settled a step or a share, and when,
-  beside it, and *Moves* says the day beside how long ago. The support console shows its times under their days, why an address is not a link, and
-  where a link opens. The accessibility statement drops its last known gap.
+  beside it, and *Moves* says the day beside how long ago. The support console shows its times
+  under their days, why an address is not a link, and where a link opens. The accessibility
+  statement drops its last known gap.
 
 - **A new screen's heading takes focus** (0145 T3 (b)). A link to another screen left the
   keyboard's focus on the menu, or on nothing, so a screen reader did not say that a new screen

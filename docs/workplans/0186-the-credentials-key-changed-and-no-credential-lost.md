@@ -2,7 +2,16 @@
 
 > **In one line:** The stored credentials' version byte made a dispatcher, a second format written under a key it names, and the key rotated on live and the OTA stack with every row proven moved before the old key goes (ADR-0037 decision 4; 0185 T4; alpha.32).
 
-## Status — 2026-12-20 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: T8 moves to after live's next deploy (the owner).** Asked whether live's rotation
+runs after alpha.40's deploy, the owner answered *"4: yes, after"* (item 4 of a numbered list,
+2026-12-23). Live's deploy from alpha.37 is planned for 2026-12-25, of alpha.40 or of alpha.41 in
+its place (0132). `begin` takes its own copy, the way back if the new key is lost, once the copy
+before that deploy is gone: `copy-before-update.sh take` keeps one copy and refuses a second.
+`retire` waits until begin's copy is gone, removed by the operator once a pass under the new key
+has succeeded or by the daily duties after day 6 (the runbook's step 9). The copy before alpha.33
+plays no part any more: it expires on 2026-12-25.
 
 **2026-12-20: T7 done, the rotation rehearsed on the OTA stack.** The owner ran the rehearsal from
 the OTA stack's own checkout, pasting a sheet's checked blocks one at a time, the day after
@@ -220,7 +229,7 @@ before they are answered; the tasks below are sized on the advice.
 | T5 The key's scripts | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. The second pull request. |
 | T6 The papers | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. The second pull request. |
 | T7 The rehearsal on the OTA stack | ✅ **Done 2026-12-20** on the OTA stack, the day after alpha.33's tag: 91 stored credentials moved to a new key, runs #700 and #701 green, the old key retired (Status) — *was:* 📋 Decided 2026-12-07: the operator's; scheduled 2026-12-19 for the day after alpha.33's tag | S. §7. Decision 5. The owner, 2026-12-19, item 8, as advised (Status): the day after alpha.33 is tagged, once the stack's nightly gate is green. alpha.33 was tagged on 2026-12-19, and the stack's E2E (managed) run on `main` was green the next morning. |
-| T8 Live's rotation | 📋 Decided 2026-12-07: the operator's; **scheduled 2026-12-19** for a day after alpha.33's deploy on live is proven — *was:* a day after alpha.32's deploy is proven | S, the operator's. §7. Decision 5. The owner, 2026-12-19, item 8, as advised (Status): a day after alpha.33's deploy on live is proven, and after T7. Live took alpha.33 on 2026-12-19 (0132), and T7 is done. Its `begin` keeps the copy before alpha.33 as the way back, and its `retire` waits until the daily duties delete that copy, on 2026-12-26. *Was:* after alpha.32's deploy is proven. |
+| T8 Live's rotation | 📋 Decided 2026-12-07: the operator's; **rescheduled 2026-12-23** for after live's deploy of alpha.40, or of alpha.41 in its place, is proven — *was:* scheduled 2026-12-19 for a day after alpha.33's deploy on live is proven; a day after alpha.32's deploy is proven | S, the operator's. §7. Decision 5. The owner, 2026-12-23, item 4: *"4: yes, after"* (Status). Its `begin` takes its own copy once the deploy's copy is gone, and its `retire` waits until begin's copy is gone. *Was:* the owner, 2026-12-19, item 8, as advised: a day after alpha.33's deploy on live is proven, and after T7, with the copy before alpha.33 as the way back; after alpha.32's deploy is proven. |
 | T9 The appliance | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32: the places written down | S on the advice (the places written down), M otherwise. §4. Decision 6. The second pull request. |
 
 ## 1. What exists (read on `main` at `856e04f6`, 2026-12-07)
@@ -483,7 +492,7 @@ Everything else in a rotation can be undone while the old key is held.
 | T5 | M | `deploy/compose/rotate-secret-key.sh`: `begin`, `check`, `retire`, with §6's refusals; `retire --give-up-the-copy` for an emergency rotation (§6), which skips only the copy's condition and says what it gives up; `--dry-run` for each. `deploy-live.sh --dry-run` says *one-way* for alpha.32. | Unit against a fixture `.env`, as `rotate-db-passwords.unit.test.ts` does. |
 | T6 | S | The deploy sheet (§7), the runbook, `docs/cryptography.md`, SECURITY.md, `.env.example`'s rotation paragraph, ADR-0037's amendment log. | `docs` checks. |
 | T7 | S | The rehearsal on the OTA stack, §7's steps, after its nightly gate is green. The day after alpha.33's tag (the owner, 2026-12-19, item 8, as advised). | The proof's output in this plan's Status. |
-| T8 | S | Live's rotation, the operator's, a day after alpha.33's deploy on live is proven, and after T7 (the owner, 2026-12-19, item 8, as advised; *was:* alpha.32's). | The same, and a pass. |
+| T8 | S | Live's rotation, the operator's, after live's deploy of alpha.40, or of alpha.41 in its place, is proven (the owner, 2026-12-23, item 4; *was:* a day after alpha.33's deploy on live is proven, and after T7, the owner, 2026-12-19, item 8; alpha.32's). | The same, and a pass. |
 | T9 | S | The appliance on the advice: §4's places written into ADR-0037 and the appliance's docs; nothing built. (M if decision 6 is (b): the key-file provider on Linux and Windows.) | `docs` checks; (b): unit on both platforms' permissions. |
 
 ## 11. The owner's decisions
