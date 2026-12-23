@@ -22,7 +22,8 @@ first item. What it is now, on both editions:
 - **It always ends.** A large file still being read two minutes before the job's hour is left to the
   next part, which begins with it. One that had a part to itself and was still not read is answered
   without its bytes, *there, and not compared*. A part in which listing the destination took all the
-  time asks for no other, and says so.
+  time asks for no other, and says so. Nothing ends a part on the appliance, so there a large file is
+  waited for, however long it takes.
 - **A dead row is closed.** One older than its job may take is closed as failed by the next press and
   shown as cut off by the list before that; the tick closes it sooner (0143, the same day). Two
   presses give one read-back, also while the first still waits in the queue.

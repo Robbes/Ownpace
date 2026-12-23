@@ -14,20 +14,22 @@
  * Each says it was cut off, and a run that had ended keeps its own word.
  *
  * And two presses of that button at once are one read-back: the second used to
- * find no row yet, and started another beside the first.
+ * find no row yet, and started another beside the first. It goes on for as long
+ * as this process is at it, on the list too: nothing here ends a part, so one
+ * very large file can take its row past the hour that says a part is dead.
  *
  * Driven: a real start, a stop, the rows written into its database while it is
  * down, and a second start, read over its own route.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPgliteDb } from '@openmig/ledger';
-import type { RunsResponse } from '@openmig/shared';
+import type { ByMapping, ConfirmedListQueue, RunsResponse } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 
 const tempDirs: string[] = [];
@@ -141,6 +143,20 @@ describe('a start of the appliance', () => {
     };
     expect((await Promise.all([press(), press()])).sort()).toEqual([false, true]);
     expect(await press()).toBe(false);
+
+    // Two hours on, and still waiting: going, by the process that is at it.
+    const lastPass = async () => {
+      const list = (await (await fetch(`${base}/confirmed-list`)).json()) as ByMapping<ConfirmedListQueue>;
+      return list[MAPPING]!.lastPass.state;
+    };
+    await expect.poll(lastPass, { timeout: 10_000 }).toBe('running');
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 3_600_000 });
+    try {
+      expect(await lastPass()).toBe('running');
+      expect(await press()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
 
     // Once it has ended, a press starts the next.
     answer();

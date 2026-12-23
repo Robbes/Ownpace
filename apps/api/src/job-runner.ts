@@ -40,9 +40,9 @@
  * The sync tick runs only so many passes at once (workplan 0143 T1), and
  * returns the ids of the due migrations it held for a later minute. The runner
  * keeps what a run returned, so {@link heldByTheLastTick} reads it off the
- * newest tick: no table of ours holds it, and nothing has to clear it. It is
- * for a page to say, so it never costs a page anything (`whichWaitTheirTurn`,
- * `routes/migrations/waits-its-turn.ts`): one read for every page that asks
+ * newest tick: no table of ours holds it, and nothing has to clear it. It
+ * decides nothing, so no page fails over it (`whichWaitTheirTurn`,
+ * `routes/migrations/waits-its-turn.ts`): one read serves every page that asks
  * within a quarter of a minute, a page waits a second and a half for it at
  * most, and a read that fails says nothing and is logged.
  */

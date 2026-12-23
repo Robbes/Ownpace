@@ -70,6 +70,12 @@ export interface ConfirmedListScope {
   readonly source: Pool | LedgerDriver;
   readonly tenantId: TenantId;
   readonly mappingId: MappingId;
+  /**
+   * This process is at a read-back of it now: the appliance's own register,
+   * which says more than the age of a row. Nothing ends a part there, so one
+   * very large file can take it past `READ_BACK_PART_LIMIT_MS`.
+   */
+  readonly goingHere?: boolean;
 }
 
 /** One database page. The store's own keyset batch. */
@@ -191,7 +197,8 @@ export async function addressWaitsForOf(scope: ConfirmedListScope): Promise<(dom
  * the newest part continues in a next one. And a row may outlive its process.
  * One that says `running` and is older than a part may be, one that somebody
  * closed for a part that was killed, and one whose next part never came, all
- * say the same: the read-back was cut off.
+ * say the same: the read-back was cut off. Not where this process is at it
+ * (`goingHere`).
  */
 export async function latestConfirmationPass(
   scope: ConfirmedListScope,
@@ -226,14 +233,15 @@ export async function latestConfirmationPass(
   const part = readBackPartOf(row.stats);
   const startedAt = part?.since ?? row.startedAt.toISOString();
   const finishedAt = (row.finishedAt ?? row.startedAt).toISOString();
+  const going = { lastPass: { state: 'running', startedAt } } as const;
   const cutOff = { lastPass: { state: 'stopped', startedAt, finishedAt, because: 'cut-off' } } as const;
   if (row.status === 'queued' || row.status === 'running') {
     const age = now.getTime() - row.startedAt.getTime();
-    return age > READ_BACK_PART_LIMIT_MS ? cutOff : { lastPass: { state: 'running', startedAt } };
+    return age > READ_BACK_PART_LIMIT_MS && !scope.goingHere ? cutOff : going;
   }
   if (part?.continues === true) {
     const waited = now.getTime() - Date.parse(finishedAt);
-    return waited > READ_BACK_NEXT_PART_WITHIN_MS ? cutOff : { lastPass: { state: 'running', startedAt } };
+    return waited > READ_BACK_NEXT_PART_WITHIN_MS && !scope.goingHere ? cutOff : going;
   }
   const stats = (row.stats ?? {}) as { budgetPause?: unknown; stoppedBecause?: unknown; cutOff?: unknown };
   const pause = stats.budgetPause;
