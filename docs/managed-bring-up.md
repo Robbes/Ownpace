@@ -2149,7 +2149,11 @@ self-service.
    `user.profile workspace.read drive.read drive.create drive.update
    drive.delete`. `drive.delete` only ever moves a file to Cirrux's trash, after
    a person approved removing it. One client per deployment: the OTA stack and
-   live each have their own callback, and so their own client.
+   live each have their own callback, and so their own client. That host is the
+   app's own address (`API_URL`, step 4 under Google above): since 2026-12-23
+   the callback asks who is signed in in the browser that comes back, and the
+   sign-in cookie is sent to that address only. Elsewhere, connecting ends in
+   *"started by somebody who is not signed in to Ownpace in this browser"*.
 2. **The client ID, in the `.env` the stack runs from.** On the OTA stack that is
    the persisted `~/.persistent/ownpace-managed/.env`, which the gate restores
    every run (*The OTA stack: the nightly gate, or a pull*), and

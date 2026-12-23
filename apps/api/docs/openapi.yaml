@@ -2369,6 +2369,11 @@ paths:
         app password is, and refused when the sign-in reached another Cirrux
         workspace than the one recorded on the account; the page is the grant
         ending's. Otherwise:
+        The member who began the consent finishes it (2026-12-23): they are
+        signed in in this browser, read from the session cookie, and still a
+        member of that organisation, or nothing is exchanged. The other
+        providers' answers go to the window that asked and are stored by
+        whoever is signed in there; this one is stored here.
         The code is exchanged with the PKCE verifier, and the refresh token is
         STORED ON THE ACCOUNT, encrypted beside its app password, under the
         row's lock, with the audit line `connection.cirrux_drive_connected`.
@@ -2394,13 +2399,21 @@ paths:
           content:
             text/html:
               schema: { type: string }
+        '403':
+          description: |
+            The member who began the consent is not signed in in this browser,
+            or is no member of that organisation any more; the code was not
+            exchanged and nothing was stored.
+          content:
+            text/html:
+              schema: { type: string }
         '409':
           description: The organisation was closed after the consent began; nothing was stored.
           content:
             text/html:
               schema: { type: string }
         '500':
-          description: Whether the organisation is closed could not be read, or storing the grant failed; nothing was kept.
+          description: Who is signed in, or whether the organisation is closed, could not be read, or storing the grant failed; nothing was kept.
           content:
             text/html:
               schema: { type: string }
@@ -2582,7 +2595,7 @@ paths:
                                   migration's connections.
                               category:
                                 type: string
-                                enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
+                                enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_full, target_refused, format_refused, network, unknown]
                               domains:
                                 type: array
                                 description: The domains this category stands on.
@@ -3076,6 +3089,11 @@ paths:
         answer keeps those parts as `said`, with the reference, so a screen can
         say them in its reader's language; the connection doors keep them the
         same way on the result and on each refused face they store.
+
+        Where the server refused the sign-in itself, `refusedLogin` is true
+        and, at a typed address, the sentence starts with *The server did not
+        accept these sign-in details. Check them and test again.*, before what
+        the server answered (2026-12-23).
       requestBody:
         required: true
         content:
@@ -3124,6 +3142,15 @@ paths:
                       status: { type: integer }
                       providerWords: { type: string }
                       reference: { type: string }
+                  refusedLogin:
+                    type: boolean
+                    enum: [true]
+                    description: |
+                      The server refused the sign-in itself: a 401 from a DAV
+                      or JMAP server, or a mail server's `NO` to it. Absent on
+                      every other failure, a server that is down or a wrong
+                      address among them. A refused face the connection doors
+                      store carries it too.
         '400':
           description: |
             The body named neither side's shapes. Or `archive_on_server` (workplan
@@ -9822,7 +9849,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
+            enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_full, target_refused, format_refused, network, unknown]
         - name: reference
           in: query
           schema: { type: string, pattern: '^[0-9a-fA-F]{8}$' }
@@ -10466,9 +10493,11 @@ components:
           # the closure that threw rather than reading it out of the prose.
           # `policy_refused` made nine, `too_large` ten on 2026-09-27
           # (workplan 0143 T4), `internal_address` eleven on 2026-11-24
-          # (workplan 0136), and `fault_on_our_side` twelve on 2026-12-02
-          # (workplan 0182 T10); the assertion said so each time.
-          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
+          # (workplan 0136), `fault_on_our_side` twelve on 2026-12-02
+          # (workplan 0182 T10), and `target_full` thirteen on 2026-12-23: a
+          # destination with no room left, which a day's limit is not. The
+          # assertion said so each time.
+          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_full, target_refused, format_refused, network, unknown]
         failed_side:
           type: string
           nullable: true
@@ -12169,7 +12198,7 @@ components:
         domain: { $ref: '#/components/schemas/Domain' }
         category:
           type: string
-          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
+          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_full, target_refused, format_refused, network, unknown]
           description: |
             The failure KIND, which is the product's own grouping vocabulary and
             the one the Failures screen prints per row. Matched exactly, and

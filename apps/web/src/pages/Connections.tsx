@@ -81,6 +81,9 @@ import { CirruxDrivePanel, isCirruxAccount } from '../components/CirruxDrive.tsx
  *  - `too_large` is this service's own limit (0143 T4): a file larger than a
  *    pass may carry, refused before a byte was read. Neither account is in
  *    question there either.
+ *  - `target_full` is a destination with no room left (2026-12-23). It signs in
+ *    as it should, so a Test would say nothing the sentence does not: make room
+ *    there, or ask that provider for more.
  *  - `fault_on_our_side` is a fault of ours (0182 T10): our own database
  *    failed, and the remedy says so and offers *Send it to us*. No account is
  *    in question, so testing one would be the wrong errand.
@@ -651,6 +654,7 @@ const Row: React.FC<{
             locale,
             result.said,
             result.plain,
+            result.refusedLogin,
           )}
           {!result.ok && <GuideLink handle={result.guide} />}
           {result.qualification && (

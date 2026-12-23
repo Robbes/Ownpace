@@ -27,6 +27,7 @@ import {
   inLocale,
   plainFailureText,
   type PlainFailure,
+  REFUSED_LOGIN,
   refusalText,
   DOMAIN_FOR_QUALIFICATION_KEY,
   QUALIFICATION_KEYS,
@@ -82,6 +83,8 @@ interface QualifiedFace {
    * English for the same thing; `saidText` says it in the reader's language.
    */
   readonly said?: WhatHappenedAnswer;
+  /** Beside `said`: it was the sign-in the server refused, which is said plainly first (2026-12-23). */
+  readonly refusedLogin?: true;
   /** What a provider's own service answered, in parts (2026-11-25): said in the reader's language. */
   readonly plain?: PlainFailure;
 }
@@ -182,6 +185,15 @@ export function saidText(t: Translate, said: WhatHappenedAnswer | undefined): st
 }
 
 /**
+ * What a server answered, after our own sentence where it turned the sign-in
+ * down (2026-12-23). Alone, its words are a status code or a mail server's
+ * line, which is what somebody who mistyped a password used to read.
+ */
+function afterRefusedLogin(refusedLogin: true | undefined, words: string, locale: RefusalLocale): string {
+  return refusedLogin ? `${inLocale(REFUSED_LOGIN, locale)} ${words}` : words;
+}
+
+/**
  * The sentence to show for a probe result.
  *
  * `fallback` is the server's own English (`detail` or `reason`) and is what
@@ -195,11 +207,12 @@ export function probeText(
   locale: RefusalLocale = 'en',
   said?: WhatHappenedAnswer,
   plain?: PlainFailure,
+  refusedLogin?: true,
 ): string {
   // An address the tester typed, answered from its parts (0136 T3): ours,
   // whatever code the outcome carries, and said before the code is read.
   const fromParts = saidText(t, said);
-  if (fromParts !== null) return fromParts;
+  if (fromParts !== null) return afterRefusedLogin(refusedLogin, fromParts, locale);
   // A provider's own service, from its status and words, never its body
   // (2026-11-25): the same words as the API's `reason`, in this language.
   if (plain) return inLocale(plainFailureText(plain), locale);
@@ -222,10 +235,12 @@ export function probeText(
       return t('probe.connected');
     case 'connectedSession':
       return t('probe.connectedSession');
-    case 'targetStatus':
-      return `${t('probe.targetStatus', { url: outcome.url, status: outcome.status })} ${
-        outcome.status === 401 ? t('probe.targetStatus.refused') : t('probe.targetStatus.check')
-      }`;
+    case 'targetStatus': {
+      const answered = t('probe.targetStatus', { url: outcome.url, status: outcome.status });
+      return outcome.status === 401
+        ? afterRefusedLogin(true, answered, locale)
+        : `${answered} ${t('probe.targetStatus.check')}`;
+    }
     case 'noProbe':
       return t('probe.noProbe', { kind: outcome.kind });
     case 'timedOut':
@@ -258,8 +273,8 @@ export function probeText(
     case 'providerRefused':
       // Theirs. Verbatim, always — this is the string somebody pastes into a
       // provider's console, and the only thing translating it could do is
-      // make it useless.
-      return fallback;
+      // make it useless. Ours may come before it, never instead of it.
+      return afterRefusedLogin(refusedLogin, fallback, locale);
     default:
       return fallback;
   }
@@ -381,7 +396,8 @@ export function qualificationEvidence(
     if (d.answer !== 'yes' && d.detail && reasonEarnsASentence(d.reason)) {
       // Refused at an address the tester typed (0136 T3): said from its
       // parts, in the reader's language, as the server's `detail` says it.
-      const fromParts = saidText(t, d.said);
+      const answered = saidText(t, d.said);
+      const fromParts = answered === null ? null : afterRefusedLogin(d.refusedLogin, answered, locale);
       const said =
         fromParts !== null
           ? t('probe.said.unmeasured', { sentence: `${fromParts.charAt(0).toLowerCase()}${fromParts.slice(1)}` })

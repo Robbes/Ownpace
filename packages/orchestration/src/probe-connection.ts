@@ -27,8 +27,10 @@ import {
   guideOf,
   isCredentialRefusal,
   isProviderAccountKind,
+  loginWasRefused,
   mailLoginOf,
   microsoftFaceScope,
+  REFUSED_LOGIN,
   whatHappened,
   type BilingualRefusal,
   type GuideHandle,
@@ -170,38 +172,12 @@ export type ProbeResult = TlsSeen &
        * password. Set only when the refusal says so; a server that did not
        * answer, a certificate, a 404 or a timeout never carries it. A person's
        * grant link counts a try only for this, so a down server cannot lock
-       * anybody out.
+       * anybody out. A member's own Test says it plainly before the server's
+       * words (`REFUSED_LOGIN`, 2026-12-23).
        */
       readonly refusedLogin?: true;
     }
   );
-
-/**
- * Whether a failure is the server refusing the credentials (0174 §5.4), read
- * from the error and the causes under it: imapflow's `authenticationFailed`
- * (set only for a tagged NO or BAD to LOGIN or AUTHENTICATE), its
- * `AUTHENTICATIONFAILED` response code (RFC 5530), or an HTTP 401 from a DAV
- * or JMAP server. Never from a message's words alone.
- */
-export function loginWasRefused(err: unknown): boolean {
-  let at: unknown = err;
-  for (let depth = 0; depth < 6 && typeof at === 'object' && at !== null; depth++) {
-    const e = at as {
-      authenticationFailed?: unknown;
-      serverResponseCode?: unknown;
-      status?: unknown;
-      protocol?: unknown;
-      cause?: unknown;
-    };
-    if (e.authenticationFailed === true) return true;
-    if (typeof e.serverResponseCode === 'string' && e.serverResponseCode.toUpperCase() === 'AUTHENTICATIONFAILED') {
-      return true;
-    }
-    if (e.status === 401 && (e.protocol === 'dav' || e.protocol === 'jmap')) return true;
-    at = e.cause;
-  }
-  return false;
-}
 
 /** A refusal we wrote, with the guide its pair carries. */
 function refusedByUs(refusal: BilingualRefusal): Extract<ProbeResult, { ok: false }> {
@@ -841,10 +817,9 @@ async function probeTargetNow(
         return {
           ok: false,
           reason:
-            `The JMAP session document at ${sessionUrl} answered ${res.status}. ` +
-            (res.status === 401
-              ? 'The server is reachable and refused the credentials.'
-              : 'Check the target host and port.'),
+            res.status === 401
+              ? `${REFUSED_LOGIN.en} The JMAP session document at ${sessionUrl} answered 401.`
+              : `The JMAP session document at ${sessionUrl} answered ${res.status}. Check the target host and port.`,
           outcome: { code: 'targetStatus', url: sessionUrl, status: res.status },
           // The session document refused the Basic credentials (0174 D4).
           ...(res.status === 401 ? { refusedLogin: true as const } : {}),

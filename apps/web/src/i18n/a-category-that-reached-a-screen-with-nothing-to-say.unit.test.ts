@@ -15,7 +15,7 @@
  * so it was checking the six it happened to know about rather than the ones the
  * product has. `VIEW_FAILURE_KEY` had no such test at all.
  *
- * Both are covered here, off the maps themselves, so a thirteenth category
+ * Both are covered here, off the maps themselves, so a fourteenth category
  * cannot reach any of the three screens as a blank or as English on a Dutch
  * page.
  * `policy_refused` arrived on 2026-09-18 and this held: the compiler took both
@@ -34,7 +34,7 @@ import { VIEW_FAILURE_KEY, VIEW_SIDE_KEY } from './view-failure-key.ts';
  * name their members — so both come back `string | undefined`. Throwing with
  * the key in the message beats a `!`: the assertion that follows would say
  * "expected undefined to be truthy" and leave somebody grepping for which of
- * twelve categories it was.
+ * thirteen categories it was.
  */
 function sentenceFor(locale: (typeof LOCALES)[number], stringKey: string, where: string): string {
   const sentence = (STRINGS[locale] as Record<string, string | undefined>)[stringKey];
@@ -144,6 +144,21 @@ describe('the two refusals say different things, which is the whole point', () =
         ).toBeGreaterThan(30);
       }
     }
+  });
+});
+
+describe('a destination that is full says so, and never that it goes on by itself', () => {
+  // 2026-12-23: it read `quota_exceeded`, whose sentence ends "It resumes
+  // tomorrow on its own — no action needed", over a mailbox nobody emptied.
+  it.each([
+    ['the member and the operator', FAILURE_KEY],
+    ['the person', VIEW_FAILURE_KEY],
+  ])('for %s: full, and make room', (_who, map) => {
+    const said = (locale: (typeof LOCALES)[number]) => sentenceFor(locale, map.target_full, 'target_full').toLowerCase();
+    expect(said('en')).toMatch(/\bfull\b.*\bmake room\b/);
+    expect(said('nl')).toMatch(/\bvol\b.*\bmaak daar ruimte\b/);
+    expect(said('en')).not.toMatch(/tomorrow|resume|by itself|on its own|no action/);
+    expect(said('nl')).not.toMatch(/morgen|hervat|vanzelf|niets te doen/);
   });
 });
 

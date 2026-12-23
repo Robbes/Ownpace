@@ -22,6 +22,7 @@ import type { FileSource, FileFolder, ListOptions, RawFileItem, SyncCursor, Thro
 import type { GraphDriveSourceConfig, GraphDriveItem, GraphDriveDeltaResponse, GraphDriveDeltaCursor, ParsedPath, NormalizePathOptions } from './graph-drive-source.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
 import { linkOnOrigin } from './graph-link.ts';
+import { deltaFailure, fromTheBeginning, sinceTheLink } from './graph-delta.ts';
 import { splitByWindow } from './file-window.ts';
 import { RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
 import type { HttpClient as _HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
@@ -122,9 +123,10 @@ export class GraphDriveSource implements FileSource {
   /**
    * The drive's change feed, read once per link this pass. On a later pass
    * every folder's cursor holds the same link, so the first folder to ask
-   * reads it and every other folder is answered from that one read.
+   * reads it and every other folder is answered from that one read. Undefined
+   * where Graph refused the link (`sinceTheLink`): asked once, and said once.
    */
-  private changeReads = new Map<string, Promise<DeltaRead>>();
+  private changeReads = new Map<string, Promise<DeltaRead | undefined>>();
 
   constructor(
     config: GraphDriveSourceConfig,
@@ -328,7 +330,7 @@ export class GraphDriveSource implements FileSource {
         headers: { Accept: 'application/json' },
       });
       if (response.status !== 200) {
-        throw new Error(graphFailure(failure, response, FILES_FACE));
+        throw deltaFailure(failure, response, FILES_FACE);
       }
       const data = JSON.parse(response.body) as GraphDriveDeltaResponse;
       for (const item of data.value) {
@@ -487,6 +489,9 @@ export class GraphDriveSource implements FileSource {
    *     its next cursor moves to the drive's feed, so an old cursor is used
    *     once and then retired.
    *
+   * A link Graph refuses is dropped, and the folder answered as with no cursor:
+   * by 1, or by its own delta from the beginning (`graph-delta.ts`).
+   *
    * Whichever way, a folder keeps only its DIRECT children (`placementOf`):
    * a delta is a whole subtree, and `listFolders` returns every folder.
    *
@@ -545,8 +550,11 @@ export class GraphDriveSource implements FileSource {
     const isRoot = folder.path === '/' || folder.path === '';
     // The directory this listing answers for, in the form `placementOf` compares.
     const here = isRoot ? '' : folder.path;
-    // An unreadable cursor reads as none: a full listing, as it always did.
+    // An unreadable cursor reads as none: a full listing, as it always did. So
+    // does one whose link Graph refused (`graph-delta.ts`).
+    const whole = async () => fromTheBeginning(await this.listOwnFiles(folder, undefined));
     const resumed = cursor ? this.resumePointOf(cursor) : undefined;
+    if (cursor && !resumed) return whole();
 
     if (resumed === undefined && this.driveRead !== undefined) {
       return this.fromSnapshot(folder, here, isRoot, this.driveRead);
@@ -555,10 +563,11 @@ export class GraphDriveSource implements FileSource {
     if (resumed?.scope === 'drive') {
       let read = this.changeReads.get(resumed.deltaLink);
       if (read === undefined) {
-        read = this.readDelta(resumed.deltaLink, 'Failed to list drive changes');
+        read = sinceTheLink('files', () => this.readDelta(resumed.deltaLink, 'Failed to list drive changes'));
         this.changeReads.set(resumed.deltaLink, read);
       }
       const changes = await read;
+      if (changes === undefined) return whole();
       // Every folder is answered from this same read, so only the root reports
       // what it says was deleted: each removal once, not once per folder.
       return this.fromChanges(here, isRoot, changes, isRoot, this.feedCursor(folder, changes.deltaLink));
@@ -578,7 +587,10 @@ export class GraphDriveSource implements FileSource {
           .split('/')
           .map(encodeURIComponent)
           .join('/')}:/delta`;
-    const changes = await this.readDelta(resumed?.deltaLink || baseUrl, 'Failed to list drive changes');
+    const changes = resumed
+      ? await sinceTheLink('files', () => this.readDelta(resumed.deltaLink, 'Failed to list drive changes'))
+      : await this.readDelta(baseUrl, 'Failed to list drive changes');
+    if (changes === undefined) return whole();
     const nextCursor =
       this.driveRead !== undefined
         ? this.feedCursor(folder, this.driveRead.deltaLink)

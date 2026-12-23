@@ -76,7 +76,15 @@ of* it.
    our sentence in both languages. Parts without a reference are not such an
    answer, and the text as served renders, as before. The English is one
    sentence on both sides: `scripts/a-sentence-the-screen-and-the-api-word-apart.unit.test.ts`
-   fails when either side rewords it.
+   fails when either side rewords it. **Where the server refused the sign-in
+   itself, our own sentence comes first** (`REFUSED_LOGIN` in
+   `@openmig/shared`, class 4 below; 2026-12-23): the result and the refused
+   face carry `refusedLogin`, and the screens say *"The server did not accept
+   these sign-in details. Check them and test again."* in the reader's language
+   before what the server answered, which stays as it came. A line of a mail
+   server's passed on whole (Gmail's, whose host nobody types) gets it too.
+   Apple's refusal and a provider's own service have a sentence of ours
+   already, and keep that one.
 3. **Dates, times and numbers** — through the shared `Intl` helpers
    (`apps/web/src/i18n/datetime.ts` via `useFormatters()`), keyed on the
    active app locale, never the browser's.

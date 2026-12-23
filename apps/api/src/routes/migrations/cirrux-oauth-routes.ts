@@ -12,8 +12,11 @@
  * is Cirrux's consent URL and the exact callback Cirrux must have registered.
  *
  * `GET /cirrux/callback` is public by nature and trusted by nothing but that
- * state. It refuses an `iss` that is not Cirrux's, exchanges the code with the
- * verifier, and STORES THE REFRESH TOKEN ON THE ACCOUNT under the row's lock
+ * state. It refuses an `iss` that is not Cirrux's, and a browser in which the
+ * person who began the consent is not signed in (`signedInMember`): the other
+ * providers' answers go back to the window that asked, and are stored by
+ * whoever is signed in there, where this one is stored here. It exchanges the
+ * code with the verifier, and STORES THE REFRESH TOKEN ON THE ACCOUNT under the row's lock
  * (`storeCirruxDriveGrant`), beside the app password: it rotates on every
  * refresh and is the account's, so it is never handed to the page. It then
  * measures the account again, so the Accounts page and *Where does it go?* see
@@ -40,7 +43,7 @@ import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import { PgLedger } from '@openmig/ledger';
 import { readOrganisationClosure, rotationRefusal } from '@openmig/managed';
-import { authenticate, getDbPool, withTenantDb } from '../../middleware/auth.ts';
+import { authenticate, getDbPool, signedInMember, withTenantDb } from '../../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { CIRRUX_DRIVE_SCOPES, cirruxDeploymentClient, cirruxDriveDisconnectRevocation, inLocale, localeOf, log, organisationClosedRefusal, type Bilingual, type RevocationOutcome, type TenantId, withoutTrailing } from '@openmig/shared';
 import { forgetCirruxAccess } from '@openmig/connectors';
@@ -274,6 +277,21 @@ router.get('/cirrux/callback', async (req: Request, res: Response) => {
   const code = typeof req.query.code === 'string' ? req.query.code : '';
   if (!code) {
     return refuse(400, { en: 'Cirrux sent no authorization code back.', nl: 'Cirrux heeft geen autorisatiecode teruggestuurd.' });
+  }
+  // Finished by the person who began it, signed in in this browser and still a
+  // member (2026-12-23): asked before the code is exchanged, so a refusal
+  // leaves nothing behind. A person's link, above, signs nobody in, and is held
+  // by the link, the app password and the workspace (0174 §4.4).
+  let finishing: string | null;
+  try {
+    finishing = await signedInMember(req, tenantId);
+  } catch (error) {
+    log.error('[api] reading who is signed in for a Connect Cirrux Drive callback failed:', error);
+    return refuse(500, CIRRUX_CONSENT_FOR_THE_OWNER.notStored);
+  }
+  if (finishing !== pending.cirrux.actor) {
+    log.warn('[api] a Connect Cirrux Drive sign-in came back to a browser its beginner is not signed in in; nothing was exchanged');
+    return refuse(403, CIRRUX_CONSENT_FOR_THE_OWNER.startedByAnother);
   }
   // A consent begun before its organisation was closed (0085 T2): refused
   // before the code is exchanged, so nothing is stored. The store asks again,

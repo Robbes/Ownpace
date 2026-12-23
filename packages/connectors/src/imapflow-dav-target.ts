@@ -74,7 +74,7 @@ import type {
   RemovalResult,
   UpsertResult,
 } from '@openmig/shared';
-import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, log } from '@openmig/shared';
+import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, log, RemoteRefusal } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
 import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
@@ -86,7 +86,7 @@ import {
   extractMessageIdFromRfc822,
   type ImapDavTargetConfig,
 } from './imap-conventions.ts';
-import { isCertificateError, isSelectableFolder } from './imapflow-source.ts';
+import { imapRefusalParts, isCertificateError, isSelectableFolder } from './imapflow-source.ts';
 
 /**
  * The root collection that stands for the destination's own archive folder
@@ -202,7 +202,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
           { cause: err },
         );
       }
-      throw err;
+      throw inTheServersWords(err);
     }
     // The version this connection used, for a Test's answer (workplan 0185 T2).
     noteTlsVersion(this.config.host, (client as unknown as { socket?: unknown }).socket);
@@ -328,7 +328,11 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     // assigns special use at CREATE time or by server policy and there is no
     // command to attach one afterwards. Nothing downstream depends on it: the
     // bin is found by reading the flags the SERVER assigned (see `findBin`).
-    await client.mailboxCreate(mailboxName);
+    try {
+      await client.mailboxCreate(mailboxName);
+    } catch (err) {
+      throw inTheServersWords(err);
+    }
     return mailboxName;
   }
 
@@ -491,7 +495,12 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     // "received" by and what a webmail shows when the `Date:` line is missing
     // (`arrivalTimeOf`, which says where the time comes from). Undefined when
     // there is none to give, and then the server's clock, as before.
-    const appended = await client.append(mailboxId, Buffer.from(raw.rfc822), flags, arrivalTimeOf(raw));
+    let appended: Awaited<ReturnType<ImapFlow['append']>>;
+    try {
+      appended = await client.append(mailboxId, Buffer.from(raw.rfc822), flags, arrivalTimeOf(raw));
+    } catch (err) {
+      throw inTheServersWords(err);
+    }
 
     if (!appended) {
       throw new Error(`APPEND of ${messageId} to ${mailboxId} was refused by the server.`);
@@ -1100,6 +1109,20 @@ function lookupFailed(naturalKey: string, mailboxId: string, err: unknown): Erro
       `this as "not present" because that would append a duplicate. Cause: ${message(err)}`,
     { cause: err },
   );
+}
+
+/**
+ * A sign-in or a write the server answered NO or BAD, in the server's words.
+ *
+ * imapflow throws `Command failed` for every one of them and keeps the words
+ * beside it (`imapRefusalDetail`, which the reading side has always asked).
+ * This writer passed the two words on until 2026-12-23, so a mailbox with no
+ * room left was filed `unknown`. Anything else comes back as it was thrown.
+ */
+function inTheServersWords(err: unknown): unknown {
+  const parts = imapRefusalParts(err);
+  if (parts.providerWords === undefined) return err;
+  return new RemoteRefusal(`The IMAP server refused: ${parts.providerWords}`, parts, { cause: err });
 }
 
 /** An unknown thrown value as text, without losing a non-Error. */

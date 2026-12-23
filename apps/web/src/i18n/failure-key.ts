@@ -11,11 +11,11 @@
  * able to see what they see in case I'm contacted."*
  *
  * A second copy of this map would make that false the first time one of the
- * twelve sentences was edited — the customer reading one remedy while the
+ * thirteen sentences was edited — the customer reading one remedy while the
  * person they phoned reads another is worse than the operator seeing nothing,
  * because both of them would believe they were looking at the same screen.
  *
- * Exhaustive by type, so a thirteenth category cannot reach either screen with
+ * Exhaustive by type, so a fourteenth category cannot reach either screen with
  * nothing to say. That is not decoration: adding `source_refused` and
  * `format_refused` on 2026-09-17, and `policy_refused` on 2026-09-18, turned
  * this file and its sibling red before a line of UI was touched, which is the
@@ -35,6 +35,7 @@ export const FAILURE_KEY: Record<FailureCategory, StringKey> = {
   internal_address: 'failure.internalAddress',
   fault_on_our_side: 'failure.faultOnOurSide',
   source_refused: 'failure.sourceRefused',
+  target_full: 'failure.targetFull',
   target_refused: 'failure.targetRefused',
   format_refused: 'failure.formatRefused',
   network: 'failure.network',

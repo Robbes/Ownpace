@@ -490,7 +490,6 @@ export const en = {
   'probe.connected': 'Connected.',
   'probe.connectedSession': 'Connected.',
   'probe.targetStatus': 'The server at {url} answered {status}.',
-  'probe.targetStatus.refused': 'It is reachable and refused the credentials.',
   'probe.targetStatus.check': 'Check the target host and port.',
   'probe.noProbe': 'A {kind} connection cannot be tested yet.',
   // The deadline (2026-09-02): unknown, not refused, and the connection is
@@ -1129,7 +1128,6 @@ export const nl: Record<keyof typeof en, string> = {
   'probe.connected': 'Verbonden.',
   'probe.connectedSession': 'Verbonden.',
   'probe.targetStatus': 'De server op {url} antwoordde {status}.',
-  'probe.targetStatus.refused': 'Is bereikbaar en weigerde de inloggegevens.',
   'probe.targetStatus.check': 'Controleer de host en poort van het doel.',
   'probe.noProbe': 'Een {kind}-verbinding kan nog niet worden getest.',
   'probe.timedOut':

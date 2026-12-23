@@ -24,9 +24,13 @@
  * first response, because retrying those only delays the answer. So does 501,
  * the one 5xx that is not "busy": Not Implemented says the server does not do
  * this at all. Cirrux answers an MKCOL for an address book with it, and was
- * asked five times before the writer heard it (workplan 0160). 412 in
- * particular is a precondition doing its job, never something to repeat, and
- * never a success either:
+ * asked five times before the writer heard it (workplan 0160). And 507:
+ * Insufficient Storage is a destination with no room left, which nothing this
+ * writer repeats can change, and which *"MUST NOT be repeated until it is
+ * requested by a separate user action"* (RFC 4918 §11.5). Until 2026-12-23 a
+ * full account was sent every file five times over. 412 in particular is a
+ * precondition doing its job, never something to repeat, and never a success
+ * either:
  *
  * - on a create (`If-None-Match: *`) something is already at that href, and
  *   whose it is nothing in a 412 says. The writers ask the server, and adopt
@@ -58,7 +62,7 @@ const DEFAULT_BASE_BACKOFF_MS = 200;
 
 /** True when the status says "busy, try again", as opposed to "no". */
 export function isTransientDavStatus(status: number): boolean {
-  return (status >= 500 && status !== 501) || status === 423 || status === 429;
+  return (status >= 500 && status !== 501 && status !== 507) || status === 423 || status === 429;
 }
 
 /**

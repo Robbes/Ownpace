@@ -93,7 +93,7 @@
  */
 
 /**
- * The twelve. Each earns its place by changing what the person does next — that
+ * The thirteen. Each earns its place by changing what the person does next — that
  * was the owner's test, and it is why there is no `provider_error` or
  * `internal`: neither tells anybody to do anything different.
  *
@@ -161,13 +161,26 @@
  * Further: approved"*, and the line for someone who only follows a migration
  * with *"Approved"*; and chose the normal pace for retrying it, as for a rate
  * limit (`failing-backoff.ts`).
+ *
+ * ## The thirteenth is a destination that is full (2026-12-23)
+ *
+ * A mailbox or a drive with no room left answers in the words of a limit
+ * (`Quota exceeded`), and read `quota_exceeded`: *"It resumes tomorrow on its
+ * own — no action needed"*, retried at the normal pace. A 507 read
+ * `target_refused`, whose sentence offers no room as one cause of four. What
+ * the person does next is neither: they make room there, or ask that provider
+ * for more. So `target_full` says that, and is not self-healing. A limit that
+ * does come back by itself stays `quota_exceeded`, at either end.
  */
 export const FAILURE_CATEGORIES = [
   /** The credential no longer works. Reconnect. By far the most common. */
   'auth_expired',
   /** The provider asked us to slow down. Nothing is wrong; it resumes. */
   'rate_limited',
-  /** A daily ceiling is spent (Gmail's 2 500 MB/day). Resumes tomorrow. */
+  /**
+   * A daily ceiling is spent (Gmail's 2 500 MB/day). Resumes tomorrow. Never a
+   * destination with no room left, which is `target_full`.
+   */
   'quota_exceeded',
   /**
    * THIS MIGRATION declined it. The source would have handed it over and the
@@ -223,6 +236,11 @@ export const FAILURE_CATEGORIES = [
    * the destination is not the thing to go and look at.
    */
   'source_refused',
+  /**
+   * The TARGET has no room left for it: a full mailbox, a full drive. Somebody
+   * makes room there, or gets more from that provider; nothing else clears it.
+   */
+  'target_full',
   /** The TARGET refused the write. The one that usually needs a human. */
   'target_refused',
   /**
@@ -274,6 +292,12 @@ export function isFailureCategory(value: unknown): value is FailureCategory {
  * existed, and re-reading those as source refusals would rewrite history on no
  * evidence. A write is also where the overwhelming majority of refusals
  * happen, so the default is the likely answer as well as the old one.
+ *
+ * **A quota is the one signal that needs the TARGET side said** (2026-12-23).
+ * `Quota exceeded` is a source's allowance for the day or the destination's
+ * room, and only the second is somebody's to clear. With no side it stays the
+ * first, as it always read: telling a person that a destination is full is a
+ * claim about it, and nothing here supports one.
  */
 const RULES: ReadonlyArray<{
   readonly category: FailureCategory;
@@ -284,6 +308,8 @@ const RULES: ReadonlyArray<{
    * whoever sent it.
    */
   readonly whenSource?: FailureCategory;
+  /** What it means when the pass recorded the TARGET side, where that is not `category`. */
+  readonly whenTarget?: FailureCategory;
 }> = [
   // GOOGLE'S TWO RATE-LIMIT REASONS, ahead of the quota words (workplan 0143
   // T10). Google answers a rate limit with a 403 as often as with a 429, and
@@ -300,9 +326,42 @@ const RULES: ReadonlyArray<{
   },
   // A daily ceiling. Gmail's own words, plus this product's refusal (0090 T4),
   // which names the ceiling before the provider ever locks the account out.
+  //
+  // AND EVERY LIMIT FOR A TIME, AT EITHER END, ahead of the two rules for a
+  // destination that is full (2026-12-23). Two of them use that rule's words:
+  //  - Stalwart answers its allowance for uploads with a 429 titled "Quota
+  //    exceeded", and counts down to when it comes back (`http-rate-limit.ts`,
+  //    observed). A 429 is *"too many requests in a given amount of time"*
+  //    (RFC 6585 §4), so a quota beside one is never the room in an account.
+  //    Read as a status, in the words the last rule below lists, and before or
+  //    after the quota, since JSON has no order. Looked for from the start of
+  //    the message only (`^`): a refusal can carry a server's whole body, and
+  //    this has to stay linear in it.
+  //  - Gmail answers its daily limit on IMAP with RFC 5530's `OVERQUOTA` and
+  //    "Account exceeded command or bandwidth limits". Its published words, not
+  //    observed by this code.
   {
     category: 'quota_exceeded',
-    test: /\b(daily\s+limit|quota\s*exceeded|quotaexceeded|over\s+quota|dailylimitexceeded|bytes?\s+per\s+day|daily\s+ceiling)\b/i,
+    test: /\b(daily\s+limit|dailylimitexceeded|bytes?\s+per\s+day|daily\s+ceiling|bandwidth\s+limits?)\b|^(?=[^]*\b(status(\s+code)?|http(\/\d(\.\d)?)?|answered|api)\W{0,2}429\b)[^]*\bquota\s*exceeded\b/i,
+  },
+  // NO ROOM LEFT, by what only a server that is written to says: HTTP's 507
+  // (RFC 4918 §11.5, "Insufficient Storage"), as a status in the words the last
+  // rule below lists, its reason phrase, and the exception Nextcloud answers
+  // it with ("Insufficient space in …, N required, M available"). It read
+  // `target_refused` until 2026-12-23.
+  {
+    category: 'target_full',
+    test: /\b(insufficient\s*(storage|space|quota)|mailbox\s+(is\s+)?full)\b|\b(status(\s+code)?|http(\/\d(\.\d)?)?|answered|api)\W{0,2}507\b|\(([a-z]+\s)?507\)[:;]/i,
+    whenSource: 'source_refused',
+  },
+  // A QUOTA THAT NAMES NO TIME: the destination's room, when the destination
+  // said it. IMAP's `OVERQUOTA` (RFC 5530 §3) with Dovecot's "Quota exceeded
+  // (mailbox for user is full)", and JMAP's `overQuota` (RFC 8620 §5.3). From a
+  // source, or from neither, it is the allowance it always read as.
+  {
+    category: 'quota_exceeded',
+    test: /\b(quota\s*exceeded|over\s*quota)\b/i,
+    whenTarget: 'target_full',
   },
   // Asked to slow down. 429 is the specified signal; the words vary.
   {
@@ -439,7 +498,8 @@ const RULES: ReadonlyArray<{
   // put a working migration on the backoff ladder. They stay `unknown` until a
   // real refusal argues otherwise.
   //
-  // 403, 409, 412, 422 AND 507 AS A STATUS TOO (workplan 0006 §AD). They were
+  // 403, 409, 412 AND 422 AS A STATUS TOO (workplan 0006 §AD; and 507, which
+  // the rule for a destination that is full reads since 2026-12-23). They were
   // matched as bare numbers, so "copied 412 of 900" or `invoice-409.pdf` read
   // as the destination saying no. Now a status, in the words this codebase
   // writes one with: `with status 412`, `HTTP 412` (`HTTP/1.1 412`), `answered
@@ -450,7 +510,7 @@ const RULES: ReadonlyArray<{
   // Entity` before it, RFC 4918).
   {
     category: 'target_refused',
-    test: /\b(status\s+500|internal\s+server\s+error|unprocessable\s+(content|entity)|forbidden|permission\s+denied|insufficient\s+(permission|storage|quota)|read[\s_-]?only|refused\s+the|rejected|conflict|precondition\s+failed|mailbox\s+full|over\s+capacity)\b|\b(status(\s+code)?|http(\/\d(\.\d)?)?|answered|api)\W{0,2}(403|409|412|422|507)\b|\(([a-z]+\s)?(403|409|412|422|507)\)[:;]/i,
+    test: /\b(status\s+500|internal\s+server\s+error|unprocessable\s+(content|entity)|forbidden|permission\s+denied|insufficient\s+permission|read[\s_-]?only|refused\s+the|rejected|conflict|precondition\s+failed|over\s+capacity)\b|\b(status(\s+code)?|http(\/\d(\.\d)?)?|answered|api)\W{0,2}(403|409|412|422)\b|\(([a-z]+\s)?(403|409|412|422)\)[:;]/i,
     whenSource: 'source_refused',
   },
 ];
@@ -461,9 +521,9 @@ const RULES: ReadonlyArray<{
  *
  * `side` is the pass's own record of WHERE it happened (`FAILURE_SIDES`
  * below), not a hint parsed out of the message. It is optional because it is
- * genuinely absent sometimes, and it only ever moves a refusal between the
- * source and the target reading of the same signal: every other category
- * answers the same whoever sent it.
+ * genuinely absent sometimes, and it only ever moves a refusal, or a quota,
+ * between the source and the target reading of the same signal: every other
+ * category answers the same whoever sent it.
  *
  * `stated` is the category the THROW SITE named, read off the error by
  * `statedFailureCategoryOf` (workplan 0125 T4). It wins outright, including
@@ -492,7 +552,9 @@ export function classifyFailure(
   if (typeof message !== 'string' || message.trim() === '') return 'unknown';
   for (const rule of RULES) {
     if (!rule.test.test(message)) continue;
-    return side === 'source' && rule.whenSource ? rule.whenSource : rule.category;
+    if (side === 'source' && rule.whenSource) return rule.whenSource;
+    if (side === 'target' && rule.whenTarget) return rule.whenTarget;
+    return rule.category;
   }
   return 'unknown';
 }

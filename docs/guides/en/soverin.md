@@ -61,8 +61,8 @@ If the account belongs to a colleague, a family member or a client, you do not n
 
 What Soverin itself answers, this service shows word for word, in the server's language; usually that is English.
 
-- **`PROPFIND failed with status 401`** for calendars or contacts: Soverin refuses the email address or the password for that part. Check both.
-- A refusal from the mail server, for example with `AUTHENTICATIONFAILED`: the password does not work for mail. If it does work for calendars and contacts, that password does not cover mail.
+- **The server did not accept these sign-in details**, for calendars or contacts: Soverin refuses the email address or the password for that part. Check both.
+- The same after **Email**, for example with `AUTHENTICATIONFAILED`: the password does not work for mail. If it does work for calendars and contacts, that password does not cover mail.
 - **Email** followed by **This account stores no mail server address, so mail was not measured**: the account was saved without a **Mail server**. If mail moves, see the next point.
 - An account saved without a **Mail server** carries no mail. A migration with **Email** ticked is still made on it, and its mail fails when it runs, with **This soverin connection stores no mail server, so its mail face cannot be built**. Delete that migration under **Migrations**, then the account under **Accounts**, and start again with the **Mail server** filled in. Calendars and contacts need no mail server, so a migration without **Email** can stay on that account.
 - **No answer within 20 seconds.** The test says so.

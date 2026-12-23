@@ -21,6 +21,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { statedFailureCategoryOf } from '@openmig/shared';
 import { CirruxTokenProvider } from './cirrux-token-provider.ts';
 import { FakeCirrux, MemoryRotatingGrantStore } from './__testing__/cirrux-fake.ts';
 
@@ -135,6 +136,49 @@ describe('a token Cirrux may have spent is never sent again (ADR-0052, decision 
     expect(waits).toEqual([2000]);
     expect(cirrux.presented).toEqual(['rt-start']);
     expect(store.refreshToken).toBe(cirrux.liveRefresh);
+  });
+
+  /**
+   * AN ASK IS WAITED OUT FOR A MINUTE AT MOST (2026-12-23). The refresh runs
+   * inside the store's lock, and whatever Cirrux asked for was slept through,
+   * an hour as readily as two seconds, with every item of the pass behind it.
+   */
+  it.each([
+    ['a minute, the longest one is', '60', [60_000]],
+    ['no wait at all, which says nothing of how long, gets the pause of a 429 without the header', '0', [2000]],
+  ])('a 429 that asks for %s', async (_what, asked, expected) => {
+    const cirrux = new FakeCirrux({ refreshToken: 'rt-start' });
+    cirrux.rateLimitTokenNext = 1;
+    cirrux.retryAfterSeconds = asked;
+    const waits: number[] = [];
+    const store = new MemoryRotatingGrantStore('rt-start');
+    const sleep = async (ms: number) => void waits.push(ms);
+
+    await new CirruxTokenProvider({ clientId: CLIENT, store, fetchImpl: cirrux.fetch, sleep }).getAccessToken();
+
+    expect(waits).toEqual(expected);
+  });
+
+  it('a 429 that asks for longer is not slept through: the token is kept, and the next pass uses it', async () => {
+    const cirrux = new FakeCirrux({ refreshToken: 'rt-start' });
+    cirrux.rateLimitTokenNext = 1;
+    cirrux.retryAfterSeconds = '3600';
+    const waits: number[] = [];
+    const store = new MemoryRotatingGrantStore('rt-start');
+    const sleep = async (ms: number) => void waits.push(ms);
+
+    const failure: unknown = await new CirruxTokenProvider({ clientId: CLIENT, store, fetchImpl: cirrux.fetch, sleep })
+      .getAccessToken()
+      .catch((err: unknown) => err);
+
+    expect(waits, 'the pass slept for as long as it was told').toEqual([]);
+    expect(String(failure)).toMatch(/asked this deployment to wait 60 minutes \(429\).*Nothing was spent/);
+    expect(statedFailureCategoryOf(failure)).toBe('rate_limited');
+    expect(store.refreshToken).toBe('rt-start');
+
+    await provider(cirrux, store).getAccessToken();
+    expect(cirrux.presented).toEqual(['rt-start']);
+    expect(cirrux.signedOut).toBe(false);
   });
 
   it('a 5xx keeps the token: Cirrux said nothing was done', async () => {
