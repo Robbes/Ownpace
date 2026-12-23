@@ -12,11 +12,11 @@ integration tests are dealt by the seconds they take (T12).**
   `.gitignore`, `.dockerignore`, `.claude/hooks/session-start.sh` and the architecture document
   among them. A pull request that changed one of them alone ran no unit test. The filter selects
   every file git tracks but the workplans now, and `a-doc-a-test-reads-that-ci-skipped` asks that
-  of the tree. Ten unit tests read a workplan; `docs-hygiene`, which nothing skips, runs those ten
+  of the tree. Eleven unit tests read a workplan; `docs-hygiene`, which nothing skips, runs those
   on every change (`scripts/readers-of-what-ci-skips.mjs`). A setup file of both unit projects,
   `vitest.unit-reads.ts`, watches what a test opens and fails one that opens a file the filter
-  leaves out and is not one of the ten. Of the last 300 commits on `main`, 44 ran no unit test, and
-  each of them would run none today.
+  leaves out and is not on that list. It found the eleventh the hour it came to `main`, in #2483.
+  Of the last 300 commits on `main`, 44 ran no unit test, and each of them would run none today.
 - **`managed.yml` was first read by Docker Compose in the managed E2E or a bring-up.** CI asked
   Compose about the appliance's file alone. The new job `deploy-files`, on GitHub's runner on every
   change, has Compose read every compose file in `deploy/`, in the twelve sets they are used in,
@@ -852,7 +852,7 @@ other work and are only listed here: GEN-21 (the Docker socket proxy runs as roo
 | T10 Finding 7, secrets not compared in constant time | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"Leave that Finding 7 / unfindable for now."*; trigger: the owner takes it up) | No community rule reports it (§4.3). Four candidates fit it, all from the Cirrux change of 2026-11-19, and none compares a secret with a value someone else supplies. |
 | T11 Finding 4, the overview of routes and who may use them | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"finding 4: also park, we pick up later"*; trigger: the owner takes it up) | The outside check's own rules; the screenshot does not name its two spots (§3). When it is taken up, each spot gets a case in `apps/api`'s door guards or is recorded as intended (§5). |
 | T12 The checks run beside each other | builder | 🔨 **Built 2026-12-23** (Status, 2026-12-23) | A pull request waited about 24 minutes for `ci-complete`, ten of them for one suite to end before the next could start. The suites start together, and the two longest are split over more runners. A push to `main` keeps the names a release reads. The integration tests are dealt over their runners by the seconds they take (Status, 2026-12-23, later). |
-| T13 Files no check read before a merge | builder | 🔨 **Built 2026-12-23** (Status, 2026-12-23, later) | The change filter selects every file but the workplans, and the ten unit tests that read a workplan run on every change. `deploy-files` has Docker Compose read every compose file in `deploy/`, and ShellCheck every shell script and workflow step, against a list of what it finds. zizmor reports on every pull request; the owner says whether it is required. |
+| T13 Files no check read before a merge | builder | 🔨 **Built 2026-12-23** (Status, 2026-12-23, later) | The change filter selects every file but the workplans, and the unit tests that read a workplan run on every change. `deploy-files` has Docker Compose read every compose file in `deploy/`, and ShellCheck every shell script and workflow step, against a list of what it finds. zizmor reports on every pull request; the owner says whether it is required. |
 
 ## 1. Why
 

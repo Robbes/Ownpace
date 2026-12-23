@@ -159,6 +159,7 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/exposure-probe.yml`
 
+- [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
 - [a-probe-that-knows-every-port](../scripts/a-probe-that-knows-every-port.unit.test.ts) — A PROBE THAT KNOWS EVERY PORT (workplan 0132 T3 (c)).
 - [a-secret-kept-where-its-job-is](../scripts/a-secret-kept-where-its-job-is.unit.test.ts) — A SECRET KEPT WHERE ITS JOB IS (workplan 0163 T1; the owner's decision D2 of 2026-11-20: move the secrets into GitHub environments, and D7, which took the O365 lane and its seven secrets out).
 - [a-secret-no-environment-holds](../scripts/a-secret-no-environment-holds.unit.test.ts) — A SECRET NO ENVIRONMENT HOLDS (workplan 0163 T1, the second half of its step 2; the owner's D2 of 2026-11-20).
@@ -292,17 +293,6 @@ reading a file drops off its entry by itself.
 - [a-machine-called-by-its-product-name](../scripts/a-machine-called-by-its-product-name.unit.test.ts) — A MACHINE CALLED BY ITS PRODUCT NAME.
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [adr-operative](../scripts/adr-operative.unit.test.ts) — The operative layer cannot drift from its source (ADR-0038).
-
-### `CHANGELOG.md`
-
-- [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
-- [a-machine-called-by-its-product-name](../scripts/a-machine-called-by-its-product-name.unit.test.ts) — A MACHINE CALLED BY ITS PRODUCT NAME.
-- [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
-- [a-release-that-names-itself](../scripts/a-release-that-names-itself.unit.test.ts) — A RELEASE THAT NAMES ITSELF: nothing checked that a tag, the root `package.json` and `CHANGELOG.md` name the same release before the tag published images and a release (workplan 0146 T2).
-- [a-signature-checked-under-either-name](../scripts/a-signature-checked-under-either-name.unit.test.ts) — Every documented `cosign verify` accepts the images signed under either of the repository's names, and nothing else (ADR-0040).
-- [an-api-image-with-nothing-to-exec](../scripts/an-api-image-with-nothing-to-exec.unit.test.ts) — AN API IMAGE WITH NOTHING TO EXEC (workplan 0146 T13a, the readers first, and T13, the switch).
-- [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
-- [the-release-an-upgrade-starts-from](../scripts/the-release-an-upgrade-starts-from.unit.test.ts) — THE RELEASE AN UPGRADE STARTS FROM (workplan 0179 T5; the maintainer's D2 (a) of 2026-11-27): the upgrade gate must name it the same way every night, or a green night proves an upgrade from nobody knows what.
 
 ### `CONTRIBUTING.md`
 
@@ -2443,6 +2433,7 @@ reading a file drops off its entry by itself.
 ### `docs/release.md`
 
 - [a-chain-that-only-grows](../scripts/a-chain-that-only-grows.unit.test.ts) — A CHAIN THAT ONLY GROWS: nothing said when pre-release ended, so nothing refused a squash, an edit or a deletion of a migration a release had shipped, and the squash script's own advice was to drop a database that would not start (workpl…
+- [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
 - [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts) — A DEPLOY THE OWNER WAITED HOURS TO PROVE (workplan 0132 T9; the owner, 2026-10-28).
 - [a-drill-that-keeps-its-mapping](../scripts/a-drill-that-keeps-its-mapping.unit.test.ts) — The upgrade drill's appliances start with the mapping the drill wrote for them (workplan 0146's Status, 0025 T5).
 - [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
@@ -2557,6 +2548,10 @@ reading a file drops off its entry by itself.
 ### `docs/workplans/0139-the-legal-gate-for-the-alpha.md`
 
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
+
+### `docs/workplans/0158-what-a-browser-may-do-with-the-app.md`
+
+- [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 
 ### `docs/workplans/README.md`
 
@@ -4543,8 +4538,10 @@ A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certifi
 Reads:
 
 - `.github/workflows/clock-watch.yml`
+- `.github/workflows/exposure-probe.yml`
 - `docs/managed-bring-up.md`
 - `docs/microsoft-setup.md`
+- `docs/release.md`
 - `docs/testing.md`
 - `scripts/clock-watch.mjs`
 - `site/security-txt.mjs`
@@ -5004,7 +5001,6 @@ A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
 Reads:
 
 - `.github/workflows/ci.yml`
-- `CHANGELOG.md`
 - `SECURITY.md`
 - `docs/adr/OPERATIVE.md`
 - `docs/architecture/solution-architecture.md`
@@ -5702,7 +5698,6 @@ Reads:
 
 - `.github/workflows/ci.yml`
 - `AGENTS.md`
-- `CHANGELOG.md`
 - `docs/LESSONS.md`
 - `docs/workplans/README.md`
 - `pnpm-lock.yaml`
@@ -6529,7 +6524,6 @@ Reads:
 - `.github/workflows/release.yml`
 - `.github/workflows/security-scan.yml`
 - `.github/workflows/windows-payload.yml`
-- `CHANGELOG.md`
 - `apps/api/docs/openapi.yaml`
 - `deploy/compose/managed.yml`
 - `deploy/compose/www.yml`
@@ -6554,7 +6548,6 @@ Reads:
 - `.github/workflows/images.yml`
 - `.github/workflows/security-scan.yml`
 - `.github/workflows/windows-payload.yml`
-- `CHANGELOG.md`
 - `apps/api/docs/openapi.yaml`
 - `apps/web/src/components/Layout.tsx`
 - `apps/web/src/components/Layout.unit.test.tsx`
@@ -6993,10 +6986,6 @@ Reads:
 
 Every documented `cosign verify` accepts the images signed under either of the repository's names, and nothing else (ADR-0040).
 
-Reads:
-
-- `CHANGELOG.md`
-
 ### [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts)
 
 A SITE ANOTHER STACK'S TEARDOWN DELETED.
@@ -7319,6 +7308,7 @@ Reads:
 
 - `apps/api/src/conditions-not-accepted.ts`
 - `apps/web/src/services/legal-links.ts`
+- `docs/workplans/0158-what-a-browser-may-do-with-the-app.md`
 - `packages/managed/src/legal-versions.ts`
 - `site/build.mjs`
 - `site/legal/README.md`
@@ -7599,7 +7589,6 @@ AN API IMAGE WITH NOTHING TO EXEC (workplan 0146 T13a, the readers first, and T1
 Reads:
 
 - `.github/workflows/e2e-managed.yml`
-- `CHANGELOG.md`
 - `apps/api/Dockerfile`
 - `apps/api/src/index.ts`
 - `deploy/compose/deploy-live.sh`
@@ -7643,7 +7632,6 @@ AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decisi
 Reads:
 
 - `.github/workflows/e2e.yml`
-- `CHANGELOG.md`
 - `apps/api/Dockerfile`
 - `apps/selfhost/Dockerfile`
 - `deploy/selfhost/README.md`
@@ -8725,7 +8713,6 @@ THE RELEASE AN UPGRADE STARTS FROM (workplan 0179 T5; the maintainer's D2 (a) of
 
 Reads:
 
-- `CHANGELOG.md`
 - `scripts/previous-release.mjs`
 
 ### [the-role-that-was-not-there](../scripts/the-role-that-was-not-there.unit.test.ts)

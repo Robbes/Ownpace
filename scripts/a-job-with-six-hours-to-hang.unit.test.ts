@@ -154,8 +154,8 @@ const OVER_THE_CEILING: Readonly<Record<string, number>> = {
  * is 0.4 and 1.3. It stays in: the run passed, and a limit has to let it.
  *
  * `docs-hygiene`'s figures are of 2026-12-23, when it began to install the
- * workspace and to run ten unit tests, over the runs of the pull request that
- * made it. It took 0.3 before, and 0.4 at worst.
+ * workspace and to run the unit tests that read a workplan, over the runs of
+ * the pull request that made it. It took 0.3 before, and 0.4 at worst.
  *
  * When a job grows, measure it again and move its line and its limit
  * together; the limit's comment in the workflow says how.

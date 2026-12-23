@@ -14,6 +14,10 @@ machine and be a second one on the self-hosted runner. Step H of `docs/soverin-s
 names the variable beside the settings. Guard: `scripts/a-lane-that-stood-down-is-not-green.unit.test.ts`.
 (a) stays withdrawn and (b) proposed.
 
+**2026-12-23: a waiver of T14's nights waives the wait, not the proof (T14).** The Release workflow
+still asks for one green run of each of the two gates on the commit, dispatched or scheduled: T14
+says it, and 0146's Status of the same day says why and how each run counts.
+
 **2026-11-20, last: the O365 lane is withdrawn, and its workflow deleted (T13 (a)).** On the
 branch `claude/ownpace-public-readiness-y7orc6-o365-lane-withdrawn`, from `main` at `bf9ede75`;
 merged as #1980 on 2026-11-21 at about 02:13 UTC (`a4e9f331`). The owner asked it with the CI checks proposal (#1978, its D2): *"why do we still have an
@@ -1545,8 +1549,8 @@ on `main` after C.
 waiver. Decision 9 of 2026-10-23 said it would not be an input, and the
 break-glass was a tag pushed by hand. The owner, 2026-10-30, for alpha.3:
 *"I approve alpha.3 tag now, we skip the waiting days. No one is in the alpha
-yet."* (0146 Status, 2026-10-30). It is the owner's call, for a release no
-tester runs yet, and it is taken only for a version listed in
+yet."* (0146 Status, 2026-10-30). It is the owner's call, and it is taken only
+for a version listed in
 `WAIVER_VERSIONS` (`scripts/release-nights.mjs`) with the owner's words:
 alpha.3 alone so far, and the next is a pull request that adds one. With it,
 the rule above is read as always and its refusals are notes that quote the
@@ -1555,6 +1559,13 @@ the preflight did; the tag's message says the nights were waived, by whom and
 in what words, and that line is the acceptance 0132's deploy log cites. It
 waives this rule and nothing else (`docs/release.md` §2, *When the owner
 waives the nights*).
+
+*2026-12-23: what it waives is the wait for scheduled nights. The commit still
+needs one green run of E2E (managed) and one of E2E (self-hosted), for which a
+dispatched run counts: v0.2.0-alpha.41 was tagged with neither (0146 Status,
+2026-12-23). So under a waiver those runs are dispatched on `main` at C, and
+the freeze's rule against dispatching them holds only while nights are
+counted.*
 
 *2026-11-08: the first invitation waits for `v0.2.0-alpha.7` or a later tag
 (the owner: *"Tag with first invitation is 7 or even later. I did not decide

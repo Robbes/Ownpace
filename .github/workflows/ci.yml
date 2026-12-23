@@ -578,8 +578,8 @@ jobs:
     name: docs-hygiene
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     # Quality gate for all changes (incl. docs-only)
-    # 0.6 minutes since 2026-12-23, when it began to install and to run ten
-    # unit tests; 0.3 usually until then.
+    # 0.6 minutes since 2026-12-23, when it began to install and to run the
+    # unit tests that read a workplan; 0.3 usually until then.
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -712,7 +712,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: The unit tests that read what the change filter leaves out
         # HERE for the same reason: a change to a workplan alone skips
-        # `unit-tests`, and ten of its tests read one, among them the one that
+        # `unit-tests`, and some of its tests read one, among them the one that
         # refuses a private machine's address in any file git tracks. Until
         # 2026-12-23 a plan could break one of them and merge green. A few
         # seconds together. The list is scripts/readers-of-what-ci-skips.mjs,

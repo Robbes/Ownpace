@@ -38,6 +38,9 @@
  * It waives the nights and nothing else: the commit is still given, a full
  * commit on `main`'s first-parent line, and every other check refuses as
  * before. `verify` and `rehearse-tag` read no nights, and refuse a waiver.
+ * What it waives is the wait for scheduled nights, not the proof: since
+ * 2026-12-23 the preflight asks for one green run of each gate in COUNTED on
+ * the commit, dispatched or scheduled (`gateGreen` in `release-preflight.mjs`).
  *
  * The text is written into a public tag message and a job summary, so it is
  * read as hostile: one line, at most WAIVER_MAX characters, with a letter or
@@ -63,9 +66,10 @@ export const NIGHTS = 2;
 export const APPLIANCE_RUNS = 4;
 export const MAX_GAP_HOURS = 30;
 
+/** The gates whose nights count, each with the preflight's check for one green run of it on C. */
 export const COUNTED = {
-  managed: { workflow: 'e2e-managed.yml', name: 'E2E (managed)' },
-  appliance: { workflow: 'e2e.yml', name: 'E2E (self-hosted)' },
+  managed: { workflow: 'e2e-managed.yml', name: 'E2E (managed)', check: 'e2e-managed-green' },
+  appliance: { workflow: 'e2e.yml', name: 'E2E (self-hosted)', check: 'e2e-selfhost-green' },
   // liveTarget: { workflow: 'e2e-live-target.yml', name: 'E2E (live target)' }, // when 0141 T13 arms it
 };
 
@@ -213,8 +217,8 @@ export const WAIVER_MODES = ['preflight', 'rehearse', 'release'];
 /**
  * The versions the owner has waived the nights for, each with their words and
  * the day. A waiver for any other version is refused: the next one is a pull
- * request that adds it here, quoting the owner. Each is a pre-release, one no
- * tester runs yet (the guard holds that).
+ * request that adds it here, quoting the owner. Each is a pre-release (the
+ * guard holds that).
  */
 export const WAIVER_VERSIONS = [
   // The owner, 2026-10-30: "I approve alpha.3 tag now, we skip the waiting days. No one is in the alpha yet."

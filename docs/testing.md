@@ -491,7 +491,7 @@ What they teach, for any test against a database or a clock:
   the tree, and `vitest.unit-reads.ts`, a setup file of both unit projects, fails a unit test that
   opens a file the filter leaves out;
   docs-hygiene enforces the root `.md` allowlist and
-  that the canonical docs exist, and runs, on every change, the ten unit tests that do read a
+  that the canonical docs exist, and runs, on every change, the unit tests that do read a
   workplan (`scripts/readers-of-what-ci-skips.mjs`); **`deploy-files`** reads what runs on the
   machine, on GitHub's runner on every change, with nothing installed: Docker Compose reads every
   compose file in `deploy/`, in each set it is used in, with settings made on the spot, and fails
@@ -534,7 +534,9 @@ What they teach, for any test against a database or a clock:
   on dispatch only, and on GitHub-hosted runners, it also scans every container image the stacks run:
   the `image:` lines of `managed.yml`, `dev.yml`, `www.yml` and the appliance's compose file, the
   images the scripts name, and Ownpace's images at `:edge` and at the
-  newest release tag, all as linux/arm64 (`scripts/image-scan.mjs list`). (Until alpha.18 it
+  newest release tag, all as linux/arm64 (`scripts/image-scan.mjs list`). So it reads what `main`
+  and the newest release name: while live is on an older release, a pin of it that `main` has moved
+  since is read by no scan. (Until alpha.18 it
   also scanned the Trigger.dev tasks' image, `trigger-task-base`, and the plane's images.) A leg that builds an image a script or a compose file builds
   here checks out under `src/`: Trivy reads a `.trivyignore` and a `trivy.yaml` from its working
   directory unless told otherwise, so on that leg too it reads none of the repository's, and a file
@@ -683,7 +685,9 @@ What they teach, for any test against a database or a clock:
   with no night missing, and the four scheduled `e2e.yml` runs of those nights ran it and are
   green too. A dispatched run does not count, and a red scheduled run starts the count again.
   T14 is the one statement of it; `scripts/release-nights.mjs` reads it, and the Release
-  workflow refuses to tag a commit it does not hold for. A tag pushed by hand is the owner's
+  workflow refuses to tag a commit it does not hold for. Where the owner waives those nights,
+  Release still refuses a commit without one green run of each of the two, for which a dispatched
+  run counts (`docs/release.md` §1, since 2026-12-23). A tag pushed by hand is the owner's
   break-glass, with the acceptance written in the deploy log.
 - `e2e-live-target.yml` — nightly (04:30 UTC) and on dispatch, on the machine: the soft lane against
   a target we do not host. Red means investigate; it never runs on a pull request, so it blocks
@@ -697,12 +701,15 @@ What they teach, for any test against a database or a clock:
   serve; `www.ownpace.eu`'s and its `security.txt` `Expires` once the repository variable
   `CLOCK_WATCH_SITE` is `required`; and the Entra client secret's date from
   `CLOCK_WATCH_ENTRA_EXPIRES`. It keeps one issue open while a certificate has fewer than 14
-  days left or does not verify, while `security.txt` lacks exactly one `Expires`, or while
-  either of the others has fewer than 30, and closes it when none of that holds. The OTA names
+  days left or does not verify, while `security.txt` lacks exactly one `Expires`, while
+  either of the others has fewer than 30, or while the outside probe's last green run on `main`
+  (`exposure-probe.yml`, below) is older than 14 days, and closes it when none of that holds.
+  While the secret has no date recorded, every run fails and the issue says so (both since
+  2026-12-23). The OTA names
   are reported, never counted, and a clock it could not read fails the run and leaves an open
   issue as it is. Its log names names and dates, never an address.
 - `exposure-probe.yml` — dispatch only, never scheduled, on a GitHub-hosted runner: the probe
-  from outside. It tries every port the two stacks, the site and the demo publish, derived from
+  from outside, run once after each deploy of live. It tries every port the two stacks, the site and the demo publish, derived from
   the files, on the addresses the production and OTA names resolve to, and passes when only 443
   answers on the production names, over TLS, with live's issuer, and each of `app.`, `id.`,
   `status.` and `www.ownpace.eu` answers a visitor's first page itself, not a sign-in page in
