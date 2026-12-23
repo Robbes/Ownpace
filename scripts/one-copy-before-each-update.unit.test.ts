@@ -52,15 +52,23 @@
  *   daily run starts late. Each file goes by its own age, a dump by hand
  *   included, and the copy by its note's. The run before the one that deletes
  *   the copy keeps it and fails, saying to roll back from it or delete it.
- *   `take` applies the same rule first, refuses a kept copy the next run
- *   deletes, and refuses while the daily duties' timer is not active: nothing
- *   would delete what it takes.
+ *   `take` applies the same rule first, refuses a kept copy on that last day,
+ *   and refuses while the daily duties' timer is not active: nothing would
+ *   delete what it takes. Both name the minute the copy is past its limit,
+ *   never early, and docs/security-fix-fast-path.md has the ways through for a
+ *   fix that cannot wait until then.
  *
  *   since, the rollback's first step. What was erased, closed, reopened or
  *   deleted after the copy, read from the database before it is replaced and
  *   written into the copy's directory as SQL that does it all again in the
  *   restored one: rehearsed here on two PGlite databases, the copy's and the
  *   one after it.
+ *
+ *   An erasure receipt completed before the copy stays as the purge wrote it
+ *   (managed 0074 refuses any change of one, which stopped the whole file until
+ *   2026-12-23), one completed after it is completed again, and the file
+ *   applied twice leaves the same rows. Every trigger its writes can meet is
+ *   named in a case, so that a new refusal in either chain fails here first.
  *
  *   The directory is a directory: a symbolic link there is refused by every
  *   script that writes or deletes in it, because `find` does not follow one.
@@ -601,6 +609,10 @@ describe('take: one copy, right before an update, in one directory', () => {
         expect(r.out).toMatch(/next daily run deletes it/);
         expect(r.out).toMatch(/roll back/);
         expect(r.out).toContain('copy-before-update.sh delete');
+        // Until when, and where a fix that cannot wait until then goes.
+        expect(r.out).toMatch(/run this again from \d{4}-\d\d-\d\d \d\d:\d\d UTC/);
+        expectPastItsLimit(r.out, takenOf(s));
+        expect(r.out).toContain('docs/security-fix-fast-path.md');
       }
       expect(dumps(s)).toEqual([]);
       expect(filesIn(s.dir)).toEqual(planted);
@@ -927,6 +939,21 @@ function oneLine(stdout: string): string {
 
 /** The copy's time, as its note says it. */
 const takenOf = (s: Stage): string => /^taken=(.*)$/m.exec(note(s))?.[1] ?? '';
+
+/**
+ * Every time these words name after `from` is the minute the copy taken then is
+ * past its limit, 6 days less an hour: never before it, when a run would keep
+ * the copy still, and at most a minute after.
+ */
+function expectPastItsLimit(out: string, taken: string): void {
+  const limit = Date.parse(taken) + 6 * DAY - HOUR;
+  const named = [...out.matchAll(/from (\d{4}-\d\d-\d\d) (\d\d:\d\d) UTC/gi)].map((m) => Date.parse(`${m[1]}T${m[2]}:00Z`));
+  expect(named, `it names no time:\n${out}`).not.toEqual([]);
+  for (const at of named) {
+    expect(at, 'it names a time the copy is not past its limit yet').toBeGreaterThan(limit);
+    expect(at - limit, 'it names a time long after the limit').toBeLessThanOrEqual(60_000);
+  }
+}
 
 /** The note's time moved back, as if the take had run `ago` milliseconds ago. */
 function asTakenAgo(s: Stage, ago: number): void {
@@ -1394,6 +1421,7 @@ describe('expire, the daily backstop: nothing older than 6 days survives it, nor
       expect(r.out).toMatch(/next daily run deletes it/);
       expect(r.out).toMatch(/roll back/);
       expect(r.out).toContain('copy-before-update.sh delete');
+      expectPastItsLimit(r.out, takenOf(s));
     } else {
       expect(r.status, r.out).toBe(0);
       expect(left).toEqual(planted);
@@ -1591,12 +1619,14 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
   // writes is applied to a fresh copy of the first, the way the runbook applies
   // it with psql: one run of the whole file.
   const ID = (n: number) => `e0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-  const T = { kept: ID(1), closed: ID(2), reopened: ID(3), erased: ID(4), trimmed: ID(5), newer: ID(6) };
+  const T = { kept: ID(1), closed: ID(2), reopened: ID(3), erased: ID(4), trimmed: ID(5), newer: ID(6), due: ID(7), gone: ID(8) };
   const C = { gone: ID(11), kept: ID(12), erased: ID(13) };
   const BOX = { kept: ID(21), erased: ID(22) };
   const M = { gone: ID(31), withdrawn: ID(32), kept: ID(33), erased: ID(34) };
   const P = { gone: ID(41), kept: ID(42) };
-  const E = { reopened: ID(51), closed: ID(52), erased: ID(53), erasedEarlier: ID(54) };
+  // The receipts, by when each was opened and completed: `gone` both before the copy, `due` opened
+  // before it and completed after, `erased` both after it, `closed` opened after it and standing.
+  const E = { reopened: ID(51), closed: ID(52), erased: ID(53), erasedEarlier: ID(54), gone: ID(55), due: ID(56) };
   const ref = (tenant: string) => `encode(sha256(convert_to('${tenant}', 'UTF8')), 'hex')`;
   let copyDb = '';
   let afterDb = '';
@@ -1622,6 +1652,18 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       VALUES ('${T.reopened}', now() - interval '1 day', now() + interval '29 days', 'owner-subject');
     INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at)
       VALUES ('${E.reopened}', ${ref(T.reopened)}, now() - interval '1 day', 30, 7, now() + interval '36 days');
+    -- Closed before the copy, its last day two hours after it: the purge had not come by yet.
+    INSERT INTO tenant (id, name, status) VALUES ('${T.due}', 'Due since', 'closed');
+    INSERT INTO tenant_closure (tenant_id, closed_at, purge_after, closed_by)
+      VALUES ('${T.due}', now() - interval '7 days 1 hour', now() - interval '1 hour', 'owner-subject');
+    INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at)
+      VALUES ('${E.due}', ${ref(T.due)}, now() - interval '7 days 1 hour', 7, 7, now() + interval '7 days');
+    -- Erased before the copy: a completed receipt, which managed 0074 keeps as the purge wrote it.
+    INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at,
+                                purged_at, purged_counts, revocations, invoice_numbers)
+      VALUES ('${E.gone}', ${ref(T.gone)}, now() - interval '9 days', 7, 7, now() + interval '5 days',
+              now() - interval '2 days', '{"tenant": 1, "connection": 2}'::jsonb,
+              '[{"kind": "imap", "outcome": "not_applicable"}]'::jsonb, ARRAY['2026-0003']::text[]);
     INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES
       ('${T.trimmed}', '100001', 'anna@example.test', 'owner', 'active'),
       ('${T.trimmed}', '100002', 'bob@example.test', 'viewer', 'active'),
@@ -1634,11 +1676,11 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
     INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES
       ('${BOX.kept}', '${T.trimmed}', '${C.kept}', 'user', 'someone@example.org'),
       ('${BOX.erased}', '${T.erased}', '${C.erased}', 'user', 'someone-else@example.org');
-    INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, source_secret_ref) VALUES
-      ('${M.gone}', '${T.trimmed}', '${BOX.kept}', 'active', NULL),
-      ('${M.withdrawn}', '${T.trimmed}', '${BOX.kept}', 'active', 'v1:a-token-granted-through-a-link'),
-      ('${M.kept}', '${T.trimmed}', '${BOX.kept}', 'active', NULL),
-      ('${M.erased}', '${T.erased}', '${BOX.erased}', 'active', NULL);
+    INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, source_secret_ref, test_marker) VALUES
+      ('${M.gone}', '${T.trimmed}', '${BOX.kept}', 'active', NULL, NULL),
+      ('${M.withdrawn}', '${T.trimmed}', '${BOX.kept}', 'active', 'v1:a-token-granted-through-a-link', '[Ownpace-test]'),
+      ('${M.kept}', '${T.trimmed}', '${BOX.kept}', 'active', NULL, NULL),
+      ('${M.erased}', '${T.erased}', '${BOX.erased}', 'active', NULL, NULL);
     INSERT INTO person (id, tenant_id, display_name) VALUES
       ('${P.gone}', '${T.trimmed}', 'Anna'), ('${P.kept}', '${T.trimmed}', 'Bob');
     INSERT INTO share_grant (tenant_id, mapping_id, grant_hash, subject, on_label, grantee, role, raw, verdict, verdict_target) VALUES
@@ -1672,6 +1714,12 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
     DELETE FROM connection WHERE tenant_id = '${T.erased}';
     DELETE FROM tenant_member WHERE tenant_id = '${T.erased}';
     DELETE FROM tenant WHERE id = '${T.erased}';
+    -- And the organisation closed before the copy: the purge's own UPDATE completes the receipt the copy holds open.
+    DELETE FROM tenant WHERE id = '${T.due}';
+    UPDATE erasure_record
+       SET purged_at = now() - interval '40 minutes', purged_counts = '{"tenant": 1}'::jsonb, revocations = '[]'::jsonb,
+           invoice_numbers = ARRAY['2026-0005']::text[]
+     WHERE id = '${E.due}' AND purged_at IS NULL;
     DELETE FROM mailbox_mapping WHERE id = '${M.gone}';
     DELETE FROM share_grant WHERE mapping_id = '${M.gone}';
     DELETE FROM connection WHERE id = '${C.gone}';
@@ -1756,7 +1804,7 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       expect(
         await now(`SELECT t.id FROM tenant t JOIN tenant_closure c ON c.tenant_id = t.id
                     WHERE t.status = 'closed' AND c.purge_after <= now() ORDER BY t.id`),
-      ).toEqual([{ id: T.erased }]);
+      ).toEqual([{ id: T.erased }, { id: T.due }]);
       // Its closure keeps the time of the request that stood, not of the one a
       // reopen withdrew before it.
       expect(
@@ -1812,6 +1860,92 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       expect(commands.sort()).toEqual([
         './deploy/compose/idp-strays.sh --subject 100002 --remove',
         './deploy/compose/idp-strays.sh --subject 100003 --remove',
+      ]);
+    },
+    PGLITE_CASE_MS,
+  );
+
+  it(
+    'each receipt as it is now, whenever it was opened and completed, and the file applied twice leaves the same rows',
+    async () => {
+      const { r, sql } = since();
+      expect(r.status, r.out).toBe(0);
+      const dir = restored();
+      const receipts = 'SELECT id, requested_at, withdrawn_at, purged_at, purged_counts, invoice_numbers FROM erasure_record ORDER BY id';
+      // The copy's: `gone` completed before it, `due` still open, `closed` and `erased` not asked for yet.
+      expect(
+        (await rows(dir, receipts)).map((x) => [x.id, x.purged_at !== null]),
+        'the fixture no longer holds the receipts this is about',
+      ).toEqual([
+        [E.reopened, false],
+        [E.gone, true],
+        [E.due, false],
+      ]);
+      const everyTable = async (): Promise<Record<string, unknown>> => {
+        const all: Record<string, unknown> = {};
+        for (const table of ['tenant', 'tenant_closure', 'erasure_record', 'connection', 'mailbox_mapping', 'share_grant', 'person', 'tenant_member']) {
+          all[table] = await rows(dir, `SELECT * FROM ${table} AS t ORDER BY t::text`);
+        }
+        return all;
+      };
+      await withDbAt(dir, (db) => db.exec(sql));
+      const once = await everyTable();
+      expect(await rows(dir, receipts)).toEqual(await rows(afterDb, receipts));
+      expect((await rows(dir, receipts)).map((x) => [x.id, x.purged_at !== null])).toEqual([
+        [E.reopened, false],
+        [E.closed, false],
+        [E.erased, true],
+        [E.erasedEarlier, false],
+        [E.gone, true],
+        [E.due, true],
+      ]);
+      // Now `erased` and `due` are completed receipts here too, as `gone` was.
+      await withDbAt(dir, (db) => db.exec(sql));
+      expect(await everyTable(), 'the second time changed something').toEqual(once);
+    },
+    PGLITE_CASE_MS,
+  );
+
+  // A migration that makes the database refuse a write is not written with
+  // the rollback in mind: managed 0074 stopped this file, and nothing said so
+  // until a copy held a completed receipt. So every trigger that this file's
+  // writes can meet is named here, those of the tables its deletes cascade to
+  // included. A new one fails this: give the fixture above a row that meets
+  // it, see the file still go through, and then add its name.
+  it(
+    'every trigger its writes can meet is one the rows here met: a new one fails this until they do',
+    async () => {
+      const { r, sql } = since();
+      expect(r.status, r.out).toBe(0);
+      const names = [...sql.matchAll(/^\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+([a-z_]+)/gm)].map((m) => m[1]!);
+      const written = [...new Set(names)].filter((n) => !n.startsWith('since_')).sort();
+      expect(written).toEqual([
+        'connection',
+        'erasure_record',
+        'mailbox_mapping',
+        'person',
+        'share_grant',
+        'tenant',
+        'tenant_closure',
+        'tenant_member',
+      ]);
+      const list = written.map((n) => `'${n}'`).join(', ');
+      const triggers = await rows(
+        copyDb,
+        `WITH RECURSIVE met AS (
+           SELECT c.oid, c.relname <> 'tenant' AS deleted FROM pg_class c
+            WHERE c.relnamespace = 'public'::regnamespace AND c.relname IN (${list})
+           UNION
+           SELECT f.conrelid, f.confdeltype = 'c' FROM pg_constraint f JOIN met ON met.oid = f.confrelid
+            WHERE f.contype = 'f' AND met.deleted AND f.confdeltype IN ('c', 'n', 'd')
+         )
+         SELECT DISTINCT t.tgrelid::regclass::text || '.' || t.tgname AS name
+           FROM pg_trigger t JOIN met ON met.oid = t.tgrelid
+          WHERE NOT t.tgisinternal ORDER BY 1`,
+      );
+      expect(triggers.map((t) => t.name)).toEqual([
+        'erasure_record.erasure_record_kept_as_written',
+        'mailbox_mapping.trg_mailbox_mapping_test_marker_written_once',
       ]);
     },
     PGLITE_CASE_MS,
@@ -1965,6 +2099,40 @@ describe('the way back is written down where the operator looks', () => {
     expect(at('since-the-copy-<stamp>.sql')).toBeLessThan(at('./deploy/compose/deploy-live.sh'));
   });
 
+  // A rollback undoes what testers did after the copy, and nothing told them
+  // (2026-12-23). The list of whom to tell is read before the restore, which
+  // takes who came in since out of the database.
+  it('its last step tells the testers what was undone, with the mail in both languages, and the list is written down before the restore', () => {
+    const runbook = readFileSync(join(REPO_ROOT, 'docs', 'operator-runbook.md'), 'utf8');
+    const start = runbook.indexOf('### The copy before an update');
+    const section = runbook.slice(start, runbook.indexOf('\n## ', start));
+    const at = (w: string): number => {
+      const i = section.indexOf(w);
+      expect(i, `the section does not say ${w}`).toBeGreaterThan(-1);
+      return i;
+    };
+    expect(at('./deploy/compose/operator.sh testers')).toBeLessThan(at('--clean --if-exists --create'));
+    expect(at('**Lift the hold')).toBeLessThan(at('**Tell the testers what was undone**'));
+    expect(at('(#the-mail-after-a-rollback)')).toBeLessThan(at('#### The mail after a rollback'));
+
+    const mails = section.slice(at('#### The mail after a rollback'));
+    const [dutch, english] = mails.split('**In English:**');
+    expect(dutch, 'Dutch first').toContain('**Onderwerp:**');
+    expect(english).toContain('**Subject:**');
+    // From when to when, and that nothing was removed at either provider.
+    for (const words of ['[eerste tijd]', '[tweede tijd]', 'Bij uw oude en uw nieuwe aanbieder is daarbij niets verwijderd']) {
+      expect(dutch!.replace(/\n> /g, ' ')).toContain(words);
+    }
+    for (const words of ['[first time]', '[second time]', 'Nothing was removed by this at your old provider or at your new one']) {
+      expect(english!.replace(/\n> /g, ' ')).toContain(words);
+    }
+    // The same things to look at in both, and formal Dutch.
+    const looks = (mail: string) => mail.split('\n').filter((l) => l.startsWith('> - ')).length;
+    expect(looks(dutch!)).toBeGreaterThan(3);
+    expect(looks(english!)).toBe(looks(dutch!));
+    expect(dutch).not.toMatch(/\b(je|jij|jou|jouw)\b/i);
+  });
+
   it('what it says of the seventh day: never past it, never "never reaches" it', () => {
     // A copy over 6 days old waiting for the next run is ON its seventh day.
     for (const rel of [
@@ -1976,6 +2144,31 @@ describe('the way back is written down where the operator looks', () => {
       const text = readFileSync(join(REPO_ROOT, rel), 'utf8').replace(/\s+/g, ' ');
       expect(text, rel).not.toMatch(/never reach(es)? (day 7|its seventh day|N = 7 days)/);
     }
+  });
+
+  // Its last day keeps every update waiting, a security fix too, and the page
+  // for a fix that cannot wait did not say so (2026-12-23).
+  it("the fast path for a security fix has the copy's last day: how long it is, and the ways through, none of which keeps the copy longer", () => {
+    const doc = readFileSync(join(REPO_ROOT, 'docs', 'security-fix-fast-path.md'), 'utf8');
+    const start = doc.indexOf("\n## The copy's last day\n");
+    expect(start, 'the section the refusals name is not there').toBeGreaterThan(-1);
+    const section = doc.slice(start, doc.indexOf('\n## ', start + 1)).replace(/\s+/g, ' ');
+    for (const words of [
+      'up to 24 hours',
+      './deploy/compose/deploy-check.sh before <tag>',
+      './deploy/compose/live-pass-check.sh',
+      './deploy/compose/copy-before-update.sh delete',
+      'systemctl --user start ownpace-box-duties.service',
+      'rm -r ~/.persistent/ownpace-live/copy-before-update',
+      'What that gives up',
+      'never kept longer',
+    ]) {
+      expect(section, `the section does not say ${words}`).toContain(words);
+    }
+    // What it costs is said before the command that costs it.
+    expect(section.indexOf('What that gives up')).toBeLessThan(section.indexOf('rm -r '));
+    // The deploy itself, step 6 of the path, points here.
+    expect(doc.slice(0, start)).toContain("(#the-copys-last-day)");
   });
 
   it("the bring-up's deploy section and its daily duties name the script", () => {

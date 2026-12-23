@@ -25,9 +25,10 @@
 # TWO VARIABLES (0186 §4). SECRET_ENCRYPTION_KEY is the current key: every
 # write uses it. SECRET_ENCRYPTION_KEY_PREVIOUS is one previous key, held
 # during a rotation only, read with and never written with. The api and the
-# worker each log `credentials keys: current <id>, previous <id|none>` at
-# start: a key's id, never the key (packages/core/src/secrets.ts says how an
-# id is derived; this script derives it the same way, with node).
+# worker read both once, at start, from their container's environment, and log
+# `credentials keys: current <id>, previous <id|none>`: a key's id, never the
+# key (packages/core/src/secrets.ts says how an id is derived; this script
+# derives it the same way, with node).
 #
 # begin refuses, before anything changes:
 #   xtrace (set -x, bash -x, SHELLOPTS, BASH_XTRACEFD): tracing prints values;
@@ -42,7 +43,10 @@
 #       they were read is refused again;
 #   the api or the worker holding other keys than .env names (check, below);
 #   on live, a copy copy-before-update.sh take refuses, or a checkout that is
-#       not at a release tag (the copy is named after the release it holds).
+#       not at a release tag (the copy is named after the release it holds);
+#   on live, a copy older than this begin. take keeps a deploy's copy until its
+#       update is proven, takes no second one, and ends well. As the way back
+#       it is the wrong one: it holds the databases from before that deploy.
 # Then, on live, it takes the copy (copy-before-update.sh take <the running
 # tag>): restored with the old key, it is the way back if the new key is lost
 # (0186 §8). The OTA stack keeps no copy (copy-before-update.sh is live's
@@ -51,12 +55,16 @@
 # SECRET_ENCRYPTION_KEY in one write (env-upsert.sh --stdin: neither value is
 # ever an argument), reads .env back, and prints the two ids, never a key.
 #
-# check changes nothing. It reads the api's and the worker's last
-# `credentials keys:` line (docker compose logs) and compares each with the
-# ids of the keys .env holds. Exit 0 when both say what .env says; 1 when one
-# does not (the bring-up has not run since .env changed, or a parser read .env
-# otherwise: ./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env,
-# the bring-up, check); 2 when a line could not be read.
+# check changes nothing. It asks Docker which two values the api's and the
+# worker's running containers were started with (docker container inspect),
+# and compares their ids with the ids of the keys .env holds. That lasts as
+# long as the container does. The line above is logged once, and the log is
+# capped (managed.yml, x-logging): it is gone from a container that has run for
+# some days, which is when retire runs. Exit 0 when both hold what .env names;
+# 1 when one does not (the bring-up has not run since .env changed, or a parser
+# read .env otherwise:
+# ./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env, the
+# bring-up, check); 2 when a container could not be asked.
 #
 # retire refuses, before anything changes:
 #   xtrace and CI, as begin does; no previous key set (nothing to retire);
@@ -82,13 +90,14 @@
 # no copy is taken (copy-before-update.sh take --dry-run says what it would
 # do), no key is made, and it says what it would have done.
 #
-# WHAT IS NEVER PRINTED. Neither key, at any step: only ids. No .env line. A
-# value travels in the environment of the one command that needs it (node, to
-# derive an id; env-upsert.sh's standard input, to write it), never as an
-# argument, which `ps` shows every account on the machine.
+# WHAT IS NEVER PRINTED. Neither key, at any step: only ids. No .env line, and
+# nothing of a container's environment. A value travels in the environment of
+# the one command that needs it (node, to derive an id; env-upsert.sh's
+# standard input, to write it), never as an argument, which `ps` shows every
+# account on the machine.
 #
 # Exit: 0 done (or, with --dry-run, would be); 1 refused, nothing changed;
-#       2 usage, or (check) a start line that could not be read.
+#       2 usage, or (check) a container that could not be asked.
 case "$-" in *x*) ROTATE_KEY_TRACED=1 ;; *) ROTATE_KEY_TRACED='' ;; esac; set +x
 set -euo pipefail
 
@@ -226,29 +235,63 @@ expected_line() {
 
 # --------------------------------------------------------------- the check --
 
-# processes_hold — the api's and the worker's last start line against .env's
-# ids. Returns 0 when both agree, 1 when one says other keys, 2 when a line
-# could not be read; says which.
+# started_with <service> — the two variables its running container was started
+# with, into HELD_CURRENT and HELD_PREVIOUS, read from Docker (.Config.Env, as
+# deploy-live.sh's api_env reads it), and no other variable. False when no
+# container runs, or Docker could not be asked. Neither value is printed.
+HELD_CURRENT=''
+HELD_PREVIOUS=''
+started_with() {
+  local id env line
+  HELD_CURRENT='' HELD_PREVIOUS=''
+  id="$("${COMPOSE[@]}" ps -q "$1" 2>/dev/null)" || return 1
+  [ -n "$id" ] || return 1
+  env="$(docker container inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$id" 2>/dev/null)" || return 1
+  while IFS= read -r line; do
+    case "$line" in
+      "${CURRENT_VAR}="*) HELD_CURRENT="${line#*=}" ;;
+      "${PREVIOUS_VAR}="*) HELD_PREVIOUS="${line#*=}" ;;
+    esac
+  done <<<"$env"
+}
+
+# held_line — what HELD_CURRENT and HELD_PREVIOUS are, in expected_line's form.
+held_line() {
+  local current previous
+  current="$(key_id HELD_CURRENT)"
+  previous="$(key_id HELD_PREVIOUS)"
+  if [ "$current" = invalid ]; then
+    printf 'a %s that is not 32 bytes' "$CURRENT_VAR"
+  elif [ "$previous" = invalid ]; then
+    printf 'a %s that is not 32 bytes' "$PREVIOUS_VAR"
+  elif [ -z "${current}${previous}" ]; then
+    printf 'no key'
+  else
+    printf 'current %s, previous %s' "${current:-none}" "${previous:-none}"
+  fi
+}
+
+# processes_hold — the keys the api's and the worker's containers were started
+# with against .env's ids. Returns 0 when both agree, 1 when one holds other
+# keys, 2 when a container could not be asked; says which.
 processes_hold() {
-  local svc logs found rc=0 want
+  local svc found rc=0 want
   want="$(expected_line)"
   for svc in api worker; do
-    if ! logs="$("${COMPOSE[@]}" logs --no-log-prefix "$svc" 2>/dev/null)"; then
-      printf '  %s: its log could not be read (is it up?)\n' "$svc" >&2
+    if ! started_with "$svc"; then
+      printf '  %s: no running container Docker could be asked about (is it up?)\n' "$svc" >&2
       [ "$rc" -eq 1 ] || rc=2
       continue
     fi
-    found="$(awk 'match($0, /credentials keys: (current [0-9a-f]+, previous ([0-9a-f]+|none)|none held)/) { l = substr($0, RSTART + 18, RLENGTH - 18) } END { print l }' <<<"$logs")"
-    if [ -z "$found" ]; then
-      printf '  %s: no credentials keys line in its log since it started\n' "$svc" >&2
-      [ "$rc" -eq 1 ] || rc=2
-    elif [ "$found" != "$want" ]; then
+    found="$(held_line)"
+    if [ "$found" != "$want" ]; then
       printf '  %s holds %s; .env names %s\n' "$svc" "$found" "$want" >&2
       rc=1
     else
       item "${svc} holds ${found}"
     fi
   done
+  HELD_CURRENT='' HELD_PREVIOUS=''
   return "$rc"
 }
 
@@ -294,6 +337,44 @@ read_proof() {
   fi
 }
 
+# ---------------------------------------------------------------- the copy --
+
+# copy_says <key> — that line of the kept copy's note, above its first blank
+# line (copy-before-update.sh's note_value), or nothing.
+copy_says() {
+  sed -n "/^\$/q;s/^${1}=//p" "$(copy_before_update_dir)/${COPY_NOTE}"
+}
+
+# require_own_copy <began> — refuses unless the copy in copy-before-update's
+# directory is the one this begin took, by the time its note says. A dry run
+# took none: it refuses the copy a take would keep, and passes one past its
+# limit, which a take deletes before it takes its own.
+require_own_copy() {
+  local began="$1" dir epoch taken before from
+  dir="$(copy_before_update_dir)"
+  if [ ! -f "${dir}/${COPY_NOTE}" ]; then
+    [ -z "$DRY_RUN" ] || return 0
+    refuse "copy-before-update.sh take ended well, and there is no copy's note in ${dir}. Without a copy there is no way back if the new key is lost."
+  fi
+  epoch="$(copy_says taken_epoch)"
+  if [[ "$epoch" =~ ^[0-9]+$ ]]; then
+    [ "$epoch" -lt "$began" ] || return 0
+    if [ -n "$DRY_RUN" ] && [ $((began - epoch)) -gt "$COPY_EXPIRE_AFTER" ]; then return 0; fi
+  fi
+  taken="$(copy_says taken)"
+  before="$(copy_says before)"
+  from="$(copy_says from)"
+  if [ -n "$before" ] && [ "$before" = "${from%% (*}" ]; then
+    refuse "copy-before-update.sh kept a copy older than this begin (taken ${taken:-at a time its note does not say}) and took none: an earlier begin took it, or a second deploy of ${before}. Restored because the new key was lost, it would also undo everything done since." \
+      "Ask ./deploy/compose/copy-before-update.sh delete first: a deploy's copy goes once that deploy is proven." \
+      "If it answers \"no deploy has taken since the copy was taken\", an earlier begin took it, for a rotation that did not go through or is over, and nothing will prove it: remove it with rm -r ${dir}, or wait until after day 6." \
+      "Then run this again: begin takes its own."
+  fi
+  refuse "copy-before-update.sh kept a copy older than this begin (taken ${taken:-at a time its note does not say}, before ${before:-a tag its note does not name}) and took none. It holds the databases from before that update: restored because the new key was lost, it would also undo that update and everything done since." \
+    "It goes once that update is proven (by itself, or with ./deploy/compose/copy-before-update.sh delete), and after day 6 whatever happens." \
+    "Run this again once it is gone: begin takes its own."
+}
+
 # ---------------------------------------------------------------- commands --
 
 read_keys
@@ -317,7 +398,7 @@ case "$CMD" in
         printf '  Bring the stack up from this checkout, then check again; if one still differs, ./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env first.\n' >&2
         ;;
       *)
-        printf '[rotate-secret-key] a start line could not be read (above), so nothing is established.\n' >&2
+        printf '[rotate-secret-key] a container could not be asked (above), so nothing is established.\n' >&2
         ;;
     esac
     [ -z "$DRY_RUN" ] || say "dry run: check writes nothing either way."
@@ -325,6 +406,7 @@ case "$CMD" in
     ;;
 
   begin)
+    began="$(date -u +%s)"
     if [ -n "$PREVIOUS_ID" ]; then
       refuse "a previous key is already held (id ${PREVIOUS_ID}): a rotation is under way, and one finishes before the next begins (workplan 0186 decision 3)." \
         "Finish it: ./deploy/compose/operator.sh secrets rotate, then ./deploy/compose/rotate-secret-key.sh retire." \
@@ -347,6 +429,7 @@ case "$CMD" in
       take+=("$tag")
       say "the copy before the rotation (copy-before-update.sh take ${tag}):"
       "${take[@]}" || refuse "copy-before-update.sh take refused or failed (above). Without a copy there is no way back if the new key is lost."
+      require_own_copy "$began"
     else
       say "this stack is not live: copy-before-update.sh keeps live's copies only, so no copy is taken."
     fi

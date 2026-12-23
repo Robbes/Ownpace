@@ -139,6 +139,10 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Never on live, asked before anything else (stack-kind.sh).
+# shellcheck source=deploy/compose/stack-kind.sh
+. "${SCRIPT_DIR}/stack-kind.sh"
+demo_may_run seed-demo-dav-content "${SCRIPT_DIR}/.env" || exit 1
 # shellcheck source=deploy/compose/env-read.sh
 . "${SCRIPT_DIR}/env-read.sh"
 # This checkout's own stack's Nextcloud: container names follow the compose
