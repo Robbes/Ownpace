@@ -281,6 +281,23 @@ describe("the organisation's pace, for the pages that list its migrations (0157 
     expect(res.body.nextPassAt[PAUSED_NEVER]).toBeUndefined();
   });
 
+  it('counts from the last pass, not from a read-back since, on both pages (2026-12-23)', async () => {
+    // A read-back is a run too. The tick starts the next pass a day after the
+    // last PASS, so a page that counted from this one would say a later time.
+    vi.stubEnv('OWNPACE_STAGE', '');
+    await sql(
+      `INSERT INTO run (tenant_id, mapping_id, kind, trigger, status, started_at) VALUES ($1, $2, 'confirm', 'manual', 'running', now())`,
+      [FREE, RAN[FREE]],
+    );
+    try {
+      const next = new Date(TWO_HOURS_AGO.getTime() + 86_400_000).toISOString();
+      expect((await request(app).get(`/api/migrations/${RAN[FREE]}`)).body.pace.nextPassAt).toBe(next);
+      expect((await request(app).get('/api/migrations/pace')).body.nextPassAt[RAN[FREE]]).toBe(next);
+    } finally {
+      await sql(`DELETE FROM run WHERE tenant_id = $1 AND kind = 'confirm'`, [FREE]);
+    }
+  });
+
   it('on a paid tier, and during the alpha: no pace, and no next pass to say', async () => {
     vi.stubEnv('OWNPACE_STAGE', '');
     signedIn = PAID;

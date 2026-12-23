@@ -30,7 +30,7 @@ import { leavesAReference, planeErrorFor, whatTheRowKeeps } from './what-a-run-l
 import type { RunContext } from './run-context.ts';
 import { eq } from 'drizzle-orm';
 import { asTenantId, asMappingId, log } from '@openmig/shared';
-import { organisationStillOpen, withTenant } from '@openmig/ledger';
+import { accessEndedNow, withTenant } from '@openmig/ledger';
 import { openTaskPools } from './task-pools.ts';
 import * as schemaPg from '@openmig/ledger/schema-pg';
 import { runVerification, createRealVerificationDeps } from '@openmig/core';
@@ -131,10 +131,10 @@ export async function verifyForTheOwner(
           sourceSideCounts: targets.sourceSideCounts,
           // Asked before each listing of a target and each sample it
           // downloads (0139 T7): the readers were built before this run
-          // began, so a close while it runs is not seen by the builders.
-          // Once closed, the scan throws the close's own refusal, and the row
-          // below lands `failed` with it.
-          organisationIsOpen: organisationStillOpen(pool, tenantId),
+          // began, so a close while it runs, or a grant taken back, is not
+          // seen by the builders. Then the scan throws that refusal, and the
+          // row below lands `failed` with it.
+          accessEnded: accessEndedNow(pool, tenantId, mappingId),
         }),
       );
     } finally {

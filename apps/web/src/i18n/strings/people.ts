@@ -101,6 +101,10 @@ export const en = {
   // What the count leaves out, short: its meaning is on the migration's page.
   'people.line.leftAsIs': '{count} left as they are',
   'people.line.checkPassed': 'The check passed {when}',
+  // A migration that is due while as many passes run as may (0143 T1): why it
+  // does not move, and that nobody has to press anything. Never how many
+  // others wait.
+  'people.line.waitsForItsTurn': 'Waiting its turn: the next pass starts by itself as soon as there is room.',
   // Between the two providers' tiles, for a screen reader: the arrow is
   // drawn, and the tiles' letters are hidden, so without it the line was
   // heard as *Gmail Soverin*, with no way to tell which is the source.
@@ -271,6 +275,7 @@ export const nl: Record<keyof typeof en, string> = {
   'people.line.lastPass': 'laatste ronde {when}',
   'people.line.leftAsIs': '{count} ongemoeid gelaten',
   'people.line.checkPassed': 'De verificatie is {when} geslaagd',
+  'people.line.waitsForItsTurn': 'Wacht op zijn beurt: de volgende ronde begint vanzelf zodra er plaats is.',
   'people.line.to': 'naar',
   'people.line.keptForRecent': 'Wordt bijgehouden voor de afgelopen 90 dagen.',
   'people.line.recentFirst': 'Eerst de afgelopen 90 dagen.',

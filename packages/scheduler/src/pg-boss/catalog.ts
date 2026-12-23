@@ -16,8 +16,9 @@
  *   every caller passed until alpha.18. A confirmation is `singleton` by the
  *   key its route passes, `confirm:<mappingId>`, which serialised nothing on
  *   Trigger.dev, whose queue for it had no limit; stricter here, and it costs
- *   nothing, since the route joins a confirmation already running before it
- *   asks for another.
+ *   nothing, since a press joins one that waits or runs. Its next part, which
+ *   it puts here itself before it ends (2026-12-23), waits behind it by the
+ *   same key.
  *   The rest are `standard`.
  * - **Retried and timed** as `apps/worker/trigger.config.ts` retried and timed
  *   every task until alpha.18, none of which set its own: three attempts, the first retry

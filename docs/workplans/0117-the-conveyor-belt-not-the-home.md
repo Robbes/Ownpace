@@ -2,7 +2,38 @@
 
 > **In one line:** A `continuous` lane keeping a mapping copying after cutover with deletion detectors off, a confirmed list (`Confirmed.tsx`) checking each target item by hash or fingerprint, and safety rules for draining the source with attributed tombstones.
 
-## Status — 2026-11-01 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: *Read everything back* finishes on a large account (T2).** Slice 7 made it one job, and
+a job has an hour: at D9's ten reads a second some 36,000 items. On a larger account the job was
+killed, and not tried again. Its run row said `running` from then on, the next press joined that row
+whatever its age, so the button did nothing, and a press after somebody closed the row began at the
+first item. What it is now, on both editions:
+
+- **Parts.** A read-back is a chain of `confirm` runs, held together by `stats.readBack` on each row
+  (`packages/shared/src/read-back.ts`: an id, when the read-back began, how many items were done
+  before this part). A part takes no new item after 50 minutes, writes down what it read, asks for
+  the next part, and only then closes its row. The managed edition puts that part on the queue, on
+  the migration's own lane; the appliance's is the next turn of a loop.
+- **What a part reads** is read off the items: those written before the read-back began whose answer
+  is older than that. So no item is read twice, a part whose worker died goes on where it was, and a
+  new press begins anew. An item copied after the read-back began is left for the next one: it was
+  not in the listing the answers come from, and was called *missing*.
+- **It always ends.** A large file still being read two minutes before the job's hour is left to the
+  next part, which begins with it. One that had a part to itself and was still not read is answered
+  without its bytes, *there, and not compared*. A part in which listing the destination took all the
+  time asks for no other, and says so. Nothing ends a part on the appliance, so there a large file is
+  waited for, however long it takes.
+- **A dead row is closed.** One older than its job may take is closed as failed by the next press and
+  shown as cut off by the list before that; the tick closes it sooner (0143, the same day). Two
+  presses give one read-back, also while the first still waits in the queue.
+- ***Confirmed* says how far it is** over all the parts, and dates a read-back by its beginning.
+- **It no longer holds the copying (D9).** The sync tick took an open `confirm` run for a pass, so a
+  read-back of hours would have held the migration's passes for hours.
+
+Guards: `packages/orchestration/src/a-read-back-that-could-not-finish.unit.test.ts` (20 cases over
+PGlite), `apps/worker/src/jobs/a-read-back-asks-for-its-next-part.unit.test.ts`,
+`apps/api/src/a-read-back-pressed-twice.unit.test.ts`, and `Confirmed.unit.test.tsx`.
 
 **2026-11-01, records: T2 and T5 were merged in September.** Docs only, on the branch
 `claude/ownpace-public-readiness-y7orc6-e9-records`. Both rows carried 🔨, built and not merged, while each said its
@@ -1087,7 +1118,7 @@ bug it exists to catch.
 |---|---|---|
 | T0 The owner's decision | ✅ **D1 and D4 taken 2026-09-09** | D1: the continuous lane yes, the drain not yet. D4: after cutover we do not delete in the target on the strength of a source change — and the detector does not run, per §4D. D2/D3/D5 park with T3. What is left of T0 is **the words** (T5), not a decision. |
 | T1 The continuous lane | ✅ **Slices 1–3 built 2026-09-10.** The lane exists in every vocabulary, runs with the deletion detectors absent, and can now be ENTERED: `PATCH /api/migrations/:id` admits `continuous`, offered on the Finish page from `cutover` or `done`, behind two presses and the sentence D8 settled. **2026-09-20:** the route is `PUT`, and the screen's press sent `PATCH` — no handler answered it, so for ten days the lane could be entered from a curl and never from the Finish page. Fixed with [ADR-0049](../adr/0049-a-door-that-asked-nobody.md) (0101 T7); the verb is pinned by a web test, and the door now asks the lifecycle. | A mapping that keeps copying after cutover, **deleting nothing**. Its first design constraint is D4's rule: the deletion detector does not run in this phase at all. Proof obligation is the refusal, not the copy. |
-| T2 The confirmed list | ✅ **Merged** as #908, #912, #914, #916 and #918 to #921 (slices 1–8), #935 (slice 9) and #937 (slice 10), the last on 2026-09-13 (corrected 2026-11-01; *was:* 🔨). **Slices 1–8 built 2026-09-10/11**: what a row may claim, the machinery, migration 0045 + the store, the job that runs it, `readerOverTarget` — a real target asked one item at a time — D9's budget, shared with the migration and stopping the pass rather than painting the rest `unchecked`, and D10's list itself: headline, every non-verified row, the total stated, and a full CSV export, both served behind `authenticate` and never to a 0122 view link. Four seams did not fit when connected and all four are recorded in §7e. **Slice 9, the SCREEN, built 2026-09-13**: `apps/web/src/pages/Confirmed.tsx` at the two mount points the queues use, a tile on the mapping hub, and the words in both languages. Nothing polls the walk — the button starts a pass, a bounded watch reads the cheap `/runs` route, and the expensive read happens once when it lands. **Slice 10, 2026-09-13 evening**: the first live pass (7,468 items, 27 minutes) found the run row it was sent to poll had never been written mid-pass and the watch could not tell its own run from a sync run — `noteProgress`, `RunReport.kind`, and a watch that ends on the confirm run rather than a five-minute timer. **T2 is done.** | "These N items are in your new home, verified by hash." No deletion by us — §3b's trap is closed by D4. |
+| T2 The confirmed list | ✅ **Merged** as #908, #912, #914, #916 and #918 to #921 (slices 1–8), #935 (slice 9) and #937 (slice 10), the last on 2026-09-13 (corrected 2026-11-01; *was:* 🔨). **Slices 1–8 built 2026-09-10/11**: what a row may claim, the machinery, migration 0045 + the store, the job that runs it, `readerOverTarget` — a real target asked one item at a time — D9's budget, shared with the migration and stopping the pass rather than painting the rest `unchecked`, and D10's list itself: headline, every non-verified row, the total stated, and a full CSV export, both served behind `authenticate` and never to a 0122 view link. Four seams did not fit when connected and all four are recorded in §7e. **Slice 9, the SCREEN, built 2026-09-13**: `apps/web/src/pages/Confirmed.tsx` at the two mount points the queues use, a tile on the mapping hub, and the words in both languages. Nothing polls the walk — the button starts a pass, a bounded watch reads the cheap `/runs` route, and the expensive read happens once when it lands. **Slice 10, 2026-09-13 evening**: the first live pass (7,468 items, 27 minutes) found the run row it was sent to poll had never been written mid-pass and the watch could not tell its own run from a sync run — `noteProgress`, `RunReport.kind`, and a watch that ends on the confirm run rather than a five-minute timer. **T2 is done.** **2026-12-23:** a read-back goes in parts, so it finishes on an account of any size (Status). | "These N items are in your new home, verified by hash." No deletion by us — §3b's trap is closed by D4. |
 | T3 The drain | ⏸️ **Deferred by D1 (2026-09-09)** | Removal at the source. Revisit once T1 has run against real accounts for a while — the owner's own condition, and the plan's recommendation. D2 (which platform) and D3 (the window) are parked with it. |
 | T4 The attributed tombstone | ⏸️ **Deferred with T3** | A deletion we caused is not a deletion we observed. §3's second wall — needed only once something of ours deletes. |
 | T5 The words | ✅ **Done but for D5**, which defers with T3: the lane's half merged with #917 (2026-09-10), T2's with #935 (2026-09-13) (corrected 2026-11-01; *was:* 🔨). **The lane's half done 2026-09-10** (D8): the pricing page's "finishing lowers your bill" paragraph gained the exception beside it, and `lane.*` says it again where the switch is — including that deletions at the source stop being mirrored. The drain's consent (D5) defers with T3. **T2's half landed 2026-09-13 with the screen**: each row state carries its own word and its own sentence, `byte-hash` and `fingerprint` are named rather than scored, and the headline says what "verified" covers. **Left: nothing but D5, which defers with T3.** | A person must be told that a mapping keeps copying after cutover, that deletions at the source are no longer mirrored and why, and what "verified" covers. |

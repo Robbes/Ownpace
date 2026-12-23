@@ -36,7 +36,7 @@ import {
   type TargetAnswer,
   type TenantId,
 } from '@openmig/shared';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { PgDatabase } from './db.ts';
 import * as schemaPg from './schema-pg.ts';
 
@@ -49,6 +49,23 @@ import * as schemaPg from './schema-pg.ts';
  * `record` is only called for items the pass actually consulted.
  */
 const NOT_CONSULTED: TargetAnswer = { onTarget: false };
+
+/**
+ * An item a read-back that began at `since` is about: its copy was last written
+ * before that (2026-12-23). The answers come from a listing of the target made
+ * after `since`, so a copy written later may be in no listing, and asking about
+ * it would read as `missing`. By when the copy was WRITTEN, as the usage meter
+ * dates one: a first copy stamps `first_seen_at`, a later one `last_synced_at`.
+ */
+const writtenBefore = (since: Date) =>
+  sql`coalesce(${schemaPg.item.lastSyncedAt}, ${schemaPg.item.firstSeenAt}) < ${since.toISOString()}::timestamptz`;
+
+/** Of those, one it still has to ask the target about: never answered, or answered for an earlier read-back. */
+const stillToRead = (since: Date) =>
+  and(
+    inArray(schemaPg.item.status, [...schemaPg.item.status.enumValues].filter(needsTargetRead)),
+    or(isNull(schemaPg.item.confirmedAt), lt(schemaPg.item.confirmedAt, since)),
+  );
 
 /**
  * One item a pass has to decide about — what the pass needs, plus the id the
@@ -167,6 +184,10 @@ export class ConfirmationStore {
      * started from the beginning: the same five hundred rows, for ever.
      */
     after?: string;
+    /** Only the items a read-back that began at this moment is about ({@link writtenBefore}). */
+    since?: Date;
+    /** Of those, only the ones it has not read yet: what a later part of it is handed. */
+    onlyUnread?: boolean;
   }): AsyncIterable<ConfirmableRow> {
     const size = args.batch ?? 500;
     let after: string | undefined = args.after;
@@ -184,6 +205,8 @@ export class ConfirmationStore {
             eq(schemaPg.item.tenantId, args.tenantId),
             eq(schemaPg.item.mappingId, args.mappingId),
             eq(schemaPg.item.domain, args.domain),
+            ...(args.since ? [writtenBefore(args.since)] : []),
+            ...(args.since && args.onlyUnread ? [stillToRead(args.since)] : []),
             ...(after ? [gt(schemaPg.item.id, after)] : []),
           ),
         )
@@ -201,6 +224,34 @@ export class ConfirmationStore {
       after = page[page.length - 1]!.id;
       if (page.length < size) return;
     }
+  }
+
+  /**
+   * How far a read-back that began at `since` is, per data type: the items it
+   * is about, and how many of them it still has to read. One count, in the
+   * database: it is asked once as a part begins.
+   */
+  async progressSince(args: {
+    tenantId: TenantId;
+    mappingId: MappingId;
+    since: Date;
+  }): Promise<ReadonlyMap<DiscoveryDomain, { readonly items: number; readonly unread: number }>> {
+    const rows = await this.db
+      .select({
+        domain: schemaPg.item.domain,
+        items: count(),
+        unread: sql<number>`count(*) FILTER (WHERE ${stillToRead(args.since)})`.mapWith(Number),
+      })
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, args.tenantId),
+          eq(schemaPg.item.mappingId, args.mappingId),
+          writtenBefore(args.since),
+        ),
+      )
+      .groupBy(schemaPg.item.domain);
+    return new Map(rows.map((r) => [r.domain, { items: r.items, unread: r.unread }]));
   }
 
   /**

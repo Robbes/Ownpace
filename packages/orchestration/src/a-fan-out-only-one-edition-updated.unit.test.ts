@@ -47,7 +47,7 @@ const inert = { writeOnly: true };
 
 /** An opener that records what it was asked for and what it released. */
 function recordingOpener(
-  behaviour: Partial<Record<DiscoveryDomain, 'enumerable' | 'inert' | 'throws' | 'closed' | 'withdrawn'>> = {},
+  behaviour: Partial<Record<DiscoveryDomain, 'enumerable' | 'inert' | 'throws' | 'closed' | 'withdrawn' | 'refused'>> = {},
 ) {
   const asked: DiscoveryDomain[] = [];
   const released: DiscoveryDomain[] = [];
@@ -56,12 +56,17 @@ function recordingOpener(
     const how = behaviour[domain] ?? 'enumerable';
     if (how === 'throws') return Promise.reject(new Error(`no ${domain} connection`));
     // What the managed builders throw for a closed organisation (0085 T2), and
-    // for a grant the person took back: two refusals, only one of them the
-    // whole organisation's.
+    // for a grant the person took back: both every data type's. And a refusal
+    // that is one data type's own.
     if (how === 'closed') {
       return Promise.reject(new CredentialRefusalError(organisationClosedRefusal({ closedAt: null, purgeAfter: null })));
     }
     if (how === 'withdrawn') return Promise.reject(new CredentialRefusalError(grantWithdrawnRefusal(new Date())));
+    if (how === 'refused') {
+      return Promise.reject(
+        new CredentialRefusalError({ code: 'no_drive', fields: [], en: 'This account has no drive.', nl: 'Dit account heeft geen schijf.' }),
+      );
+    }
     return Promise.resolve({
       target: how === 'enumerable' ? enumerable : inert,
       close: () => {
@@ -171,13 +176,18 @@ describe('nothing is held open that will not be used', () => {
     expect(o.released.sort()).toEqual(['calendar', 'contact', 'email']);
   });
 
-  it('fails the whole fan-out for a closed organisation, and releases what was already open', async () => {
+  it.each([
+    ['closed', 'a closed organisation', 'account_closed'],
+    ['withdrawn', 'a grant the person took back', 'grant_withdrawn'],
+  ] as const)('fails the whole fan-out when it is %s, and releases what was already open', async (how, what, code) => {
     // Workplan 0085 T2. The builders refuse a closed organisation for every
     // domain. Left out one by one, a verification queued before the close
     // finished as a report of nothing but NOT_VERIFIABLE, and a confirmation as
     // a run that checked nothing, each still the latest after a reopen. The
-    // close's refusal goes up to the task instead, which fails with it.
-    const o = recordingOpener({ contact: 'closed' });
+    // close's refusal goes up to the task instead, which fails with it. A grant
+    // taken back is kept on the migration, so it is every domain's in the same
+    // way, and was left out one by one until 2026-12-23.
+    const o = recordingOpener({ contact: how });
     const refused = await fanOutTargets({
       wanted: DISCOVERY_DOMAINS,
       open: o.open,
@@ -187,17 +197,15 @@ describe('nothing is held open that will not be used', () => {
       () => null,
       (error: unknown) => error,
     );
-    expect(refused, 'a closed organisation’s fan-out went on without it').toBeInstanceOf(CredentialRefusalError);
-    expect((refused as CredentialRefusalError).refusal.code).toBe('account_closed');
+    expect(refused, `the fan-out went on without ${what}`).toBeInstanceOf(CredentialRefusalError);
+    expect((refused as CredentialRefusalError).refusal.code).toBe(code);
     // Nothing past the refusal is opened, and what was kept before it is let go.
     expect(o.asked).toEqual(['email', 'calendar', 'contact']);
     expect(o.released.sort()).toEqual(['calendar', 'email']);
   });
 
   it('still leaves out a data type refused for a reason of its own', async () => {
-    // Only the close is the whole organisation's. A grant withdrawn on one
-    // migration's source is that domain's answer, as before.
-    const o = recordingOpener({ calendar: 'withdrawn' });
+    const o = recordingOpener({ calendar: 'refused' });
     const fanned = await fanOutTargets({
       wanted: DISCOVERY_DOMAINS,
       open: o.open,

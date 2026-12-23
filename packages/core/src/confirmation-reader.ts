@@ -16,9 +16,12 @@
 // `hashOnTarget`, one item at a time, not the listing.
 //
 // **The index is a snapshot.** An item that appears on the target after the
-// enumeration reads as absent. Nothing writes to the target during a
-// confirmation pass, so this is true rather than merely convenient — but it is
-// the assumption, and it is written down rather than left to be discovered.
+// enumeration reads as absent. This said that nothing writes to the target
+// during a confirmation pass. A pass does, on either edition, and each item it
+// copied meanwhile was called missing (2026-12-23). So the pass is never handed
+// an item whose copy was written after the read-back began, which is before the
+// listing (`ConfirmationStore.itemsToConfirm`'s `since`): the assumption is the
+// ledger's now, and not this file's.
 //
 // ## A target we could not list is not an empty target
 //
@@ -153,6 +156,8 @@ export async function readerOverTarget(args: {
    * server and for the same reason.
    */
   budget?: TargetBudget;
+  /** Throw when the target cannot be listed, instead of answering so for every item. */
+  mustList?: boolean;
 }): Promise<ConfirmationReader> {
   const keyOf = KEY_OF[args.domain];
   const byKey = new Map<string, TargetEntry>();
@@ -182,6 +187,7 @@ export async function readerOverTarget(args: {
       byKey.set(keyOf(entry.naturalKey), entry);
     }
   } catch (err) {
+    if (args.mustList) throw err;
     enumerationFailed = err;
   }
 

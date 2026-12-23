@@ -2,7 +2,22 @@
 
 > **In one line:** Grant links: the `mapping_link` bearer table and middleware, the public `/grant/:link` page where a migrated person gives Google consent for their own migration, with account binding, withdrawal, audit rows and a per-tier live-link limit.
 
-## Status — 2026-10-05 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: a grant taken back stops a count, a check and a read-back that are running (T8 (c)).**
+T8 (c) stopped the passes: a running one before its next data type, and since 2026-09-29 between two
+items. A discovery, a verification and a confirmation asked only whether the organisation was closed
+(0139 T7), so one that was under way when the person pressed *Withdraw access* read their account, or
+the copies in the new system, to its end. They ask one question now, `accessEndedNow`
+(`packages/ledger/src/organisation-open.ts`): has the organisation closed, or was this migration's
+grant taken back? It is asked where 0139 T7 asked the first half: before each collection a discovery
+lists, before each listing and each sample of a verification, and before each item a read-back reads.
+A discovery and a verification end with the refusal the builders give; a read-back closes its row
+`cancelled`, and *Confirmed* says that the permission was taken back. A read-back, or any part of
+one, that begins after the withdrawal closes the same way, where it left every data type out and
+called itself done. Not asked: whether the migration is paused, which is where one that was not
+started yet is counted. Guard: `apps/worker/src/jobs/a-run-that-read-on-after-the-close.unit.test.ts`,
+eight more cases.
 
 **2026-10-05, later: the web image's error log writes critical errors only.** The owner, on the
 known gap below: *"critical errors only"*, the recommended choice.

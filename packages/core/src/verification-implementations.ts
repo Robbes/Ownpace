@@ -23,7 +23,7 @@ import {
   taskNaturalKeyHash,
 } from '@openmig/shared';
 import type { VerificationDeps } from './verification.ts';
-import { refuseOnceClosed, type OrganisationIsOpen } from './while-the-organisation-is-open.ts';
+import { refuseOnceAccessEnded, type AccessEndedNow } from './while-the-organisation-is-open.ts';
 import type { DiscoveryDomain } from '@openmig/shared';
 
 /**
@@ -73,13 +73,13 @@ export interface RealVerificationDeps {
     Record<'mail' | 'calendar' | 'contacts' | 'files' | 'tasks', (options: { readonly before: Date }) => Promise<number>>
   >;
   /**
-   * Is the organisation still open? Asked before each listing of a target
-   * (`VerificationDeps.organisationIsOpen`, workplan 0139 T7), and here before
-   * each sample downloaded from it (`getTargetSamplesFromReindexer`). The
-   * managed gate and the owner's Finish check pass `organisationStillOpen`;
-   * the appliance leaves it out.
+   * Has the migration's access ended? Asked before each read of an account
+   * (`VerificationDeps.accessEnded`, workplan 0139 T7), and here before each
+   * sample downloaded from a target (`getTargetSamplesFromReindexer`). The
+   * managed gate and the owner's Finish check pass `accessEndedNow`; the
+   * appliance leaves it out.
    */
-  organisationIsOpen?: OrganisationIsOpen;
+  accessEnded?: AccessEndedNow;
 }
 
 /**
@@ -162,7 +162,7 @@ export function createRealVerificationDeps(
         dataType,
         count,
         naturalKeyHashes,
-        deps.organisationIsOpen,
+        deps.accessEnded,
       ),
     findMissingOnTarget: (dataType) =>
       findMissingOnTarget(verificationReader, tenantId, mappingId, dataType, reindexerFor(dataType)),
@@ -172,7 +172,7 @@ export function createRealVerificationDeps(
       getTotalBytesFromLedger(verificationReader, tenantId, mappingId, dataType),
     getTotalBytesTarget: (dataType) =>
       getTotalBytesFromReindexer(reindexerFor(dataType), verificationReader, tenantId, mappingId, dataType),
-    ...(deps.organisationIsOpen ? { organisationIsOpen: deps.organisationIsOpen } : {}),
+    ...(deps.accessEnded ? { accessEnded: deps.accessEnded } : {}),
     // The address table's part (ADR-0055), where the reader keeps one.
     ...(verificationReader.addressChangesOf
       ? {
@@ -266,7 +266,7 @@ async function getTargetSamplesFromReindexer(
   count: number,
   naturalKeyHashes?: ReadonlyArray<string>,
   /** Asked before each sample is downloaded (workplan 0139 T7). */
-  organisationIsOpen?: OrganisationIsOpen,
+  accessEnded?: AccessEndedNow,
 ): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string }>> {
   if (!targetReindexer) {
     // Returning the ledger's own samples as "target samples" compared the source
@@ -340,7 +340,7 @@ async function getTargetSamplesFromReindexer(
   if (targetReindexer.contentHashFor) {
     for (const sample of sampled) {
       if (isNonEmpty(sample.content)) continue; // the listing already had one
-      await refuseOnceClosed(organisationIsOpen);
+      await refuseOnceAccessEnded(accessEnded);
       const hash = await targetReindexer.contentHashFor(sample.entry);
       if (hash) sample.content = hash;
     }

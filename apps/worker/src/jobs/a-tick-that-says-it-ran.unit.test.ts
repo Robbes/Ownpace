@@ -64,9 +64,9 @@ function allIndexes(haystack: string, needle: string): number[] {
   return found;
 }
 
-/** The return that closes the block opened at `from`: the first after it. */
+/** The return that closes the block opened at `from`: the first after it, with the summary or more than that. */
 function returnAfter(from: number): number {
-  return TICK.indexOf('return summary;', from);
+  return from + TICK.slice(from).search(/return (?:summary;|\{ \.\.\.summary\b)/);
 }
 
 describe('the sync tick says it ran', () => {

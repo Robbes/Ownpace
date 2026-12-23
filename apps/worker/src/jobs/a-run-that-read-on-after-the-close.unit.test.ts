@@ -41,6 +41,16 @@
  * confirmation asking before rows it never reads, and a pass the close stopped
  * reading *failed* on the confirmed list.
  *
+ * AND AFTER THE GRANT WAS TAKEN BACK (2026-12-23). The three asked about the
+ * close alone. The person who gave a migration its access can take it back
+ * while a count, a check or a read-back runs; a sync pass hears that within
+ * fifteen seconds, and these three read on to their end with the access that
+ * was just taken back. They ask one question now, which answers both
+ * (`accessEndedNow`, ledger), and each case of the second half failed before
+ * it: the check listed the mail target four more times and the file target
+ * five, the read-back read every remaining item and closed as succeeded, and
+ * the count listed the two folders it had not reached.
+ *
  * The addresses are invented.
  */
 
@@ -49,9 +59,11 @@ import type { Pool } from 'pg';
 import { createPgliteDb, runMigrations, type LedgerDriver } from '@openmig/ledger';
 import {
   ACCOUNT_CLOSED,
+  CredentialRefusalError,
   asMappingId,
   asTenantId,
   fileNaturalKeyHash,
+  grantWithdrawnRefusal,
   isCredentialRefusal,
   naturalKeyHash,
   type DiscoveryDomain,
@@ -95,9 +107,15 @@ async function query<R = Record<string, unknown>>(text: string, params: unknown[
 const organisation = (status: 'active' | 'closed') =>
   query(`UPDATE tenant SET status = $2 WHERE id = $1`, [TENANT, status]);
 
+/** Stamp the migration's grant as taken back, or as standing, as `withdraw-grant.ts` and a new grant do. */
+const WITHDRAWN_AT = '2026-12-23T09:00:00.000Z';
+const grantTakenBack = (at: string | null) =>
+  query(`UPDATE mailbox_mapping SET grant_withdrawn_at = $2::timestamptz WHERE id = $1`, [MAPPING, at]);
+
 /**
  * Every read of an account this file stands in for, in order, and whether it
- * began after the close. `closeOn` names the read DURING which the close lands.
+ * began after the close. `closeOn` names the read DURING which the close
+ * lands; `takeBackOn` the read during which the person takes their grant back.
  */
 interface Read {
   readonly what: string;
@@ -106,12 +124,17 @@ interface Read {
 let reads: Read[] = [];
 let closed = false;
 let closeOn: string | undefined;
+let takeBackOn: string | undefined;
 
-/** A read begins: note it, and close the organisation if this is the one. */
+/** A read begins: note it, and end the access if this is the one. */
 async function reading(what: string): Promise<void> {
   reads.push({ what, afterTheClose: closed });
-  if (what === closeOn && !closed) {
+  if (closed) return;
+  if (what === closeOn) {
     await organisation('closed');
+    closed = true;
+  } else if (what === takeBackOn) {
+    await grantTakenBack(WITHDRAWN_AT);
     closed = true;
   }
 }
@@ -261,6 +284,11 @@ function theCloseRefused(error: unknown): boolean {
   return isCredentialRefusal(error) && error.refusal.code === ACCOUNT_CLOSED;
 }
 
+/** The refusal of a grant the person took back, by its code. */
+function theWithdrawalRefused(error: unknown): boolean {
+  return isCredentialRefusal(error) && error.refusal.code === 'grant_withdrawn';
+}
+
 /** What a run threw, or null when it did not. */
 async function thrownBy(run: Promise<unknown>): Promise<unknown> {
   try {
@@ -321,7 +349,10 @@ beforeEach(async () => {
   reads = [];
   closed = false;
   closeOn = undefined;
+  takeBackOn = undefined;
   await organisation('active');
+  await grantTakenBack(null);
+  await query(`UPDATE mailbox_mapping SET status = 'active' WHERE id = $1`, [MAPPING]);
   await query(`UPDATE item SET confirmed_answer = NULL, confirmed_at = NULL WHERE mapping_id = $1`, [MAPPING]);
   await query(`DELETE FROM run WHERE mapping_id = $1`, [MAPPING]);
 });
@@ -394,6 +425,13 @@ describe('a verification running when the organisation is closed', () => {
   });
 });
 
+/** One part of a read-back, with all the time it wants: nothing here runs out of it. */
+const ONE_PART = {
+  readBackId: 'one',
+  deadline: Number.POSITIVE_INFINITY,
+  carryOn: () => Promise.reject(new Error('nothing here runs out of time')),
+};
+
 describe('a confirmation running when the organisation is closed', () => {
   const confirm = () =>
     runConfirmationOver({
@@ -406,6 +444,7 @@ describe('a confirmation running when the organisation is closed', () => {
       },
       wanted: ['email', 'file'],
       trigger: 'manual',
+      ...ONE_PART,
     });
 
   const runRow = async (runId: string) =>
@@ -493,9 +532,9 @@ describe('a confirmation running when the organisation is closed', () => {
           return Promise.resolve('h');
         },
       }),
-      organisationIsOpen: () => {
+      accessEnded: () => {
         asked += 1;
-        return Promise.resolve(open);
+        return Promise.resolve(open ? null : { because: 'organisation_closed' as const });
       },
     });
     // Asked before row 1 (open, read) and before row 4 (closed, not read);
@@ -521,5 +560,105 @@ describe('a discovery running when the organisation is closed', () => {
     // Refused with the close's own sentence, which discovery records as this
     // data type's error: no partial count stands in for the whole.
     expect(theCloseRefused(error)).toBe(true);
+  });
+});
+
+describe('a check, a read-back and a count running when the person takes their grant back', () => {
+  const RUN = `${P}07`;
+  const verificationRow = async () =>
+    (await query<{ state: string; error: string | null }>(`SELECT state, error FROM verification_run WHERE id = $1`, [RUN]))[0]!;
+
+  beforeEach(async () => {
+    await query(`DELETE FROM verification_run WHERE id = $1`, [RUN]);
+    await query(`INSERT INTO verification_run (id, tenant_id, mapping_id, state) VALUES ($1, $2, $3, 'running')`, [
+      RUN,
+      TENANT,
+      MAPPING,
+    ]);
+  });
+
+  it.each(['email listing 1', 'email sample 2', 'email listing 5'])(
+    'the check begins no read after a withdrawal during %s, gives no verdict, and says why',
+    async (read) => {
+      takeBackOn = read;
+      const error = await thrownBy(verifyForTheOwner(pool(), { tenantId: TENANT, mappingId: MAPPING, runId: RUN }));
+      expect(readsAfterTheClose()).toEqual([]);
+      expect(theWithdrawalRefused(error)).toBe(true);
+      const row = await verificationRow();
+      expect(row.state).toBe('failed');
+      expect(row.error).toContain('withdrew their permission on 2026-12-23');
+    },
+  );
+
+  it("a cutover's gate stops the same way", async () => {
+    takeBackOn = 'email listing 2';
+    const error = await thrownBy(runCutoverGate(pool(), TENANT, MAPPING));
+    expect(readsAfterTheClose()).toEqual([]);
+    expect(theWithdrawalRefused(error)).toBe(true);
+  });
+
+  it('the count lists no collection after it, and counts nothing it did not finish', async () => {
+    takeBackOn = 'folder INBOX';
+    const error = await thrownBy(buildTask(pool(), TENANT, MAPPING, 'email').run());
+    expect(reads.map((r) => r.what)).toEqual(['folder INBOX']);
+    expect(theWithdrawalRefused(error)).toBe(true);
+  });
+
+  it('the count of a migration not started yet stops too: it is paused, and that is not why', async () => {
+    // Review and start counts a paused draft, which is where a person who has
+    // just granted, and thought again, is counted. Paused alone stops nothing.
+    await query(`UPDATE mailbox_mapping SET status = 'paused' WHERE id = $1`, [MAPPING]);
+    expect((await buildTask(pool(), TENANT, MAPPING, 'email').run()).collections).toBe(3);
+    reads = [];
+    takeBackOn = 'folder Archive';
+    const error = await thrownBy(buildTask(pool(), TENANT, MAPPING, 'email').run());
+    expect(reads.map((r) => r.what)).toEqual(['folder INBOX', 'folder Archive']);
+    expect(theWithdrawalRefused(error)).toBe(true);
+  });
+
+  it('the read-back reads no item after it, keeps what it read, and closes as stopped, not failed', async () => {
+    takeBackOn = 'email item 2';
+    const result = await runConfirmationOver({
+      source: driver,
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      open: (domain: DiscoveryDomain) => {
+        if (domain !== 'email' && domain !== 'file') return Promise.reject(new Error(`no ${domain} target`));
+        return Promise.resolve({ target: confirmationTarget(domain), close: () => Promise.resolve() });
+      },
+      wanted: ['email', 'file'],
+      trigger: 'manual',
+      ...ONE_PART,
+    });
+    expect(reads.map((r) => r.what)).toEqual(['email item 1', 'email item 2']);
+    const [row] = await query<{ status: string; stats: Record<string, unknown> }>(
+      `SELECT status, stats FROM run WHERE id = $1`,
+      [result.runId],
+    );
+    expect(row!.status).toBe('cancelled');
+    expect(row!.stats).toMatchObject({ stoppedBecause: 'grant_withdrawn', stoppedBefore: 'email' });
+    const [read] = await query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM item WHERE mapping_id = $1 AND confirmed_answer IS NOT NULL`,
+      [MAPPING],
+    );
+    expect(read!.n).toBe('2');
+    const { lastPass } = await latestConfirmationPass({ source: driver, tenantId: TENANT, mappingId: MAPPING });
+    expect(lastPass).toMatchObject({ state: 'stopped', because: 'grant-withdrawn' });
+  });
+
+  it('a read-back that begins after it says the same, and is not tried again', async () => {
+    // The builders refuse every data type. The row was opened before they were
+    // asked, so the person reads why instead of waiting for a row that never came.
+    const result = await runConfirmationOver({
+      source: driver,
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      open: () => Promise.reject(new CredentialRefusalError(grantWithdrawnRefusal(new Date(WITHDRAWN_AT)))),
+      wanted: ['email', 'file'],
+      ...ONE_PART,
+    });
+    expect(result).toMatchObject({ recorded: 0, stoppedBecause: 'grant_withdrawn' });
+    const { lastPass } = await latestConfirmationPass({ source: driver, tenantId: TENANT, mappingId: MAPPING });
+    expect(lastPass).toMatchObject({ state: 'stopped', because: 'grant-withdrawn' });
   });
 });

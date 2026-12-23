@@ -18,7 +18,8 @@
  * and nobody would notice.
  */
 
-import type { BilingualRefusal } from './credential-refusals.ts';
+import { isCredentialRefusal, type BilingualRefusal } from './credential-refusals.ts';
+import { ACCOUNT_CLOSED, organisationClosedRefusal } from './organisation-closed.ts';
 
 /**
  * What Google said when it was asked to revoke the token.
@@ -50,6 +51,9 @@ export interface DestinationWithdrawal {
   readonly drive: boolean;
 }
 
+/** The refusal's code, as the routes and the builders say it. */
+export const GRANT_WITHDRAWN = 'grant_withdrawn';
+
 /** The day a withdrawal is named by: its UTC date, which reads the same in both languages. */
 function day(at: Date): string {
   return at.toISOString().slice(0, 10);
@@ -64,7 +68,7 @@ function day(at: Date): string {
  */
 export function grantWithdrawnRefusal(at: Date): BilingualRefusal {
   return {
-    code: 'grant_withdrawn',
+    code: GRANT_WITHDRAWN,
     fields: [],
     en:
       `The person being migrated withdrew their permission on ${day(at)}, so nothing reads ` +
@@ -74,4 +78,32 @@ export function grantWithdrawnRefusal(at: Date): BilingualRefusal {
       'niets meer uit het account gelezen. Stuur een nieuwe toegangslink als die persoon ' +
       'akkoord is om verder te gaan.',
   };
+}
+
+/**
+ * WHY A MIGRATION'S STORED ACCESS MAY NOT BE USED ANY MORE (2026-12-23): its
+ * organisation was closed, or the person who gave the access took it back. In
+ * the words a sync pass stops by (`PassHalt`). A count, a check and a
+ * read-back ask it between their steps, whatever the migration's own state:
+ * paused, which is where a migration not started yet is counted, is no reason
+ * to stop one of them.
+ */
+export type AccessEnded =
+  | { readonly because: 'organisation_closed' }
+  | { readonly because: 'grant_withdrawn'; readonly at: Date };
+
+/** What it is said with: the refusal every builder of a reader throws for the same reason. */
+export function accessEndedRefusal(ended: AccessEnded): BilingualRefusal {
+  return ended.because === 'grant_withdrawn'
+    ? grantWithdrawnRefusal(ended.at)
+    : organisationClosedRefusal({ closedAt: null, purgeAfter: null });
+}
+
+/**
+ * Whether an error is that refusal. It is every data type's, never one's: a
+ * loop over the data types stops at it rather than noting this one and going
+ * on to the next.
+ */
+export function isAccessEndedRefusal(error: unknown): boolean {
+  return isCredentialRefusal(error) && (error.refusal.code === ACCOUNT_CLOSED || error.refusal.code === GRANT_WITHDRAWN);
 }

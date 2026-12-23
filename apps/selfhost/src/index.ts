@@ -134,7 +134,7 @@ import {
   runningConfirmation,
   streamConfirmedListCsv,
 } from '@openmig/orchestration/confirmed-list-read';
-import { runConfirmationOver } from '@openmig/orchestration/run-confirmation-pass';
+import { readEverythingBack } from '@openmig/orchestration/run-confirmation-pass';
 import { writeWithBackpressure } from '@openmig/orchestration/write-with-backpressure';
 import {
   localeOf,
@@ -1352,6 +1352,30 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
   const addressTablesSeeded = new Set<string>();
   for (const m of mappings) {
     await ensureRecordsFor(m);
+    // THE RUNS AN EARLIER PROCESS LEFT OPEN (2026-12-23), closed before this
+    // one opens any: the appliance is one process, so nothing of an earlier
+    // one is still going. Left open, the run history said Running for ever,
+    // and *Read everything back* joined a read-back nobody was doing.
+    // Bookkeeping, like the run row itself: never worth the start.
+    try {
+      const left = await withTenant(persistenceBackend.driver, m.config.tenantId, (tdb) =>
+        new RunStore(tdb).closeCutOff({
+          tenantId: m.config.tenantId as TenantId,
+          mappingId: m.mailboxMappingId as MappingId,
+        }),
+      );
+      if (left.length > 0) {
+        log.warn(
+          `[selfhost] ${m.config.mappingId}: ${left.length} run(s) were still going when the appliance last stopped; ` +
+            'their rows are closed as cut off, and the next pass carries on where they stopped',
+        );
+      }
+    } catch (err) {
+      log.warn(
+        `[selfhost] ${m.config.mappingId}: could not close the runs an earlier start left open: ` +
+          `${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
     // The tenant's table becomes that table once its row exists, and before
     // any of its passes is scheduled (0168 §7).
     if (!addressTablesSeeded.has(m.config.tenantId)) {
@@ -1758,6 +1782,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
   }
 
   // 4. Local status/health + confirm server.
+  /** The migrations whose read-back is going in this process: the appliance's one-at-a-time (2026-12-23). */
+  const readBacksGoing = new Set<string>();
   /**
    * The verification run (workplan 0017 T2): state machine in verify-run.ts,
    * scan here — it is the entrypoint that knows the mappings and the ledger.
@@ -2072,8 +2098,23 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             tenantId: m.config.tenantId as TenantId,
             mappingId: m.mailboxMappingId as MappingId,
           };
-          const running = await runningConfirmation(scope);
+          // Going in this process, whatever its rows say: a press a moment
+          // after another finds no row yet (2026-12-23). Entered before the
+          // first wait, so two at once cannot both find it free.
+          if (readBacksGoing.has(m.mailboxMappingId)) {
+            out[m.config.mappingId] = { started: false };
+            continue;
+          }
+          readBacksGoing.add(m.mailboxMappingId);
+          let running: Awaited<ReturnType<typeof runningConfirmation>>;
+          try {
+            running = await runningConfirmation(scope);
+          } catch (err) {
+            readBacksGoing.delete(m.mailboxMappingId);
+            throw err;
+          }
           if (running) {
+            readBacksGoing.delete(m.mailboxMappingId);
             // Joined, not stacked — a second pass over the same account would
             // pay for every byte twice to answer a question already being
             // answered.
@@ -2086,22 +2127,24 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // appears."* A pass re-reads every item's bytes off the target, so
           // holding this request open for it is the thing the start-and-poll
           // pair exists to end. The run row it opens is what the page reads.
-          void runConfirmationOver({
+          void readEverythingBack({
             ...scope,
             open: applianceOpener(
               { ...m.config, mappingId: m.mailboxMappingId } as typeof m.config,
               ledgerOptions,
             ),
             trigger: 'manual',
-          }).catch((err: unknown) => {
-            // The pass closes its own run row on the way out (0120), so the
-            // page will show `failed` with the reason. This line is for the
-            // operator reading the appliance's log.
-            log.error(
-              `[selfhost] ${m.config.mappingId}: confirmation pass failed:`,
-              err instanceof Error ? err.message : err,
-            );
-          });
+          })
+            .catch((err: unknown) => {
+              // The pass closes its own run row on the way out (0120), so the
+              // page will show `failed` with the reason. This line is for the
+              // operator reading the appliance's log.
+              log.error(
+                `[selfhost] ${m.config.mappingId}: confirmation pass failed:`,
+                err instanceof Error ? err.message : err,
+              );
+            })
+            .finally(() => readBacksGoing.delete(m.mailboxMappingId));
         }
         return sendJson(res, 202, out);
       }
@@ -2123,6 +2166,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
               source: persistenceBackend.driver,
               tenantId: m.config.tenantId as TenantId,
               mappingId: m.mailboxMappingId as MappingId,
+              goingHere: readBacksGoing.has(m.mailboxMappingId),
             },
             await mappingStatus(m),
           );

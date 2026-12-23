@@ -18,6 +18,11 @@
  *
  * The appliance passes no limit and refuses nothing: no runner kills its
  * passes.
+ *
+ * A FILE UNDER THE LIMIT CAN STILL BE TOO SLOW for a pass, over a connection
+ * slower than the limit reckons with. Nobody can say so from a listing, so it
+ * is found out by copying (`slow-files.ts`), and refused the same way then:
+ * `fileTooSlow`, the same decision and the same category.
  */
 
 import { markNeedsDecision, withFailureCategory } from '@openmig/shared';
@@ -49,6 +54,24 @@ export function fileTooLarge(path: string, sizeBytes: number, limitBytes: number
       'Nothing was copied and nothing was changed; every other file continues. Copy this one by hand.',
   );
   error.name = 'FileTooLarge';
+  markNeedsDecision(error);
+  return withFailureCategory('too_large', error);
+}
+
+/**
+ * The refusal for one file that `passes` passes were still copying when they
+ * ended: which file, what happened, that it is not tried again, and what to do.
+ */
+export function fileTooSlow(path: string, sizeBytes: number | undefined, passes: number): Error {
+  const what = sizeBytes
+    ? `${path} is ${sizeText(sizeBytes)}, and ${passes} passes ended while it was still being copied.`
+    : `${passes} passes ended while ${path} was still being copied.`;
+  const error = new Error(
+    `${what} A pass runs for an hour at most, and a file it did not finish starts again from the beginning, ` +
+      'so this one is not tried again by itself; every other file continues. Copy it by hand, or press Try again ' +
+      'once the connection is faster.',
+  );
+  error.name = 'FileTooSlow';
   markNeedsDecision(error);
   return withFailureCategory('too_large', error);
 }

@@ -60,6 +60,29 @@ beforeEach(() => {
 });
 
 describe('the runs panel', () => {
+  it('says in words that a pass was cut off, and counts no items it could not report', async () => {
+    // A pass that was killed closes nothing itself, so its row is closed for
+    // it (2026-12-23): `failed`, with no log line and a count nobody noted.
+    // "0 items this pass" over a pass that copied thousands is not true.
+    fetchRunsMock.mockResolvedValue({
+      runs: [
+        run({ id: 'run-cut', status: 'failed', itemsProcessed: 0, finishedAt: null, cutOff: true }),
+        run({ id: 'run-read-back', kind: 'confirm', status: 'failed', itemsProcessed: 4300, finishedAt: null, cutOff: true }),
+        run({ id: 'run-ok' }),
+      ],
+    });
+    renderPanel();
+    expect(
+      await screen.findByText(
+        'This pass was cut off before it was done. What it copied is kept, and the next pass carries on.',
+      ),
+    ).toBeInTheDocument();
+    // A read-back copies nothing, and no pass carries it on.
+    expect(screen.getByText('This read-back was cut off before it was done. What was read back is kept.')).toBeInTheDocument();
+    expect(screen.queryByText('0 items this pass')).not.toBeInTheDocument();
+    expect(screen.getByText('510 items this pass')).toBeInTheDocument();
+  });
+
   it('shows a failed run with its error text VERBATIM, log open by default', async () => {
     // The 2026-08-09 line, exactly as the worker wrote it. If this ever
     // renders paraphrased, the operator is debugging a translation.

@@ -215,7 +215,7 @@ describe('the confirmed list screen', () => {
     await waitFor(() => expect(listed).toHaveBeenCalledTimes(1));
     expect(started).not.toHaveBeenCalled();
     // And says what pressing it costs, before it is pressed.
-    expect(screen.getByText(/takes minutes/i)).toBeInTheDocument();
+    expect(screen.getByText(/On a large account this takes hours/i)).toBeInTheDocument();
   });
 
   it('says an identifier was NOT RECORDED rather than rendering an empty cell', async () => {
@@ -463,6 +463,49 @@ describe('the confirmed list screen', () => {
     expect(screen.queryByText(/^Reading back stopped at/)).not.toBeInTheDocument();
   });
 
+  it('says the person took their permission back, in the same two halves: not checked, not failed', async () => {
+    // 2026-12-23: a read-back stops for a grant taken back as it does for the
+    // close, and the owner reads which of the two it was.
+    show(
+      queue({
+        verified: 2,
+        total: 5,
+        lastPass: {
+          state: 'stopped',
+          startedAt: '2026-12-23T09:00:00Z',
+          finishedAt: '2026-12-23T09:04:00Z',
+          because: 'grant-withdrawn',
+        },
+      }),
+    );
+    const line = await screen.findByText(/The person being migrated withdrew their permission, so reading back stopped at/);
+    expect(line.className).not.toContain('amber');
+    expect(screen.queryByText(/This organisation was closed/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Read back/)).not.toBeInTheDocument();
+  });
+
+  it('says a read-back was cut off, when it began and what to press, and leaves the button free', async () => {
+    // Its process was killed (2026-12-23). The page used to say it was still
+    // going, with a button that joined it and did nothing.
+    show(
+      queue({
+        verified: 2,
+        total: 5,
+        lastPass: {
+          state: 'stopped',
+          startedAt: '2026-12-23T09:00:00Z',
+          finishedAt: '2026-12-23T09:50:00Z',
+          because: 'cut-off',
+        },
+      }),
+    );
+    const line = await screen.findByText(/Reading back was cut off before it was done\. What was read back is kept\./);
+    expect(line).toHaveTextContent(/Press Read everything back to start again\. It began at .*9:00/);
+    // Nobody saw it end, so no moment is given for that.
+    expect(line).not.toHaveTextContent('9:50');
+    expect(screen.getByRole('button', { name: /Read everything back/i })).toBeEnabled();
+  });
+
   it('says WHY only part of the account was checked, when a pass was paused', async () => {
     // Without it, "12 of 50 000" reads as a bad result rather than as a day's
     // budget spent — §7c's own warning about misleading by omission.
@@ -576,6 +619,44 @@ describe('the confirmed list screen', () => {
     expect(started).not.toHaveBeenCalled();
     expect(runs).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /Read everything back/i })).toBeDisabled();
+  });
+
+  it('goes on through the parts of a large read-back, and says how far the whole of it is', async () => {
+    // One job reads some 30,000 items at most, and the next one reads on
+    // (2026-12-23). A part that ends is not the end: the walk is not read
+    // again, and the number carries on from where the part before it was.
+    vi.useFakeTimers();
+    listed.mockResolvedValue({
+      'mapping-1': queue({ total: 100_000, lastPass: { state: 'running', startedAt: '2026-12-23T09:00:00.000Z' } }),
+    } as never);
+    const part = (id: string, before: number, own: number, over: Partial<RunReport>) =>
+      ({ runs: [run({ id, itemsProcessed: own, readBack: { before }, ...over })] }) as never;
+    runs.mockResolvedValue(part('one', 0, 30_000, { status: 'success', readBack: { before: 0, continues: true } }));
+
+    render(
+      <MemoryRouter>
+        <Confirmed />
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const tick = () =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+    await tick();
+    expect(screen.getByText(/30,000 of 100,000/)).toBeInTheDocument();
+    expect(listed).toHaveBeenCalledTimes(1);
+
+    runs.mockResolvedValue(part('two', 30_000, 400, { status: 'running' }));
+    await tick();
+    expect(screen.getByText(/30,400 of 100,000/)).toBeInTheDocument();
+
+    // The last part continues in none, and only then is the list read again.
+    runs.mockResolvedValue(part('two', 30_000, 70_000, { status: 'success' }));
+    await tick();
+    expect(listed).toHaveBeenCalledTimes(2);
   });
 
   it('is not ended by somebody ELSE\'s run — only the confirm pass decides', async () => {

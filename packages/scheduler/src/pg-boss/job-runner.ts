@@ -191,6 +191,16 @@ export interface EnqueueOptions {
   readonly serializeBy?: string;
   /** The same key within `ttlSeconds` of the run it started hands that run back. */
   readonly idempotency?: { readonly key: string; readonly ttlSeconds: number };
+  /**
+   * Hand back a run that has not ended yet with this `serializeBy`, waiting or
+   * running, and start none (2026-12-23). For a job of which one is enough
+   * however often it is asked for: a `singleton` queue lets any number wait,
+   * and each would run after the other. The time of the asking does not matter,
+   * as it does to `idempotency`.
+   */
+  readonly joinUnsettled?: boolean;
+  /** Not before this many seconds from now; it waits in its queue till then. */
+  readonly startAfterSeconds?: number;
   readonly tags?: readonly string[];
 }
 
@@ -241,6 +251,12 @@ export interface FailedRun {
   readonly failedAt: Date | null;
   readonly error: unknown;
   readonly tags: readonly string[];
+}
+
+export interface CompletedRun {
+  readonly completedAt: Date;
+  /** What its handler returned. */
+  readonly returned: unknown;
 }
 
 /** What both clients are given. */
@@ -538,7 +554,19 @@ abstract class PgBossClient {
       ...(opts.idempotency ? { idem: opts.idempotency.key } : {}),
       ...(opts.tags ? { tags: [...opts.tags] } : {}),
     };
-    const send: SendOptions = opts.serializeBy !== undefined ? { singletonKey: opts.serializeBy } : {};
+    const send: SendOptions = {
+      ...(opts.serializeBy !== undefined ? { singletonKey: opts.serializeBy } : {}),
+      ...(opts.startAfterSeconds !== undefined ? { startAfter: opts.startAfterSeconds } : {}),
+    };
+    if (opts.joinUnsettled) {
+      const { serializeBy } = opts;
+      if (serializeBy === undefined) throw new Error(`Joining a run on "${queue}" needs the key it is serialised by.`);
+      return this.#joinOr(queue, `key:${serializeBy}`, data, send, async (db) =>
+        (await this.boss.findJobs<JobData<P>>(queue, { where: { singletonKey: serializeBy }, db }))
+          .filter((j) => !TERMINAL.has(j.state))
+          .at(-1),
+      );
+    }
     if (!opts.idempotency) {
       const runId = await this.boss.send(queue, data as object, send);
       if (runId === null && spec.policy !== 'stately') {
@@ -547,17 +575,33 @@ abstract class PgBossClient {
       return { runId, joined: false };
     }
     const { key, ttlSeconds } = opts.idempotency;
+    return this.#joinOr(queue, key, data, send, async (db) => {
+      const { rows } = (await db.executeSql('SELECT clock_timestamp() AS now')) as { rows: Array<{ now: Date }> };
+      const cutoff = rows[0]!.now.getTime() - ttlSeconds * 1000;
+      return (await this.boss.findJobs<JobData<P>>(queue, { data: { idem: key }, db }))
+        .filter((j) => j.createdOn.getTime() >= cutoff)
+        .sort((a, b) => b.createdOn.getTime() - a.createdOn.getTime())[0];
+    });
+  }
+
+  /**
+   * Hand back the run `find` names, or send this one: under a lock on `lock`,
+   * so two requests at once cannot both find none.
+   */
+  async #joinOr<P>(
+    queue: string,
+    lock: string,
+    data: JobData<P>,
+    send: SendOptions,
+    find: (db: Db) => Promise<{ readonly id: string } | undefined>,
+  ): Promise<Enqueued> {
     const client = await this.checkout();
     try {
       await client.query('BEGIN');
       // Two requests with one key queue here, one after the other, until COMMIT.
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`ownpace-jobs:${queue}:${key}`]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`ownpace-jobs:${queue}:${lock}`]);
       const db: Db = { executeSql: (text, values) => client.query(text, values) };
-      const { rows } = await client.query<{ now: Date }>('SELECT clock_timestamp() AS now');
-      const cutoff = rows[0]!.now.getTime() - ttlSeconds * 1000;
-      const earlier = (await this.boss.findJobs<JobData<P>>(queue, { data: { idem: key }, db }))
-        .filter((j) => j.createdOn.getTime() >= cutoff)
-        .sort((a, b) => b.createdOn.getTime() - a.createdOn.getTime())[0];
+      const earlier = await find(db);
       if (earlier) {
         await client.query('COMMIT');
         return { runId: earlier.id, joined: true };
@@ -705,6 +749,23 @@ abstract class PgBossClient {
     }));
   }
 
+  /**
+   * The newest run on `queue` that completed, with what it returned; null when
+   * the queue keeps none. For a schedule whose runs say something of the
+   * minute they ran in (the sync tick's migrations that wait, 2026-12-23).
+   * One row, off the index `recentFailures` reads.
+   */
+  async lastCompleted(queue: string): Promise<CompletedRun | null> {
+    this.spec(queue);
+    const q = await this.boss.getQueue(queue);
+    if (q === null) return null;
+    const { rows } = await this.pool.query<{ completed_on: Date; output: { value?: unknown } | null }>(
+      lastCompletedSql(this.schema, identifier('table', q.table)),
+      [queue],
+    );
+    return rows[0] ? { completedAt: rows[0].completed_on, returned: rows[0].output?.value ?? null } : null;
+  }
+
   protected spec(queue: string): QueueSpec {
     const spec = this.specs.get(queue);
     if (!spec) throw new Error(`Queue "${queue}" was not declared to this jobs client.`);
@@ -723,6 +784,14 @@ export function recentFailuresSql(schema: string, table: string): string {
     `SELECT id, retry_count, completed_on, output, data->'tags' AS tags FROM ${identifier('schema', schema)}.` +
     `${identifier('table', table)} WHERE name = $1 AND state = 'failed' AND completed_on IS NOT NULL ` +
     'ORDER BY completed_on DESC LIMIT $2'
+  );
+}
+
+/** The statement `lastCompleted` runs, on the same index, stopped at the first row that completed. */
+export function lastCompletedSql(schema: string, table: string): string {
+  return (
+    `SELECT completed_on, output FROM ${identifier('schema', schema)}.${identifier('table', table)} ` +
+    "WHERE name = $1 AND state = 'completed' AND completed_on IS NOT NULL ORDER BY completed_on DESC LIMIT 1"
   );
 }
 

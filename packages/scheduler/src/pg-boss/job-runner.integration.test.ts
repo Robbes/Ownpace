@@ -33,6 +33,7 @@ import {
   PgBossJobRunner,
   PgBossProducer,
   RunNotRetried,
+  lastCompletedSql,
   recentFailuresSql,
   type QueueSpec,
   type RunStatus,
@@ -404,6 +405,60 @@ describe("point 4: discovery's join window keeps its semantics", () => {
     await settled(r, queue, later.runId!);
     await r.stop();
   }, 90_000);
+});
+
+describe('a read-back pressed twice is one, and its next part can wait (2026-12-23)', () => {
+  it('joins the run of its key that has not ended, waiting or running, and starts one once none is left', async () => {
+    const r = newRunner();
+    const queue = 'join-unsettled';
+    await r.start([{ name: queue, policy: 'singleton' }]);
+    const asked = { serializeBy: 'confirm:m9', joinUnsettled: true } as const;
+
+    // Pressed five times at once, with no worker yet: one waits.
+    const presses = await Promise.all(Array.from({ length: 5 }, () => r.enqueue(queue, { mappingId: 'm9' }, asked)));
+    const [first] = presses;
+    expect(new Set(presses.map((p) => p.runId)).size).toBe(1);
+    expect(presses.filter((p) => !p.joined)).toHaveLength(1);
+    // Another migration's is its own.
+    expect(await r.enqueue(queue, { mappingId: 'm10' }, { serializeBy: 'confirm:m10', joinUnsettled: true })).toMatchObject({ joined: false });
+
+    let going!: () => void;
+    const started = new Promise<void>((resolve) => (going = resolve));
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    let next: string | null = null;
+    await r.work<{ mappingId: string; part?: number }, string>(queue, async (payload) => {
+      if (payload.mappingId !== 'm9' || payload.part !== undefined) return 'read';
+      // The running part asks for the next one itself, which does not join it.
+      next = (await r.enqueue(queue, { mappingId: 'm9', part: 2 }, { serializeBy: 'confirm:m9', startAfterSeconds: 2 })).runId;
+      going();
+      await finished;
+      return 'read on in the next part';
+    });
+    await started;
+    expect(next).not.toBe(first!.runId);
+    // Pressed while it runs, and while only the next part waits: both joined.
+    expect((await r.enqueue(queue, { mappingId: 'm9' }, asked)).joined).toBe(true);
+    const asOf = Date.now();
+    finish();
+    await settled(r, queue, first!.runId!);
+    expect(await r.enqueue(queue, { mappingId: 'm9' }, asked)).toEqual({ runId: next, joined: true });
+    const second = await settled(r, queue, next!);
+    expect(second.state).toBe('completed');
+    // Not before the time it was given.
+    expect(second.startedAt!.getTime()).toBeGreaterThan(asOf);
+    expect(second.startedAt!.getTime() - second.createdAt.getTime()).toBeGreaterThanOrEqual(2_000);
+
+    const later = await r.enqueue(queue, { mappingId: 'm9' }, asked);
+    expect(later.joined).toBe(false);
+    expect([first!.runId, next]).not.toContain(later.runId);
+  }, 60_000);
+
+  it('refuses to join without the key to join by', async () => {
+    const r = newRunner();
+    await r.start([{ name: 'join-unkeyed', policy: 'singleton' }]);
+    await expect(r.enqueue('join-unkeyed', {}, { joinUnsettled: true })).rejects.toThrow(/needs the key/);
+  });
 });
 
 describe("point 5: cutover waits for its final sync without an await primitive", () => {
@@ -1001,6 +1056,52 @@ describe('E8: recentFailures reads only as many rows as it hands back', () => {
     } finally {
       client.release();
     }
+    await r.stop();
+  }, 60_000);
+});
+
+describe('lastCompleted: what the newest run that completed returned (2026-12-23)', () => {
+  it('hands back its answer, past a run that failed since, and null where none completed, on an index read', async () => {
+    const queue = 'last-completed';
+    const r = newRunner();
+    await r.start([
+      { name: queue, policy: 'standard', attempts: 1, heartbeatSeconds: 10 },
+      { name: 'last-completed-never', policy: 'standard' },
+    ]);
+    await r.work<{ n: number }, { waiting: number[] }>(queue, async (p) => {
+      if (p.n === 3) throw new Error('the third fails');
+      return { waiting: [p.n] };
+    });
+    // Read by the producer, as the API reads it.
+    const p = newProducer([{ name: queue, policy: 'standard' }, { name: 'last-completed-never', policy: 'standard' }]);
+    await p.start();
+    expect(await p.lastCompleted(queue)).toBeNull();
+    for (let n = 1; n <= 3; n++) {
+      const { runId } = await r.enqueue(queue, { n });
+      await settled(r, queue, runId!);
+    }
+    const last = await p.lastCompleted(queue);
+    expect(last?.returned).toEqual({ waiting: [2] });
+    expect(Math.abs(Date.now() - last!.completedAt.getTime())).toBeLessThan(60_000);
+    expect(await p.lastCompleted('last-completed-never')).toBeNull();
+
+    const table = (await jobsPool.query<{ t: string }>(`SELECT table_name AS t FROM ${SCHEMA}.queue WHERE name = $1`, [queue]))
+      .rows[0]!.t;
+    const client = await jobsPool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL enable_seqscan = off');
+      await client.query('SET LOCAL enable_sort = off');
+      const plan = (
+        await client.query<{ 'QUERY PLAN': string }>(`EXPLAIN ${lastCompletedSql(SCHEMA, table)}`, [queue])
+      ).rows.map((row) => row['QUERY PLAN']).join('\n');
+      await client.query('ROLLBACK');
+      expect(plan).toMatch(/^Limit/);
+      expect(plan).toMatch(new RegExp(`Index Scan Backward using ${table}_i16 on ${table}`));
+    } finally {
+      client.release();
+    }
+    await p.stop();
     await r.stop();
   }, 60_000);
 });

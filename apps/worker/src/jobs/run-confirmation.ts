@@ -25,25 +25,44 @@
  *   - **reads page.** One scope per page of 500 rows, which is the store's own
  *     keyset batch. Between pages the connection is back in the pool.
  *   - **writes batch.** Findings buffer and flush in one scope per batch, which
- *     turns one transaction per item into one per five hundred.
+ *     turns one transaction per item into one per five hundred, or per minute.
  *
  * Batching has to answer to the pass's rule 3 — *what was confirmed before a
  * failure stays confirmed* — so the flush is in a `finally` around the pass,
  * not only at the end of a happy path. Fifty thousand items read before the
  * network dropped are fifty thousand real answers, and a buffer that only
  * flushed on success would throw the last batch of them away.
+ *
+ * ## One part of a read-back a job (2026-12-23)
+ *
+ * The queue gives this job an hour, and does not try one again that reached it:
+ * some 36,000 items at ten reads a second. So a job reads for fifty minutes at
+ * most, puts the next one on the queue, and ends; the next reads what is not
+ * read since the read-back began (`read-back.ts` in shared, `runConfirmationOver`).
+ * A large file it is still reading two minutes before the hour is left to it too.
+ * Between two parts the queue hands out whatever waited longest, so one large
+ * account does not keep another organisation's read-back waiting for days.
+ *
+ * **An operator's hold stops the next part too.** A hold is a drain: start
+ * nothing new, and deploy once nothing runs. The doors refuse a press; a part
+ * is started by no door, so it asks here, and while a hold is open it puts
+ * itself back for a few minutes later and reads nothing.
  */
 
 // The rule for a host a tenant gives us, on before this run connects anywhere (0136 T1).
 import './refuse-internal-addresses.ts';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
-import { PgRateBudget, plainDb } from '@openmig/ledger';
+import { PgRateBudget, plainDb, withTenant } from '@openmig/ledger';
+import { readOpenPause } from '@openmig/managed';
 import { openTaskPools } from './task-pools.ts';
 import {
   DEFAULT_THROTTLE_CONFIG,
   DISCOVERY_DOMAINS,
+  READ_BACK_PART_DEADLINE_MS,
+  READ_BACK_PART_ENDS_BY_MS,
   asMappingId,
   asTenantId,
   log,
@@ -68,7 +87,18 @@ export const ConfirmationJobSchema = z.object({
    * confirms, reported as an account with nothing in it.
    */
   domains: z.array(z.enum(DISCOVERY_DOMAINS)).optional(),
+  /**
+   * The read-back this job is a part of: the id of the job that began it, so
+   * absent on that one, which is what the route enqueues (2026-12-23). An id
+   * only, as every payload carries: what is left to read is read off the ledger.
+   */
+  readBackId: z.string().min(1).max(100).optional(),
 });
+
+export type ConfirmationJobPayload = z.infer<typeof ConfirmationJobSchema>;
+
+/** How long a part waits to ask again while an operator's hold is open. */
+export const HELD_AGAIN_SECONDS = 5 * 60;
 
 // Its pools, from the one module that builds a per-tenant task's (0138 T1):
 // the tenant pool on APP_DATABASE_URL, app_user, under row security, and the
@@ -83,13 +113,37 @@ const { tenant: pool } = openTaskPools();
  */
 export const runConfirmationRun = leavesAReference(
   'run-confirmation',
-  async (payload: z.infer<typeof ConfirmationJobSchema>, _context: RunContext) => {
+  async (payload: ConfirmationJobPayload, context: RunContext) => {
+    // From when the job began, which is what the queue's hour is counted from.
+    const begun = Date.now();
     const tenantId = asTenantId(payload.tenantId);
     const mappingId = asMappingId(payload.mappingId);
+    // Every attempt of a job has the job's id, so one that takes over from a
+    // killed one is the same read-back too.
+    const readBackId = payload.readBackId ?? context.runId ?? randomUUID();
+    /** The next part, on this migration's own lane: it starts once this job has ended. */
+    const nextPart = (startAfterSeconds?: number) =>
+      context.runner.enqueue(
+        'run-confirmation',
+        { ...payload, readBackId },
+        {
+          serializeBy: `confirm:${mappingId}`,
+          tags: [`tenant:${tenantId}`, `mapping:${mappingId}`],
+          ...(startAfterSeconds !== undefined ? { startAfterSeconds } : {}),
+        },
+      );
+
+    // A read that fails is not "no hold" (hard rule 9): it fails the job, which is tried again.
+    if (await withTenant(pool, tenantId, (db) => readOpenPause(db))) {
+      await nextPart(HELD_AGAIN_SECONDS);
+      log.info(`[run-confirmation] ${mappingId}: an operator hold is open, so this part asks again in ${HELD_AGAIN_SECONDS / 60} minutes`);
+      return { started: false as const, reason: 'platform_held' };
+    }
 
     const enabled = await enabledDomains(pool, tenantId, mappingId);
     const wanted = (payload.domains ?? [...enabled]).filter((d) => enabled.has(d));
-    if (wanted.length === 0) {
+    // A later part goes on, and closes the read-back: its earlier parts have rows.
+    if (wanted.length === 0 && payload.readBackId === undefined) {
       // Nothing the owner migrates, so nothing to confirm. Not a failure and
       // not a run row: a run that confirmed nothing because there was nothing
       // to confirm would read on the page as a pass that found an empty
@@ -140,9 +194,9 @@ export const runConfirmationRun = leavesAReference(
     // hands it a config-built opener and gets the same readers.
     // The whole pass — readers, recorder, run row, release — is
     // `runConfirmationOver`, shared with the appliance (owner decision
-    // 2026-09-11, option (b)). What this job supplies is the two things an
-    // EDITION owns: where the ledger lives (a pg `Pool`) and how a target is
-    // opened (from connection rows).
+    // 2026-09-11, option (b)). What this job supplies is what an EDITION owns:
+    // where the ledger lives (a pg `Pool`), how a target is opened (from
+    // connection rows), and how the next part starts (on this queue).
     const result = await runConfirmationOver({
       source: pool,
       tenantId,
@@ -151,18 +205,31 @@ export const runConfirmationRun = leavesAReference(
       wanted,
       budget: { tenantId, provider, rate },
       trigger: 'manual',
+      readBackId,
+      deadline: begun + READ_BACK_PART_DEADLINE_MS,
+      endsBy: begun + READ_BACK_PART_ENDS_BY_MS,
+      carryOn: async () => void (await nextPart()),
+      ...(context.runId !== undefined ? { orchestratorRef: context.runId } : {}),
     });
     log.info(
       `[run-confirmation] ${mappingId}: ${result.tally.verified} of ${result.tally.total} ` +
         `verified, ${result.recorded} recorded` +
         (result.paused ? ` — paused at the day's ceiling` : '') +
-        // The close while it ran (0139 T7): the run row says `cancelled`, and
-        // nothing is thrown, so the plane does not retry what the builders
-        // would only refuse.
-        (result.stoppedBecause === 'organisation_closed'
-          ? ` — stopped before its next ${result.stoppedBefore} item: the organisation was closed`
-          : ''),
+        // The access ended while it ran (0139 T7): the run row says
+        // `cancelled`, and nothing is thrown, so the plane does not retry what
+        // the builders would only refuse.
+        (result.stoppedBecause !== undefined
+          ? ` — stopped before its next ${result.stoppedBefore ?? ''} item: ` +
+            (result.stoppedBecause === 'grant_withdrawn' ? 'the grant was taken back' : 'the organisation was closed')
+          : '') +
+        (result.outOfTime === 'continues' ? ' — its time is up, and the next part reads on' : '') +
+        (result.outOfTime === 'nothing_read' ? ' — its time was up before the first item, so the read-back ends' : ''),
     );
-    return { started: true as const, runId: result.runId, tally: result.tally };
+    return {
+      started: true as const,
+      runId: result.runId,
+      tally: result.tally,
+      ...(result.outOfTime !== undefined ? { outOfTime: result.outOfTime } : {}),
+    };
   },
 );

@@ -90,6 +90,7 @@ export * from './qualification-gate.ts';
 export * from './cron-schedule.ts';
 export * from './throttling.ts';
 export * from './pass-deadline.ts';
+export * from './read-back.ts';
 export * from './rate-budget.ts';
 export * from './pause-reason.ts';
 export * from './file-body.ts';

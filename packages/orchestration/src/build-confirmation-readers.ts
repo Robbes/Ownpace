@@ -108,6 +108,13 @@ export async function buildConfirmationReaders(args: {
   wanted?: readonly DiscoveryDomain[];
   /** The tenant's budget for the target's provider, when one is known (D9). */
   budget?: TargetBudget;
+  /**
+   * A target that cannot be listed fails the build, instead of answering
+   * *could not tell* about every item of its data type: for a later part of a
+   * read-back (2026-12-23), whose earlier part did list it. That answer counts
+   * as read, so an outage between two parts would end the read-back on it.
+   */
+  mustList?: boolean;
 }): Promise<ConfirmationReaders> {
   const budget = args.budget;
   const fanned = await fanOutTargets<ConfirmationReader>({
@@ -120,6 +127,7 @@ export async function buildConfirmationReaders(args: {
         domain,
         reindexer,
         ...(budget ? { budget } : {}),
+        ...(args.mustList ? { mustList: true } : {}),
       });
     },
     label: '[confirm]',

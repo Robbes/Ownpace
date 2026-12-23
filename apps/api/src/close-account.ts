@@ -43,12 +43,13 @@
  * credential is built (`organisation_closed`), and a task that builds readers
  * is refused by the builders.
  *
- * AND WHAT IT DOES NOT SEE, WHICH STOPS ITSELF (workplan 0139 T7). Only a sync
- * pass records the orchestrator's reference on its row. A verification (its
- * row is `verification_run`), a confirmation (a `run` row with none) and a
+ * AND WHAT IT LEAVES ALONE, WHICH STOPS ITSELF (workplan 0139 T7). It cancels
+ * sync passes. A verification (its row is `verification_run`), a confirmation
+ * (a `run` row that names its job since 2026-12-23, and is passed over: a
+ * cancel kills, so it would lose the last answers and leave the row open) and a
  * discovery (no row at all) had built their readers before the close and read
- * on to their end. Each now asks whether the organisation is still open
- * between its steps (`organisationStillOpen`): a verification before each
+ * on to their end. Each now asks whether its migration's access has ended
+ * between its steps (`accessEndedNow`): a verification before each
  * listing of a target and each sample it downloads, a confirmation before each
  * item it reads, a discovery before each collection. The step in flight
  * finishes and no other begins; a file source's walk of its folder tree comes
@@ -164,7 +165,7 @@ export async function closeAccount(
     });
     const inFlight = (await db.execute(sql`
       SELECT id, orchestrator_ref FROM run
-       WHERE tenant_id = ${tenantId}::uuid AND status IN ('running', 'queued')
+       WHERE tenant_id = ${tenantId}::uuid AND status IN ('running', 'queued') AND kind <> 'confirm'
     `)) as unknown as { rows: Array<{ id: string; orchestrator_ref: string | null }> };
     return { kinds, result, inFlight: inFlight.rows };
   });

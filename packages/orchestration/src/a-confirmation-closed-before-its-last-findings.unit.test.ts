@@ -69,6 +69,10 @@ const confirm = () =>
         : Promise.reject(new Error(`no ${domain} target`)),
     wanted: ['email'],
     trigger: 'manual',
+    // One part, with all the time it wants.
+    readBackId: 'one',
+    deadline: Number.POSITIVE_INFINITY,
+    carryOn: () => Promise.reject(new Error('nothing here runs out of time')),
   });
 
 const lastRun = async () =>

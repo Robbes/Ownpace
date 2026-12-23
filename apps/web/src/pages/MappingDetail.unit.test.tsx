@@ -588,6 +588,33 @@ describe('the schedule panel (the owner, 2026-09-28)', () => {
   });
 });
 
+/**
+ * WHY A STARTED MIGRATION DOES NOT MOVE (2026-12-23): as many passes run as
+ * may, and its own starts by itself later. Said from the progress read, for
+ * this migration only.
+ */
+describe('a migration that waits its turn for a pass', () => {
+  const waits = (mappingId: string) => ({
+    mappings: [
+      { mappingId: 'acme-mail', domains: [], check: { state: 'not_run' } },
+      { mappingId: 'acme-files', domains: [], check: { state: 'not_run' } },
+    ].map((m) => (m.mappingId === mappingId ? { ...m, waitsForItsTurn: true } : m)),
+  });
+
+  it('says so, and that the next pass starts by itself', async () => {
+    fetchProgressMock.mockResolvedValue(waits('acme-mail'));
+    renderHub();
+    expect(await screen.findByText(STRINGS.en['people.line.waitsForItsTurn'])).toBeInTheDocument();
+  });
+
+  it('says nothing of another migration that waits', async () => {
+    fetchProgressMock.mockResolvedValue(waits('acme-files'));
+    renderHub();
+    await vi.waitFor(() => expect(step('check').textContent).toContain('Not run yet'));
+    expect(document.querySelector('[data-waits="turn"]')).toBeNull();
+  });
+});
+
 describe('where the copies land (0153 open question 5, item 4)', () => {
   it('names the folder they land in, where one was chosen', async () => {
     mappingApiGet.mockResolvedValue(aMapping({ targetFolderPrefix: 'anna@gmail.com' }));

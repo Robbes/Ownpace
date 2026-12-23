@@ -10,6 +10,10 @@
  * put under it. The real `GET /api/migrations/progress`, over a real in-process
  * ledger, answers per data type with the facts a stage is read from and the
  * counts its sentence says, and per migration with its check.
+ *
+ * And when a data type was last active (2026-12-23): the last item recorded,
+ * not only when the pass took it up, which for a first copy that was copying at
+ * that moment read *last active 40 minutes ago*.
  */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
@@ -195,6 +199,32 @@ describe('GET /api/migrations/progress', () => {
     });
     expect(email?.lastSyncedAt).toEqual(expect.any(String));
     expect(email && 'stopped' in email).toBe(false);
+  });
+
+  it('says a data type was last active when an item of it was last recorded, not when the pass took it up', async () => {
+    // Taken up 40 minutes ago; an item first copied 10 minutes ago, and one
+    // copied again a minute ago.
+    await sql(
+      `INSERT INTO migration_status (tenant_id, mapping_id, domain, state, updated_at)
+       VALUES ($1,$2,'email','in_progress', now() - interval '40 minutes')`,
+      [TENANT, CHECKING],
+    );
+    for (const [key, first, again] of [
+      ['l-0', '10 minutes', null],
+      ['l-1', '30 minutes', '1 minute'],
+    ] as const) {
+      await sql(
+        `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status, first_seen_at, last_synced_at)
+         VALUES ($1,$2,'email','INBOX',$3,$3,'copied', now() - $4::interval, now() - $5::interval)`,
+        [TENANT, CHECKING, key, first, again],
+      );
+    }
+    const agoMs = async (id: string): Promise<number> =>
+      Date.now() - Date.parse(of(await progress(), id)!.domains.find((d) => d.domain === 'email')!.lastActiveAt!);
+    expect(Math.round((await agoMs(CHECKING)) / 60_000)).toBe(1);
+    // An item recorded before the pass ended says nothing later than its end.
+    await sql(`UPDATE migration_status SET updated_at = now() - interval '10 seconds' WHERE mapping_id = $1`, [CHECKING]);
+    expect(await agoMs(CHECKING)).toBeLessThan(60_000);
   });
 
   it('gives each data type its own phase, not the migration’s', async () => {

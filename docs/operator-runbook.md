@@ -1799,7 +1799,7 @@ COPY (
            WHEN i.last_error_category = 'rate_limited'   THEN 'the provider asked us to slow down'
            WHEN i.last_error_category = 'quota_exceeded' THEN 'a daily limit was reached'
            WHEN i.last_error_category = 'policy_refused' THEN 'left out by this migration''s own settings'
-           WHEN i.last_error_category = 'too_large'      THEN 'larger than this service copies during the Alpha'
+           WHEN i.last_error_category = 'too_large'      THEN 'too large to copy during the Alpha, or too slow for one pass'
            WHEN i.last_error_category = 'internal_address' THEN 'the account''s address is inside this service''s own network'
            WHEN i.last_error_category = 'fault_on_our_side' THEN 'something went wrong on our side'
            WHEN i.last_error_category = 'source_refused' THEN 'the old account would not hand it over'
@@ -1857,7 +1857,7 @@ COPY (
            WHEN s.last_error_category = 'rate_limited'   THEN 'the provider asked us to slow down'
            WHEN s.last_error_category = 'quota_exceeded' THEN 'a daily limit was reached'
            WHEN s.last_error_category = 'policy_refused' THEN 'left out by this migration''s own settings'
-           WHEN s.last_error_category = 'too_large'      THEN 'larger than this service copies during the Alpha'
+           WHEN s.last_error_category = 'too_large'      THEN 'too large to copy during the Alpha, or too slow for one pass'
            WHEN s.last_error_category = 'internal_address' THEN 'the account''s address is inside this service''s own network'
            WHEN s.last_error_category = 'fault_on_our_side' THEN 'something went wrong on our side'
            WHEN s.last_error_category = 'source_refused' THEN 'the old account would not hand it over'
@@ -2365,7 +2365,8 @@ so a reopen needs nothing restored.
   and a retry. The close asks the orchestrator to cancel only the runs whose
   rows say `running` or `queued` (`passesStopped`), and a pass has a row only
   once a runner starts it: `startRun` writes `running`, and nothing writes
-  `queued`.
+  `queued`. A read-back it leaves out: a cancel would lose the last answers it
+  had, and it stops itself before the next item it would read.
 - **No reader is built.** Both credential builders refuse a closed organisation
   before any stored credential is decrypted, with an ordinary error. So a
   discovery or an apply queued before the close fails there, and each retry is
@@ -2373,11 +2374,13 @@ so a reopen needs nothing restored.
   open their targets through a fan-out that leaves out a data type it cannot
   open (`fanOutTargets`). The close's refusal it passes up instead, so they fail
   too and record no verdict: a verification's run says `failed` with the
-  close's sentence, a confirmation writes no run, and a cutover's preparation
-  is marked `FAILED` with a reason that names the close (its final sync stops
-  first, with the halt above). None of them leaves a report of nothing (every
-  data type NOT_VERIFIABLE, every row `unchecked`) for a reopen to find. Run
-  them again after a reopen.
+  close's sentence, a confirmation's says `cancelled` with the close as its
+  reason, and a cutover's preparation is marked `FAILED` with a reason that
+  names the close (its final sync stops first, with the halt above). None of
+  them leaves a report of nothing (every data type NOT_VERIFIABLE, every row
+  `unchecked`) for a reopen to find. Run them again after a reopen. A grant the
+  person took back stops a discovery, a verification and a confirmation the
+  same way, before they start and while they run (2026-12-23).
 - **Every door that would start work answers 409 `account_closed`**, with a
   sentence that names the day of the close and the day the data is removed:
   Sync now, a cutover's preparation, a discovery, Start, a verification, both
@@ -3372,6 +3375,24 @@ steps for a tester's report. The items below are causes it points to.
   resets, and one with a collection its source would not list follows the schedule
   (`FIRST_COPY_UNFINISHED` in `apps/worker/src/jobs/managed-sync-tick.ts`). The appliance has no
   pass deadline, so a first copy there runs in one pass however long it takes.
+- **A migration says it waits its turn, or somebody says it does not move:** as many passes run as
+  may (`MAX_PASSES_IN_FLIGHT` on the stack, `MAX_PASSES_PER_ORGANISATION` for one organisation), and
+  the longest-waiting starts first, on a later minute. The tick's summary line counts them as
+  `heldForCapacity` and names none; `operator.sh jobs` shows the passes that run. The page's line is
+  up to a minute behind the tick, and says nothing when the tick has not run for three minutes.
+- **A run says it was cut off:** its process was killed, by a deploy that outlasted the worker's
+  grace, a worker or a run out of memory, or the hour a job has. What it had copied or read is kept,
+  and there is nothing to repair. Its row is closed as `failed`, with `stats.cutOff`, by the same
+  job's next attempt or by the tick, about a minute after pg-boss says the job is over
+  (`closedCutOff` in the tick's summary line), and the migration gets its next pass by the ordinary
+  rules. A row the runner cannot say anything of is closed when it is two hours old. Nothing closes
+  the row of a job that still runs, on any worker (`apps/worker/src/jobs/cut-off-runs.ts`).
+- **A read-back goes on for hours:** expected on a large account. *Read everything back* reads in
+  parts of 50 minutes, each a `run-confirmation` job and a run row of its own; the next one is put on
+  the queue by the one before it. A read-back does not hold the migration's passes, and shares the
+  provider's rate with them. Under the operator's hold a part that runs is waited for as a pass is,
+  and the next one puts itself back every five minutes, so the drain ends and the read-back goes on
+  once the hold is lifted.
 - **"fail-closed" errors with no tenant context:** expected when a query runs without
   `app.current_tenant` set — that's RLS doing its job, not a bug. The request path must go through
   `withTenantDb`/`withTenant`.

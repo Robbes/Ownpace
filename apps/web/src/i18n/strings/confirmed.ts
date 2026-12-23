@@ -27,7 +27,7 @@ export const en = {
   'confirmed.check': 'Read everything back',
   'confirmed.export': 'Download the full list',
   'confirmed.durationHint':
-    'Reads the destination item by item — on a large account this takes minutes.',
+    'Reads the destination item by item. On a large account this takes hours; you can close this page meanwhile.',
   'confirmed.applianceScope': 'On this appliance, reading back covers every configured migration.',
   'confirmed.joined': 'A read-back was already running; this joined it.',
   'confirmed.loading': 'Reading the list…',
@@ -37,6 +37,12 @@ export const en = {
   'confirmed.checkedAt': 'Read back',
   'confirmed.passFailed': 'Reading back stopped at',
   'confirmed.passStopped.closed': 'This organisation was closed, so reading back stopped at',
+  'confirmed.passStopped.withdrawn':
+    'The person being migrated withdrew their permission, so reading back stopped at',
+  // Its process was killed (an update of ours, no memory left), so nobody saw
+  // it end: the moment after this is when it began (2026-12-23).
+  'confirmed.passStopped.cutOff':
+    'Reading back was cut off before it was done. What was read back is kept. Press Read everything back to start again. It began at',
   'confirmed.paused': 'Only part of the account was read back:',
   'confirmed.nothingYet': 'This migration has no items yet.',
   'confirmed.allVerified': 'Every item was re-read and matched. Nothing needs your attention.',
@@ -115,7 +121,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.check': 'Alles teruglezen',
   'confirmed.export': 'Download de volledige lijst',
   'confirmed.durationHint':
-    'Leest de bestemming item voor item — bij een groot account duurt dit minuten.',
+    'Leest de bestemming item voor item. Bij een groot account duurt dit uren; u kunt deze pagina intussen sluiten.',
   'confirmed.applianceScope':
     'Op deze appliance omvat het teruglezen elke geconfigureerde migratie.',
   'confirmed.joined': 'Er liep al een terugleesronde; deze is daarin opgenomen.',
@@ -126,6 +132,10 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.checkedAt': 'Teruggelezen',
   'confirmed.passFailed': 'Het teruglezen stopte om',
   'confirmed.passStopped.closed': 'Deze organisatie is gesloten, dus het teruglezen stopte om',
+  'confirmed.passStopped.withdrawn':
+    'Degene die gemigreerd wordt, heeft de toegang ingetrokken, dus het teruglezen stopte om',
+  'confirmed.passStopped.cutOff':
+    'Het teruglezen is afgebroken voordat alles was teruggelezen. Wat al is teruggelezen, blijft staan. Druk op Alles teruglezen om opnieuw te beginnen. Het begon om',
   'confirmed.paused': 'Slechts een deel van het account is teruggelezen:',
   'confirmed.nothingYet': 'Deze migratie heeft nog geen items.',
   'confirmed.allVerified': 'Elk item is teruggelezen en kwam overeen. Niets vraagt uw aandacht.',

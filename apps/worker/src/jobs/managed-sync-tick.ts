@@ -49,6 +49,7 @@
 // The rule for a host a tenant gives us, on before this run connects anywhere (0136 T1).
 import './refuse-internal-addresses.ts';
 import { z } from 'zod';
+import { closeRunsCutOff } from './cut-off-runs.ts';
 import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { Pool } from 'pg';
@@ -202,6 +203,10 @@ export function visitsThatCount(rows: readonly TickRow[], now: Date): TickRow[] 
  *
  * With the soft deadline in place a pass should end itself long before the
  * kill, so reaching this at all is news, and it is logged as such.
+ *
+ * SELDOM REACHED SINCE 2026-12-23. The row of a pass that was killed is closed
+ * as soon as the queue says its job is over, or by the job's next attempt
+ * (`cut-off-runs.ts`); this age is for a row the queue cannot be asked about.
  */
 const STALE_RUN_AFTER_MS = 2 * PASS_HARD_LIMIT_MS;
 
@@ -350,14 +355,21 @@ const A_DATA_TYPE_GOT_THROUGH = `(jsonb_typeof(ok.stats -> 'domainSeconds') = 'o
  * to unschedule it.
  */
 export const ACTIVE_MAPPINGS_SQL = `SELECT m.id, m.tenant_id, m.schedule,
+              -- OF ITS PASSES ($4), never of any run (2026-12-23). A read-back
+              -- is a run too, one that goes on for hours in parts, and it held
+              -- the migration's next pass and reset its schedule. It is meant to
+              -- run beside the copying and share the provider's rate (0117 D9).
               (SELECT max(r.started_at) FROM run r
-                WHERE r.tenant_id = m.tenant_id AND r.mapping_id = m.id) AS last_started,
+                WHERE r.tenant_id = m.tenant_id AND r.mapping_id = m.id
+                  AND r.kind = ANY($4::text[])) AS last_started,
               EXISTS (SELECT 1 FROM run r
                 WHERE r.tenant_id = m.tenant_id AND r.mapping_id = m.id
+                  AND r.kind = ANY($4::text[])
                   AND r.status = 'running'
                   AND r.started_at > now() - ($1::int * interval '1 millisecond')) AS running,
               (SELECT min(r.started_at) FROM run r
                 WHERE r.tenant_id = m.tenant_id AND r.mapping_id = m.id
+                  AND r.kind = ANY($4::text[])
                   AND r.status = 'running'
                   AND r.started_at <= now() - ($1::int * interval '1 millisecond')) AS stale_since,
               -- HOW LONG THIS HAS BEEN FAILING, and whether the cause is one
@@ -553,7 +565,8 @@ export const PASSES_IN_FLIGHT_SQL = `SELECT tenant_id::text AS tenant_id, count(
         GROUP BY tenant_id`;
 
 /**
- * Which due migrations the tick starts now, and how many wait for a free pass.
+ * Which due migrations the tick starts now, and which wait for a free pass:
+ * how many, for the log, and their ids, for their own pages.
  *
  * Longest-waiting first, taking each while this stack and its organisation
  * both have room, and passing over one whose organisation has none. The id
@@ -565,19 +578,22 @@ export function withinCapacity<T extends Waiting>(
   due: readonly T[],
   running: PassesInFlight,
   caps: PassCaps,
-): { readonly chosen: T[]; readonly heldForCapacity: number } {
+): { readonly chosen: T[]; readonly heldForCapacity: number; readonly waiting: readonly string[] } {
   let total = running.total;
   const byOrganisation = new Map(running.byOrganisation);
   const chosen: T[] = [];
+  const waiting: string[] = [];
   for (const m of inOrganisationOrder([...due].sort(longestWaitingFirst))) {
-    if (total >= caps.inFlight) break;
     const own = byOrganisation.get(m.tenant_id) ?? 0;
-    if (own >= caps.perOrganisation) continue;
+    if (total >= caps.inFlight || own >= caps.perOrganisation) {
+      waiting.push(m.id);
+      continue;
+    }
     chosen.push(m);
     total += 1;
     byOrganisation.set(m.tenant_id, own + 1);
   }
-  return { chosen, heldForCapacity: due.length - chosen.length };
+  return { chosen, heldForCapacity: waiting.length, waiting };
 }
 
 /**
@@ -724,6 +740,18 @@ export const managedSyncTickRun = leavesAReference(
       );
       await recordTickBeat(drizzle(pool), new Date(), ownBeat);
       return summary;
+    }
+
+    // ROWS WHOSE PROCESS IS GONE, CLOSED FIRST (`cut-off-runs.ts`; 2026-12-23):
+    // before a hold counts what is still in flight, and before a migration is
+    // skipped, or a place taken, for a pass that was killed. Where this fails it
+    // costs what it would have saved, never the tick: a row is still not
+    // believed past `STALE_RUN_AFTER_MS`.
+    let closedCutOff = 0;
+    try {
+      closedCutOff = await closeRunsCutOff(pool, context.runner, STALE_RUN_AFTER_MS);
+    } catch (err) {
+      log.error('[sync-tick] could not close the run rows whose process is gone; the next tick tries again:', err);
     }
 
     /**
@@ -1062,6 +1090,8 @@ export const managedSyncTickRun = leavesAReference(
       inFlight: inFlight.total,
       skippedRunning,
       staleRuns,
+      // Rows of passes that were killed, closed this tick (2026-12-23).
+      closedCutOff,
       skippedNoDomains,
       failedToEnqueue: failures.length,
       ms: Date.now() - startedAt,
@@ -1086,6 +1116,11 @@ export const managedSyncTickRun = leavesAReference(
     const beatAt = new Date();
     await recordTickBeat(drizzle(pool), beatAt);
     await recordTickBeat(drizzle(pool), beatAt, ownBeat);
-    return summary;
+    // WHO WAITS THEIR TURN (2026-12-23), by id, beside the counts and never in
+    // the log: the runner keeps what a run returns, and the API reads the
+    // newest tick's to say so on each one's own pages (`apps/api/src/job-runner.ts`).
+    // A person who had pressed Start saw a migration that did not move, and
+    // only the line above said why. A tick that holds everything names none.
+    return { ...summary, waiting: capacity.waiting };
   },
 );

@@ -2,7 +2,25 @@
 
 > **In one line:** pg-boss (MIT) on our own Postgres in place of self-hosted Trigger.dev for the managed edition's jobs: a spike that proved nine points against a real Postgres, directly and through PgBouncer, then the replacement in steps, from the runner, imported by nothing, to Trigger.dev's removal.
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: four small asks of the runner, for the read-back and for killed passes.** The first
+three are in `packages/scheduler/src/pg-boss/job-runner.ts`, proved against a real Postgres in its
+integration test:
+
+- **`joinUnsettled`**: hand back a run that has not ended yet with this key, waiting or running, and
+  start none. *Read everything back* is asked for with it, so two presses are one read-back however
+  long the first waits (0117). `idempotency`, which joins within a window of time, is as it was.
+- **`startAfterSeconds`**: a run that is not to start yet, for a part of a read-back that finds the
+  operator's hold open and asks again in five minutes.
+- **`lastCompleted`**: the newest run of a queue that completed, with what it returned, one row off
+  the index `recentFailures` reads. The API reads from it which migrations the newest sync tick held
+  (0143 T1).
+- **A verdict that waits for the process** (`verdictOfStatus`, `apps/worker/src/runner/pg-boss-context.ts`).
+  pg-boss marks a cancel the moment it is asked and gives up a claim half a minute after its last
+  beat, while the process ends at its worker's next beat. A failed or cancelled job reads as live for
+  a minute now, so nobody acts on *finished* beside a process that still writes: the purge, which
+  erases, and since today the sync tick, which closes the rows of killed runs (0143).
 
 **2026-12-06: `check-env-agreement.sh` decided (T10).** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 8, *"8 yes"*: in
 alpha.31's deploy the operator runs `deploy/compose/check-env-agreement.sh` read-only (without

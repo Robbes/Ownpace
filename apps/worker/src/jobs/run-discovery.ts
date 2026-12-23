@@ -26,7 +26,7 @@ import type {
   TenantId,
   MappingId,
 } from '@openmig/shared';
-import { withTenant, PgDiscoveryStore, organisationStillOpen } from '@openmig/ledger';
+import { withTenant, PgDiscoveryStore, accessEndedNow } from '@openmig/ledger';
 import { buildDomainDepsFromMapping, readRecentOnly } from '@openmig/orchestration/build-deps-from-mapping';
 import { discoveryWindowFor } from '@openmig/orchestration/recent-window-pass';
 import { discoverDomains, type DomainDiscoveryTask } from '@openmig/orchestration/discovery';
@@ -194,10 +194,11 @@ export function buildTask(
           ...(counted.itemBytes ? { itemBytes: sizeOf } : {}),
           ...(window ? { window } : {}),
           // Asked before each collection is listed (0139 T7): a close while
-          // this counts stops it with the close's refusal, which the loop in
-          // `discoverDomains` records as this data type's error, as it records
-          // the builders' refusal for every data type after it.
-          organisationIsOpen: organisationStillOpen(scopePool, tenantId),
+          // this counts, or a grant taken back, stops it with that refusal,
+          // which the loop in `discoverDomains` records as this data type's
+          // error, as it records the builders' refusal for every data type
+          // after it.
+          accessEnded: accessEndedNow(scopePool, tenantId, mappingId),
         });
         // AFTER the walk, not before — the tally is what the walk accumulated
         // (0042 T7, owner's decision 2026-09-16). An OPTIONAL capability in the
