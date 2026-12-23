@@ -2247,6 +2247,40 @@ describe('a Test at a typed address reads in the page’s language (0136 T3)', (
     expect(screen.queryByText(/eigen netwerk|own network/)).toBeNull();
   });
 
+  it('a refused sign-in is said plainly first, and on the data type it was refused for (2026-12-23)', async () => {
+    list.mockResolvedValue([conn({ kind: 'infomaniak', role: 'target' })]);
+    const said = {
+      kind: 'answered' as const,
+      protocol: 'dav' as const,
+      status: 401,
+      reference: '1a2b3c4d',
+    };
+    testConnection.mockResolvedValue({
+      ok: false,
+      reason: 'The server did not accept these sign-in details. … Reference 1a2b3c4d.',
+      outcome: { code: 'providerRefused' },
+      refusedLogin: true,
+      said,
+      qualification: {
+        domains: {
+          contact: { answer: 'unknown', reason: 'refused', detail: 'Unmeasured — …', refusedLogin: true, said },
+        },
+      },
+    });
+    renderInDutch();
+
+    fireEvent.click(await screen.findByText(STRINGS.nl['connections.test']));
+
+    expect(
+      await screen.findByText(
+        /^De server accepteerde deze inloggegevens niet\. Controleer ze en test opnieuw\. De server antwoordde 401 .* Referentie 1a2b3c4d\.$/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/^Contacten: Niet gemeten — de server accepteerde deze inloggegevens niet\./),
+    ).toBeTruthy();
+  });
+
   it('the limit on tests says so in Dutch, not in the server’s English', async () => {
     list.mockResolvedValue([conn()]);
     testConnection.mockRejectedValue(

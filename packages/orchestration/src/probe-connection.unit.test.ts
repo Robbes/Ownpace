@@ -165,7 +165,7 @@ describe('probeTargetConnection: read-only questions only', () => {
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.reason).toContain('/.well-known/jmap');
-        expect(result.reason).toContain('refused the credentials');
+        expect(result.reason).toContain('did not accept these sign-in details');
       }
       // And it asked with Basic auth, GET only.
       const call = fetchMock.mock.calls[0] as unknown as [string, { headers: Record<string, string> }];

@@ -57,6 +57,7 @@ import {
 } from '@openmig/shared';
 import {
   isTemporaryFailure,
+  loginWasRefused,
   plainFailureText,
   providerAnswerFromError,
   providerAnswerFromResponse,
@@ -157,6 +158,13 @@ export interface QualifiedDomain {
    * other face.
    */
   readonly said?: WhatHappenedAnswer;
+  /**
+   * Beside `said`: what the server refused was the sign-in (`loginWasRefused`),
+   * so this is said plainly before the server's words (`REFUSED_LOGIN`,
+   * 2026-12-23). On the data type and not only on the Test's own answer: a
+   * mailbox can have a login of its own beside a calendar that connected.
+   */
+  readonly refusedLogin?: true;
   /**
    * WHAT A PROVIDER'S OWN SERVICE ANSWERED, IN PARTS (2026-11-25): Google's,
    * Microsoft's, Dropbox's or Cirrux's status and its recognised words, never
@@ -379,6 +387,7 @@ async function askListable(
         err instanceof Error ? err.message : String(err)
       }`,
       ...(typedHost ? { said: whatHappened(err) } : {}),
+      ...(typedHost && loginWasRefused(err) ? { refusedLogin: true as const } : {}),
     };
   }
 }

@@ -9,10 +9,14 @@
  * reference, so a screen can say them in its reader's language; the full text
  * goes to the log once, under the reference the sentence ends with; one request
  * records one event; and a result or a face without `said` passes as it came.
+ *
+ * A sign-in the server turned down is said plainly before the server's own
+ * words (2026-12-23), on the result and on each data type: a refused password
+ * read as a status code on a member's own Test.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { log, setAppEventSink, type AppEvent, type WhatHappened } from '@openmig/shared';
+import { log, REFUSED_LOGIN, setAppEventSink, type AppEvent, type WhatHappened } from '@openmig/shared';
 import type { ProbeResult } from '@openmig/orchestration/probe-connection';
 import type { AccountQualification } from '@openmig/orchestration/account-qualification';
 import { PROBE_REFUSED_EVENT, probeAnswers, whatHappenedSentence } from './probe-answer.ts';
@@ -177,5 +181,47 @@ describe('the qualification', () => {
     for (const d of [q.domains.calendar, q.domains.task, q.domains.contact]) expect(d.detail).toContain(`Reference ${ref}.`);
     // The probe's reason, and the faces' one detail, which three faces share.
     expect(warned).toHaveLength(2);
+  });
+});
+
+describe('a sign-in the server turned down (2026-12-23)', () => {
+  const NO = 'NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)';
+  const mail: WhatHappened = { kind: 'answered', protocol: 'imap', providerWords: NO };
+  const dav: WhatHappened = { kind: 'answered', protocol: 'dav', status: 401 };
+
+  it.each([
+    ['a mail server', mail, `The mail server answered: ${NO}.`],
+    ['a DAV server that sent a page', dav, 'The server answered 401 with something that is not a DAV, JMAP or IMAP error.'],
+  ])('%s: ours first, then what it answered, then the reference; and the mark stays', (_what, said, answered) => {
+    const result = probeAnswers('testing a connection').result({
+      ok: false,
+      reason: FULL,
+      outcome: { code: 'providerRefused' },
+      refusedLogin: true,
+      said,
+    });
+    if (result.ok) throw new Error('a refusal answered as a pass');
+    expect(result.reason).toBe(`${REFUSED_LOGIN.en} ${answered} Reference ${recorded[0]?.reference}.`);
+    expect(result.refusedLogin).toBe(true);
+  });
+
+  it('a data type says it the same way, and one refused for something else does not', () => {
+    const q = probeAnswers('testing a connection').qualification({
+      domains: {
+        mail: { ...face(mail), refusedLogin: true },
+        calendar: face({ kind: 'answered', protocol: 'dav', status: 403 }),
+        task: face(),
+        contact: face(),
+        file: face(),
+      },
+    });
+    const ref = recorded[0]?.reference;
+    expect(q.domains.mail.detail).toBe(
+      `Unmeasured — the server did not accept these sign-in details. Check them and test again. The mail server answered: ${NO}. Reference ${ref}.`,
+    );
+    expect(q.domains.mail.refusedLogin).toBe(true);
+    expect(q.domains.calendar.detail).toBe(
+      `Unmeasured — the server answered 403 with something that is not a DAV, JMAP or IMAP error. Reference ${ref}.`,
+    );
   });
 });

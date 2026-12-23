@@ -28,6 +28,7 @@
  */
 
 import { gdataRefusalWords, sabreRefusalWords } from './dav-refusal.ts';
+import type { Bilingual } from './link-holder-refusals.ts';
 
 /** The longest the provider's own words may be in an answer. */
 export const PROVIDER_WORDS_CAP = 300;
@@ -375,3 +376,41 @@ export function whatHappened(err: unknown): WhatHappened {
   if (codes.some((c) => UNREACHABLE_CODES.has(c))) return { kind: 'unreachable' };
   return { kind: 'unknown' };
 }
+
+/**
+ * Whether a failure is the server refusing the credentials (0174 §5.4), read
+ * from the error and the causes under it: imapflow's `authenticationFailed`
+ * (set only for a tagged NO or BAD to LOGIN or AUTHENTICATE), its
+ * `AUTHENTICATIONFAILED` response code (RFC 5530), or an HTTP 401 from a DAV
+ * or JMAP server. Never from a message's words alone.
+ */
+export function loginWasRefused(err: unknown): boolean {
+  let at: unknown = err;
+  for (let depth = 0; depth < 6 && typeof at === 'object' && at !== null; depth++) {
+    const e = at as {
+      authenticationFailed?: unknown;
+      serverResponseCode?: unknown;
+      status?: unknown;
+      protocol?: unknown;
+      cause?: unknown;
+    };
+    if (e.authenticationFailed === true) return true;
+    if (typeof e.serverResponseCode === 'string' && e.serverResponseCode.toUpperCase() === 'AUTHENTICATIONFAILED') {
+      return true;
+    }
+    if (e.status === 401 && (e.protocol === 'dav' || e.protocol === 'jmap')) return true;
+    at = e.cause;
+  }
+  return false;
+}
+
+/**
+ * What a member's Test says first when `loginWasRefused` (2026-12-23), in both
+ * languages. The server's own words follow it: alone they are a status code or
+ * a mail server's line, which is what somebody who mistyped a password read.
+ * *Sign-in details*, not *password*: a token is refused the same way.
+ */
+export const REFUSED_LOGIN: Bilingual = {
+  en: 'The server did not accept these sign-in details. Check them and test again.',
+  nl: 'De server accepteerde deze inloggegevens niet. Controleer ze en test opnieuw.',
+};

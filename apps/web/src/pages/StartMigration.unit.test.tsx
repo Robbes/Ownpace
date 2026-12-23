@@ -507,6 +507,37 @@ describe('Connect your accounts (screen 4)', () => {
     expect(next()).toBeDisabled();
   });
 
+  it('says plainly that the sign-in was refused, before the mail server’s own line', async () => {
+    // It read *"The mail server answered: NO [AUTHENTICATIONFAILED] …"* alone, for
+    // a password somebody had mistyped (2026-12-23).
+    addMock.mockResolvedValue({
+      ok: false,
+      id: 'c-bad',
+      reason: 'the served English',
+      outcome: { code: 'providerRefused' },
+      refusedLogin: true,
+      said: {
+        kind: 'answered',
+        protocol: 'imap',
+        providerWords: 'NO [AUTHENTICATIONFAILED] Invalid credentials',
+        reference: '1a2b3c4d',
+      },
+    });
+    const user = userEvent.setup();
+    renderAt();
+    await toWhatMoves(user, ['Another mail provider']);
+    await onTo(user, 'Connect your accounts');
+    await user.type(await screen.findByRole('textbox', { name: /^Username/ }), 'anna@example.org');
+    await user.click(screen.getByRole('button', { name: 'Check the sign-in' }));
+
+    expect(
+      await screen.findByText(
+        'The server did not accept these sign-in details. Check them and test again. ' +
+          'The mail server answered: NO [AUTHENTICATIONFAILED] Invalid credentials. Reference 1a2b3c4d.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   // The swallowed-error check of 2026-11-19 (workplan 0006 J): the removal's catch let
   // any failure go, a fault in the page's own code as well as a refused request.
   describe('when the account a failed check left is not removed', () => {

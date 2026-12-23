@@ -938,6 +938,11 @@ export interface TestConnectionResult {
    */
   plain?: PlainFailure;
   /**
+   * What the server refused was the sign-in itself. Said plainly before its
+   * own words (`REFUSED_LOGIN`, 2026-12-23). Absent on every other answer.
+   */
+  refusedLogin?: true;
+  /**
    * On a refusal, the section of a served guide that says the rest (workplan
    * 0148 T7), such as `box#connect`: beside the words, never in them.
    * `GuideLink` draws it in the reader's language.
@@ -1000,6 +1005,8 @@ export interface TestConnectionResult {
         };
         /** Refused at an address the tester typed: the parts and the reference (0136 T3). */
         said?: WhatHappenedAnswer;
+        /** Beside `said`: it was the sign-in the server refused (2026-12-23). */
+        refusedLogin?: true;
         /** What a provider's own service answered, in parts (2026-11-25). */
         plain?: PlainFailure;
       }

@@ -52,8 +52,8 @@ If the account belongs to a colleague, a family member or a client, you do not n
 
 What Nextcloud itself answers, this service shows word for word, in the server's language; usually that is English.
 
-- **`PROPFIND failed with status 401`**: Nextcloud refuses the user name or the password. Check both. If the app password was revoked, create a new one.
-- **`PROPFIND failed with status`** with another number: the address does not lead to your Nextcloud's DAV root. Check that **DAV base URL** ends in `/remote.php/dav`.
+- **The server did not accept these sign-in details.** Nextcloud refuses the user name or the password. Check both. If the app password was revoked, create a new one.
+- **The server answered** with a number, such as 404: the address does not lead to your Nextcloud's DAV root. Check that **DAV base URL** ends in `/remote.php/dav`.
 - **No answer within 20 seconds.** The test says so.
 - **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected address is tested as typed. On the **Accounts** page, delete the account that failed and add it again.
 
