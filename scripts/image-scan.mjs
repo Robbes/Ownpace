@@ -50,7 +50,9 @@
  *               removed Trigger.dev, workplan 0167 T9);
  *             - Ownpace's own three images, at `:edge` (what main publishes,
  *               which the OTA stack builds every night) and at the newest
- *               release tag (what live runs: it builds the tag it deploys).
+ *               release tag, which live runs once it has deployed it. While
+ *               live is on an older release, that release's images, and any
+ *               pin of it that main has moved since, are read by no scan.
  *               That tag is read from the repository's own tags, the one
  *               request the list makes; since 2026-12-19 a request that
  *               fails is asked again, three tries in all (`repositoryTags`).
@@ -1092,8 +1094,8 @@ export function imagesFromEnv(text) {
  *
  *   - THE IMAGES IT READS: those of a production tier and the shipped tier
  *     (`GATED_TIERS`), not a test-only one, which live never runs, and not
- *     the newest release's own images (`ownpace-<image>-release`), which are
- *     what runs now and what this release replaces. Ownpace's images at
+ *     the newest release's own images (`ownpace-<image>-release`), which this
+ *     release replaces. Ownpace's images at
  *     `:edge` are read: main publishes them from the commit a release is cut
  *     on, and the release builds them again from it.
  *   - THE FINDINGS THAT BLOCK: critical and high, with a fixed version
@@ -1127,7 +1129,7 @@ export const GATE_FILE = 'image-gate.json';
 export const GATE_ARTIFACT = 'image-gate';
 export const GATE_SCHEMA = 1;
 
-/** The newest release's own images: what runs now, which a release replaces. */
+/** The newest release's own images, which a release replaces. */
 const RELEASE_LEG = new RegExp(`^ownpace-(?:${OWNPACE_IMAGES.join('|')})-release$`);
 
 /** Whether an image's findings can refuse a release: a gated tier, and not the newest release's own image. */

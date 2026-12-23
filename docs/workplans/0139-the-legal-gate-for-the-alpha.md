@@ -23,6 +23,18 @@ steps (T6).** Not merged.
   the end of the Alpha, which `docs/ending-the-alpha.md` now names too. It stays by hand.
 - **A request for what we hold about a person** (privacy §10) has its queries: 0155's Status.
 
+**2026-12-23: a text whose words change under its number needs the owner's recorded decision
+(T3).** Before the launch on 2026-12-22 a text was edited in place under 1.0 on the owner's word that
+no tester had accepted any version. The first edit after it, privacy §5 of 2026-12-23, kept 1.0 on
+the owner's decision, and the guard would have passed it without one. Now
+`scripts/a-version-the-tester-accepted.unit.test.ts` refuses words that are not the first under their
+number unless their pin says, in a field of its own (`kept`), that the owner decided to keep the
+number, on which day, and in which file that is written; and that file has to name these very words
+beside the day, by the start of their digest. The two privacy pins point at 0158's Status, which
+does. `packages/managed/src/legal-versions.ts` states the rule too.
+`site/legal/README.md`, *What a final Version line looks like*, still states it as it was before the
+launch.
+
 **2026-12-21: the owner read the new Dutch, and one word changed (T1; D1 as amended).** Shown the
 four rows of the pull request's table to read most closely (7, 9, 11 and 17), the owner answered
 the same evening: *"Row 17 – privacy §5 (automated decisions): change 'mens' into 'medewerker'.

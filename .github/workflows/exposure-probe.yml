@@ -59,7 +59,10 @@
 #
 # DISPATCH ONLY, never scheduled (0132 open question 6's proposed answer). A
 # public repository's job logs are public, and a failing run names the open
-# port. So it runs when the owner is there to act on the result. The log names
+# port. So it runs when the owner is there to act on the result: once after each
+# deploy of live (docs/managed-bring-up.md, "A deploy, step by step"). The daily
+# Clock watch keeps its issue open when the last green run on main is older than
+# 14 days. The log names
 # names and ports, never an address: every address is masked before anything
 # else is printed, and nothing printed carries one.
 #

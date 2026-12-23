@@ -27,10 +27,13 @@ export interface Run {
 export declare const NIGHTS: number;
 export declare const APPLIANCE_RUNS: number;
 export declare const MAX_GAP_HOURS: number;
-export declare const COUNTED: {
-  managed: { workflow: string; name: string };
-  appliance: { workflow: string; name: string };
-};
+/** A gate whose nights count, and the preflight's check for one green run of it on the commit. */
+export interface Gate {
+  workflow: string;
+  name: string;
+  check: string;
+}
+export declare const COUNTED: { managed: Gate; appliance: Gate };
 
 export interface NightsInput {
   managedRuns: Run[];

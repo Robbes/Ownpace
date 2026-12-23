@@ -4,6 +4,11 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: the outside probe is a step of every deploy of live (T3 (c)).** It stays
+dispatch only (open question 6), and no step of a deploy named it. The bring-up's *A deploy, step by
+step* has it as step 10 now, once and green before the hold is lifted, and `docs/release.md` §5
+lists it. The daily clock watch says when the last green run on `main` is older than 14 days (0142).
+
 **2026-12-23: live takes alpha.40 from 2026-12-25 at 18:12, and skips alpha.38 and alpha.39
 (T6).** Docs only; times are UTC. alpha.40, folded on 2026-12-23 (#2471), is one-way over alpha.37
 by ledger 0077 and managed 0074, which came with alpha.39, and by the identity provider's pin,
