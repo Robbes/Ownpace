@@ -4,11 +4,10 @@
  * A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
  *
  * `detect-changes` skips lint and the whole test suite for docs-only changes,
- * and that is right for almost every document here: workplans, ADRs and
- * architecture notes are read by nobody but people, and running a nine-minute
- * suite over a prose commit buys no assertion.
+ * and that is right for the workplans, which next to no test reads: running a
+ * nine-minute suite over a prose commit buys no assertion.
  *
- * **It is wrong for three families**, and this file said "exactly one" until
+ * **It was wrong for three families**, and this file said "exactly one" until
  * 2026-09-16, when the second one went red on main. All three are documents
  * that a test READS, which makes them code's business however much they look
  * like prose:
@@ -66,9 +65,27 @@
  * read; the assertion is over that set, not over what somebody remembered to
  * write down. The sixteenth fails on its own pull request.
  *
+ * ## 2026-12-23: the filter is held to the tree, and the reads are watched
+ *
+ * The scan still missed twelve files, because it sees a path only where it is
+ * written beside its read. `.gitleaks.toml`, `.gitignore`, `.dockerignore`, the
+ * hook in `.claude/` and the architecture document were among them, so a pull
+ * request that changed one of those alone skipped the guard that reads it.
+ * Three rules close that, and none of them reads the tests' source:
+ *
+ *   1. the filter selects EVERY file git tracks but the workplans;
+ *   2. a unit test that opens a file the filter leaves out FAILS as it runs
+ *      (`vitest.unit-reads.ts`, a setup file of both unit projects);
+ *   3. unless `readers-of-what-ci-skips.mjs` names it, and `docs-hygiene`,
+ *      which nothing skips, runs every test named there.
+ *
+ * They cannot see a file a child process reads (`git grep`, a script that is
+ * spawned): a test that does that over the workplans is named by hand.
+ *
  * ## What this holds
  *
- * That every file a test reads — discovered from the tests, in the four idioms
+ * The three rules above. That every file a test reads — discovered from the
+ * tests, in the four idioms
  * this repository reads files through — is covered by a pattern in the filter.
  * And that every glob the customer-guide test reads is covered too. Not that
  * the strings match: they are different languages, and demanding they be
@@ -91,9 +108,13 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { filterPatterns, leftOut, selectedBy } from './change-filter.ts';
+import { READERS } from './readers-of-what-ci-skips.mjs';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -113,23 +134,6 @@ function guideGlobsTheTestReads(): ReadonlyArray<string> {
       'now unasserted',
   ).toBeGreaterThan(0);
   return globs;
-}
-
-/** The patterns `detect-changes` selects on, from the workflow itself. */
-function filterPatterns(): ReadonlyArray<string> {
-  const yml = readFileSync(join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
-  // The first `files: |` block scalar is detect-changes'. Its lines are
-  // patterns; a `#` line there is a PATTERN, which is why the workflow keeps
-  // its comments outside the block — and why this reads until the indent ends.
-  const start = yml.indexOf('files: |');
-  expect(start, 'ci.yml has no `files: |` block — detect-changes was restructured').toBeGreaterThan(-1);
-  const lines = yml.slice(start).split('\n').slice(1);
-  const out: string[] = [];
-  for (const line of lines) {
-    if (!/^\s{12}\S/.test(line)) break;
-    out.push(line.trim());
-  }
-  return out;
 }
 
 /**
@@ -152,22 +156,6 @@ function filesUnder(dir: string, out: string[] = []): string[] {
     else out.push(join(dir, entry.name));
   }
   return out;
-}
-
-/** Would any filter pattern select this repo-relative path? */
-function selectedBy(patterns: ReadonlyArray<string>, path: string): boolean {
-  return patterns.some((p) => {
-    // The two forms this filter actually uses: `**.md`-style suffix matches,
-    // and directory prefixes. Deliberately not a general glob engine — a
-    // hand-rolled one would be the third thing that can be wrong.
-    if (p.startsWith('**')) return path.endsWith(p.slice(2));
-    if (p.endsWith('/**')) return path.startsWith(p.slice(0, -2));
-    if (p.includes('*')) {
-      const re = new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`);
-      return re.test(path);
-    }
-    return p === path;
-  });
 }
 
 /**
@@ -462,11 +450,89 @@ describe('a document a test reads is not a docs-only change', () => {
       'the filter now selects workplans, so every prose commit runs the whole suite for no ' +
         'assertion. The rule is meant to be narrow: a doc a TEST reads, and nothing else.',
     ).toBe(false);
-    expect(selectedBy(patterns, 'docs/architecture/solution-architecture.md')).toBe(false);
+    // The architecture document was on this list until 2026-12-23, as read by
+    // nobody. Eleven tests open it.
+    expect(selectedBy(patterns, 'docs/architecture/solution-architecture.md')).toBe(true);
     // ADRs were on this list until 2026-09-16 and have moved to the other one.
     // Not a widening of the rule — a correction of a fact: `adr-operative.mjs`
     // assembles OPERATIVE.md from every ADR's `## Operative rules` block, so an
     // ADR edit can break a guard. It always could; nobody had re-checked.
     expect(selectedBy(patterns, 'docs/adr/0041-who-owns-the-oauth-client.md')).toBe(true);
+  });
+
+  it('selects every file git tracks but the workplans, so no other file can be the one a test reads and CI skips (2026-12-23)', () => {
+    // Asked of the tree, not of the tests: the scan above sees a path written
+    // out beside its read, and missed `.gitleaks.toml` (its name comes from an
+    // import), `.gitignore` and `.dockerignore` (no extension it knows), the
+    // hook in `.claude/`, and the architecture document.
+    const patterns = filterPatterns();
+    const tracked = execFileSync('git', ['ls-files'], { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').filter(Boolean);
+    expect(tracked.length).toBeGreaterThan(2000);
+    const left = tracked.filter((f) => !selectedBy(patterns, f));
+    expect(left.length, 'the filter selects every workplan too, so every prose commit runs the whole suite').toBeGreaterThan(100);
+    expect(
+      left.filter((f) => !f.startsWith('docs/workplans/')),
+      'no detect-changes pattern selects these files, so a pull request that changes one of them alone runs no unit test, ' +
+        'and a test that reads it cannot go red on it. Add a pattern to the `files:` block in .github/workflows/ci.yml.',
+    ).toEqual([]);
+  });
+});
+
+describe('a test that reads what the filter leaves out runs on every change (2026-12-23)', () => {
+  const SETUP = 'vitest.unit-reads.ts';
+  /** A plan no test reads. */
+  const PLAN = 'docs/workplans/0115-the-account-apple-will-not-hand-over.md';
+  const HYGIENE = (() => {
+    const ci = readFileSync(join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
+    return ci.slice(ci.indexOf('\n  docs-hygiene:'), ci.indexOf('\n  fixture-uuid-check:'));
+  })();
+
+  it('names each such test once, with what it reads, and docs-hygiene runs them all, whatever changed', () => {
+    const named = Object.entries(READERS);
+    expect(named.length).toBeGreaterThan(5);
+    for (const [test, what] of named) {
+      expect(existsSync(join(REPO_ROOT, test)), `${test} is not in the tree: take it out of READERS`).toBe(true);
+      expect(what.length, `${test} does not say what it reads`).toBeGreaterThan(20);
+    }
+    const printed = execFileSync(process.execPath, [join(REPO_ROOT, 'scripts/readers-of-what-ci-skips.mjs')], { encoding: 'utf8' });
+    expect(printed.trim().split(/\s+/)).toEqual(Object.keys(READERS));
+    expect(HYGIENE).toContain('run: pnpm exec vitest run --project unit $(node scripts/readers-of-what-ci-skips.mjs)');
+    expect(HYGIENE, 'docs-hygiene runs on every change; a `needs` or `if` would let one skip it').not.toMatch(/^ {4}(?:needs|if):/m);
+  });
+
+  it('stops a unit test that opens a file the filter leaves out and is not one of them, as it runs', () => {
+    // A vitest of its own, over a test written outside the tree with the setup
+    // both unit projects have: what is held here is a hook of the runner's.
+    const dir = mkdtempSync(join(tmpdir(), 'unit-reads-'));
+    const run = (body: string) => {
+      writeFileSync(join(dir, 'vitest.config.mjs'), `export default { test: { globals: true, include: ['*.unit.test.mjs'], setupFiles: [${JSON.stringify(join(REPO_ROOT, SETUP))}] } };\n`);
+      writeFileSync(join(dir, 'probe.unit.test.mjs'), `import { readFileSync } from 'node:fs';\nimport { readFile } from 'node:fs/promises';\nconst plan = ${JSON.stringify(join(REPO_ROOT, PLAN))};\nconst root = ${JSON.stringify(`${REPO_ROOT}/`)};\n${body}\n`);
+      const r = spawnSync(process.execPath, [join(REPO_ROOT, 'node_modules/vitest/vitest.mjs'), 'run', '--root', dir], { cwd: dir, encoding: 'utf8' });
+      return { status: r.status, said: r.stdout + r.stderr };
+    };
+    try {
+      for (const read of ["readFileSync(plan, 'utf8')", "await readFile(plan, 'utf8')", "readFileSync(new URL(`file://${plan}`), 'utf8')"]) {
+        const red = run(`it('reads', async () => { expect(${read}).toContain('#'); });`);
+        expect(red.status, `${read}\n${red.said}`).toBe(1);
+        expect(red.said).toContain(`reads ${PLAN}, which ci.yml's change filter leaves out`);
+        expect(red.said).toContain('READERS');
+      }
+      const green = run("it('reads', async () => { expect(readFileSync(root + 'AGENTS.md', 'utf8')).toContain('#'); expect(await readFile(root + 'package.json', 'utf8')).toContain('{'); });");
+      expect(green.status, green.said).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('watches both unit projects, and tells a file left out from one selected, a folder by the files in it', () => {
+    const config = readFileSync(join(REPO_ROOT, 'vitest.config.ts'), 'utf8');
+    for (const project of ['unit-browser', 'unit']) {
+      const at = config.indexOf(`name: '${project}',`);
+      expect(at, `vitest.config.ts has no project ${project}`).toBeGreaterThan(-1);
+      expect(config.slice(at, config.indexOf('\n      },', at)), `${project} does not run ${SETUP}`).toContain(`./${SETUP}`);
+    }
+    expect(leftOut([PLAN, 'AGENTS.md', 'docs/architecture/solution-architecture.md', 'no/such/file.md', ''])).toEqual([PLAN]);
+    expect(leftOut(['docs/workplans']).length).toBeGreaterThan(100);
+    expect(leftOut(['docs/adr', 'scripts'])).toEqual([]);
   });
 });

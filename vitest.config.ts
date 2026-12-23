@@ -44,7 +44,7 @@ export default defineConfig({
           // Include .tsx so web component tests (jsdom + testing-library) run in CI too.
           include: ['apps/web/**/*.unit.test.{ts,tsx}'],
           environment: 'jsdom',
-          setupFiles: ['./apps/web/src/test-setup.ts'],
+          setupFiles: ['./vitest.unit-reads.ts', './apps/web/src/test-setup.ts'],
         },
       },
       {
@@ -52,6 +52,8 @@ export default defineConfig({
           name: 'unit',
           include: ['**/*.unit.test.ts', '!apps/web/**/*.unit.test.ts'],
           environment: 'node',
+          // Fails a test that reads a file CI's change filter leaves out.
+          setupFiles: ['./vitest.unit-reads.ts'],
         },
       },
       {

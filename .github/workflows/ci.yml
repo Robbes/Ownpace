@@ -289,10 +289,10 @@ jobs:
           # went red. The one-line fix could not prove itself either, because
           # THAT pull request was docs-only too.
           #
-          # Deliberately still NOT `docs/**`: workplans and architecture notes
-          # are read by nothing, and un-skipping the suite for them would give
-          # every prose commit a nine-minute test run for no assertion. The
-          # rule is narrow on purpose — a doc a TEST reads is code's business.
+          # Deliberately still NOT `docs/**`: workplans are read by next to
+          # nothing, and un-skipping the suite for them would give every prose
+          # commit a nine-minute test run for no assertion. The rule is narrow
+          # on purpose — a doc a TEST reads is code's business.
           #
           # Widened 2026-09-21, and this time not by remembering. Everything above
           # was a family somebody had noticed after it bit. A scan of all 758 test
@@ -328,8 +328,8 @@ jobs:
           # document now runs the full suite, where thirty-eight of them used to skip
           # it. The alternative is a guard that cannot fire on the commit that breaks
           # it, which is #772 and is what this whole filter exists to have stopped.
-          # Workplans, ADRs and architecture notes are unaffected — they are not
-          # top-level and the narrow rule still holds for them.
+          # Workplans are unaffected — they are not top-level and the narrow rule
+          # still holds for them.
           #
           # `docs/guides/**` added 2026-09-24 (workplan 0148 T1). The customer
           # guides moved out of `docs/*-setup.md` into `docs/guides/<locale>/`,
@@ -352,6 +352,18 @@ jobs:
           # which hold the app's icons and tile colours equal to them, so a redrawn
           # icon alone must run tests.
           #
+          # EVERY FILE BUT THE WORKPLANS since 2026-12-23. Each entry above was
+          # added after a test turned out to read a file this left out, and it
+          # still left out twelve, `.gitleaks.toml`, `.gitignore`,
+          # `.dockerignore`, the hook in `.claude/` and the architecture document
+          # among them. A guard reads each, and a pull request that changed one
+          # of them alone skipped that guard. So the tree is asked now, not a
+          # list: the same guard is red when git tracks a file that no pattern
+          # here selects and that is not a workplan. A workplan alone still runs
+          # no unit test, and docs-hygiene runs the few that read one. None of
+          # the 300 commits on main before that day would have run the tests for
+          # this and did not.
+          #
           # Comments belong HERE and not inside the block scalar below, where a
           # `#` line is a PATTERN rather than a comment.
           files: |
@@ -359,13 +371,23 @@ jobs:
             docs/guides/**
             docs/design/**
             docs/adr/**
+            docs/architecture/**
             README.md
             AGENTS.md
+            CLAUDE.md
             CONTRIBUTING.md
             SECURITY.md
             CHANGELOG.md
             TRADEMARK.md
             NOTICE
+            LICENSE
+            .gitleaks.toml
+            .gitignore
+            .dockerignore
+            .env.example
+            .agents/**
+            .claude/**
+            .github/**
             docs/workplans/0117-the-conveyor-belt-not-the-home.md
             **.ts
             **.tsx
@@ -376,12 +398,7 @@ jobs:
             **.json
             package.json
             pnpm-lock.yaml
-            packages/connectors/**
-            packages/core/**
-            packages/ledger/**
-            packages/orchestration/**
-            packages/testing/**
-            packages/scheduler/**
+            packages/**
             apps/**
             deploy/**
             scripts/**
@@ -677,6 +694,29 @@ jobs:
         # Plain node, no install. The rules, and what is skipped and why, are in
         # scripts/a-machine-called-by-its-product-name.unit.test.ts.
         run: node scripts/machine-product-name.mjs --check
+      # The steps above need no install, and a broken one costs none of them
+      # its verdict. The one below runs tests, so the workspace is installed
+      # here, as in lint.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Where pnpm keeps its store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Restore pnpm's store, except on a tag
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          lookup-only: ${{ startsWith(github.ref, 'refs/tags/') }}
+      - run: pnpm install --frozen-lockfile
+      - name: The unit tests that read what the change filter leaves out
+        # HERE for the same reason: a change to a workplan alone skips
+        # `unit-tests`, and ten of its tests read one, among them the one that
+        # refuses a private machine's address in any file git tracks. Until
+        # 2026-12-23 a plan could break one of them and merge green. A few
+        # seconds together. The list is scripts/readers-of-what-ci-skips.mjs,
+        # and a test that reads a plan without being on it fails when it runs
+        # (vitest.unit-reads.ts).
+        run: pnpm exec vitest run --project unit $(node scripts/readers-of-what-ci-skips.mjs)
 
   fixture-uuid-check:
     name: fixture-uuid-check

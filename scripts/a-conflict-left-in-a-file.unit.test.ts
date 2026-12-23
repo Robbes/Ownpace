@@ -103,9 +103,10 @@
  * `docs-hygiene` in `.github/workflows/ci.yml` runs
  * `node scripts/conflict-markers.mjs --check` on every change; this file
  * imports it, as `a-release-that-names-itself` imports its check. The first
- * version ran here only, in `unit-tests`, which `detect-changes` skips for a
- * change that touches only workplans, `docs/architecture/**` and a few root
- * files. Of the 567 conflicted files, 180 sat on those paths, 176 of them
+ * version ran here only, in `unit-tests`, which `detect-changes` skipped then
+ * for a change that touched only workplans, `docs/architecture/**` and a few
+ * root files, and skips since 2026-12-23 for the workplans alone. Of the 567
+ * conflicted files, 180 sat on those paths, 176 of them
  * workplan bodies, so a conflict a docs-only pull request left in one would
  * have merged green and turned the next, unrelated pull request red: #772's
  * shape, which that filter's comment and `a-doc-a-test-reads-that-ci-skipped`
@@ -226,8 +227,8 @@ describe('where it runs: on every change, docs-only ones included', () => {
     expect(job, 'docs-hygiene runs on every change; a `needs` or `if` would let one skip it').not.toMatch(
       /^ {4}(?:needs|if):/m,
     );
-    // That job installs nothing, so an import from a package would fail there
-    // and only there.
+    // The step runs before that job installs anything, so an import from a
+    // package would fail there and only there.
     const imports = [...readFileSync(DETECTOR, 'utf8').matchAll(/^import\b[^'"]*['"]([^'"]+)['"]/gm)].map(
       (m) => m[1]!,
     );
