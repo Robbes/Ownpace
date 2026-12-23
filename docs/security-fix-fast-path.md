@@ -98,7 +98,8 @@ Rules for the whole page:
   workplan 0146, and the tag's message: `Nights waived by <actor>, in their words: "<the reason>"`.
   The deploy log cites that line as the acceptance (release.md §5).
 - **What it does not waive.** Everything else in Release refuses as before: CI on C, Security
-  Scan, the fold, the gate scan, the approval (release.md §2, *What it does not waive*).
+  Scan, the fold, the gate scan, the approval, and, since 2026-12-23, one green run of E2E
+  (managed) and of E2E (self-hosted) on C (release.md §2, *What it does not waive*).
 
 ### 5. A finding nothing of ours can fix: the release's image gate
 
@@ -162,6 +163,7 @@ Rules for the whole page:
      (switch 5).
    - **Under waived nights,** E2E (managed) plus E2E (self-hosted) on Postgres and on PGlite,
      dispatched on `main` at C, one at a time (workplan 0146, Status, the alpha.18 fold of 2026-11-23).
+     The preflight refuses C without a green run of each gate, and waits for one that still runs.
    - **Release.** The owner dispatches it, `mode=preflight` first and then `mode=release` with
      `commit` and `waive_nights`, and approves it in the `release` environment.
 5. **After the tag.** Dispatch Security Scan's image scan on `main` at C (release.md §4).

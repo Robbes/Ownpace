@@ -31,6 +31,14 @@
  * issue, what the public log may print, and the workflow that runs it. The
  * network is stubbed, and so is `gh`.
  *
+ * TWO MORE, FOUND ON 2026-12-23. The secret's date was watched only once
+ * somebody had recorded it: without one, each day's run said *no date* and was
+ * green. No date fails the run now, with the variable to set and its form, and
+ * is listed in the issue. And the outside probe (`exposure-probe.yml`), which
+ * looks at the public names from the internet, runs by hand only, and no step
+ * of a deploy named it, so nothing would say that it had gone stale. Its last
+ * green run on `main` is a clock too: past 14 days it is in the issue.
+ *
  * 14 DAYS, NOT MORE. Let's Encrypt's default certificate becomes 64 days on
  * 2027-02-10, and an ACME client renews with about a third of the lifetime
  * left, about 21 days. A window of 21 days or more would open the issue on
@@ -49,6 +57,8 @@ import {
   CERTIFICATE_DAYS,
   ENTRA_DAYS,
   ISSUE_TITLE,
+  PROBE_DAYS,
+  PROBE_WORKFLOW,
   SECURITY_TXT_DAYS,
   SECURITY_TXT_URL,
   issueBody,
@@ -93,12 +103,24 @@ function securityTxtIn(days: number): string {
   ].join('\n');
 }
 
-const OFF: WatchConfig = { site: false };
+/** The site not asked, and a secret with a year to go. */
+const OFF: WatchConfig = { site: false, entra: '2027-10-21' };
 
-/** A network that answers each name from `certs` (anything missing does not resolve) and records what was asked. */
-function fakeIo(certs: Record<string, ReturnType<typeof certIn> | { why: string } | { validTo: string; verified: false; why: string }>, site?: { text?: string; why?: string }) {
+/** The instant `days` days before NOW, as the API writes one. */
+const ago = (days: number) => new Date(NOW.getTime() - days * DAY).toISOString();
+
+/**
+ * A network that answers each name from `certs` (anything missing does not resolve) and records what
+ * was asked. The outside probe passed yesterday, unless `probed` says otherwise.
+ */
+function fakeIo(
+  certs: Record<string, ReturnType<typeof certIn> | { why: string } | { validTo: string; verified: false; why: string }>,
+  site?: { text?: string; why?: string },
+  probed: { at?: string; why?: string } = { at: ago(1) },
+) {
   const asked: string[] = [];
   const io: WatchIo = {
+    lastGreenRun: async (workflow) => (workflow === PROBE_WORKFLOW ? probed : { why: 'HTTP 404' }),
     certificate: async (name) => {
       asked.push(name);
       return certs[name] ?? { why: 'ENOTFOUND' };
@@ -165,7 +187,7 @@ describe('the clocks it reads', () => {
     expect(quiet.lines.join('\n')).toMatch(/www\.ownpace\.eu: not asked; CLOCK_WATCH_SITE is not required/);
 
     const on = fakeIo(allIn(60), { text: securityTxtIn(120) });
-    const { clocks } = await runWatch({ site: true }, on.io, NOW);
+    const { clocks } = await runWatch({ ...OFF, site: true }, on.io, NOW);
     expect(SECURITY_TXT_URL).toBe(`https://${probe.SITE_NAME}/.well-known/security.txt`);
     expect(on.asked).toContain(probe.SITE_NAME);
     expect(on.asked).toContain(SECURITY_TXT_URL);
@@ -173,6 +195,8 @@ describe('the clocks it reads', () => {
       ...probe.PRODUCTION_NAMES.map((n) => `certificate ${n}`),
       `certificate ${probe.SITE_NAME}`,
       `security.txt ${probe.SITE_NAME}/.well-known/security.txt`,
+      'entra the Microsoft Entra client secret',
+      'probe the outside probe',
     ]);
   });
 
@@ -247,7 +271,7 @@ describe("security.txt's Expires", () => {
       [29, 'due'],
     ] as const) {
       const { io } = fakeIo(allIn(60), { text: securityTxtIn(days) });
-      const { clocks } = await runWatch({ site: true }, io, NOW);
+      const { clocks } = await runWatch({ ...OFF, site: true }, io, NOW);
       expect(clocks.find((c) => c.kind === 'security.txt')).toMatchObject({ state, daysLeft: days, expires: isoDay(days) });
     }
   });
@@ -265,12 +289,12 @@ describe("security.txt's Expires", () => {
 
   it('counts a file that says nothing, and fails the run on one it could not fetch', async () => {
     const empty = fakeIo(allIn(60), { text: '<html>a parked domain</html>' });
-    const counted = await runWatch({ site: true }, empty.io, NOW);
+    const counted = await runWatch({ ...OFF, site: true }, empty.io, NOW);
     expect(counted.clocks.find((c) => c.kind === 'security.txt')).toMatchObject({ state: 'due', why: 'it has no Expires line' });
     expect(counted.code).toBe(0);
 
     const gone = fakeIo(allIn(60), { why: 'HTTP 404' });
-    const failed = await runWatch({ site: true }, gone.io, NOW);
+    const failed = await runWatch({ ...OFF, site: true }, gone.io, NOW);
     expect(failed.clocks.find((c) => c.kind === 'security.txt')).toMatchObject({ state: 'unread', why: 'HTTP 404' });
     expect(failed.lines).toContain(`FAIL  ${probe.SITE_NAME}/.well-known/security.txt: not read (HTTP 404)`);
     expect(failed.code).toBe(1);
@@ -278,14 +302,35 @@ describe("security.txt's Expires", () => {
 });
 
 describe("the Entra client secret's date", () => {
-  it('is only what the repository variable records: none set is said, and asks nothing', async () => {
-    const { config } = watchConfig({});
-    expect(config).toEqual({ site: false });
-    const { io, asked } = fakeIo(allIn(60));
-    const { lines, clocks } = await runWatch(config!, io, NOW);
-    expect(asked).not.toContain('entra');
-    expect(clocks.some((c) => c.kind === 'entra')).toBe(false);
-    expect(lines.join('\n')).toMatch(/the Microsoft Entra client secret: no date; CLOCK_WATCH_ENTRA_EXPIRES is not set/);
+  // Until 2026-12-23 this was a note in a green run, every day.
+  it('with no date recorded the run fails, and says which variable to set, to what and in what form', async () => {
+    for (const env of [{}, { CLOCK_WATCH_ENTRA_EXPIRES: '' }, { CLOCK_WATCH_ENTRA_EXPIRES: '  ' }]) {
+      const { config, errors } = watchConfig(env);
+      expect([config, errors]).toEqual([{ site: false }, []]);
+      const { io, asked } = fakeIo(allIn(60));
+      const { lines, clocks, code } = await runWatch(config!, io, NOW);
+      expect(code).toBe(1);
+      expect(clocks.find((c) => c.kind === 'entra')).toMatchObject({ counted: true, state: 'unset' });
+      expect(lines).toContain(
+        'FAIL  the Microsoft Entra client secret: no date is recorded. Set the repository variable CLOCK_WATCH_ENTRA_EXPIRES to the Expires the Entra portal shows beside it, ' +
+          "as YYYY-MM-DD, never the secret itself (docs/managed-bring-up.md, *The deployment's own Entra registration*)",
+      );
+      expect(lines.at(-1)).toBe('clock-watch: 0 inside the window, 1 not read');
+      // Every other clock is read as on any day.
+      expect(asked).toEqual([...probe.PRODUCTION_NAMES, ...probe.OTA_NAMES]);
+    }
+  });
+
+  it('with no date recorded the issue says so too, and goes on following every other clock', () => {
+    const unset: Clock = { kind: 'entra', name: 'the Microsoft Entra client secret', counted: true, window: ENTRA_DAYS, state: 'unset', why: 'no date is recorded. Set it' };
+    const cert = (over: Partial<Clock> = {}): Clock => ({ kind: 'certificate', name: 'id.ownpace.eu', counted: true, window: CERTIFICATE_DAYS, state: 'due', expires: '2026-11-01', daysLeft: 11, verified: true, ...over });
+    const opened = fakeGh([]);
+    expect(keepIssue([unset], opened.gh)).toBe('opened');
+    expect(opened.calls[0]![5]).toContain('- **the Microsoft Entra client secret**: no date is recorded. Set it');
+    // Counted as not read, it would leave an open issue as it is for as long as nobody sets the date.
+    const open: Issue = { number: 42, title: ISSUE_TITLE, body: issueBody([unset]), state: 'open' };
+    expect(keepIssue([unset, cert()], fakeGh([open]).gh)).toBe('updated');
+    expect(keepIssue([unset, cert({ state: 'ok', expires: '2027-01-05' })], fakeGh([open]).gh)).toBe('unchanged');
   });
 
   it('is inside its window with 29 whole days left, and fine with 30: the date is read as its first moment, UTC', async () => {
@@ -319,6 +364,76 @@ describe("the Entra client secret's date", () => {
     const { config, errors } = watchConfig({ CLOCK_WATCH_SITE: 'yes' });
     expect(config).toBeUndefined();
     expect(errors).toEqual(['CLOCK_WATCH_SITE must be empty or required.']);
+  });
+});
+
+describe("the outside probe's last green run", () => {
+  it('counts for 14 days, and is reported past them, or when there is none: a finding for the issue, not a red run', async () => {
+    expect(PROBE_DAYS).toBe(14);
+    for (const [at, state] of [
+      [ago(1), 'ok'],
+      [ago(14), 'ok'],
+      [ago(14.01), 'due'],
+      [ago(40), 'due'],
+      [undefined, 'due'],
+    ] as const) {
+      const { io } = fakeIo(allIn(60), undefined, { at });
+      const { clocks, lines, code } = await runWatch(OFF, io, NOW);
+      expect(clocks.find((c) => c.kind === 'probe'), String(at)).toMatchObject({ counted: true, state });
+      // Whether, never when or how it ended: the log and the issue are public.
+      expect(lines, String(at)).toContain(state === 'ok' ? 'ok    the outside probe: a green run in the last 14 days' : 'DUE   the outside probe: no green run in the last 14 days');
+      expect(code, String(at)).toBe(0);
+    }
+  });
+
+  it('fails the run when the runs could not be read', async () => {
+    const { lines, code } = await runWatch(OFF, fakeIo(allIn(60), undefined, { why: 'HTTP 403' }).io, NOW);
+    expect(lines).toContain('FAIL  the outside probe: not read (HTTP 403)');
+    expect(code).toBe(1);
+  });
+
+  it("asks GitHub for the probe's newest green run on main, and says a refusal by its status", async () => {
+    const asked: string[] = [];
+    const answering = (runs: unknown[]) => ({
+      async get(path: string) {
+        asked.push(path);
+        return { workflow_runs: runs };
+      },
+    });
+    const ran = { run_number: 11, run_started_at: ago(3), created_at: ago(9) };
+    expect(await realNetwork({ client: answering([ran]) }).lastGreenRun(PROBE_WORKFLOW)).toEqual({ at: ago(3) });
+    expect(await realNetwork({ client: answering([]) }).lastGreenRun(PROBE_WORKFLOW)).toEqual({ at: undefined });
+    expect(asked[0]).toBe('actions/workflows/exposure-probe.yml/runs?branch=main&status=success&per_page=1');
+    const failing = (error: Error) => ({ get: async () => Promise.reject(error) });
+    expect(await realNetwork({ client: failing(Object.assign(new Error('GET … answered 403: Resource not accessible'), { status: 403 })) }).lastGreenRun(PROBE_WORKFLOW)).toEqual({ why: 'HTTP 403' });
+    const offline = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('connect ETIMEDOUT 192.0.2.10:443'), { code: 'ETIMEDOUT' }) });
+    expect(await realNetwork({ client: failing(offline) }).lastGreenRun(PROBE_WORKFLOW)).toEqual({ why: 'ETIMEDOUT' });
+  });
+
+  it('is in the issue with how to run it, and leaves it once it has passed', async () => {
+    const { io } = fakeIo(allIn(60), undefined, { at: ago(40) });
+    const { clocks } = await runWatch(OFF, io, NOW);
+    const { gh, calls } = fakeGh([]);
+    expect(keepIssue(clocks, gh)).toBe('opened');
+    const body = calls[0]![5]!;
+    expect(body).toContain('- **the outside probe** has no green run in the last 14 days.');
+    expect(body).toMatch(/Actions, \*Exposure probe\*, Run workflow/);
+    expect(body).toContain('docs/managed-bring-up.md');
+    const passed = await runWatch(OFF, fakeIo(allIn(60)).io, NOW);
+    expect(keepIssue(passed.clocks, fakeGh([{ number: 42, title: ISSUE_TITLE, body, state: 'open' }]).gh)).toBe('closed');
+  });
+
+  it('watches a workflow that is there, and that nothing but a person starts', () => {
+    const workflow = parseYaml(read(`.github/workflows/${PROBE_WORKFLOW}`)) as { name: string; on: Record<string, unknown> };
+    expect(workflow.name).toBe('Exposure probe');
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
+  });
+
+  it('is a step of every deploy of live, in the steps and in the release list', () => {
+    const steps = read('docs/managed-bring-up.md').split('#### A deploy, step by step')[1]!.split('\n#### ')[0]!;
+    expect(steps).toMatch(/^\d+\. \*\*The outside probe, once\*\*/m);
+    expect(steps).toMatch(/gh workflow run exposure-probe\.yml/);
+    expect(read('docs/release.md').split('## 5. Deploying a release to ownpace-live')[1]).toMatch(/\*Exposure probe\*/);
   });
 });
 
@@ -556,8 +671,8 @@ describe(`${WORKFLOW_FILE}`, () => {
     expect([dayOfMonth, month, dayOfWeek], 'every day').toEqual(['*', '*', '*']);
   });
 
-  it('may read the code and write issues, and nothing else', () => {
-    expect(workflow.permissions).toEqual({ contents: 'read', issues: 'write' });
+  it("may read the code and the workflows' runs and write issues, and nothing else", () => {
+    expect(workflow.permissions).toEqual({ contents: 'read', actions: 'read', issues: 'write' });
   });
 
   it('runs on a GitHub-hosted runner, from where a tester stands, with the two variables and no secret', () => {
@@ -618,6 +733,8 @@ describe('the docs that set the two variables', () => {
     expect(bullet).toMatch(/fewer than 14/);
     expect(bullet).toMatch(/does not verify/);
     expect(bullet).toMatch(/exactly one `Expires`/);
+    expect(bullet).toMatch(/no date/);
+    expect(bullet.replace(/\s+/g, ' ')).toMatch(/outside probe.*older than 14 days/);
   });
 });
 

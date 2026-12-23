@@ -35,7 +35,29 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   run again every minute, for 75 minutes at most. What a wait cannot change is still refused at
   once, and a run that ends red ends the wait.
 
+- **A release whose nights are waived still needs its end-to-end runs** (0146 T2). 0.2.0-alpha.41
+  was tagged on a commit that neither E2E (managed) nor E2E (self-hosted) had run, and nothing had
+  asked for a run. The owner's waiver now waives the wait for scheduled nights and not the proof: the
+  preflight refuses a commit without one green run of each, dispatched or scheduled, names the gate
+  and says how to start it, and waits for one that still runs. A red run refuses until that run is
+  run again and passes; a cancelled one is named and counts for nothing. The form says what to start
+  first.
+
+- **Words changed under a legal text's number need the owner's recorded decision** (0139 T3). Before
+  the launch a text could be edited in place under 1.0. Now a check refuses it, unless the pin of the
+  new words says that the owner decided to keep the number, on which day and where that is written,
+  and that record names these very words.
+
+- **The outside probe is a step of every deploy of live** (0132 T3 (c)), run once and green before the
+  hold is lifted. No step named it, and nothing said when it had not run for long. The daily clock
+  watch now keeps its issue open while the last green run on `main` is older than 14 days.
+
 ### Fixed
+
+- **The clock watch fails while the Microsoft client secret has no expiry date recorded** (0142). It
+  noted *no date* and was green, and on that date every Microsoft connection would have failed its
+  next token refresh. Now the run fails, and its issue says which repository variable to set
+  (`CLOCK_WATCH_ENTRA_EXPIRES`) and in what form.
 
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow
   read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
