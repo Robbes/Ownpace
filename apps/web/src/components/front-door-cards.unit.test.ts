@@ -87,7 +87,7 @@ describe('the front door offers exactly what the product accepts', () => {
     const apple = SOURCE_CARDS.find((c) => c.id === 'apple')!;
     expect(STRINGS.en[apple.hintKey]).toBe('One Apple Account: mail, calendars and contacts; most reminders cannot be read.');
     expect(STRINGS.nl[apple.hintKey]).toBe(
-      'Eén Apple-account: e-mail, agenda’s en contacten; de meeste herinneringen zijn onleesbaar.',
+      'Eén Apple-account: e-mail, agenda’s en contacten; de meeste herinneringen kunnen niet mee.',
     );
     // What the password reaches, in the box's fold.
     expect(STRINGS.en['account.appleAppPassword.why']).toMatch(/Of your reminders it reaches only lists/);

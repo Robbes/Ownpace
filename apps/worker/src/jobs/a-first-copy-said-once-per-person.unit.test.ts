@@ -27,7 +27,14 @@
  *    and the claim stays open, so the one mail is not spent on three months;
  *  - broadened (*Copy everything*), its older items are still coming: nothing;
  *  - the pass that finishes them: the one mail, with everything of theirs
- *    counted.
+ *    counted;
+ *  - told before, of a migration that was whole then: broadening one of theirs
+ *    takes the claim back, and the mail comes again when the rest is in.
+ *
+ * And of Emma's two migrations, one can no longer sign in, which the digest
+ * said the same morning: the mail says what arrived, and neither that they are
+ * kept in step nor that nothing needs attention. A data type stopped in one of
+ * them is not counted from there because the other copies it.
  *
  * PGlite as `app_user`, under row security, with the managed tables.
  */
@@ -55,10 +62,13 @@ const BRAM_MAIL = U('33');
 const LOOSE = U('34');
 const CARL_MAIL = U('35');
 const DORA_MAIL = U('36');
+const EMMA_MAIL = U('37');
+const EMMA_WORK = U('38');
 const ANNA = U('41');
 const BRAM = U('42');
 const CARL = U('43');
 const DORA = U('44');
+const EMMA = U('45');
 
 let driver: LedgerDriver;
 
@@ -133,6 +143,8 @@ beforeAll(async () => {
     [LOOSE, 'email'],
     [CARL_MAIL, 'email'],
     [DORA_MAIL, 'email'],
+    [EMMA_MAIL, 'email'],
+    [EMMA_WORK, 'email'],
   ] as const) {
     await q(
       `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, name) VALUES ($1,$2,$3,'active',$4)`,
@@ -161,8 +173,9 @@ beforeAll(async () => {
   }
   await q(
     `INSERT INTO person (id, tenant_id, display_name)
-     VALUES ($1,$2,'Anna Jansen'), ($3,$2,'Bram de Vries'), ($4,$2,'Carl Smit'), ($5,$2,'Dora Visser')`,
-    [ANNA, TENANT, BRAM, CARL, DORA],
+     VALUES ($1,$2,'Anna Jansen'), ($3,$2,'Bram de Vries'), ($4,$2,'Carl Smit'), ($5,$2,'Dora Visser'),
+            ($6,$2,'Emma Bakker')`,
+    [ANNA, TENANT, BRAM, CARL, DORA, EMMA],
   );
   // Dora tries a destination with their fresh data (workplan 0170), contacts too.
   await q(
@@ -181,6 +194,8 @@ beforeAll(async () => {
     [BRAM_MAIL, BRAM],
     [CARL_MAIL, CARL],
     [DORA_MAIL, DORA],
+    [EMMA_MAIL, EMMA],
+    [EMMA_WORK, EMMA],
   ] as const) {
     await q('INSERT INTO person_migration (mapping_id, person_id, tenant_id) VALUES ($1,$2,$3)', [mapping, who, TENANT]);
   }
@@ -225,11 +240,12 @@ describe('the first-copy email, once per person (0154 T7)', () => {
     expect(mail!.message.body).toContain('Persoon: Anna Jansen');
     // Failed and left behind by a decision are both *not copied*.
     expect(mail!.message.body).toContain(
-      'Dit is aangekomen:\n  - e-mail: 1.230 (3 konden niet mee)\n  - agenda: 7 (4 ongemoeid gelaten)\n',
+      'Dit is aangekomen:\n  - e-mail: 1.230 (3 niet gekopieerd)\n  - agenda: 7 (4 ongemoeid gelaten)\n',
     );
-    expect(mail!.message.body).toContain('Wat niet mee kon, en waarom, staat in het rapport');
+    expect(mail!.message.body).toContain('Wat niet is gekopieerd, en waarom, staat in het rapport');
     // On Free, outside the alpha, what keeping in step means (0157 T5).
     expect(mail!.message.body).toContain('Op Gratis is dat één ronde per dag.');
+    expect(mail!.message.body).toContain('Het wordt bijgehouden tot u overstapt.');
     expect(await claimedAt(ANNA)).not.toBeNull();
   });
 
@@ -266,6 +282,10 @@ describe("the first-copy email at Free's pace (0157 T5)", () => {
     expect(await announceFirstCopy(driver, TENANT, CARL_MAIL, channel)).toBe('sent');
     expect(sent[0]!.message.body).toContain('Dit is aangekomen:\n  - e-mail: 0\n');
     expect(sent[0]!.message.body).not.toContain('één ronde per dag');
+    // Everything is in, and nothing of theirs waits for anybody.
+    expect(sent[0]!.message.body).toContain(
+      'Het wordt bijgehouden tot u overstapt. Er is niets dat dringend uw aandacht vraagt.',
+    );
   });
 });
 
@@ -319,5 +339,57 @@ describe('a migration of only the last 90 days, and what a person hears when the
     expect(sent[0]!.message.body).toContain('Persoon: Dora Visser');
     expect(sent[0]!.message.body).toContain('  - e-mail: 5.000\n  - contacten: 0\n');
     expect(await announceFirstCopy(driver, TENANT, DORA_MAIL, channel)).toBe('already');
+  });
+
+  it('says it again to a person told before, once *Copy everything* took the claim back and the rest is in', async () => {
+    // Both as the press writes them (`copy-everything.ts`, the API).
+    await q('UPDATE person SET first_copy_announced_at = NULL WHERE id = $1', [DORA]);
+    await statuses((s) => s.reopenFirstCopy(asTenantId(TENANT), asMappingId(DORA_MAIL), WINDOWED_DOMAINS));
+    expect(await announceFirstCopy(driver, TENANT, DORA_MAIL, channel)).toBe('not_yet');
+    expect(sent).toEqual([]);
+    await arrived(DORA_MAIL, 'email');
+    expect(await announceFirstCopy(driver, TENANT, DORA_MAIL, channel)).toBe('sent');
+    expect(sent).toHaveLength(1);
+  });
+});
+
+describe('a migration of theirs that waits for somebody (2026-12-23)', () => {
+  it('says what arrived, and neither that they are kept in step nor that nothing needs attention', async () => {
+    // Emma's calendars are copied by the first migration and stopped in the
+    // second, which copied 40 of them before that.
+    for (const [mapping, stopped] of [
+      [EMMA_MAIL, null],
+      [EMMA_WORK, new Date().toISOString()],
+    ] as const) {
+      await q(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1,$2,'calendar',true)`, [
+        TENANT,
+        mapping,
+      ]);
+      await q(
+        `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, stopped_at) VALUES ($1,$2,'calendar','active',$3)`,
+        [TENANT, mapping, stopped],
+      );
+    }
+    await items(EMMA_MAIL, 'email', 'copied', 600);
+    await items(EMMA_MAIL, 'calendar', 'copied', 12);
+    await items(EMMA_WORK, 'email', 'copied', 80);
+    await items(EMMA_WORK, 'calendar', 'copied', 40);
+    await arrived(EMMA_WORK, 'email');
+    await arrived(EMMA_MAIL, 'email');
+    await arrived(EMMA_MAIL, 'calendar');
+    // Its mail is in, and its last pass could not sign in.
+    await q(
+      `UPDATE migration_status SET state = 'failed', last_error_category = 'auth_expired' WHERE mapping_id = $1 AND domain = 'email'`,
+      [EMMA_WORK],
+    );
+
+    expect(await announceFirstCopy(driver, TENANT, EMMA_MAIL, channel)).toBe('sent');
+    const { body } = sent[0]!.message;
+    expect(body).toContain('Dit is aangekomen:\n  - e-mail: 680\n  - agenda: 12\n');
+    expect(body).not.toContain('bijgehouden');
+    expect(body).not.toContain('dringend uw aandacht');
+    expect(body).not.toContain('één ronde per dag');
+    // What to do next stands: the check says what it could not read.
+    expect(body).toContain('kies Verificatie');
   });
 });

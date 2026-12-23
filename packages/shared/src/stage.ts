@@ -15,7 +15,7 @@
  * | `paused`          | held after it started: `paused`, a data type its owner stopped, or one switched off with its copies kept |
  * | `copying`         | running, and its first complete pass has not finished |
  * | `kept_in_step`    | running, a first complete pass has finished, and passes continue; also the continuous lane after the switch |
- * | `ready_to_switch` | running, the check passed, and nothing blocks Finish (`finishTransition`, the same decision the Finish button takes) |
+ * | `ready_to_switch` | running, the check passed, and nothing blocks Finish (`finishTransition`, the same decision the Finish button takes); never while it copies only the last 90 days |
  * | `switching`       | in cutover, 0128's grace period |
  * | `done`            | finished |
  *
@@ -82,6 +82,15 @@ export interface StageFacts {
   readonly checkPassed?: boolean;
   /** Failures that block Finish, the count `finishTransition` refuses on. */
   readonly unresolvedFailures?: number;
+  /**
+   * The migration copies only the last 90 days (workplan 0170). It is not
+   * switched over before *Copy everything* (the owner's D8, *"no, not
+   * before"*), so a passed check leaves it *Kept in step*. Read by every page
+   * that says a stage: until 2026-12-23 only the migration's own page knew,
+   * and the list, the person's page and the page behind a progress link said
+   * *Ready to switch* of a migration every door refuses to switch.
+   */
+  readonly recentOnly?: boolean;
 }
 
 /** Nothing has run: no completed pass, and no pass state past waiting its turn. */
@@ -127,7 +136,7 @@ export function stageOf(facts: StageFacts): Stage | undefined {
       if (waitsForAPerson(facts)) return 'failed';
       if (!facts.completedOnce) return 'copying';
       if (facts.checkPassed !== true) return 'kept_in_step';
-      const finish = finishTransition('active', facts.unresolvedFailures ?? 0);
+      const finish = finishTransition('active', facts.unresolvedFailures ?? 0, false, undefined, facts.recentOnly === true);
       return 'finish' in finish && finish.finish ? 'ready_to_switch' : 'kept_in_step';
     }
     default:

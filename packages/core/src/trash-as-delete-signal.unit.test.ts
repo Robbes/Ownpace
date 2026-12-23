@@ -161,6 +161,57 @@ describe('the owner deletes a message in the old system', () => {
   });
 });
 
+// 2026-12-23. What lies in the bin is the bin, a folder in it as well.
+describe('the owner deletes a whole folder in the old system', () => {
+  it('reports what it held as deleted, where the copies are, and copies none of it out of the bin', async () => {
+    const source = mailbox();
+    source.add({ folderPath: 'Projects', messageId: '<plan@dev.local>', rfc822: 'Subject: plan\r\n\r\nbody' });
+    source.add({
+      folderPath: 'Trash/Projects',
+      insideOf: 'trash',
+      messageId: '<older@dev.local>',
+      rfc822: 'Subject: older\r\n\r\nbody',
+    });
+    const target = new MemoryTarget();
+    const ledger = new MemoryLedger();
+    expect((await pass(source, target, ledger)).created, 'the inbox and the project').toBe(3);
+
+    // Its mail goes with it, into a folder of the same name in the bin.
+    expect(source.move('<plan@dev.local>', 'Projects', 'Trash/Projects')).toBe(true);
+    const second = await pass(source, target, ledger);
+    expect(second.deletions).toEqual([
+      expect.objectContaining({ naturalKeyHash: key('<plan@dev.local>'), collection: 'Projects', evidence: 'trashed' }),
+    ]);
+    expect(second.created).toBe(0);
+    expect(second.moved).toBe(0);
+    expect(target.size()).toBe(3);
+  });
+
+  it('says nothing of mail that was copied out of a folder in the bin, before such a folder was left out', async () => {
+    const source = mailbox();
+    // As a source listed it until then: a folder like any other.
+    source.add({ folderPath: 'Trash/Old', messageId: '<old-1@dev.local>', rfc822: 'Subject: 1\r\n\r\nbody' });
+    const target = new MemoryTarget();
+    const ledger = new MemoryLedger();
+    expect((await pass(source, target, ledger)).created).toBe(3);
+
+    // The same folder, from here on, says where it lies.
+    source.add({
+      folderPath: 'Trash/Old',
+      specialUse: 'normal',
+      insideOf: 'trash',
+      messageId: '<old-2@dev.local>',
+      rfc822: 'Subject: 2\r\n\r\nbody',
+    });
+    const after = await pass(source, target, ledger);
+    expect(after.created, 'nothing more of it is copied').toBe(0);
+    expect(after.deletions).toBeUndefined();
+    expect(await ledger.listDeletions(TENANT, MAPPING, 'email')).toEqual([]);
+    // And what was copied of it stays where it is.
+    expect(target.size()).toBe(3);
+  });
+});
+
 describe('what the bin must NOT be read as', () => {
   it('says nothing about messages that were in the bin before we started', async () => {
     // Most of a real bin is this. We never copied them, so there is nothing on the

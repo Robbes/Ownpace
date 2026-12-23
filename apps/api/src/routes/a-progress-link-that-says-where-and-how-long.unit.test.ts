@@ -20,7 +20,10 @@
  *    say none (`viewTimeOf`);
  *  - WAITING: no pass yet, and the count found 6 GB of mail: two to three
  *    days, from Gmail's daily ceiling;
- *  - CHECKED: all in, and the check passed: *ready to switch*, with when;
+ *  - CHECKED: all in, and the check passed: *ready to switch*, with when.
+ *    While it copies only the last 90 days it is *kept in step* instead: it is
+ *    not switched over before *Copy everything* (workplan 0170, D8), and until
+ *    2026-12-23 only the migration's own page knew;
  *  - STOPPED: all in, and its owner stopped the data type: *paused*, and
  *    not a word of whose stop it was;
  *  - SWITCHING: its mail cut over on its own while its calendars still copy,
@@ -258,6 +261,22 @@ describe('a progress link, after 0154 T8', () => {
     expect(body.domains[0]).toMatchObject({ stage: 'ready_to_switch', itemsSynced: 80, itemsFound: 80 });
     expect(Date.parse(body.checkPassedAt!)).toBeGreaterThan(Date.now() - 2 * 3_600_000);
     expect(body.time).toBeUndefined();
+  });
+
+  it('says kept in step of one of only the last 90 days, whatever its check said (0170, D8)', async () => {
+    const override = (value: unknown) =>
+      q('UPDATE mailbox_mapping SET source_config_override = $2::jsonb WHERE id = $1', [
+        CHECKED,
+        value === null ? null : JSON.stringify(value),
+      ]);
+    await override({ recentOnly: { days: 90, anchor: hoursAgo(9) } });
+    try {
+      const body = await page(CHECKED);
+      expect(body.domains[0]).toMatchObject({ stage: 'kept_in_step', itemsSynced: 80, itemsFound: 80 });
+    } finally {
+      await override(null);
+    }
+    expect((await page(CHECKED)).domains[0]!.stage).toBe('ready_to_switch');
   });
 
   it('reads each data type’s own stop: paused, and nothing of whose stop it was', async () => {

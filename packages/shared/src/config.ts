@@ -937,17 +937,19 @@ export function applyTargetFolderPrefix(prefix: string | undefined, path: string
 export const DEFAULT_EXCLUDE_SPECIAL_USE: ReadonlyArray<SpecialUse> = ['trash', 'junk'];
 
 /**
- * The role a mail folder is left out for, or undefined when it is copied: what
- * the count before *Start* asks of each folder (`DiscoverOptions.isExcluded`),
- * by the rule the pass keeps folders by (`runShadowPass`). Without it the
- * count promised the mail in Trash and Spam, which no pass copies
+ * The role a mail folder is left out for, or undefined when it is copied: its
+ * own, or that of the Trash or Spam folder it lies in. The one rule, which the
+ * pass keeps folders by (`runShadowPass`) and the count before *Start* asks of
+ * each folder (`DiscoverOptions.isExcluded`): the count promised the mail in
+ * Trash and Spam, which no pass copies, and both took a folder deleted in
+ * Outlook, which lies in Deleted Items with its mail, for one to copy
  * (2026-12-23).
  */
 export function mailFolderLeftOut(
-  folder: { readonly specialUse?: SpecialUse },
+  folder: { readonly specialUse?: SpecialUse; readonly insideOf?: 'trash' | 'junk' },
   excluded: ReadonlyArray<SpecialUse> = DEFAULT_EXCLUDE_SPECIAL_USE,
 ): SpecialUse | undefined {
-  return folder.specialUse !== undefined && excluded.includes(folder.specialUse) ? folder.specialUse : undefined;
+  return [folder.specialUse, folder.insideOf].find((role) => role !== undefined && excluded.includes(role));
 }
 
 /** Every value `excludeSpecialUse` accepts. */

@@ -76,11 +76,19 @@ describe('the limits before Start', () => {
     ]);
   });
 
-  it('says the server’s numbers, whatever they are', async () => {
-    getMock.mockResolvedValue({ data: { largestFileBytes: GB / 2, unfinishedMigrations: 30, copiedAtOnce: 4 } });
-    show(['file']);
-    await screen.findByRole('heading', { name: 'Limits' });
-    expect(lines().join(' ')).toMatch(/larger than 0\.5 GB.*have 30 migrations.*at most 4 at a time/);
+  // In whole megabytes, as it is set: 500 read *0.488 GB* (2026-12-23).
+  it.each([
+    ['en', 500, ' 500 MB'],
+    ['nl', 500, ' 500 MB'],
+    ['en', 1_536, ' 1,536 MB'],
+    ['nl', 1_536, ' 1.536 MB'],
+    ['en', 2_048, ' 2 GB'],
+  ] as const)('says the server’s numbers, whatever they are (%s, %i)', async (locale, mb, said) => {
+    getMock.mockResolvedValue({ data: { largestFileBytes: mb * 1024 ** 2, unfinishedMigrations: 30, copiedAtOnce: 4 } });
+    show(['file'], locale);
+    await screen.findByRole('heading', { name: locale === 'nl' ? 'Limieten' : 'Limits' });
+    expect(lines()[0]).toContain(said);
+    expect(lines().join(' ')).toMatch(/30 migrati.* 4 /);
   });
 
   it('leaves out a line about what the migration does not carry', async () => {

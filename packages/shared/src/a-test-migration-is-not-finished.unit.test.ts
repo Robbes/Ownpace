@@ -22,6 +22,7 @@ describe('Finish, for a test migration', () => {
   it('is refused, with the reason and a code of its own', () => {
     expect(finishTransition('active', 0, false, MARKER)).toEqual({
       refuse: 'A test migration is not finished: delete it when the test is over.',
+      refuseNl: A_TEST_IS_NOT_FINISHED.nl,
       hint: 'Nothing was changed.',
       code: 'test_migration',
     });

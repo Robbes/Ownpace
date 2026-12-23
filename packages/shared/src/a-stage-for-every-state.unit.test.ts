@@ -91,6 +91,18 @@ describe("0154 T1 (a)'s table", () => {
     expect(stageOf(kept)).toBe('kept_in_step');
   });
 
+  // Every page that says a stage asks this one: the list, the person's page
+  // and the page behind a progress link said *Ready to switch* until 2026-12-23.
+  it('is never ready to switch while it copies only the last 90 days (0170 D8)', () => {
+    const kept = facts({ phase: 'active', completedOnce: true, checkPassed: true, unresolvedFailures: 0 });
+    expect(stageOf({ ...kept, recentOnly: true })).toBe('kept_in_step');
+    expect(stageOf({ ...kept, recentOnly: false })).toBe('ready_to_switch');
+    // Every other stage is what it was.
+    expect(stageOf({ ...kept, recentOnly: true, completedOnce: false })).toBe('copying');
+    expect(stageOf({ ...kept, recentOnly: true, phase: 'paused' })).toBe('paused');
+    expect(stageOf({ ...kept, recentOnly: true, phase: 'done' })).toBe('done');
+  });
+
   it('is never ready to switch before its first pass has completed', () => {
     expect(stageOf(facts({ phase: 'active', checkPassed: true }))).toBe('copying');
   });

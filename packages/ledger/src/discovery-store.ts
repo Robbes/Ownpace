@@ -11,7 +11,7 @@ import {
   unlistedFromCollections,
 } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, inArray, sql } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
 
 /**
@@ -129,6 +129,30 @@ export class PgDiscoveryStore implements DiscoveryStore {
           lastError: error,
         },
       });
+  }
+
+  /**
+   * COPY EVERYTHING: these data types' counts are of the last 90 days alone,
+   * and the migration now copies what is older too (workplan 0170 §5.3;
+   * 2026-12-23). Gone rather than kept until the next count lands: a page
+   * would say *1,200 of 1,200* over an account of 40,000, and a total nobody
+   * has is said as that (hard rule 9). Beside `reopenFirstCopy`, on both
+   * editions.
+   */
+  async forgetDiscovery(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domains: ReadonlyArray<DiscoveryDomain>,
+  ): Promise<void> {
+    await this.db
+      .delete(schemaPg.migrationDiscovery)
+      .where(
+        and(
+          eq(schemaPg.migrationDiscovery.tenantId, tenantId),
+          eq(schemaPg.migrationDiscovery.mappingId, mappingId),
+          inArray(schemaPg.migrationDiscovery.domain, [...domains]),
+        ),
+      );
   }
 
   async getDiscovery(tenantId: TenantId, mappingId: MappingId): Promise<DiscoveryRecord[]> {

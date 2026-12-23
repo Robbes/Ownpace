@@ -69,10 +69,19 @@ describe('the appliance says it on the pass that finds it newly so', () => {
   it('says it only when it was not so then and is now, once', () => {
     expect(appliance).toMatch(/if \(arrivedBefore === false && !firstCopySaid\) \{/);
     expect(appliance).toMatch(
-      /everythingArrived\(\)\s*\.then\(\(after\) => \(after\.complete \? whatArrived\(after\.domains\) : undefined\)\)/,
+      /everythingArrived\(\)\s*\.then\(\(after\) => \(after\.complete \? whatArrived\(\) : undefined\)\)/,
     );
     expect(appliance).toMatch(
-      /if \(counts && !firstCopySaid\) \{\s*firstCopySaid = true;\s*await tell\(\{ kind: 'first_copy_complete', counts \}\);/,
+      /if \(said && !firstCopySaid\) \{\s*firstCopySaid = true;\s*await tell\(\{ kind: 'first_copy_complete', \.\.\.said \}\);/,
     );
+  });
+
+  // The managed mail's own test holds both to a real database; what this
+  // edition reads for them is its own code (2026-12-23).
+  it('counts each migration by its own data types, and asks whether one of them stopped until somebody acts', () => {
+    const said = appliance.slice(appliance.indexOf('const whatArrived ='), appliance.indexOf('const byId ='));
+    expect(said).toMatch(/counted\.push\(\{\s*facts: await readFirstCopyFacts\([\s\S]*?counts: await readFirstCopyCounts\(/);
+    expect(said).toMatch(/stopped \|\|= \(await readFailingUntilSomebodyActs\([^;]*\)\)\.length > 0;/);
+    expect(said).toMatch(/return \{ counts: countFirstCopy\(counted\), \.\.\.\(stopped \? \{ stopped \} : \{\}\) \};/);
   });
 });

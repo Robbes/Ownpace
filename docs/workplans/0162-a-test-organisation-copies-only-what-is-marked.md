@@ -19,6 +19,16 @@ two disagreed and that discovery's `isExcluded` hook had no caller. Both callers
 mail (`mailFolderLeftOut`, shared), so a test's count and any other's are of what is copied, and
 *Review and start* says how much stays behind and in which folders.
 
+- **A folder inside one of them stays behind with it**, in the count and in the pass, by that one
+  function. A folder deleted in Outlook lies in Deleted Items with no role of its own, so it was
+  copied as a folder. The source says what a folder lies in (`MailFolder.insideOf`), at any depth.
+- **What was copied from such a folder before stays, and is not reported as deleted.** Mail has no
+  deletion by absence, and the pass that reads the bin passes over a copy made from a folder that is
+  left out now (`leftOutCollection`). Mail in a folder deleted since then is reported as deleted from
+  the folder it was copied from, as one deleted by itself is.
+- **At Microsoft 365 a name decides for Trash and Junk only where Graph does not say which folder it
+  is.** A folder of the person's own called *Junk*, beside the real one, was left behind for its name.
+
 **2026-11-22, recorded: ledger migration 0070 and managed migration 0062 on live, and the *Test
 organisation* section on its Support page (T1, T2, T3; T4 open).** Live's deploy of
 `v0.2.0-alpha.14` (0132's Status, 2026-11-22) takes T1 (#2013, with its re-review's follow-ups,

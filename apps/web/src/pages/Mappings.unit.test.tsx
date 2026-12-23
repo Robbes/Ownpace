@@ -935,6 +935,26 @@ describe('Migrations — a line per data type says where it is (0154 T1 (b))', (
     expect(within(email).getByText('The check passed yesterday')).toBeInTheDocument();
   });
 
+  /** The owner's D8 (workplan 0170). Until 2026-12-23 the list said Ready to switch, and every door refused. */
+  it('stays Kept in step for a migration of only the last 90 days, whatever its check said', async () => {
+    progressMock.mockResolvedValue({
+      mappings: [
+        {
+          mappingId: 'm-mail',
+          domains: [line({}), line({ domain: 'calendar' })],
+          check: { state: 'passed', at: ago(86_400_000) },
+          recentOnly: true,
+        },
+      ],
+    });
+
+    renderMappings();
+
+    const email = await lineOf('email');
+    expect(within(email).getByText('Kept in step')).toBeInTheDocument();
+    expect(screen.queryByText('Ready to switch')).not.toBeInTheDocument();
+  });
+
   it('stays Kept in step while failures block Finish, or could not be counted', async () => {
     progressMock.mockResolvedValue({
       mappings: [{ mappingId: 'm-mail', domains: [line({}), line({ domain: 'calendar' })], check: { state: 'passed', at: ago(86_400_000) } }],

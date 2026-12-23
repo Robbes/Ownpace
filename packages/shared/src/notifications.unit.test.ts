@@ -288,10 +288,11 @@ describe('immediate events', () => {
 /**
  * THE FIRST COPY, ONE MAIL PER PERSON (workplan 0154 T7; the owner: "One per
  * person"). Who it is about and, per data type, how many arrived, how many
- * were left as they are and how many could not be copied, with where to read
+ * were left as they are and how many were not copied, with where to read
  * which and why; that it keeps up until the switch; and what to do next. It
  * counts, and never says that everything arrived (2026-12-23): it went out
- * over items that could not be copied, in those words.
+ * over items that were not copied, in those words. Nor does it say that it is
+ * kept in step, or that nothing needs them, where one of theirs has stopped.
  */
 describe('the first copy is done, once per person (0154 T7)', () => {
   const anna = {
@@ -303,7 +304,7 @@ describe('the first copy is done, once per person (0154 T7)', () => {
       { domain: 'contact', arrived: 210, leftAsIs: 402, notCopied: 0 },
     ],
   } as const;
-  /** The same first copy, with three files that could not be copied. */
+  /** The same first copy, with three files that were not copied. */
   const withFailures = {
     ...anna,
     counts: [...anna.counts, { domain: 'file', arrived: 900, leftAsIs: 1, notCopied: 3 }],
@@ -338,27 +339,52 @@ describe('the first copy is done, once per person (0154 T7)', () => {
     }
   });
 
-  it('says how many could not be copied, and that the report says which and why', () => {
+  // *Not copied*, never *could not be copied*: the count holds the items still
+  // being tried, and those a decision left behind, beside the refused ones.
+  it('says how many were not copied, and that the report says which and why', () => {
     const en = renderEvent(withFailures, 'en').body;
-    expect(en).toContain('  - files: 900 (1 left as it is, 3 could not be copied)\n');
+    expect(en).toContain('  - files: 900 (1 left as it is, 3 not copied)\n');
     expect(en).toContain(
-      'What could not be copied, and why, is in the report: open the migration in the app and choose The report.',
+      'What was not copied, and why, is in the report: open the migration in the app and choose The report.',
     );
     // Three files may be waiting on them, so not "nothing needs your attention".
     expect(en).toContain('It is kept in step until you switch.');
     expect(en).not.toContain('Nothing needs your attention urgently.');
     const nl = renderEvent(withFailures, 'nl').body;
-    expect(nl).toContain('  - bestanden: 900 (1 ongemoeid gelaten, 3 konden niet mee)\n');
+    expect(nl).toContain('  - bestanden: 900 (1 ongemoeid gelaten, 3 niet gekopieerd)\n');
     expect(nl).toContain(
-      'Wat niet mee kon, en waarom, staat in het rapport: open de migratie in de app en kies Het rapport.',
+      'Wat niet is gekopieerd, en waarom, staat in het rapport: open de migratie in de app en kies Het rapport.',
     );
     expect(nl).not.toContain('Er is niets dat dringend uw aandacht vraagt.');
     // One alone, in each language.
     const one = { ...anna, counts: [{ domain: 'email', arrived: 5, leftAsIs: 0, notCopied: 1 }] } as const;
-    expect(renderEvent(one, 'en').body).toContain('  - email: 5 (1 could not be copied)\n');
-    expect(renderEvent(one, 'nl').body).toContain('  - e-mail: 5 (1 kon niet mee)\n');
+    expect(renderEvent(one, 'en').body).toContain('  - email: 5 (1 not copied)\n');
+    expect(renderEvent(one, 'nl').body).toContain('  - e-mail: 5 (1 niet gekopieerd)\n');
     // Nothing failed: no word of the report.
-    expect(renderEvent(anna, 'en').body).not.toContain('could not be copied');
+    expect(renderEvent(anna, 'en').body).not.toContain('not copied');
+  });
+
+  it('says neither kept in step nor nothing urgent where one of theirs stopped until somebody acts', () => {
+    for (const event of [
+      { ...anna, stopped: true, onePassADay: true },
+      { ...withFailures, stopped: true, onePassADay: true },
+    ] as const) {
+      const en = renderEvent(event, 'en').body;
+      expect(en).not.toContain('It is kept in step until you switch.');
+      expect(en).not.toContain('Nothing needs your attention urgently.');
+      // Free's pace explains keeping in step, and goes with it.
+      expect(en).not.toContain('On Free');
+      expect(en).not.toContain('\n\n\n');
+      const nl = renderEvent(event, 'nl').body;
+      expect(nl).not.toContain('Het wordt bijgehouden tot u overstapt.');
+      expect(nl).not.toContain('Er is niets dat dringend uw aandacht vraagt.');
+      expect(nl).not.toContain('Op Gratis');
+    }
+    // What arrived, and what comes next, are still said.
+    const said = renderEvent({ ...anna, stopped: true }, 'en').body;
+    expect(said).toContain(
+      '  - contacts: 210 (402 left as they are)\n\nWhen you are ready, check what arrived: open the migration in the app and choose Check.',
+    );
   });
 
   it('says what to do next, when the reader is ready: the Check step (owner, 2026-10-18)', () => {

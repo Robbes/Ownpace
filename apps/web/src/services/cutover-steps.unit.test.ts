@@ -249,12 +249,17 @@ describe('the check, as the row says it (0154 T4)', () => {
  * READY TO SWITCH NEEDS THE PERSON AT FINISH (UX sweep, 2026-10-17). The stage
  * said *Ready to switch* while Finish said *Not yet*, hiding the next action.
  * The steps read the facts the stage reads: active, a passed check, and no
- * failure that blocks Finish, counted.
+ * failure that blocks Finish, counted. And since 2026-12-23 the stages
+ * themselves: after *Copy everything* the older items are still to come, so a
+ * check that passed over the last 90 days is not the last word.
  */
 describe('Finish, once a migration is ready to switch', () => {
   const PASSED: CheckFacts = { state: 'passed', at: AT };
-  const finishOf = (attention: ReadonlyMap<string, MappingAttention> | undefined, check: CheckFacts = PASSED) =>
-    byKey(cutoverSteps([{ id: 'm1', status: 'active' }], attention, checks(['m1', check])))['finish']!;
+  const finishOf = (
+    attention: ReadonlyMap<string, MappingAttention> | undefined,
+    check: CheckFacts = PASSED,
+    stages: StepsMigration['stages'] = ['ready_to_switch'],
+  ) => byKey(cutoverSteps([{ id: 'm1', status: 'active', stages }], attention, checks(['m1', check])))['finish']!;
 
   it('needs the person once the check passed and no failure blocks Finish', () => {
     expect(finishOf(read(quiet('m1')))).toMatchObject({ state: 'needsYou' });
@@ -263,6 +268,24 @@ describe('Finish, once a migration is ready to switch', () => {
   it('is not yet while a failure waits for a decision, or the check has not passed', () => {
     expect(finishOf(read(quiet('m1', { failuresWaiting: 2 })))).toMatchObject({ state: 'notYet' });
     expect(finishOf(read(quiet('m1')), { state: 'not_passed', at: AT })).toMatchObject({ state: 'notYet' });
+  });
+
+  it('is not yet while a line of it says otherwise, whatever the check said', () => {
+    const at = (...stages: NonNullable<StepsMigration['stages']>) => finishOf(read(quiet('m1')), PASSED, stages).state;
+    // Broadened, or a data type added: its first copy is still running.
+    expect(at('copying')).toBe('notYet');
+    expect(at('ready_to_switch', 'copying')).toBe('notYet');
+    // A sign-in that ended: no pass does better until somebody acts.
+    expect(at('ready_to_switch', 'failed')).toBe('notYet');
+    // Only the last 90 days: every line of it says Kept in step (0170, D8).
+    expect(at('kept_in_step', 'kept_in_step')).toBe('notYet');
+    // Its lines not read yet.
+    expect(finishOf(read(quiet('m1')), PASSED, []).state).toBe('notYet');
+  });
+
+  it('is not held back by a data type its owner stopped, or one that has not started', () => {
+    expect(finishOf(read(quiet('m1')), PASSED, ['paused', 'ready_to_switch']).state).toBe('needsYou');
+    expect(finishOf(read(quiet('m1')), PASSED, ['ready_to_switch', 'not_started', 'done']).state).toBe('needsYou');
   });
 
   /** Hard rule 9: failures nobody could count are never none. */
@@ -311,7 +334,7 @@ describe('a migration kept in step after its switch', () => {
 /** A migration that has never run has compared nothing: its empty queues are not done. */
 describe('a migration that has not started', () => {
   it('says its empty queues are not yet, with None as their count', () => {
-    const steps = byKey(stepsWith([{ id: 'm1', status: 'paused', notStarted: true }], read(quiet('m1'))));
+    const steps = byKey(stepsWith([{ id: 'm1', status: 'paused', stages: ['not_started', 'not_started'] }], read(quiet('m1'))));
     for (const key of ['deletions', 'moves', 'failures']) {
       expect(steps[key], key).toMatchObject({ count: 0, state: 'notYet' });
     }
@@ -319,14 +342,14 @@ describe('a migration that has not started', () => {
 
   it('still needs the person where something waits, and is done once any has started', () => {
     const waiting = byKey(
-      stepsWith([{ id: 'm1', status: 'paused', notStarted: true }], read(quiet('m1', { deletionsWaiting: 1 }))),
+      stepsWith([{ id: 'm1', status: 'paused', stages: ['not_started'] }], read(quiet('m1', { deletionsWaiting: 1 }))),
     );
     expect(waiting['deletions']).toMatchObject({ count: 1, state: 'needsYou' });
     const oneRuns = byKey(
       stepsWith(
         [
-          { id: 'm1', status: 'paused', notStarted: true },
-          { id: 'm2', status: 'active', notStarted: false },
+          { id: 'm1', status: 'paused', stages: ['not_started'] },
+          { id: 'm2', status: 'active', stages: ['not_started', 'copying'] },
         ],
         read(quiet('m1'), quiet('m2')),
       ),

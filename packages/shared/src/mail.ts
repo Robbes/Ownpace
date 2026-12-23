@@ -20,6 +20,14 @@ export interface MailFolder {
   /** Detected special-use role (RFC 6154); 'normal' if none. */
   readonly specialUse: SpecialUse;
   /**
+   * The Trash or Spam folder this one lies in, at any depth: a folder deleted
+   * in Outlook goes into Deleted Items as a folder, with its mail and no role
+   * of its own (2026-12-23). Left out with the one it lies in
+   * (`mailFolderLeftOut`). Set by the source, which knows the tree; a path
+   * says it only to who knows the delimiter.
+   */
+  readonly insideOf?: 'trash' | 'junk';
+  /**
    * The server's RAW LIST attributes, verbatim, when the connector has them.
    *
    * `specialUse` maps the six roles the product acts on and folds everything

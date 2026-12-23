@@ -1660,8 +1660,13 @@ describe('the last 90 days first (0170)', () => {
   });
   const line = () => document.querySelector('[data-window-line]')?.textContent;
   const chip = () => document.querySelector('[data-chip="last-90-days"]');
-  const progressOf = (domains: unknown[], check: Record<string, unknown> = { state: 'not_run' }) => ({
-    mappings: [{ mappingId: 'acme-mail', domains, check }],
+  /** The progress read says a 90-day migration is one, as the window does: each line reads it there. */
+  const progressOf = (
+    domains: unknown[],
+    check: Record<string, unknown> = { state: 'not_run' },
+    over: Record<string, unknown> = {},
+  ) => ({
+    mappings: [{ mappingId: 'acme-mail', domains, check, ...over }],
   });
 
   /** Kept in step, the check passed and nothing blocks Finish: ready to switch, but for D8. */
@@ -1674,10 +1679,11 @@ describe('the last 90 days first (0170)', () => {
       }),
     );
     fetchProgressMock.mockResolvedValue(
-      progressOf([progressRow('email', 'completed', kept), progressRow('contact', 'completed', kept)], {
-        state: 'passed',
-        at: yesterday,
-      }),
+      progressOf(
+        [progressRow('email', 'completed', kept), progressRow('contact', 'completed', kept)],
+        { state: 'passed', at: yesterday },
+        recentOnly ? { recentOnly: true } : {},
+      ),
     );
     fetchAttentionMock.mockResolvedValue({
       mappings: [
@@ -1726,12 +1732,37 @@ describe('the last 90 days first (0170)', () => {
     expect(screen.queryByText('Copy everything older too? What is there stays.')).toBeNull();
     expect(mappingCopyEverythingMock).not.toHaveBeenCalled();
 
+    await vi.waitFor(() => expect(step('check').textContent).toContain('Passed'));
+    const progressReads = fetchProgressMock.mock.calls.length;
+    // The server forgot the check with the 90 days it was over, and the older items come.
+    fetchProgressMock.mockResolvedValue(progressOf([progressRow('email', 'in_progress'), progressRow('contact', 'completed', kept)]));
+
     fireEvent.click(screen.getByRole('button', { name: 'Copy everything' }));
     const group = screen.getByRole('group', { name: 'Copy everything' });
     fireEvent.click(within(group).getByRole('button', { name: 'Copy everything' }));
     await vi.waitFor(() => expect(mappingCopyEverythingMock).toHaveBeenCalledWith('acme-mail'));
     // The page reads the migration again rather than guess its new state.
     await vi.waitFor(() => expect(mappingApiGet.mock.calls.length).toBeGreaterThan(1));
+    // And its progress and check, which said *Passed* until the poll came round (2026-12-23).
+    expect(fetchProgressMock.mock.calls.length).toBeGreaterThan(progressReads);
+    await vi.waitFor(() => expect(step('check').textContent).toContain('Not run yet'));
+    expect(step('finish').textContent).toContain('Not yet');
+  });
+
+  it('is not offered of a finished one: no pass runs over it, and the server refuses it', async () => {
+    aRecentOnlyMigrationReadyButForD8();
+    mappingApiGet.mockResolvedValue(
+      aMapping({
+        status: 'done',
+        syncConfig: { domains: ['email'] },
+        domainStatus: [stripRow('email', 'completed', kept)],
+        window: windowOf({ recentOnly: true, in: ['email'] }),
+      }),
+    );
+    renderHub();
+    // Still said to be of the last 90 days: that is what it copied.
+    await vi.waitFor(() => expect(chip()).not.toBeNull());
+    expect(screen.queryByRole('button', { name: 'Copy everything' })).toBeNull();
   });
 
   it('says the server’s refusal beside the button', async () => {
@@ -1806,12 +1837,30 @@ describe('the last 90 days first (0170)', () => {
         },
       ],
     });
-    fetchProgressMock.mockResolvedValue(progressOf([progressRow('email', 'completed', kept)]));
+    // Its check passed, over the 90 days it has: that is not ready to switch.
+    fetchProgressMock.mockResolvedValue(
+      progressOf([progressRow('email', 'completed', kept)], { state: 'passed', at: yesterday }, { recentOnly: true }),
+    );
+    fetchAttentionMock.mockResolvedValue({
+      mappings: [
+        {
+          mappingId: 'acme-mail',
+          pendingDecisions: 0,
+          deletionsWaiting: 0,
+          movesWaiting: 0,
+          failuresWaiting: 0,
+          readyForCutover: false,
+          autoApplied: 0,
+          sharingOpen: 0,
+        },
+      ],
+    });
     renderHub();
     await vi.waitFor(() => expect(chip()).not.toBeNull());
     expect(chip()!.getAttribute('href')).toBe('/docs/start#self-hosted');
     await vi.waitFor(() => expect(line()).toBe('Kept in step for the last 90 days.'));
     await vi.waitFor(() => expect(step('finish').textContent).toContain('After Copy everything'));
+    expect(step('finish').textContent).toContain('Not yet');
     expect(screen.queryByRole('button', { name: 'Copy everything' })).toBeNull();
     expect(mappingApiGet).not.toHaveBeenCalled();
   });

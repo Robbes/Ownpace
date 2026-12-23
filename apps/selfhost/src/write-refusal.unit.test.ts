@@ -15,8 +15,15 @@
 
 import { describe, it, expect, afterEach } from 'vitest';
 import { createServer, type Server, type ServerResponse } from 'node:http';
-import { fullStop, sentenceThenHint, writeFault, writeRefusal } from './write-refusal.ts';
-import type { DoorFields, Fault, Refusal } from '@openmig/shared';
+import { fullStop, sentenceThenHint, transitionRefused, writeFault, writeRefusal } from './write-refusal.ts';
+import {
+  A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED,
+  ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED,
+  finishTransition,
+  type DoorFields,
+  type Fault,
+  type Refusal,
+} from '@openmig/shared';
 
 let server: Server | undefined;
 
@@ -174,6 +181,30 @@ describe('a sentence that was the code, and a hint folded into it (0182 §3)', (
  * `message` the sentence, and nothing beside them, through `writeFault`, on
  * the rules both editions' faults are built by (`faultBody`, `@openmig/shared`).
  */
+// 2026-12-23: Finish and the lane told an owner to press *Copy everything*, a
+// button this edition does not have, and Finish in English only.
+describe('a move of the lifecycle refused, in the words of this edition', () => {
+  it('names the mapping file where managed names the button, in both languages', () => {
+    const refused = finishTransition('cutover', 0, false, undefined, true);
+    if (!('refuse' in refused)) throw new Error('Finish took a migration of only the last 90 days');
+    expect(refused.refuse).toBe(A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED.en);
+    expect(transitionRefused(refused, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED)).toEqual({
+      message: `${ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED.en} Nothing was changed.`,
+      messageNl: ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED.nl,
+    });
+  });
+
+  it('says every other in the decision’s own words, with its Dutch only where it has one', () => {
+    const paused = { refuse: 'It is paused.', hint: 'Start it first.', code: 'paused' };
+    expect(transitionRefused(paused, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED)).toEqual({
+      message: 'It is paused. Start it first.',
+    });
+    expect(
+      transitionRefused({ ...paused, refuseNl: 'Hij staat stil.' }, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED),
+    ).toEqual({ message: 'It is paused. Start it first.', messageNl: 'Hij staat stil.' });
+  });
+});
+
 describe("the appliance's writeFault: a 500 in the one shape", () => {
   it('answers 500, as JSON, with the code and the sentence, and nothing beside them', async () => {
     const said = 'Something went wrong answering this request. Reference 0a1b2c3d: its log has the detail under it.';

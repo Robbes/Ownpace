@@ -292,17 +292,24 @@ export class ImapFlowSource implements SourceConnector {
       }
     }
 
-    return selectable.map((box) => ({
-      path: box.path,
-      name: box.name,
-      // The SERVER's own LIST flags, never imapflow's name-based inference —
-      // see the header. `flags` is a Set here and an array in node-imap; the
-      // contents are the same attributes.
-      specialUse: mapImapSpecialUse([...(box.flags ?? [])]),
-      // And the attributes themselves, for consumers whose question is not one
-      // of the six roles — see MailFolder.listAttributes.
-      listAttributes: [...(box.flags ?? [])],
-    }));
+    // Every box's role, a container's too: what a folder lies in may hold no
+    // mail of its own.
+    const roles = new Map(listed.map((box) => [box.path, mapImapSpecialUse([...(box.flags ?? [])])]));
+    return selectable.map((box) => {
+      const insideOf = trashOrSpamAround(box, roles);
+      return {
+        path: box.path,
+        name: box.name,
+        // The SERVER's own LIST flags, never imapflow's name-based inference —
+        // see the header. `flags` is a Set here and an array in node-imap; the
+        // contents are the same attributes.
+        specialUse: roles.get(box.path) ?? 'normal',
+        ...(insideOf !== undefined ? { insideOf } : {}),
+        // And the attributes themselves, for consumers whose question is not one
+        // of the six roles — see MailFolder.listAttributes.
+        listAttributes: [...(box.flags ?? [])],
+      };
+    });
   }
 
   // ---------------------------------------------------------------------
@@ -859,6 +866,25 @@ export function isSelectableFolder(flags: Iterable<string> | undefined): boolean
     if (UNSELECTABLE_ATTRIBUTES.has(flag.toLowerCase())) return false;
   }
   return true;
+}
+
+/**
+ * The Trash or Spam folder a mailbox lies in, the nearest one, or undefined
+ * (`MailFolder.insideOf`): its path up to each delimiter, asked of the roles
+ * the server itself gave. A server that names no delimiter has no folders
+ * inside folders.
+ */
+function trashOrSpamAround(
+  box: { readonly path: string; readonly delimiter?: string },
+  roles: ReadonlyMap<string, SpecialUse>,
+): 'trash' | 'junk' | undefined {
+  const { path, delimiter } = box;
+  if (!delimiter) return undefined;
+  for (let at = path.lastIndexOf(delimiter); at > 0; at = path.lastIndexOf(delimiter, at - 1)) {
+    const role = roles.get(path.slice(0, at));
+    if (role === 'trash' || role === 'junk') return role;
+  }
+  return undefined;
 }
 
 /**

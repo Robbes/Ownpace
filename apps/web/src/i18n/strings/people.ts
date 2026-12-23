@@ -178,6 +178,7 @@ export const en = {
   // Deletions, Moves and Failures of a finished migration (2026-12-23):
   // nobody counts them any more, so no count and no *Done*.
   'person.step.closed': 'No longer reported: this migration is finished',
+  'person.step.closed.many': 'No longer reported: these migrations are finished',
   // A migration's own link under a queue's step, when its count could not be read.
   'person.step.linkUnread': '{name} (could not be read)',
   'person.step.deletions': '{n} to decide',
@@ -330,6 +331,7 @@ export const nl: Record<keyof typeof en, string> = {
   'person.step.none': 'Geen',
   'person.step.unread': 'Kon niet worden gelezen',
   'person.step.closed': 'Wordt niet meer gemeld: deze migratie is afgerond',
+  'person.step.closed.many': 'Wordt niet meer gemeld: deze migraties zijn afgerond',
   'person.step.linkUnread': '{name} (kon niet worden gelezen)',
   'person.step.deletions': '{n} om te beslissen',
   'person.step.moves': '{n} gemeld',

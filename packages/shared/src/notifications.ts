@@ -1040,15 +1040,25 @@ export type NotificationEvent =
        * three for people without an account, so it names the person. The
        * appliance's one person is its operator, and the mail names nobody.
        *
-       * It counts what arrived and what could not be copied, and never says
+       * It counts what arrived and what was not copied, and never says
        * *everything* (2026-12-23): the first copy is done with items on the
-       * failures list, and the mail in Trash and Spam is never copied.
+       * failures list, and the mail in Trash and Spam is never copied. *Not
+       * copied*, and not *could not be copied*: one of them may still be tried,
+       * and another was left behind by a decision.
        */
       readonly kind: 'first_copy_complete';
       /** The person, by the name the owner gave them; absent for the appliance's one person. */
       readonly person?: string;
       /** What the first copy came to, per data type, in the product's order (`countFirstCopy`). */
       readonly counts: readonly FirstCopyCount[];
+      /**
+       * One of their migrations stopped until somebody acts
+       * (`readFailingUntilSomebodyActs`, ledger): the pass that finished the
+       * last first copy says nothing of another's sign-in that ended. The mail
+       * then says neither that it is kept in step nor that nothing needs them
+       * (2026-12-23), which the summary beside it contradicted.
+       */
+      readonly stopped?: boolean;
       /**
        * The organisation runs at Free's pace, one pass a day (workplan 0157
        * T5): the mail says what keeping in step means then, and the way to
@@ -1605,9 +1615,9 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     person: 'Person',
     arrived: 'The first copy is done. What arrived:',
     arrivedLeft: { one: 'left as it is', many: 'left as they are' },
-    arrivedNot: { one: 'could not be copied', many: 'could not be copied' },
+    arrivedNot: { one: 'not copied', many: 'not copied' },
     arrivedNotWhere:
-      'What could not be copied, and why, is in the report: open the migration in the app and choose The report.',
+      'What was not copied, and why, is in the report: open the migration in the app and choose The report.',
     arrivedKept: 'It is kept in step until you switch.',
     arrivedNothingUrgent: 'Nothing needs your attention urgently.',
     // What to do next, when the reader is ready (the owner, 2026-10-18): the
@@ -1763,9 +1773,9 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     person: 'Persoon',
     arrived: 'De eerste kopie is klaar. Dit is aangekomen:',
     arrivedLeft: { one: 'ongemoeid gelaten', many: 'ongemoeid gelaten' },
-    arrivedNot: { one: 'kon niet mee', many: 'konden niet mee' },
+    arrivedNot: { one: 'niet gekopieerd', many: 'niet gekopieerd' },
     arrivedNotWhere:
-      'Wat niet mee kon, en waarom, staat in het rapport: open de migratie in de app en kies Het rapport.',
+      'Wat niet is gekopieerd, en waarom, staat in het rapport: open de migratie in de app en kies Het rapport.',
     arrivedKept: 'Het wordt bijgehouden tot u overstapt.',
     arrivedNothingUrgent: 'Er is niets dat dringend uw aandacht vraagt.',
     arrivedCheck:
@@ -2107,14 +2117,19 @@ export function renderEvent(
         lines.push(`  - ${b.domain[c.domain]}: ${number.format(c.arrived)}${rest ? ` (${rest})` : ''}`);
       }
       lines.push('');
-      const failed = event.counts.some((c) => c.notCopied > 0);
-      if (failed) lines.push(b.arrivedNotWhere, '');
-      // Not *nothing urgent* over items that may wait for a decision.
-      lines.push(failed ? b.arrivedKept : `${b.arrivedKept} ${b.arrivedNothingUrgent}`);
-      if (event.onePassADay) lines.push(b.arrivedOnFree);
-      // Its own paragraph, after Free's pace: "that is one pass a day" says
-      // what keeping in step means, and must follow the sentence it explains.
-      lines.push('', b.arrivedCheck);
+      const notCopied = event.counts.some((c) => c.notCopied > 0);
+      if (notCopied) lines.push(b.arrivedNotWhere, '');
+      // Neither line where one of theirs stopped until somebody acts: it is
+      // not kept in step, and it needs them.
+      if (!event.stopped) {
+        // Not *nothing urgent* over items that may wait for a decision.
+        lines.push(notCopied ? b.arrivedKept : `${b.arrivedKept} ${b.arrivedNothingUrgent}`);
+        if (event.onePassADay) lines.push(b.arrivedOnFree);
+        // Its own paragraph, after Free's pace: "that is one pass a day" says
+        // what keeping in step means, and must follow the sentence it explains.
+        lines.push('');
+      }
+      lines.push(b.arrivedCheck);
       break;
     }
     case 'looking_less_often':

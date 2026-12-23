@@ -86,22 +86,32 @@ export interface FirstCopyCounts {
   readonly notCopied: number;
 }
 
+/** One migration's data types beside what its copy came to, for the mail. */
+export interface CountedFirstCopy {
+  readonly facts: FirstCopyFacts;
+  readonly counts: Partial<Record<DiscoveryDomain, FirstCopyCounts>>;
+}
+
 /** One data type's line in the first-copy mail. */
 export interface FirstCopyCount extends FirstCopyCounts {
   readonly domain: DiscoveryDomain;
 }
 
 /**
- * The counts of several migrations as one line per data type, in the order
- * `domains` names them. A data type copied to the end with nothing in it is
- * said as 0, never left out.
+ * The counts of several migrations as one line per data type, in the product's
+ * order. A data type copied to the end with nothing in it is said as 0, never
+ * left out.
+ *
+ * Of each migration, only the data types whose first copy counts there
+ * (`counts`): one its owner stopped part-way holds the mail back for nobody,
+ * and until 2026-12-23 its half copy was added to the line of another
+ * migration's data type of the same name.
  */
-export function countFirstCopy(
-  domains: readonly DiscoveryDomain[],
-  perMigration: ReadonlyArray<Partial<Record<DiscoveryDomain, FirstCopyCounts>>>,
-): FirstCopyCount[] {
-  return domains.map((domain) => {
-    const mine = perMigration.flatMap((m) => m[domain] ?? []);
+export function countFirstCopy(migrations: readonly CountedFirstCopy[]): FirstCopyCount[] {
+  return firstCopyOf(migrations.map((m) => m.facts)).domains.map((domain) => {
+    const mine = migrations.flatMap((m) =>
+      m.facts.dataTypes.some((d) => d.domain === domain && counts(d)) ? (m.counts[domain] ?? []) : [],
+    );
     const sum = (of: keyof FirstCopyCounts) => mine.reduce((n, c) => n + c[of], 0);
     return { domain, arrived: sum('arrived'), leftAsIs: sum('leftAsIs'), notCopied: sum('notCopied') };
   });

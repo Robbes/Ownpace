@@ -319,6 +319,30 @@ describe("a person's page (0153 T5)", () => {
     expect(step('confirmed').textContent).toContain('Ready to read');
   });
 
+  /** The owner's D8 (workplan 0170): "no, not before" Copy everything. */
+  it('says a migration of only the last 90 days is kept in step, and that Finish comes after Copy everything', async () => {
+    peopleMock.mockResolvedValue({ people: [person('p-anna', 'Anna Jansen', [{ id: 'm-mail', status: 'active' }])], unassigned: [] });
+    attentionMock.mockResolvedValue({ mappings: [quiet('m-mail')] });
+    const kept = (domain: string) => ({ domain, state: 'completed', phase: 'active', itemsSynced: 12, bytesTransferred: 0, lastSyncedAt: daysAgo(1) });
+    const report = { mappingId: 'm-mail', domains: MAIL.domains.map(kept), check: { state: 'passed', at: daysAgo(1) } };
+    apiGet.mockResolvedValue({ data: { mappings: [{ ...report, recentOnly: true }] } });
+    const mailLine = () => document.querySelector('[data-migration="m-mail"] [data-domain="email"]')!;
+    const { unmount } = renderAt();
+    await answered();
+    await vi.waitFor(() => expect(step('check').textContent).toContain('Passed yesterday'));
+    expect(mailLine().getAttribute('data-stage')).toBe('kept_in_step');
+    expect(step('finish').textContent).toContain('After Copy everything');
+    expect(step('finish').textContent).toContain('Not yet');
+    unmount();
+
+    // The same facts of a migration of everything are the person's next step.
+    apiGet.mockResolvedValue({ data: { mappings: [report] } });
+    renderAt();
+    await answered();
+    await vi.waitFor(() => expect(mailLine().getAttribute('data-stage')).toBe('ready_to_switch'));
+    expect(step('finish').textContent).toContain('Needs you');
+  });
+
   it('says not run, rather than not passed, when no check ran on any of them (0154 T4)', async () => {
     checksRead({ 'm-mail': { state: 'not_run' }, 'm-files': { state: 'not_run' } });
     renderAt();
@@ -909,6 +933,30 @@ describe('a person’s lines say where each data type is (0154 T1 (b))', () => {
       await screen.findByRole('heading', { level: 1, name: 'Your migrations' });
       await vi.waitFor(() => expect(line('mail', 'email').getAttribute('data-stage')).toBe('ready_to_switch'));
       expect(within(line('mail', 'email')).getByText('The check passed yesterday')).toBeInTheDocument();
+    });
+
+    it('of the last 90 days only: Kept in step, whatever its check said (0170, D8)', async () => {
+      vi.mocked(fetchStatus).mockResolvedValue({
+        ...STATUS,
+        mappings: STATUS.mappings.map((m) => ({
+          ...m,
+          window: { recentOnly: true, since: ago(90 * 86_400_000), in: ['email' as const], copying: [] },
+        })),
+      });
+      vi.mocked(fetchVerifyReport).mockResolvedValue({
+        state: 'done',
+        startedAt: ago(86_400_000 + 60_000),
+        finishedAt: ago(86_400_000),
+        report: { mail: { canProceedToCutover: true } } as never,
+      });
+
+      renderAt('/people/implicit');
+      await answered();
+
+      await screen.findByRole('heading', { level: 1, name: 'Your migrations' });
+      await vi.waitFor(() => expect(step('check').textContent).toContain('Passed'));
+      expect(line('mail', 'email').getAttribute('data-stage')).toBe('kept_in_step');
+      expect(step('finish').textContent).toContain('Not yet');
     });
 
     it('says Kept in step, with how far, when no check is held, as after a restart', async () => {

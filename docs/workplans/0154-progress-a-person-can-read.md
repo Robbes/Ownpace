@@ -4,6 +4,25 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: the steps follow the stage, and the email says only what it knows (T4, T5,
+T7).** Found in a review of the entries below.
+
+- **The steps.** *Finish* says *Needs you* only where a data type reads *Ready to switch* and none is
+  still copying or failed (`readyToSwitch`). A passed check was enough before, also of a migration
+  whose older items were on their way, or one of only the last 90 days (0170's entry of the same day).
+  Of several finished migrations the steps say *these migrations are finished*.
+- **The email** says *not copied* / *niet gekopieerd*: it counts what is still being tried and what a
+  person left behind, and *could not be copied* was true of neither. While one of the person's
+  migrations has stopped until somebody acts, it says neither *It is kept in step* nor *Nothing needs
+  your attention urgently*, which the summary beside it contradicted. And a data type that its owner
+  stopped half way in one migration is no longer added to the count of the same data type in another
+  (`countFirstCopy`).
+- **Once per person, and once more after *Copy everything***, which takes the claim back.
+- **The report** names the data types the last 90 days apply to, where it said *mail, files and
+  calendars* of any migration, and says when items still wait on a decision.
+- **The menu's number** passes over a finished migration's row, whose sharing checklist it never
+  counted: one that could not be read left the menu with no number for everything else.
+
 **2026-12-23: *last active* means it, and a migration that waits says so (T1).** *Last active* on a
 row of the live strip was `migration_status.updated_at`, written when a pass takes a data type up and
 when it ends it, so a first copy in the middle of its hour read *last active 40 minutes ago*. It is

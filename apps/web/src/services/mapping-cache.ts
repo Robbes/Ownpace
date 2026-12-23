@@ -50,3 +50,22 @@ export async function forgetMappingLifecycle(
     client.invalidateQueries({ queryKey: mappingListKey }),
   ]);
 }
+
+/**
+ * *Copy everything* on a migration of only the last 90 days (workplan 0170;
+ * 2026-12-23): the server forgot its check and its counts, which said what was
+ * true of those days, and its first copy is running again. So every read that
+ * repeats them is dropped as well: how far each data type is and the check
+ * (`progress`), the count (`mapping-discovery` on its page, `discovery` before
+ * Start), the check's own page, and the report. Without this the page went on
+ * saying *Passed* of a check that is gone, until the five minutes were over.
+ */
+export async function forgetWhatTheWindowSaid(client: QueryClient, mappingId: string): Promise<void> {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ['progress'] }),
+    client.invalidateQueries({ queryKey: ['mapping-discovery', mappingId] }),
+    client.invalidateQueries({ queryKey: ['discovery', mappingId] }),
+    client.invalidateQueries({ queryKey: ['verify-report', mappingId] }),
+    client.invalidateQueries({ queryKey: ['report', mappingId] }),
+  ]);
+}

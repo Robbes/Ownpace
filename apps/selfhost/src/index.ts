@@ -51,7 +51,7 @@ import {
   qualificationReportLines,
   qualifyAccount,
 } from '@openmig/orchestration/account-qualification';
-import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, googleMailboxDelegationNotRead, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, type FirstCopyFacts } from '@openmig/shared';
+import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, googleMailboxDelegationNotRead, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
 // The operating contract (ADR-0026): the queue shapes and the operator-facing
 // prose that goes with them, shared with the UI and the managed edition so the
 // three cannot drift apart in the explanations that stop somebody destroying
@@ -122,7 +122,7 @@ import { serveUi, UI_MOUNT } from './static-ui.ts';
 import { setBrowserHeaders } from './what-a-browser-may-do.ts';
 import { landingPath, type LandingFacts } from './landing.ts';
 import { createVerifyRunner } from './verify-run.ts';
-import { sentenceThenHint, writeFault, writeRefusal } from './write-refusal.ts';
+import { sentenceThenHint, transitionRefused, writeFault, writeRefusal } from './write-refusal.ts';
 import { applianceOpener } from '@openmig/orchestration';
 import {
   destinationOpenersFromConfig,
@@ -668,16 +668,25 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
     }
     return firstCopyOf(facts);
   };
-  /** What the first copies came to, per data type, for that one mail (2026-12-23). */
-  const whatArrived = async (domains: readonly DiscoveryDomain[]) => {
-    const counted: Awaited<ReturnType<typeof readFirstCopyCounts>>[] = [];
+  /**
+   * What that one mail says (2026-12-23), as the managed edition's says it:
+   * what the first copies came to, per data type, and whether one of them
+   * stopped until somebody acts, which the digest says the same morning.
+   */
+  const whatArrived = async () => {
+    const counted: CountedFirstCopy[] = [];
+    let stopped = false;
     for (const x of mappings) {
       const tenantId = x.config.tenantId as string;
-      counted.push(
-        await withTenant(persistenceBackend.driver, tenantId, (tdb) => readFirstCopyCounts(tdb, tenantId, x.mailboxMappingId)),
-      );
+      await withTenant(persistenceBackend.driver, tenantId, async (tdb) => {
+        counted.push({
+          facts: await readFirstCopyFacts(tdb, tenantId, x.mailboxMappingId),
+          counts: await readFirstCopyCounts(tdb, tenantId, x.mailboxMappingId),
+        });
+        stopped ||= (await readFailingUntilSomebodyActs(tdb, tenantId, x.mailboxMappingId)).length > 0;
+      });
     }
-    return countFirstCopy(domains, counted);
+    return { counts: countFirstCopy(counted), ...(stopped ? { stopped } : {}) };
   };
 
   const byId = (c: { mappingId: string }): LoadedMapping => {
@@ -955,22 +964,29 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
    * The loaded config is given the anchored setting in place: every pass,
    * discovery and page of this process reads `m.config`, and one that saw the
    * file's unanchored setting could not run a window at all (`planWindow`).
+   *
+   * A finished migration keeps its setting whatever the file says
+   * (2026-12-23): no pass runs over it, so nothing older would come, and its
+   * report must go on saying that it holds the last 90 days.
    */
   const applyRecentOnlyAnchor = async (m: LoadedMapping): Promise<void> => {
     await withTenantContext(m.config.tenantId as string, async (client) => {
       const { rows } = await client.query(
-        `SELECT source_config_override FROM mailbox_mapping WHERE id = $1`,
+        `SELECT status, source_config_override FROM mailbox_mapping WHERE id = $1`,
         [m.mailboxMappingId],
       );
-      const stored = (rows[0] as { source_config_override?: Record<string, unknown> | null } | undefined)
-        ?.source_config_override;
-      const decided = anchorRecentOnly(m.config.recentOnly, stored, new Date());
+      const row = rows[0] as { status?: string; source_config_override?: Record<string, unknown> | null } | undefined;
+      const decided = anchorRecentOnly(m.config.recentOnly, row?.source_config_override, new Date(), row?.status === 'done');
       if (decided.setting === undefined && decided.write !== undefined) {
         // Broadened: the older items come next, so the first copy is open
-        // again, as managed's *Copy everything* opens it (2026-12-23). Before
-        // the setting goes off the row, so a boot cut short between the two
-        // finds the setting still there and does both again.
-        await statusStore.reopenFirstCopy(m.config.tenantId as TenantId, m.mailboxMappingId as MappingId, WINDOWED_DOMAINS);
+        // again, as managed's *Copy everything* opens it (2026-12-23), and
+        // what was counted of the 90 days goes: this boot counts again below.
+        // The check was this process's own, and went with the restart. Before
+        // the setting goes off the row, so a boot cut short between them
+        // finds the setting still there and does all of it again.
+        const [tenant, mapping] = [m.config.tenantId as TenantId, m.mailboxMappingId as MappingId];
+        await statusStore.reopenFirstCopy(tenant, mapping, WINDOWED_DOMAINS);
+        await discoveryStore.forgetDiscovery(tenant, mapping, WINDOWED_DOMAINS);
         log.info(
           `[selfhost] ${m.config.mappingId}: no longer copies only the last 90 days. The next pass copies what is older.`,
         );
@@ -983,8 +999,13 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       }
       if (decided.setting) {
         log.info(
-          `[selfhost] ${m.config.mappingId}: copies only the last ${decided.setting.days} days, counted ` +
-            `from ${decided.setting.anchor}. Remove recentOnly from the mapping file to copy everything.`,
+          `[selfhost] ${m.config.mappingId}: ` +
+            (m.config.recentOnly === undefined
+              ? `finished with only the last ${decided.setting.days} days, counted from ${decided.setting.anchor}. ` +
+                'Its mapping file no longer names recentOnly, and a finished migration copies nothing more: ' +
+                'start a new migration to copy everything.'
+              : `copies only the last ${decided.setting.days} days, counted ` +
+                `from ${decided.setting.anchor}. Remove recentOnly from the mapping file to copy everything.`),
         );
       }
       const { recentOnly: _fromFile, ...rest } = m.config;
@@ -1269,15 +1290,15 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       );
 
       if (arrivedBefore === false && !firstCopySaid) {
-        const counts = await everythingArrived()
-          .then((after) => (after.complete ? whatArrived(after.domains) : undefined))
+        const said = await everythingArrived()
+          .then((after) => (after.complete ? whatArrived() : undefined))
           .catch((err: unknown) => {
             log.warn(`[first-copy] could not read the first copy: ${err instanceof Error ? err.message : String(err)}`);
             return undefined;
           });
-        if (counts && !firstCopySaid) {
+        if (said && !firstCopySaid) {
           firstCopySaid = true;
-          await tell({ kind: 'first_copy_complete', counts });
+          await tell({ kind: 'first_copy_complete', ...said });
         }
       }
     } catch (err) {
@@ -3975,10 +3996,16 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         );
         if ('refused' in outcome) {
           if (outcome.refused === 'not_found') return writeRefusal(res, 404, UNKNOWN_MAPPING);
+          // One of only the last 90 days in this edition's words: there is no
+          // *Copy everything* to press here (2026-12-23).
+          const why =
+            outcome.refused === 'recent_only'
+              ? ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED
+              : pathEndingRefusalReason(outcome, domain as DiscoveryDomain);
           return writeRefusal(
             res,
             409,
-            { error: `${ending}_refused`, ...messagePair(pathEndingRefusalReason(outcome, domain as DiscoveryDomain)) },
+            { error: `${ending}_refused`, ...messagePair(why) },
             { ...outcome, ...(outcome.refused === 'unresolved_failures' ? { forceable: true } : {}) },
           );
         }
@@ -4029,7 +4056,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           return writeRefusal(
             res,
             409,
-            { error: 'lifecycle_refused', message: sentenceThenHint(transition.refuse, transition.hint) },
+            { error: 'lifecycle_refused', ...transitionRefused(transition, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER) },
             { code: transition.code },
           );
         }
@@ -4188,7 +4215,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           return writeRefusal(
             res,
             409,
-            { error: 'finish_refused', message: sentenceThenHint(transition.refuse, transition.hint) },
+            { error: 'finish_refused', ...transitionRefused(transition, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED) },
             { code: transition.code },
           );
         }
