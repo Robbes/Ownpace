@@ -2,7 +2,8 @@
 
 - **Status:** **Accepted 2026-11-19** by the owner, for Cirrux Drive in alpha.12 (workplan 0160
   T5); built in that workplan, not yet run against a live Cirrux client (T2b). **Amended
-  2026-12-22** by the owner, for Microsoft's successor in alpha.40 (Amendment log).
+  2026-12-22** by the owner, for Microsoft's successor in alpha.40, and **2026-12-23**, for
+  how long a refresh waits and who finishes a sign-in (Amendment log).
 - **Date:** 2026-11-19
 - **Deciders:** owner
 - **Relates to:** [ADR-0037](./0037-keys-credentials-and-transport-floors.md) (one credential
@@ -34,13 +35,13 @@
   within a minute in any other (`holdsGrant`).
 - **A token Cirrux may have spent is never presented again**: a successor that never arrived, or
   `invalid_grant`, removes the stored token in the same transaction, and the person connects
-  again. A `429` waits its `Retry-After`; an answer that says nothing happened keeps the token.
+  again. A `429` waits a minute at most; an answer that says nothing happened keeps the token.
 - **Cirrux's OAuth client is the deployment's**: one public client per deployment, PKCE `S256`,
   no secret, `CIRRUX_OAUTH_CLIENT_ID` for the API and the worker. Unset, the Drive face is a
   measured no and no button is offered (`a-client-the-worker-never-got.unit.test.ts`).
-- **The grant is stored by the consent door's callback, on the server**, onto the account the
-  authorize call named, and removed alone by *Disconnect Cirrux Drive*, under the row's lock,
-  asking nothing of Cirrux (`cirrux-oauth-routes.ts`).
+- **The consent door's callback stores the grant**, onto the account the authorize call named, its
+  caller signed in in that browser; removed alone by *Disconnect Cirrux Drive*, under the row's
+  lock (`cirrux-oauth-routes.ts`).
 - **The appliance has no Cirrux Drive**: its credentials live in its `.env`, which nothing
   writes back, and it has no consent door.
 
@@ -177,3 +178,17 @@ again by every pass after it.
   memory. A withdrawal is never undone: a migration whose grant was withdrawn is not written to,
   whatever a pass that started before it holds. The first rule above names Microsoft beside
   Cirrux, and the second is new.
+- **2026-12-23** — **A refresh waits a minute at most, and a sign-in is finished by the member who
+  began it** (workplan 0160). (1) Decision 5 kept the token after a `429` and slept for as long as
+  its `Retry-After` named, inside the row's lock: a pass, and every other refresh of that account,
+  could wait as long as the other side said. A `Retry-After` of a minute or less is waited out as
+  before, the cap `rate-limit-once.ts` gives Google's and Microsoft's; a longer one keeps the
+  token, frees the row and fails that data type as `rate_limited`, and the next pass asks again.
+  (2) Decision 7's callback acts on the signed, single-use state. It now also asks who is signed in
+  in the browser the answer came back to (`signedInMember`, from the session cookie), before the
+  code is exchanged: the member who pressed *Connect Cirrux Drive*, still a member of that
+  organisation, or nothing is stored and the page says so. Google, Microsoft and Dropbox hand their
+  answer to the window that asked, and it is stored by whoever is signed in there; Cirrux's is
+  stored by the callback itself, so the question is asked in it. A person's grant link signs nobody
+  in and keeps what binds it: the link, the app password stored first, and the workspace (0174
+  §4.4).
