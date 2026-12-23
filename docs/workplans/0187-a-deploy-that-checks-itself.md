@@ -2,7 +2,20 @@
 
 > **In one line:** Live's deploy ran from a sheet of some 37 pasted blocks whose expected output was written out by hand; `deploy-check.sh before`, `after` and `afternoon` work out every expectation from the tag, deploys.log, the copy's note and the stack, and print one short line per check, `ok` or `STOP`.
 
-## Status — 2026-12-22 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: `before` knows a kept copy's last day.** On that day the daily duties fail on `copies`
+to say so, and the take refuses every update. `before` said *"the last run failed: copies"* and
+*"prove its update or roll back"*, and never that waiting, and one run of the duties, is all it
+takes. Its `daily duties` line now says *"only the copy's last day; run them once from <time>"*, and
+its `copy take` line from when a new copy can be taken. Once that time has passed it says to run them
+now, and after the copy was ended by hand, or a new one taken, to run them once more. `-v` has the
+command on a line of its own. Another duty that failed beside `copies`, or `copies` on a copy that is
+not on its last day, is still said as a failure. The time comes from the copy's note and
+`copy-before-update.sh`'s own limit, rounded up, so it is never early. Three cases more in
+`scripts/a-deploy-that-checks-itself.unit.test.ts`, 50 in all; one of them runs the real
+`copy-before-update.sh expire` between two runs of `before`, and the second says `ALL OK`. The rule
+and the ways through for a security fix are in `docs/security-fix-fast-path.md` (0134's Status).
 
 **2026-12-22: read again before its first run, and six faults fixed.** An independent read of the
 script, against the scripts and the code it reads, found six faults no stub showed. `after` listed
@@ -104,9 +117,9 @@ STOP for every check that needed it, never an ok.
 | before | node and pnpm, this shell | The tag's `engines.node` and `packageManager`; no `OWNPACE_JOB_RUNNER`, `COMPOSE_FILE` or `COMPOSE_ENV_FILES` in the shell; a umask that lets others read the site the deploy builds. |
 | before | runner | No `actions.runner.*` unit active (the CI runner shares the machine's Docker). |
 | before | .env, .env readers | The keys the bring-up and the api need set, `SECRET_ENCRYPTION_KEY_PREVIOUS` empty, mode 600, no key the tag's worker reads set to a comment (the bring-up's `worker_env_fit`); `check-env-agreement.sh` passes. |
-| before | timers, daily duties | Both user timers active; the duties' last run passed, within 26 hours (the box checks' rule). |
+| before | timers, daily duties | Both user timers active; the duties' last run passed, within 26 hours (the box checks' rule). A run that failed on `copies` alone is read beside the copy: on its last day, the line says when one run of the duties ends it. |
 | before, after, afternoon | copy | Its note's header readable, its directory holding exactly the files the note names, `from=` the release deploys.log says ran when it was taken, `before=` the next deploy logged (or `from=`'s own tag, for a key rotation's copy); its day, and the day the daily duties delete it at the latest. |
-| before | copy take | `copy-before-update.sh take --dry-run <tag>` keeps it, or would take one. |
+| before | copy take | `copy-before-update.sh take --dry-run <tag>` keeps it, or would take one; on its last day, from when it would. |
 | before, hold | hold | One open, begun after the last deploy took, at least `DEPLOY_LIVE_QUIET_MINUTES` old, nothing in flight, no pg-boss job waiting: deploy-live.sh's own count. |
 | before | migrations, pg-boss | Each chain's last applied file the running release's last; pg-boss's schema the running release's `PG_BOSS_SCHEMA_VERSION`. |
 | before | images | Every image the running release and the copy's release run, by name, here: the way back runs on them. |

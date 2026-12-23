@@ -108,11 +108,18 @@ set -euo pipefail
 # bring up and deploy live do not start it: bootstrap-managed.sh runs
 # setup-managed-demo.sh, which runs this, only in its demo phase and only with --with-demo;
 # deploy-live.sh and stand-up-live.sh refuse --with-demo, and bootstrap-managed.sh refuses
-# it on live's .env. Run by hand, neither setup-managed-demo.sh nor this script is refused
-# on live's .env yet; that refusal is a follow-up in workplan 0139. So the downloads stay
-# on where it runs, as they are.
+# it on live's .env. Run by hand, the demo's scripts, this one among them, refuse it in the
+# same words (demo_may_run, deploy/compose/stack-kind.sh; since 2026-12-23). So the
+# downloads stay on where it runs, as they are.
 # `scripts/a-service-that-phones-home.unit.test.ts` pins the version they were read at, and
 # docs/managed-bring-up.md, "Nothing phones home", names them.
+
+# Never on live, asked before anything else: the .env of this checkout's managed stack, if
+# it has one. A developer's checkout, and the self-host end-to-end run's, have none.
+COMPOSE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../compose" && pwd)"
+# shellcheck source=deploy/compose/stack-kind.sh
+. "${COMPOSE_DIR}/stack-kind.sh"
+demo_may_run setup-stalwart "${COMPOSE_DIR}/.env" || exit 1
 
 IMAGE="stalwartlabs/stalwart:v1.2.2-alpine@sha256:d3ce3f1b3952efe54d9dd9494075d5e8069dcdb6d5ab20eefe98ba0323186d71"
 CONTAINER="${STALWART_CONTAINER:-ownpace-dev-stalwart}"

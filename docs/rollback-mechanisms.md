@@ -8,6 +8,10 @@ How a cutover is reverted, and — just as importantly — **what rollback does 
 > **manual operator step**. Mail already delivered to the target **stays on the target**. Email
 > notification IS available (workplan 0030 T4) but is **off unless you ask for it** and goes to the
 > configured notification recipients, not to end users. See "What rollback does not do" below.
+>
+> **This page is one migration's cutover.** Setting the whole service back to the copy made before
+> an update is another procedure, with a mail to everybody who takes part: the operator runbook's
+> [The copy before an update](./operator-runbook.md#the-copy-before-an-update-ownpace-live).
 
 ## The one rollback, and its two doors
 

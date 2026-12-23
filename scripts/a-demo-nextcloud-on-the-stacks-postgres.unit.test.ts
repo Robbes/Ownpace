@@ -996,7 +996,7 @@ describe("the demo Nextcloud's admin gets no password the repository knows", () 
     tempDirs.push(root);
     const compose = join(root, 'deploy', 'compose');
     mkdirSync(compose, { recursive: true });
-    for (const f of ['setup-managed-demo.sh', 'env-read.sh', 'job-runner.sh']) {
+    for (const f of ['setup-managed-demo.sh', 'env-read.sh', 'job-runner.sh', 'stack-kind.sh']) {
       writeFileSync(join(compose, f), read(`deploy/compose/${f}`));
     }
     const r = spawnSync('bash', [join(compose, 'setup-managed-demo.sh')], {
