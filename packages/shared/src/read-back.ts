@@ -42,12 +42,13 @@ export const READ_BACK_PART_DEADLINE_MS = PASS_SOFT_DEADLINE_MS;
 export const READ_BACK_PART_ENDS_BY_MS = READ_BACK_PART_LIMIT_MS - 2 * 60_000;
 
 /**
- * How long a read-back is believed to go on between two parts: two hours from
- * the moment the last one closed. A next part waits in its queue behind other
- * organisations' parts, an hour at most each, and behind an operator's hold.
- * One that never came (its job failed before it opened a row, somebody
- * cancelled it) would otherwise read as going on for ever. A part that starts
- * later than this shows itself by its own row.
+ * How long a read-back is believed to go on between two parts without a
+ * question: two hours from the moment the last one closed. A next part waits in
+ * its queue behind other organisations' parts, an hour at most each, and behind
+ * an operator's hold, which can take longer, so after this the queue is asked
+ * (`goesOn` in `confirmed-list-read.ts`). One that never came (its job failed
+ * before it opened a row, somebody cancelled it) would otherwise read as going
+ * on for ever. A part that starts later shows itself by its own row.
  */
 export const READ_BACK_NEXT_PART_WITHIN_MS = 2 * READ_BACK_PART_LIMIT_MS;
 

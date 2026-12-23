@@ -77,6 +77,10 @@ describe('the runs panel', () => {
         'This pass was cut off before it was done. What it copied is kept, and the next pass carries on.',
       ),
     ).toBeInTheDocument();
+    // And its chip says the same: *Failed* beside that sentence sent the reader
+    // looking for what went wrong, and nothing had.
+    expect(screen.getAllByText('Cut off')).toHaveLength(2);
+    expect(screen.queryByText('Failed')).not.toBeInTheDocument();
     // A read-back copies nothing, and no pass carries it on.
     expect(screen.getByText('This read-back was cut off before it was done. What was read back is kept.')).toBeInTheDocument();
     expect(screen.queryByText('0 items this pass')).not.toBeInTheDocument();

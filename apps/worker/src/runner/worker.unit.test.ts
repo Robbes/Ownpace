@@ -311,6 +311,21 @@ describe('what a job asks of its runner, through the pg-boss context', () => {
     ]);
   });
 
+  it('hands the queue all that a read-back asks of its next part: when it starts, and by which key it was asked for', async () => {
+    const { producer, calls } = fakeProducer();
+    const runner = pgBossRunner(() => producer);
+    const payload = { tenantId: 't', mappingId: 'm' };
+    const asked = {
+      serializeBy: 'confirm:m',
+      tags: ['tenant:t', 'mapping:m'],
+      startAfterSeconds: 300,
+      idempotency: { key: `after:${REF}`, ttlSeconds: 86_400 },
+    };
+    await runner.port.enqueue('run-confirmation', payload, asked);
+    await runner.close();
+    expect(calls).toEqual([['start'], ['enqueue', 'run-confirmation', payload, asked], ['stop']]);
+  });
+
   it('waits for a pass polling every second, and hands back what it settled', async () => {
     const ok = fakeProducer({ outcome: { ok: true, runId: REF, output: { copied: 3 } } });
     const okRunner = pgBossRunner(() => ok.producer);

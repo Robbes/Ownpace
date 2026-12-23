@@ -2193,7 +2193,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
               source: persistenceBackend.driver,
               tenantId: m.config.tenantId as TenantId,
               mappingId: m.mailboxMappingId as MappingId,
-              goingHere: readBacksGoing.has(m.mailboxMappingId),
+              goesOn: () => readBacksGoing.has(m.mailboxMappingId),
             },
             await mappingStatus(m),
           );

@@ -184,10 +184,12 @@ hold (step 3), because the privacy policy promises it for the end of the Alpha.
    ```
 
    The worker stops first, so no run writes while the tables are emptied; its stop gives a run a
-   minute to settle, and after the drain there is none. The `TRUNCATE` runs as `ownpace_jobs`,
-   the tables' owner, and empties pg-boss's job tables only: the role `ownpace_jobs`, the schema
-   `pgboss`, and pg-boss's version, queues and schedules stay, so the worker starts on them as it
-   left them, and `start` brings the same container back, all under the hold.
+   minute to settle, and after the drain there is none. A read-back whose next part waits for the
+   hold to end loses that part with the rest: two hours later its page says that it was cut off, and
+   *Read everything back* starts it again. The `TRUNCATE` runs as `ownpace_jobs`, the tables'
+   owner, and empties pg-boss's job tables only: the role `ownpace_jobs`, the schema `pgboss`, and
+   pg-boss's version, queues and schedules stay, so the worker starts on them as it left them, and
+   `start` brings the same container back, all under the hold.
    Not `stand-up-live.sh --resume`: it refuses once live's deploy log has a line.
 
    - **Why before the `.env` change:** the copy the deploy takes before the update then holds the

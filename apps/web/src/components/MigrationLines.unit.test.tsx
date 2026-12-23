@@ -91,7 +91,7 @@ describe('a migration that waits its turn (2026-12-23)', () => {
   it('says it in Dutch', () => {
     inDutch(held);
     expect(
-      screen.getByText('Wacht op zijn beurt: de volgende ronde begint vanzelf zodra er plaats is.'),
+      screen.getByText('Wacht op haar beurt: de volgende ronde begint vanzelf zodra er plaats is.'),
     ).toBeInTheDocument();
   });
 

@@ -487,10 +487,20 @@ describe('Usage Metering - Integration', () => {
       // Killed outright: no finished_at. The upsert only ever metered on the
       // success path, so this bills nothing now that was billed before.
       await seedRun(TEST_TENANT_ID, { seconds: 3600, finished: false });
+      // Nor for the data types it noted as they ended (2026-12-23), before it
+      // was killed and before somebody closed its row.
+      await seedRun(TEST_TENANT_ID, {
+        seconds: 3600,
+        finished: false,
+        status: 'failed',
+        domainSeconds: { contact: 60, email: 1500 },
+        minute: 60,
+      });
 
       const usage = await deriveComputeForPeriod(db, TEST_TENANT_ID, PERIOD_START, PERIOD_END);
       expect(usage.computeHours).toBe(0);
       expect(usage.passCount).toBe(0);
+      expect(usage.byDomain).toEqual({});
     });
 
     it('counts the last day of the period', async () => {

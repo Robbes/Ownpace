@@ -17,8 +17,9 @@
  * `joinUnsettled`, `tags`), and its answer is the run's id, or that id and
  * whether it was joined. It may throw, as a producer that could not enqueue would. A run is
  * cancelled as found, and no run has completed (so no migration waits its
- * turn). The real catalog is kept: the producer is declared with it, as
- * `job-runner.ts` declares the real one.
+ * turn). `goesOn(queue, lane)` says whether a run there has not ended; none has
+ * unless a test says so. The real catalog is kept: the producer is declared with
+ * it, as `job-runner.ts` declares the real one.
  *
  * The API refuses to make a producer without a jobs URL, and asks before it
  * imports this module, so each test sets one in its `vi.hoisted` (one that
@@ -43,6 +44,7 @@ export function aQueueStandIn(
   actual: Record<string, unknown>,
   record: Recorded,
   cancelled: (runId: string) => void = () => {},
+  goesOn: (queue: string, lane: string) => boolean | Promise<boolean> = () => false,
 ): Record<string, unknown> {
   class PgBossProducer {
     async start(): Promise<void> {}
@@ -58,6 +60,9 @@ export function aQueueStandIn(
     async cancel(runId: string): Promise<boolean> {
       cancelled(runId);
       return true;
+    }
+    async unsettled(queue: string, lane: string): Promise<boolean> {
+      return goesOn(queue, lane);
     }
     async lastCompleted(): Promise<{ completedAt: Date; returned: unknown } | null> {
       return null;

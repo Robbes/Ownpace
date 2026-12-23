@@ -5976,7 +5976,10 @@ not pg-boss: an `.env` that still says `OWNPACE_JOB_RUNNER=trigger`, or a tag
 from before alpha.16, whose `managed.yml` has no switch and runs only
 Trigger.dev. Its drain reads pg-boss's queue too: a job created, retrying or
 active outside the schedule queues and pg-boss's own `__pgboss__*` queues is
-refused as a pass in flight is. The copy before the update never holds
+refused as a pass in flight is. One that waits for its time is not: no process
+holds it, it stays in the queue through the update, and the new worker takes it
+(a read-back's next part puts itself back every five minutes under a hold).
+The copy before the update never holds
 Trigger.dev's database. A tag whose `managed.yml` has no plane, deployed from
 one that had it, is said in a note (*removes the Trigger.dev plane from
 managed.yml; its volumes stay*), which is not one-way by itself, and the

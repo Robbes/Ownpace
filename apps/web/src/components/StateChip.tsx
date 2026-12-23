@@ -106,13 +106,19 @@ export const STATE_TABLE = {
     skipped: { key: 'confirm.state.skipped', tone: 'muted' },
     stopped: { key: 'confirm.state.stopped', tone: 'yellow' },
   },
-  /** Run status (RunReport.status). `success` keeps "Succeeded". */
+  /** Run status (RunReport.status). `success` keeps "Succeeded".
+   *
+   *  `cut_off` is no status of the server's: a run whose process ended before
+   *  it was done is stored as `failed`, and the report says beside it that it
+   *  was cut off (`RunReport.cutOff`). Its word is not *Failed* (GLOSSARY.md),
+   *  and it is grey: nothing the reader can act on went wrong. */
   run: {
     pending: { key: 'runs.status.pending', tone: 'gray' },
     running: { key: 'runs.status.running', tone: 'blue' },
     success: { key: 'runs.status.success', tone: 'green' },
     failed: { key: 'runs.status.failed', tone: 'red' },
     cancelled: { key: 'runs.status.cancelled', tone: 'muted' },
+    cut_off: { key: 'runs.status.cutOff', tone: 'gray' },
   },
   /** §11.1 decision status. Dismissed is set-aside, not rejected — gray,
    *  not the green the old hand-rolled chip gave every answered state. */

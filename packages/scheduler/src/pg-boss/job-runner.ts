@@ -186,6 +186,12 @@ export interface RunContext {
 
 export type RunHandler<P, R> = (payload: P, ctx: RunContext) => Promise<R>;
 
+/** A run that has not ended, as `joinUnsettled` looks at it. */
+export interface UnsettledRun {
+  readonly runId: string;
+  readonly payload: unknown;
+}
+
 export interface EnqueueOptions {
   /** One active run per value of this key in a `singleton` queue. */
   readonly serializeBy?: string;
@@ -196,9 +202,10 @@ export interface EnqueueOptions {
    * running, and start none (2026-12-23). For a job of which one is enough
    * however often it is asked for: a `singleton` queue lets any number wait,
    * and each would run after the other. The time of the asking does not matter,
-   * as it does to `idempotency`.
+   * as it does to `idempotency`. `unless` passes over a run that has nothing
+   * left to do for whoever asks.
    */
-  readonly joinUnsettled?: boolean;
+  readonly joinUnsettled?: boolean | { readonly unless: (run: UnsettledRun) => boolean };
   /** Not before this many seconds from now; it waits in its queue till then. */
   readonly startAfterSeconds?: number;
   readonly tags?: readonly string[];
@@ -561,9 +568,10 @@ abstract class PgBossClient {
     if (opts.joinUnsettled) {
       const { serializeBy } = opts;
       if (serializeBy === undefined) throw new Error(`Joining a run on "${queue}" needs the key it is serialised by.`);
+      const unless = opts.joinUnsettled === true ? undefined : opts.joinUnsettled.unless;
       return this.#joinOr(queue, `key:${serializeBy}`, data, send, async (db) =>
-        (await this.boss.findJobs<JobData<P>>(queue, { where: { singletonKey: serializeBy }, db }))
-          .filter((j) => !TERMINAL.has(j.state))
+        (await this.#unsettled<P>(queue, serializeBy, db))
+          .filter((j) => !unless?.({ runId: j.id, payload: j.data.payload }))
           .at(-1),
       );
     }
@@ -582,6 +590,22 @@ abstract class PgBossClient {
         .filter((j) => j.createdOn.getTime() >= cutoff)
         .sort((a, b) => b.createdOn.getTime() - a.createdOn.getTime())[0];
     });
+  }
+
+  /** The runs with this key that have not ended, waiting or running. */
+  async #unsettled<P>(queue: string, serializeBy: string, db?: Db): Promise<Array<JobWithMetadata<JobData<P>>>> {
+    const all = await this.boss.findJobs<JobData<P>>(queue, { where: { singletonKey: serializeBy }, ...(db ? { db } : {}) });
+    return all.filter((j) => !TERMINAL.has(j.state));
+  }
+
+  /**
+   * Whether a run with this `serializeBy` has not ended yet, waiting or
+   * running: for a page that says whether something goes on, and holds no id of
+   * the run that does it (2026-12-23).
+   */
+  async unsettled(queue: string, serializeBy: string): Promise<boolean> {
+    this.spec(queue);
+    return (await this.#unsettled(queue, serializeBy)).length > 0;
   }
 
   /**

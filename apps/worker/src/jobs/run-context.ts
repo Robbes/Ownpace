@@ -56,6 +56,8 @@ export interface PassOptions {
   readonly tags: readonly string[];
   /** Not before this many seconds from now. Absent is at once. */
   readonly startAfterSeconds?: number;
+  /** The same key within `ttlSeconds` hands back the run it started, and starts none. */
+  readonly idempotency?: { readonly key: string; readonly ttlSeconds: number };
 }
 
 /** What a run may put on a queue, by the queue: a pass, or the next part of a read-back (2026-12-23). */

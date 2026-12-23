@@ -40,7 +40,7 @@ import {
 } from '@openmig/scheduler/pg-boss';
 import { log, type OrchestratorVerdict } from '@openmig/shared';
 // The job's context, beside the runner's own `RunContext` (`@openmig/scheduler/pg-boss`).
-import type { JobRunnerPort, RunContext as JobRunContext, Settled } from '../jobs/run-context.ts';
+import type { JobRunnerPort, PassOptions, RunContext as JobRunContext, Settled } from '../jobs/run-context.ts';
 import type { DeltaSyncOutput } from '../jobs/final-sync.ts';
 
 /** pg-boss's schema, made by the bring-up and owned by `ownpace_jobs` (`deploy/compose/jobs-role.sql`). */
@@ -80,7 +80,7 @@ export interface ProducerLike {
   enqueue(
     queue: string,
     payload: unknown,
-    opts: { serializeBy?: string; tags?: readonly string[]; startAfterSeconds?: number },
+    opts: Partial<PassOptions>,
   ): Promise<{ runId: string | null }>;
   enqueueAndWait<R>(
     queue: string,
@@ -189,6 +189,7 @@ export function pgBossRunner(open: () => ProducerLike = producerFromEnv, waitsUn
         serializeBy: options.serializeBy,
         tags: options.tags,
         ...(options.startAfterSeconds !== undefined ? { startAfterSeconds: options.startAfterSeconds } : {}),
+        ...(options.idempotency !== undefined ? { idempotency: options.idempotency } : {}),
       });
       // A `singleton` queue always takes the run; only a `stately` one may refuse, and neither of these is.
       if (runId === null) throw new Error(`pg-boss took no run on "${queue}" and gave no id.`);

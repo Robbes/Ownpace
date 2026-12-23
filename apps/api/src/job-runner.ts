@@ -44,7 +44,8 @@
  * decides nothing, so no page fails over it (`whichWaitTheirTurn`,
  * `routes/migrations/waits-its-turn.ts`): one read serves every page that asks
  * within a quarter of a minute, a page waits a second and a half for it at
- * most, and a read that fails says nothing and is logged.
+ * most, and a read that fails says nothing and is logged. {@link goesOnInTheQueue}
+ * keeps to the same second and a half.
  */
 
 import type { PgBossProducer } from '@openmig/scheduler/pg-boss';
@@ -80,8 +81,8 @@ let stopOnSignal: ((signal: NodeJS.Signals) => void) | null = null;
 
 /**
  * The process's one producer, made and started on first use. Only
- * `enqueue-unless-held.ts`, and `cancelRun` and `heldByTheLastTick` below, call
- * this (`a-hold-that-holds-every-door`).
+ * `enqueue-unless-held.ts`, and `cancelRun`, `heldByTheLastTick` and
+ * `goesOnInTheQueue` below, call this (`a-hold-that-holds-every-door`).
  */
 export function pgBossProducer(env: NodeJS.ProcessEnv = process.env): Promise<PgBossProducer> {
   if (producer) return producer;
@@ -185,17 +186,37 @@ export function heldByTheLastTick(env: NodeJS.ProcessEnv = process.env): Promise
   if (!env.JOBS_DATABASE_URL?.trim()) return Promise.resolve(NOBODY);
   const now = Date.now();
   if (lastRead && now - lastRead.askedAt < WAITING_READ_EVERY_MS) return lastRead.held;
-  let timer: NodeJS.Timeout | undefined;
-  const tooLate = new Promise<ReadonlySet<string>>((resolve) => {
-    timer = setTimeout(() => resolve(NOBODY), WAITING_READ_WITHIN_MS);
-  });
-  const read = readTheLastTick(env).catch((err: unknown) => {
-    log.warn('[jobs] could not read which migrations wait their turn, so no page says it:', loggableError(err));
-    return NOBODY;
-  });
-  const held = Promise.race([read, tooLate]).finally(() => clearTimeout(timer));
+  const held = forAPage(readTheLastTick(env), NOBODY, 'which migrations wait their turn');
   lastRead = { askedAt: now, held };
   return held;
+}
+
+/** What the queue answers a page, or `otherwise` when it answers too late or fails, which is logged. */
+function forAPage<T>(asked: Promise<T>, otherwise: T, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const tooLate = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(otherwise), WAITING_READ_WITHIN_MS);
+  });
+  const read = asked.catch((err: unknown) => {
+    log.warn(`[jobs] could not read ${what}, so no page says it:`, loggableError(err));
+    return otherwise;
+  });
+  return Promise.race([read, tooLate]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Whether a run on this lane of a queue has not ended, waiting or running: what
+ * the list of a read-back asks before it says that one was cut off
+ * (`readConfirmedList`, 2026-12-23). False where the queue cannot say, so the
+ * list then says what its rows say.
+ */
+export function goesOnInTheQueue(queue: string, lane: string, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+  if (!env.JOBS_DATABASE_URL?.trim()) return Promise.resolve(false);
+  return forAPage(
+    pgBossProducer(env).then((runner) => runner.unsettled(queue, lane)),
+    false,
+    `whether a run on "${queue}" goes on`,
+  );
 }
 
 async function readTheLastTick(env: NodeJS.ProcessEnv): Promise<ReadonlySet<string>> {
