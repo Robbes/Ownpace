@@ -294,18 +294,23 @@ WHAT THIS MINTS"* (`deploy/compose/smoke-managed.sh`). So this step uses
        The lane sends the token as it is on every run and never renews it
        (`mintBearer` in `scripts/live-target-lane.ts` returns it unchanged).
 
-2. Before the token ends, trigger **E2E (live target)** once by hand
+2. Set the repository variable `LIVE_TARGET_ARMED` to `true` (GitHub:
+   Settings, Secrets and variables, Actions, Variables). Until it is, every
+   run is skipped, whatever the file holds, and the run list says *skipped*.
+3. Before the token ends, trigger **E2E (live target)** once by hand
    (workflow_dispatch) and read its verdict line: `live-target:
    control=arrived sweep=silent sync=1/1 silence=silent — PASS` is the lane
    earning its keep. Partial arming is a red that names the missing
    variables — that is the lane working, not failing. Write the verdict line
    in 0141's Status, with the stack's name.
-3. **When the token ends.** Every run after that logs `sync: <id> refused —
+4. **When the token ends.** Every run after that logs `sync: <id> refused —
    401 …` and ends `RED (sync <id> refused)`. Take the three `LIVE_TARGET_*`
    lines out of the file again. The lane then still sends the control,
    sweeps yesterday's tag (F.4's day after is one of those runs) and checks
    today's silence, and its verdict says `sync=off`. Put the lines back, with
-   a fresh token, whenever the product half should be judged again.
+   a fresh token, whenever the product half should be judged again. To stand
+   the whole lane down, unset `LIVE_TARGET_ARMED`: armed with no `LIVE_*` line
+   in the file, it is red.
 
    Keeping the product half armed night after night needs a token that
    outlives a night, and nothing in this repository makes one for the OTA
