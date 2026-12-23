@@ -36,6 +36,11 @@
  * them would answer "does an invitation exist for this address at this
  * organisation" to anybody who asked.
  *
+ * One acceptance the policies would allow is refused all the same: a second
+ * organisation for one account, 409 `already_in_an_organisation`
+ * (`one-organisation.ts`), told only to somebody whose invitation is really
+ * there.
+ *
  * ## AN INVITATION IS NOT A GRANT LINK, AND MUST NEVER BECOME ONE
  *
  * `routes/grant.ts` looks superficially like this file — a stranger arrives
@@ -72,6 +77,8 @@ import {
   type InvitationAnswer,
 } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
+import { messagePair } from '@openmig/shared';
+import { ALREADY_IN_AN_ORGANISATION, IN_ONE_ALREADY } from '../one-organisation.ts';
 import { serverFault } from '../server-fault.ts';
 import { writeRefusal } from '../write-refusal.ts';
 
@@ -125,6 +132,13 @@ const answer = (
           error: 'invitation_not_found',
           message: 'No open invitation for you at that organisation.',
         });
+        return;
+      }
+      if (outcome === 'inOneAlready') {
+        // An account has one organisation (`one-organisation.ts`). Nothing was
+        // written, and the invitation stays open: said in both languages,
+        // because the invitation's own page shows it.
+        writeRefusal(res, 409, { error: ALREADY_IN_AN_ORGANISATION, ...messagePair(IN_ONE_ALREADY) });
         return;
       }
       res.json({ tenantId, outcome });

@@ -32,10 +32,13 @@ import React from 'react';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { leaveForIssuer } from '../services/oidc.ts';
 import { signOutAddress } from '../services/session.ts';
+import { forgetThePage } from '../services/sign-in-ended.ts';
 
 export function useSignOut(): () => void {
   const logout = useAuthStore((s) => s.logout);
   return React.useCallback(() => {
+    // Signed out on purpose: the sign-in page does not say that it ended.
+    forgetThePage();
     logout();
     leaveForIssuer(signOutAddress());
   }, [logout]);

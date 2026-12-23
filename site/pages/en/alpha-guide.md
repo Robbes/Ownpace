@@ -93,6 +93,10 @@ Google is right to. Go on to Ownpace there. Make sure everything Ownpace asks fo
 mail, calendars and contacts, Google describes a broader permission than Ownpace uses. Ownpace
 only reads; it changes and deletes nothing in your account.
 
+Does Google say *Access blocked*? Then your address is most likely not on the list of test users
+at Google yet: mail it to [support@ownpace.eu](mailto:support@ownpace.eu), and try again after our
+answer.
+
 ### When a family member gets a link {#family-link}
 
 Is the account a family member's? Then do not ask for the password. You make a grant link, and

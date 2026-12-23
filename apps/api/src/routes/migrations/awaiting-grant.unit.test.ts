@@ -199,6 +199,8 @@ describe('POST /:mappingId/start', () => {
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('awaiting_grant');
     expect(res.body.message).toMatch(/grant link/);
+    // And its Dutch, which the page shows a Dutch reader (2026-12-23).
+    expect(res.body.messageNl).toMatch(/^Deze migratie kan nog niet starten: .*toegangslink/);
     expect(res.body).not.toHaveProperty('reason');
     // The property that matters: it did not quietly become active and then
     // fail at the provider hours later.
@@ -238,6 +240,7 @@ describe('a grant the person took back (0108 T8 (c))', () => {
     expect(res.body.error).toBe('grant_withdrawn');
     expect(res.body.message).toContain('withdrew their permission on 2026-09-24');
     expect(res.body.message).toMatch(/new grant link/);
+    expect(res.body.messageNl).toContain('heeft op 2026-09-24 de toegang ingetrokken');
     // Said once, in the one shape (0182 T3).
     expect(res.body).not.toHaveProperty('reason');
     // Although the connection has a token of its own, and "is a grant still
@@ -257,8 +260,9 @@ describe('a grant the person took back (0108 T8 (c))', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('grant_withdrawn');
-    // In the one shape (0182 T3): the sentence once, as `message`.
+    // In the one shape (0182 T3): the sentence once, as `message`, and its Dutch.
     expect(res.body.message).toContain('withdrew their permission on 2026-09-24');
+    expect(res.body.messageNl).toContain('heeft op 2026-09-24 de toegang ingetrokken');
     expect(res.body).not.toHaveProperty('reason');
   });
 

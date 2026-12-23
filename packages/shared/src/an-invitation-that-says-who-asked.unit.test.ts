@@ -10,6 +10,12 @@
  * in with, never a token, and it does not tell them to open an app they have
  * no account for.
  *
+ * Since 2026-12-23 its link is that mail's too: the sign-in page with the
+ * person's own address after `#`, which offers *Create your account* with it
+ * filled in. The bare page's one line for somebody without an account is
+ * *Request access*, and somebody who was invited and asked as well was granted
+ * an organisation of their own, and then had two.
+ *
  * During the alpha it opens a paragraph with a welcome (in English the note's,
  * in Dutch the owner's own mail welcome of 2026-10-10) and then the facts
  * (the owner, 2026-10-04, 0131 D4's amendment), and, as the
@@ -21,6 +27,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { renderEvent } from './notifications.ts';
+import { addressFromRegistrationLink } from './registration-link.ts';
 
 const LOCALES = ['en', 'nl'] as const;
 
@@ -41,14 +48,18 @@ describe('the invitation mail', () => {
     }
   });
 
-  // The sign-in page in the mail's language, as the grant mail sends them
-  // (the UX sweep, 2026-10-17).
-  it.each(LOCALES)('sends them to the sign-in page in the mail’s language, in %s', (locale) => {
-    const { body } = renderEvent(INVITED, locale);
-    expect(body).toContain(`${INVITED.appUrl}/login?locale=${locale}\n`);
-    // Not the grant mail's link with the address after `#` (0095 T6): the
-    // owner asked for that in the grant mail only.
-    expect(body).not.toContain('#');
+  it.each(LOCALES)('links the sign-in page with their address filled in, in the mail’s language, and says why, in %s', (locale) => {
+    const lines = renderEvent(INVITED, locale).body.split('\n');
+    const link = `${INVITED.appUrl}/login?locale=${locale}#register=test%40ownpace.test`;
+    const at = lines.findIndex((line) => line.endsWith(` ${link}`));
+    expect(at, 'the mail does not link the sign-in page with the address').toBeGreaterThan(-1);
+    // Read back by the page's own reading of it, so neither can drift.
+    expect(addressFromRegistrationLink(new URL(link).hash)).toBe(INVITED.email);
+    expect(lines[at + 1]).toBe(
+      locale === 'en'
+        ? 'The link ends in your own email address. That lets the page fill it in for you.'
+        : 'De link eindigt op uw eigen e-mailadres. Zo kan de pagina het voor u invullen.',
+    );
   });
 
   it.each(LOCALES)('closes with what is kept and the privacy policy, in %s', (locale) => {
@@ -57,10 +68,12 @@ describe('the invitation mail', () => {
     expect(lines.at(-1)!.endsWith(INVITED.privacyPolicy)).toBe(true);
   });
 
-  it.each(LOCALES)('says nothing happens unless they join, and carries no link to keep, in %s', (locale) => {
+  it.each(LOCALES)('says nothing happens unless they join, and does not say it holds no link, in %s', (locale) => {
     const { body } = renderEvent(INVITED, locale);
     expect(body).toMatch(locale === 'en' ? /nothing happens unless you sign in and join/ : /er gebeurt niets tenzij/);
-    expect(body).toMatch(locale === 'en' ? /There is no link or code in this email/ : /geen link of code/);
+    // It holds one now, with their address in it, and a mail that calls itself
+    // safe is what a false one says too (0177 §8).
+    expect(body).not.toMatch(/no link or code|safe to forward|grants nobody|geen link of code|gerust doorsturen|geeft niemand toegang/i);
   });
 
   it.each(LOCALES)('does not tell them to open an app they have no account for, in %s', (locale) => {

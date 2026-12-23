@@ -26,6 +26,7 @@ import { KeyRound } from 'lucide-react';
 import { scopeFamilyOf, scopeFamilyOfConnectionKind, type ScopeFamily } from '@openmig/shared';
 import { useLocale, type StringKey } from '../../i18n/index.tsx';
 import { useDownloadName } from '../../i18n/download-name.ts';
+import { serverMessage } from '../../services/api.ts';
 import { fetchPermissionReport } from '../../services/operating-service.ts';
 import { Hint } from '../Hint.tsx';
 
@@ -100,19 +101,10 @@ export const PermissionsHandover: React.FC<{
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      // The server's own words where it has them: a mapping whose source
-      // address was never recorded answers with which fact is missing, and
-      // that is more useful than "the request failed" (rule 9).
-      const data = (err as { response?: { data?: { message?: unknown; messageNl?: unknown } } })?.response?.data;
-      // Its Dutch to a Dutch reader, where the server sent one (the owner,
-      // 2026-10-16): the one shape, `message` and `messageNl` (0182 T7).
-      const said =
-        locale === 'nl' && typeof data?.messageNl === 'string' && data.messageNl
-          ? data.messageNl
-          : typeof data?.message === 'string'
-            ? data.message
-            : '';
-      setError(said || t('permissions.failed'));
+      // Why, in the server's own words: a mapping whose source address was
+      // never recorded answers with which fact is missing, and that is more
+      // useful than "the request failed" (rule 9).
+      setError(`${t('permissions.failed')} ${serverMessage(err)}`);
     } finally {
       setBusy(false);
     }

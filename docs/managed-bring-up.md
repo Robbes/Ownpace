@@ -1407,7 +1407,9 @@ cannot happen quietly. It **never touches `platform_operator`**: after
 `leave --all` you are still an operator and belong to nothing, which is the
 whole point. And it works only on somebody who **is** an operator — a customer's
 membership is their organisation owner's to end, through
-`DELETE /api/tenants/:tenantId/members/:memberId`.
+`DELETE /api/tenants/:tenantId/members/:memberId`. A person who is in two is
+the operator runbook's:
+[*Somebody in two organisations*](./operator-runbook.md#somebody-in-two-organisations).
 
 An organisation left with no members at all is allowed (nobody is stranded) and
 is **not** reachable through the product afterwards, because every route
@@ -1722,11 +1724,15 @@ what they were told the first time, because a different answer is a way to find
 out which addresses have asked. Migration 0020's partial index is where that
 rule lives: the knock is anonymous and cannot read the queue to check.
 
-**Granting somebody who already owns an organisation is refused.** Granting is
-an unconditional new organisation, so a double press would leave one person
-owning two, and the app then has to ask them which they meant on every sign-in.
-The refusal names what they already own; sending `alsoCreateSecondOrganisation`
-goes ahead, for the case where a second one is genuinely wanted.
+**Granting somebody who is in an organisation already is refused.** Granting
+makes a new organisation, and the app cannot let a person choose between two
+yet: somebody in two could open neither. So since 2026-12-23 the grant refuses
+an address that is in an organisation, in any role, or that has an invitation
+to one open, before it writes anything (409 `already_in_an_organisation`), and
+names it. Nothing overrides that any more: the queue's *Create a second
+organisation* is gone, and so is the field it sent. *Join* on an invitation
+refuses the same way. What to do then is in the operator runbook,
+[*Somebody in two organisations*](./operator-runbook.md#somebody-in-two-organisations).
 
 **Multiple owners are allowed**, and are the sensible arrangement for anything
 that outlives one person. The API refuses to leave an organisation with none:
@@ -3653,7 +3659,7 @@ mailbox.
 |---|---|---|---|
 | *Ownpace — your access is ready* (`access_granted`; Dutch *uw toegang staat klaar*) | The API, when you grant their request, in the language they asked in; and at once, from the door, when somebody uses a code they were given, in the door's language (workplan 0177 §8) | No. Its link ends in `#register=` and the address it was sent to, so the sign-in page offers *Create your account* with that address filled in; the address is the one the mail prints, not a code. It no longer calls itself safe to forward (0177 §8). | Forward it to the address it was sent to. Or write them the same three steps yourself (open the sign-in page, choose *Create your account* with the address the mail names, choose a password and confirm the code the sign-in service mails), and on live copy the Alpha paragraph from the caught mail word for word, in the language it was sent in, with the Alpha conditions' address after it, and the tester guide's line from above it. |
 | *Ownpace — about your request* (`access_declined`; Dutch *over uw aanvraag*) | The API, when you decline with *Email them if you decline* ticked, which is the default. Never for a code: a code is not declined (0177 §8) | No | Forward it, or untick the box and write them yourself. |
-| *Ownpace — you are invited to join an organisation* (`member_invited`; Dutch *u bent uitgenodigd voor een organisatie*) | The API, when an owner or admin invites them on the Team page, or presses *Send again* on that row, in the organisation's summary language. During the Alpha it carries the same Alpha paragraph, with the conditions' and the guide's addresses in that language, before the privacy line. At most 20 a day per organisation, and one invitation at most once in ten minutes | No. It says it is safe to forward. | Forward it to the address it was sent to. |
+| *Ownpace — you are invited to join an organisation* (`member_invited`; Dutch *u bent uitgenodigd voor een organisatie*) | The API, when an owner or admin invites them on the Team page, or presses *Send again* on that row, in the organisation's summary language. During the Alpha it carries the same Alpha paragraph, with the conditions' and the guide's addresses in that language, before the privacy line. At most 20 a day per organisation, and one invitation at most once in ten minutes | No. Its link is the grant mail's: it ends in `#register=` and the address it was sent to (2026-12-23). It no longer calls itself safe to forward. | Forward it to the address it was sent to. |
 | Verify your address | The identity provider, when they register, and at a first sign-in with Microsoft (above) | **Yes** | Pass the code on within the hour, by the rule below. |
 | Password reset | The identity provider, when they ask for one | **Yes** | The same. |
 | Password changed | The identity provider, after a reset or any other change of password | No | Nothing to pass on. |

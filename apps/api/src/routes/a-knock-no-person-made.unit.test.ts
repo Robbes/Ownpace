@@ -274,6 +274,10 @@ describe('the rate limit runs before the trap', () => {
       message:
         'That is more requests than we expected from one place. Try again later, or write ' +
         'to us directly — nothing is lost.',
+      // The form shows it, in the reader's language (2026-12-23).
+      messageNl:
+        'Dat waren meer aanvragen dan wij van één plek verwachten. Probeer het later opnieuw, of ' +
+        'schrijf ons rechtstreeks. Er gaat niets verloren.',
     });
     const bot = await knock({ email: 'bot-3@example.test', [TRAP]: BAIT }, caller);
     expect(bot.status, 'a trapped request past the limit was answered as received').toBe(429);

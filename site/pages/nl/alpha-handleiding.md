@@ -52,7 +52,11 @@
      - Left out until proven: Google's own Dutch words on its "app not
        verified" screen (0140 T2 (a)). The page only says that a warning comes,
        why Google warns, and to go on to Ownpace; add the screen's own words
-       and buttons when they are seen (0176 T0). Also the sign-in service's
+       and buttons when they are seen (0176 T0). "Toegang geblokkeerd" is
+       quoted since 2026-12-23: Google's refusal page begins with it, seen on
+       2026-09-01 (`google-consent.ts`) for a wrong return address and not for
+       the list, which is why the sentence under it says "waarschijnlijk".
+       Also the sign-in service's
        screens (registration, the confirmation mail); the number of testers
        (D1 says 10 to 20, the
        conditions "een kleine groep"); the paragraph on phones and screen
@@ -148,6 +152,10 @@ waarschuwt Google, en dat is terecht. Ga daar verder naar Ownpace. Zorg dat alle
 vraagt een vinkje heeft. Voor e-mail, agenda's en contacten beschrijft Google een ruimere
 toestemming dan Ownpace gebruikt. Ownpace leest alleen; het wijzigt en verwijdert niets in uw
 account.
+
+Meldt Google *Toegang geblokkeerd*? Dan staat uw adres waarschijnlijk nog niet op de lijst van
+testgebruikers bij Google: mail het naar [support@ownpace.eu](mailto:support@ownpace.eu), en
+probeer het opnieuw na ons antwoord.
 
 ### Als een familielid een link krijgt {#familielid-link}
 

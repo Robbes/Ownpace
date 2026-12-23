@@ -2,7 +2,25 @@
 
 > **In one line:** Emailing granted and declined access requesters through `access_granted` and `access_declined` notifier events carrying no link or token, with Zitadel self-registration turned on by `setup-zitadel.sh`, and SPF/DKIM/DMARC for the sending domain.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: the invitation mail has the grant mail's link (T6).** It linked the bare sign-in
+page, whose only line for somebody without an account is *Request access*. That asks for an
+organisation of their own, beside the one they are invited to, and an account has only one (0093).
+It ends in `#register=` and the invited address now, as the grant mail's link does, with the grant
+mail's sentence on why. Its sentence *There is no link or code in this email: it is safe to
+forward* went, as 0177 §17 asked of whoever touches this mail next. Still no token. The sign-in
+service's log line of §T6 comes for an invited address now too, and privacy §4.5 names only the mail
+that grants access: that text is not changed here, and its words are the owner's.
+
+**The same day: a new organisation's mails begin in its person's language (T3).** An organisation
+that never chose a language on its Team page gets English mails, and every new one began without a
+choice. So somebody who asked in Dutch read a Dutch yes, and then an English mail when the first
+copy was done, and an English invitation for whoever they invited. A grant now writes the request's
+language into the new organisation, and a recommendation's code the language of its door
+(`packages/managed/src/mail-language.ts`). A door that knows no language, the demo seed, keeps
+English. For the organisations from before, the operator runbook has one statement that first shows
+what it would change (*The language of an organisation from before 2026-12-23*).
 
 **2026-12-18, index pass (0147 T3):** T4, deliverability, still read *Planned*, the owner's. The
 owner did it as 0133 T0: on 2026-09-28 SPF, DKIM and DMARC passed for the sending domain, by hand,
@@ -241,9 +259,10 @@ is empty: expected, and no prediction for live. `smoke-managed.sh` knows both an
 the policy to choose. If the hint matches an account that exists, Zitadel selects it and asks
 for its password instead, so somebody who registered already falls through to sign-in.
 
-**Unchanged.** The invitation mail (`member_invited`) keeps the bare sign-in page; the mail's
-words, including "Use this account:" with the same address; the request form and its
-always-201 answer; the binding, which still needs an address the issuer verified.
+**Unchanged.** The invitation mail (`member_invited`) keeps the bare sign-in page (until
+2026-12-23, when it got this link too; Status); the mail's words, including "Use this account:"
+with the same address; the request form and its always-201 answer; the binding, which still needs
+an address the issuer verified.
 
 ## Gates
 

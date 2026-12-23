@@ -338,23 +338,22 @@ describe('the decision the operator role exists for', () => {
   });
 });
 
-describe('the refusal the operator can answer', () => {
+describe('the second organisation it refuses', () => {
   /**
-   * The queue's second decision, and the one whose wrong answer cannot be
-   * taken back: granting an address that already owns an organisation makes a
-   * second one with that person as owner of both, and every later sign-in has
-   * to ask them which they meant. The owner found exactly that in their own
-   * queue on 2026-08-31.
+   * An account has one organisation (2026-12-23). A grant to an address that
+   * has one makes an organisation its person cannot open, and closes the first
+   * to them as well, so the route refuses it. Until that day it refused only an
+   * owner, and named a field that went ahead anyway: the gate asserted that
+   * the field worked.
    *
-   * Proved against PGlite, and in the browser against a mocked API. Never
-   * against the real route — where the refusal reads through
-   * `support_tenant_members`, a view whose entire protection is one EXISTS
-   * against `platform_operator`, on a transaction scoped to a tenant that does
-   * not exist yet. That is not a shape a unit test can stand up.
+   * The integration tests prove the refusal against PostgreSQL. The gate asks
+   * the deployed API, where the refusal reads through `support_tenant_members`,
+   * a view whose entire protection is one EXISTS against `platform_operator`,
+   * on a transaction scoped to a tenant that does not exist yet.
    */
   const block = smoke.slice(
-    smoke.indexOf('AND THE REFUSAL THE OPERATOR CAN ANSWER'),
-    smoke.indexOf('TAKE IT BACK. Requests first'),
+    smoke.indexOf('AND THE SECOND ORGANISATION IT REFUSES'),
+    smoke.indexOf('FINDING A PERSON, AND THE LOG THAT SAYS YOU DID'),
   );
 
   it('found the block', () => {
@@ -372,13 +371,18 @@ describe('the refusal the operator can answer', () => {
     expect(third, 'the second ask happens before the first is granted').toBeGreaterThan(grant);
   });
 
-  it('requires the 409 to NAME the organisation, not merely to refuse', () => {
-    // A bare "already owns one" sends an operator off to go and look. The
-    // names are what they weigh, and `confirmWith` is how the client learns
-    // what to send without carrying a copy of the route's vocabulary.
-    expect(block).toContain('confirmWith');
-    expect(block).toContain('alsoCreateSecondOrganisation');
-    expect(block, 'the refusal is accepted without checking it names anything').toContain('named');
+  it('requires the 409 to be THIS one and to NAME the organisation, not merely to refuse', () => {
+    // A bare "already in one" sends an operator off to go and look, and a 409
+    // is also what a request that was already decided answers.
+    expect(block).toContain('"$refusal" = "already_in_an_organisation"');
+    expect(block, 'the refusal is accepted without checking it names anything').toContain('[ -n "$named" ]');
+  });
+
+  it('asks again with the field that used to go ahead anyway', () => {
+    // It locked people out of both organisations. A client that still sends it
+    // must get the same answer as one that does not.
+    expect(block).toMatch(/for also in '\{\}' '\{"alsoCreateSecondOrganisation":true\}'/);
+    expect(block, 'the field is named, and never sent').toContain('--argjson also "$also"');
   });
 
   it('proves the refusal PROVISIONED NOTHING while refusing', () => {
@@ -390,27 +394,18 @@ describe('the refusal the operator can answer', () => {
     expect(block).toContain('the refusal provisioned nothing');
   });
 
-  it('then MEANS it, and counts the organisations either side', () => {
-    // The half that had no way to be sent at all until the screen grew a
-    // button. If the field does not work, the refusal is a dead end whose only
-    // way past is a hand-written POST — which is where this was yesterday.
-    expect(block).toMatch(/alsoCreateSecondOrganisation:true/);
-    expect(block).toContain('second_tenant');
-    expect(block, 'the second organisation is not distinguished from the first').toContain(
-      '"$second_tenant" != "$new_tenant"',
-    );
-    expect(block, 'a count that is not compared').toMatch(/"\$after" = "\$\(\(before \+ 1\)\)"/);
+  it('does not take two counts it could not read for a count that stood still', () => {
+    // `q` answers '?' when psql could not run, and '?' equals '?'.
+    expect(block).toContain('[ "$during" = "$before" ] && [ "$before" != "?" ]');
   });
 
-  it('refuses to do arithmetic on a count it could not read', () => {
-    // `q` answers '?' when psql could not run, and `$(( ? + 1 ))` is a bash
-    // syntax error: it prints noise and leaves the comparison against an empty
-    // string, so an UNREADABLE count would report as a specific disagreement.
-    // Sanitised to -1 first, which fails the test and shows the real value.
-    expect(block).toMatch(/case "\$before" in ''\|\*\[!0-9\]\*\) before=-1/);
-    expect(block).toMatch(/case "\$after" {2}in ''\|\*\[!0-9\]\*\) after=-1/);
-    expect(block, 'the sanitised value is never checked, so -1 could still pass').toContain(
-      '"$before" -ge 0',
+  it('makes the second one by its own hand, for the search after it, and only after the refusals', () => {
+    // Somebody may have two from before that day, and the search below is how
+    // an operator sees it. Named so that the take-back removes it.
+    const byHand = block.indexOf("INSERT INTO tenant (id, name, status) VALUES ('${second_tenant}', '${GRANT_ORG} 2'");
+    expect(byHand).toBeGreaterThan(-1);
+    expect(byHand, 'a second organisation that is there before the refusals are counted').toBeGreaterThan(
+      block.indexOf('the refusal provisioned nothing'),
     );
   });
 });
@@ -446,9 +441,9 @@ describe('finding a person, and the log that says you did', () => {
   it('requires EVERY organisation this run created, not a count', () => {
     // MEASURED, not reasoned: this first asserted `matches = 1` and E2E
     // (managed) #104 answered `matches=2`. The block above deliberately makes
-    // a SECOND organisation for the same address — that is what the override
-    // is — so the person owns two by then, and the test was wrong about the
-    // product rather than the other way round.
+    // a SECOND organisation for the same address, so the person is invited to
+    // two by then, and the test was wrong about the product rather than the
+    // other way round.
     //
     // Asking for both is stronger than asking for a number: a search that
     // returned one of them would be failing at the only job this route has,

@@ -16,7 +16,9 @@
  *    would send a person's credentials there.
  *
  * The rest pins that the flow is standard — S256, a public client, and no
- * provider's URL shapes anywhere.
+ * provider's URL shapes anywhere; and that a failure is said in the reader's
+ * language, from the dictionary, with what it was about in the console
+ * (2026-12-23: the sentences were English, on the first pages a tester meets).
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -29,6 +31,11 @@ import {
   redirectUri,
   __resetDiscoveryForTests,
 } from './oidc.ts';
+import { publishLocale } from '../i18n/active-locale.ts';
+import { STRINGS, type StringKey } from '../i18n/strings.ts';
+
+/** What the reader is told, in English: the locale outside a provider. */
+const EN = STRINGS.en;
 
 const ISSUER = 'https://id.example.test';
 const CLIENT = 'client-123';
@@ -65,6 +72,8 @@ beforeEach(() => {
   __resetDiscoveryForTests();
   sessionStorage.clear();
   assigned = [];
+  // The detail of a failure goes there; not this file's output.
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
   Object.defineProperty(globalThis, 'location', {
     configurable: true,
     value: {
@@ -103,8 +112,8 @@ describe('configuration', () => {
   });
 
   it('REFUSES to start a flow when nothing is configured', async () => {
-    await expect(beginSignIn(null)).rejects.toThrow(/not configured/);
-    await expect(completeSignIn('?code=abc&state=s', null)).rejects.toThrow(/not configured/);
+    await expect(beginSignIn(null)).rejects.toThrow(EN['login.providerNotBuilt']);
+    await expect(completeSignIn('?code=abc&state=s', null)).rejects.toThrow(EN['login.providerNotBuilt']);
   });
 
   it('sends the browser back to the path the setup script registers', () => {
@@ -124,7 +133,7 @@ describe('discovery', () => {
 
   it('REFUSES a document that declares a different issuer', async () => {
     stubFetch({ ...DOCUMENT, issuer: 'https://evil.example' });
-    await expect(discover(ISSUER)).rejects.toThrow(/declares a different issuer/);
+    await expect(discover(ISSUER)).rejects.toThrow(EN['login.oidc.misconfigured']);
   });
 
   it('does not cache a failure — a provider still starting must not poison the tab', async () => {
@@ -293,21 +302,21 @@ describe('completeSignIn', () => {
     );
 
     await expect(completeSignIn(`?code=abc&state=${state}`, CONFIG)).rejects.toThrow(
-      /refused the exchange/,
+      EN['login.oidc.notCompleted'],
     );
   });
 
   it('REFUSES a state that does not match — this is the CSRF defence', async () => {
     await startFlow();
     await expect(completeSignIn('?code=abc&state=somebody-elses', CONFIG)).rejects.toThrow(
-      /did not start in this browser tab/,
+      EN['login.oidc.otherTab'],
     );
   });
 
   it('refuses when there is no flow in progress at all', async () => {
     sessionStorage.clear();
     await expect(completeSignIn('?code=abc&state=anything', CONFIG)).rejects.toThrow(
-      /did not start in this browser tab/,
+      EN['login.oidc.otherTab'],
     );
   });
 
@@ -333,6 +342,72 @@ describe('completeSignIn', () => {
 
   it('refuses a callback carrying a state but no code', async () => {
     const state = await startFlow();
-    await expect(completeSignIn(`?state=${state}`, CONFIG)).rejects.toThrow(/no authorization code/);
+    await expect(completeSignIn(`?state=${state}`, CONFIG)).rejects.toThrow(EN['login.oidc.notCompleted']);
+  });
+});
+
+/**
+ * WHAT A FAILURE SAYS, AND WHERE ITS DETAIL GOES. One sentence of the
+ * dictionary in the reader's language; the address, and what was answered
+ * there, in the browser's console for whoever set the service up.
+ */
+describe('a failure, in the reader’s language', () => {
+  afterEach(() => publishLocale('en'));
+
+  const html = { ok: true, status: 200, json: async () => JSON.parse('<!doctype html>') };
+  const answers = (response: unknown) => vi.stubGlobal('fetch', vi.fn(async () => response));
+  const nothing = () => vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
+  /** Into the exchange, with a good document read before it. */
+  const exchange = async (then: () => void) => {
+    stubFetch(DOCUMENT);
+    await beginSignIn(CONFIG);
+    const state = sessionStorage.getItem('oidc_state')!;
+    then();
+    return completeSignIn(`?code=the-code&state=${state}`, CONFIG);
+  };
+
+  const FAILURES: ReadonlyArray<[string, () => Promise<unknown>, StringKey, string]> = [
+    ['nothing answers', () => (nothing(), discover(ISSUER)), 'login.oidcFailed', 'Failed to fetch'],
+    ['it is still starting', () => (answers({ ok: false, status: 503 }), discover(ISSUER)), 'login.oidcFailed', '503'],
+    ['a page of HTML is there', () => (answers(html), discover(ISSUER)), 'login.oidc.misconfigured', 'different issuer'],
+    [
+      'it names somebody else',
+      () => (stubFetch({ ...DOCUMENT, issuer: 'https://evil.example' }), discover(ISSUER)),
+      'login.oidc.misconfigured',
+      'https://evil.example',
+    ],
+    [
+      'it names no address to go to',
+      () => (stubFetch({ issuer: ISSUER }), discover(ISSUER)),
+      'login.oidc.misconfigured',
+      'no usable endpoints',
+    ],
+    ['nothing answers the exchange', () => exchange(nothing), 'login.oidcFailed', 'Failed to fetch'],
+    [
+      'the exchange is refused without a word',
+      () => exchange(() => answers({ ok: false, status: 400, json: async () => ({}) })),
+      'login.oidc.notCompleted',
+      '400',
+    ],
+  ];
+
+  describe.each(['en', 'nl'] as const)('%s', (locale) => {
+    it.each(FAILURES)('when %s', async (_when, fail, key, detail) => {
+      publishLocale(locale);
+      const said = await fail().then(
+        () => expect.unreachable('this must fail'),
+        (error: Error) => error.message,
+      );
+      expect(said).toBe(STRINGS[locale][key]);
+      expect(console.warn).toHaveBeenCalledWith(expect.anything(), expect.stringContaining(detail));
+      // Never the code, the state or the verifier.
+      const logged = vi.mocked(console.warn).mock.calls.flat().join(' ');
+      expect(logged).not.toMatch(/the-code|oidc_/);
+    });
+
+    it('when the sign-in began in another tab', async () => {
+      publishLocale(locale);
+      await expect(completeSignIn('?code=the-code&state=other', CONFIG)).rejects.toThrow(STRINGS[locale]['login.oidc.otherTab']);
+    });
   });
 });

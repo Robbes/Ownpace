@@ -17,6 +17,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
+import { faultOnOurSide } from '@openmig/shared';
 import { linkRefusal, refusalSentence, refusalSentences } from './link-refusal.ts';
 import type { StringKey } from '../i18n/strings.ts';
 
@@ -29,8 +30,8 @@ const refused = (status: number, data: unknown) =>
     config,
     data,
   });
-/** The page's own words stand in as their key. */
-const t = (key: StringKey) => `<${key}>`;
+/** The page's own words stand in as their key, with the reference where they carry one. */
+const t = (key: StringKey, vars?: Record<string, string | number>) => `<${[key, vars?.reference].filter(Boolean).join(' ')}>`;
 
 const EN =
   'That is more requests than we expected from one place in a minute. Wait a moment, then try again. Nothing is lost.';
@@ -59,6 +60,17 @@ describe('linkRefusal: the Dutch of the sentence it shows', () => {
   });
   it('nl, with no Dutch: the English as served', () => {
     expect(linkRefusal(refused(429, { ...TOO_MANY, messageNl: '' }), 'nl', t)).toBe(EN);
+  });
+  // A fault of ours is one English sentence with a reference in it, whoever
+  // reads it. The page says it in its own language, as `serverMessage` does on
+  // the signed-in pages, and keeps the reference (2026-12-23).
+  it.each(['nl', 'en'] as const)('%s: a fault on our side is the page’s own sentence, with its reference', (locale) => {
+    const fault = { error: 'grant_read_failed', message: faultOnOurSide('reading this link', '0a1b2c3d') };
+    expect(linkRefusal(refused(500, fault), locale, t)).toBe('<answer.fault 0a1b2c3d>');
+  });
+  it('and a 500 with another sentence is that sentence, as served', () => {
+    const other = { error: 'failed', message: 'Something went wrong here. Look at the log.' };
+    expect(linkRefusal(refused(500, other), 'nl', t)).toBe(other.message);
   });
   it("a failure with no sentence is the page's own", () => {
     expect(linkRefusal(refused(502, '<html>Bad gateway</html>'), 'nl', t)).toBe('<link.unreadable>');

@@ -398,7 +398,7 @@ export class DecisionRefusedError extends Error {
     refusal: DecisionRefused,
     httpStatus: number,
   ) {
-    super(refusalWords(refusal));
+    super(refusalWords(refusal, 'en'));
     this.refusal = refusal;
     this.httpStatus = httpStatus;
     this.name = 'DecisionRefusedError';

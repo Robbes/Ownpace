@@ -53,6 +53,7 @@ import { isLedgerDriver, pgDriver, assertRoleName, type LedgerDriver } from '@op
 import type { PgDatabase } from '@openmig/ledger/db';
 import { log, type Bilingual } from '@openmig/shared';
 import type { Pool } from 'pg';
+import { beginInLanguage } from './mail-language.ts';
 import { gift, giftAllowance, giftRule } from './schema-managed.ts';
 
 // ---------------------------------------------------------------- the code --
@@ -630,6 +631,8 @@ export async function redeemGift(
     });
     switch (said.answer) {
       case 'let_in':
+        // Its mails in the language of the door, as the yes mail is.
+        await beginInLanguage(db, String(said.tenant_id), request.locale);
         return {
           kind: 'letIn',
           requestId: String(said.request_id),

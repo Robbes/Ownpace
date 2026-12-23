@@ -24,7 +24,7 @@
 import { createServer, type Server, type ServerResponse, type IncomingMessage } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
-import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingRefusalReasonNl, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
+import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
 // Import the in-process scheduler by its own subpath, so self-host never loads
 // managed code — hard rule 5. The managed runner, pg-boss's, has a subpath of
 // its own; the package index re-exported the Trigger.dev client until alpha.18.
@@ -139,6 +139,7 @@ import { writeWithBackpressure } from '@openmig/orchestration/write-with-backpre
 import {
   localeOf,
   log,
+  messagePair,
   permissionsNotDiscoverable,
   shareLimitOf,
   shareRefusalKind,
@@ -3972,15 +3973,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         );
         if ('refused' in outcome) {
           if (outcome.refused === 'not_found') return writeRefusal(res, 404, UNKNOWN_MAPPING);
-          const messageNl = pathEndingRefusalReasonNl(outcome);
           return writeRefusal(
             res,
             409,
-            {
-              error: `${ending}_refused`,
-              message: pathEndingRefusalReason(outcome, domain as DiscoveryDomain),
-              ...(messageNl === undefined ? {} : { messageNl }),
-            },
+            { error: `${ending}_refused`, ...messagePair(pathEndingRefusalReason(outcome, domain as DiscoveryDomain)) },
             { ...outcome, ...(outcome.refused === 'unresolved_failures' ? { forceable: true } : {}) },
           );
         }

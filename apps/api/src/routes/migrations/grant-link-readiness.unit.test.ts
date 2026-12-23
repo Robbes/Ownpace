@@ -408,8 +408,12 @@ describe('a migration waiting on somebody’s grant may not start', () => {
     const refusal = awaitingGrantRefusal(google);
     // The refusal is where an owner learns the feature exists at the moment
     // they need it, so it names the remedy rather than the deficiency.
-    expect(refusal).toMatch(/grant link/);
-    expect(refusal).toMatch(/their password never reaches you or us/);
+    expect(refusal?.en).toMatch(/grant link/);
+    expect(refusal?.en).toMatch(/their password never reaches you or us/);
+    // And the same in Dutch: the page shows the reader's own (2026-12-23).
+    expect(refusal?.nl).toMatch(/het Google-account is nog niet verbonden/);
+    expect(refusal?.nl).toMatch(/toegangslink/);
+    expect(refusal?.nl).toMatch(/het wachtwoord komt nooit bij u of bij ons/);
   });
 
   it('lets it start once the grant has landed', () => {
@@ -552,7 +556,8 @@ describe('the Microsoft account kind, through the same decision (0171 §3.3)', (
 
   it('holds Start until somebody has connected the Microsoft account, in its own words', () => {
     const waiting = awaitingGrantRefusal({ sourceKind: 'microsoft', hasRefreshToken: false, hasServiceAccountKey: false });
-    expect(waiting).toMatch(/nobody has connected its Microsoft account/);
+    expect(waiting?.en).toMatch(/nobody has connected its Microsoft account/);
+    expect(waiting?.nl).toMatch(/het Microsoft-account is nog niet verbonden/);
     expect(awaitingGrantRefusal({ sourceKind: 'microsoft', hasRefreshToken: true, hasServiceAccountKey: false })).toBeNull();
     // A company's own app is not waited on: it carries its own credential.
     expect(awaitingGrantRefusal({ sourceKind: 'o365', hasRefreshToken: false, hasServiceAccountKey: false })).toBeNull();
@@ -618,7 +623,8 @@ describe('Dropbox, through the same decision (0174 §6)', () => {
 
   it('holds Start until somebody has connected the Dropbox, in its own words', () => {
     const waiting = awaitingGrantRefusal({ sourceKind: 'dropbox', hasRefreshToken: false, hasServiceAccountKey: false });
-    expect(waiting).toMatch(/nobody has connected its Dropbox/);
+    expect(waiting?.en).toMatch(/nobody has connected its Dropbox/);
+    expect(waiting?.nl).toMatch(/de Dropbox is nog niet verbonden/);
     expect(awaitingGrantRefusal({ sourceKind: 'dropbox', hasRefreshToken: true, hasServiceAccountKey: false })).toBeNull();
   });
 });

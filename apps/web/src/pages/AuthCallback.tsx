@@ -17,15 +17,19 @@ import { Link, useNavigate } from 'react-router';
 import { completeSignIn } from '../services/oidc.ts';
 import { endSession, fetchMe, startSession } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
+import { serverMessage } from '../services/api.ts';
 import { requestAccessHref } from '../services/no-organisation.ts';
+import { pageToReturnTo } from '../services/sign-in-ended.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useT } from '../i18n/index.tsx';
 import { Hint } from '../components/Hint.tsx';
+import { useSignOut } from '../components/SignOut.tsx';
 import SupportLine from '../components/SupportLine.tsx';
 
 const AuthCallback: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
+  const signOut = useSignOut();
   const loginToStore = useAuthStore((s) => s.login);
   const [error, setError] = useState<string | null>(null);
   /**
@@ -99,26 +103,32 @@ const AuthCallback: React.FC = () => {
           void navigate('/invitations', { replace: true });
           return;
         }
+        // BACK WHERE THEY WERE, when they are here because their sign-in ended
+        // on a page of theirs (`sign-in-ended.ts`); after the invitation, which
+        // is a question, and which goes there too once it is answered.
+        const back = pageToReturnTo(me.userId);
         if (me.tenants.length === 0) {
           if (me.operator === true) {
-            void navigate('/access-requests', { replace: true });
+            void navigate(back ?? '/access-requests', { replace: true });
             return;
           }
           setNoOrganisation({ email: me.email ?? null });
           return;
         }
-        void navigate('/mappings', { replace: true });
+        void navigate(back ?? '/mappings', { replace: true });
       } catch (err) {
         // A cookie the hand-over may already have set must not outlive a
         // sign-in the screen calls failed (workplan 0158 T2).
         void endSession().catch(() => undefined);
-        // The service's own sentence, verbatim where there is one. "Sign-in
-        // failed" tells somebody nothing they can act on; `access_denied` or
-        // "did not start in this browser tab" tells them what to do next.
-        setError(err instanceof Error ? err.message : t('login.callback.failed'));
+        // Why, in the reader's language: "Sign-in failed" tells somebody
+        // nothing they can act on. The API's own sentence, or a fault with its
+        // reference; what went wrong at the sign-in service, from the
+        // dictionary (`oidc.ts`); and a refusal that service worded itself,
+        // `access_denied` say, as it sent it.
+        setError(serverMessage(err));
       }
     })();
-  }, [loginToStore, navigate, t]);
+  }, [loginToStore, navigate]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -142,6 +152,17 @@ const AuthCallback: React.FC = () => {
               {t('login.noOrganisation.ask')}
             </Link>
             <Hint className="" text={t('login.noOrganisation.already')} why={t('login.noOrganisation.already.why')} />
+            {/* THE WAY OUT, of the sign-in service too, as every signed-in
+                screen has. Without it somebody who arrived as an account they
+                did not mean to use came back here on every sign-in: the
+                service still had them signed in. */}
+            <button
+              type="button"
+              onClick={signOut}
+              className="text-sm text-gray-600 underline hover:text-gray-900"
+            >
+              {t('nav.signOut')}
+            </button>
             {/* A person to write to (workplan 0144 T6 (a)), when the
                 deployment names one: here and under a failed sign-in below,
                 and not while the page is still working. */}

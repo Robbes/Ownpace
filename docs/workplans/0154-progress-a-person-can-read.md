@@ -89,6 +89,8 @@ Nothing is needed from you."*
     conditional update, so of two passes of one person finishing together, one mail goes. It is
     claimed with or without SMTP.
   - **To whom.** The tenant's active owners and admins, in its language, as the digest.
+    *2026-12-23:* a new organisation's language is its first person's from the start (0095's
+    Status); until then it was English for everybody who had not chosen one on *Team*.
   - **Never the pass's failure.** A send that fails is logged.
 - **The appliance:** its one person is every migration it has. It says it on the pass that finds
   everything newly arrived, once, and names nobody.

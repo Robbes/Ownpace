@@ -156,6 +156,7 @@ describe('POST /:mappingId/domains/:domain/end and /keep', () => {
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ error: 'end_refused', refused: 'unresolved_failures', count: 2, forceable: true });
     expect(refused.body.message).toMatch(/^2 item\(s\) of calendar could not be migrated/);
+    expect(refused.body.messageNl).toMatch(/^2 items \(agenda's\) konden niet worden gemigreerd/);
     // In the one shape (0182 T3): the sentence once, as `message`.
     expect(refused.body).not.toHaveProperty('reason');
 

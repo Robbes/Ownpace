@@ -1595,6 +1595,69 @@ gives the next guesser ten more tries. The number is
 `SIGN_IN_LOCKOUT_PASSWORDS` in `deploy/compose/setup-zitadel.sh`, the same in
 `managed.yml` for a fresh instance.
 
+## Somebody in two organisations
+
+An account belongs to one organisation. The app cannot let a person choose yet, so somebody in
+two could open neither: every screen refused them. Since 2026-12-23 no door adds a second one.
+*Join* on an invitation, *Grant access* on a request and a recommendation's code each refuse it
+before anything is written, and say so. The refusals of the first two carry the code
+`already_in_an_organisation`.
+
+**When a grant is refused,** the queue names the organisation the address is in, or is invited to.
+Ask the person which one they want. For that one, decline the request with *Email them if you
+decline* unticked, since the refusal it mails is not what is so. For one of their own, the other
+has to end first.
+
+**When a person writes that they want another organisation, or that every screen tells them they
+are in more than one,** one of the two has to end. List them by the account's subject, which ends
+the address of the page their name on *Support* opens at the sign-in service:
+
+```bash
+./deploy/compose/operator.sh memberships <subject>
+```
+
+Ask which one they keep. How the other ends depends on who else is in it:
+
+- **Others are in it, and one of them is an owner.** An owner of it removes the person: *Team*,
+  *Remove* on their row.
+- **They are alone in it.** Close it with a window of `0`, as *Tenant offboarding* below says,
+  once they have confirmed that it may go. This erases what the organisation holds here: its
+  migrations, its connections and its reports. Nothing at their providers is touched. The hourly
+  purge, at :23, ends the membership with it; until then they are still in two.
+- **They are its only owner, and others are in it.** Nothing here ends that one. Leave it as it
+  is, and end the other.
+
+`operator.sh leave` is not the way: it ends an operator's own membership and refuses anybody
+else's, because that is their organisation's owner's to end. After it, or after the purge, an
+invitation they could not accept is still open: they sign in again and press *Join*.
+
+## The language of an organisation from before 2026-12-23
+
+An organisation's mails go out in its own language, *Language* on its *Team* page. Since
+2026-12-23 a new one begins in the language its first person asked in, or used at the door for
+their code. The older ones began with none, which is English, also when their person asked in
+Dutch. This shows which those are, once live runs a release with the change:
+
+```bash
+docker compose -f deploy/compose/managed.yml exec -T postgres \
+  sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+BEGIN;
+UPDATE tenant t
+   SET settings = jsonb_set(t.settings, '{notifications}',
+                    coalesce(t.settings->'notifications', '{}'::jsonb) || '{"locale": "nl"}'::jsonb)
+  FROM access_request r
+ WHERE r.tenant_id = t.id AND r.state = 'granted' AND r.locale = 'nl'
+   AND t.settings->'notifications'->>'locale' IS NULL
+RETURNING t.id, t.name;
+ROLLBACK;
+SQL
+```
+
+As it stands it changes nothing: it lists the organisations it would set to Dutch, and undoes it.
+When the list is right, run it again with `COMMIT;` in place of `ROLLBACK;`. An organisation that
+names a language already is left alone: whoever saved *Language*, or how often the summary comes,
+on the Team page chose it. Whatever else the settings hold stays, and a second run finds nothing.
+
 ## Searches and downloads on the support screens
 
 Every support-screen read is a `support_read` row (managed migration 0009), and

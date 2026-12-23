@@ -40,18 +40,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** The files allowed SQL a value is put into, how many spots, and what checks the value first. */
 const PLACES: Record<string, { spots: number; reason: string }> = {
   'apps/api/src/scripts/operator-housekeeping.ts': {
-    spots: 7,
+    spots: 8,
     reason:
-      'The operator’s housekeeping command, run by hand, never loaded by the API. Its finding queries put constant fragments in (AGE_DAYS, notASubject, MADE_BY_A_GRANT); the statements it PRINTS for the operator to read put in ids it read from the database, which are uuids.',
+      'The operator’s housekeeping command, run by hand, never loaded by the API. Its finding queries put constant fragments in (AGE_DAYS, notASubject, MADE_BY_A_GRANT); the statements it PRINTS for the operator to read put in ids it read from the database, which are uuids. joinByHand, two of the spots, prints values that come to it as SQL literals: operator.ts makes each with sqlLit, which doubles every quote.',
   },
   'apps/api/src/scripts/secret-rotation.ts': {
     spots: 4,
     reason:
       'operator.sh secrets rotate (workplan 0186 T3), run by hand. The table and column names come from the constant SECRET_SITES, each checked against /^[a-z_]+$/ by identifiers() first; the ::jsonb cast is chosen by the code; the label query wraps a SECRET_SITES find, a constant. Every id and every value is a parameter.',
-  },
-  'apps/api/src/scripts/operator.ts': {
-    spots: 1,
-    reason: 'A statement the operator command prints, with each value through sqlLit, which doubles every quote.',
   },
   'apps/worker/src/cli/measure-google-sync.ts': {
     spots: 1,

@@ -1403,7 +1403,6 @@ interface EventLines {
   readonly act: string;
   readonly grantedOrganisation: string;
   readonly grantedSignIn: string;
-  readonly grantedNoLink: string;
   readonly grantedAlpha: string;
   readonly grantedConditions: string;
   readonly grantedGuide: string;
@@ -1521,16 +1520,6 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     rollbackReason: 'The reason given was:',
     grantedOrganisation: 'Organisation',
     grantedSignIn: 'Sign in here:',
-    // The invitation's (0156 T3), and since workplan 0177 the invitation's
-    // alone: the yes mail holds a link, and a mail that calls itself safe is
-    // what a false one says too (0177 §8, R2). The invitation is not that
-    // plan's to change (§17). It said once "never with us" of the password,
-    // which privacy §4.4 contradicts, and then that only a hash is kept (0139
-    // T4); the owner's text review of 2026-10-10 took the password sentence
-    // out. `what-the-mails-say.unit.test.ts`.
-    grantedNoLink:
-      'There is no link or code in this email: it is safe to forward, it grants ' +
-      'nobody anything.',
     // The Alpha paragraph (workplan 0131 T1). It opened with the note's
     // welcome, word for word, until the owner's text review of 2026-10-10
     // gave the mails a welcome of their own (it asks the reader to help
@@ -1729,8 +1718,6 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     rollbackReason: 'Met als reden:',
     grantedOrganisation: 'Organisatie',
     grantedSignIn: 'Meld u hier aan:',
-    grantedNoLink:
-      'Deze e-mail bevat geen link of code: u kunt hem gerust doorsturen, het geeft niemand toegang.',
     grantedAlpha:
       'Welkom bij Ownpace in de Alpha-fase! Probeer Ownpace rustig uit op uw eigen tempo, en help anderen makkelijker over te ' +
       'stappen naar Europese alternatieven. Gedurende de Alpha-fase zijn alle pakketten gratis: er wordt niets in rekening gebracht. ' +
@@ -1971,19 +1958,6 @@ function moneyToGiveBackLines(event: MoneyToGiveBackEvent): string[] {
 }
 
 /**
- * The app's sign-in page, in the mail's language (the UX sweep, 2026-10-17).
- * The bare app address opened the sign-in page in the browser's language, so
- * a Dutch tester with an English browser met it in English; the page reads
- * `?locale=` once, on arrival. Still an address and never a token: the one
- * query is the language. One trailing slash on the setting is not doubled.
- * The invitation's link; the grant mail's adds the address after `#`
- * (`registrationLink`, 0095 T6).
- */
-function signInPage(appUrl: string, locale: NotificationLocale): string {
-  return `${appUrl.replace(/\/$/, '')}/login?locale=${locale}`;
-}
-
-/**
  * The yes mail's first line for a code (0177 §8, T9): with the name its giver
  * gave, else the line the owner read. The name goes in by a function, so a
  * name that looks like a replacement pattern (`$&`) is written as it is.
@@ -2079,7 +2053,6 @@ export function renderEvent(
       lines.push(event.withCode ? byCodeLine(b, event.giver) : b.grantedAsked, '');
       // The sign-in page with the address after `#`, so "Create your account"
       // there fills it in (0095 T6), on a line of its own, and why under it.
-      // The invitation below keeps the bare page.
       lines.push(b.grantedStep1, registrationLink(event.appUrl, locale, event.email), b.grantedStep1Why, '');
       lines.push(b.grantedStep2, event.email, '');
       lines.push(b.grantedStep3);
@@ -2107,10 +2080,12 @@ export function renderEvent(
         event.invitedBy ? `${b.invitedIntro} ${b.invitedFrom} ${event.invitedBy}` : b.invitedIntro,
         '',
       );
-      lines.push(`${b.grantedSignIn} ${signInPage(event.appUrl, locale)}`, '');
+      // The grant mail's link, since 2026-12-23. The bare sign-in page has one
+      // line for somebody without an account, *Request access*, which asks for
+      // an organisation of their own beside the one they are invited to.
+      lines.push(`${b.grantedSignIn} ${registrationLink(event.appUrl, locale, event.email)}`, b.grantedStep1Why, '');
       lines.push(`${b.invitedUseThisAddress} ${event.email}`, '');
       lines.push(b.invitedVerify, '');
-      lines.push(b.grantedNoLink, '');
       lines.push(b.invitedIgnore);
       // During the alpha, the grant mail's paragraph and its two links, in
       // this mail's language (0131 T1 (b)); the privacy line stays last.

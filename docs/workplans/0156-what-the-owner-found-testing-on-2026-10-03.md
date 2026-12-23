@@ -166,7 +166,8 @@ on 2026-10-03 that an invitation is mailed.
   is safe to forward and that nothing happens unless they sign in and join; the alpha paragraph
   during the alpha; and, last, what we keep about them and the privacy policy's address, as the
   share mail closes (privacy §4.6, GDPR Art. 14(3)(b)). No "open the app" line: they have no
-  account yet.
+  account yet. *2026-12-23:* where to sign in is the grant mail's link now, which fills in the
+  invited address at registration, and the sentence on forwarding went with it (0095 T6).
 - `apps/api/src/routes/tenants/invitation-mail.ts`: after the row commits, the API mails and
   answers `notified` — `sent`; `off` with no SMTP or no `WEB_URL`; `failed`, including a
   `LEGAL_SITE_URL` the mail cannot use; `limited` past 20 invitation mails a day per

@@ -2,7 +2,26 @@
 
 > **In one line:** A refusal says why in `message` in 330 answers and in `reason` in 180, and `error` holds a code in some and a sentence in others: one sentence field and its Dutch, `error` always a code, one writer for every refusal, the appliance and the worker's own faults, and the owner's eight decisions.
 
-## Status — 2026-12-12 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: refusals a Dutch reader met in English have their Dutch.** The shape is as this plan
+left it; these answers had no `messageNl`, or a screen did not read it.
+
+- **At the API.** *Start*: past cutover, a withdrawn grant, and a grant or a password still missing,
+  with the sentence that it starts by itself. *Sync now*: paused, and a withdrawn grant. *End* and
+  *Keep copying*: all of theirs, the one over open failures among them
+  (`pathEndingRefusalReason`), on the appliance too. A hold for which the operator typed no
+  sentence. The rate limit of the request form, and a token that is refused.
+- **In the web app.** Five places read a refusal with no language named, and showed the English
+  beside which the Dutch had come: `refusalWords` now reads in the screen's own language. A refused
+  *Delete it here too* says the dictionary's Dutch for its code, as a run's list of the same rows
+  does (`refusedDeletionWords`), and the English as served. A fault on our side is said as
+  `answer.fault` there and on the link pages too, with its reference.
+- **Still without a Dutch half, among others:** a data type that cannot be stopped or resumed, a
+  change to a migration that is refused (`revision_refused`, `lifecycle_refused`,
+  `cutover_refused`), a refused removal on *Moves*, and a migration that is not there. What an
+  operator types for a hold is shown as typed, and an operator's own screens are English
+  (ADR-0013).
 
 **2026-12-12: two tests no longer read a random reference as a leak** (#2377, merged at 23:29:24 UTC
 as `6432b3b8`). `a-run-that-failed-on-our-side` and `a-door-whose-enqueue-failed` hold a fault of

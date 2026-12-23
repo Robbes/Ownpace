@@ -36,7 +36,7 @@ import type { ApplyReceipt, DeletionsQueue, EarlierExport, ItemDeletion } from '
 import { mayOfferApply } from '@openmig/shared';
 import { QueueScreen, type ItemOutcome } from '../components/queues/QueueScreen.tsx';
 import { ApplyDeletionsPanel, WhatADeleteDoes } from '../components/queues/ApplyDeletionsPanel.tsx';
-import { DeleteAllPanel } from '../components/queues/DeleteAllPanel.tsx';
+import { DeleteAllPanel, refusedDeletionWords, refusedReceiptFor } from '../components/queues/DeleteAllPanel.tsx';
 import {
   ActionButton,
   AfterCutoverNote,
@@ -62,8 +62,7 @@ import {
   fetchDeletions,
   keepDeletion,
 } from '../services/operating-service.ts';
-import { refusalWords } from '../services/refusal-words.ts';
-import { useT, type StringKey } from '../i18n/index.tsx';
+import { useLocale, useT, type StringKey } from '../i18n/index.tsx';
 import { serverMessage } from '../services/api.ts';
 import { Hint } from '../components/Hint.tsx';
 
@@ -151,7 +150,7 @@ const Row: React.FC<{
       ) : outcome?.state === 'refused' ? (
         <Refused text={outcome.text} />
       ) : outcome?.state === 'receipt' ? (
-        <ReceiptStatus receipt={outcome.receipt} />
+        <DeletionReceipt receipt={outcome.receipt} />
       ) : outcome?.state === 'waiting' ? (
         <WaitingItsTurn />
       ) : outcome?.state === 'unknown' ? (
@@ -164,6 +163,12 @@ const Row: React.FC<{
     </div>
   </ItemRow>
 );
+
+/** A removal's receipt; what the job refused, in the reader's language, with its code. */
+const DeletionReceipt: React.FC<{ receipt: ApplyReceipt }> = ({ receipt }) => {
+  const { t, locale } = useLocale();
+  return <ReceiptStatus receipt={refusedReceiptFor(receipt, locale, t)} />;
+};
 
 /** A row a *Delete all of these here too* run will reach: no button to press meanwhile. */
 const WaitingItsTurn: React.FC = () => {
@@ -267,7 +272,7 @@ const Deletions: React.FC<{
   // `queuePath()` — the shapes are shared, the URLs are not.
   const { mappingId } = useParams<{ mappingId: string }>();
   const routeMappingId = mappingId;
-  const t = useT();
+  const { t, locale } = useLocale();
 
   // One timer per in-flight receipt; all cleared on unmount so an abandoned
   // page never keeps polling. (Server-side nothing is lost — the receipt is a
@@ -332,19 +337,19 @@ const Deletions: React.FC<{
         })
         .catch((err: unknown) => {
           // Same split as QueueScreen's act(): the gates' words when we have
-          // them, the transport error when we do not.
+          // them, in the reader's language, the transport error when we do not.
           setOutcome(hash, {
             state: 'refused',
             text:
               err instanceof DecisionRefusedError
-                ? refusalWords(err.refusal)
+                ? refusedDeletionWords(err.refusal, locale, t)
                 : err instanceof Error
                   ? serverMessage(err)
                   : t('common.requestFailed'),
           });
         });
     },
-    [trackReceipt, t],
+    [trackReceipt, t, locale],
   );
 
   return (

@@ -19,7 +19,8 @@
  * still read a refusal through it.
  */
 
-import type { DecisionRefused } from '@openmig/shared';
+import { referenceInFaultOnOurSide, type DecisionRefused } from '@openmig/shared';
+import { activeLocale, tActive } from '../i18n/active-locale.ts';
 
 /** A refusal's sentence, and its Dutch where the server sent one for it. */
 export interface RefusalSentence {
@@ -71,10 +72,18 @@ export function sentenceForThePerson(body: unknown, locale?: string): string | u
 
 /**
  * What a refused press says: its sentence, in Dutch to a Dutch reader where
- * the server sent the Dutch (`refusalSentence`); else the code.
+ * the server sent the Dutch (`refusalSentence`); else the code. A fault on our
+ * side is said as `serverMessage` says one: its sentence is English only, so
+ * the dictionary's, with its reference.
+ *
+ * In the language the screen is in, unless the caller names one (2026-12-23):
+ * five callers named none, and showed a Dutch reader the English of a refusal
+ * whose Dutch had come with it.
  */
-export function refusalWords(refusal: DecisionRefused, locale?: string): string {
+export function refusalWords(refusal: DecisionRefused, locale: string = activeLocale()): string {
   const words = refusalSentence(refusal);
-  if (words !== undefined) return locale === 'nl' && words.nl !== undefined ? words.nl : words.en;
-  return refusal.error;
+  if (words === undefined) return refusal.error;
+  const reference = referenceInFaultOnOurSide(words.en);
+  if (reference !== undefined) return tActive('answer.fault', { reference });
+  return locale === 'nl' && words.nl !== undefined ? words.nl : words.en;
 }

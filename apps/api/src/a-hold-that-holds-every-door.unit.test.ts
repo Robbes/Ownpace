@@ -463,6 +463,9 @@ describe('a hold with no sentence', () => {
     expect(res.body.error).toBe('platform_held');
     expect(res.body.message).toMatch(/paused copying/);
     expect(res.body.message).toMatch(/Nothing was started/);
+    // The default is ours, so it is said in both languages; what an operator
+    // typed is said as they typed it, and has no second one (above).
+    expect(res.body.messageNl).toMatch(/migreren gepauzeerd.*Er is niets gestart/);
     expect(res.body).not.toHaveProperty('reason');
     expect(enqueued).toEqual([]);
   });
