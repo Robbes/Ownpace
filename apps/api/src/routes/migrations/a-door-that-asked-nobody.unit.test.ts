@@ -67,7 +67,11 @@ describe('the update route asks the lifecycle before it writes', () => {
   it('answers 409 lifecycle_refused through the one writer, with the stable code, and the hint that names the door ending the sentence', () => {
     // In the one shape (0182 T3): `writeRefusal`, and what the hint said is the end of `message`.
     expect(PUT).toMatch(/writeRefusal\(\s*res,\s*409,[\s\S]{0,120}lifecycle_refused/);
-    const refusal = PUT.slice(PUT.indexOf("error: 'lifecycle_refused'"), PUT.indexOf("error: 'lifecycle_refused'") + 400);
+    // The table's own refusal: *Copy everything* on a finished migration is refused by the same word above it.
+    const at = PUT.indexOf("outcome.kind === 'refused'");
+    expect(at).toBeGreaterThan(-1);
+    const refusal = PUT.slice(at, PUT.indexOf('return;', at));
+    expect(refusal).toContain("error: 'lifecycle_refused'");
     for (const field of ['message: `${outcome.refused.refuse} ${outcome.refused.hint}`', 'code: outcome.refused.code']) {
       expect(refusal).toContain(field);
     }
