@@ -39,6 +39,9 @@
 #   dump-idp.sh and             on live write only into that copy's
 #   trigger-version.sh          directory (trigger-version.sh until alpha.18), and it refused its
 #                               drill there (0139: stack_may_be_live)
+#   smoke-managed.sh            the nightly gate's own check, in those words
+#                               too: it makes organisations and deletes an item
+#                               (0139: demo_may_run)
 #   restore-drill.sh            refuses live: its dump and its second database
 #                               would be copies outside that directory (0134
 #                               T5: stack_may_be_live)

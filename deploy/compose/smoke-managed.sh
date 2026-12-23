@@ -97,6 +97,11 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Never on live, asked before anything else (stack-kind.sh): this makes
+# organisations, deletes an item and ends every hold that is on.
+# shellcheck source=deploy/compose/stack-kind.sh
+. "${SCRIPT_DIR}/stack-kind.sh"
+demo_may_run smoke-managed "${SCRIPT_DIR}/.env" || exit 1
 # One reader for this file, shared with every other script here: what
 # check-env-agreement.sh accepts, env_value reads — quoted or bare, the same
 # way Compose and `source` would. See deploy/compose/env-read.sh.

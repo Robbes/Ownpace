@@ -32,7 +32,8 @@ with the values they need in its `.env`, all four went on to call Docker. Each n
 for live, in the words `bootstrap-managed.sh` refuses `--with-demo` with. On the OTA stack's `.env`
 each goes on, and so does `setup-stalwart.sh` in a checkout without one.
 `scripts/a-demo-on-a-real-address.unit.test.ts` runs the four against live's `.env` and four slips of
-it: 21 of its 26 new cases failed before the change.
+it: 21 of its 26 new cases failed before the change. The same day `smoke-managed.sh`, the nightly
+gate's own check, which makes organisations, deletes an item and ends every hold, joined the four.
 
 **2026-12-23: a text whose words change under its number needs the owner's recorded decision
 (T3).** Before the launch on 2026-12-22 a text was edited in place under 1.0 on the owner's word that

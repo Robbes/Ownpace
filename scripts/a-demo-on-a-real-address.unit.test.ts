@@ -32,11 +32,12 @@
  *   nor `seed-managed.sh`, on live's `.env` or the OTA stack's, and no other
  *   part of the script names either, or `setup-stalwart.sh`;
  *   each script of the demo run by hand, `setup-managed-demo.sh`,
- *   `seed-managed.sh`, `seed-demo-dav-content.sh` and `setup-stalwart.sh`,
- *   refuses the same `.env`s in the same words, before it calls anything or
- *   changes the checkout (2026-12-23; none of the four did). On the OTA
- *   stack's `.env` each goes on, and so does `setup-stalwart.sh` in a checkout
- *   without one: a developer's, and the self-host end-to-end run's.
+ *   `seed-managed.sh`, `seed-demo-dav-content.sh` and `setup-stalwart.sh`, and
+ *   the gate's own check, `smoke-managed.sh`, refuses the same `.env`s in the
+ *   same words, before it calls anything or changes the checkout (2026-12-23;
+ *   none of the five did). On the OTA stack's `.env` each goes on, and so does
+ *   `setup-stalwart.sh` in a checkout without one: a developer's, and the
+ *   self-host end-to-end run's.
  *
  * That last case matters on every deploy, not only at a first bring-up:
  * `deploy-live.sh` runs `bootstrap-managed.sh --from data`, which passes
@@ -296,8 +297,9 @@ describe("each script of the demo, run by hand, refuses live's .env in the bring
     'deploy/compose/seed-managed.sh',
     'deploy/compose/seed-demo-dav-content.sh',
     'deploy/selfhost/setup-stalwart.sh',
+    'deploy/compose/smoke-managed.sh',
   ];
-  const SOURCED = ['env-read.sh', 'job-runner.sh', 'stack-kind.sh', 'managed.yml'];
+  const SOURCED = ['env-read.sh', 'job-runner.sh', 'own-addresses.sh', 'stack-kind.sh', 'managed.yml'];
   /** What a run could have called. docker fails, so a run that goes on stops at its first call. */
   const TOOLS = ['docker', 'pnpm', 'curl', 'openssl', 'stalwart-cli'];
 

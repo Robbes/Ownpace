@@ -458,7 +458,7 @@ describe('what is written to a file', () => {
     const box = join(dir, 'box');
     mkdirSync(box);
     writeFileSync(join(box, '.env'), ENV);
-    for (const f of ['env-read.sh', 'own-addresses.sh', 'managed.yml']) symlinkSync(join(COMPOSE_DIR, f), join(box, f));
+    for (const f of ['env-read.sh', 'own-addresses.sh', 'stack-kind.sh', 'managed.yml']) symlinkSync(join(COMPOSE_DIR, f), join(box, f));
     const preamble = join(box, 'preamble.sh');
     writeFileSync(preamble, [...lines.slice(0, exec + 1), 'printf \'%s\\n\' "$1"', 'printf \'%s\\n\' "$1" >&2', ''].join('\n'));
     const kept = join(box, 'smoke.txt');
