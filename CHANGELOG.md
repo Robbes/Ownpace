@@ -4,8 +4,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The audit log says who changed what a migration does** (0137 T4). It had who moved a migration to
+  another state and who added a data type. Now it also has who changed the name, the schedule, the
+  folders, the file format, *Copy everything*, or which of the calendars that somebody else shares are
+  copied: one `mapping.revised` row for one press, with the names of the settings and never what they
+  hold. A press that changes nothing leaves none.
+
 ### Fixed
 
+- **Two changes of one migration at the same moment are both kept.** Its settings are stored as one
+  value, and a change was laid over what the server had read a moment before. So when two people
+  pressed together, one for *Copy everything* and the other for a calendar, one press was lost
+  without a word.
 - **An API that could not open its port no longer says that it runs** (0006 §AJ). Express hands the
   callback of a start the error as well, and ours took every call for a start that had worked: with
   its port taken the API logged *API server running* and ended with code 0. It now says which port

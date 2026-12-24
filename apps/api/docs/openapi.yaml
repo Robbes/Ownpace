@@ -3606,6 +3606,12 @@ paths:
         follows at once, without another count, so a request with nothing else
         in it leaves `updatedAt` as it was.
 
+        What a request changed is recorded in the audit log as
+        `mapping.revised`, in the same transaction, with the caller as actor
+        and the names of the settings that now hold something else, never what
+        they hold. A request that changes nothing records nothing. A `status`
+        is recorded as `mapping.status`.
+
         Fields that cannot change on a migration that already holds items are
         REFUSED rather than dropped: the source or target system, the source
         root folder, and the destination account. Reconnecting the same account

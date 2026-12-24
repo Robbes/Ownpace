@@ -111,6 +111,7 @@ import type { TokenRevoker } from '@openmig/shared';
 import { cutoverBeginRefusal, prepareTransition } from '@openmig/core/cutover-state';
 import { enqueueFailedSentence, enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
 import { countEverythingAgain, forgetWhatTheWindowSaid } from './copy-everything.ts';
+import { recordWhatChanged } from './what-a-change-changed.ts';
 import { freePaceRefusal, paceFor, paceOfOrganisation, scheduleRefusalAtPace } from './free-pace.ts';
 import { whichWaitTheirTurn } from './waits-its-turn.ts';
 import { recordVisit } from './visits.ts';
@@ -3717,34 +3718,35 @@ router.put(
       const revisesFormat = Object.keys(revisedFormat).length > 0;
 
       const outcome = await withTenantDb(tenantId, pool, async (db) => {
-        // The status this mapping holds BEFORE the write, read inside the same
-        // transaction so nothing can move it in between. Only needed when the
-        // body actually carries a status — otherwise this is not a lifecycle
-        // transition and there is nothing to record. Its test marker beside it
-        // (workplan 0162): a test migration is never switched over, and the
-        // marker is read from the migration's own row, where it never changes.
-        const previous = updateData.status || body.recentOnly !== undefined || body.calendars !== undefined
-          ? (
-              await db
-                .select({
-                  status: schema.mailboxMapping.status,
-                  testMarker: schema.mailboxMapping.testMarker,
-                  // Whether it copies only the last 90 days (workplan 0170):
-                  // for D8's refusal below, and for a broadening. And what a
-                  // choice of calendars is laid over (0171 T6).
-                  override: schema.mailboxMapping.sourceConfigOverride,
-                })
-                .from(schema.mailboxMapping)
-                .where(
-                  and(
-                    eq(schema.mailboxMapping.id, mappingId),
-                    eq(schema.mailboxMapping.tenantId, tenantId),
-                  ),
-                )
-            )[0]
-          : undefined;
+        // The migration as it is BEFORE the write, and held until this commits,
+        // so nothing can move it in between: its status, for what may follow
+        // it; its test marker (workplan 0162: a test migration is never
+        // switched over); and its settings, for what is laid over them and for
+        // the record of what this press changed (`recordWhatChanged`). Held as
+        // the write below holds it (`FOR NO KEY UPDATE`), and no harder: each
+        // item a pass records holds this row's key, and `FOR UPDATE` would have
+        // a press and the copying wait for each other.
+        const [previous] = await db
+          .select({
+            status: schema.mailboxMapping.status,
+            testMarker: schema.mailboxMapping.testMarker,
+            name: schema.mailboxMapping.name,
+            schedule: schema.mailboxMapping.schedule,
+            targetFolderPrefix: schema.mailboxMapping.targetFolderPrefix,
+            mode: schema.mailboxMapping.mode,
+            pattern: schema.mailboxMapping.pattern,
+            sourceConfigOverride: schema.mailboxMapping.sourceConfigOverride,
+          })
+          .from(schema.mailboxMapping)
+          .where(
+            and(
+              eq(schema.mailboxMapping.id, mappingId),
+              eq(schema.mailboxMapping.tenantId, tenantId),
+            ),
+          )
+          .for('no key update');
         const previousStatus = previous?.status;
-        const previousOverride = previous?.override as Record<string, unknown> | null | undefined;
+        const previousOverride = previous?.sourceConfigOverride as Record<string, unknown> | null | undefined;
         const wasRecentOnly = parseRecentOnly(previousOverride?.[RECENT_ONLY_FIELD]) !== undefined;
         /**
          * ONLY THE LAST 90 DAYS, ONE WAY (workplan 0170 §5.3), by the table
@@ -3784,9 +3786,6 @@ router.put(
             return { kind: 'refused', refused: transition, from: previousStatus, to: updateData.status } as const;
           }
         }
-        // Read inside the same transaction, for the same reason the status is:
-        // a merge built from a value read outside it can be written over a row
-        // that moved in between.
         // WHICH SOURCE THE FORMAT IS FOR (0150 T3 (c)). A Paper format on a
         // migration that is not Dropbox's, or Drive's formats on one that is,
         // would be stored and never read, or read by a parser that refuses it
@@ -3831,29 +3830,16 @@ router.put(
               and(eq(schema.mailboxMapping.id, mappingId), eq(schema.mailboxMapping.tenantId, tenantId)),
             );
         }
-        const currentOverride = !revisesFormat && !rootRevised && !broadens
-          ? undefined
-          : ((
-              await db
-                .select({ o: schema.mailboxMapping.sourceConfigOverride })
-                .from(schema.mailboxMapping)
-                .where(
-                  and(
-                    eq(schema.mailboxMapping.id, mappingId),
-                    eq(schema.mailboxMapping.tenantId, tenantId),
-                  ),
-                )
-            )[0]?.o as Record<string, unknown> | null | undefined);
         // The override the row holds next: the format merged over it, and the
         // root folder checked against its source (`revisedRoot`).
         let nextOverride: Record<string, unknown> | undefined;
         if (broadens) {
           // Merged, never replaced (0125 §5): only the one key goes.
-          const { [RECENT_ONLY_FIELD]: _broadened, ...rest } = currentOverride ?? {};
+          const { [RECENT_ONLY_FIELD]: _broadened, ...rest } = previousOverride ?? {};
           nextOverride = rest;
         }
         if (revisesFormat || rootRevised) {
-          nextOverride = { ...(nextOverride ?? currentOverride ?? {}), ...revisedFormat };
+          nextOverride = { ...(nextOverride ?? previousOverride ?? {}), ...revisedFormat };
           if (rootRevised && rootSource) {
             const root = revisedRoot(rootRevised, rootSource, nextOverride);
             if (!root.ok) return { kind: 'root_refused', field: root.field, message: root.message } as const;
@@ -3895,6 +3881,14 @@ router.put(
         // the first copy is open again, and the check, the counts and the mail
         // about it are of what is no longer the whole (2026-12-23).
         if (row && broadens) await forgetWhatTheWindowSaid(db, tenantId, mappingId);
+        if (row && previous) {
+          await recordWhatChanged(db, tenantId, {
+            mappingId,
+            actor: req.userId ?? 'unknown',
+            before: previous,
+            after: row,
+          });
+        }
         // Only when the row existed AND the status actually moved — the helper
         // drops a from === to change, because a PATCH restating the status a
         // mapping already has is a request, not a transition.

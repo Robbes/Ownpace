@@ -1633,6 +1633,13 @@ deleted nothing: it answers 404 and leaves no row. A preparation whose record
 could not be written is still under way, and the page shows it as
 `cutover.preparation_not_recorded` under a reference.
 
+What a member changes on a migration's own page leaves one too, as
+`mapping.revised`. Its detail names the settings that now hold something else
+(`changed`: `name`, `schedule`, `targetFolderPrefix`, `rootFolderId`,
+`nativeFilePolicies`, `recentOnly`, `calendars`, as they are stored), never what
+they hold. For the calendars that somebody else shares it says how many are
+copied from then on (`sharedCalendars`).
+
 What an audit event changed is not on the page. It stays in `audit_log.detail`
 until the organisation is erased, and an investigation reads it as the database
 owner:
