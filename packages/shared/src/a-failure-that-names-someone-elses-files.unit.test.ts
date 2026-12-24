@@ -19,6 +19,7 @@ import { buildDomainStatusReports, PROVIDER_WORDS_WITHHELD, withheldFailure, wit
 import { faultOnOurSide } from './fault-on-our-side.ts';
 import { domainsCountedBeforeTheirError, withheldDiscovery, type DiscoveryRecord } from './discovery.ts';
 import type { ItemFailure, MigrationStatus } from './ports.ts';
+import { UNREAD_NOTE_PREFIX } from './unread-collections.ts';
 
 const failed = {
   domain: 'file',
@@ -58,6 +59,14 @@ describe("the migration page's row, for an account a person granted", () => {
     const [report] = buildDomainStatusReports([failed], []);
     expect(report?.lastError).toBe('SELECT "Personal/Divorce lawyer" failed');
     expect(report).not.toHaveProperty('lastErrorWithheld');
+  });
+
+  it('says that a folder was left out, whether or not it may name it', () => {
+    const note = { ...failed, lastError: `${UNREAD_NOTE_PREFIX}the folder "Personal". …` };
+    for (const withholdProse of [true, false]) {
+      expect(buildDomainStatusReports([note], [], undefined, undefined, { withholdProse })[0]?.leftOut).toBe(true);
+      expect(buildDomainStatusReports([failed], [], undefined, undefined, { withholdProse })[0]).not.toHaveProperty('leftOut');
+    }
   });
 
   it('claims nothing was withheld when nothing failed', () => {

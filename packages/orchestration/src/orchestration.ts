@@ -66,7 +66,7 @@ import {
 } from './target-fan-out.ts';
 import { mailSourceSideCount, withTheSourceSideCount, type OpenedWithCount, type SourceSideCount } from './source-side-count.ts';
 import { discoverDomains, type DomainDiscoveryTask, type DomainDiscoveryOutcome } from './discovery.ts';
-import { log, metrics as registry, MAX_ITEM_ATTEMPTS, loggableWords, type PassMetrics } from '@openmig/shared';
+import { log, metrics as registry, MAX_ITEM_ATTEMPTS, leftOutInTheLog, loggableWords, type PassMetrics } from '@openmig/shared';
 import { domainFailedEvent, recordAppEvent } from '@openmig/shared';
 import {
   DISCOVERY_DOMAINS,
@@ -979,9 +979,10 @@ export async function runAllDomains(
             'and the next scheduled pass continues from them.',
         );
       } else if (firstCopyOwed) {
-        // Phase A stopped short of the end without a pause or a stop (an
-        // unread collection does that): the next firing runs it again, and
-        // the data type's first copy is not complete until phase B is.
+        // Phase A stopped short of the end without a pause or a stop this
+        // branch was told of: the next firing runs it again, and the data
+        // type's first copy is not complete until phase B is. Not for a
+        // collection it left out, which phase B asks for again (2026-12-24).
         log.info(
           `[Worker] ${domain}: the last 90 days are not all in yet, so the older items wait ` +
             'for the next pass; nothing failed.',
@@ -996,12 +997,8 @@ export async function runAllDomains(
       if (unread.length > 0) {
         // Without the collections' names, like the engine's own lines: the
         // status row is where the owner reads those.
-        log.warn(
-          `[Worker] ${domain}: ${unread.length} collection(s) could not be listed, even after the ` +
-            "source's own retries, and were skipped this pass (refs " +
-            `${unread.map((u) => u.reference).join(', ')}). The rest was copied; the next pass asks ` +
-            'for them again, and nothing in them is counted as deleted meanwhile.',
-        );
+        const said = leftOutInTheLog(unread);
+        log.warn(`[Worker] ${domain}: ${said.sentence} Refs: ${said.answers.map((a) => a.reference).join(', ')}.`);
       }
       recordPassMetrics(tenantId, mappingId, domain, outcome);
       // `adopted` is reported alongside the rest: a pass that created nothing

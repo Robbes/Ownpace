@@ -692,7 +692,12 @@ const USES_BY_FILE: Readonly<Record<string, number>> = {
   // One fewer since a link's client is read in one place for every provider
   // (`linkClient`, workplan 0171 T3), after the route's own close.
   'routes/grant.ts': 1,
-  'routes/migrations/account-on-connection.ts': 1,
+  // One more since what an account is saved as is read beside the account it
+  // signs in as (`savedAs`, 2026-12-24): a name and a tenant, never a secret.
+  'routes/migrations/account-on-connection.ts': 2,
+  // The sign-in an account has, asked whose it is when another address is typed
+  // for it (2026-12-24): inside the rotation, after its own close.
+  'routes/saved-address.ts': 1,
   // One more since Disconnect Cirrux Drive (0160), which opens the record
   // only to take the Drive sign-in out of it. It asks nothing of the close on
   // purpose: it ends access and starts nothing, and ending stays open after a
@@ -779,6 +784,9 @@ const USED_WITHOUT_ASKING: Readonly<Record<string, string>> = {
     'measures an account for the doors that call it, and opens no door of its own. Its callers ask the close ' +
     'before it: the Test, the create and the rotation in connections.ts, and the Cirrux Drive consent in ' +
     'cirrux-oauth-routes.ts (moved out of connections.ts, 0006 §R, CQ-06).',
+  'routes/saved-address.ts':
+    'opens no door of its own: the rotation in connections.ts calls it, and asks the close first. What it opens ' +
+    'is handed back to that rotation, which asks the provider.',
   'routes/withdraw-grant.ts':
     'withdrawing a grant revokes it at the provider. That ends access, and ending stays open after a close.',
   'routes/grant-providers.ts':

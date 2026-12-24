@@ -18,7 +18,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { isDecisionError, statedFailureCategoryOf, type RawFileItem } from '@openmig/shared';
+import { isAboutOneFolder, isDecisionError, loggableWords, statedFailureCategoryOf, type RawFileItem } from '@openmig/shared';
 import { CirruxDriveApi } from './cirrux-drive-api.ts';
 import { CirruxDriveTarget, cirruxNameKey, parseCirruxTargetVersion } from './cirrux-drive-target.ts';
 import { CirruxTokenProvider } from './cirrux-token-provider.ts';
@@ -27,14 +27,29 @@ import { FakeCirrux, MemoryRotatingGrantStore } from './__testing__/cirrux-fake.
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const bytes = (text: string) => new TextEncoder().encode(text);
 
-function setup(p: { chunkSize?: number; simpleMax?: number; prefix?: string; waits?: number[]; now?: () => number } = {}) {
+interface Setup {
+  chunkSize?: number;
+  simpleMax?: number;
+  prefix?: string;
+  waits?: number[];
+  now?: () => number;
+  /** What Cirrux answers to every new folder, instead of making it. */
+  toANewFolder?: { status: number; error: string; error_description: string };
+}
+
+function setup(p: Setup = {}) {
   const cirrux = new FakeCirrux({ refreshToken: 'rt-0', chunkSize: p.chunkSize ?? 64 });
   const store = new MemoryRotatingGrantStore('rt-0');
   const sleep = async (ms: number) => {
     p.waits?.push(ms);
   };
   const tokens = new CirruxTokenProvider({ clientId: 'test-client', store, fetchImpl: cirrux.fetch, sleep });
-  const api = new CirruxDriveApi({ tokens, fetchImpl: cirrux.fetch, partFetch: cirrux.partFetch, sleep });
+  const { toANewFolder } = p;
+  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) =>
+    toANewFolder && init?.method === 'POST' && String(input).endsWith('/drive/folders')
+      ? new Response(JSON.stringify(toANewFolder), { status: toANewFolder.status, headers: { 'content-type': 'application/json' } })
+      : cirrux.fetch(input, init)) as typeof fetch;
+  const api = new CirruxDriveApi({ tokens, fetchImpl, partFetch: cirrux.partFetch, sleep });
   const target = new CirruxDriveTarget({
     api,
     simpleUploadMaxBytes: p.simpleMax ?? 1000,
@@ -118,9 +133,36 @@ describe('folders, by name, under Cirrux’s own rule', () => {
     await expect(target.ensureDirectory({ path: 'tab\there' })).rejects.toThrow(/control character/);
     await expect(target.ensureDirectory({ path: 'x'.repeat(256) })).rejects.toThrow(/255/);
     expect(posts(cirrux, '/drive/folders').map((r) => (r.body as { name: string }).name)).toEqual(['ok']);
+    // Each about that folder alone, so the pass leaves it out and goes on.
+    const refusal = await target.ensureDirectory({ path: 'Tax/re\nceipts' }).catch((e: unknown) => e);
+    expect(isAboutOneFolder(refusal)).toBe(true);
+    expect(loggableWords(refusal)).not.toMatch(/Tax|ceipts/);
     // A name Cirrux will not store (0160, T2b), said as one.
     const failure = await target.ensureDirectory({ path: 'tab\there' }).catch((e: unknown) => e);
     expect(statedFailureCategoryOf(failure)).toBe('format_refused');
+  });
+
+  it.each([
+    [422, 'too_many_folders', 'No room for Tax returns here.', true],
+    [500, 'server_error', 'Something went wrong.', false],
+  ])('a new folder Cirrux answers %i to: about that folder alone when it refused it, not when it broke', async (status, error, says, aboutIt) => {
+    const { target } = setup({ toANewFolder: { status, error, error_description: says } });
+
+    const failure = (await target.ensureDirectory({ path: 'Tax returns' }).catch((e: unknown) => e)) as Error;
+
+    expect(failure.message).toContain(says);
+    expect(isAboutOneFolder(failure)).toBe(aboutIt);
+    expect(loggableWords(failure)).not.toMatch(/tax returns/i);
+  });
+
+  it('a new folder whose name a file holds is about that folder alone', async () => {
+    const { target } = setup({ toANewFolder: { status: 422, error: 'name_taken', error_description: 'Taken.' } });
+
+    const failure = (await target.ensureDirectory({ path: 'Tax returns' }).catch((e: unknown) => e)) as Error;
+
+    expect(failure.message).toContain('A file may hold the name');
+    expect(isAboutOneFolder(failure)).toBe(true);
+    expect(loggableWords(failure)).not.toMatch(/tax returns/i);
   });
 
   it('keys names the way Cirrux compares them: trimmed, composed, without capitals', () => {

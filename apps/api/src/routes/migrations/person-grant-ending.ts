@@ -86,7 +86,7 @@ import {
   type GrantStoreResult,
   type GrantTarget,
 } from './grant-ending.ts';
-import { namedAccount, readGrantRows, storedCredentials, whereFromAndTo } from './grant-subject.ts';
+import { holdForAGrant, namedAccount, readGrantRows, storedCredentials, whereFromAndTo } from './grant-subject.ts';
 import { progressPageUrl, type ProgressPageUrl } from './progress-page-url.ts';
 import { readPersonGrantSubject } from './person-grant-subject.ts';
 import { liftTheHold } from './withdrawal-hold.ts';
@@ -215,6 +215,7 @@ export async function storePersonGrant(
       const refusal = signedInAccountRefusal(target.account, granted.signedInAs, provider, true, register);
       if (refusal) throw new AnotherAccountSignedIn(refusal);
 
+      await holdForAGrant(db, target.tenantId, 'source', target.mappingIds);
       const written: string[] = [];
       for (const mappingId of target.mappingIds) {
         const stillTheirs = await db
@@ -405,8 +406,9 @@ class PasswordNotStored extends Error {
  * 1. a closed organisation takes nothing (0085 T2);
  * 2. the link is read `FOR UPDATE` and must still be live: a revoke that
  *    landed while the test ran wins, and nothing is written (§7.5);
- * 3. the card is read again by its `ref`: still the person's, still a
- *    password card, and not connected since (a second tab, §7.2);
+ * 3. the card is read again by its `ref`, with its saved account held
+ *    (`holdForAGrant`): still the person's, still a password card, and not
+ *    connected since (a second tab, §7.2);
  * 4. the secret is merged, key by key, over what is stored:
  *    - a SOURCE's on each of the card's migrations (`source_secret_ref`,
  *      ADR-0035 decision 4), because the source connection may be the owner's;
@@ -456,8 +458,12 @@ export async function storePersonPassword(
         .for('update');
       if (live.length === 0) throw new PasswordNotStored({ ok: false, code: 'link_spent', reason: LINK_SPENT });
 
-      const subject = await readPersonGrantSubject(db, target.tenantId, target.personId);
-      const account = subject?.accounts.find((a) => a.ref === target.ref);
+      const card = async () =>
+        (await readPersonGrantSubject(db, target.tenantId, target.personId))?.accounts.find((a) => a.ref === target.ref);
+      const listed = await card();
+      if (listed) await holdForAGrant(db, target.tenantId, listed.role, listed.migrations.map((m) => m.mappingId));
+      // Read once more now that it is held: an address put right is another card.
+      const account = listed && (await card());
       if (!account || account.way !== 'password' || !account.ask.ok || account.ask.way !== 'password') {
         throw new PasswordNotStored({ ok: false, code: 'not_this_account', reason: NOTHING_LEFT_TO_GRANT });
       }

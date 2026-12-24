@@ -19,7 +19,9 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Clock, XCircle, HelpCircle, Loader2, Plus, UserCheck } from 'lucide-react';
 import {
+  addressKey,
   credentialFieldsFor,
+  isAddress,
   isFailureCategory,
   formDefaultsFor,
   qualifiedAnswerFor,
@@ -152,9 +154,22 @@ function carriedFaces(
 
 /**
  * The client pair and the token, which a *Reconnect* panel folds away where
- * the deployment carries the provider's application (see `Row`).
+ * the deployment carries the provider's application (see `Row`). And the
+ * directory a Microsoft app of one's own belongs to (2026-12-24): one stored in
+ * a form that is refused since was asked for by name, and had no box here.
  */
-const OWN_CLIENT_KEYS: ReadonlySet<string> = new Set(['clientId', 'clientSecret', 'refreshToken']);
+const OWN_CLIENT_KEYS: ReadonlySet<string> = new Set(['clientId', 'clientSecret', 'refreshToken', 'tenantId']);
+
+/**
+ * Whether a box still says what the account is saved as, as the server judges
+ * it: an address in any capitals, with Google's own fold at Google, and a login
+ * that is no address only as it is.
+ */
+const saysTheSame = (key: string, atGoogle: boolean, saved: string, typed: string): boolean => {
+  if (saved === typed) return true;
+  if (key !== 'tenantId' && !(isAddress(saved) && isAddress(typed))) return false;
+  return atGoogle ? addressKey(saved) === addressKey(typed) : saved.toLowerCase() === typed.toLowerCase();
+};
 
 const StatusIcon: React.FC<{ status: ConnectionSummary['status'] }> = ({ status }) => {
   if (status === 'connected') return <CheckCircle2 className="w-4 h-4 text-green-600" />;
@@ -179,6 +194,8 @@ const Row: React.FC<{
   const [result, setResult] = React.useState<TestConnectionResult | null>(null);
   const [rotating, setRotating] = React.useState(false);
   const [newValues, setNewValues] = React.useState<Record<string, string>>({});
+  // What the account is saved as since the last replacement, where that changed it.
+  const [savedNow, setSavedNow] = React.useState<string | null>(null);
   // Where one link to a checklist would pick a card for the person (0148 T5 (a)).
   const cardsOfThisKind = CARDS_OF_ONE_KIND.get(connection.kind);
 
@@ -214,7 +231,10 @@ const Row: React.FC<{
   // login's halves come together too (`loginPairedWith`, workplan 0161 T1):
   // Infomaniak's mailbox address is neither required nor secret, and a new
   // mail password sent without it is half a login, which every door refuses.
-  const rotatableFields = allFields.filter((f) => f.required || f.secret || f.pairedWith || f.loginPairedWith);
+  // And a Microsoft app's own directory, which is optional (2026-12-24).
+  const rotatableFields = allFields.filter(
+    (f) => f.required || f.secret || f.pairedWith || f.loginPairedWith || f.key === 'tenantId',
+  );
   const refusalText = useRefusalText(allFields);
   // AND THE WAY TO OBTAIN ONE (owner, 2026-09-08). A refresh token is the
   // credential most likely to need replacing — it is the one a provider
@@ -233,7 +253,7 @@ const Row: React.FC<{
     type: wizardTypeForConnectionKind(connection.kind),
     fields: rotatableFields,
     values: newValues,
-    // Compared with this account's own address, not with what the box says.
+    // Compared with this account's own address, or with the one typed in its place.
     connectionId: connection.id,
     onToken: (filled) => setNewValues((v) => ({ ...v, ...filled })),
     onForget: (token) => setNewValues(withoutToken(token)),
@@ -269,28 +289,57 @@ const Row: React.FC<{
     : [];
   const fieldsInView = rotatableFields.filter((f) => !ownClientFields.includes(f) && !moreFields.includes(f));
 
+  // ANOTHER ADDRESS THAN THE ACCOUNT IS SAVED AS (2026-12-24). The box that
+  // names the account is where a wrong one is put right, so what that does, and
+  // when it can be done, is said under it before the press. The server decides
+  // (`apps/api/src/routes/saved-address.ts`), and its refusal is the message.
+  const atGoogle = allFields.some((f) => f.consent === 'google');
+  const typedInstead = (key: string): string | null => {
+    const saved = connection.savedAs?.[key];
+    const typed = (newValues[key] ?? '').trim();
+    return saved === undefined || typed === '' || saysTheSame(key, atGoogle, saved, typed) ? null : typed;
+  };
+
   /** One labelled box of the panel, in view or in a fold. */
-  const fieldBox = (field: CredentialField) => (
-    <label key={field.key} className="text-sm">
-      <span className="block text-gray-700 mb-1">{t(field.labelKey as StringKey)}</span>
-      <input
-        // A numeric field says so (0072): a port asked for in a bare
-        // text box came back as `port: Invalid input: expected
-        // number, received NaN` — a zod path, in English, for a
-        // mistake the input could have prevented.
-        type={field.secret ? 'password' : field.numeric ? 'number' : 'text'}
-        inputMode={field.numeric ? 'numeric' : undefined}
-        autoComplete={field.autoComplete ?? (field.secret ? 'new-password' : 'off')}
-        // The example the wizard has always shown, from the same
-        // descriptor (0077) — an App key is a good deal easier to
-        // paste correctly when the box says what one looks like.
-        placeholder={placeholderFor(field)}
-        className="input w-full"
-        value={newValues[field.key] ?? ''}
-        onChange={(e) => setNewValues((v) => ({ ...v, [field.key]: e.target.value }))}
-      />
-    </label>
-  );
+  const fieldBox = (field: CredentialField) => {
+    const to = typedInstead(field.key);
+    const becomes = `${connection.id}-${field.key}-becomes`;
+    const says =
+      field.key === 'tenantId'
+        ? 'connections.tenant.becomes'
+        : rotateConsent.isGrantKind
+          ? 'connections.address.becomes.signIn'
+          : 'connections.address.becomes';
+    return (
+      <div key={field.key} className="text-sm">
+        <label className="block">
+          <span className="block text-gray-700 mb-1">{t(field.labelKey as StringKey)}</span>
+          <input
+            // A numeric field says so (0072): a port asked for in a bare
+            // text box came back as `port: Invalid input: expected
+            // number, received NaN` — a zod path, in English, for a
+            // mistake the input could have prevented.
+            type={field.secret ? 'password' : field.numeric ? 'number' : 'text'}
+            inputMode={field.numeric ? 'numeric' : undefined}
+            autoComplete={field.autoComplete ?? (field.secret ? 'new-password' : 'off')}
+            // The example the wizard has always shown, from the same
+            // descriptor (0077) — an App key is a good deal easier to
+            // paste correctly when the box says what one looks like.
+            placeholder={placeholderFor(field)}
+            className="input w-full"
+            value={newValues[field.key] ?? ''}
+            onChange={(e) => setNewValues((v) => ({ ...v, [field.key]: e.target.value }))}
+            aria-describedby={to === null ? undefined : becomes}
+          />
+        </label>
+        {to !== null && (
+          <p id={becomes} className="mt-1 text-amber-900 break-words">
+            {t(says, { from: connection.savedAs?.[field.key] ?? '', to })}
+          </p>
+        )}
+      </div>
+    );
+  };
 
   /** The server decides whether this is allowed; its refusal is the message. */
   const remove = async () => {
@@ -310,11 +359,13 @@ const Row: React.FC<{
   const rotate = async () => {
     setTesting(true);
     setResult(null);
+    setSavedNow(null);
     rotateConsent.checked();
     try {
       const answer = await connectionsApi.rotate(connection.id, newValues);
       setResult(answer);
       if (answer.rotated) {
+        setSavedNow(typedInstead('username') ?? typedInstead('userId'));
         setRotating(false);
         setNewValues({});
         onChanged();
@@ -346,6 +397,7 @@ const Row: React.FC<{
   const test = async () => {
     setTesting(true);
     setResult(null);
+    setSavedNow(null);
     try {
       setResult(await connectionsApi.test(connection.id));
     } catch (err) {
@@ -591,10 +643,11 @@ const Row: React.FC<{
                   // Opening: start from what the connection ALREADY knows
                   // (workplan 0078). Rotating an expired secret used to mean
                   // retyping the server address and the account name that had
-                  // not changed. Only non-secret config values arrive here —
-                  // the encrypted record is never opened — so the secrets are
-                  // still, correctly, blank.
-                  if (!open) setNewValues({ ...(connection.knownValues ?? {}) });
+                  // not changed. Only non-secret values arrive here: the
+                  // settings, and what the account is saved as (2026-12-24),
+                  // which a DAV account keeps beside its password. So the
+                  // secrets are still, correctly, blank.
+                  if (!open) setNewValues({ ...(connection.knownValues ?? {}), ...(connection.savedAs ?? {}) });
                   return !open;
                 });
               }}
@@ -684,6 +737,9 @@ const Row: React.FC<{
             result.refusedLogin,
           )}
           {!result.ok && <GuideLink handle={result.guide} />}
+          {savedNow !== null && (
+            <span className="block mt-1">{t('connections.address.changed', { to: savedNow })}</span>
+          )}
           {signInText(t, result.signIn) && (
             /* Whose sign-in it holds, where that is news (2026-12-23). */
             <span className="block mt-1">{signInText(t, result.signIn)}</span>

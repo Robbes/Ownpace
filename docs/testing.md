@@ -274,6 +274,13 @@ message — against a **fake imapflow client**.
 
 They run on every pull request. The nightly gates write JMAP mail alone.
 
+**A folder the new account will not make** (workplan 0055 T3 (e)) meets both servers, in a file each:
+`packages/core/src/a-folder-the-destination-will-not-make.integration.test.ts` asks Nextcloud for a name
+it keeps to itself, and `a-mail-folder-the-destination-will-not-make.integration.test.ts` asks Stalwart
+for one longer than it takes, over JMAP and over IMAP. It stands between two others, which the pass has
+to copy and keep in step, and the note on the status row names it. The first also runs on the second
+major of Nextcloud, where no mail server is started.
+
 ### Native Connector Property Tests
 
 The native CalDAV, CardDAV, and WebDAV connectors support the following property tests:
@@ -1348,11 +1355,12 @@ each entry is a candidate for a workplan, not a promise.
   same entries were live-only; alpha.18 removed them, workplan 0167 T9.)
 - **What Google, Microsoft and Dropbox say of who signed in.** Every test of
   the account check stands in for their answers: the API's and the page's
-  `a-sign-in-that-was-somebody-elses`, `a-saved-sign-in-asked-whose-it-is`, and
-  the grant links' own. No test signs in at a provider. That is a walk with two
-  Google accounts, `owner-test-runbook.md`, Stage 8, steps 2 and 6; Microsoft
-  and Dropbox are not in it. What Microsoft is asked is held on the running
-  stack (`smoke-managed.sh`: which account, and none named beside the question).
+  `a-sign-in-that-was-somebody-elses`, `a-saved-sign-in-asked-whose-it-is`,
+  `an-address-put-right`, and the grant links' own. No test signs in at a
+  provider. That is a walk with two Google accounts, `owner-test-runbook.md`,
+  Stage 8, steps 2 and 6; Microsoft and Dropbox are not in it. What Microsoft is
+  asked is held on the running stack (`smoke-managed.sh`: which account, and
+  none named beside the question).
 - **What only an account at the provider can show**: a contact deleted in
   Microsoft 365, and a change link that Microsoft no longer takes (workplan
   0114); who a calendar is shared with, as Google's access list and Apple's

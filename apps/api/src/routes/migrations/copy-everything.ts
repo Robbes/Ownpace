@@ -42,7 +42,7 @@ import type { Pool } from 'pg';
 import * as schema from '@openmig/ledger';
 import { PgDiscoveryStore, PgMigrationStatusStore, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import { person, personMigration } from '@openmig/managed/schema-managed';
-import { WINDOWED_DOMAINS, asMappingId, asTenantId, log, loggableError } from '@openmig/shared';
+import { WINDOWED_DOMAINS, asMappingId, asTenantId, log, loggableError, type DiscoveryDomain } from '@openmig/shared';
 import { enqueueIfFree } from '../../enqueue-unless-held.ts';
 import { discoveryTriggerOptions, resolveDiscoveryJob } from './job-resolution.ts';
 
@@ -50,12 +50,21 @@ import { discoveryTriggerOptions, resolveDiscoveryJob } from './job-resolution.t
  * Take back what was said of the last 90 days, for a migration that copies
  * everything from now on. Inside the transaction that takes the setting off
  * its row, so no reader sees the one without the other.
+ *
+ * And of an account under an address that was put right before anything was
+ * copied (2026-12-24, `../saved-address.ts`): the same is taken back, for
+ * every data type.
  */
-export async function forgetWhatTheWindowSaid(db: PgDatabase, tenantId: string, mappingId: string): Promise<void> {
+export async function forgetWhatTheWindowSaid(
+  db: PgDatabase,
+  tenantId: string,
+  mappingId: string,
+  domains: ReadonlyArray<DiscoveryDomain> = WINDOWED_DOMAINS,
+): Promise<void> {
   const tenant = asTenantId(tenantId);
   const mapping = asMappingId(mappingId);
-  await new PgMigrationStatusStore(db).reopenFirstCopy(tenant, mapping, WINDOWED_DOMAINS);
-  await new PgDiscoveryStore(db).forgetDiscovery(tenant, mapping, WINDOWED_DOMAINS);
+  await new PgMigrationStatusStore(db).reopenFirstCopy(tenant, mapping, domains);
+  await new PgDiscoveryStore(db).forgetDiscovery(tenant, mapping, domains);
   await db
     .delete(schema.verificationRun)
     .where(and(eq(schema.verificationRun.tenantId, tenantId), eq(schema.verificationRun.mappingId, mappingId)));
@@ -84,14 +93,14 @@ export async function countEverythingAgain(
     const free = await enqueueIfFree(tenantId, source);
     if ('stopped' in free) {
       const why = free.stopped === 'held' ? 'an operator hold is open' : 'the organisation is closed';
-      log.info(`[api] mapping ${mappingId} copies everything from now on, and is not counted again: ${why}`);
+      log.info(`[api] mapping ${mappingId} begins a new count, and is not counted: ${why}`);
       return;
     }
     const { taskId, payload } = resolveDiscoveryJob(tenantId, mappingId, {});
     await free.enqueue(taskId, payload, discoveryTriggerOptions(tenantId, mappingId, { updatedAt }));
   } catch (error) {
     log.error(
-      `[api] mapping ${mappingId} copies everything from now on, and its new count was not queued:`,
+      `[api] mapping ${mappingId} begins a new count, and it was not queued:`,
       loggableError(error),
     );
   }

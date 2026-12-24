@@ -4,7 +4,7 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24, later: a transaction is asked one thing at a time (for alpha.44, not merged yet).**
+**2026-12-24, later: a transaction is asked one thing at a time (for alpha.44, merged in #2511).**
 Six places of the API asked one transaction several things together with `Promise.all`: the list of
 migrations, where each of them is, a migration's own page, its runs, its discovery, and a person's
 progress. A transaction runs on one connection, and a connection answers one question at a time. So

@@ -1864,6 +1864,29 @@ describe('the last 90 days first (0170)', () => {
     await vi.waitFor(() => expect(line()).toBe('Your last 90 days are in. Older items are still coming.'));
   });
 
+  // Both rows carry a category; only one of them will never finish a pass.
+  it.each([
+    ['a folder that was left out: no older items are promised', { lastErrorCategory: 'target_refused', leftOut: true }, undefined],
+    [
+      'a pass the provider slowed down: the older items do come',
+      { lastErrorCategory: 'rate_limited' },
+      'Your last 90 days are in. Older items are still coming.',
+    ],
+  ])('phase B, with %s', async (_what, over, words) => {
+    mappingApiGet.mockResolvedValue(
+      aMapping({
+        syncConfig: { domains: ['file'] },
+        domainStatus: [stripRow('file', 'in_progress', over)],
+        window: windowOf({ in: ['file'] }),
+      }),
+    );
+    fetchProgressMock.mockResolvedValue(progressOf([progressRow('file', 'in_progress')]));
+    renderHub();
+    const header = (await screen.findByRole('heading', { name: 'Acme mail' })).parentElement!;
+    await vi.waitFor(() => expect(header.textContent).toContain('Copying'));
+    expect(line()).toBe(words);
+  });
+
   it('on the appliance: the chip and the D8 rule from /status, and no button, as its mapping file broadens it', async () => {
     editionFlag.selfhost = true;
     fetchStatusMock.mockResolvedValue({

@@ -5,7 +5,7 @@
 ## Status — 2026-12-24 (update this block at the end of every session)
 
 **2026-12-24, later: the reminders of access say what is true when they are read, in both editions
-(T4b; for alpha.44, not merged yet).** Of a mail, calendar or file password they said *We have
+(T4b; for alpha.44, merged in #2511).** Of a mail, calendar or file password they said *We have
 deleted our copy*, of a Cirrux Drive sign-in that our copy *is deleted too*, and of an export that
 its path *is now deleted*. None of the three places that say it had deleted anything: a migration's
 report leaves the password where it is, a close erases days later, and `forget-me` runs before its

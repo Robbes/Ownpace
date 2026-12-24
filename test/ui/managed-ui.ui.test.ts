@@ -102,7 +102,8 @@ import {
 } from '../../packages/shared/src/confirmed-list.ts';
 import { countedAsChosen, type CalendarsSetting } from '../../packages/shared/src/calendars-not-owned.ts';
 import { withheldDiscovery, type DiscoveryRecord } from '../../packages/shared/src/discovery.ts';
-import { MOVES_MEANING, MOVE_GUIDANCE } from '../../packages/shared/src/operating-contract.ts';
+import { MOVES_MEANING, MOVE_GUIDANCE, buildDomainStatusReports } from '../../packages/shared/src/operating-contract.ts';
+import { unreadCollectionsNote } from '../../packages/shared/src/unread-collections.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
 import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
@@ -4201,6 +4202,87 @@ describe('the address press, on a page served over plain http (0006 X, F17)', ()
 });
 
 /**
+ * A FOLDER THE NEW ACCOUNT WOULD NOT MAKE, ON A PHONE, IN DUTCH (0055 T3 (e);
+ * 2026-12-24). The passes go on without it, and this page is where its owner
+ * reads which folder it is and what was answered. A data type with such a
+ * folder never finishes a pass, so the line above it must not say for ever that
+ * older items are still coming. The rows and the note come from the functions a
+ * deployment makes them with.
+ */
+describe('a folder the new account would not make, on a phone, in Dutch (0055 T3 (e))', () => {
+  it('names it with what was answered, and promises no older items', async () => {
+    const DETAIL = `GET /api/migrations/${MAPPING}`;
+    const PROGRESS = 'GET /api/migrations/progress';
+    const HISTORY = `GET /api/migrations/${MAPPING}/runs`;
+    const [detail, progress, history] = [FIXTURES[DETAIL], FIXTURES[PROGRESS], FIXTURES[HISTORY]] as [
+      { domainStatus: object[] },
+      { mappings: Array<{ domains: object[] }> },
+      { runs: object[] },
+    ];
+    const folder = 'Administratie/Belastingdienst/Bijlagen_en_bewijsstukken_per_kwartaal_2019-2024';
+    const answered = `MKCOL failed for ${folder} with status 403: Could not create directory`;
+    const [note] = [
+      unreadCollectionsNote('file', [
+        {
+          collection: folder,
+          name: folder,
+          side: 'target',
+          error: answered,
+          errorWithoutNames: 'MKCOL failed with status 403',
+          category: 'target_refused',
+          reference: '0a1b2c3d',
+        },
+      ]),
+    ];
+    const files = {
+      domain: 'file',
+      state: 'in_progress',
+      itemsSynced: 214,
+      itemsFailed: 0,
+      bytesTransferred: 3000,
+      updatedAt: new Date().toISOString(),
+      lastError: note!.note,
+      lastErrorCategory: note!.category,
+      failedSide: note!.side,
+      lastErrorReference: note!.reference,
+    } as Parameters<typeof buildDomainStatusReports>[0][number];
+    FIXTURES[DETAIL] = {
+      ...detail,
+      syncConfig: { domains: ['email', 'file'] },
+      domainStatus: [...detail.domainStatus, ...buildDomainStatusReports([files], [])],
+      window: { recentOnly: false, since: '2026-09-25T00:00:00.000Z', in: ['email', 'file'], copying: [] },
+    };
+    const [mine] = progress.mappings;
+    FIXTURES[PROGRESS] = {
+      ...progress,
+      mappings: [{ ...mine, domains: [...mine!.domains, { domain: 'file', state: 'in_progress', phase: 'active', itemsSynced: 214, bytesTransferred: 3000 }] }],
+    };
+    // A pass that failed stands open in the history, with the server's words in its log.
+    const failed = { level: 'error', message: `file sync failed: ${answered}`, at: new Date().toISOString() };
+    FIXTURES[HISTORY] = { runs: [{ ...history.runs[0], status: 'failed', errors: 1, events: [failed] }] };
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByText(folder).first().waitFor({ timeout: 15_000 });
+      await page.getByText(failed.message).waitFor({ timeout: 15_000 });
+      const said = await l.text();
+      expect(said).toContain(`The destination would not make it, and answered: ${answered}. `);
+      expect(said).toContain('Referentie: 0a1b2c3d'); // failure.reference
+      expect(said, 'the page promises items no pass can bring').not.toContain('Oudere items komen nog'); // people.line.olderComing
+      await expectItFitsAPhone(page, "a migration's page with a folder left out");
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "a migration's page with a folder left out");
+      await page.close();
+    } finally {
+      FIXTURES[DETAIL] = detail;
+      FIXTURES[PROGRESS] = progress;
+      FIXTURES[HISTORY] = history;
+    }
+  });
+});
+
+/**
  * THE COUNT OF AN ACCOUNT ITS PERSON CONNECTED, ON A PHONE, IN DUTCH (ADR-0035
  * decision 5). What their folders are called, and the provider's words about a
  * file of theirs, are not the owner's to read. What stays behind is, by its
@@ -6250,6 +6332,167 @@ describe('two windows of one provider, open at once (0108 T8 (e))', () => {
       for (const card of cards) await card.getByRole('textbox', { name: 'Username' }).fill('anna@example.org');
       const own = ['gmail', 'google-drive'].map((type) => `${type}, anna@example.org: ${signInFor(type)}`);
       await connectsEach(l, cards, 0, own, 'Connected as anna@example.org'); // start.connect.as
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * A SAVED ACCOUNT'S ADDRESS, PUT RIGHT ON A PHONE (workplan 0108 T8 (e),
+ * 2026-12-24), as somebody does it whose account was saved with a typing
+ * mistake: from its row on *Accounts*, in the panel that takes a new password
+ * or a new sign-in. Two addresses stand in each of its sentences, which is
+ * what a phone's width is hard on, so the page is measured with each of them
+ * on it, in both languages. Which address may be taken is the server's, held
+ * by `an-address-put-right.unit.test.ts` and its integration test.
+ */
+describe('a saved account’s address, put right on a phone (0108 T8 (e))', () => {
+  const SAVED = 'ana.van.der.berg-jansen@example.org';
+  const RIGHT = 'anna.van.der.berg-jansen@example.org';
+  const ID = 'c0000000-0000-4000-8000-0000000000c1';
+  const STORES = `PUT /api/connections/${ID}/credentials`;
+  const account = (role: string, kind: string, address: string, more: object = {}) => ({
+    connections: [
+      {
+        id: ID,
+        role,
+        kind,
+        displayName: address,
+        status: 'error',
+        createdAt: new Date().toISOString(),
+        usedByMigrations: 1,
+        savedAs: { username: address },
+        ...more,
+      },
+    ],
+  });
+  const WORDS = {
+    en: {
+      replace: 'Replace credentials', // connections.rotate
+      reconnect: 'Reconnect', // connections.reconnect
+      username: 'Username', // account.username
+      password: /^Password|^App password/, // account.password
+      connect: 'Connect with Google', // account.google.connect
+      save: 'Check and replace', // connections.rotate.save
+      becomes: `This account is saved as ${SAVED}. You are changing that to ${RIGHT}.`, // connections.address.becomes
+      changed: `This account is now saved as ${RIGHT}.`, // connections.address.changed
+      refused:
+        `This account is saved as ${SAVED}, and copying into it has already begun. Nothing shows that ${RIGHT} is ` +
+        `the same account, so nothing was changed. To reconnect this account, fill in ${SAVED} again. To use ${RIGHT}, ` +
+        'add it as an account of its own and start a new migration.',
+    },
+    nl: {
+      replace: 'Inloggegevens vervangen',
+      reconnect: 'Opnieuw verbinden',
+      username: 'Gebruikersnaam',
+      password: /^Wachtwoord|^App-wachtwoord/,
+      connect: 'Verbinden met Google',
+      save: 'Controleren en vervangen',
+      becomes: `Dit account is opgeslagen als ${SAVED}. U wijzigt dat in ${RIGHT}.`,
+      changed: `Dit account is nu opgeslagen als ${RIGHT}.`,
+      refused:
+        `Dit account is opgeslagen als ${SAVED}, en het migreren naar dit account is al begonnen. Nergens blijkt uit dat ${RIGHT} ` +
+        `hetzelfde account is. Daarom is er niets gewijzigd. Wilt u dit account opnieuw verbinden, vul dan weer ${SAVED} ` +
+        `in. Wilt u ${RIGHT} gebruiken, voeg dat dan toe als apart account en start een nieuwe migratie.`,
+    },
+  } as const;
+  const sent = () => apiBodies.filter((b) => b.key === STORES).map((b) => (b.body as { values: Record<string, string> }).values);
+
+  it.each(['en', 'nl'] as const)('with a password: it says what it does, why it may not, and what it did (%s)', async (locale) => {
+    const w = WORDS[locale];
+    const refused = { error: 'address_not_changed', message: WORDS.en.refused, messageNl: WORDS.nl.refused, fields: ['username'] };
+    FIXTURES['GET /api/connections'] = account('target', 'webdav', SAVED, { knownValues: { host: 'cloud.example.org', port: '443' } });
+    FIXTURES['GET /api/provider-clients'] = { google: 'connection', dropbox: 'connection', microsoft: 'connection' };
+    FIXTURES[STORES] = new Answer(409, {}, refused);
+    try {
+      const l = await open('/connections', { locale, phone: true });
+      const { page } = l;
+      const row = page.getByRole('listitem').filter({ hasText: SAVED }).first();
+      await row.getByRole('button', { name: w.replace }).click();
+      const box = page.getByRole('textbox', { name: w.username });
+      expect(await box.inputValue(), 'the login it is saved as was not there to put right').toBe(SAVED);
+      expect(await page.getByText(w.becomes).count()).toBe(0);
+      await box.fill(RIGHT);
+      await page.getByText(w.becomes).waitFor({ timeout: 10_000 });
+      await expectItFitsAPhone(page, `${locale}: the panel with another address in it`);
+      await page.getByLabel(w.password).fill('the-new-password');
+
+      // Something was copied, and nobody can tell: said, with the panel as it was.
+      await page.getByRole('button', { name: w.save }).click();
+      await page.getByText(w.refused).waitFor({ timeout: 10_000 });
+      expect(await box.inputValue()).toBe(RIGHT);
+      await expectItFitsAPhone(page, `${locale}: the panel that says why the address stays`);
+
+      // Nothing was: taken, and the row is the right one's from now on.
+      const before = sent().length;
+      FIXTURES[STORES] = new FromBody(() => {
+        FIXTURES['GET /api/connections'] = account('target', 'webdav', RIGHT);
+        return { ok: true, rotated: true };
+      });
+      await page.getByRole('button', { name: w.save }).click();
+      await page.getByText(w.changed).waitFor({ timeout: 10_000 });
+      await page.getByRole('listitem').filter({ hasText: RIGHT }).first().waitFor({ timeout: 10_000 });
+      expect(sent().slice(before)).toEqual([expect.objectContaining({ username: RIGHT, password: 'the-new-password' })]);
+      await expectItFitsAPhone(page, `${locale}: the account under its right address`);
+      await l.settled();
+      expect(l.errors.filter((e) => !e.includes('status of 409')), 'the page raised errors in the browser').toEqual([]);
+      expect(l.badResponses.filter((r) => !r.endsWith('-> 409'))).toEqual([]);
+      await page.close();
+    } finally {
+      for (const key of ['GET /api/connections', 'GET /api/provider-clients', STORES]) delete FIXTURES[key];
+    }
+  });
+
+  it('with Google: its window is asked for the address in the box, and its sign-in is stored under that one', async () => {
+    const w = WORDS.nl;
+    const api = (await import(join(REPO, 'apps/api/src/routes/migrations/google-consent.ts'))) as {
+      readonly consentResultPage: (p: Readonly<Record<string, unknown>>) => string;
+      readonly callbackPageHeaders: (html: string) => Record<string, string>;
+    };
+    const asked: Array<Record<string, unknown>> = [];
+    const back = `${BASE}/api/migrations/google/callback`;
+    const added: Record<string, unknown> = {
+      'GET /api/connections': account('source', 'google', SAVED, { knownValues: { username: SAVED } }),
+      'GET /api/provider-accounts': { google: { domains: ['calendar', 'contact', 'task'], client: 'deployment' } },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      'POST /api/migrations/google/authorize': new FromBody((body) => {
+        asked.push(body as Record<string, unknown>);
+        const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+        url.search = new URLSearchParams({ state: 'the-press', redirect_uri: back }).toString();
+        return { url: url.toString(), redirectUri: back };
+      }),
+      'GET /api/migrations/google/callback': new PageAt(() => {
+        const signIn = { verdict: 'same', signedInAs: RIGHT, named: RIGHT, isNamed: true };
+        const outcome = { ok: true, refreshToken: 'ui-smoke, signed in', grantedScopes: [], connectionId: ID, signIn };
+        const html = api.consentResultPage({ webOrigin: BASE, state: 'the-press', outcome });
+        return { html, headers: api.callbackPageHeaders(html) };
+      }),
+      [STORES]: new FromBody(() => ({ ok: true, rotated: true })),
+    };
+    Object.assign(FIXTURES, added);
+    try {
+      const before = sent().length;
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.context().route('https://accounts.google.com/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: `<!doctype html><a href="${back}?state=the-press&code=ui-smoke">Toestaan</a>` }),
+      );
+      await page.getByRole('listitem').filter({ hasText: SAVED }).first().getByRole('button', { name: w.reconnect }).click();
+      await page.getByRole('textbox', { name: w.username }).fill(RIGHT);
+      const popup = page.waitForEvent('popup', { timeout: 10_000 });
+      await page.getByRole('button', { name: w.connect }).click();
+      const google = await popup;
+      const closed = google.waitForEvent('close', { timeout: 10_000 });
+      await google.getByRole('link', { name: 'Toestaan' }).click();
+      await closed;
+      await page.getByText(w.changed).waitFor({ timeout: 10_000 });
+      expect(asked).toEqual([expect.objectContaining({ account: RIGHT, connectionId: ID })]);
+      expect(sent().slice(before)).toEqual([expect.objectContaining({ username: RIGHT, refreshToken: 'ui-smoke, signed in' })]);
+      await expectItFitsAPhone(page, 'the account, signed in under its right address');
+      await l.settled();
+      expectClean(l, 'an address put right with Google');
+      await page.context().close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
     }

@@ -483,15 +483,34 @@ describe.each(PROVIDERS)('Reconnect at $name, on a saved account', (p) => {
     expect(refusal).toHaveProperty('refused');
   });
 
-  it('compares with the saved address, whatever the panel’s box says', async () => {
+  it('compares with the saved address, whatever name the panel’s box holds', async () => {
+    p.signsIn(SELF);
+    for (const account of [NAMED, 'the family', '']) {
+      const ending = await signIn(p, { connectionId, account });
+      expect(ending.status, account).toBe(403);
+      nothingHandedBack(ending);
+      expect(ending.says).toContain(`this account is ${NAMED}`);
+      // What it had is still there, and both ways out are said.
+      expect(ending.says).toContain('Nothing was replaced');
+      expect(ending.says).toContain(`fill in ${SELF} as the username first`);
+      expect(ending.says).toContain('add it as an account of its own');
+    }
+  });
+
+  it('and with another address typed there, which the account may be put right to (2026-12-24)', async () => {
+    // Whether it may is the door's that saves it: `../an-address-put-right.unit.test.ts`.
     p.signsIn(SELF);
     const ending = await signIn(p, { connectionId, account: SELF });
-    expect(ending.status).toBe(403);
-    nothingHandedBack(ending);
-    expect(ending.says).toContain(`this account is ${NAMED}`);
-    // What it had is still there, and correcting the box is not the way out.
-    expect(ending.says).toContain('Nothing was replaced');
-    expect(ending.says).toContain(`To use ${SELF}, add it as an account of its own`);
+    expect(ending.status).toBe(200);
+    expect(ending.posted[0]!.message).toMatchObject({ refreshToken: REFRESH, same: true, named: SELF, connectionId });
+
+    // Somebody else's is refused beside it, by the address that was typed.
+    p.signsIn('sam@example.org');
+    const another = await signIn(p, { connectionId, account: SELF });
+    expect(another.status).toBe(403);
+    nothingHandedBack(another);
+    expect(another.says).toContain(`the username you filled in is ${SELF}`);
+    expect(another.says).not.toContain(NAMED);
   });
 
   it('finds no account that is another organisation’s, or another provider’s', async () => {
@@ -603,7 +622,9 @@ describe('what the provider is told of the account that was named', () => {
 
   it('Google is told it, to offer that one first, for a new account and for a saved one', async () => {
     expect((await asked(GOOGLE, { account: NAMED })).get('login_hint')).toBe(NAMED);
-    expect((await asked(GOOGLE, { connectionId: SAVED.google[0], account: SELF })).get('login_hint')).toBe(NAMED);
+    expect((await asked(GOOGLE, { connectionId: SAVED.google[0], account: NAMED })).get('login_hint')).toBe(NAMED);
+    // Or the one typed to put it right (2026-12-24).
+    expect((await asked(GOOGLE, { connectionId: SAVED.google[0], account: SELF })).get('login_hint')).toBe(SELF);
   });
 
   it('a name that is no address is not offered as one', async () => {

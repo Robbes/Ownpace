@@ -224,11 +224,18 @@ export type WindowPart =
  * contacts and tasks are copied whole. A data type whose stage is not read
  * yet claims no phase B, so the line never says something is still coming on
  * a read it does not have (hard rule 9).
+ *
+ * NOR DOES ONE WITH SOMETHING LEFT OUT (`leftOut`, 2026-12-24): a folder the old
+ * account would not open, or the new one would not make. It never completes a
+ * pass, so it stays *Copying* long after the older items of its other folders
+ * are in, and its last 90 days are not all in either. Its own row names the
+ * folder; this line claims neither.
  */
 export function windowParts(
   window: MigrationWindowView | undefined,
   domains: ReadonlyArray<DiscoveryDomain>,
   stages: Partial<Record<DiscoveryDomain, Stage>>,
+  leftOut: ReadonlyArray<DiscoveryDomain>,
 ): WindowPart[] {
   if (!window) return [];
   const windowed = domains.filter(isWindowedDomain);
@@ -238,8 +245,9 @@ export function windowParts(
     return kept ? [{ kind: 'keptForRecent' }] : [];
   }
   if (windowed.some((d) => window.copying.includes(d))) return [{ kind: 'recentFirst' }];
-  const allIn = windowed.every((d) => window.in.includes(d));
-  const older = windowed.some((d) => window.in.includes(d) && stages[d] === 'copying');
+  const isIn = (d: (typeof windowed)[number]) => window.in.includes(d) && !leftOut.includes(d);
+  const allIn = windowed.every(isIn);
+  const older = windowed.some((d) => isIn(d) && stages[d] === 'copying');
   if (!older) return [];
   return allIn ? [{ kind: 'recentIn' }, { kind: 'olderComing' }] : [{ kind: 'olderComing' }];
 }

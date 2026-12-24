@@ -4,7 +4,7 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24, later: what nobody chose for is said as that (for alpha.44, not merged yet).** For a
+**2026-12-24, later: what nobody chose for is said as that (for alpha.44, merged in #2511).** For a
 data type whose grace period ended while nobody chose between *End* and *Keep migrating*, *Check*,
 the report and the confirmed list spoke of a next pass that changes the addresses, and no pass comes
 for it. They name the choice now (0168's Status of the same day).

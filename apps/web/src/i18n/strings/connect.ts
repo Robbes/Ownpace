@@ -439,6 +439,17 @@ export const en = {
   'connections.rotate.why':
     'If the check fails, nothing changes and your migrations keep whatever was working.',
   'connections.rotate.save': 'Check and replace',
+  // Another address, or another tenant, than the account is saved with, typed
+  // in its *Reconnect* panel (2026-12-24, workplan 0108 T8 (e)): under the box
+  // while it is typed, and once it is stored. Only a provider that is signed in
+  // at can say that two addresses are one account.
+  'connections.address.becomes':
+    'This account is saved as {from}. You are changing that to {to}. That is possible while nothing was copied.',
+  'connections.address.becomes.signIn':
+    'This account is saved as {from}. You are changing that to {to}. That is possible while nothing was copied, or when the provider says that both are the same account.',
+  'connections.tenant.becomes':
+    'This account is saved with the tenant {from}. You are changing that to {to}. That is possible while nothing was copied.',
+  'connections.address.changed': 'This account is now saved as {to}.',
   'connections.add': 'Add an account',
   'connections.addAndTest': 'Add and test',
   'connections.added': 'Added',
@@ -598,7 +609,7 @@ export const en = {
   // account's it is saved as, or the account has no address to show
   // (2026-12-23, workplan 0108 T8 (e)). {button} is the row's own, Reconnect.
   'connections.signIn.another':
-    'This account is saved as {named}, but it is signed in as {account}. What is copied from it can be {account}’s. Is that not what you meant? Then press {button} and sign in as {named}.',
+    'This account is saved as {named}, but it is signed in as {account}. What is copied from it can be {account}’s. Is {named} right? Then press {button} and sign in as {named}. Is {account} right? Then press {button} and fill that in as the username first.',
   'connections.signIn.whose': 'This account is signed in as {account}.',
   'connections.ok': 'Reached it. The credentials still work.',
   'connections.failed': 'Could not reach it.',
@@ -1119,6 +1130,13 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.rotate.why':
     'Mislukt de controle, dan verandert er niets en blijft behouden wat werkte.',
   'connections.rotate.save': 'Controleren en vervangen',
+  'connections.address.becomes':
+    'Dit account is opgeslagen als {from}. U wijzigt dat in {to}. Dat kan zolang er nog niets is gemigreerd.',
+  'connections.address.becomes.signIn':
+    'Dit account is opgeslagen als {from}. U wijzigt dat in {to}. Dat kan zolang er nog niets is gemigreerd, of als de aanbieder aangeeft dat beide hetzelfde account zijn.',
+  'connections.tenant.becomes':
+    'Dit account is opgeslagen met de tenant {from}. U wijzigt die in {to}. Dat kan zolang er nog niets is gemigreerd.',
+  'connections.address.changed': 'Dit account is nu opgeslagen als {to}.',
   'connections.add': 'Account toevoegen',
   'connections.addAndTest': 'Toevoegen en testen',
   'connections.added': 'Toegevoegd',
@@ -1217,7 +1235,7 @@ export const nl: Record<keyof typeof en, string> = {
   'probe.measured.unreadable.one': '{count} niet te lezen',
   'probe.measured.unreadable.many': '{count} niet te lezen',
   'connections.signIn.another':
-    'Dit account is opgeslagen als {named}, maar het is aangemeld als {account}. Wat eruit wordt gekopieerd, kan van {account} zijn. Is dat niet de bedoeling? Druk dan op {button} en meld u aan als {named}.',
+    'Dit account is opgeslagen als {named}, maar het is aangemeld als {account}. Wat eruit wordt gekopieerd, kan van {account} zijn. Klopt {named}? Druk dan op {button} en meld u aan als {named}. Klopt {account}? Druk dan op {button} en vul dat eerst in als gebruikersnaam.',
   'connections.signIn.whose': 'Dit account is aangemeld als {account}.',
   'connections.ok': 'Bereikt. De inloggegevens werken nog.',
   'connections.failed': 'Kon deze niet bereiken.',

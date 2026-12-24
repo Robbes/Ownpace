@@ -6,6 +6,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **The address of a saved account can be put right** (0108 T8 (e)). Asked whether somebody may
+  change it, the owner answered on 2026-12-24: *"yes to all"*. An account saved with a typing mistake,
+  or under another address of the same person's, was refused at every *Reconnect*, and only a new
+  account and a new migration helped. The username in the panel of *Reconnect* and of *Replace
+  credentials* is what the account becomes now, for a source and a destination alike, and a line under
+  the box says so while another one is in it. A migration never goes on with somebody else's account
+  by it, because everything copied before would then count as deleted. So it is taken while nothing
+  was copied through the account and no pass of it runs, or where Google, Microsoft or Dropbox say
+  that both are one account, and refused everywhere else, in words that say what to do instead. It
+  changes in every place that keeps it, in one transaction; what had been counted and checked of
+  the old address is taken back, and counted again; and the audit log says that it changed, and never
+  what it was. The panel opens with the login of a CalDAV, CardDAV or WebDAV account too, which had
+  to be typed again.
 - **The audit log says who changed what a migration does** (0137 T4). It had who moved a migration to
   another state and who added a data type. Now it also has who changed the name, the schedule, the
   folders, the file format, *Copy everything*, or which of the calendars that somebody else shares are
@@ -25,6 +38,43 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **A new password no longer takes a migration to another account** (0108 T8 (e)). *Replace
+  credentials* took any login the server knew beside the new password, and for a CalDAV, CardDAV,
+  WebDAV, Nextcloud, Soverin, Cirrux or Infomaniak account, and a Google one with a service account's
+  key, every migration on it went on with that account, unasked. For an IMAP, an Apple and a JMAP one
+  the page showed the new login and mail still used the old. Another login goes by the rule above now,
+  the mailbox's own login at Infomaniak and the user ID at Box among them.
+- **A Microsoft tenant is put right where it is typed** (0108 T8 (e)). For *Via the Graph API*,
+  *Replace credentials* answered that all was replaced, and mail was still asked for at the old
+  tenant. One stored before alpha.27 in a form that is refused since was refused even with the right
+  one typed, where alpha.27 promised that typing it again ends that. It is tested at the tenant that
+  is typed now, and kept there, by the same rule, and so is one left out with another app. A
+  Microsoft account that signs in through your own app has a box for it in *Reconnect*, beside that
+  app's two.
+- **Somebody else's sign-in no longer takes over an account without an address** (0108 T8 (e)). A
+  Dropbox account and a single Google Drive one kept none until alpha.42, so *Reconnect* showed who
+  signed in and stored whoever it was. The sign-in the account has is asked whose it is now. Once
+  something was copied, another account's is refused, in words. While nothing was, the migration
+  begins again with the new one, where it went on from the place the old one was read to.
+- **An account or a tenant sent to a migration that exists is refused, not dropped** (0125).
+  `PUT /api/migrations/{mappingId}` answered 200 with the `username`, `userId` or `tenantId` it was
+  sent, and stored none of them. It is a 409 `revision_refused` now, which says where it is put right.
+- **A Google account saved with a character nobody can see is read again** (0108 T8 (e)). Its mail,
+  calendars and contacts were asked for under the address with it, and no *Reconnect* took it out. The
+  next one does, whatever was copied.
+- **A folder the new account will not make no longer stops the folders after it** (0055 T3 (e)). A
+  destination can refuse one folder: it holds as many as it may, or keeps that name to itself. The
+  pass ended there, and since every later pass met the same folder at the same place, nothing after
+  it was ever copied. It is left out now, as a folder that the old account will not open already was.
+  Everything else is copied and kept in step, the next pass asks for it again, and the migration's
+  page names it with what the server answered. A destination that cannot be reached, or that makes no
+  folder at all, still ends the pass.
+- **A folder that cannot be opened no longer holds back the older items of the others** (0170). A
+  first copy brings the last 90 days first, and went on to what is older once every folder had given
+  them. With one folder that the old account would not open that moment never came, and of all the
+  others only the last 90 days were copied.
+- **A server's words no longer make a migration's page wider than a phone** (0145). A long folder name
+  in them did, on the row of its data type and in the history.
 - **A confirmed change of address is used by every press that shares something again** (0168 T6).
   Only the press for a whole folder used the organisation's table of addresses. The one for all rows
   at once sent each share to the old address, and so did the one for a single row when a request

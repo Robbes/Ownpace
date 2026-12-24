@@ -70,6 +70,11 @@ export interface SignedInAccount {
   readonly confirmed: boolean;
   /** Microsoft: the account's `mail` and its `smtp:` proxy addresses, beside the sign-in name. */
   readonly alsoKnownAs?: readonly string[];
+  /**
+   * Microsoft: the directory the account is in, its own one for every personal
+   * account. One address can be a personal and a work account's at once.
+   */
+  readonly directory?: string;
 }
 
 /** Google's ending says who signed in as one address, or null; the seam's shape for it. */
@@ -275,6 +280,11 @@ export function sameAccountAt(named: string, who: SignedInAccount): boolean {
 export function sameNamedAccount(provider: GrantProviderId, a: string, b: string): boolean {
   if (provider === 'google') return sameGoogleAccount(a, b);
   return sameAccountAt(a, { address: b, confirmed: true });
+}
+
+/** Whether two sign-ins, both asked whose they are, are one account's: the same name, in the same directory. */
+export function sameHolder(provider: GrantProviderId, a: SignedInAccount, b: SignedInAccount): boolean {
+  return sameNamedAccount(provider, a.address, b.address) && a.directory === b.directory;
 }
 
 /** The key two named accounts share at this provider, or null for something that is not an address. */

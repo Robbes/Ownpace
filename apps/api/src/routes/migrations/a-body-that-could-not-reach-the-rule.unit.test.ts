@@ -57,6 +57,10 @@ describe('a revision body reaches the rule', () => {
     ['target.account', { targetConfig: { username: 'someone-else@example.test' } }],
     ['source.type', { sourceType: 'dropbox' }],
     ['target.type', { targetType: 'nextcloud' }],
+    // Answered 200 with the body and stored nowhere, until 2026-12-24.
+    ['source.tenantId', { sourceConfig: { tenantId: 'contoso.example' } }],
+    ['source.account', { sourceConfig: { username: 'someone-else@example.test' } }],
+    ['source.account', { sourceConfig: { userId: '12345' } }],
   ])('a body proposing %s parses, and the rule refuses it', (field, body) => {
     const parsed = UpdateMappingSchema.safeParse(body);
     expect(parsed.success, `${field} cannot reach the rule`).toBe(true);

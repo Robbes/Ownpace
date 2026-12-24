@@ -74,7 +74,7 @@ import type {
   RemovalResult,
   UpsertResult,
 } from '@openmig/shared';
-import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, log, RemoteRefusal, aboutThese, inTheLog, loggableWords } from '@openmig/shared';
+import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, log, RemoteRefusal, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
 import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
@@ -331,7 +331,10 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     try {
       await client.mailboxCreate(mailboxName);
     } catch (err) {
-      throw inTheServersWords(err);
+      const said = inTheServersWords(err);
+      // But RFC 5530's two codes for a server that cannot, whatever the name.
+      const itsOwn = !(said instanceof RemoteRefusal) || /\b(UNAVAILABLE|SERVERBUG)\b/.test(said.providerWords ?? '');
+      throw itsOwn ? said : wouldNotMakeIt(said, [mailboxName]);
     }
     return mailboxName;
   }

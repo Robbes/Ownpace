@@ -5,7 +5,7 @@
 ## Status — 2026-12-24 (update this block at the end of every session)
 
 **2026-12-24: a start that may not write its volume gets advice that keeps the data (for alpha.44,
-not merged yet).** The line it printed said first to recreate the volume, with
+merged in #2511).** The line it printed said first to recreate the volume, with
 `docker compose down -v`. That deletes the appliance's database, and with it the record of
 everything it has copied, and the line did not say so. It named no compose file, so it acted on
 whatever stack the folder has. And it said the same of a config folder the appliance may not read,

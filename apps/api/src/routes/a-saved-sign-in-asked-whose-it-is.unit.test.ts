@@ -405,12 +405,17 @@ describe.each(KINDS)('replacing the sign-in of a saved %s account', (card, kind,
   it('is refused when the new one is another account’s: the one it had stays', async () => {
     const id = await saved(kind, config);
     belongsTo[door](SELF);
-    // The box in the panel is no way around it: it is the account that is compared.
-    const res = await replace(id, { username: SELF, ...CLIENT, refreshToken: NEW });
+    // With the account's own address in the box. Another one typed there is
+    // compared itself: `an-address-put-right.unit.test.ts`.
+    const res = await replace(id, { username: NAMED, ...CLIENT, refreshToken: NEW });
     expect(res.status, JSON.stringify(res.body)).toBe(409);
     expect(res.body.error).toBe('another_account');
     expect(res.body.message).toContain(`this account is ${NAMED}`);
     expect(res.body.message).toContain('Nothing was replaced');
+    // Two ways out: the address it is saved as was wrong, or it is another account.
+    expect(res.body.message).toContain(`fill in ${SELF} as the username first`);
+    expect(res.body.message).toContain('add it as an account of its own');
+    expect(res.body.messageNl).toContain(`Vul dan eerst ${SELF} in als gebruikersnaam`);
     expect(await signInOn(id)).toBe(OLD);
     // Somebody tried, and that is recorded as every refused replacement is.
     const audit = await sql(`SELECT action, detail FROM audit_log WHERE action = 'connection.credentials_replaced'`);
@@ -446,7 +451,7 @@ describe.each([
 
     // So the next one is compared.
     belongsTo[door](SELF);
-    const next = await replace(id, { username: SELF, ...CLIENT, refreshToken: 'another-one' });
+    const next = await replace(id, { username: NAMED, ...CLIENT, refreshToken: 'another-one' });
     expect(next.status).toBe(409);
     expect(await signInOn(id)).toBe(NEW);
   });
