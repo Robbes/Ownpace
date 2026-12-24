@@ -14,7 +14,7 @@ bash, for an organisation on a real PostgreSQL whose migrations have such names.
 had run the loop.
 
 **2026-12-24: T0's export says what the app says again, and of a person's own account it counts
-(for alpha.43).** Two of its queries had gone behind what they copy, which the guard could not see:
+(for alpha.43, merged in #2507).** Two of its queries had gone behind what they copy, which the guard could not see:
 it ran them, and compared nothing.
 
 - **`state`** still called a copy *verified* that had been written again since it was read back
