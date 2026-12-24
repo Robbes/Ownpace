@@ -63,6 +63,7 @@ const SCREENS = [
   '/ui/mappings',
   `/ui/mappings/${MAPPING}`,
   '/ui/decisions',
+  '/ui/people/implicit', // the appliance's one person: IMPLICIT_PERSON_ID in packages/shared/src/people.ts
   '/ui/deletions',
   '/ui/moves',
   '/ui/failures',
@@ -76,6 +77,14 @@ const SCREENS = [
   '/ui/docs',
   '/ui/no/such/screen',
 ];
+
+/**
+ * ONE PAGE HEADING A SCREEN (workplan 0159 §6 item 1): where a screen draws an
+ * `h1` of its own, the bar's name is a line of text and no second one. Two have
+ * two today, because `Layout`'s BOTH_EDITIONS_OWN_H1_PREFIXES does not name
+ * them; a screen that is put right there comes out of this list.
+ */
+const TWO_HEADINGS_TODAY = ['/ui/log', '/ui/connections'];
 
 let appliance: ChildProcess | undefined;
 let BASE = '';
@@ -235,15 +244,18 @@ describe("the appliance's screens run under the policy it serves them with (work
     await page.close();
   });
 
-  it.each(SCREENS)('opens %s with no violation', async (path) => {
-    // Only the policy and the mount are asked here. What each screen says is
-    // test/e2e/selfhost-ui.e2e.test.ts's question, against a stack with data.
+  it.each(SCREENS)('opens %s with no violation, its page headings counted', async (path) => {
+    // The policy, the mount and the page's one heading are asked here. What
+    // each screen says is test/e2e/selfhost-ui.e2e.test.ts's question, against
+    // a stack with data.
     const own: string[] = [];
     const page = await newPage(own);
     const res = await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle', timeout: 30_000 });
     expect(res?.status(), `${path} did not load`).toBe(200);
     await expect.poll(() => page.locator('#root > *').count(), { timeout: 30_000 }).toBeGreaterThan(0);
     expect(own, `${path} broke the policy`).toEqual([]);
+    const headings = await page.locator('h1').allInnerTexts();
+    expect(headings, `${path}: the page's headings`).toHaveLength(TWO_HEADINGS_TODAY.includes(path) ? 2 : 1);
     await page.close();
   });
 

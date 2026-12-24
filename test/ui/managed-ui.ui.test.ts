@@ -4302,6 +4302,234 @@ describe('an operator holds one organisation, on a phone (0143 T2d)', () => {
 });
 
 /**
+ * SUPPORT'S FIRST SCREEN (workplans 0183 and 0184, and the owner's buttons of
+ * 2026-12-06), as an operator opens it on a phone, in an app that is in
+ * Dutch, and on a desktop: its own words and dates are English for every
+ * operator (ADR-0013). The unit tests hold what each part says, in a document
+ * that draws nothing. What only a browser shows: that a day's bar is as high
+ * as its visits, that the wide tables scroll in a box of their own, and that
+ * each button brings its screen. The numbers are made up.
+ */
+describe("support's first screen (0183, 0184)", () => {
+  const NUMBERS = 'GET /api/support/numbers';
+  const siteDay = (day: string, visits: number, pageViews: number, notFound = 0, soFar = false) => ({
+    day,
+    visits,
+    pageViews,
+    notFound,
+    soFar,
+  });
+  const EARLIER = [siteDay('2026-11-24', 2, 3), siteDay('2026-12-15', 8, 21, 1), siteDay('2026-12-20', 4, 9)];
+  /** The answer with these days counted; with none, a deployment that never counts its site. */
+  const numbers = (days: ReturnType<typeof siteDay>[]) => ({
+    readAt: '2026-12-21T10:04:00.000Z',
+    site: {
+      from: '2026-11-24',
+      to: '2026-12-21',
+      days,
+      lastCountedAt: days.length === 0 ? null : '2026-12-21T10:00:00.000Z',
+    },
+    app: {
+      accessRequests: [{ state: 'pending', all: 1, last30: 1, last7: 1 }],
+      organisations: [
+        { state: 'active', all: 4, last30: 3, last7: 1 },
+        { state: 'closed', all: 1, last30: 1, last7: 0 },
+      ],
+      organisationsWithAnOperator: 2,
+      members: [{ state: 'active', all: 6, last30: 5, last7: 2 }],
+      operatorMemberships: 2,
+      runs: [],
+      checks: [],
+    },
+  });
+  const RECORDS = [
+    ['The log: audit events, errors and warnings', '/support/log', 'Log'],
+    ['Invoices kept after an erasure', '/support/retained-invoices', 'Invoices kept after an erasure'],
+    ['Money to give back', '/support/money-to-give-back', 'Money to give back'],
+  ] as const;
+
+  /** The page, as an operator, with these answers; and that every call it made has one. */
+  async function onSupport(
+    device: Parameters<typeof open>[1],
+    answers: Record<string, unknown>,
+    walk: (l: Loaded) => Promise<void>,
+  ): Promise<void> {
+    const restore = asOperator();
+    const added: Record<string, unknown> = {
+      'GET /api/support/log': { entries: [], next: null, limit: 100 },
+      'GET /api/support/retained-invoices': { invoices: [], numbers: [], next: null },
+      'GET /api/support/money-to-give-back': { items: [] },
+      ...answers,
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/support', device);
+      await walk(l);
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+      expectClean(l, "support's first screen and the screens its buttons open");
+      await l.page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      restore();
+    }
+  }
+
+  const theCard = (page: Page) => page.getByRole('region', { name: 'Numbers', exact: true });
+
+  /**
+   * A place for each of the 28 days, and in it a bar only where the site was
+   * counted: as high beside the others as its visits are, and in another
+   * colour while its day is not over.
+   */
+  async function expectTheBars(card: Locator, visits: Record<string, number>, unfinished: string): Promise<void> {
+    const days = await card.locator('[data-day]').evaluateAll((places) =>
+      places.map((place) => {
+        const bar = place.querySelector('[data-bar]');
+        const box = bar?.getBoundingClientRect();
+        return {
+          day: place.getAttribute('data-day')!,
+          bar: box && { high: box.height, wide: box.width, colour: getComputedStyle(bar!).backgroundColor },
+        };
+      }),
+    );
+    expect(days.length, 'a place a day').toBe(28);
+    const drawn = days.flatMap((d) => (d.bar ? [{ day: d.day, ...d.bar }] : []));
+    expect(drawn.map((d) => d.day), 'the days with a bar').toEqual(Object.keys(visits));
+    const highest = Math.max(...drawn.map((d) => d.high));
+    const most = Math.max(...Object.values(visits));
+    expect(highest, 'the highest bar can be seen').toBeGreaterThan(40);
+    for (const d of drawn) {
+      expect(d.high / highest, `${d.day}: as high as its visits`).toBeCloseTo(visits[d.day]! / most, 1);
+      expect(d.wide, `${d.day}: wide enough to be seen`).toBeGreaterThan(5);
+    }
+    const whole = new Set(drawn.filter((d) => d.day !== unfinished).map((d) => d.colour));
+    expect(whole.size, 'the days that are over in one colour').toBe(1);
+    expect(whole.has(drawn.find((d) => d.day === unfinished)!.colour), 'the unfinished day in another').toBe(false);
+  }
+
+  /** The three screens across every organisation, each drawn as a button: its own border around it, and room for a finger. */
+  async function expectButtons(page: Page): Promise<Locator> {
+    const records = page.getByRole('region', { name: 'Records', exact: true }).getByRole('link');
+    expect(
+      await records.evaluateAll((links) =>
+        links.map((a) => {
+          const { borderTopWidth, borderTopStyle } = getComputedStyle(a);
+          return [a.textContent, `${borderTopWidth} ${borderTopStyle}`, a.getBoundingClientRect().height >= 24];
+        }),
+      ),
+    ).toEqual(RECORDS.map(([words]) => [words, '1px solid', true]));
+    return records;
+  }
+
+  it('on a phone: the visits as bars and in a table, and a button to each of the three screens', async () => {
+    const organisation = {
+      tenant_id: TENANT,
+      tenant_name: 'Acme Families',
+      tenant_status: 'active',
+      joined_at: '2026-11-01T09:00:00.000Z',
+      migration_count: '1',
+      failing_domain_count: '0',
+      pending_decision_count: '0',
+      connection_count: '2',
+      member_count: '1',
+      last_pass_at: '2026-12-21T08:20:00.000Z',
+      closed_at: null,
+      purge_after: null,
+      test_marker: null,
+      held_since: null,
+      hold_message: null,
+    };
+    const answers = {
+      [NUMBERS]: numbers([...EARLIER, siteDay('2026-12-21', 2, 5, 0, true)]),
+      'GET /api/support/tenants': { tenants: [organisation] },
+    };
+    await onSupport({ locale: 'nl', phone: true }, answers, async ({ page }) => {
+      const card = theCard(page);
+      for (const said of [
+        'Today so far: 2 visits, 5 page views.',
+        'Last 7 days: 14 visits, 35 page views.',
+        'Last 28 days: 16 visits, 38 page views.',
+      ]) {
+        await card.getByText(said, { exact: true }).waitFor({ timeout: 15_000 });
+      }
+      const visits = { '2026-11-24': 2, '2026-12-15': 8, '2026-12-20': 4, '2026-12-21': 2 };
+      await expectTheBars(card, visits, '2026-12-21');
+
+      // The same numbers in words, newest first, and only the unfinished day says so.
+      const table = card.getByRole('region', { name: 'Day by day', exact: true });
+      expect(
+        await table.locator('tbody tr').evaluateAll((rows) =>
+          rows.map((row) => [...row.children].map((cell) => [...cell.childNodes].map((n) => n.textContent).join(', '))),
+        ),
+      ).toEqual([
+        ['Mon, Dec 21, so far', '2', '5', '0'],
+        ['Sun, Dec 20', '4', '9', '0'],
+        ['Tue, Dec 15', '8', '21', '1'],
+        ['Tue, Nov 24', '2', '3', '0'],
+      ]);
+
+      // The organisations under a heading of their own, in a table that is
+      // wider than the phone and scrolls in its box; the page does not.
+      const organisations = page.getByRole('region', { name: 'Organisations', exact: true });
+      await organisations.getByRole('link', { name: 'Acme Families', exact: true }).waitFor();
+      expect(await organisations.evaluate((box) => box.scrollWidth > box.clientWidth), 'the table is not wide').toBe(true);
+      await expectItFitsAPhone(page, "support's first screen");
+
+      // Each button brings its screen, and that screen fits as well.
+      const records = await expectButtons(page);
+      for (const [index, [, path, heading]] of RECORDS.entries()) {
+        await records.nth(index).tap();
+        await page.getByRole('heading', { level: 1, name: heading, exact: true }).waitFor({ timeout: 15_000 });
+        expect(new URL(page.url()).pathname).toBe(path);
+        await page.waitForLoadState('networkidle');
+        await expectItFitsAPhone(page, `the screen “${heading}”`);
+        await page.goBack();
+        await card.waitFor({ timeout: 15_000 });
+      }
+    });
+  });
+
+  it('on a desktop: the same bars, and a site that is never counted says so', async () => {
+    const answers = { [NUMBERS]: numbers([...EARLIER, siteDay('2026-12-21', 2, 5, 0, true)]) };
+    await onSupport({}, answers, async ({ page }) => {
+      const card = theCard(page);
+      await card.getByText('Today so far: 2 visits, 5 page views.', { exact: true }).waitFor({ timeout: 15_000 });
+      await expectTheBars(card, { '2026-11-24': 2, '2026-12-15': 8, '2026-12-20': 4, '2026-12-21': 2 }, '2026-12-21');
+
+      // Every part under its own heading, and what is said of the
+      // organisations, that there are none, right under theirs.
+      expect(await page.locator('main h2').allTextContents()).toEqual([
+        'The Alpha',
+        'Numbers',
+        'Records',
+        'Hold new passes',
+        'Find a person',
+        'Organisations',
+      ]);
+      expect(await page.locator('#support-organisations + p').textContent()).toBe('No organisations to show.');
+      const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(await sideways(), 'the page scrolls sideways').toBeLessThanOrEqual(0);
+
+      await expectButtons(page);
+
+      // A deployment that never counts its site says so, and draws no empty chart.
+      FIXTURES[NUMBERS] = numbers([]);
+      await page.reload({ waitUntil: 'networkidle' });
+      await card
+        .getByText(
+          'No visits are counted on this deployment: only live counts its website (site-visits.sh), and the OTA stack never does.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 15_000 });
+      expect(await card.locator('[data-day]').count(), 'an empty chart').toBe(0);
+      expect(await card.getByRole('row', { name: 'together 5 4 1', exact: true }).count(), 'the service’s own counts').toBe(1);
+      expect(await sideways(), 'the page scrolls sideways').toBeLessThanOrEqual(0);
+    });
+  });
+});
+
+/**
  * THE ALPHA'S BUILD ON A PHONE (workplan 0145 T8 (a), its last part). Live
  * serves the bundle built with `VITE_OWNPACE_STAGE=alpha`, and that build adds
  * what every tester sees first: the Alpha note above every signed-in page
