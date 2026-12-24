@@ -28,7 +28,8 @@ job runs whole, from a CardDAV and a WebDAV account into a JMAP one
   page by page (`jmap-list-all.ts`), and a list shorter than the server says it is, is a failure. The
   mail connector asked for the account's folders in one call too, and lists them this way now. With
   more folders than that, a server refuses, so that no message can be written, or gives the first
-  ones, so that a folder past the end is made again and a bin past it is not found.
+  ones, so that a folder past the end is made again and a bin past it is not found. Stalwart does not
+  get there: it refuses more than some 250 folders in one account.
 - **A contact that somebody else had just put there failed until the next pass.** The connector takes a
   card that is there already as its own copy when the server refuses a second one, and read that refusal
   as `alreadyExists` alone. Stalwart says `invalidProperties` and names the `uid`. A file it refuses as

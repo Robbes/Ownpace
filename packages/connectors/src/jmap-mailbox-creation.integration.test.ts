@@ -45,9 +45,8 @@ import {
 import type { ImapFlow } from 'imapflow';
 import { mapImapSpecialUse } from './imap-conventions.ts';
 import { imapRefusalDetail } from './imapflow-source.ts';
-import { askJmap, destroyJmapFixtures } from './__testing__/jmap-fixture-cleanup.ts';
-import { mostInOneGet } from './jmap-list-all.ts';
-import { loadJmapSession } from './jmap-session.ts';
+import { askJmap } from './__testing__/jmap-fixture-cleanup.ts';
+import { listAll } from './jmap-list-all.ts';
 
 const BASE = process.env.STALWART_JMAP_URL;
 const USER = process.env.STALWART_JMAP_USERNAME ?? 'target@dev.local';
@@ -313,45 +312,36 @@ if (!BASE || !PASSWORD || !IMAP_HOST) {
     }, 120_000);
 
     /**
-     * MORE FOLDERS THAN THE SERVER GIVES IN ONE ANSWER (workplan 0031;
-     * 2026-12-24). The writer asked for every folder in one call. Where a
-     * server refuses that, no folder could be found or made; where it gives the
-     * first ones, a folder past the end was made again. Which of the two this
-     * server does is printed, since only a run can say it.
+     * THE FOLDERS PAGE BY PAGE (workplan 0031; 2026-12-24). An account with
+     * more folders than a server gives in one answer is listed a page at a
+     * time. This server never gets there for mail: it holds some 250 folders
+     * in an account, refuses one more (`overQuota`, "There are too many
+     * mailboxes"), and gives 500 objects at once. So the pages are asked for
+     * four at a time here, and have to say what the one question says.
      */
-    it('finds a folder past the most the server gives in one answer', async () => {
+    it('lists the folders page by page as in one answer', async () => {
       const server = { baseUrl: BASE, username: USER, password: PASSWORD, type: 'Mailbox' } as const;
-      const authorization = `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}`;
-      const most = mostInOneGet(await loadJmapSession(`${BASE}/.well-known/jmap`, authorization));
-      expect(most, 'a server that says how many it gives, and not too many to make here').toBeLessThan(5_000);
+      const properties = ['id', 'name', 'parentId', 'role'];
+      const atOnce = await askJmap<{ accountId: string; list: Array<{ id: string; name: string }> }>(server, 'Mailbox/get', {
+        ids: null,
+        properties,
+      });
+      expect(atOnce.list.length, 'the account holds more than one page').toBeGreaterThan(4);
 
-      const names = Array.from({ length: most + 20 }, (_, i) => `Ownpace-IT-many-${stamp}-${i}`);
-      const idOf = new Map<string, string>();
-      try {
-        for (let from = 0; from < names.length; from += 200) {
-          const some = names.slice(from, from + 200);
-          const { created, notCreated } = await askJmap<{ created?: Record<string, { id: string }>; notCreated?: object | null }>(
-            server,
-            'Mailbox/set',
-            { create: Object.fromEntries(some.map((name, i) => [`k${i}`, { name, parentId: null }])) },
-          );
-          expect(notCreated ?? {}).toEqual({});
-          some.forEach((name, i) => idOf.set(name, created![`k${i}`]!.id));
-        }
-        const said = await askJmap<{ list: unknown[] }>(server, 'Mailbox/get', { ids: null, properties: ['id'] }).then(
-          ({ list }) => `it gave ${list.length}`,
-          (refused: unknown) => String(refused),
-        );
-        console.log(`[jmap-mailbox-creation] at most ${most} in one answer; asked for all, with ${names.length} of ours there: ${said}`);
+      const asked: string[] = [];
+      const paged = await listAll<{ id: string; name: string }>(
+        (method, args) => {
+          asked.push(method);
+          return askJmap(server, method, args);
+        },
+        'Mailbox',
+        { accountId: atOnce.accountId, mostInOneGet: 4 },
+        properties,
+      );
 
-        // A writer that has not read the folders yet. The first and the last of ours: whatever order the server lists them in.
-        const fresh = new JmapTargetWriter({ baseUrl: BASE, username: USER, password: PASSWORD });
-        for (const name of [names[0]!, names[names.length - 1]!]) {
-          expect(await fresh.ensureMailbox({ path: name, name, specialUse: 'normal' })).toBe(idOf.get(name));
-        }
-      } finally {
-        await destroyJmapFixtures({ ...server, ids: [...idOf.values()] });
-      }
-    }, 180_000);
+      const byId = (boxes: ReadonlyArray<{ id: string }>) => [...boxes].sort((a, b) => a.id.localeCompare(b.id));
+      expect(byId(paged)).toEqual(byId(atOnce.list));
+      expect(asked.filter((method) => method === 'Mailbox/query').length).toBeGreaterThan(1);
+    }, 60_000);
   });
 }
