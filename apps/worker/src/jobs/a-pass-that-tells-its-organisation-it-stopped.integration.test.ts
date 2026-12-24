@@ -23,6 +23,9 @@
  *  - none from the passes after it, until the data type got through again and
  *    stops anew;
  *  - a mail the server would not take is owed: the next pass that fails sends it;
+ *  - so is the mail of a worker that stopped before the server had it, which was
+ *    lost until 2026-12-24: the queue's next try of the pass sends it. One that
+ *    stopped once the server had it sends a second copy, and then no more;
  *  - and the digest, by its own run over the same rows, names the migration and
  *    the data type every morning until that data type got through.
  *
@@ -34,8 +37,8 @@
  * UUID family: 0030b2e0-e29b-41d4-a716-44665544xxxx.
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import { createServer, type Server } from 'node:net';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
+import { createServer, type Server, type Socket } from 'node:net';
 import { Pool } from 'pg';
 import type { JobRunnerPort, RunContext } from './run-context.ts';
 
@@ -79,11 +82,26 @@ interface Mail {
   readonly text: string;
 }
 
-/** A mail server that takes every mail, or none for now. */
-const mailServer = { taking: true, taken: [] as Mail[], server: undefined as Server | undefined };
+/**
+ * A mail server that takes every mail, or none for now. Or that answers no more
+ * from a moment on, `before` it has the mail or `after`: a pass then waits for
+ * it for ever, and what it has written by then is what a worker leaves that was
+ * stopped there.
+ */
+const mailServer = {
+  taking: true,
+  silent: undefined as 'before' | 'after' | undefined,
+  /** Called when it goes silent. */
+  wentSilent: () => {},
+  taken: [] as Mail[],
+  sockets: new Set<Socket>(),
+  server: undefined as Server | undefined,
+};
 
 function listen(): Promise<number> {
   const server = createServer((socket) => {
+    mailServer.sockets.add(socket);
+    socket.on('close', () => mailServer.sockets.delete(socket)).on('error', () => socket.destroy());
     socket.setEncoding('utf8');
     socket.write('220 mail.example.test ESMTP\r\n');
     let pending = '';
@@ -102,11 +120,13 @@ function listen(): Promise<number> {
           // The lines a mail program folds are whole again: `=` at the end of one is only that.
           mailServer.taken.push({ to, text: body.join('\n').replace(/=\n/g, '') });
           [to, body] = [[], undefined];
-          socket.write('250 2.0.0 Ok: queued\r\n');
+          if (mailServer.silent === 'after') mailServer.wentSilent();
+          else socket.write('250 2.0.0 Ok: queued\r\n');
           continue;
         }
         const verb = line.slice(0, 4).toUpperCase();
         if (verb === 'EHLO' || verb === 'HELO' || verb === 'RSET') socket.write('250 mail.example.test\r\n');
+        else if (verb === 'MAIL' && mailServer.silent === 'before') mailServer.wentSilent();
         else if (verb === 'MAIL') socket.write(mailServer.taking ? '250 2.1.0 Ok\r\n' : '451 4.3.0 Try again later\r\n');
         else if (verb === 'RCPT') {
           to.push(line.slice(line.indexOf('<') + 1, line.indexOf('>')));
@@ -137,16 +157,40 @@ let runPass: Job;
 let runDigest: Job;
 let passes = 0;
 
-/** One pass of an organisation's migration, as the runner starts it, and the mails it sent. */
-async function aPass(of: (typeof ORGANISATIONS)[number], account: 'works' | 'signed out'): Promise<Mail[]> {
+/** One pass of an organisation's migration, as the runner starts it, and the mails it sent. Its first try, or a later one. */
+async function aPass(of: (typeof ORGANISATIONS)[number], account: 'works' | 'signed out', attempt = 1): Promise<Mail[]> {
   oldAccount.signInEnded = account === 'signed out';
   const before = mailServer.taken.length;
-  passes += 1;
-  const ran = runPass({ tenantId: of.tenant, mappingId: of.mapping }, { runId: `0030b2e0-pass-${passes}`, runner: NOTHING_ASKED });
+  if (attempt === 1) passes += 1;
+  const ran = runPass(
+    { tenantId: of.tenant, mappingId: of.mapping },
+    { runId: `0030b2e0-pass-${passes}`, attempt, runner: NOTHING_ASKED },
+  );
   // What a pass fails with is its data type's failure, whatever became of the mail.
   if (account === 'signed out') await expect(ran).rejects.toThrow(/^email sync failed \(auth_expired\)/);
   else await ran;
   return mailServer.taken.slice(before);
+}
+
+/** Passes that wait for a silent mail server, ended once their case is done with. */
+const stopped: Array<Promise<unknown>> = [];
+
+/**
+ * A pass whose worker stops while its mail is on its way: `before` the mail
+ * server has it, or `after`. Nothing it would have done from there on is done
+ * before the case has ended.
+ */
+async function aPassCutOff(of: (typeof ORGANISATIONS)[number], when: 'before' | 'after'): Promise<void> {
+  oldAccount.signInEnded = true;
+  passes += 1;
+  const silent = new Promise<void>((resolve) => Object.assign(mailServer, { silent: when, wentSilent: resolve }));
+  stopped.push(
+    runPass({ tenantId: of.tenant, mappingId: of.mapping }, { runId: `0030b2e0-pass-${passes}`, attempt: 1, runner: NOTHING_ASKED }).catch(
+      () => undefined,
+    ),
+  );
+  await silent;
+  mailServer.silent = undefined;
 }
 
 /** What this morning's digest sent JANSEN. It goes over every organisation there is. */
@@ -215,6 +259,11 @@ beforeEach(async () => {
   await owner.query('DELETE FROM run WHERE tenant_id = ANY($1::uuid[])', [ORGANISATIONS.map((o) => o.tenant)]);
 });
 
+afterEach(async () => {
+  for (const socket of mailServer.sockets) socket.destroy();
+  await Promise.all(stopped.splice(0));
+});
+
 afterAll(async () => {
   vi.unstubAllEnvs();
   await new Promise<void>((resolve) => (mailServer.server ? mailServer.server.close(() => resolve()) : resolve()));
@@ -253,6 +302,25 @@ describe('a pass whose migration stopped until somebody acts', () => {
     mailServer.taking = true;
     const sent = await aPass(JANSEN, 'signed out');
     expect(sent.map((mail) => [...mail.to].sort())).toEqual([['admin@jansen.example.test', 'owner@jansen.example.test']]);
+    expect(await aPass(JANSEN, 'signed out')).toEqual([]);
+  });
+
+  it('owes the mail of a worker that stopped before it was sent, and the next try of that pass sends it, once', async () => {
+    await aPassCutOff(JANSEN, 'before');
+    const sent = await aPass(JANSEN, 'signed out', 2);
+    expect(sent.map((mail) => [...mail.to].sort()), 'nobody was told, and nobody is going to be').toEqual([
+      ['admin@jansen.example.test', 'owner@jansen.example.test'],
+    ]);
+    expect(await aPass(JANSEN, 'signed out', 3), 'the last try').toEqual([]);
+    expect(await aPass(JANSEN, 'signed out'), 'the next pass').toEqual([]);
+  });
+
+  it('sends it a second time when the worker stopped once the mail server had it, and then no more', async () => {
+    const before = mailServer.taken.length;
+    await aPassCutOff(JANSEN, 'after');
+    expect(mailServer.taken.slice(before), 'the mail server has it, and nothing says so').toHaveLength(1);
+    expect(await aPass(JANSEN, 'signed out', 2), 'better twice than never').toHaveLength(1);
+    expect(await aPass(JANSEN, 'signed out', 3)).toEqual([]);
     expect(await aPass(JANSEN, 'signed out')).toEqual([]);
   });
 
