@@ -25,7 +25,10 @@
 import { relative } from 'node:path';
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
 
-/** The integration tests that take ten seconds or more: the median of four runs on 2026-12-23, two on each architecture. */
+/**
+ * The integration tests that take ten seconds or more: the median of four runs on 2026-12-23, two on
+ * each architecture. The two about a removal that was not written down were timed once, on 2026-12-24.
+ */
 export const LONG: Readonly<Record<string, number>> = {
   'packages/scheduler/src/pg-boss/job-runner.integration.test.ts': 260,
   'apps/worker/src/runner/worker.integration.test.ts': 180,
@@ -35,6 +38,8 @@ export const LONG: Readonly<Record<string, number>> = {
   'packages/engines/src/a-file-larger-than-the-servers-request-limit.integration.test.ts': 15,
   'packages/connectors/src/caldav-source.integration.test.ts': 12,
   'packages/core/src/dav-sync.integration.test.ts': 12,
+  'apps/worker/src/jobs/a-removal-our-own-database-did-not-write-down.integration.test.ts': 12,
+  'apps/selfhost/src/a-removal-the-appliance-did-not-write-down.integration.test.ts': 11,
   'packages/connectors/src/carddav-source.integration.test.ts': 11,
 };
 

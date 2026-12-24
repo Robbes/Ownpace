@@ -22,6 +22,7 @@ import { Pool } from 'pg';
 import supertest from 'supertest';
 import jwt from 'jsonwebtoken';
 import { KIND_AFTER_CUTOVER_REFUSAL } from '@openmig/shared';
+import { NO_SUCH_MIGRATION } from './not-found-by-id.ts';
 
 // Importing the app pulls in the sync routes, which enqueue on pg-boss: its
 // producer is stood in for.
@@ -306,6 +307,6 @@ describe('a kind added to a running migration', () => {
 
     const missing = await add(NOBODY, { domain: 'task' });
     expect(missing.status).toBe(404);
-    expect(missing.body).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
+    expect(missing.body).toEqual(NO_SUCH_MIGRATION);
   });
 });

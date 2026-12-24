@@ -25,7 +25,10 @@
  * - a refused face reads the same way on the connection card and the panels;
  * - the limit on tests is ours too, and reads in the reader's language;
  * - so is a data type the migration page will not add (UX sweep, 2026-10-17):
- *   the rule's English stays for the API, and its `code` reads in Dutch.
+ *   the rule's English stays for the API, and its `code` reads in Dutch;
+ * - and so is the measure's own sentence under a data type (2026-12-24), which
+ *   a JMAP server that refused the password still said in English: `detailNl`
+ *   beside `detail`, and for a Soverin mailbox not told apart `reasonNl`.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -232,5 +235,45 @@ describe('a data type the migration page will not add, in the reader’s languag
 
   it('without a code, the served English, said as English', () => {
     expect(refusedKindWords(nl, { reason: SERVED })).toEqual({ text: SERVED, english: true });
+  });
+});
+
+describe('the measure’s own sentence under a data type (2026-12-24)', () => {
+  const refused = {
+    answer: 'unknown' as const,
+    reason: 'refused' as const,
+    detail: 'Not measured: the server did not accept this user name and password (it answered 401).',
+    detailNl: 'Niet gemeten: de server accepteerde deze gebruikersnaam en dit wachtwoord niet (antwoord: 401).',
+  };
+
+  it('reads in the reader’s language, after the data type’s name in it', () => {
+    const measured = { domains: { mail: refused, contact: refused } };
+    expect(qualificationEvidence(en, measured, { locale: 'en' })).toEqual([
+      `Email: ${refused.detail}`,
+      `Contacts: ${refused.detail}`,
+    ]);
+    expect(qualificationEvidence(nl, measured, { locale: 'nl' })).toEqual([
+      `E-mail: ${refused.detailNl}`,
+      `Contacten: ${refused.detailNl}`,
+    ]);
+  });
+
+  it('says the English of a record stored before it, rather than nothing', () => {
+    const { detailNl: _none, ...older } = refused;
+    expect(qualificationEvidence(nl, { domains: { mail: older } }, { locale: 'nl' })).toEqual([`E-mail: ${refused.detail}`]);
+  });
+
+  it('and so for why a Soverin mailbox could not be told apart', () => {
+    const soverin = {
+      kind: 'unknown' as const,
+      reason: "Soverin's personal server refused this mailbox's login: 401 Unauthorized",
+      reasonNl: 'De persoonlijke server van Soverin weigerde de inloggegevens van deze mailbox: 401 Unauthorized',
+      measuredAt: '2026-12-24T10:00:00.000Z',
+    };
+    const said = (locale: 'en' | 'nl') => qualificationEvidence(locale === 'nl' ? nl : en, { domains: {}, soverin }, { locale })[0];
+    expect(said('nl')).toBe(`${STRINGS.nl['probe.soverin.unknown']} ${soverin.reasonNl}`);
+    expect(said('en')).toBe(`${STRINGS.en['probe.soverin.unknown']} ${soverin.reason}`);
+    const { reasonNl: _none, ...older } = soverin;
+    expect(qualificationEvidence(nl, { domains: {}, soverin: older }, { locale: 'nl' })[0]).toContain(soverin.reason);
   });
 });

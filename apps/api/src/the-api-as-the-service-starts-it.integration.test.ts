@@ -222,6 +222,14 @@ describe('the start', () => {
     expect(await endOf(refused, 20_000), refused.printed()).toEqual({ code: 1, signal: null });
     expect(refused.printed()).toContain('API_MAX_REQUESTS_PER_MINUTE must be a positive whole number; got "0"');
   }, 40_000);
+
+  it('ends when another process has its port, says so, and never says that it runs', async () => {
+    const { port } = new URL(api.url);
+    const second = await start({ API_PORT: port });
+    expect(await endOf(second, 20_000), second.printed()).toEqual({ code: 1, signal: null });
+    expect(second.printed()).toContain(`[api] port ${port} could not be opened, so nothing is served:`);
+    expect(second.printed()).not.toContain('API server running');
+  }, 40_000);
 });
 
 describe('one request limit for the whole API, per caller', () => {

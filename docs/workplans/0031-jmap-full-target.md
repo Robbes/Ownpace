@@ -2,7 +2,42 @@
 
 > **In one line:** JMAP as an extra Stalwart target for calendars, contacts and files beside the DAV targets: the natural-key spike, `JmapContactTarget` via `ContactCard/parse`, `JmapFileTarget`, the `probeJmapCapabilities` probe and a per-domain CreateMapping picker.
 
-## Status — 2026-10-25 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: contacts and files are tried where they run, and four things were wrong (T2, T3).** Both
+connectors have met a real Stalwart in CI's integration legs since August, on every pull request. But
+they met it with three items, the same bytes again and a made-up version. The new cases change an item,
+hold somebody's own edit against it, ask what the server refuses and put more in the account than it
+gives in one answer (`jmap-contact-target` and `jmap-file-target.integration.test.ts`), and the managed
+job runs whole, from a CardDAV and a WebDAV account into a JMAP one
+(`contacts-and-files-into-a-jmap-account.integration.test.ts`). What was wrong:
+
+- **Somebody's edit of a contact was not seen.** The version kept of a card was made of its `uid`, its
+  address books and `vCard`, and a server gives only what it is asked for. A name, a number or an
+  address is in none of those, so the next change on the old side went over the edit, and a removal took
+  the edited card. The version is made of all that somebody can change (`VERSION_PROPERTIES`). One
+  recorded before that cannot tell: a change still goes through, as for a copy with no version at all
+  (0149 D3), and a removal is refused as `version_unknown` until it has.
+- **What was taken off a card on the old side stayed on the new one.** A JMAP update is a patch: what it
+  does not name stays (RFC 8620 §5.3). Where the card is known to be ours, what the old side no longer
+  has is taken off by name.
+- **An account larger than one answer took nothing more.** A server gives at most `maxObjectsInGet`
+  objects for one `/get`, 500 at Stalwart, and refuses more (`requestTooLarge`), and both connectors
+  list the account in one. So from the pass after the one that filled it, every new and every changed
+  item failed, and the check could not read the account. After that refusal it is listed with `/query`,
+  page by page (`jmap-list-all.ts`), and a list shorter than the server says it is, is a failure. The
+  mail connector asked for the account's folders in one call too, and lists them this way now. With
+  more folders than that, a server refuses, so that no message can be written, or gives the first
+  ones, so that a folder past the end is made again and a bin past it is not found. Stalwart does not
+  get there: it refuses more than some 250 folders in one account.
+- **A contact that somebody else had just put there failed until the next pass.** The connector takes a
+  card that is there already as its own copy when the server refuses a second one, and read that refusal
+  as `alreadyExists` alone. Stalwart says `invalidProperties` and names the `uid`. A file it refuses as
+  `alreadyExists`, which was read.
+
+Files had only the third: a node is versioned by its content's handle, its size, its name and its folder,
+and a rewrite replaces the content whole. Calendars stay parked (T1). The nightly E2E still
+writes JMAP mail alone: its stack would add the deployed images, which mail and the DAV kinds go through.
 
 | Task | Status | Evidence |
 |---|---|---|
@@ -613,11 +648,12 @@ claims and only one of them is true today.
   guess this plan exists to avoid. Files over JMAP therefore stay on
   absence-counting for deletions, which is the weakest of the three signals and
   is stated rather than left to be discovered.
-- **Paging.** `FileNode/get` with `ids: null` reads the whole tree in one call,
+- ~~**Paging.** `FileNode/get` with `ids: null` reads the whole tree in one call,
   which is what the spike exercised. `FileNode/query` would allow paging and
   nothing has confirmed this server implements it; a paginating enumerator built
   on an unverified method fails by returning FEWER nodes than exist, which reads
-  as data loss. Same bound, same reasoning, as `JmapContactTarget`.
+  as data loss. Same bound, same reasoning, as `JmapContactTarget`.~~ Done
+  2026-12-24, for both: past 500 objects the one call was refused (Status).
 
 ### T4 — surface + manifest truth
 

@@ -243,7 +243,14 @@ describe('adoption, so a first migration into a used account cannot duplicate', 
     expect(result).toMatchObject({ targetId: 'elsewhere', adopted: true });
   });
 
-  it('adopts when the SERVER refuses with alreadyExists mid-pass', async () => {
+  it.each([
+    ['alreadyExists', { type: 'alreadyExists', description: 'already there' }],
+    // Stalwart v1.2.2's own words, from CI's integration tests of 2026-12-24.
+    [
+      'invalidProperties, naming the uid',
+      { type: 'invalidProperties', properties: ['uid'], description: 'Contact with UID card-1 already exists with id raced.' },
+    ],
+  ])('adopts when the SERVER refuses with %s mid-pass', async (_how, refusal) => {
     // The snapshot is taken once per pass, so the window between "not in the
     // snapshot" and the write is a whole pass wide. The server, not our
     // snapshot, is what actually guarantees no second copy.
@@ -254,12 +261,22 @@ describe('adoption, so a first migration into a used account cannot duplicate', 
     responders['ContactCard/parse'] = (args) => ({
       parsed: { [(args.blobIds as string[])[0]!]: parsedCard('card-1') },
     });
-    responders['ContactCard/set'] = () => ({
-      notCreated: { '0': { type: 'alreadyExists', description: 'already there' } },
-    });
+    responders['ContactCard/set'] = () => ({ notCreated: { '0': refusal } });
 
     const result = await target().upsertContact('book-1', rawContact('card-1'));
     expect(result).toMatchObject({ targetId: 'raced', created: false, adopted: true });
+  });
+
+  it('says the refusal when the uid was refused and no card has it', async () => {
+    responders['ContactCard/get'] = () => ({ list: [] });
+    responders['ContactCard/parse'] = (args) => ({
+      parsed: { [(args.blobIds as string[])[0]!]: parsedCard('card-1') },
+    });
+    responders['ContactCard/set'] = () => ({ notCreated: { '0': { type: 'invalidProperties', properties: ['uid'] } } });
+
+    await expect(target().upsertContact('book-1', rawContact('card-1'))).rejects.toThrow(
+      'ContactCard/set refused card-1: invalidProperties (properties: uid)',
+    );
   });
 });
 
@@ -408,6 +425,17 @@ describe('ownership, on a transport with no ETag', () => {
     const result = await target().removeItem('srv-1');
     expect(result).toEqual({ unversioned: true });
     expect(calls).toHaveLength(0);
+  });
+
+  it('takes a card that is not found as removed only when a copy that is gone counts (2026-12-24)', async () => {
+    responders['ContactCard/get'] = () => ({ list: [] });
+    responders['ContactCard/set'] = () => ({ notDestroyed: { 'srv-1': { type: 'notFound' } } });
+    // An id that was wrong from the start is answered the same way, so it stays a refusal.
+    await expect(target().removeItem('srv-1', { expectedTargetVersion: 'v1' })).rejects.toThrow(/notFound/);
+    expect(await target().removeItem('srv-1', { expectedTargetVersion: 'v1', goneCounts: true })).toEqual({ kind: 'deleted' });
+
+    responders['ContactCard/set'] = () => ({ notDestroyed: { 'srv-1': { type: 'forbidden' } } });
+    await expect(target().removeItem('srv-1', { expectedTargetVersion: 'v1', goneCounts: true })).rejects.toThrow(/forbidden/);
   });
 
   it('refuses the REMOVAL when the stored card cannot be read (workplan 0149 T3)', async () => {

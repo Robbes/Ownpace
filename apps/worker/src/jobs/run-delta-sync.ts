@@ -148,7 +148,7 @@ async function autoApplyOpenRelocations(
       ? 'relocation auto-apply not run: after cutover the old system no longer decides what exists ' +
         '— nothing was removed, and the target keeps both copies of anything moved there'
       : report.stopped
-        ? `relocation auto-apply: ${report.considered} open, 0 applied — stopped: ${report.stopped}`
+        ? `relocation auto-apply: ${report.considered} open, ${report.applied.length} applied — stopped: ${report.stopped}`
         : `relocation auto-apply: ${report.applied.length} old copies removed automatically ` +
           `(system:auto-apply), ${report.leftForReview.length} left for review`;
   await withTenant(pool, tenantId, async (db) => {
@@ -512,8 +512,13 @@ export const runDeltaSyncRun = leavesAReference(
       // Why each data type failed (2026-12-23): its category and side, never the
       // words. `migration_status` keeps only the last pass's, and whether a cause
       // is new, or has stood for three passes, is a question about several
-      // (`the-needs-you-email.ts`).
-      const why = failures.length > 0 ? { failed: Object.fromEntries(failures.map((f) => [f.domain, whyItFailed(f)])) } : {};
+      // (`the-needs-you-email.ts`). And, in the same write, that nobody was told
+      // (2026-12-24): `sayWhatNeedsAPerson` takes that off once somebody is, or
+      // when nobody has to be, so a worker that stops before it leaves it owed.
+      const why =
+        failures.length > 0
+          ? { failed: Object.fromEntries(failures.map((f) => [f.domain, whyItFailed(f)])), notTold: true }
+          : {};
       try {
         await withTenant(pool, tenantId, async (db) => {
           await new RunStore(db).finishRun(runId, outcome, { itemsProcessed, errors, domainSeconds, domainMetrics, ...why });

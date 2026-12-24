@@ -21,7 +21,7 @@ where it could be proved wrong:
 | Words, documents, and the same answer sooner | 5 | Unit tests |
 | Something that such a test would not see | 3 | Unit tests; why is below |
 
-The 23, not merged yet:
+The 23, merged in #2507:
 
 - **On PostgreSQL**, as the roles the service runs under: the API as the service starts it, a process
   of its own on an empty database, with its limit on a caller's requests and on a body (0178 T6,
@@ -71,7 +71,8 @@ deleted; and the run again, which must end *WITHOUT THE DATA*, exit 2, and never
   container's program in namespaces of its own, with PostgreSQL 16 for the image's: 3 seconds on
   PostgreSQL, 72 on PGlite, of which 70 are the refusal's wait on the other container's lock. With
   the command taken out of the appliance, the gate was red at the dry run and deleted nothing.
-- **Not yet.** A run on the real stack, on either database.
+- **On the real stack** the same day, each green: on PostgreSQL in E2E (self-hosted) run 51564930101,
+  on PGlite in run 51568431740, and on PostgreSQL again at alpha.43's commit, run 51577345859.
 
 **2026-12-24: the owner's rule, and what had landed without it (T11, G15).** The owner: *"Make sure
 you add features into the E2e and/or integration tests."* It holds for every feature from now on.
@@ -135,6 +136,7 @@ min 14 s and 4 min 1 s in the two runs before it. With all seven it took 4 min 4
 before its first has answered: *"deprecated and will be removed in pg@9.0"*. `Promise.all` inside one
 transaction does that, in the API in five places of `routes/migrations/index.ts` and in
 `routes/person-progress.ts`. Their answers are right today. Before `pg` 9 they ask one after another.
+*(Later the same day they do, for alpha.44: 0138's Status.)*
 
 **2026-12-23: the upgrade gate passes over a release whose image has no signature (T5).** The
 appliance's image of `v0.2.0-alpha.41` was published without one (0146 T2), so
@@ -338,8 +340,8 @@ lines and §4.2 were read again there.
 | T8 Soverin | — | 🕓 Later | D3 (a): stand-ins first, a real account later. |
 | T9 Signing in by the cookie, as a browser does, on the managed smoke | builder | ✅ Merged in #2498, E2E (managed) 51433328715 and 51439580615 passed | G13. A section of its own, through the web's address. |
 | T10 *End*, *Keep copying* and *Read everything back*, on the managed smoke | builder | ✅ Merged in #2498, the same two runs passed | G14. Two migrations of its own, and the next tick. |
-| T11 What landed with its unit tests alone, back to 2026-11-27, and the rule for what comes | builder | 🔨 What came since alpha.41: ✅ merged 2026-12-24 in #2506, E2E (managed) 51557840653 passed. The older features: built the same day, not merged yet (Status) | G15. The managed smoke, PostgreSQL, Nextcloud and Stalwart, and a browser (Status, 2026-12-24). |
-| T12 Ending the service on the appliance, by its page | builder | 🔨 Built 2026-12-24, not merged yet; no run on the real stack yet | G16. The last gate of `e2e.yml`, on both databases, after the diagnostics; `selfhost-ending.e2e.test.ts`. The page and the command are 0085 T9's. |
+| T11 What landed with its unit tests alone, back to 2026-11-27, and the rule for what comes | builder | 🔨 What came since alpha.41: ✅ merged 2026-12-24 in #2506, E2E (managed) 51557840653 passed. The older features: ✅ merged the same day in #2507 (Status) | G15. The managed smoke, PostgreSQL, Nextcloud and Stalwart, and a browser (Status, 2026-12-24). |
+| T12 Ending the service on the appliance, by its page | builder | ✅ **Merged 2026-12-24** in #2507; green on the real stack the same day, on both databases (Status) | G16. The last gate of `e2e.yml`, on both databases, after the diagnostics; `selfhost-ending.e2e.test.ts`. The page and the command are 0085 T9's. |
 
 ## 1. In short
 

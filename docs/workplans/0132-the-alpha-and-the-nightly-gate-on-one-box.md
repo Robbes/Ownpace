@@ -2,7 +2,19 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: live takes alpha.43 from 2026-12-25 at 18:12, and skips alpha.38 to alpha.42 (T6).**
+Docs only; times are UTC. alpha.43 was tagged this afternoon (0146). The entry of 2026-12-23 below
+holds for it: one-way over alpha.37, the same first possible moment and for the same reason, and the
+runner's own list in the same window. What came since alpha.40:
+- **Two more managed migrations**, 0075 and 0076, as one-way as 0074.
+- **Three containers are recreated once**: Postgres, which takes 200 connections now, and the
+  identity provider and the status page, whose images are pinned by digest since alpha.42. The
+  identity provider also gets the limit on wrong sign-in codes.
+- **No `.env` change**, and `deploy-live.sh` and `deploy-check.sh` are alpha.42's.
+- **The outside probe** is step 10 of the bring-up's *A deploy, step by step*, before the hold is
+  lifted, as the entry below says.
 
 **2026-12-23, later: the outside probe is a step of every deploy of live (T3 (c)).** It stays
 dispatch only (open question 6), and no step of a deploy named it. The bring-up's *A deploy, step by

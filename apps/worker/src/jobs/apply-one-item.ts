@@ -10,9 +10,19 @@
  *
  * It builds no pool and ends none: each job opens its pools through
  * `openTaskPools` and hands this the tenant pool.
+ *
+ * A REMOVAL THAT HAPPENED IS NEVER SAID TO HAVE FAILED (2026-12-24). The copy
+ * goes first and is written down second (ADR-0024), and our database, or this
+ * worker, can stop in between. So the receipt keeps that the removal is sent,
+ * right before it is ({@link REMOVAL_SENT}): a database that cannot take that
+ * could not take the record either, and then nothing is removed. A next try
+ * that finds the mark, this job's or the next press's, knows that a copy which
+ * is gone went by our own hand, and writes it down. Until then the receipt
+ * stays under way, which is what it is; on the queue's last try it says what
+ * happened, and that the next press ends it (`removed_record_pending`).
  */
 
-import { eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import type { ApplyDeletionDeps, ApplyDeletionOutcome } from '@openmig/core';
 import { withTenant } from '@openmig/ledger';
@@ -32,10 +42,26 @@ export interface ApplyJobPayload {
   readonly receiptId: string;
 }
 
+/**
+ * How often the queue tries an apply job, the first try included: the catalog's
+ * `attempts`, said here so that a job's process loads no pg-boss.
+ * `the-catalog-is-the-jobs.unit.test.ts` holds the two equal.
+ */
+export const APPLY_TRIES = 3;
+
+/**
+ * In `code`: its removal was sent, or was about to be, and nothing says how that
+ * ended. On a receipt that is under way, or that failed because no later try
+ * could ask. No reader is served the code of either.
+ */
+const REMOVAL_SENT = 'removal_sent';
+
 type ReceiptOutcome =
-  | { state: 'applied'; kind: RemovalKind }
+  /** No kind: an earlier try removed it, and how that went is not on record. */
+  | { state: 'applied'; kind?: RemovalKind }
   | { state: 'refused'; code: string; reason: string }
-  | { state: 'failed'; error: string };
+  /** `sentBefore`: an earlier try sent the removal, and this one could not find out how that went. */
+  | { state: 'failed'; error: string; sentBefore: boolean };
 
 /** Land the receipt. One place, so the three terminal shapes cannot diverge. */
 async function landReceipt(
@@ -50,12 +76,46 @@ async function landReceipt(
       .set({
         state: outcome.state,
         finishedAt: new Date(),
-        ...(outcome.state === 'applied' ? { kind: outcome.kind } : {}),
-        ...(outcome.state === 'refused' ? { code: outcome.code, reason: outcome.reason } : {}),
+        // A receipt's end takes its mark off, but where what the mark says is still not known.
+        code: outcome.state === 'refused' ? outcome.code : outcome.state === 'failed' && outcome.sentBefore ? REMOVAL_SENT : null,
+        ...(outcome.state === 'applied' && outcome.kind ? { kind: outcome.kind } : {}),
+        ...(outcome.state === 'refused' ? { reason: outcome.reason } : {}),
         ...(outcome.state === 'failed' ? { reason: outcome.error } : {}),
       })
       .where(eq(schemaPg.applyReceipt.id, receiptId));
   });
+}
+
+/** Keeps on the receipt that its removal is sent. Throws when our database does not take it. */
+async function noteThatItIsSent(pool: Pool, tenantId: string, receiptId: string): Promise<void> {
+  await withTenant(pool, tenantId, (db) =>
+    db.update(schemaPg.applyReceipt).set({ code: REMOVAL_SENT }).where(eq(schemaPg.applyReceipt.id, receiptId)),
+  );
+}
+
+/**
+ * Whether an earlier try sent this very removal and never said how it ended:
+ * this job's, or the last one of the press before it. Those are the item's two
+ * newest receipts for this question.
+ */
+async function sentBefore(pool: Pool, payload: ApplyJobPayload, action: ApplyJob['action']): Promise<boolean> {
+  const { applyReceipt } = schemaPg;
+  const newest = await withTenant(pool, payload.tenantId, (db) =>
+    db
+      .select({ code: applyReceipt.code })
+      .from(applyReceipt)
+      .where(
+        and(
+          eq(applyReceipt.tenantId, payload.tenantId),
+          eq(applyReceipt.mappingId, payload.mappingId),
+          eq(applyReceipt.naturalKeyHash, payload.naturalKeyHash),
+          eq(applyReceipt.action, action),
+        ),
+      )
+      .orderBy(desc(applyReceipt.requestedAt))
+      .limit(2),
+  );
+  return newest.some(({ code }) => code === REMOVAL_SENT || code === 'removed_record_pending');
 }
 
 /** The order domains are searched — identical to the appliance's, on purpose. */
@@ -96,6 +156,8 @@ async function openDeps(pool: Pool, tenantId: string, mappingId: string, domain:
 export interface ApplyJob {
   /** The job's name, as its log lines are tagged: `run-apply-deletion`, `run-apply-relocation`. */
   readonly name: string;
+  /** Which question about an item it answers: the `action` of its receipts. */
+  readonly action: 'deletion' | 'relocation';
   /** The core function that runs every gate and, if all say yes, removes the copy. */
   readonly apply: (deps: ApplyDeletionDeps, naturalKeyHash: string) => Promise<ApplyDeletionOutcome>;
   /** What the job logs once the copy is removed, after `<mapping>: `. */
@@ -107,14 +169,24 @@ export interface ApplyJob {
   readonly doing: string;
 }
 
-/** One item, one decision, one call: the run of an apply job, on the tenant pool it was handed. */
-export async function applyOneItem(job: ApplyJob, pool: Pool, payload: ApplyJobPayload) {
+/**
+ * One item, one decision, one call: the run of an apply job, on the tenant pool
+ * it was handed. `attempt` is the queue's, 1 on the first; without it a run is
+ * taken for the last, since nothing says that another follows.
+ */
+export async function applyOneItem(job: ApplyJob, pool: Pool, payload: ApplyJobPayload, attempt: number = APPLY_TRIES) {
   const { tenantId, mappingId, naturalKeyHash, receiptId } = payload;
   log.info(
     `[${job.name}] ${mappingId}: item ${naturalKeyHash.slice(0, 12)} (receipt ${receiptId})`,
   );
 
+  /** An earlier try sent this removal, and nothing says how that ended. */
+  let removalWasSent = false;
+  /** The copy is gone, by this try or one before it: from here on nothing may say that removing it failed. */
+  let removed = false;
   try {
+    removalWasSent = await sentBefore(pool, payload, job.action);
+
     // Under a prefix the copy lives at prefix/collection while the ledger
     // records the SOURCE collection — the removal must open the mailbox the
     // copy is actually in. Read FRESH, from the mapping row, at execution
@@ -164,6 +236,8 @@ export async function applyOneItem(job: ApplyJob, pool: Pool, payload: ApplyJobP
             // fresh: a cutover executed since the press wins, and after it
             // nothing is removed (`after_cutover`, 2026-10-05).
             stillTheAuthority: deps.stillTheAuthority,
+            removalWasSent,
+            beforeTheRemoval: () => noteThatItIsSent(pool, tenantId, receiptId),
             ...(targetFolderPrefix ? { targetFolderPrefix } : {}),
           },
           naturalKeyHash,
@@ -184,9 +258,26 @@ export async function applyOneItem(job: ApplyJob, pool: Pool, payload: ApplyJobP
     }
 
     if (outcome.ok) {
+      removed = true;
       await landReceipt(pool, tenantId, receiptId, { state: 'applied', kind: outcome.kind });
       log.info(`[${job.name}] ${mappingId}: ${job.removed(naturalKeyHash.slice(0, 12), outcome.kind)}`);
       return { receiptId, applied: true, kind: outcome.kind };
+    }
+
+    // An earlier try removed it and wrote that on the item, and stopped before
+    // it said so here.
+    if (outcome.code === 'already_applied' && removalWasSent) {
+      removed = true;
+      await landReceipt(pool, tenantId, receiptId, { state: 'applied' });
+      log.info(`[${job.name}] ${mappingId}: ${naturalKeyHash.slice(0, 12)} was removed and recorded by an earlier try`);
+      return { receiptId, applied: true };
+    }
+
+    // Removed, and our own record is still to be written: the queue's next try
+    // writes it, and the receipt stays under way until then.
+    if (outcome.code === 'removed_record_pending' && attempt < APPLY_TRIES) {
+      removed = true;
+      throw outcome.unwritten;
     }
 
     await landReceipt(pool, tenantId, receiptId, {
@@ -204,13 +295,23 @@ export async function applyOneItem(job: ApplyJob, pool: Pool, payload: ApplyJobP
     // reference: the one the log line, the operator's event and the run's
     // own error carry (workplan 0182 T6).
     const where = { task: job.name, tenantId, mappingId };
+    // Nothing is said to have failed that happened, or that an earlier try may
+    // have done: the receipt stays under way, for the queue's next try.
+    if (removed || (removalWasSent && attempt < APPLY_TRIES)) {
+      log.error(
+        `[${job.name}] ${mappingId}: ${naturalKeyHash.slice(0, 12)} ` +
+          (removed ? 'is gone from the new system' : 'was sent to be removed by an earlier try, and this one could not ask') +
+          ', and our own record is not complete. The receipt stays under way, for the next try to end.',
+      );
+      throw await planeErrorFor(err, where);
+    }
     const kept = await whatTheRowKeeps(err, where, job.doing);
     log.error(
       kept.recorded
         ? `[${job.name}] ${mappingId}: job failed on our side (reference ${kept.recorded.reference})`
         : `[${job.name}] ${mappingId}: job failed: ${loggableWords(err)}`,
     );
-    await landReceipt(pool, tenantId, receiptId, { state: 'failed', error: kept.text });
+    await landReceipt(pool, tenantId, receiptId, { state: 'failed', error: kept.text, sentBefore: removalWasSent });
     throw kept.recorded ? await planeErrorFor(err, where, kept.recorded) : err;
   }
 }

@@ -51,7 +51,8 @@
  *    and a refusal, not an empty list, when it finds none;
  *  - the setup: an image asked for by name fails the run when it does not
  *    start, and is checked against the version that answered
- *    (`packages/testing/src/nextcloud-image.ts`, unit-tested beside it).
+ *    (`packages/testing/src/nextcloud-image.ts`, unit-tested beside it). And
+ *    under CI the default fails the run too (workplan 0163 T14, 2026-12-24).
  */
 
 import { describe, it, expect } from 'vitest';
@@ -133,6 +134,9 @@ describe('when the second-major leg runs', () => {
         WORKFLOW_PATH,
         SETUP_PATH,
         'packages/testing/src/nextcloud-image.ts',
+        // How it comes by its images (workplan 0163 T14).
+        'packages/testing/src/patient-pulls.ts',
+        'scripts/docker-hub-copy-first.sh',
         // The integration project's include and timeouts.
         'vitest.config.ts',
         'vitest.global-setup.ts',
@@ -295,11 +299,14 @@ describe('the setup, for an image asked for by name', () => {
     expect(setup).toMatch(/const notAsked = wrongServer\(asked, statusBody\);\s*if \(notAsked\) \{[\s\S]{0,120}throw new Error\(notAsked\)/);
   });
 
-  it('fails the run when it does not start, where the default only warns', () => {
+  it('fails the run when it does not start, and so does the default under CI; only a developer’s own run warns', () => {
     const start = setup.indexOf('if (!skipNextcloud) {');
     const block = setup.slice(start, setup.indexOf("console.log('[Testcontainers] Skipping Nextcloud startup.');", start));
     expect(start, 'startTestEnvironment no longer starts Nextcloud where it did').toBeGreaterThan(0);
     expect(block).toMatch(/if \(asked\) \{\s*throw new Error\(`NEXTCLOUD_IMAGE asks for/);
-    expect(block.indexOf('throw new Error(`NEXTCLOUD_IMAGE asks for')).toBeLessThan(block.indexOf('Continuing without Nextcloud'));
+    expect(block).toMatch(/if \(process\.env\.CI\) \{\s*throw new Error\(`Nextcloud did not start, and without it every calendar, contacts and files suite would skip itself/);
+    for (const refusal of ['throw new Error(`NEXTCLOUD_IMAGE asks for', 'if (process.env.CI) {']) {
+      expect(block.indexOf(refusal), refusal).toBeLessThan(block.indexOf('Continuing without Nextcloud'));
+    }
   });
 });

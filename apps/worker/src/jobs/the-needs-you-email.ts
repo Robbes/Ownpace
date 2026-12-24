@@ -29,13 +29,22 @@
  *    (`migration_needs_you` in `@openmig/shared`). Never what the provider
  *    said: it can name a person's folders and files (ADR-0035 decision 5).
  *
- * **A mail that did not go is owed by the next pass.** The first-copy email is
- * claimed whatever its send does, because it is about something that happened.
- * This one is about something that stands: the migration is still stopped an
- * hour later. So a row whose mail was refused, had no channel or found nobody
- * to go to says so (`run.stats.notTold`), and the next pass that fails sends
- * it. A worker killed between the two leaves neither, and that mail is lost:
- * the other order could send two.
+ * **A mail is owed until it went.** The first-copy email is claimed whatever
+ * its send does, because it is about something that happened. This one is about
+ * something that stands: the migration is still stopped an hour later. So the
+ * pass closes its row saying that nobody was told (`run.stats.notTold`, in the
+ * same write that says why it failed), and that goes once the mail server took
+ * the mail, or when there was nothing new to say. A row that keeps it is owed:
+ * its mail was refused, had no channel or found nobody to go to, or the worker
+ * stopped before it was sent. The next pass that fails sends it, the queue's
+ * next try of the same pass first.
+ *
+ * **What can still happen is a second copy, not a lost one.** It takes a worker
+ * or a database that stops between the mail server taking the mail and the note
+ * going, or an answer of the mail server that never came. Until 2026-12-24 the
+ * row was written off as it was closed, and a worker stopped before the mail
+ * lost it. A second copy costs somebody a moment. A mail nobody got costs the
+ * days until they open the app, which is what this mail is for.
  */
 import type { Pool } from 'pg';
 import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
@@ -96,7 +105,7 @@ export interface PassRow {
   readonly gotThrough: readonly string[];
   /** The data types that failed, and why. */
   readonly failed: Readonly<Record<string, WhyItFailed>>;
-  /** This row owed a mail that did not go. */
+  /** Nobody was told of what this row is the first to say: its mail is still owed. */
   readonly notTold: boolean;
 }
 
@@ -395,7 +404,8 @@ async function whatToSay(
 /**
  * Asked by the pass whose run row `runId` is, once that row is closed: tells
  * the organisation what newly stopped on this migration, if anything did. A
- * send that fails is the caller's to log, and the next failing pass's to do.
+ * send that fails is the caller's to log, and the next failing pass's to do:
+ * the row was closed owing the mail, and still does.
  */
 export async function sayItNeedsYou(
   pool: Pool | LedgerDriver,
@@ -404,9 +414,19 @@ export async function sayItNeedsYou(
   runId: string,
   deps?: FirstCopyDeps,
 ): Promise<NeedsYouAnswer> {
+  /** Nobody is owed a mail for this row any more: the note its pass closed it with goes. */
+  const owesNothing = (db: PgDatabase) =>
+    db
+      .update(schemaPg.run)
+      .set({ stats: sql`${schemaPg.run.stats} - 'notTold'` })
+      .where(and(eq(schemaPg.run.id, runId), eq(schemaPg.run.tenantId, tenantId)));
+
   const found = await withTenant(pool, tenantId, async (db) => {
     const newly = whatIsNewlyStopped(await rowsUpTo(db, tenantId, mappingId, runId));
-    if (newly.length === 0) return 'nothing_new' as const;
+    if (newly.length === 0) {
+      await owesNothing(db);
+      return 'nothing_new' as const;
+    }
     // Paused, withdrawn or closed while the pass ran: what stopped it is not
     // the sign-in, and there is nothing here for anybody to put right.
     const phases = await readPathPhases(db, tenantId, mappingId);
@@ -414,34 +434,24 @@ export async function sayItNeedsYou(
     if (!runs || !(await organisationIsOpen(db, tenantId))) return 'not_running' as const;
     return (await whatToSay(db, tenantId, mappingId, newly)) ?? ('not_running' as const);
   });
-  if (found === 'nothing_new') return found;
+  // Nothing new owes nobody a mail. Every other way out but the last leaves the
+  // row as its pass closed it, which is owing one.
+  if (typeof found === 'string') return found;
   // Read only now: a deployment with no SMTP says so once per mail it owes, not per failed pass.
   const { send } = deps ?? firstCopyChannel();
-
-  /** This row owed a mail that did not go: the next pass that fails sends it. */
-  const nobodyTold = async <A extends NeedsYouAnswer>(answer: A): Promise<A> => {
-    await withTenant(pool, tenantId, (db) =>
-      db
-        .update(schemaPg.run)
-        .set({ stats: sql`coalesce(${schemaPg.run.stats}, '{}'::jsonb) || '{"notTold": true}'::jsonb` })
-        .where(and(eq(schemaPg.run.id, runId), eq(schemaPg.run.tenantId, tenantId))),
-    );
-    return answer;
-  };
-  if (found === 'not_running') return nobodyTold(found);
-  if (!send) return nobodyTold('no_channel');
+  if (!send) return 'no_channel';
   const { to, locale, ...said } = found;
-  if (to.length === 0) return nobodyTold('no_recipients');
+  if (to.length === 0) return 'no_recipients';
   if (said.stopped.every((s) => s.url === undefined)) {
     log.warn(`[needs-you] ${mappingId}: the worker was given no WEB_URL, so the mail names the page and links none`);
   }
-  try {
-    await send(to, locale, renderEvent({ kind: 'migration_needs_you', ...said }, locale));
-  } catch (err) {
-    await nobodyTold('no_channel').catch((e: unknown) =>
-      log.error(`[needs-you] ${mappingId}: could not keep that the mail is still owed:`, loggableWords(e)),
-    );
-    throw err;
-  }
+  await send(to, locale, renderEvent({ kind: 'migration_needs_you', ...said }, locale));
+  // Only now, with the mail gone: the header says when a second copy still goes out.
+  await withTenant(pool, tenantId, owesNothing).catch((err: unknown) =>
+    log.error(
+      `[needs-you] ${mappingId}: the mail went, but that it did could not be kept, so the next pass that fails sends it again:`,
+      loggableWords(err),
+    ),
+  );
   return 'sent';
 }

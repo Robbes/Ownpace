@@ -194,21 +194,23 @@ live in [README.md](./README.md), the register.
   none. JMAP mail is exempt: `packages/engines/src/a-removal-the-server-checks.unit.test.ts`.
 - **After cutover nothing is applied, by hand either** (2026-10-05): every removing function
   refuses `after_cutover`, and no Apply is offered. A rollback re-admits what nobody answered
-  (ADR-0047). Guard: `packages/core/src/an-apply-pressed-after-cutover.unit.test.ts`.
+  (ADR-0047; `packages/core/src/an-apply-pressed-after-cutover.unit.test.ts`).
 - **One owner action may apply many** (2026-11-21): offered only where a single delete is, one
   confirmation over a frozen set naming the count, the bin's apart, then each row's own apply
-  through the same call and all six gates, the next only after an answer. Guard:
-  `packages/core/src/a-delete-all-through-every-gate.unit.test.ts`.
+  through all six gates, the next only after an answer
+  (`packages/core/src/a-delete-all-through-every-gate.unit.test.ts`).
 - Gate 6 bounds one confirmation: every row of a data type under 20 `placedItems` (removed,
   adopted counted; failed, left-behind, superseded, collection-less not), else at most a fifth.
-  The breaker, `removed_not_recorded`, withdrawn evidence, or an unanswered or
+  The breaker, an unrecorded removal, withdrawn evidence, or an unanswered or
   unstarted press **stops the whole run**; *Stop* or a closed page orders nothing more.
 - **A kept deletion is never applied** (2026-11-22): `already_kept` before anything is sent
   (unless already removing); the keep ends with its cause (seen again, earlier export
   current again); removing closes its relocation (core: `a-deletion-the-owner-kept`,
   `a-name-the-document-outgrew`, `apply-relocation`).
-- Order is **remove-then-record**; rows are tombstoned, never deleted; a deleted item's
-  reappearance is **never re-copied** (a relocated one's is: ADR-0030) (`packages/core/src/tombstone-not-restored.unit.test.ts`); outcomes state
+- Order is **remove-then-record**; a missing record is the next try's to write, never *failed*
+  (`packages/core/src/a-removal-that-was-not-written-down.unit.test.ts`); rows are tombstoned,
+  never deleted; a deleted item's reappearance is **never re-copied** (a relocated one's is:
+  ADR-0030) (`packages/core/src/tombstone-not-restored.unit.test.ts`); outcomes state
   `kind: binned|deleted`, understating recoverability.
 
 ## [ADR-0025: Proton Drive as a files target — deferred on authentication, not on effort](./0025-proton-drive-target-deferred.md)

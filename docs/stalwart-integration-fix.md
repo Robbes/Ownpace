@@ -424,6 +424,15 @@ v1.1.1's `crates/common/src/manager/defaults.rs` inserts the same seven listener
 database (read at the tag on 2026-11-20, not yet read from a running container), and v1.2.0's is
 v1.1.1's byte for byte (read on 2026-11-23), as is v1.2.2's (read on 2026-11-30).
 
+**JMAP, contacts and files**, as v1.2.2 answered CI's integration tests on 2026-12-24:
+- `/get` with `ids: null` is refused, `requestTooLarge`, once the account holds more objects of that kind
+  than `maxObjectsInGet`. `/query` lists both kinds page by page (`jmap-list-all.ts`).
+- A second contact with a UID that is there is refused as `invalidProperties` naming `uid`, *Contact with
+  UID … already exists with id …*; a second file node with a name that is there, as `alreadyExists`.
+- `ContactCard/get` gives the properties it is asked for and no others. `vCard`, asked for by name, stays
+  as it was when somebody changes the name on the card.
+- `null` in an update takes a contact's property off, `vCard` too. A card with a photo reads the same twice.
+
 ## IMAP Authentication Fix (Resolved)
 
 **Problem**: IMAP authentication was failing with error "localhost.local" during the login phase.

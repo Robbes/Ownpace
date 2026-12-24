@@ -4,6 +4,107 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The audit log says who changed what a migration does** (0137 T4). It had who moved a migration to
+  another state and who added a data type. Now it also has who changed the name, the schedule, the
+  folders, the file format, *Copy everything*, or which of the calendars that somebody else shares are
+  copied: one `mapping.revised` row for one press, with the names of the settings and never what they
+  hold. A press that changes nothing leaves none.
+
+### Fixed
+
+- **Two changes of one migration at the same moment are both kept.** Its settings are stored as one
+  value, and a change was laid over what the server had read a moment before. So when two people
+  pressed together, one for *Copy everything* and the other for a calendar, one press was lost
+  without a word.
+- **An API that could not open its port no longer says that it runs** (0006 §AJ). Express hands the
+  callback of a start the error as well, and ours took every call for a start that had worked: with
+  its port taken the API logged *API server running* and ended with code 0. It now says which port
+  it could not open, and ends with 1.
+- **The integration tests no longer end because Docker Hub did not give an image** (0163 T14). Three
+  pull requests had gone red that way before a test had run, two of them on one morning. The tests
+  ask again, and in CI Docker asks Google's copy first. And a run in which a suite skipped itself,
+  because the server it needs was not there, is red now.
+- **A calendar ticked on a finished migration is refused in words that fit it** (0171 T6). Whoever
+  had the page still open read how to *copy everything*, which they had not asked for.
+- **Three answers a Dutch reader read in English have their Dutch** (0182, 0174). What a *Test*
+  found out about each data type (*Not measured: the server did not accept this user name and
+  password*), why the old copy of a moved file was not removed, on *Moves*, and that a migration is
+  not there, once somebody else had deleted it. An account that was tested before this keeps its
+  English line until it is tested again. A server's own words stay as they came.
+- **Somebody who is signed out because they belong to no organisation any more is told so** (0099).
+  They were taken to the sign-in page without a word, and signing in again only led to a page that
+  says they are in no organisation. It says why now, and what they can do: sign in with another
+  account, or ask whoever manages the organisation to invite them again.
+- **An invitation is asked first, whichever page somebody opens** (0099). Whoever was invited and
+  opened *Team*, *Billing*, the setup checklist or a guide first was not led to it, as they are from
+  every other page.
+- **A change of address says what it waits for when no pass comes for it** (0168). For a data type
+  whose grace period ended while nobody chose, the report, *Check* and the migration's page said
+  that the next pass applies it, or a press, and neither did. They say now that somebody must first
+  choose *Keep migrating* on *Finish*, and the page offers no press that changes nothing. The API
+  answers it as `choice`.
+- **The reminders of access say of no copy that it is deleted** (0085). A migration's report, the
+  close of an organisation and the appliance's `forget-me` said *We have deleted our copy* of a
+  password that was still kept, on somebody's own appliance too. They say what is true at that
+  moment: the password still works, and deleting the copy Ownpace keeps does not end it. The report
+  says how long that copy is there.
+- **An appliance that may not write its data gives advice that keeps it** (self-hosted; 0010). It
+  said to recreate the volume with `docker compose down -v`, and not that this deletes everything
+  the appliance keeps. It gives the command that repairs the volume now, or says what the config
+  folder needs. Every `down -v` that a document or a program gives names its compose file or its
+  project.
+- **The export by hand reads its migrations' ids where no name can disturb them** (0155 T0). A line
+  break in a migration's name made files named after its words, in what an operator sends to
+  somebody who asks for their records.
+- **A transaction is asked one thing at a time** (0138). Six places of the API asked one connection
+  several things at once, which `pg` warns about and refuses from version 9 on: the list of
+  migrations and a migration's own page among them. A guard reads the source of every package for a
+  new one.
+- **An IMAP account is measured with the certificate setting its *Test* uses** (0174). On a
+  development server that signs its own certificate, an account read *Connected* and, on the next
+  line, that its mail could not be measured. The API's description no longer offers `tlsVerify`,
+  which no door of it takes.
+- **What was withdrawn stays withdrawn when an update is rolled back** (0134). A rollback puts the
+  database back from the copy made before the update, and then does again what was erased or
+  withdrawn since. It left out a link its sender had withdrawn, which worked again until it expired,
+  and the password a person had removed on their link, which was stored and used again; a
+  recommendation that was taken back let its reader in again too, and so did access that was taken
+  back and then given again. All four are done again now, each at its own time, and the migrations
+  into an account whose password was removed wait for a new link. A file that an earlier release
+  wrote still goes through, without them. The mail to the testers says what stays withdrawn, where it
+  asked them to do it again.
+- **The mail that a migration has stopped is no longer lost when the worker stops first** (0030 T2). A
+  pass wrote on its row why it failed, and then sent the mail, and that row counted as told. A
+  restart of the worker between the two, an update for one, meant that nobody heard of it: each later
+  pass read that somebody had. The row says that nobody was told until the mail server has the mail,
+  and the next pass that fails sends one that is still owed. In the ordinary case it is still one
+  mail. A second copy can go out when the worker stops just after the mail did.
+- **A removal that happened is no longer said to have failed** (0017; ADR-0024). A deletion or a move
+  you approve takes the copy from the new system first and is written down second. When our own
+  database failed right in between, the page said that removing had failed while the copy was gone,
+  and a second press could say that nothing had been changed. The record is tried again now, and on
+  managed the page goes on waiting until it is there. Where it still cannot be written, the page says
+  that the copy is gone, and that pressing once more only writes that down. A mail that its owner
+  moved elsewhere in the new system is not taken for one that was removed. Nothing is removed when
+  our database takes no write to begin with.
+- **What somebody changes on a contact at a JMAP server is kept** (0031 T2). For a contact copied over
+  JMAP, to a Stalwart for one, we kept a version that said nothing of the name, the numbers or the
+  addresses on it. So an edit of those on the new system was not seen: the next change of that contact
+  on the old side went over it, and a press on its deletion took it. The version is of all that somebody
+  can change now. And what is taken off a contact on the old side, a note or the last phone number, is
+  taken off the new one as well; it stayed there. A contact copied before this release still follows its
+  changes, and until the first of them a press does not delete it, because nothing can tell whether
+  somebody edited it.
+- **A large address book or drive on a JMAP server goes on after its first copy** (0031 T2, T3). Such a
+  server gives so many items in one answer, 500 at Stalwart, and refuses a question for more. We asked
+  for everything in one go before each pass. So from the pass after the one that filled it, every new and
+  every changed contact or file failed, and the check could not read the account. It is asked for page by
+  page now, and so are the folders of a mail account, which were asked for in one go as well. Both kinds are tried against a real Stalwart now with an item that changed, one that somebody
+  edited there, what the server refuses and more items than one answer holds, and by a whole pass of the
+  service.
+
 ## [0.2.0-alpha.43] - 2026-12-24
 
 What the first testers from outside would have met first, and the owner's answers of 2026-12-24. An

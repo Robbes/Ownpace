@@ -23,7 +23,8 @@
  *    and a receipt refused with a code no gate refuses with: not known, and
  *    the run stops;
  *  - the appliance: its synchronous answer, and its 500
- *    `removed_not_recorded`, which is deleted and stops the run.
+ *    `removed_not_recorded`, which is deleted and stops the run, and
+ *    `removed_record_pending`, which is too.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -352,5 +353,19 @@ describe('Delete all of these here too, answered over HTTP', () => {
     expect(within(deleted).getAllByText(deletionRemovedEffect('deleted').en).length).toBeGreaterThan(0);
     expect(within(deleted).getByText(en['deletions.refused.removedNotRecorded'])).toBeInTheDocument();
     expect(presses()).toEqual([`POST ${A}/deletions/a/apply`, `POST ${A}/deletions/b/apply`]);
+  });
+
+  it('on the appliance: takes the 500 of a removal not written down yet as deleted, and stops there (2026-12-24)', async () => {
+    http.answers.set(`POST ${A}/deletions/a/apply`, {
+      status: 500,
+      data: { error: 'removed_record_pending', message: 'The copy was removed from the new system.' },
+    });
+    appliance();
+    await pressAllFour();
+
+    expect(await screen.findByText(new RegExp(en['deletions.all.stoppedBy.recordPending']))).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(done(1, 3, 0));
+    expect(within(group(en['deletions.all.removed'])).getByText(en['deletions.refused.removedRecordPending'])).toBeInTheDocument();
+    expect(presses()).toEqual([`POST ${A}/deletions/a/apply`]);
   });
 });

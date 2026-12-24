@@ -380,6 +380,37 @@ describe('POST /api/migrations — real persistence', () => {
     });
 
     /**
+     * An account whose last *Test* found it does not take a data type is
+     * refused at this door too, in English and in Dutch (2026-12-24): the
+     * record keeps the measure in both, and a Dutch reader read the English.
+     */
+    it('REFUSES a data type the account measured it cannot carry, quoting the measure in both languages', async () => {
+      const measured = {
+        domains: {
+          mail: {
+            answer: 'no',
+            detail: 'The JMAP session names no mail account.',
+            detailNl: 'In de JMAP-sessie staat geen e-mailaccount.',
+          },
+        },
+      };
+      await pool.query(`UPDATE connection SET qualification = $2 WHERE id = $1`, [targetConnectionId, JSON.stringify(measured)]);
+      try {
+        const res = await request
+          .post('/api/migrations')
+          .set('Authorization', `Bearer ${token(REUSE_TENANT)}`)
+          .send(reuseBody('Acme mail migration (measured)', 'Measured'));
+
+        expect(res.status, JSON.stringify(res.body)).toBe(400);
+        expect(res.body.error).toBe('invalid_connection');
+        expect(res.body.message).toContain("cannot carry 'email': The JMAP session names no mail account.");
+        expect(res.body.messageNl).toContain('dat het dit niet kan: e-mail. In de JMAP-sessie staat geen e-mailaccount.');
+      } finally {
+        await pool.query(`UPDATE connection SET qualification = NULL WHERE id = $1`, [targetConnectionId]);
+      }
+    });
+
+    /**
      * DELETING a connection asks about MIGRATIONS, not mailbox rows
      * (workplan 0072).
      *

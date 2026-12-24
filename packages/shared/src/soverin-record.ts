@@ -33,6 +33,8 @@ export interface SoverinRecord {
   readonly fileRoot?: string;
   /** For `unknown`: the words of what failed, verbatim. */
   readonly reason?: string;
+  /** The same in Dutch, a server's own words inside it as they came (2026-12-24). Absent on an older record. */
+  readonly reasonNl?: string;
   /** When it was measured, ISO 8601. */
   readonly measuredAt: string;
 }
@@ -61,12 +63,14 @@ export function soverinRecordOf(qualification: unknown): SoverinRecord | undefin
   const principal = text(r.principal);
   const fileRoot = text(r.fileRoot);
   const reason = text(r.reason);
+  const reasonNl = text(r.reasonNl);
   return {
     kind: r.kind,
     ...(davRoot !== undefined ? { davRoot } : {}),
     ...(principal !== undefined ? { principal } : {}),
     ...(fileRoot !== undefined ? { fileRoot } : {}),
     ...(reason !== undefined ? { reason } : {}),
+    ...(reasonNl !== undefined ? { reasonNl } : {}),
     measuredAt,
   };
 }

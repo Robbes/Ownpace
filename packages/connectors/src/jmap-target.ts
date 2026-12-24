@@ -20,6 +20,7 @@ import type {
 import { contentHash } from "@openmig/shared";
 import { arrivalTimeOf, inTheLog, log, withoutNames } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
+import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
 
 /**
@@ -46,19 +47,17 @@ const SNAPSHOT_MAX_ENTRIES = 50_000;
  * property in JMAP at all, which is why `targetSegments` below has to define
  * the mapping from our path strings to a tree. `null` means the mailbox sits at
  * the account root; servers vary between `null` and omitting it, so read both.
- *
- * `path` is ours, not the server's, and is left here only because
- * `MailboxGetResponse` has carried it since this file was written; nothing
- * populates it. Matching is by name-within-parent (see `matchChild`).
+ * Matching is by name-within-parent (see `matchChild`).
  */
 interface Mailbox {
   id: string;
   name: string;
   parentId?: string | null;
-  path?: string;
   role?: string;
-  type?: string;
 }
+
+/** What is asked of each mailbox: the four above, by the names RFC 8621 §2 gives them. */
+const MAILBOX_PROPERTIES = ['id', 'name', 'parentId', 'role'];
 
 /**
  * JMAP Mailbox set response type.
@@ -68,21 +67,6 @@ interface MailboxSetResponse {
   accountId: string;
   created?: Record<string, { id: string }>;
   notCreated?: Record<string, { type: string; description: string }>;
-}
-
-/**
- * JMAP Mailbox get response type.
- */
-interface MailboxGetResponse {
-  type: string;
-  accountId: string;
-  list: Array<{
-    id: string;
-    name: string;
-    path?: string;
-    role?: string;
-  }>;
-  notFound?: string[];
 }
 
 /**
@@ -226,6 +210,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * `allMailboxes()`; `null` means "not read yet", never "the account has none".
    */
   private mailboxes: Mailbox[] | null = null;
+  /** The most objects this server gives in one answer, by its session. */
+  private mostInOneGet = Number.POSITIVE_INFINITY;
 
   constructor(config: JmapTargetConfig) {
     this.config = config;
@@ -345,6 +331,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     }
     
     this.accountId = resolvedAccountId;
+    this.mostInOneGet = mostInOneGet(session);
     // Quotas: listed on the session, or on the account (RFC 9425 §2).
     this.quotaAnnounced = jmapQuotaAnnounced(session, resolvedAccountId);
     
@@ -538,7 +525,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * `trashMailboxId` already gives: the filter is a CONTAINS match over a name
    * the server chooses and may localise, so it answers "Sent Items" for "Sent"
    * and nothing for "Verzonden". Reading them all is one round trip and the
-   * only way to see `role` and `parentId` at all.
+   * only way to see `role` and `parentId` at all. An account with more folders
+   * than the server gives in one answer takes a few more (`jmap-list-all.ts`,
+   * 2026-12-24; not at Stalwart, which holds some 250 folders in an account and
+   * gives 500 objects at once): a folder past the end would be made again,
+   * and refused for being there, and a bin past it would not be found, so that a
+   * removal destroyed what it should have put there.
    *
    * Cached because `ensureMailbox` runs per folder and now walks a level at a
    * time, and the previous shape paid a query AND a get for each. A cache can
@@ -548,13 +540,14 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    */
   private async allMailboxes(refresh = false): Promise<Mailbox[]> {
     if (!refresh && this.mailboxes) return this.mailboxes;
-    const response = await this.apiRequest<MailboxGetResponse>('Mailbox/get', {
-      accountId: this.accountId,
-      ids: null,
-    });
-    const list = (response as { list?: Mailbox[] }).list ?? [];
-    this.mailboxes = list;
-    return list;
+    const list = await listAll<Mailbox>(
+      (method, args) => this.apiRequest(method, args),
+      'Mailbox',
+      { accountId: this.accountId!, mostInOneGet: this.mostInOneGet },
+      MAILBOX_PROPERTIES,
+    );
+    this.mailboxes = [...list];
+    return this.mailboxes;
   }
 
   /**
@@ -584,7 +577,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     
     const mailboxResponse = mailboxSetResponse as {
       created?: Record<string, { id: string }>;
-      notCreated?: Record<string, { type: string; description: string }>;
+      // The words are optional (RFC 8620 §5.3): a server may refuse with a type alone.
+      notCreated?: Record<string, { type: string; description?: string | null }>;
     };
     // `created["0"].id` — the SERVER's id, keyed by the creation id we sent.
     // This read was `Object.keys(created)[0]`, which is the creation id: every
@@ -603,7 +597,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         const errors = Object.values(notCreated);
         if (errors.length > 0 && errors[0]?.type === 'alreadyExists') {
           // Extract existingId from the description - format: "existingId: \"a\""
-          const match = errors[0].description.match(/existingId:\s*"([^"]+)"/);
+          const match = errors[0].description?.match(/existingId:\s*"([^"]+)"/);
           if (match && match[1]) {
             return match[1];
           }
@@ -635,7 +629,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
               `[jmap-target] adopting existing mailbox ${inTheLog(adopted.name)}` +
                 (adopted.role ? ` (role ${adopted.role})` : '') +
                 ` rather than creating ${inTheLog(name)}: ` +
-                withoutNames(String(conflict.description), [adopted.name, name]),
+                withoutNames(conflict.description ?? conflict.type, [adopted.name, name]),
             );
             return adopted.id;
           }
@@ -1234,8 +1228,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * compare. Mail is also the domain where it matters least — a message is immutable
    * apart from its flags and mailbox membership, so "the owner edited our copy" is
    * not a state this domain really reaches.
+   *
+   * *Not found* is passed on as the refusal it is, since an id that was wrong
+   * from the start gets it too, unless the caller says that a copy which is gone
+   * counts (`goneCounts`): an earlier try of this removal was sent.
    */
-  async removeItem(targetId: string): Promise<RemovalResult> {
+  async removeItem(targetId: string, options?: { readonly goneCounts?: boolean }): Promise<RemovalResult> {
     await this.ensureConnected();
 
     const trashId = await this.trashMailboxId();
@@ -1286,6 +1284,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       // mask errors).
       const failure = response.notUpdated?.[targetId];
       if (failure) {
+        if (failure.type === 'notFound' && options?.goneCounts === true) return { kind: 'deleted' };
         throw new Error(
           `JMAP Email/set could not move ${targetId} to the trash mailbox: ${failure.type}` +
             (failure.description ? ` - ${failure.description}` : ''),
@@ -1328,6 +1327,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     });
     const failure = response.notDestroyed?.[targetId];
     if (failure) {
+      if (failure.type === 'notFound' && options?.goneCounts === true) return { kind: 'deleted' };
       throw new Error(
         `JMAP Email/set could not destroy ${targetId}: ${failure.type}` +
           (failure.description ? ` - ${failure.description}` : ''),

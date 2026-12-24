@@ -138,7 +138,7 @@ describe('the completion report carries it (workplan 0085 T4b)', () => {
     const md = renderCompletionReportMarkdown(report);
     // The section exists, and says whose job it is.
     expect(md).toContain('Access you granted, which only you can withdraw');
-    expect(md).toContain('We cannot do this for you');
+    expect(md).toContain('Nobody can do that for you');
     expect(md).toContain('entra.microsoft.com');
   });
 
@@ -348,4 +348,70 @@ describe('accessThatOutlivesErasure', () => {
       expect(`${nl!.heading} ${nl!.where}`).toMatch(/\buw\b/);
     },
   );
+});
+
+/**
+ * TRUE IN BOTH EDITIONS, AT EVERY MOMENT SOMEBODY READS THEM (2026-12-24).
+ *
+ * Four readers show these sentences: a migration's report, while the password
+ * is still stored; a close, days before anything is erased, and its page until
+ * then; and the appliance's `forget-me`, on somebody's own machine, before they
+ * delete anything. They said *we have deleted our copy* and of an export's path
+ * that it *is now deleted*. At none of those moments had anything been, and on
+ * an appliance there is no *we*: the reader runs it themselves.
+ */
+describe('what the reminders say of the copy kept here', () => {
+  const kinds = [...new Set([...identifiersWithStandingGrants(), ...identifiersWithRetirableCredentials()])];
+  const said = (kind: string, locale: 'en' | 'nl'): string =>
+    accessThatOutlivesErasure([kind], locale)
+      .map((a) => `${a.heading}. ${a.body} ${a.where}`)
+      .join(' ');
+
+  it.each(kinds)('%s: speaks as nobody, and says of nothing that it was deleted', (kind) => {
+    const [en, nl] = [said(kind, 'en'), said(kind, 'nl')];
+    expect(en).not.toMatch(/\b(?:we|us|our|ours|ourselves)\b/i);
+    expect(nl).not.toMatch(/\b(?:wij|we|ons|onze|onszelf)\b/i);
+    expect(en).not.toMatch(/\b(?:have|has) deleted\b|\bnow deleted\b|\bdeleted too\b/i);
+    expect(nl).not.toMatch(/\b(?:heb|heeft|hebben)\b[^.;]*\bverwijderd\b|\b(?:nu|ook) verwijderd\b/i);
+  });
+
+  it('says of a password that deleting the copy here does not end it there', () => {
+    for (const kind of ['imap', 'webdav', 'nextcloud', 'apple', 'cirrux', 'infomaniak']) {
+      expect(said(kind, 'en'), kind).toMatch(/Deleting the cop(?:y|ies) Ownpace keeps does not /);
+      expect(said(kind, 'nl'), kind).toMatch(/Het verwijderen van de kopie(?:ën)? bij Ownpace \S+ (?:het|ze) .*niet/);
+    }
+  });
+
+  it('says of an export that Ownpace keeps the path to it and no copy, and both places it can be', () => {
+    // On managed it is always in the destination's files (0148 T9), which *on your own disk* denied.
+    expect(said('archive', 'en')).toContain('keeps no copy of it, only the path');
+    expect(said('archive', 'en')).toContain('on your own computer or drive, or in a folder on your destination');
+    expect(said('archive', 'nl')).toContain('bewaart er geen kopie van, alleen het pad');
+    expect(said('archive', 'nl')).toContain('op uw eigen computer of schijf, of in een map in uw bestemming');
+    for (const locale of ['en', 'nl'] as const) {
+      const body = accessThatOutlivesErasure(['archive'], locale)[0]!.body;
+      expect(body).not.toMatch(/on your own disk|op uw eigen schijf/);
+    }
+  });
+
+  it('and the report that carries them speaks as nobody too, and calls no running migration finished', async () => {
+    const { buildCompletionReport, renderCompletionReportMarkdown } = await import('./completion-report.ts');
+    const md = renderCompletionReportMarkdown(
+      buildCompletionReport({
+        mappingId: 'm3',
+        sourceType: 'gmail',
+        targetType: 'imap',
+        lifecycle: 'active',
+        generatedAt: '2026-12-24T12:00:00.000Z',
+        domains: [{ domain: 'email', state: 'in_progress' } as never],
+        moves: [],
+        deletions: [],
+        failures: [],
+      }),
+    );
+    const section = md.slice(md.indexOf('## Access you granted, which only you can withdraw'));
+    expect(section).toContain('Passwords that still work');
+    expect(section).not.toMatch(/\b(?:we|us|our)\b/i);
+    expect(section).not.toMatch(/finished/i);
+  });
 });

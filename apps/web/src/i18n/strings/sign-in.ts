@@ -37,6 +37,11 @@ export const en = {
   // (2026-12-23): only its address is kept (`sign-in-ended.ts`).
   'login.ended':
     'Your sign-in has ended: please sign in again. Anything you had not saved yet has to be filled in again.',
+  // Signed out because the account belongs to no organisation here
+  // (2026-12-24): somebody was removed, the organisation was erased, or they
+  // never were in one. The app cannot tell which, so it says no more than that.
+  'login.nowhere':
+    'You were signed out, because this account does not belong to an organisation here, or no longer does. Sign in with another account, or ask whoever manages your organisation to invite you again.',
   'login.verifying': 'Checking token…',
   'login.pasteToggle': 'Sign in with a token instead',
   // Not "you should not need this", which was true and too gentle. Once an
@@ -245,6 +250,8 @@ export const nl: Record<keyof typeof en, string> = {
   'login.redirecting': 'U wordt doorgestuurd om aan te melden…',
   'login.ended':
     'Uw aanmelding is verlopen: meld u opnieuw aan. Wat u nog niet had opgeslagen, vult u opnieuw in.',
+  'login.nowhere':
+    'U bent afgemeld, want dit account hoort hier niet (meer) bij een organisatie. Meld u aan met een ander account, of vraag wie uw organisatie beheert om u opnieuw uit te nodigen.',
   'login.verifying': 'Token wordt gecontroleerd…',
   'login.pasteToggle': 'Aanmelden met een token',
   'login.pasteFallback':

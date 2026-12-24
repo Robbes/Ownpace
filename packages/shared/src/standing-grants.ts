@@ -38,6 +38,14 @@
  * Bilingual, adjacent, per `docs/i18n-prose-boundary.md` class 4 — this is
  * operator prose we author, and `apps/selfhost` needs it as much as the
  * console does.
+ *
+ * ## Written for every moment and both editions (2026-12-24)
+ *
+ * A report shows them while the credential is still stored, a close days
+ * before the purge, and the appliance's `forget-me` before its owner deletes
+ * anything. So no sentence here says that a copy was deleted, only that
+ * deleting it does not end the access; and none says *we*, because on an
+ * appliance the reader is the one who runs it.
  */
 
 import type { RefusalLocale } from './credential-refusals.ts';
@@ -125,12 +133,12 @@ const GRANTS: readonly StandingGrant[] = [
       'The consent you gave this application stays on your Microsoft account until you remove ' +
       'it there. Until then it remains a standing permission to read the mail, calendars, ' +
       'contacts and files you approved, whether or not anybody is using it. Microsoft publishes ' +
-      'no way for us to withdraw it on your behalf.',
+      'no way for an app to withdraw it on your behalf.',
     nl:
       'De toestemming die u aan deze toepassing hebt gegeven, blijft op uw Microsoft-account ' +
       'staan totdat u die daar verwijdert. Tot dat moment blijft het een permanente machtiging ' +
       'om de e-mail, agenda\u0027s, contacten en bestanden te lezen die u hebt goedgekeurd, of ' +
-      'die nu wordt gebruikt of niet. Microsoft biedt ons geen manier om die namens u in te trekken.',
+      'die nu wordt gebruikt of niet. Microsoft biedt een app geen manier om die namens u in te trekken.',
   },
   {
     id: 'google',
@@ -309,18 +317,21 @@ const CREDENTIALS: readonly CredentialRetirement[] = [
     id: 'archive',
     impliedBy: ['archive'],
     whatTheyCallIt: 'the export you downloaded',
-    where: 'wherever you saved and extracted the export on your own computer or drive',
+    // Both places the connection form offers (0148 T9): on managed an export
+    // is always in the destination's own files, on an appliance it may be on
+    // the machine's disk.
+    where: 'where you put the export: on your own computer or drive, or in a folder on your destination',
     whatTheyCallItNl: 'de export die u hebt gedownload',
-    whereNl: 'waar u de export op uw eigen computer of schijf hebt opgeslagen en uitgepakt',
+    whereNl: 'waar u de export hebt neergezet: op uw eigen computer of schijf, of in een map in uw bestemming',
     en:
-      'The export archive itself is still on your own disk, where you put it. We never had a ' +
-      'copy — only the path — and that path is now deleted. Worth remembering that the ' +
+      'The export archive itself is still where you put it. Ownpace reads it there and keeps no ' +
+      'copy of it, only the path. Worth remembering that the ' +
       'archive is a complete, unencrypted copy of everything the provider handed over, so ' +
       'keep it somewhere you would be happy keeping your photos, or delete it once the ' +
       'migration is done.',
     nl:
-      'Het exportarchief zelf staat nog op uw eigen schijf, waar u het hebt neergezet. Wij ' +
-      'hadden er nooit een kopie van — alleen het pad — en dat pad is nu verwijderd. Houd er ' +
+      'Het exportarchief zelf staat nog waar u het hebt neergezet. Ownpace leest het daar en ' +
+      'bewaart er geen kopie van, alleen het pad. Houd er ' +
       'rekening mee dat het archief een volledige, onversleutelde kopie is van alles wat de ' +
       'aanbieder heeft meegegeven: bewaar het ergens waar u ook uw foto\u0027s zou bewaren, ' +
       'of verwijder het zodra de migratie klaar is.',
@@ -337,11 +348,11 @@ const CREDENTIALS: readonly CredentialRetirement[] = [
     where: 'account.apple.com → Sign-In and Security → App-Specific Passwords',
     en:
       'The app-specific password you created for this migration still works on your Apple ' +
-      'Account. Deleting our copy does not revoke it at Apple — remove it from the list to ' +
+      'Account. Deleting the copy Ownpace keeps does not revoke it at Apple — remove it from the list to ' +
       'end it. It ends on its own, without changing your Apple Account password.',
     nl:
       'Het app-specifieke wachtwoord dat u voor deze migratie hebt aangemaakt werkt nog ' +
-      'steeds op uw Apple-account. Het verwijderen van onze kopie trekt het bij Apple niet ' +
+      'steeds op uw Apple-account. Het verwijderen van de kopie bij Ownpace trekt het bij Apple niet ' +
       'in — verwijder het uit de lijst om het te beëindigen. Dat kan zonder uw ' +
       'Apple-accountwachtwoord te wijzigen.',
   },
@@ -364,17 +375,17 @@ const CREDENTIALS: readonly CredentialRetirement[] = [
     // there (https://cirrux.co/help/security).
     en:
       'The app password you created for this migration still works on that Cirrux mailbox ' +
-      'until it is deleted. Deleting our copy does not delete it at Cirrux: delete it on the ' +
+      'until it is deleted. Deleting the copy Ownpace keeps does not delete it at Cirrux: delete it on the ' +
       'mailbox’s Passwords tab to end it. Your Cirrux password stays as it is. If Cirrux Drive ' +
-      'was connected, our copy of its sign-in is deleted too. Cirrux names no way for an app to ' +
+      'was connected, the same goes for its sign-in. Cirrux names no way for an app to ' +
       'withdraw one: it expires there once unused for 30 days, or ends when you revoke it in ' +
       'Cirrux Mail under Settings → Security, which lists the apps you have authorized.',
     nl:
       'Het app-wachtwoord dat u voor deze migratie hebt aangemaakt werkt nog op die ' +
-      'Cirrux-mailbox, totdat het verwijderd wordt. Het verwijderen van onze kopie verwijdert ' +
+      'Cirrux-mailbox, totdat het verwijderd wordt. Het verwijderen van de kopie bij Ownpace verwijdert ' +
       'het niet bij Cirrux: verwijder het op het tabblad Passwords van de mailbox om het te ' +
-      'beëindigen. Uw Cirrux-wachtwoord blijft zoals het is. Was Cirrux Drive verbonden, dan is ' +
-      'onze kopie van die aanmelding ook verwijderd. Cirrux noemt geen manier waarop een app ' +
+      'beëindigen. Uw Cirrux-wachtwoord blijft zoals het is. Was Cirrux Drive verbonden, dan geldt ' +
+      'voor die aanmelding hetzelfde. Cirrux noemt geen manier waarop een app ' +
       'zo’n aanmelding kan intrekken: ze verloopt daar na 30 dagen zonder gebruik, of eindigt ' +
       'wanneer u haar intrekt in Cirrux Mail onder Settings → Security, waar de apps staan die ' +
       'u toegang hebt gegeven.',
@@ -396,14 +407,14 @@ const CREDENTIALS: readonly CredentialRetirement[] = [
       'and Manager → Mail Service → the address → Devices',
     en:
       'The two passwords you made for this migration still work at Infomaniak until they are ' +
-      'revoked. Deleting our copy does not revoke them: revoke the application password on the ' +
+      'revoked. Deleting the copies Ownpace keeps does not revoke them: revoke the application password on the ' +
       'Manager’s Application passwords page, and the device you added for the mailbox on the ' +
       'address’s Devices tab. Each is revoked on its own, and the address’s other devices keep ' +
       'working. If the account has no two-step validation, the sync login was your Infomaniak ' +
       'password itself: change it to end it.',
     nl:
       'De twee wachtwoorden die u voor deze migratie hebt aangemaakt, werken bij Infomaniak nog ' +
-      'totdat ze worden ingetrokken. Het verwijderen van onze kopie trekt ze niet in: trek het ' +
+      'totdat ze worden ingetrokken. Het verwijderen van de kopieën bij Ownpace trekt ze niet in: trek het ' +
       'app-wachtwoord in op de pagina Application passwords in de Manager, en het apparaat dat u ' +
       'voor de mailbox hebt toegevoegd op het tabblad Devices van het adres. Elk wordt apart ' +
       'ingetrokken, en de andere apparaten van het adres blijven werken. Heeft het account geen ' +
@@ -420,10 +431,10 @@ const CREDENTIALS: readonly CredentialRetirement[] = [
     whereNl: 'uw Nextcloud-account → Instellingen → Beveiliging → Apparaten & sessies',
     en:
       'The app password you created for this migration still works on your Nextcloud account. ' +
-      'Deleting our copy does not delete it there — revoke the device entry to end it.',
+      'Deleting the copy Ownpace keeps does not delete it there — revoke the device entry to end it.',
     nl:
       'Het app-wachtwoord dat u voor deze migratie hebt aangemaakt werkt nog steeds op uw ' +
-      'Nextcloud-account. Het verwijderen van onze kopie verwijdert het daar niet — trek de ' +
+      'Nextcloud-account. Het verwijderen van de kopie bij Ownpace verwijdert het daar niet — trek de ' +
       'apparaatvermelding in om het te beëindigen.',
   },
   {
@@ -432,10 +443,10 @@ const CREDENTIALS: readonly CredentialRetirement[] = [
     whatTheyCallIt: 'Account → Security → App passwords',
     where: 'https://account.proton.me → Security and privacy',
     en:
-      'The bridge or app password you gave us still works on your Proton account until you ' +
+      'The bridge or app password you gave for this migration still works on your Proton account until you ' +
       'delete it there.',
     nl:
-      'Het bridge- of app-wachtwoord dat u ons hebt gegeven werkt nog op uw Proton-account ' +
+      'Het bridge- of app-wachtwoord dat u voor deze migratie hebt opgegeven, werkt nog op uw Proton-account ' +
       'totdat u het daar verwijdert.',
   },
   {
@@ -450,14 +461,14 @@ const CREDENTIALS: readonly CredentialRetirement[] = [
       'de accountinstellingen van uw mailaanbieder — zoek naar “app-wachtwoord”, ' +
       '“toepassingsspecifiek wachtwoord” of “apparaatwachtwoord”',
     en:
-      'The mailbox password or app password you gave us still works. We have deleted our copy; ' +
-      'only you can retire it, by deleting that app password or changing the account password. ' +
-      'We cannot name the exact screen because it belongs to your provider, not to us.',
+      'The mailbox password or app password you gave for this migration still works. Deleting the ' +
+      'copy Ownpace keeps does not end it: only you can, by deleting that app password or changing ' +
+      'the account password. The exact screen is not named here, because it belongs to your provider.',
     nl:
-      'Het wachtwoord van het postvak of het app-wachtwoord dat u ons hebt gegeven, werkt nog ' +
-      'steeds. Wij hebben onze kopie verwijderd; alleen u kunt het intrekken, door dat ' +
-      'app-wachtwoord te verwijderen of het accountwachtwoord te wijzigen. Wij kunnen het ' +
-      'exacte scherm niet noemen omdat het van uw aanbieder is, niet van ons.',
+      'Het wachtwoord van het postvak of het app-wachtwoord dat u voor deze migratie hebt opgegeven, ' +
+      'werkt nog steeds. Het verwijderen van de kopie bij Ownpace beëindigt het niet: dat kunt alleen ' +
+      'u, door dat app-wachtwoord te verwijderen of het accountwachtwoord te wijzigen. Het exacte ' +
+      'scherm staat hier niet, omdat het van uw aanbieder is.',
   },
   {
     id: 'dav_password',
@@ -471,12 +482,12 @@ const CREDENTIALS: readonly CredentialRetirement[] = [
       'de accountinstellingen van uw aanbieder — zoek naar “app-wachtwoord”, ' +
       '“toepassingsspecifiek wachtwoord” of “verbonden apparaten”',
     en:
-      'The password you gave us for this calendar, contacts or file account still works. We have ' +
-      'deleted our copy; only you can retire it where the account lives.',
+      'The password you gave for this calendar, contacts or file account still works. Deleting the ' +
+      'copy Ownpace keeps does not end it: only you can, where the account lives.',
     nl:
-      'Het wachtwoord dat u ons voor dit agenda-, contacten- of bestandsaccount hebt gegeven ' +
-      'werkt nog steeds. Wij hebben onze kopie verwijderd; alleen u kunt het intrekken waar het ' +
-      'account thuishoort.',
+      'Het wachtwoord dat u voor dit agenda-, contacten- of bestandsaccount hebt opgegeven, werkt ' +
+      'nog steeds. Het verwijderen van de kopie bij Ownpace beëindigt het niet: dat kunt alleen u, ' +
+      'waar het account thuishoort.',
   },
 ];
 

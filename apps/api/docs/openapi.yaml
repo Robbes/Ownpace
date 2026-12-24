@@ -3606,6 +3606,12 @@ paths:
         follows at once, without another count, so a request with nothing else
         in it leaves `updatedAt` as it was.
 
+        What a request changed is recorded in the audit log as
+        `mapping.revised`, in the same transaction, with the caller as actor
+        and the names of the settings that now hold something else, never what
+        they hold. A request that changes nothing records nothing. A `status`
+        is recorded as `mapping.status`.
+
         Fields that cannot change on a migration that already holds items are
         REFUSED rather than dropped: the source or target system, the source
         root folder, and the destination account. Reconnecting the same account
@@ -6513,7 +6519,8 @@ paths:
         changed*: how many address changes the organisation confirmed, per
         data type how many copies carry a new address, how many do not yet and
         what those wait for (the next pass, a press past the switch, or, once
-        the data type has ended, *Keep migrating* first), and that mail was
+        the data type has ended or its grace period is over with nobody
+        choosing, *Keep migrating* first), and that mail was
         copied unchanged, with each sentence in English and Dutch under `said`. Counts only, never an address.
         Absent when the organisation confirmed no change and no copy carries
         one.
@@ -11227,6 +11234,13 @@ components:
       properties:
         answer: { type: string, enum: ['yes', 'no', unknown] }
         detail: { type: string, description: The English evidence line. }
+        detailNl:
+          type: string
+          description: |
+            The same line in Dutch, a server's own words inside it as they
+            came: on a `no`, and on an `unknown` that says why. Absent on a
+            `yes`, on a refusal at an address the tester typed (a screen says
+            that one from `said`), and on an answer stored before 2026-12-24.
     SetupChecklist:
       type: object
       properties:
@@ -12781,9 +12795,28 @@ components:
         `refused` is terminal and legitimate — a gate said no and said why. It
         is not an error state. `none` says nobody asked for this removal: the
         receipt is that word alone. Every other state has `requestedAt`.
+
+        `queued` also while the copy is gone and our own record of that is still
+        to be written, because our database or the worker stopped in between: the
+        job queue's next try writes it (2026-12-24). It is never `failed` for
+        that. When the last try could not either, it is `refused` with the code
+        `removed_record_pending`: the copy is gone, and a next press only writes
+        that down.
       properties:
         state: { type: string, enum: [none, queued, running, applied, refused, failed] }
-        kind: { type: string, examples: ['deleted'] }
+        kind:
+          type: string
+          description: |
+            On `applied`: `binned`, `deleted`, or `unknown` where how final the
+            removal was is not on record.
+          examples: ['deleted']
+        code:
+          type: string
+          description: |
+            On `refused`: the gate's stable code. `removed_not_recorded` and
+            `removed_record_pending` say that the copy is gone; every other code,
+            that nothing was removed.
+          examples: ['edited_on_target']
         requestedAt: { type: string, format: date-time }
         finishedAt: { type: [string, 'null'], format: date-time }
         reason:
@@ -12895,13 +12928,19 @@ components:
             The address table's part of this data type (ADR-0055; workplan 0168
             T5), when the ledger keeps one: the organisation's confirmed table's
             `digest` now, how many copies carry a change under it (`changed`),
-            and how many under an OLDER table (`older`). Those wait for the next
-            pass, and a sample of one is never a match: it counts in
-            `checksumUnavailable`, and an `ADDRESS_OLDER_TABLE_*` warning says so.
+            and how many under an OLDER table (`older`). A sample of one that
+            waits is never a match: it counts in `checksumUnavailable`, and an
+            `ADDRESS_OLDER_TABLE_*` warning says so. `waitsFor` is what they
+            wait for: the next pass (`pass`); past the data type's cutover, a
+            press of *Apply the new addresses here too* (`press`); and where no
+            pass runs for it, *Keep migrating* on the Finish page before
+            either, because it has ended (`ended`) or because its grace period
+            is over and nobody chose (`choice`). Absent when none waits.
           properties:
             digest: { type: [string, 'null'] }
             changed: { type: integer }
             older: { type: integer }
+            waitsFor: { type: string, enum: [pass, press, ended, choice] }
         totalBytesSource: { type: integer }
         totalBytesTarget: { type: [integer, 'null'] }
         issues:
@@ -13084,12 +13123,6 @@ components:
             host: { type: string }
             port: { type: integer }
             useSsl: { type: boolean }
-            tlsVerify:
-              type: boolean
-              description: |
-                Defaults to true. Set false only for a lab server with a
-                self-signed certificate — a rejection against a real mail
-                server is a finding, not something to switch off.
             username: { type: string, description: 'Whose account it is, saved as it reads: without the spaces around it and the characters no screen shows.' }
             password: { type: string, writeOnly: true }
             tenantId: { type: string }

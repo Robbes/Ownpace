@@ -2,7 +2,18 @@
 
 > **In one line:** The self-host appliance: startup migration runner under an advisory lock, the `apps/selfhost` entrypoint with the in-process scheduler and `/status`, compose with bundled Postgres, env-file secrets, the restart-resume e2e gate and quickstart docs.
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: a start that may not write its volume gets advice that keeps the data (for alpha.44,
+not merged yet).** The line it printed said first to recreate the volume, with
+`docker compose down -v`. That deletes the appliance's database, and with it the record of
+everything it has copied, and the line did not say so. It named no compose file, so it acted on
+whatever stack the folder has. And it said the same of a config folder the appliance may not read,
+which no volume has anything to do with. Now it gives the one command that keeps what is in the
+volume, and of the config folder it says what that folder needs. The same `down -v` without its file
+stood in `docs/TROUBLESHOOTING.md`, which names it now, as `forget-me` does since 0085 T9. The
+quickstart says what it deletes, and `scripts/pasteable-hints.unit.test.ts` holds every document's
+block and every program's text to naming a file or a project.
 
 **2026-12-19: the config folder is mounted from the host, read-only (T3, T6).** Found on
 2026-12-18: the quickstart's step 3 has a person copy the template to

@@ -46,21 +46,23 @@ describe('the update route asks the lifecycle before it writes', () => {
     expect(PUT).toContain(ASKS);
     // Inside the transaction, AFTER the in-transaction read of the current
     // status and BEFORE the write — a decision made on a status read outside
-    // it could be made against a row that moved in between.
-    const readAt = PUT.indexOf('const previous = updateData.status');
+    // it could be made against a row that moved in between. And the read holds
+    // the row, or another member's change could still move it before the write.
+    const readAt = PUT.indexOf('const [previous] = await db');
     const askAt = PUT.indexOf(ASKS);
     const writeAt = PUT.indexOf('.update(schema.mailboxMapping)');
     expect(readAt).toBeGreaterThan(-1);
     expect(askAt).toBeGreaterThan(readAt);
     expect(writeAt).toBeGreaterThan(askAt);
+    expect(PUT.slice(readAt, PUT.indexOf(';', readAt))).toContain(".for('no key update')");
   });
 
   it('reads the test marker in the same statement as the status, and hands it on', () => {
-    const readAt = PUT.indexOf('const previous = updateData.status');
+    const readAt = PUT.indexOf('const [previous] = await db');
     const read = PUT.slice(readAt, PUT.indexOf('const previousStatus = previous?.status;'));
     expect(read).toMatch(/\.select\(\{\s*status: schema\.mailboxMapping\.status,\s*testMarker: schema\.mailboxMapping\.testMarker,/);
     // The override in the same statement, for workplan 0170's D8 and broadening.
-    expect(read).toContain('override: schema.mailboxMapping.sourceConfigOverride');
+    expect(read).toContain('sourceConfigOverride: schema.mailboxMapping.sourceConfigOverride');
     expect(PUT.indexOf(ASKS)).toBeGreaterThan(readAt);
   });
 

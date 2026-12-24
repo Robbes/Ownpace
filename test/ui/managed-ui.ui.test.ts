@@ -91,6 +91,7 @@ import {
   type Route,
 } from 'playwright-core';
 import { envsubst, headersFor, parseNginx } from '../../scripts/nginx-config.mjs';
+import { REFUSED_LOGIN } from '../../packages/shared/src/remote-refusal.ts';
 import {
   confirmedCountsCsv,
   confirmedCountsOf,
@@ -101,14 +102,15 @@ import {
 } from '../../packages/shared/src/confirmed-list.ts';
 import { countedAsChosen, type CalendarsSetting } from '../../packages/shared/src/calendars-not-owned.ts';
 import { withheldDiscovery, type DiscoveryRecord } from '../../packages/shared/src/discovery.ts';
+import { MOVES_MEANING, MOVE_GUIDANCE } from '../../packages/shared/src/operating-contract.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
 import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
 import { SIGNED_IN_AS_HEADER, SOMEBODY_ELSE_SIGNED_IN } from '../../packages/shared/src/people.ts';
-import { addressTablePressDigest } from '../../packages/shared/src/address-changes.ts';
+import { CONFIRM_GUARD_MS } from '../../apps/web/src/components/queues/confirm-guard.ts';
+import { NO_SUCH_MIGRATION_HERE, addressTablePressDigest } from '../../packages/shared/src/address-changes.ts';
 import { mailboxAccessNotReadForThisSourceSaid } from '../../packages/shared/src/permissions.ts';
 import { shareRefusalSaid } from '../../packages/shared/src/share-refusals.ts';
-import { CONFIRM_GUARD_MS } from '../../apps/web/src/components/queues/confirm-guard.ts';
 import {
   APP_SCREEN_NOW,
   APP_SCREEN_PERSON,
@@ -1345,6 +1347,65 @@ describe('an invitation, on a phone, in Dutch (0093)', () => {
       await page.close();
     } finally {
       failures.delete('GET /api/me');
+      FIXTURES['GET /api/me'] = ME;
+    }
+  });
+});
+
+/**
+ * SOMEBODY WHO BELONGS TO NO ORGANISATION, OR NO LONGER DOES (2026-12-24), on
+ * a phone, in Dutch. The API's answer to a member who was removed took them to
+ * the sign-in page without a word; and somebody who is invited, and in no
+ * organisation yet, was led to the invitation from some pages and not from
+ * others. The page that is asked for here is loaded afresh each time, as an
+ * address somebody typed or kept is.
+ */
+describe('somebody in no organisation, on a phone, in Dutch', () => {
+  const ME = FIXTURES['GET /api/me'] as object;
+
+  it('is told on the sign-in page that they were signed out, why, and what to do', async () => {
+    const l = await open('/docs', { locale: 'nl', phone: true });
+    const { page } = l;
+    failures.set('GET /api/migrations', {
+      status: 403,
+      body: { error: 'not_a_member', message: 'No active membership for this tenant' },
+    });
+    try {
+      await page.goto(`${BASE}/mappings`, { waitUntil: 'commit', timeout: 30_000 });
+      await page.waitForURL('**/login', { timeout: 15_000 });
+      await page
+        .getByRole('status')
+        .getByText(
+          'U bent afgemeld, want dit account hoort hier niet (meer) bij een organisatie. Meld u aan met een ander account, ' +
+            'of vraag wie uw organisatie beheert om u opnieuw uit te nodigen.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 10_000 });
+      await expectItFitsAPhone(page, 'the sign-in page, for somebody whose membership ended');
+      await page.close();
+    } finally {
+      failures.delete('GET /api/migrations');
+    }
+  });
+
+  it('is led to the invitation that waits for them from each page they can open first', async () => {
+    const l = await open('/docs', { locale: 'nl', phone: true });
+    const { page } = l;
+    // Out of the organisation they signed in to, and invited to one: the page of the invitation reads that.
+    FIXTURES['GET /api/me'] = { ...ME, tenantId: undefined, role: undefined, tenants: [], invitations: [INVITATION] };
+    try {
+      await page.goto(`${BASE}/invitations`, { waitUntil: 'networkidle', timeout: 30_000 });
+      await page.getByText(INVITATION.name).waitFor({ timeout: 10_000 });
+      for (const path of ['/tenants', '/billing', '/setup', '/docs/google']) {
+        await page.goto(`${BASE}${path}`, { waitUntil: 'commit', timeout: 30_000 });
+        await expect
+          .poll(() => new URL(page.url()).pathname, { timeout: 15_000, message: `${path} did not lead to the invitation` })
+          .toBe('/invitations');
+        await page.getByRole('heading', { name: 'U bent uitgenodigd' }).waitFor({ timeout: 10_000 }); // invite.title
+        await page.getByText(INVITATION.name).waitFor({ timeout: 10_000 });
+      }
+      await page.close();
+    } finally {
       FIXTURES['GET /api/me'] = ME;
     }
   });
@@ -4567,6 +4628,216 @@ describe('a calendar shared again on the new system, on a phone (0171 T7)', () =
 });
 
 /**
+ * A CHANGE OF ADDRESS NO PASS BRINGS (workplan 0168; 2026-12-24). Contacts
+ * whose grace period ended while nobody chose are copied by no pass, and the
+ * page offered a press all the same, which then said that the next pass
+ * applies the addresses. It says what somebody must choose, and on a phone the
+ * way to that choice is on the same page.
+ */
+describe('a change of address that waits for a choice, on a phone, in Dutch (0168)', () => {
+  it('names the choice on the Finish page, and offers no press that changes nothing', async () => {
+    const { NEW, added } = startFlowFixtures();
+    const table = FIXTURES['GET /api/address-changes'];
+    const at = new Date(Date.now() - 6 * 86_400_000).toISOString();
+    added[`GET /api/migrations/${NEW}`] = {
+      ...(added[`GET /api/migrations/${NEW}`] as object),
+      status: 'cutover',
+      syncConfig: { domains: ['contact'], schedule: '0 2 * * *' },
+      domainStatus: [
+        {
+          domain: 'contact',
+          state: 'completed',
+          itemsSynced: 3,
+          itemsFailed: 0,
+          bytesTransferred: 900,
+          itemsRetrying: 0,
+          itemsNeedingDecision: 0,
+          lastPass: { addressChangesCarried: 1, addressChangesWaiting: 2 },
+        },
+      ],
+      endingChoices: [
+        {
+          domain: 'contact',
+          phase: 'cutover',
+          stopped: false,
+          offers: ['end', 'keep'],
+          graceEndedAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+        },
+      ],
+    };
+    added[`GET /api/migrations/${NEW}/runs`] = { runs: [] };
+    added[`GET /api/migrations/${NEW}/links`] = { links: [] };
+    added[`POST /api/migrations/${NEW}/visit`] = {};
+    added['GET /api/address-changes'] = {
+      rows: [
+        {
+          oldAddress: 'anna@old.example.test',
+          oldKey: 'anna@old.example.test',
+          newAddress: 'anna@example.test',
+          state: 'confirmed',
+          setBy: 'ui-smoke',
+          setByYou: true,
+          confirmedBy: 'ui-smoke',
+          confirmedByYou: true,
+          confirmedByThePerson: false,
+          createdAt: at,
+          confirmedAt: at,
+          person: null,
+        },
+      ],
+      door: 'api',
+      file: null,
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${NEW}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page
+        .getByText(
+          'Houden het oude adres: 2. De overgangsperiode van hun gegevenstype liep af en er is niets gekozen, dus geen ' +
+            'ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst op de pagina Afronden om het te blijven migreren.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 15_000 });
+      expect(await page.getByRole('button', { name: 'De nieuwe adressen hier ook toepassen' }).count()).toBe(0);
+      expect(await l.text()).not.toContain('Wachten hierop:'); // addresses.mapping.apply.line, in part
+      expect(await page.locator(`a[href="/mappings/${NEW}/finish"]`).count(), 'the way to the choice').toBeGreaterThan(0);
+      await expectItFitsAPhone(page, "a migration's page with a change of address that waits for a choice");
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "a migration's page with a change of address that waits for a choice");
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES['GET /api/address-changes'] = table;
+    }
+  });
+});
+
+/**
+ * THE SERVER'S ENGLISH ON A DUTCH SCREEN (2026-12-24). Three answers a Dutch
+ * reader read in English: what a *Test* found out about each data type, why the
+ * old copy of a moved file was not removed, and that a migration is not there.
+ * Each is asked for here where somebody meets it, on a phone.
+ */
+describe('what the server answers, to a Dutch reader, on a phone', () => {
+  const ACCOUNT = 'c0000000-0000-4000-8000-0000000000e1';
+  const GONE = 'a0000000-0000-4000-8000-0000000000e2';
+  const FILE = 'Documents/report.pdf';
+
+  it('says a Test per data type, a removal it refused and a migration that is not there in Dutch', async () => {
+    const refused = {
+      en: 'Not measured: the server did not accept this user name and password (it answered 401).',
+      nl: 'Niet gemeten: de server accepteerde deze gebruikersnaam en dit wachtwoord niet (antwoord: 401).',
+    };
+    const added: Record<string, unknown> = {
+      'GET /api/connections': {
+        connections: [
+          {
+            id: ACCOUNT,
+            role: 'target',
+            kind: 'jmap',
+            displayName: 'Anna’s new mail',
+            status: 'connected',
+            createdAt: new Date().toISOString(),
+            usedByMigrations: 1,
+            knownValues: { username: 'anna@example.test' },
+          },
+        ],
+      },
+      [`POST /api/connections/${ACCOUNT}/test`]: {
+        ok: false,
+        reason: `${REFUSED_LOGIN.en} The JMAP session document at https://mail.example.test answered 401.`,
+        refusedLogin: true,
+        outcome: { code: 'targetStatus', status: 401 },
+        qualification: {
+          domains: Object.fromEntries(
+            ['mail', 'calendar', 'contact', 'file', 'task'].map((face) => [
+              face,
+              { answer: 'unknown', reason: 'refused', detail: refused.en, detailNl: refused.nl },
+            ]),
+          ),
+        },
+      },
+      [`GET /api/migrations/${MAPPING}/moves`]: {
+        [MAPPING]: {
+          migrationStatus: 'active',
+          afterCutover: [],
+          open: [
+            {
+              naturalKeyHash: FILE,
+              domain: 'file',
+              from: 'Documents',
+              to: 'Archive',
+              displayName: 'report.pdf',
+              toDisplayName: 'report.pdf',
+              toNaturalKeyHash: 'Archive/report.pdf',
+              recordedAt: new Date(Date.now() - 86_400_000).toISOString(),
+            },
+          ],
+          acknowledged: [],
+          whatThisMeans: MOVES_MEANING,
+          howToResolve: MOVE_GUIDANCE,
+        },
+      },
+    };
+    const removal = `POST /api/migrations/${MAPPING}/moves/${encodeURIComponent(FILE)}/apply`;
+    const gone = `GET /api/migrations/${GONE}/moves`;
+    const connections = FIXTURES['GET /api/connections'];
+    Object.assign(FIXTURES, added);
+    failures.set(removal, {
+      status: 403,
+      body: {
+        error: 'edited_on_target',
+        message:
+          'Somebody has edited this item in the new system since we copied it, so it was left alone — those ' +
+          'changes are theirs (hard rule 2). Nothing was removed.',
+      },
+    });
+    failures.set(gone, {
+      status: 404,
+      body: { error: 'migration_not_found', message: NO_SUCH_MIGRATION_HERE.en, messageNl: NO_SUCH_MIGRATION_HERE.nl },
+    });
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('button', { name: 'Testen' }).click(); // connections.test
+      await page.getByText(`E-mail: ${refused.nl}`, { exact: true }).waitFor({ timeout: 15_000 });
+      expect(await l.text()).not.toContain('Not measured');
+      await expectItFitsAPhone(page, 'an account whose Test was refused');
+
+      await page.goto(`${BASE}/mappings/${MAPPING}/moves`, { waitUntil: 'networkidle', timeout: 30_000 });
+      await page.getByRole('button', { name: 'Verwijder de oude kopie' }).click(); // moves.apply
+      const confirm = page.getByRole('button', { name: 'Bevestig verwijdering' }); // moves.applyArmed
+      await confirm.waitFor({ timeout: 10_000 });
+      // A click this soon is the end of a double click, and is ignored.
+      await page.waitForTimeout(CONFIRM_GUARD_MS + 100);
+      await confirm.click();
+      await page
+        .getByText(
+          'Iemand heeft de oude kopie op het nieuwe systeem gewijzigd nadat Ownpace die maakte, dus die is nu van hen ' +
+            'en is niet verwijderd.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 15_000 });
+      expect(await l.text()).not.toContain('hard rule');
+      await expectItFitsAPhone(page, 'a move whose old copy was not removed');
+
+      await page.goto(`${BASE}/mappings/${GONE}/moves`, { waitUntil: 'networkidle', timeout: 30_000 });
+      await page.getByText(NO_SUCH_MIGRATION_HERE.nl, { exact: true }).waitFor({ timeout: 15_000 });
+      expect(await l.text()).not.toContain(NO_SUCH_MIGRATION_HERE.en);
+      await expectItFitsAPhone(page, 'a migration that is not there');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      if (connections !== undefined) FIXTURES['GET /api/connections'] = connections;
+      failures.delete(removal);
+      failures.delete(gone);
+    }
+  });
+});
+
+/**
  * AN OWNER CLOSES THEIR ORGANISATION, ON A PHONE, IN DUTCH (workplan 0144 T8).
  * The unit tests hold the section's rules. What only a browser shows is each of
  * its states drawn: the question, the two presses, the answer with everything
@@ -4632,6 +4903,10 @@ describe('an owner closes their organisation and reopens it, on a phone (0144 T8
       const line = page.getByRole('note').filter({ hasText: 'gesloten' });
       await line.waitFor({ timeout: 10_000 });
       await closed.getByRole('heading', { name: 'Toegang die alleen u kunt beëindigen' }).waitFor();
+      // Nothing is erased for 30 days yet, so nothing says that a copy was (2026-12-24).
+      const theirs = (await closed.getByRole('listitem').allInnerTexts()).join('\n');
+      expect(theirs).toContain('Het verwijderen van de kopie bij Ownpace beëindigt het niet');
+      expect(theirs).not.toMatch(/onze kopie|nu verwijderd/);
       await expectItFitsAPhone(page, 'the Team page of a closed organisation');
 
       // The line's link brings the owner to the reopen, and the header that

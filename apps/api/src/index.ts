@@ -500,7 +500,12 @@ if (process.env.NODE_ENV !== 'test') {
       // T4, `routes/support.ts`), so a person is the same pseudonym in both.
       setAuditKeyDriver(pgDriver(auditKeyPool));
       theEnd.serves(
-        app.listen(PORT, () => {
+        // Express calls this with the error too, when the port could not be opened.
+        app.listen(PORT, (refused) => {
+          if (refused) {
+            log.error(`[api] port ${PORT} could not be opened, so nothing is served:`, refused);
+            process.exit(1);
+          }
           log.info(`API server running on port ${PORT}`);
           log.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
         }),

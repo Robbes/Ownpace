@@ -29,6 +29,7 @@ import {
   DELETION_CONFIRMATIONS,
   DISCOVERY_DOMAINS,
   FAILURE_CATEGORIES,
+  NO_SUCH_MIGRATION_HERE,
 } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 
@@ -141,7 +142,7 @@ describe('a refusal on the appliance, in the one shape (0182 T4)', () => {
       expect({ door: `${method} ${path}`, status: res.status, json: res.json }).toEqual({
         door: `${method} ${path}`,
         status: 404,
-        json: { error: 'migration_not_found', message: 'Unknown mapping.' },
+        json: { error: 'migration_not_found', message: NO_SUCH_MIGRATION_HERE.en, messageNl: NO_SUCH_MIGRATION_HERE.nl },
       });
     }
   });

@@ -1854,7 +1854,7 @@ in #2501.
     names of contacts and files. ADR-0035 decision 5 is about what failed, and *Deletions* and
     *Moves* were decided apart from it; nobody decided about this list. Does it keep the names, and
     does the page where the person gives access say so, or does it leave them out (0137)?
-    **Answered 2026-12-24, *"yes to all"*: it leaves them out.** Built for alpha.43: both count per
+    **Answered 2026-12-24, *"yes to all"*: it leaves them out.** Merged in #2507: both count per
     data type and result, and the export that is made by hand does too (ADR-0035 decision 5).
 
 **Later, during the alpha**, as it stood that evening: calendars that somebody shares (0171 T6 and
@@ -1933,6 +1933,11 @@ The worker and the appliance had an ending of their own, with an exit of their o
 request whose connection was lost is refused with a 500, not asked again: the API cannot know what
 the database had done. The nightly smoke does not stop the API: it runs on a stack that stays up,
 and what it would add to the tests above is Docker's own part.
+
+**A third fault, done for alpha.44.** On a port that another process has, the API said that it runs
+and ended with code 0. Express 5 hands the callback of `listen` the error as well, and ours took
+every call for a start that had worked. It says now which port it could not open, and ends with 1
+(`apps/api/src/index.ts`, in the same test, where a second API is given the first one's port).
 
 ---
 

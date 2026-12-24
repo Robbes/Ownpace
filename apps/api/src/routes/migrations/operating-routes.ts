@@ -156,7 +156,7 @@ import { movePathsWithMapping } from './path-lifecycle-wiring.ts';
 import { readsAPersonsGrant } from './whose-data.ts';
 import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
-import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
+import { NO_SUCH_MIGRATION, NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { readFailureAnswers, receiptInOurWords, verificationInOurWords } from '../../failure-answer.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
 import { announcementLimits, announcementsAgainAfterSeconds } from './announcement-mails.ts';
@@ -239,7 +239,7 @@ async function scope(req: AuthenticatedRequest, res: Response): Promise<Scoped |
   );
   const row = rows[0];
   if (!row) {
-    writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    writeRefusal(res, 404, NO_SUCH_MIGRATION);
     return null;
   }
   if (!MAPPING_LIFECYCLES.includes(row.status as MappingLifecycle)) {
@@ -800,7 +800,7 @@ router.post(
       if (error instanceof ShareListWithoutMigration || error instanceof MigrationGone) {
         // As `scope` answers a migration that is not there: deleted while the
         // scans ran, or before they read its row (workplan 0162).
-        return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+        return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
       }
       serverError(res, 'sharing_rescan_failed', 'rescanning sharing', error);
     }

@@ -159,10 +159,11 @@ describe('each failure is one this guard reports (mutations of the real file)', 
   });
 
   it('a push that runs one shard and calls it the suite', () => {
-    const step = '            pnpm test:integration\n          else';
-    expect(uncovered(mutated(step, step.replace('integration\n', 'integration --shard=1/3\n')))).toEqual([
-      'integration-tests: a push must run the suite once and whole, and calls `pnpm test:integration --shard=1/3`',
-    ]);
+    const step = '            pnpm test:integration "${report[@]}"\n          else';
+    const found = uncovered(mutated(step, step.replace('\n', ' --shard=1/3\n')));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('integration-tests: a push must run the suite once and whole, and calls `pnpm test:integration ');
+    expect(found[0]).toContain(' --shard=1/3`');
   });
 
   it('a leg whose name does not reach the shell', () => {

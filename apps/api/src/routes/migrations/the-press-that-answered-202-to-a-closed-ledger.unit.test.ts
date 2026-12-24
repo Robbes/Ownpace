@@ -32,7 +32,7 @@ const POST = (() => {
 
 describe('the cutover door asks the ledger before it enqueues', () => {
   it('asks prepareTransition on the ledger it read, and only after the mapping was found to be the tenant\'s', () => {
-    const mappingCheckAt = POST.indexOf("message: 'Mapping not found'");
+    const mappingCheckAt = POST.indexOf('writeRefusal(res, 404, NO_SUCH_MIGRATION)');
     const readAt = POST.indexOf('loadCutoverState(');
     const askAt = POST.indexOf('prepareTransition(');
     expect(mappingCheckAt).toBeGreaterThan(-1);

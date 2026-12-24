@@ -43,7 +43,7 @@
  */
 
 import { Router } from 'express';
-import { NOT_FOUND, idsThatAreNoUuid, isUuid } from '../an-id-that-is-no-uuid.ts';
+import { idsThatAreNoUuid, isUuid } from '../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import { sql } from 'drizzle-orm';
 import { withTenant, type PgDatabase } from '@openmig/ledger';
@@ -112,6 +112,7 @@ import {
 import { davUrl } from '@openmig/orchestration/dav-endpoint';
 import { serverFault } from '../server-fault.ts';
 import { writeRefusal } from '../write-refusal.ts';
+import { NO_SUCH_MIGRATION } from './migrations/not-found-by-id.ts';
 import { probeAnswers } from '../probe-answer.ts';
 import { refusedOverTestLimit } from '../probe-limit.ts';
 import { refusedAsClosed } from '../closed-organisation.ts';
@@ -185,7 +186,7 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
     // is not there, before the database is asked (workplan 0178, A1; the path
     // ids' answer, `an-id-that-is-no-uuid.ts`).
     if (mailbox === '' && mappingId !== '' && !isUuid(mappingId)) {
-      writeRefusal(res, 404, { error: 'migration_not_found', message: NOT_FOUND });
+      writeRefusal(res, 404, NO_SUCH_MIGRATION);
       return;
     }
 
@@ -313,7 +314,7 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
     // A migration deleted while its report was being made (workplan 0162):
     // answered as a migration that is not there, never as the organisation's.
     if (error instanceof MigrationGone) {
-      writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+      writeRefusal(res, 404, NO_SUCH_MIGRATION);
       return;
     }
     serverFault(res, 'report_failed', 'rendering the permission report', error);

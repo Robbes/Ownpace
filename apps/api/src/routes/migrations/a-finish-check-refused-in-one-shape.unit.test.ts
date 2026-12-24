@@ -29,6 +29,7 @@ import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import type { LedgerDriver } from '@openmig/ledger';
 import { MAX_ITEM_ATTEMPTS } from '@openmig/shared';
+import { NO_SUCH_MIGRATION } from './not-found-by-id.ts';
 
 // UUID family 0182c100-…, unused elsewhere in the repo.
 const P = '0182c100-e29b-41d4-a716-4466554400';
@@ -77,7 +78,7 @@ async function sql(text: string, params: unknown[] = []): Promise<void> {
 }
 
 /** A migration this organisation does not have, as every door here answers it. */
-const NOT_ITS_OWN = { error: 'migration_not_found', message: 'Mapping not found' };
+const NOT_ITS_OWN = NO_SUCH_MIGRATION;
 
 beforeAll(async () => {
   driver = pgliteDriver({ role: 'app_user' });

@@ -224,6 +224,29 @@ describe('JmapTargetWriter.removeItem', () => {
 
     const writer = new JmapTargetWriter(CONFIG as never);
     await expect(writer.removeItem('email-7')).rejects.toThrow(/notFound/);
+    // A copy that is gone counts once the caller says so: its own earlier try took it (2026-12-24).
+    await expect(writer.removeItem('email-7', { goneCounts: true })).resolves.toEqual({ kind: 'deleted' });
+  });
+
+  it('takes a message that is nowhere any more as removed only when a copy that is gone counts', async () => {
+    // Binned by an earlier try whose answer was lost, and the bin emptied since.
+    mockJmap({
+      'Mailbox/get': () => ({ accountId: 'a1', list: [{ id: 'mb-trash', name: 'Trash', role: 'trash' }] }),
+      'Email/get': () => ({ accountId: 'a1', list: [], notFound: ['email-11'] }),
+      'Email/set': () => ({ accountId: 'a1', notUpdated: { 'email-11': { type: 'notFound' } } }),
+    });
+    const writer = new JmapTargetWriter(CONFIG as never);
+    await expect(writer.removeItem('email-11')).rejects.toThrow(/notFound/);
+    await expect(writer.removeItem('email-11', { goneCounts: true })).resolves.toEqual({ kind: 'deleted' });
+  });
+
+  it('still throws any other refusal when a copy that is gone counts', async () => {
+    mockJmap({
+      'Mailbox/get': () => ({ accountId: 'a1', list: [{ id: 'mb-inbox', name: 'Inbox', role: 'inbox' }] }),
+      'Email/set': () => ({ accountId: 'a1', notDestroyed: { 'email-12': { type: 'forbidden' } } }),
+    });
+    const writer = new JmapTargetWriter(CONFIG as never);
+    await expect(writer.removeItem('email-12', { goneCounts: true })).rejects.toThrow(/forbidden/);
   });
 
   it('throws when Email/set claims success but the message is still in its old mailbox', async () => {
