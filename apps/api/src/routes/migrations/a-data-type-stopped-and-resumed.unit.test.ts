@@ -20,6 +20,7 @@ import { pgliteDriver, runMigrations, PATH_STATUS_ACTION } from '@openmig/ledger
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import { AN_ENDED_MIGRATION_IS_NOT_STARTED } from '@openmig/shared';
+import { NO_SUCH_MIGRATION } from './not-found-by-id.ts';
 
 // UUID family 0128f100-…, unused elsewhere in the repo.
 const TENANT = '0128f100-e29b-41d4-a716-446655440001';
@@ -170,7 +171,7 @@ describe('POST /:mappingId/domains/:domain/stop and /resume', () => {
     expect(invalid.body).not.toHaveProperty('reason');
     const gone = await press('stop', 'email', GONE);
     expect(gone.status).toBe(404);
-    expect(gone.body).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
+    expect(gone.body).toEqual(NO_SUCH_MIGRATION);
   });
 
   it("raises the month's peak when a resume in the lane takes its slot back (D2 (c))", async () => {

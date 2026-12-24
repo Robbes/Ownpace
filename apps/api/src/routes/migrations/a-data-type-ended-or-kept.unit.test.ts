@@ -18,6 +18,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
+import { NO_SUCH_MIGRATION } from './not-found-by-id.ts';
 
 // UUID family 0128e200-…, unused elsewhere in the repo.
 const TENANT = '0128e200-e29b-41d4-a716-446655440001';
@@ -264,6 +265,6 @@ describe('POST /:mappingId/domains/:domain/end and /keep', () => {
     expect(invalid.body).not.toHaveProperty('reason');
     const gone = await press('end', 'email', { mapping: GONE });
     expect(gone.status).toBe(404);
-    expect(gone.body).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
+    expect(gone.body).toEqual(NO_SUCH_MIGRATION);
   });
 });

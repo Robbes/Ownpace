@@ -34,6 +34,7 @@ import {
   asTenantId,
   asMappingId,
   MAX_ITEM_ATTEMPTS,
+  NO_SUCH_MIGRATION_HERE,
   wantsAttention,
 } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
@@ -778,7 +779,11 @@ describe('the appliance answers one decision over a group', () => {
       body: JSON.stringify({ action: 'retry', domain: 'file' }),
     });
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
+    expect(await res.json()).toEqual({
+      error: 'migration_not_found',
+      message: NO_SUCH_MIGRATION_HERE.en,
+      messageNl: NO_SUCH_MIGRATION_HERE.nl,
+    });
   });
 });
 

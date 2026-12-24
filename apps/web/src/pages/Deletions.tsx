@@ -36,7 +36,7 @@ import type { ApplyReceipt, DeletionsQueue, EarlierExport, ItemDeletion } from '
 import { mayOfferApply } from '@openmig/shared';
 import { QueueScreen, type ItemOutcome } from '../components/queues/QueueScreen.tsx';
 import { ApplyDeletionsPanel, WhatADeleteDoes } from '../components/queues/ApplyDeletionsPanel.tsx';
-import { DeleteAllPanel, refusedDeletionWords, refusedReceiptFor } from '../components/queues/DeleteAllPanel.tsx';
+import { DeleteAllPanel, refusedRemovalWords, refusedReceiptFor } from '../components/queues/DeleteAllPanel.tsx';
 import {
   ActionButton,
   AfterCutoverNote,
@@ -342,7 +342,7 @@ const Deletions: React.FC<{
             state: 'refused',
             text:
               err instanceof DecisionRefusedError
-                ? refusedDeletionWords(err.refusal, locale, t)
+                ? refusedRemovalWords(err.refusal, locale, t)
                 : err instanceof Error
                   ? serverMessage(err)
                   : t('common.requestFailed'),

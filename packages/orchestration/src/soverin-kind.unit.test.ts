@@ -12,6 +12,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { soverinRecordOf } from '@openmig/shared';
 import { askPrincipal, decideSoverinKind, measureSoverinKind, type PrincipalAnswer } from './soverin-kind.ts';
 
 const AT = '2026-11-27T10:00:00.000Z';
@@ -61,6 +62,34 @@ describe("§5.2's table, row by row (C, Suite's Nextcloud, is not asked before T
     expect(record).toEqual({
       kind: 'unknown',
       reason: "Soverin's personal server did not answer: 503 Service Unavailable",
+      reasonNl: 'De persoonlijke server van Soverin gaf geen antwoord: 503 Service Unavailable',
+      measuredAt: AT,
+    });
+  });
+
+  it('says why it could not tell in Dutch beside the English, the server’s words as they came (2026-12-24)', () => {
+    const at = (over: Partial<Parameters<typeof decideSoverinKind>[0]>) =>
+      decideSoverinKind({ davRoot: ROOT, b: principal(), measuredAt: AT, ...over });
+    const reasons = [
+      at({ b: refused() }),
+      at({ b: nothing('503') }),
+      at({ c: principal() }),
+      at({ listing: 'PROPFIND failed with 403', listingNl: 'Niet gemeten — de controle werd geweigerd: PROPFIND failed with 403' }),
+      at({}),
+      at({ collections: 0 }),
+    ];
+    for (const { kind, reason, reasonNl } of reasons) {
+      expect(kind).toBe('unknown');
+      expect(reasonNl, reason).toMatch(/persoonlijke server van Soverin/);
+      expect(reasonNl, reason).not.toMatch(/\b(?:the|this|mailbox,? and|not|which)\b/);
+    }
+    expect(reasons[3]!.reasonNl).toContain('konden niet worden opgehaald: Niet gemeten — de controle werd geweigerd: PROPFIND');
+    // A record keeps it for the screens, and an older one without it still reads.
+    const kept = { soverin: reasons[0] };
+    expect(soverinRecordOf(JSON.parse(JSON.stringify(kept)))?.reasonNl).toBe(reasons[0]!.reasonNl);
+    expect(soverinRecordOf({ soverin: { kind: 'unknown', reason: 'x', measuredAt: AT } })).toEqual({
+      kind: 'unknown',
+      reason: 'x',
       measuredAt: AT,
     });
   });

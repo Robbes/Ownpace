@@ -25,6 +25,7 @@ import { parse } from 'yaml';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
+import { NO_SUCH_MIGRATION } from './migrations/not-found-by-id.ts';
 
 // UUID family 0153a2c0-…, unused elsewhere in the repo.
 const P = '0153a2c0-e29b-41d4-a716-4466554431';
@@ -263,7 +264,7 @@ describe('POST /api/people/{personId}/migrations', () => {
     const res = await request(app).post(`/api/people/${bram}/migrations`).send({ mappingId: THEIR_MAIL });
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('migration_not_found');
+    expect(res.body).toEqual(NO_SUCH_MIGRATION);
     expect(await owner(`SELECT 1 FROM person_migration WHERE mapping_id = $1`, [THEIR_MAIL])).toEqual([]);
   });
 

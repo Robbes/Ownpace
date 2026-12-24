@@ -214,7 +214,7 @@ describe('an id that is no UUID is a row that is not there (1, 2)', () => {
   it('answers a query id that is no UUID as the description answers a migration that is not there: GET /api/permissions/report?mappingId=', async () => {
     const res = await request(app).get(`/api/permissions/report?mappingId=${NO_UUID}`);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: 'migration_not_found', message: NOT_FOUND });
+    expect(res.body).toEqual(NO_SUCH_MIGRATION);
   });
 
   it("answers with its own default, `id_not_found`, only for a router that names no answer of its own", async () => {

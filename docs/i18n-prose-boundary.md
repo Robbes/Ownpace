@@ -64,9 +64,11 @@ of* it.
    page's own sentence, in the reader's language. The row itself, and a single
    press, show an English reader the `message` as served, and a Dutch reader
    the server's `messageNl` where it sent one, else the same sentence of the
-   dictionary by the same `code` (2026-12-23; `refusedDeletionWords`), with
+   dictionary by the same `code` (2026-12-23; `refusedRemovalWords`), with
    the code after it on a receipt. What an operator typed for a hold, and a
-   code the page has no words for, stay as served.
+   code the page has no words for, stay as served. *Moves* says a refused
+   *Remove the old copy* by the same rule, with sentences of its own
+   (`moves.refused.*`, 2026-12-24): of the old copy, never *deleted*.
 
    **A Test at an address the tester typed is the one place the client says
    the `reason` itself** (workplan 0136 T3). On managed, that `reason` is not
@@ -100,6 +102,9 @@ of* it.
    bilingual. `credential-refusals.ts` is the second and larger application of
    it (workplan 0083): twelve build-time refusals across seven source
    factories, each carrying `en` and `nl` plus the `fields` it names.
+   What a *Test* found out about each data type is another (2026-12-24):
+   `account-qualification.ts` writes the evidence line of a `no` and of an
+   `unknown` in both, and a record keeps them as `detail` and `detailNl`.
 
    **A refusal we wrote is not a provider's diagnostic, and the difference is
    easy to lose.** Those twelve reached the UI through the same `catch` as a

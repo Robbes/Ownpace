@@ -11123,6 +11123,13 @@ components:
       properties:
         answer: { type: string, enum: ['yes', 'no', unknown] }
         detail: { type: string, description: The English evidence line. }
+        detailNl:
+          type: string
+          description: |
+            The same line in Dutch, a server's own words inside it as they
+            came: on a `no`, and on an `unknown` that says why. Absent on a
+            `yes`, on a refusal at an address the tester typed (a screen says
+            that one from `said`), and on an answer stored before 2026-12-24.
     SetupChecklist:
       type: object
       properties:

@@ -2938,7 +2938,7 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
             // three-state rule): the static matrix above stays the ceiling,
             // this reads the account's own record beneath it.
             const refusal = measuredNoRefusal(reused.qualification, body.syncConfig.domains);
-            if (refusal) throw new ConfigError(refusal);
+            if (refusal) throw new ConfigError(refusal.en, refusal.nl);
             // AND WHAT ITS CREDENTIALS CARRY (0160 T5): a face the kind takes
             // only with a grant is refused unless the account stores one,
             // whatever its record says, in the sentence that names the button.
@@ -3157,7 +3157,11 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
       // T5). A refusal with its sentence, which until 2026-11-19 reached the
       // person as a 500 that called it a fault on our side. Nothing was stored.
       // `invalid_connection`: the account the body names cannot be used here (0182 T3).
-      writeRefusal(res, 400, { error: 'invalid_connection', message: error.message });
+      writeRefusal(res, 400, {
+        error: 'invalid_connection',
+        message: error.message,
+        ...(error.messageNl !== undefined ? { messageNl: error.messageNl } : {}),
+      });
     } else if (error instanceof ForPersonNotFound) {
       writeRefusal(res, PERSON_NOT_FOUND.status, { error: PERSON_NOT_FOUND.body.error, message: PERSON_NOT_FOUND.body.reason });
     } else if (error instanceof GrantedByAnother) {
@@ -3329,7 +3333,7 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
     );
 
     if (!mapping) {
-      writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+      writeRefusal(res, 404, NO_SUCH_MIGRATION);
       return;
     }
 
@@ -3944,7 +3948,7 @@ router.put(
       const updated = outcome.row;
 
       if (!updated) {
-        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+        writeRefusal(res, 404, NO_SUCH_MIGRATION);
         return;
       }
       // Counted again now that it copies everything: after the transaction, and
@@ -4080,7 +4084,7 @@ router.delete(
       });
 
       if (!deleted) {
-        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+        writeRefusal(res, 404, NO_SUCH_MIGRATION);
         return;
       }
 
@@ -4188,7 +4192,7 @@ router.post('/:mappingId/visit', authenticate, async (req: AuthenticatedRequest,
         .where(and(eq(schema.mailboxMapping.id, mappingId), eq(schema.mailboxMapping.tenantId, tenantId))),
     );
     if (found.length === 0) {
-      writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+      writeRefusal(res, 404, NO_SUCH_MIGRATION);
       return;
     }
     res.json(await recordVisit(tenantId, mappingId, pool));
@@ -4326,7 +4330,7 @@ router.post(
       });
 
       if (mappings.length === 0) {
-        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+        writeRefusal(res, 404, NO_SUCH_MIGRATION);
         return;
       }
 
@@ -4537,7 +4541,7 @@ router.get(
       // own door (`GET /:mappingId`), rather than an empty list of runs.
       const mapping = await loadMapping(tenantId, mappingId);
       if (!mapping) {
-        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+        writeRefusal(res, 404, NO_SUCH_MIGRATION);
         return;
       }
       // A failed data type's line ends in what the provider answered: kept
@@ -4642,7 +4646,7 @@ router.post('/:mappingId/discover', authenticate, async (req: AuthenticatedReque
 
     const body = DiscoverSchema.parse(req.body ?? {});
     const mapping = await loadMapping(tenantId, mappingId);
-    if (!mapping) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    if (!mapping) return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
 
     // No `domains`: `run-discovery` resolves the mapping's own scope_selection
     // when the payload omits them, exactly as the start route leaves it to
@@ -4694,7 +4698,7 @@ router.get('/:mappingId/discovery', authenticate, async (req: AuthenticatedReque
     if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
 
     const mapping = await loadMapping(tenantId, mappingId);
-    if (!mapping) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    if (!mapping) return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
 
     const domains = await withTenantDb(tenantId, getSharedPool(), async (db) => {
       const stored = await new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId);
@@ -4752,7 +4756,7 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
     if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
 
     const mapping = await loadMapping(tenantId, mappingId);
-    if (!mapping) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    if (!mapping) return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
 
     // The same refusal `startTransition` makes for the appliance, through the
     // same predicate rather than a second copy of the comparison — this line
@@ -5012,7 +5016,7 @@ router.post('/:mappingId/domains', authenticate, async (req: AuthenticatedReques
     });
 
     if (outcome.kind === 'not-found') {
-      return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+      return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
     }
     if (outcome.kind === 'refused') {
       return void writeRefusal(res, 409, { error: 'kind_refused', message: outcome.reason });
@@ -5061,7 +5065,7 @@ function stopOrResumeRoute(stop: boolean) {
       );
       if ('refused' in outcome) {
         if (outcome.refused === 'not_found') {
-          return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+          return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
         }
         return void writeRefusal(
           res,
@@ -5127,7 +5131,7 @@ function endOrKeepRoute(ending: PathEnding) {
       });
       if ('refused' in outcome) {
         if (outcome.refused === 'not_found') {
-          return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+          return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
         }
         // A test migration is neither ended nor kept (workplan 0162 T3). The
         // Finish page shows this refusal, so it is answered in both halves

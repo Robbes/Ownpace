@@ -170,9 +170,13 @@ export function probeAnswers(doing: string, tenantId?: string): ProbeAnswers {
   };
 
   const face = (domain: QualifiedDomain): QualifiedDomain => {
-    const { said, ...rest } = domain;
-    if (said === undefined) return rest;
+    const { said, ...whole } = domain;
+    if (said === undefined) return whole;
     const ref = keep(domain.detail);
+    // Neither sentence goes out as the probe wrote it: the Dutch one holds the
+    // remote's bytes as the English one does (2026-12-24). A screen says this
+    // face in Dutch from its parts.
+    const { detailNl: _withTheRemotesBytes, ...rest } = whole;
     const sentence = sentenceFor(said, rest.refusedLogin);
     return {
       ...rest,

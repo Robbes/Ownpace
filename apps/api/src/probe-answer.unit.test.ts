@@ -139,6 +139,8 @@ function face(said?: WhatHappened) {
     answer: 'unknown' as const,
     reason: 'refused' as const,
     detail: `Unmeasured — the probe was refused: ${FULL}`,
+    // The Dutch holds the remote's bytes too, as the probe writes it (2026-12-24).
+    detailNl: `Niet gemeten — de controle werd geweigerd: ${FULL}`,
     ...(said ? { said } : {}),
   };
 }
@@ -170,6 +172,18 @@ describe('the qualification', () => {
     // The faces without parts are as they were.
     expect(q.domains.mail).toEqual(measured.domains.mail);
     expect(q.domains.file).toEqual(measured.domains.file);
+  });
+
+  it('keeps a sentence of ours as it came, in both languages', () => {
+    // A status alone is ours to say (JMAP's 401): no parts, and nothing of the server's in it.
+    const said = {
+      answer: 'unknown' as const,
+      reason: 'refused' as const,
+      detail: 'Not measured: the server did not accept this user name and password (it answered 401).',
+      detailNl: 'Niet gemeten: de server accepteerde deze gebruikersnaam en dit wachtwoord niet (antwoord: 401).',
+    };
+    const q = probeAnswers('testing a connection').qualification({ domains: { ...measured.domains, mail: said } });
+    expect(q.domains.mail).toEqual(said);
   });
 
   it('one request, one reference and one event, however many answers; the same text logged once', () => {

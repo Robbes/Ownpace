@@ -26,6 +26,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import type { LedgerDriver } from '@openmig/ledger';
+import { NO_SUCH_MIGRATION } from './not-found-by-id.ts';
 
 // UUID family 0157e000-…, unused elsewhere in the repo.
 const P = '0157e000-e29b-41d4-a716-4466554400';
@@ -177,8 +178,8 @@ describe("opening the migration's page", () => {
     await said(OTHER, OTHERS_MAPPING, 'daily');
     const res = await request(app).post(`/api/migrations/${OTHERS_MAPPING}/visit`);
     expect(res.status).toBe(404);
-    // In the one shape (0182 T3): a code a program matches, beside the sentence.
-    expect(res.body).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
+    // In the one shape (0182 T3): a code a program matches, beside the sentence, in both languages.
+    expect(res.body).toEqual(NO_SUCH_MIGRATION);
     expect(await visitOf(OTHERS_MAPPING)).toBeNull();
     expect(await saidOf(OTHERS_MAPPING)).toBe('daily');
   });

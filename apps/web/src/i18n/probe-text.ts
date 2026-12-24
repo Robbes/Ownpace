@@ -57,6 +57,8 @@ interface QualifiedFace {
   readonly answer: 'yes' | 'no' | 'unknown';
   readonly reason?: QualificationReason;
   readonly detail?: string;
+  /** The same in Dutch. Absent on a record stored before 2026-12-24, whose English is said then. */
+  readonly detailNl?: string;
   readonly count?: number;
   readonly unit?: ProbeUnit;
   /**
@@ -403,7 +405,8 @@ export function qualificationEvidence(
   // person's time: a Suite licence is what adds them (§6).
   const soverin = soverinRecordOf(qualification);
   if (soverin?.kind === 'unknown') {
-    lines.push(soverin.reason ? `${t('probe.soverin.unknown')} ${soverin.reason}` : t('probe.soverin.unknown'));
+    const reason = locale === 'nl' ? (soverin.reasonNl ?? soverin.reason) : soverin.reason;
+    lines.push(reason ? `${t('probe.soverin.unknown')} ${reason}` : t('probe.soverin.unknown'));
   }
   if (soverin?.kind === 'personal' && faceOf(qualification.domains, 'file').answer === 'no') {
     lines.push(`${t(faceLabel('file'))}: ${t('probe.soverin.personalFiles')}`);
@@ -424,7 +427,8 @@ export function qualificationEvidence(
             // A provider's own service (2026-11-25): its status and words,
             // in the reader's language, after the data type's name.
             ? inLocale(plainFailureText(d.plain), locale)
-            : d.detail;
+            // The measure's own sentence, in both languages since 2026-12-24.
+            : locale === 'nl' ? (d.detailNl ?? d.detail) : d.detail;
       lines.push(`${t(faceLabel(domain))}: ${said}`);
     } else if (measures && d.volume?.failed) {
       lines.push(`${t(faceLabel(domain))} — ${t('probe.measured.failed')}: ${d.volume.failed}`);
