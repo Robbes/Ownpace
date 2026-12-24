@@ -20,7 +20,8 @@
  *    else's writes none of it and reads nobody's; no session of a code reads
  *    how many people are in, it learns a word;
  *  - an address with a request waiting has that one granted (D15 (a)); an
- *    address that already has access writes nothing (§5); a yes about Google
+ *    address that already has access writes nothing (§5), and a row waiting in
+ *    a closed organisation is no access (0076; 0139 T7 (b)); a yes about Google
  *    is one fixed line in the note (D14 (a));
  *  - a member's own session learns two yes-or-nos and nobody else's: whether
  *    a new card has room, and whether a card's request made its own
@@ -647,6 +648,40 @@ describe('a code lets its person in, under row security (0177 §5, D6)', () => {
     expect((await owner('SELECT redeemed_at FROM gift WHERE id = $1', [id]))[0]!.redeemed_at).toBeNull();
     expect(await counts()).toEqual({ ...before, members: before.members + 3 });
     expect((await redeemGift(driver, code, { email: 'gone@example.com', locale: 'en' })).kind).toBe('letIn');
+  });
+
+  it('nor is a row waiting in an organisation that takes nobody in: its person is let in (0076; 0139 T7 (b))', async () => {
+    await owner('UPDATE gift_rule SET gifts_per_person = 5');
+    // One organisation for each of its states, and in each the row a grant or a
+    // code writes: its owner's, still waiting for them.
+    const orgs = { closed: `${P}11`, deleting: `${P}12`, suspended: `${P}13`, active: `${P}14` } as const;
+    for (const [status, id] of Object.entries(orgs)) {
+      await owner(`INSERT INTO tenant (id, name, status) VALUES ($1, $2, $3)`, [id, `${status} BV`, status]);
+      await owner(
+        `INSERT INTO tenant_member (tenant_id, user_id, email, role, status, origin)
+         VALUES ($1, $2, $3, 'owner', 'invited', 'requested')`,
+        [id, `pending:${status}`, `${status}@example.com`],
+      );
+    }
+    const letIn = async (email: string) =>
+      (await redeemGift(driver, (await made(ANNA, OURS)).code, { email, locale: 'en' })).kind;
+
+    // Closed, or being erased, before they came: no sign-in takes them into it
+    // (`itsOrganisationTakesMembers`), so *you already have access* sent them to
+    // a sign-in that led nowhere.
+    expect(await letIn(' CLOSED@example.com')).toBe('letIn');
+    expect(await letIn('deleting@example.com')).toBe('letIn');
+    // One that comes back, or never went, still waits for its person.
+    expect(await letIn('suspended@example.com')).toBe('alreadyIn');
+    expect(await letIn('active@example.com')).toBe('alreadyIn');
+
+    // And somebody who DID come is in it, closed or not: an account has one
+    // organisation until its data is deleted (`one-organisation.ts`).
+    await owner(`UPDATE tenant_member SET status = 'active' WHERE user_id = 'pending:closed'`);
+    await owner(`DELETE FROM tenant_member WHERE lower(btrim(email)) = 'closed@example.com' AND tenant_id <> $1`, [
+      orgs.closed,
+    ]);
+    expect(await letIn('closed@example.com')).toBe('alreadyIn');
   });
 
   it('a giver learns whether there is room for a card, as a yes or a no; somebody who is no member learns nothing', async () => {

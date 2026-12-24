@@ -541,6 +541,8 @@ interface DoorAnswer {
 /**
  * Ask migration 0066's one function, in whatever session `db` is: a code's
  * (`withGiftCode`), with or without an address, or a member's, without one.
+ * 0076 holds it whole since, with who *already has access* put right: a row
+ * waiting in a closed organisation is none.
  */
 async function askTheDoor(
   db: PgDatabase,

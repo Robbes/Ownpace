@@ -1846,12 +1846,12 @@ in #2501.
     with a character nobody can see, which no door takes since 2026-12-24.
 
 **Later, during the alpha**, as it stood that evening: calendars that somebody shares (0171 T6 and
-T7); a hold for one organisation (0143 T2d); the page of known limits (0144 T2); an organisation's
-own name in the mails it sends, which its owner writes (the invitation names who sent it); the
-code page, which tells somebody whose organisation was closed before they came that their address
-has access already (0177); and two built the day after, for alpha.43: an answer from a provider's
-window that names the press it is for (0108 T8 (e)), and a tab that notices that somebody else
-signed in in another one (0099).
+T7); the page of known limits (0144 T2); an organisation's own name in the mails it sends, which
+its owner writes (the invitation names who sent it); and four built the day after, for alpha.43: an
+answer from a provider's window that names the press it is for (0108 T8 (e)), a tab that notices
+that somebody else signed in in another one (0099), a hold for one organisation (0143 T2d), and the
+code page, which told somebody whose organisation was closed before they came that their address
+has access already (0177).
 
 **After the alpha:** the export of the migration records as a command and a button (0155), accepting
 new conditions at the end, backups off the machine and the move to another host (0134 T5), a

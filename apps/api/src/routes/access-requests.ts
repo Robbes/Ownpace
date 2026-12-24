@@ -569,7 +569,7 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
        * somebody who has one makes an organisation they can never open. It was
        * refused only for an OWNER, with a field that went ahead anyway, and
        * going ahead locked them out of both (2026-12-23). An open invitation
-       * counts, as it does for a recommendation's code (managed 0066): one of
+       * counts, as it does for a recommendation's code (managed 0076): one of
        * the two would be refused at the door, and here the operator can ask
        * which they want.
        *
