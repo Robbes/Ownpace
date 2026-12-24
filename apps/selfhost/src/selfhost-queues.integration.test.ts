@@ -21,8 +21,8 @@
  * UUID namespace 5e1f for this file.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { Pool } from 'pg';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { Client, Pool } from 'pg';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -779,5 +779,79 @@ describe('the appliance answers one decision over a group', () => {
     });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
+  });
+});
+
+/**
+ * A FINISHED MIGRATION'S OPEN SHARES (ADR-0032; workplan 0006 AI).
+ *
+ * They are worked after finishing, and *Attention* is where the owner is told
+ * of them. The page read each status twice until 2026-12-24, once for what goes
+ * on and once for what is finished, and a finished migration whose second read
+ * failed was in neither list: its open shares were nowhere, with nothing said.
+ *
+ * Last in this file: finishing, through the appliance's own door, closes the
+ * queues the tests above read.
+ */
+describe('a finished migration’s open shares', () => {
+  it('stand on Attention, also when its status can be read only once', async () => {
+    const tenant = asTenantId(TENANT_ID);
+    const mapping = asMappingId(LEDGER_MAPPING_ID);
+    await ledger.upsertShareGrants(
+      tenant,
+      mapping,
+      ['Begroting.ods', 'Notulen.odt', 'Rooster.ods'].map((onLabel) => ({
+        grantHash: createHash('sha256').update(onLabel).digest('hex'),
+        subject: 'file',
+        onLabel,
+        grantee: 'collega@example.nl',
+        role: 'viewer',
+        viaLink: false,
+        raw: 'reader',
+        verdict: 'clean' as const,
+        verdictTarget: 'Can view',
+      })),
+    );
+    const press = (path: string, body?: unknown) =>
+      fetch(`${base}/mappings/${MAPPING_ID}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    // One of the three is settled at the Sharing page, and two are left.
+    const [settled] = await ledger.listShareGrants(tenant, mapping);
+    expect((await press(`/sharing/${settled!.id}/decision`, { action: 'skip' })).status).toBe(200);
+    // Only a migration that was started can be finished; Start itself would copy.
+    await pool.query(`UPDATE mailbox_mapping SET status = 'active' WHERE id = $1`, [LEDGER_MAPPING_ID]);
+    // Over the failures the tests above left, as the owner may.
+    expect((await press('/finish?force=true')).status).toBe(200);
+
+    // The database answers the first read of the status, and fails every other.
+    let statusReads = 0;
+    const query = Client.prototype.query as (...args: unknown[]) => unknown;
+    const failing = vi.spyOn(Client.prototype, 'query').mockImplementation(function (this: Client, ...args: unknown[]) {
+      if (String(args[0]).startsWith('SELECT status FROM mailbox_mapping')) statusReads += 1;
+      else return query.apply(this, args);
+      return statusReads === 1 ? query.apply(this, args) : Promise.reject(new Error('the connection was lost'));
+    } as never);
+    let attention: { mappings: unknown[] };
+    try {
+      attention = (await (await fetch(`${base}/attention`)).json()) as typeof attention;
+    } finally {
+      failing.mockRestore();
+    }
+
+    expect(statusReads, 'the page read the migration’s status by another statement').toBeGreaterThan(0);
+    // The two that are open, and none of the queues that finishing closed.
+    expect(attention.mappings).toEqual([
+      expect.objectContaining({
+        mappingId: MAPPING_ID,
+        finished: true,
+        sharingOpen: 2,
+        deletionsWaiting: 0,
+        movesWaiting: 0,
+        failuresWaiting: 0,
+      }),
+    ]);
   });
 });
