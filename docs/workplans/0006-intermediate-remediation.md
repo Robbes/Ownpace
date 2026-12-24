@@ -1819,6 +1819,9 @@ in #2501.
 **Waits for the owner's word.**
 1. Does somebody whom a recommendation code let in count as let in by the owner? 0138 T3's step 3
    waits until the service admits others, and a code has let people in at once since alpha.21.
+   **Answered 2026-12-24, *"yes to all"*: yes.** So a code's door does not make step 3 due. It is due
+   before the service admits anybody whom neither the owner nor a code let in, and 0138, `SECURITY.md`
+   and the documents that name the trigger say so.
 2. Twelve migrations for one organisation: a family of five can need more (0143 T2).
 3. A second lock at the network layer: a plan for it, or one lock accepted in writing (0136 T4 is
    moot).
