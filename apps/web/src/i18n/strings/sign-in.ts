@@ -267,7 +267,9 @@ export const nl: Record<keyof typeof en, string> = {
   'login.callback.again': 'Opnieuw proberen',
   // ---- Het doodlopende eind van een GESLAAGDE aanmelding — zie het Engelse blok. ----
   'login.noOrganisation': 'Uw account hoort nog niet bij een organisatie (gezin/team/etc.).',
-  'login.noOrganisation.signedInAs': 'U bent aangemeld als {email}.',
+  // *U hebt zich*, and not *u bent*: on the invitation's page this stands beside
+  // *Deze browser is nu aangemeld als …*, which can name somebody else.
+  'login.noOrganisation.signedInAs': 'U hebt zich aangemeld als {email}.',
   'login.noOrganisation.ask': 'Toegang aanvragen',
   'login.noOrganisation.already':
     'Al aangevraagd? Dan wacht u tot wij, of een eigenaar van uw organisatie, u toegang geven.',

@@ -19,15 +19,19 @@ invited stood still, found when the first screens were read a second time:
 - *Where they belong now.* The page went by what the sign-in had left in the browser. *Not now*
   signed out somebody who had been let in meanwhile, and sent somebody who was in no organisation
   any more to a page that sent them back. It goes by what the page reads now. And *Not now* reads it
-  once more before it signs anybody out: they may have joined in another tab since.
+  once more at the press: they may have joined in another tab since, or been removed. Where it
+  cannot be read, the page says why and stays, with *Sign out* below; it signed out.
 - *Two people in one browser* (2026-12-24, found when these changes were read again). Families share
   a computer. When somebody else had signed in in another tab, a press on the first one's page went
   out as the second one's. With both invited to the same organisation, *Decline* declined the
-  second one's invitation and signed them out, and *Join* joined them. Each press asks first whose
-  it is. Where that is somebody else, nothing is answered and nobody is signed out; the page says who
-  this browser is signed in as and what to do, and stays whose it was. Only this page asks. On any
+  second one's invitation and signed them out, *Join* joined them, and *Not now* led the first one
+  into the app as the second. Each press asks first whose it is. Where that is somebody else, nothing
+  is answered, nobody is signed out and nobody goes on; the page says who this browser is signed in
+  as and what to do, and stays whose it was. So its first line says in Dutch who signed in (*U hebt
+  zich aangemeld als …*), as the English did, and not who is signed in. Only this page asks. On any
   other page left open in such a tab, a press still goes out as whoever signed in last; a tab that
   notices the other sign-in by itself is for later (0006 §AH).
+- *Joining…* is said after *Join* alone, where *Decline* and *Not now* showed it as well.
 - *The mail's steps* are the ones a person meets: the sign-in service mails a code, as the mail that
   grants access says it, where this one spoke of a confirmation email; then *Join* or *Decline*, by
   the buttons' own names, which the mail's test reads from the page's words.

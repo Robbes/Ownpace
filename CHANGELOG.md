@@ -515,8 +515,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   opens the invitation now. An invitation that was answered in another window, or withdrawn, no
   longer leaves buttons that can only fail, and *Not now* no longer signs out somebody who was let in
   after they signed in. Where somebody else had signed in in another tab of the same browser, a press
-  on the first person's invitation answered for the second one, or signed them out: the page says now
-  who this browser is signed in as, and does nothing. The page that says an account is in no
+  on the first person's invitation answered for the second one, signed them out, or opened the app as
+  them: the page says now who this browser is signed in as, and does nothing. Where that cannot be
+  read, *Not now* says why and stays, where it signed out. The page that says an account is in no
   organisation yet can be reloaded and come back to: it asks again, and whoever was let in or invited
   meanwhile goes on from there, where it had called their sign-in a failure and signed them out.
   Somebody let in after they signed in has the whole menu at once, not from their next sign-in. And
