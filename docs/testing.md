@@ -64,6 +64,11 @@ pull request that makes it also tests it where it could be proved wrong:
 The unit tests stay what they were: they hold every case and every fault, and fast. The test above
 holds that it works outside them, so one case that goes all the way through is enough.
 
+**What the API's start puts together is tested on the start.** The other suites import the API's
+`app`, and `index.ts` starts nothing under a test. So a setting it reads at its start, a limit in
+front of every route, or what an empty database gets is asked of the process itself, in
+`apps/api/src/the-api-as-the-service-starts-it.integration.test.ts`.
+
 **A section of the smoke comes with a guard.** No pull request runs the smoke, so a test in
 `scripts/` runs the section as it is written against stand-ins, once as it should be and once per
 fault (`scripts/a-setting-only-its-file-was-asked-for.unit.test.ts` is a small one). The pull
@@ -1278,7 +1283,10 @@ each entry is a candidate for a workplan, not a promise.
   real mail server two of them run whole: the count
   (`a-real-mailbox-counted-without-trash-and-spam.integration.test.ts`) and
   the pass (`a-real-folder-the-pass-may-not-open.integration.test.ts`), both
-  against Stalwart. The rest meets real mail and DAV servers only in the smoke
+  against Stalwart. The Finish check and both removals run whole on PostgreSQL,
+  with a small file server for the new system
+  (`what-a-failed-run-keeps.integration.test.ts`). The rest meets real mail and
+  DAV servers only in the smoke
   (`deploy/compose/smoke-managed.sh`, which `e2e-managed.yml` runs nightly).
   The runner that wraps them, `apps/worker/src/runner/` (workplan 0167 T6),
   is tested: `worker.integration.test.ts` runs the worker against a real
@@ -1300,7 +1308,15 @@ each entry is a candidate for a workplan, not a promise.
   stack (`smoke-managed.sh`: which account, and none named beside the question).
 - **What only an account at the provider can show**: a contact deleted in
   Microsoft 365, and a change link that Microsoft no longer takes (workplan
-  0114); Cirrux's own answers (0160). Their tests answer in the provider's place.
+  0114); Cirrux's own answers (0160); an answer that says to wait zero seconds,
+  and the next page of one of Microsoft's lists (0006 §X); and the lowest TLS
+  version at a provider we name (0185 T2). Their tests answer in the provider's
+  place.
+- **A target that gives only weak versions**, and a character that its answer
+  writes as a number (0006 §X). Nobody has seen whether the Nextcloud and the
+  Stalwart of the suites give one (0149 D4), so
+  `target-edit-protection.unit.test.ts` and `dav-multistatus.unit.test.ts`
+  answer in a server's place.
 - **The scripts that run on the machine itself**: a deploy, a deploy that goes
   back, the copy before it, and the box's daily checks (`deploy/compose/`).
   Their tests run them against stand-ins for Docker, git and the database. The

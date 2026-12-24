@@ -4,6 +4,54 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24: the older features too, back to the day this plan was written (T11, G15).** The gates
+were first read at `4283d37`, on 2026-11-27. From there to alpha.41 are 228 commits, and 152 of them
+changed code. 41 came with an integration test, a browser case or a part of a gate; 39 were the
+releases' own and dependency updates; 72 had none of those tests. Each of the 72 was read, and asked
+where it could be proved wrong:
+
+| What it changed | Commits | Where it is tried |
+|---|---|---|
+| A feature, or something somebody could meet | 23 | In a test of its own now (below) |
+| The same, and a gate asks it already | 2 | A file at the top of the source: the appliance's owner flows (T6). A PGlite database carried over to PostgreSQL 19: its own gate (0181 T9) |
+| What a stack starts with: a port, a name lookup, a secret | 3 | The gates start on it |
+| The images, and what is in them | 11 | Their own checks when they are built, the gates, and the image scan |
+| The checks themselves, and their lists | 15 | They are the checks |
+| Scripts for the machine the service runs on | 10 | Against stand-ins (`docs/testing.md`, the appendix) |
+| Words, documents, and the same answer sooner | 5 | Unit tests |
+| Something that such a test would not see | 3 | Unit tests; why is below |
+
+The 23, not merged yet:
+
+- **On PostgreSQL**, as the roles the service runs under: the API as the service starts it, a process
+  of its own on an empty database, with its limit on a caller's requests and on a body (0178 T6,
+  0130, 0182); an invitation and a role change in the audit log, and neither without its row (0137
+  T4); that the log only grows and a finished receipt is written by nobody, over each of the
+  service's logins (0006 §AF); a pass whose migration was deleted while it waited, on the real queue
+  (0171); a check and a removal that fail on our side, in our words and with a reference (0182 T6);
+  the operator's two commands, the support page's numbers and the website's days (0183, 0184); and
+  the Microsoft 365 tenant that each door keeps (0178). On the appliance: an answer over 100 kB
+  (0006 §W), and ending the service (0085 T9).
+- **At a real mail server**: mails with an empty Message-ID, each copied once under an id of its own
+  (0006 §X), and the TLS version that a *Test* names (0185 T2).
+- **In a browser**: a new screen's heading, which takes focus, and help that opens under a finger
+  (0145 T3, T7); what a new account starts with (0153); the sheet beside a person's link (0163);
+  addresses applied to a second list from a page over plain http (0006 §X); support's first screen,
+  on a phone and on a desktop (0183, 0184); and the appliance's page headings, counted on every
+  screen (0159).
+
+**Three were left to their unit tests.** A target that gives only weak versions, and a character
+written as a number in its answers (0006 §X): nobody has seen that the Nextcloud or the Stalwart of
+the suites gives one (D4 of 0149). The cost estimate that refuses an amount no account has (0178):
+no database and no server has a part in it. And patterns that take time in proportion to their text
+(0163). Within the 23, what only a provider can show stays with stand-ins: a wait of zero seconds,
+the next page of Microsoft's lists, and the lowest TLS version at a named provider (the appendix).
+
+**Rules were taken out one at a time, to see a test fail.** Of the 103 behind the hosted service's
+tests on PostgreSQL, 102 were noticed. The one that was not is a question a pass asks before it opens
+its run: without it, the refused insert ends the pass the same way. In the browser 46 were noticed,
+and three are held by unit tests alone. On the appliance's ending all six were.
+
 **2026-12-24: ending the service on the appliance, by its page, to its end (T12, G16).** The page
 could not be followed on the appliance as the quickstart installs it, and no gate had tried: what
 0085 T9 corrects, and why, is in that plan's Status of the same day. The gate reads the four commands
@@ -54,7 +102,8 @@ Four of those are scripts that run on the machine itself; the others are asked n
   in lower case, and took a task that the list does not name for a verified one. The task has a name
   in lower case now, the step reads the export, which names every item, and one it does not find is
   said to be that. The half after *Keep copying* held on the stack: the pass met the change, and the
-  copy stayed as it was.
+  copy stayed as it was. **The third, 51557840653 (#736) on `47aa3b26`, was green with all seven
+  parts**, and #2506 was merged on it at 09:50 UTC.
 - **On PostgreSQL**, as the roles the service runs under: a migration that stops, told by mail once,
   in the digest every morning, on *Needs you* and on the list until it got through (0030); one data
   type that keeps failing and slows no other (0143); a grant that lands while a hold is on (0153); a
@@ -78,7 +127,7 @@ hid its own; a step that needs an earlier one is left out now when that one fail
 gives one reason.
 
 What it costs a night cannot be measured for the first four: the smoke took 4 min 5 s in #733, and 4
-min 14 s and 4 min 1 s in the two runs before it.
+min 14 s and 4 min 1 s in the two runs before it. With all seven it took 4 min 46 s, in #736.
 
 **What no test reaches** is said by name in the appendix of `docs/testing.md`.
 
@@ -288,7 +337,7 @@ lines and §4.2 were read again there.
 | T8 Soverin | — | 🕓 Later | D3 (a): stand-ins first, a real account later. |
 | T9 Signing in by the cookie, as a browser does, on the managed smoke | builder | ✅ Merged in #2498, E2E (managed) 51433328715 and 51439580615 passed | G13. A section of its own, through the web's address. |
 | T10 *End*, *Keep copying* and *Read everything back*, on the managed smoke | builder | ✅ Merged in #2498, the same two runs passed | G14. Two migrations of its own, and the next tick. |
-| T11 What landed since alpha.41 with its unit tests alone, and the rule for what comes | builder | 🔨 Built 2026-12-24 in #2506, not merged yet; four of the smoke's seven parts passed in E2E (managed) 51537944905, two more in 51549117994, and the seventh is corrected twice (Status) | G15. The managed smoke, PostgreSQL, Nextcloud and Stalwart, and a browser (Status, 2026-12-24). |
+| T11 What landed with its unit tests alone, back to 2026-11-27, and the rule for what comes | builder | 🔨 What came since alpha.41: ✅ merged 2026-12-24 in #2506, E2E (managed) 51557840653 passed. The older features: built the same day, not merged yet (Status) | G15. The managed smoke, PostgreSQL, Nextcloud and Stalwart, and a browser (Status, 2026-12-24). |
 | T12 Ending the service on the appliance, by its page | builder | 🔨 Built 2026-12-24, not merged yet; no run on the real stack yet | G16. The last gate of `e2e.yml`, on both databases, after the diagnostics; `selfhost-ending.e2e.test.ts`. The page and the command are 0085 T9's. |
 
 ## 1. In short
@@ -517,5 +566,5 @@ time stated in the pull request, and a line in `docs/testing.md`.
 | G12 | The managed stack brought up from nothing | A new deployment fails on a step only a first bring-up runs | `e2e-managed.yml:52-54` says so itself | L |
 | G13 | A person signs in with a browser, by the cookie alpha.40 brought, and signs out | Nobody can sign in, or a browser that signed out still is, on a green gate | Until T9 `smoke-managed.sh` had no `/api/session`: every request carried `Authorization: Bearer`, which the API reads first | S |
 | G14 | An owner on managed ends or keeps one data type, or reads everything back | What was ended goes on copying, or what was kept stops; a copy that is gone is not named | Until T10 the smoke called none of `…/domains/:domain/end`, `…/keep` and `…/confirm`; G7's appliance half is T6 | M |
-| G15 | Anything alpha.42 and alpha.43's first batch brought with its unit tests alone: a migration that stops and who is told, a destination that is full, a mail in two folders, two sign-in windows at once, an invitation left open | It works beside the code, and not on the database, the server, the browser or the stack it runs on | Nothing asked for it: until T11 the definition of done wanted the gates green, and no test of the feature in one of them | M |
+| G15 | Anything alpha.42 and alpha.43's first batch brought with its unit tests alone: a migration that stops and who is told, a destination that is full, a mail in two folders, two sign-in windows at once, an invitation left open. And 23 older features and fixes, from 2026-11-27 on: the API's own start and its limits, the audit log, the operator's commands, a screen's heading under a keyboard | It works beside the code, and not on the database, the server, the browser or the stack it runs on | Nothing asked for it: until T11 the definition of done wanted the gates green, and no test of the feature in one of them | M |
 | G16 | An owner ends the service on the appliance as `docs/selfhost-ending-the-service.md` says | The data is deleted while the access to the accounts still works, and nothing here can withdraw it afterwards; or the page cannot be followed at all, as until 2026-12-24 | Until T12 neither `test/e2e/` nor `.github/workflows/` named `forget-me` (searched); its unit tests gave it a database and a revoker of their own | S |
