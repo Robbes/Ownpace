@@ -101,7 +101,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   server gives so many items in one answer, 500 at Stalwart, and refuses a question for more. We asked
   for everything in one go before each pass. So from the pass after the one that filled it, every new and
   every changed contact or file failed, and the check could not read the account. It is asked for page by
-  page now. Both kinds are tried against a real Stalwart now with an item that changed, one that somebody
+  page now, and so are the folders of a mail account, which were asked for in one go as well. Both kinds are tried against a real Stalwart now with an item that changed, one that somebody
   edited there, what the server refuses and more items than one answer holds, and by a whole pass of the
   service.
 

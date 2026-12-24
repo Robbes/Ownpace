@@ -16,14 +16,19 @@
  *    contact past the end read as deleted on the new side, and a folder past it
  *    took no new file. None is known to; it costs nothing to ask on.
  *
+ * The mail writer asked for the account's folders the same way: a folder past
+ * the end was made again and refused, and a bin past it was not found, so that
+ * a removal destroyed the message it should have put there.
+ *
  * The fake below gives five at a time and does either. The real server is asked
- * in the two writers' own integration tests, with more than its limit in it.
+ * in the three writers' own integration tests, with more than its limit in it.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RawContact, RawFileItem, TargetEntry } from '@openmig/shared';
 import { JmapContactTarget } from './jmap-contact-target.ts';
 import { JmapFileTarget } from './jmap-file-target.ts';
+import { JmapTargetWriter } from './jmap-target.ts';
 
 type Thing = Record<string, unknown> & { id: string };
 
@@ -39,6 +44,18 @@ let stuck: boolean;
 /** Its first answer is a failure of its own, and every later one is well. */
 let fails: boolean;
 let calls: string[];
+
+/** A patch as a server applies it (RFC 8620 §5.3): `mailboxIds/m12` names one key of a map, and null takes it off. */
+function patched(thing: Thing, patch: Record<string, unknown>): Thing {
+  const next: Thing = structuredClone(thing);
+  for (const [path, value] of Object.entries(patch)) {
+    const [property, key] = path.split('/') as [string, string?];
+    if (key === undefined) next[property] = value;
+    else if (value === null) delete (next[property] as Record<string, unknown>)[key];
+    else (next[property] as Record<string, unknown>)[key] = value;
+  }
+  return next;
+}
 
 function answer(method: string, args: Record<string, unknown>): readonly [string, unknown] {
   calls.push(method);
@@ -64,7 +81,7 @@ function answer(method: string, args: Record<string, unknown>): readonly [string
     case 'set': {
       const { create, update } = args as { create?: Record<string, Thing>; update?: Record<string, Thing> };
       for (const [id, patch] of Object.entries(update ?? {})) {
-        held = held.map((thing) => (thing.id === id ? { ...thing, ...patch } : thing));
+        held = held.map((thing) => (thing.id === id ? patched(thing, patch) : thing));
       }
       const made = create?.['0'];
       if (made && held.some((thing) => thing.parentId === made.parentId && thing.name === made.name && made.name !== undefined)) {
@@ -111,6 +128,7 @@ afterEach(() => vi.unstubAllGlobals());
 const CONFIG = { baseUrl: 'http://jmap.example.test', username: 'noor@example.test', password: 'pw' };
 const contacts = () => new JmapContactTarget(CONFIG);
 const files = () => new JmapFileTarget(CONFIG);
+const mail = () => new JmapTargetWriter(CONFIG);
 
 const cards = (count: number): Thing[] =>
   Array.from({ length: count }, (_, i) => ({ id: `c${i + 1}`, uid: `card-${i + 1}`, addressBookIds: { b: true } }));
@@ -159,6 +177,18 @@ describe.each(['the first ones', 'a refusal'] as const)('a server that answers m
     expect(await files().upsertFile('', file('map 12/brief.txt'))).toMatchObject({ targetId: 'f1', adopted: true });
     expect(await files().upsertFile('', file('map 11/nieuw.txt'))).toMatchObject({ created: true });
     expect(held.at(-1)).toMatchObject({ name: 'nieuw.txt', parentId: 'd11' });
+  });
+
+  it('mail: a folder past the end is found, not made again, and so is the bin', async () => {
+    const message = { id: 'e1', name: 'no folder', mailboxIds: { m1: true } };
+    held = [message, ...Array.from({ length: 12 }, (_, i) => ({ id: `m${i + 1}`, name: `map ${i + 1}`, parentId: null }))];
+    held[12] = { ...held[12]!, role: 'trash' };
+
+    expect(await mail().ensureMailbox({ path: 'map 11', name: 'map 11', specialUse: 'normal' })).toBe('m11');
+    expect(calls).not.toContain('Mailbox/set');
+
+    expect(await mail().removeItem('e1')).toMatchObject({ kind: 'binned' });
+    expect(held.find((thing) => thing.id === 'e1')).toMatchObject({ mailboxIds: { m12: true } });
   });
 });
 

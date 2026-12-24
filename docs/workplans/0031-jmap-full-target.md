@@ -25,7 +25,10 @@ job runs whole, from a CardDAV and a WebDAV account into a JMAP one
   objects for one `/get`, 500 at Stalwart, and refuses more (`requestTooLarge`), and both connectors
   list the account in one. So from the pass after the one that filled it, every new and every changed
   item failed, and the check could not read the account. After that refusal it is listed with `/query`,
-  page by page (`jmap-list-all.ts`), and a list shorter than the server says it is, is a failure.
+  page by page (`jmap-list-all.ts`), and a list shorter than the server says it is, is a failure. The
+  mail connector asked for the account's folders in one call too, and lists them this way now. With
+  more folders than that, a server refuses, so that no message can be written, or gives the first
+  ones, so that a folder past the end is made again and a bin past it is not found.
 - **A contact that somebody else had just put there failed until the next pass.** The connector takes a
   card that is there already as its own copy when the server refuses a second one, and read that refusal
   as `alreadyExists` alone. Stalwart says `invalidProperties` and names the `uid`. A file it refuses as
