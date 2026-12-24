@@ -142,6 +142,11 @@ export const en = {
   'migrationReport.check.compared': '{matched} of {sampled} the same',
   'migrationReport.access.heading': 'Access you granted, which only you can withdraw',
   'migrationReport.access.lead': 'It still works after this migration, until you withdraw it.',
+  // Until when the copy kept here is there, which each edition keeps in its own place.
+  'migrationReport.access.kept':
+    'Ownpace deletes the credentials it uses for this when you delete the account under Accounts, or when the organisation is closed and its data is erased.',
+  'migrationReport.access.kept.selfhost':
+    'The credentials this appliance uses for this are in its own file: .env, or secrets.cmd on Windows. They stay there until you delete them.',
   'migrationReport.asOf': 'As it stood on {when}.',
   'migrationReport.download': 'Download the report',
   // What a saved file is called: this word, the migration's name and the
@@ -263,6 +268,10 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.check.compared': '{matched} van {sampled} gelijk',
   'migrationReport.access.heading': 'Toegang die u gaf en die alleen u kunt intrekken',
   'migrationReport.access.lead': 'Deze toegang werkt na de migratie nog, tot u hem intrekt.',
+  'migrationReport.access.kept':
+    'Ownpace verwijdert de inloggegevens die het hiervoor gebruikt als u het account onder Accounts verwijdert, of als de organisatie is gesloten en haar gegevens worden gewist.',
+  'migrationReport.access.kept.selfhost':
+    'De inloggegevens die deze appliance hiervoor gebruikt, staan in haar eigen bestand: .env, of secrets.cmd op Windows. Daar blijven ze staan tot u ze verwijdert.',
   'migrationReport.asOf': 'Stand van {when}.',
   'migrationReport.download': 'Download het rapport',
   'download.report': 'Ownpace-rapport',

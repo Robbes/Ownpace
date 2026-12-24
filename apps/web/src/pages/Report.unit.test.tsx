@@ -14,10 +14,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocaleProvider } from '../i18n/index.tsx';
 import type { ReadReport } from '../services/report-service.ts';
 
-const { fetchReportMock, fetchVerifyReportMock } = vi.hoisted(() => ({
+const { fetchReportMock, fetchVerifyReportMock, edition } = vi.hoisted(() => ({
   fetchReportMock: vi.fn(),
   fetchVerifyReportMock: vi.fn(),
+  edition: { selfhost: false },
 }));
+// VITE_EDITION is baked in at build time, so the edition is swapped here (edition.unit.test.ts explains why).
+vi.mock('../services/edition.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/edition.ts')>();
+  return { ...actual, isSelfHost: () => edition.selfhost };
+});
 vi.mock('../services/report-service', () => ({ fetchReport: fetchReportMock }));
 vi.mock('../services/operating-service', () => ({
   fetchVerifyReport: fetchVerifyReportMock,
@@ -86,7 +92,10 @@ beforeEach(() => {
   fetchReportMock.mockResolvedValue({ report: REPORT, markdown: '# report' });
   fetchVerifyReportMock.mockResolvedValue(check(true));
 });
-afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+afterEach(() => {
+  window.localStorage.removeItem('ownpace.locale');
+  edition.selfhost = false;
+});
 
 describe('a migration’s report, as a page', () => {
   it('says the verdict, and per data type what was found, arrived, left as it was and could not come', async () => {
@@ -238,6 +247,34 @@ describe('a migration’s report, as a page', () => {
     expect(screen.getByText('De account- of beveiligingsinstellingen van uw mailaanbieder')).toBeInTheDocument();
     expect(screen.getByText(/zoek naar “app-wachtwoord”/)).toBeInTheDocument();
     expect(screen.getByText('Third-party apps with account access')).toBeInTheDocument();
+  });
+
+  // 2026-12-24: it said *we have deleted our copy*, of a password both editions still had.
+  it.each([
+    [
+      false,
+      'Ownpace deletes the credentials it uses for this when you delete the account under Accounts, or when the organisation is closed and its data is erased.',
+      'Ownpace verwijdert de inloggegevens die het hiervoor gebruikt als u het account onder Accounts verwijdert, of als de organisatie is gesloten en haar gegevens worden gewist.',
+    ],
+    [
+      true,
+      'The credentials this appliance uses for this are in its own file: .env, or secrets.cmd on Windows. They stay there until you delete them.',
+      'De inloggegevens die deze appliance hiervoor gebruikt, staan in haar eigen bestand: .env, of secrets.cmd op Windows. Daar blijven ze staan tot u ze verwijdert.',
+    ],
+  ] as const)('says what is still kept here, and until when (an appliance: %s)', async (selfhost, en, nl) => {
+    edition.selfhost = selfhost;
+    const { unmount } = renderAt();
+    const said = async (name: string) =>
+      (await screen.findByRole('heading', { level: 3, name })).closest('section')!.textContent;
+    const english = await said('Access you granted, which only you can withdraw');
+    expect(english).toContain(en);
+    expect(english).not.toMatch(/\b(?:we|us|our)\b/i);
+    unmount();
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    renderAt();
+    const dutch = await said('Toegang die u gaf en die alleen u kunt intrekken');
+    expect(dutch).toContain(nl);
+    expect(dutch).not.toMatch(/\b(?:wij|we|ons|onze)\b/i);
   });
 
   it('offers the download as the report, and the confirmed list one link away', async () => {

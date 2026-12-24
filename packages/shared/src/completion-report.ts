@@ -553,10 +553,9 @@ export function renderCompletionReportMarkdown(report: CompletionReport): string
     lines.push('## Access you granted, which only you can withdraw');
     lines.push('');
     lines.push(
-      'This migration is finished and we have stopped using the access it needed. What you ' +
-        'granted is a separate thing: it lives in your own accounts, it still works, and it ' +
-        'stays there until you remove it. We cannot do this for you — we can only tell you ' +
-        'it is still there.',
+      'What you granted for this migration lives in your own accounts. It still works after ' +
+        'the migration, and it stays there until you remove it. Nobody can do that for you: ' +
+        'this report can only tell you it is still there.',
     );
     const credentials = report.outlivingAccess.filter((a) => a.category === 'credential');
     const consents = report.outlivingAccess.filter((a) => a.category === 'consent');

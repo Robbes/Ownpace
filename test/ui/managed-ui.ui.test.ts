@@ -4502,6 +4502,10 @@ describe('an owner closes their organisation and reopens it, on a phone (0144 T8
       const line = page.getByRole('note').filter({ hasText: 'gesloten' });
       await line.waitFor({ timeout: 10_000 });
       await closed.getByRole('heading', { name: 'Toegang die alleen u kunt beëindigen' }).waitFor();
+      // Nothing is erased for 30 days yet, so nothing says that a copy was (2026-12-24).
+      const theirs = (await closed.getByRole('listitem').allInnerTexts()).join('\n');
+      expect(theirs).toContain('Het verwijderen van de kopie bij Ownpace beëindigt het niet');
+      expect(theirs).not.toMatch(/onze kopie|nu verwijderd/);
       await expectItFitsAPhone(page, 'the Team page of a closed organisation');
 
       // The line's link brings the owner to the reopen, and the header that
