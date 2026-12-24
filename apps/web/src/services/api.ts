@@ -7,7 +7,7 @@ import { referenceFor, type UnreadableAnswer } from './unreadable-answer.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { noticeConditionsNotAccepted } from './conditions-refused.ts';
 import { rememberFault } from './recent-errors.ts';
-import { keepThePage } from './sign-in-ended.ts';
+import { keepThatTheyBelongNowhere, keepThePage } from './sign-in-ended.ts';
 import { saysWhosePage } from './whose-page.ts';
 
 /**
@@ -157,7 +157,12 @@ apiClient.interceptors.response.use(
       error.response?.data?.error === NOT_A_MEMBER &&
       !useAuthStore.getState().operator
     ) {
-      // Nothing to come back to: signing in again finds the same membership gone.
+      // Nothing to come back to: signing in again finds the same membership
+      // gone. The sign-in page says so (2026-12-24); it said nothing before.
+      // Once, for who was signed in, as `onUnauthorized` does: the page's other
+      // requests are refused as well, after this one signed it out.
+      const { isAuthenticated, user } = useAuthStore.getState();
+      if (isAuthenticated && user) keepThatTheyBelongNowhere(user.id);
       toTheSignInPage();
     }
     onInvitationUnanswered(error);
