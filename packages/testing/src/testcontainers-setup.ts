@@ -680,6 +680,37 @@ async function startStalwart(): Promise<{
     throw new Error(`Failed to verify accounts: ${msg}`, { cause: err });
   }
 
+  // A FIFTH ACCOUNT, WHOSE MAILBOX HOLDS 64 KiB (workplan 0110): a destination
+  // with no room left, for `a-mailbox-with-no-room-left`. In a plan of its own,
+  // after the four above are known to be there, and a refusal of it is said and
+  // passed over: every suite of the tier needs this server, and one needs this
+  // account. That one signs in to it first, so it fails in its own words.
+  try {
+    const smallPlanFile = path.join(tmpdir(), `stalwart-plan-small-${Date.now()}.jsonl`);
+    writeFileSync(smallPlanFile, [
+      { '@type': 'upsert', object: 'Domain', matchOn: ['name'], value: { 'dom-a': { name: 'dev.local' } } },
+      { '@type': 'upsert', object: 'Account', matchOn: ['name'], value: { 'small': {
+          '@type': 'User', name: 'small', domainId: '#dom-a',
+          credentials: { '0': { '@type': 'Password', secret: 'small_password' } },
+          roles: { '@type': 'User' }, permissions: { '@type': 'Inherit' }, encryptionAtRest: { '@type': 'Disabled' },
+          quotas: { maxDiskQuota: 64 * 1024 },
+      } } },
+    ].map((op) => JSON.stringify(op)).join('\n'));
+    const { stdout } = await execFileAsync(getStalwartCliPath(), ['apply', '--file', smallPlanFile], {
+      env: {
+        STALWART_URL: `http://${mgmtHost}:${mgmtPort}`,
+        STALWART_USER: adminUser,
+        STALWART_PASSWORD: adminPass,
+      },
+      timeout: 30000,
+      maxBuffer: 10 * 1024 * 1024,
+    });
+    console.log('[StalwartSetup] small@dev.local has a mailbox of 64 KiB.', stdout);
+  } catch (err) {
+    const { message, stdout = '', stderr = '' } = err as { message?: string; stdout?: string; stderr?: string };
+    console.error('[StalwartSetup] small@dev.local could not be made, and only its own test needs it:', message, stdout, stderr);
+  }
+
   // Stop provisioning container
   console.log('[StalwartSetup] Stopping recovery container...');
   await containerA.stop();
