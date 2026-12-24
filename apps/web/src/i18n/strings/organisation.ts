@@ -261,6 +261,10 @@ export const en = {
   'tenants.members.actionsHeader': 'Actions',
   'tenants.members.remove': 'Remove',
   'tenants.members.removeArmed': 'Confirm remove',
+  // Under an armed removal (the owner, 2026-12-24): the links they made end
+  // with it (`links-a-removed-member-made.ts`).
+  'tenants.members.removeArmed.links':
+    'Removing them also ends the links they made that still work. A progress page that somebody got by giving access stays.',
   // An open invitation's mail, again (0156 T3).
   'tenants.members.resend': 'Send again',
   'tenants.readOnly': 'Your role here is read-only. An owner or admin manages members.',
@@ -526,6 +530,8 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.members.actionsHeader': 'Acties',
   'tenants.members.remove': 'Verwijderen',
   'tenants.members.removeArmed': 'Bevestig verwijderen',
+  'tenants.members.removeArmed.links':
+    'Met het verwijderen werken ook de links die deze persoon maakte niet meer. Een voortgangspagina die iemand kreeg door toegang te geven, blijft.',
   'tenants.members.resend': 'Opnieuw sturen',
   'tenants.readOnly': 'Uw rol hier is alleen-lezen. Een eigenaar of beheerder beheert de leden.',
   'tenants.invite.heading': 'Iemand uitnodigen',

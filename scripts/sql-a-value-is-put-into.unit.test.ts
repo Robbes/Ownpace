@@ -78,6 +78,11 @@ const PLACES: Record<string, { spots: number; reason: string }> = {
     spots: 1,
     reason: 'SET LOCAL ROLE, the role name through assertRoleName.',
   },
+  'packages/managed/src/links-a-removed-member-made.ts': {
+    spots: 2,
+    reason:
+      'LINKS_MADE_BY_END is built once from the constant LINK_TABLES (each table and its column); the organisation, the subject and the time are $1 to $3. withValues hands each numbered value over through the sql tag, and only the constant text between them through sql.raw.',
+  },
   'packages/managed/src/offboarding.ts': {
     spots: 3,
     reason: 'sql.identifier over the constant PURGED_TABLES, and two arrays built by pgUuidArray and pgTextArray, each value checked against its pattern first.',

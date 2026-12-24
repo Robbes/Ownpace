@@ -714,6 +714,60 @@ describe('Members Route Isolation', () => {
       expect(await rowOf(org.ids.other!)).toBeUndefined();
     });
 
+    // The links a removed member made (the owner, 2026-12-24;
+    // `links-a-removed-member-made.ts`). Every kind of link is told apart in
+    // `a-removed-members-links-end.unit.test.ts`, on PGlite. This asks
+    // PostgreSQL itself, as `app_user` under row security: the statement is
+    // sent in the removal's own transaction, whose scope is the organisation.
+    it('ends the links the removed member made, and nobody else’s, as app_user under row security', async () => {
+      const org = await organisation({ owner: ACTIVE_OWNER, leaving: ACTIVE_ADMIN, staying: ACTIVE_ADMIN });
+      const elsewhere = await organisation({ owner: ACTIVE_OWNER });
+      const person = async (tenantId: string): Promise<string> => {
+        const { rows } = await superuserPool.query(
+          `INSERT INTO person (tenant_id, display_name) VALUES ($1, 'Anna') RETURNING id`,
+          [tenantId],
+        );
+        return rows[0].id;
+      };
+      const link = async (tenantId: string, personId: string, purpose: 'grant' | 'view', by: string): Promise<string> => {
+        const { rows } = await superuserPool.query(
+          `INSERT INTO person_link (tenant_id, person_id, purpose, secret_hash, created_by, expires_at)
+           VALUES ($1, $2, $3, 'not-a-real-hash', $4, now() + interval '7 days') RETURNING id`,
+          [tenantId, personId, purpose, by],
+        );
+        return rows[0].id;
+      };
+      // A member's subject is `<key>-<organisation>` (`organisation`, above).
+      const leaving = `leaving-${org.tenantId}`;
+      const anna = await person(org.tenantId);
+      const made = {
+        theirGrantLink: await link(org.tenantId, anna, 'grant', leaving),
+        theirProgressLink: await link(org.tenantId, anna, 'view', leaving),
+        anotherMembers: await link(org.tenantId, anna, 'grant', `staying-${org.tenantId}`),
+        // The same subject as the maker, in an organisation this removal has no scope for.
+        inAnotherOrganisation: await link(elsewhere.tenantId, await person(elsewhere.tenantId), 'grant', leaving),
+      };
+
+      expect((await remove(org, 'owner', 'leaving')).status).toBe(204);
+
+      const { rows: now } = await superuserPool.query(
+        `SELECT id, revoked_at IS NOT NULL AS off FROM person_link WHERE id = ANY($1::uuid[])`,
+        [Object.values(made)],
+      );
+      const off = Object.fromEntries(now.map((row) => [row.id, row.off]));
+      expect(Object.fromEntries(Object.entries(made).map(([name, id]) => [name, off[id]]))).toEqual({
+        theirGrantLink: true,
+        theirProgressLink: true,
+        anotherMembers: false,
+        inAnotherOrganisation: false,
+      });
+      const { rows: recorded } = await superuserPool.query(
+        `SELECT detail->'linksEnded' AS ended FROM audit_log WHERE tenant_id = $1 AND action = 'member.removed'`,
+        [org.tenantId],
+      );
+      expect(recorded).toEqual([{ ended: 2 }]);
+    });
+
     // (b)'s lock: two at once cannot both pass.
 
     it('two owners demoting each other at once: one passes, and an active owner remains', async () => {

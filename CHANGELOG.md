@@ -22,6 +22,12 @@ identity provider version moved since alpha.45.
   recommendation given from it. The invitation says so above its buttons, before the press. Nothing is
   erased: the membership ends and is recorded as a removal is, and the organisation stays, with nobody
   in it, on the operator's housekeeping list. In every other case *Join* is refused as before.
+- **Removing a member ends the links they made** (0137). A link asks nobody who made it, so one made by
+  somebody who was then removed from your organisation worked on until its date: a grant link for up to
+  a month, a progress link for up to 180 days. *Remove* on the Team page now switches off every link
+  they made that could still be used, in the same step, and says so before you confirm. The progress
+  page of somebody who gave access themselves stays, because *Stop copying* stands there, and so do
+  the links that others made.
 
 ### Fixed
 

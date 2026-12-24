@@ -730,6 +730,15 @@ const Tenants: React.FC = () => {
                         </td>
                       )}
                     </tr>
+                    {/* What a removal also does, said while it is armed (the
+                        owner, 2026-12-24): their links end with it. */}
+                    {armedRemove === member.id && (
+                      <tr className="block sm:table-row">
+                        <td colSpan={canManage ? 6 : 5} className="block py-3 text-amber-700 sm:table-cell sm:pt-0">
+                          {t('tenants.members.removeArmed.links')}
+                        </td>
+                      </tr>
+                    )}
                     {armedSelfDemotion?.memberId === member.id && (
                       <tr className="block sm:table-row">
                         <td colSpan={canManage ? 6 : 5} className="block py-3 text-amber-700 sm:table-cell sm:pt-0">

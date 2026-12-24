@@ -85,6 +85,7 @@ export * from './ceiling-override.ts';
 export * from './people.ts';
 export * from './address-change-person.ts';
 export * from './person-link-store.ts';
+export * from './links-a-removed-member-made.ts';
 // A destination a person connected themselves, and the doors it holds (workplan 0174 §4.3, T5).
 export * from './person-granted-connection.ts';
 export * from './legal-versions.ts';

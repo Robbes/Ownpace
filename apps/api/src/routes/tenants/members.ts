@@ -19,6 +19,7 @@ import type { AuthenticatedRequest } from '../../types/api.ts';
 import { eq, and, or, sql } from 'drizzle-orm';
 import * as schema from '@openmig/managed/schema-managed';
 import { PgLedger } from '@openmig/ledger';
+import { endLinksMadeBy } from '@openmig/managed';
 import type { PgDatabase } from '@openmig/ledger';
 import { senderNameFrom, senderOnAPage, senderPhoneFrom, type TenantId } from '@openmig/shared';
 import {
@@ -762,6 +763,12 @@ router.delete(
             status: schema.tenantMember.status,
           });
         if (!gone) return memberNotFound;
+        // The links they made end with their membership, in this transaction
+        // (the owner, 2026-12-24; `links-a-removed-member-made.ts`): a link
+        // asks nobody who made it, so theirs worked on until its date. The
+        // record says how many, and nothing where there were none.
+        const ended = await endLinksMadeBy(db, { tenantId, userId: gone.userId });
+        const linksEnded = ended.personLinks + ended.migrationLinks;
         await new PgLedger(db).recordAuditEvent(tenantId as TenantId, {
           actor: req.userId ?? 'unknown',
           action: MEMBER_REMOVED_ACTION,
@@ -772,6 +779,7 @@ router.delete(
             role: gone.role,
             status: gone.status,
             via: 'the Team page',
+            ...(linksEnded > 0 ? { linksEnded } : {}),
           },
         });
         return null;

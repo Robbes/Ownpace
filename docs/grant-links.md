@@ -418,6 +418,13 @@ that record.
 not only future ones — so if you think a link went to the wrong place, revoke it first and ask
 questions afterwards. Deleting the person removes their links with them.
 
+**Removing a member ends the links they made**, since alpha.46. A link asks nobody who made it, so
+one made by somebody who then left your organisation used to work until its date. Now **Remove** on
+the Team page switches off every link they made that could still be used, in the same step, and the
+list shows each as *Revoked*. The Team page says so before you confirm. What stays: links that
+others made, a link that was used already, and the progress page of somebody who gave access
+themselves, because **Stop copying** stands there.
+
 Revoking a link does **not** withdraw access somebody already granted. Those are two different
 things, held by two different people, and that is the point:
 

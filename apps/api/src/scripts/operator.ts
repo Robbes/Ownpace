@@ -80,7 +80,7 @@ import { describeCeilings, parseCeilingsCommand, runCeilingsCommand } from './op
 import { cancelEnvForTheClose, describeClosed, parseCloseCommand } from './operator-close.ts';
 import { runCloseCommand } from '../close-account.ts';
 import { cancelRun, closeJobRunner } from '../job-runner.ts';
-import { checkMoneybird, nightlyMoneybird, proveMoneybird } from '@openmig/managed';
+import { LINKS_MADE_BY_END, LINK_TABLES, checkMoneybird, nightlyMoneybird, proveMoneybird } from '@openmig/managed';
 import {
   checkByKind,
   HOUSEKEEPING_CHECKS,
@@ -569,6 +569,15 @@ export async function removeMembership(
   try {
     await client.query('BEGIN');
     await client.query(`SELECT set_config('app.current_tenant', $1, true)`, [row.tenant_id]);
+    // The links they made there end with the membership, as the Team page's
+    // removal ends them (the owner, 2026-12-24): the same statements
+    // (`links-a-removed-member-made.ts`), before the record, which says how many.
+    let linksEnded = 0;
+    const now = new Date();
+    for (const { table } of LINK_TABLES) {
+      const ended = await client.query(LINKS_MADE_BY_END[table], [row.tenant_id, subject, now]);
+      linksEnded += ended.rows.length;
+    }
     await client.query(
       `INSERT INTO audit_log (tenant_id, actor, action, entity, detail)
        VALUES ($1::uuid, $2, $3, 'member', $4::jsonb)`,
@@ -591,6 +600,7 @@ export async function removeMembership(
           status: row.status,
           via: 'operator.sh leave',
           leftEmpty,
+          ...(linksEnded > 0 ? { linksEnded } : {}),
         }),
       ],
     );

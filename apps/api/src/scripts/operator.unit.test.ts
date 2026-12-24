@@ -267,6 +267,45 @@ describe('the record of a removal at the machine', () => {
     expect(JSON.stringify(record!.values), 'the record carries an address').not.toContain('@');
     expect(sent.at(-1)?.text).toBe('COMMIT');
   });
+
+  it('ends the links they made there, by the statements the Team page’s removal sends, and says how many', async () => {
+    const { LINKS_MADE_BY_END } = await import('@openmig/managed');
+    const sent: Array<{ text: string; values?: readonly unknown[] }> = [];
+    const pool = {
+      connect: async () => ({
+        query: async (text: string, values?: readonly unknown[]) => {
+          sent.push({ text, values });
+          // Two of a person's links ended, and one of a migration's.
+          const ended = text === LINKS_MADE_BY_END.person_link ? 2 : text === LINKS_MADE_BY_END.mapping_link ? 1 : 0;
+          return { rows: Array.from({ length: ended }, () => ({})), rowCount: text.trimStart().startsWith('DELETE') ? 1 : null };
+        },
+        release: () => undefined,
+      }),
+    } as unknown as Parameters<typeof removeMembership>[0];
+    const row: Parameters<typeof removeMembership>[1] = {
+      member_id: '01390000-e29b-41d4-a716-446655440001',
+      tenant_id: '01390000-e29b-41d4-a716-446655440002',
+      tenant_name: 'Acme Families',
+      email: 'operator@acme.test',
+      role: 'owner',
+      status: 'active',
+      other_members: 1,
+      other_owners: 1,
+      live_mappings: 0,
+    };
+
+    await removeMembership(pool, row, 'sub-operator-0139', false);
+
+    const texts = sent.map((q) => q.text);
+    const ends = sent.filter((q) => Object.values(LINKS_MADE_BY_END).includes(q.text));
+    expect(ends.map((q) => q.text)).toEqual([LINKS_MADE_BY_END.person_link, LINKS_MADE_BY_END.mapping_link]);
+    for (const q of ends) expect(q.values).toEqual([row.tenant_id, 'sub-operator-0139', expect.any(Date)]);
+    // In the organisation's scope, and in the transaction that removes them.
+    expect(texts.findIndex((t) => t.includes("set_config('app.current_tenant'"))).toBeLessThan(texts.indexOf(ends[0]!.text));
+    expect(texts.indexOf(ends[1]!.text)).toBeLessThan(texts.findIndex((t) => t.trimStart().startsWith('DELETE')));
+    const record = sent.find((q) => q.text.includes('INSERT INTO audit_log'));
+    expect(JSON.parse(String(record!.values![3]))).toMatchObject({ via: 'operator.sh leave', linksEnded: 3 });
+  });
 });
 
 /**
