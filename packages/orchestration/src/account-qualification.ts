@@ -566,6 +566,10 @@ export async function qualifyAccount(
                 host: String(config.host ?? ''),
                 port: Number(config.port ?? 993),
                 tls: config.useSsl !== false,
+                // The row's own opt-out for a self-signed certificate, as the
+                // probe beside this measure and the pass read it: a server the
+                // Test has just connected to is measured (2026-12-24).
+                ...(typeof config.tlsVerify === 'boolean' ? { tlsVerify: config.tlsVerify } : {}),
                 user: String(config.user ?? login.username),
               },
               { authType: 'LOGIN', password: login.password },
