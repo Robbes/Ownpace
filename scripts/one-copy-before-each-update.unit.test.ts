@@ -58,11 +58,16 @@
  *   never early, and docs/security-fix-fast-path.md has the ways through for a
  *   fix that cannot wait until then.
  *
- *   since, the rollback's first step. What was erased, closed, reopened or
- *   deleted after the copy, read from the database before it is replaced and
- *   written into the copy's directory as SQL that does it all again in the
- *   restored one: rehearsed here on two PGlite databases, the copy's and the
- *   one after it.
+ *   since, the rollback's first step. What was erased, closed, reopened,
+ *   deleted or withdrawn after the copy, read from the database before it is
+ *   replaced and written into the copy's directory as SQL that does it all
+ *   again in the restored one: rehearsed here on two PGlite databases, the
+ *   copy's and the one after it.
+ *
+ *   A link, a recommendation or a grant withdrawn after the copy, and a
+ *   password removed, is not back after it (until 2026-12-24 the first two and
+ *   the last were); what was withdrawn before the copy and given again before
+ *   it stands. The file an earlier release wrote still goes through.
  *
  *   An erasure receipt completed before the copy stays as the purge wrote it
  *   (managed 0074 refuses any change of one, which stopped the whole file until
@@ -1613,13 +1618,13 @@ describe('dump-idp.sh on live writes into the copy\'s directory, and nowhere els
 // since: what changed after the copy, done again after the rollback
 // ===========================================================================
 
-describe('since: what was erased, closed, reopened or deleted after the copy, written down before the rollback and done again after it', () => {
+describe('since: what was erased, closed, reopened, deleted or withdrawn after the copy, written down before the rollback and done again after it', () => {
   // Two databases with both chains applied: the one the copy holds, which a
   // rollback restores, and the one after it, which `since` reads. The file it
   // writes is applied to a fresh copy of the first, the way the runbook applies
   // it with psql: one run of the whole file.
   const ID = (n: number) => `e0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-  const T = { kept: ID(1), closed: ID(2), reopened: ID(3), erased: ID(4), trimmed: ID(5), newer: ID(6), due: ID(7), gone: ID(8) };
+  const T = { kept: ID(1), closed: ID(2), reopened: ID(3), erased: ID(4), trimmed: ID(5), newer: ID(6), due: ID(7), gone: ID(8), links: ID(9) };
   const C = { gone: ID(11), kept: ID(12), erased: ID(13) };
   const BOX = { kept: ID(21), erased: ID(22) };
   const M = { gone: ID(31), withdrawn: ID(32), kept: ID(33), erased: ID(34) };
@@ -1627,6 +1632,46 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
   // The receipts, by when each was opened and completed: `gone` both before the copy, `due` opened
   // before it and completed after, `erased` both after it, `closed` opened after it and standing.
   const E = { reopened: ID(51), closed: ID(52), erased: ID(53), erasedEarlier: ID(54), gone: ID(55), due: ID(56) };
+  // What somebody sent out and may take back: a migration's link, a person's, a recommendation.
+  const L = { withdrawn: ID(61), standing: ID(62), before: ID(63) };
+  const PL = { withdrawn: ID(64), progress: ID(65), standing: ID(66) };
+  const G = { withdrawn: ID(67), standing: ID(68) };
+  const WHO = { bob: ID(43), anna: ID(44), cleo: ID(45) };
+  /**
+   * The destinations a person connected with their own password on their link, by what became of
+   * the password after the copy. Each has a migration into it in the copy, but `alone`.
+   */
+  const D = {
+    /** Removed. */
+    removed: ID(71),
+    /** Nothing. */
+    standing: ID(72),
+    /** Removed, and given again by the same person. */
+    again: ID(73),
+    /** A newer one given, none removed. */
+    replaced: ID(74),
+    /** Removed, with no migration into it to say so. */
+    alone: ID(75),
+    /** Nothing, and its person was deleted. */
+    left: ID(76),
+    /** Removed, and then its person was deleted. */
+    leftRemoved: ID(77),
+    /** Removed, and connected by another person since. */
+    another: ID(78),
+    /** The same, and the migration that says it was removed is deleted. */
+    passedOn: ID(80),
+  };
+  /** Access to an old account, taken back and given again: after the copy, and before it. */
+  const AGAIN = { since: ID(35), before: ID(36) };
+  type Destination = keyof typeof D;
+  const DESTINATIONS = Object.keys(D) as Destination[];
+  const boxOf = (d: Destination) => D[d].replace(/00(\d\d)$/, '02$1');
+  const migrationInto = (d: Destination) => D[d].replace(/00(\d\d)$/, '03$1');
+  const connectedBy = (d: Destination) => (d === 'left' || d === 'leftRemoved' ? WHO.anna : WHO.bob);
+  /** Which of them hold no password after the way back, and whose migrations wait for a new link. */
+  const TAKEN_BACK: readonly Destination[] = ['removed', 'again', 'alone', 'leftRemoved', 'another', 'passedOn'];
+  /** And which have no migration into them when the file has run. */
+  const NO_MIGRATION: readonly Destination[] = ['alone', 'passedOn'];
   const ref = (tenant: string) => `encode(sha256(convert_to('${tenant}', 'UTF8')), 'hex')`;
   let copyDb = '';
   let afterDb = '';
@@ -1687,7 +1732,64 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       ('${T.trimmed}', '${M.gone}', 'gone-1', 'someone@example.org', 'Photos', 'erin@example.test', 'writer', '{}', 'clean', 'jmap'),
       ('${T.trimmed}', '${M.gone}', 'gone-2', 'someone@example.org', 'Recipes', 'frank@example.test', 'reader', '{}', 'manual', 'jmap'),
       ('${T.trimmed}', '${M.withdrawn}', 'withdrawn-1', 'someone@example.org', 'Taxes', 'erin@example.test', 'reader', '{}', 'clean', 'jmap'),
-      ('${T.trimmed}', '${M.kept}', 'kept-1', 'someone@example.org', 'Holidays', 'frank@example.test', 'writer', '{}', 'clean', 'jmap');`;
+      ('${T.trimmed}', '${M.kept}', 'kept-1', 'someone@example.org', 'Holidays', 'frank@example.test', 'writer', '{}', 'clean', 'jmap');
+    INSERT INTO tenant (id, name) VALUES ('${T.links}', 'Withdraws since');
+    INSERT INTO person (id, tenant_id, display_name) VALUES
+      ('${WHO.bob}', '${T.links}', 'Bob'), ('${WHO.anna}', '${T.links}', 'Anna'), ('${WHO.cleo}', '${T.links}', 'Cleo');
+    INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status, secret_ref) VALUES
+      ('${ID(79)}', '${T.links}', 'source', 'imap', 'the old mailbox', '{}'::jsonb, 'connected', 'v1:the-old-mailbox');
+    INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES
+      ('${ID(279)}', '${T.links}', '${ID(79)}', 'user', 'old@example.org');
+    ${DESTINATIONS.map(
+      (d) => `
+    INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status, secret_ref) VALUES
+      ('${D[d]}', '${T.links}', 'target', 'soverin', '${d}', '{}'::jsonb, 'connected', 'v1:the-password-of-${d}');
+    INSERT INTO person_granted_connection (connection_id, tenant_id, person_id, granted_at) VALUES
+      ('${D[d]}', '${T.links}', '${connectedBy(d)}', now() - interval '2 days');
+    INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES
+      ('${boxOf(d)}', '${T.links}', '${D[d]}', 'user', '${d}@example.org');
+    INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, status, source_secret_ref)
+      SELECT '${migrationInto(d)}', '${T.links}', '${ID(279)}', '${boxOf(d)}', 'active', 'v1:a-token-that-stands'
+       WHERE '${d}' <> 'alone';`,
+    ).join('')}
+    INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, source_secret_ref) VALUES
+      ('${AGAIN.since}', '${T.links}', '${ID(279)}', 'active', 'v1:the-access-taken-back-since'),
+      ('${AGAIN.before}', '${T.links}', '${ID(279)}', 'active', 'v1:the-access-given-again-before-the-copy');
+    -- Taken back once before the copy too, and given again: that one is not to be taken back a second time.
+    INSERT INTO audit_log (tenant_id, actor, action, entity, detail, at) VALUES
+      ('${T.links}', 'progress-link', 'mapping.grant_withdrawn', 'mapping',
+       '{"mappingId": "${migrationInto('standing')}", "role": "target", "provider": "soverin", "drive": false}', now() - interval '3 days'),
+      ('${T.links}', 'progress-link', 'mapping.grant_withdrawn', 'mapping',
+       '{"mappingId": "${AGAIN.before}", "personLinkId": "${PL.progress}", "atGoogle": "not_confirmed"}', now() - interval '3 days');
+    INSERT INTO mapping_link (id, tenant_id, mapping_id, purpose, secret_hash, created_by, expires_at, revoked_at) VALUES
+      ('${L.withdrawn}', '${T.links}', '${migrationInto('standing')}', 'grant', 'h1', '100005', now() + interval '20 days', NULL),
+      ('${L.standing}', '${T.links}', '${migrationInto('standing')}', 'grant', 'h2', '100005', now() + interval '20 days', NULL),
+      ('${L.before}', '${T.links}', '${migrationInto('standing')}', 'grant', 'h3', '100005', now() + interval '20 days', now() - interval '1 day');
+    INSERT INTO person_link (id, tenant_id, person_id, purpose, secret_hash, created_by, expires_at) VALUES
+      ('${PL.withdrawn}', '${T.links}', '${WHO.bob}', 'grant', 'h4', '100005', now() + interval '20 days'),
+      ('${PL.progress}', '${T.links}', '${WHO.bob}', 'view', 'h5', '100005', now() + interval '90 days'),
+      ('${PL.standing}', '${T.links}', '${WHO.bob}', 'grant', 'h6', '100005', now() + interval '20 days');
+    INSERT INTO gift (id, tenant_id, giver_user_id, code_hash, expires_at) VALUES
+      ('${G.withdrawn}', '${T.links}', '100005', 'h7', now() + interval '700 days'),
+      ('${G.standing}', '${T.links}', '100005', 'h8', now() + interval '700 days');`;
+
+  /** What taking a password back on the progress page writes (`withdrawPersonDestination` in apps/api). */
+  const takenBack = (d: Destination, minutesAgo: number) => `
+    UPDATE connection SET secret_ref = 'v1:what-is-left-is-the-owners', status = 'error', updated_at = now() WHERE id = '${D[d]}';
+    DELETE FROM person_granted_connection WHERE connection_id = '${D[d]}';
+    UPDATE mailbox_mapping SET grant_withdrawn_at = now() - interval '${minutesAgo} minutes' WHERE id = '${migrationInto(d)}';
+    INSERT INTO audit_log (tenant_id, actor, action, entity, detail, at)
+      SELECT tenant_id, 'progress-link', 'mapping.grant_withdrawn', 'mapping',
+             jsonb_build_object('mappingId', id, 'personLinkId', '${PL.progress}', 'role', 'target', 'provider', 'soverin', 'drive', false),
+             now() - interval '${minutesAgo} minutes'
+        FROM mailbox_mapping WHERE id = '${migrationInto(d)}';`;
+  /** And what giving one on a new link writes (`storePersonPassword`). */
+  const given = (d: Destination, by: string, minutesAgo: number) => `
+    UPDATE connection SET secret_ref = 'v1:a-newer-password', status = 'connected', updated_at = now() WHERE id = '${D[d]}';
+    INSERT INTO person_granted_connection (connection_id, tenant_id, person_id, granted_at)
+      VALUES ('${D[d]}', '${T.links}', '${by}', now() - interval '${minutesAgo} minutes')
+      ON CONFLICT (connection_id) DO UPDATE SET granted_at = EXCLUDED.granted_at;
+    UPDATE mailbox_mapping SET grant_withdrawn_at = NULL WHERE id = '${migrationInto(d)}';`;
 
   // What happened after it.
   const AFTER_THE_COPY = `
@@ -1727,7 +1829,27 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
      WHERE id = '${M.withdrawn}';
     DELETE FROM person WHERE id = '${P.gone}';
     DELETE FROM tenant_member WHERE tenant_id = '${T.trimmed}' AND user_id = '100002';
-    INSERT INTO tenant (id, name) VALUES ('${T.newer}', 'New since');`;
+    INSERT INTO tenant (id, name) VALUES ('${T.newer}', 'New since');
+    UPDATE mapping_link SET revoked_at = now() - interval '55 minutes' WHERE id = '${L.withdrawn}';
+    UPDATE person_link SET revoked_at = now() - interval '50 minutes' WHERE id IN ('${PL.withdrawn}', '${PL.progress}');
+    UPDATE gift SET revoked_at = now() - interval '45 minutes', revoked_by = '100005' WHERE id = '${G.withdrawn}';
+    ${takenBack('removed', 40)}
+    ${takenBack('again', 35)}
+    ${given('again', WHO.bob, 30)}
+    ${given('replaced', WHO.bob, 25)}
+    ${takenBack('alone', 20)}
+    ${takenBack('leftRemoved', 15)}
+    ${takenBack('another', 12)}
+    ${given('another', WHO.cleo, 10)}
+    ${takenBack('passedOn', 9)}
+    DELETE FROM mailbox_mapping WHERE id = '${migrationInto('passedOn')}';
+    ${given('passedOn', WHO.cleo, 8)}
+    DELETE FROM person WHERE id = '${WHO.anna}';
+    -- Access to an old account taken back (\`withdrawPersonGrant\` in apps/api), and given again.
+    INSERT INTO audit_log (tenant_id, actor, action, entity, detail, at) VALUES
+      ('${T.links}', 'progress-link', 'mapping.grant_withdrawn', 'mapping',
+       '{"mappingId": "${AGAIN.since}", "personLinkId": "${PL.progress}", "atGoogle": "not_confirmed"}', now() - interval '7 minutes');
+    UPDATE mailbox_mapping SET source_secret_ref = 'v1:the-access-given-again' WHERE id = '${AGAIN.since}';`;
 
   beforeAll(async () => {
     copyDb = join(tempDir('since-the-copy-'), 'pg');
@@ -1755,6 +1877,17 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
     cpSync(copyDb, dir, { recursive: true });
     return dir;
   };
+  /** Every row of every table the file writes, or reads to decide. */
+  const everyTable = async (dir: string): Promise<Record<string, unknown>> => {
+    const all: Record<string, unknown> = {};
+    for (const table of [
+      'tenant', 'tenant_closure', 'erasure_record', 'connection', 'mailbox_mapping', 'share_grant', 'person', 'tenant_member',
+      'mapping_link', 'person_link', 'gift', 'person_granted_connection', 'audit_log',
+    ]) {
+      all[table] = await rows(dir, `SELECT * FROM ${table} AS t ORDER BY t::text`);
+    }
+    return all;
+  };
 
   it(
     'writes one file into the copy, readable by the owner alone, sending only SELECTs and changing nothing',
@@ -1771,7 +1904,7 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       }
       expect(await rows(afterDb, 'SELECT (SELECT count(*) FROM tenant) AS t, (SELECT count(*) FROM connection) AS c')).toEqual(before);
       // Ids and dates, never a credential, a name or an address.
-      for (const secret of ['v1:a-credential-kept', 'v1:a-token-granted-through-a-link', 'anna@example.test', 'Trimmed since', 'Anna', 'erin@example.test', 'Holidays']) {
+      for (const secret of ['v1:', 'anna@example.test', 'Trimmed since', 'Withdraws since', 'Anna', 'Cleo', 'erin@example.test', 'Holidays', 'soverin']) {
         expect(sql).not.toContain(secret);
       }
     },
@@ -1865,6 +1998,116 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
     PGLITE_CASE_MS,
   );
 
+  // Withdrawn after the copy, and back with it until 2026-12-24: a link worked again until it
+  // expired, a recommendation let somebody in again, and a password was stored and used again.
+  it(
+    'a link and a recommendation withdrawn after the copy are withdrawn again, and one that stands still works',
+    async () => {
+      const { r, sql } = since();
+      expect(r.status, r.out).toBe(0);
+      const dir = restored();
+      const withdrawn = `
+        SELECT 'a migration''s link' AS what, id, revoked_at, NULL AS by FROM mapping_link
+        UNION ALL SELECT 'a person''s link', id, revoked_at, NULL FROM person_link
+        UNION ALL SELECT 'a recommendation', id, revoked_at, revoked_by FROM gift ORDER BY 2`;
+      const standing = (all: Array<Record<string, unknown>>) => all.filter((x) => x.revoked_at === null).map((x) => x.id);
+      expect(standing(await rows(dir, withdrawn)), 'the fixture no longer holds the withdrawals this is about').toEqual([
+        L.withdrawn, L.standing, PL.withdrawn, PL.progress, PL.standing, G.withdrawn, G.standing,
+      ]);
+      await withDbAt(dir, (db) => db.exec(sql));
+      expect(standing(await rows(dir, withdrawn)), 'withdrawn after the copy, and works again after the way back').toEqual([
+        L.standing, PL.standing, G.standing,
+      ]);
+      // Each at its own time, and a recommendation with who took it back.
+      expect(await rows(dir, withdrawn)).toEqual(await rows(afterDb, withdrawn));
+    },
+    PGLITE_CASE_MS,
+  );
+
+  it(
+    'a password removed on a link after the copy is gone again, whatever came after it, and the migrations into that account wait for a new link',
+    async () => {
+      const { r, sql } = since();
+      expect(r.status, r.out).toBe(0);
+      const dir = restored();
+      const accounts = async (): Promise<Record<string, unknown>> =>
+        Object.fromEntries(
+          (await rows(dir, `SELECT display_name, secret_ref, status FROM connection WHERE tenant_id = '${T.links}' AND role = 'target'`)).map((c) => [
+            String(c.display_name),
+            [c.secret_ref, c.status],
+          ]),
+        );
+      const asTheCopyHoldsThem = Object.fromEntries(DESTINATIONS.map((d) => [d, [`v1:the-password-of-${d}`, 'connected']]));
+      expect(await accounts(), 'the fixture no longer holds the passwords this is about').toEqual(asTheCopyHoldsThem);
+
+      await withDbAt(dir, (db) => db.exec(sql));
+      expect(await accounts()).toEqual({
+        ...asTheCopyHoldsThem,
+        ...Object.fromEntries(TAKEN_BACK.map((d) => [d, [null, 'error']])),
+      });
+      // Whose the others are is as the copy holds it. Anna's went with her, as when she was deleted.
+      expect(await rows(dir, 'SELECT connection_id, person_id FROM person_granted_connection ORDER BY connection_id')).toEqual([
+        { connection_id: D.standing, person_id: WHO.bob },
+        { connection_id: D.replaced, person_id: WHO.bob },
+      ]);
+
+      // Nothing is written to an account whose password was removed, since the moment it was, and
+      // the pages say it is the destination's (`readWhatStopped` in apps/api reads the audit row).
+      const held = `
+        SELECT m.id, m.grant_withdrawn_at, m.source_secret_ref,
+               (SELECT a.detail ->> 'role' FROM audit_log a
+                 WHERE a.action = 'mapping.grant_withdrawn' AND a.detail ->> 'mappingId' = m.id::text AND a.at >= m.grant_withdrawn_at
+                 ORDER BY a.at DESC LIMIT 1) AS what
+          FROM mailbox_mapping m WHERE m.tenant_id = '${T.links}' AND m.target_mailbox_id IS NOT NULL ORDER BY m.id`;
+      const removedAt = new Map(
+        (
+          await rows(
+            afterDb,
+            `SELECT detail ->> 'mappingId' AS id, max(at) AS at FROM audit_log WHERE action = 'mapping.grant_withdrawn' GROUP BY 1`,
+          )
+        ).map((x) => [x.id, x.at]),
+      );
+      expect(await rows(dir, held)).toEqual(
+        DESTINATIONS.filter((d) => !NO_MIGRATION.includes(d)).map((d) => ({
+          id: migrationInto(d),
+          grant_withdrawn_at: TAKEN_BACK.includes(d) ? removedAt.get(migrationInto(d)) : null,
+          source_secret_ref: 'v1:a-token-that-stands',
+          what: TAKEN_BACK.includes(d) ? 'target' : null,
+        })),
+      );
+    },
+    PGLITE_CASE_MS,
+  );
+
+  // The access that was given again is lost with the rollback, and the copy holds the one that was
+  // taken back. That one may still work: a password does, and so does a sign-in whose provider was
+  // not reached to end it.
+  it(
+    'access to an old account withdrawn after the copy is gone again when it was given again since, and one given again before the copy stands',
+    async () => {
+      const { r, sql } = since();
+      expect(r.status, r.out).toBe(0);
+      const dir = restored();
+      const access = `SELECT id, source_secret_ref, grant_withdrawn_at IS NOT NULL AS held FROM mailbox_mapping WHERE id IN ('${AGAIN.since}', '${AGAIN.before}') ORDER BY id`;
+      expect(await rows(dir, access), 'the fixture no longer holds the access this is about').toEqual([
+        { id: AGAIN.since, source_secret_ref: 'v1:the-access-taken-back-since', held: false },
+        { id: AGAIN.before, source_secret_ref: 'v1:the-access-given-again-before-the-copy', held: false },
+      ]);
+      await withDbAt(dir, (db) => db.exec(sql));
+      expect(await rows(dir, access)).toEqual([
+        { id: AGAIN.since, source_secret_ref: null, held: true },
+        { id: AGAIN.before, source_secret_ref: 'v1:the-access-given-again-before-the-copy', held: false },
+      ]);
+      const [held] = await rows(dir, `SELECT grant_withdrawn_at AS at FROM mailbox_mapping WHERE id = '${AGAIN.since}'`);
+      const [withdrawn] = await rows(
+        afterDb,
+        `SELECT max(at) AS at FROM audit_log WHERE action = 'mapping.grant_withdrawn' AND detail ->> 'mappingId' = '${AGAIN.since}'`,
+      );
+      expect(held, 'held from the moment it was withdrawn').toEqual(withdrawn);
+    },
+    PGLITE_CASE_MS,
+  );
+
   it(
     'each receipt as it is now, whenever it was opened and completed, and the file applied twice leaves the same rows',
     async () => {
@@ -1881,15 +2124,8 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
         [E.gone, true],
         [E.due, false],
       ]);
-      const everyTable = async (): Promise<Record<string, unknown>> => {
-        const all: Record<string, unknown> = {};
-        for (const table of ['tenant', 'tenant_closure', 'erasure_record', 'connection', 'mailbox_mapping', 'share_grant', 'person', 'tenant_member']) {
-          all[table] = await rows(dir, `SELECT * FROM ${table} AS t ORDER BY t::text`);
-        }
-        return all;
-      };
       await withDbAt(dir, (db) => db.exec(sql));
-      const once = await everyTable();
+      const once = await everyTable(dir);
       expect(await rows(dir, receipts)).toEqual(await rows(afterDb, receipts));
       expect((await rows(dir, receipts)).map((x) => [x.id, x.purged_at !== null])).toEqual([
         [E.reopened, false],
@@ -1901,7 +2137,31 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       ]);
       // Now `erased` and `due` are completed receipts here too, as `gone` was.
       await withDbAt(dir, (db) => db.exec(sql));
-      expect(await everyTable(), 'the second time changed something').toEqual(once);
+      expect(await everyTable(dir), 'the second time changed something').toEqual(once);
+    },
+    PGLITE_CASE_MS,
+  );
+
+  // Nothing but psql reads the file, so what has to go on taking one that an earlier release wrote
+  // is the database. This is alpha.42's, as its script wrote it of the rows above, before it knew
+  // of links and passwords.
+  it(
+    'a file that an earlier release wrote still goes through a restored database, and twice leaves the same rows',
+    async () => {
+      const older = readFileSync(join(REPO_ROOT, 'scripts', 'fixtures', 'since-the-copy', 'written-by-alpha-42.sql'), 'utf8');
+      const dir = restored();
+      await withDbAt(dir, (db) => db.exec(older));
+      expect(await rows(dir, `SELECT id, status FROM tenant WHERE id IN ('${T.closed}', '${T.reopened}', '${T.erased}') ORDER BY id`)).toEqual([
+        { id: T.closed, status: 'closed' },
+        { id: T.reopened, status: 'active' },
+        { id: T.erased, status: 'closed' },
+      ]);
+      expect(await rows(dir, `SELECT source_secret_ref FROM mailbox_mapping WHERE id = '${M.withdrawn}'`)).toEqual([
+        { source_secret_ref: null },
+      ]);
+      const once = await everyTable(dir);
+      await withDbAt(dir, (db) => db.exec(older));
+      expect(await everyTable(dir), 'the second time changed something').toEqual(once);
     },
     PGLITE_CASE_MS,
   );
@@ -1920,10 +2180,15 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       const names = [...sql.matchAll(/^\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+([a-z_]+)/gm)].map((m) => m[1]!);
       const written = [...new Set(names)].filter((n) => !n.startsWith('since_')).sort();
       expect(written).toEqual([
+        'audit_log',
         'connection',
         'erasure_record',
+        'gift',
         'mailbox_mapping',
+        'mapping_link',
         'person',
+        'person_granted_connection',
+        'person_link',
         'share_grant',
         'tenant',
         'tenant_closure',
@@ -2003,6 +2268,43 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       expect(await rows(dir, `SELECT window_days FROM erasure_record WHERE id = '${E.reopened}'`)).toEqual([
         { window_days: -1 },
       ]);
+    },
+    PGLITE_CASE_MS,
+  );
+
+  // The table of who connected which destination is managed 0064's, and the recommendations' 0065's:
+  // a copy, or a database an update never reached, may be from before either.
+  const before0064 = (dir: string) => withDbAt(dir, (db) => db.exec('DROP TABLE gift CASCADE; DROP TABLE person_granted_connection CASCADE;'));
+
+  it(
+    'read from, or applied to, a database from before managed 0064, it withdraws the links again and leaves the rest as it is',
+    async () => {
+      const afterOld = join(tempDir('since-after-before-0064-'), 'pg');
+      cpSync(afterDb, afterOld, { recursive: true });
+      await before0064(afterOld);
+      const s = stage();
+      plantCopy(s, 3 * HOUR);
+      const r = run(s, ['since'], { STUB_PGLITE: afterOld });
+      expect(r.status, r.out).toBe(0);
+      const written = filesIn(s.dir).filter((f) => /^since-the-copy-\d{8}T\d{6}Z\.sql$/.test(f));
+      expect(written).toHaveLength(1);
+      const fromTheOld = readFileSync(join(s.dir, written[0]!), 'utf8');
+      const standing = `SELECT id FROM person_link WHERE revoked_at IS NULL UNION ALL SELECT id FROM mapping_link WHERE revoked_at IS NULL ORDER BY 1`;
+      const passwords = `SELECT count(*)::int AS n FROM connection WHERE tenant_id = '${T.links}' AND secret_ref LIKE 'v1:the-password-of-%'`;
+
+      // It did not ask who connected which, so it takes no password back.
+      const newer = restored();
+      await withDbAt(newer, (db) => db.exec(fromTheOld));
+      expect(await rows(newer, standing)).toEqual([{ id: L.standing }, { id: PL.standing }]);
+      expect(await rows(newer, passwords)).toEqual([{ n: DESTINATIONS.length }]);
+
+      // And today's, applied to a copy that has neither table.
+      const { sql } = since();
+      const older = restored();
+      await before0064(older);
+      await withDbAt(older, (db) => db.exec(sql));
+      expect(await rows(older, standing)).toEqual([{ id: L.standing }, { id: PL.standing }]);
+      expect(await rows(older, passwords)).toEqual([{ n: DESTINATIONS.length }]);
     },
     PGLITE_CASE_MS,
   );
@@ -2124,6 +2426,14 @@ describe('the way back is written down where the operator looks', () => {
       expect(dutch!.replace(/\n> /g, ' ')).toContain(words);
     }
     for (const words of ['[first time]', '[second time]', 'Nothing was removed by this at your old provider or at your new one']) {
+      expect(english!.replace(/\n> /g, ' ')).toContain(words);
+    }
+    // What is not undone, because step 6 does it again (2026-12-24: until then the mail asked them
+    // to withdraw their links again).
+    for (const words of ['Wat u hebt verwijderd, blijft verwijderd', 'wat is ingetrokken, blijft ingetrokken']) {
+      expect(dutch!.replace(/\n> /g, ' ')).toContain(words);
+    }
+    for (const words of ['What you deleted stays deleted', 'what was withdrawn stays withdrawn']) {
       expect(english!.replace(/\n> /g, ' ')).toContain(words);
     }
     // The same things to look at in both, and formal Dutch.

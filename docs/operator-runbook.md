@@ -822,16 +822,16 @@ would not follow one (mount a larger disk at that path if you need the room).
 
 **Rolling back from it, by day 6**, when the update is not proven and will not be. From
 `~/ownpace-live`, the copy's directory as `C=~/.persistent/ownpace-live/copy-before-update`.
-A rollback replaces the databases with the copy's, and so undoes what testers erased or
-deleted after it: an organisation closed after the copy comes back open, one erased comes back
+A rollback replaces the databases with the copy's, and so undoes what testers erased, deleted or
+withdrew after it: an organisation closed after the copy comes back open, one erased comes back
 whole, the erasure records written since are lost, and a deleted connection with the credential
-it held, a deleted migration, person or membership, a withdrawn grant's token and a removed
-sign-in account all come back. Privacy §9 and the Alpha conditions §6 and §10 promise those are
-gone. Steps 4, 6 and 10 do each of them again; do not skip them. Two withdrawals are not done
-again: a link withdrawn after the copy works again until it expires, and the password a person
-removed from a destination account they had connected on their link is back. Those, and everything
-else testers did after the copy, only the testers can put right, and nothing on their screens says
-so: step 12 tells them.
+it held, a deleted migration, person or membership, a withdrawn grant's token, a withdrawn link
+or recommendation, a password somebody removed on their link and a removed sign-in account all
+come back. Privacy §9 and the Alpha conditions §6 and §10 promise those are gone. Steps 4, 6 and
+10 do each of them again; do not skip them. Somebody who took their access or their password back
+after the copy and then gave it again needs a new link: the copy holds the one they took back,
+and that goes. Everything else testers did after the copy, only the testers can put right, and
+nothing on their screens says so: step 12 tells them.
 
 1. **The hold on, the drain done.** Start the hold again if you lifted it, and wait for
    `0 pass(es) still in flight` in the tick's log. Anything else testers did since the update is
@@ -847,10 +847,11 @@ so: step 12 tells them.
 4. **Write down what changed since the copy**, while the app's database is still the one after
    it: `./deploy/compose/copy-before-update.sh since`. It reads (every statement a SELECT) every
    organisation with its status and closure, every erasure record, the ids of every connection,
-   migration, person and membership, and each withdrawn grant, and writes them into the copy's
-   directory as `since-the-copy-<stamp>.sql`: SQL that does again, in the restored database,
-   what was erased, closed, reopened or deleted after the copy. It holds ids and dates, no name,
-   address or credential, and goes with the copy.
+   migration, person and membership, each withdrawn grant, link and recommendation, and each
+   password a person removed from a destination they had connected, and writes them into the
+   copy's directory as `since-the-copy-<stamp>.sql`: SQL that does again, in the restored
+   database, what was erased, closed, reopened, deleted or withdrawn after the copy. It holds ids
+   and dates, no name, address or credential, and goes with the copy.
    **And whom to tell**, for step 12: `./deploy/compose/operator.sh testers`. Keep the line of
    addresses it ends with: after the restore it no longer names who came in since the copy.
 5. **The app's database**, replaced by the copy's, as it was dumped, with its owner and grants:
@@ -873,9 +874,15 @@ so: step 12 tells them.
    were before the rollback; the erasure records are all of them, a request withdrawn after the
    copy withdrawn again, and a receipt the copy holds completed left as it is; connections,
    migrations, people and memberships deleted after the copy are deleted again; a grant withdrawn
-   after it loses its token again. It prints how many organisations the purge will erase again,
-   and then one `./deploy/compose/idp-strays.sh --subject <sub> --remove` line for each sign-in
-   account to remove again: keep them for step 10.
+   after it loses its token again, and a link or a recommendation withdrawn after it is withdrawn
+   again; a password a person removed after it is removed again, and the migrations into that
+   account wait until the person connects it on a new link. It prints how many organisations the
+   purge will erase again, and then one `./deploy/compose/idp-strays.sh --subject <sub> --remove`
+   line for each sign-in account to remove again: keep them for step 10.
+
+   **The file that a release before alpha.44 writes** goes through as well, and leaves out the
+   links, the recommendations and the passwords: they are back. The mail in that release's
+   runbook asks the testers to look at them, so send that one in step 12.
 
    **On alpha.39, alpha.40 and alpha.41** it stops with *"is kept as it was written (managed
    0074)"* when the copy holds a completed receipt, and nothing it did stays: the file those
@@ -936,13 +943,16 @@ owner and `app_user`'s grants. The sign-in service's way back was rehearsed the 
 `dump-idp.sh` (its header). Steps 4 and 6 are rehearsed in
 `scripts/one-copy-before-each-update.unit.test.ts` on two PGlite databases with both chains
 applied, the copy's and the one after it: an organisation closed, one reopened, one erased, a
-connection, a migration with its sharing list, a person and a membership deleted, and a grant
-withdrawn after the copy, each done again in a fresh copy of the first; and the erasure receipts,
-one completed before the copy, one opened before it and completed after, one completed after it and
-one still open, each as it was, however often the file is applied. The whole sequence was
-run once on live, before any tester, from the copy `deploy-live.sh` took before an update:
-steps 1 to 10, and step 11 as far as lifting the hold. It worked. Step 11's proof could not
-follow, since live had no migration and so no pass ran. That was before managed 0074.
+connection, a migration with its sharing list, a person and a membership deleted, a grant, a link
+and a recommendation withdrawn, and a password removed after the copy, each done again in a fresh
+copy of the first; and the erasure receipts, one completed before the copy, one opened before it
+and completed after, one completed after it and one still open, each as it was, however often the
+file is applied. The withdrawals are drilled on a real PostgreSQL as well, made by the product's
+own functions, and its doors are asked again afterwards
+(`apps/api/src/routes/what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts`). The
+whole sequence was run once on live, before any tester, from the copy `deploy-live.sh` took before
+an update: steps 1 to 10, and step 11 as far as lifting the hold. It worked. Step 11's proof could
+not follow, since live had no migration and so no pass ran. That was before managed 0074.
 
 #### The mail after a rollback
 
@@ -969,13 +979,12 @@ what the restore does.
 > - **Beslissingen** die u hebt genomen, bij *Wacht op u* en over verwijderde of verplaatste
 >   items: kijk of ze er weer staan, en neem ze opnieuw.
 > - **Uitnodigingen en links** die u hebt verstuurd, werken niet meer: maak nieuwe.
-> - **Links die u hebt ingetrokken**, werken weer: trek ze opnieuw in. Heeft iemand via een link van
->   u de toegang ingetrokken? Vraag die persoon dat na te kijken.
+> - **Toegang die iemand via een link van u heeft gegeven**: stuur die persoon een nieuwe link.
 > - **Uw wachtwoord of uw tweede stap** voor Ownpace, als u die hebt gewijzigd: wat daarvoor gold,
 >   geldt weer. Wijzig het opnieuw.
 >
-> Eén uitzondering: accounts, migraties, personen en leden die u hebt verwijderd, blijven
-> verwijderd.
+> Twee uitzonderingen. Wat u hebt verwijderd, blijft verwijderd: accounts, migraties, personen en
+> leden. En wat is ingetrokken, blijft ingetrokken: links, aanbevelingen en toegang tot een account.
 >
 > Uw migraties gaan vanzelf verder. De eerste ronde herkent wat al bij uw nieuwe aanbieder staat, en
 > kopieert dat niet nog een keer. Let op bij alles wat wij tussen die twee tijden hebben gekopieerd
@@ -1010,12 +1019,12 @@ what the restore does.
 > - **Decisions** you made, under *Needs you* and about deleted or moved items: see whether they
 >   are back, and make them again.
 > - **Invitations and links** you sent no longer work: make new ones.
-> - **Links you withdrew** work again: withdraw them again. Did somebody withdraw their access on a
->   link of yours? Ask them to check it.
+> - **Access somebody gave on a link of yours**: send them a new link.
 > - **Your password or your second step** for Ownpace, if you changed it: what applied before
 >   applies again. Change it again.
 >
-> One exception: accounts, migrations, people and members you deleted stay deleted.
+> Two exceptions. What you deleted stays deleted: accounts, migrations, people and members. And what
+> was withdrawn stays withdrawn: links, recommendations and access to an account.
 >
 > Your migrations carry on by themselves. The first pass recognises what is already at your new
 > provider and does not copy it a second time. Take care with everything we copied or updated
