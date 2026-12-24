@@ -2,15 +2,13 @@
 //
 // The managed §20 start + poll pair (workplan 0017 T3), against real Postgres.
 //
-// What is covered here is everything that does NOT need the job runner:
-// the report mapper over every row shape `verification_run` allows, the
-// joined-run short-circuit (which answers before any enqueue), and the scope
-// guards. The live enqueue itself follows the same precedent as the discovery
-// routes' suite: it needs the job runner, which this suite does not start,
-// and a test that mocks the client would be asserting the mock. The enqueue
-// failure path's row-landing is unit-testable the day the client grows an
-// injection seam; until then it is three lines whose behaviour the route
-// comments state.
+// First everything that does NOT need the job runner: the report mapper over
+// every row shape `verification_run` allows, the joined-run short-circuit
+// (which answers before any enqueue), and the scope guards. Then the start
+// itself, for a check whose job was killed: it enqueues on a real pg-boss, in a
+// database of its own, since a test that mocks the client would be asserting
+// the mock. The enqueue failure path's row-landing is
+// `a-door-whose-enqueue-failed.unit.test.ts`.
 //
 // UUID Family: 5f5b0000-e29b-41d4-a716-44665544xxxx
 
@@ -19,9 +17,11 @@ process.env.SECRET_ENCRYPTION_KEY =
   '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { randomBytes } from 'node:crypto';
 import { Pool } from 'pg';
 import supertest from 'supertest';
 import jwt from 'jsonwebtoken';
+import { JOB_CATALOG, PgBossJobRunner } from '@openmig/scheduler/pg-boss';
 
 const PG = process.env.TEST_DATABASE_URL;
 if (!PG) throw new Error('TEST_DATABASE_URL is not set. Run: pnpm test:integration');
@@ -35,7 +35,9 @@ const appUserUrl = (u: string): string => {
 process.env.APP_DATABASE_URL = appUserUrl(PG);
 
 import app from '../../index.ts';
+import { closeJobRunner } from '../../job-runner.ts';
 import { seedMembership } from '../../__tests__/seed-membership.ts';
+import { A_CHECK_IS_BELIEVED_FOR_MS } from './operating-routes.ts';
 
 const TENANT = '5f5b0000-e29b-41d4-a716-446655440001';
 const OTHER_TENANT = '5f5b0000-e29b-41d4-a716-446655440002';
@@ -166,5 +168,83 @@ describe('verify start + poll routes (0017 T3)', () => {
     expect((await request.get(`/api/migrations/${NO_SUCH}/verify/report`).set(auth)).status).toBe(404);
     expect((await request.post(`/api/migrations/${NO_SUCH}/verify/start`).set(auth)).status).toBe(404);
     expect((await request.get(`/api/migrations/${MAPPING}/verify/report`)).status).toBe(401);
+  });
+
+  /**
+   * A CHECK WHOSE JOB WAS KILLED (workplan 0143; 2026-12-23).
+   *
+   * The job closes its row, and a job that was killed at each of its attempts
+   * closes none. The row said `running` for good, and since a press joins a
+   * check that is under way, *Run the check* did nothing from then on.
+   *
+   * No worker takes a job off this test's queue, so nobody closes the row that
+   * a press opens, and only its age is moved.
+   */
+  describe('a check whose job was killed', () => {
+    const JOBS_DB = `verify_jobs_${randomBytes(4).toString('hex')}`;
+    const jobsUrl = Object.assign(new URL(PG), { pathname: `/${JOBS_DB}` }).toString();
+    const before = process.env.JOBS_DATABASE_URL;
+    let jobs: Pool;
+
+    beforeAll(async () => {
+      await pool.query(`DELETE FROM verification_run WHERE tenant_id = $1`, [TENANT]);
+      await pool.query(`CREATE DATABASE ${JOBS_DB}`);
+      jobs = new Pool({ connectionString: jobsUrl, max: 1 });
+      await jobs.query('CREATE SCHEMA pgboss');
+      // A worker's start installs the queues; this one is stopped before it works any.
+      const worker = new PgBossJobRunner({ connectionString: jobsUrl, schema: 'pgboss' });
+      await worker.start(JOB_CATALOG);
+      await worker.stop({ graceful: false });
+      process.env.JOBS_DATABASE_URL = jobsUrl;
+    });
+
+    afterAll(async () => {
+      if (before === undefined) delete process.env.JOBS_DATABASE_URL;
+      else process.env.JOBS_DATABASE_URL = before;
+      await closeJobRunner();
+      await jobs?.end();
+      await pool.query(`DROP DATABASE IF EXISTS ${JOBS_DB}`);
+    });
+
+    const press = () => request.post(`/api/migrations/${MAPPING}/verify/start`).set(auth);
+    const theReport = async () => (await request.get(`/api/migrations/${MAPPING}/verify/report`).set(auth)).body as unknown;
+    const theCheckOnItsLine = async () => {
+      const { body } = await request.get('/api/migrations/progress').set(auth);
+      return (body as { mappings: Array<{ mappingId: string; check: { state: string } }> }).mappings.find((m) => m.mappingId === MAPPING)
+        ?.check.state;
+    };
+    /** The row each queued check is to close, oldest first. */
+    const queued = async () =>
+      (await jobs.query(`SELECT data #>> '{payload,runId}' AS row FROM pgboss.job WHERE name = 'run-verification' ORDER BY created_on`)).rows.map(
+        (job: { row: string }) => job.row,
+      );
+    const HOURS = A_CHECK_IS_BELIEVED_FOR_MS / 3_600_000;
+    const itBegan = (hoursAgo: number) =>
+      pool.query(`UPDATE verification_run SET started_at = now() - $2::float8 * interval '1 hour' WHERE tenant_id = $1`, [TENANT, hoursAgo]);
+
+    it('holds the button while its job can still be at it, and then a press starts a new one', async () => {
+      const first = await press();
+      expect(first.status, JSON.stringify(first.body)).toBe(202);
+      const [killed] = await queued();
+      expect(killed).toBeTruthy();
+
+      await itBegan(HOURS - 0.1);
+      expect(await theReport()).toMatchObject({ state: 'running' });
+      expect(await theCheckOnItsLine()).toBe('running');
+      expect((await press()).body).toMatchObject({ started: false });
+      expect(await queued()).toEqual([killed]);
+
+      await itBegan(HOURS + 0.1);
+      expect(await theReport()).toEqual({ state: 'never-run' });
+      expect(await theCheckOnItsLine()).toBe('not_run');
+      const again = await press();
+      expect(again.status, JSON.stringify(again.body)).toBe(202);
+      expect(again.body).toMatchObject({ started: true });
+      // A job of its own, for a row of its own, which the pages follow from then on.
+      expect(await queued()).toEqual([killed, expect.any(String)]);
+      expect(new Set(await queued()).size).toBe(2);
+      expect(await theReport()).toEqual(again.body.report);
+      expect(await theCheckOnItsLine()).toBe('running');
+    });
   });
 });
