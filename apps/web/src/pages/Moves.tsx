@@ -102,6 +102,7 @@ const REFUSED: Readonly<Record<string, StringKey>> = {
   mass_deletion_suspected: 'moves.refused.massDeletionSuspected',
   mass_relocation_suspected: 'moves.refused.massRelocationSuspected',
   removed_not_recorded: 'moves.refused.removedNotRecorded',
+  removed_record_pending: 'moves.refused.removedRecordPending',
 };
 
 const refusalKey = (code: string): StringKey | undefined =>

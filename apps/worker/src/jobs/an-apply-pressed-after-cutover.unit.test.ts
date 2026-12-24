@@ -54,7 +54,7 @@ describe('the managed apply jobs after cutover', () => {
 
     it(`${job}: runs the shared run with core's own ${core}, and sets no question of its own`, () => {
       expect(source).toContain(`  apply: ${core},\n`);
-      expect(source).toContain('applyOneItem(JOB, pool, payload)');
+      expect(source).toContain('applyOneItem(JOB, pool, payload, context.attempt)');
       expect(source).not.toContain('stillTheAuthority');
       expect(source).not.toContain('sourceIsAuthorityOnExistence');
     });

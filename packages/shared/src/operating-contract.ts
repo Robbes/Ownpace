@@ -1057,9 +1057,10 @@ export type ApplyReceipt =
  * Every code `applyDeletion` and its siblings in `@openmig/core` refuse with
  * (`ApplyRefusal`), as data a screen can test a refusal against (workplan 0164
  * T3). A 403 or 404 whose `error` is one of these is a gate saying no, and
- * nothing was removed; `removed_not_recorded` comes as a 500 and means the
- * copy is gone. Anything else an apply answers (a fault, a hold, a 502, a
- * code nobody wrote here) is not a refusal: what happened is not known.
+ * nothing was removed; `removed_not_recorded` and `removed_record_pending`
+ * come as a 500 and mean the copy is gone. Anything else an apply answers (a
+ * fault, a hold, a 502, a code nobody wrote here) is not a refusal: what
+ * happened is not known.
  * `packages/core/src/a-refusal-code-the-page-knows.unit.test.ts` holds this
  * list equal to `ApplyRefusal`, so a code added in core is added here too.
  */
@@ -1081,6 +1082,7 @@ export const APPLY_REFUSAL_CODES = [
   'relocation_unconfirmed',
   'target_cannot_confirm',
   'removed_not_recorded',
+  'removed_record_pending',
 ] as const;
 
 /** One of `APPLY_REFUSAL_CODES`. */

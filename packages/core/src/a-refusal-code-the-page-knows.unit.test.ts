@@ -47,6 +47,7 @@ const EVERY_REFUSAL: Record<ApplyRefusal, true> = {
   relocation_unconfirmed: true,
   target_cannot_confirm: true,
   removed_not_recorded: true,
+  removed_record_pending: true,
 };
 
 describe('the refusal codes the page knows', () => {

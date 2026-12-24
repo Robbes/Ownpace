@@ -487,6 +487,22 @@ describe('the guards around a UID', () => {
     expect(result).toEqual({});
   });
 
+  it('takes a UID that is gone as removed when the caller says that counts, as the removal itself would have left it', async () => {
+    // Our own earlier try took it and could not be written down (2026-12-24).
+    const gone = { collection: 'INBOX', expectedTargetVersion: '42', goneCounts: true };
+    boxes.set('INBOX', []);
+    expect(await target().removeItem('7', gone)).toEqual({ kind: 'deleted' });
+    boxes.set('Prullenbak', []);
+    mailboxFlags.set('Prullenbak', new Set(['\\Trash']));
+    expect(await target().removeItem('7', gone)).toEqual({ kind: 'binned' });
+    expect(calls.filter((c) => c.startsWith('messageMove') || c.startsWith('messageDelete'))).toHaveLength(0);
+
+    // And one that is still there is removed, as ever.
+    boxes.set('INBOX', [{ uid: 7, messageId: 'm@dev.local' }]);
+    expect(await target().removeItem('7', gone)).toEqual({ kind: 'binned' });
+    expect(calls).toContain('messageMove(7->Prullenbak)');
+  });
+
   it('records UIDVALIDITY as decimal text, not as a bigint literal', async () => {
     const result = await target().upsertEmail('INBOX', rawMessage(), ['$seen']);
     // imapflow types it as a bigint; a `42n` reaching the ledger would compare

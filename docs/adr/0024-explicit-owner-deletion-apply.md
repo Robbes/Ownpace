@@ -1,6 +1,6 @@
 # ADR-0024: `apply` — an explicit, gated exception to non-destructiveness
 
-- **Status:** Accepted 2026-07-30; amended five times (2026-09-27, 2026-10-05, 2026-11-21, 2026-11-22, 2026-11-25)
+- **Status:** Accepted 2026-07-30; amended six times (2026-09-27, 2026-10-05, 2026-11-21, 2026-11-22, 2026-11-25, 2026-12-24)
 - **Date:** 2026-07-30
 - **Relates to:** ADR-0005 (idempotency via ledger, non-destructive by default), ADR-0020 (ledger as rebuildable cache). Arch doc §11.1, §11.2, §20.
 
@@ -22,21 +22,23 @@
   none. JMAP mail is exempt: `packages/engines/src/a-removal-the-server-checks.unit.test.ts`.
 - **After cutover nothing is applied, by hand either** (2026-10-05): every removing function
   refuses `after_cutover`, and no Apply is offered. A rollback re-admits what nobody answered
-  (ADR-0047). Guard: `packages/core/src/an-apply-pressed-after-cutover.unit.test.ts`.
+  (ADR-0047; `packages/core/src/an-apply-pressed-after-cutover.unit.test.ts`).
 - **One owner action may apply many** (2026-11-21): offered only where a single delete is, one
   confirmation over a frozen set naming the count, the bin's apart, then each row's own apply
-  through the same call and all six gates, the next only after an answer. Guard:
-  `packages/core/src/a-delete-all-through-every-gate.unit.test.ts`.
+  through all six gates, the next only after an answer
+  (`packages/core/src/a-delete-all-through-every-gate.unit.test.ts`).
 - Gate 6 bounds one confirmation: every row of a data type under 20 `placedItems` (removed,
   adopted counted; failed, left-behind, superseded, collection-less not), else at most a fifth.
-  The breaker, `removed_not_recorded`, withdrawn evidence, or an unanswered or
+  The breaker, an unrecorded removal, withdrawn evidence, or an unanswered or
   unstarted press **stops the whole run**; *Stop* or a closed page orders nothing more.
 - **A kept deletion is never applied** (2026-11-22): `already_kept` before anything is sent
   (unless already removing); the keep ends with its cause (seen again, earlier export
   current again); removing closes its relocation (core: `a-deletion-the-owner-kept`,
   `a-name-the-document-outgrew`, `apply-relocation`).
-- Order is **remove-then-record**; rows are tombstoned, never deleted; a deleted item's
-  reappearance is **never re-copied** (a relocated one's is: ADR-0030) (`packages/core/src/tombstone-not-restored.unit.test.ts`); outcomes state
+- Order is **remove-then-record**; a missing record is the next try's to write, never *failed*
+  (`packages/core/src/a-removal-that-was-not-written-down.unit.test.ts`); rows are tombstoned,
+  never deleted; a deleted item's reappearance is **never re-copied** (a relocated one's is:
+  ADR-0030) (`packages/core/src/tombstone-not-restored.unit.test.ts`); outcomes state
   `kind: binned|deleted`, understating recoverability.
 
 ## Context
@@ -348,7 +350,41 @@ The Consequences' *"`apply` changes nothing about that for any mapping that has 
 opted in"* reads, from this amendment, *"`apply` changes nothing about that until a person presses
 a delete and confirms it"*.
 
+## Amendment, 2026-12-24: a removal our own database did not write down
+
+Remove-then-record leaves a moment in which the copy is gone and our row still says that it is there.
+This ADR called that loud and correctable by hand. What a person read at that moment was not what had
+happened. Our database's error came out as it was, so the page, the receipt and the log said that
+removing had gone wrong. The next try ended it where a target answers *deleted* for a copy that is not
+there, as the DAV writers and Cirrux do. On a mail server it was answered *"nothing has been changed"*,
+because a message that is not in its folder may have been moved by its owner, and over JMAP a contact,
+a file or a mail on an account without a bin was answered with an error.
+
+- **The record is tried again,** for some ten seconds, which a restart of the database or a lost
+  connection fits in. The removal is not sent a second time for it.
+- **Past that, what is said is what happened:** `removed_record_pending`, the copy is gone and that is
+  not written down yet. On managed the receipt stays under way while the queue has tries left, and the
+  next one ends it. On its last try, and on the appliance at once, the answer says that pressing once
+  more only writes it down.
+- **A copy that is gone counts as removed only by our own hand.** The writer is told so (`goneCounts`)
+  when an earlier try of the same decision sent the removal. Managed keeps that on the press's receipt
+  right before the removal is sent, and removes nothing when it cannot; the appliance keeps it in its
+  process, so a restart forgets it. A mail that its owner filed elsewhere is refused as before. A
+  move's old copy counts always, because the target has just been asked whether it holds the new one.
+- **Every gate is met again** by that next try or press, and nothing is removed that nobody approved.
+- **Nothing more goes while that lasts:** `removed_record_pending` stops *Delete all of these here
+  too*, and the unattended moves of ADR-0031.
+
+What is left: a gate that says no between the two tries, a keep pressed in those seconds for one, is
+said as that gate says it, though the copy is gone. Verification reports the item as missing on the
+target, as before.
+
 ## Amendment log
+
+- **2026-12-24** — A removal our own database did not write down is tried again, said as what it is
+  (`removed_record_pending`) and ended by the next try or press; a copy that is gone counts as
+  removed only when an earlier try sent the removal. Record: *Amendment, 2026-12-24: a removal our
+  own database did not write down*.
 
 - **2026-11-25** — Deleting by hand needs no switch: gate 1 (`allowApplyDeletions`, refused as
   `not_enabled`) is removed from core and both editions, with no way to turn it off; the managed

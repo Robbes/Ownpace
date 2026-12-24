@@ -1045,12 +1045,22 @@ export interface TargetRemover {
    * collection-scoped MUST refuse rather than guess when this is absent or
    * empty — guessing on the one destructive operation in the product means
    * removing a message nobody asked about.
+   *
+   * `goneCounts` says that a copy which is no longer there counts as removed,
+   * and is to be answered as this writer would have removed it (2026-12-24).
+   * The caller's to know: an earlier try of the same removal was sent and never
+   * written down, or the copy is a second one. Without it a mail server's writer
+   * answers that it removed nothing, because a message that is not in its
+   * mailbox may have been moved by its owner, and a JMAP one passes on the
+   * server's *not found*, which a wrong id gets as well. The DAV writers and
+   * Cirrux count it always.
    */
   removeItem(
     targetId: string,
     options?: {
       readonly expectedTargetVersion?: string;
       readonly collection?: string;
+      readonly goneCounts?: boolean;
     },
   ): Promise<RemovalResult>;
 }

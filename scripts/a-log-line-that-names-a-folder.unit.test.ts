@@ -61,7 +61,7 @@ const PLACES: Record<string, { spots: number; prints: string }> = {
   'apps/api/src/unreadable-body.ts': { spots: 1, prints: 'The path of a request to this API, a link in it as `:link` (`loggableUrl`).' },
   'apps/worker/src/cli/cutover-commands.ts': { spots: 1, prints: 'A heading of the command’s own output.' },
   'apps/worker/src/index.ts': { spots: 1, prints: 'Where the worker’s own configuration file stands.' },
-  'apps/worker/src/jobs/apply-one-item.ts': { spots: 5, prints: 'The name of the job itself: apply-deletion or apply-relocation.' },
+  'apps/worker/src/jobs/apply-one-item.ts': { spots: 7, prints: 'The name of the job itself: apply-deletion or apply-relocation.' },
   'apps/worker/src/jobs/managed-invoice-push.ts': { spots: 4, prints: 'A credit note’s number.' },
   'apps/worker/src/jobs/managed-sync-tick.ts': { spots: 1, prints: 'The name of the queue’s client.' },
   'apps/worker/src/runner/serve-job.ts': { spots: 1, prints: 'A file of the kernel’s about this process.' },

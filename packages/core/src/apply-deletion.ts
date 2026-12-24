@@ -81,6 +81,18 @@
  * reports as `missingOnTarget` — loud, and correctable by hand. The other order
  * leaves the row claiming the item is gone while the copy sits there, which
  * nothing in the system would ever notice.
+ *
+ * AND THAT FAILURE IS SAID AS WHAT IT IS, AND ENDS BY ITSELF (2026-12-24). Our
+ * database failing at that moment came out as its own error, so the page and
+ * the receipt said that removing had gone wrong while the copy was gone. The
+ * record is tried again for as long as a restart takes (`writeItDown`). Past
+ * that the answer is `removed_record_pending`: removed, not written down yet.
+ * The next try or press meets every gate again and finds the copy gone, so it
+ * removes nothing and records. When a copy that is not there counts as removed
+ * is said to the writer (`goneCounts`): for a deletion once an earlier try of
+ * this decision sent the removal (`removalWasSent`), because a mail that is not
+ * in its folder may have been moved by its owner; for a move always, because
+ * the target has just said that it holds the new copy.
  */
 
 import {
@@ -162,8 +174,18 @@ function keptForGuests(): ApplyDeletionOutcome {
 export type ApplyDeletionOutcome =
   /** The copy was removed. `kind` says how final that was. */
   | { readonly ok: true; readonly kind: RemovalKind }
-  /** Nothing was removed. `reason` is safe to show an operator verbatim. */
-  | { readonly ok: false; readonly code: ApplyRefusal; readonly reason: string };
+  /**
+   * Nothing was removed, but for the two codes that say it was
+   * (`removed_not_recorded`, `removed_record_pending`). `reason` is safe to
+   * show an operator verbatim.
+   */
+  | {
+      readonly ok: false;
+      readonly code: ApplyRefusal;
+      readonly reason: string;
+      /** With `removed_record_pending`: what the write failed with, for a caller that tries again. */
+      readonly unwritten?: unknown;
+    };
 
 /** The distinct ways this refuses. Stable strings, for an API to switch on. */
 export type ApplyRefusal =
@@ -231,7 +253,15 @@ export type ApplyRefusal =
    * maps to 404 "there is nothing here to act on" — the opposite of what
    * happened. An operator reading that would believe their copy is still there.
    */
-  | 'removed_not_recorded';
+  | 'removed_not_recorded'
+  /**
+   * The copy WAS removed, and we could not write that down: our own database
+   * failed right after it, for longer than it was tried again (2026-12-24).
+   *
+   * Not `removed_not_recorded`, which has nothing left to try. This one is
+   * ended by the next try or press, and that is what it tells the reader.
+   */
+  | 'removed_record_pending';
 
 export interface ApplyDeletionDeps {
   readonly tenantId: TenantId;
@@ -264,6 +294,20 @@ export interface ApplyDeletionDeps {
    * answered rejects, and nothing is removed (hard rule 9).
    */
   readonly stillTheAuthority: () => Promise<boolean>;
+  /**
+   * An earlier try of this same decision sent the removal, and nothing says how
+   * that ended: our database failed after it, or the worker stopped
+   * (2026-12-24). Then a copy that is not there any more counts as removed
+   * (`goneCounts`). Read by `applyDeletion` alone: a move's old copy counts
+   * always.
+   */
+  readonly removalWasSent?: boolean;
+  /**
+   * Called right before the removal is sent, once every gate has said yes, for
+   * a caller that keeps that it was. It throws when it cannot keep it, and then
+   * nothing is removed: a database that takes no write now takes none after.
+   */
+  readonly beforeTheRemoval?: () => Promise<void>;
 }
 
 /**
@@ -374,6 +418,51 @@ export async function evaluateApplyDeletion(
 }
 
 /**
+ * How long a removal that happened is tried again to be written down, wait by
+ * wait: some ten seconds, which a restart of our database or a lost connection
+ * fits in, and which the request behind a press can wait for.
+ */
+const WRITE_IT_DOWN_AGAIN_AFTER_MS = [250, 1_000, 3_000, 6_000] as const;
+
+/**
+ * GATE 7's write, tried again while our own database fails: the copy is gone,
+ * so giving up on the first error would leave a removal nobody wrote down.
+ * Nothing is sent to the target here, however often it is tried.
+ *
+ * `false` is the ledger's own answer that the row changed. After a try that
+ * failed it can also mean that the failed one was written and only its answer
+ * was lost, so the row is asked.
+ */
+async function writeItDown(
+  { tenantId, mappingId, domain, ledger }: Pick<ApplyDeletionDeps, 'tenantId' | 'mappingId' | 'domain' | 'ledger'>,
+  naturalKeyHash: string,
+  write: () => Promise<boolean>,
+): Promise<'recorded' | 'row_changed' | { readonly unwritten: unknown }> {
+  for (let failed = 0; ; failed++) {
+    try {
+      if (await write()) return 'recorded';
+      if (failed === 0) return 'row_changed';
+      const row = await ledger.find(tenantId, mappingId, domain, naturalKeyHash);
+      return row?.deletionAppliedAt !== undefined || row?.status === 'tombstoned' ? 'recorded' : 'row_changed';
+    } catch (err) {
+      const wait = WRITE_IT_DOWN_AGAIN_AFTER_MS[failed];
+      if (wait === undefined) return { unwritten: err };
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+
+/** The log's half of `removed_record_pending`: what went, and what our database said. */
+function logNotWrittenDown(domain: DiscoveryDomain, naturalKeyHash: string, what: string, unwritten: unknown): void {
+  log.error(
+    `[apply] ${domain}: removed ${what} of item ${naturalKeyHash.slice(0, 12)}, and could not write that down in ` +
+      `${WRITE_IT_DOWN_AGAIN_AFTER_MS.length + 1} tries. The row still says it is on the target. The next try of ` +
+      'this decision finds it gone, removes nothing and records it:',
+    unwritten,
+  );
+}
+
+/**
  * Apply one owner decision to remove the target's copy of a deleted item.
  *
  * Returns rather than throws for every refusal, because each one is a sentence an
@@ -463,12 +552,14 @@ export async function applyDeletion(
   // `collection` goes down with it because an IMAP UID is only meaningful
   // inside the mailbox it was issued in — see `TargetRemover.removeItem`. Every
   // other writer's id stands on its own and ignores it.
+  await deps.beforeTheRemoval?.();
   const removal = await askingAbout(namesOf(row), () =>
     target.removeItem(row.targetId, {
       ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
       ...(row.collection !== undefined
         ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
         : {}),
+      ...(deps.removalWasSent === true ? { goneCounts: true } : {}),
     }),
   );
 
@@ -496,8 +587,22 @@ export async function applyDeletion(
 
   // GATE 7: the ledger re-checks the evidence and ownership in SQL. Recorded only
   // now, after the copy is actually gone — see the note at the top on ordering.
-  const recorded = await ledger.applyDeletion(tenantId, mappingId, domain, naturalKeyHash);
-  if (!recorded) {
+  const recorded = await writeItDown(deps, naturalKeyHash, () =>
+    ledger.applyDeletion(tenantId, mappingId, domain, naturalKeyHash),
+  );
+  if (typeof recorded === 'object') {
+    logNotWrittenDown(domain, naturalKeyHash, 'the target copy', recorded.unwritten);
+    return {
+      ok: false,
+      code: 'removed_record_pending',
+      reason:
+        'The copy was removed from the new system. Something on our side failed right after that, so ' +
+        'it is not written down yet and this list still shows the item. Delete it here once more ' +
+        'later: that only writes it down, and removes nothing more.',
+      unwritten: recorded.unwritten,
+    };
+  }
+  if (recorded === 'row_changed') {
     // The copy IS gone and the row says otherwise. Said loudly rather than
     // swallowed (hard rule 9): §20 will report it as missing on the target, which
     // is the correct thing for an operator to be shown.
@@ -702,13 +807,16 @@ export async function applyRelocation(
     };
   }
 
-  // GATE 5 happens INSIDE the removal, where the ETag is.
+  // GATE 5 happens INSIDE the removal, where the ETag is. An old copy that is
+  // not there counts as removed: the target has just said it holds the new one.
+  await deps.beforeTheRemoval?.();
   const removal = await askingAbout(namesOf(row), () =>
     target.removeItem(row.targetId, {
       ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
       ...(row.collection !== undefined
         ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
         : {}),
+      goneCounts: true,
     }),
   );
 
@@ -736,8 +844,22 @@ export async function applyRelocation(
 
   // GATE 7: the ledger re-checks the relocation and ownership in SQL. Recorded
   // only now, after the copy is actually gone — same ordering, same reason.
-  const recorded = await ledger.applyRelocation(tenantId, mappingId, domain, naturalKeyHash);
-  if (!recorded) {
+  const recorded = await writeItDown(deps, naturalKeyHash, () =>
+    ledger.applyRelocation(tenantId, mappingId, domain, naturalKeyHash),
+  );
+  if (typeof recorded === 'object') {
+    logNotWrittenDown(domain, naturalKeyHash, "the target's old copy", recorded.unwritten);
+    return {
+      ok: false,
+      code: 'removed_record_pending',
+      reason:
+        'The old copy was removed from the new system. Something on our side failed right after ' +
+        'that, so it is not written down yet and this list still shows the move. Remove the old ' +
+        'copy here once more later: that only writes it down, and removes nothing more.',
+      unwritten: recorded.unwritten,
+    };
+  }
+  if (recorded === 'row_changed') {
     log.error(
       `[apply] ${domain}: removed the target's old copy of relocated item ` +
         `${naturalKeyHash.slice(0, 12)} but the ledger refused to record it: the row changed ` +
@@ -1257,11 +1379,15 @@ export interface AutoApplyRelocationsReport {
     code: string;
     reason: string;
   }>;
-  /** Set when the mass breaker, or the cutover, stopped the WHOLE pass before any item. */
+  /**
+   * Set when the mass breaker, or the cutover, stopped the WHOLE pass before any
+   * item, or when a removal could not be written down and stopped the rest of it
+   * (2026-12-24).
+   */
   readonly stopped?: string;
   /**
    * Which of them, as a stable code for the caller's run log: `after_cutover`
-   * (2026-10-05), or the breaker's own refusal code.
+   * (2026-10-05), the breaker's own refusal code, or `removed_record_pending`.
    */
   readonly stoppedCode?: ApplyRefusal;
 }
@@ -1272,6 +1398,11 @@ export interface AutoApplyRelocationsReport {
  */
 export const AUTO_APPLY_AFTER_CUTOVER =
   'relocation auto-apply not run: after cutover the old system no longer decides what exists';
+
+/** Why a run stops at a removal we could not write down (2026-12-24), for the same run logs. */
+export const AUTO_APPLY_NOT_WRITTEN_DOWN =
+  'an old copy was removed, and something on our side failed before that was written down. The next pass writes it ' +
+  'down and goes on with the rest';
 
 /**
  * Apply open relocations unattended — ADR-0031's four gates in front of the
@@ -1484,6 +1615,19 @@ export async function autoApplyRelocations(
         code: outcome.code,
         reason: outcome.reason,
       });
+      // Our database takes no write, so the next copy would go with nothing to
+      // say so either. The next pass writes this one down and goes on.
+      if (outcome.code === 'removed_record_pending') {
+        log.warn(`[auto-apply] ${domain}: ${applied.length} of ${open.length} applied, then stopped: ${AUTO_APPLY_NOT_WRITTEN_DOWN}`);
+        return {
+          enabled: true,
+          considered: open.length,
+          applied,
+          leftForReview,
+          stopped: AUTO_APPLY_NOT_WRITTEN_DOWN,
+          stoppedCode: outcome.code,
+        };
+      }
     }
   }
 
