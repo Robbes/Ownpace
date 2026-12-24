@@ -122,7 +122,7 @@ describe('when the second-major leg runs', () => {
     expect(Object.keys(triggers)).toEqual(expect.arrayContaining(['schedule', 'workflow_dispatch']));
   });
 
-  it('on a pull request only when it changes how the leg runs, with no branch filter', () => {
+  it('on a pull request only when it changes how the leg runs or an integration test, with no branch filter', () => {
     const pr = triggers.pull_request;
     expect(pr, 'no pull_request trigger: a change to the leg would first run after it merged').toBeTruthy();
     expect(
@@ -131,6 +131,8 @@ describe('when the second-major leg runs', () => {
         'integration job against the default major already covers',
     ).toEqual(
       expect.arrayContaining([
+        // What a suite expects of a Nextcloud is seen on both majors before it merges, and not on main after it.
+        '**/*.integration.test.ts',
         WORKFLOW_PATH,
         SETUP_PATH,
         'packages/testing/src/nextcloud-image.ts',
@@ -145,6 +147,8 @@ describe('when the second-major leg runs', () => {
     );
     // every-pr-gets-checked.unit.test.ts says why a branch filter is refused.
     expect(pr?.branches).toBeUndefined();
+    // Every suite the leg runs is one of those, so none of them is left to the push.
+    expect(nextcloudSuites(ROOT).filter((suite) => !suite.endsWith('.integration.test.ts'))).toEqual([]);
   });
 
   it('on a GitHub-hosted runner, never the self-hosted one', () => {

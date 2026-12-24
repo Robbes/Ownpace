@@ -19,6 +19,8 @@ import { FAKE_CLOUD, FakeNextcloudCalendars, calendarOf, type FakeAccount } from
 const BEA: FakeAccount = { name: 'bea', email: 'bea@example.org' };
 const ANNA: FakeAccount = { name: 'anna', email: 'anna@example.org' };
 const CAS: FakeAccount = { name: 'cas de b', email: 'cas@example.org' };
+/** A Nextcloud since 35, and one before it, which takes a mail address for the account's name. */
+const EITHER = [{}, { before35: true }] as const;
 
 /** One press: Bea's family calendar at that server, shared with somebody. */
 function press(
@@ -66,10 +68,14 @@ describe('the person is in the calendar’s list afterwards, with the access the
   });
 
   it('an address, by the one account that has it', async () => {
-    const family = calendarOf('bea', 'family');
-    const cloud = new FakeNextcloudCalendars([BEA, ANNA, CAS], [family]);
-    expect(await press(cloud, 'Cas@Example.org', 'write')).toEqual({ ok: true });
-    expect([...family.shares]).toEqual([['users/cas de b', 'read-write']]);
+    for (const version of EITHER) {
+      const family = calendarOf('bea', 'family');
+      const cloud = new FakeNextcloudCalendars([BEA, ANNA, CAS], [family], version);
+      expect(await press(cloud, 'Cas@Example.org', 'write'), JSON.stringify(version)).toEqual({ ok: true });
+      expect([...family.shares]).toEqual([['users/cas de b', 'read-write']]);
+      // The server is given the account's name, and not the address it was found by.
+      expect(cloud.shared.map(({ body }) => /principals\/users\/([^<]*)</.exec(String(body))?.[1])).toEqual(['cas%20de%20b']);
+    }
   });
 
   it('an address that is a part of somebody else’s too: only the account whose whole address it is', async () => {
@@ -130,14 +136,19 @@ describe('an answer of 200 is not a share', () => {
 describe('nothing is asked for that a person has to decide first', () => {
   it('nobody by that name or address, or more than one: no share, and nobody is guessed', async () => {
     const twins = [{ name: 'eva', email: 'home@example.org' }, { name: 'finn', email: 'home@example.org' }];
-    const cloud = new FakeNextcloudCalendars([BEA, ANNA, ...twins], [calendarOf('bea', 'family')]);
-    expect(why(await press(cloud, 'gina'))).toBe('calendarNoAccount');
-    expect(why(await press(cloud, 'gina@example.org'))).toBe('calendarNoAccount');
-    // Part of an address is nobody's.
-    expect(why(await press(cloud, 'nna@example.org'))).toBe('calendarNoAccount');
-    expect(why(await press(cloud, 'home@example.org'))).toBe('calendarSeveralAccounts');
-    expect(why(await press(cloud, 'bea@example.org'))).toBe('calendarWithItself');
-    expect(cloud.shared).toEqual([]);
+    for (const version of EITHER) {
+      const cloud = new FakeNextcloudCalendars([BEA, ANNA, ...twins], [calendarOf('bea', 'family')], version);
+      expect(why(await press(cloud, 'gina'))).toBe('calendarNoAccount');
+      // A name is no address, so no address is searched for.
+      expect(cloud.requests.filter(({ method }) => method === 'REPORT')).toEqual([]);
+      expect(why(await press(cloud, 'gina@example.org'))).toBe('calendarNoAccount');
+      // Part of an address is nobody's.
+      expect(why(await press(cloud, 'nna@example.org'))).toBe('calendarNoAccount');
+      // A Nextcloud before 35 would take the first of them.
+      expect(why(await press(cloud, 'home@example.org')), JSON.stringify(version)).toBe('calendarSeveralAccounts');
+      expect(why(await press(cloud, 'bea@example.org')), JSON.stringify(version)).toBe('calendarWithItself');
+      expect(cloud.shared).toEqual([]);
+    }
   });
 
   it('shared with them already: left as it is, whatever the access', async () => {
@@ -148,10 +159,14 @@ describe('nothing is asked for that a person has to decide first', () => {
       ['read-write', 'read', 'calendarSharedToWrite'],
     ] as const) {
       const family = calendarOf('bea', 'family', { 'users/anna': there });
-      const cloud = new FakeNextcloudCalendars([BEA, ANNA], [family]);
-      expect(why(await press(cloud, 'Anna', asked)), `${there} ${asked}`).toBe(said);
-      expect(cloud.shared).toEqual([]);
-      expect([...family.shares]).toEqual([['users/anna', there]]);
+      for (const version of EITHER) {
+        const cloud = new FakeNextcloudCalendars([BEA, ANNA], [family], version);
+        for (const name of ['Anna', 'anna@example.org']) {
+          expect(why(await press(cloud, name, asked)), `${there} ${asked} ${name} ${JSON.stringify(version)}`).toBe(said);
+        }
+        expect(cloud.shared).toEqual([]);
+        expect([...family.shares]).toEqual([['users/anna', there]]);
+      }
     }
   });
 
@@ -227,6 +242,24 @@ describe('a server that refuses, or does not answer', () => {
       },
     };
     expect(why(await press(down, 'anna'))).toBe('unreachable');
+  });
+
+  it('is no answer about the person: looked for by name or by address, nobody is called unknown for it', async () => {
+    for (const status of [401, 429, 503]) {
+      for (const question of ['PROPFIND', 'REPORT']) {
+        const cloud = new FakeNextcloudCalendars([BEA, ANNA], [calendarOf('bea', 'family')]);
+        const outcome = await press(
+          {
+            password: cloud.password,
+            request: async (o) =>
+              o.method === question && !o.url.includes('/calendars/') ? { status, headers: {}, body: '' } : cloud.request(o),
+          },
+          'anna@example.org',
+        );
+        expect(outcome, `${question} ${status}`).toMatchObject({ ok: false, said: { kind: 'answered', status, ocs: false } });
+        expect(cloud.shared).toEqual([]);
+      }
+    }
   });
 
   it('and what is kept for the log names nobody and no calendar', async () => {

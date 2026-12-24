@@ -29,8 +29,8 @@
  * A calendar can be shared with an account alone; there is no share by mail as
  * a file has. The account by the name of the grantee is taken first, as the
  * share of a file takes it (`createNextcloudShare`): a login may be an address.
- * Then the one account that has the address. None, or several, and a person
- * says which.
+ * Then the one account that has the address (`nextcloud-accounts.ts`). None, or
+ * several, and a person says which.
  *
  * A refusal is an answer, in parts (`ShareRefused`), and `reason` is for the
  * log: it holds what failed, and neither the calendar nor anybody's name.
@@ -38,7 +38,6 @@
 
 import {
   calendarShareIn,
-  davElement,
   firstPlainTextOf,
   textsOf,
   whatHappened,
@@ -48,6 +47,7 @@ import {
 } from '@openmig/shared';
 import type { HttpClient, HttpResponse } from './dav-http.types.ts';
 import { sharingIn } from './dav-sharing.ts';
+import { HREF, RESPONSE, accountIn, askDav, davNamed, isServersOwn, sameAccount, whoIsThere, xmlDecoded } from './nextcloud-accounts.ts';
 
 export interface NextcloudCalendarOptions {
   /** The DAV address the target connection stores: what every address the migration keeps is under. */
@@ -90,33 +90,7 @@ interface CalendarThere {
   readonly accessOf: (account: string) => Access;
 }
 
-const PREFIX = /^[A-Za-z][\w-]*:/;
-const itself = (rest: string): boolean => (rest === '' || /^\s/.test(rest)) && !rest.endsWith('/');
-const named = (name: string) => davElement(name, PREFIX, { optionalPrefix: true, after: itself });
-const RESPONSE = named('response');
-const HREF = named('href');
-const OWNER = named('owner');
-const EMAIL = named('email-address');
-
-const decode = (text: string): string =>
-  text
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&apos;', "'")
-    .replaceAll('&amp;', '&');
-const encode = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-
-/** An account's name from its address, `…/principals/users/<name>/`; undefined for any other address. */
-function accountIn(href: string | undefined): string | undefined {
-  const name = /\/principals\/users\/([^/]+)\/?$/.exec(decode(href ?? '').trim())?.[1];
-  if (name === undefined) return undefined;
-  try {
-    return decodeURIComponent(name);
-  } catch {
-    return name;
-  }
-}
+const OWNER = davNamed('owner');
 
 /**
  * Where accounts are, from the address the server gives the calendar's owner:
@@ -128,10 +102,6 @@ function accountsAt(owner: string, address: string): string {
   there.pathname = new URL('../', new URL(`${withoutTrailing(owner, '/')}/`, address)).pathname;
   return there.href;
 }
-
-/** Account names are one name whatever their capitals, as Nextcloud reads them. */
-const same = (a: string | undefined, b: string | undefined): boolean =>
-  a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase();
 
 class CalendarsAt {
   private readonly options: NextcloudCalendarOptions;
@@ -146,25 +116,18 @@ class CalendarsAt {
   }
 
   ask(method: string, url: string, body: string, depth?: string): Promise<HttpResponse> {
-    const { username, password, httpClient } = this.options;
-    return httpClient.request({
-      method,
-      url,
-      body: `<?xml version="1.0" encoding="utf-8"?>\n${body}`,
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`,
-        'Content-Type': 'application/xml; charset=utf-8',
-        ...(depth === undefined ? {} : { Depth: depth }),
-      },
-    });
+    return askDav(this.options, { method, url, body, ...(depth === undefined ? {} : { depth }) });
   }
 }
 
+const serverAnswered = (status: number, asking: string): Refused => ({
+  ok: false,
+  reason: `the calendar server answered ${status} when asked ${asking}`,
+  said: { kind: 'answered', status, ocs: false },
+});
 /** A status that is about the sign-in or the server, and not about this calendar or this person. */
-function serversOwn(status: number, asking: string): Refused | undefined {
-  if (status !== 401 && status !== 429 && status < 500) return undefined;
-  return { ok: false, reason: `the calendar server answered ${status} when asked ${asking}`, said: { kind: 'answered', status, ocs: false } };
-}
+const serversOwn = (status: number, asking: string): Refused | undefined =>
+  isServersOwn(status) ? serverAnswered(status, asking) : undefined;
 
 /** The calendar and its own list of who it is shared with, as they are now. */
 async function calendarThere(at: CalendarsAt, address: string): Promise<CalendarThere | Refused> {
@@ -187,16 +150,16 @@ async function calendarThere(at: CalendarsAt, address: string): Promise<Calendar
   if (!/<(?:[A-Za-z][\w-]*:)?calendar[\s/>]/.test(response)) {
     return refused('calendarGone', 'what is at the address the migration keeps is no calendar any more');
   }
-  const shares = sharingIn([response], decode)[0];
+  const shares = sharingIn([response], xmlDecoded)[0];
   if (shares === undefined) return refused('calendarListNotSaid', 'the calendar server names no list of who the calendar is shared with');
   const owner = firstPlainTextOf(textsOf(response, OWNER)[0] ?? '', HREF, true);
   return {
     ok: true,
     owner: accountIn(owner),
-    accounts: accountIn(owner) === undefined ? undefined : accountsAt(decode(owner!).trim(), address),
+    accounts: accountIn(owner) === undefined ? undefined : accountsAt(xmlDecoded(owner!).trim(), address),
     accessOf: (account) => {
       // Only a person's own entry: a group can have the same name.
-      const entry = shares.find((share) => calendarShareIn(share).holder === undefined && same(share.grantee, account));
+      const entry = shares.find((share) => calendarShareIn(share).holder === undefined && sameAccount(share.grantee, account));
       const { access } = entry ? calendarShareIn(entry) : { access: undefined };
       return access === 'read' || access === 'write' ? access : undefined;
     },
@@ -204,40 +167,12 @@ async function calendarThere(at: CalendarsAt, address: string): Promise<Calendar
 }
 
 /** The account a grantee is there: by its name, else the one that has the address. */
-async function accountFor(at: CalendarsAt, accounts: string | undefined, grantee: string): Promise<string | Refused> {
+async function accountFor(options: NextcloudCalendarOptions, accounts: string | undefined, grantee: string): Promise<string | Refused> {
   if (accounts === undefined) return refused('calendarListNotSaid', 'the calendar server does not say where its accounts are');
-  const byName = await at.ask(
-    'PROPFIND',
-    `${accounts}${encodeURIComponent(grantee)}/`,
-    '<D:propfind xmlns:D="DAV:"><D:prop><D:displayname/></D:prop></D:propfind>',
-    '0',
-  );
-  const down = serversOwn(byName.status, 'for an account by its name');
-  if (down) return down;
-  if (byName.status === 207) {
-    return accountIn(firstPlainTextOf(textsOf(byName.body, RESPONSE)[0] ?? '', HREF, true)) ?? grantee;
-  }
-  if (!grantee.includes('@')) return refused('calendarNoAccount', 'the calendar server knows no account by that name');
-
-  const byAddress = await at.ask(
-    'REPORT',
-    new URL('../../', accounts).href,
-    '<D:principal-property-search xmlns:D="DAV:"><D:property-search><D:prop><S:email-address xmlns:S="http://sabredav.org/ns"/></D:prop>' +
-      `<D:match>${encode(grantee)}</D:match></D:property-search>` +
-      '<D:prop><S:email-address xmlns:S="http://sabredav.org/ns"/></D:prop><D:apply-to-principal-collection-set/></D:principal-property-search>',
-    '0',
-  );
-  const unanswered = serversOwn(byAddress.status, 'for an account by its address');
-  if (unanswered) return unanswered;
-  // Each one's whole address is compared again: a search may match a part of one.
-  const found = new Set(
-    (byAddress.status === 207 ? textsOf(byAddress.body, RESPONSE) : [])
-      .filter((response) => same(decode(firstPlainTextOf(response, EMAIL, true) ?? '').trim(), grantee))
-      .map((response) => accountIn(firstPlainTextOf(response, HREF, true)))
-      .filter((name) => name !== undefined),
-  );
-  if (found.size > 1) return refused('calendarSeveralAccounts', `${found.size} accounts have that address`);
-  return [...found][0] ?? refused('calendarNoAccount', 'the calendar server knows no account by that name or address');
+  const who = await whoIsThere(options, accounts, grantee);
+  if (who.unanswered) return serverAnswered(who.unanswered.status, who.unanswered.asking);
+  if (who.accounts.length > 1) return refused('calendarSeveralAccounts', `${who.accounts.length} accounts have that address`);
+  return who.accounts[0] ?? refused('calendarNoAccount', 'the calendar server knows no account by that name or address');
 }
 
 /** What a share that is there says of the access asked for, or undefined where there is none. */
@@ -260,9 +195,9 @@ export async function shareNextcloudCalendar(
   try {
     const before = await calendarThere(at, address);
     if (!before.ok) return before;
-    const account = await accountFor(at, before.accounts, shareWith.trim());
+    const account = await accountFor(options, before.accounts, shareWith);
     if (typeof account !== 'string') return account;
-    if (same(account, before.owner)) return refused('calendarWithItself', 'that is the account the calendar is in');
+    if (sameAccount(account, before.owner)) return refused('calendarWithItself', 'that is the account the calendar is in');
     const already = sharedAlready(before.accessOf(account), access);
     if (already) return already;
 

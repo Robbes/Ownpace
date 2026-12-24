@@ -36,6 +36,9 @@
 #   - on a pull request that changes how this leg runs (this file, the suite
 #     finder, the integration setup and project), so a change to the leg
 #     proves itself;
+#   - on a pull request that changes an integration test, since 2026-12-24: a
+#     new suite that a Nextcloud 34 answered otherwise was found red on main,
+#     after its merge, on the commit a release was waiting for (0171 T7);
 #   - weekly, so main has a recent answer even in a week with no such push;
 #   - on demand.
 # Always on a GitHub-hosted runner, never the self-hosted one: it has a
@@ -70,6 +73,7 @@ on:
       - '.github/workflows/nextcloud-second-major.yml'
   pull_request:
     paths:
+      - '**/*.integration.test.ts'
       - 'packages/testing/src/testcontainers-setup.ts'
       - 'packages/testing/src/nextcloud-image.ts'
       - 'packages/testing/src/patient-pulls.ts'

@@ -919,8 +919,8 @@ What they teach, for any test against a database or a clock:
   moves only the installer: the three copies are held together. Left to cosign-installer's
   default, it would be a status line in the summary issue and open nothing.
 - `nextcloud-second-major.yml` — Mondays 05:17 UTC, on a push to `main` that touches the code
-  the Nextcloud suites exercise, on a pull request that changes the leg, and on dispatch; on a
-  GitHub-hosted runner, never a required check: the suites that talk to Nextcloud against the
+  the Nextcloud suites exercise, on a pull request that changes the leg or an integration test, and
+  on dispatch; on a GitHub-hosted runner, never a required check: the suites that talk to Nextcloud against the
   major the demo does not run (see "The second Nextcloud major" below).
 - `images.yml` — the four application images (api, web, selfhost and the worker), each platform
   on a runner of its own, `ubuntu-24.04` and `ubuntu-24.04-arm`, with nothing emulated (since
@@ -1311,7 +1311,7 @@ and starts its own containers, or installs, before its first test.
 CalDAV, CardDAV, the DAV sync, the chunked upload and the share verb) against the image its
 `NEXTCLOUD_IMAGE` names, pinned by tag and digest, without Stalwart, on a GitHub-hosted runner: on a
 push to `main` that touches `packages/**`, `apps/**` or the test setup, weekly, on demand, and on a
-pull request that changes the leg itself. A Nextcloud asked for by name that does not start fails
+pull request that changes the leg itself or, since 2026-12-24, an integration test. A Nextcloud asked for by name that does not start fails
 the run (as the default does under CI since 2026-12-24), the version `status.php` reports must be
 the one the tag names, and a report with a skipped test fails it too. Locally, the same with
 `NEXTCLOUD_IMAGE=<ref> SKIP_STALWART=true pnpm exec vitest run --project integration

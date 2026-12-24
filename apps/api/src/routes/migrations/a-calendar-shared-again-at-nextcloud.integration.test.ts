@@ -21,10 +21,15 @@
  *     it, and Carl, found by the address of his account, can only read it. An
  *     event marked as private stays Bea's.
  *  3. It answers 200 to a share with somebody it does not know, and shares
- *     with nobody: why a press reads its list back.
+ *     with nobody: why a press reads its list back. Two accounts with one
+ *     address are nobody either.
  *  4. What Bea shared there by hand stays as she set it.
  *  5. A calendar she threw away there is not shared. In the bin it keeps its
  *     address, and answers there.
+ *
+ * It runs on both majors (`nextcloud-second-major.yml`). They differ in who an
+ * address is: a Nextcloud before 35 takes it for the account's name too, and
+ * answers under it. So whoever is asked for by name here is by address as well.
  *
  * UUID family: `0171aa00-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
@@ -77,7 +82,10 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     const user = `${name}-${randomUUID().slice(0, 8)}`;
     return { user, email: `${user}@example.test`, password: `${randomBytes(18).toString('base64url')}-Aa1` };
   };
-  const [OLD, NEW, ANNA, CARL] = [person('bea-old'), person('bea-new'), person('anna'), person('carl')];
+  const [OLD, NEW, ANNA, CARL, EVA] = [person('bea-old'), person('bea-new'), person('anna'), person('carl'), person('eva')];
+  /** Somebody else with Eva's address. */
+  const FINN: Person = { ...person('finn'), email: EVA.email };
+  const EVERYBODY = [OLD, NEW, ANNA, CARL, EVA, FINN];
   const CHOIR = `choir-${randomUUID().slice(0, 8)}`;
 
   const basic = (user: string, password: string): string => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
@@ -236,7 +244,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     };
 
     beforeAll(async () => {
-      for (const { user, email, password } of [OLD, NEW, ANNA, CARL]) await asAdmin('POST', 'users', { userid: user, password, email });
+      for (const { user, email, password } of EVERYBODY) await asAdmin('POST', 'users', { userid: user, password, email });
       await asAdmin('POST', 'groups', { groupid: CHOIR });
 
       for (const [at, name, event] of [
@@ -291,7 +299,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       await pool.query('DELETE FROM app_event WHERE tenant_id = $1', [TENANT]);
       await pool.query('DELETE FROM tenant WHERE id = $1', [TENANT]);
       await pool.end();
-      for (const { user } of [OLD, NEW, ANNA, CARL]) await asAdmin('DELETE', `users/${user}`);
+      for (const { user } of EVERYBODY) await asAdmin('DELETE', `users/${user}`);
       await asAdmin('DELETE', `groups/${CHOIR}`);
     }, 120_000);
 
@@ -355,13 +363,14 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       const work = await rowOf('Work', ANNA);
       await refusedAs(work, 'calendarNoAccount', 'nobody-has-this-name');
       await refusedAs(work, 'calendarNoAccount', 'nobody@example.test');
-      await refusedAs(work, 'calendarWithItself', NEW.user);
+      await refusedAs(work, 'calendarSeveralAccounts', EVA.email);
+      for (const herself of [NEW.user, NEW.email]) await refusedAs(work, 'calendarWithItself', herself);
       expect(await peopleOf(NEW, 'work')).toEqual(before);
     }, 60_000);
 
     it('a share Bea made there by hand stays as she set it', async () => {
       expect(await share(NEW, 'work', `users/${ANNA.user}`, true)).toBe(200);
-      await refusedAs(await rowOf('Work', ANNA), 'calendarSharedToWrite');
+      for (const anna of [ANNA.user, ANNA.email]) await refusedAs(await rowOf('Work', ANNA), 'calendarSharedToWrite', anna);
       expect(await peopleOf(NEW, 'work')).toEqual([`${ANNA.user} read-write`]);
     }, 60_000);
 
