@@ -101,7 +101,7 @@ const standInRunner = {
   name: 'pg-boss' as const,
   enqueue: async (_queue: 'run-delta-sync', payload: { tenantId: string; mappingId: string }) => {
     if (ORGANISATIONS.some((o) => o.tenant === payload.tenantId)) started.push(payload.mappingId);
-    return { runId: '00000000-0000-4000-8000-000000000000' };
+    return { runId: `${P}99` };
   },
   enqueueAndWait: async () => {
     throw new Error('no run here waits for a pass');
