@@ -90,6 +90,7 @@ import {
   type Route,
 } from 'playwright-core';
 import { envsubst, headersFor, parseNginx } from '../../scripts/nginx-config.mjs';
+import { withheldDiscovery, type DiscoveryRecord } from '../../packages/shared/src/discovery.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
 import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
@@ -1247,6 +1248,49 @@ describe('a guide opens without a session (0152)', () => {
       await l.page.close();
     } finally {
       failures.delete('GET /api/provider-clients');
+    }
+  });
+});
+
+/** What `GET /api/me` lists for somebody who is invited (`routes/me.ts`). */
+const INVITATION = {
+  tenantId: 'a0000000-0000-4000-8000-0000000000a9',
+  name: 'Kwekerij Van der Heijden',
+  role: 'member',
+  invitedAt: new Date(Date.now() - 3_600_000).toISOString(),
+};
+
+/**
+ * AN INVITATION, AND A SIGN-IN THAT HAS ENDED (workplan 0093, 2026-12-23). The
+ * page asked who is signed in the way the sign-in's own pages ask it, and those
+ * show a refusal where they are. So it stayed, with that sentence over *Er wacht
+ * niets op u*. It goes to the sign-in page now, as every other page does.
+ */
+describe('an invitation, on a phone, in Dutch (0093)', () => {
+  it('is shown to whoever is invited, and opened after their sign-in has ended it goes to the sign-in page', async () => {
+    const ME = FIXTURES['GET /api/me'] as object;
+    FIXTURES['GET /api/me'] = { ...ME, invitations: [INVITATION] };
+    try {
+      const l = await open('/invitations', { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByText(INVITATION.name).waitFor({ timeout: 10_000 });
+      await expectItFitsAPhone(page, 'an invitation');
+      expectClean(l, 'an invitation');
+
+      // As the API refuses a request with no sign-in (`NO_BEARER`, `middleware/auth.ts`).
+      failures.set('GET /api/me', {
+        status: 401,
+        body: { error: 'not_signed_in', message: 'You are not signed in.', messageNl: 'U bent niet aangemeld.' },
+      });
+      await page.reload();
+      await expect
+        .poll(() => new URL(page.url()).pathname, { timeout: 10_000, message: 'it stayed, though nobody is signed in' })
+        .toBe('/login');
+      await page.getByRole('status').getByText('Uw aanmelding is verlopen: meld u opnieuw aan.').waitFor({ timeout: 10_000 }); // login.ended, in part
+      await page.close();
+    } finally {
+      failures.delete('GET /api/me');
+      FIXTURES['GET /api/me'] = ME;
     }
   });
 });
@@ -3483,6 +3527,62 @@ describe('Start a migration, from an own domain to a login on another domain, on
 });
 
 /**
+ * THE COUNT OF AN ACCOUNT ITS PERSON CONNECTED, ON A PHONE, IN DUTCH (ADR-0035
+ * decision 5). What their folders are called, and the provider's words about a
+ * file of theirs, are not the owner's to read. What stays behind is, by its
+ * reason, and so is a count that stopped. The rows pass the function the API
+ * answers them with, so the page is given what a deployment would give it.
+ */
+describe('Review and start, for an account its person connected, on a phone (ADR-0035)', () => {
+  it('counts without naming a folder, and says why a message stays behind', async () => {
+    const { NEW, added } = startFlowFixtures();
+    const discoveredAt = new Date(Date.now() + 60_000).toISOString();
+    const rows: readonly DiscoveryRecord[] = [
+      {
+        domain: 'email',
+        collections: 4,
+        items: 18_734,
+        bytes: 3_400_000_000,
+        discoveredAt,
+        perCollection: [
+          { name: 'Postvak IN', items: 18_520 },
+          { name: 'Verjaardag van opa', items: 214 },
+          { name: 'Weggegooid', items: 412, excluded: 'trash' },
+          { name: 'Reclame van de buren', items: 88, excluded: 'junk' },
+        ],
+      },
+      { domain: 'file', collections: 3, items: 96, bytes: 210_000_000, discoveredAt, lastError: 'Could not read "Gedicht voor opa.odt"' },
+    ];
+    const detail = added[`GET /api/migrations/${NEW}`] as object;
+    Object.assign(FIXTURES, added, {
+      [`GET /api/migrations/${NEW}`]: { ...detail, syncConfig: { domains: ['email', 'file'], schedule: '0 2 * * *' } },
+      [`GET /api/migrations/${NEW}/discovery`]: { mappingId: NEW, discovered: true, domains: rows.map(withheldDiscovery) },
+    });
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${NEW}/confirm`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('cell', { name: '18.734', exact: true }).waitFor({ timeout: 15_000 });
+      const said = await l.text();
+      // discovery.leftOut.many, with discovery.leftOut.trash and .junk for the two names
+      expect(said).toContain('500 berichten blijven achter: Prullenbak (412) en Spam (88).');
+      expect(said).toContain('Deze mappen worden niet gemigreerd.'); // discovery.leftOut.how, in part
+      expect(said).toContain('Gestopt op een fout'); // discovery.errorWithheld.cell
+      expect(said).toContain('de persoon heeft dit account zelf gekoppeld'); // discovery.errorWithheld, in part
+      for (const theirs of ['Postvak IN', 'Verjaardag', 'Weggegooid', 'Reclame', 'Gedicht']) {
+        expect(said, "the owner reads a name out of the person's own account").not.toContain(theirs);
+      }
+      await expectItFitsAPhone(page, "the count of a person's own account");
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "the count of a person's own account");
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
  * AN OWNER CLOSES THEIR ORGANISATION, ON A PHONE, IN DUTCH (workplan 0144 T8).
  * The unit tests hold the section's rules. What only a browser shows is each of
  * its states drawn: the question, the two presses, the answer with everything
@@ -4274,6 +4374,74 @@ describe('a page left open while somebody else signs in, in another tab (0099)',
     }
     expect([...unexpected(hers), ...unexpected(his)]).toEqual([]);
     await hers.page.context().close();
+  });
+
+  /**
+   * THE INVITATION'S PAGE, WHERE A PRESS IS AN ANSWER. Both are invited to one
+   * organisation, so hers would be his. Her tabs hear of him once his sign-in
+   * is done, and the cookie is his before that: one press in that moment for
+   * each button, each on a tab of its own.
+   */
+  it('refuses each press on an invitation she left open, and nothing is answered for him', async () => {
+    const answers = `/api/invitations/${INVITATION.tenantId}`;
+    const presses = [
+      ['Meedoen', `${answers}/accept`], // invite.accept
+      ['Afwijzen', `${answers}/decline`], // invite.decline
+      ['Nu niet', '/api/me'], // invite.skip: asks who is signed in, and answers nothing
+    ] as const;
+    const added = { [`POST ${answers}/accept`]: {}, [`POST ${answers}/decline`]: {} };
+    Object.assign(FIXTURES, added, { 'GET /api/me': { ...ME, invitations: [INVITATION] } });
+    const one = await browser.newContext({ ...PHONE, locale: 'nl-NL' });
+    try {
+      const tabs: Loaded[] = [];
+      for (const [button] of presses) {
+        const tab = await open('/invitations', { locale: 'nl', on: one, signedIn: tabs.length === 0 });
+        await tab.page.getByRole('button', { name: button }).waitFor({ timeout: 10_000 });
+        tabs.push(tab);
+      }
+
+      // Daan signs in, and his page still waits to hear who he is.
+      const his = await newPage('nl-NL', {}, one);
+      await his.goto(`${BASE}/login`, { waitUntil: 'networkidle', timeout: 30_000 });
+      let tellHim = (): void => {};
+      const told = new Promise<void>((resolve) => {
+        tellHim = resolve;
+      });
+      await his.route('**/api/me', async (route) => {
+        await told;
+        await route.continue();
+      });
+      await his.fill('#token', TOKEN);
+      FIXTURES['GET /api/me'] = { ...DAAN, invitations: [INVITATION] };
+      const asks = his.waitForRequest('**/api/me', { timeout: 10_000 });
+      await his.click('form button[type=submit]');
+      await asks;
+
+      const before = apiAsked.length;
+      for (const [i, [button, path]] of presses.entries()) {
+        const { page } = tabs[i]!;
+        page.once('dialog', (d) => void d.accept());
+        const answered = page
+          .waitForResponse((r) => new URL(r.url()).pathname === path, { timeout: 10_000 })
+          .catch(() => null);
+        await page.getByRole('button', { name: button }).click();
+        expect((await answered)?.status(), `${button}, pressed by her, was not refused`).toBe(409);
+        await page.getByRole('heading', { level: 1, name: LEFT }).waitFor({ timeout: 10_000 });
+        expect(await page.getByText(INVITATION.name).count(), 'the invitation is still there').toBe(0);
+      }
+
+      // Told who he is, he is in, and her tabs hear his name.
+      tellHim();
+      await his.waitForSelector('[data-migration]', { timeout: 15_000 });
+      for (const { page } of tabs) {
+        await page.getByRole('link', { name: `Verder als ${DAAN.email}` }).waitFor({ timeout: 10_000 }); // somebodyElse.goOn
+      }
+      expect(apiAsked.slice(before), 'somebody was signed out').not.toContain(END);
+      expect(tabs.flatMap(unexpected)).toEqual([]);
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      await one.close();
+    }
   });
 });
 
