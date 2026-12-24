@@ -173,6 +173,19 @@ describe('the address table in a real ledger', () => {
   });
 
   it('names the digest on the confirmed list, counts both kinds, and never calls one a change waits for a match', async () => {
+    // `k-older` was written again above, after the target was asked: the answer
+    // is not about this copy, so nothing is judged by it, and the copy still
+    // waits for its change (0117 T2, 2026-12-24).
+    const unread = await readConfirmedList({ source: driver, tenantId: TENANT, mappingId: MAPPING }, 'active' as never);
+    expect(unread.addressChanges).toEqual({ digest: NOW, changed: 1, older: 2, unguarded: 1 });
+    expect(unread.rows.map((r) => [r.naturalKey, r.state, r.address, r.waitsFor])).toEqual([
+      ['k-older', 'unchecked', 'older', 'pass'],
+    ]);
+
+    // Read back after that, as the next read-back does.
+    await q(
+      `UPDATE item SET confirmed_at = last_synced_at + interval '1 second' WHERE natural_key_hash = 'k-older'`,
+    );
     const list = await readConfirmedList({ source: driver, tenantId: TENANT, mappingId: MAPPING }, 'active' as never);
     // `k-never` has no version to guard the write: counted apart (0168, found
     // on the way), and checked as a plain copy, so it is verified as copied
