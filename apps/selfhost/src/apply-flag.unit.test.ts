@@ -20,6 +20,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { NO_SUCH_MIGRATION_HERE } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 
 /**
@@ -134,8 +135,12 @@ describe('GET /mappings/{id}/apply-deletions', () => {
   it('404s an unknown mapping', async () => {
     const res = await fetch(`${base}/mappings/no-such/apply-deletions`);
     expect(res.status).toBe(404);
-    // Under the API's code for the same refusal, with what was `error` as the sentence (workplan 0182 T4).
-    expect(await res.json()).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
+    // Under the API's code for the same refusal (workplan 0182 T4), and in both languages, as it says it.
+    expect(await res.json()).toEqual({
+      error: 'migration_not_found',
+      message: NO_SUCH_MIGRATION_HERE.en,
+      messageNl: NO_SUCH_MIGRATION_HERE.nl,
+    });
   });
 });
 

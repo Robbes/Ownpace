@@ -36,6 +36,7 @@ import {
   type ItemMove,
   type MovesQueue,
 } from '@openmig/shared';
+import { refusedReceiptFor, refusedRemovalWords } from '../components/queues/DeleteAllPanel.tsx';
 import { QueueScreen, type ItemOutcome } from '../components/queues/QueueScreen.tsx';
 import {
   ActionButton,
@@ -61,8 +62,7 @@ import {
   keepMove,
   DecisionRefusedError,
 } from '../services/operating-service.ts';
-import { refusalWords } from '../services/refusal-words.ts';
-import { useT, useFormatters, type StringKey } from '../i18n/index.tsx';
+import { useLocale, useT, useFormatters, type StringKey } from '../i18n/index.tsx';
 import { serverMessage } from '../services/api.ts';
 
 /**
@@ -75,6 +75,42 @@ import { serverMessage } from '../services/api.ts';
 const DECIDED: Record<NonNullable<ItemMove['decided']>, StringKey> = {
   kept: 'moves.decided.kept',
   applied: 'moves.decided.applied',
+};
+
+/**
+ * Why the old copy was not removed, by the refusal's stable code, in the
+ * reader's words (2026-12-24). The gates say it in English
+ * (`packages/core/src/apply-deletion.ts`), and a Dutch reader read that. Every
+ * code of `APPLY_REFUSAL_CODES` but a deletion's two about its evidence, and
+ * the doors' `item_not_found`. What is not here (a hold, a closed account, a
+ * fault of ours) comes with its Dutch, or with the words an operator typed.
+ */
+const REFUSED: Readonly<Record<string, StringKey>> = {
+  target_cannot_remove: 'moves.refused.targetCannotRemove',
+  target_cannot_confirm: 'moves.refused.targetCannotConfirm',
+  not_found: 'moves.refused.notFound',
+  item_not_found: 'moves.refused.notFound',
+  not_relocated: 'moves.refused.notRelocated',
+  relocation_unconfirmed: 'moves.refused.relocationUnconfirmed',
+  not_ours: 'moves.refused.notOurs',
+  already_applied: 'moves.refused.alreadyApplied',
+  already_kept: 'moves.refused.alreadyKept',
+  after_cutover: 'moves.refused.afterCutover',
+  edited_on_target: 'moves.refused.editedOnTarget',
+  version_unknown: 'moves.refused.versionUnknown',
+  kept_for_guests: 'moves.refused.keptForGuests',
+  mass_deletion_suspected: 'moves.refused.massDeletionSuspected',
+  mass_relocation_suspected: 'moves.refused.massRelocationSuspected',
+  removed_not_recorded: 'moves.refused.removedNotRecorded',
+};
+
+const refusalKey = (code: string): StringKey | undefined =>
+  Object.prototype.hasOwnProperty.call(REFUSED, code) ? REFUSED[code] : undefined;
+
+/** A removal's receipt; what the job refused, in the reader's language, with its code. */
+const MoveReceipt: React.FC<{ receipt: ApplyReceipt }> = ({ receipt }) => {
+  const { t, locale } = useLocale();
+  return <ReceiptStatus receipt={refusedReceiptFor(receipt, locale, t, refusalKey)} />;
 };
 
 /**
@@ -185,7 +221,7 @@ const Row: React.FC<{
       ) : outcome?.state === 'refused' ? (
         <Refused text={outcome.text} />
       ) : outcome?.state === 'receipt' ? (
-        <ReceiptStatus receipt={outcome.receipt} />
+        <MoveReceipt receipt={outcome.receipt} />
       ) : mv.decided ? (
         <Resolved effect={t(DECIDED[mv.decided])} />
       ) : (
@@ -207,7 +243,7 @@ const Moves: React.FC<{
   // required by the managed edition, which scopes each queue to one. See
   // `queuePath()` — the shapes are shared, the URLs are not.
   const { mappingId } = useParams<{ mappingId: string }>();
-  const t = useT();
+  const { t, locale } = useLocale();
 
   // One timer per in-flight receipt; all cleared on unmount so an abandoned
   // page never keeps polling. (Server-side nothing is lost — the receipt is a
@@ -271,19 +307,19 @@ const Moves: React.FC<{
         })
         .catch((err: unknown) => {
           // Same split as QueueScreen's act(): the gates' words when we have
-          // them, the transport error when we do not.
+          // them, in the reader's language, the transport error when we do not.
           setOutcome(hash, {
             state: 'refused',
             text:
               err instanceof DecisionRefusedError
-                ? refusalWords(err.refusal)
+                ? refusedRemovalWords(err.refusal, locale, t, refusalKey)
                 : err instanceof Error
                   ? serverMessage(err)
                   : t('common.requestFailed'),
           });
         });
     },
-    [trackReceipt, t],
+    [trackReceipt, t, locale],
   );
 
   return (

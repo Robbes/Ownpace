@@ -45,7 +45,6 @@ export const PERSON_EMAIL_MAX = 254;
 
 /** The refusals the people routes answer with, beside a validation error. */
 export const PERSON_NOT_FOUND = 'person_not_found';
-export const MIGRATION_NOT_FOUND = 'migration_not_found';
 /** The migration already belongs to somebody else: at most one person per migration. */
 export const WITH_ANOTHER_PERSON = 'with_another_person';
 /** The appliance's answer to a write: it moves one person, and has nobody else to add. */

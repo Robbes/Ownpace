@@ -146,7 +146,7 @@ export function kindChoices(input: KindChoiceInput, env: ProviderAccountEnv = {}
     choices.push(
       measured === null
         ? { domain, state: 'addable' }
-        : { domain, state: 'refused', reason: measured, code: 'measured_no' },
+        : { domain, state: 'refused', reason: measured.en, code: 'measured_no' },
     );
   }
   return choices;

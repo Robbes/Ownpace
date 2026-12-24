@@ -44,7 +44,7 @@ import { authenticate, getDbPool } from '../../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
-import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
+import { NO_SUCH_MIGRATION, NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
 
 // An id that is no UUID is refused under the code its door refuses a row it
@@ -151,7 +151,7 @@ router.get('/:mappingId/finish/addresses', authenticate, async (req: Authenticat
     // refused first, as the permission report is (0085 T2).
     if (await refusedAsClosed(res, ids.tenantId, pool())) return;
     const row = await finishRowOf(ids.tenantId, ids.mappingId);
-    if (!row) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    if (!row) return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
     const address = row.address?.trim() || undefined;
     res.json(
       await finishAddresses(address, async () => {
@@ -176,7 +176,7 @@ router.post('/:mappingId/finish/mx-check', authenticate, async (req: Authenticat
     // refused first, as the permission report is (0085 T2).
     if (await refusedAsClosed(res, ids.tenantId, pool())) return;
     const row = await finishRowOf(ids.tenantId, ids.mappingId);
-    if (!row) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    if (!row) return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
     const wait = pace.take(`${ids.tenantId}:${ids.mappingId}`);
     if (wait > 0) {
       res.setHeader('Retry-After', String(Math.ceil(wait / 1000)));

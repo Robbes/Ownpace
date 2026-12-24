@@ -19,6 +19,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pgliteDriver } from '@openmig/ledger';
+import { NO_SUCH_MIGRATION_HERE } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 import { mappingSeed, uuidFromString } from './config-dir.ts';
 
@@ -182,7 +183,11 @@ describe('a data type ended or kept on the appliance', () => {
       expect(photos.body).toEqual({ error: 'invalid_domain', message: expect.stringMatching(/^Name one data type: email, /) });
       const nowhere = await press(booted.base, 'end', 'calendar', { mapping: '0128e300-e29b-41d4-a716-446655440099' });
       expect(nowhere.status).toBe(404);
-      expect(nowhere.body).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
+      expect(nowhere.body).toEqual({
+        error: 'migration_not_found',
+        message: NO_SUCH_MIGRATION_HERE.en,
+        messageNl: NO_SUCH_MIGRATION_HERE.nl,
+      });
     } finally {
       await booted.handle.stop();
     }

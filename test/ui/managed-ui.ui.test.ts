@@ -91,6 +91,7 @@ import {
   type Route,
 } from 'playwright-core';
 import { envsubst, headersFor, parseNginx } from '../../scripts/nginx-config.mjs';
+import { REFUSED_LOGIN } from '../../packages/shared/src/remote-refusal.ts';
 import {
   confirmedCountsCsv,
   confirmedCountsOf,
@@ -101,11 +102,13 @@ import {
 } from '../../packages/shared/src/confirmed-list.ts';
 import { countedAsChosen, type CalendarsSetting } from '../../packages/shared/src/calendars-not-owned.ts';
 import { withheldDiscovery, type DiscoveryRecord } from '../../packages/shared/src/discovery.ts';
+import { MOVES_MEANING, MOVE_GUIDANCE } from '../../packages/shared/src/operating-contract.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
 import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
 import { SIGNED_IN_AS_HEADER, SOMEBODY_ELSE_SIGNED_IN } from '../../packages/shared/src/people.ts';
-import { addressTablePressDigest } from '../../packages/shared/src/address-changes.ts';
+import { CONFIRM_GUARD_MS } from '../../apps/web/src/components/queues/confirm-guard.ts';
+import { NO_SUCH_MIGRATION_HERE, addressTablePressDigest } from '../../packages/shared/src/address-changes.ts';
 import {
   APP_SCREEN_NOW,
   APP_SCREEN_PERSON,
@@ -4578,6 +4581,129 @@ describe('a change of address that waits for a choice, on a phone, in Dutch (016
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
       FIXTURES['GET /api/address-changes'] = table;
+    }
+  });
+});
+
+/**
+ * THE SERVER'S ENGLISH ON A DUTCH SCREEN (2026-12-24). Three answers a Dutch
+ * reader read in English: what a *Test* found out about each data type, why the
+ * old copy of a moved file was not removed, and that a migration is not there.
+ * Each is asked for here where somebody meets it, on a phone.
+ */
+describe('what the server answers, to a Dutch reader, on a phone', () => {
+  const ACCOUNT = 'c0000000-0000-4000-8000-0000000000e1';
+  const GONE = 'a0000000-0000-4000-8000-0000000000e2';
+  const FILE = 'Documents/report.pdf';
+
+  it('says a Test per data type, a removal it refused and a migration that is not there in Dutch', async () => {
+    const refused = {
+      en: 'Not measured: the server did not accept this user name and password (it answered 401).',
+      nl: 'Niet gemeten: de server accepteerde deze gebruikersnaam en dit wachtwoord niet (antwoord: 401).',
+    };
+    const added: Record<string, unknown> = {
+      'GET /api/connections': {
+        connections: [
+          {
+            id: ACCOUNT,
+            role: 'target',
+            kind: 'jmap',
+            displayName: 'Anna’s new mail',
+            status: 'connected',
+            createdAt: new Date().toISOString(),
+            usedByMigrations: 1,
+            knownValues: { username: 'anna@example.test' },
+          },
+        ],
+      },
+      [`POST /api/connections/${ACCOUNT}/test`]: {
+        ok: false,
+        reason: `${REFUSED_LOGIN.en} The JMAP session document at https://mail.example.test answered 401.`,
+        refusedLogin: true,
+        outcome: { code: 'targetStatus', status: 401 },
+        qualification: {
+          domains: Object.fromEntries(
+            ['mail', 'calendar', 'contact', 'file', 'task'].map((face) => [
+              face,
+              { answer: 'unknown', reason: 'refused', detail: refused.en, detailNl: refused.nl },
+            ]),
+          ),
+        },
+      },
+      [`GET /api/migrations/${MAPPING}/moves`]: {
+        [MAPPING]: {
+          migrationStatus: 'active',
+          afterCutover: [],
+          open: [
+            {
+              naturalKeyHash: FILE,
+              domain: 'file',
+              from: 'Documents',
+              to: 'Archive',
+              displayName: 'report.pdf',
+              toDisplayName: 'report.pdf',
+              toNaturalKeyHash: 'Archive/report.pdf',
+              recordedAt: new Date(Date.now() - 86_400_000).toISOString(),
+            },
+          ],
+          acknowledged: [],
+          whatThisMeans: MOVES_MEANING,
+          howToResolve: MOVE_GUIDANCE,
+        },
+      },
+    };
+    const removal = `POST /api/migrations/${MAPPING}/moves/${encodeURIComponent(FILE)}/apply`;
+    const gone = `GET /api/migrations/${GONE}/moves`;
+    const connections = FIXTURES['GET /api/connections'];
+    Object.assign(FIXTURES, added);
+    failures.set(removal, {
+      status: 403,
+      body: {
+        error: 'edited_on_target',
+        message:
+          'Somebody has edited this item in the new system since we copied it, so it was left alone — those ' +
+          'changes are theirs (hard rule 2). Nothing was removed.',
+      },
+    });
+    failures.set(gone, {
+      status: 404,
+      body: { error: 'migration_not_found', message: NO_SUCH_MIGRATION_HERE.en, messageNl: NO_SUCH_MIGRATION_HERE.nl },
+    });
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('button', { name: 'Testen' }).click(); // connections.test
+      await page.getByText(`E-mail: ${refused.nl}`, { exact: true }).waitFor({ timeout: 15_000 });
+      expect(await l.text()).not.toContain('Not measured');
+      await expectItFitsAPhone(page, 'an account whose Test was refused');
+
+      await page.goto(`${BASE}/mappings/${MAPPING}/moves`, { waitUntil: 'networkidle', timeout: 30_000 });
+      await page.getByRole('button', { name: 'Verwijder de oude kopie' }).click(); // moves.apply
+      const confirm = page.getByRole('button', { name: 'Bevestig verwijdering' }); // moves.applyArmed
+      await confirm.waitFor({ timeout: 10_000 });
+      // A click this soon is the end of a double click, and is ignored.
+      await page.waitForTimeout(CONFIRM_GUARD_MS + 100);
+      await confirm.click();
+      await page
+        .getByText(
+          'Iemand heeft de oude kopie op het nieuwe systeem gewijzigd nadat Ownpace die maakte, dus die is nu van hen ' +
+            'en is niet verwijderd.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 15_000 });
+      expect(await l.text()).not.toContain('hard rule');
+      await expectItFitsAPhone(page, 'a move whose old copy was not removed');
+
+      await page.goto(`${BASE}/mappings/${GONE}/moves`, { waitUntil: 'networkidle', timeout: 30_000 });
+      await page.getByText(NO_SUCH_MIGRATION_HERE.nl, { exact: true }).waitFor({ timeout: 15_000 });
+      expect(await l.text()).not.toContain(NO_SUCH_MIGRATION_HERE.en);
+      await expectItFitsAPhone(page, 'a migration that is not there');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      if (connections !== undefined) FIXTURES['GET /api/connections'] = connections;
+      failures.delete(removal);
+      failures.delete(gone);
     }
   });
 });

@@ -131,6 +131,8 @@ function list(items: readonly string[], and: string): string {
 export interface MissingCredentialsInput {
   /** The provider as the log and the operator both name it, e.g. `dropbox source`. */
   readonly subject: string;
+  /** What a Dutch reader reads for it, where the subject is English words rather than a name. */
+  readonly subjectNl?: string;
   /** The missing field names, already in the asking edition's vocabulary. */
   readonly missing: readonly string[];
   /**
@@ -189,7 +191,7 @@ export function missingCredentials(input: MissingCredentialsInput): CredentialRe
     // English kept byte-identical to what these factories always threw, so
     // every log line and every test that pins it is untouched.
     en: `${input.subject}: ${(input.shown?.en ?? names).join(', ')} ${isOne ? 'is' : 'are'} not set. ${input.detailEn}`,
-    nl: `${input.subject}: ${list(input.shown?.nl ?? names, 'en')} ${isOne ? 'is' : 'zijn'} niet ingesteld. ${input.detailNl}`,
+    nl: `${input.subjectNl ?? input.subject}: ${list(input.shown?.nl ?? names, 'en')} ${isOne ? 'is' : 'zijn'} niet ingesteld. ${input.detailNl}`,
     ...(input.guide === undefined ? {} : { guide: input.guide }),
   });
 }

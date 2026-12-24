@@ -14,7 +14,11 @@ const QUALIFICATION = {
   domains: {
     mail: { answer: 'yes', detail: '12 folders visible.' },
     calendar: { answer: 'unknown', detail: 'Unmeasured — the probe was refused: 401.' },
-    contact: { answer: 'no', detail: 'The session answered and does not advertise contacts.' },
+    contact: {
+      answer: 'no',
+      detail: 'The session answered and does not advertise contacts.',
+      detailNl: 'De server antwoordde, en zegt dat hij geen contacten aanbiedt.',
+    },
     file: { answer: 'unknown', detail: 'No standard capability announces files.' },
   },
 };
@@ -37,12 +41,26 @@ describe('qualifiedAnswerFor — the record in the wizard vocabulary', () => {
 
 describe('measuredNoRefusal — only a measured no refuses', () => {
   it('refuses the measured-no domain, carrying the account’s own evidence and the remedy', () => {
-    const msg = measuredNoRefusal(QUALIFICATION, ['email', 'contact']);
-    expect(msg).toContain("'contact'");
-    expect(msg).not.toContain("'email'");
-    expect(msg).toContain('MEASURED');
-    expect(msg).toContain('does not advertise contacts');
-    expect(msg).toContain('test the connection again');
+    const msg = measuredNoRefusal(QUALIFICATION, ['email', 'contact'])!;
+    expect(msg.en).toContain("'contact'");
+    expect(msg.en).not.toContain("'email'");
+    expect(msg.en).toContain('MEASURED');
+    expect(msg.en).toContain('does not advertise contacts');
+    expect(msg.en).toContain('test the connection again');
+    // And in Dutch, with the evidence in Dutch (2026-12-24).
+    expect(msg.nl).toBe(
+      'Uit de laatste test van dit account blijkt dat het dit niet kan: contacten. De server antwoordde, en zegt dat ' +
+        'hij geen contacten aanbiedt. Is het account sindsdien veranderd, test het dan opnieuw. Laat anders deze ' +
+        'gegevenstypen weg.',
+    );
+  });
+
+  it('quotes the English evidence in the Dutch where an older record holds no other', () => {
+    const older = { domains: { contact: { answer: 'no', detail: 'It does not offer contacts.' } } };
+    expect(measuredNoRefusal(older, ['contact'])!.nl).toContain('contacten. It does not offer contacts. Is het account');
+    expect(measuredNoRefusal({ domains: { contact: { answer: 'no' } } }, ['contact'])!.nl).toContain(
+      'Het account antwoordde dat het dit niet heeft.',
+    );
   });
 
   it('never refuses on unknown — a refusal is never a no, and neither is silence', () => {
@@ -69,9 +87,10 @@ describe('measuredNoRefusal — only a measured no refuses', () => {
         file: { answer: 'unknown', detail: '' },
       },
     };
-    const msg = measuredNoRefusal(q, ['email', 'calendar', 'contact', 'file']);
-    expect(msg).toContain("'email', 'calendar'");
-    expect(msg).toContain('No mail capability.');
-    expect(msg).toContain('No calendar capability.');
+    const msg = measuredNoRefusal(q, ['email', 'calendar', 'contact', 'file'])!;
+    expect(msg.en).toContain("'email', 'calendar'");
+    expect(msg.en).toContain('No mail capability.');
+    expect(msg.en).toContain('No calendar capability.');
+    expect(msg.nl).toContain("e-mail, agenda's. ");
   });
 });
