@@ -154,7 +154,10 @@ of* it.
    appliance answers with the target's words, as served, except for the
    target's limit on new shares (a 429, workplan 0104): Nextcloud's says
    nothing, so both editions say ours, with when to apply again: as `message`
-   and `messageNl` where it refuses a press (workplan 0182). A folder press
+   and `messageNl` where it refuses a press (workplan 0182). And except for a
+   calendar's share (workplan 0171 T7), where most refusals are what we would
+   not do and no answer of the target's: both editions say those in our words,
+   in both languages. A folder press
    that meets it stops, and its answer lists the rows from there as
    `waitingForLimit`, with that sentence as `limit`'s `reason` and `reasonNl`; the
    Sharing page says them under the folder as waiting, not as refused.

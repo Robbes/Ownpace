@@ -414,10 +414,10 @@ export const SHARE_REFUSAL = {
   },
   calendarListNotSaid: {
     en:
-      'The new system does not say who this calendar is shared with, as Nextcloud does, so Ownpace cannot ' +
+      'The new system does not say who this calendar is shared with, where a Nextcloud does. So Ownpace cannot ' +
       'share it there, and nothing was shared. Share it there yourself, then mark the row done.',
     nl:
-      'Het nieuwe systeem zegt niet met wie deze agenda gedeeld is, zoals Nextcloud dat doet. Ownpace kan de ' +
+      'Het nieuwe systeem zegt niet met wie deze agenda gedeeld is. Een Nextcloud zegt dat wel. Ownpace kan de ' +
       'agenda daar dus niet delen, en er is niets gedeeld. Deel de agenda daar zelf en vink de regel daarna af.',
   },
   calendarNoAccount: {

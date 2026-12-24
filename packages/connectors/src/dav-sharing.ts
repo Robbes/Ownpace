@@ -112,7 +112,7 @@ function textIn(entry: string, names: ReadonlyArray<ReturnType<typeof named>>, d
 }
 
 /** A percent-encoded text, or the text itself where it is none. */
-function plain(text: string): string {
+export function plain(text: string): string {
   try {
     return decodeURIComponent(text);
   } catch {

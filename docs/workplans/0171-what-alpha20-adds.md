@@ -4,6 +4,38 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24: who a calendar is shared with is carried over (T7).** Built for alpha.45, with no
+database change (§8). The sharing list and the report read it when somebody asks, for each calendar
+that the account owns and the migration copies. After the switch a press shares one again at a
+Nextcloud, in both editions (ADR-0032, its amendment of this day). Built otherwise than §4.5 and
+§4.6 say:
+- **Somebody who only saw when there is an event is a person's step**: Google's `freeBusyReader`,
+  Microsoft's free/busy and limited roles, and `read-free-busy` of a CalDAV server. §4.5 made read
+  access of Google's. A share shows every event, and nobody gets more than they had.
+- **A role says whose it is where it is not one person's**: `reader (group)`, `(domain)`,
+  `(not answered)`, `(unknown)`. So `share_grant` needed no column.
+- **CalDAV** is asked for the standard's own list (`DAV:invite`) and for the public address too, which
+  is kept nowhere. A calendar without a list is shared with nobody only where another one of the same
+  listing has one: Apple describes the list on shared calendars alone. Otherwise it is *not read*.
+- **All of it, or *not read***: one calendar whose sharing the source does not say makes the whole
+  answer so, as it does for Microsoft.
+- **The grantee is an account there**, by its name, else the one that has the address. A calendar has
+  no share by mail, so nobody, or more than one, is refused in words that say what to do.
+- **The calendar is found by what was copied into it** (`item.target_ref`, `readCalendarsAtTarget`).
+  Nothing else keeps its address. The writer makes it from the name at every pass, and two calendars
+  whose names come to the same letters are one there; such a one is not shared.
+- **200 is not the answer**: the calendar's own list is read before and after. Who is in it already
+  stays as they are.
+- Without `createCalendarShare` a calendar's row is refused as a person's (`manual_only`), not as
+  `no_share_api`.
+- A row that was a person's from before is judged again when the list is read from the source, while
+  nobody has settled it.
+- The table of address changes (0168) is used by the press of one row and by the one for all rows
+  too, for files as well. Only the folder press used it.
+
+Not built: the calendars of a Microsoft account connected with one person's own sign-in (§12, 4),
+and a JMAP destination (§12, 5). Not seen: what a real Google and a real Apple account answer.
+
 **2026-12-24: a calendar somebody else shares is left to its owner's migration (T6, D1 (a)).** The
 owner answered it with *"yes to all"*. Merged in #2507, for alpha.43, and the privacy policy's lines
 on it in #2508, in words the owner approved (*"Yes, add"*). A migration made from now on leaves such a calendar out, lists
@@ -32,7 +64,7 @@ about a calendar it did not list. Built otherwise than §4.2 and §4.3 say:
   calendars are copied from then on, and never which (0137 T4).
 
 Not seen at a real provider: what Google answers, and Microsoft's mark on a calendar that somebody
-really shared. T7 is still planned.
+really shared. T7 is the entry above.
 
 **2026-12-24: a Microsoft link asks which account, and is told none (T3).** Since alpha.20 it sent the
 named account as a hint beside `prompt=select_account`, a pair that Microsoft's documentation rules
@@ -224,7 +256,7 @@ open earlier. No database change is expected (§8). Every claim about the code b
 | T4 Grant links: Dropbox | builder | ⛔ **Superseded 2026-11-25 by 0174 T2** | §3.5. Not in alpha.20. |
 | T5 Grant links: Apple's app-specific password | builder | ⛔ **Superseded 2026-11-25 by 0174 T3–T4** | §3.6. Not in alpha.20; 0174's own-password page covers Apple and every password kind. |
 | T6 Shared calendars: whose calendar it is | builder | ✅ **Merged 2026-12-24** in #2507 | §4.2–4.4, and the Status entry for what differs. Ownership read from CalDAV, Google and Graph; a calendar the account does not own is left out by default, listed on *Review and start*. Held at a real Nextcloud (`a-shared-calendar-left-to-its-owner.integration.test.ts`) and in a browser. |
-| T7 Shared calendars: their sharing carried over | builder | 📋 Planned | §4.5–4.6. Google's ACL and CalDAV's invite list become share rows; Nextcloud calendar shares applied over CalDAV; the files-share defect fixed. L. After T6's interface. |
+| T7 Shared calendars: their sharing carried over | builder | 🔨 Built 2026-12-24, not merged yet | §4.5–4.6, and the Status entry for what differs. Google's access list and CalDAV's own become share rows; a calendar is shared again at a Nextcloud over CalDAV, in both editions. Held at a real Nextcloud (`a-calendar-shared-again-at-nextcloud.integration.test.ts`), on PostgreSQL and in a browser. |
 | T8 Flags and read state kept in step | builder | ✅ **Merged 2026-12-06 at 00:15 UTC** as #2331 (`f008c791`), with #2332 (`484fe124`, 02:20 UTC), in alpha.29 | §5. The source's keyword changes patched as a difference until the cutover (`updateKeywords` on both targets, `kw:` in `source_version`), the IMAP source's `keywordChanges` with CONDSTORE under `keywordCursorKey`, the window rule (§5.4), the IMAP target's `\Seen` default fixed, the architecture's lines corrected (§5.5). L. |
 | T9 Free space before Start | builder | ✅ **Merged 2026-11-25 at 00:26 UTC** as #2132 (`d0ef13ea`), in alpha.20 | §6. `capacity()` on WebDAV, IMAP, JMAP (mail and files) and Cirrux Drive; `GET …/destination-space` on managed and the appliance; one line per pool on *Start a migration*, *Review and start* and the appliance's confirm page; *Start anyway* when short (D4 (a)), Start allowed when unknown (D3 (a)). Unit-proved over recorded answers; the Stalwart and Nextcloud integration cases not run (no container runtime in the building session), left to T11. M. |
 | T10 Finish: aliases and the MX check | builder | ✅ **Merged 2026-11-25 at 01:12 UTC** as #2135 (`e490cd3e`), in alpha.20 | §7. Built on its own branch, a draft pull request; not merged before alpha.19 is tagged. Unit-proved; a real MX change is not (§10). |
@@ -545,6 +577,8 @@ is the app-specific password, typed by the person and never seen by the owner.
 
 ### 4.1 What is there today
 
+*As it was when this was planned. T6 and T7 changed it on 2026-12-24 (Status).*
+
 Every calendar an account lists is copied, including one someone else shared with it. Two
 people's migrations then each make an unshared copy of the same family calendar.
 - **CalDAV reads no owner or sharing.** `packages/connectors/src/caldav-source.ts:409-446`,
@@ -632,12 +666,16 @@ Graph where it is read today:
   scope. Each rule with `scope.type === 'user'` becomes a grant (`reader`/`freeBusyReader` →
   read, `writer`/`owner` → read-write); `group`, `domain` and `default` become manual rows, said,
   since a destination has no such grantee. `permissions.ts:917-926`'s *not read* sentence goes.
+  *Built otherwise: `freeBusyReader` is a manual row, since a share would show every event; and where
+  Google refuses the list, or its API is off, the report says that it was not read, and why.*
 - **CalDAV (Nextcloud, the generic source of 0169, Apple):** the PROPFIND of §4.2 also asks
   `CS:invite` (`http://calendarserver.org/ns/`) and `oc:invite` (`http://owncloud.org/ns`). Each
   `user` or `sharee` with its access becomes a grant. A server that answers neither leaves the
-  report's *not read* sentence, as today.
+  report's *not read* sentence, as today. *Built with `DAV:invite` and `CS:publish-url` beside them:
+  a group, a public calendar, an invitation nobody answered and somebody the server does not name are
+  manual rows.*
 - Grantee addresses pass through 0168's address-change table before they are written, as share
-  grantees already do.
+  grantees already do. *They did in the folder press alone; every press does now.*
 
 ### 4.6 Sharing applied at Nextcloud (T7)
 
@@ -645,12 +683,15 @@ A calendar row is applied with a calendar share, never the files API:
 - `packages/connectors/src/nextcloud-calendar-share.ts`: `POST {calendar url}` with
   `Content-Type: application/xml` and
   `<o:share xmlns:d="DAV:" xmlns:o="http://owncloud.org/ns"><o:set><d:href>principal:principals/users/{uid}</d:href><o:read-write/>?</o:set></o:share>`,
-  the grantee resolved to a Nextcloud user the way a files row's `shareWith` is.
+  the grantee resolved to a Nextcloud user the way a files row's `shareWith` is. *Built: the account
+  of that name first, as for a file, then the one account that has the address. The answer is not
+  believed until the calendar's own list, read back, has them.*
 - `ApplyShareDeps` gains `createCalendarShare?`; `applyShareGrant` branches on `row.subject`, and
   a calendar row with no `createCalendarShare` is refused `no_share_api`, which closes the
-  defect of §4.1 for every target.
+  defect of §4.1 for every target. *Built as `manual_only`, with what to do instead.*
 - `permission-map.ts:59-69`'s verdict stays `clean` for a Nextcloud or WebDAV-family target and
-  becomes `manual` for any other, so the checklist promises only what it can do.
+  becomes `manual` for any other, so the checklist promises only what it can do. *Built: `clean` at a
+  Nextcloud alone, known by the connection's kind, or by its address in a mapping file.*
 - The same gates as files: never before that calendar's cutover (`share-queue.ts:491`), never a
   link share, ADR-0032's *the invite is the notification*.
 
@@ -984,6 +1025,8 @@ first.
    from Google: the Gmail API is off for this service.*, never an empty list.
 4. Whether a delegated `Calendars.Read` reads Graph's `calendarPermissions` for a personal
    account; if so, Microsoft calendar sharing joins §4.5 without application permissions.
+   **T7, 2026-12-24:** Microsoft's reference says that it does. Not built: for an account connected
+   with one person's own sign-in the list still says that this is not read.
 5. Whether Stalwart takes calendar shares over JMAP (`shareWith`); if so, a JMAP destination
    joins §4.6. Until then, calendar rows to it are manual.
 6. Whether the API's and the appliance's egress allows the three DNS-over-HTTPS resolvers

@@ -29,6 +29,7 @@ import {
   type CalendarSource,
   type PermissionListing,
 } from '@openmig/shared';
+import { plain } from './dav-sharing.ts';
 import { SharingNotSaid } from './google-calendar-sharing.ts';
 
 /**
@@ -80,7 +81,7 @@ export async function scanCalendarSharing(
  * one name shared with one person would be one row, and one of them lost.
  */
 function labelOf({ name, path }: CalendarFolder, all: ReadonlyArray<CalendarFolder>): string {
-  const last = path.split('/').filter((part) => part !== '' && part !== 'events').at(-1) ?? path;
+  const last = plain(path.split('/').filter((part) => part !== '' && part !== 'events').at(-1) ?? path);
   if (!name) return last;
   return all.filter((other) => other.name === name).length > 1 ? `${name} (${last})` : name;
 }

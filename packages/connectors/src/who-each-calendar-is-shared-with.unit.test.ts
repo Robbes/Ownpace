@@ -219,12 +219,12 @@ describe('a CalDAV server says who was invited to a calendar', () => {
     const { scan } = server([
       home,
       calendar('team', 'Team', list(invited('principal:principals/users/anna', 'read'))),
-      calendar('team-2', 'Team', list(invited('principal:principals/users/anna', 'read'))),
+      calendar('team%202', 'Team', list(invited('principal:principals/users/anna', 'read'))),
     ]);
     const listing = await scan();
     expect(rows(listing)).toEqual([
       ['Team (team)', 'anna', 'read'],
-      ['Team (team-2)', 'anna', 'read'],
+      ['Team (team 2)', 'anna', 'read'],
     ]);
     expect(grantsOf(listing).map((g) => g.ownName)).toEqual(['Team', 'Team']);
   });

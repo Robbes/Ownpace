@@ -115,11 +115,11 @@ export const LIMITATIONS = [
     matrixRow: 'Sieve rules, signatures, OOF, ACLs, invitation state, version history',
     nl: {
       title: 'De instellingen van uw agenda',
-      text: 'Afspraken gaan mee, met hun deelnemers. De kleuren en de standaardmeldingen gaan niet mee. Met wie u een agenda deelt, gaat niet vanzelf mee: zie <em>Wat u met anderen deelt</em>. Ownpace nodigt niemand opnieuw uit.',
+      text: 'Afspraken gaan mee, met hun deelnemers. De kleuren en de standaardmeldingen gaan niet mee. Met wie u een agenda deelt, gaat niet vanzelf mee: de <em>Deel-checklist</em> in de app noemt het, als Ownpace het kon lezen. Ownpace nodigt niemand opnieuw uit.',
     },
     en: {
       title: 'Your calendar’s settings',
-      text: 'Events come along, with the people in them. The colours and the default notifications do not. Who you share a calendar with does not come along by itself: see <em>What you share with others</em>. Ownpace invites nobody again.',
+      text: 'Events come along, with the people in them. The colours and the default notifications do not. Who you share a calendar with does not come along by itself: the <em>Sharing checklist</em> in the app lists it, where Ownpace could read it. Ownpace invites nobody again.',
     },
   },
   {

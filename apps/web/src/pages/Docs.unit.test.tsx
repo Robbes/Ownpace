@@ -909,6 +909,7 @@ describe('every served guide keeps its shape (0148 T6 (a) and (b))', () => {
       'last-90-days-only',
       'copy-everything',
       'shared-calendars',
+      'calendars-you-share',
       'self-hosted',
     ]);
   });

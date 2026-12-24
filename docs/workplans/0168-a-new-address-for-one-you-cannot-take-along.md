@@ -529,6 +529,8 @@ runner, and nothing here dispatches them.
 - **T6.** A confirmed row is a grantee's confirmation in the folder press, and the sharing read
   carries `granteeNewAddress` for the page to propose. The single-row press is unchanged: it
   still sends its address. ADR-0032's gates are unchanged (the existing share-queue tests pass).
+  *Since 2026-12-24 (0171 T7) the single-row press and the one-go press use a confirmed row too, for
+  files and calendars; an address that the request carries wins.*
 - **Completion report:** *Addresses changed* / *Gewijzigde adressen*, counts per data type and
   the line that mail was copied unchanged, in EN and NL.
 
