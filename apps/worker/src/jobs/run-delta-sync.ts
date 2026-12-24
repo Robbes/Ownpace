@@ -788,6 +788,8 @@ export const runDeltaSyncRun = leavesAReference(
              * would mail (workplan 0160). Calendar and task only.
              */
             keptForGuests?: number;
+            /** Calendars somebody else shares, left to their owner's migration (workplan 0171 T6). */
+            leftToTheirOwner?: number;
             budgetPause?: BudgetPause;
             deadlinePause?: DeadlinePause;
             haltPause?: HaltPause;
@@ -1189,6 +1191,23 @@ export const runDeltaSyncRun = leavesAReference(
                   'system still list guests, and it emails each guest a change takes off. They were ' +
                   'left as they are and nobody was emailed. Nothing failed; the change was not applied.',
                 { domain, keptForGuests: kept },
+              );
+            });
+          }
+          if (result.leftToTheirOwner) {
+            // Said every pass, as the appliance's log says it: what is not
+            // copied on purpose. How many, and never which.
+            const theirs = result.leftToTheirOwner;
+            await withTenant(pool, tenantId, async (db) => {
+              await new RunStore(db).logEvent(
+                tenantId,
+                runId,
+                'info',
+                `${domain}: ${theirs} calendar(s) somebody else shares with this account were left to their ` +
+                  "owner's migration. Nothing failed. To copy one anyway, tick it on the migration, under " +
+                  '*Calendars shared with this account*. One shared after the count is listed after the next ' +
+                  'count: pause, then Review and start.',
+                { domain, leftToTheirOwner: theirs },
               );
             });
           }

@@ -116,8 +116,11 @@ describe('the caveats a customer acts on are still there', () => {
     ['mail in Trash and Spam is not copied', /Trash and Spam\. Not copied/i],
     ['…and a message moved to another folder is', /move a message to another folder and it comes along/i],
     ['tags and colour categories of mail do not travel', /tags and colour categories do not/i],
-    ['a shared calendar arrives as a separate copy', /your own, separate copy/i],
-    ['…so it is shared again after the switch', /share that one again at the new provider/i],
+    // 2026-12-24 (0171 T6): left to its owner, and no longer copied unasked.
+    ['a shared calendar does not come along by itself', /somebody else shares with you does not come along by itself/i],
+    ['…and a copy of one, when chosen, is a separate copy', /your own, separate copy/i],
+    ['…and one that is not on the list IS copied', /not on that list is copied/i],
+    ['…and your own sharing is yours to do again', /share those again at the new provider/i],
   ];
 
   for (const [what, pattern] of MUST_SURVIVE) {

@@ -68,7 +68,14 @@ import { mailSourceSideCount, withTheSourceSideCount, type OpenedWithCount, type
 import { discoverDomains, type DomainDiscoveryTask, type DomainDiscoveryOutcome } from './discovery.ts';
 import { log, metrics as registry, MAX_ITEM_ATTEMPTS, loggableWords, type PassMetrics } from '@openmig/shared';
 import { domainFailedEvent, recordAppEvent } from '@openmig/shared';
-import { DISCOVERY_DOMAINS, DOMAIN_CONFIG_KEY, mailFolderLeftOut, type MailFolder } from '@openmig/shared';
+import {
+  DISCOVERY_DOMAINS,
+  DOMAIN_CONFIG_KEY,
+  mailFolderLeftOut,
+  notOwnedInTheCount,
+  type CalendarFolder,
+  type MailFolder,
+} from '@openmig/shared';
 import { sourceStillDecides, type PassPhases, type PathPhaseOf, type SourceAuthority } from '@openmig/shared';
 import type { CursorStore, PassWindow } from '@openmig/shared';
 import { discoveryWindowFor, planWindow, runWithWindow, type WindowedResult } from './recent-window-pass.ts';
@@ -702,12 +709,26 @@ export async function runAllDomains(
           await deps.close();
         }
       } else if (domain === 'calendar') {
-        const built = { ...buildDomainDeps(config, 'calendar', builtWith), ...startsAs, ...askedWhy(domain) };
+        const built = {
+          ...buildDomainDeps(config, 'calendar', builtWith),
+          ...(config.calendars ? { calendars: config.calendars } : {}),
+          ...startsAs,
+          ...askedWhy(domain),
+        };
         try {
           const deps = { ...built, ...(await addressChangesOf(built.ledger)) };
           const result = await withWindow(deps.cursors, (window) =>
             runCalendarSync(window ? { ...deps, window } : deps),
           );
+          // Said every pass, as mail's Trash and Spam above: how many, and
+          // never which, since a calendar is often called after a person.
+          if (result.leftToTheirOwner) {
+            log.info(
+              `[Worker] ${domain}: ${result.leftToTheirOwner} calendar(s) somebody else shares with this ` +
+                "account left to their owner's migration. Add a calendar's path to calendars.copyNotOwned " +
+                'in the mapping file to copy it anyway.',
+            );
+          }
           // The day's ceiling, carried out of the branch (see budgetPause above).
           budgetPause = result.budgetPause;
           // And the stop it was told to make, the same way (see haltPause above).
@@ -1240,6 +1261,10 @@ export async function discoverAllDomains(
             // behind: by the mapping file's own answer where it has one.
             ...(domain === 'email'
               ? { isExcluded: (folder: unknown) => mailFolderLeftOut(folder as MailFolder, config.excludeSpecialUse) }
+              : {}),
+            // And a calendar somebody else shares, as the pass leaves it (0171 T6).
+            ...(domain === 'calendar'
+              ? { notOwned: (folder: unknown) => notOwnedInTheCount(folder as CalendarFolder, config.calendars) }
               : {}),
             ...(sourceKeys
               ? {

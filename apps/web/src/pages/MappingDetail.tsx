@@ -43,6 +43,7 @@ import type { Locale } from '../i18n/strings.ts';
 import RunsPanel from '../components/RunsPanel.tsx';
 import MappingLinksPanel from '../components/MappingLinksPanel.tsx';
 import ExportPolicyPanel from '../components/ExportPolicyPanel.tsx';
+import { SharedCalendars } from '../components/SharedCalendars.tsx';
 import { RenameMigration } from '../components/RenameMigration.tsx';
 import SchedulePanel from '../components/SchedulePanel.tsx';
 import MigrationKindsPanel from '../components/MigrationKindsPanel.tsx';
@@ -273,10 +274,19 @@ const MappingDetail: React.FC = () => {
     (d) =>
       d.state !== 'skipped' && (d.itemsSynced > 0 || (d.itemsAdopted ?? 0) > 0 || d.lastSyncedAt !== undefined),
   );
+  // AND FOR THE CALENDARS SOMEBODY ELSE SHARES (0171 T6), which stand in the
+  // count's rows with what this migration does with each: read on after
+  // copying began, while a pass still reads its calendars, because the choice
+  // may change until then.
+  const calendarsMove =
+    detail.data !== undefined &&
+    detail.data.status !== 'done' &&
+    detail.data.syncConfig.domains.includes('calendar') &&
+    !(detail.data.endingChoices ?? []).some((e) => e.domain === 'calendar' && e.phase === 'done');
   const mappingDiscovery = useQuery({
     queryKey: ['mapping-discovery', id],
     queryFn: () => mappingApi.getDiscovery(id!),
-    enabled: Boolean(id) && !isSelfHost() && detail.isSuccess && !copiedAny,
+    enabled: Boolean(id) && !isSelfHost() && detail.isSuccess && (!copiedAny || calendarsMove),
     retry: false,
   });
   const allDiscovery = useQuery({
@@ -674,6 +684,15 @@ const MappingDetail: React.FC = () => {
               : detail.data?.stopChoices
           }
         />
+      )}
+
+      {/* CALENDARS SOMEBODY ELSE SHARES WITH THE ACCOUNT (0171 T6), as the
+          last count found them, each with its *Copy anyway*: left to their
+          owner's migration unless chosen, and the choice may still change.
+          Managed only: the appliance's choice is its mapping file's, and its
+          Confirm page lists them. */}
+      {calendarsMove && (
+        <SharedCalendars mappingId={id} domains={mappingDiscovery.data?.domains ?? []} place="page" />
       )}
 
       {/* Links (0108 T3, 0153 T5 (b)) — how the person being migrated gives

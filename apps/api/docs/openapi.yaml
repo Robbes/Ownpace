@@ -3516,7 +3516,8 @@ paths:
         90 days in (`in`) and which are still copying them (`copying`). Every
         first copy brings the last 90 days first, so a migration of everything
         has a window too, until its first copy is complete. `sourceConfig`
-        never carries `recentOnly`.
+        never carries `recentOnly`, nor `calendars`: they are the migration's
+        own settings and not its source's.
       responses:
         '200':
           description: |
@@ -3596,6 +3597,15 @@ paths:
         recent_only`, in English and Dutch. Nor is it finished, or one of its
         data types ended or kept: those doors answer `recent_only` too.
 
+        `calendars` says which calendars somebody else shares with the account
+        are copied anyway (workplan 0171 T6): the whole choice, each time, as
+        create takes it. Allowed at any time until the migration is finished
+        (a `409` `lifecycle_refused` with `code: finished`). One chosen is
+        copied from the next pass on. One no longer chosen stops being copied:
+        what was copied from it stays, and nothing is deleted. The stored count
+        follows at once, without another count, so a request with nothing else
+        in it leaves `updatedAt` as it was.
+
         Fields that cannot change on a migration that already holds items are
         REFUSED rather than dropped: the source or target system, the source
         root folder, and the destination account. Reconnecting the same account
@@ -3645,8 +3655,8 @@ paths:
             lane, from cutover or done, is refused; pausing is not). A
             `test_migration` refusal carries its sentence in Dutch too, as
             `messageNl`, and so does `finished` where a finished migration was
-            asked to copy everything (`recentOnly: false`). Nothing was
-            written.
+            asked to copy everything (`recentOnly: false`) or a shared calendar
+            (`calendars`). Nothing was written.
 
             `account_closed` (`AccountClosed`, workplan 0085 T2): a move into a
             state that runs passes (`continuous`), for an organisation that was
@@ -4452,12 +4462,23 @@ paths:
         absent when there is none; each such folder's row in `perCollection`
         carries `excluded`, `trash` or `junk`.
 
+        A calendar somebody else shares with the account is left to its owner's
+        migration unless it was chosen (workplan 0171 T6). Its row carries
+        `notOwned`: `path`, what `calendars.copyNotOwned` names it by; `owner`,
+        an address or a name, when the source gives one; and `copied`. Its
+        events are in `items` only when it is. Read with the choice as it is
+        now, not as it was when the count was made. No row carries it for a
+        migration made before this setting existed, or where the source does
+        not say whose a calendar is: both copy it.
+
         For a migration whose account a person connected through their own
         link, nothing that was counted is named (ADR-0035 decision 5).
         `perCollection` is then one row for each reason something stays
         behind, with the number of items and an empty `name`, and absent when
-        nothing does. A count that stopped says `lastErrorWithheld` where it
-        carried `lastError`.
+        nothing does. The calendars somebody else shares are then one row for
+        those that are copied and one for those that are not, each `notOwned`
+        with only `copied` and how many (`calendars`). A count that stopped
+        says `lastErrorWithheld` where it carried `lastError`.
       responses:
         '200':
           description: The counts.
@@ -13147,6 +13168,21 @@ components:
             none of mail, files or calendars. Absent or `false`: a migration of
             everything, whose first copy still brings the last 90 days first.
             Broadened later with `PUT` `recentOnly: false`; never narrowed.
+        calendars:
+          type: object
+          description: |
+            Which of the calendars somebody else shares with the account are
+            copied anyway (workplan 0171 T6): their paths as `…/discovery`
+            gives them, or `all`. The others are left to their owner's
+            migration. Absent, a migration that can copy calendars is made with
+            none chosen. Changed later with `PUT`.
+          required: [copyNotOwned]
+          additionalProperties: false
+          properties:
+            copyNotOwned:
+              oneOf:
+                - { type: string, enum: [all] }
+                - { type: array, items: { type: string } }
       required: [sourceConfig, targetConfig]
     MigrationWindow:
       type: object

@@ -30,6 +30,9 @@ import {
   sourceStillDecides,
   type PathPhaseOf,
   mailsGuestsItself,
+  calendarsOf,
+  type CalendarsSetting,
+  withoutTheMigrationsOwn,
 } from '@openmig/shared';
 import { withDeploymentApplication } from './deployment-application.ts';
 import { connection as connectionTable, mailbox as mailboxTable, PgByteBudget, PgRateBudget, readAddressChangesApplied, readPathPhases } from '@openmig/ledger';
@@ -47,6 +50,7 @@ import {
   buildTaskTarget,
   buildContactSource,
   buildFileSource,
+  type CalendarSourceOptions,
 } from './dav-factories.ts';
 import { davEndpointFromCreds, fileEndpointFromCreds } from './dav-endpoint.ts';
 import { schedulingRecorder } from './target-scheduling.ts';
@@ -624,6 +628,8 @@ async function loadDomainConnections(
   testMarker: string | null;
   /** When the migration was made, read with its phases: its start, for the address table (ADR-0055). */
   createdAt?: Date;
+  /** Which calendars somebody else shares are copied; absent, all of them (workplan 0171 T6). */
+  calendars?: CalendarsSetting;
 }> {
   return withTenant(pool, tenantId, async (txDb) => {
     const mappingRows = await txDb
@@ -701,12 +707,11 @@ async function loadDomainConnections(
       const override = (role === 'source'
         ? mapping.sourceConfigOverride
         : mapping.targetConfigOverride) as Record<string, unknown> | null;
-      // The 90-day setting (workplan 0170 §5.1) is the migration's, not the
-      // source's: it is read by `readRecentOnly` and never handed to a connector.
-      const { recentOnly: _migrationsOwn, ...sourceOwn } = override ?? {};
       const config = {
         ...((conn.config ?? {}) as Record<string, unknown>),
-        ...sourceOwn,
+        // Not the migration's own settings that are kept beside the source's
+        // (the 90 days, the calendars): no connector is ever handed those.
+        ...withoutTheMigrationsOwn(override),
       };
       let creds: Record<string, string>;
       if (conn.secretRef) {
@@ -748,6 +753,7 @@ async function loadDomainConnections(
       phaseOf: phases.phaseOf,
       testMarker: mapping.testMarker,
       ...(phases.createdAt !== undefined ? { createdAt: phases.createdAt } : {}),
+      ...((calendars) => (calendars ? { calendars } : {}))(calendarsOf(mapping.sourceConfigOverride)),
     };
   });
 }
@@ -888,6 +894,8 @@ export async function buildDomainDepsFromMapping(
     // source it builds in `MarkedOnly` when it is set, so every reader of
     // this mapping's calendar, contacts, files or tasks sees the marked set.
     testMarker,
+    // Which calendars that somebody else shares it copies (workplan 0171 T6).
+    calendars,
     // Its start, for the address table: an event over by then keeps its addresses.
     createdAt,
   } = await loadDomainConnections(pool, tenantId, mappingId);
@@ -980,7 +988,14 @@ export async function buildDomainDepsFromMapping(
         // the answer is a name. A provider arriving is a row there, and a
         // provider MISSING from there is a failing guard rather than a
         // silent fall-through to DAV.
-        source: markedOnlyCalendar(buildCalendarSourceFromConnection(src, throttleLimiter), testMarker),
+        //
+        // Whose each calendar is, is asked only for a migration that decides
+        // by it, and the pass leaves the shared ones it does not copy.
+        source: markedOnlyCalendar(
+          buildCalendarSourceFromConnection(src, throttleLimiter, { readOwners: calendars !== undefined }),
+          testMarker,
+        ),
+        ...(calendars ? { calendars } : {}),
         // A target that mails guests whatever SCHEDULE-AGENT says gets none
         // (workplan 0160, `TARGETS_THAT_MAIL_GUESTS`).
         target: buildCalendarTarget(calendarTargetEndpoint, targetDeps, { mailsGuests: mailsGuestsItself(tgt.kind) }),
@@ -1143,6 +1158,8 @@ export function buildCalendarSourceFromConnection(
    * passes and the preflight share.
    */
   throttleLimiter: ThrottleLimiter | undefined,
+  /** Off for the connection's Test and Microsoft's own, which ask nothing they did not ask before. */
+  options: CalendarSourceOptions = {},
 ): ReturnType<typeof buildCalendarSource> {
   const builder = sourceFaceBuilder(src.kind, 'calendar');
   switch (builder) {
@@ -1151,6 +1168,8 @@ export function buildCalendarSourceFromConnection(
         String((src.config as { user?: unknown }).user ?? ''),
         src.creds,
         STORED_GOOGLE_DAV_CREDENTIAL_NAMES,
+        undefined,
+        options,
       );
     case 'graph-calendar':
       return buildGraphCalendarSourceFrom(
@@ -1163,6 +1182,7 @@ export function buildCalendarSourceFromConnection(
       return buildCalendarSource(
         davEndpointFromCreds('source', src.config, src.creds, src.kind, 'calendar'),
         throttleLimiter,
+        options,
       );
     default:
       throw faceHasNoBuilder('calendar', src.kind, builder);

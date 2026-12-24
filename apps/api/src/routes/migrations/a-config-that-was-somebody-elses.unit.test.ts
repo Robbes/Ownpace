@@ -105,8 +105,12 @@ describe('the detail route reports what THIS migration runs under', () => {
     // said."* This asserts the pass still says that — a second merge rule
     // invented there would make this route right about a pass that had moved.
     expect(DEPS).toMatch(/Override-over-connection, key by key/);
-    // The override without the 90-day setting, which is the migration's, not the source's (workplan 0170).
-    expect(DEPS).toMatch(/const \{ recentOnly: _migrationsOwn, \.\.\.sourceOwn \} = override \?\? \{\};/);
-    expect(DEPS).toMatch(/\.\.\.\(\(conn\.config \?\? \{\}\) as Record<string, unknown>\),\s*\n\s*\.\.\.sourceOwn,/);
+    // The override without the settings that are the migration's own, not the
+    // source's (the 90 days, workplan 0170; the calendars, 0171 T6), and left
+    // out by the same function in both.
+    expect(DEPS).toMatch(
+      /\.\.\.\(\(conn\.config \?\? \{\}\) as Record<string, unknown>\),\s*\n(?:\s*\/\/[^\n]*\n)*\s*\.\.\.withoutTheMigrationsOwn\(override\),/,
+    );
+    expect(literalFor('sourceConfig')).toContain('...withoutTheMigrationsOwn(mapping.sourceConfigOverride)');
   });
 });

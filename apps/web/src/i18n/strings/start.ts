@@ -161,6 +161,35 @@ export const en = {
   'start.check.space.startAnyway': 'Start anyway',
   // The question itself could not be asked: the reason follows, verbatim.
   'start.check.space.notRead': 'The free space at the destination could not be read:',
+  // CALENDARS SOMEBODY ELSE SHARES WITH THE ACCOUNT (workplan 0171 T6, D1 (a)):
+  // left to their owner's migration, listed with the count, each with its own
+  // *Copy anyway*. The reader may be migrating somebody else, so the words say
+  // "this account" and never "you".
+  'start.check.notOwned.title': 'Calendars shared with this account',
+  'start.check.notOwned.hint': "Left to their owner's migration, unless you tick them.",
+  'start.check.notOwned.why':
+    "A copy is a separate calendar: nobody else sees it, and after the switch its owner's changes no longer reach it. If the owner moves too, the calendar goes along with their own migration, and they can share it again there. Copy one anyway when its owner is not moving. A calendar of public holidays can be added again in the new account.",
+  // On a migration's own page: the list is its last count's.
+  'start.check.notOwned.later':
+    'A calendar shared with this account later is not copied either. To see it in this list, pause the migration and open Review and start.',
+  'start.check.notOwned.owner': 'Owner: {owner}',
+  'start.check.notOwned.events.one': '{count} event',
+  'start.check.notOwned.events.many': '{count} events',
+  'start.check.notOwned.copy': 'Copy anyway, as a separate copy',
+  // An account a person connected themselves: how many, and one tick for all of
+  // them (ADR-0035 decision 5).
+  'start.check.notOwned.calendars.one': '{count} calendar',
+  'start.check.notOwned.calendars.many': '{count} calendars',
+  'start.check.notOwned.unnamed': 'Names are not shown: the person connected this account themselves.',
+  'start.check.notOwned.copyAll': 'Copy all of them anyway, as separate copies',
+  'start.check.notOwned.untick': 'Without its tick a calendar is no longer copied. What is already there stays.',
+  'start.check.notOwned.saving': 'Saving…',
+  'start.check.notOwned.saved': 'Saved.',
+  'start.check.notOwned.failed': 'Not changed:',
+  // The appliance's list, whose choice stands in the migration's mapping file.
+  'start.check.notOwned.file':
+    "Left to their owner's migration. To copy one anyway, add its path to calendars.copyNotOwned in the mapping file and restart.",
+  'start.check.notOwned.file.copied': 'Copied anyway, as a separate copy.',
   'start.check.waits': 'You can start once every count is in and each tick it asks for is ticked.',
   'start.check.waitsFor':
     'Waiting for {person} to connect. Make a link below and send it yourself: it is shown once. The status and counts appear here once they have connected.',
@@ -348,6 +377,27 @@ export const nl: Record<keyof typeof en, string> = {
   'start.check.space.unknown.why': 'Kijk het na bij {destination} voordat u start: er is {need} te kopiëren.',
   'start.check.space.startAnyway': 'Toch starten',
   'start.check.space.notRead': 'De vrije ruimte bij de bestemming kon niet worden gelezen:',
+  'start.check.notOwned.title': "Agenda's die met dit account gedeeld zijn",
+  'start.check.notOwned.hint': 'Overgelaten aan de migratie van de eigenaar, tenzij u ze aanvinkt.',
+  'start.check.notOwned.why':
+    'Een kopie is een losse agenda: niemand anders ziet die, en na de overstap komen wijzigingen van de eigenaar er niet meer in. Stapt de eigenaar ook over, dan gaat de agenda mee met diens eigen migratie, en kan de eigenaar die daar opnieuw delen. Kopieer een agenda toch als de eigenaar niet overstapt. Een agenda met feestdagen kunt u in het nieuwe account opnieuw toevoegen.',
+  'start.check.notOwned.later':
+    'Een agenda die later met dit account wordt gedeeld, gaat ook niet mee. Pauzeer de migratie en open Controleer en start om die in deze lijst te zien.',
+  'start.check.notOwned.owner': 'Eigenaar: {owner}',
+  'start.check.notOwned.events.one': '{count} afspraak',
+  'start.check.notOwned.events.many': '{count} afspraken',
+  'start.check.notOwned.copy': 'Toch kopiëren, als eigen kopie',
+  'start.check.notOwned.calendars.one': '{count} agenda',
+  'start.check.notOwned.calendars.many': "{count} agenda's",
+  'start.check.notOwned.unnamed': 'Namen worden niet getoond: de persoon heeft dit account zelf gekoppeld.',
+  'start.check.notOwned.copyAll': 'Allemaal toch kopiëren, als eigen kopie',
+  'start.check.notOwned.untick': 'Zonder vinkje wordt een agenda niet meer gekopieerd. Wat er al staat, blijft.',
+  'start.check.notOwned.saving': 'Opslaan…',
+  'start.check.notOwned.saved': 'Opgeslagen.',
+  'start.check.notOwned.failed': 'Niet gewijzigd:',
+  'start.check.notOwned.file':
+    'Overgelaten aan de migratie van de eigenaar. Wilt u er een toch kopiëren, zet dan het pad onder calendars.copyNotOwned in het mappingbestand en herstart.',
+  'start.check.notOwned.file.copied': 'Wordt toch gekopieerd, als eigen kopie.',
   'start.check.waits': 'U kunt starten zodra elke telling binnen is en elk gevraagd vinkje staat.',
   'start.check.waitsFor':
     'Wacht tot {person} verbindt. Maak hieronder een link en stuur die zelf; deze wordt één keer getoond. De status en tellingen verschijnen hier zodra de verbinding er is.',

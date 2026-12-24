@@ -81,6 +81,8 @@ export * from './concurrency.ts';
 export * from './config.ts';
 // Workplan 0170: the last 90 days first, and a migration of only them.
 export * from './recent-window.ts';
+// Workplan 0171 T6: a calendar somebody else shares, left to its owner's migration.
+export * from './calendars-not-owned.ts';
 export * from './ical-occurrences.ts';
 export * from './target-domains.ts';
 // Workplan 0148 T9 — which destinations an export can be read from, beside

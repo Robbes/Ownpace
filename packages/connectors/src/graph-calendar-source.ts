@@ -70,7 +70,7 @@
 
 import { createHash } from 'node:crypto';
 import { graphFailure } from './graph-refusal.ts';
-import type { CalendarSource, CalendarFolder, ListOptions, RawCalendarEvent, SyncCursor, UnreadableItem } from '@openmig/shared';
+import type { CalendarOwnership, CalendarSource, CalendarFolder, ListOptions, RawCalendarEvent, SyncCursor, UnreadableItem } from '@openmig/shared';
 import type { TokenProvider } from '@openmig/shared';
 import type {
   GraphAttendee,
@@ -223,6 +223,8 @@ export class GraphCalendarSource implements CalendarSource {
    *
    * A subscribed or holiday calendar (`canEdit: false`) is listed like any
    * other: its events are copied, and a target holds them as ordinary events.
+   * One that somebody else shares is listed too, and says whose it is: the
+   * migration decides what becomes of it (workplan 0171 T6).
    */
   async listFolders(): Promise<ReadonlyArray<CalendarFolder>> {
     const calendars = await this.collect<GraphCalendar>(`${this.scope}/calendars`, 'Failed to list calendars');
@@ -235,6 +237,7 @@ export class GraphCalendarSource implements CalendarSource {
       // Said out loud, as the To Do source says VTODO: a target that creates
       // this calendar asks for an event collection.
       components: ['VEVENT'],
+      ...ownershipOf(cal),
     }));
   }
 
@@ -411,6 +414,18 @@ export class GraphCalendarSource implements CalendarSource {
     }
     return response;
   }
+}
+
+/**
+ * Whose a calendar is, from the answer that lists it (workplan 0171 T6): Graph
+ * says itself which ones somebody shared. The owner's address alone is no sign
+ * of that, since one person can have several.
+ */
+function ownershipOf({ isSharedWithMe, owner }: GraphCalendar): { readonly ownership?: CalendarOwnership } {
+  if (isSharedWithMe === undefined) return {};
+  if (!isSharedWithMe) return { ownership: { owned: true } };
+  const named = owner?.address ?? owner?.name;
+  return { ownership: { owned: false, ...(named ? { owner: named } : {}) } };
 }
 
 function calendarIdOf(folder: CalendarFolder): string {

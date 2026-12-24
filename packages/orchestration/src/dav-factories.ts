@@ -49,12 +49,29 @@ export interface DavTargetDeps {
   readonly targetFolderPrefix?: string;
 }
 
-export function buildCalendarSource(e: DavEndpoint, throttleLimiter?: ThrottleLimiter): CalendarSource {
+/** What a calendar source is asked besides the calendars and their events. */
+export interface CalendarSourceOptions {
+  /**
+   * Whose each calendar is (`CalendarFolder.ownership`), for a migration that
+   * leaves a shared one to its owner (workplan 0171 T6). Off for everybody
+   * else: a connection's Test, and a migration made before the setting
+   * existed, ask nothing they did not ask before. Microsoft's listing holds
+   * the answer whether it is asked for or not.
+   */
+  readonly readOwners?: boolean;
+}
+
+export function buildCalendarSource(
+  e: DavEndpoint,
+  throttleLimiter?: ThrottleLimiter,
+  { readOwners }: CalendarSourceOptions = {},
+): CalendarSource {
   return new CalDAVSource({
     url: e.url,
     username: e.username,
     password: e.password,
     ...(throttleLimiter ? { throttleLimiter } : {}),
+    ...(readOwners ? { readOwners } : {}),
   });
 }
 /**

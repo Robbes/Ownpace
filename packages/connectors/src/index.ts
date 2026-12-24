@@ -59,6 +59,8 @@ export * from './dav-http.types.ts';
 // CalDAV source connector
 export * from './caldav-source.ts';
 export * from './caldav-source.types.ts';
+// Whose each Google calendar is, which its CalDAV does not say (workplan 0171 T6).
+export * from './google-calendar-owners.ts';
 
 // CardDAV source connector
 export * from './carddav-source.ts';

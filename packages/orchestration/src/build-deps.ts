@@ -701,6 +701,10 @@ function buildDomainDepsWithLedger(
       // connector, aimed at Google's fixed principal, on a Bearer token
       // minted from env credentials — so it must not ride the endpoint
       // resolver, which would demand a password Google does not take.
+      //
+      // Whose each calendar is, is asked only for a mapping whose file decides
+      // by it (`calendars`, workplan 0171 T6); its pass leaves the shared ones.
+      const readOwners = { readOwners: config.calendars !== undefined };
       source =
         sourceConfig.type === 'graph-calendar'
           ? // The Graph calendar connector, wired at last (workplan 0054):
@@ -722,8 +726,10 @@ function buildDomainDepsWithLedger(
                 serviceAccountKey: process.env.GOOGLE_SERVICE_ACCOUNT_KEY,
               },
               ENV_GOOGLE_CALENDAR_CREDENTIAL_NAMES,
+              undefined,
+              readOwners,
             )
-          : buildCalendarSource(davEndpoint(sourceConfig, 'caldav', 'source'), domainThrottleLimiter);
+          : buildCalendarSource(davEndpoint(sourceConfig, 'caldav', 'source'), domainThrottleLimiter, readOwners);
       // A test migration's marker, from the ledger (workplan 0162).
       source = markedOnlyCalendar(source, testMarker);
       const calendarTargetEndpoint = davEndpoint(targetConfig, 'caldav', 'target');

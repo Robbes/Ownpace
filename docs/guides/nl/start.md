@@ -45,6 +45,20 @@ Hebt u een bestemming gekozen, open dan de pagina van die migratie en druk op **
 - Daarna gaat ze verder zoals elke migratie van alles: ze wordt bijgehouden, geverifieerd, en stapt over bij **Afronden** zodra u zover bent.
 - Terug kan niet. Een migratie van alles wordt geen migratie van alleen de afgelopen 90 dagen; begin daarvoor een nieuwe migratie.
 
+## Agenda's die iemand met u deelt {#shared-calendars}
+
+Een agenda die iemand anders met het account deelt, wordt niet vanzelf gekopieerd. Migreert de eigenaar ook, dan gaat de agenda mee met diens eigen migratie, en kan de eigenaar die op de nieuwe plek opnieuw delen. Een kopie zou een losse agenda zijn: niemand anders ziet die, en latere wijzigingen van de eigenaar komen er niet in.
+
+- **Controleer en start** toont deze agenda's onder **Agenda's die met dit account gedeeld zijn**, met hun eigenaar als de aanbieder die noemt, en met hoeveel afspraken erin staan. Vink **Toch kopiëren, als eigen kopie** aan bij elke agenda die u wilt. Dezelfde lijst staat op de pagina van de migratie tot u afrondt.
+- **U kunt van gedachten veranderen.** Een agenda die u aanvinkt, wordt vanaf de volgende ronde gekopieerd. Een agenda zonder vinkje wordt niet meer gekopieerd: wat al bij de bestemming staat, blijft daar, en er wordt niets verwijderd.
+- **Een agenda die niet in de lijst staat, wordt gekopieerd.** Niet elke aanbieder vertelt ons van wie een agenda is. Zegt die er niets over, dan gaat de agenda mee met de eigen agenda's van het account.
+- **Een agenda die u bij Google volgt**, zoals feestdagen, is ook van iemand anders, dus daarvoor geldt hetzelfde. Die kunt u in het nieuwe account opnieuw toevoegen.
+- **Een agenda die later met het account wordt gedeeld**, wordt ook niet gekopieerd. Wilt u die in de lijst zien, pauzeer de migratie dan en open **Controleer en start**: daar wordt opnieuw geteld.
+- **Heeft iemand het eigen account via een link gekoppeld?** Dan staat er hoeveel van zulke agenda's er zijn, zonder hun namen.
+- **Een migratie van voordat deze lijst bestond**, gaat door zoals ze deed: ze kopieert elke agenda die het account toont.
+
+Dit gaat over agenda's. Takenlijsten worden allemaal gekopieerd, ook gedeelde.
+
 ## Op een zelf gehoste appliance {#self-hosted}
 
 Op een zelf gehoste appliance stelt u een migratie van alleen de afgelopen 90 dagen in in haar mappingbestand:
@@ -54,3 +68,11 @@ Op een zelf gehoste appliance stelt u een migratie van alleen de afgelopen 90 da
 ```
 
 De 90 dagen tellen vanaf het moment waarop de migratie voor het eerst wordt vastgelegd, en blijven staan na een herstart. Om alles te kopiëren, haalt u `recentOnly` uit het mappingbestand en herstart u: de volgende ronde kopieert de oudere items. `recentOnly` toevoegen aan een migratie die al loopt, wordt bij de volgende start geweigerd: begin dan een nieuwe migratie.
+
+Een migratie laat de agenda's die iemand anders deelt aan hun eigenaar over als haar mappingbestand dat zegt:
+
+```json
+{ "calendars": { "copyNotOwned": [] } }
+```
+
+De pagina **Controleer en bevestig uw migratie** toont ze dan, elk met het pad. Wilt u er een toch kopiëren, zet het pad dan in de lijst en herstart: `{ "calendars": { "copyNotOwned": ["/pad/van/de/agenda/"] } }`. Met `"all"` in plaats van een lijst worden ze allemaal gekopieerd. Haalt u een pad weer uit de lijst en herstart u, dan stopt het kopiëren van die agenda en wordt er niets verwijderd. Een mappingbestand zonder `calendars` kopieert elke agenda die het account toont, en vraagt geen server van wie een agenda is.

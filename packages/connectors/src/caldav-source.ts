@@ -47,6 +47,7 @@ import {
   normalizeDavHref,
   isSendableAsText,
 } from './dav-http.types.ts';
+import { OWNERSHIP_PROPERTIES, ownershipIn } from './dav-ownership.ts';
 import { parseRemovedHrefs } from './dav-removals.ts';
 import { asksToSlowDown, rateLimitWaitMs } from './rate-limit-once.ts';
 
@@ -171,6 +172,8 @@ export class CalDAVSource implements CalendarSource {
    * is what every caller before workplan 0113 meant and still means.
    */
   private readonly component: CalendarComponent;
+  /** Whether the listing asks whose each calendar is: `false` unless a migration decides by it. */
+  private readonly readOwners: boolean;
 
   constructor(
     config: CalDAVSourceConfig,
@@ -179,6 +182,7 @@ export class CalDAVSource implements CalendarSource {
     this.config = config;
     this.httpClient = deps?.httpClient ?? createDefaultHttpClient();
     this.component = config.component ?? 'VEVENT';
+    this.readOwners = config.readOwners ?? false;
   }
 
   /**
@@ -462,7 +466,7 @@ export class CalDAVSource implements CalendarSource {
           <C:calendar-description/>
           <C:calendar-timezone/>
           <C:supported-calendar-component-set/>
-          <CR:color xmlns:CR="urn:ietf:params:xml:ns:carddav"/>
+          <CR:color xmlns:CR="urn:ietf:params:xml:ns:carddav"/>${this.readOwners ? OWNERSHIP_PROPERTIES : ''}
         </D:prop>
       </D:propfind>`;
 
@@ -1244,7 +1248,11 @@ export class CalDAVSource implements CalendarSource {
     // Extract all response elements - namespace-agnostic regex
     // Each response, a tag at a time (`davElement`): a pattern `<p:response[^>]*>…`
     // read a body that opens an element and never closes it in time quadratic in it.
-    for (const responseXml of textsOf(body, davElement('response', LETTERS_PREFIX))) {
+    const responses = textsOf(body, davElement('response', LETTERS_PREFIX));
+    // Whose each one is, read off all of them together: the calendar home is
+    // among them, and is what shows that the server's answer can be compared.
+    const whose = this.readOwners ? ownershipIn(responses, (text) => this.decodeXmlEntities(text)) : undefined;
+    for (const [at, responseXml] of responses.entries()) {
       if (!responseXml) continue;
 
       // Extract href - namespace-agnostic
@@ -1310,6 +1318,7 @@ export class CalDAVSource implements CalendarSource {
         timezone,
         color,
         ...(components ? { components } : {}),
+        ...(whose?.[at] ? { ownership: whose[at] } : {}),
       });
     }
 

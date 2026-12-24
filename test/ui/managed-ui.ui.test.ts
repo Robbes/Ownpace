@@ -99,6 +99,7 @@ import {
   type ConfirmedRowView,
   type RowState,
 } from '../../packages/shared/src/confirmed-list.ts';
+import { countedAsChosen, type CalendarsSetting } from '../../packages/shared/src/calendars-not-owned.ts';
 import { withheldDiscovery, type DiscoveryRecord } from '../../packages/shared/src/discovery.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
@@ -4274,6 +4275,168 @@ describe('What is confirmed, for an account its person connected, on a phone (AD
 });
 
 /**
+ * A count with two calendars somebody else shares with the account (workplan
+ * 0171 T6), answered as the API answers it: the stored count stays, and each
+ * read says what is copied by the choice the screen sent last. `personsOwn` is
+ * the account its person connected, whose rows pass the API's own function.
+ */
+function sharedCalendarFixtures(id: string, personsOwn = false): Record<string, unknown> {
+  const read = `GET /api/migrations/${id}/discovery`;
+  const stored: DiscoveryRecord = {
+    domain: 'calendar',
+    collections: 3,
+    items: 1_204,
+    discoveredAt: new Date(Date.now() + 60_000).toISOString(),
+    perCollection: [
+      { name: 'Agenda', items: 1_204 },
+      { name: 'Voetbalteam O11', items: 62, notOwned: { path: '/dav/voetbal/', owner: 'trainer@example.nl', copied: false } },
+      { name: 'Rooster van kantoor', items: 118, notOwned: { path: '/dav/rooster/', owner: 'Een collega', copied: false } },
+    ],
+  };
+  const answer = (copyNotOwned: CalendarsSetting['copyNotOwned']) => {
+    const row = countedAsChosen(stored, { copyNotOwned });
+    return { mappingId: id, discovered: true, domains: [personsOwn ? withheldDiscovery(row) : row] };
+  };
+  return {
+    [read]: answer([]),
+    [`PUT /api/migrations/${id}`]: new FromBody((body) => {
+      FIXTURES[read] = answer((body as { calendars: CalendarsSetting }).calendars.copyNotOwned);
+      return { id };
+    }),
+  };
+}
+
+/** The same, for the migration *Review and start* is opened on. */
+function reviewSharedCalendars(personsOwn = false): { NEW: string; added: Record<string, unknown> } {
+  const { NEW, added } = startFlowFixtures();
+  const detail = added[`GET /api/migrations/${NEW}`] as object;
+  return {
+    NEW,
+    added: {
+      ...added,
+      ...sharedCalendarFixtures(NEW, personsOwn),
+      [`GET /api/migrations/${NEW}`]: { ...detail, syncConfig: { domains: ['calendar'], schedule: '0 2 * * *' } },
+    },
+  };
+}
+
+/**
+ * A CALENDAR SOMEBODY ELSE SHARES, ON A PHONE, IN DUTCH (workplan 0171 T6,
+ * D1 (a); the owner's "yes to all", 2026-12-24). It is left to its owner's own
+ * migration, said before *Start*, and copied when the person ticks it. The
+ * unit tests hold the list's rules, and
+ * `a-shared-calendar-left-to-its-owner` in the worker holds the copying at a
+ * Nextcloud. What only a browser shows is the list drawn on a phone, a tick
+ * pressed there, and the count above it changing with it.
+ */
+describe('a calendar somebody else shares with the account, on a phone (0171 T6)', () => {
+  const LIST = "Agenda's die met dit account gedeeld zijn"; // start.check.notOwned.title
+  const COPY = 'Toch kopiëren, als eigen kopie'; // start.check.notOwned.copy
+
+  it('Review and start lists each with its owner, and copies the one that is ticked', async () => {
+    const { NEW, added } = reviewSharedCalendars();
+    Object.assign(FIXTURES, added);
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    const sent = () => apiBodies.slice(bodiesBefore);
+    const choice = (copyNotOwned: string[]) => ({ key: `PUT /api/migrations/${NEW}`, body: { calendars: { copyNotOwned } } });
+    try {
+      const l = await open(`/mappings/${NEW}/confirm`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const list = page.getByRole('region', { name: LIST, exact: true });
+      await list.waitFor({ timeout: 15_000 });
+      const total = (count: string) => page.getByRole('cell', { name: count, exact: true }).first().waitFor({ timeout: 10_000 });
+      await total('1.204');
+      const said = (await list.innerText()).replace(/\n+/g, '\n');
+      expect(said).toContain('Overgelaten aan de migratie van de eigenaar, tenzij u ze aanvinkt.');
+      expect(said).toContain('Voetbalteam O11\nEigenaar: trainer@example.nl · 62 afspraken');
+      expect(said).toContain('Rooster van kantoor\nEigenaar: Een collega · 118 afspraken');
+      expect(await list.getByRole('checkbox', { checked: true }).count(), 'nothing is ticked for the person').toBe(0);
+      await expectItFitsAPhone(page, 'Review and start, with shared calendars');
+
+      const tick = list.getByRole('checkbox', { name: `Voetbalteam O11 ${COPY}`, exact: true });
+      await tick.check();
+      await total('1.266');
+      await list.getByText('Opgeslagen.', { exact: true }).waitFor({ timeout: 10_000 });
+      expect(sent()).toEqual([choice(['/dav/voetbal/'])]);
+      await list.getByText('Zonder vinkje wordt een agenda niet meer gekopieerd. Wat er al staat, blijft.').waitFor();
+      await expectItFitsAPhone(page, 'Review and start, with a shared calendar ticked');
+
+      await tick.uncheck();
+      await total('1.204');
+      expect(sent()).toEqual([choice(['/dav/voetbal/']), choice([])]);
+      expect(await list.getByRole('checkbox', { checked: true }).count()).toBe(0);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Review and start, with shared calendars');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  it('for an account its person connected: how many there are, one tick, and no name', async () => {
+    const { NEW, added } = reviewSharedCalendars(true);
+    Object.assign(FIXTURES, added);
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open(`/mappings/${NEW}/confirm`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const list = page.getByRole('region', { name: LIST, exact: true });
+      await list.waitFor({ timeout: 15_000 });
+      const said = await list.innerText();
+      expect(said).toContain("2 agenda's · 180 afspraken");
+      expect(said).toContain('Namen worden niet getoond: de persoon heeft dit account zelf gekoppeld.');
+      await expectItFitsAPhone(page, "a person's own shared calendars");
+      const everything = await l.text();
+      for (const theirs of ['Voetbalteam', 'Rooster van', 'trainer@example.nl', 'Een collega', '/dav/']) {
+        expect(everything, "the owner reads a name out of the person's own account").not.toContain(theirs);
+      }
+
+      await list.getByRole('checkbox', { name: `Allemaal ${COPY.toLowerCase()}`, exact: true }).check();
+      await page.getByRole('cell', { name: '1.384', exact: true }).first().waitFor({ timeout: 10_000 });
+      expect(apiBodies.slice(bodiesBefore)).toEqual([
+        { key: `PUT /api/migrations/${NEW}`, body: { calendars: { copyNotOwned: 'all' } } },
+      ]);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "a person's own shared calendars");
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  it('on the page of a migration that runs, the same list, and what happens to one shared later', async () => {
+    const { NEW, added } = reviewSharedCalendars();
+    const detail = `GET /api/migrations/${NEW}`;
+    const none = { itemsFailed: 0, itemsRetrying: 0, itemsNeedingDecision: 0 };
+    const copied = { domain: 'calendar', state: 'completed', itemsSynced: 1_204, bytesTransferred: 9_000, ...none };
+    Object.assign(added, {
+      [detail]: { ...(added[detail] as object), status: 'active', domainStatus: [copied] },
+      [`GET /api/migrations/${NEW}/links`]: { links: [] },
+      [`GET /api/migrations/${NEW}/runs`]: { runs: [], total: 0 },
+      [`POST /api/migrations/${NEW}/visit`]: {},
+    });
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${NEW}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const list = page.getByRole('region', { name: LIST, exact: true });
+      await list.waitFor({ timeout: 15_000 });
+      await list.getByRole('checkbox', { name: `Rooster van kantoor ${COPY}`, exact: true }).check();
+      await list.getByText('Opgeslagen.', { exact: true }).waitFor({ timeout: 10_000 });
+      await expectItFitsAPhone(page, 'the page of a running migration, with shared calendars');
+      // Every fold is open now.
+      expect(await list.innerText()).toContain('Een agenda die later met dit account wordt gedeeld, gaat ook niet mee.');
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the page of a running migration, with shared calendars');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
  * AN OWNER CLOSES THEIR ORGANISATION, ON A PHONE, IN DUTCH (workplan 0144 T8).
  * The unit tests hold the section's rules. What only a browser shows is each of
  * its states drawn: the question, the two presses, the answer with everything
@@ -4952,6 +5115,16 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
         {
           what: 'Start a migration, check, then start',
           there: (p) => p.getByRole('button', { name: 'Starten', exact: true }).waitFor(),
+        },
+      ],
+    },
+    {
+      path: `/mappings/${startFlowFixtures().NEW}/confirm`,
+      fixtures: () => reviewSharedCalendars().added,
+      screens: [
+        {
+          what: 'Review and start, with calendars somebody else shares',
+          there: (p) => p.getByRole('region', { name: "Agenda's die met dit account gedeeld zijn", exact: true }).waitFor(),
         },
       ],
     },
