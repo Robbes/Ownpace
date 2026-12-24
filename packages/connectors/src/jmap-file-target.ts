@@ -62,6 +62,7 @@
  */
 
 import { loadJmapSession } from './jmap-session.ts';
+import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
 import type {
   DestinationCapacity,
@@ -280,6 +281,8 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
    * decides, and its refusal is the failure (0143 T3b).
    */
   private maxSizeUpload: number | undefined;
+  /** The most nodes this server gives in one answer: `readTree`. */
+  private mostInOneGet = Number.POSITIVE_INFINITY;
   /** Which FileNode draft the account speaks, read from its session at connect (`wireOf`). */
   private wire: NodeWire = V016_WIRE;
   private connectPromise: Promise<void> | null = null;
@@ -378,6 +381,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
           `than guess which account to write a customer's files into.`,
       );
     }
+    this.mostInOneGet = mostInOneGet(session);
     this.accountId = resolved;
     this.wire = wireOf(session, resolved);
     this.quotaAnnounced = jmapQuotaAnnounced(session, resolved);
@@ -493,22 +497,19 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
   /**
    * Read the account's whole file tree and key it the way the ledger does.
    *
-   * ONE call with `ids: null`, which is how the spike read it. Paging would
-   * need `FileNode/query`, and nothing has confirmed this server implements
-   * it; a paginating enumerator built on an unverified method fails by
-   * returning FEWER nodes than exist, which reads as data loss. That bound is
-   * stated rather than hidden — the same call and the same reasoning as
-   * `JmapContactTarget.listEntries`.
+   * The whole of it, also when it holds more nodes than the server gives in one
+   * answer (`jmap-list-all.ts`): a tree with a folder missing has no path for
+   * what is in that folder.
    */
   private async readTree(): Promise<TreeSnapshot> {
     await this.ensureConnected();
-    const response = await this.apiRequest<NodeGetResponse>('FileNode/get', {
-      accountId: this.accountId,
-      ids: null,
-      properties: [...this.wire.properties],
-    });
+    const raw = await listAll<FileNode>(
+      (method, args) => this.apiRequest(method, args),
+      'FileNode',
+      { accountId: this.accountId!, mostInOneGet: this.mostInOneGet },
+      this.wire.properties,
+    );
 
-    const raw = response.list ?? [];
     const refs: FileNodeRef[] = [];
     for (const node of raw) {
       if (typeof node.id !== 'string' || typeof node.name !== 'string') {

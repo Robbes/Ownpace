@@ -3064,7 +3064,10 @@ removed:
    and `apply` leaves it alone and reports `edited_on_target`. A copy for
    which no version was recorded is never removed, because nothing could tell
    whether it changed: `apply` reports `version_unknown`, and you can delete
-   it in the new system yourself if you are sure, then choose `keep`.
+   it in the new system yourself if you are sure, then choose `keep`. The version
+   of a contact copied to a JMAP server before alpha.44 counts as none here: it
+   said nothing of the name, the numbers or the addresses on the card. The
+   contact's next change on the old side gives it one that does.
 4. **This does not look like a mass-deletion event.** If more than a fifth of
    a domain's placed items (and there are at least 20 of them) are sitting in
    the deletions queue at once, every `apply` call for that domain is refused

@@ -53,8 +53,9 @@
  * volunteer the escape hatch: ask for the card and you get one that looks
  * complete and is not. Asked for by name it is all there. A read that omits it
  * is a PASSING read returning a thinner card, which is the worst shape of
- * failure this repo keeps finding — so `CARD_PROPERTIES` below is the only
- * property list this file uses, and `jmap-contact-target.unit.test.ts` pins it.
+ * failure this repo keeps finding — so every read here asks for
+ * `CARD_PROPERTIES`, which has it, or for the longer list built on that one,
+ * and `jmap-contact-target.unit.test.ts` pins it.
  *
  * **There is no §20 checksum leg.** A stored `ContactCard` carries no `blobId`
  * and no other handle back to vCard bytes, so there is nothing to fetch and
@@ -68,6 +69,7 @@
  */
 
 import { loadJmapSession } from './jmap-session.ts';
+import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import type {
   ContactTargetWriter,
   ContactFolder,
@@ -87,7 +89,7 @@ const RATE_LIMIT_ATTEMPTS = 5;
 const RATE_LIMIT_BASE_BACKOFF_MS = 1000;
 
 /**
- * The ONLY property list this file uses, and the reason it is a constant.
+ * What every read of this file asks for, and the reason it is a constant.
  *
  * `vCard` is the RFC 9555 escape hatch holding every source property with no
  * JSContact equivalent — `X-OPENMIG-PROBE` in the spike, an `X-ABLabel` or an
@@ -97,10 +99,37 @@ const RATE_LIMIT_BASE_BACKOFF_MS = 1000;
  *
  * That is a passing read with missing data, and it would not fail anything: an
  * adopt decision, a reindex row or a card copied onward would all quietly
- * carry less than the target holds. One list, used everywhere, is the cheapest
+ * carry less than the target holds. One list, in every read, is the cheapest
  * way to make forgetting impossible.
  */
 const CARD_PROPERTIES = ['id', 'uid', 'addressBookIds', 'vCard'] as const;
+
+/**
+ * WHAT A VERSION OF A CARD IS MADE OF: all that somebody can change on it.
+ *
+ * Until 2026-12-24 it was made of `CARD_PROPERTIES` alone, and a server gives
+ * what it is asked for and no more (RFC 8620 §5.1). A name, a phone number or
+ * an address is in none of those four, so somebody's own edit on the new system
+ * was not seen: the next change on the old side wrote over it, and a removal
+ * took the edited card.
+ *
+ * So these are the properties RFC 9553 §2 gives a card, by name. Left out is
+ * what a server or an app notes about the card itself (`@type`, `version`,
+ * `created`, `updated`, `prodId`): that can change while nobody touched the
+ * contact. By name, not whatever a server gives: a property a later server
+ * adds would read as an edit of every card at once, and a card that was edited
+ * is not written again. The price is that an edit of only a property that is
+ * not in this list is not seen.
+ */
+const VERSION_PROPERTIES = [
+  ...CARD_PROPERTIES,
+  'kind', 'language', 'members', 'relatedTo',
+  'name', 'nicknames', 'organizations', 'speakToAs', 'titles',
+  'emails', 'onlineServices', 'phones', 'preferredLanguages',
+  'calendars', 'schedulingAddresses', 'addresses',
+  'cryptoKeys', 'directories', 'links', 'media',
+  'localizations', 'anniversaries', 'keywords', 'notes', 'personalInfo',
+] as const;
 
 /** The capabilities every request here declares. `parse` is its own URN. */
 const USING = ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:contacts'] as const;
@@ -117,6 +146,27 @@ export interface JmapContactTargetConfig {
 
 /** A JSContact Card as it comes off the wire. Opaque to us on purpose. */
 type Card = Record<string, unknown>;
+
+/** A card as the server holds it now: see `storedCard`. */
+interface StoredCard {
+  /** What it says, by the properties a version is made of: not its id, its key or its address books. */
+  readonly says: ReadonlyArray<string>;
+  /** Its version, as a pass records it. */
+  readonly version: string;
+  /** The version a pass recorded for the same card until 2026-12-24, of `CARD_PROPERTIES` alone. */
+  readonly versionUntilThen: string;
+}
+
+/**
+ * What the version a pass recorded says of the card as it is now: that it is
+ * still what we wrote, that somebody changed it, or, for a version recorded
+ * before 2026-12-24 (`VERSION_PROPERTIES`), only that it is still in the same
+ * address book with the same leftovers.
+ */
+function sinceWeWroteIt(stored: StoredCard, recorded: string): 'ours' | 'edited' | 'cannot_tell' {
+  if (stored.version === recorded) return 'ours';
+  return stored.versionUntilThen === recorded ? 'cannot_tell' : 'edited';
+}
 
 interface CardGetResponse {
   readonly list?: ReadonlyArray<Card>;
@@ -193,6 +243,7 @@ export function parsedCardOf(parsed: Card | ReadonlyArray<Card> | undefined, uid
 interface JmapSession {
   readonly accounts?: Record<string, { id?: string; name?: string; email?: string }>;
   readonly primaryAccounts?: Record<string, string>;
+  readonly capabilities?: Record<string, unknown>;
 }
 
 export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
@@ -200,6 +251,8 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
   private accountId: string | null = null;
   private apiUrl: string | null = null;
   private authHeader: string | null = null;
+  /** The most cards this server gives in one answer: `everyCard`. */
+  private mostInOneGet = Number.POSITIVE_INFINITY;
   private connectPromise: Promise<void> | null = null;
   /**
    * vCard UID -> target card id for what the account already held.
@@ -280,6 +333,7 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
           `than guess which account to write a customer's contacts into.`,
       );
     }
+    this.mostInOneGet = mostInOneGet(session);
     this.accountId = resolved;
   }
 
@@ -513,6 +567,12 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
    * stores it. Re-read it, fingerprint it the same way, and refuse if it moved.
    * Costs one round trip per rewrite, which is bounded by how many items
    * actually changed rather than by the size of the address book.
+   *
+   * A version recorded before 2026-12-24 cannot say whether the card was edited
+   * (`sinceWeWroteIt`). The rewrite goes ahead, as it does for a copy with no
+   * version at all, and leaves a version that can. The other choice was to
+   * count each such card as edited, and one that is counted so is not written
+   * again: no later change of it on the old side would arrive.
    */
   private async rewriteContact(
     folderId: string,
@@ -534,23 +594,35 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
       return { targetId: '', created: false, goneFromTarget: true };
     }
 
+    /** What the stored card says, once we know that all of it is ours. */
+    let ours: ReadonlyArray<string> = [];
     if (expectedTargetVersion !== undefined) {
-      // A read that fails refuses the rewrite (0149 T3): see `cardVersionBefore`.
-      const current = await this.cardVersionBefore('rewritten', targetId);
+      // A read that fails refuses the rewrite (0149 T3): see `storedCardBefore`.
+      const current = await this.storedCardBefore('rewritten', targetId);
       // A card the snapshot named and the read did not find went in between:
       // gone from the target, as above.
       if (current === undefined) return { targetId, created: false, goneFromTarget: true };
-      if (current !== expectedTargetVersion) {
+      const since = sinceWeWroteIt(current, expectedTargetVersion);
+      if (since === 'edited') {
         // Someone edited our copy. Not an error and deliberately not thrown:
         // a conflict is a fact about ownership, not a failure to migrate.
         return { targetId, created: false, conflicted: true };
       }
+      if (since === 'ours') ours = current.says;
     }
 
     const card = await this.parseVcard(raw.vcard, uid);
+    // WHAT THE OLD SIDE TOOK OFF THE CARD IS TAKEN OFF HERE BY NAME. An update
+    // is a patch: a property it does not name stays, and `null` takes one off
+    // (RFC 8620 §5.3). Without it a note, or the last phone number, that was
+    // deleted on the old side stayed here for good (2026-12-24). Only where the
+    // whole card is known to be ours: where that cannot be told, a property the
+    // old side does not have may be somebody's own.
+    // The new card comes after, so what it does have stays.
+    const takenOff = Object.fromEntries(ours.map((name) => [name, null]));
     const response = await this.apiRequest<CardSetResponse>('ContactCard/set', {
       accountId: this.accountId,
-      update: { [targetId]: { ...card, addressBookIds: { [folderId]: true } } },
+      update: { [targetId]: { ...takenOff, ...card, addressBookIds: { [folderId]: true } } },
     });
     const failure = response.notUpdated?.[targetId];
     // Deleted between the look and the write: gone from the target, as above.
@@ -650,12 +722,7 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
     // is unique per MAPPING rather than per collection, so a card already
     // filed anywhere on this account must be adopted rather than written
     // again (ADR-0020 — even a wiped ledger cannot produce duplicates).
-    const response = await this.apiRequest<CardGetResponse>('ContactCard/get', {
-      accountId: this.accountId,
-      ids: null,
-      properties: [...CARD_PROPERTIES],
-    });
-    for (const card of response.list ?? []) {
+    for (const card of await this.everyCard()) {
       if (typeof card.uid === 'string' && card.uid === naturalKey) {
         return typeof card.id === 'string' ? card.id : undefined;
       }
@@ -670,22 +737,12 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
    * what `contactNaturalKeyHash` hashes — so a reindex rebuilds rows that
    * match what a fresh migration would produce.
    *
-   * ENUMERATES THE WHOLE ACCOUNT IN ONE CALL, and that is a known bound rather
-   * than an oversight. `ContactCard/query` would allow paging, but nothing has
-   * confirmed this server implements it, and a paginating enumerator built on
-   * an unverified method fails by returning FEWER cards than exist — which
-   * reads as data loss. `ids: null` is the call the spike exercised. Paging is
-   * a follow-up once `ContactCard/query` has been probed the same way.
+   * The whole account, also when it holds more cards than the server gives in
+   * one answer: see `jmap-list-all.ts`.
    */
   async *listEntries(mailboxId?: string): AsyncIterable<TargetEntry> {
     await this.ensureConnected();
-    const response = await this.apiRequest<CardGetResponse>('ContactCard/get', {
-      accountId: this.accountId,
-      ids: null,
-      properties: [...CARD_PROPERTIES],
-    });
-
-    for (const card of response.list ?? []) {
+    for (const card of await this.everyCard()) {
       const uid = card.uid;
       const id = card.id;
       if (typeof uid !== 'string' || !uid || typeof id !== 'string') {
@@ -708,6 +765,16 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
         mailboxId: mailboxId ?? books[0] ?? '',
       };
     }
+  }
+
+  /** Every card in the account, however many there are. */
+  private everyCard(): Promise<ReadonlyArray<Card>> {
+    return listAll<Card>(
+      (method, args) => this.apiRequest(method, args),
+      'ContactCard',
+      { accountId: this.accountId!, mostInOneGet: this.mostInOneGet },
+      CARD_PROPERTIES,
+    );
   }
 
   /**
@@ -752,11 +819,11 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
    *
    * Read back AFTER a write, `undefined` when the card cannot be read, which
    * costs that item its overwrite protection and nothing else. BEFORE a rewrite
-   * or a removal the same read may not fail quietly: `cardVersionBefore`.
+   * or a removal the same read may not fail quietly: `storedCardBefore`.
    */
   private async storedCardVersion(targetId: string): Promise<string | undefined> {
     try {
-      return await this.fingerprintOf(targetId);
+      return (await this.storedCard(targetId))?.version;
     } catch (err) {
       log.warn(
         `[jmap-contacts] could not read ${targetId} back to fingerprint it ` +
@@ -779,9 +846,9 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
    * failed is not an answer. A card that is simply not there still reads as
    * `undefined`, and the write that follows says so in its own words.
    */
-  private async cardVersionBefore(action: 'removed' | 'rewritten', targetId: string): Promise<string | undefined> {
+  private async storedCardBefore(action: 'removed' | 'rewritten', targetId: string): Promise<StoredCard | undefined> {
     try {
-      return await this.fingerprintOf(targetId);
+      return await this.storedCard(targetId);
     } catch (err) {
       throw new Error(
         `Could not read ${targetId} to compare it with the version we recorded, so it was not ` +
@@ -791,20 +858,27 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
     }
   }
 
-  /** The fingerprint itself, with nothing caught: see `storedCardVersion` for what it is. */
-  private async fingerprintOf(targetId: string): Promise<string | undefined> {
+  /** The card and its fingerprint, with nothing caught: see `storedCardVersion` for what that is. */
+  private async storedCard(targetId: string): Promise<StoredCard | undefined> {
     const response = await this.apiRequest<CardGetResponse>('ContactCard/get', {
       accountId: this.accountId,
       ids: [targetId],
-      properties: [...CARD_PROPERTIES],
+      properties: [...VERSION_PROPERTIES],
     });
     const card = response.list?.[0];
     if (!card) return undefined;
     // `id` is excluded: it is the server's handle, not part of what the card
     // says, and including it would make the fingerprint agree with itself
     // for the wrong reason.
-    const { id: _id, ...rest } = card;
-    return createHash('sha256').update(canonicalJson(rest)).digest('hex');
+    const fingerprintOf = (names: ReadonlyArray<string>) =>
+      createHash('sha256')
+        .update(canonicalJson(Object.fromEntries(Object.entries(card).filter(([name]) => name !== 'id' && names.includes(name)))))
+        .digest('hex');
+    return {
+      says: VERSION_PROPERTIES.filter((name) => !['id', 'uid', 'addressBookIds'].includes(name) && (card[name] ?? null) !== null),
+      version: fingerprintOf(VERSION_PROPERTIES),
+      versionUntilThen: fingerprintOf(CARD_PROPERTIES),
+    };
   }
 
   // ---------------------------------------------------------------------
@@ -838,10 +912,13 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
     await this.ensureConnected();
 
     // Same guard as the rewrite path, and it matters more here: this is the
-    // one operation that cannot be undone. A read that fails refuses.
-    const current = await this.cardVersionBefore('removed', targetId);
-    if (current !== undefined && current !== options.expectedTargetVersion) {
-      return { conflicted: true };
+    // one operation that cannot be undone. A read that fails refuses, and so
+    // does a version that cannot tell: it is no better than none (0149 T3).
+    const current = await this.storedCardBefore('removed', targetId);
+    if (current !== undefined) {
+      const since = sinceWeWroteIt(current, options.expectedTargetVersion);
+      if (since === 'edited') return { conflicted: true };
+      if (since === 'cannot_tell') return { unversioned: true };
     }
 
     const response = await this.apiRequest<CardSetResponse>('ContactCard/set', {
