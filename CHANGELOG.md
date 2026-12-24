@@ -26,6 +26,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   pull requests had gone red that way before a test had run, two of them on one morning. The tests
   ask again, and in CI Docker asks Google's copy first. And a run in which a suite skipped itself,
   because the server it needs was not there, is red now.
+- **A calendar ticked on a finished migration is refused in words that fit it** (0171 T6). Whoever
+  had the page still open read how to *copy everything*, which they had not asked for.
 
 ## [0.2.0-alpha.43] - 2026-12-24
 

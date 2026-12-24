@@ -113,13 +113,14 @@ export const ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED: Bilingual = {
 };
 
 /**
- * *Copy everything* on a migration that is finished (2026-12-23): no pass runs
- * over it any more, so nothing older would come, and its report and its first
- * copy would say that something still did.
+ * *Copy everything* on a migration that is finished (2026-12-23), and a calendar
+ * that somebody else shares, ticked there (2026-12-24): no pass runs over it any
+ * more, so nothing would come, and its report and its first copy would say that
+ * something still did. One sentence for the two presses.
  */
 export const A_FINISHED_MIGRATION_COPIES_NOTHING_MORE: Bilingual = {
-  en: 'This migration is finished, so it copies nothing more. To copy everything, start a new migration.',
-  nl: 'Deze migratie is afgerond en kopieert dus niets meer. Begin een nieuwe migratie om alles te kopiëren.',
+  en: 'This migration is finished, so it copies nothing more. To copy more, start a new migration.',
+  nl: 'Deze migratie is afgerond en kopieert dus niets meer. Begin een nieuwe migratie om meer te kopiëren.',
 };
 
 /**
