@@ -902,6 +902,11 @@ jobs:
             echo "::error::The Atlas this step installed does not call itself community $ATLAS_VERSION."
             exit 1
           fi
+      - name: Ask Google's copy of Docker Hub first
+        # As in integration-tests: Atlas pulls its database once, and does not ask
+        # again. Never on the self-hosted runner, whose Docker serves production.
+        if: runner.environment == 'github-hosted'
+        run: ./scripts/docker-hub-copy-first.sh
       - name: Lint all migrations against a disposable dev database
         run: |
           # BOTH chains, replayed as ONE directory in the order a managed
@@ -1360,9 +1365,9 @@ jobs:
     # which is a push's one leg; a pull request's shard takes less than half
     # and gets the same limit. 40 leaves room for the
     # stalwart-cli step's five attempts at each of its two archives (200
-    # seconds of waiting for one, below) and for a slow pull of the images
-    # the suite starts. The two uploads at the end say `if: always()` and
-    # still run when the limit cancels the job.
+    # seconds of waiting for one, below) and for as many at an image the suite
+    # starts (packages/testing/src/patient-pulls.ts). The two uploads at the
+    # end say `if: always()` and still run when the limit cancels the job.
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -1399,6 +1404,14 @@ jobs:
           key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
           lookup-only: ${{ startsWith(github.ref, 'refs/tags/') }}
       - run: pnpm install --frozen-lockfile
+      - name: Ask Google's copy of Docker Hub first
+        # Now and then Docker Hub refuses the machine a job got, and the tests
+        # then end before one of them has run (twice on 2026-12-24; workplan
+        # 0163 T14). Only on GitHub's own machines: this restarts Docker, and
+        # the self-hosted runner's also serves production. The script refuses
+        # there by itself too.
+        if: runner.environment == 'github-hosted'
+        run: ./scripts/docker-hub-copy-first.sh
       - name: Verify Docker is available
         run: |
           docker --version
@@ -1537,11 +1550,28 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: |
+          # GitHub's own reporter is vitest's choice here until another is named.
+          report=(--reporter=default --reporter=github-actions --reporter=json --outputFile.json=reports/integration.json)
           if [ "$SHARD" = all ]; then
-            pnpm test:integration
+            pnpm test:integration "${report[@]}"
           else
-            pnpm test:integration "--shard=${SHARD}/3"
+            pnpm test:integration "${report[@]}" "--shard=${SHARD}/3"
           fi
+      - name: A skipped test is not a passed one
+        # A suite skips itself when the server it needs is not there, and the
+        # run would still be green. The set-up refuses to go on without
+        # Nextcloud under CI, and this refuses whatever else skips a test. None
+        # had in the 353 green jobs read on 2026-12-24 (workplan 0163 T14).
+        run: |
+          set -euo pipefail
+          report=reports/integration.json
+          jq '{numTotalTests, numPassedTests, numPendingTests, numTodoTests, numFailedTests}' "$report"
+          if ! jq -e '.numTotalTests > 0 and .numPendingTests == 0 and .numTodoTests == 0 and .numPassedTests == .numTotalTests' "$report" >/dev/null; then
+            echo "::error::Not every integration test ran and passed (counts above). A test that did not run:"
+            jq -r '.testResults[].assertionResults[] | select(.status != "passed") | "  " + .status + ": " + .fullName' "$report"
+            exit 1
+          fi
+          echo "Every test of this leg ran and passed."
       - name: Upload integration logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1554,7 +1584,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: integration-reports-${{ matrix.runner }}-${{ matrix.shard }}
-          path: '**/reports/'
+          path: reports/
           retention-days: 7
 
   # ── The one check branch protection should require ──────────────────────────

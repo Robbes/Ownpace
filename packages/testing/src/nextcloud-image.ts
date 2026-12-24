@@ -16,7 +16,9 @@
  *  - A Nextcloud that does not start FAILS the run. Without a name the tier
  *    warns and the DAV suites skip, which is right for a developer with no
  *    Nextcloud and wrong for a run whose only purpose is that Nextcloud: it
- *    would report green over nothing (AGENTS.md hard rule 9).
+ *    would report green over nothing (AGENTS.md hard rule 9). Since 2026-12-24
+ *    the same holds for any run under CI, whose green is a proof for a merge
+ *    (workplan 0163 T14).
  *  - The server that answered must be the version the tag names. `status.php`
  *    says which version it is, so a leg that started the default by mistake,
  *    or a tag that moved to another release, fails before any suite runs.

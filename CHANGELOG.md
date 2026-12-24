@@ -22,6 +22,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   callback of a start the error as well, and ours took every call for a start that had worked: with
   its port taken the API logged *API server running* and ended with code 0. It now says which port
   it could not open, and ends with 1.
+- **The integration tests no longer end because Docker Hub did not give an image** (0163 T14). Three
+  pull requests had gone red that way before a test had run, two of them on one morning. The tests
+  ask again, and in CI Docker asks Google's copy first. And a run in which a suite skipped itself,
+  because the server it needs was not there, is red now.
 
 ## [0.2.0-alpha.43] - 2026-12-24
 
