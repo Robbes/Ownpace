@@ -40,14 +40,15 @@
  *   and carries the tag (0148 D10), and so does *Via IMAP* (0148 D5), looked
  *   up by name on the screen so a card dropped from a list cannot pass unseen;
  * - the whole-domain option on the Google cards carries the tag in the box's
- *   name, and its why in a fold.
+ *   name, and its why in a fold;
+ * - the fold beside a card ends in a link to the site's page of known
+ *   limitations (0131 T2 (b), 0144 T2), in the reader's language and in a new
+ *   tab, because the form beside it is half filled in. That the page exists
+ *   at that address is `scripts/a-policy-link-that-answers.unit.test.ts`.
  *
  * The expected sets are read from the table rather than typed out here, so a
  * face that is proven later changes one table and one matrix row (0141 T1),
  * not this file. The two non-empty checks keep that from passing on nothing.
- *
- * Not pinned here: the why's link to the known-limitations page (0131 T2 (b),
- * after 0144 T2).
  */
 
 import type { ReactElement } from 'react';
@@ -91,6 +92,7 @@ import { SOURCE_CARDS, frontDoorCards, type FrontDoorCard } from './front-door-c
 import Connections from '../pages/Connections.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { STRINGS, type Locale } from '../i18n/strings.ts';
+import { limitationsUrl } from '../services/limitations-link.ts';
 
 function renderAt(path: string, element: ReactElement, locale: Locale = 'en') {
   globalThis.localStorage.setItem('ownpace.locale', locale);
@@ -295,6 +297,26 @@ describe('the why folds beside the card, never inside it (0145 T2)', () => {
       expect(fold.closest('details'), `${card.id}: the why is not behind a fold`).not.toBeNull();
       expect(fold).not.toBeVisible();
     }
+  });
+
+  it.each(['en', 'nl'] as const)('the fold ends in the site’s page of known limitations, in a new tab (%s)', async (locale) => {
+    await renderAddForm(locale);
+    const card = frontDoorCards('source').find((c) => sourceCardIsExperimental(c.id))!;
+    const beside = cardButton(card, locale).parentElement!;
+    const fold = within(beside).getByText(STRINGS[locale]['frontDoor.experimental.why']).closest('details')!;
+    const link = fold.querySelector('a')!;
+    expect(link, `${card.id}: no link in the fold`).not.toBeNull();
+    expect(link).toHaveAttribute('href', limitationsUrl(locale));
+    // The form beside it is half filled in: another tab, said to a screen reader.
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link.textContent).toBe(
+      `${STRINGS[locale]['frontDoor.experimental.more']} ${STRINGS[locale]['common.newTab']}`,
+    );
+    // Closed until asked for, as the why is.
+    expect(link).not.toBeVisible();
+    fold.open = true;
+    expect(link).toBeVisible();
   });
 
   it('a proven card has no fold beside it', async () => {

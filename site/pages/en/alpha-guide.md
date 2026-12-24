@@ -141,6 +141,9 @@ Some sources and data types carry the label *Experimental* in the app. It means:
 yet run against a real account of that kind. With such a source, be sure to keep your old account,
 and check what arrives. Unsure? Ask us before you connect.
 
+Which ones those are, what cannot come along (yet), and what else is good to know, is on the page
+[Known limitations](./known-limitations.html).
+
 ## Help {#help}
 
 We help you personally.

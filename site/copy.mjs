@@ -43,7 +43,7 @@ export const COPY = {
     // phone (workplan 0152 T2).
     navName: 'Main',
     menu: 'Menu',
-    files: { home: 'index.html', how: 'how-it-works.html', pricing: 'pricing.html', privacy: 'privacy.html', terms: 'terms.html', alpha: 'alpha.html', guide: 'alpha-guide.html', gift: 'gift.html', accessibility: 'accessibility.html', 'leaving-google': 'leaving-google.html', 'leaving-microsoft': 'leaving-microsoft-365.html', 'leaving-apple': 'leaving-icloud.html', 'leaving-dropbox': 'leaving-dropbox.html', 'leaving-box': 'leaving-box.html', 'leaving-mail': 'leaving-another-mail-provider.html' },
+    files: { home: 'index.html', how: 'how-it-works.html', pricing: 'pricing.html', privacy: 'privacy.html', terms: 'terms.html', alpha: 'alpha.html', guide: 'alpha-guide.html', gift: 'gift.html', accessibility: 'accessibility.html', limitations: 'known-limitations.html', 'leaving-google': 'leaving-google.html', 'leaving-microsoft': 'leaving-microsoft-365.html', 'leaving-apple': 'leaving-icloud.html', 'leaving-dropbox': 'leaving-dropbox.html', 'leaving-box': 'leaving-box.html', 'leaving-mail': 'leaving-another-mail-provider.html' },
     skip: 'Skip to content',
     // The Alpha, said to a visitor who was not invited (workplan 0152 T1 (a);
     // the owner, 2026-10-05: "Do suggestions for non alpha viewers"): one line
@@ -291,6 +291,27 @@ export const COPY = {
       and: 'and',
       nextTitle: 'The next step',
     },
+    // Known limitations (workplan 0144 T2): the frame of the page. Its entries
+    // are limitations.mjs's, in both languages, and the sources with a tag are
+    // drawn from sources.mjs in the words of `leaving` above.
+    limitations: {
+      title: 'Known limitations',
+      lede: 'What Ownpace does not bring along, and what has not been proven with a real account yet. So you know before you start.',
+      tagIsOn: (tag) => `In the app, the tag ${tag} is on:`,
+      viaExport: (types) => `Through an export, ${types} too.`,
+      newHomeTitle: 'At your new home',
+      newHomeLede: 'The tag is about the account you leave. At two of the providers you can go to, not everything has been tried with a real account yet either:',
+      cannotTitle: 'What cannot come along (yet)',
+      elsewhere: 'Explained on the page about the provider:',
+      elsewhereMore: 'Each of those pages also says what else stays behind.',
+      goodTitle: 'Good to know',
+      alphaTitle: 'During the Alpha',
+      missingTitle: 'Is something missing here?',
+      missing: (mail) => `Did you run into something this page does not say? Mail us at ${mail}.`,
+      // The claim of the home page's card, with what holds it (workplan 0152 T8, proof.mjs).
+      listed: (p) =>
+        `For your own migration, the app says what does not come along before you start, and item by item after that. <a href="${p.cannotMove}">The list the app uses for that</a> (code, on GitHub).`,
+    },
     diffTitle: 'What makes this different',
     diff: [
       ['It is a move, not a copy',
@@ -309,7 +330,7 @@ export const COPY = {
       ['It does not sync backwards',
        'Data flows old → new. Ownpace never writes to your old account, which is what keeps it a safe place to fall back to.'],
       ['It cannot move everything perfectly',
-       (p) => `Providers differ, and some things do not survive the crossing. <a href="${p.cannotMove}">Whatever cannot be moved</a> is clearly reported to you, with the reason — never dropped quietly.`],
+       (p) => `Providers differ, and some things do not survive the crossing. <a href="${p.limitations}">Whatever cannot be moved</a> is clearly reported to you, with the reason — never dropped quietly.`],
       ['It is not a backup service',
        'Once you switch, the migration is finished. Keeping a copy in step afterwards is a new migration you set up, and it is priced as one.'],
     ],
@@ -419,7 +440,7 @@ export const COPY = {
     },
     navName: 'Hoofdmenu',
     menu: 'Menu',
-    files: { home: 'index.html', how: 'hoe-het-werkt.html', pricing: 'prijzen.html', privacy: 'privacy.html', terms: 'voorwaarden.html', alpha: 'alpha.html', guide: 'alpha-handleiding.html', gift: 'cadeau.html', accessibility: 'toegankelijkheid.html', 'leaving-google': 'weg-bij-google.html', 'leaving-microsoft': 'weg-bij-microsoft-365.html', 'leaving-apple': 'weg-bij-icloud.html', 'leaving-dropbox': 'weg-bij-dropbox.html', 'leaving-box': 'weg-bij-box.html', 'leaving-mail': 'weg-bij-een-andere-mailaanbieder.html' },
+    files: { home: 'index.html', how: 'hoe-het-werkt.html', pricing: 'prijzen.html', privacy: 'privacy.html', terms: 'voorwaarden.html', alpha: 'alpha.html', guide: 'alpha-handleiding.html', gift: 'cadeau.html', accessibility: 'toegankelijkheid.html', limitations: 'bekende-beperkingen.html', 'leaving-google': 'weg-bij-google.html', 'leaving-microsoft': 'weg-bij-microsoft-365.html', 'leaving-apple': 'weg-bij-icloud.html', 'leaving-dropbox': 'weg-bij-dropbox.html', 'leaving-box': 'weg-bij-box.html', 'leaving-mail': 'weg-bij-een-andere-mailaanbieder.html' },
     skip: 'Naar de inhoud',
     alphaVisitor: {
       line: 'Ownpace is gedurende de Alpha-fase enkel op uitnodiging.',
@@ -614,6 +635,23 @@ export const COPY = {
       and: 'en',
       nextTitle: 'De volgende stap',
     },
+    limitations: {
+      title: 'Bekende beperkingen',
+      lede: 'Wat Ownpace niet meeneemt, en wat nog niet is bewezen met een echt account. Zo weet u het voordat u begint.',
+      tagIsOn: (tag) => `In de app staat het label ${tag} bij:`,
+      viaExport: (types) => `Via een export ook ${types}.`,
+      newHomeTitle: 'Bij uw nieuwe thuis',
+      newHomeLede: 'Het label gaat over het account dat u verlaat. Ook bij twee aanbieders waar u heen kunt, is nog niet alles met een echt account geprobeerd:',
+      cannotTitle: 'Wat (nog) niet mee kan',
+      elsewhere: 'Uitgelegd op de pagina over de aanbieder:',
+      elsewhereMore: 'Elk van die pagina’s noemt ook wat er verder achterblijft.',
+      goodTitle: 'Goed om te weten',
+      alphaTitle: 'Tijdens de Alpha',
+      missingTitle: 'Mist u hier iets?',
+      missing: (mail) => `Loopt u tegen iets aan dat hier niet staat? Mail ons op ${mail}.`,
+      listed: (p) =>
+        `Bij uw eigen migratie zegt de app wat niet mee kan voordat u begint, en daarna item voor item. <a href="${p.cannotMove}">De lijst die de app daarvoor gebruikt</a> (code, op GitHub).`,
+    },
     diffTitle: 'Wat dit anders maakt',
     diff: [
       ['Het is een migratie, geen kopie',
@@ -630,7 +668,7 @@ export const COPY = {
       ['Het synchroniseert niet terug',
        'Gegevens gaan van oud naar nieuw. Ownpace schrijft nooit naar uw oude account, en juist daarom blijft het een veilige plek om op terug te vallen.'],
       ['Het kan niet alles perfect migreren',
-       (p) => `Aanbieders verschillen, en sommige dingen overleven de oversteek niet. <a href="${p.cannotMove}">Wat niet mee kan</a>, krijgt u duidelijk gerapporteerd, met de reden — het verdwijnt nooit stilletjes.`],
+       (p) => `Aanbieders verschillen, en sommige dingen overleven de oversteek niet. <a href="${p.limitations}">Wat niet mee kan</a>, krijgt u duidelijk gerapporteerd, met de reden — het verdwijnt nooit stilletjes.`],
       ['Het is geen back-updienst',
        'Zodra u overstapt, is de migratie klaar. Daarna een kopie bijhouden is een nieuwe migratie die u zelf instelt, en die wordt ook zo geprijsd.'],
     ],

@@ -52,6 +52,8 @@ export const en = {
   'frontDoor.experimental': 'Experimental',
   'frontDoor.experimental.why':
     'Built, but needs more testing against a real account of this kind. Keep your old account and check what arrives.',
+  // The page of the site the fold links, by its own title (0144 T2).
+  'frontDoor.experimental.more': 'Known limitations',
   'frontDoor.experimental.wholeDomain.why':
     'Domain-wide delegation is built and has not yet run against a real Workspace. Keep your old account and check what arrives.',
   // WHAT THE STAR MEANS, said once (2026-09-07). Eight labels used to carry
@@ -195,6 +197,7 @@ export const nl: Record<keyof typeof en, string> = {
   'frontDoor.experimental': 'Experimenteel',
   'frontDoor.experimental.why':
     'Gebouwd, maar moet nog meer vlieguren maken qua tests. Houd uw oude account aan en controleer wat er aankomt.',
+  'frontDoor.experimental.more': 'Bekende beperkingen',
   'frontDoor.experimental.wholeDomain.why':
     'Domeinbrede delegatie is gebouwd, maar nog niet gebruikt met een echte Workspace. Houd uw oude account aan en controleer wat er aankomt.',
   'form.requiredLegend': 'Velden met * zijn verplicht.',

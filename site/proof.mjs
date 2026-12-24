@@ -24,7 +24,8 @@ export const PROOF = {
   // every source connector's methods, counted by a test (workplan 0149 T5).
   readsOnly: 'scripts/a-source-that-only-reads.unit.test.ts',
   // "Whatever cannot be moved is reported": the scope manifest, the app's list
-  // of what migrates, what partly does, and what does not.
+  // of what migrates, what partly does, and what does not. The home page's card
+  // links the page of known limitations, which links this (0144 T2).
   cannotMove: 'packages/shared/src/scope-manifest.ts',
   // "Run it yourself": the self-hosting quickstart.
   selfHost: 'docs/selfhost-quickstart.md',

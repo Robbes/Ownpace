@@ -53,6 +53,7 @@ import { LOCALES, DEFAULT_LOCALE, localeRoot, COPY } from './copy.mjs';
 import { DATA_TYPES, DESTINATIONS, PROTOCOL_NAMES } from './destinations.mjs';
 import { SPRITE, icon } from './icons.mjs';
 import { LEAVING, DOMAIN_OF, EXPORT_TARGETS, GMAIL_IMAP_GB_PER_DAY, leavingPages } from './sources.mjs';
+import { limitationsFor } from './limitations.mjs';
 import { PROOF_LINKS } from './proof.mjs';
 import { COUNTRY_SETTING, whereItRuns } from './country.mjs';
 import { MAINTAINED_DOCS, docUrl } from './maintained-docs.mjs';
@@ -750,15 +751,16 @@ footer.site .build { font-size: 0.8rem; }
 // ------------------------------------------------------------------ layout --
 
 /** Every page, in every locale, so the switcher and hreflang can be built. */
-const PAGE_KEYS = ['home', 'how', 'pricing', 'privacy', 'terms', 'accessibility'];
+const PAGE_KEYS = ['home', 'how', 'pricing', 'privacy', 'terms', 'accessibility', 'limitations'];
 
 /**
  * The pages the header lists, before *Sign in* and the language switch
  * (workplan 0152 T2): *Home · How it works · Pricing · Sign in*. Privacy,
  * Terms and the accessibility statement are linked from the footer. They stay
- * in `PAGE_KEYS`, so the language switch and hreflang still reach them. The
- * estimate went on 2026-12-06 (the owner); nginx answers its old addresses
- * with a 301 to the pricing page.
+ * in `PAGE_KEYS`, so the language switch and hreflang still reach them. So does
+ * the page of known limitations (0144 T2), which the home page's card *It cannot
+ * move everything perfectly* links. The estimate went on 2026-12-06 (the owner);
+ * nginx answers its old addresses with a 301 to the pricing page.
  */
 const NAV_KEYS = ['home', 'how', 'pricing'];
 
@@ -1040,14 +1042,20 @@ const orderHref = (locale, tier, answers = {}) => {
 
 // ------------------------------------------------------------------- pages --
 
-/** Words that carry a claim's link take it from proof.mjs (0152 T8); others are as written. */
-const linked = (words, where = null) => (typeof words === 'function' ? words(PROOF_LINKS, where) : words);
+/**
+ * Words that carry a link: a claim's from proof.mjs (0152 T8), or the page of
+ * known limitations in the reader's language (0144 T2); others are as written.
+ */
+const linked = (locale, words, where = null) =>
+  typeof words === 'function' ? words({ ...PROOF_LINKS, limitations: urlFor(locale, 'limitations') }, where) : words;
 
 /** Cards; `where` is where the service runs, in the page's language, for the words that say it (0176 D16 (a)). */
-function cards(list, where = null) {
+function cards(locale, list, where = null) {
   return (
     '<div class="cards">' +
-    list.map(([h, p]) => `<div class="card"><h3>${linked(h, where)}</h3><p>${linked(p, where)}</p></div>`).join('') +
+    list
+      .map(([h, p]) => `<div class="card"><h3>${linked(locale, h, where)}</h3><p>${linked(locale, p, where)}</p></div>`)
+      .join('') +
     '</div>'
   );
 }
@@ -1150,7 +1158,7 @@ function forFamily(locale) {
   const c = COPY[locale].forFamily;
   return `<h2>${c.title}</h2>
 <p>${c.lede}</p>
-${cards(c.cards)}`;
+${cards(locale, c.cards)}`;
 }
 
 /**
@@ -1214,6 +1222,14 @@ const leavingTitle = (locale, page) => {
  * and voice control, which goes by what it is told is shown, may not find it.
  */
 function leavingLink(locale, page, size, current) {
+  return (
+    `<a href="${urlFor(locale, `leaving-${page.id}`)}"${current ? ' aria-current="page"' : ''}>` +
+    `${tile(page.tile, size)}${leavingWords(locale, page)}</a>`
+  );
+}
+
+/** The words of a link to a Leaving… page (`leavingLink`): its whole title, of which only the name shows. */
+function leavingWords(locale, page) {
   const L = COPY[locale].leaving;
   const name = L.names[page.id];
   const title = leavingTitle(locale, page);
@@ -1221,10 +1237,7 @@ function leavingLink(locale, page, size, current) {
     throw new Error(`site/copy.mjs: the Leaving… title "${title}" does not end in its name "${name}"`);
   }
   const before = title.slice(0, title.length - name.length).trim();
-  return (
-    `<a href="${urlFor(locale, `leaving-${page.id}`)}"${current ? ' aria-current="page"' : ''}>` +
-    `${tile(page.tile, size)}<span class="sr-only">${esc(before)} </span><span>${name}</span></a>`
-  );
+  return `<span class="sr-only">${esc(before)} </span><span>${name}</span>`;
 }
 
 /** Names as a sentence lists them: `A`, `A or B`, `A, B or C`. */
@@ -1268,6 +1281,19 @@ function goesTo(locale, row) {
 }
 
 /**
+ * The address of one of the app's guides, by `slug#section`.
+ *
+ * The page's language rides along, as on the Request access link (`orderHref`):
+ * the guide opens without an account, outside the app's menu, and `PublicDocs`
+ * takes it once, so a reader of the Dutch page reads the Dutch guide whatever
+ * their browser is set to.
+ */
+function guideHref(locale, guide) {
+  const [slug, section] = guide.split('#');
+  return `${APP_URL}/docs/${slug}?locale=${encodeURIComponent(locale)}#${section}`;
+}
+
+/**
  * A Leaving… page (workplan 0152 T5 (a)): what moves, the limits, what the
  * person does, a typical cost, and the next step. Everything it says is
  * `sources.mjs`'s, which `scripts/leaving-pages-say-what-the-app-says` holds to
@@ -1301,16 +1327,10 @@ function leavingPage(locale, page) {
 
   const limits = page.limits
     .map((l) => {
-      const [slug, section] = l.guide.split('#');
       const text = l.id === 'gmailDaily' ? L.limits.gmailDaily(GMAIL_IMAP_GB_PER_DAY.toLocaleString(c.htmlLang)) : L.limits[l.id];
-      // The page's language rides along, as on the Request access link
-      // (`orderHref`): the guide opens without an account, outside the app's
-      // menu, and `PublicDocs` takes it once, so a reader of the Dutch page
-      // reads the Dutch guide whatever their browser is set to.
-      const guide = `${APP_URL}/docs/${slug}?locale=${encodeURIComponent(locale)}#${section}`;
       return (
         `<li id="limit-${l.id}"><p>${text}</p>` +
-        `<p class="guide"><a href="${esc(guide)}">${L.guideLink}</a></p></li>`
+        `<p class="guide"><a href="${esc(guideHref(locale, l.guide))}">${L.guideLink}</a></p></li>`
       );
     })
     .join('');
@@ -1349,6 +1369,103 @@ ${NO_GRANT_LINK.has(page.id) ? '' : `<p>${L.byLink}</p>`}
 `;
 }
 
+// ------------------------------------------------------------- limitations --
+
+/**
+ * Known limitations (workplan 0144 T2), in three parts: what is built and not
+ * proven yet, what cannot come along, and what is good to know. Which entries
+ * there are is `limitations.mjs`'s, and `sources.mjs`'s for the sources the app
+ * tags; `scripts/a-limitation-the-tester-can-read.unit.test.ts` holds both to
+ * the feature matrix and to the app. `leaving` is the build's own pages
+ * (`leavingPages`), so the Google line says what this build's Google page says.
+ */
+function limitationsPage(locale, { alpha, leaving }) {
+  const c = COPY[locale];
+  const L = c.leaving;
+  const W = c.limitations;
+  const shown = limitationsFor({ alpha });
+  const typeName = (t) => (t === 'photos' ? L.photos : c.dataTypes[t]).toLowerCase();
+  const sentence = (words) => `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
+  const pageOf = (id) => {
+    const page = leaving.find((p) => p.id === id);
+    if (!page) throw new Error(`site/limitations.mjs names the Leaving… page "${id}", which there is not`);
+    return page;
+  };
+  const limitHref = ({ page, limit }) => `${urlFor(locale, `leaving-${pageOf(page).id}`)}#limit-${limit}`;
+
+  // The sources with a tag: each Leaving… page's rows that carry it, by data
+  // type, those that come through an export apart.
+  const tagged = leaving
+    .map((page) => {
+      const rows = page.rows.filter((r) => r.experimental);
+      const direct = rows.filter((r) => r.by !== 'archive').map((r) => typeName(r.type));
+      const exported = rows.filter((r) => r.by === 'archive').map((r) => typeName(r.type));
+      const said = [
+        direct.length > 0 ? sentence(listed(direct, L.and)) : '',
+        exported.length > 0 ? W.viaExport(listed(exported, L.and)) : '',
+      ].filter(Boolean);
+      return said.length === 0
+        ? ''
+        : `<li class="move" data-source="${page.id}">${tile(page.tile, 28)}<div>` +
+            `<p class="head"><strong><a href="${urlFor(locale, `leaving-${page.id}`)}">${leavingWords(locale, page)}</a></strong></p>` +
+            `<p class="to">${said.join(' ')}</p></div></li>`;
+    })
+    .join('');
+
+  /** Where an entry reads on: a Leaving… page's limit, a page of the site, or a section of a guide. */
+  const more = (l) => {
+    if (l.leaving) return `<a href="${limitHref(l.leaving)}">${leavingTitle(locale, pageOf(l.leaving.page))}</a>`;
+    if (l.page) return `<a href="${urlFor(locale, l.page)}">${c.nav[l.page]}</a>`;
+    if (l.guide) return `<a href="${esc(guideHref(locale, l.guide))}">${L.guideLink}</a>`;
+    return '';
+  };
+  const entry = (l) => {
+    const on = more(l);
+    return (
+      `<li id="${l.id}"><p><strong>${l[locale].title}.</strong> ${l[locale].text}</p>` +
+      `${on ? `<p class="guide">${on}</p>` : ''}</li>`
+    );
+  };
+  const list = (entries) => `<ul class="limits">${entries.map(entry).join('')}</ul>`;
+
+  const own = shown.filter((l) => l.kind === 'experimental');
+  const gaps = shown.filter((l) => l.kind === 'gap');
+  const elsewhere = gaps
+    .filter((l) => l.leaving)
+    .map((l) => `<li><a href="${limitHref(l.leaving)}">${l[locale].title}</a></li>`)
+    .join('');
+  const during = shown.filter((l) => l.kind === 'alpha');
+
+  return `
+<h1>${W.title}</h1>
+<p class="lede">${W.lede}</p>
+<h2>${L.experimental}</h2>
+<p>${L.experimentalWhy}</p>
+<p>${W.tagIsOn(`<span class="tag">${L.experimental}</span>`)}</p>
+<ul class="moves">${tagged}${own
+    .map(
+      (l) =>
+        `<li class="move" id="${l.id}">${tile(l.tile, 28)}<div><p class="head"><strong>${l[locale].title}</strong></p>` +
+        `<p class="to">${l[locale].text} ${more(l)}</p></div></li>`,
+    )
+    .join('')}</ul>
+<h3>${W.newHomeTitle}</h3>
+<p>${W.newHomeLede}</p>
+${list(gaps.filter((l) => l.newHome))}
+<h2>${W.cannotTitle}</h2>
+${list(gaps.filter((l) => !l.newHome && !l.leaving))}
+<p>${W.elsewhere}</p>
+<ul>${elsewhere}</ul>
+<p>${W.elsewhereMore}</p>
+<h2>${W.goodTitle}</h2>
+${list(shown.filter((l) => l.kind === 'always'))}
+${during.length > 0 ? `<h3>${W.alphaTitle}</h3>\n${list(during)}` : ''}
+<h2>${W.missingTitle}</h2>
+<p>${W.missing(`<a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>`)}</p>
+<p class="fineprint">${linked(locale, W.listed)}</p>
+`;
+}
+
 /** The home page; `where` is where the service runs in its language, or null when the stack says nothing (0176 D16 (a)). */
 function landing(locale, where = null) {
   const c = COPY[locale];
@@ -1372,7 +1489,7 @@ ${SPRITE}
     <ul class="leaving-row" aria-labelledby="leaving-label">${LEAVING.map((p) => `<li>${leavingLink(locale, p, 28, false)}</li>`).join('')}</ul>
   </div>
 </section>
-<div class="cards facts">${c.facts.map(([h, p]) => `<div class="card"><h2>${linked(h)}</h2><p>${linked(p)}</p></div>`).join('')}</div>
+<div class="cards facts">${c.facts.map(([h, p]) => `<div class="card"><h2>${linked(locale, h)}</h2><p>${linked(locale, p)}</p></div>`).join('')}</div>
 <h2>${c.nav.how}</h2>
 <p>${c.strip.lede}</p>
 <ol class="strip">${c.strip.steps
@@ -1387,10 +1504,10 @@ ${appScreen(locale)}
 ${forFamily(locale)}
 ${whereTo(locale)}
 <h2>${c.diffTitle}</h2>
-${cards(c.diff, where)}
+${cards(locale, c.diff, where)}
 
 <h2>${c.wontTitle}</h2>
-${cards(c.wont)}
+${cards(locale, c.wont)}
 
 <h2>${c.costTitle}</h2>
 <p>${c.costLede}</p>
@@ -1497,15 +1614,20 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
     const c = COPY[locale];
     for (const key of [...PAGE_KEYS, ...LEAVING_KEYS, ...OUTSIDE_NAV, ...(alpha ? ALPHA_ONLY : [])]) {
       const page = leaving.find((p) => `leaving-${p.id}` === key);
-      // A Leaving… page's title and description are its heading and its lede.
+      // A Leaving… page's title and description are its heading and its lede,
+      // and so are the page of known limitations'.
       const [title, description] = page
         ? [`${leavingTitle(locale, page)} — Ownpace`, c.leaving.lede[page.id] ?? c.leaving.ledeOf(c.leaving.names[page.id])]
-        : META[locale][key];
+        : key === 'limitations'
+          ? [`${c.limitations.title} — Ownpace`, c.limitations.lede]
+          : META[locale][key];
       let body;
       if (key === 'home') {
         body = landing(locale, where?.[locale] ?? null);
       } else if (page) {
         body = leavingPage(locale, page);
+      } else if (key === 'limitations') {
+        body = limitationsPage(locale, { alpha, leaving });
       } else {
         let md = readFileSync(join(HERE, SOURCE[locale][key]), 'utf8');
         // The app's request page, which differs per environment (a test site

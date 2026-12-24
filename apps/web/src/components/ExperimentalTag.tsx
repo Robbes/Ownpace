@@ -14,10 +14,16 @@
  * it as part of the card's name. The FOLD goes beside the card: a `<details>`
  * inside a `<button>` could not be opened on its own, since pressing it would
  * press the card.
+ *
+ * The fold ends in a link to the site's page of known limitations (0131 T2
+ * (b), 0144 T2), which names every source that wears the tag and what else a
+ * person should know before starting. In a new tab, and said to a screen reader:
+ * all three places are a form half filled in.
  */
 import React from 'react';
 import { SOURCE_PROOFS } from '@openmig/shared';
-import { useT } from '../i18n/index.tsx';
+import { useLocale, useT } from '../i18n/index.tsx';
+import { limitationsUrl } from '../services/limitations-link.ts';
 import { Hint } from './Hint.tsx';
 
 /**
@@ -38,8 +44,24 @@ export const ExperimentalTag: React.FC = () => {
 
 /** The fold, for beside the card or the face the tag is on. */
 export const ExperimentalWhy: React.FC = () => {
-  const t = useT();
-  return <Hint className="mt-1 px-1" why={t('frontDoor.experimental.why')} />;
+  const { t, locale } = useLocale();
+  return (
+    <Hint
+      className="mt-1 px-1"
+      why={t('frontDoor.experimental.why')}
+      more={
+        <a
+          href={limitationsUrl(locale)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-blue-700 underline hover:no-underline"
+        >
+          {t('frontDoor.experimental.more')}
+          <span className="sr-only"> {t('common.newTab')}</span>
+        </a>
+      }
+    />
+  );
 };
 
 /**

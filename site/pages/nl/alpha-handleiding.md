@@ -60,8 +60,10 @@
        screens (registration, the confirmation mail); the number of testers
        (D1 says 10 to 20, the
        conditions "een kleine groep"); the paragraph on phones and screen
-       readers (0145 T9 (a), written after 0145 T10's walk on two phones); a
-       list of what is experimental (0144 T2's page). -->
+       readers (0145 T9 (a), written after 0145 T10's walk on two phones).
+     - Linked since 2026-12-24, under "Wat experimenteel is": the page that
+       names what is experimental (0144 T2, site/limitations.mjs). It never
+       links back: a visitor reaches it, and this page is for testers. -->
 
 # Handleiding voor de Alpha
 
@@ -203,6 +205,9 @@ Sommige bronnen en gegevenssoorten hebben in de app het label *Experimenteel*. D
 gebouwd, maar nog niet gebruikt met een echt account van die soort. Houd bij zo'n bron uw oude
 account zeker aan, en controleer wat er aankomt. Twijfelt u? Vraag het ons dan voordat u
 koppelt.
+
+Welke dat zijn, wat (nog) niet mee kan, en wat verder goed is om te weten, staat op de pagina
+[Bekende beperkingen](./bekende-beperkingen.html).
 
 ## Hulp {#hulp}
 

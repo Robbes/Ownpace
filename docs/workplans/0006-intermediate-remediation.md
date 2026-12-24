@@ -1852,12 +1852,12 @@ in #2501.
     does the page where the person gives access say so, or does it leave them out (0137)?
 
 **Later, during the alpha**, as it stood that evening: calendars that somebody shares (0171 T6 and
-T7); the page of known limits (0144 T2); an organisation's own name in the mails it sends, which
-its owner writes (the invitation names who sent it); and four built the day after, for alpha.43: an
-answer from a provider's window that names the press it is for (0108 T8 (e)), a tab that notices
-that somebody else signed in in another one (0099), a hold for one organisation (0143 T2d), and the
-code page, which told somebody whose organisation was closed before they came that their address
-has access already (0177).
+T7); an organisation's own name in the mails it sends, which its owner writes (the invitation names
+who sent it); and five built the day after, for alpha.43: an answer from a provider's window that
+names the press it is for (0108 T8 (e)), a tab that notices that somebody else signed in in another
+one (0099), a hold for one organisation (0143 T2d), the code page, which told somebody whose
+organisation was closed before they came that their address has access already (0177), and the page
+of known limits (0144 T2).
 
 **After the alpha:** the export of the migration records as a command and a button (0155), accepting
 new conditions at the end, backups off the machine and the move to another host (0134 T5), a

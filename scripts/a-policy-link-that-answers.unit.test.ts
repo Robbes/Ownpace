@@ -73,7 +73,11 @@
  *     without it has no guide, so every one of those links would be a 404.
  *     The same commands hand the stack's own `GOOGLE_ACCOUNT_SCOPE_CLASS`
  *     (the owner, 2026-10-18), which decides how many Google sign-ins
- *     Leaving Google says (`scripts/leaving-pages-say-what-the-app-says`).
+ *     Leaving Google says (`scripts/leaving-pages-say-what-the-app-says`);
+ *  8. THE ACCESSIBILITY STATEMENT'S LINK (workplan 0145 T9 (b)) and
+ *  9. THE LINK TO THE KNOWN LIMITATIONS (0144 T2, 0131 T2 (b)): two more pages
+ *     of the same site that are no legal text, each with a module of its own.
+ *     Every build writes them, so the app links them in every build.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -85,6 +89,7 @@ import { parse as parseYaml } from 'yaml';
 import type * as LegalLinks from '../apps/web/src/services/legal-links.ts';
 import type * as GuideLink from '../apps/web/src/services/tester-guide-link.ts';
 import type * as StatementLink from '../apps/web/src/services/accessibility-link.ts';
+import type * as LimitationsLink from '../apps/web/src/services/limitations-link.ts';
 import type * as MailLink from '../packages/shared/src/privacy-policy-link.ts';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -488,18 +493,18 @@ describe("the grant mail's link to the Alpha conditions (0139 T4)", () => {
   });
 });
 
-describe('the one place in the web app that names a legal page', () => {
-  /** Every shipped .ts/.tsx under apps/web/src; tests excluded, they pin literals. */
-  function webSources(dir = join(REPO_ROOT, 'apps/web/src')): string[] {
-    const out: string[] = [];
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, entry.name);
-      if (entry.isDirectory()) out.push(...webSources(p));
-      else if (/\.tsx?$/.test(p) && !/\.test\.tsx?$/.test(p)) out.push(p);
-    }
-    return out;
+/** Every shipped .ts/.tsx under apps/web/src; tests excluded, they pin literals. */
+function webSources(dir = join(REPO_ROOT, 'apps/web/src')): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...webSources(p));
+    else if (/\.tsx?$/.test(p) && !/\.test\.tsx?$/.test(p)) out.push(p);
   }
+  return out;
+}
 
+describe('the one place in the web app that names a legal page', () => {
   it('the grant page reads the module', () => {
     expect(read('apps/web/src/pages/Grant.tsx')).toContain(
       "from '../services/legal-links.ts'",
@@ -763,5 +768,57 @@ describe("the accessibility statement's link (0145 T9 (b))", () => {
     expect(offenders, `These name the statement's file themselves. Read it from ${STATEMENT_MODULE}.`).toEqual([]);
     const own = read(STATEMENT_MODULE).replace(/\/\*[^]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(own).not.toContain(new URL(built().publicSite).host);
+  });
+});
+
+/**
+ * 9. THE LINK TO THE KNOWN LIMITATIONS (workplan 0144 T2, 0131 T2 (b)). The
+ * fold behind the *Experimental* tag links the page that names every source
+ * that wears it. Like the statement, no legal text and written by every build.
+ */
+describe('the link to the known limitations (0144 T2)', () => {
+  const LIMITATIONS_MODULE = 'apps/web/src/services/limitations-link.ts';
+  const loadLimitationsModule = (): Promise<typeof LimitationsLink> =>
+    import('../apps/web/src/services/limitations-link.ts');
+
+  /** Per locale, the file the build writes for the page keyed `limitations`. */
+  const limitationsFilesBuilt = (): Map<string, string> =>
+    new Map(built().pages.filter((p) => p.key === 'limitations').map((p) => [p.locale, p.file]));
+
+  it('the build writes the page in every language the site is built in, so the cases below compare real files', () => {
+    expect([...limitationsFilesBuilt().keys()].sort()).toEqual([...legalPagesBuilt().keys()].sort());
+  });
+
+  it.each([
+    ['unset, the production site', {}, (): string => built().publicSite],
+    ['a test site, with a trailing slash', { [SETTING]: `${OTA_SITE}/` }, (): string => OTA_SITE],
+  ])('%s: every address it gives is the file the build writes for that language', async (_name, env, origin) => {
+    const m = await loadLimitationsModule();
+    for (const locale of limitationsFilesBuilt().keys()) {
+      expectWritten(m.limitationsUrl(locale as 'en' | 'nl', env), origin(), locale, 'limitations');
+    }
+    expect(Object.keys(m.LIMITATIONS_FILES).sort()).toEqual([...limitationsFilesBuilt().keys()].sort());
+  });
+
+  it('is on the origin the legal pages are on, refuses what they refuse, and is none of them', async () => {
+    const m = await loadLimitationsModule();
+    const legal = await loadModule();
+    for (const value of [undefined, OTA_SITE, `${OTA_SITE}/`]) {
+      const env = value === undefined ? {} : { [SETTING]: value };
+      expect(new URL(m.limitationsUrl('nl', env)).origin).toBe(legal.legalSiteFrom(env));
+    }
+    expect(() => m.limitationsUrl('en', { [SETTING]: 'www.ownpace.eu' })).toThrow(SETTING);
+    expect(legal.LEGAL_PAGES as readonly string[]).not.toContain('limitations');
+  });
+
+  it('no other shipped file in the web app names the page’s file, and the module names no host', () => {
+    const names = [...limitationsFilesBuilt().values()].map((f) => basename(f));
+    expect(names).toHaveLength(2);
+    const uncommented = (file: string) => read(file).replace(/\/\*[^]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const offenders = webSources()
+      .map((f) => f.slice(REPO_ROOT.length + 1))
+      .filter((f) => f !== LIMITATIONS_MODULE && names.some((n) => uncommented(f).includes(n)));
+    expect(offenders, `These name the page's file themselves. Read it from ${LIMITATIONS_MODULE}.`).toEqual([]);
+    expect(uncommented(LIMITATIONS_MODULE)).not.toContain(new URL(built().publicSite).host);
   });
 });
