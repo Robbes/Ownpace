@@ -70,6 +70,7 @@
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -103,6 +104,7 @@ import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-gr
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
 import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
 import { SIGNED_IN_AS_HEADER, SOMEBODY_ELSE_SIGNED_IN } from '../../packages/shared/src/people.ts';
+import { addressTablePressDigest } from '../../packages/shared/src/address-changes.ts';
 import {
   APP_SCREEN_NOW,
   APP_SCREEN_PERSON,
@@ -1543,7 +1545,7 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     }
   });
 
-  it("opens a person's page from their card, with their steps before they switch (0153 T5)", async () => {
+  it("opens a person's page from their card, with their steps before they switch, and a sheet to print with their link (0153 T5, 0163 T4)", async () => {
     // Their one migration ran, and waits for them to connect again.
     const waits = `GET /api/people/${PERSON}/awaiting-grant`;
     const saved = FIXTURES[waits];
@@ -1555,6 +1557,20 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     FIXTURES[listKey] = {
       mappings: [{ ...(savedList as { mappings: Record<string, unknown>[] }).mappings[0], sourceType: 'gmail' }],
     };
+    // Making the link saves the sender's name first, then answers with its address.
+    const myself = `PUT /api/tenants/${TENANT}/members/me`;
+    FIXTURES[myself] = { displayName: 'Karin', phone: null };
+    const made = `POST /api/people/${PERSON}/links`;
+    FIXTURES[made] = new FromBody(() => ({
+      id: 'd0000000-0000-4000-8000-0000000000d1',
+      purpose: 'grant',
+      url: `${BASE}/grant/${PERSON_GRANT_LINK}`,
+      expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      expiryDays: 30,
+      distribution: 'Send this link yourself.',
+      copies: { domains: ['email'], to: ['jmap'] },
+      voice: 'en',
+    }));
     try {
       const l = await open('/mappings');
       await l.page.getByRole('link', { name: 'Anna', exact: true }).click();
@@ -1572,11 +1588,25 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       await l.page.getByText('Waits for Anna to connect again.').waitFor({ timeout: 10_000 });
       expect(await l.page.locator(`[data-migration="${MAPPING}"] [data-awaiting-grant="ran_before"]`).count()).toBe(1);
       expect(apiHits).toContain(`/api/people/${PERSON}/awaiting-grant`);
+      // The link is made once the member says who they are and that they told
+      // Anna. Beside it is a sheet to print: the page it opens, on one page.
+      const create = l.page.getByRole('button', { name: 'Create grant link', exact: true });
+      await l.page.getByLabel('Your name, as Anna knows you', { exact: true }).fill('Karin');
+      expect(await create.isDisabled(), 'a link can be made before anybody told Anna').toBe(true);
+      await l.page.getByRole('checkbox', { name: /^I have told Anna that a link is coming/ }).check();
+      await create.click();
+      const opened = l.page.waitForEvent('popup', { timeout: 10_000 });
+      await l.page.getByRole('link', { name: /^Print a sheet for Anna/ }).click(); // personLink.print
+      const sheet = await opened;
+      await sheet.getByRole('heading', { level: 1, name: 'Everything on one page' }).waitFor({ timeout: 10_000 }); // grant.onePage.title
+      expect(new URL(sheet.url()).pathname).toBe(`/grant/${PERSON_GRANT_LINK}/all`);
       expectClean(l, "a person's page");
       await l.page.close();
     } finally {
       FIXTURES[waits] = saved;
       FIXTURES[listKey] = savedList;
+      delete FIXTURES[myself];
+      delete FIXTURES[made];
     }
   });
 
@@ -3825,6 +3855,96 @@ describe('Start a migration, from an own domain to a login on another domain, on
 });
 
 /**
+ * THE ADDRESS PRESS OVER PLAIN HTTP (workplan 0006 X, F17; 0168 D5). *Apply the
+ * new addresses here too* names the table its page showed, by a SHA-256. A
+ * browser hands a page `crypto.subtle` only in a secure context: over https, or
+ * from the computer it runs on. A page reached by a name over plain http, as an
+ * appliance on a home network is, takes the hash itself
+ * (`apps/web/src/services/sha256.ts`), and before it did, no press there was
+ * ever sent. The unit test takes `crypto.subtle` away; here the browser does.
+ */
+describe('the address press, on a page served over plain http (0006 X, F17)', () => {
+  it('names the table the page showed, where the browser gives the page no hash of its own', async () => {
+    const TABLE = 'GET /api/address-changes';
+    const DETAIL = `GET /api/migrations/${MAPPING}`;
+    const APPLY = `POST /api/migrations/${MAPPING}/address-changes/apply`;
+    const tableBefore = FIXTURES[TABLE];
+    const standing = FIXTURES[DETAIL] as { domainStatus: object[] };
+    /** A row of the organisation's table (`AddressChange`), as `GET /api/address-changes` answers it. */
+    const row = (oldAddress: string, newAddress: string, state: 'proposed' | 'confirmed') => ({
+      oldAddress,
+      oldKey: oldAddress.toLowerCase(),
+      newAddress,
+      state,
+      setBy: 'Anna',
+      setByYou: true,
+      confirmedBy: state === 'confirmed' ? 'Anna' : null,
+      confirmedByYou: state === 'confirmed',
+      confirmedByThePerson: false,
+      createdAt: '2026-12-20T09:00:00.000Z',
+      confirmedAt: state === 'confirmed' ? '2026-12-20T09:05:00.000Z' : null,
+      person: null,
+    });
+    // Oldest first, as the server gives them; one nobody confirmed, and one with a letter that is two bytes.
+    const wim = row('Wim@example.com', 'wim@example.org', 'confirmed');
+    const daan = row('daan@example.com', 'daan@example.org', 'proposed');
+    const anna = row('anna@example.com', 'anna@bücher.example', 'confirmed');
+    FIXTURES[TABLE] = { rows: [wim, daan, anna], door: 'api', file: null };
+    // Past the switch, with three copies that wait for the press.
+    FIXTURES[DETAIL] = {
+      ...standing,
+      status: 'cutover',
+      syncConfig: { domains: ['email', 'contact'] },
+      domainStatus: [
+        ...standing.domainStatus,
+        { ...standing.domainStatus[0], domain: 'contact', lastPass: { addressChangesWaiting: 3 } },
+      ],
+    };
+    FIXTURES[APPLY] = new FromBody((body) => ({ id: MAPPING, applied: true, ...(body as { digest: string }), rows: 2 }));
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    // This suite's own server under a name: over plain http, only this computer's own address is a secure context.
+    const byName = await chromium.launch({
+      ...(existsSync(EXPLICIT_CHROMIUM) ? { executablePath: EXPLICIT_CHROMIUM } : {}),
+      args: [
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--no-proxy-server',
+        '--host-resolver-rules=MAP ownpace.example.test 127.0.0.1',
+      ],
+    });
+    try {
+      const l = await open(`/mappings/${MAPPING}`, {
+        on: byName,
+        base: BASE.replace('127.0.0.1', 'ownpace.example.test'),
+      });
+      const page = l.page;
+      expect(new URL(page.url()).hostname).toBe('ownpace.example.test');
+      expect(
+        await page.evaluate(() => ({ secure: window.isSecureContext, subtle: typeof globalThis.crypto.subtle })),
+        'this page is a secure context, so it proves nothing about one that is not',
+      ).toEqual({ secure: false, subtle: 'undefined' });
+
+      await page.getByRole('button', { name: 'Apply the new addresses here too', exact: true }).click(); // addresses.mapping.apply
+      await page.getByRole('status').filter({ hasText: 'The next pass applies the new addresses here.' }).waitFor({ timeout: 10_000 });
+
+      // The confirmed rows, by old address, hashed by node: the bytes the server compares.
+      const table = 'ownpace-address-table-v1\n["anna@example.com","anna@bücher.example"]\n["wim@example.com","wim@example.org"]\n';
+      const digest = createHash('sha256').update(table, 'utf8').digest('hex');
+      expect(apiBodies.slice(bodiesBefore)).toEqual([{ key: APPLY, body: { digest } }]);
+      expect(addressTablePressDigest([wim, anna]), 'the server takes the digest of other bytes').toBe(digest);
+      expect(apiMisses.slice(missesBefore), 'the migration called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the migration over plain http');
+    } finally {
+      await byName.close();
+      FIXTURES[TABLE] = tableBefore;
+      FIXTURES[DETAIL] = standing;
+      delete FIXTURES[APPLY];
+    }
+  });
+});
+
+/**
  * THE COUNT OF AN ACCOUNT ITS PERSON CONNECTED, ON A PHONE, IN DUTCH (ADR-0035
  * decision 5). What their folders are called, and the provider's words about a
  * file of theirs, are not the owner's to read. What stays behind is, by its
@@ -4837,6 +4957,114 @@ describe('a page left open while somebody else signs in, in another tab (0099)',
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
       await one.close();
+    }
+  });
+});
+
+/**
+ * WHAT A NEW ACCOUNT STARTS WITH ON THE ACCOUNTS PAGE (workplan 0153; the
+ * owner, 2026-12-22: "By default a user want to be able to migrate all. So
+ * tick all by default."), on a phone, in Dutch. Every kind this deployment
+ * serves for the account is ticked, and the consent asks for what is still
+ * ticked when its button is pressed. An organisation's own fields wait behind
+ * the company question. *Opnieuw verbinden* starts from what the saved account
+ * was seen to carry instead. The kinds here are not the ones the page assumes
+ * before the deployment has answered: Google's are more, Microsoft's fewer.
+ */
+describe('what a new account starts with, on a phone, in Dutch (0153)', () => {
+  it('every kind this deployment serves, and an organisation’s own fields only once it says so', async () => {
+    const saved = {
+      id: 'c0000000-0000-4000-8000-0000000000c1',
+      role: 'source',
+      kind: 'google',
+      displayName: 'Het account van Anna',
+      status: 'connected',
+      createdAt: '2026-12-01T09:00:00.000Z',
+      usedByMigrations: 1,
+      knownValues: { username: 'anna@example.org' },
+      qualification: {
+        at: '2026-12-20T09:00:00.000Z',
+        domains: {
+          mail: { answer: 'no', reason: 'notGranted', detail: 'The grant does not carry this scope.' },
+          calendar: { answer: 'yes', detail: 'The grant carries this scope; 2 calendars visible.', count: 2, unit: 'calendar' },
+          contact: { answer: 'yes', detail: 'The grant carries this scope; 1 address book visible.', count: 1, unit: 'addressBook' },
+          file: { answer: 'no', reason: 'notGranted', detail: 'The grant does not carry this scope.' },
+          task: { answer: 'unknown', reason: 'temporary', detail: 'Could not be read.' },
+        },
+      },
+    };
+    const added: Record<string, unknown> = {
+      'GET /api/connections': { connections: [saved] },
+      'GET /api/provider-accounts': {
+        google: { domains: ['email', 'calendar', 'contact', 'file', 'task'], client: 'deployment' },
+        microsoft: { domains: ['email', 'calendar', 'contact', 'task'], client: 'deployment' },
+      },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      'POST /api/migrations/google/authorize': new FromBody(() => ({
+        url: 'https://accounts.google.com/o/oauth2/v2/auth?state=press-1',
+        redirectUri: `${BASE}/api/migrations/google/callback`,
+      })),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      /** The kinds with a tick in this account's *Wat dit account gaat leveren*. */
+      const ticked = async (account: Locator): Promise<(string | null)[]> => {
+        const kinds = account.getByRole('group', { name: 'Wat dit account gaat leveren', exact: true }); // connections.googleFaces
+        await kinds.waitFor({ timeout: 10_000 });
+        return kinds.locator('label:has(:checked)').allTextContents();
+      };
+
+      // Saved, and measured: what it was seen not to carry starts without its tick.
+      const row = page.getByRole('listitem').filter({ hasText: saved.displayName });
+      await row.getByRole('button', { name: 'Opnieuw verbinden', exact: true }).tap();
+      expect(await ticked(row)).toEqual(['Agenda', 'Contacten', 'Taken']);
+
+      await page.getByRole('button', { name: 'Account toevoegen', exact: true }).tap();
+      const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+      for (const [card, kinds, itsOwn] of [
+        [/^Google-account/, ['E-mail', 'Agenda', 'Contacten', 'Bestanden', 'Taken'], /^Serviceaccount-sleutel/],
+        [/^Microsoft 365-account/, ['E-mail', 'Agenda', 'Contacten', 'Taken'], /^Tenant-ID/],
+      ] as const) {
+        await form.getByRole('button', { name: card }).tap();
+        expect(await ticked(form), `${card}: what a new one starts with`).toEqual(kinds);
+
+        const company = form.getByRole('group', { name: 'Is dit een bedrijfsaccount met een beheerder?', exact: true });
+        const own = form.getByLabel(itsOwn);
+        expect(await company.getByRole('radio', { name: 'Nee', exact: true }).isChecked()).toBe(true);
+        expect(await own.count(), `${itsOwn} before the question is answered`).toBe(0);
+        await company.getByRole('radio', { name: 'Ja', exact: true }).tap();
+        await own.waitFor({ timeout: 5_000 });
+        await expectItFitsAPhone(page, `the Accounts page with ${card} and its organisation's own fields`);
+        await company.getByRole('radio', { name: 'Nee', exact: true }).tap();
+        await own.waitFor({ state: 'detached', timeout: 5_000 });
+      }
+
+      // The consent asks for what is still ticked, and nothing else.
+      await page.context().route('https://accounts.google.com/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html><p>Google</p>' }),
+      );
+      await form.getByRole('button', { name: /^Google-account/ }).tap();
+      await form.getByLabel(/^Gebruikersnaam/).fill('daan@example.org');
+      await form.getByRole('checkbox', { name: 'Bestanden', exact: true }).tap();
+      const opened = page.waitForEvent('popup', { timeout: 10_000 });
+      await form.getByRole('button', { name: 'Verbinden met Google', exact: true }).tap();
+      await (await opened).getByText('Google', { exact: true }).waitFor({ timeout: 10_000 });
+      expect(apiBodies.slice(bodiesBefore)).toEqual([
+        {
+          key: 'POST /api/migrations/google/authorize',
+          body: { domains: ['email', 'calendar', 'contact', 'task'], account: 'daan@example.org', locale: 'nl' },
+        },
+      ]);
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the Accounts page on a phone');
+      await page.context().close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
     }
   });
 });
