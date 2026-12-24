@@ -4392,6 +4392,10 @@ paths:
         Newest first, with the per-domain events of each pass. A run whose
         domains were narrower than the migration's selection says so in its
         events rather than leaving the absence unexplained.
+
+        For a migration whose account a person connected through their own
+        link, the event of a data type that failed says which one it was, and
+        not what the provider answered (ADR-0035 decision 5).
       responses:
         '200':
           description: Recent runs.
@@ -4447,6 +4451,13 @@ paths:
         as Trash and Spam is not, and is counted apart as `excludedItems`,
         absent when there is none; each such folder's row in `perCollection`
         carries `excluded`, `trash` or `junk`.
+
+        For a migration whose account a person connected through their own
+        link, nothing that was counted is named (ADR-0035 decision 5).
+        `perCollection` is then one row for each reason something stays
+        behind, with the number of items and an empty `name`, and absent when
+        nothing does. A count that stopped says `lastErrorWithheld` where it
+        carried `lastError`.
       responses:
         '200':
           description: The counts.
@@ -7064,7 +7075,9 @@ paths:
         An issue that quotes what the target answered, a recommendation, and a
         failed scan's `error` are said in our words, as the failures queue
         says a failure (workplan 0136 T3, second step). The row keeps the full
-        text.
+        text. For a migration whose account a person connected through their own
+        link, an issue leaves out what it quotes from an account (ADR-0035
+        decision 5).
       responses:
         '200':
           description: The report.

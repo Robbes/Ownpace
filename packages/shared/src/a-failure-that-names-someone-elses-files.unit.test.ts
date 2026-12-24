@@ -15,7 +15,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildDomainStatusReports, withheldFailure } from './operating-contract.ts';
+import { buildDomainStatusReports, PROVIDER_WORDS_WITHHELD, withheldFailure, withheldRun, type RunReport } from './operating-contract.ts';
 import { faultOnOurSide } from './fault-on-our-side.ts';
 import { domainsCountedBeforeTheirError, withheldDiscovery, type DiscoveryRecord } from './discovery.ts';
 import type { ItemFailure, MigrationStatus } from './ports.ts';
@@ -161,5 +161,91 @@ describe("the confirm screen's count, for an account a person granted", () => {
 
   it('still says its numbers come from an earlier count', () => {
     expect(domainsCountedBeforeTheirError([withheldDiscovery(stopped)])).toEqual(['file']);
+  });
+
+  // The names went out with every count until 2026-12-24: one row for each
+  // folder, calendar and address book, in the answer the browser is sent.
+  describe('and the names of what was counted', () => {
+    const counted: DiscoveryRecord = {
+      domain: 'email',
+      collections: 6,
+      items: 120,
+      excludedItems: 341,
+      discoveredAt: '2026-12-24T06:00:00.000Z',
+      perCollection: [
+        { name: 'INBOX', items: 100 },
+        { name: 'Personal/Divorce lawyer', items: 20, bytes: 900 },
+        { name: 'Deleted Items', items: 290, bytes: 5_000, excluded: 'trash' },
+        // A folder somebody deleted lies in the bin under its own name.
+        { name: 'Deleted Items/Clinic', items: 10, excluded: 'trash' },
+        { name: 'Junk Email', items: 41, excluded: 'junk' },
+      ],
+    };
+
+    it('drops every name, and keeps the numbers', () => {
+      const row = withheldDiscovery(counted);
+      const sent = JSON.stringify(row);
+      for (const { name } of counted.perCollection!) expect(sent).not.toContain(name);
+      expect(row).toMatchObject({ domain: 'email', collections: 6, items: 120, excludedItems: 341 });
+    });
+
+    it('keeps how much stays behind, by its reason and nothing else', () => {
+      expect(withheldDiscovery(counted).perCollection).toEqual([
+        { name: '', items: 300, excluded: 'trash' },
+        { name: '', items: 41, excluded: 'junk' },
+      ]);
+    });
+
+    it('sends no rows where nothing stays behind', () => {
+      const all: DiscoveryRecord = { ...counted, excludedItems: undefined, perCollection: counted.perCollection!.slice(0, 2) };
+      expect(withheldDiscovery(all)).not.toHaveProperty('perCollection');
+    });
+  });
+});
+
+// Every pass writes one line for a data type that failed, with the provider's
+// text in it, and the run history sent it to every owner until 2026-12-24.
+describe('the run history, for an account a person granted', () => {
+  const at = '2026-12-24T06:00:00.000Z';
+  const run = (events: RunReport['events']): RunReport => ({
+    id: 'r1',
+    mappingId: 'm1',
+    type: 'delta',
+    kind: 'incremental',
+    status: 'failed',
+    startedAt: at,
+    finishedAt: at,
+    itemsProcessed: 12,
+    errors: 1,
+    createdAt: at,
+    events,
+  });
+  const messages = (events: RunReport['events']): string[] => withheldRun(run(events)).events.map((e) => e.message);
+
+  it('says which data type failed, and not in whose words', () => {
+    const line = { level: 'error', message: 'file sync failed: 403 Forbidden: /Personal/Divorce lawyer', at } as const;
+    expect(withheldRun(run([line]))).toEqual(
+      run([{ ...line, message: `file sync failed. ${PROVIDER_WORDS_WITHHELD}` }]),
+    );
+  });
+
+  it('keeps every line of ours: what was copied, what was passed over, and a warning', () => {
+    const ours = [
+      { level: 'info', message: 'file: 12 created, 3 skipped', at },
+      { level: 'warn', message: 'file: 1 collection(s) could not be listed, and were skipped this pass.', at },
+    ] as const;
+    expect(messages(ours)).toEqual(ours.map((e) => e.message));
+  });
+
+  it('takes no error line apart that it does not know the shape of', () => {
+    // A name that only starts like a data type is none, and neither is no name.
+    for (const message of ['Divorce lawyer: refused', 'files sync failed: Divorce lawyer', 'a file sync failed: Divorce lawyer']) {
+      expect(messages([{ level: 'error', message, at }])).toEqual([`A step of this run failed. ${PROVIDER_WORDS_WITHHELD}`]);
+    }
+  });
+
+  it('keeps a fault of ours, with the reference its remedy asks for', () => {
+    const line = `file sync failed: ${faultOnOurSide('copying the files', '0a1b2c3d')}`;
+    expect(messages([{ level: 'error', message: line, at }])).toEqual([line]);
   });
 });

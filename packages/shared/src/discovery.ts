@@ -199,11 +199,28 @@ export interface DiscoveryRecord extends DomainDiscovery {
 /**
  * One count as the owner's confirm screen may show it when the account was
  * connected by the person being migrated (ADR-0035 decision 5): the numbers
- * stay, and an error stays an error, but the provider's text goes.
+ * stay, and an error stays an error, but the provider's text goes, and so do
+ * the names of what was counted: every mail folder, calendar, address book,
+ * task list and top folder of that person's (2026-12-24).
+ *
+ * What the screen needs of those rows is how much stays behind and why, so
+ * that is all that is left of them: one row for each reason, with an EMPTY
+ * name. Empty rather than absent, because a page left open from the version
+ * before reads `name` as text and would refuse the whole answer without it.
  */
 export function withheldDiscovery(row: DiscoveryRecord): DiscoveryRecord {
-  const { lastError, ...kept } = row;
-  return lastError ? { ...kept, lastErrorWithheld: true } : kept;
+  const { lastError, perCollection, ...kept } = row;
+  const leftBehind = new Map<string, number>();
+  for (const { excluded, items } of perCollection ?? []) {
+    if (excluded !== undefined && items > 0) leftBehind.set(excluded, (leftBehind.get(excluded) ?? 0) + items);
+  }
+  return {
+    ...kept,
+    ...(leftBehind.size > 0
+      ? { perCollection: [...leftBehind].map(([excluded, items]) => ({ name: '', items, excluded })) }
+      : {}),
+    ...(lastError ? { lastErrorWithheld: true as const } : {}),
+  };
 }
 
 /**

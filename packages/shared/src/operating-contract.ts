@@ -38,6 +38,7 @@
  */
 
 import type { MigrationWindowView } from './recent-window.ts';
+import { DISCOVERY_DOMAINS } from './discovery.ts';
 import type { DiscoveryDomain, FoundCount } from './discovery.ts';
 import type { FailureCategory, FailureSide } from './failure-category.ts';
 import { referenceInFaultOnOurSide } from './fault-on-our-side.ts';
@@ -527,6 +528,44 @@ export function buildDomainStatusReports(
 export function withheldFailure(f: ItemFailure): ItemFailure {
   const { displayName: _name, collection: _collection, ...kept } = f;
   return { ...kept, lastError: namesNobodysFiles(f.lastError) ? f.lastError : '' };
+}
+
+/**
+ * What stands where an account's own words were left out of a text of ours
+ * that quotes them (ADR-0035 decision 5): in a run's log and in the check's
+ * technical details, both English and shown as they are.
+ */
+export const PROVIDER_WORDS_WITHHELD =
+  "The provider's own message is not shown: the person connected this account themselves, and it can name their files.";
+
+/** Between the data type and the reason, in the line a pass leaves of one that failed. */
+const SYNC_FAILED = ' sync failed: ';
+
+/**
+ * One run as the owner's run history may show it when the account was
+ * connected by the person being migrated (ADR-0035 decision 5; 2026-12-24).
+ *
+ * Its times, its counts and our own lines stay. The line of a data type that
+ * failed ends in what the provider answered, which can name that person's
+ * folders and files, so it is said without that; what kind of failure it was
+ * and its reference stand with the data type, higher on the same page. An
+ * error line of any other shape is not taken apart, and says only that a step
+ * failed. A sentence of ours stays ({@link namesNobodysFiles}).
+ */
+export function withheldRun(run: RunReport): RunReport {
+  return {
+    ...run,
+    events: run.events.map((event) => {
+      if (event.level !== 'error') return event;
+      const dataType = DISCOVERY_DOMAINS.find((d) => event.message.startsWith(`${d}${SYNC_FAILED}`));
+      const said = dataType === undefined ? event.message : event.message.slice(`${dataType}${SYNC_FAILED}`.length);
+      if (namesNobodysFiles(said)) return event;
+      return {
+        ...event,
+        message: `${dataType === undefined ? 'A step of this run failed' : `${dataType} sync failed`}. ${PROVIDER_WORDS_WITHHELD}`,
+      };
+    }),
+  };
 }
 
 /**

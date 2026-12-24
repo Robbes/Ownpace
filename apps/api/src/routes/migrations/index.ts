@@ -66,6 +66,7 @@ import {
   DISCOVERY_DOMAINS,
   discoveryForSelection,
   withheldDiscovery,
+  withheldRun,
   domainProgressOf,
   foundByDomain,
   grantWithdrawnRefusal,
@@ -4529,10 +4530,15 @@ router.get(
 
       // A migration that is not this organisation's is not found, as at its
       // own door (`GET /:mappingId`), rather than an empty list of runs.
-      if (!(await loadMapping(tenantId, mappingId))) {
+      const mapping = await loadMapping(tenantId, mappingId);
+      if (!mapping) {
         writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
         return;
       }
+      // A failed data type's line ends in what the provider answered: kept
+      // from the organisation for an account the person connected themselves
+      // (ADR-0035 decision 5).
+      const theirs = readsAPersonsGrant(mapping);
 
       const pool = getSharedPool();
       const { runs, truncated } = await withTenantDb(tenantId, pool, async (db) => {
@@ -4543,7 +4549,7 @@ router.get(
         // A failed data type is logged here as the pass threw it, so its
         // events are said in our words too (0136 T3, second step). The
         // run_event rows keep the full text.
-        return { ...listed, runs: listed.runs.map(said.run) };
+        return { ...listed, runs: listed.runs.map((run) => said.run(theirs ? withheldRun(run) : run)) };
       });
 
       res.json({ runs, truncated });

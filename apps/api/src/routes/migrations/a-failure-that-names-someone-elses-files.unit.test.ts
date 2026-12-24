@@ -13,7 +13,12 @@
  * report are built with the text withheld for such an account; the failure
  * queue maps every row through `withheldFailure` and says so; and the group
  * action refuses to match a substring of text it does not show, since the
- * count it answers with would otherwise read the text one guess at a time.
+ * count it answers with would otherwise read the text one guess at a time; the
+ * run history maps every run through `withheldRun`, and the check says its
+ * findings without what they quote from an account.
+ *
+ * It reads the pages it knows. `what-the-owners-pages-do-not-name` beside it
+ * opens every one there is.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -85,6 +90,21 @@ describe("the owner's pages, for an account a person granted", () => {
     expect(get).toMatch(/s\.personGranted \? \{ textWithheld: true as const \} : \{\}/);
     // Nothing reaches the body unwithheld.
     expect(get).not.toMatch(/needsDecision: all\.filter/);
+  });
+
+  it('serves the run history with a failed data type’s line withheld', () => {
+    const runs = handler(migrations, 'get', '/:mappingId/runs');
+    expect(runs).toMatch(/const theirs = readsAPersonsGrant\(mapping\);/);
+    expect(runs).toMatch(/said\.run\(theirs \? withheldRun\(run\) : run\)/);
+    // Nothing reaches the body unwithheld.
+    expect(runs).not.toMatch(/listed\.runs\.map\(said\.run\)/);
+  });
+
+  it('serves the check with what it quotes from an account left out', () => {
+    expect(operating).toMatch(
+      /verificationInOurWords\(runReportOf\(rows\[0\]\), \{ personGranted: s\.personGranted \}\)/,
+    );
+    expect(operating).not.toMatch(/verificationInOurWords\(runReportOf\(rows\[0\]\)\)/);
   });
 
   it('refuses to match a substring of the text it does not show, before matching anything', () => {

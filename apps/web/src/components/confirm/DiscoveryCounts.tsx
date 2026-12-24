@@ -106,6 +106,14 @@ export const DiscoveryCounts: React.FC<{
   // names it, because that is where they would go and look.
   const leftOut = domains.flatMap((d) => (d.perCollection ?? []).filter((c) => c.excluded !== undefined && c.items > 0));
   const leftOutItems = leftOut.reduce((sum, c) => sum + c.items, 0);
+  // An account the person connected themselves: its folders' names are not sent
+  // to this page (ADR-0035 decision 5), so the reason stands in for them. The
+  // count leaves out these two; any other would be said as the API words it.
+  const leftOutFolder = (c: (typeof leftOut)[number]): string => {
+    if (c.name !== '') return c.name;
+    if (c.excluded === 'trash') return t('discovery.leftOut.trash');
+    return c.excluded === 'junk' ? t('discovery.leftOut.junk') : (c.excluded ?? '');
+  };
   // GMAIL'S OWN COUNT (the owner, 2026-11-24): All Mail's figure, read from
   // Gmail, beside what will be copied. The Check compares against it, so the
   // number a person approves here is the number a loss would fail.
@@ -287,7 +295,7 @@ export const DiscoveryCounts: React.FC<{
         <p className="mt-2 text-sm text-amber-700" role="note">
           {t(leftOutItems === 1 ? 'discovery.leftOut.one' : 'discovery.leftOut.many', {
             count: number(leftOutItems),
-            folders: list(leftOut.map((c) => `${c.name} (${number(c.items)})`)),
+            folders: list(leftOut.map((c) => `${leftOutFolder(c)} (${number(c.items)})`)),
           })}{' '}
           {t('discovery.leftOut.how')}
         </p>

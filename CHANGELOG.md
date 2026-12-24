@@ -40,6 +40,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A finished migration's open shares are not left off *Attention*** (self-hosted; 0006 §AI). The
   page read every migration's status twice, and a finished one whose second read failed was nowhere
   on it, with nothing said. It is read once now.
+- **The organisation is not shown the folders of an account that somebody connected themselves**
+  (ADR-0035). The count before *Start*, the run history and the check's technical details could still
+  name them. The count keeps its numbers and says *Trash* or *Spam* for what stays behind, the history
+  says which data type failed, and a finding of the check leaves out what it quotes from the account.
+  An account that the organisation connected itself shows everything, as before.
 - **When a hold began is sent in the form the API promises** (0143 T2d). `GET /api/platform-pause`
   and a refused press answered it as the database writes a time (`2026-12-24 03:28:00.123456+00`),
   where the API's description says an ISO 8601 `date-time`.
