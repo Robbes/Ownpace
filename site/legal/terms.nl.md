@@ -38,7 +38,7 @@
 
 **Gelden voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-19
+**Laatst bijgewerkt:** 2026-12-24
 
 > **Deze voorwaarden gelden niet voor de software.** Ownpace is open source onder de Apache
 > License 2.0, en het zelf draaien valt onder die licentie, niet onder deze voorwaarden. Deze
@@ -271,7 +271,8 @@ manier om ervoor te zorgen dat u dit hoofdstuk nooit nodig hebt.
      request (2026-10-05), before anybody could accept 1.3 (LEGAL_DRAFTS); reworded in the
      owner's own style in 1.4 (2026-10-10), still as the code does it. -->
 
-**U** kunt uw account op elk moment sluiten: mail naar support@ownpace.eu. U kiest wanneer uw
+**U** kunt uw account op elk moment sluiten: mail naar support@ownpace.eu. U kunt dat ook zelf doen,
+in de app op de pagina *Team*. U kiest wanneer uw
 gegevens worden gewist: meteen, na 7, 30 of 90 dagen. Wij bevestigen de sluiting, en de datum
 waarop uw gegevens worden gewist. Vanaf het moment dat uw account gesloten is, beginnen er geen
 nieuwe migratierondes meer met de toegang die u ons gaf. Een ronde die al liep, maakt af waar ze

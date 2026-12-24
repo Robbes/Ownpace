@@ -28,7 +28,7 @@
 
 **Gelden voor:** de Alpha van de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-19
+**Laatst bijgewerkt:** 2026-12-24
 
 ---
 
@@ -152,7 +152,8 @@ account.
 
 U mag op elk moment stoppen. Vraag ons dan om uw account te sluiten (§12), en kies wanneer uw
 gegevens worden gewist: meteen, of na 7, 30 of 90 dagen. Wij sluiten het binnen 7 dagen na uw
-verzoek, en laten u weten op welke datum uw gegevens worden gewist.
+verzoek, en laten u weten op welke datum uw gegevens worden gewist. U kunt dat ook zelf doen, in de app op
+de pagina *Team*.
 
 Wat blijft: de kopieën bij uw nieuwe aanbieder, en uw oude account, waaruit Ownpace niets
 verwijdert. Toegang die u zelf bij een aanbieder hebt gemaakt, zoals een app-wachtwoord of de

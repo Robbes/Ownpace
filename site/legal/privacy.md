@@ -860,7 +860,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-24
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -1009,8 +1009,8 @@ security key or a passkey, it keeps its public key and the name you give it; we 
 private key that belongs to it. The sign-in service records every failed attempt: a wrong
 password, a wrong code from your authenticator app, or a security key or passkey that is not
 recognised. It keeps the time, and for an attempt to sign in also the browser and the IP address.
-It never keeps the password or code that was tried. After 10 wrong passwords in a row, it locks
-your sign-in account until we unlock it at your request. All of this serves to protect your
+It never keeps the password or code that was tried. After 10 wrong passwords or 10 wrong codes in a
+row, it locks your sign-in account until we unlock it at your request. All of this serves to protect your
 sign-in account. A second step or passkey is kept until you remove it or your sign-in account is
 removed; what the sign-in service's history keeps of it, and of every failed attempt, stays as
 long as §9 says.
@@ -1106,7 +1106,7 @@ When a step of a migration fails, the provider's own error text is written to th
 process that met it, beside a reference, so that we can help you with it; that text can name a
 folder, a file or an address. A request for access, and our decision on it, are logged by the
 request's reference, not by the email address it gives. The sign-in service does log the address
-you register with when you arrive from the mail that grants you access.
+you register with when you arrive from the mail that grants you access or invites you.
 
 <!-- ONE MORE SUCH LINE, ONCE alpha.3 RUNS (workplan 0095 T6; the owner, 2026-10-29, accepted it
      with the grant link that fills in the address). The grant mail's link carries the granted
@@ -1280,7 +1280,7 @@ A migration touches people who never signed up with us. This is what we hold abo
 | Your request for access | Deciding whether to let you in, and telling you | Steps you ask for before a contract (Art. 6(1)(b)) |
 | A recommendation (§4.4) | Letting a member recommend someone, letting that person in, recognising their request as the member's recommendation, and showing whoever types the code the giver's name, if they gave one | Contract with the giver; for your request, steps you ask for before a contract (Art. 6(1)(b)) |
 | Your account and sign-in account, invoices, usage figures | Providing the service, letting you sign in safely, and billing for it | Contract (Art. 6(1)(b)); legal obligation for invoice retention (Art. 6(1)(c)). No invoices during the Alpha |
-| The record of failed attempts, and the lock on your sign-in account after 10 wrong passwords in a row (§4.4) | Protecting your sign-in account from use by someone else | Legitimate interests (Art. 6(1)(f)) — yours as much as ours |
+| The record of failed attempts, and the lock on your sign-in account after 10 wrong passwords or codes in a row (§4.4) | Protecting your sign-in account from use by someone else | Legitimate interests (Art. 6(1)(f)) — yours as much as ours |
 | Your Google address on Google's list of test users (Alpha) | Letting Google allow the connection you ask for | Contract (Art. 6(1)(b)) |
 | Other people's data (§4.6): in what you migrate, a family member's access and address, the people you invite, and the mail to people you shared items with | Carrying out the migration you asked for, letting in the people you invite, and telling people, at your request, where their shared items went | Legitimate interests (Art. 6(1)(f)): yours, in moving your household's mail and files, and ours, in doing it; the limits in §4 and §9 protect theirs |
 | The audit log of who did what in your organisation, and when | Showing you, and us, what was done in your organisation and by whom | Legitimate interests (Art. 6(1)(f)) |
@@ -1300,8 +1300,8 @@ servers.
 
 We make no decision about you by automated means alone: a member of staff decides every request for
 access made without a code, and with a code you are let in at once, on the recommendation of the
-member who made it (§4.4). Only the lock after 10 wrong passwords in a row (§4.4) happens by itself,
-and we lift it when you ask. To take part, you give us your email address; to connect a Google
+member who made it (§4.4). Only the lock after 10 wrong passwords or codes in a row (§4.4) happens by
+itself, and we lift it when you ask. To take part, you give us your email address; to connect a Google
 account during the Alpha, you also give us its address. Without them we cannot let you in, or
 connect that account.
 
@@ -1596,7 +1596,7 @@ target. We show you the target before anything is written.
 | The app's own errors and warnings (a category and a reference, no text) | 30 days. |
 | Your account, your organisation and your sign-in account | While your account exists. When you close it, you choose when your data is erased: at once, or after 7, 30 or 90 days. On that day we also remove your sign-in account from our sign-in service, and take your Google address, and any family member's, off Google's list of test users (§6); these are steps we take by hand. |
 | A second step or passkey you added to your sign-in account: an authenticator app's secret key, encrypted, or a security key's or passkey's public key and name (§4.4) | Until you remove it, or your sign-in account is removed. What our sign-in service's history keeps of it stays as long as the row on that history says. |
-| The lock on your sign-in account after 10 wrong passwords in a row (§4.4) | Until we unlock your sign-in account at your request, or it is removed. |
+| The lock on your sign-in account after 10 wrong passwords or codes in a row (§4.4) | Until we unlock your sign-in account at your request, or it is removed. |
 | The history our sign-in service keeps of your sign-in account: every change to it, such as your name and email address as they were and a second step or passkey you added, also after you removed it; your sign-ins; and every failed attempt, such as a wrong password (§4.4) | As long as we run this sign-in service, because it cannot remove them. Removing your sign-in account adds an entry to that history; it does not remove the earlier ones. |
 | Your request for access (§4.4) | While it is open. Declined: deleted 30 days after our decision. Granted: kept with your account, and erased with it. |
 | A recommendation (§4.4) | Until the giver's organisation is deleted. |
