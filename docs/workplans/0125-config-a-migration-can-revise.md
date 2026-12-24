@@ -2,7 +2,16 @@
 
 > **In one line:** Revising a live migration's config (`config-revision.ts`): managed's `nativeFilePolicy` edit form, the appliance's boot-time `revision_state` check, the `policy_refused` failure category, adding a data type, a switched-off data type shown as `stopped`, and the schedule changed on the migration page.
 
-## Status — 2026-10-04 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: the source's account and its tenant are refused in words (0108 T8 (e)).** The route
+answered 200 with a `sourceConfig.username`, `userId` or `tenantId` it was sent, and stored none of
+them, as it had with the name and the folders before. T1's table has `source.account` and
+`source.tenantId` now: refused whether or not anything was copied, since both belong to the saved
+account, which other migrations may share, and naming the *Accounts* page, where they are put right.
+Neither is in what the appliance compares at boot (`revisionSnapshotOf`): no snapshot stored before has
+them, so its first boot would have refused every running migration. So a changed `source.user` in a
+mapping file is still not noticed there, as it was not before.
 
 **2026-10-04: the name and the source root folder written by the update route (0153 open question
 5, item 4).** The route wrote neither: a `name` was answered 200 and dropped, `rootFolderId` was
