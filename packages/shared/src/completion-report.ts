@@ -533,7 +533,8 @@ export function renderCompletionReportMarkdown(report: CompletionReport): string
     lines.push('## Access carried over (the sharing checklist)');
     lines.push('');
     lines.push(
-      `- Shares re-created on the target (its own invitation sent): **${report.sharing.applied}**`,
+      // A calendar's is told by the target or not, as it is set there (workplan 0171 T7).
+      `- Shares re-created on the target: **${report.sharing.applied}** (for a file or folder it sent its own invitation)`,
     );
     lines.push(`- Done by hand and ticked off: **${report.sharing.doneManual}**`);
     lines.push(`- Deliberately not carried over: **${report.sharing.skipped}**`);
