@@ -16,7 +16,7 @@
  * (§5.5), and the objects by those ids. After an answer as long as the limit
  * too: a server that gave the first ones and said nothing of the rest would
  * read as a smaller account. One under the limit costs the one call it always
- * did.
+ * did. The mail writer asks for its folders this way as well.
  *
  * A LIST THAT CAME OUT SHORT IS A FAILURE, NEVER A SHORTER ACCOUNT (hard rule
  * 9). The server says how many there are, and fewer than that throws. What it
@@ -36,7 +36,7 @@ export function mostInOneGet(session: { readonly capabilities?: Readonly<Record<
 
 export async function listAll<T>(
   ask: Ask,
-  type: 'ContactCard' | 'FileNode',
+  type: 'ContactCard' | 'FileNode' | 'Mailbox',
   account: { readonly accountId: string; readonly mostInOneGet: number },
   properties: ReadonlyArray<string>,
 ): Promise<ReadonlyArray<T>> {

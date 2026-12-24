@@ -27,6 +27,7 @@ import { loadJmapSession } from '../jmap-session.ts';
 const CAPABILITY = {
   ContactCard: 'urn:ietf:params:jmap:contacts',
   FileNode: 'urn:ietf:params:jmap:filenode',
+  Mailbox: 'urn:ietf:params:jmap:mail',
 } as const;
 
 /** The account asked, and the kind of thing asked about, which says the capability. */
