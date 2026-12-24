@@ -4,6 +4,11 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, later: what nobody chose for is said as that (for alpha.44, not merged yet).** For a
+data type whose grace period ended while nobody chose between *End* and *Keep migrating*, *Check*,
+the report and the confirmed list spoke of a next pass that changes the addresses, and no pass comes
+for it. They name the choice now (0168's Status of the same day).
+
 **2026-12-24: an answer is about the copy that was read (T2; for alpha.43, merged in #2506).** A
 document that changed is copied again under its own row, and the row kept the answer about the copy
 before it. So the list went on saying *Verified* about a copy nobody had read, and with nothing else
