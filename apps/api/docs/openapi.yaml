@@ -12979,12 +12979,6 @@ components:
             host: { type: string }
             port: { type: integer }
             useSsl: { type: boolean }
-            tlsVerify:
-              type: boolean
-              description: |
-                Defaults to true. Set false only for a lab server with a
-                self-signed certificate — a rejection against a real mail
-                server is a finding, not something to switch off.
             username: { type: string, description: 'Whose account it is, saved as it reads: without the spaces around it and the characters no screen shows.' }
             password: { type: string, writeOnly: true }
             tenantId: { type: string }
