@@ -266,7 +266,7 @@ live in [README.md](./README.md), the register.
 ## [ADR-0032: The sharing queue — re-sharing on the target as an owner decision, invites through the target's own messaging](./0032-sharing-queue-target-native-invites.md)
 
 - Grants are **rows** (`share_grant`) with verbatim source evidence, less what opens a share without its owner (a link's token, address or password hash), rewritten by each rescan (0006 §AD); applying a share is a **per-grant owner decision** (apply/skip/edit) — never a pass side-effect; bulk is a loop over the same gated per-row apply.
-- **Nextcloud OCS is the only apply-capable target**, and it takes files and folders only; every other row stays manual with the protocol gap named, a calendar's share included (a person makes it, until workplan 0171 T7 builds one). Link shares are **never auto-recreated**.
+- **Nextcloud is the only apply-capable target**: files and folders over OCS, one person's read or write access to a calendar over CalDAV, settled only once the calendar's own list has them. A share that is there already stays as it is. Every other row stays manual and says why. Link shares are **never auto-recreated**.
 - The **target's own messaging notifies the grantee** — Ownpace never emails third parties, ever. Apply is refused until the share's **own data type** is at or past its cutover (`cutover`, `done` or `continuous`; 0128 T5, slice 6); the shares carried by hand are announced once per data type, at its own cutover.
 - Grantee addresses are proposed by the machine and **confirmed by a person**; attribution names the decider.
 

@@ -154,3 +154,30 @@ describe('what the target will do with what we write (0105 T0)', () => {
     expect(md).not.toContain('## What the target will do');
   });
 });
+
+/**
+ * A calendar's right, by where the migration's calendars go (workplan 0171
+ * T7): the report names a share only at the destination that has one, as the
+ * sharing list beside it does.
+ */
+describe('a calendar in the report', () => {
+  const scanCalendars = async () =>
+    ({
+      kind: 'listed',
+      grants: [
+        { subject: 'calendar', on: 'Family', grantee: 'anna@example.org', role: 'reader', raw: '{}', itemKey: '/family/' },
+        { subject: 'calendar', on: 'Family', grantee: 'carl@example.org', role: 'freeBusyReader', raw: '{}', itemKey: '/family/' },
+      ],
+    }) as const;
+
+  it('is a Nextcloud share where they go to one, and a step for a person everywhere else', async () => {
+    const at = (calendars?: 'nextcloud' | 'other') =>
+      runPermissionInventory({ delegationReason: REASON, scanCalendars, ...(calendars ? { calendars } : {}) });
+    const nextcloud = await at('nextcloud');
+    expect(nextcloud).toContain('| Family | anna@example.org | reader | a Nextcloud share of this calendar, read-only |');
+    expect(nextcloud).toContain('| Family | carl@example.org | freeBusyReader | **by hand** — this access did not show everything');
+    for (const md of [await at('other'), await at()]) {
+      expect(md).toContain('| Family | anna@example.org | reader | **by hand** — share this calendar yourself on the new system, read-only |');
+    }
+  });
+});

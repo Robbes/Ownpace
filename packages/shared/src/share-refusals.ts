@@ -64,6 +64,8 @@ export interface OcsAnswer {
  * - `notAnAccount`: the server knows no account by that address (OCS 404 on a
  *   user share), and the share by mail it was then asked for was refused as
  *   `byMail` says;
+ * - `calendar`: a calendar's share, which is no OCS share and has refusals of
+ *   its own (`CalendarShareRefusal`), some of them before the server is asked;
  * - `unreachable`, `certificate`, `insideOurNetwork`, `unknown`: nothing
  *   usable answered, as `whatHappened` sorts a failure (`remote-refusal.ts`);
  * - `noOrigin`: the address this migration stores cannot be read.
@@ -71,6 +73,7 @@ export interface OcsAnswer {
 export type ShareRefused =
   | ({ readonly kind: 'answered' } & OcsAnswer)
   | { readonly kind: 'notAnAccount'; readonly byMail: OcsAnswer }
+  | { readonly kind: 'calendar'; readonly why: CalendarShareRefusal; readonly status?: number }
   | { readonly kind: 'unreachable' }
   | { readonly kind: 'certificate' }
   | { readonly kind: 'insideOurNetwork' }
@@ -374,9 +377,137 @@ export const SHARE_REFUSAL = {
       'Delen op het nieuwe systeem is mislukt; wat er terugkwam, wordt hier niet getoond. Er is niets ' +
       'gedeeld, en de regel blijft open.',
   },
+  // A CALENDAR'S SHARE (workplan 0171 T7). Which calendar it is there comes
+  // from what the migration kept of its copies, and a share shows all of it.
+  calendarNotCopied: {
+    en:
+      'Nothing was copied from this calendar yet, so Ownpace does not know which calendar it is on the new ' +
+      'system, and nothing was shared. Share it there yourself, then mark the row done.',
+    nl:
+      'Uit deze agenda is nog niets gekopieerd. Ownpace weet daarom niet welke agenda het op het nieuwe ' +
+      'systeem is, en er is niets gedeeld. Deel de agenda daar zelf en vink de regel daarna af.',
+  },
+  calendarInSeveral: {
+    en:
+      'What was copied from this calendar is in more than one calendar on the new system, so nothing was ' +
+      'shared. Share them there yourself, then mark the row done.',
+    nl:
+      'Wat uit deze agenda is gekopieerd, staat op het nieuwe systeem in meer dan één agenda, dus er is niets ' +
+      'gedeeld. Deel die agenda\u2019s daar zelf en vink de regel daarna af.',
+  },
+  calendarWithAnother: {
+    en:
+      'On the new system this calendar also holds what was copied from another calendar, and a share shows ' +
+      'all of it, so nothing was shared. Share it there yourself if you want that, then mark the row done.',
+    nl:
+      'Op het nieuwe systeem staat in deze agenda ook wat uit een andere agenda is gekopieerd, en wie de agenda ' +
+      'mag zien, ziet alles. Daarom is er niets gedeeld. Wilt u dat toch, deel de agenda daar dan zelf en vink ' +
+      'de regel daarna af.',
+  },
+  calendarGone: {
+    en:
+      'This calendar is not on the new system any more, so nothing was shared. Restore it there and apply ' +
+      'again, or skip this row.',
+    nl:
+      'Deze agenda staat niet meer op het nieuwe systeem, dus er is niets gedeeld. Zet de agenda daar terug en ' +
+      'pas het opnieuw toe, of sla deze regel over.',
+  },
+  calendarListNotSaid: {
+    en:
+      'The new system does not say who this calendar is shared with, where a Nextcloud does. So Ownpace cannot ' +
+      'share it there, and nothing was shared. Share it there yourself, then mark the row done.',
+    nl:
+      'Het nieuwe systeem zegt niet met wie deze agenda gedeeld is. Een Nextcloud zegt dat wel. Ownpace kan de ' +
+      'agenda daar dus niet delen, en er is niets gedeeld. Deel de agenda daar zelf en vink de regel daarna af.',
+  },
+  calendarNoAccount: {
+    en:
+      'A calendar can only be shared with somebody who has an account on the new system, and no account was ' +
+      'found there by this name or address. Nothing was shared. Enter the name of their account in this row, ' +
+      'then apply again.',
+    nl:
+      'Een agenda delen kan alleen met iemand die een account op het nieuwe systeem heeft, en met deze naam of ' +
+      'dit adres is daar geen account gevonden. Er is niets gedeeld. Vul in deze regel de naam van het account ' +
+      'in en pas het daarna opnieuw toe.',
+  },
+  calendarSeveralAccounts: {
+    en:
+      'More than one account on the new system has this address, so nothing was shared. Enter the name of the ' +
+      'right account in this row, then apply again.',
+    nl:
+      'Meer dan één account op het nieuwe systeem heeft dit adres, dus er is niets gedeeld. Vul in deze regel de ' +
+      'naam van het juiste account in en pas het daarna opnieuw toe.',
+  },
+  calendarWithItself: {
+    en:
+      'This is the account the calendar is in on the new system, so there is nobody to share it with. ' +
+      'Nothing was shared. Skip this row, or enter the name of another account and apply again.',
+    nl:
+      'Dit is het account waar de agenda op het nieuwe systeem in staat, dus er is niemand om mee te delen. Er ' +
+      'is niets gedeeld. Sla deze regel over, of vul de naam van een ander account in en pas het opnieuw toe.',
+  },
+  // Shared there before this press: by hand, or by an earlier one. After the
+  // switch nothing of ours changes what a person set there (ADR-0048).
+  calendarSharedAlready: {
+    en:
+      'This calendar is shared with this person on the new system already, with the access they had. Nothing ' +
+      'was changed. Mark the row done.',
+    nl:
+      'Deze agenda is op het nieuwe systeem al met deze persoon gedeeld, met dezelfde toegang als eerst. Er is ' +
+      'niets gewijzigd. Vink de regel af.',
+  },
+  calendarSharedToRead: {
+    en:
+      'This calendar is shared with this person on the new system already, but read-only, while they could ' +
+      'change it before. Ownpace leaves it as it is. Change it there yourself if you want, then mark the row ' +
+      'done.',
+    nl:
+      'Deze agenda is op het nieuwe systeem al met deze persoon gedeeld, maar alleen lezen. Eerst waren er ook ' +
+      'schrijfrechten. Ownpace laat het zoals het is. Pas het daar zelf aan als u dat wilt, en vink de regel ' +
+      'daarna af.',
+  },
+  calendarSharedToWrite: {
+    en:
+      'This calendar is shared with this person on the new system already, with write access, while they could ' +
+      'only read it before. Ownpace leaves it as it is. Change it there yourself if you want, then mark the ' +
+      'row done.',
+    nl:
+      'Deze agenda is op het nieuwe systeem al met deze persoon gedeeld, met schrijfrechten. Eerst was het ' +
+      'alleen lezen. Ownpace laat het zoals het is. Pas het daar zelf aan als u dat wilt, en vink de regel ' +
+      'daarna af.',
+  },
+  calendarPassedOver: {
+    en:
+      'The new system answered as if it shared this calendar, but this person is not in the list of who it is ' +
+      'shared with. Check there whether the account may share with this person, then apply again, or share it ' +
+      'there yourself and mark the row done.',
+    nl:
+      'Het nieuwe systeem antwoordde alsof het deze agenda deelde, maar deze persoon staat niet in de lijst van ' +
+      'met wie de agenda gedeeld is. Controleer daar of het account met deze persoon mag delen en pas het ' +
+      'daarna opnieuw toe, of deel de agenda daar zelf en vink de regel daarna af.',
+  },
+  calendarNotConfirmed: {
+    en:
+      'The new system was asked to share this calendar, and did not say afterwards who it is shared with. ' +
+      'Apply again later: a share that is there by then is left as it is.',
+    nl:
+      'Ownpace vroeg het nieuwe systeem deze agenda te delen, maar kreeg daarna niet te horen met wie de agenda ' +
+      'gedeeld is. Pas het later opnieuw toe: een deelrecht dat er dan al is, blijft zoals het is.',
+  },
+  calendarRefused: {
+    en:
+      'The new system refused to share this calendar ({status}), so nothing was shared. Share it there ' +
+      'yourself, then mark the row done.',
+    nl:
+      'Het nieuwe systeem weigerde deze agenda te delen ({status}), dus er is niets gedeeld. Deel de agenda daar ' +
+      'zelf en vink de regel daarna af.',
+  },
 } as const satisfies Record<string, Bilingual>;
 
 export type ShareRefusalKind = keyof typeof SHARE_REFUSAL;
+
+/** Why a calendar was not shared, where that is a calendar's own reason. */
+export type CalendarShareRefusal = Extract<ShareRefusalKind, `calendar${string}`>;
 
 /**
  * The sentence one reply gets, by what failed. A sign-in first, since a
@@ -412,6 +543,8 @@ export function shareRefusalKind(said: ShareRefused): ShareRefusalKind {
         ? byMail
         : 'noAccountNoMail';
     }
+    case 'calendar':
+      return said.why;
     default:
       return said.kind;
   }
@@ -420,6 +553,10 @@ export function shareRefusalKind(said: ShareRefused): ShareRefusalKind {
 /** The sentence a refusal gets, in both languages: ours, never the server's. */
 export function shareRefusalSaid(said: ShareRefused): Bilingual {
   const sentence = SHARE_REFUSAL[shareRefusalKind(said)];
+  if (said.kind === 'calendar') {
+    const status = `status ${said.status ?? 'unknown'}`;
+    return { en: sentence.en.replace('{status}', status), nl: sentence.nl.replace('{status}', status) };
+  }
   const answer = said.kind === 'answered' ? said : said.kind === 'notAnAccount' ? said.byMail : undefined;
   if (answer === undefined) return sentence;
   const status = statusOf(answer);
@@ -451,7 +588,8 @@ const SPENT_NOTHING: ReadonlySet<ShareRefusalKind> = new Set<ShareRefusalKind>([
  * target anything (a row with nobody to share with), and counted nothing.
  */
 export function spentTheLimit(kind: ShareRefusalKind | undefined): boolean {
-  return kind !== undefined && !SPENT_NOTHING.has(kind);
+  // A calendar's share is not one of the shares that limit counts, which are of files.
+  return kind !== undefined && !kind.startsWith('calendar') && !SPENT_NOTHING.has(kind);
 }
 
 /** What a press was refused before it met the target's limit (`limitAfterRefusals`). */

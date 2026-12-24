@@ -1,6 +1,8 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /** CalDAV calendar event model for migration. */
 
+import type { CalendarShare } from './calendar-shares.ts';
+
 /** The three iCalendar components, as this product's own item labels. */
 export type CalendarEventType = 'event' | 'todo' | 'journal';
 
@@ -149,6 +151,12 @@ export interface CalendarFolder {
   readonly components?: ReadonlyArray<CalendarComponent>;
   /** Whose calendar this is, when the source was asked and said (workplan 0171 §4.2). */
   readonly ownership?: CalendarOwnership;
+  /**
+   * Who this calendar is shared with, when the source was asked and said
+   * (workplan 0171 T7). Empty is nobody; ABSENT is that the source did not
+   * say, which is never the same. Asked for the sharing report alone.
+   */
+  readonly sharedWith?: ReadonlyArray<CalendarShare>;
 }
 
 /**

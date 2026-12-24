@@ -39,16 +39,21 @@ const CALENDAR_LIST = 'https://www.googleapis.com/calendar/v3/users/me/calendarL
 const CALENDARS_PER_PAGE = '250';
 
 /** One calendar of the account's list: only what `fields` asks for. */
-interface ListedCalendar {
+export interface ListedCalendar {
   readonly id?: string;
   readonly accessRole?: string;
   readonly dataOwner?: string;
+  /** Set on the account's first calendar alone, whose id is the account's address. */
+  readonly primary?: boolean;
 }
+
+/** What Google answered: the whole list, or its refusal. */
+export type Listed<T> = { readonly items: ReadonlyArray<T> } | { readonly refused: { readonly status: number; readonly body: string } };
 
 /** How the ids end that Google gives a calendar that is not a person's first: no address of anybody's. */
 const NOT_AN_ADDRESS = '.calendar.google.com';
 
-function ownershipOf({ id, accessRole, dataOwner }: ListedCalendar): CalendarOwnership | undefined {
+export function ownershipOf({ id, accessRole, dataOwner }: ListedCalendar): CalendarOwnership | undefined {
   if (accessRole === undefined) return undefined;
   if (accessRole === 'owner') return { owned: true };
   const owner = dataOwner ?? (id?.includes('@') && !id.endsWith(NOT_AN_ADDRESS) ? id : undefined);
@@ -56,7 +61,7 @@ function ownershipOf({ id, accessRole, dataOwner }: ListedCalendar): CalendarOwn
 }
 
 /** The calendar a CalDAV path is of: `/caldav/v2/<its id>/events/`. Ids compare in one case, as addresses do. */
-function calendarIdIn(path: string): string | undefined {
+export function calendarIdIn(path: string): string | undefined {
   const id = /\/caldav\/v2\/([^/]+)\/events\/?$/.exec(path)?.[1];
   if (id === undefined) return undefined;
   try {
@@ -92,46 +97,71 @@ export class GoogleCalendarsWithOwners implements CalendarSource {
 
   /** The whole list, by calendar id; empty where Google will not say. */
   private async readOwners(): Promise<ReadonlyMap<string, CalendarOwnership>> {
+    const list = await calendarsOfTheAccount(this.get, 'id,accessRole,dataOwner');
+    if ('refused' in list) return refusedToSay(list.refused.status, list.refused.body);
     const whose = new Map<string, CalendarOwnership>();
-    const asked = new Set<string>();
-    for (let page: string | undefined = ''; page !== undefined; ) {
-      const query = new URLSearchParams({
-        maxResults: CALENDARS_PER_PAGE,
-        // One that is hidden in Google's own list is still a calendar the pass reads.
-        showHidden: 'true',
-        fields: 'nextPageToken,items(id,accessRole,dataOwner)',
-        ...(page ? { pageToken: page } : {}),
-      });
-      const { status, body } = await this.ask(`${CALENDAR_LIST}?${query.toString()}`);
-      if (status !== 200) return refusedToSay(status, body);
-      const { items, nextPageToken } = JSON.parse(body) as {
-        items?: ReadonlyArray<ListedCalendar>;
-        nextPageToken?: string;
-      };
-      for (const listed of items ?? []) {
-        const ownership = ownershipOf(listed);
-        if (listed.id !== undefined && ownership) whose.set(listed.id.toLowerCase(), ownership);
-      }
-      // A token handed back twice would page the same results forever.
-      if (nextPageToken !== undefined && asked.has(nextPageToken)) {
-        throw new Error('Google answered the same page twice while listing whose each calendar is.');
-      }
-      if (nextPageToken !== undefined) asked.add(nextPageToken);
-      page = nextPageToken;
+    for (const listed of list.items) {
+      const ownership = ownershipOf(listed);
+      if (listed.id !== undefined && ownership) whose.set(listed.id.toLowerCase(), ownership);
     }
     return whose;
   }
+}
 
-  /** One request, a rate limit waited out once (`rate-limit-once.ts`, as every Google source does). */
-  private async ask(url: string): Promise<{ readonly status: number; readonly body: string }> {
-    const first = await this.get(url);
-    const body = await first.text();
-    const waitMs = asksToSlowDown(first.status, body) ? rateLimitWaitMs(first.headers?.get('retry-after')) : undefined;
-    if (waitMs === undefined) return { status: first.status, body };
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
-    const second = await this.get(url);
-    return { status: second.status, body: await second.text() };
+/** The account's own list of calendars, with the fields a reader needs. */
+export function calendarsOfTheAccount(get: DriveTransport, fields: string): Promise<Listed<ListedCalendar>> {
+  return everyPageOf<ListedCalendar>(
+    get,
+    CALENDAR_LIST,
+    {
+      maxResults: CALENDARS_PER_PAGE,
+      // One that is hidden in Google's own list is still a calendar the pass reads.
+      showHidden: 'true',
+      fields: `nextPageToken,items(${fields})`,
+    },
+    'whose each calendar is',
+  );
+}
+
+/** Every page of one Calendar API list. `reading` completes the sentence of a list that never ends. */
+export async function everyPageOf<T>(
+  get: DriveTransport,
+  address: string,
+  asking: Readonly<Record<string, string>>,
+  reading: string,
+): Promise<Listed<T>> {
+  const all: T[] = [];
+  const asked = new Set<string>();
+  for (let page: string | undefined = ''; page !== undefined; ) {
+    const query = new URLSearchParams({ ...asking, ...(page ? { pageToken: page } : {}) });
+    const { status, body } = await ask(get, `${address}?${query.toString()}`);
+    if (status !== 200) return { refused: { status, body } };
+    const { items, nextPageToken } = JSON.parse(body) as { items?: ReadonlyArray<T>; nextPageToken?: string };
+    all.push(...(items ?? []));
+    // A token handed back twice would page the same results forever.
+    if (nextPageToken !== undefined && asked.has(nextPageToken)) {
+      throw new Error(`Google answered the same page twice while listing ${reading}.`);
+    }
+    if (nextPageToken !== undefined) asked.add(nextPageToken);
+    page = nextPageToken;
   }
+  return { items: all };
+}
+
+/** One request, a rate limit waited out once (`rate-limit-once.ts`, as every Google source does). */
+async function ask(get: DriveTransport, url: string): Promise<{ readonly status: number; readonly body: string }> {
+  const first = await get(url);
+  const body = await first.text();
+  const waitMs = asksToSlowDown(first.status, body) ? rateLimitWaitMs(first.headers?.get('retry-after')) : undefined;
+  if (waitMs === undefined) return { status: first.status, body };
+  await new Promise((resolve) => setTimeout(resolve, waitMs));
+  const second = await get(url);
+  return { status: second.status, body: await second.text() };
+}
+
+/** Whether a refusal will come every time, rather than pass by itself. */
+export function comesEveryTime(status: number, body: string): boolean {
+  return (status === 400 || status === 403 || status === 404) && !asksToSlowDown(status, body);
 }
 
 /**
@@ -139,8 +169,7 @@ export class GoogleCalendarsWithOwners implements CalendarSource {
  * failure of this listing, for one that passes.
  */
 function refusedToSay(status: number, body: string): ReadonlyMap<string, CalendarOwnership> {
-  const everyTime = (status === 400 || status === 403 || status === 404) && !asksToSlowDown(status, body);
-  if (!everyTime) {
+  if (!comesEveryTime(status, body)) {
     throw new Error(`Failed to list whose each Google calendar is (${status}): ${driveRefusalBody(body)}`);
   }
   // Google's own word for it and no more: its sentence names the project.

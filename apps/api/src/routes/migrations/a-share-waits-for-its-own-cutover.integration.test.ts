@@ -6,9 +6,11 @@
  *
  * A migration whose calendars were cut over on their own while its files keep
  * running: a file share waits for the files' own cutover, one row at a time and
- * in the one-go press. A calendar's share is a person's to make by hand
- * (2026-12-23), whatever is cut over, a row stored before that included. (The
- * announcement of the shares carried by hand, one wave per data type, is
+ * in the one-go press. A calendar's share is a person's to make by hand here,
+ * whatever is cut over, a row stored before that included: only at a Nextcloud
+ * is one made from here (workplan 0171 T7;
+ * `a-calendar-shared-again.integration.test.ts`). (The announcement of the
+ * shares carried by hand, one wave per data type, is
  * `each-data-type-announced-once.integration.test.ts`'s.)
  *
  * The migration has no target mailbox, so a share that passes the gate is

@@ -53,7 +53,8 @@ import type { AuthenticatedRequest } from '../types/api.ts';
 import {
   A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING,
   A_TEST_ORGANISATIONS_SHARING_IS_PER_MIGRATION,
-  calendarSharingNotReadForThisSourceSaid,
+  CALENDAR_SHARING_IS_PER_MIGRATION,
+  CALENDAR_SHARING_OF_NO_CALENDARS,
   fileSharingNotReadForThisSourceSaid,
   googleMailboxDelegationNotReadSaid,
   grantWithdrawnRefusal,
@@ -83,11 +84,12 @@ import {
   mailboxDelegations,
   resolveUserDriveId,
   scanCalendarPermissions,
+  scanCalendarSharing,
   scanDrivePermissions,
   scanNextcloudShares,
   type HttpClient,
 } from '@openmig/connectors';
-import { runPermissionInventory } from '@openmig/core';
+import { runPermissionInventory, type CalendarTarget } from '@openmig/core';
 import { SecretStore } from '@openmig/core/secret-store';
 import {
   buildGoogleDriveSourceFrom,
@@ -99,7 +101,8 @@ import {
   googleSourceKinds,
   microsoftSourceKinds,
 } from '@openmig/orchestration/source-face-builders';
-import { sourceCredentialsFor } from '@openmig/orchestration/build-deps-from-mapping';
+import { buildCalendarSourceFromConnection, sourceCredentialsFor } from '@openmig/orchestration/build-deps-from-mapping';
+import { calendarTargetOf } from '@openmig/orchestration/calendar-share';
 import { markedSharesOnly, type MarkedShares } from '@openmig/orchestration/marked-only';
 import { measureTargetScheduling } from '@openmig/orchestration/target-scheduling';
 import {
@@ -294,6 +297,8 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
       // see `tenantInventoryScans`.
       delegationReason: scans.delegationReason,
       delegationReasonNl: scans.delegationReasonNl,
+      // Whether a calendar can be shared again from here (workplan 0171 T7).
+      ...(ofItsMigration ? { calendars: await migrationCalendarTarget(tenantId, mappingId) } : {}),
       // BOTH scans are always passed, even when nothing can be read. An
       // omitted dep falls back to the pass's generic "no reader is
       // configured", and these two are not unconfigured — each has a specific
@@ -410,6 +415,17 @@ async function migrationTargetConduct(
   tenantId: string,
   mappingId: string,
 ): Promise<(() => Promise<readonly string[]>) | undefined> {
+  const target = await migrationTargetOf(tenantId, mappingId);
+  if (!target) return tenantTargetConduct(tenantId);
+  if (!['caldav', 'nextcloud', 'webdav'].includes(target.kind)) return undefined;
+  return targetConductOf(tenantId, target);
+}
+
+/** One migration's own target connection, its overrides merged over the config, or undefined when it names none. */
+async function migrationTargetOf(
+  tenantId: string,
+  mappingId: string,
+): Promise<{ secret_ref: string | null; config: Record<string, unknown>; kind: string } | undefined> {
   const rows = await inTenant(tenantId, (db) =>
     rowsOf<{ secret_ref: string | null; config: unknown; kind: string; override: unknown }>(
       db,
@@ -421,12 +437,16 @@ async function migrationTargetConduct(
     ),
   );
   const target = rows[0];
-  if (!target) return tenantTargetConduct(tenantId);
-  if (!['caldav', 'nextcloud', 'webdav'].includes(target.kind)) return undefined;
-  return targetConductOf(tenantId, {
-    ...target,
-    config: { ...((target.config ?? {}) as object), ...((target.override ?? {}) as object) },
-  });
+  return target && { ...target, config: { ...((target.config ?? {}) as object), ...((target.override ?? {}) as object) } };
+}
+
+/**
+ * Where one migration's calendars go, as far as sharing one again depends on
+ * it (workplan 0171 T7): what the report, the sharing list and its presses
+ * each judge a calendar's row by, so they say the same of it.
+ */
+export async function migrationCalendarTarget(tenantId: string, mappingId: string): Promise<CalendarTarget> {
+  return calendarTargetOf(await migrationTargetOf(tenantId, mappingId));
 }
 
 /** Measure one DAV-shaped target connection: the qualification, or the scheduling verdict. */
@@ -623,6 +643,8 @@ interface MigrationSource {
   readonly override: unknown;
   readonly mapping_secret_ref: string | null;
   readonly grant_withdrawn_at: Date | string | null;
+  /** Whether it copies calendars: only then is who they are shared with read (workplan 0171 T7). */
+  readonly copies_calendars: boolean;
 }
 
 /**
@@ -636,7 +658,10 @@ async function migrationSourceOf(tenantId: string, mappingId: string): Promise<M
     rowsOf<MigrationSource>(
       db,
       sql`SELECT mm.test_marker, c.kind, c.config, c.secret_ref, mm.source_config_override AS override,
-             mm.source_secret_ref AS mapping_secret_ref, mm.grant_withdrawn_at
+             mm.source_secret_ref AS mapping_secret_ref, mm.grant_withdrawn_at,
+             EXISTS (SELECT 1 FROM scope_selection sel
+                      WHERE sel.tenant_id = mm.tenant_id AND sel.mapping_id = mm.id
+                        AND sel.domain = 'calendar' AND sel.included) AS copies_calendars
        FROM mailbox_mapping mm
        LEFT JOIN mailbox mb ON mb.id = mm.source_mailbox_id AND mb.tenant_id = mm.tenant_id
        LEFT JOIN connection c ON c.id = mb.connection_id AND c.tenant_id = mm.tenant_id
@@ -767,6 +792,7 @@ async function sourceInventoryScans(
     microsoftRows: microsoftSourceKinds().includes(kind) ? [{ kind, config }] : [],
     driveRows: connectionKindsWithFace('file', 'google-drive').includes(kind) ? [own] : [],
     davRows: kind === 'nextcloud' || kind === 'webdav' ? [own] : [],
+    calendars: { ...own, kind, copied: source.copies_calendars },
   });
 }
 
@@ -781,6 +807,12 @@ interface ScanSources {
   readonly microsoftRows: ReadonlyArray<{ kind: string; config: unknown }>;
   readonly driveRows: ReadonlyArray<ScanConnection>;
   readonly davRows: ReadonlyArray<ScanConnection>;
+  /**
+   * The migration's source as its calendars are read, and whether it copies
+   * them (workplan 0171 T7). Absent for an address asked for directly: whose
+   * calendars and which of them are copied is one migration's to say.
+   */
+  readonly calendars?: ScanConnection & { readonly kind: string; readonly copied: boolean };
 }
 
 /**
@@ -865,7 +897,7 @@ function familyOf(
 
 function inventoryScansFrom(
   mailbox: string,
-  { sourceKind, microsoftRows, driveRows, davRows }: ScanSources,
+  { sourceKind, microsoftRows, driveRows, davRows, calendars }: ScanSources,
 ): InventoryScans {
   const microsoftSource = directorySourceOf(microsoftRows);
   const graphTenantId = (microsoftSource?.config as { tenantId?: string } | undefined)?.tenantId;
@@ -918,47 +950,33 @@ function inventoryScansFrom(
   return {
     delegationReason: delegation.en,
     delegationReasonNl: delegation.nl,
-    scanCalendars: async () =>
-      family === 'microsoftAccount'
-        ? // One person's own sign-in reads no sharing at all, whatever this
-          // deployment's environment says (`directoryAvailability`).
-          notReadListing(microsoftAccountCalendarSharingNotRead())
-        : available.ok
-        ? scanCalendarPermissions(
-            mailbox,
-            graphToken(available, graphTenantId!),
-            httpClient,
-            scanOptions,
-          )
-        : family === 'microsoft'
-          ? graphUnread(available.reason)
-          : family === 'google'
-            ? // A Google tenant would otherwise get a Graph-worded reason
-              // about an app registration it never had — a wrong errand.
-              notReadListing(notReadSaid({
-                en:
-                  'Google Calendar sharing is not read by Ownpace yet; only sharing on Google ' +
-                  'Drive is. Note who you shared each calendar with before you switch over',
-                nl:
-                  'delen in Google Agenda leest Ownpace nog niet; alleen delen op Google Drive. ' +
-                  'Noteer met wie u elke agenda deelde voordat u overstapt',
-              }))
-            : family === 'dav' && sourceKind !== 'webdav'
-              ? // Same courtesy for a Nextcloud tenant (0104 T2): the file
-                // share scan covers files; calendar sharing stays by hand.
-                notReadListing(notReadSaid({
-                  en:
-                    'Nextcloud calendar sharing is not read by Ownpace yet; only file and ' +
-                    'folder shares are. Note who you shared each calendar with before you ' +
-                    'switch over',
-                  nl:
-                    "delen van agenda's in Nextcloud leest Ownpace nog niet; alleen delen van " +
-                    'bestanden en mappen. Noteer met wie u elke agenda deelde voordat u overstapt',
-                }))
-              : // Every other source (the owner, 2026-10-14): its own neutral
-                // sentence, where it was told this tenant had no Microsoft 365
-                // source connection and only Graph could read a directory.
-                notReadListing(calendarSharingNotReadForThisSourceSaid()),
+    scanCalendars: async () => {
+      // Whose sharing would it be? A migration that copies no calendar has
+      // none to carry over, whatever its source says of the ones it holds.
+      if (calendars && !calendars.copied) return notReadListing(notReadSaid(CALENDAR_SHARING_OF_NO_CALENDARS));
+      // One person's own sign-in reads no sharing at all, whatever this
+      // deployment's environment says (`directoryAvailability`).
+      if (family === 'microsoftAccount') return notReadListing(microsoftAccountCalendarSharingNotRead());
+      if (available.ok) {
+        return scanCalendarPermissions(mailbox, graphToken(available, graphTenantId!), httpClient, scanOptions);
+      }
+      if (family === 'microsoft') return graphUnread(available.reason);
+      if (!calendars) return notReadListing(notReadSaid(CALENDAR_SHARING_IS_PER_MIGRATION));
+      // Google, and every calendar server, by its own word: from the source
+      // the migration's calendars are copied from, opened as a pass opens it.
+      const { kind, config } = calendars;
+      const creds = calendars.credentials();
+      const signedInAs = [creds['username'], (config as { user?: unknown }).user];
+      return scanCalendarSharing(
+        () =>
+          buildCalendarSourceFromConnection(
+            { kind, config: (config ?? {}) as Record<string, unknown>, creds },
+            undefined,
+            { readSharing: true },
+          ),
+        [mailbox, ...signedInAs.filter((name) => typeof name === 'string')],
+      );
+    },
     scanDrive: async () => {
       if (googleDriveConnection) {
         try {

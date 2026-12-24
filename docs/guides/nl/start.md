@@ -59,6 +59,16 @@ Een agenda die iemand anders met het account deelt, wordt niet vanzelf gekopieer
 
 Dit gaat over agenda's. Takenlijsten worden allemaal gekopieerd, ook gedeelde.
 
+## Agenda's die u met anderen deelt {#calendars-you-share}
+
+Met wie u uw eigen agenda's deelt, gaat niet vanzelf mee. De **Deel-checklist** van de migratie noemt het: druk daar op **Opnieuw inlezen van de bron**. Dan is elke persoon bij elke agenda die de migratie kopieert, een regel.
+
+- **Waar het gelezen kan worden.** Bij Google, en bij een agendaserver die bijhoudt met wie een agenda gedeeld is, zoals Nextcloud. Is het niet gelezen, dan staat dat in de checklist, met de reden. Dat betekent niet dat u niets deelt: noteer het dan zelf voordat u overstapt. Bij een Microsoft-account dat met uw eigen aanmelding is gekoppeld, wordt het niet gelezen.
+- **Is uw nieuwe thuis een Nextcloud?** Druk dan bij de regel op **Delen op het nieuwe systeem**, zodra uw agenda's zijn overgestapt. Ownpace deelt de agenda daar, leest terug of dat gelukt is, en laat een deelrecht dat er al is zoals het is.
+- **De ander heeft daar een account nodig.** Vul de naam van dat account in, of het adres dat erbij hoort. Een agenda delen per mail kan niet.
+- **Diegene ziet daar de hele agenda**, ook wat er al in stond; alleen afspraken die als privé gemarkeerd zijn, blijven bij een Nextcloud verborgen. Iemand die alleen kon zien wanneer u bezet bent, krijgt de agenda daarom niet via Ownpace: die regel zegt dat, en u beslist.
+- **Doet u zelf**: een groep, een hele organisatie, een openbare agenda, een uitnodiging waar nog niemand op antwoordde, en elke agenda bij een nieuw thuis dat geen Nextcloud is. Deel hem daar, en druk dan op **Afvinken**.
+
 ## Op een zelf gehoste appliance {#self-hosted}
 
 Op een zelf gehoste appliance stelt u een migratie van alleen de afgelopen 90 dagen in in haar mappingbestand:

@@ -12,8 +12,11 @@
  *   base URL its door stored (`url`), which is where a Nextcloud reached over
  *   WebDAV answers; and its calendar section does not name Nextcloud, because
  *   a WebDAV server is not one;
- * - a CalDAV or CardDAV source asks nothing of the network, and says in its
- *   own neutral words that its calendar and file sharing are not read.
+ * - a CalDAV or CardDAV source of a migration that copies no calendars asks
+ *   nothing of the network, and says that neither sharing is read, and why;
+ * - a CalDAV source whose calendars are copied is asked who they are shared
+ *   with (workplan 0171 T7), and one that names nobody is never "shared with
+ *   nobody".
  *
  * Over a real ledger (PGlite, both migration chains); only `tenantFetch`, the
  * network, is replaced. UUID family 01690001-…, unused elsewhere.
@@ -27,7 +30,8 @@ import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import {
-  calendarSharingNotReadForThisSourceSaid,
+  CALENDAR_SHARING_NOT_SAID,
+  CALENDAR_SHARING_OF_NO_CALENDARS,
   fileSharingNotReadForThisSourceSaid,
 } from '@openmig/shared';
 import { SecretStore } from '@openmig/core/secret-store';
@@ -152,20 +156,33 @@ describe('a WebDAV source', () => {
 
     expect(calendars).toMatchObject({ kind: 'not_discoverable' });
     expect(JSON.stringify(calendars)).not.toMatch(/Nextcloud/);
-    expect(JSON.stringify(calendars)).toContain(calendarSharingNotReadForThisSourceSaid().en);
+    expect(JSON.stringify(calendars)).toContain(CALENDAR_SHARING_OF_NO_CALENDARS.en);
   });
 });
 
 describe.each([
   ['caldav', () => CALDAV],
   ['carddav', () => CARDDAV],
-])('a %s source', (_kind, mapping) => {
+])('a %s source of a migration that copies no calendars', (_kind, mapping) => {
   it('asks nothing of the network, and says neither sharing is read, in its own words', async () => {
     const scans = await migrationInventoryScans(TENANT, mapping(), ADDRESS);
     const [calendars, drive] = [await scans.scanCalendars(), await scans.scanDrive()];
 
     expect(h.asked).toEqual([]);
-    expect(JSON.stringify(calendars)).toContain(calendarSharingNotReadForThisSourceSaid().en);
+    expect(JSON.stringify(calendars)).toContain(CALENDAR_SHARING_OF_NO_CALENDARS.en);
     expect(JSON.stringify(drive)).toContain(fileSharingNotReadForThisSourceSaid().en);
+  });
+});
+
+describe('a caldav source whose calendars are copied', () => {
+  it('is asked, and a server that names no calendar is said not to say', async () => {
+    await query(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, 'calendar', true)`, [
+      TENANT,
+      CALDAV,
+    ]);
+    const calendars = await (await migrationInventoryScans(TENANT, CALDAV, ADDRESS)).scanCalendars();
+    expect(h.asked.some((url) => url.startsWith('https://dav.example.org'))).toBe(true);
+    expect(calendars).toMatchObject({ kind: 'not_discoverable' });
+    expect(JSON.stringify(calendars)).toContain(CALENDAR_SHARING_NOT_SAID.en);
   });
 });

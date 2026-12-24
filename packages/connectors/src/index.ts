@@ -60,7 +60,10 @@ export * from './dav-http.types.ts';
 export * from './caldav-source.ts';
 export * from './caldav-source.types.ts';
 // Whose each Google calendar is, which its CalDAV does not say (workplan 0171 T6).
-export * from './google-calendar-owners.ts';
+export { GoogleCalendarsWithOwners } from './google-calendar-owners.ts';
+// Who each calendar is shared with, for the sharing report (workplan 0171 T7).
+export { GoogleCalendarsWithSharing } from './google-calendar-sharing.ts';
+export { scanCalendarSharing } from './calendar-sharing-scan.ts';
 
 // CardDAV source connector
 export * from './carddav-source.ts';
@@ -117,6 +120,8 @@ export * from './graph-permissions.ts';
 export * from './graph-permission-scan.ts';
 export * from './drive-sharing-availability.ts';
 export * from './nextcloud-ocs.ts';
+// A calendar's own share there, over CalDAV (workplan 0171 T7).
+export * from './nextcloud-calendar-share.ts';
 export * from './nextcloud-share-scan.ts';
 // Proving the consent runbook actually worked (0027 T0).
 export * from './graph-access-check.ts';

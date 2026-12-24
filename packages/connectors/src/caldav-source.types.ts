@@ -61,6 +61,12 @@ export interface CalDAVSourceConfig {
    * by the answer: without it the listing sends what it always sent.
    */
   readOwners?: boolean;
+  /**
+   * Ask who each calendar is shared with, and whose it is, in that same
+   * request (`dav-sharing.ts`; workplan 0171 T7). For the sharing report
+   * alone, when somebody asks for it: a pass never sends it.
+   */
+  readSharing?: boolean;
 }
 
 /**

@@ -9,6 +9,7 @@ export * from './audit-export-sink.ts';
 export * from './audit-export-read.ts';
 export * from './cutover-grace.ts';
 export * from './path-phases.ts';
+export * from './calendars-at-target.ts';
 export * from './first-copy-facts.ts';
 export * from './organisation-open.ts';
 export * from './db.ts';

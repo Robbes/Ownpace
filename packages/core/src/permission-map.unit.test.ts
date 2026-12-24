@@ -22,25 +22,91 @@ const grant = (overrides: Partial<PermissionGrant> = {}): PermissionGrant => ({
   ...overrides,
 });
 
+/**
+ * A calendar's row (workplan 0171 T7). Two answers matter most here: nobody is
+ * given more than they had, and nothing is promised for a destination whose
+ * calendars Ownpace cannot share. Until 2026-12-24 every calendar was a
+ * person's to share again.
+ */
 describe('calendar shares', () => {
-  // `clean` until 2026-12-23, and the presses then sent a calendar's row to the
-  // target's share API for files, with the calendar's name for a path.
-  it('are MANUAL, read-only: nothing here can share a calendar', () => {
-    const m = mapGrant(grant());
-    expect(m.verdict).toBe('manual');
-    expect(m.target).toBe('share this calendar yourself on the new system, read-only');
-    expect(mapGrant(grant(), 'nl').target).toBe('deel deze agenda zelf op het nieuwe systeem, alleen lezen');
+  const FAMILY = '/remote.php/dav/calendars/bea/family/';
+  const onNextcloud = (overrides: Partial<PermissionGrant> = {}, lang: 'en' | 'nl' = 'en') =>
+    mapGrant(grant({ on: 'Family', itemKey: FAMILY, ...overrides }), lang, 'nextcloud');
+
+  it('a person who could read or write is CLEAN at a Nextcloud, whichever source said it', () => {
+    for (const role of ['read', 'reader']) {
+      expect(onNextcloud({ role }), role).toEqual({ verdict: 'clean', target: 'a Nextcloud share of this calendar, read-only' });
+      expect(onNextcloud({ role }, 'nl').target, role).toBe('een Nextcloud-deling van deze agenda, alleen lezen');
+    }
+    for (const role of [
+      'write',
+      'writer',
+      'writerWithoutPrivateAccess',
+      'owner',
+      'read-write',
+      'delegateWithPrivateEventAccess',
+      'delegateWithoutPrivateEventAccess',
+    ]) {
+      expect(onNextcloud({ role }), role).toEqual({ verdict: 'clean', target: 'a Nextcloud share of this calendar, with write access' });
+      expect(onNextcloud({ role }, 'nl').target, role).toBe('een Nextcloud-deling van deze agenda, met schrijfrechten');
+    }
   });
 
-  it('are MANUAL, writable, and say so', () => {
-    for (const role of ['write', 'owner', 'editor']) {
-      const m = mapGrant(grant({ role }));
-      expect(m.verdict, role).toBe('manual');
-      expect(m.target, role).toBe('share this calendar yourself on the new system, with write access');
-      expect(mapGrant(grant({ role }), 'nl').target, role).toBe(
-        'deel deze agenda zelf op het nieuwe systeem, met schrijfrechten',
-      );
+  it('is MANUAL for every other destination, and for a caller that does not say which it is', () => {
+    for (const to of [undefined, 'other'] as const) {
+      const read = mapGrant(grant({ itemKey: FAMILY }), 'en', to);
+      expect(read).toEqual({ verdict: 'manual', target: 'share this calendar yourself on the new system, read-only' });
+      expect(mapGrant(grant({ itemKey: FAMILY }), 'nl', to).target).toBe('deel deze agenda zelf op het nieuwe systeem, alleen lezen');
+      const write = grant({ itemKey: FAMILY, role: 'writer' });
+      expect(mapGrant(write, 'en', to)).toEqual({
+        verdict: 'manual',
+        target: 'share this calendar yourself on the new system, with write access',
+      });
+      expect(mapGrant(write, 'nl', to).target).toBe('deel deze agenda zelf op het nieuwe systeem, met schrijfrechten');
     }
+  });
+
+  it('is MANUAL for somebody who saw less than the events: a Nextcloud share would show them all', () => {
+    for (const role of ['freeBusyReader', 'freeBusyRead', 'limitedRead', 'read-free-busy', 'freeBusyReader (domain)']) {
+      const m = onNextcloud({ role });
+      expect(m.verdict, role).toBe('manual');
+      expect(m.target, role).toContain('did not show everything in the calendar');
+      expect(onNextcloud({ role }, 'nl').target, role).toContain('liet niet alles in de agenda zien');
+    }
+  });
+
+  it('is MANUAL, each in words of its own, for a group, an organisation, everybody, an invitation and nobody we can name', () => {
+    const said = {
+      group: onNextcloud({ role: 'reader (group)' }),
+      domain: onNextcloud({ role: 'writer (domain)' }),
+      // The one entry Microsoft names without an address.
+      microsoft: onNextcloud({ role: 'read', grantee: 'My Organization' }),
+      everybody: onNextcloud({ role: 'reader', grantee: undefined, viaLink: true }),
+      invited: onNextcloud({ role: 'read-write (not answered)' }),
+      somebody: onNextcloud({ role: 'read (unknown)' }),
+      nobody: onNextcloud({ role: 'read', grantee: undefined }),
+      newWord: onNextcloud({ role: 'somethingFrom2027' }),
+    };
+    expect(Object.values(said).map((m) => m.verdict)).toEqual(Object.values(said).map(() => 'manual'));
+    expect(said.group.target).toContain('a group had this access');
+    expect(said.domain.target).toContain('everybody in an organisation had this access');
+    expect(said.microsoft.target).toBe(said.domain.target);
+    expect(said.everybody.target).toContain('public');
+    expect(said.invited.target).toContain('had not answered');
+    expect(said.somebody.target).toContain('does not say who this is');
+    expect(said.nobody.target).toBe(said.somebody.target);
+    expect(said.newWord.target).toContain('not known what this access allowed');
+    expect(new Set(Object.values(said).map((m) => m.target)).size).toBe(6);
+  });
+
+  it('a row from before the calendar was known asks for the list to be read again first', () => {
+    const m = onNextcloud({ itemKey: undefined });
+    expect(m.verdict).toBe('manual');
+    expect(m.target).toBe(
+      'refresh this list from the source first: Ownpace does not know yet which calendar this is. ' +
+        'Or share this calendar yourself on the new system, read-only',
+    );
+    expect(onNextcloud({ itemKey: undefined }, 'nl').target).toContain('lees deze lijst eerst opnieuw in van de bron');
   });
 });
 
@@ -81,6 +147,12 @@ describe('mailbox rights', () => {
       for (const g of [
         grant(),
         grant({ role: 'write' }),
+        grant({ role: 'freeBusyReader' }),
+        grant({ role: 'reader (group)' }),
+        grant({ role: 'reader (domain)' }),
+        grant({ role: 'read (not answered)' }),
+        grant({ role: 'read (unknown)' }),
+        grant({ viaLink: true }),
         grant({ subject: 'drive_item', on: '/Budget.xlsx', viaLink: true }),
         grant({ subject: 'drive_item', on: '/Budget.xlsx', role: 'write' }),
         grant({ subject: 'mailbox', on: 'info@acme.nl', role: 'FullAccess' }),

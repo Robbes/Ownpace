@@ -2,7 +2,7 @@
 
 > **In one line:** Testing on live with a real account: an organisation the operator marks as a test copies only the items whose title carries its marker, such as `[Ownpace-test]`, filtered where the source is first listed, and its migrations can never be finished or switched over.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
 
 **2026-12-23: two things this plan left, changed for every migration**, with 0164's entry of the
 same day, in #2495 (`2f161233`).
@@ -338,7 +338,8 @@ fifth, the Finish page's End and Keep, comes with T1.
    - Each scan now says that name beside the label around it (`PermissionGrant.ownName`): a Drive
      file's name, the last segment of a Nextcloud share's path, and Graph's item and calendar
      names. Never the mailbox a calendar's label starts with, and never the id a Graph label ends
-     in where Graph gave no name.
+     in where Graph gave no name. Since 2026-12-24 a calendar's at Google and at a CalDAV server too
+     (0171 T7).
    - A grant a scan gave without a name (a Nextcloud share without a path; a Drive file, a Graph
      item or a calendar without a name) can be neither kept nor set aside. The rescan then
      answers 409 and saves nothing, and the report answers 409, both with `code: test_migration`

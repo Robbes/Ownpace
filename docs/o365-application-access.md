@@ -159,7 +159,7 @@ Note the **Application (client) ID** and the **Directory (tenant) ID**.
 | `Mail.Read` | Read the shared mailbox's messages | Pattern S (0027 T3) |
 | `Group.Read.All` | Enumerate distribution lists and mail-enabled groups, with their members | Pattern D (0027 T2), discovery (0027 T1) |
 | `User.Read.All` | Enumerate mailboxes, so a NEW one can be noticed | the `new_mailbox` detector (0028 T2) |
-| `Calendars.Read` | Read who a calendar is shared with | the permission inventory (0029 T1) |
+| `Calendars.Read` | Read who a mailbox's own calendars are shared with | the permission inventory (0029 T1) and the sharing checklist (0052, 0171 T7) |
 
 Add nothing else. If a step later seems to need a further permission, that is
 worth a conversation rather than a click — every extra application permission

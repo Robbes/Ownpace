@@ -25,7 +25,7 @@ import { createServer, type Server, type ServerResponse, type IncomingMessage } 
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
-import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
+import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readCalendarsAtTarget, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
 // Import the in-process scheduler by its own subpath, so self-host never loads
 // managed code — hard rule 5. The managed runner, pg-boss's, has a subpath of
 // its own; the package index re-exported the Trigger.dev client until alpha.18.
@@ -137,10 +137,16 @@ import {
 } from '@openmig/orchestration/confirmed-list-read';
 import { readEverythingBack } from '@openmig/orchestration/run-confirmation-pass';
 import { writeWithBackpressure } from '@openmig/orchestration/write-with-backpressure';
+import { buildCalendarSourceFromConfig, calendarTargetEndpointFromConfig } from '@openmig/orchestration/build-deps';
+import { calendarTargetOf, shareCalendarRow } from '@openmig/orchestration/calendar-share';
 import {
+  CALENDAR_SHARING_IS_PER_MIGRATION,
+  CALENDAR_SHARING_OF_NO_CALENDARS,
   localeOf,
   log,
   messagePair,
+  notReadListing,
+  notReadSaid,
   permissionsNotDiscoverable,
   shareLimitOf,
   shareRefusalKind,
@@ -183,6 +189,7 @@ import {
   mailboxDelegations,
   resolveUserDriveId,
   scanCalendarPermissions,
+  scanCalendarSharing,
   scanDrivePermissions,
   directoryNotEnumerable,
   directoryAvailability,
@@ -213,6 +220,8 @@ import {
   verdictTargetFor,
   itemsHandled,
   passCounts,
+  type ApplyShareDeps,
+  type CalendarTarget,
 } from '@openmig/core';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
@@ -2496,20 +2505,27 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
                 // system's, not a runtime possibility.
                 return d.kind === 'not_discoverable' ? d.reason : 'not inventoried';
               })(),
-          scanCalendars: async (): Promise<PermissionListing> =>
-            available.ok
-              ? scanCalendarPermissions(mailbox, graphToken(), detectorHttpClient, scanOptions)
-              : hasGoogleDriveSource && !graphSource
-                ? {
-                    // A Google appliance would otherwise get a Graph-worded
-                    // reason about an app registration it never had.
-                    kind: 'not_discoverable' as const,
-                    reason: permissionsNotDiscoverable(
-                      'Google Calendar sharing is not yet read by this tool — the Drive ' +
-                        'scan covers files only. Capture calendar sharing by hand before cutover',
-                    ),
-                  }
-                : { kind: 'not_discoverable' as const, reason: available.reason },
+          scanCalendars: async (): Promise<PermissionListing> => {
+            // Whose sharing would it be? Which calendars are copied is one
+            // migration's to say, and one that copies none has no sharing to
+            // carry over (workplan 0171 T7, as `inventoryScansFrom` on managed).
+            const [migration, another] = scope;
+            const calendars = another ? undefined : migration?.config.domains?.calendar;
+            if (!another && !calendars?.enabled) return notReadListing(notReadSaid(CALENDAR_SHARING_OF_NO_CALENDARS));
+            if (calendars ? calendars.source.type === 'graph-calendar' : graphSource) {
+              return available.ok
+                ? scanCalendarPermissions(mailbox, graphToken(), detectorHttpClient, scanOptions)
+                : { kind: 'not_discoverable' as const, reason: available.reason };
+            }
+            if (!calendars) return notReadListing(notReadSaid(CALENDAR_SHARING_IS_PER_MIGRATION));
+            // Google, and every calendar server, by its own word: from the
+            // source the calendars are copied from, built as its pass builds it.
+            const signedInAs = (calendars.source as { user?: string }).user;
+            return scanCalendarSharing(
+              () => buildCalendarSourceFromConfig(calendars.source, undefined, { readSharing: true }),
+              signedInAs ? [mailbox, signedInAs] : [mailbox],
+            );
+          },
           scanDrive: async (): Promise<PermissionListing> => {
             if (davFilesSource?.url && davFilesSource.user) {
               const passwordFromEnv = davFilesSource.auth?.passwordFromEnv;
@@ -2562,25 +2578,86 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           },
         };
       };
-      // The target's share capability for one mapping (ADR-0032 §3-4):
+      /**
+       * Whose account a mapping reads, for its sharing: the mailbox it states,
+       * or else the name it signs in to its source with. A DAV or a Google
+       * source is no mailbox (`resolveCoverage`), and what it holds is shared
+       * all the same. A Graph source that reads /me states neither.
+       */
+      const accountOf = (m: (typeof mappings)[number]): string | undefined =>
+        resolveCoverage([{ mappingId: m.config.mappingId, source: m.config.source }]).addresses[0] ??
+        ((m.config.source as { user?: string }).user?.trim() || undefined);
+      /** Where a mapping's calendars go, as far as sharing one again depends on it (workplan 0171 T7). */
+      const calendarsGoTo = (m: (typeof mappings)[number]): CalendarTarget => {
+        const calendars = m.config.domains?.calendar;
+        if (!calendars?.enabled) return 'other';
+        return calendarTargetOf({ kind: calendars.target.type, config: calendars.target as unknown as Record<string, unknown> });
+      };
+      /** One request to the target, to share something there. */
+      const shareHttpClient: HttpClient = {
+        async request({ url, method, headers, body }) {
+          const r = await fetch(url, {
+            method,
+            ...(headers ? { headers } : {}),
+            ...(typeof body === 'string' ? { body } : {}),
+          });
+          // The one header a share call reads: when to ask again, on the
+          // target's limit (`ShareLimit`, workplan 0104).
+          const retryAfter = r.headers.get('retry-after');
+          const kept: Record<string, string> = retryAfter === null ? {} : { 'retry-after': retryAfter };
+          return { status: r.status, body: await r.text(), headers: kept };
+        },
+      };
+      /**
+       * What a mapping's target can share, by kind of thing, as managed's
+       * `sharesOfTheTarget` answers it: a file over OCS, a calendar over
+       * CalDAV. A calendar's refusal is said in our words, in both languages:
+       * most of them are not the server's at all, but what we would not do.
+       */
+      const sharesOfTheTarget = async (
+        m: (typeof mappings)[number],
+        note?: string,
+      ): Promise<Pick<ApplyShareDeps, 'createShare' | 'createCalendarShare'>> => {
+        const createShare = nextcloudCapabilityFor(m, note);
+        const calendars = m.config.domains?.calendar;
+        if (!calendars || calendarsGoTo(m) !== 'nextcloud') return createShare ? { createShare } : {};
+        const tenantId = m.config.tenantId as string;
+        const calendarAt = await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
+          readCalendarsAtTarget(tdb, tenantId, m.mailboxMappingId),
+        );
+        return {
+          ...(createShare ? { createShare } : {}),
+          createCalendarShare: async (row, confirmed) => {
+            const endpoint = calendarTargetEndpointFromConfig(calendars.target);
+            const shared = await shareCalendarRow({ endpoint, httpClient: shareHttpClient, calendarAt }, row, confirmed);
+            if (shared.ok) return shared;
+            log.warn(`[share] a calendar was not shared: ${shared.reason}`);
+            const said = shareRefusalSaid(shared.said);
+            const limited = shareLimitOf(shared.said);
+            return {
+              ok: false,
+              reason: said.en,
+              reasonNl: said.nl,
+              refusedAs: shareRefusalKind(shared.said),
+              ...(limited === undefined ? {} : { limited }),
+            };
+          },
+        };
+      };
+      // The target's share capability for one mapping's files (ADR-0032 §3-4):
       // Nextcloud behind the `webdav` target speaks OCS; nothing else does
       // yet, and undefined makes `applyShareGrant` refuse with the
       // protocol-gap sentence. The target notifies the grantee itself —
       // that is the point.
-      const nextcloudCapabilityFor = (
-        m: (typeof mappings)[number],
-        granteeOverride: string | undefined,
-        note?: string,
-      ) => {
+      const nextcloudCapabilityFor = (m: (typeof mappings)[number], note?: string) => {
         const t = m.config.domains?.files?.target ?? m.config.target;
         if (!t || t.type !== 'webdav') return undefined;
         const passwordFromEnv = (t.auth as { passwordFromEnv?: string } | undefined)
           ?.passwordFromEnv;
         const password = passwordFromEnv ? (process.env[passwordFromEnv] ?? '') : '';
         return async (row: ShareGrantRow, confirmed?: string) => {
-          // Per row first (a folder press confirms one address per grantee),
-          // then the request-wide override, then what the source recorded.
-          const shareWith = confirmed ?? granteeOverride ?? row.grantee;
+          // Where a person confirmed it should go, then what the source recorded.
+          const shareWith = confirmed ?? row.grantee;
           if (!shareWith) {
             return {
               ok: false as const,
@@ -2594,21 +2671,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
               webdavUrl: t.url,
               username: t.user,
               password,
-              httpClient: {
-                async request({ url, method, headers, body }) {
-                  const r = await fetch(url, {
-                    method,
-                    headers,
-                    ...(typeof body === 'string' ? { body } : {}),
-                  });
-                  // The one header the share call reads: when to ask again,
-                  // on the target's limit (`ShareLimit`, workplan 0104).
-                  const retryAfter = r.headers.get('retry-after');
-                  const kept: Record<string, string> =
-                    retryAfter === null ? {} : { 'retry-after': retryAfter };
-                  return { status: r.status, body: await r.text(), headers: kept };
-                },
-              },
+              httpClient: shareHttpClient,
             },
             {
               path: m.config.targetFolderPrefix
@@ -2781,13 +2844,16 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const addressChanges = await ledger.listConfirmedAddressChanges(m.config.tenantId as TenantId);
         return sendJson(res, 200, {
           migrationStatus: lifecycle,
-          summary: summariseShareGrants(grants),
+          summary: summariseShareGrants(grants, calendarsGoTo(m)),
           // The Dutch line beside the stored English, as managed answers it,
           // and the grantee's new address from the address table (ADR-0055).
           // A row stored under a verdict the table no longer gives is served
           // as it is judged now, as managed serves it.
           grants: grants.map((g) =>
-            withGranteesNewAddress({ ...asJudgedNow(g), verdictTargetNl: verdictTargetFor(g, 'nl') }, addressChanges),
+            withGranteesNewAddress(
+              { ...asJudgedNow(g, calendarsGoTo(m)), verdictTargetNl: verdictTargetFor(g, 'nl', calendarsGoTo(m)) },
+              addressChanges,
+            ),
           ),
           ...(lifecycle === 'done' ? { reportingClosed: REPORTING_CLOSED } : {}),
         });
@@ -2801,10 +2867,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(sharingRescanMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
-        const coverage = resolveCoverage([
-          { mappingId: m.config.mappingId, source: m.config.source },
-        ]);
-        const mailbox = coverage.addresses[0];
+        const mailbox = accountOf(m);
         if (!mailbox) {
           // The same fact the permission report refuses over, named (rule 9).
           return writeRefusal(res, 409, {
@@ -2820,6 +2883,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           mappingId: m.mailboxMappingId as MappingId,
           ledger,
           scans: [scans.scanCalendars, scans.scanDrive],
+          calendars: calendarsGoTo(m),
           // Always, and not one of `scans`: no connector emits a mailbox
           // grant on any provider, so the checklist must say so itself or the
           // silence reads as "nothing to find". See `RefreshShareGrantsDeps`.
@@ -2862,14 +2926,17 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           body.action === 'apply'
             ? await (async () => {
                 const isCutOver = await shareGateOf(m);
-                const createShare = nextcloudCapabilityFor(m, body.grantee?.trim() || undefined);
                 return applyShareGrant(
                   {
                     ...deps,
                     isCutOver,
-                    ...(createShare ? { createShare } : {}),
+                    ...(await sharesOfTheTarget(m)),
+                    // A confirmed address change is a grantee's confirmation (ADR-0055).
+                    addressChanges: await ledger.listConfirmedAddressChanges(deps.tenantId),
                   },
                   grantId,
+                  // The address on the page, when it carries one: a person's own word.
+                  body.grantee?.trim() || undefined,
                 );
               })()
             : await markShareGrant(
@@ -2911,7 +2978,6 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             ? body.note.trim().slice(0, 500)
             : undefined;
         const isCutOver = await shareGateOf(m);
-        const createShare = nextcloudCapabilityFor(m, undefined, note);
         const outcome = await applyAllOpenShareGrants({
           tenantId: m.config.tenantId as TenantId,
           mappingId: m.mailboxMappingId as MappingId,
@@ -2919,7 +2985,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           decidedBy: 'operator',
           onError: (msg: string, err: unknown) => log.error(msg, err),
           isCutOver,
-          ...(createShare ? { createShare } : {}),
+          ...(await sharesOfTheTarget(m, note)),
+          addressChanges: await ledger.listConfirmedAddressChanges(m.config.tenantId as TenantId),
         });
         if (!outcome.ok) {
           return writeRefusal(res, 409, { error: outcome.code, message: outcome.reason });
@@ -2963,7 +3030,6 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             ? body.note.trim().slice(0, 500)
             : undefined;
         const isCutOver = await shareGateOf(m);
-        const createShare = nextcloudCapabilityFor(m, undefined, note);
         const outcome = await applyShareGrantsInFolder(
           {
             tenantId: m.config.tenantId as TenantId,
@@ -2975,7 +3041,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             confirmed,
             // A confirmed address change is a grantee's confirmation (ADR-0055).
             addressChanges: await ledger.listConfirmedAddressChanges(m.config.tenantId as TenantId),
-            ...(createShare ? { createShare } : {}),
+            ...(await sharesOfTheTarget(m, note)),
           },
           parentKey,
         );
@@ -3086,10 +3152,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           const m = mappings.find((x) => x.config.mappingId === askedMappingId);
           if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
           scope = [m];
-          const coverage = resolveCoverage([
-            { mappingId: m.config.mappingId, source: m.config.source },
-          ]);
-          mailbox = coverage.addresses[0];
+          mailbox = accountOf(m);
           if (!mailbox) {
             // An UNSTATED mapping — a Graph source reading /me, whose address
             // the config never records. Said, not guessed (rule 9).
@@ -3150,6 +3213,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // Always in the report, and now worded for this appliance's own
           // source — see the scans object above.
           delegationReason: scans.delegationReason,
+          ...(scope.length === 1 ? { calendars: calendarsGoTo(scope[0]!) } : {}),
           // Both scans always passed, never omitted: an absent dep falls back
           // to the pass's generic "no reader is configured", and neither of
           // these is unconfigured — each has its own reason, and they differ.
@@ -3440,7 +3504,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             skipped,
             open,
             openManual,
-          }))(summariseShareGrants(await ledger.listShareGrants(tId, mId))),
+          }))(summariseShareGrants(await ledger.listShareGrants(tId, mId), calendarsGoTo(m))),
         });
         return sendJson(res, 200, {
           report,

@@ -13,7 +13,9 @@
  *    gets the two-step arm-then-confirm ceremony (outward-facing, ADR-0032),
  *    and why the grantee address sits in an editable field beside it — the
  *    machine proposes the source's address, a person confirms or corrects it
- *    (§6) before anything is sent.
+ *    (§6) before anything is sent. A calendar is shared over CalDAV instead
+ *    (workplan 0171 T7): with an account there, whole, and whether anybody is
+ *    told is the target's to say, so its press and its note have their own words.
  *  - **done**: the owner did it by hand on the target and ticks it off.
  *  - **skip**: it deliberately does not carry over; recorded, not forgotten.
  *
@@ -201,6 +203,9 @@ const WaitingForLimit: React.FC<{ waiting: WaitingRows }> = ({ waiting }) => {
   );
 };
 
+/** Whether a row is a calendar's: no item of a folder, and shared in a way of its own (workplan 0171 T7). */
+const isCalendar = (row: ShareGrantRow): boolean => row.subject === 'calendar';
+
 const StateBadge: React.FC<{ row: ShareGrantRow }> = ({ row }) => {
   const t = useT();
   const { relativeToNow, dateTime } = useFormatters();
@@ -274,6 +279,8 @@ const Row: React.FC<{
   }, [confirmedGrantee, edited]);
   const settled = row.state !== 'open';
   const applicable = !settled && row.verdict === 'clean' && !row.viaLink;
+  // A calendar is shared in another way than a file, and its press says so.
+  const calendar = isCalendar(row);
 
   return (
     <li className="p-3 bg-white border border-gray-200 rounded-lg">
@@ -293,6 +300,11 @@ const Row: React.FC<{
         <span className={`truncate font-medium ${settled ? 'text-gray-500' : 'text-gray-900'}`}>
           {row.onLabel}
         </span>
+        {calendar && (
+          <span className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-700 flex-shrink-0">
+            {t('domain.calendar')}
+          </span>
+        )}
         <span className="text-xs text-gray-500 flex-shrink-0">{row.role}</span>
         {row.viaLink ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-amber-100 text-amber-800 flex-shrink-0">
@@ -345,13 +357,14 @@ const Row: React.FC<{
               {/* Two presses, because the new system emails a real person the
                   moment this lands and that cannot be unsent — but NOT the
                   destructive dressing: this creates access, it removes
-                  nothing. See ConfirmButton's header. */}
+                  nothing. See ConfirmButton's header. A calendar's mails
+                  nobody from here, and shows somebody all of it. */}
               <ConfirmButton
                 pending={false}
                 tone="outward"
                 icon={<UserPlus className="w-3 h-3" />}
                 label={t('sharing.apply')}
-                armedLabel={t('sharing.applyArmed')}
+                armedLabel={t(calendar ? 'sharing.applyArmed.calendar' : 'sharing.applyArmed')}
                 onClick={() => onDecide(row, 'apply', grantee.trim() || undefined)}
               />
             </>
@@ -377,7 +390,9 @@ const Row: React.FC<{
         </div>
       )}
       {applicable && !settled && (
-        <p className="mt-1 text-xs text-gray-500">{t('sharing.inviteNote')}</p>
+        <p className="mt-1 text-xs text-gray-500">
+          {t(calendar ? 'sharing.inviteNote.calendar' : 'sharing.inviteNote')}
+        </p>
       )}
       {refusal && (
         <div className="mt-2" lang={refusalLang}>
@@ -901,9 +916,10 @@ const Sharing: React.FC = () => {
   // when it is universal, which is the wall this task exists to remove.
   //
   // So when nothing at all is placed, the page says it once at the top, names
-  // the remedy, and renders exactly as it did before this feature existed.
+  // the remedy, and renders exactly as it did before this feature existed. A
+  // calendar sits in no folder, so it is no sign of either.
   const nothingPlaced =
-    grants.length > 0 &&
+    grants.some((g) => !isCalendar(g)) &&
     grouped.groups.length === 0 &&
     grouped.standalone.every((a) => a.reason === 'unplaced');
   const byId = new Map(grants.map((r) => [r.id, r]));
@@ -1030,7 +1046,7 @@ const Sharing: React.FC = () => {
             // font. Each card carries its own, so none of them is a line
             // floating between two tiles with nothing saying which it means.
             const aloneRows = alone.rowIds.map(rowById).filter(isRow);
-            const why = nothingPlaced ? undefined : <WhyAlone row={alone} />;
+            const why = nothingPlaced || aloneRows.every(isCalendar) ? undefined : <WhyAlone row={alone} />;
             return (
               <React.Fragment key={alone.rowIds.join(',')}>
                 {aloneRows.map((r, i) => renderRow(r, i === 0 ? why : undefined))}

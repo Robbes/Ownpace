@@ -21,6 +21,7 @@
  */
 
 import type { PermissionListing } from '@openmig/shared';
+import type { CalendarTarget } from './permission-map.ts';
 import {
   renderPermissionReport,
   type PermissionSection,
@@ -73,6 +74,8 @@ export interface PermissionInventoryDeps {
    * head. Omitted for every migration that is not a test.
    */
   readonly testMarker?: string;
+  /** Where this migration's calendars go (`mapGrant`); not said, a calendar's right is a person's step. */
+  readonly calendars?: CalendarTarget;
   /**
    * Why mailbox delegation could not be inventoried, in the source's words.
    * Required, because it is always true of every source this tool speaks to.
@@ -139,6 +142,7 @@ export async function runPermissionInventory(deps: PermissionInventoryDeps): Pro
     ...(deps.mappingLabel ? { mappingLabel: deps.mappingLabel } : {}),
     ...(deps.generatedOn ? { generatedOn: deps.generatedOn } : {}),
     ...(deps.testMarker !== undefined ? { testMarker: deps.testMarker } : {}),
+    ...(deps.calendars ? { calendars: deps.calendars } : {}),
     lang,
   });
 }

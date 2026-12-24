@@ -46,6 +46,7 @@ import {
   PgLedger,
   PgCursorStore,
   PgMigrationStatusStore,
+  readCalendarsAtTarget,
   readPathPhases,
   readShareGate,
   readAddressChangesForReport,
@@ -133,13 +134,22 @@ import {
   refreshShareGrants,
   summariseShareGrants,
   verdictTargetFor,
+  type ApplyShareDeps,
+  type CalendarTarget,
 } from '@openmig/core';
 import { SecretStore } from '@openmig/core/secret-store';
-import { createNextcloudShare } from '@openmig/connectors';
+import { createNextcloudShare, type HttpClient } from '@openmig/connectors';
+import { calendarTargetOf, shareCalendarRow } from '@openmig/orchestration/calendar-share';
+import { davUrl } from '@openmig/orchestration/dav-endpoint';
 import { shareRefusalAnswers } from '../../share-refusal-answer.ts';
-import type { ShareGrantRow, ShareLimit, ShareRefusalKind } from '@openmig/shared';
+import type { ShareGrantRow } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
-import { MigrationGone, migrationInventoryScans, resolveMappingMailbox } from '../permissions.ts';
+import {
+  MigrationGone,
+  migrationCalendarTarget,
+  migrationInventoryScans,
+  resolveMappingMailbox,
+} from '../permissions.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { recordMappingStatusChange } from './mapping-status-audit.ts';
 import { movePathsWithMapping } from './path-lifecycle-wiring.ts';
@@ -287,8 +297,8 @@ function stillTheAuthorityIn(db: PgDatabase, s: Scoped, domain: DiscoveryDomain)
 }
 
 /** The sharing checklist's closing counts, for the completion report (0052 T6b). */
-function summariseSharing(rows: ReadonlyArray<ShareGrantRow>) {
-  const summary = summariseShareGrants(rows);
+function summariseSharing(rows: ReadonlyArray<ShareGrantRow>, calendars: CalendarTarget) {
+  const summary = summariseShareGrants(rows, calendars);
   return {
     applied: summary.applied,
     doneManual: summary.doneManual,
@@ -505,6 +515,7 @@ router.get(
           await withLedger(s.tenantId, (l) =>
             l.listShareGrants(s.tenantId as TenantId, s.mappingId as MappingId),
           ),
+          await migrationCalendarTarget(s.tenantId, s.mappingId),
         ),
       });
       res.json({ report, markdown: renderCompletionReportMarkdown(report) });
@@ -585,41 +596,31 @@ router.get('/:mappingId/failures', authenticate, async (req: AuthenticatedReques
 // ------------------------------------------------- the sharing queue (ADR-0032)
 
 /**
- * The target's share capability for this mapping, when its target has one.
- *
- * Nextcloud (behind the `webdav` target kind) speaks OCS; nothing else does
- * yet, and `undefined` here makes `applyShareGrant` refuse with the
- * protocol-gap sentence rather than this file inventing its own. The share is
- * created with the TARGET's credentials, at the path the copy actually lives
- * at (`targetFolderPrefix` included) — and the target then notifies the
- * grantee itself, which is the point (ADR-0032 §4).
+ * What this migration's target can share, by kind of thing: a file, over OCS,
+ * and a calendar, over CalDAV (workplan 0171 T7). Both are Nextcloud's; one
+ * that is absent makes `applyShareGrant` refuse the row, or leave it a
+ * person's, rather than this file inventing a way. A share is created with the
+ * TARGET's credentials: a file's at the path the copy actually lives at
+ * (`targetFolderPrefix` included), a calendar's on the calendar its events
+ * were copied into. The target tells the grantee itself, as it is set to,
+ * which is the point (ADR-0032 §4).
  *
  * A refusal is said in our words, in English and Dutch, and never in the
  * target's (workplan 0136 T3, a share's refusal on apply): the address is
- * one a tester typed. The target's words go to the log under the reference
- * the sentence ends with (`share-refusal-answer.ts`).
+ * one a tester typed. What failed goes to the log under the reference the
+ * sentence ends with (`share-refusal-answer.ts`).
  */
-async function nextcloudCapabilityFor(
+async function sharesOfTheTarget(
   s: Scoped,
-  granteeOverride: string | undefined,
   note?: string,
-): Promise<
-  | ((
-      row: ShareGrantRow,
-      /** Where a person confirmed it should go (ADR-0032 §6), when they did. */
-      confirmed?: string,
-    ) => Promise<
-      | { ok: true }
-      | { ok: false; reason: string; reasonNl: string; limited?: ShareLimit; refusedAs?: ShareRefusalKind }
-    >)
-  | undefined
-> {
-  const rows = await withTenantDb(s.tenantId, pool(), (db) =>
-    db
+): Promise<Pick<ApplyShareDeps, 'createShare' | 'createCalendarShare'>> {
+  const { target, calendarAt } = await withTenantDb(s.tenantId, pool(), async (db) => {
+    const [row] = await db
       .select({
         kind: schema.connection.kind,
         config: schema.connection.config,
         secretRef: schema.connection.secretRef,
+        override: schema.mailboxMapping.targetConfigOverride,
         prefix: schema.mailboxMapping.targetFolderPrefix,
       })
       .from(schema.mailboxMapping)
@@ -630,66 +631,77 @@ async function nextcloudCapabilityFor(
           eq(schema.mailboxMapping.id, s.mappingId),
           eq(schema.mailboxMapping.tenantId, s.tenantId),
         ),
-      ),
-  );
-  const target = rows[0];
-  // 'webdav' and 'nextcloud' are the same door here: the demo seeds its DAV
-  // connections as kind 'nextcloud' with a baseUrl, and the first live press
+      );
+    const opened = row && {
+      ...row,
+      config: { ...((row.config ?? {}) as Record<string, unknown>), ...((row.override ?? {}) as Record<string, unknown>) },
+    };
+    return {
+      target: opened,
+      calendarAt: calendarTargetOf(opened) === 'nextcloud' ? await readCalendarsAtTarget(db, s.tenantId, s.mappingId) : undefined,
+    };
+  });
+  // 'webdav' and 'nextcloud' are the same door for files: the demo seeds its
+  // DAV connections as kind 'nextcloud' with a baseUrl, and the first live press
   // would have refused no_share_api on the very stack the gate runs against
   // (found while building 0104 T2's proof — reading beat waiting for the red).
-  if (!target || (target.kind !== 'webdav' && target.kind !== 'nextcloud')) return undefined;
+  const sharesFiles = target?.kind === 'webdav' || target?.kind === 'nextcloud';
+  if (!target || (!sharesFiles && !calendarAt)) return {};
 
-  const config = (target.config ?? {}) as {
-    baseUrl?: string;
-    host?: string;
-    port?: number;
-    useSsl?: boolean;
-    credentials?: Record<string, string>;
-  };
   const creds = target.secretRef
     ? SecretStore.decryptCredentials(target.secretRef)
-    : (config.credentials ?? {});
-  const origin =
-    config.baseUrl ??
-    `${config.useSsl === false ? 'http' : 'https'}://${config.host}${config.port ? `:${config.port}` : ''}`;
-
+    : ((target.config.credentials as Record<string, string> | undefined) ?? {});
+  const username = creds.username ?? '';
+  const password = creds.password ?? '';
+  // As a pass opens it: a Nextcloud made through its own card stores its
+  // address as `url`, and has no host.
+  const url = davUrl(target.config);
+  const httpClient: HttpClient = {
+    request: async ({ url: address, method, headers, body }) => {
+      const r = await tenantFetch(address, {
+        method,
+        ...(headers ? { headers } : {}),
+        ...(typeof body === 'string' ? { body } : {}),
+      });
+      // The one header a share call reads: when to ask again, on the
+      // target's limit (`ShareLimit`, workplan 0104).
+      const retryAfter = r.headers.get('retry-after');
+      const kept: Record<string, string> = retryAfter === null ? {} : { 'retry-after': retryAfter };
+      return { status: r.status, body: await r.text(), headers: kept };
+    },
+  };
   const inOurWords = shareRefusalAnswers('applying a share', s.tenantId, s.mappingId);
 
-  return async (row, confirmed) => {
-    // Per row first (a folder press confirms one address per grantee), then
-    // the request-wide override (the single-row apply's edited field), then
-    // what the source recorded. Narrowest wins, because the narrowest is the
-    // one a person looked at most recently.
-    const shareWith = confirmed ?? granteeOverride ?? row.grantee;
-    if (!shareWith) {
-      return { ok: false, ...reasonPair(NO_GRANTEE_TO_SHARE_WITH) };
-    }
-    const created = await createNextcloudShare(
-      {
-        webdavUrl: origin,
-        username: creds.username ?? '',
-        password: creds.password ?? '',
-        httpClient: { request: async ({ url, method, headers, body }) => {
-          const r = await tenantFetch(url, {
-            method,
-            headers,
-            ...(typeof body === 'string' ? { body } : {}),
-          });
-          // The one header the share call reads: when to ask again, on the
-          // target's limit (`ShareLimit`, workplan 0104).
-          const retryAfter = r.headers.get('retry-after');
-          const kept: Record<string, string> = retryAfter === null ? {} : { 'retry-after': retryAfter };
-          return { status: r.status, body: await r.text(), headers: kept };
-        } },
-      },
-      {
-        path: target.prefix ? `${target.prefix}/${row.onLabel}` : row.onLabel,
-        shareWith,
-        role: row.role,
-        ...(note ? { note } : {}),
-      },
-    );
-    return created.ok ? { ok: true } : inOurWords(created);
+  return {
+    ...(sharesFiles
+      ? {
+          // Where a person confirmed it should go (ADR-0032 §6), when they did.
+          createShare: async (row, confirmed) => {
+            const shareWith = confirmed ?? row.grantee;
+            if (!shareWith) {
+              return { ok: false, ...reasonPair(NO_GRANTEE_TO_SHARE_WITH) };
+            }
+            const created = await createNextcloudShare(
+              { webdavUrl: url, username, password, httpClient },
+              {
+                path: target.prefix ? `${target.prefix}/${row.onLabel}` : row.onLabel,
+                shareWith,
+                role: row.role,
+                ...(note ? { note } : {}),
+              },
+            );
+            return created.ok ? { ok: true } : inOurWords(created);
+          },
+        }
+      : {}),
+    ...(calendarAt
+      ? {
+          createCalendarShare: async (row, confirmed) => {
+            const shared = await shareCalendarRow({ endpoint: { url, username, password }, httpClient, calendarAt }, row, confirmed);
+            return shared.ok ? shared : inOurWords(shared);
+          },
+        }
+      : {}),
   };
 }
 
@@ -701,9 +713,10 @@ router.get('/:mappingId/sharing', authenticate, async (req: AuthenticatedRequest
       grants: await l.listShareGrants(s.tenantId as TenantId, s.mappingId as MappingId),
       addressChanges: (await l.listConfirmedAddressChanges?.(s.tenantId as TenantId)) ?? [],
     }));
+    const calendars = await migrationCalendarTarget(s.tenantId, s.mappingId);
     res.json({
       migrationStatus: s.lifecycle,
-      summary: summariseShareGrants(grants),
+      summary: summariseShareGrants(grants, calendars),
       // Each row's line in Dutch beside the stored English (UX sweep,
       // 2026-10-17): said on every read, never stored, so the refusal that
       // quotes the English keeps quoting what it always did. And the new
@@ -711,7 +724,10 @@ router.get('/:mappingId/sharing', authenticate, async (req: AuthenticatedRequest
       // propose (ADR-0055; workplan 0168 T6). A row stored under a verdict the
       // table no longer gives is served as it is judged now (2026-12-23).
       grants: grants.map((g) =>
-        withGranteesNewAddress({ ...asJudgedNow(g), verdictTargetNl: verdictTargetFor(g, 'nl') }, addressChanges),
+        withGranteesNewAddress(
+          { ...asJudgedNow(g, calendars), verdictTargetNl: verdictTargetFor(g, 'nl', calendars) },
+          addressChanges,
+        ),
       ),
       ...closed(s.lifecycle),
     });
@@ -772,6 +788,7 @@ router.post(
             withLedger(s.tenantId, (l) => l.upsertShareGrants(tenantId, mappingId, rows)),
         },
         scans: [scans.scanCalendars, scans.scanDrive],
+        calendars: await migrationCalendarTarget(s.tenantId, s.mappingId),
         // Always, and not one of `scans`: no connector emits a mailbox
         // grant on any provider, so the checklist must say so itself or the
         // silence reads as "nothing to find". See `RefreshShareGrantsDeps`.
@@ -813,11 +830,10 @@ router.post(
       const decidedBy = req.userId ?? 'unknown';
       const isCutOver = body.action === 'apply' ? await shareGateOf(s) : undefined;
 
-      // The target's capability is read before the ledger's transaction
+      // What the target can share is read before the ledger's transaction
       // opens, as the gate is: one connection at a time, never one inside
       // another.
-      const createShare =
-        isCutOver !== undefined ? await nextcloudCapabilityFor(s, body.grantee?.trim() || undefined) : undefined;
+      const shares = isCutOver !== undefined ? await sharesOfTheTarget(s) : {};
 
       const outcome = await withLedger(s.tenantId, async (l) => {
         const deps = {
@@ -832,9 +848,12 @@ router.post(
             {
               ...deps,
               isCutOver,
-              ...(createShare ? { createShare } : {}),
+              ...shares,
+              addressChanges: (await l.listConfirmedAddressChanges?.(s.tenantId as TenantId)) ?? [],
             },
             grantId,
+            // The address on the page, when it carries one: a person's own word.
+            body.grantee?.trim() || undefined,
           );
         }
         return markShareGrant(
@@ -888,7 +907,7 @@ router.post(
       const isCutOver = await shareGateOf(s);
 
       // Read before the ledger's transaction opens, as the gate is.
-      const createShare = await nextcloudCapabilityFor(s, undefined, note);
+      const shares = await sharesOfTheTarget(s, note);
 
       const outcome = await withLedger(s.tenantId, async (l) => {
         return applyAllOpenShareGrants({
@@ -898,7 +917,9 @@ router.post(
           decidedBy,
           onError: (m: string, err: unknown) => log.error(m, err),
           isCutOver,
-          ...(createShare ? { createShare } : {}),
+          ...shares,
+          // A confirmed address change is a grantee's confirmation (ADR-0055).
+          addressChanges: (await l.listConfirmedAddressChanges?.(s.tenantId as TenantId)) ?? [],
         });
       });
 
@@ -961,7 +982,7 @@ router.post(
       const isCutOver = await shareGateOf(s);
 
       // Read before the ledger's transaction opens, as the gate is.
-      const createShare = await nextcloudCapabilityFor(s, undefined, note);
+      const shares = await sharesOfTheTarget(s, note);
 
       const outcome = await withLedger(s.tenantId, async (l) => {
         return applyShareGrantsInFolder(
@@ -975,7 +996,7 @@ router.post(
             confirmed,
             // A confirmed address change is a grantee's confirmation (ADR-0055).
             addressChanges: (await l.listConfirmedAddressChanges?.(s.tenantId as TenantId)) ?? [],
-            ...(createShare ? { createShare } : {}),
+            ...shares,
           },
           parentKey,
         );

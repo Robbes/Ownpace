@@ -48,7 +48,7 @@ import {
   newAddressFor,
   spentTheLimit,
 } from '@openmig/shared';
-import { mapGrant, type PermissionMapping, type ReportLanguage } from './permission-map.ts';
+import { mapGrant, type CalendarTarget, type PermissionMapping, type ReportLanguage } from './permission-map.ts';
 
 /**
  * A grant's identity across rescans: what it is on, who holds it, at what
@@ -67,8 +67,11 @@ export function shareGrantHash(grant: PermissionGrant): string {
     .digest('hex');
 }
 
-/** What the ledger's upsert wants, derived from one inventory grant. */
-export function shareGrantRowFrom(grant: PermissionGrant): {
+/**
+ * What the ledger's upsert wants, derived from one inventory grant.
+ * `calendars` is where this migration's calendars go (`mapGrant`).
+ */
+export function shareGrantRowFrom(grant: PermissionGrant, calendars?: CalendarTarget): {
   grantHash: string;
   subject: string;
   onLabel: string;
@@ -82,7 +85,7 @@ export function shareGrantRowFrom(grant: PermissionGrant): {
   parentKey?: string;
   isContainer?: boolean;
 } {
-  const mapping = mapGrant(grant);
+  const mapping = mapGrant(grant, 'en', calendars);
   return {
     grantHash: shareGrantHash(grant),
     subject: grant.subject,
@@ -110,7 +113,7 @@ export function shareGrantRowFrom(grant: PermissionGrant): {
 /** What the table says of a grant, as the row stores it: the target with its note. */
 const storedLine = (m: PermissionMapping): string => (m.note ? `${m.target} — ${m.note}` : m.target);
 
-type RowFacts = Pick<ShareGrantRow, 'subject' | 'onLabel' | 'grantee' | 'role' | 'viaLink' | 'raw'>;
+type RowFacts = Pick<ShareGrantRow, 'subject' | 'onLabel' | 'grantee' | 'role' | 'viaLink' | 'raw' | 'itemKey'>;
 
 /** The grant a stored row was made from, as far as the table reads one. */
 const grantOf = (row: RowFacts): PermissionGrant => ({
@@ -121,20 +124,26 @@ const grantOf = (row: RowFacts): PermissionGrant => ({
   role: row.role,
   viaLink: row.viaLink,
   raw: row.raw,
+  // Which calendar it is, without which nothing can share it (workplan 0171 T7).
+  ...(row.itemKey === undefined ? {} : { itemKey: row.itemKey }),
 });
 
 /**
- * A stored row with the verdict the table gives it NOW.
+ * A stored row with the verdict the table gives it NOW, on this destination.
  *
- * A row's verdict is written when it is first found and a rescan leaves it, so
- * a calendar's row found before 2026-12-23 still says `clean`, and a press
- * would send it to a share API that only takes files. Whatever applies, counts
+ * A row's verdict is written when the list is read from the source, so a
+ * calendar's row found before 2026-12-23 still says `clean`, and does not say
+ * which calendar it is on, which a press has to know. Whatever applies, counts
  * or shows rows reads them through here. Only ever towards `manual`: a row a
- * person was told is theirs is not taken over because the table changed.
+ * person was told is theirs is not taken over because the table changed. It is
+ * once they have the list read again (`upsertShareGrants`).
+ *
+ * A calendar's row that is a person's is said as the table says it now: what
+ * it was stored with can say that Ownpace cannot share a calendar at all.
  */
-export function asJudgedNow(row: ShareGrantRow): ShareGrantRow {
-  if (row.verdict === 'manual') return row;
-  const now = mapGrant(grantOf(row));
+export function asJudgedNow(row: ShareGrantRow, calendars?: CalendarTarget): ShareGrantRow {
+  if (row.verdict === 'manual' && row.subject !== 'calendar') return row;
+  const now = mapGrant(grantOf(row), 'en', calendars);
   return now.verdict === 'clean' ? row : { ...row, verdict: now.verdict, verdictTarget: storedLine(now) };
 }
 
@@ -152,14 +161,16 @@ export function asJudgedNow(row: ShareGrantRow): ShareGrantRow {
  * The language never touches the verdict, and a row whose stored verdict the
  * table no longer gives is served as the table has it (`asJudgedNow`).
  */
-export function verdictTargetFor(row: RowFacts, lang: ReportLanguage): string {
-  return mapGrant(grantOf(row), lang).target;
+export function verdictTargetFor(row: RowFacts, lang: ReportLanguage, calendars?: CalendarTarget): string {
+  return mapGrant(grantOf(row), lang, calendars).target;
 }
 
 export interface RefreshShareGrantsDeps {
   readonly tenantId: TenantId;
   readonly mappingId: MappingId;
   readonly ledger: Pick<Ledger, 'upsertShareGrants'>;
+  /** Where this migration's calendars go (`mapGrant`). Not said, a calendar's row is a person's to do. */
+  readonly calendars?: CalendarTarget;
   /**
    * The inventory scans to draw from — the same functions the §14.2 report
    * composes (calendar sharing, drive sharing), so the queue can never know
@@ -218,7 +229,7 @@ export async function refreshShareGrants(
   const blindSpotsNl: string[] = [deps.delegationReasonNl ?? deps.delegationReason];
   for (const scan of deps.scans) {
     const listing = await scan();
-    if (listing.kind === 'listed') rows.push(...listing.grants.map(shareGrantRowFrom));
+    if (listing.kind === 'listed') rows.push(...listing.grants.map((grant) => shareGrantRowFrom(grant, deps.calendars)));
     else {
       blindSpots.push(listing.reason);
       blindSpotsNl.push(listing.reasonNl ?? listing.reason);
@@ -241,6 +252,7 @@ export interface ShareChecklistSummary {
 
 export function summariseShareGrants(
   rows: ReadonlyArray<ShareGrantRow>,
+  calendars?: CalendarTarget,
 ): ShareChecklistSummary {
   return {
     total: rows.length,
@@ -248,7 +260,7 @@ export function summariseShareGrants(
     applied: rows.filter((r) => r.state === 'applied').length,
     doneManual: rows.filter((r) => r.state === 'done_manual').length,
     skipped: rows.filter((r) => r.state === 'skipped').length,
-    openManual: rows.filter((r) => r.state === 'open' && asJudgedNow(r).verdict === 'manual').length,
+    openManual: rows.filter((r) => r.state === 'open' && asJudgedNow(r, calendars).verdict === 'manual').length,
   };
 }
 
@@ -300,40 +312,64 @@ export interface ApplyShareDeps extends ShareQueueDeps {
    */
   readonly isCutOver: (subject: string) => boolean;
   /**
-   * The target's share API, when it has one — absent means the row stays a
-   * manual step. The implementation notifies the grantee itself; that is the
-   * point (§4).
+   * The target's share API for files, when it has one — absent means the row
+   * stays a manual step. The implementation notifies the grantee itself; that
+   * is the point (§4).
    */
-  readonly createShare?: (
-    row: ShareGrantRow,
-    /**
-     * Where to actually send it, when a person confirmed an address that is
-     * not the one the source recorded (ADR-0032 §6). Absent means the row's
-     * own grantee — the implementation decides, so a target with no notion of
-     * an address override is not obliged to grow one.
-     */
-    shareWith?: string,
-  ) => Promise<
-    | { readonly ok: true }
-    /**
-     * `reasonNl` beside `reason` when the edition says the refusal in both
-     * languages; `limited` when the target answered with its limit on new
-     * shares rather than with a refusal (`ShareLimit`, `@openmig/shared`);
-     * `refusedAs`, which refusal it was, when the edition knows.
-     */
-    | {
-        readonly ok: false;
-        readonly reason: string;
-        readonly reasonNl?: string;
-        readonly limited?: ShareLimit;
-        readonly refusedAs?: ShareRefusalKind;
-      }
-  >;
+  readonly createShare?: CreateShare;
+  /**
+   * The share of a calendar on the target (workplan 0171 T7), when its
+   * calendars can be shared from here, which a Nextcloud's can. A calendar's
+   * row goes to this and never to `createShare`, whose shares are of files:
+   * absent, a calendar's row is a person's step, whatever it was stored as.
+   */
+  readonly createCalendarShare?: CreateShare;
+  /**
+   * The organisation's CONFIRMED address changes (ADR-0055 decision 7;
+   * workplan 0168 §2.4, T6). A row is a person's confirmation of a grantee's
+   * new address, so a grantee whose old address has one is sent to the new
+   * address, on every press. An address the request does carry wins: a person
+   * typed it on the page. The press is still a person's, and the record says
+   * where each share went.
+   */
+  readonly addressChanges?: ReadonlyArray<ConfirmedAddressChange>;
 }
+
+/** One share asked of the target: what came of it, in the edition's words when it was refused. */
+type CreateShare = (
+  row: ShareGrantRow,
+  /**
+   * Where to actually send it, when a person confirmed an address that is
+   * not the one the source recorded (ADR-0032 §6). Absent means the row's
+   * own grantee — the implementation decides, so a target with no notion of
+   * an address override is not obliged to grow one.
+   */
+  shareWith?: string,
+) => Promise<
+  | { readonly ok: true }
+  /**
+   * `reasonNl` beside `reason` when the edition says the refusal in both
+   * languages; `limited` when the target answered with its limit on new
+   * shares rather than with a refusal (`ShareLimit`, `@openmig/shared`);
+   * `refusedAs`, which refusal it was, when the edition knows.
+   */
+  | {
+      readonly ok: false;
+      readonly reason: string;
+      readonly reasonNl?: string;
+      readonly limited?: ShareLimit;
+      readonly refusedAs?: ShareRefusalKind;
+    }
+>;
+
+/** A press judges a calendar's row by what it can do: with no share for one, it is a person's step. */
+const calendarsOf = (deps: Pick<ApplyShareDeps, 'createCalendarShare'>): CalendarTarget =>
+  deps.createCalendarShare ? 'nextcloud' : 'other';
 
 async function findOpenRow(
   deps: ShareQueueDeps,
   grantId: string,
+  calendars?: CalendarTarget,
 ): Promise<ShareActionOutcome> {
   const rows = await deps.ledger.listShareGrants(deps.tenantId, deps.mappingId);
   const row = rows.find((r) => r.id === grantId);
@@ -355,7 +391,7 @@ async function findOpenRow(
         ' — a settled checklist item stays settled.',
     };
   }
-  return { ok: true, row: asJudgedNow(row) };
+  return { ok: true, row: asJudgedNow(row, calendars) };
 }
 
 async function audit(
@@ -483,7 +519,7 @@ export async function applyShareGrant(
    */
   shareWith?: string,
 ): Promise<ShareActionOutcome> {
-  const found = await findOpenRow(deps, grantId);
+  const found = await findOpenRow(deps, grantId, calendarsOf(deps));
   if (!found.ok) return found;
   const row = found.row;
 
@@ -508,7 +544,10 @@ export async function applyShareGrant(
   if (!deps.isCutOver(row.subject)) {
     return { ok: false, code: 'not_cut_over', reason: notCutOverReason([row.subject]) };
   }
-  if (!deps.createShare) {
+  // A calendar has a share of its own, and the files' takes a path: a
+  // calendar's name sent for one shares a folder of that name, if there is one.
+  const create = row.subject === 'calendar' ? deps.createCalendarShare : deps.createShare;
+  if (!create) {
     return {
       ok: false,
       code: 'no_share_api',
@@ -519,9 +558,12 @@ export async function applyShareGrant(
     };
   }
 
-  let created: Awaited<ReturnType<NonNullable<ApplyShareDeps['createShare']>>>;
+  // The address a person confirmed: on the page, or in the organisation's table
+  // of addresses that change (`addressChanges`). Else the source's own.
+  const sendTo = shareWith ?? (row.grantee ? newAddressFor(deps.addressChanges ?? [], row.grantee) : undefined);
+  let created: Awaited<ReturnType<CreateShare>>;
   try {
-    created = await deps.createShare(row, shareWith);
+    created = await create(row, sendTo);
   } catch (err) {
     created = { ok: false, reason: err instanceof Error ? err.message : String(err) };
   }
@@ -563,7 +605,7 @@ export async function applyShareGrant(
       reason: 'This row was settled by someone else while the share was being created.',
     };
   }
-  await audit(deps, 'share.applied', settled, shareWith);
+  await audit(deps, 'share.applied', settled, sendTo);
   return { ok: true, row: settled };
 }
 
@@ -728,7 +770,7 @@ export async function applyAllOpenShareGrants(deps: ApplyShareDeps): Promise<
   ApplyAllOutcome | { ok: false; code: 'not_cut_over'; reason: string }
 > {
   const rows = await deps.ledger.listShareGrants(deps.tenantId, deps.mappingId);
-  const open = rows.filter((r) => r.state === 'open').map(asJudgedNow);
+  const open = rows.filter((r) => r.state === 'open').map((r) => asJudgedNow(r, calendarsOf(deps)));
   const links = open.filter((r) => r.viaLink).length;
   const manual = open.filter((r) => !r.viaLink && r.verdict !== 'clean').length;
   const addressable = open.filter((r) => !r.viaLink && r.verdict === 'clean');
@@ -796,17 +838,11 @@ export interface ApplyFolderDeps extends ApplyShareDeps {
    * An entry may repeat the source's own address unchanged. That is still a
    * confirmation — §6 asks for a person's judgement on the address, not for
    * the address to be different.
+   *
+   * A grantee it does not carry, whose old address has a confirmed row in
+   * `addressChanges`, is sent to the row's new address and is not refused.
    */
   readonly confirmed: ConfirmedGrantees;
-  /**
-   * The organisation's CONFIRMED address changes (ADR-0055 decision 7;
-   * workplan 0168 §2.4, T6). A row is a person's confirmation of a grantee's
-   * new address, so a grantee the request did not confirm, whose old address
-   * has one, is sent to the row's new address and is not refused. An address
-   * the request does carry wins: a person corrected it on the page. The press
-   * is still a person's, and every invitation still carries its address.
-   */
-  readonly addressChanges?: ReadonlyArray<ConfirmedAddressChange>;
 }
 
 export type ApplyFolderRefusal =
@@ -877,7 +913,7 @@ export async function applyShareGrantsInFolder(
   }
 
   const inFolder = new Set(group.rowIds);
-  const open = rows.filter((r) => inFolder.has(r.id) && r.state === 'open').map(asJudgedNow);
+  const open = rows.filter((r) => inFolder.has(r.id) && r.state === 'open').map((r) => asJudgedNow(r, calendarsOf(deps)));
   const links = open.filter((r) => r.viaLink).length;
   const manual = open.filter((r) => !r.viaLink && r.verdict !== 'clean').length;
   const candidates = open.filter((r) => !r.viaLink && r.verdict === 'clean');

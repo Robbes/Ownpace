@@ -306,7 +306,7 @@ describe('the sharing checklist closes on the document (ADR-0032, 0052 T6b)', ()
       ),
     );
     expect(md).toContain('Access carried over');
-    expect(md).toContain('Shares re-created on the target (its own invitation sent): **3**');
+    expect(md).toContain('Shares re-created on the target: **3** (for a file or folder it sent its own invitation)');
     expect(md).toContain('Done by hand and ticked off: **2**');
     expect(md).toContain('Deliberately not carried over: **1**');
     expect(md).toContain('Still open: **2** (of which manual steps for the owner: 1)');

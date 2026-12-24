@@ -24,6 +24,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   folders, the file format, *Copy everything*, or which of the calendars that somebody else shares are
   copied: one `mapping.revised` row for one press, with the names of the settings and never what they
   hold. A press that changes nothing leaves none.
+- **Who a calendar is shared with is carried over** (0171 T7, ADR-0032). Your calendars were copied,
+  and nobody else had them in the new place until you had shared each one again yourself: at Google
+  and at a Nextcloud the sharing list said that it had not looked. It has a row now for every person on
+  each calendar of your own that the migration copies, from Google, from a calendar server that keeps
+  such a list, and from Microsoft 365 as before. Where the new system is a Nextcloud, a press shares
+  the calendar there once the calendars have switched, with the access that person had. A row is done
+  only when that Nextcloud's own list has the person, and a share you made there yourself stays as you
+  made it. A group, a whole organisation, a public calendar and somebody who could only see when you
+  are busy stay yours to decide, each in words of its own, and so does every calendar anywhere else.
+  Where Google or a server does not say, the list says that it was not read, and why. What a real
+  Google account and a real Apple account answer has not been seen yet.
 
 ### Fixed
 
@@ -64,6 +75,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   others only the last 90 days were copied.
 - **A server's words no longer make a migration's page wider than a phone** (0145). A long folder name
   in them did, on the row of its data type and in the history.
+- **A confirmed change of address is used by every press that shares something again** (0168 T6).
+  Only the press for a whole folder used the organisation's table of addresses. The one for all rows
+  at once sent each share to the old address, and so did the one for a single row when a request
+  named no other.
+- **A file can be shared again at a Nextcloud that was connected through its own card** (0104). The
+  card keeps the address in one line, and the press looked for it in three parts, so it asked an
+  address with no server in it and every share was refused.
+- **The appliance lists what was shared for a migration without mail** (self-hosted). Its sharing list
+  and its report answered that no mailbox was stated wherever the main source is not a mailbox, such
+  as files alone. They go by the name that the migration signs in with now.
 - **Two changes of one migration at the same moment are both kept.** Its settings are stored as one
   value, and a change was laid over what the server had read a moment before. So when two people
   pressed together, one for *Copy everything* and the other for a calendar, one press was lost
