@@ -17,8 +17,13 @@ of 2026-12-23 (*"2: no, keep 1.0"*).
 - **An owner can close their organisation in the app** (0144 T8, since alpha.42). The Alpha
   conditions §10 and the terms §11 say so beside the mail to support.
 
+**And one more the same day**, asked with its words and answered *"Yes, add"*: the count that is made
+before *Start* now stores whose a calendar is that somebody else shares with the account, a name or
+an address, because the migration leaves such a calendar to its owner (0171 T6). Privacy §4.3 says so,
+and §4.6 has those people in its list.
+
 The *Last updated* line reads 2026-12-24 in all six files. The words pinned on 2026-12-24, by the
-start of their digest: `privacy.md` 9ad62854a6fb, `privacy.nl.md` 6f238b0282fa, `alpha.md`
+start of their digest: `privacy.md` 779f80fe7dc5, `privacy.nl.md` a1274ce502f1, `alpha.md`
 8028b0f65d16, `alpha.nl.md` c5b6e59a4ca1, `terms.md` 34333d811839, `terms.nl.md` 7fd2781474aa.
 
 **2026-12-23: the settings behind published sentences are held to them, and two promises get their

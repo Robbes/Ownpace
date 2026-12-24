@@ -296,12 +296,15 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // in one cookie of its own, `__Host-ownpace-session`, and only the language and a few choices in
   // the browser's storage; the Last updated line moved to 2026-12-23, in both languages.
   // Re-pinned on 2026-12-24 with the other four (the comment above the alpha pins).
+  // And once more the same day, on the owner's "Yes, add" to the words: the count keeps whose a
+  // calendar is that somebody else shares with the account (§4.3, §4.6; workplan 0171 T6), in both
+  // languages.
   'privacy.md@1.0': {
-    words: '9ad62854a6fbf97a2955a9e6bda1d4ef0dc8cceb6ea72098833533ef9a50e0d0',
+    words: '779f80fe7dc59f40ce6830f7eb752505b4f1b913d19e572917de277c5c8ec15e',
     kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'privacy.nl.md@1.0': {
-    words: '6f238b0282fae336397e2bf3e9fe5d9a38b467919caecc160c09b466f051404f',
+    words: 'a1274ce502f1b400cab8dbea0539d985350e5adb2822161f909b847a1deaf458',
     kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text

@@ -977,9 +977,11 @@ organisation we keep the distribution lists a migration found, with their member
 
 When you review your migration, Ownpace reads your source to count what is there. That count is
 free. It stores **counts, sizes and per-folder aggregates** — not an inventory of individual
-items — and the provider's reason if something could not be counted. Item identifiers reach the
-ledger only when the migration actually starts. The counts belong to the migration they were
-counted for: kept with it, and gone when you delete it or your data is erased (§9).
+items — and the provider's reason if something could not be counted. For a calendar that somebody
+else shares with the account, it also stores whose it is, as the provider gives it: a name or an
+address (§4.6). Item identifiers reach the ledger only when the migration actually starts. The
+counts belong to the migration they were counted for: kept with it, and gone when you delete it or
+your data is erased (§9).
 
 ### 4.4 Your request for access, and your account
 
@@ -1256,6 +1258,9 @@ A migration touches people who never signed up with us. This is what we hold abo
   your note and the names of the items; and again only if you choose to send it again. A copy of
   each such email stays in our support mailbox for as long as §9 says (§4.5). The list goes when
   you delete the migration it belongs to, or when your data is erased.
+- **People who share a calendar with an account you migrate**: their name or address, as your
+  provider gives it, so that the app can show you whose a calendar is that it leaves to its owner.
+  It is part of the count (§4.3), and goes with it.
 - **People you invite** into your organisation: their address, their role, and whether they
   joined. Each gets an email from support@ownpace.eu that says who invited them to which
   organisation and where to sign in, and again only if you choose to send it again. A copy of

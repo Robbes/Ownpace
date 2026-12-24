@@ -38,8 +38,9 @@ alpha.42. A deploy from alpha.42 recreates the identity provider's container, fo
   a change in the one never reached the other. A migration made from now on leaves such a calendar
   out, lists it on *Review and start* with its owner and how many events it has, and copies it when
   you tick it. The same list stands on the migration's own page. Of an account that somebody connected
-  themselves it says how many there are, and no names. On your own appliance the choice is
-  `calendars.copyNotOwned` in the mapping file. Whose a calendar is, the server says: a CalDAV server,
+  themselves it says how many there are, and no names. Taking the tick away stops the copying and
+  deletes nothing. On your own appliance the choice is `calendars.copyNotOwned` in the mapping file,
+  and a file without it copies every calendar. Whose a calendar is, the server says: a CalDAV server,
   Microsoft, and Google where its Calendar API is on in the Google Cloud project
   (`docs/google-workspace-setup.md`). Where nothing is said the calendar is copied, and a migration
   from before copies every calendar, as it did.
@@ -71,12 +72,14 @@ alpha.42. A deploy from alpha.42 recreates the identity provider's container, fo
 - **The code scan leaves our own tests out** (0178 T6). CodeQL read the tests too, which type bad
   input on purpose and never ship, so each alert there was read and dismissed by hand. The scan's
   report still fails when any other source file was not read.
-- **Three lines of the legal texts** (0139 T3; the owner's *"yes to all"*, 2026-12-24). The privacy
-  policy says that ten wrong codes lock a sign-in account as ten wrong passwords do (§4.4, §5, §9),
-  and that the sign-in service logs the address you register with when you arrive from the mail that
-  invites you, as from the one that grants you access (§4.5). The Alpha conditions (§10) and the
-  terms (§11) say that you can close your organisation yourself, on the *Team* page, beside the mail
-  to support. The texts stay 1.0, as the owner decided for the last such edit.
+- **Four lines of the legal texts** (0139 T3; the owner's *"yes to all"* and *"Yes, add"*,
+  2026-12-24). The privacy policy says that ten wrong codes lock a sign-in account as ten wrong
+  passwords do (§4.4, §5, §9), and that the sign-in service logs the address you register with when
+  you arrive from the mail that invites you, as from the one that grants you access (§4.5). The Alpha
+  conditions (§10) and the terms (§11) say that you can close your organisation yourself, on the
+  *Team* page, beside the mail to support. And the privacy policy says that the count before *Start*
+  also stores whose a calendar is that somebody else shares with the account (§4.3, §4.6). The texts
+  stay 1.0, as the owner decided for the last such edit.
 - **`SECURITY.md` says when the last connection across organisations goes** (0138 T3): before the
   hosted service admits anybody whom neither the owner nor a recommendation's code let in. Somebody
   with such a code counts as let in by the owner (the owner's *"yes to all"*, 2026-12-24).
