@@ -1297,6 +1297,78 @@ else
   fail_at "the app's headers"
 fi
 
+# HOW THE APP'S FILES ARE SENT, BY THE IMAGE'S OWN NGINX (workplan 0145).
+# `scripts/a-tab-left-open-across-a-deploy.unit.test.ts` holds the template to
+# these rules; here the image answers, with the build it ships, asked as a
+# browser asks (gzip accepted). The page's own script goes out compressed, and
+# may be kept for a year: its name is its contents. A name that is gone, as
+# every name is after a deploy, is a 404 that nobody keeps, never the page: a
+# tab left open asks for one. The page and version.json are asked for again
+# each time. And no answer of the API is compressed, because the size of one
+# can give away what stands in it: the manifest is asked, which needs no
+# sign-in and is long enough that nginx would compress it.
+note "how the app's files are sent (0145)"
+app_files_ok=1
+# app_sends <path> <status> <header line, or !name of one that may not be there>…
+# Sets APP_BYTES, how much came.
+app_sends() {
+  local path="$1" status="$2" h line missing=""
+  shift 2
+  h="$(curl -sS -o /dev/null -D - -w 'bytes %{size_download}' --max-time 15 -H 'Accept-Encoding: gzip' "${WEB}${path}" 2>/dev/null || true)"
+  h="${h//$'\r'/}"
+  APP_BYTES="${h##*bytes }"
+  grep -qE "^HTTP/[0-9.]+ ${status}( |$)" <<<"$h" || missing=", HTTP ${status}"
+  for line in "$@"; do
+    case "$line" in
+      '!'*) ! grep -qi "^${line#!}:" <<<"$h" || missing="${missing}, no ${line#!}" ;;
+      *) grep -qixF "$line" <<<"$h" || missing="${missing}, ${line}" ;;
+    esac
+  done
+  if [ -n "$missing" ]; then
+    echo "${WEB}${path} was to be sent with:${missing#,}"
+    echo "    $(grep -i '^HTTP/\|^content-encoding\|^content-type\|^cache-control\|^vary' <<<"$h" | paste -sd '|' -)"
+    app_files_ok=0
+  fi
+}
+app_script="$(grep -oE '/assets/[A-Za-z0-9._-]+\.js' <<<"$web_root" || true)"
+app_script="${app_script%%$'\n'*}"
+if [ -z "$app_script" ]; then
+  echo "no /assets/*.js in the page at $WEB/"
+  app_files_ok=0
+else
+  app_sends "$app_script" 200 'content-encoding: gzip' 'vary: Accept-Encoding' 'cache-control: public, max-age=31536000, immutable'
+fi
+app_sends /assets/a-part-of-the-build-before-00000000.js 404 '!cache-control'
+app_sends / 200 'cache-control: no-cache'
+app_sends /version.json 200 'cache-control: no-cache'
+app_sends /api/scope-manifest 200 '!content-encoding'
+if [[ ! "$APP_BYTES" =~ ^[0-9]+$ ]] || [ "$APP_BYTES" -lt 1024 ]; then
+  echo "${WEB}/api/scope-manifest is ${APP_BYTES:-unread} byte(s): too short for nginx to compress, so it says nothing about what nginx does with an answer of the API"
+  app_files_ok=0
+fi
+if [ "$app_files_ok" = "1" ]; then
+  echo "the app's script goes out compressed and is kept, one that is gone is a 404, the page is asked for again, and no answer of the API is compressed"
+else
+  fail_at "how the app's files are sent"
+fi
+
+# ROOM FOR EVERY CONNECTION THIS STACK CAN OPEN (workplan 0138). managed.yml
+# tells PostgreSQL how many it takes, and in the file
+# `scripts/a-pooler-that-can-open-more-than-postgres-takes.unit.test.ts` holds
+# the pools to that number. A server keeps the number it was started with, so
+# the one that is running is asked: a database that was not made again since
+# that line came still has PostgreSQL's own 100.
+note "room for the connections this stack can open (0138)"
+want_room="$(grep -oE '^ +- max_connections=[0-9]+$' "${SCRIPT_DIR}/managed.yml" || true)"
+want_room="${want_room##*=}"
+have_room="$(q "SHOW max_connections" 2>/dev/null || true)"
+if [ -n "$want_room" ] && [ "$have_room" = "$want_room" ]; then
+  echo "PostgreSQL takes ${have_room} connections, as managed.yml says"
+else
+  echo "PostgreSQL takes ${have_room:-<unread>} connections, and managed.yml says ${want_room:-<nothing>}: its container was not made again since that line changed"
+  fail_at "PostgreSQL does not take as many connections as managed.yml says"
+fi
+
 
 trap 'kill "$WATCHER_PID" 2>/dev/null || true; kill "$MEM_PID" 2>/dev/null || true; keep_worker_log; end_stream' EXIT
 
@@ -4618,6 +4690,17 @@ if [ -n "$gate_ms_id" ] && [ -n "$gate_ms_secret" ]; then
       echo "microsoft consent without a pair: the URL asks a face nobody named — '${ms_url:0:160}'"; fail_at ;;
     *) echo "microsoft consent without a pair: the scope is the two faces named and offline_access, nothing more" ;;
   esac
+  # It asks Microsoft to ask which account, and names none beside that (0108 T8
+  # (e), 0171 T3; 2026-12-24): the page gave an address above, and Microsoft
+  # does not take the two together. Without the question it may sign in
+  # whichever account this browser is signed in to, and that one is copied.
+  case "$ms_url" in
+    *"login_hint="*|*"gate%40example.invalid"*|*"gate@example.invalid"*)
+      echo "microsoft consent without a pair: the URL names the account beside the question which one it is"; fail_at ;;
+    *"&prompt=select_account"|*"&prompt=select_account&"*)
+      echo "microsoft consent without a pair: the URL asks which account, and names none" ;;
+    *) echo "microsoft consent without a pair: the URL does not ask which account"; fail_at ;;
+  esac
   case "$body" in
     *"$gate_ms_secret"*) echo "the microsoft consent answer CARRIES THE CLIENT SECRET"; fail_at ;;
   esac
@@ -7787,7 +7870,10 @@ fi
 #  4. the second migration starts by itself, and its first pass completes;
 #  5. their progress link, made in *je* (T4): the page says Dutch, informal; they
 #     stop copying to their destination, the migration is held, and the owner's
-#     Start says why; a second stop is refused in the *je* twin of its sentence.
+#     Start says why; a second stop is refused in the *je* twin of its sentence;
+#  6. a new grant link asks for that password again, and with it the migration
+#     goes on at once: the hold is gone and a pass completes, which the tick
+#     would not have started for an hour (0153 T5 (b)).
 #
 # WHAT A PASS HERE COPIES, AND WHY IT IS TAKEN BACK BY THE LEDGER. Both
 # migrations read the same demo calendar the apply mapping already copied into
@@ -7805,6 +7891,9 @@ GC_PERSON=""
 GC_TARGET=""
 GC_STARTER=""
 GC_MAPPING=""
+GC_CODE=""
+GC_TOKEN=""
+GC_REF=""
 GC_OURS="tenant_id = '${APPLY_TENANT}' AND mapping_id IN (SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%')"
 
 # gc_put <token> <ref> — "<code> <body>": the destination's password, as the
@@ -7822,6 +7911,27 @@ gc_open() {
   local out
   out="$(curl -sS -w '\n%{http_code}' "$API/api/$1")"
   printf '%s %s\n' "${out##*$'\n'}" "${out%$'\n'*}"
+}
+
+# gc_link — a new grant link for the person, and on the page it opens the card
+# that asks for their destination's password. Sets GC_TOKEN and GC_REF, empty
+# where there is no such card, and GC_CODE, the last answer's code.
+gc_link() {
+  local body url
+  GC_TOKEN=""
+  GC_REF=""
+  read -r GC_CODE body <<<"$(http POST "$API/api/people/$GC_PERSON/links" "$APPLY_TOKEN" '{"purpose":"grant"}')"
+  url="$(jq -r '.url // empty' <<<"$body" 2>/dev/null)"
+  GC_TOKEN="${url##*/}"
+  [ "$GC_CODE" = "201" ] && [ -n "$GC_TOKEN" ] || return 0
+  read -r GC_CODE body <<<"$(gc_open "grant/$GC_TOKEN")"
+  GC_REF="$(jq -r '[.accounts[]? | select(.way == "password" and .role == "target" and .provider == "nextcloud")][0].ref // empty' <<<"$body" 2>/dev/null)"
+}
+
+# gc_goes_on — "<whether the second migration is free of the hold> <how many
+# passes of it completed>", from its own row and its own runs.
+gc_goes_on() {
+  q "SELECT (m.grant_withdrawn_at IS NULL) || ' ' || (SELECT count(*) FROM run r WHERE r.mapping_id = m.id AND r.kind IN ('initial_copy', 'incremental') AND r.status = 'succeeded') FROM mailbox_mapping m WHERE m.id = '${GC_MAPPING}'"
 }
 
 # gc_stop <view token> <ref> — "<code> <body>" of the person's *Stop copying*.
@@ -7981,19 +8091,12 @@ fi
 # 3. THE PERSON TYPES THEIR DESTINATION'S PASSWORD ON THEIR GRANT LINK.
 GC_GRANTED=""
 if [ -n "$GC_STARTED" ]; then
-  read -r code body <<<"$(http POST "$API/api/people/$GC_PERSON/links" "$APPLY_TOKEN" '{"purpose":"grant"}')"
-  url="$(jq -r '.url // empty' <<<"$body" 2>/dev/null)"
-  token="${url##*/}"
-  ref=""
-  if [ "$code" = "201" ] && [ -n "$token" ]; then
-    read -r code page <<<"$(gc_open "grant/$token")"
-    ref="$(jq -r '[.accounts[]? | select(.way == "password" and .role == "target" and .provider == "nextcloud")][0].ref // empty' <<<"$page" 2>/dev/null)"
-  fi
-  if [ -z "$ref" ]; then
-    echo "the person's grant link: HTTP $code, no password card for the destination"
+  gc_link
+  if [ -z "$GC_REF" ]; then
+    echo "the person's grant link: HTTP $GC_CODE, no password card for the destination"
     fail_at "the person's grant link did not ask for their destination's password"
   else
-    read -r code body <<<"$(gc_put "$token" "$ref")"
+    read -r code body <<<"$(gc_put "$GC_TOKEN" "$GC_REF")"
     if [ "$code" = "200" ] && jq -e '.connected == true and .linkSpent == true' >/dev/null <<<"$body"; then
       GC_GRANTED=1
       echo "the person typed their destination's password: connected, and the link is spent"
@@ -8024,6 +8127,7 @@ if [ -n "$GC_GRANTED" ]; then
 fi
 
 # 5. THEIR PROGRESS LINK, IN JE; STOP COPYING; HELD; A SECOND STOP REFUSED IN JE.
+GC_STOPPED=""
 if [ -n "$GC_GRANTED" ]; then
   read -r code body <<<"$(http POST "$API/api/people/$GC_PERSON/links" "$APPLY_TOKEN" '{"purpose":"view","voice":"nl-je"}')"
   url="$(jq -r '.url // empty' <<<"$body" 2>/dev/null)"
@@ -8046,6 +8150,7 @@ if [ -n "$GC_GRANTED" ]; then
       read -r code body <<<"$(gc_stop "$view" "$ref")"
       held="$(q "SELECT (grant_withdrawn_at IS NOT NULL) || ' ' || (SELECT count(*) FROM person_granted_connection WHERE connection_id = '${GC_TARGET}') FROM mailbox_mapping WHERE id = '${GC_MAPPING}'")"
       if [ "$code" = "200" ] && [ "$(jq -r '.provider // empty' <<<"$body")" = "nextcloud" ] && [ "$held" = "true 0" ]; then
+        GC_STOPPED=1
         echo "they stopped copying to their destination: its password is gone, and the migration is held"
       else
         echo "stop copying answered $code: ${body:0:200}; held/granted rows: '${held:-?}' (expected 'true 0')"
@@ -8067,6 +8172,40 @@ if [ -n "$GC_GRANTED" ]; then
         echo "a second stop answered $code, its Dutch: '${nl:0:80}' (expected 409, *Je toestemming …*)"
         fail_at "a refusal on the person's page was not said in their voice"
       fi
+    fi
+  fi
+fi
+
+# 6. A NEW GRANT LINK, THE SAME PASSWORD, AND THE MIGRATION GOES ON AT ONCE. Its
+# last pass ended moments ago, and the tick starts one of these an hour after
+# the last: a pass that completes inside this wait is the one the grant asked
+# for. The first pass's run is over before the runs are counted, or its own end
+# would count as the second's.
+if [ -n "$GC_STOPPED" ]; then
+  gc_link
+  before=""
+  if gc_settled; then before="$(gc_goes_on)"; fi
+  if [ -z "$GC_REF" ]; then
+    echo "a new grant link after their stop: HTTP $GC_CODE, no password card for the destination"
+    fail_at "a person who stopped copying was not asked for their password again"
+  elif [[ ! "$before" =~ ^false\ [1-9][0-9]*$ ]]; then
+    echo "the held migration, before its person connects again: '${before:-<a pass that did not end, or unread>}' (expected 'false', and the passes it completed)"
+    fail_at "the migration a person's stop held was not still held, with its passes over"
+  else
+    read -r code body <<<"$(gc_put "$GC_TOKEN" "$GC_REF")"
+    i=0
+    now="$before"
+    while [ "$code" = "200" ] && [ "$i" -lt "$POLLS" ]; do
+      now="$(gc_goes_on)"
+      [[ "$now" == "true "* ]] && [ "${now#true }" != "${before#false }" ] && break
+      sleep "$POLL_SLEEP"
+      i=$((i + 1))
+    done
+    if [[ "$now" == "true "* ]] && [ "${now#true }" != "${before#false }" ]; then
+      echo "they connected again on a new link: the migration is held no longer, and a pass was asked for at once and completed"
+    else
+      echo "after the password on the new link (HTTP $code: ${body:0:200}), held no longer / passes completed: '${now:-<unread>}' after $((i * POLL_SLEEP))s (before: '${before}')"
+      fail_at "a person who connected again did not get their migration going at once"
     fi
   fi
 fi

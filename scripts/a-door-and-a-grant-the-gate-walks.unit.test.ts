@@ -15,7 +15,8 @@
  *    destination's password, their second migration starts by itself and its
  *    pass completes; on their progress link, made in *je*, they stop copying,
  *    the migration is held, the owner's Start says why, and a second stop is
- *    refused in the *je* twin of its sentence.
+ *    refused in the *je* twin of its sentence. Then they connect again on a new
+ *    link, and the migration goes on at once (workplan 0153 T5 (b)).
  *
  * No pull request runs the gate (the maintainer dispatches it), so a section
  * that cannot pass, or one that passes whatever the stack does, would merge
@@ -23,7 +24,7 @@
  * API, a fake database and a fake DAV server, as
  * `a-password-link-the-gate-types.unit.test.ts` runs the section before them:
  *
- *  - it passes against a stack that answers as alpha.21 built it;
+ *  - it passes against a stack that answers as the API does;
  *  - it fails on each answer the section exists to catch;
  *  - a code and a password are never on a command line, and never printed;
  *  - it takes back what it added, and an earlier run's leftovers, first and
@@ -193,6 +194,7 @@ function run(
       '    *"SELECT m.status"*) key=gc-state ;;',
       '    *"string_agg"*) key=gc-met ;;',
       '    *"grant_withdrawn_at IS NOT NULL"*) key=gc-held ;;',
+      '    *"grant_withdrawn_at IS NULL"*"FROM run r"*) key=gc-goes-on ;;',
       '    *"SELECT id FROM mailbox_mapping WHERE tenant_id"*) key=gc-mappings ;;',
       '    *"FROM connection WHERE tenant_id"*) key=gc-connections ;;',
       '    *"FROM person WHERE"*) key=gc-people ;;',
@@ -372,6 +374,8 @@ const DEST = '01790000-e29b-41d4-a716-446655440012';
 const FIRST = '01790000-e29b-41d4-a716-446655440013';
 const SECOND = '01790000-e29b-41d4-a716-446655440014';
 const GRANT_TOKEN = 'p.01790000-e29b-41d4-a716-446655440021.grant';
+/** The link they are sent after their stop. */
+const AGAIN_TOKEN = 'p.01790000-e29b-41d4-a716-446655440023.grant';
 const VIEW_TOKEN = 'p.01790000-e29b-41d4-a716-446655440022.view';
 const DEST_REF = '0179aaaabbbbccccddddeeeeffff0000';
 const COPY = '/remote.php/dav/calendars/tenant-b-target/personal/gate-copy-1.ics';
@@ -393,7 +397,7 @@ const CHANGED_JE = {
   messageNl: 'Je toestemming is gewijzigd sinds deze pagina werd geopend.',
 };
 
-/** The grant, as alpha.21 built it. */
+/** The grant, as alpha.21 built it, and a second one that goes on at once, as alpha.42 did. */
 function grant(over: Api = {}): Api {
   return {
     'q gc-running': [[0, ''], [0, `${FIRST}\n${SECOND}`]],
@@ -406,6 +410,8 @@ function grant(over: Api = {}): Api {
     'q gc-state': [[0, 'paused none'], [0, 'active in_progress'], [0, 'active completed']],
     'q gc-met': [0, 'adopted=3, copied=1'],
     'q gc-held': [0, 'true 0'],
+    // Held, one pass completed; free, and still one; free, and the one the grant asked for.
+    'q gc-goes-on': [[0, 'false 1'], [0, 'true 1'], [0, 'true 2']],
     'POST /api/people': [201, { id: PERSON }],
     'POST /api/connections': [201, { id: DEST, forPerson: true }],
     'POST /api/migrations first': [201, { id: FIRST, status: 'paused' }],
@@ -415,10 +421,15 @@ function grant(over: Api = {}): Api {
       [409, { error: 'awaiting_grant', startsWhenGranted: true }],
       [409, { error: 'grant_withdrawn' }],
     ],
-    [`POST /api/people/${PERSON}/links grant`]: [201, { id: 'l1', url: `https://app.example.test/grant/${GRANT_TOKEN}` }],
+    [`POST /api/people/${PERSON}/links grant`]: [
+      [201, { id: 'l1', url: `https://app.example.test/grant/${GRANT_TOKEN}` }],
+      [201, { id: 'l3', url: `https://app.example.test/grant/${AGAIN_TOKEN}` }],
+    ],
     [`POST /api/people/${PERSON}/links view`]: [201, { id: 'l2', url: `https://app.example.test/view/${VIEW_TOKEN}`, voice: 'nl-je' }],
     [`GET /api/grant/${GRANT_TOKEN}`]: [200, PAGE],
     [`PUT /api/grant/${GRANT_TOKEN}/password`]: [200, { connected: true, faces: ['calendar'], linkSpent: true }],
+    [`GET /api/grant/${AGAIN_TOKEN}`]: [200, PAGE],
+    [`PUT /api/grant/${AGAIN_TOKEN}/password`]: [200, { connected: true, faces: ['calendar'], linkSpent: true }],
     [`GET /api/view/${VIEW_TOKEN}`]: [200, VIEW],
     [`POST /api/view/${VIEW_TOKEN}/withdraw`]: [[200, { withdrawnAt: '2026-11-27T09:00:00Z', provider: 'nextcloud' }], [409, CHANGED_JE]],
     [`PUT /api/migrations/${FIRST}`]: [200, {}],
@@ -438,7 +449,7 @@ describe("the gate walks a person's grant to a copy, and their stop (0179 T3, T4
     expect(GRANT.length).toBeGreaterThan(6000);
   });
 
-  it('passes against a stack that answers as alpha.21 built it', () => {
+  it('passes against a stack that answers as alpha.42 built it', () => {
     const { out, fail } = run(GRANT, grant());
     expect(fail, out).toBe(false);
     for (const said of [
@@ -451,6 +462,7 @@ describe("the gate walks a person's grant to a copy, and their stop (0179 T3, T4
       'they stopped copying to their destination: its password is gone, and the migration is held',
       "the owner's Start now answers that the person withdrew",
       'a second stop is refused, in the je twin of its sentence',
+      'they connected again on a new link: the migration is held no longer, and a pass was asked for at once and completed',
       'the copies the passes made, the two migrations, the destination and the person are taken back',
     ]) {
       expect(out).toContain(said);
@@ -534,6 +546,42 @@ describe("the gate walks a person's grant to a copy, and their stop (0179 T3, T4
     }));
     expect(b.fail).toBe(true);
     expect(b.out).toContain("the owner's Start did not say the person had stopped it");
+  });
+
+  it('counts the passes once the first is over, and types the password again on stdin', () => {
+    const { calls, stdin } = run(GRANT, grant());
+    // The first pass closes its run a moment after its data type reads *completed*: counted
+    // before that, its own end would pass for the one the new grant asked for.
+    expect(calls[calls.indexOf('q gc-goes-on') - 1]).toBe('q gc-queued');
+    expect(calls.indexOf(`PUT /api/grant/${AGAIN_TOKEN}/password`)).toBeGreaterThan(calls.indexOf('q gc-goes-on'));
+    expect(stdin.split('\n').filter((l) => l.includes('"values":{"password"'))).toHaveLength(2);
+  });
+
+  it('fails when connecting again starts no pass, or leaves the hold, and still takes everything back', () => {
+    const none = run(GRANT, grant({ 'q gc-goes-on': [[0, 'false 1'], [0, 'true 1']] }));
+    expect(none.fail).toBe(true);
+    expect(none.out).toContain("held no longer / passes completed: 'true 1'");
+    expect(none.out).toContain('a person who connected again did not get their migration going at once');
+    expect(none.calls).toContain(`DELETE /api/people/${PERSON}`);
+
+    const held = run(GRANT, grant({ 'q gc-goes-on': [[0, 'false 1'], [0, 'false 2']] }));
+    expect(held.fail).toBe(true);
+    expect(held.out).toContain('a person who connected again did not get their migration going at once');
+  });
+
+  it('fails when the new link asks for nothing, when it refuses the password, or when the hold was gone before it', () => {
+    const asked = run(GRANT, grant({ [`GET /api/grant/${AGAIN_TOKEN}`]: [200, { ...PAGE, accounts: [] }] }));
+    expect(asked.fail).toBe(true);
+    expect(asked.out).toContain('a person who stopped copying was not asked for their password again');
+
+    const refused = run(GRANT, grant({ [`PUT /api/grant/${AGAIN_TOKEN}/password`]: [409, { error: 'changed' }] }));
+    expect(refused.fail).toBe(true);
+    expect(refused.out).toContain('after the password on the new link (HTTP 409');
+
+    const gone = run(GRANT, grant({ 'q gc-goes-on': [0, 'true 1'] }));
+    expect(gone.fail).toBe(true);
+    expect(gone.out).toContain('was not still held, with its passes over');
+    expect(gone.calls).not.toContain(`PUT /api/grant/${AGAIN_TOKEN}/password`);
   });
 
   it('takes back the copies before the rows, pauses first, and keeps the rows when a copy cannot be removed', () => {
