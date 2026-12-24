@@ -26,7 +26,10 @@
  *   probed: the update changed nothing, so the answer is 404, not `rotated`;
  * - no address, user name or password goes in the record;
  * - the update and its record are one transaction: a record that cannot be
- *   written leaves the old account in place.
+ *   written leaves the old account in place;
+ * - the account that is stored is the one that reads there, added or replaced:
+ *   characters nobody can see go from its name, and its password is kept as it
+ *   came (workplan 0108 T8 (e), 2026-12-24).
  */
 
 process.env.JWT_SECRET = 'test-secret-for-account-replaced-tests';
@@ -110,8 +113,8 @@ describe('PUT /api/connections/:id/credentials records who replaced the account'
       [id],
     );
 
-  const storedAccount = async (): Promise<Record<string, string>> => {
-    const row = await pool.query<{ secret_ref: string }>(`SELECT secret_ref FROM connection WHERE id = $1`, [TARGET]);
+  const storedAccount = async (id = TARGET): Promise<Record<string, string>> => {
+    const row = await pool.query<{ secret_ref: string }>(`SELECT secret_ref FROM connection WHERE id = $1`, [id]);
     return SecretStore.decryptCredentials(row.rows[0]!.secret_ref);
   };
 
@@ -228,6 +231,31 @@ describe('PUT /api/connections/:id/credentials records who replaced the account'
 
     expect((await replacementsOf(TARGET)).rows).toEqual([]);
     expect(await storedAccount()).toEqual(OLD);
+  });
+
+  it('keeps a name as it reads and a password as it came, for an account added and for one replaced', async () => {
+    // An address copied from a page can carry a character no screen shows. The
+    // server refuses such a name as a wrong password, with nothing to correct.
+    const typed = { username: '\u202asomeone-else@exam\u200bple.invalid\u2060 ', password: ' as typed\u200b' };
+    const kept = { username: NEW.username, password: typed.password };
+
+    const added = await request
+      .post('/api/connections')
+      .set('Authorization', `Bearer ${token(TENANT)}`)
+      .send({ role: 'target', type: 'imap', displayName: 'A mailbox', values: { host: 'imap.example.invalid', port: '993', ...typed } });
+    expect(added.status, JSON.stringify(added.body)).toBe(201);
+    const id = added.body.id as string;
+    expect(await storedAccount(id)).toMatchObject(kept);
+    // The name stands beside the login too: a pass reads it there, and the page shows it.
+    const row = await pool.query(`SELECT config FROM connection WHERE id = $1`, [id]);
+    expect(row.rows[0].config).toMatchObject({ user: NEW.username });
+    const page = await request.get('/api/connections').set('Authorization', `Bearer ${token(TENANT)}`);
+    const shown = (page.body.connections as Array<{ id: string; knownValues: unknown }>).find((c) => c.id === id);
+    expect(shown?.knownValues).toMatchObject({ username: NEW.username });
+
+    const replaced = await replace({ url: NEW.url, ...typed });
+    expect(replaced.body, JSON.stringify(replaced.body)).toMatchObject({ rotated: true });
+    expect(await storedAccount()).toMatchObject(kept);
   });
 
   it('keeps the old account when the record cannot be written: the update and its record are one transaction', async () => {
