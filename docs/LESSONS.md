@@ -504,6 +504,10 @@ reading a file drops off its entry by itself.
 
 - [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
 
+### `apps/api/src/routes/migrations/a-page-that-asks-one-thing-at-a-time.integration.test.ts`
+
+- [a-transaction-asked-several-things-at-once](../scripts/a-transaction-asked-several-things-at-once.unit.test.ts) — A TRANSACTION ASKED SEVERAL THINGS AT ONCE (2026-12-24).
+
 ### `apps/api/src/routes/migrations/a-progress-link-you-can-copy.unit.test.ts`
 
 - [a-page-given-html-as-html](../scripts/a-page-given-html-as-html.unit.test.ts) — A PAGE GIVEN HTML AS HTML: nothing in `apps/`, `packages/` or `site/` puts text into a page as markup, outside a named list (workplan 0178 §5.1, G1; the owner's D2 of 2026-11-26).
@@ -571,6 +575,7 @@ reading a file drops off its entry by itself.
 - [a-target-secret-a-door-built-by-hand](../scripts/a-target-secret-a-door-built-by-hand.unit.test.ts) — A TARGET SECRET A DOOR BUILT BY HAND (workplan 0161 T1).
 - [a-target-vocabulary-typed-out-in-nine-places](../scripts/a-target-vocabulary-typed-out-in-nine-places.unit.test.ts) — THE TARGET VOCABULARY IS ONE LIST, TYPED OUT IN NINE PLACES.
 - [a-test-marker-only-a-create-writes](../scripts/a-test-marker-only-a-create-writes.unit.test.ts) — A TEST MARKER ONLY A CREATE WRITES: a migration's marker is written when it is made and never again, which 0070's trigger guarantees, and this guard warns of any update that names it before the merge (workplan 0162 T1, §3; the owner's §2…
+- [a-transaction-asked-several-things-at-once](../scripts/a-transaction-asked-several-things-at-once.unit.test.ts) — A TRANSACTION ASKED SEVERAL THINGS AT ONCE (2026-12-24).
 - [a-verify-that-measured-a-race](../scripts/a-verify-that-measured-a-race.unit.test.ts) — A verify that measured a race, and reported the race as a result.
 - [after-cutover-the-source-is-not-the-authority](../scripts/after-cutover-the-source-is-not-the-authority.unit.test.ts) — After cutover the source is no longer the authority on what exists (workplan 0117 **D4**, owner 2026-09-09).
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
@@ -612,6 +617,10 @@ reading a file drops off its entry by itself.
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
 - [a-scope-class-the-product-does-not-decide](../scripts/a-scope-class-the-product-does-not-decide.unit.test.ts) — A SETTING THE OPERATOR CANNOT FIND, OR THE API NEVER RECEIVES.
 - [a-target-secret-a-door-built-by-hand](../scripts/a-target-secret-a-door-built-by-hand.unit.test.ts) — A TARGET SECRET A DOOR BUILT BY HAND (workplan 0161 T1).
+
+### `apps/api/src/routes/person-progress.ts`
+
+- [a-transaction-asked-several-things-at-once](../scripts/a-transaction-asked-several-things-at-once.unit.test.ts) — A TRANSACTION ASKED SEVERAL THINGS AT ONCE (2026-12-24).
 
 ### `apps/api/src/routes/platform-status.ts`
 
@@ -786,6 +795,10 @@ reading a file drops off its entry by itself.
 ### `apps/selfhost/src/forget-me.ts`
 
 - [a-zip-no-windows-had-started](../scripts/a-zip-no-windows-had-started.unit.test.ts) — A ZIP NO WINDOWS HAD STARTED: every release tag attached a Windows zip that no Windows machine had run, because the only Windows check was a person's, by hand, and it was owed (workplan 0119, Status 2026-11-02).
+
+### `apps/selfhost/src/forget-me.unit.test.ts`
+
+- [pasteable-hints](../scripts/pasteable-hints.unit.test.ts) — A command a script prints for a human to paste is part of its interface, and it is expanded by the OPERATOR'S shell before it ever reaches a container.
 
 ### `apps/selfhost/src/index.ts`
 
@@ -2588,6 +2601,7 @@ reading a file drops off its entry by itself.
 - [a-way-back-before-every-upgrade](../scripts/a-way-back-before-every-upgrade.unit.test.ts) — A WAY BACK BEFORE EVERY UPGRADE: the dump an identity provider upgrade needs was four commands pasted from a chat (workplan 0135 T7, *Before an upgrade*).
 - [an-api-image-with-nothing-to-exec](../scripts/an-api-image-with-nothing-to-exec.unit.test.ts) — AN API IMAGE WITH NOTHING TO EXEC (workplan 0146 T13a, the readers first, and T13, the switch).
 - [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
+- [pasteable-hints](../scripts/pasteable-hints.unit.test.ts) — A command a script prints for a human to paste is part of its interface, and it is expanded by the OPERATOR'S shell before it ever reaches a container.
 
 ### `docs/release.md`
 
@@ -2629,6 +2643,7 @@ reading a file drops off its entry by itself.
 ### `docs/selfhost-ending-the-service.md`
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
+- [pasteable-hints](../scripts/pasteable-hints.unit.test.ts) — A command a script prints for a human to paste is part of its interface, and it is expanded by the OPERATOR'S shell before it ever reaches a container.
 
 ### `docs/selfhost-quickstart.md`
 
@@ -2638,6 +2653,7 @@ reading a file drops off its entry by itself.
 - [a-mapping-the-appliance-never-saw](../scripts/a-mapping-the-appliance-never-saw.unit.test.ts) — A MAPPING THE APPLIANCE NEVER SAW (workplan 0010, Status of 2026-12-19; found on 2026-12-18, item 12 of the list the owner answered on 2026-12-19).
 - [a-month-of-container-output](../scripts/a-month-of-container-output.unit.test.ts) — A MONTH OF CONTAINER OUTPUT (workplan 0129 T3; the owner's decision, D2: application and container logs are kept for a month).
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
+- [pasteable-hints](../scripts/pasteable-hints.unit.test.ts) — A command a script prints for a human to paste is part of its interface, and it is expanded by the OPERATOR'S shell before it ever reaches a container.
 
 ### `docs/shared-mailboxes.md`
 
@@ -3104,6 +3120,10 @@ reading a file drops off its entry by itself.
 ### `packages/ledger/src/pglite-directory.ts`
 
 - [a-drill-that-keeps-its-mapping](../scripts/a-drill-that-keeps-its-mapping.unit.test.ts) — The upgrade drill's appliances start with the mapping the drill wrote for them (workplan 0146's Status, 0025 T5).
+
+### `packages/ledger/src/pglite-lock.ts`
+
+- [an-option-called-for-tests](../scripts/an-option-called-for-tests.unit.test.ts) — AN OPTION CALLED "FOR TESTS" THAT THE PRODUCT USES (2026-12-24).
 
 ### `packages/ledger/src/resilient-pool.ts`
 
@@ -6095,6 +6115,10 @@ Reads:
 
 - `apps/api/src/routes/migrations/microsoft-signed-in-account.ts`
 
+### [a-migration-that-is-not-there](../scripts/a-migration-that-is-not-there.unit.test.ts)
+
+A MIGRATION THAT IS NOT THERE, SAID IN ENGLISH TO EVERYBODY (2026-12-24).
+
 ### [a-month-billed-as-one-pass](../scripts/a-month-billed-as-one-pass.unit.test.ts)
 
 A month of passes must not be billed as the last one — and the freeze that lets the rows it is derived from be deleted must stay.
@@ -7646,6 +7670,16 @@ Reads:
 - `.github/workflows/security-scan.yml`
 - `.github/workflows/windows-payload.yml`
 
+### [a-transaction-asked-several-things-at-once](../scripts/a-transaction-asked-several-things-at-once.unit.test.ts)
+
+A TRANSACTION ASKED SEVERAL THINGS AT ONCE (2026-12-24).
+
+Reads:
+
+- `apps/api/src/routes/migrations/a-page-that-asks-one-thing-at-a-time.integration.test.ts`
+- `apps/api/src/routes/migrations/index.ts`
+- `apps/api/src/routes/person-progress.ts`
+
 ### [a-value-two-parsers-read-differently](../scripts/a-value-two-parsers-read-differently.unit.test.ts)
 
 One file, two parsers, and nothing checked that they agreed.
@@ -8235,6 +8269,14 @@ Reads:
 - `deploy/compose/www.yml`
 - `docs/testing.md`
 
+### [an-option-called-for-tests](../scripts/an-option-called-for-tests.unit.test.ts)
+
+AN OPTION CALLED "FOR TESTS" THAT THE PRODUCT USES (2026-12-24).
+
+Reads:
+
+- `packages/ledger/src/pglite-lock.ts`
+
 ### [an-organisation-a-stranger-could-found](../scripts/an-organisation-a-stranger-could-found.unit.test.ts)
 
 AN ORGANISATION A STRANGER COULD FOUND (workplan 0135 T1).
@@ -8706,6 +8748,7 @@ A command a script prints for a human to paste is part of its interface, and it 
 
 Reads:
 
+- `apps/selfhost/src/forget-me.unit.test.ts`
 - `deploy/compose/bootstrap-managed.sh`
 - `deploy/compose/env-read.sh`
 - `deploy/compose/env-upsert.sh`
@@ -8713,6 +8756,9 @@ Reads:
 - `deploy/compose/seed-demo-dav-content.sh`
 - `deploy/compose/setup-zitadel.sh`
 - `deploy/compose/smoke-managed.sh`
+- `docs/operator-runbook.md`
+- `docs/selfhost-ending-the-service.md`
+- `docs/selfhost-quickstart.md`
 
 ### [redact-evidence](../scripts/redact-evidence.unit.test.ts)
 

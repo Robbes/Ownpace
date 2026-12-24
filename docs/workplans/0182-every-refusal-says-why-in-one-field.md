@@ -2,7 +2,26 @@
 
 > **In one line:** A refusal says why in `message` in 330 answers and in `reason` in 180, and `error` holds a code in some and a sentence in others: one sentence field and its Dutch, `error` always a code, one writer for every refusal, the appliance and the worker's own faults, and the owner's eight decisions.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: two more have their Dutch (for alpha.44, not merged yet).** Both are on the list that
+the entry below ends with.
+
+- *A refused removal on Moves.* A refused *Remove the old copy* says the dictionary's Dutch for its
+  code, after the press and on the receipt, as a refused delete does on *Deletions*. One rule serves
+  both pages (`refusedRemovalWords`, which the entry below names `refusedDeletionWords`). An English
+  reader reads the gate's own words, as before.
+- *A migration that is not there.* Twenty-two doors of the API wrote *Mapping not found* out by
+  hand, and the appliance said *Unknown mapping.* at all of its doors but one. Each server says it
+  in one place now, in both languages, and `scripts/a-migration-that-is-not-there.unit.test.ts`
+  keeps it there. The operator's own door stays in English, as its page is (ADR-0013).
+- *Found beside them.* The create door refuses a migration to an account whose last *Test* found
+  that it does not take a data type. That refusal quotes the measure, and both have their Dutch
+  since the same day (0174).
+
+**Still without a Dutch half, among others:** a data type that cannot be stopped or resumed, a
+change to a migration that is refused, and a decision about a row that is no longer open
+(`move_not_found`, `deletion_not_found`, `failure_not_found`).
 
 **2026-12-23: refusals a Dutch reader met in English have their Dutch.** The shape is as this plan
 left it; these answers had no `messageNl`, or a screen did not read it.

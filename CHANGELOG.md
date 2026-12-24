@@ -28,6 +28,44 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   because the server it needs was not there, is red now.
 - **A calendar ticked on a finished migration is refused in words that fit it** (0171 T6). Whoever
   had the page still open read how to *copy everything*, which they had not asked for.
+- **Three answers a Dutch reader read in English have their Dutch** (0182, 0174). What a *Test*
+  found out about each data type (*Not measured: the server did not accept this user name and
+  password*), why the old copy of a moved file was not removed, on *Moves*, and that a migration is
+  not there, once somebody else had deleted it. An account that was tested before this keeps its
+  English line until it is tested again. A server's own words stay as they came.
+- **Somebody who is signed out because they belong to no organisation any more is told so** (0099).
+  They were taken to the sign-in page without a word, and signing in again only led to a page that
+  says they are in no organisation. It says why now, and what they can do: sign in with another
+  account, or ask whoever manages the organisation to invite them again.
+- **An invitation is asked first, whichever page somebody opens** (0099). Whoever was invited and
+  opened *Team*, *Billing*, the setup checklist or a guide first was not led to it, as they are from
+  every other page.
+- **A change of address says what it waits for when no pass comes for it** (0168). For a data type
+  whose grace period ended while nobody chose, the report, *Check* and the migration's page said
+  that the next pass applies it, or a press, and neither did. They say now that somebody must first
+  choose *Keep migrating* on *Finish*, and the page offers no press that changes nothing. The API
+  answers it as `choice`.
+- **The reminders of access say of no copy that it is deleted** (0085). A migration's report, the
+  close of an organisation and the appliance's `forget-me` said *We have deleted our copy* of a
+  password that was still kept, on somebody's own appliance too. They say what is true at that
+  moment: the password still works, and deleting the copy Ownpace keeps does not end it. The report
+  says how long that copy is there.
+- **An appliance that may not write its data gives advice that keeps it** (self-hosted; 0010). It
+  said to recreate the volume with `docker compose down -v`, and not that this deletes everything
+  the appliance keeps. It gives the command that repairs the volume now, or says what the config
+  folder needs. Every `down -v` that a document or a program gives names its compose file or its
+  project.
+- **The export by hand reads its migrations' ids where no name can disturb them** (0155 T0). A line
+  break in a migration's name made files named after its words, in what an operator sends to
+  somebody who asks for their records.
+- **A transaction is asked one thing at a time** (0138). Six places of the API asked one connection
+  several things at once, which `pg` warns about and refuses from version 9 on: the list of
+  migrations and a migration's own page among them. A guard reads the source of every package for a
+  new one.
+- **An IMAP account is measured with the certificate setting its *Test* uses** (0174). On a
+  development server that signs its own certificate, an account read *Connected* and, on the next
+  line, that its mail could not be measured. The API's description no longer offers `tlsVerify`,
+  which no door of it takes.
 
 ## [0.2.0-alpha.43] - 2026-12-24
 

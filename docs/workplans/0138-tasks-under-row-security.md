@@ -4,6 +4,16 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, later: a transaction is asked one thing at a time (for alpha.44, not merged yet).**
+Six places of the API asked one transaction several things together with `Promise.all`: the list of
+migrations, where each of them is, a migration's own page, its runs, its discovery, and a person's
+progress. A transaction runs on one connection, and a connection answers one question at a time. So
+nothing was quicker for it, and `pg` says that version 9 refuses it, which would have failed each of
+those pages. They ask one after another now.
+`scripts/a-transaction-asked-several-things-at-once.unit.test.ts` reads the source of every package
+and fails at a new one, and `a-page-that-asks-one-thing-at-a-time.integration.test.ts` runs the six
+on a real PostgreSQL and listens for what `pg` says. Found by 0179 T11.
+
 **2026-12-24: somebody whom a recommendation's code let in counts as let in by the owner (T3, step
 3).** Step 3 is parked until the service admits people the owner has not let in. A code has let its
 person in at once since alpha.21, with an organisation of their own and without a yes of the owner's

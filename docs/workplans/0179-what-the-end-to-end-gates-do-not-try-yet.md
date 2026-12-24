@@ -135,6 +135,7 @@ min 14 s and 4 min 1 s in the two runs before it. With all seven it took 4 min 4
 before its first has answered: *"deprecated and will be removed in pg@9.0"*. `Promise.all` inside one
 transaction does that, in the API in five places of `routes/migrations/index.ts` and in
 `routes/person-progress.ts`. Their answers are right today. Before `pg` 9 they ask one after another.
+*(Later the same day they do, for alpha.44: 0138's Status.)*
 
 **2026-12-23: the upgrade gate passes over a release whose image has no signature (T5).** The
 appliance's image of `v0.2.0-alpha.41` was published without one (0146 T2), so
