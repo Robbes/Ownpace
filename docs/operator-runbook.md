@@ -1902,7 +1902,13 @@ COPY (
 ) TO STDOUT WITH (FORMAT csv, HEADER);
 SQL
 
-for M in $(tail -n +2 "$D/migrations.csv" | cut -d, -f1); do
+# The ids alone, asked for by themselves, never read out of migrations.csv: a
+# name there is what its owner typed, and one with a line break takes two lines.
+IDS=$(ask <<'SQL'
+COPY (SELECT m.id FROM public.mailbox_mapping m WHERE m.tenant_id = :'tenant' ORDER BY m.created_at, m.id) TO STDOUT;
+SQL
+)
+for M in $IDS; do
   csv "$M" > "$D/items-$M.csv" <<'SQL'
 COPY (
   WITH whose AS (
