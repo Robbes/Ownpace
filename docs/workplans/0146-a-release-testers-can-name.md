@@ -16,8 +16,10 @@ once, for the limit on wrong codes. The nights are waived in the owner's standin
 2026-12-21, *"For what it matters, ik waive all nights for alpha releases."*: `v0.2.0-alpha.43`
 joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.44` is now the version a waiver is
 refused for, and `docs/release.md` lists it. A waiver waives the wait, not the proof, so C owes one
-green run of E2E (managed) and one of E2E (self-hosted). C is the last commit of #2507, and `main` is
-frozen from it to the tag.
+green run of E2E (managed) and one of E2E (self-hosted). C is the commit that follows #2507: the
+privacy policy says what the count keeps of a calendar that somebody else shares (0139), in words the
+owner approved the same day, because live may not run this version before the policy says so. `main`
+is frozen from it to the tag.
 
 **2026-12-24, later: alpha.42 is tagged and published, and its verify is green on all four images
 (T2).** The Release tagged alpha.42 on 2026-12-24 at 06:16 UTC, at C (`25b6c8c7`, the fold, #2502),

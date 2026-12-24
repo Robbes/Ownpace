@@ -203,10 +203,11 @@ met de adressen van hun leden.
 
 Wanneer u uw migratie controleert, leest Ownpace uw bron om te tellen wat er staat. Die telling is
 gratis. Daarvan worden **aantallen, omvang en totalen per map** bewaard — geen inventaris van
-afzonderlijke items — en de reden van de aanbieder als iets niet te tellen was. Kenmerken van
-items komen pas in het register terecht wanneer de migratie echt begint. De tellingen horen bij
-de migratie waarvoor ze zijn geteld: ze blijven daarbij bewaard en verdwijnen wanneer u die
-migratie verwijdert of uw gegevens worden gewist (§9).
+afzonderlijke items — en de reden van de aanbieder als iets niet te tellen was. Van een agenda die
+iemand anders met het account deelt, bewaren we ook van wie die is, zoals de aanbieder het opgeeft:
+een naam of een adres (§4.6). Kenmerken van items komen pas in het register terecht wanneer de
+migratie echt begint. De tellingen horen bij de migratie waarvoor ze zijn geteld: ze blijven daarbij
+bewaard en verdwijnen wanneer u die migratie verwijdert of uw gegevens worden gewist (§9).
 
 ### 4.4 Uw aanvraag voor toegang, en uw account
 
@@ -495,6 +496,9 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
   alleen als u die opnieuw laat versturen. Van elk van die e-mails blijft een kopie in onze
   supportmailbox staan, zo lang als §9 zegt (§4.5). De lijst verdwijnt wanneer u de migratie
   verwijdert waar die bij hoort, of wanneer uw gegevens worden gewist.
+- **Mensen die een agenda delen met een account dat u migreert**: hun naam of adres, zoals uw
+  aanbieder het opgeeft, zodat de app u kan laten zien van wie een agenda is die aan de eigenaar
+  wordt overgelaten. Dat hoort bij de telling (§4.3) en verdwijnt daarmee.
 - **Mensen die u uitnodigt** in uw organisatie: hun adres, hun rol, en of ze lid werden. Ieder
   van hen krijgt een e-mail van support@ownpace.eu die zegt wie hen voor welke organisatie
   uitnodigde en waar ze zich aanmelden; en nog eens alleen als u die opnieuw laat versturen. Van
