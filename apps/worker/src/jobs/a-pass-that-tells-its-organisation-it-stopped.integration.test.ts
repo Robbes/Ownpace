@@ -22,7 +22,9 @@
  *    migration stopped the same way;
  *  - none from the passes after it, until the data type got through again and
  *    stops anew;
- *  - a mail the server would not take is owed: the next pass that fails sends it.
+ *  - a mail the server would not take is owed: the next pass that fails sends it;
+ *  - and the digest, by its own run over the same rows, names the migration and
+ *    the data type every morning until that data type got through.
  *
  * Handed its database (`an-integration-test-is-handed-its-database`): it reads
  * `TEST_DATABASE_URL`, derives both roles' URLs from it, sets them before the
@@ -130,7 +132,9 @@ const NOTHING_ASKED: JobRunnerPort = {
 };
 
 let owner: Pool;
-let runPass: (payload: unknown, context: RunContext) => Promise<unknown>;
+type Job = (payload: unknown, context: RunContext) => Promise<unknown>;
+let runPass: Job;
+let runDigest: Job;
 let passes = 0;
 
 /** One pass of an organisation's migration, as the runner starts it, and the mails it sent. */
@@ -145,13 +149,20 @@ async function aPass(of: (typeof ORGANISATIONS)[number], account: 'works' | 'sig
   return mailServer.taken.slice(before);
 }
 
+/** What this morning's digest sent JANSEN. It goes over every organisation there is. */
+async function theDigest(): Promise<Mail[]> {
+  const before = mailServer.taken.length;
+  await runDigest({}, { runId: '0030b2e0-digest', runner: NOTHING_ASKED });
+  return mailServer.taken.slice(before).filter((mail) => mail.to.includes('owner@jansen.example.test'));
+}
+
 const forgetTheRows = () => owner.query('DELETE FROM tenant WHERE id = ANY($1::uuid[])', [ORGANISATIONS.map((o) => o.tenant)]);
 
 beforeAll(async () => {
   owner = new Pool({ connectionString: PG });
   await forgetTheRows();
   for (const o of ORGANISATIONS) {
-    const reads = o === JANSEN ? { notifications: { digest: 'weekly', locale: 'nl' } } : {};
+    const reads = o === JANSEN ? { notifications: { digest: 'daily', locale: 'nl' } } : {};
     await owner.query(`INSERT INTO tenant (id, name, status, settings) VALUES ($1, $2, 'active', $3)`, [o.tenant, o.name, reads]);
     const at = o === JANSEN ? 'jansen.example.test' : 'beside.example.test';
     for (const [who, role, status] of [
@@ -196,6 +207,7 @@ beforeAll(async () => {
   // The Alpha has no data ceiling a pass would have to read.
   vi.stubEnv('OWNPACE_STAGE', 'alpha');
   ({ runDeltaSyncRun: runPass } = await import('./run-delta-sync.ts'));
+  ({ managedDigestRun: runDigest } = await import('./managed-digest.ts'));
 }, 120_000);
 
 beforeEach(async () => {
@@ -242,5 +254,23 @@ describe('a pass whose migration stopped until somebody acts', () => {
     const sent = await aPass(JANSEN, 'signed out');
     expect(sent.map((mail) => [...mail.to].sort())).toEqual([['admin@jansen.example.test', 'owner@jansen.example.test']]);
     expect(await aPass(JANSEN, 'signed out')).toEqual([]);
+  });
+
+  it('is in the digest every morning, by its name and its data type, until that got through', async () => {
+    await aPass(JANSEN, 'works');
+    expect(await theDigest(), 'nothing waits for anybody').toEqual([]);
+
+    await aPass(JANSEN, 'signed out');
+    for (const morning of ['the first morning', 'the next one, though the mail was sent once']) {
+      const said = await theDigest();
+      expect(said.map((mail) => [...mail.to].sort()), morning).toEqual([['admin@jansen.example.test', 'owner@jansen.example.test']]);
+      expect(said[0]!.text, morning).toMatch(
+        /Migratie: Oude mail 0030b2e0\n {2}- mislukt, en gaat niet verder zonder u \([^)]+\): E-mail\n/,
+      );
+      expect(await aPass(JANSEN, 'signed out'), morning).toEqual([]);
+    }
+
+    await aPass(JANSEN, 'works');
+    expect(await theDigest(), 'somebody signed in again').toEqual([]);
   });
 });
