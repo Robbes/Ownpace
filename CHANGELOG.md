@@ -4,6 +4,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.43] - 2026-12-24
+
+What the first testers from outside would have met first, and the owner's answers of 2026-12-24. An
+operator can hold one organisation while every other goes on (0143 T2d). A page that one person left
+open no longer acts as another who signed in after them (0099). A calendar that somebody else shares
+is left to its owner's migration, and copied when somebody asks for it (0171 T6). Of an account that
+a person connected themselves, the organisation is told how much is in it and never what (ADR-0035),
+and the operator's log names nobody's folder (0055 T3 (e)). Ten wrong codes lock an account, as ten
+wrong passwords do (0135 T4b). The API goes on when the database ends a connection, and ends by
+itself when it is stopped (0006 §AJ). The site says what is not proven yet and what cannot come along
+(0144 T2). Ending the service on your own appliance works as its page says (0085 T9). And what was
+built since 27 November is tested where it runs, as every new feature is from now on (0179 T11). Two
+managed migrations, 0075 and 0076, so a deploy of this release is one-way. No migration of the
+ledger, and no job schema version (49), pg-boss version or identity provider version moved since
+alpha.42. A deploy from alpha.42 recreates the identity provider's container, for its new limit.
+
 ### Added
 
 - **One organisation can be held while every other goes on** (0143 T2d). The operator's hold stopped
