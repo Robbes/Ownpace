@@ -822,10 +822,13 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
    * collection to move a card into, unlike the mail writer's trash mailbox.
    * Whether the server keeps a recoverable copy is version-dependent, and
    * understating recoverability is the safe direction to be wrong in.
+   *
+   * A card that is not found is the server's refusal, unless the caller says
+   * that a copy which is gone counts (`goneCounts`, as the mail writer's).
    */
   async removeItem(
     targetId: string,
-    options?: { readonly expectedTargetVersion?: string },
+    options?: { readonly expectedTargetVersion?: string; readonly goneCounts?: boolean },
   ): Promise<RemovalResult> {
     // NO VERSION, NO REMOVAL (workplan 0149 T3, the owner's D1). Every write
     // records this card's fingerprint, so a row without one cannot say
@@ -847,6 +850,7 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
     });
     const failure = response.notDestroyed?.[targetId];
     if (failure) {
+      if (failure.type === 'notFound' && options.goneCounts === true) return { kind: 'deleted' };
       throw new Error(
         `ContactCard/set could not destroy ${targetId}: ${setErrorText(failure)}`,
       );

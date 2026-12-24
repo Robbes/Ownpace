@@ -103,8 +103,9 @@ const FAULTS: ReadonlyArray<{ file: string; marker: string; calls?: number; why:
     marker: 'writeFault(res, { error: outcome.code, message: outcome.reason })',
     calls: 2,
     why:
-      "The two apply presses' `removed_not_recorded`: the target's copy is gone and the ledger would not record " +
-      'it, a state needing a person, answered 500 with the sentence that says so (apply-deletion.ts).',
+      "The two apply presses' `removed_not_recorded` and `removed_record_pending`: the target's copy is gone, and the " +
+      'ledger would not record it, a state needing a person, or our own database failed before it did, which the ' +
+      'next press ends. Answered 500 with the sentence that says so (apply-deletion.ts).',
   },
 ];
 

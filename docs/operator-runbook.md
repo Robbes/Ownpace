@@ -2997,7 +2997,9 @@ answered (on managed, its receipt read to the end, within five minutes), so
 every row passes everything below by itself. A `mass_deletion_suspected`
 refusal stops the whole run, and so does a `removed_not_recorded`
 (the ledger row changed while that removal ran: a pass saw the item again, or
-another removal recorded it first). So does a `not_confirmed` or
+another removal recorded it first) and a `removed_record_pending` (our own
+database failed right after that removal, *When the record of a removal is
+missing* below). So does a `not_confirmed` or
 `weak_evidence`: every row had positive evidence when the list was read again,
 so either means a pass saw that item back during the run, and the rows after it
 may be on their way back too. A call that did not answer (a fault, a time-out, a
@@ -3103,8 +3105,21 @@ beside its code in `error` (since alpha.28; it was `reason` before) —
 `target_cannot_remove`, `not_found`, `not_confirmed`,
 `weak_evidence`, `not_ours`, `edited_on_target`, `version_unknown`,
 `kept_for_guests`, `mass_deletion_suspected`, `after_cutover`,
-`already_kept`, `already_applied` and `removed_not_recorded` are the distinct
-codes.
+`already_kept`, `already_applied`, `removed_not_recorded` and
+`removed_record_pending` are the distinct codes.
+
+**When the record of a removal is missing.** The copy goes first and is written
+down second. When our own database fails between the two, the record is tried
+again for some ten seconds. After that the answer is `removed_record_pending`:
+the copy is gone, and the item's row does not say so yet. Nothing has to be put
+right by hand. On managed the receipt stays under way and the queue's next try
+writes it down; look at why the database failed. When that was its last try, and
+on the self-hosted app, press the same button once more: it finds the copy gone,
+removes nothing and writes it down. The log has a line `[apply] …: removed the
+target copy of item …, and could not write that down`, with what the database
+said. The self-hosted app remembers such a removal until it restarts; after
+that a mail server's *not there* reads as `target_cannot_remove`, and `keep`
+closes the entry.
 
 **What "removed" means depends on the target.** The response's `kind` tells you
 which you got:

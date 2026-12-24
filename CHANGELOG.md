@@ -52,6 +52,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   pass read that somebody had. The row says that nobody was told until the mail server has the mail,
   and the next pass that fails sends one that is still owed. In the ordinary case it is still one
   mail. A second copy can go out when the worker stops just after the mail did.
+- **A removal that happened is no longer said to have failed** (0017; ADR-0024). A deletion or a move
+  you approve takes the copy from the new system first and is written down second. When our own
+  database failed right in between, the page said that removing had failed while the copy was gone,
+  and a second press could say that nothing had been changed. The record is tried again now, and on
+  managed the page goes on waiting until it is there. Where it still cannot be written, the page says
+  that the copy is gone, and that pressing once more only writes that down. A mail that its owner
+  moved elsewhere in the new system is not taken for one that was removed. Nothing is removed when
+  our database takes no write to begin with.
 - **A page one person left open no longer acts as another who signed in after them** (0099). The
   sign-in is one cookie for a whole browser, so on a computer two people share, a press on the first
   one's page went out as the second one's once they had signed in in another tab: an account typed

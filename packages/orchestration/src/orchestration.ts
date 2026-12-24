@@ -1574,6 +1574,18 @@ async function openSyncDomainDeps(
 }
 
 /**
+ * The deletions this process carried out on the target and could not write down
+ * (2026-12-24), by migration, data type, item and copy. Managed keeps that on the
+ * press's receipt. The appliance answers a press at once and has no receipt, so
+ * the next press finds it here: a mail that is not in its folder any more was
+ * then removed by the press before, and is only written down.
+ *
+ * A restart forgets it. A press on such a mail is then answered as for any that
+ * is not where it was put: this press removed nothing.
+ */
+const removedAndNotWrittenDown = new Set<string>();
+
+/**
  * Apply one owner decision to remove an item's copy from its domain's target.
  *
  * The one entry point the appliance/API needs for the destructive path — see
@@ -1622,7 +1634,8 @@ export async function applyMappingDeletion(
       // reporting a reason that would only make sense for the wrong domain.
       if (!row) continue;
 
-      return await applyDeletion(
+      const which = [mappingId, domain, naturalKeyHash, row.targetId].join(' ');
+      const outcome = await applyDeletion(
         {
           tenantId,
           mappingId,
@@ -1630,12 +1643,16 @@ export async function applyMappingDeletion(
           ledger: deps.ledger,
           target: deps.target,
           stillTheAuthority: async () => sourceStillDecides(await phasesNow(), domain),
+          removalWasSent: removedAndNotWrittenDown.has(which),
           ...(config.targetFolderPrefix !== undefined
             ? { targetFolderPrefix: config.targetFolderPrefix }
             : {}),
         },
         naturalKeyHash,
       );
+      if (outcome.ok) removedAndNotWrittenDown.delete(which);
+      else if (outcome.code === 'removed_record_pending') removedAndNotWrittenDown.add(which);
+      return outcome;
     } finally {
       await deps.close();
     }

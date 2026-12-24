@@ -711,6 +711,25 @@ describe('each row decided by itself, and what the page says afterwards', () => 
     expect(orderedHashes()).toEqual(['a']);
   });
 
+  it.each([['en', en], ['nl', nl]] as const)(
+    'counts a removal we could not write down yet as deleted, and stops the run there, saying what ends it (%s)',
+    async (locale, words) => {
+      // Our own database failed right after it (2026-12-24): the next copy would go with nothing to say so either.
+      fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion('a'), deletion('b'), deletion('c')] }));
+      applyDeletion.mockImplementation(async (_m: string, hash: string) => {
+        if (hash === 'a') throw refusal('removed_record_pending', 'The copy was removed from the new system.', 500);
+        return removed(hash);
+      });
+      renderScreen({ locale });
+      await pressAll(3, words);
+      expect(await screen.findByText(new RegExp(words['deletions.all.stoppedBy.recordPending']))).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(done(1, 2, 0, words));
+      expect(within(group(words['deletions.all.removed'])).getByText(words['deletions.refused.removedRecordPending'])).toBeInTheDocument();
+      expect(within(group(words['deletions.all.notRemoved'])).getAllByText(words['deletions.all.notTried.recordPending'])).toHaveLength(2);
+      expect(orderedHashes()).toEqual(['a']);
+    },
+  );
+
   it('keeps the summary in one status line, with the lists outside it, under headings of their own', async () => {
     fetchDeletions.mockResolvedValue(queue({ confirmed: rows }));
     applyDeletion.mockImplementation(answers);
@@ -1354,6 +1373,14 @@ describe('the words say what is true in every case they are said in', () => {
   it('the Dutch words above the button, like the English, say the next is pressed once the one before has answered', () => {
     expect(en['deletions.all.lead']).toMatch(/the next is pressed only once it has answered/);
     expect(nl['deletions.all.lead']).toMatch(/op de knop van de volgende wordt pas gedrukt als de vorige antwoord heeft gegeven/);
+  });
+
+  it('a removal that is not written down yet says that it was deleted, and what ends it, and nothing of a database', () => {
+    expect(en['deletions.refused.removedRecordPending']).toMatch(/^It was deleted on the new system\. .*Delete it here once more later/);
+    expect(nl['deletions.refused.removedRecordPending']).toMatch(/^Het is op het nieuwe systeem verwijderd\. .*Verwijder het hier later nog een keer/);
+    for (const words of [en, nl]) {
+      expect(words['deletions.refused.removedRecordPending']).not.toMatch(/database|not deleted|niet verwijderd|mislukt/i);
+    }
   });
 
   it('a removal that could not be recorded names both causes: the item changed, or another delete recorded it first', () => {

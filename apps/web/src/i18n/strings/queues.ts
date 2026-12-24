@@ -147,6 +147,10 @@ export const en = {
   'deletions.all.stoppedBy.failure': 'Stopped: one did not answer, so nothing after it was asked.',
   'deletions.all.stoppedBy.notRecorded':
     'Stopped: one was deleted, but Ownpace could not record it, because the list changed while it was being deleted. So nothing after it was asked.',
+  // Our own side failed right after a removal (2026-12-24): the next press on
+  // that row only writes it down.
+  'deletions.all.stoppedBy.recordPending':
+    'Stopped: one was deleted, but something on our side failed before that was written down. So nothing after it was asked.',
   'deletions.all.stoppedBy.notStarted': 'Stopped: nothing could be started for one, so nothing after it was asked.',
   'deletions.all.stoppedBy.evidenceWithdrawn':
     'Stopped: the old system no longer says one of them was deleted, so the list changed during the run. Nothing after it was asked.',
@@ -162,6 +166,7 @@ export const en = {
   'deletions.all.notTried.breaker': 'Not tried: the safeguard against mass deletion refused an earlier one in this run.',
   'deletions.all.notTried.failure': 'Not tried: an earlier one did not answer.',
   'deletions.all.notTried.notRecorded': 'Not tried: the list changed while an earlier one was being deleted.',
+  'deletions.all.notTried.recordPending': 'Not tried: something on our side failed after an earlier one was deleted.',
   'deletions.all.notTried.notStarted': 'Not tried: nothing could be started for an earlier one.',
   'deletions.all.notTried.evidenceWithdrawn':
     'Not tried: the old system stopped saying an earlier one was deleted, so the list changed during the run.',
@@ -204,6 +209,8 @@ export const en = {
   // delete recorded it first, in which case nothing is missing.
   'deletions.refused.removedNotRecorded':
     'It was deleted on the new system, but this delete could not be recorded: the item changed while it ran. If another delete recorded it first, nothing more is needed; if not, Check reports it as missing until that is put right by hand.',
+  'deletions.refused.removedRecordPending':
+    'It was deleted on the new system. Something on our side failed right after that, so it is not written down yet. Delete it here once more later: that only writes it down, and deletes nothing more.',
   'deletions.refused.other': 'It was refused, for the reason under Technical details.',
   // A press the server started nothing for (a hold, a closed account, a
   // removal that could not be queued): not deleted, and the run stops.
@@ -335,6 +342,8 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.all.stoppedBy.failure': 'Gestopt: er gaf er een geen antwoord, dus daarna is er niets meer gevraagd.',
   'deletions.all.stoppedBy.notRecorded':
     'Gestopt: er is er een verwijderd, maar Ownpace kon dat niet vastleggen, omdat de lijst veranderde terwijl die werd verwijderd. Daarom is er daarna niets meer gevraagd.',
+  'deletions.all.stoppedBy.recordPending':
+    'Gestopt: er is er een verwijderd, maar daarna ging er bij ons iets mis en is dat nog niet vastgelegd. Daarom is er daarna niets meer gevraagd.',
   'deletions.all.stoppedBy.notStarted':
     'Gestopt: voor een ervan kon niets in gang worden gezet, dus daarna is er niets meer gevraagd.',
   'deletions.all.stoppedBy.evidenceWithdrawn':
@@ -349,6 +358,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Niet geprobeerd: eerder in deze reeks weigerde de beveiliging tegen massaal verwijderen er een.',
   'deletions.all.notTried.failure': 'Niet geprobeerd: een eerdere gaf geen antwoord.',
   'deletions.all.notTried.notRecorded': 'Niet geprobeerd: de lijst veranderde terwijl een eerdere werd verwijderd.',
+  'deletions.all.notTried.recordPending': 'Niet geprobeerd: bij ons ging er iets mis nadat een eerdere was verwijderd.',
   'deletions.all.notTried.notStarted': 'Niet geprobeerd: voor een eerdere kon niets in gang worden gezet.',
   'deletions.all.notTried.evidenceWithdrawn':
     'Niet geprobeerd: het oude systeem meldde niet meer dat een eerdere was verwijderd, dus de lijst veranderde tijdens de reeks.',
@@ -383,6 +393,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Er wacht zoveel van deze soort tegelijk op verwijderen dat het op een probleem bij het oude systeem lijkt. De beveiliging tegen massaal verwijderen weigert elke verwijdering van deze soort in deze migratie zolang er zoveel wachten.',
   'deletions.refused.removedNotRecorded':
     'Het is op het nieuwe systeem verwijderd, maar deze verwijdering kon niet worden vastgelegd: het item veranderde terwijl die liep. Heeft een andere verwijdering het al vastgelegd, dan hoeft er niets meer; zo niet, dan meldt de verificatie het als ontbrekend totdat dat met de hand is rechtgezet.',
+  'deletions.refused.removedRecordPending':
+    'Het is op het nieuwe systeem verwijderd. Direct daarna ging er bij ons iets mis, dus dat is nog niet vastgelegd. Verwijder het hier later nog een keer: dan leggen wij het alleen vast, en verwijderen wij niets meer.',
   'deletions.refused.other': 'Het is geweigerd, om de reden onder Technische details.',
   'deletions.refused.held':
     'Ownpace heeft het migreren gepauzeerd voor een update, dus er is niets in gang gezet en het is niet verwijderd.',

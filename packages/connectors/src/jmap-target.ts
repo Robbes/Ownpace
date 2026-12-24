@@ -1230,8 +1230,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * compare. Mail is also the domain where it matters least — a message is immutable
    * apart from its flags and mailbox membership, so "the owner edited our copy" is
    * not a state this domain really reaches.
+   *
+   * *Not found* is passed on as the refusal it is, since an id that was wrong
+   * from the start gets it too, unless the caller says that a copy which is gone
+   * counts (`goneCounts`): an earlier try of this removal was sent.
    */
-  async removeItem(targetId: string): Promise<RemovalResult> {
+  async removeItem(targetId: string, options?: { readonly goneCounts?: boolean }): Promise<RemovalResult> {
     await this.ensureConnected();
 
     const trashId = await this.trashMailboxId();
@@ -1282,6 +1286,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       // mask errors).
       const failure = response.notUpdated?.[targetId];
       if (failure) {
+        if (failure.type === 'notFound' && options?.goneCounts === true) return { kind: 'deleted' };
         throw new Error(
           `JMAP Email/set could not move ${targetId} to the trash mailbox: ${failure.type}` +
             (failure.description ? ` - ${failure.description}` : ''),
@@ -1324,6 +1329,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     });
     const failure = response.notDestroyed?.[targetId];
     if (failure) {
+      if (failure.type === 'notFound' && options?.goneCounts === true) return { kind: 'deleted' };
       throw new Error(
         `JMAP Email/set could not destroy ${targetId}: ${failure.type}` +
           (failure.description ? ` - ${failure.description}` : ''),
