@@ -162,6 +162,7 @@ import { startsWhenGrantedFor } from './start-when-granted.ts';
 // accounts the detail route does, and importing this router to reach it would
 // load every migration route to answer one question.
 import { accountOnConnection } from './account-on-connection.ts';
+import { nameToSave } from './signed-in-account.ts';
 import { holdTheCap, maxMigrationsPerOrganisationFromEnv, PastTheCap } from './migration-cap.ts';
 import { addMigrationToPerson, migrationReceivingRefusal, receivingRefusal, testMarkerOfOrganisation } from '@openmig/managed';
 import { PERSON_NOT_FOUND } from '../account-for-a-person.ts';
@@ -1323,7 +1324,8 @@ export const CreateMappingBase = z.object({
      * precedence), as on a DAV target.
      */
     url: z.string().optional(),
-    username: z.string(),
+    /** Whose account it is, taken as it reads: without what a paste brings that nobody can see. */
+    username: z.string().overwrite(nameToSave),
     password: z.string().optional(),
     useSsl: z.boolean().default(true),
     /**
@@ -1418,7 +1420,8 @@ export const CreateMappingBase = z.object({
      */
     host: z.string().optional(),
     port: z.number().optional(),
-    username: z.string(),
+    /** As the source's. */
+    username: z.string().overwrite(nameToSave),
     password: z.string(),
     useSsl: z.boolean().default(true),
     /**
@@ -1445,7 +1448,7 @@ export const CreateMappingBase = z.object({
      * Stored only in the encrypted credential (`targetCredentialRecord`),
      * never in a connection's config.
      */
-    mailUsername: z.string().optional(),
+    mailUsername: z.string().overwrite(nameToSave).optional(),
     mailPassword: z.string().optional(),
   }),
   syncConfig: z.object({

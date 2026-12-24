@@ -151,9 +151,34 @@ export function sameGoogleAccount(a: string, b: string): boolean {
  * and the characters nobody can see (a zero-width space, a direction mark),
  * which a pasted address can carry. Compared with one of those in it, the
  * account that signed in was turned away beside its own address.
+ *
+ * Which characters those are is Unicode's own answer: the ones a screen shows
+ * nothing for (`Default_Ignorable_Code_Point`). A `+`, an underscore and an
+ * accent are none of them, and each makes another address.
  */
 export function accountNamed(name: string | null | undefined): string | null {
-  return (name ?? '').replace(/\p{Cf}/gu, '').trim() || null;
+  return (name ?? '').replace(/\p{Default_Ignorable_Code_Point}/gu, '').trim() || null;
+}
+
+/**
+ * The same name where it is saved, and '' for none. Every door that takes an
+ * account saves it so, before anything reads it: a pass signs in to Google's
+ * mail, calendars and contacts under the saved name, and a link hands it to
+ * the provider. Saved as it came, a link could let the right person in and the
+ * first pass be refused. For a login that is no address it is right as well:
+ * the standard for sign-in names takes a zero-width space for nothing and
+ * refuses a direction mark (RFC 4013, 2.1 and 2.3).
+ */
+export function nameToSave(typed: string): string {
+  return accountNamed(typed) ?? '';
+}
+
+/** The typed fields that hold a name: whose account it is, and a mailbox's own login beside it. */
+const NAMES: ReadonlySet<string> = new Set(['username', 'mailUsername']);
+
+/** What is kept of one typed field: a name as it reads, anything else as it came, a password above all. */
+export function valueToSave(key: string, typed: string): string {
+  return NAMES.has(key) ? nameToSave(typed) : typed;
 }
 
 /** Which of the three ways a sign-in was refused: a code for the record, never an address. */

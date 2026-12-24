@@ -14,6 +14,7 @@ import { describe, it, expect } from 'vitest';
 import {
   SIGNED_IN_ACCOUNT_SCOPES,
   accountInIdToken,
+  accountNamed,
   namesAGoogleAccount,
   sameGoogleAccount,
   signedInAccountRefusal,
@@ -139,6 +140,25 @@ describe('what the person who signed in is told', () => {
     }
     // And nothing but such characters names nobody.
     expect(signedInAccountRefusal('\u200b\u2060', 'someone@example.org')?.code).toBe('no_named_account');
+  });
+
+  it.each([
+    ['a soft hyphen, from a printed page', 'some\u00adone@example.org'],
+    ['a byte order mark', '\ufeffsomeone@example.org'],
+    ['the marks an address book puts around it', '\u202asomeone@example.org\u202c'],
+    ['a joiner put in against address collectors', 'some\u200done@exam\u200cple.org'],
+    ['a variation selector, left from an emoji', 'someone\ufe0f@example.org'],
+    ['a letter that prints nothing', 'someone\u3164@example.org'],
+    ['a space beside one of them', ' \u200b someone@example.org\u00a0'],
+  ])('takes %s for no part of the name', (_what, pasted) => {
+    expect(accountNamed(pasted)).toBe('someone@example.org');
+  });
+
+  it('and keeps every character somebody can see', () => {
+    // A `+suffix`, an underscore and an accent each make another address.
+    for (const name of ['some+one@example.org', 'some_one@example.org', 'soméone@example.org', 'some.one@münchen.example', 'the family']) {
+      expect(accountNamed(` ${name}`)).toBe(name);
+    }
   });
 
   it('both addresses, and to choose the named one, when it is another account', () => {

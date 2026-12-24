@@ -345,6 +345,55 @@ describe('cron schedule — garbage is refused with the reason and the fallback 
   });
 });
 
+describe('an account is saved as it is named, without what nobody can see in it', () => {
+  // An address pasted from an address book or a web page carries marks no
+  // screen shows. Saved with one, a link signed the right person in and the
+  // first pass was refused under a name the provider does not know.
+  const NAME = '\u202a anna@exam\u200bple.org\u202c';
+
+  it('at create, on both sides, and in the login of a mailbox apart', () => {
+    const made = CreateMappingSchema.parse(
+      body({
+        sourceType: 'google',
+        sourceConfig: { username: NAME, clientId: 'c', clientSecret: 's', refreshToken: 'r' },
+        targetType: 'infomaniak',
+        syncConfig: { domains: ['contact'] },
+        targetConfig: {
+          host: 'sync.infomaniak.com',
+          port: 443,
+          username: '\ufeffkim@example.nl',
+          password: ' as typed\u200b',
+          mailUsername: 'kim\u00ad@example.nl',
+          mailPassword: 'too ',
+        },
+      }),
+    );
+    expect(made.sourceConfig.username).toBe('anna@example.org');
+    expect(made.targetConfig).toMatchObject({
+      username: 'kim@example.nl',
+      password: ' as typed\u200b',
+      mailUsername: 'kim@example.nl',
+      mailPassword: 'too ',
+    });
+    // The migration's own account on a connection several share, too.
+    expect(sourceConfigOverride({ ...made, sourceConnectionId: 'x' } as never)).toMatchObject({ user: 'anna@example.org' });
+  });
+
+  it('and where a migration is changed; one that says no account says none', () => {
+    const changed = UpdateMappingSchema.parse({ sourceConfig: { username: NAME }, targetConfig: { username: NAME } });
+    expect(changed.sourceConfig?.username).toBe('anna@example.org');
+    expect(changed.targetConfig?.username).toBe('anna@example.org');
+    expect(UpdateMappingSchema.parse({ targetConfig: {} }).targetConfig).not.toHaveProperty('username');
+  });
+
+  it('keeps a character that makes it another account', () => {
+    for (const username of ['anna+photos@example.org', 'anna_b@example.org', 'andré@example.org', 'AB12345']) {
+      const made = CreateMappingSchema.parse(body({ sourceConfig: { host: 'src.example.nl', port: 993, username } }));
+      expect(made.sourceConfig.username).toBe(username);
+    }
+  });
+});
+
 describe('a google-drive source (workplan 0042) — the same doors, its own refusals', () => {
   const drive = (over: Record<string, unknown> = {}) =>
     body({

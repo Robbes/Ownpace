@@ -211,6 +211,24 @@ describe('which language a request asked for', () => {
   });
 });
 
+describe('another account at another provider: what to do is that provider’s own (0171 T3)', () => {
+  it('Microsoft asks which account, so the link is opened again and the named one chosen', () => {
+    expect(prose.anotherAccountAt('microsoft', OTHER, NAMED)).toEqual({
+      en: `You signed in as ${OTHER}; this link is for ${NAMED}. Nothing was stored. Open your link again and choose ${NAMED} at Microsoft.`,
+      nl: `U meldde zich aan als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Open uw link opnieuw en kies ${NAMED} bij Microsoft.`,
+      nlJe: `Je meldde je aan als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Open je link opnieuw en kies ${NAMED} bij Microsoft.`,
+    });
+  });
+
+  it('Dropbox takes the account this browser is signed in to, so that one is signed out of first', () => {
+    expect(prose.anotherAccountAt('dropbox', OTHER, NAMED)).toEqual({
+      en: `You signed in as ${OTHER}; this link is for ${NAMED}. Nothing was stored. Sign out of Dropbox in this browser, then use the link again.`,
+      nl: `U meldde zich aan als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Meld u in deze browser af bij Dropbox en gebruik de link opnieuw.`,
+      nlJe: `Je meldde je aan als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Meld je in deze browser af bij Dropbox en gebruik de link opnieuw.`,
+    });
+  });
+});
+
 describe('two applications for one account name its own provider (0171 T3)', () => {
   // A person's page says kopiëren, never a form of migreren: workplan 0176 D1,
   // the owner, 2026-11-26 ("D1 to D11: ok on the advised"). The sentence is

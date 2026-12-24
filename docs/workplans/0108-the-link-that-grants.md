@@ -61,17 +61,22 @@ the relative.
     still there after that, and would have saved it without a word.
   - An account saved without an address keeps a typed one only where the provider confirmed it.
   - Characters nobody can see, as an address copied from a page can carry, make no other account, on
-    a grant link either (2026-12-24).
+    a grant link either (2026-12-24). And no door saves one any more, for any account or login
+    (`nameToSave`), a user name somebody types on their link's page (0174) among them. Google's mail,
+    calendars and contacts are read under the saved address, so a link could let the right person in
+    and the first pass still be refused. An account saved with one before keeps it: its link asks for
+    the address as it reads, its passes for the one that is saved.
 - **Left for later.** Where two windows are open at once at one provider, two new accounts on one
   page (Gmail and Google Drive, on *Start a migration*) can still take each other's answer, and of
   two saved ones the first hears nothing. The page asks for one window per provider, so it takes a
   browser that opened a second. An answer that names the press it is for would end both.
 - **For the owner.** *Reconnect* reads the saved account's own address, and no screen changes that
   one. So an account saved under another address of the same person's, or with a typing mistake that
-  nothing compared before, is refused at every try, naming both; the way out is a new account. A
-  *Test* says who this is for, and takes nothing away.
+  nothing compared before, is refused at every try, naming both; the way out is a new account. So it
+  is for a Google account saved with a character nobody can see: its mail, calendars and contacts are
+  asked for under the address with it. A *Test* says who this is for, and takes nothing away.
 - **Proved by** `a-sign-in-that-was-somebody-elses` (API, 50; page, 66) and
-  `a-saved-sign-in-asked-whose-it-is` (API, 77).
+  `a-saved-sign-in-asked-whose-it-is` (API, 82).
 
 **2026-12-23: a grant taken back stops a count, a check and a read-back that are running (T8 (c)).**
 T8 (c) stopped the passes: a running one before its next data type, and since 2026-09-29 between two

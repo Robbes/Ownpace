@@ -25,8 +25,8 @@
  *  - *Reconnect* is compared with the saved account's own address, whatever
  *    the panel's box says, and an account saved without one with what the box
  *    says;
- *  - the provider is told the named account first, where it can be, and
- *    Microsoft is asked to let the person choose only where it cannot;
+ *  - Google is told the named account, to offer it first. Microsoft asks which
+ *    account every time and is told none, since it takes one or the other;
  *  - an answer says which saved account it was for, so a page with two of them
  *    open does not take one's for the other's;
  *  - the browser's address decides none of it.

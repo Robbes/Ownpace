@@ -252,16 +252,19 @@ describe.each(KINDS)('a sign-in pasted for a new %s account', (card, _kind, door
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.signIn).toBeUndefined();
     const row = await rowOf(res.body.id as string);
-    expect(String(row.config.user).trim()).toBe(NAMED);
+    expect(row.config.user).toBe(NAMED);
     const listed = await request(app).get('/api/connections');
-    expect(listed.body.connections[0].knownValues.username.trim()).toBe(NAMED);
+    expect(listed.body.connections[0].knownValues.username).toBe(NAMED);
   });
 
-  it('is not called another account’s for a character nobody can see in the address', async () => {
+  it('is not called another account’s for a character nobody can see in the address, and is saved without it', async () => {
+    // Saved with it, the provider was asked for an account it does not know:
+    // Google's mail, calendars and contacts sign in under this name.
     belongsTo[door](NAMED);
     const res = await add(card, { username: `\u202a${NAMED}\u202c`, ...CLIENT, refreshToken: NEW });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.signIn).toBeUndefined();
+    expect((await rowOf(res.body.id as string)).config.user).toBe(NAMED);
   });
 });
 
@@ -319,6 +322,22 @@ describe('what is not a sign-in is not asked about', () => {
     expect(asked).toEqual([]);
   });
 
+  it('nor carries its address a character nobody can see, which its link would hand the provider', async () => {
+    for (const [card, kind] of KINDS) {
+      const res = await add(card, { username: `Anna@exam\u200bple.org\u200e` });
+      expect(res.status, card).toBe(201);
+      expect((await rowOf(res.body.id as string)).config.user, card).toBe('Anna@example.org');
+
+      // One saved with it before this was so is asked for as it reads.
+      const before = { source: { id: 'x', kind, config: { user: `Anna@exam\u200bple.org` }, secretRef: null }, sourceOverride: null };
+      expect(namedAccount(before as never), card).toBe('Anna@example.org');
+    }
+    // And nothing but such characters is no address at all.
+    const none = await add('google', { username: '\u200b' });
+    expect(none.status).toBe(400);
+    expect(none.body).toMatchObject({ error: 'missing_fields', fields: ['username'] });
+  });
+
   it('nor is a service account’s key, or Gmail’s app password, whatever stands beside it', async () => {
     await add('google-drive', { username: NAMED, serviceAccountKey: '{"client_email":"x"}', refreshToken: NEW, ...CLIENT });
     await add('gmail', { username: NAMED, appPassword: 'abcd efgh ijkl mnop', refreshToken: NEW, ...CLIENT });
@@ -336,6 +355,47 @@ describe('what is not a sign-in is not asked about', () => {
       });
     expect(res.status).toBe(201);
     expect(asked).toEqual([]);
+  });
+
+  it('and a login that is no address is saved as it reads too, on both sides, its password as it came', async () => {
+    // A server refuses a name with such a character in it as a wrong
+    // password, and the page shows nothing to correct.
+    const password = '\u200bas typed ';
+    for (const [role, type, host] of [
+      ['source', 'imap', 'imap.example.org'],
+      ['target', 'imap', 'imap.example.org'],
+      ['target', 'caldav', 'dav.example.org'],
+    ] as const) {
+      const res = await request(app)
+        .post('/api/connections')
+        .send({ role, type, displayName: 'a server', values: { host, port: '993', username: '\u200bAB12345\u2060', password } });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      const row = await rowOf(res.body.id as string);
+      expect(SecretStore.decryptCredentials(row.secret_ref), `${role} ${type}`).toMatchObject({ username: 'AB12345', password });
+      expect(JSON.stringify(row.config), `${role} ${type}`).not.toMatch(/\u200b|\u2060/);
+    }
+  });
+
+  it('so are a mailbox’s own login beside it, and a destination’s when its password is replaced', async () => {
+    const values = {
+      host: 'sync.infomaniak.com',
+      port: '443',
+      username: 'AB12345\u200e',
+      password: 'one',
+      mailUsername: `\u202a${NAMED}\u202c`,
+      mailPassword: 'two\u200b',
+    };
+    const stored = { username: 'AB12345', password: 'one', mailUsername: NAMED, mailPassword: 'two\u200b' };
+    const res = await request(app)
+      .post('/api/connections')
+      .send({ role: 'target', type: 'infomaniak', displayName: 'a destination', values });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const id = res.body.id as string;
+    expect(SecretStore.decryptCredentials((await rowOf(id)).secret_ref)).toMatchObject(stored);
+
+    const next = await replace(id, { ...values, password: 'three' });
+    expect(next.status, JSON.stringify(next.body)).toBe(200);
+    expect(SecretStore.decryptCredentials((await rowOf(id)).secret_ref)).toMatchObject({ ...stored, password: 'three' });
   });
 });
 
@@ -389,6 +449,14 @@ describe.each([
     const next = await replace(id, { username: SELF, ...CLIENT, refreshToken: 'another-one' });
     expect(next.status).toBe(409);
     expect(await signInOn(id)).toBe(NEW);
+  });
+
+  it('keeps it without a character nobody can see', async () => {
+    const id = await saved(kind, config);
+    belongsTo[door](NAMED);
+    const res = await replace(id, { username: `\u202a${NAMED}\u202c`, ...CLIENT, refreshToken: NEW });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await rowOf(id)).config).toEqual({ ...config, user: NAMED });
   });
 
   it('is refused when it is not the account that was typed, and keeps no address', async () => {

@@ -33,7 +33,7 @@ import {
 import { tenantMember } from '@openmig/managed/schema-managed';
 import type { GrantLinkReadiness } from './grant-link-readiness.ts';
 import { accountOfMapping } from './account-on-connection.ts';
-import { namesAGoogleAccount } from './signed-in-account.ts';
+import { accountNamed, namesAGoogleAccount } from './signed-in-account.ts';
 import { checkedCompanyName, readVatStanding } from '../../services/vat-standing.ts';
 
 interface StoredConnection {
@@ -267,10 +267,12 @@ export interface WhereFromAndTo {
 /**
  * The account the migration reads, as a pass uses it (`accountOfMapping`): the
  * page's **From**, and since T8 (b) the only account whose sign-in is accepted.
- * Null when it names none.
+ * Null when it names none. Without the characters nobody can see
+ * (`accountNamed`): a name saved since 2026-12-24 has none, an older one can,
+ * and a link hands this to the provider as the account to offer first.
  */
 export function namedAccount(rows: GrantRows): string | null {
-  return accountOfMapping(rows.source, rows.sourceOverride) ?? null;
+  return accountNamed(accountOfMapping(rows.source, rows.sourceOverride));
 }
 
 /**

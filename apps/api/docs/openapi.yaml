@@ -2705,7 +2705,12 @@ paths:
                 values:
                   type: object
                   additionalProperties: { type: string }
-                  description: Field key to what the person typed. Secrets included; never echoed back.
+                  description: |
+                    Field key to what the person typed. Secrets included; never
+                    echoed back. An account's name (`username`, `mailUsername`)
+                    is saved as it reads: without the spaces around it and the
+                    characters no screen shows, which a pasted address can
+                    carry.
                 forPerson:
                   type: string
                   format: uuid
@@ -2866,6 +2871,7 @@ paths:
                 values:
                   type: object
                   additionalProperties: { type: string }
+                  description: The account's values, read as at `POST /api/connections`.
       responses:
         '200':
           description: What the probe found, and whether the credentials were replaced.
@@ -4804,10 +4810,11 @@ paths:
                 account:
                   type: string
                   description: |
-                    For a person's link only: the Google account whose button
-                    was pressed, as the page listed it. The consent asks it for
-                    every scope its migrations need, offers it first, and the
-                    ending keeps only its sign-in. Answered 409
+                    For a person's link only: the account whose button was
+                    pressed, as the page listed it. The consent asks it for
+                    every scope its migrations need, and the ending keeps only
+                    its sign-in. Google offers it first; Microsoft asks which
+                    account signs in, and Dropbox cannot be told. Answered 409
                     `not_this_account` when the link does not ask for it, and
                     `already_granted` when it is connected already.
                 locale:
@@ -5023,7 +5030,7 @@ paths:
                 values:
                   type: object
                   additionalProperties: { type: string, minLength: 1, maxLength: 1024 }
-                  description: "Exactly the card's person fields (`who: person`), by key, each a non-empty string; none missing and none added."
+                  description: "Exactly the card's person fields (`who: person`), by key, each a non-empty string; none missing and none added. A `username` is taken as it reads, without what no screen shows of it; a password as it came."
                 locale: { type: string, description: 'The page language; ignored by the answer, which carries codes.' }
       responses:
         '200':
@@ -12797,7 +12804,7 @@ components:
                 Defaults to true. Set false only for a lab server with a
                 self-signed certificate — a rejection against a real mail
                 server is a finding, not something to switch off.
-            username: { type: string }
+            username: { type: string, description: 'Whose account it is, saved as it reads: without the spaces around it and the characters no screen shows.' }
             password: { type: string, writeOnly: true }
             tenantId: { type: string }
             clientId: { type: string }
@@ -12877,7 +12884,7 @@ components:
             host: { type: string }
             port: { type: integer }
             baseUrl: { type: string }
-            username: { type: string }
+            username: { type: string, description: 'As `sourceConfig`, saved as it reads.' }
             password: { type: string, writeOnly: true }
             url:
               type: string
