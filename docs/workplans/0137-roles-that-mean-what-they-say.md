@@ -785,7 +785,10 @@ last, because it mirrors T2's table.
   error. The failures page shows the verbatim `lastError` under the category (0110 T3's choice),
   so a migrated person's folder or file name can reach the organisation's owner. In the alpha the
   owner usually is the migrated person. This is a decision between two recorded choices, not an
-  access-control gap, and it is left for a later plan.
+  access-control gap, and it is left for a later plan. *(2026-12-24: decided and built, in ADR-0035,
+  decision 5. For an account that a person connected through their own link the organisation reads a
+  category, a reference and counts, and no name from the account; the queues that it decides on name
+  their items.)*
 - **The privacy policy on who in an organisation sees what**, and §4.2's missing display names
   and stored error text: 0139.
 - **A family member's permission for a password-type connection** (a checkbox and an audit row):
