@@ -695,7 +695,8 @@ export async function forgetMe(argv: readonly string[] = []): Promise<number> {
     process.stdout.write(
       dryRun
         ? '\nDry run complete. Nothing was revoked. Re-run without --dry-run to withdraw what can be withdrawn.\n'
-        : '\nDone. You may now delete the data (docker compose down -v, or remove the PGlite directory).\n' +
+        : '\nDone. You may now delete the data (docker compose -f deploy/selfhost/compose.yml down -v, or ' +
+            'remove the PGlite directory).\n' +
             'Anything listed above as still yours to remove will survive that — it is not ours to reach.\n',
     );
     return 0;

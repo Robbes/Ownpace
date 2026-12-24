@@ -22,6 +22,7 @@
  */
 
 import { createServer, type Server, type ServerResponse, type IncomingMessage } from 'node:http';
+import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
 import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
@@ -4498,15 +4499,34 @@ export function lostLedgerWarning(mappingId: string, ledgerRows: number): string
   );
 }
 
-export function startupHint(err: unknown): string | undefined {
+/**
+ * The hint above, in words that keep the data. Until 2026-12-24 its first
+ * advice was `docker compose down -v`, without a word about the database that
+ * deletes; and it gave it for the config folder too, which is the host's own,
+ * mounted read-only, and only has to be readable.
+ */
+export function startupHint(
+  err: unknown,
+  configDir = process.env.CONFIG_DIR ?? DEFAULT_CONFIG_DIR,
+): string | undefined {
   const e = err as { code?: string; path?: string } | null;
   if (e?.code !== 'EACCES' || !e.path) return undefined;
+  if (!relative(configDir, e.path).startsWith('..')) {
+    return (
+      `The appliance cannot read ${e.path}. In Docker, where it runs as uid 10001, that is your own ` +
+      'folder deploy/selfhost/config/, mounted read-only. Make it readable for everyone (`chmod 755` ' +
+      'the folder, `chmod 644` each file in it), and start the appliance again.'
+    );
+  }
   return (
-    `The appliance runs as uid 10001 and cannot write to ${e.path}. ` +
-    'In Docker, that usually means the volume mounted there is owned by root — ' +
-    'which happens when it was created by an image that did not itself create ' +
-    'the directory. Recreate the volume (`docker compose down -v`) on a current ' +
-    'image, or chown it to 10001:10001.'
+    `The appliance cannot write to ${e.path}. ` +
+    'In Docker, where it runs as uid 10001, that usually means the volume mounted there is owned by ' +
+    'root — which happens when it was created by an image that did not itself create the directory. ' +
+    'Give the volume to the appliance, which keeps what is in it: ' +
+    '`docker run --rm -v ownpace-selfhost_appdata:/data alpine chown -R 10001:10001 /data` ' +
+    '(`docker volume ls` shows its name, if yours is another), and start the appliance again. ' +
+    'Do not remove the volume for this: `down -v` deletes the appliance\'s database, and with it ' +
+    'the record of everything it has copied.'
   );
 }
 
