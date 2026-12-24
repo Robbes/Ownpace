@@ -38,7 +38,7 @@
 | AE — A base image read again under IMG-1, and thirty places in the history under DATA-4 (dumps, exports and personal data), listed by an outside, read-only check on 2026-12-21 | ✅ Read 2026-12-22 (§AE): nothing to change. IMG-1 is fixed in the build (#2447); DATA-4's places are the ledger's first schema migrations, in the history only, schema statements and no data. A real family's name in five tests replaced by an invented one (#2454) | read, owner advised |
 | AF — Fourteen questions of an outside, read-only check on 2026-12-22: three documents reviewed on 2026-11-20 with files changed since, the API's instances, the erasure receipts, closures with one date, an exception a pull request adds, skipped items in billing, the purge's role, the audit log, the runner's stored configuration, live's Moneybird administration, and the organisation's sector and size | ✅ Answered 2026-12-22 (§AF): two documents corrected in this pull request; six proposals for alpha.39, two of them database privileges; the runner's is the owner's decision, decided 2026-12-22 and built for alpha.40 as the runner's own list; sector and size are the owner's to answer | answered, owner advised; the runner's list decided (*"A, B: yes."*) |
 | AG — Twenty-nine findings of an outside, read-only check on 2026-12-22 at 17:53, on `d4aee5be`: RSK-11 (7), IMG-1 (1), SBOM-1 (2), RSK-02 (3), MIG-1 (2), CQ-15 (3), RSK-07 (1), QUAL-4 (10, measured) | ✅ Read 2026-12-22 (§AG): seven true and fixed for alpha.39 in one pull request (an env check's whitespace, a refused pair printed, Zitadel's masterkey on its command line, the demo Nextcloud's known admin password, a doubled status code, an unused optional sign-in, a DNS wait that read only SPF); two true and left for alpha.40 (the sign-in token in the browser's storage, 0158 T2; Microsoft's rotated refresh token, built for alpha.40 on 2026-12-22, ADR-0052 amended on the owner's *"A, B: yes."*), both fixed in it (#2469, #2465; §AG, 2026-12-23); the rest on purpose or not right | read, owner advised; ADR-0052's amendment decided |
-| AH — A sweep of what the alpha still needed, on 2026-12-23, at `974caed5`: 35 things to fix or build at once, 26 for during the alpha, 21 gaps in CI, 22 records out of date and 14 questions for the owner | ✅ Built 2026-12-23, for alpha.42 (§AH), in #2481 to #2498: the 35 but for what waits for the owner's word, and most of the 26. The records are corrected | asked for, 2026-12-23; what waits for the owner is listed in §AH |
+| AH — A sweep of what the alpha still needed, on 2026-12-23, at `974caed5`: 35 things to fix or build at once, 26 for during the alpha, 21 gaps in CI, 22 records out of date and 14 questions for the owner | ✅ Built 2026-12-23, for alpha.42 (§AH), in #2481 to #2501: the 35 but for what waits for the owner's word, and most of the 26. The records are corrected | asked for, 2026-12-23; what waits for the owner is listed in §AH |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1769,7 +1769,8 @@ data at the destination (4), dead ends and sentences that say more than the code
 (2), work that was under way (4), small checks in CI (7) and words (2).
 
 **Built the same day, for alpha.42.** What and how is in each plan's Status. #2484, #2485 and #2488
-merged in #2487; #2486 and #2489 to #2492 in #2495; #2493, #2494, #2496 and #2497 in #2498.
+merged in #2487; #2486 and #2489 to #2492 in #2495; #2493, #2494, #2496 and #2497 in #2498; #2500
+in #2501.
 
 - **The release** (0146, 0139, 0142, 0132): an image is signed under the index its tags name, and the
   preflight waits for the commit's own checks (#2481). With its nights waived, a release still needs
@@ -1781,11 +1782,13 @@ merged in #2487; #2486 and #2489 to #2492 in #2495; #2493, #2494, #2496 and #249
   second identity reads fails a pull request, and two images pinned by a tag alone have a digest
   (#2486). An accessibility checker reads the first screens, and two of them also open as an iPhone
   and as an Android phone (#2487).
-- **The nightly gate** (0158, 0179, 0134): it signs in by the cookie, presses *End*, *Keep copying*
-  and *Read everything back*, and restores the app's database (#2496).
+- **The nightly gate** (0158, 0179, 0134, 0139): it signs in by the cookie, presses *End*, *Keep
+  copying* and *Read everything back*, and restores the app's database (#2496); and it refuses live
+  (#2499).
 - **A deploy and its way back** (0134, 0139, 0186, 0187): a rollback goes through again and ends by
   telling the testers, a kept copy's last day is said before the deploy, a key rotation takes a copy
-  of its own, and the demo's scripts refuse live (#2485).
+  of its own, and the demo's scripts refuse live (#2485). The deploy check stops only on what is the
+  deploy's, and Postgres has room for 200 connections (0138) (#2499).
 - **A connection that ends** (0030, 0140, 0143, 0153, 0154): one mail says so, *Reconnect* stores
   what it was given, a person's new link starts the migration at once, and one data type that fails
   no longer slows the others (#2492).
@@ -1800,9 +1803,15 @@ merged in #2487; #2486 and #2489 to #2492 in #2495; #2493, #2494, #2496 and #249
   closing an organisation from the screen tells the operator (#2484); a tab left open across a deploy
   says so (#2488); the limits stand before *Start*, and the first-copy mail, the report and *End* say
   what is so (#2493); an account has one organisation, refusals are in the reader's language, and a
-  sign-in that ends brings the person back (#2494).
+  sign-in that ends brings the person back (#2494); every tick box stands inside its card on a phone
+  (#2499). A second reading of the first screens found where they still stopped, and they lead on
+  now: to an invitation nobody answered, and to the access somebody was given while signed in
+  (#2501).
 - **The jobs** (0108, 0117, 0143): *Read everything back* finishes on a large account, a pass that
   was killed lets go of what it held, and a file too slow for one pass waits for a person (#2497).
+  A *Check* that was killed lets go of its button (#2499).
+- **Whose account signed in** (0108 T8 (e)): a member's own *Connect with Google*, *Microsoft* and
+  *Dropbox*, and *Reconnect*, compare who signed in with the account that was named (#2500).
 - **Two limits**: what a *Test* reads of an answer (0136 T8), and how many announcement mails an
   organisation sends in a day (0104 T3) (#2498).
 
@@ -1828,11 +1837,17 @@ merged in #2487; #2486 and #2489 to #2492 in #2495; #2493, #2494, #2496 and #249
 10. Four small steps: `Schemathesis` in the ruleset on `main` (0178 T8), `CLOCK_WATCH_ENTRA_EXPIRES`
     (0142), one run of the outside probe with the next deploy (0132 T3), and the test with two events
     on Infomaniak, whose guests are copied since the owner's decision of 2026-11-20 (0161 T2).
+11. Somebody who is let in, and invited into another organisation before their first sign-in, has
+    one of their own when they read the invitation, and an account has one: *Join* refuses them.
+    Does the empty one give way (0177)?
+12. No screen changes the address of a saved account, so one saved under another address of the
+    same person's is refused at every *Reconnect*, and only a new account helps (0108 T8 (e)).
 
-**Later, during the alpha**, as it stood that evening: the member's own *Connect with Google* held to
-the address they typed, as a person's link is; calendars that somebody shares (0171 T6 and T7); a
-hold for one organisation (0143 T2d); the page of known limits (0144 T2); and an organisation's own
-name in the mails it sends, which its owner writes (the invitation names who sent it).
+**Later, during the alpha**, as it stood that evening: calendars that somebody shares (0171 T6 and
+T7); a hold for one organisation (0143 T2d); the page of known limits (0144 T2); an organisation's
+own name in the mails it sends, which its owner writes (the invitation names who sent it); and the
+code page, which tells somebody whose organisation was closed before they came that their address
+has access already (0177).
 
 **After the alpha:** the export of the migration records as a command and a button (0155), accepting
 new conditions at the end, backups off the machine and the move to another host (0134 T5), a
