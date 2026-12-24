@@ -4,6 +4,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.44] - 2026-12-24
+
+What a migration does when something beside it goes wrong, and two things that a person can now do
+themselves. One folder that the new account will not make, or that the old one will not open, no
+longer keeps the others from being copied (0055 T3 (e), 0170). The address of a saved account can be
+put right, and never to somebody else's once something was copied (0108 T8 (e)). Who an own calendar
+is shared with is carried over to Nextcloud, one person at a time, when somebody says so (0171 T7).
+What somebody changes on a contact at a JMAP server is kept, and a large address book or drive there
+goes on after its first copy (0031 T2, T3). What was withdrawn after a copy stays withdrawn when an
+update is rolled back to it (0134), the mail that a migration has stopped is owed until it is sent
+(0030 T2), and a removal that happened is no longer said to have failed (0017). The audit log says
+who changed what a migration does (0137 T4). And what a page says is true when it is read, and Dutch
+for a Dutch reader (0182, 0174, 0168, 0099, 0085). No migration of the ledger and no managed one, and
+no job schema version (49), pg-boss version or identity provider version moved since alpha.43.
+
 ### Added
 
 - **The address of a saved account can be put right** (0108 T8 (e)). Asked whether somebody may
