@@ -928,10 +928,10 @@ nothing on their screens says so: step 12 tells them.
     `./deploy/compose/idp-strays.sh`, then `--remove`, for the accounts nobody let in that the
     restore brought back (*Sign-in accounts nobody let in*, below). An account you removed by
     hand in the provider's console after the copy: remove it again the same way.
-11. **First, on Support, put the holds on single organisations as you wrote them down in step 1**
+11. **Put the holds on single organisations** as you wrote them down in step 1, on Support
     (*Holding one organisation*, below): hold again whom you held after the copy, whose migrations
-    would start with everybody's, and lift one that you had lifted since. Then
-    **lift the hold, watch a pass complete** (`./deploy/compose/live-pass-check.sh` starts one),
+    would start with everybody's, and lift one that you had lifted since.
+    **Lift the hold, watch a pass complete** (`./deploy/compose/live-pass-check.sh` starts one),
     then `./deploy/compose/copy-before-update.sh delete`: the rollback is the update the copy now
     proves. The box checks leave this copy to you: the since-the-copy file beside it is not in
     its note.

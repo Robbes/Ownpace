@@ -2415,6 +2415,10 @@ describe('the way back is written down where the operator looks', () => {
     };
     expect(at('./deploy/compose/operator.sh testers')).toBeLessThan(at('--clean --if-exists --create'));
     expect(at('**Lift the hold')).toBeLessThan(at('**Tell the testers what was undone**'));
+    // The copy does not know a hold put on one organisation after it (2026-12-24): read where the app
+    // still runs, and put back before everybody's hold comes off.
+    expect(at('Write down each organisation marked *Held* on Support')).toBeLessThan(at('**Stop everything that connects'));
+    expect(at('**Put the holds on single organisations**')).toBeLessThan(at('**Lift the hold'));
     expect(at('(#the-mail-after-a-rollback)')).toBeLessThan(at('#### The mail after a rollback'));
 
     const mails = section.slice(at('#### The mail after a rollback'));
