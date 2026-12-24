@@ -73,8 +73,8 @@ const ALLOWED: ReadonlyArray<{ file: string; doc: string; reason: string }> = [
       "Names OAUTH2_REFRESH_TOKEN, OAUTH2_CLIENT_ID and OAUTH2_CLIENT_SECRET, the worker's " +
       "and the appliance's environment. The detectors log it; the managed permission report " +
       'replaces it for every Microsoft source (`O365_NOT_READ_WITH_ITS_OWN_REGISTRATION`, ' +
-      '`MICROSOFT_ACCOUNT_IS_DELEGATED`) and gives every other source a sentence of its own ' +
-      '(`calendarSharingNotReadForThisSource`, 2026-10-14), so no customer reads it.',
+      '`MICROSOFT_ACCOUNT_IS_DELEGATED`) and asks every other source itself, whose own ' +
+      'reason it says (`scanCalendarSharing`, 2026-12-24), so no customer reads it.',
   },
   {
     file: 'packages/connectors/src/google-calendar-owners.ts',

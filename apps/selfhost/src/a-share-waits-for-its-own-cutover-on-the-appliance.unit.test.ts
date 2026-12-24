@@ -7,9 +7,10 @@
  *
  * Its calendars are cut over on their own while its files keep running: a file
  * share waits for the files' own cutover, one row at a time and in the one-go
- * press. A calendar's share is a person's to make by hand (2026-12-23),
- * whatever is cut over, a row stored before that included. (The announcement
- * of the shares carried by hand, one wave per data type, is
+ * press. A calendar's share passes at the calendars' own (workplan 0171 T7),
+ * and one stored before Ownpace knew which calendar it is on is a person's,
+ * whatever is cut over. (The announcement of the shares carried by hand, one
+ * wave per data type, is
  * `each-data-type-announced-once-on-the-appliance.unit.test.ts`'s.)
  *
  * The target points at port 1, so a share that passes the gate is refused by
@@ -41,6 +42,7 @@ const TENANT = '0128f900-e29b-41d4-a716-446655440001';
 const MAPPING = '0128f900-e29b-41d4-a716-446655440002';
 const ROW = uuidFromString(mappingSeed(TENANT, MAPPING));
 const CALENDAR_SHARE = '0128f900-e29b-41d4-a716-446655440011';
+const KNOWN_CALENDAR = '0128f900-e29b-41d4-a716-446655440015';
 const FILE_SHARE = '0128f900-e29b-41d4-a716-446655440012';
 const FOLDER = '0128f900-e29b-41d4-a716-446655440013';
 const IN_FOLDER = '0128f900-e29b-41d4-a716-446655440014';
@@ -116,7 +118,7 @@ async function post(base: string, path: string, body: unknown): Promise<{ status
 const apply = (base: string, id: string) => post(base, `${id}/decision`, { action: 'apply' });
 
 describe('a share waits for its own data type’s cutover on the appliance', () => {
-  it('a file share at the files’ own cutover; a calendar’s is a person’s to make', async () => {
+  it('a file share at the files’ own cutover, a calendar’s at the calendars’, and one of no known calendar never', async () => {
     const cfg = configDir();
     const dataDir = tempDir('ownpace-share-db-');
     let booted = await boot(cfg, dataDir);
@@ -136,6 +138,13 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
         [id, TENANT, ROW, `hash-${subject}`, subject, on, grantee],
       );
     }
+    // Read since: the row says which calendar it is on.
+    await asTheDatabase(
+      dataDir,
+      `INSERT INTO share_grant (id, tenant_id, mapping_id, grant_hash, subject, on_label, grantee, role, raw, verdict, verdict_target, item_key)
+       VALUES ($1, $2, $3, 'hash-known', 'calendar', 'Family', 'cas@example.invalid', 'read', '{}', 'clean', 'a Nextcloud share', '/family/')`,
+      [KNOWN_CALENDAR, TENANT, ROW],
+    );
     // A shared folder and a file in it, shared with the same person: one folder press.
     for (const [id, on, itemKey, parentKey, container] of [
       [FOLDER, 'Shared/Photos', 'F', 'root', true],
@@ -155,8 +164,8 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
 
     booted = await boot(cfg, dataDir);
     try {
-      // A person shares the calendar (2026-12-23): its row was stored as one the
-      // tool applies, and it is served, counted and refused as theirs.
+      // Its row was stored as one the tool applies, before 2026-12-23, and it is
+      // served, counted and refused as a person's.
       const list = (await (await fetch(`${booted.base}/mappings/${MAPPING}/sharing`)).json()) as {
         summary: { openManual: number };
         grants: Array<{ id: string; verdict: string; verdictTargetNl: string }>;
@@ -164,7 +173,9 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
       expect(list.summary.openManual).toBe(1);
       expect(list.grants.find((g) => g.id === CALENDAR_SHARE)).toMatchObject({
         verdict: 'manual',
-        verdictTargetNl: 'deel deze agenda zelf op het nieuwe systeem, alleen lezen',
+        verdictTargetNl:
+          'lees deze lijst eerst opnieuw in van de bron: Ownpace weet nog niet welke agenda dit is. ' +
+          'Of deel deze agenda zelf op het nieuwe systeem, alleen lezen',
       });
       const calendar = await apply(booted.base, CALENDAR_SHARE);
       expect(calendar.status).toBe(409);
@@ -172,6 +183,8 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
       // In the one shape (workplan 0182 T4): the refusal as `message`.
       expect(calendar.body.message).toContain('share this calendar yourself on the new system, read-only');
       expect(calendar.body).not.toHaveProperty('reason');
+      const known = await apply(booted.base, KNOWN_CALENDAR);
+      expect(known).toMatchObject({ status: 409, body: { error: 'target_refused' } });
 
       const file = await apply(booted.base, FILE_SHARE);
       expect(file).toEqual({
@@ -179,8 +192,10 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
         body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']) },
       });
 
+      // The one-go press takes the calendars, whose cutover it is, and leaves the files.
       const press = await post(booted.base, 'apply-all', {});
-      expect(press).toEqual({ status: 409, body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']) } });
+      expect(press).toMatchObject({ status: 200, body: { applied: [], waitingForCutover: 3 } });
+      expect((press.body.refused as Array<{ id: string }>).map((r) => r.id)).toEqual([KNOWN_CALENDAR]);
 
       const folder = await post(booted.base, 'apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
       expect(folder).toEqual({ status: 409, body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']) } });

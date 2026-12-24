@@ -5998,8 +5998,13 @@ paths:
         checklist rows (ADR-0032): `open` rows wait on the owner; settled rows
         (`applied` / `done_manual` / `skipped`) keep who decided and when. The
         summary is the progress line. Decisions survive rescans. A calendar's
-        row is `manual`: the target's share API takes files and folders, so a
-        person shares the calendar and ticks the row off (2026-12-23).
+        row (`subject: calendar`) is `clean` for one person who could read or
+        change it, where the migration's calendars go to a Nextcloud, and
+        `manual` everywhere else and for everybody else: a group, a whole
+        organisation, a public calendar, an unanswered invitation, and somebody
+        who saw less than its events (workplan 0171 T7). Its `role` says so
+        behind the source's own word, as in `reader (group)`. A calendar's row
+        found before 2026-12-24 is `manual` until the list is read again.
       parameters:
         - { name: mappingId, in: path, required: true, schema: { type: string } }
       responses:
@@ -6164,6 +6169,11 @@ paths:
         words, chosen by what failed, never the target's (workplan 0136 T3):
         `reason` in English and `reasonNl` in Dutch, each ending with the
         reference the target's words are logged under.
+
+        A calendar's row goes to the calendar's own share over CalDAV and
+        never to the share API for files (workplan 0171 T7), and counts toward
+        no limit on those. A grantee whose address a confirmed row of the
+        address changes gives another is sent to that one, a file's too.
 
         The target's limit on new shares does stop the press (workplan 0104
         T5): Nextcloud answers 429 once one account has created its quota of
@@ -6368,9 +6378,17 @@ paths:
       summary: Refresh the sharing checklist from the inventory scans
       description: |
         Runs the same scans the permission report composes and upserts the
-        queue's rows. A known row only refreshes its scan time — an owner's
-        decision is never reset to open by looking again. What could not be
-        read comes back as `blindSpots`, verbatim.
+        queue's rows. A known row refreshes its scan time and where the thing
+        sits, and while nobody has settled it, its verdict too (workplan 0171
+        T7) — an owner's decision is never reset to open by looking again.
+        What could not be read comes back as `blindSpots`, verbatim, with its
+        Dutch in `blindSpotsNl`.
+
+        Who a calendar is shared with is read for each calendar the account
+        owns and this migration copies: from Google's access list, a CalDAV
+        server's own list of invited people, or Graph. A calendar somebody
+        else shares has no row, and a source that does not say is a blind
+        spot, never a list of nobody.
       parameters:
         - { name: mappingId, in: path, required: true, schema: { type: string } }
       responses:
@@ -6418,6 +6436,13 @@ paths:
         answer with its reason; every settled row keeps who and when. When the
         target refuses the share (`target_refused`), the reason is ours, chosen
         by what failed, never the target's words (workplan 0136 T3).
+
+        A calendar's row is applied at a Nextcloud, over CalDAV, on the
+        calendar its events were copied into (workplan 0171 T7), and settled
+        only when that calendar's own list has the person with that access. It
+        is `target_refused`, and nothing is changed, where the calendar is
+        gone, holds another calendar's copies too, or is shared with that
+        person already, and where no one account has that name or address.
       parameters:
         - { name: mappingId, in: path, required: true, schema: { type: string } }
         - { name: grantId, in: path, required: true, schema: { type: string } }
@@ -6431,7 +6456,13 @@ paths:
               properties:
                 action: { type: string, enum: [apply, done, skip] }
                 reason: { type: string }
-                grantee: { type: string, description: Overrides the grant's address on apply (the owner-confirmed target identity). }
+                grantee:
+                  type: string
+                  description: >-
+                    Overrides the grant's address on apply (the owner-confirmed target
+                    identity). Absent, a confirmed row of the address changes does
+                    (ADR-0055), else it is the source's own. For a calendar it is the name
+                    of an account on the target, or the address one account there has.
       responses:
         '200':
           description: The settled row.
@@ -8574,8 +8605,16 @@ paths:
       summary: The permission runbook, as Markdown
       description: |
         Who could see whose calendar, who had access to which shared files —
-        rights that do not travel with the data and must be re-granted by hand
-        on the destination.
+        rights that do not travel with the data. Each is a line that says what
+        it corresponds to on the destination: some can be given again from the
+        sharing list (`GET /api/migrations/{mappingId}/sharing`), the others
+        are a person's to give there.
+
+        **Who a calendar is shared with** is read for one migration
+        (`mappingId`), for each calendar the account owns and the migration
+        copies (workplan 0171 T7). A migration that copies no calendars says
+        so. With `mailbox` it is read at Microsoft 365 alone, and is a blind
+        spot anywhere else.
 
         **Blind spots are printed above the findings**, deliberately: mailbox
         delegation (FullAccess, Send-As) is never in it because Graph does not

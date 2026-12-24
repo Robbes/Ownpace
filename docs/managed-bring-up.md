@@ -1932,8 +1932,10 @@ So at Google, once, for the client this deployment uses:
 
    Enable **Google Calendar API** too. No face needs it: it tells which
    calendars somebody else shares with an account, so that those are left to
-   their owner (workplan 0171 T6). While it is off nothing is refused, every
-   calendar is copied, and the worker's log says so.
+   their owner (workplan 0171 T6), and who the account's own are shared with,
+   for the sharing list (T7). While it is off nothing is refused, every
+   calendar is copied, and the worker's log says so; the sharing list says
+   that Google did not say.
 2. **APIs & Services → OAuth consent screen.** Add
    `https://mail.google.com/` and `https://www.googleapis.com/auth/drive.readonly`
    to the scopes, beside the calendar, CardDAV and `tasks.readonly` ones.
@@ -3715,7 +3717,8 @@ by hand. `POST /api/migrations/:mappingId/sharing/announce` mails each
 grantee if it is called, and no screen in `apps/web` calls it: at most 50 mails
 a day for one organisation, the same people again at most once a day, and none
 for an organisation that is closed. (A share applied on the *Sharing
-checklist* is announced by the target's own invite, not by Ownpace.)
+checklist* is never announced by Ownpace: a file's goes out in the target's own
+invite, and whether a Nextcloud tells somebody of a calendar is set there.)
 
 **The one rule: a code goes by mail, and only to the address it was sent to.**
 A granted organisation and an invitation both bind to an address the identity

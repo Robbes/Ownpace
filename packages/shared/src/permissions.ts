@@ -224,22 +224,63 @@ export function mailboxAccessNotReadForThisSourceSaid(): Bilingual {
   });
 }
 
-/** Calendar sharing, for the sources `mailboxAccessNotReadForThisSource` speaks for. */
-export function calendarSharingNotReadForThisSource(): string {
-  return calendarSharingNotReadForThisSourceSaid().en;
+/**
+ * WHY WHO A CALENDAR IS SHARED WITH WAS NOT READ (workplan 0171 T7), for the
+ * sources Ownpace does read it from: a CalDAV server and Google. Each ends in
+ * what a person does instead. None of them holds a word the server wrote.
+ */
+const NOTE_IT_YOURSELF: Bilingual = {
+  en: 'Note who you shared each calendar with before you switch over',
+  nl: 'Noteer met wie u elke agenda deelde voordat u overstapt',
+};
+
+/** The server keeps no list of who a calendar is shared with, or none it says. */
+export const CALENDAR_SHARING_NOT_SAID: Bilingual = {
+  en: `the calendar server does not say who a calendar is shared with. ${NOTE_IT_YOURSELF.en}`,
+  nl: `de agendaserver zegt niet met wie een agenda gedeeld is. ${NOTE_IT_YOURSELF.nl}`,
+};
+
+/**
+ * Google refused to say. `answer` is its status and its own one-word reason,
+ * and `apiOff` whether that reason is that the project has no Calendar API.
+ */
+export function googleCalendarSharingRefused(answer: string, apiOff: boolean): Bilingual {
+  return {
+    en:
+      `Google did not say who each calendar is shared with (${answer}). ` +
+      (apiOff ? 'It does once the Google Calendar API is on in the Google Cloud project. ' : '') +
+      NOTE_IT_YOURSELF.en,
+    nl:
+      `Google zei niet met wie elke agenda gedeeld is (${answer}). ` +
+      (apiOff ? 'Dat zegt Google wel zodra de Google Calendar API aanstaat in het Google Cloud-project. ' : '') +
+      NOTE_IT_YOURSELF.nl,
+  };
 }
 
-/** `calendarSharingNotReadForThisSource`, in both languages. */
-export function calendarSharingNotReadForThisSourceSaid(): Bilingual {
-  return notReadSaid({
-    en:
-      'calendar sharing is not read by Ownpace for this kind of source. Note who you shared ' +
-      'each calendar with before you switch over',
-    nl:
-      "delen van agenda's leest Ownpace niet bij dit soort bron. Noteer met wie u elke agenda " +
-      'deelde voordat u overstapt',
-  });
+/** Nothing usable came back this time: a server that is down, or one that answered with an error. */
+export function calendarSharingNotReadNow(status?: number): Bilingual {
+  const at = status === undefined ? '' : ` (status ${status})`;
+  return {
+    en: `who each calendar is shared with could not be read just now${at}. Try again later. ${NOTE_IT_YOURSELF.en}`,
+    nl: `met wie elke agenda gedeeld is, kon zojuist niet worden gelezen${at}. Probeer het later opnieuw. ${NOTE_IT_YOURSELF.nl}`,
+  };
 }
+
+/** The migration copies no calendars, so there is none whose sharing it could carry over. */
+export const CALENDAR_SHARING_OF_NO_CALENDARS: Bilingual = {
+  en: 'this migration does not copy calendars, so who they are shared with was not read',
+  nl: "deze migratie kopieert geen agenda's, dus met wie ze gedeeld zijn, is niet gelezen",
+};
+
+/** An address asked for directly, which names no migration (`GET /api/permissions/report?mailbox=`). */
+export const CALENDAR_SHARING_IS_PER_MIGRATION: Bilingual = {
+  en:
+    'calendar sharing is read for one migration, and this list is of the whole organisation. ' +
+    'Get the list of the migration that copies the calendars',
+  nl:
+    "het delen van agenda's wordt per migratie gelezen, en deze lijst is van de hele organisatie. " +
+    "Haal de lijst op van de migratie die de agenda's kopieert",
+};
 
 /** File and folder sharing, for the same sources. */
 export function fileSharingNotReadForThisSource(): string {

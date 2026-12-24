@@ -964,9 +964,14 @@ export class MemoryLedger implements Ledger {
         // on screen; `state`, `decidedBy` and `decidedAt` stay untouched, which
         // is what "a rescan never reopens a settled row" actually means. The
         // real ledger does the same in its `onConflictDoUpdate`, and rewrites
-        // `raw` too, the source's words as last read (workplan 0006 §AD).
+        // `raw` too, the source's words as last read (workplan 0006 §AD), and
+        // what the table says of a row nobody has settled (workplan 0171 T7).
         existing.scannedAt = new Date().toISOString();
         existing.raw = g.raw;
+        if (existing.state === 'open') {
+          existing.verdict = g.verdict;
+          existing.verdictTarget = g.verdictTarget;
+        }
         delete existing.itemKey;
         delete existing.parentKey;
         delete existing.isContainer;

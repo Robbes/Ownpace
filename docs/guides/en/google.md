@@ -187,7 +187,7 @@ This one answer decides whether you see security warnings at all. **Get it wrong
 2. **APIs & Services → Library →** enable the API behind every face this client will serve. Each is a separate switch, and a switch left off refuses the first request with `accessNotConfigured`.
 
    - Files: **Google Drive API**, for every Drive request.
-   - Calendar: **CalDAV API**. Google's CalDAV endpoint is a Cloud API like any other. Enable **Google Calendar API** beside it: this service can then tell which calendars somebody else shares with you, and [leaves those to their owner](start.md#shared-calendars). Without it, every calendar is copied.
+   - Calendar: **CalDAV API**. Google's CalDAV endpoint is a Cloud API like any other. Enable **Google Calendar API** beside it: this service can then tell which calendars somebody else shares with you, and [leaves those to their owner](start.md#shared-calendars); and it can read [who your own calendars are shared with](start.md#calendars-you-share). Without it, every calendar is copied, and the Sharing checklist says that their sharing was not read.
    - Contacts: **Google Contacts CardDAV API**, the same, for CardDAV.
    - Mail: **Gmail API**. IMAP itself needs no API; with this on, the `https://mail.google.com/` scope is listed in the consent screen's scope picker instead of having to be pasted in by hand.
    - Tasks: **Google Tasks API**. Google's tasks are not on its CalDAV; the Tasks face reads this API.

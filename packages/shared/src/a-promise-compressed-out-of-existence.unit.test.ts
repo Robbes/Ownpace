@@ -99,7 +99,8 @@ describe('the caveats a customer acts on are still there', () => {
     ['an identifier of our own goes on the copy', /identifier of our own on the copy/i],
     ['…and the original is never modified', /original on the source is never modified/i],
     ['…and mail a connection cannot give one is not migrated', /cannot give one, which are not migrated/i],
-    ['permissions are not applied for them', /nothing is applied for you/i],
+    // Since 0171 T7 a press can share a calendar again, as it could a file.
+    ['permissions are not given again by themselves', /nothing is shared again by itself/i],
     ['mailbox delegation cannot be read', /Send As\)\s+cannot be read by Ownpace at all/i],
     ['…so they capture it themselves', /Exchange Online PowerShell/i],
     ['a shared mailbox needs application permissions', /application permissions on the source/i],
@@ -120,7 +121,10 @@ describe('the caveats a customer acts on are still there', () => {
     ['a shared calendar does not come along by itself', /somebody else shares with you does not come along by itself/i],
     ['…and a copy of one, when chosen, is a separate copy', /your own, separate copy/i],
     ['…and one that is not on the list IS copied', /not on that list is copied/i],
-    ['…and your own sharing is yours to do again', /share those again at the new provider/i],
+    // T7, the same day: a Nextcloud's calendars can be shared from the app.
+    ['…and who your own are shared with does not either', /your own calendars with does not come along by itself/i],
+    ['…and that it takes a press, after the switch, at a Nextcloud', /After the switch the app can[^.]*when you press for it, if the new provider runs Nextcloud/i],
+    ['…and everywhere else is yours to do again', /Everywhere else you share it again yourself/i],
   ];
 
   for (const [what, pattern] of MUST_SURVIVE) {

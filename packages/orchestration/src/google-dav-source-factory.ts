@@ -32,6 +32,7 @@ import {
   CalDAVSource,
   CarddavSource,
   GoogleCalendarsWithOwners,
+  GoogleCalendarsWithSharing,
   GoogleTokenProvider,
   googleDriveTransport,
 } from '@openmig/connectors';
@@ -206,7 +207,7 @@ export function buildGoogleCalendarDavSourceFrom(
   creds: GoogleCredentialsAsFound,
   naming: GoogleCredentialNaming = ENV_GOOGLE_CALENDAR_CREDENTIAL_NAMES,
   makeTokenProvider: GoogleDavTokenProviderFactory = defaultProvider,
-  { readOwners }: CalendarSourceOptions = {},
+  { readOwners, readSharing }: CalendarSourceOptions = {},
 ): CalendarSource {
   // A service-account key selects domain-wide delegation (ADR-0033); the
   // subject is the account whose principal URL the discovery starts from.
@@ -222,8 +223,9 @@ export function buildGoogleCalendarDavSourceFrom(
     username: user,
     tokenProvider,
   });
-  // Google's CalDAV does not say whose a calendar is; its Calendar API does,
-  // on the same token (workplan 0171 T6).
+  // Google's CalDAV does not say whose a calendar is, or who it is shared with;
+  // its Calendar API does, on the same token (workplan 0171 T6 and T7).
+  if (readSharing) return new GoogleCalendarsWithSharing(calendars, googleDriveTransport(tokenProvider));
   return readOwners ? new GoogleCalendarsWithOwners(calendars, googleDriveTransport(tokenProvider)) : calendars;
 }
 

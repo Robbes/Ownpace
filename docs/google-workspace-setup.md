@@ -75,7 +75,7 @@ person, no admin needed.
    |---|---|---|
    | Files | **Google Drive API** | every Drive request |
    | Calendar | **CalDAV API** | Google's CalDAV endpoint is a Cloud API like any other |
-   | Calendar, optional | **Google Calendar API** | tells a calendar somebody else shares with the account from its own ([below](#calendar-and-contacts-as-sources)); without it every calendar is copied |
+   | Calendar, optional | **Google Calendar API** | tells a calendar somebody else shares with the account from its own, and who its own are shared with ([below](#calendar-and-contacts-as-sources)); without it every calendar is copied, and their sharing is said not to be read |
    | Contacts | **Google Contacts CardDAV API** | the same, for CardDAV |
    | Mail | **Gmail API** | IMAP itself needs no API; with this on, the `https://mail.google.com/` scope is listed in the consent screen's scope picker instead of having to be pasted in by hand |
    | Tasks | **Google Tasks API** | Google's tasks are not on its CalDAV; the Tasks face reads this API |
@@ -511,6 +511,13 @@ from the **Google Calendar API**: for each calendar its id, what this account ma
 its owner's address. The consent is the same: that call accepts the calendar scope below. The
 API is a switch of its own in the project, and nothing fails while it is off: every calendar is
 copied, as before, and the log says that Google did not say whose each one is.
+
+**Who each calendar is shared with** comes from the same API, on the same consent, since the same
+day (workplan 0171 T7), and only when somebody asks for the sharing list or the report: the access
+list (`acl`) of each calendar the account owns. While the API is off, or where Google refuses a
+list, both say that it was not read, with Google's status and its one-word reason. They never say
+that nothing is shared. What a real Google account answers has not been seen by this code yet: it
+follows Google's published reference.
 
 Each product has its own scope, and the refresh token must be consented with it:
 

@@ -577,8 +577,9 @@ one of them.
 8. **The list of shares.** On the Finish page (`/mappings/<id>/finish`), press *Haal de
    lijst met deelrechten op* / *Get the list of shares*, and read the file it downloads.
    **Expect:** every sentence in it is true of that source. For A's Google account, the
-   calendar section says *"Google Calendar sharing is not yet read by this tool …"*, which is
-   true. For B's Microsoft 365 account it says *"this source is a Microsoft account, connected
+   calendar section lists who each of A's own calendars is shared with (since 0171 T7), and A
+   can hold that against *Settings and sharing* in Google Calendar; or it says that Google did
+   not say, with Google's reason. For B's Microsoft 365 account it says *"this source is a Microsoft account, connected
    with one person's own sign-in. That grant is delegated …"*, and that the directory, other
    people's mailboxes and calendar sharing are not read with it and are noted by hand before
    cutover. That is true too.

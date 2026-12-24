@@ -205,8 +205,11 @@ Not (yet) migrated:
 - 🚫 **Live invitation state** — events are copied as data; nobody is re-invited, no
   organiser is re-pinged. That is the correct behaviour for a migration and it is stated
   here so nobody expects otherwise.
-- ⛔ **Calendar sharing/ACLs, colours, notification defaults** — the engines carry events;
+- ⛔ **Calendar colours and notification defaults** — the engines carry events;
   per-calendar server settings stay where they are.
+- 🔁 **Who a calendar is shared with** — no pass carries it: it is a row per person on the Sharing
+  checklist (below), which a person applies after the switch at a Nextcloud, and shares by hand
+  anywhere else (workplan 0171 T7).
 
 **Tasks are their own domain now** (workplan 0113), not a calendar footnote: ✅ `VTODO`
 objects over CalDAV, with their own natural key and their own ledger rows, because filing a
@@ -458,9 +461,13 @@ rather than as one row:
   mails third parties), tick it off as done by hand, or skip it deliberately. Applies are
   gated behind cutover, link shares are never auto-recreated, the grantee address is
   confirmed by a person, and every settled row keeps who decided and when. Targets
-  without a share API keep their rows as manual steps, said per row, and so does a shared
-  calendar on every target: the one share API this product speaks takes files and folders
-  (workplan 0171 T7 plans a calendar's own).
+  without a share API keep their rows as manual steps, said per row. **A shared calendar**
+  is applied at a Nextcloud with the calendar's own share over CalDAV, never the share API
+  for files (workplan 0171 T7): one person who could read or change it, with that access,
+  and called done only when the calendar's own list has them. A share that is there already
+  stays as it is. A group, a whole organisation, a public calendar, an unanswered invitation
+  and somebody who saw less than the events are a person's step, and so is every calendar on
+  any other target.
 - 🔁 **The sharing state is inventoried first** (§14.2, workplan 0029): every
   grant in the source's own words (`raw`, verbatim), link-grants flagged apart from
   person-grants (`viaLink` — "anyone with the link can edit" is the one to catch before
@@ -469,13 +476,18 @@ rather than as one row:
   **permissions handover** document and feeds the Sharing checklist's
   rows — the handover stays the substitute for a full ACL translator, which remains
   deliberately unbuilt. Coverage, honestly, per source: **M365**
-  calendar sharing is scanned (application permissions required); OneDrive/SharePoint
+  calendar sharing is scanned, of the mailbox's own calendars (application permissions
+  required); OneDrive/SharePoint
   sharing sits behind the deliberately-unconsented `Files.Read.All` flag; mailbox
   delegation can never be read through Graph and is always a stated blind spot. **Google
   Drive** outbound shares on files the account owns are scanned with the Drive scope the
-  pass already holds (workplan 0029 T5) — shared-drive membership and Google
-  Calendar/Contacts sharing are stated blind spots. Every other source states its blind
-  spots rather than omitting the section.
+  pass already holds (workplan 0029 T5) — shared-drive membership and Contacts sharing are
+  stated blind spots. **Google Calendar**, and **a CalDAV server** that keeps a list of who a
+  calendar is shared with (Nextcloud, Apple, sabre/dav): each calendar the account owns and
+  the migration copies, read when somebody asks (workplan 0171 T7). What a real Google and a
+  real Apple account answer is not proven yet. A server that names no such list is said not
+  to be read, as is a Microsoft account connected with one person's own sign-in. Every other
+  source states its blind spots rather than omitting the section.
 
 ## Everything, by design
 

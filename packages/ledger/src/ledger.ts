@@ -1194,8 +1194,8 @@ export class PgLedger implements Ledger {
     let created = 0;
     for (const g of grants) {
       // Insert-or-touch, one grant at a time: identity is the hash, and a
-      // known row only refreshes scannedAt — a decision is never reset by a
-      // rescan (ADR-0032). Row counts are small (the scan itself is capped),
+      // known row refreshes what this reading says of it — a decision is never
+      // reset by a rescan (ADR-0032). Row counts are small (the scan itself is capped),
       // so per-row statements beat a values() batch that would need the
       // "which were new" answer teased back out of it.
       const inserted = await this.db
@@ -1238,8 +1238,15 @@ export class PgLedger implements Ledger {
           // key a scan used to keep stayed in a row stored before the scans
           // left it out; a rescan now takes it out. No migration rewrites the
           // old rows.
+          //
+          // And what the table says of a row nobody has settled (workplan 0171
+          // T7). A calendar's row was a person's to do until there was a share
+          // for one, and would stay so for ever. A settled row keeps what it
+          // was settled under.
           set: {
             scannedAt: new Date(),
+            verdict: sql`CASE WHEN ${schemaPg.shareGrant.state} = 'open' THEN excluded.verdict ELSE ${schemaPg.shareGrant.verdict} END`,
+            verdictTarget: sql`CASE WHEN ${schemaPg.shareGrant.state} = 'open' THEN excluded.verdict_target ELSE ${schemaPg.shareGrant.verdictTarget} END`,
             raw: g.raw,
             itemKey: g.itemKey ?? null,
             parentKey: g.parentKey ?? null,

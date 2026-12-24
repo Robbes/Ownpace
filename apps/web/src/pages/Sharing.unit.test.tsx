@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { AxiosError, AxiosHeaders } from 'axios';
@@ -661,5 +661,88 @@ describe('a grantee from the address changes (workplan 0168 T6, §2.4)', () => {
     expect(await screen.findByDisplayValue('anna@old.example.nl')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('anna@example.org')).toBeNull();
     expect(screen.queryByText('From your address changes')).toBeNull();
+  });
+});
+
+/**
+ * A CALENDAR IN THE LIST (workplan 0171 T7). It is no item of a folder, so the
+ * page does not say that the old system did not say where it sits. And its
+ * press is another one than a file's: no invitation goes out by mail, the
+ * person needs an account on the new system, and they see all of the calendar.
+ */
+describe('a calendar in the list', () => {
+  const calendar = row({
+    id: 'c1',
+    subject: 'calendar',
+    onLabel: 'Family',
+    grantee: 'anna',
+    role: 'read-write',
+    itemKey: '/calendars/bea/family/',
+    verdictTarget: 'a Nextcloud share of this calendar, with write access',
+    verdictTargetNl: 'een Nextcloud-deling van deze agenda, met schrijfrechten',
+  });
+  const shown = async (grants: ShareGrantRow[], locale: 'en' | 'nl' = 'en') => {
+    window.localStorage.setItem('ownpace.locale', locale);
+    fetchSharing.mockResolvedValue({
+      migrationStatus: 'done',
+      summary: { total: grants.length, open: grants.length, applied: 0, doneManual: 0, skipped: 0, openManual: 0 },
+      grants,
+    });
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={['/mappings/m1/sharing']}>
+            <Routes>
+              <Route path="/mappings/:mappingId/sharing" element={<Sharing />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+    await screen.findByText(grants[0]!.onLabel);
+  };
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+  it('says that it is one, and what its press does, in both languages', async () => {
+    decideSharing.mockResolvedValue({});
+    for (const [locale, word, note, press, again] of [
+      [
+        'en',
+        'Calendar',
+        'They need an account on the new system: enter its name or address. They will then see the whole calendar there, also what was already in it.',
+        'Share on the new system',
+        'Press again: this shares the whole calendar',
+      ],
+      [
+        'nl',
+        'Agenda',
+        'Deze persoon heeft een account op het nieuwe systeem nodig. Vul de naam of het adres daarvan in. Daarna ziet deze persoon de hele agenda, ook wat er al in stond.',
+        'Delen op het nieuwe systeem',
+        'Druk nogmaals: dit deelt de hele agenda',
+      ],
+    ] as const) {
+      await shown([calendar], locale);
+      expect(screen.getByText(word)).toBeInTheDocument();
+      expect(screen.getByText(note)).toBeInTheDocument();
+      expect(screen.queryByText(/invitation|uitnodiging/)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: press }));
+      fireEvent.click(screen.getByRole('button', { name: again }));
+      await waitFor(() => expect(decideSharing).toHaveBeenLastCalledWith('m1', 'c1', { action: 'apply', grantee: 'anna' }));
+      cleanup();
+    }
+  });
+
+  it('is never said to sit nowhere, alone or beside files that the old system did place', async () => {
+    const inFolder = row({ id: 'f1', onLabel: 'Plans', itemKey: 'F', parentKey: 'root', isContainer: true });
+    const file = row({ id: 'f2', onLabel: 'loose.odt' });
+    await shown([calendar]);
+    expect(screen.queryByText(/did not say/)).toBeNull();
+    cleanup();
+    await shown([calendar, inFolder]);
+    expect(screen.queryByText(/did not say/)).toBeNull();
+    cleanup();
+    // A file it did not place still says so.
+    await shown([calendar, inFolder, file]);
+    expect(screen.getAllByText(/did not say where this sits/)).toHaveLength(1);
   });
 });

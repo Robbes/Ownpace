@@ -41,6 +41,7 @@ import { PgCursorStore } from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
 import { HANDED_BY_THE_CALLER } from './deps-lifecycle.ts';
 import {
+  type CalendarSourceOptions,
   type DavEndpoint,
   buildCalendarSource,
   buildCalendarTarget,
@@ -704,35 +705,12 @@ function buildDomainDepsWithLedger(
       //
       // Whose each calendar is, is asked only for a mapping whose file decides
       // by it (`calendars`, workplan 0171 T6); its pass leaves the shared ones.
-      const readOwners = { readOwners: config.calendars !== undefined };
-      source =
-        sourceConfig.type === 'graph-calendar'
-          ? // The Graph calendar connector, wired at last (workplan 0054):
-            // the same Entra registration graph-mail reads from the
-            // environment; a config that reached the DAV resolver instead
-            // used to throw about a URL it could never have.
-            buildGraphCalendarSourceFrom(
-              sourceConfig,
-              graphEntraCredsFromEnv(),
-              domainThrottleLimiter,
-            )
-          : sourceConfig.type === 'google-calendar'
-          ? buildGoogleCalendarDavSourceFrom(
-              sourceConfig.user,
-              {
-                clientId: process.env.GOOGLE_CLIENT_ID,
-                clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-                refreshToken: process.env.GOOGLE_CALENDAR_REFRESH_TOKEN,
-                serviceAccountKey: process.env.GOOGLE_SERVICE_ACCOUNT_KEY,
-              },
-              ENV_GOOGLE_CALENDAR_CREDENTIAL_NAMES,
-              undefined,
-              readOwners,
-            )
-          : buildCalendarSource(davEndpoint(sourceConfig, 'caldav', 'source'), domainThrottleLimiter, readOwners);
+      source = buildCalendarSourceFromConfig(sourceConfig, domainThrottleLimiter, {
+        readOwners: config.calendars !== undefined,
+      });
       // A test migration's marker, from the ledger (workplan 0162).
       source = markedOnlyCalendar(source, testMarker);
-      const calendarTargetEndpoint = davEndpoint(targetConfig, 'caldav', 'target');
+      const calendarTargetEndpoint = calendarTargetEndpointFromConfig(targetConfig);
       // No guests for a target that mails them whatever SCHEDULE-AGENT says
       // (workplan 0160, `TARGETS_THAT_MAIL_GUESTS`).
       target = buildCalendarTarget(calendarTargetEndpoint, targetDeps, { mailsGuests: mailsGuestsItself(targetConfig.type) });
@@ -912,6 +890,45 @@ function buildDomainDepsWithLedger(
     },
     closable,
   );
+}
+
+/**
+ * The calendar source a mapping file describes: for its pass, and for the
+ * sharing report, which reads who the calendars that pass copies are shared
+ * with (workplan 0171 T7). `throttleLimiter` is the pass's own.
+ */
+export function buildCalendarSourceFromConfig(
+  source: SourceConfig,
+  throttleLimiter: Parameters<typeof buildCalendarSource>[1],
+  options: CalendarSourceOptions = {},
+): CalendarSource {
+  if (source.type === 'graph-calendar') {
+    // The Graph calendar connector, wired at last (workplan 0054): the same
+    // Entra registration graph-mail reads from the environment; a config that
+    // reached the DAV resolver instead used to throw about a URL it could
+    // never have.
+    return buildGraphCalendarSourceFrom(source, graphEntraCredsFromEnv(), throttleLimiter);
+  }
+  if (source.type === 'google-calendar') {
+    return buildGoogleCalendarDavSourceFrom(
+      source.user,
+      {
+        clientId: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        refreshToken: process.env.GOOGLE_CALENDAR_REFRESH_TOKEN,
+        serviceAccountKey: process.env.GOOGLE_SERVICE_ACCOUNT_KEY,
+      },
+      ENV_GOOGLE_CALENDAR_CREDENTIAL_NAMES,
+      undefined,
+      options,
+    );
+  }
+  return buildCalendarSource(davEndpoint(source, 'caldav', 'source'), throttleLimiter, options);
+}
+
+/** Where a mapping file's calendars go, with its password read from the environment. */
+export function calendarTargetEndpointFromConfig(target: TargetConfig): DavEndpoint {
+  return davEndpoint(target, 'caldav', 'target');
 }
 
 /** Resolve a file-config DAV endpoint (url/user + env-based credential) for a factory. */

@@ -385,8 +385,8 @@ const CONTACTS_AT_JMAP = {
  * appliance should read one promise, not two that drifted.
  */
 const PERMISSIONS_LINE = {
-  en: 'Listed for you to redo by hand; nothing is applied for you.',
-  nl: 'Op een lijst gezet om met de hand over te zetten; er wordt niets voor u toegepast.',
+  en: 'Listed for you; nothing is shared again by itself.',
+  nl: 'Op een lijst gezet; er wordt niets vanzelf opnieuw gedeeld.',
 } as const;
 /** And the first sentence of both their folds. */
 const PERMISSIONS_FIRST = {
@@ -631,7 +631,9 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       // `calendars-not-owned.ts`): what somebody else shares is left to them,
       // and said. *What is not on that list is copied* is for the calendar a
       // provider says nothing about, and for a migration made before that day.
-      // Carrying the sharing itself is T7, and not built.
+      // Who the account's own calendars are shared with is a list to work after
+      // the switch (T7, the same day), and Nextcloud is the one new provider
+      // the app can share a calendar at.
       item: 'Shared calendars',
       detail: "Left to their owner's migration, unless you choose to copy one anyway.",
       more:
@@ -640,8 +642,10 @@ export const SCOPE_MANIFEST: ScopeManifest = {
         'new provider. Before you start, the app lists the calendars it leaves to their owner, and ' +
         'you can choose to copy one anyway: as your own, separate copy, which nobody else sees and ' +
         "which its owner's later changes do not reach. A calendar that is not on that list is " +
-        'copied. Who you share your own calendars with does not come along either: share those ' +
-        'again at the new provider, after the switch.',
+        'copied. Who you share your own calendars with does not come along by itself: the Sharing ' +
+        'checklist in the app lists it where Ownpace could read it. After the switch the app can ' +
+        'share a calendar again when you press for it, if the new provider runs Nextcloud. ' +
+        'Everywhere else you share it again yourself.',
       appliesTo: ['google', 'microsoft', 'standards'],
       domains: ['calendar'],
       nl: {
@@ -654,8 +658,10 @@ export const SCOPE_MANIFEST: ScopeManifest = {
           'eigenaar worden overgelaten, en kunt u er een toch laten kopiëren: als uw eigen, losse ' +
           'kopie, die niemand anders ziet en waar latere wijzigingen van de eigenaar niet in ' +
           'komen. Een agenda die niet in die lijst staat, wordt gekopieerd. Met wie u uw eigen ' +
-          "agenda's deelt, komt ook niet mee: deel die na de overstap opnieuw bij de nieuwe " +
-          'aanbieder.',
+          "agenda's deelt, gaat niet vanzelf mee: de Deel-checklist in de app noemt het, als " +
+          'Ownpace het kon lezen. Na de overstap kan de app een agenda opnieuw voor u delen als u ' +
+          'daarop drukt, bij een nieuwe aanbieder die Nextcloud gebruikt. Overal elders deelt u de ' +
+          'agenda zelf opnieuw.',
       },
     },
     {
@@ -855,18 +861,20 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       detail: PERMISSIONS_LINE.en,
       appliesTo: ['google'],
       more:
-        `${PERMISSIONS_FIRST.en} Calendar sharing is not read, and neither is who else could ` +
-        'read or send from this Gmail address (delegation and send-as): find those in Gmail ' +
+        `${PERMISSIONS_FIRST.en} Who you share each calendar with is read when the migration ` +
+        'copies calendars; where Google would not say, the list says so. Who else could read or ' +
+        'send from this Gmail address (delegation and send-as) is not read: find that in Gmail ' +
         'under Settings → See all settings → Accounts and Import, and for a Workspace account ' +
-        "in the Admin console under the user's Gmail settings. Note them by hand before you " +
-        'switch over, because they stop working the moment the mailbox moves.',
+        "in the Admin console under the user's Gmail settings. Note it by hand before you " +
+        'switch over, because it stops working the moment the mailbox moves.',
       nl: {
         item: 'Rechten',
         detail: PERMISSIONS_LINE.nl,
         more:
-          `${PERMISSIONS_FIRST.nl} Delen van agenda's wordt niet gelezen, en ook niet wie verder ` +
-          'dit Gmail-adres kon lezen of eruit kon verzenden (gemachtigden en verzenden als): u ' +
-          'vindt dat in Gmail onder Instellingen → Alle instellingen bekijken → Accounts en ' +
+          `${PERMISSIONS_FIRST.nl} Met wie u elke agenda deelt, wordt gelezen als de migratie ` +
+          "agenda's kopieert; wilde Google het niet zeggen, dan staat dat in de lijst. Wie verder " +
+          'dit Gmail-adres kon lezen of eruit kon verzenden (gemachtigden en verzenden als), wordt ' +
+          'niet gelezen: u vindt dat in Gmail onder Instellingen → Alle instellingen bekijken → Accounts en ' +
           'import, en voor een Workspace-account in de Admin-console bij de Gmail-instellingen ' +
           'van de gebruiker. Noteer het met de hand voordat u overstapt, want het werkt niet meer ' +
           'zodra de mailbox is gemigreerd.',

@@ -51,8 +51,37 @@ describe('which sentence a refusal gets', () => {
     ['inside our network', { kind: 'insideOurNetwork' }, 'insideOurNetwork'],
     ['an address it cannot read', { kind: 'noOrigin' }, 'noOrigin'],
     ['anything else', { kind: 'unknown' }, 'unknown'],
+    ['a calendar’s own', { kind: 'calendar', why: 'calendarNoAccount' }, 'calendarNoAccount'],
   ])('%s', (_name, said, kind) => {
     expect(shareRefusalKind(said)).toBe(kind);
+  });
+});
+
+/**
+ * A calendar's share (workplan 0171 T7) is no OCS share, and has sentences of
+ * its own in the same table: what the row needs next, in both languages, and
+ * never whose calendar it is or with whom.
+ */
+describe('a calendar’s refusals', () => {
+  const kinds = Object.keys(SHARE_REFUSAL).filter((kind) => kind.startsWith('calendar')) as Array<
+    Extract<keyof typeof SHARE_REFUSAL, `calendar${string}`>
+  >;
+
+  it('each say what to do next, formally, and what a status was', () => {
+    expect(kinds.length).toBeGreaterThan(10);
+    for (const why of kinds) {
+      const { en, nl } = shareRefusalSaid({ kind: 'calendar', why, status: 403 });
+      expect(en, why).toMatch(/row|apply again|Apply again/);
+      expect(nl, why).toMatch(/regel|opnieuw toe/);
+      expect(nl, why).not.toMatch(/\b(je|jij|jouw)\b/i);
+      expect(`${en}${nl}`, why).not.toMatch(/[{}]/);
+    }
+    expect(shareRefusalSaid({ kind: 'calendar', why: 'calendarRefused', status: 403 }).en).toContain('(status 403)');
+  });
+
+  it('count toward no limit: Nextcloud counts the shares of files', () => {
+    for (const why of kinds) expect(spentTheLimit(why), why).toBe(false);
+    expect(shareLimitOf({ kind: 'calendar', why: 'calendarRefused', status: 429 })).toBeUndefined();
   });
 });
 

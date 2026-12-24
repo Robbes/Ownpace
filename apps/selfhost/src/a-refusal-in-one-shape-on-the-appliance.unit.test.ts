@@ -14,9 +14,10 @@
  *
  * This holds the refusals no other test of a door reads, each whole, so a
  * stray `reason` or `hint` fails it. The mapping reads calendars from a host
- * that cannot resolve, states no mailbox, and its schedule never fires; its
- * password is set, so the apply presses open its target (which reaches out
- * to nothing until it removes something) and are answered by their gates.
+ * that cannot resolve, and its schedule never fires; its password is set, so
+ * the apply presses open its target (which reaches out to nothing until it
+ * removes something) and are answered by their gates. A second one reads the
+ * mailbox of whoever signed in at Microsoft, and so states none.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -33,6 +34,8 @@ import { start, type SelfhostHandle } from './index.ts';
 
 const TENANT = '00000000-0000-4000-8000-000000001824';
 const MAPPING = '01820004-0000-4000-8000-000000000001';
+/** One that states neither a mailbox nor the name of an account. */
+const OF_ME = '01820004-0000-4000-8000-000000000002';
 /** A mapping the config directory does not carry. */
 const NOWHERE = '01820004-0000-4000-8000-0000000000ff';
 const HASH = 'a'.repeat(64);
@@ -62,6 +65,23 @@ beforeAll(async () => {
       source: dav,
       target: dav,
       domains: { calendar: { enabled: true, source: dav, target: dav } },
+    }),
+  );
+  const me = { type: 'graph-mail', tenantId: 'common' };
+  writeFileSync(
+    join(cfg, 'of-me.json'),
+    JSON.stringify({
+      tenantId: TENANT,
+      mappingId: OF_ME,
+      schedule: { cron: '0 5 31 2 *' },
+      source: me,
+      target: {
+        type: 'jmap',
+        baseUrl: 'https://jmap.example.invalid',
+        user: 'nobody',
+        auth: { kind: 'basic', passwordFromEnv: PASSWORD_VAR },
+      },
+      domains: {},
     }),
   );
   handle = await start({ persistence: 'pglite', pgliteDataDir: data, configDir: cfg, port: 0, host: '127.0.0.1' });
@@ -187,7 +207,7 @@ describe('a refusal on the appliance, in the one shape (0182 T4)', () => {
         'The product cannot know where a by-hand share landed.',
     });
 
-    const rescan = await ask('POST', `/mappings/${MAPPING}/sharing/rescan`);
+    const rescan = await ask('POST', `/mappings/${OF_ME}/sharing/rescan`);
     expect(rescan.status).toBe(409);
     expect(rescan.json).toEqual({
       error: 'address_unstated',
@@ -196,7 +216,7 @@ describe('a refusal on the appliance, in the one shape (0182 T4)', () => {
   });
 
   it('says the permission report refused for a mapping that states no mailbox', async () => {
-    const res = await ask('GET', `/permissions/report?mappingId=${MAPPING}`);
+    const res = await ask('GET', `/permissions/report?mappingId=${OF_ME}`);
     expect(res.status).toBe(409);
     expect(res.json).toEqual({
       error: 'address_unstated',

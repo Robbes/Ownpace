@@ -46,6 +46,8 @@ interface Mapping {
   readonly source: string | null;
   readonly override?: unknown;
   readonly grantWithdrawnAt?: Date;
+  /** Whether calendars are among what it copies: read with its row (workplan 0171 T7). */
+  readonly copiesCalendars?: boolean;
 }
 
 const h = vi.hoisted(() => ({
@@ -87,6 +89,7 @@ vi.mock('pg', () => ({
                   override: mapping.override ?? null,
                   mapping_secret_ref: null,
                   grant_withdrawn_at: mapping.grantWithdrawnAt ?? null,
+                  copies_calendars: mapping.copiesCalendars ?? false,
                 },
               ],
             };
@@ -177,8 +180,8 @@ beforeEach(() => {
   h.mappings.splice(
     0,
     h.mappings.length,
-    { id: MS_2_NC, source: MICROSOFT.id },
-    { id: GOOG_2_NC, source: GOOGLE.id },
+    { id: MS_2_NC, source: MICROSOFT.id, copiesCalendars: true },
+    { id: GOOG_2_NC, source: GOOGLE.id, copiesCalendars: true },
   );
   saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
   for (const k of ENV) delete process.env[k];
@@ -239,6 +242,8 @@ describe('a Google migration beside a Microsoft one', () => {
     // give a Gmail account Exchange PowerShell to run.
     expect(delegationReason).toContain('Gmail delegation');
     expect(delegationReason).not.toContain('Get-MailboxPermission');
+    // Its calendars are read from Google itself since workplan 0171 T7, and
+    // this row says no address to read them for: Google's source says so.
     const calendars = reasonOf(await scanCalendars());
     expect(calendars).toContain('Google Calendar');
     expect(calendars).not.toContain(MICROSOFT_ACCOUNT_IS_DELEGATED);
@@ -329,15 +334,13 @@ describe('a source that is neither a Microsoft account nor a Google account with
       expect(said).toContain('was not read');
       expect(said).toContain('nothing was looked at');
     }
-    if (family === 'google') {
-      expect(delegationReason).toContain('Gmail delegation');
-      expect(calendars).toContain('Google Calendar sharing is not read by Ownpace yet');
-    } else {
-      expect(delegationReason).toContain(
-        'who else could open this account or send mail from it is not read by Ownpace',
-      );
-      expect(calendars).toContain('calendar sharing is not read by Ownpace for this kind of source');
-    }
+    expect(delegationReason).toContain(
+      family === 'google'
+        ? 'Gmail delegation'
+        : 'who else could open this account or send mail from it is not read by Ownpace',
+    );
+    // None of these migrations copies calendars, which is why (workplan 0171 T7).
+    expect(calendars).toContain('this migration does not copy calendars, so who they are shared with was not read');
     expect(files).toContain('file and folder sharing is not read by Ownpace for this kind of source');
     // And no Drive was read for it.
     expect(h.built).toEqual([]);

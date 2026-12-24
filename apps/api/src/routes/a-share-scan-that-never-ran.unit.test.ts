@@ -223,15 +223,19 @@ describe('the lookup finds the connection the customer actually made', () => {
     );
   });
 
-  it("says Google calendar sharing is by hand, not Microsoft's app registration", async () => {
-    // The same lookup decides the CALENDAR sentence, so a lookup that finds
-    // nothing also hands a Google customer a reason about an Entra
-    // registration they never had. Two wrong sections from one bad WHERE.
+  it("says a calendar's sharing is read per migration, and nothing of Microsoft's app registration", async () => {
+    // The same lookup decided the CALENDAR sentence, so a lookup that found
+    // nothing also handed a Google customer a reason about an Entra
+    // registration they never had. Two wrong sections from one bad WHERE. An
+    // address asked for directly names no migration, and which calendars are
+    // copied is one migration's to say (workplan 0171 T7).
     h.connections.push(accountRow());
     const { scanCalendars } = await tenantInventoryScans(TENANT, MAILBOX);
     const listing = await scanCalendars();
     expect(listing.kind).toBe('not_discoverable');
-    expect(listing.kind === 'not_discoverable' && listing.reason).toContain('Google Calendar');
+    const reason = listing.kind === 'not_discoverable' ? listing.reason : '';
+    expect(reason).toContain('calendar sharing is read for one migration');
+    expect(reason).not.toMatch(/Microsoft|Entra|registration/);
   });
 });
 
