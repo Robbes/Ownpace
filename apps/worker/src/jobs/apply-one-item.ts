@@ -17,7 +17,7 @@ import type { Pool } from 'pg';
 import type { ApplyDeletionDeps, ApplyDeletionOutcome } from '@openmig/core';
 import { withTenant } from '@openmig/ledger';
 import * as schemaPg from '@openmig/ledger/schema-pg';
-import { DISCOVERY_DOMAINS, log } from '@openmig/shared';
+import { DISCOVERY_DOMAINS, log, loggableWords } from '@openmig/shared';
 import type { MappingId, RemovalKind, TenantId } from '@openmig/shared';
 import { buildDomainDepsFromMapping } from '@openmig/orchestration/build-deps-from-mapping';
 import { enabledDomains } from '@openmig/orchestration/enabled-domains';
@@ -208,7 +208,7 @@ export async function applyOneItem(job: ApplyJob, pool: Pool, payload: ApplyJobP
     log.error(
       kept.recorded
         ? `[${job.name}] ${mappingId}: job failed on our side (reference ${kept.recorded.reference})`
-        : `[${job.name}] ${mappingId}: job failed: ${kept.text}`,
+        : `[${job.name}] ${mappingId}: job failed: ${loggableWords(err)}`,
     );
     await landReceipt(pool, tenantId, receiptId, { state: 'failed', error: kept.text });
     throw kept.recorded ? await planeErrorFor(err, where, kept.recorded) : err;

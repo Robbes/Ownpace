@@ -22,7 +22,7 @@
 
 import { sql } from 'drizzle-orm';
 import type { PgDatabase } from '@openmig/ledger';
-import { log } from '@openmig/shared';
+import { log, loggableWords } from '@openmig/shared';
 
 /** The sync tick's own row: its task id. */
 export const SYNC_TICK_BEAT = 'managed-sync-tick';
@@ -81,7 +81,7 @@ export async function recordTickBeat(
   } catch (error) {
     log.warn(
       `[tick-beat] ${task}: the beat could not be written, and the run's work stands: ` +
-        `${error instanceof Error ? error.message : String(error)}`,
+        `${loggableWords(error)}`,
     );
     return false;
   }

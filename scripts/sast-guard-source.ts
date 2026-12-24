@@ -1,8 +1,9 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * What the four guards of workplan 0178 §5.1 read in a source file, parsed,
- * so that a comment or a string that only mentions a thing is never a spot.
+ * What the four guards of workplan 0178 §5.1, and one after them, read in a
+ * source file, parsed, so that a comment or a string that only mentions a
+ * thing is never a spot.
  *
  * - `rawHtmlSpots`: HTML put into a page as HTML (G1,
  *   `a-page-given-html-as-html.unit.test.ts`).
@@ -13,6 +14,9 @@
  *   `a-door-public-in-one-place-only.unit.test.ts`).
  * - `secretLogSpots`: a credential or a mail address handed to the logger by
  *   name (G4, `a-secret-handed-to-the-logger.unit.test.ts`).
+ * - `nameLogSpots`: the name of somebody's folder or file, or an error's own
+ *   words, written into a log line (workplans 0055 T3 (e) and 0129,
+ *   `a-log-line-that-names-a-folder.unit.test.ts`).
  *
  * Each returns spots as `{ line, text }`, `line` 1-based, `text` the start of
  * what was found, so a failure names the place. This module holds no list of
@@ -243,6 +247,74 @@ export function secretLogSpots(file: string, text: string): Spot[] {
     const names: Array<{ node: ts.Node; name: string }> = [];
     for (const a of n.arguments) handedNames(a, names);
     for (const { node, name } of names) if (isSecretName(name)) out.push({ ...spotOf(sf, node), text: `${on}.${level}(… ${name} …)` });
+  });
+  return out;
+}
+
+/** The last word of a name that says what somebody's folder, file or calendar is called, or where it stands. */
+const CALLED = new Set(['name', 'path', 'pathname', 'folder', 'mailbox', 'calendar', 'collection', 'label', 'subject', 'title', 'url', 'href']);
+/** The same, in two words: an item's key in words, and an IMAP folder's path under the name of an id. */
+const CALLED_IN_TWO = new Set(['naturalkey', 'mailboxid']);
+
+/** A name whose value is what something of somebody's is called. */
+export function isCalledName(name: string): boolean {
+  const w = words(name);
+  return CALLED.has(w.at(-1) ?? '') || CALLED_IN_TWO.has(w.slice(-2).join(''));
+}
+
+/** `err`, `error`, `e`, `stopErr`, `rollbackError`: an error, by what it is called. */
+function isErrorName(e: ts.Node): boolean {
+  if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e)) return isErrorName(e.expression);
+  return ts.isIdentifier(e) && ['e', 'err', 'error'].includes(words(e.text).at(-1) ?? '');
+}
+
+/**
+ * What a log line writes out of an argument: as `handedNames`, and through
+ * `??` and `||`, `String(…)` and `JSON.stringify(…)` as well, which hand over
+ * what they were given. An error's own words are `err.message` and
+ * `String(err)`; the error handed over whole is not a spot, since the logger
+ * reads it first (`loggable-error.ts`).
+ */
+function writtenOut(e: ts.Node, out: Array<{ node: ts.Node; what: string }>): void {
+  if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e)) writtenOut(e.expression, out);
+  else if (ts.isIdentifier(e)) {
+    if (isCalledName(e.text)) out.push({ node: e, what: e.text });
+  } else if (ts.isPropertyAccessExpression(e)) {
+    if (e.name.text === 'message' && isErrorName(e.expression)) out.push({ node: e, what: 'an error’s own words' });
+    else if (isCalledName(e.name.text)) out.push({ node: e, what: e.name.text });
+  } else if (ts.isTemplateExpression(e)) for (const span of e.templateSpans) writtenOut(span.expression, out);
+  else if (ts.isBinaryExpression(e)) {
+    writtenOut(e.left, out);
+    writtenOut(e.right, out);
+  } else if (ts.isConditionalExpression(e)) {
+    writtenOut(e.whenTrue, out);
+    writtenOut(e.whenFalse, out);
+  } else if (ts.isArrayLiteralExpression(e)) for (const el of e.elements) writtenOut(el, out);
+  else if (ts.isObjectLiteralExpression(e))
+    for (const p of e.properties) {
+      if (ts.isShorthandPropertyAssignment(p)) writtenOut(p.name, out);
+      else if (ts.isPropertyAssignment(p)) writtenOut(p.initializer, out);
+      else if (ts.isSpreadAssignment(p)) writtenOut(p.expression, out);
+    }
+  else if (ts.isCallExpression(e)) {
+    const called = e.expression.getText();
+    if (called === 'String' && e.arguments[0] !== undefined && isErrorName(e.arguments[0])) out.push({ node: e, what: 'an error’s own words' });
+    else if (called === 'String' || called === 'JSON.stringify') for (const a of e.arguments) writtenOut(a, out);
+  }
+}
+
+/** A log line that writes a name of somebody's, or an error's own words, into its text. */
+export function nameLogSpots(file: string, text: string): Spot[] {
+  const sf = parse(file, text);
+  const out: Spot[] = [];
+  visit(sf, (n) => {
+    if (!ts.isCallExpression(n)) return;
+    const on = receiverName(n);
+    const level = calleeName(n);
+    if (on === undefined || !LOGGERS.has(on) || level === undefined || !LEVELS.has(level)) return;
+    const found: Array<{ node: ts.Node; what: string }> = [];
+    for (const a of n.arguments) writtenOut(a, found);
+    for (const { node, what } of found) out.push({ ...spotOf(sf, node), text: `${on}.${level}(… ${what} …)` });
   });
   return out;
 }

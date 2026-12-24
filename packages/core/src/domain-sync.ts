@@ -40,6 +40,7 @@ import {
 } from '@openmig/shared';
 import { log, isLevelEnabled, type DiscardedListing, type PassMetrics } from '@openmig/shared';
 import { faultOnOurSide, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
+import { aboutThese, inTheLog, namesOf, loggableWords, withoutNames } from '@openmig/shared';
 import { classifyFailure, type FailureCategory, type UnreadCollection } from '@openmig/shared';
 import type {
   BudgetPause,
@@ -163,7 +164,7 @@ export function ledgerReadAhead<Item>(
     return read(keys).catch((err: unknown) => {
       log.warn(
         `[sync] ${domain}: ${keys.length} items could not be asked about at once, so each is asked ` +
-          `about on its own: ${(err as Error)?.message ?? String(err)}`,
+          `about on its own: ${loggableWords(err)}`,
       );
       return undefined;
     });
@@ -2098,7 +2099,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     } catch (err) {
       keywordsLeft += 1;
       keywordRefusals += 1;
-      firstKeywordRefusal ??= (err as Error)?.message ?? String(err);
+      firstKeywordRefusal ??= loggableWords(aboutThese(err, namesOf(known)));
       return;
     }
     await record();
@@ -2108,7 +2109,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const keywordUpkeepFailed = (err: unknown): void => {
     keywordsLeft += 1;
     keywordUpkeepFailures += 1;
-    firstKeywordUpkeepFailure ??= (err as Error)?.message ?? String(err);
+    firstKeywordUpkeepFailure ??= loggableWords(err);
   };
   /**
    * `keepKeywordsInStepUnguarded`, and unable to fail the pass: what it throws
@@ -2144,7 +2145,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         saidKeywordCursorUnread = true;
         log.warn(
           `[sync] ${domain}: a keyword cursor could not be read, so this pass compares every known ` +
-            `message of its collection: ${(err as Error)?.message ?? String(err)}`,
+            `message of its collection: ${loggableWords(err)}`,
         );
       }
       return undefined;
@@ -2253,7 +2254,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     failures.push({ domain, naturalKeyHash: keyless, attempts, lastError: reason, needsDecision: parked });
     log.warn(
       `[sync] ${domain}: item ${keyless.slice(0, 12)} was listed and could not be read ` +
-        `(attempt ${attempts}/${MAX_ITEM_ATTEMPTS}): ${reason}` +
+        `(attempt ${attempts}/${MAX_ITEM_ATTEMPTS}): ` +
+        withoutNames(loggableWords(item.error), [item.name, collectionPath]) +
         (parked ? ' — no further automatic retries; awaiting a decision' : ''),
     );
   };
@@ -2359,14 +2361,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         options ? listSince(folder, prev, options) : listSince(folder, prev),
       );
     } catch (err) {
+      // For whoever logs it, here or further up: what its words may name.
+      aboutThese(err, [collectionPath, folder.name]);
       const message = (err as Error)?.message ?? String(err);
       const category = classifyFailure(message, 'source', statedFailureCategoryOf(err));
       if (ENDS_THE_PASS_AT_ONCE.has(category)) throw err;
       unreadInARow += 1;
       if (unreadInARow >= ABORT_AFTER_CONSECUTIVE_UNREAD_COLLECTIONS) throw err;
       firstUnreadError ??= err;
-      // Without the collection's name: the operator's log is metadata, and the
-      // name reaches the customer's own status line through the result.
+      // Without the collection's name, in the source's words too: the operator's
+      // log is metadata, and the name reaches the customer's own status line
+      // through the result.
+      const errorWithoutNames = loggableWords(err);
       const event = newAppEvent({
         level: 'warn',
         event: `sync.${domain}.collection-unread`,
@@ -2375,7 +2381,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       });
       log.warn(
         `[sync] ${domain}: a collection could not be listed, so this pass skips it and asks for it ` +
-          `again on the next; nothing in it is concluded meanwhile [ref ${event.reference}]: ${message}`,
+          `again on the next; nothing in it is concluded meanwhile [ref ${event.reference}]: ${errorWithoutNames}`,
       );
       await recordAppEvent(event);
       unreadCollections.push({
@@ -2386,6 +2392,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // what the owner gave it.
         name: domain === 'email' || domain === 'file' ? collectionPath : (folder.name ?? collectionPath),
         error: message,
+        errorWithoutNames,
         category,
         reference: event.reference,
       });
@@ -2475,7 +2482,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         log.warn(
           `[sync] ${domain}: could not enumerate a collection's keys, so moved and deleted ` +
             `items will not be reported this pass [ref ${unread.reference}]: ` +
-            `${(err as Error)?.message ?? String(err)}`,
+            loggableWords(aboutThese(err, [collectionPath, folder.name])),
         );
         await recordAppEvent(unread);
       }
@@ -3364,6 +3371,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // so the pass fails rather than pass the item by (hard rule 9).
         const failedKey = naturalKeyHash ?? keyless;
         if (failedKey === undefined) throw err;
+        // What its words may name, for the lines below and for whoever logs the
+        // pass it ends: the item is in this log by its key's hash alone.
+        aboutThese(err, [naturalKeyPlain, itemName, collectionPath, folder.name]);
         // Read once, here, from the thrown value — not from `reason`, which is
         // its message and has already lost the tag.
         const itemSide = failureSideOf(err);
@@ -3485,9 +3495,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         if (ourReference === undefined) {
           log.warn(
             decision
-              ? `[sync] ${domain}: item ${failedKey.slice(0, 12)} needs a decision, not a retry: ${reason}`
+              ? `[sync] ${domain}: item ${failedKey.slice(0, 12)} needs a decision, not a retry: ${loggableWords(err)}`
               : `[sync] ${domain}: item ${failedKey.slice(0, 12)} failed ` +
-                  `(attempt ${attempts}/${MAX_ITEM_ATTEMPTS}): ${reason}` +
+                  `(attempt ${attempts}/${MAX_ITEM_ATTEMPTS}): ${loggableWords(err)}` +
                   (parked ? ' — no further automatic retries; awaiting a decision' : ''),
           );
         } else {
@@ -3594,7 +3604,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           saidKeywordCursorUnkept = true;
           log.warn(
             `[sync] ${domain}: a keyword cursor could not be kept, so the next pass compares again from ` +
-              `the one before: ${(err as Error)?.message ?? String(err)}`,
+              `the one before: ${loggableWords(err)}`,
           );
         }
       }
@@ -3709,7 +3719,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // in. Either the collection is empty or we could not read it, and the
       // next pass asking again is how the second one recovers.
       log.warn(
-        `[sync] ${domain}: '${collectionPath}' answered a first read with no items and no ` +
+        `[sync] ${domain}: collection ${inTheLog(collectionPath)} answered a first read with no items and no ` +
           `removals, so its cursor is NOT being recorded — a token stored here would retire ` +
           `items nobody has copied. The next pass reads this collection from the beginning.`,
       );
@@ -3935,8 +3945,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       });
       log.warn(
         `[sync] ${domain}: could not read the owner's discarded items, so deletions will not ` +
-          `be reported from them this pass [ref ${unread.reference}]: ` +
-          `${(err as Error)?.message ?? String(err)}`,
+          `be reported from them this pass [ref ${unread.reference}]: ${loggableWords(err)}`,
       );
       await recordAppEvent(unread);
     }

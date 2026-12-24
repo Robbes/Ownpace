@@ -16,7 +16,8 @@
  *  1. While the folder may be read, its mail is copied with the rest, and the
  *     first copy is complete.
  *  2. While it is refused, the rest is copied. Mail is not complete: its line
- *     names the folder and what the server answered, and the run log has it too.
+ *     names the folder and what the server answered. The run's log and the
+ *     operator's have what it answered too, and not the folder's name.
  *     Nothing in the folder is read as deleted, though a copy of its mail is in
  *     the reader's own bin: with a folder unread, the bin proves nothing.
  *  3. Read again, what came in meanwhile is copied, and the line is gone.
@@ -26,7 +27,7 @@
 
 process.env.SECRET_ENCRYPTION_KEY ??= '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SecretStore } from '@openmig/core/secret-store';
 import { createPgDb, PgLedger } from '@openmig/ledger';
 import { asMappingId, asTenantId, naturalKeyHash } from '@openmig/shared';
@@ -199,7 +200,10 @@ if (!IMAP_HOST || !JMAP_URL) {
         await seedMailbox(client, [THEIRS], bin.path);
       });
 
+      const printed = vi.spyOn(console, 'warn');
       await pass();
+      const lines = printed.mock.calls.map((line) => line.map(String).join(' '));
+      printed.mockRestore();
 
       expect(await copied()).toEqual(['own', 'own-later', 'theirs']);
       const said = await status();
@@ -216,6 +220,12 @@ if (!IMAP_HOST || !JMAP_URL) {
           },
         },
       ]);
+      // The folder's name is on the owner's screen alone. The refusal's own text ends with the
+      // command that was sent, `EXAMINE "<folder>"`, and until 2026-12-24 the run's log and the
+      // operator's repeated it.
+      const operators = [JSON.stringify(await loggedOfFolders()), ...lines];
+      expect(operators.filter((line) => line.includes('could not be listed'))).toHaveLength(2);
+      expect(operators.filter((line) => line.includes(FOLDER) || line.includes('EXAMINE'))).toEqual([]);
 
       expect(await ledger.listDeletions(TENANT, MAPPING, 'email')).toEqual([]);
     }, 120_000);

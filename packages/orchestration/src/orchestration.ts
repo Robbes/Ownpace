@@ -66,7 +66,7 @@ import {
 } from './target-fan-out.ts';
 import { mailSourceSideCount, withTheSourceSideCount, type OpenedWithCount, type SourceSideCount } from './source-side-count.ts';
 import { discoverDomains, type DomainDiscoveryTask, type DomainDiscoveryOutcome } from './discovery.ts';
-import { log, metrics as registry, MAX_ITEM_ATTEMPTS, type PassMetrics } from '@openmig/shared';
+import { log, metrics as registry, MAX_ITEM_ATTEMPTS, loggableWords, type PassMetrics } from '@openmig/shared';
 import { domainFailedEvent, recordAppEvent } from '@openmig/shared';
 import { DISCOVERY_DOMAINS, DOMAIN_CONFIG_KEY, mailFolderLeftOut, type MailFolder } from '@openmig/shared';
 import { sourceStillDecides, type PassPhases, type PathPhaseOf, type SourceAuthority } from '@openmig/shared';
@@ -1122,7 +1122,7 @@ export async function runAllDomains(
         // (0182 T10): the same one `markFailed` stores below.
         stated: categoryOfWhatThrew(err),
       });
-      log.error(`[Worker] ${domain} sync failed [ref ${failed.reference}]: ${error.message}`);
+      log.error(`[Worker] ${domain} sync failed [ref ${failed.reference}]: ${loggableWords(err)}`);
       // What the row keeps (0182 T10; the owner's "3 and 4: yes", 2026-12-02):
       // for a fault of ours, our sentence with the event's reference, whose
       // error the line above logged under it; a refusal's own words, as
@@ -1155,7 +1155,7 @@ export async function runAllDomains(
   const settled = await Promise.allSettled(lanes.map(runLane));
   for (const s of settled) {
     if (s.status === 'rejected') {
-      log.error(`[Worker] domain lane failed unexpectedly: ${String(s.reason)}`);
+      log.error('[Worker] domain lane failed unexpectedly:', s.reason);
     }
   }
 
@@ -1268,7 +1268,7 @@ export async function discoverAllDomains(
         } catch (err) {
           log.warn(
             `[discovery] could not enumerate the ${domain} destination: ` +
-              `${err instanceof Error ? err.message : String(err)}`,
+              loggableWords(err),
           );
           return discovery;
         }

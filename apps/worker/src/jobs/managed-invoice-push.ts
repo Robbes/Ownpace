@@ -77,7 +77,7 @@ import './refuse-internal-addresses.ts';
 import { z } from 'zod';
 import type { Pool } from 'pg';
 import { withTenant } from '@openmig/ledger';
-import { log, renderEvent, type MoneyToGiveBackEvent, type TenantId } from '@openmig/shared';
+import { log, renderEvent, type MoneyToGiveBackEvent, type TenantId, loggableWords } from '@openmig/shared';
 import { notifierFromEnv } from '@openmig/connectors';
 import {
   applyReadBack,
@@ -196,7 +196,7 @@ export async function pushOrganisation(
       log.error(
         `[invoice-push] organisation ${organisation}: the operator could not be mailed about credit note ` +
           `${event.creditNote}; the support screen lists it:`,
-        err instanceof Error ? err.message : err,
+        loggableWords(err),
       );
     }
   };
@@ -463,7 +463,7 @@ export async function readBackFromTheBooks(
       counts.failed++;
       log.error(
         `[invoice-push] organisation ${organisation}: invoice ${invoice.moneybirdId} could not be read back:`,
-        err instanceof Error ? err.message : err,
+        loggableWords(err),
       );
     }
   }
@@ -599,7 +599,7 @@ export const managedInvoicePushRun = leavesAReference(
         failed++;
         log.error(
           `[invoice-push] organisation ${organisation}: its drafts could not be pushed or written back:`,
-          err instanceof Error ? err.message : err,
+          loggableWords(err),
         );
       }
       if (budget.stopped) break;

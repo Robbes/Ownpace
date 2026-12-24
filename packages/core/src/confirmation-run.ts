@@ -119,6 +119,7 @@ import {
   type MappingId,
   type ReadBackPart,
   type TenantId,
+  loggableWords,
 } from '@openmig/shared';
 import type { AccessEndedNow } from './while-the-organisation-is-open.ts';
 
@@ -469,7 +470,7 @@ export async function runConfirmationPass(args: {
             .catch((err: unknown) => {
               log.warn(
                 `[confirm] could not note progress at ${rows.length} items: ` +
-                  `${err instanceof Error ? err.message : String(err)}. The pass carries on; ` +
+                  `${loggableWords(err)}. The pass carries on; ` +
                   `the screen watching it will not move until the next note lands.`,
               );
             });

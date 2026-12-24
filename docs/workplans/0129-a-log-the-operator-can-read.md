@@ -2,7 +2,15 @@
 
 > **In one line:** A searchable operator Log page on both editions over `audit_log` and an `app_event` table of errors and warnings, 30-day retention for `app_event` and container output, and pseudonymised OpenTelemetry audit lines with a resumable `audit-export` download.
 
-## Status — 2026-10-22 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: the process log names no folder, file or calendar** (0055 T3 (e)). `app_event` never
+held one. A line of the container's output about a folder says the first twelve characters of its
+name's sha256 (`inTheLog`), as a line about an item does with its key's, and an error loses the
+names of what it is about, whole or as the words a line quotes (`loggableError`, `loggableWords`).
+Which folder it was, for somebody with the database: `encode(sha256(convert_to(collection,
+'UTF8')), 'hex')`. Guard: `a-log-line-that-names-a-folder`, over the packages, the worker and the
+API. On PostgreSQL and a real mail server: `a-real-folder-the-pass-may-not-open`.
 
 **2026-10-22, recorded: the entry below merged** as #1661 on 2026-10-22 (`c8704026`), after the
 E2E (managed) run it still owed, #271 on its head `88391c26`, was green.

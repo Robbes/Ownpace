@@ -68,6 +68,7 @@
  */
 
 import { loadJmapSession } from './jmap-session.ts';
+import { doorOf } from './http-rate-limit.ts';
 import type {
   ContactTargetWriter,
   ContactFolder,
@@ -78,7 +79,7 @@ import type {
   TargetEntry,
   RemovalResult,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log } from '@openmig/shared';
+import { parseRetryAfterMs, log, loggableWords } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -305,7 +306,7 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
         : RATE_LIMIT_BASE_BACKOFF_MS * 2 ** attempt + Math.random() * 500;
       await response.text().catch(() => undefined);
       log.warn(
-        `[jmap-contacts] ${response.status} from ${new URL(url).pathname}; waiting ` +
+        `[jmap-contacts] ${response.status} from ${doorOf(url)}; waiting ` +
           `${Math.round(waitMs)}ms before retry ${attempt + 2}/${RATE_LIMIT_ATTEMPTS}`,
       );
       await new Promise((resolve) => setTimeout(resolve, waitMs));
@@ -734,7 +735,7 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
       // target and would hide a real problem behind nothing but a slower run.
       log.warn(
         `[jmap-contacts] could not enumerate the target account ` +
-          `(${err instanceof Error ? err.message : String(err)}); falling back to a per-card ` +
+          `(${loggableWords(err)}); falling back to a per-card ` +
           `existence check`,
       );
       return undefined;
@@ -760,7 +761,7 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
     } catch (err) {
       log.warn(
         `[jmap-contacts] could not read ${targetId} back to fingerprint it ` +
-          `(${err instanceof Error ? err.message : String(err)}); this card has no overwrite ` +
+          `(${loggableWords(err)}); this card has no overwrite ` +
           `protection on the next pass`,
       );
       return undefined;

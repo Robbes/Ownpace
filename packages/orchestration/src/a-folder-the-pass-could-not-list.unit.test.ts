@@ -87,6 +87,7 @@ const TEAM: UnreadCollection = {
   collection: '/calendars/someone/team/',
   name: 'Team',
   error: '503 Service Unavailable',
+  errorWithoutNames: '503 Service Unavailable',
   category: 'unknown',
   reference: '2a2a2a2a',
 };
