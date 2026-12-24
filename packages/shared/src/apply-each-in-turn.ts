@@ -41,6 +41,9 @@
  *   being deleted from (a folder restored at the source mid-run is the
  *   case: its next items are still reported until the pass reaches them), so
  *   nothing after it is ordered. Its own copy is gone all the same.
+ * - **So does one we could not write down yet** (2026-12-24).
+ *   `removed_record_pending` says that our own database took no write after a
+ *   removal, and the next copy would go with nothing to say so either.
  * - **Evidence withdrawn during the run stops it too.** Every item had
  *   positive evidence when the list was read again (`mayOfferApply`), so an
  *   item refused `not_confirmed` (no evidence left) or `weak_evidence` (only
@@ -74,14 +77,15 @@ export const BREAKER_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The refusals that stop a run: the breaker's, a
- * removal the ledger could not record, and evidence withdrawn after the
+ * The refusals that stop a run: the breaker's, a removal the ledger could not
+ * record or we could not write down yet, and evidence withdrawn after the
  * confirmation (`not_confirmed`, `weak_evidence`). Each says something about
  * every item after it, not only about its own.
  */
 export const RUN_STOPPING_REFUSALS: ReadonlySet<string> = new Set([
   ...BREAKER_CODES,
   'removed_not_recorded',
+  'removed_record_pending',
   'not_confirmed',
   'weak_evidence',
 ]);
@@ -107,7 +111,8 @@ export interface OneApplyAnswer {
 export type NotTried =
   /**
    * An earlier item's answer stopped the run: the breaker's,
-   * `removed_not_recorded`, evidence withdrawn, or one marked `stopsTheRun`.
+   * `removed_not_recorded`, `removed_record_pending`, evidence withdrawn, or
+   * one marked `stopsTheRun`.
    */
   | { readonly by: 'refusal'; readonly code: string; readonly reason: string }
   /** An earlier press did not answer, so nothing more was ordered. */

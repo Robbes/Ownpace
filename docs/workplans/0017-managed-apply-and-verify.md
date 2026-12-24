@@ -2,7 +2,28 @@
 
 > **In one line:** Managed verify and apply-deletion as start-and-poll: the verify pair shared with self-host, `run-verification` and `run-apply-deletion` Trigger.dev jobs, the `verification_run` table, `allow_apply_deletions`, apply receipts and a polling Verify screen.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: a removal that happened is no longer said to have failed (T4).** The job removes the
+copy, writes that on the item, and lands the receipt, in that order (ADR-0024). When our own database
+failed right after the first, the receipt said *failed* while the copy was gone. The job's next try
+then met a mail server that could only say that the message was not in its folder, and the receipt
+said that nothing had been changed; over JMAP it met an error. Now:
+
+- **The record is tried again** for some ten seconds in core, for both editions
+  (`apply-deletion.ts`, `writeItDown`), and the removal is not sent twice for it.
+- **The receipt keeps that the removal is sent,** right before it is (`removal_sent` in its `code`,
+  which is served of no receipt that is under way or failed). When our database does not take that,
+  nothing is removed. A next try, or the next press, that finds it takes a copy which is gone as
+  removed by our own hand, and writes it down. No migration was needed.
+- **Until then the receipt stays under way.** On the queue's last try it is refused with the new code
+  `removed_record_pending`, which says that the copy is gone and that the next press only writes that
+  down, in English and Dutch. *Delete all of these here too* and the unattended moves stop at it.
+- **The appliance** answers the same as a 500, and keeps it in its process for the next press.
+- **Proved** on a real PostgreSQL that takes no write from the moment the copy is gone, with the job
+  (`a-removal-our-own-database-did-not-write-down.integration.test.ts`) and over the appliance's own
+  HTTP (`a-removal-the-appliance-did-not-write-down.integration.test.ts`); in core by
+  `a-removal-that-was-not-written-down`; and each rule broken once.
 
 **2026-12-18, index pass (0147 T3):** *Follow-ups this plan now owns*, below, still reads as if two
 of them were open: retiring the appliance's synchronous `GET /verify`, and deploying the Trigger.dev

@@ -3560,8 +3560,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // is what a state needing a human actually is. A 500 is no refusal:
           // it is a fault, said through the writer's 500 case in the one
           // shape, the reason as `message` (0182 T7), and the rest are
-          // refusals in the one shape (0182 T4).
-          if (outcome.code === 'removed_not_recorded') {
+          // refusals in the one shape (0182 T4). So does `removed_record_pending`
+          // (2026-12-24): our own database failed right after the removal, and
+          // the next press writes it down.
+          if (outcome.code === 'removed_not_recorded' || outcome.code === 'removed_record_pending') {
             return writeFault(res, { error: outcome.code, message: outcome.reason });
           }
           const status =
@@ -3619,9 +3621,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // Same status mapping as the deletion route: 404 for "nothing here to
           // act on", 403 for "this exists but you may not remove it".
           // `not_relocated` is a 404 — an ordinary move genuinely has nothing
-          // for this route to act on. `removed_not_recorded` is the deletion
-          // route's 500, as it says why.
-          if (outcome.code === 'removed_not_recorded') {
+          // for this route to act on. `removed_not_recorded` and
+          // `removed_record_pending` are the deletion route's 500, as it says
+          // why.
+          if (outcome.code === 'removed_not_recorded' || outcome.code === 'removed_record_pending') {
             return writeFault(res, { error: outcome.code, message: outcome.reason });
           }
           const status =

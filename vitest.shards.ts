@@ -35,6 +35,8 @@ export const LONG: Readonly<Record<string, number>> = {
   'packages/engines/src/a-file-larger-than-the-servers-request-limit.integration.test.ts': 15,
   'packages/connectors/src/caldav-source.integration.test.ts': 12,
   'packages/core/src/dav-sync.integration.test.ts': 12,
+  'apps/worker/src/jobs/a-removal-our-own-database-did-not-write-down.integration.test.ts': 12,
+  'apps/selfhost/src/a-removal-the-appliance-did-not-write-down.integration.test.ts': 11,
   'packages/connectors/src/carddav-source.integration.test.ts': 11,
 };
 

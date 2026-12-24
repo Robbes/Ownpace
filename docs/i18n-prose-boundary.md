@@ -55,8 +55,8 @@ of* it.
    `DeleteAllPanel.tsx`), and the refusal's `message` (a receipt's `reason`)
    with its code renders as served beside it, under *Technical details*, marked `lang="en"` on a Dutch page.
    Only a 403 or 404 whose code the destructive path refuses with
-   (`APPLY_REFUSAL_CODES` in `@openmig/shared`), or the 500
-   `removed_not_recorded`, counts as a refusal. A 409 hold or closed account,
+   (`APPLY_REFUSAL_CODES` in `@openmig/shared`), or a 500 that says the copy is
+   gone (`removed_not_recorded`, `removed_record_pending`), counts as a refusal. A 409 hold or closed account,
    and the 502 that could not queue the removal, are said as not deleted,
    nothing started, each keyed on its `error`. Any other answer is said as not
    known. Each one's words stay as served under *Technical details*, marked

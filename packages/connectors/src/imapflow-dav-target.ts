@@ -807,10 +807,14 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * - It is **only valid under one UIDVALIDITY**. If the mailbox was recreated
    *   since we wrote, every UID we hold names a different message. A row that
    *   recorded none is refused, `unversioned` (workplan 0149 T3).
+   *
+   * And a UID that is no longer in its mailbox was removed or moved, and
+   * nothing here says which. So it counts as removed only when the caller says
+   * so (`goneCounts`, 2026-12-24): when an earlier try sent this very removal.
    */
   async removeItem(
     targetId: string,
-    options?: { readonly expectedTargetVersion?: string; readonly collection?: string },
+    options?: { readonly expectedTargetVersion?: string; readonly collection?: string; readonly goneCounts?: boolean },
   ): Promise<RemovalResult> {
     const client = await this.live();
 
@@ -856,7 +860,11 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       );
     }
 
+    const bin = await this.findBin();
+
     if (!(await this.uidExists(mailbox, uid))) {
+      // Gone, and by our own hand: as the removal below would have left it.
+      if (options?.goneCounts === true) return { kind: bin && bin !== mailbox ? 'binned' : 'deleted' };
       // Already gone — somebody removed it by hand in the new system. Reported
       // as "no removal" rather than claimed as a success: the ledger row then
       // still says the item is on the target, which §20 surfaces as
@@ -868,8 +876,6 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       );
       return {};
     }
-
-    const bin = await this.findBin();
 
     if (bin && bin !== mailbox) {
       const lock = await client.getMailboxLock(mailbox);

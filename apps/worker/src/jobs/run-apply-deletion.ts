@@ -18,7 +18,9 @@
  *     a cutover executed since the press (`after_cutover`, 2026-10-05: the
  *     data type's phase is asked again here, at the removal);
  *   - failed, with the reason, if the job itself crashed. Never left `queued`
- *     forever, and never silently dropped (hard rule 9).
+ *     forever, and never silently dropped (hard rule 9). Never once the copy is
+ *     gone: then it stays `queued` until a next try has written that down, or
+ *     the last one says so (`removed_record_pending`, `apply-one-item.ts`).
  *
  * Trigger: manual (API-initiated), one item per invocation — §11.2's "one
  * item, one decision, one call" survives the queue hop.
@@ -51,6 +53,7 @@ const { tenant: pool } = openTaskPools();
 /** Its core call and its words; the run itself is `applyOneItem`'s, shared with the other apply job. */
 const JOB: ApplyJob = {
   name: 'run-apply-deletion',
+  action: 'deletion',
   apply: applyDeletion,
   removed: (item, kind) => `removed ${item} (${kind})`,
   doing: 'removing the copy',
@@ -62,5 +65,5 @@ const JOB: ApplyJob = {
  */
 export const runApplyDeletionRun = leavesAReference(
   'run-apply-deletion',
-  async (payload: z.infer<typeof ApplyJobSchema>, _context: RunContext) => applyOneItem(JOB, pool, payload),
+  async (payload: z.infer<typeof ApplyJobSchema>, context: RunContext) => applyOneItem(JOB, pool, payload, context.attempt),
 );

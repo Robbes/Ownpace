@@ -82,11 +82,11 @@ describe('a refusal that speaks for every item', () => {
     ]);
   });
 
-  it('is the breaker’s, a removal the ledger could not record, or evidence withdrawn, and no other', () => {
+  it('is the breaker’s, a removal that is not on record, or evidence withdrawn, and no other', () => {
     // `not_enabled` (deleting by hand turned off) stopped a run until alpha.21;
     // the switch is gone (ADR-0024, 2026-11-25).
     expect([...RUN_STOPPING_REFUSALS].sort()).toEqual(
-      [...BREAKER_CODES, 'removed_not_recorded', 'not_confirmed', 'weak_evidence'].sort(),
+      [...BREAKER_CODES, 'removed_not_recorded', 'removed_record_pending', 'not_confirmed', 'weak_evidence'].sort(),
     );
   });
 

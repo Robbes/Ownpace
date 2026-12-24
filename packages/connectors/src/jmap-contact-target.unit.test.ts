@@ -410,6 +410,17 @@ describe('ownership, on a transport with no ETag', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('takes a card that is not found as removed only when a copy that is gone counts (2026-12-24)', async () => {
+    responders['ContactCard/get'] = () => ({ list: [] });
+    responders['ContactCard/set'] = () => ({ notDestroyed: { 'srv-1': { type: 'notFound' } } });
+    // An id that was wrong from the start is answered the same way, so it stays a refusal.
+    await expect(target().removeItem('srv-1', { expectedTargetVersion: 'v1' })).rejects.toThrow(/notFound/);
+    expect(await target().removeItem('srv-1', { expectedTargetVersion: 'v1', goneCounts: true })).toEqual({ kind: 'deleted' });
+
+    responders['ContactCard/set'] = () => ({ notDestroyed: { 'srv-1': { type: 'forbidden' } } });
+    await expect(target().removeItem('srv-1', { expectedTargetVersion: 'v1', goneCounts: true })).rejects.toThrow(/forbidden/);
+  });
+
   it('refuses the REMOVAL when the stored card cannot be read (workplan 0149 T3)', async () => {
     // The read returned undefined on a failure, which the check read as
     // "cannot tell, go ahead": a failed read let the destroy through.

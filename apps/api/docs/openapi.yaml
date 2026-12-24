@@ -12756,9 +12756,28 @@ components:
         `refused` is terminal and legitimate — a gate said no and said why. It
         is not an error state. `none` says nobody asked for this removal: the
         receipt is that word alone. Every other state has `requestedAt`.
+
+        `queued` also while the copy is gone and our own record of that is still
+        to be written, because our database or the worker stopped in between: the
+        job queue's next try writes it (2026-12-24). It is never `failed` for
+        that. When the last try could not either, it is `refused` with the code
+        `removed_record_pending`: the copy is gone, and a next press only writes
+        that down.
       properties:
         state: { type: string, enum: [none, queued, running, applied, refused, failed] }
-        kind: { type: string, examples: ['deleted'] }
+        kind:
+          type: string
+          description: |
+            On `applied`: `binned`, `deleted`, or `unknown` where how final the
+            removal was is not on record.
+          examples: ['deleted']
+        code:
+          type: string
+          description: |
+            On `refused`: the gate's stable code. `removed_not_recorded` and
+            `removed_record_pending` say that the copy is gone; every other code,
+            that nothing was removed.
+          examples: ['edited_on_target']
         requestedAt: { type: string, format: date-time }
         finishedAt: { type: [string, 'null'], format: date-time }
         reason:

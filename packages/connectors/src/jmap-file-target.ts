@@ -1257,10 +1257,13 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
    * established that a JMAP `FileNode/set destroy` does anything of the kind
    * on Stalwart, and understating recoverability is the safe direction to be
    * wrong in.
+   *
+   * A file that is not found is the server's refusal, unless the caller says
+   * that a copy which is gone counts (`goneCounts`, as the mail writer's).
    */
   async removeItem(
     targetId: string,
-    options?: { readonly expectedTargetVersion?: string },
+    options?: { readonly expectedTargetVersion?: string; readonly goneCounts?: boolean },
   ): Promise<RemovalResult> {
     // NO VERSION, NO REMOVAL (workplan 0149 T3, the owner's D1). Every write
     // records this file's fingerprint, so a row without one cannot say
@@ -1282,6 +1285,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     });
     const failure = response.notDestroyed?.[targetId];
     if (failure) {
+      if (failure.type === 'notFound' && options.goneCounts === true) return { kind: 'deleted' };
       throw new Error(
         `FileNode/set could not destroy ${targetId}: ${failure.type}` +
           (failure.description ? ` - ${failure.description}` : ''),
