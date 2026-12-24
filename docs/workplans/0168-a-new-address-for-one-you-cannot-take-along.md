@@ -4,7 +4,7 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24: a change of address that waits for a choice says so (for alpha.44, not merged yet).**
+**2026-12-24: a change of address that waits for a choice says so (for alpha.44, merged in #2511).**
 Of a data type whose grace period ended while nobody chose, the report, *Check*, the confirmed list
 and the migration's page said that its old addresses wait for the next pass, or for *Apply the new
 addresses here too*, and the page offered that press. No pass runs for such a data type, so nothing

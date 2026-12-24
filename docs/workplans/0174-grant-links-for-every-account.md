@@ -5,7 +5,7 @@
 ## Status — 2026-12-24 (update this block at the end of every session)
 
 **2026-12-24: what a *Test* finds out about each data type is said in both languages, and an IMAP
-account is measured as its *Test* connects (for alpha.44, not merged yet).** Both are about the
+account is measured as its *Test* connects (for alpha.44, merged in #2511).** Both are about the
 lines beside the answer of a *Test*.
 
 - *In both languages.* Each line was one sentence, in English, on a Dutch page too: *Not measured:

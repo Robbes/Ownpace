@@ -4,8 +4,8 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24, later: two more places where somebody stood still (T4; for alpha.44, not merged
-yet).**
+**2026-12-24, later: two more places where somebody stood still (T4; for alpha.44, merged in
+#2511).**
 
 - *Signed out without a word.* Whoever was removed from their only organisation, or whose
   organisation was erased, is signed out by the API's `not_a_member`, and the sign-in page said

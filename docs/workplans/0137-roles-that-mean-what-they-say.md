@@ -4,13 +4,13 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24, for alpha.44: who changed what a migration does.** The audit log had who moved a
-migration to another state, and who added a data type. The rest of what a member changes on its page
-left nothing: the name, the schedule, the folders, the file format, *Copy everything*, and since 0171
-T6 which of the calendars that somebody else shares are copied. One press leaves one row now, in its
-own transaction: **`mapping.revised`** `{ mappingId, changed, sharedCalendars? }`, with the caller as
-actor and the names of the settings, never what they hold, because a name, a folder and a calendar's
-path can say who somebody is. A press that changes nothing leaves none
+**2026-12-24, for alpha.44 (merged in #2511): who changed what a migration does.** The audit log had
+who moved a migration to another state, and who added a data type. The rest of what a member changes
+on its page left nothing: the name, the schedule, the folders, the file format, *Copy everything*,
+and since 0171 T6 which of the calendars that somebody else shares are copied. One press leaves one
+row now, in its own transaction: **`mapping.revised`** `{ mappingId, changed, sharedCalendars? }`,
+with the caller as actor and the names of the settings, never what they hold, because a name, a
+folder and a calendar's path can say who somebody is. A press that changes nothing leaves none
 (`who-changed-what-a-migration-does.unit.test.ts`).
 
 Found on the way: the settings are one value in one column, and the door laid its own over what it had
@@ -334,7 +334,7 @@ links, and until T2 lands the product offers owner and admin only.
 | T1 The role matrix, written down | 📋 **Proposed** (D1, D2) | §3. An amendment to ADR-0035: which acts are owner only, owner and admin, or open to every role, and what a member may do that a viewer may not. |
 | T2 Every write route names its roles, and a guard fails when one does not | 📋 **Proposed** (D2) | §3. Named role constants on 34 of the 36 ungated writes, and an allowlist with reasons for the other two; a route-table guard in `scripts/` that fails today. The 36 are 2026-09-24's (§1). Counted the same way on 2026-12-23, 29 writes name a role, 55 carry none, and one asks it in its handler (`PUT /api/address-changes/:oldKey`), so T1's matrix has to take in the new ones first. |
 | T3 The owner role is guarded on every door | ✅ **done**: (b) and (c), decided 2026-10-04, in #1484, merged 2026-10-04 (`7126b8e3`); (a) the invite half in #1137, merged 2026-09-24 — *was:* 🔨 **(b) and (c) built on branch `claude/ownpace-public-readiness-y7orc6-the-owner-guarded-on-every-door`, not merged** | §3. An admin cannot invite as owner (done). The last-owner guard counts active owners only, in one locked transaction. Only an owner can demote or remove an owner; an admin gets 403. The owner's answer: *"(b) and (c) together (Recommended)"*, not *"(b) only"*. |
-| T4 Who deleted it, who replaced the password, who prepared the cutover | ✅ **done** without the membership rows, in #1648, merged 2026-10-21 (`efcaeef8`); `member.invited` and `member.role_changed` ✅ **merged 2026-12-23** as #2467 (`8c6befd3`), in alpha.40, on the owner's yes to open question 4 (*"3: yes"*); `mapping.revised` ✅ **built 2026-12-24** for alpha.44 — *was:* 📋 **Proposed** | §3. An `audit_log` row with the actor for deleting a migration or a connection, replacing credentials, and preparing a cutover. |
+| T4 Who deleted it, who replaced the password, who prepared the cutover | ✅ **done** without the membership rows, in #1648, merged 2026-10-21 (`efcaeef8`); `member.invited` and `member.role_changed` ✅ **merged 2026-12-23** as #2467 (`8c6befd3`), in alpha.40, on the owner's yes to open question 4 (*"3: yes"*); `mapping.revised` ✅ **merged 2026-12-24** in #2511, for alpha.44 — *was:* 📋 **Proposed** | §3. An `audit_log` row with the actor for deleting a migration or a connection, replacing credentials, and preparing a cutover. |
 | T5 The web app shows a viewer no button it cannot press | 📋 **Proposed**, after T2 | §3. One table in the web app that mirrors T1, checked against the API's. |
 | T6 A viewer and a member are refused, and a test says so | 📋 **Proposed**, with T2 | §3. 403 cases for every gated write, driven by T2's table; the migrations suite stops asserting that a member may delete. |
 | T7 Until T2 lands: nobody is invited or moved below admin | ✅ **done** in #1294, merged 2026-09-28 (`a1625f08`); the check run on `ownpace-live` on 2026-10-29, exit 0 (0139 Status, 2026-10-29) — *was:* the check not yet run on `ownpace-live` — *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-an-owner-or-an-admin-for-the-alpha`, not merged** (2026-09-28) | §3 and the Status block. The invite and role-change routes answer 400 `owner_or_admin_only` for any role but owner and admin; the Team page offers those two, defaults to admin and says what an admin can do; `operator.sh check role-below-admin` lists the rows below admin and exits 1 while there is one. T2's PR undoes it. |

@@ -4,8 +4,8 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24, later: no name of a migration can disturb the export by hand (T0; for alpha.44, not
-merged yet).** The recipe writes one file per migration, in a loop over their ids, and it read those
+**2026-12-24, later: no name of a migration can disturb the export by hand (T0; for alpha.44, merged
+in #2511).** The recipe writes one file per migration, in a loop over their ids, and it read those
 ids back from `migrations.csv`, which holds the names too. A name with a line break in it takes two
 lines there, and each word of the second was read as an id: the export had empty files named after
 words. The loop asks the database for the ids alone now.
