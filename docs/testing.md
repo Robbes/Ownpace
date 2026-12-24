@@ -750,7 +750,8 @@ What they teach, for any test against a database or a clock:
     migrations of its own from the demo CalDAV source: a task the run puts in the source is
     copied, *Read everything back* says it is done with that task verified and nothing missing.
     The task changes in the source and *Sync now* writes its copy again, and *What is confirmed*
-    says that it was not checked until everything is read back once more (0117 T2). *End* for one
+    says that it was not checked until everything is read back once more (0117 T2), by its export,
+    which names every item. *End* for one
     migration's calendar and *Keep copying* for the other's tasks are each read back from the API,
     and on the next tick the kept tasks run again and the ended calendar does not, while the tasks
     beside it do. Their runs are dated two days back in the database, so the tick, which comes

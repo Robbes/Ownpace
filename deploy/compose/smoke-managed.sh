@@ -8349,7 +8349,9 @@ EK_SOURCE_USER="tenant-b-source"
 EK_SOURCE_PASSWORD="${SMOKE_SOURCE_DAV_PASSWORD:-tenant_b_source_pw}"
 # The demo source's task list (seed-demo-dav-content.sh), and this run's task in it.
 EK_LIST="/calendars/${EK_SOURCE_USER}/openmig-tasks/"
-EK_TASK="openmig-gate-ending-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+# In lower case, as this product keeps the UID of a task: an item is looked up by
+# it below, and E2E (managed) #735 did not find one that had a T and a Z in it.
+EK_TASK="openmig-gate-ending-$(date -u +%Y%m%d-%H%M%S)-$$"
 # The tick comes every minute, and a pass that waits for another's place takes
 # the next one: two minutes and a half.
 EK_TICK_POLLS="${SMOKE_TICK_POLLS:-75}"
@@ -8463,16 +8465,19 @@ END:VCALENDAR")"
   echo "${out##*$'\n'}"
 }
 
-# ek_confirmed — "<this run's own task> <how many are verified>", as *What is
-# confirmed* of (keeps) has them now. The list names every item that is not
-# verified, so a task it does not name is one: `verified`.
+# ek_confirmed — "<this run's own task> <how many are verified>", as the export
+# of *What is confirmed* of (keeps) has them now. It names every item, where the
+# list on the screen leaves a verified one out, so a task that it does not name
+# is said to be that and is never taken for a verified one. No name in it has a
+# comma: they are the demo's own (seed-demo-dav-content.sh) and this run's.
 ek_confirmed() {
-  local code body
-  read -r code body <<<"$(http GET "$API/api/migrations/$EK_KEEPS/confirmed-list" "$APPLY_TOKEN")"
-  [ "$code" = "200" ] || { echo "unread (HTTP $code)"; return 0; }
-  jq -r --arg id "$EK_KEEPS" --arg t "$EK_TASK" '.[$id]
-    | if .truncated then "unread (cut short)"
-      else "\([.rows[] | select(.naturalKey | contains($t)) | .state][0] // "verified") \(.verified)" end' <<<"$body" 2>/dev/null || echo "unread"
+  local out
+  out="$(http GET "$API/api/migrations/$EK_KEEPS/confirmed-list/export" "$APPLY_TOKEN")"
+  [ "${out%% *}" = "200" ] || { echo "unread (HTTP ${out%% *})"; return 0; }
+  awk -F, -v task="$EK_TASK" '
+    $3 == task { state = $5 }
+    $5 == "verified" { verified++ }
+    END { print (state == "" ? "not named" : state), verified + 0 }' <<<"$out"
 }
 
 # ek_answer — what a press answered, read from standard input: "<changed> <to>",
