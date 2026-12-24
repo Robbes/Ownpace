@@ -2,6 +2,7 @@
 
 import type { DomainDiscovery, DiscoveryCollection, ListOptions, SyncCursor } from '@openmig/shared';
 import { refuseOnceAccessEnded, type AccessEndedNow } from './while-the-organisation-is-open.ts';
+import { askingAbout } from '@openmig/shared';
 
 /**
  * Pre-sync discovery (workplan 0013 T1).
@@ -65,6 +66,16 @@ export interface DiscoverOptions<F, I> {
    * leaving it behind, and they cannot approve a number nobody produced.
    */
   readonly isExcluded?: (folder: F) => string | undefined;
+  /**
+   * For a calendar somebody else shares with the account: whose it is and
+   * whether this migration copies it (workplan 0171 T6; `notOwnedInTheCount`).
+   * Undefined for every other collection.
+   *
+   * One that is not copied is listed and counted like the rest, because the
+   * owner decides about it on the page that shows the count, and is in no
+   * total: its owner's migration brings it.
+   */
+  readonly notOwned?: (folder: F) => DiscoveryCollection['notOwned'];
   /**
    * Has the migration's access ended: its organisation closed (workplan 0139
    * T7), or its grant taken back? Asked before each collection is listed. The
@@ -146,9 +157,15 @@ function messageIdOf<I>(item: I): string | undefined {
   return id ? id : undefined;
 }
 
+/** What every data type's folder may carry. */
+interface Named {
+  readonly name?: string;
+  readonly path?: string;
+}
+
 /** Best-effort default label from a folder's `name`/`path` fields. */
 function defaultFolderName<F>(folder: F): string {
-  const f = folder as { name?: string; path?: string };
+  const f = folder as Named;
   return f.name ?? f.path ?? '';
 }
 
@@ -187,13 +204,16 @@ export async function discoverSource<F, I>(
     // owner is being asked to approve leaving it behind, and they cannot approve
     // a number nobody produced.
     const excluded = options.isExcluded?.(folder);
+    const notOwned = options.notOwned?.(folder);
+    const leftToItsOwner = notOwned?.copied === false;
     // Each collection is one read of the account: asked about before it.
     await refuseOnceAccessEnded(options.accessEnded);
     // Metadata-only: listSince returns item descriptors; bodies come from fetch(), never called here.
     const window = options.window;
-    const listed = window
-      ? await source.listSince(folder, undefined, { since: window.since })
-      : await source.listSince(folder);
+    const named = folder as Named;
+    const listed = await askingAbout([named.path, named.name], () =>
+      window ? source.listSince(folder, undefined, { since: window.since }) : source.listSince(folder),
+    );
     const { unkeyable, unlisted } = listed;
     // A 90-day migration counts only its window (workplan 0170 §3.2), the
     // catch-all's own total included, as the Check's count does.
@@ -239,7 +259,7 @@ export async function discoverSource<F, I>(
         }
         // Not a left-out collection's: the destination's copy of a message
         // that is not coming is not one we keep for it (2026-12-23).
-        if (excluded === undefined) options.onNaturalKey?.(item);
+        if (excluded === undefined && !leftToItsOwner) options.onNaturalKey?.(item);
       }
     }
 
@@ -251,6 +271,11 @@ export async function discoverSource<F, I>(
         ...(folderHasBytes ? { bytes: folderBytes } : {}),
         excluded,
       });
+      continue;
+    }
+
+    if (leftToItsOwner) {
+      perCollection.push({ name: nameOf(folder), items: folderItems.length, notOwned });
       continue;
     }
 
@@ -268,6 +293,7 @@ export async function discoverSource<F, I>(
       ...(catchAll ? { sourceTotal: listedItems.length } : {}),
       ...(folderGeneratedId > 0 ? { generatedIdItems: folderGeneratedId } : {}),
       ...(folderUnlisted > 0 ? { unlistedItems: folderUnlisted } : {}),
+      ...(notOwned ? { notOwned } : {}),
     });
   }
 

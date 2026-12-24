@@ -2,7 +2,17 @@
 
 > **In one line:** A declared table of address changes (old to new), shared by every migration of one family or team, applied to contacts' `EMAIL`, calendar `ORGANIZER`/`ATTENDEE` and share grantees, never to mail bytes or free text. The plan covers its step in *Start a migration* and the proposed ADR-0055.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: a change of address that waits for a choice says so (for alpha.44, not merged yet).**
+Of a data type whose grace period ended while nobody chose, the report, *Check*, the confirmed list
+and the migration's page said that its old addresses wait for the next pass, or for *Apply the new
+addresses here too*, and the page offered that press. No pass runs for such a data type, so nothing
+came. `readAddressChangeWaitsFor` answers `choice` for it now, beside `pass`, `press` and `ended`:
+somebody must first choose *Keep migrating* on *Finish*, and until then the page offers no press.
+The same goes for a data type that was paused when it switched, which never copied through its grace
+period. One that is paused before its switch, or stopped by its owner, still says the next pass,
+which resuming it brings.
 
 **2026-12-23: the press of D5 is not offered for a data type that has ended.** It counted what the
 last pass of an ended data type left waiting, and no pass runs for one, so the press changed

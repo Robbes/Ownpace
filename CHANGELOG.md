@@ -19,34 +19,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the old address is taken back, and counted again; and the audit log says that it changed, and never
   what it was. The panel opens with the login of a CalDAV, CardDAV or WebDAV account too, which had
   to be typed again.
-- **One organisation can be held while every other goes on** (0143 T2d). The operator's hold stopped
-  everybody, and one tester's migrations were stopped by SQL on the machine, one by one. Now an
-  operator holds that organisation from its support page: none of its migrations starts a pass, one
-  that is copying stops after the item it is on and keeps what it copied, and a button of theirs
-  that would start work answers 409 `organisation_held` with the operator's sentence, or ours in
-  the reader's language. Its members read the same at the top of every page. *Lift the hold* and
-  what is due starts again within a minute or two; nothing of theirs was changed, so nothing has to
-  be put back. A check, a count or a removal that was asked for before it is still done, and links
-  keep working. `operator.sh jobs run` refuses a held organisation too, a problem report says that its
-  sender's is held, and the daily summary counts the holds that are on, so none is forgotten.
-  Managed migration 0075. The runbook has a section, *Holding one organisation*.
-- **What is new is tested where it runs** (0179 T11). The owner's rule, for every feature from now
-  on: *"Make sure you add features into the E2e and/or integration tests."* The definition of done and
-  the pull request's checklist ask for it, and `docs/testing.md` says which test fits what. What
-  alpha.42 and this release brought with its unit tests alone is asked now of a real PostgreSQL, a
-  Nextcloud, a mail server, a browser and the managed stack: among it a migration that stops and who
-  is told, a grant that lands during a hold, a destination that is full, a mail that was in two
-  folders, a folder the pass may not open, two sign-in windows open at once, an invitation left open,
-  and how the app's files are sent. What no test can reach is listed by name in the same document.
-- **A page of known limitations on the site** (0144 T2). What is built and not proven yet, what
-  cannot come along, and what is good to know before you start, in Dutch and English:
-  `/known-limitations.html` and `/nl/bekende-beperkingen.html`. All of it was written down, in
-  English and for developers, and a person met each point on the screen where it bites. The home
-  page's *Whatever cannot be moved* leads there now, where it led to a file of code, and so do the
-  tester guide and the fold beside the app's *Experimental* tag (0131 T2 (b)). A site built for the
-  Alpha adds what holds during the Alpha only. The page is held to the feature matrix's open gaps
-  and to the app's own list of sources that have not met a real account: a gap or a source it does
-  not answer for fails a test, and so does an answer whose gap has closed.
+- **The audit log says who changed what a migration does** (0137 T4). It had who moved a migration to
+  another state and who added a data type. Now it also has who changed the name, the schedule, the
+  folders, the file format, *Copy everything*, or which of the calendars that somebody else shares are
+  copied: one `mapping.revised` row for one press, with the names of the settings and never what they
+  hold. A press that changes nothing leaves none.
 
 ### Fixed
 
@@ -57,11 +34,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the page showed the new login and mail still used the old. Another login goes by the rule above now,
   the mailbox's own login at Infomaniak and the user ID at Box among them.
 - **A Microsoft tenant is put right where it is typed** (0108 T8 (e)). For *Via the Graph API*,
-  *Replace credentials* answered that all was replaced, and mail was still asked for at the old tenant.
-  One stored before alpha.27 in a form that is refused since was refused even with the right one typed,
-  where alpha.27 promised that typing it again ends that. It is tested at the tenant that is typed now,
-  and kept there, by the same rule, and so is one left out with another app. A Microsoft account that signs in through your own app has a box
-  for it in *Reconnect*, beside that app's two.
+  *Replace credentials* answered that all was replaced, and mail was still asked for at the old
+  tenant. One stored before alpha.27 in a form that is refused since was refused even with the right
+  one typed, where alpha.27 promised that typing it again ends that. It is tested at the tenant that
+  is typed now, and kept there, by the same rule, and so is one left out with another app. A
+  Microsoft account that signs in through your own app has a box for it in *Reconnect*, beside that
+  app's two.
 - **Somebody else's sign-in no longer takes over an account without an address** (0108 T8 (e)). A
   Dropbox account and a single Google Drive one kept none until alpha.42, so *Reconnect* showed who
   signed in and stored whoever it was. The sign-in the account has is asked whose it is now. Once
@@ -73,6 +51,179 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A Google account saved with a character nobody can see is read again** (0108 T8 (e)). Its mail,
   calendars and contacts were asked for under the address with it, and no *Reconnect* took it out. The
   next one does, whatever was copied.
+- **Two changes of one migration at the same moment are both kept.** Its settings are stored as one
+  value, and a change was laid over what the server had read a moment before. So when two people
+  pressed together, one for *Copy everything* and the other for a calendar, one press was lost
+  without a word.
+- **An API that could not open its port no longer says that it runs** (0006 §AJ). Express hands the
+  callback of a start the error as well, and ours took every call for a start that had worked: with
+  its port taken the API logged *API server running* and ended with code 0. It now says which port
+  it could not open, and ends with 1.
+- **The integration tests no longer end because Docker Hub did not give an image** (0163 T14). Three
+  pull requests had gone red that way before a test had run, two of them on one morning. The tests
+  ask again, and in CI Docker asks Google's copy first. And a run in which a suite skipped itself,
+  because the server it needs was not there, is red now.
+- **A calendar ticked on a finished migration is refused in words that fit it** (0171 T6). Whoever
+  had the page still open read how to *copy everything*, which they had not asked for.
+- **Three answers a Dutch reader read in English have their Dutch** (0182, 0174). What a *Test*
+  found out about each data type (*Not measured: the server did not accept this user name and
+  password*), why the old copy of a moved file was not removed, on *Moves*, and that a migration is
+  not there, once somebody else had deleted it. An account that was tested before this keeps its
+  English line until it is tested again. A server's own words stay as they came.
+- **Somebody who is signed out because they belong to no organisation any more is told so** (0099).
+  They were taken to the sign-in page without a word, and signing in again only led to a page that
+  says they are in no organisation. It says why now, and what they can do: sign in with another
+  account, or ask whoever manages the organisation to invite them again.
+- **An invitation is asked first, whichever page somebody opens** (0099). Whoever was invited and
+  opened *Team*, *Billing*, the setup checklist or a guide first was not led to it, as they are from
+  every other page.
+- **A change of address says what it waits for when no pass comes for it** (0168). For a data type
+  whose grace period ended while nobody chose, the report, *Check* and the migration's page said
+  that the next pass applies it, or a press, and neither did. They say now that somebody must first
+  choose *Keep migrating* on *Finish*, and the page offers no press that changes nothing. The API
+  answers it as `choice`.
+- **The reminders of access say of no copy that it is deleted** (0085). A migration's report, the
+  close of an organisation and the appliance's `forget-me` said *We have deleted our copy* of a
+  password that was still kept, on somebody's own appliance too. They say what is true at that
+  moment: the password still works, and deleting the copy Ownpace keeps does not end it. The report
+  says how long that copy is there.
+- **An appliance that may not write its data gives advice that keeps it** (self-hosted; 0010). It
+  said to recreate the volume with `docker compose down -v`, and not that this deletes everything
+  the appliance keeps. It gives the command that repairs the volume now, or says what the config
+  folder needs. Every `down -v` that a document or a program gives names its compose file or its
+  project.
+- **The export by hand reads its migrations' ids where no name can disturb them** (0155 T0). A line
+  break in a migration's name made files named after its words, in what an operator sends to
+  somebody who asks for their records.
+- **A transaction is asked one thing at a time** (0138). Six places of the API asked one connection
+  several things at once, which `pg` warns about and refuses from version 9 on: the list of
+  migrations and a migration's own page among them. A guard reads the source of every package for a
+  new one.
+- **An IMAP account is measured with the certificate setting its *Test* uses** (0174). On a
+  development server that signs its own certificate, an account read *Connected* and, on the next
+  line, that its mail could not be measured. The API's description no longer offers `tlsVerify`,
+  which no door of it takes.
+- **What was withdrawn stays withdrawn when an update is rolled back** (0134). A rollback puts the
+  database back from the copy made before the update, and then does again what was erased or
+  withdrawn since. It left out a link its sender had withdrawn, which worked again until it expired,
+  and the password a person had removed on their link, which was stored and used again; a
+  recommendation that was taken back let its reader in again too, and so did access that was taken
+  back and then given again. All four are done again now, each at its own time, and the migrations
+  into an account whose password was removed wait for a new link. A file that an earlier release
+  wrote still goes through, without them. The mail to the testers says what stays withdrawn, where it
+  asked them to do it again.
+- **The mail that a migration has stopped is no longer lost when the worker stops first** (0030 T2). A
+  pass wrote on its row why it failed, and then sent the mail, and that row counted as told. A
+  restart of the worker between the two, an update for one, meant that nobody heard of it: each later
+  pass read that somebody had. The row says that nobody was told until the mail server has the mail,
+  and the next pass that fails sends one that is still owed. In the ordinary case it is still one
+  mail. A second copy can go out when the worker stops just after the mail did.
+- **A removal that happened is no longer said to have failed** (0017; ADR-0024). A deletion or a move
+  you approve takes the copy from the new system first and is written down second. When our own
+  database failed right in between, the page said that removing had failed while the copy was gone,
+  and a second press could say that nothing had been changed. The record is tried again now, and on
+  managed the page goes on waiting until it is there. Where it still cannot be written, the page says
+  that the copy is gone, and that pressing once more only writes that down. A mail that its owner
+  moved elsewhere in the new system is not taken for one that was removed. Nothing is removed when
+  our database takes no write to begin with.
+- **What somebody changes on a contact at a JMAP server is kept** (0031 T2). For a contact copied over
+  JMAP, to a Stalwart for one, we kept a version that said nothing of the name, the numbers or the
+  addresses on it. So an edit of those on the new system was not seen: the next change of that contact
+  on the old side went over it, and a press on its deletion took it. The version is of all that somebody
+  can change now. And what is taken off a contact on the old side, a note or the last phone number, is
+  taken off the new one as well; it stayed there. A contact copied before this release still follows its
+  changes, and until the first of them a press does not delete it, because nothing can tell whether
+  somebody edited it.
+- **A large address book or drive on a JMAP server goes on after its first copy** (0031 T2, T3). Such a
+  server gives so many items in one answer, 500 at Stalwart, and refuses a question for more. We asked
+  for everything in one go before each pass. So from the pass after the one that filled it, every new and
+  every changed contact or file failed, and the check could not read the account. It is asked for page by
+  page now, and so are the folders of a mail account, which were asked for in one go as well. Both kinds are tried against a real Stalwart now with an item that changed, one that somebody
+  edited there, what the server refuses and more items than one answer holds, and by a whole pass of the
+  service.
+
+## [0.2.0-alpha.43] - 2026-12-24
+
+What the first testers from outside would have met first, and the owner's answers of 2026-12-24. An
+operator can hold one organisation while every other goes on (0143 T2d). A page that one person left
+open no longer acts as another who signed in after them (0099). A calendar that somebody else shares
+is left to its owner's migration, and copied when somebody asks for it (0171 T6). Of an account that
+a person connected themselves, the organisation is told how much is in it and never what (ADR-0035),
+and the operator's log names nobody's folder (0055 T3 (e)). Ten wrong codes lock an account, as ten
+wrong passwords do (0135 T4b). The API goes on when the database ends a connection, and ends by
+itself when it is stopped (0006 §AJ). The site says what is not proven yet and what cannot come along
+(0144 T2). Ending the service on your own appliance works as its page says (0085 T9). And what was
+built since 27 November is tested where it runs, as every new feature is from now on (0179 T11). Two
+managed migrations, 0075 and 0076, so a deploy of this release is one-way. No migration of the
+ledger, and no job schema version (49), pg-boss version or identity provider version moved since
+alpha.42. A deploy from alpha.42 recreates the identity provider's container, for its new limit.
+
+### Added
+
+- **One organisation can be held while every other goes on** (0143 T2d). The operator's hold stopped
+  everybody, and one tester's migrations were stopped by SQL on the machine, one by one. Now an
+  operator holds that organisation from its support page: none of its migrations starts a pass, one
+  that is copying stops after the item it is on and keeps what it copied, and a button of theirs
+  that would start work answers 409 `organisation_held` with the operator's sentence, or ours in
+  the reader's language. Its members read the same at the top of every page. *Lift the hold* and
+  what is due starts again within a minute or two; nothing of theirs was changed, so nothing has to
+  be put back. A check, a count or a removal that was asked for before it is still done, and links
+  keep working. `operator.sh jobs run` refuses a held organisation too, a problem report says that its
+  sender's is held, and the daily summary counts the holds that are on, so none is forgotten.
+  Managed migration 0075. The runbook has a section, *Holding one organisation*.
+- **A calendar that somebody else shares is left to its owner's migration** (0171 T6; the owner's
+  *"yes to all"*, 2026-12-24). When two people who share a calendar both moved, each got a copy, and
+  a change in the one never reached the other. A migration made from now on leaves such a calendar
+  out, lists it on *Review and start* with its owner and how many events it has, and copies it when
+  you tick it. The same list stands on the migration's own page. Of an account that somebody connected
+  themselves it says how many there are, and no names. Taking the tick away stops the copying and
+  deletes nothing. On your own appliance the choice is `calendars.copyNotOwned` in the mapping file,
+  and a file without it copies every calendar. Whose a calendar is, the server says: a CalDAV server,
+  Microsoft, and Google where its Calendar API is on in the Google Cloud project
+  (`docs/google-workspace-setup.md`). Where nothing is said the calendar is copied, and a migration
+  from before copies every calendar, as it did.
+- **What is new is tested where it runs** (0179 T11). The owner's rule, for every feature from now
+  on: *"Make sure you add features into the E2e and/or integration tests."* The definition of done and
+  the pull request's checklist ask for it, and `docs/testing.md` says which test fits what. What
+  alpha.42 and this release brought with its unit tests alone is asked now of a real PostgreSQL, a
+  Nextcloud, a mail server, a browser and the managed stack: among it a migration that stops and who
+  is told, a grant that lands during a hold, a destination that is full, a mail that was in two
+  folders, a folder the pass may not open, two sign-in windows open at once, an invitation left open,
+  and how the app's files are sent. So are 23 older features and fixes, back to 27 November: among
+  them the API as the service starts it, with its limits on requests and on a body; the audit log,
+  which only grows; a check or a removal that fails on our side; the operator's two commands and the
+  numbers on *Support*; the Microsoft 365 tenant each door keeps; mails with an empty Message-ID;
+  and, in a browser, a new screen's heading under a keyboard and help under a finger. What no test
+  can reach is listed by name in the same document.
+- **A page of known limitations on the site** (0144 T2). What is built and not proven yet, what
+  cannot come along, and what is good to know before you start, in Dutch and English:
+  `/known-limitations.html` and `/nl/bekende-beperkingen.html`. All of it was written down, in
+  English and for developers, and a person met each point on the screen where it bites. The home
+  page's *Whatever cannot be moved* leads there now, where it led to a file of code, and so do the
+  tester guide and the fold beside the app's *Experimental* tag (0131 T2 (b)). A site built for the
+  Alpha adds what holds during the Alpha only. The page is held to the feature matrix's open gaps
+  and to the app's own list of sources that have not met a real account: a gap or a source it does
+  not answer for fails a test, and so does an answer whose gap has closed.
+
+### Changed
+
+- **The code scan leaves our own tests out** (0178 T6). CodeQL read the tests too, which type bad
+  input on purpose and never ship, so each alert there was read and dismissed by hand. The scan's
+  report still fails when any other source file was not read.
+- **Four lines of the legal texts** (0139 T3; the owner's *"yes to all"* and *"Yes, add"*,
+  2026-12-24). The privacy policy says that ten wrong codes lock a sign-in account as ten wrong
+  passwords do (§4.4, §5, §9), and that the sign-in service logs the address you register with when
+  you arrive from the mail that invites you, as from the one that grants you access (§4.5). The Alpha
+  conditions (§10) and the terms (§11) say that you can close your organisation yourself, on the
+  *Team* page, beside the mail to support. And the privacy policy says that the count before *Start*
+  also stores whose a calendar is that somebody else shares with the account (§4.3, §4.6). The texts
+  stay 1.0, as the owner decided for the last such edit.
+- **`SECURITY.md` says when the last connection across organisations goes** (0138 T3): before the
+  hosted service admits anybody whom neither the owner nor a recommendation's code let in. Somebody
+  with such a code counts as let in by the owner (the owner's *"yes to all"*, 2026-12-24).
+
+### Fixed
+
 - **A page one person left open no longer acts as another who signed in after them** (0099). The
   sign-in is one cookie for a whole browser, so on a computer two people share, a press on the first
   one's page went out as the second one's once they had signed in in another tab: an account typed
@@ -98,6 +249,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   name them. The count keeps its numbers and says *Trash* or *Spam* for what stays behind, the history
   says which data type failed, and a finding of the check leaves out what it quotes from the account.
   An account that the organisation connected itself shows everything, as before.
+- **Nor the names of what is in it, on *What is confirmed*** (ADR-0035). The page and its download
+  named every item: a mail's subject, an appointment, a contact, a file. For an account that somebody
+  connected themselves they say how many items of each type have which result, and no more. So does
+  the export of the migration records that an operator makes by hand (0155 T0), whose words for an
+  item also follow the app's again.
 - **An item copied again after it was read back no longer says *Verified*** (0117 T2). A document that
   changes is copied again, and the page that says what the destination can confirm went on answering
   for the copy before: *Verified*, in the download too, on the page somebody decides on before they
@@ -113,6 +269,47 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A time that a browser cannot read no longer takes the page with it** (0143 T2d). Which forms
   beside ISO 8601 a browser reads is its own choice, and a page that wrote out one it could not read
   drew nothing at all. It shows what was sent now, and the rest of the page stands.
+- **The operator's log names no folder, file or calendar** (0055 T3 (e), 0129, 0168). A pass names an
+  item in its log by a hash, and a line about a folder left the name out, but could then repeat a
+  server's words that held it. A folder has a hash there now too, the same on every line, and an
+  error is printed without the names of what it was about, as it already was without the values and
+  addresses it carried. That holds for a line that quotes only the error's words as well, in every
+  package, the worker and the API. The owner's own pages keep the server's words whole.
+- **Ending the service on your own appliance works as the page says** (0085 T9, 0179 T12).
+  `docs/selfhost-ending-the-service.md` asks you to withdraw the access to your accounts with
+  `forget-me` before you delete the data. The command was in neither the appliance's image nor the
+  Windows zip, and from a checkout it reaches no database that compose keeps: followed to the letter
+  on the standard appliance, the page ended *WITHOUT THE DATA* over a database that was there. Both
+  carry it now: `docker compose -f deploy/selfhost/compose.yml run --rm app forget-me.mjs`, with
+  `--dry-run` to look first, and `node.exe forget-me.mjs` on Windows. On the appliance without a
+  database server it refuses while the appliance runs, as before; it now says that the appliance has
+  the database open, that looking may take over a minute, and how to stop it. *Done* gives the
+  command that deletes the data. The self-hosted gate follows the page to its end on both databases,
+  and the Windows check runs the command from the zip.
+- **A database that restarts no longer ends the API** (0006 §AJ). PostgreSQL ending a connection
+  ended the whole process, with every request it was answering, and most of the worker's jobs were
+  built the same way. Such a connection is one line in the log now, and the next query opens another.
+  A request that was using it fails, as it did.
+- **The API ends by itself when it is stopped** (0006 §AJ). In its container it did not hear the
+  signal, so an update waited the ten seconds after which Docker kills it, while it still took
+  requests, and then cut whatever it was answering. Asked to stop, it takes no new requests now,
+  gives those that run up to five seconds, closes its connections and ends.
+- **Opening another screen keeps the keyboard and the screen reader at its heading** (0145 T3 (b)).
+  Accounts, Billing and a first visit to Migrations draw their title over *Loading…*, and again once
+  their data is read, and focus went with the first. The title that replaces it takes focus now,
+  until you press something yourself.
+- **One page heading on the appliance's Accounts and log** (0159), where the bar's name was a second.
+- **A link to a card on a page brings it into view once everything above it is drawn** (0145), so it
+  is not pushed down again. It leaves you where you are if you scrolled or pressed something meanwhile.
+- **Support's numbers are read again when an operator comes back to the screen** (0184 T4). An answer
+  up to five minutes old stood there before.
+
+### Security
+
+- **Ten wrong codes lock a sign-in account, as ten wrong passwords do** (0135 T4b). The sign-in
+  service locked nobody for wrong codes, its maker's default, so whoever had somebody's password
+  could try codes from an authenticator app without end. The bring-up sets the limit and reads it
+  back; an operator unlocks the account at the person's request.
 
 ## [0.2.0-alpha.42] - 2026-12-24
 

@@ -729,6 +729,15 @@ export const DiscoveryCollectionSchema = z.object({
   sourceTotal: z.number().optional(),
   /** Why this collection will NOT be migrated, when it will not be. */
   excluded: z.string().optional(),
+  /** A calendar somebody else shares with the account, and whether it is copied (0171 T6). */
+  notOwned: z
+    .object({
+      path: z.string().optional(),
+      owner: z.string().optional(),
+      copied: z.boolean(),
+      calendars: z.number().optional(),
+    })
+    .optional(),
 });
 export const DiscoveryRecordSchema = z.object({
   domain: DomainEnum,
@@ -993,6 +1002,8 @@ export interface TestConnectionResult {
       {
         answer: 'yes' | 'no' | 'unknown';
         detail: string;
+        /** The same in Dutch, where a screen can say it. Absent on an older record. */
+        detailNl?: string;
         /** What the face counted when it answered (2026-09-02) — data, so the
          *  line can say "5 calendars" in the reader's language. Absent on an
          *  older record, a no, an unknown. */
@@ -1404,6 +1415,19 @@ export const mappingApi = {
   copyEverything: async (mappingId: string) => {
     const response = await apiClient.put(`/migrations/${mappingId}`, { recentOnly: false });
     return z.object({ id: z.string(), updatedAt: z.string() }).parse(response.data);
+  },
+
+  /**
+   * WHICH OF SOMEBODY ELSE'S CALENDARS ARE COPIED ANYWAY (workplan 0171 T6).
+   *
+   * The whole choice, every time: the chosen calendars by their path, or
+   * `'all'` for an account whose calendars this page is not told the names of.
+   * Nothing else goes with it, for the reason the schedule's call gives, and
+   * the count a page shows follows the choice when it is read again.
+   */
+  setCalendarsCopiedAnyway: async (mappingId: string, copyNotOwned: 'all' | ReadonlyArray<string>) => {
+    const response = await apiClient.put(`/migrations/${mappingId}`, { calendars: { copyNotOwned } });
+    return z.object({ id: z.string() }).parse(response.data);
   },
 
   pause: async (mappingId: string) => {

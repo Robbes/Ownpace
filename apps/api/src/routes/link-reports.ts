@@ -48,7 +48,7 @@ import type { Pool } from 'pg';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import type { LedgerDriver, PgDatabase } from '@openmig/ledger';
-import { log, newAppEvent, newReference, recordAppEvent, viewGrantFor } from '@openmig/shared';
+import { log, newAppEvent, newReference, recordAppEvent, viewGrantFor, loggableWords } from '@openmig/shared';
 import { personMigration } from '@openmig/managed/schema-managed';
 import { authenticateGrantLink, getDbPool, withTenantDb } from '../middleware/auth.ts';
 import type { PersonLinkRequest } from '../types/api.ts';
@@ -307,7 +307,7 @@ export function linkReportRoutes(link: ReportedLink, deps: LinkReportDeps = {}):
       const failed = newAppEvent({ level: 'error', event: 'report.not-delivered', tenantId });
       log.error(
         `[api] a link report could not be delivered [ref ${failed.reference}]:`,
-        err instanceof ZammadRefused ? err.message : err,
+        err instanceof ZammadRefused ? loggableWords(err) : err,
       );
       void recordAppEvent(failed);
       writeRefusal(res, 502, {

@@ -2,7 +2,35 @@
 
 > **In one line:** Which scanners and checks CI should add so that what an outside, read-only check finds is caught before a merge: what runs today, what each finding is, and in what order to add Semgrep, osv-scanner, zizmor's secrets audit, gitleaks and the rest, each failing the build or only reporting.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: an image Docker Hub does not give no longer ends the integration tests (T14, new).**
+Built, not merged yet. Twice that morning a pull request went red before a test had run: Docker Hub
+answered the first image of an integration leg with a page for a browser (*"Just a moment..."*). The
+second was the pull request of alpha.43's last change, which waited for another run. On 25 November
+its sign-in service did not answer in time, with the same end. Of the 237 CI runs since 5 October
+that failed or needed a second attempt, those three are the only ones, by their logs. An image build
+ended that way once, on 27 September.
+
+- **Asked again.** Testcontainers asks once for each image. The tests' set-up asks five times now,
+  with the waits the workflows give the download of stalwart-cli, and says which image and what
+  Docker answered, without the page. A tag or digest that does not exist is refused at once. It sits
+  on the one client every container is started through, and a test runs that with the library itself
+  against a stand-in for Docker (`packages/testing/src/patient-pulls.ts`).
+- **A second source, on GitHub's own machines.** Docker asks Google's copy of Docker Hub first there
+  (`scripts/docker-hub-copy-first.sh`), and Docker Hub for what the copy has not got. The copy had
+  all four images of the tests at our digests that day. It restarts Docker, so it refuses on the
+  self-hosted runner, whose Docker also runs the live service. A copy that cannot be set gives Docker
+  its own settings back and stops no test.
+- **A green run in which suites had skipped themselves was possible**, and had not happened: a
+  Nextcloud that did not start was a warning, and every calendar, contacts and files suite then
+  skipped. Under CI it ends the run now, as Postgres and Stalwart always did. And each leg reads its
+  own report and is red when a test skipped, whatever the reason. None had in the 353 green
+  integration legs of 23 and 24 December that were read for it.
+- **Testcontainers' helper has its digest.** It is handed Docker's socket, and it was the one image
+  the tests started by its tag alone.
+- **Left as they are:** the image builds (once in three months), and the three checks that pull one
+  image of their own, which ask three times already.
 
 **2026-12-23, later: files that no check read before a merge are read now (T13, new), and the
 integration tests are dealt by the seconds they take (T12).** Merged in #2495 (`19a80e59`).
@@ -863,6 +891,7 @@ other work and are only listed here: GEN-21 (the Docker socket proxy runs as roo
 | T11 Finding 4, the overview of routes and who may use them | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"finding 4: also park, we pick up later"*; trigger: the owner takes it up) | The outside check's own rules; the screenshot does not name its two spots (§3). When it is taken up, each spot gets a case in `apps/api`'s door guards or is recorded as intended (§5). |
 | T12 The checks run beside each other | builder | ✅ **Merged 2026-12-23** as #2482 (`27373302`), the tests dealt by their seconds in #2495 (`19a80e59`) (Status, 2026-12-23) | A pull request waited about 24 minutes for `ci-complete`, ten of them for one suite to end before the next could start. The suites start together, and the two longest are split over more runners. A push to `main` keeps the names a release reads. The integration tests are dealt over their runners by the seconds they take (Status, 2026-12-23, later). |
 | T13 Files no check read before a merge | builder | ✅ **Merged 2026-12-23** in #2495 (`19a80e59`) (Status, 2026-12-23, later); ⏳ **Owner**: whether zizmor is a required check | The change filter selects every file but the workplans, and the unit tests that read a workplan run on every change. `deploy-files` has Docker Compose read every compose file in `deploy/`, and ShellCheck every shell script and workflow step, against a list of what it finds. zizmor reports on every pull request; the owner says whether it is required. |
+| T14 An image Docker Hub does not give | builder | 🔨 **Built 2026-12-24**, not merged yet (Status, 2026-12-24) | The integration tests ask for an image five times, and on GitHub's own machines Google's copy of Docker Hub first. Under CI a Nextcloud that does not start ends the run, and a leg in which a test skipped itself is red. |
 
 ## 1. Why
 

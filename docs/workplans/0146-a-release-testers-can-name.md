@@ -4,6 +4,37 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, afternoon: alpha.43 is tagged and published, and its verify is green on all four
+images (T2).** The Release tagged alpha.43 on 2026-12-24 at 13:15 UTC, at C (`df6ad052`, the privacy
+policy's lines, #2508), in Release run 51591998745 (#92), after the owner's approval. The owner had
+run the preflight on its own first (#91), and it refused nothing. The tag message names *Proved by:
+CI run #7608, Security Scan run #7897 on main, its image scan, Security Scan run #7898,
+windows-payload run #143, E2E (managed) run #741, E2E (self-hosted) run #811* and the gate scan, run
+51592347407, and carries the owner's waiver line. Both end-to-end runs were started by hand at C,
+the self-hosted one on PostgreSQL. The release is published as a prerelease with its ten assets, and
+its verify passed at 13:22 UTC. `main` is free again. Its deploy is one-way from alpha.37, which
+live runs, and is the next one (0132).
+- **The upgrade was proven from alpha.42** (0179 T5): the gate checked the signature on its image
+  first, then upgraded that release, with data, in place to C.
+- **What it did not need.** The wait for C's own runs, as at alpha.42: all of them had ended.
+
+**2026-12-24, midday: alpha.43 folded (T2), its nights waived in the owner's standing words (T4).**
+`[Unreleased]` is folded into `0.2.0-alpha.43`, dated 2026-12-24, and `package.json`, the API
+description's `info.version` and `scripts/release-line.json` name it. It carries two batches, #2506
+and #2507, each change a commit of its own: what was built beside alpha.42 and waited for its tag,
+and the owner's answers of 2026-12-24 to the questions that were open (*"yes to all"*), but for the
+address of a saved account, which goes into alpha.44. Two managed migrations, 0075 and 0076, so its
+deploy is one-way; no migration of the ledger, and no job schema version (49), pg-boss version or
+identity provider version moved. A deploy from alpha.42 recreates the identity provider's container
+once, for the limit on wrong codes. The nights are waived in the owner's standing words of
+2026-12-21, *"For what it matters, ik waive all nights for alpha releases."*: `v0.2.0-alpha.43`
+joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.44` is now the version a waiver is
+refused for, and `docs/release.md` lists it. A waiver waives the wait, not the proof, so C owes one
+green run of E2E (managed) and one of E2E (self-hosted). C is the commit that follows #2507: the
+privacy policy says what the count keeps of a calendar that somebody else shares (0139), in words the
+owner approved the same day, because live may not run this version before the policy says so. `main`
+is frozen from it to the tag.
+
 **2026-12-24, later: alpha.42 is tagged and published, and its verify is green on all four images
 (T2).** The Release tagged alpha.42 on 2026-12-24 at 06:16 UTC, at C (`25b6c8c7`, the fold, #2502),
 in Release run 51524602502 (#90), after the owner's approval; its own preflight refused nothing. Its

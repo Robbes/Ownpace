@@ -55,6 +55,12 @@ export interface CalDAVSourceConfig {
    * never does.
    */
   component?: import('@openmig/shared').CalendarComponent;
+  /**
+   * Ask whose each calendar is, in the same request that lists them
+   * (`dav-ownership.ts`; workplan 0171 T6). Only for a migration that decides
+   * by the answer: without it the listing sends what it always sent.
+   */
+  readOwners?: boolean;
 }
 
 /**

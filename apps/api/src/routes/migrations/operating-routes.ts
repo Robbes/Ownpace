@@ -67,6 +67,7 @@ import {
   withGranteesNewAddress,
 } from '@openmig/shared';
 import {
+  confirmedCountsExport,
   readBackThatIsOver,
   readConfirmedList,
   streamConfirmedListCsv,
@@ -145,7 +146,7 @@ import { movePathsWithMapping } from './path-lifecycle-wiring.ts';
 import { readsAPersonsGrant } from './whose-data.ts';
 import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
-import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
+import { NO_SUCH_MIGRATION, NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { readFailureAnswers, receiptInOurWords, verificationInOurWords } from '../../failure-answer.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
 import { announcementLimits, announcementsAgainAfterSeconds } from './announcement-mails.ts';
@@ -228,7 +229,7 @@ async function scope(req: AuthenticatedRequest, res: Response): Promise<Scoped |
   );
   const row = rows[0];
   if (!row) {
-    writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    writeRefusal(res, 404, NO_SUCH_MIGRATION);
     return null;
   }
   if (!MAPPING_LIFECYCLES.includes(row.status as MappingLifecycle)) {
@@ -782,7 +783,7 @@ router.post(
       if (error instanceof ShareListWithoutMigration || error instanceof MigrationGone) {
         // As `scope` answers a migration that is not there: deleted while the
         // scans ran, or before they read its row (workplan 0162).
-        return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+        return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
       }
       serverError(res, 'sharing_rescan_failed', 'rescanning sharing', error);
     }
@@ -2234,6 +2235,11 @@ router.post('/:mappingId/confirm', authenticate, async (req: AuthenticatedReques
  * §17 exception the contract documents. A person holding a progress link is
  * shown how far along a migration is; they are not shown a list of the
  * customer's message subjects and file paths.
+ *
+ * Nor is the owner shown a list of the person's. For an account that somebody
+ * connected through their own link, both routes count per data type and result
+ * and name nothing (ADR-0035 decision 5; the owner, 2026-12-24, on whether the
+ * organisation should read those names here: *"yes to all"*, to counts only).
  */
 
 /**
@@ -2261,6 +2267,10 @@ router.get(
         [s.mappingId]: await readConfirmedList(
           { ...scopeOf(s), goesOn: () => goesOnInTheQueue('run-confirmation', `confirm:${s.mappingId}`) },
           s.lifecycle,
+          // WHOSE DATA (ADR-0035 decision 5): counted, never named, for an
+          // account a person connected themselves. Decided here, on the server,
+          // so no browser is sent what it must not show.
+          { withoutNames: s.personGranted },
         ),
       };
       res.json(body);
@@ -2285,6 +2295,10 @@ router.get(
  * too, which also ends the wait when the client goes away: waiting for `drain`
  * alone, the export never settled and the catch below never logged it (an
  * outside, read-only check of 2026-12-01, RSK-01 F3).
+ *
+ * For an account a person connected themselves it is the counts, as the list
+ * above is (ADR-0035 decision 5): how many items of each data type are in each
+ * state, in a file of a few lines, read in full before the first byte leaves.
  */
 router.get(
   '/:mappingId/confirmed-list/export',
@@ -2294,11 +2308,13 @@ router.get(
       const s = await scope(req, res);
       if (!s) return;
 
+      const counts = s.personGranted ? await confirmedCountsExport(scopeOf(s)) : undefined;
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader(
         'Content-Disposition',
         `attachment; filename="confirmed-${s.mappingId}.csv"`,
       );
+      if (counts !== undefined) return void res.end(counts);
       await streamConfirmedListCsv(scopeOf(s), (chunk) => writeWithBackpressure(res, chunk));
       res.end();
     } catch (error) {

@@ -81,6 +81,8 @@ export * from './concurrency.ts';
 export * from './config.ts';
 // Workplan 0170: the last 90 days first, and a migration of only them.
 export * from './recent-window.ts';
+// Workplan 0171 T6: a calendar somebody else shares, left to its owner's migration.
+export * from './calendars-not-owned.ts';
 export * from './ical-occurrences.ts';
 export * from './target-domains.ts';
 // Workplan 0148 T9 — which destinations an export can be read from, beside
@@ -155,6 +157,8 @@ export * from './dav-refusal.ts';
 export * from './xml-elements.ts';
 // A remote's refusal in parts, so the managed Test button answers without its bytes (0136 T3).
 export * from './remote-refusal.ts';
+// What the operator's log calls a folder, and an error's words without its name (0055 T3 (e)).
+export * from './names-in-the-log.ts';
 export * from './provider-answer.ts';
 // A share the new system refused, in parts and in our words (0136 T3, a share's refusal on apply).
 export * from './share-refusals.ts';

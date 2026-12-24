@@ -22,10 +22,13 @@
  */
 
 import { DISCOVERY_DOMAINS, type DiscoveryDomain } from './discovery.ts';
+import type { Bilingual } from './link-holder-refusals.ts';
 
 export interface QualifiedDomainRecord {
   readonly answer: 'yes' | 'no' | 'unknown';
   readonly detail: string;
+  /** The same in Dutch; absent on a `yes`, and on a record stored before 2026-12-24. */
+  readonly detailNl?: string;
 }
 
 /**
@@ -65,8 +68,12 @@ function asDomainRecord(value: unknown): QualifiedDomainRecord | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const answer = (value as { answer?: unknown }).answer;
   if (answer !== 'yes' && answer !== 'no' && answer !== 'unknown') return undefined;
-  const detail = (value as { detail?: unknown }).detail;
-  return { answer, detail: typeof detail === 'string' ? detail : '' };
+  const { detail, detailNl } = value as { detail?: unknown; detailNl?: unknown };
+  return {
+    answer,
+    detail: typeof detail === 'string' ? detail : '',
+    ...(typeof detailNl === 'string' && detailNl !== '' ? { detailNl } : {}),
+  };
 }
 
 /**
@@ -87,12 +94,13 @@ export function qualifiedAnswerFor(
  * The refusal for asking a qualified account to carry a domain it MEASURED
  * it cannot — naming the domain, the account's own evidence, and the remedy
  * — or null when nothing measured stands in the way. Rendered verbatim at
- * both doors (prose boundary).
+ * both doors (prose boundary), in the reader's language: the Dutch quotes the
+ * evidence in Dutch where the record holds it.
  */
 export function measuredNoRefusal(
   qualification: unknown,
   domains: ReadonlyArray<DiscoveryDomain>,
-): string | null {
+): Bilingual | null {
   const refused = domains
     .map((d) => ({ domain: d, record: qualifiedAnswerFor(qualification, d) }))
     .filter((x): x is { domain: DiscoveryDomain; record: QualifiedDomainRecord } =>
@@ -100,16 +108,33 @@ export function measuredNoRefusal(
     );
   if (refused.length === 0) return null;
   const list = refused.map((x) => `'${x.domain}'`).join(', ');
-  const evidence = refused
-    .map((x) => x.record.detail)
-    .filter((d) => d.length > 0)
-    .join(' ');
-  return (
-    `This account MEASURED that it cannot carry ${list}: ${evidence || 'the account answered without this capability.'} ` +
-    'If the account has changed since, test the connection again to refresh its record — ' +
-    'otherwise drop the data types it answered no to.'
-  );
+  const evidence = (of: (record: QualifiedDomainRecord) => string): string =>
+    refused
+      .map((x) => of(x.record))
+      .filter((d) => d.length > 0)
+      .join(' ');
+  return {
+    en:
+      `This account MEASURED that it cannot carry ${list}: ` +
+      `${evidence((r) => r.detail) || 'the account answered without this capability.'} ` +
+      'If the account has changed since, test the connection again to refresh its record — ' +
+      'otherwise drop the data types it answered no to.',
+    nl:
+      `Uit de laatste test van dit account blijkt dat het dit niet kan: ` +
+      `${refused.map((x) => DOMAIN_NL[x.domain]).join(', ')}. ` +
+      `${evidence((r) => r.detailNl ?? r.detail) || 'Het account antwoordde dat het dit niet heeft.'} ` +
+      'Is het account sindsdien veranderd, test het dan opnieuw. Laat anders deze gegevenstypen weg.',
+  };
 }
+
+/** The data types by their Dutch names, for the sentence above; the English says the code. */
+const DOMAIN_NL: Readonly<Record<DiscoveryDomain, string>> = {
+  email: 'e-mail',
+  calendar: "agenda's",
+  contact: 'contacten',
+  file: 'bestanden',
+  task: 'taken',
+};
 
 /**
  * WHY A FACE IS NOT A TICK — the half the three-state rule deliberately does

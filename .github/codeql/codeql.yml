@@ -1,9 +1,18 @@
 # CodeQL's configuration for codeql.yml's ordinary run (workplan 0178 §4.1, T5):
-# the default suite over the whole tree, but for the known-bad fixture of its
-# proof run, which is there to be found and would otherwise sit in the
-# repository's code scanning list as two alerts in no shipped code.
-# codeql-proof.yml is this file without that line.
-# scripts/a-flow-across-files-nothing-followed.unit.test.ts holds the two alike.
+# the default suite over the code Ownpace is made of. Left out are:
+#   - the known-bad fixture of its proof run, which is there to be found and
+#     would otherwise sit in the repository's code scanning list as two alerts
+#     in no shipped code;
+#   - the tests (T6; the owner, 2026-12-24). They type bad input, stand-in
+#     servers and shell lines on purpose, none of them ships, and each such
+#     alert had to be read and dismissed by hand.
+# codeql-proof.yml is this file without the fixture's line.
+# scripts/codeql-report.mjs knows the same list, so a file that is neither here
+# nor extracted fails the job, and
+# scripts/a-flow-across-files-nothing-followed.unit.test.ts holds all three alike.
 name: Ownpace
 paths-ignore:
   - scripts/fixtures/codeql-known-bad
+  - '**/*.test.ts'
+  - '**/*.test.tsx'
+  - test

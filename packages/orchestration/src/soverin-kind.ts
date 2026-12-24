@@ -26,7 +26,7 @@
  */
 
 import { CalDAVSource, CarddavSource } from '@openmig/connectors';
-import { davElement, firstTextOf, type SoverinRecord } from '@openmig/shared';
+import { davElement, firstTextOf, type Bilingual, type SoverinRecord } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { davUrl } from './dav-endpoint.ts';
 
@@ -105,12 +105,15 @@ export interface SoverinAnswers {
   readonly collections?: number;
   /** The listing's own words, when it failed. */
   readonly listing?: string;
+  /** Those words in Dutch, where they are a sentence of ours (`QualifiedDomain.detailNl`). */
+  readonly listingNl?: string;
   /** C: Suite's Nextcloud. Absent until T0 has named its host (§3.4 q1). */
   readonly c?: PrincipalAnswer;
   readonly measuredAt: string;
 }
 
 const PERSONAL_SERVER = "Soverin's personal server";
+const PERSONAL_SERVER_NL = 'De persoonlijke server van Soverin';
 
 /**
  * §5.2's rule, on recorded answers: pure, so each row of the table is one
@@ -118,34 +121,55 @@ const PERSONAL_SERVER = "Soverin's personal server";
  */
 export function decideSoverinKind(answers: SoverinAnswers): SoverinRecord {
   const { b, c, measuredAt } = answers;
-  const unknown = (reason: string): SoverinRecord => ({ kind: 'unknown', reason, measuredAt });
-  if (b.answered === 'nothing') return unknown(`${PERSONAL_SERVER} did not answer: ${b.words}`);
+  const unknown = ({ en, nl }: Bilingual): SoverinRecord => ({ kind: 'unknown', reason: en, reasonNl: nl, measuredAt });
+  if (b.answered === 'nothing') {
+    return unknown({
+      en: `${PERSONAL_SERVER} did not answer: ${b.words}`,
+      nl: `${PERSONAL_SERVER_NL} gaf geen antwoord: ${b.words}`,
+    });
+  }
   if (b.answered === 'refused') {
     // Rows 2 and 3: a Suite mailbox may be refused here, or a password may be
     // wrong. T0 step 6 measures which; until then it is not decided.
-    return unknown(`${PERSONAL_SERVER} refused this mailbox's login: ${b.words}`);
+    return unknown({
+      en: `${PERSONAL_SERVER} refused this mailbox's login: ${b.words}`,
+      nl: `${PERSONAL_SERVER_NL} weigerde de inloggegevens van deze mailbox: ${b.words}`,
+    });
   }
   if (c?.answered === 'principal') {
     // Row 4: T0 names the tie-breaker (§15, the first risk).
-    return unknown(
-      `Both ${PERSONAL_SERVER} and Soverin Suite answered for this mailbox, and which one Soverin reads is not known yet.`,
-    );
+    return unknown({
+      en: `Both ${PERSONAL_SERVER} and Soverin Suite answered for this mailbox, and which one Soverin reads is not known yet.`,
+      nl:
+        'Zowel de persoonlijke server van Soverin als Soverin Suite antwoordde voor deze mailbox, en welke van de ' +
+        'twee Soverin gebruikt, is nog niet bekend.',
+    });
   }
   if (answers.listing !== undefined) {
-    return unknown(
-      `${PERSONAL_SERVER} named this mailbox, and listing its calendars and address books failed: ${answers.listing}`,
-    );
+    return unknown({
+      en: `${PERSONAL_SERVER} named this mailbox, and listing its calendars and address books failed: ${answers.listing}`,
+      nl:
+        `${PERSONAL_SERVER_NL} kent deze mailbox, maar de agenda's en adresboeken ervan konden niet worden ` +
+        `opgehaald: ${answers.listingNl ?? answers.listing}`,
+    });
   }
   if (answers.collections === undefined) {
-    return unknown(`${PERSONAL_SERVER} named this mailbox; its calendars and address books were not listed.`);
+    return unknown({
+      en: `${PERSONAL_SERVER} named this mailbox; its calendars and address books were not listed.`,
+      nl: `${PERSONAL_SERVER_NL} kent deze mailbox; de agenda's en adresboeken ervan zijn niet opgehaald.`,
+    });
   }
   if (answers.collections === 0) {
     // Row 2's other half: an empty account may be what the personal server
     // gives a Suite mailbox (§3.4 q3). Not guessed personal.
-    return unknown(
-      `${PERSONAL_SERVER} named this mailbox and holds no calendars and no address books for it, ` +
+    return unknown({
+      en:
+        `${PERSONAL_SERVER} named this mailbox and holds no calendars and no address books for it, ` +
         'which is not enough to tell a personal mailbox from one with a Soverin Suite licence.',
-    );
+      nl:
+        `${PERSONAL_SERVER_NL} kent deze mailbox, maar heeft er geen agenda's en geen adresboeken voor. Dat is ` +
+        'niet genoeg om een persoonlijke mailbox te onderscheiden van een met een Soverin Suite-licentie.',
+    });
   }
   return { kind: 'personal', davRoot: answers.davRoot, principal: b.principal, measuredAt };
 }

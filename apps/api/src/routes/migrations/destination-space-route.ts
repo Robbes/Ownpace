@@ -27,7 +27,7 @@ import { authenticate, getDbPool, withTenantDb } from '../../middleware/auth.ts'
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
-import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
+import { NO_SUCH_MIGRATION, NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 
 // An id that is no UUID is refused under the code its door refuses a row it
 // does not find with (`not-found-by-id.ts`, 0182 T3).
@@ -90,7 +90,7 @@ router.get('/:mappingId/destination-space', authenticate, async (req: Authentica
       const discovery = await new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId);
       return { target, dataTypes: scope.map((r) => r.domain as DiscoveryDomain), discovery };
     });
-    if (!facts) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    if (!facts) return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
 
     const destination = destinationLabelOf(facts.target?.kind ?? 'unknown', facts.target?.config);
     const pools = await readDestinationSpace(

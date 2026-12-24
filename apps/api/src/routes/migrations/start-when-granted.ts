@@ -92,7 +92,7 @@ import type { Pool } from 'pg';
 import * as schema from '@openmig/ledger';
 import { readPathPhases, recordMappingStatusChange, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import { person, personLink, personMigration } from '@openmig/managed/schema-managed';
-import { log, loggableError } from '@openmig/shared';
+import { log, loggableError, loggableWords } from '@openmig/shared';
 import { withTenantDb } from '../../middleware/auth.ts';
 import { enqueueIfFree } from '../../enqueue-unless-held.ts';
 import type { Answerable } from '../../types/api.ts';
@@ -350,7 +350,7 @@ export async function startWhenGranted(
       }).catch((error: unknown) => {
         // Past the agreed tier: this one waits, rolled back, and the rest go on.
         if (!(error instanceof PathsNeedAYes)) throw error;
-        log.info(`[api] mapping ${mappingId} did not start when granted: ${error.message}`);
+        log.info(`[api] mapping ${mappingId} did not start when granted: ${loggableWords(error)}`);
         return false;
       });
       if (moved) started.push(mappingId);

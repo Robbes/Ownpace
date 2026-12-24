@@ -37,6 +37,7 @@ import {
   permissionsNotDiscoverable,
   type PermissionGrant,
   type PermissionListing,
+  inTheLog,
 } from '@openmig/shared';
 import type { HttpClient } from './dav-http.types.ts';
 import { linkOffOrigin } from './graph-link.ts';
@@ -156,7 +157,7 @@ export async function listCalendarPermissions(
     });
   }
 
-  log.debug(`[graph-permissions] ${label}: ${grants.length} calendar grant(s)`);
+  log.debug(`[graph-permissions] calendar ${inTheLog(label)}: ${grants.length} calendar grant(s)`);
   return { kind: 'listed', grants };
 }
 
@@ -221,7 +222,7 @@ export async function listDriveItemPermissions(
     });
   }
 
-  log.debug(`[graph-permissions] ${label}: ${grants.length} drive grant(s)`);
+  log.debug(`[graph-permissions] file or folder ${inTheLog(label)}: ${grants.length} drive grant(s)`);
   return { kind: 'listed', grants };
 }
 

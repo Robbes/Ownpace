@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-24: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39, AG read with its fixes for alpha.39, AH built for alpha.42, AI read with its fix for alpha.43; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-24: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39, AG read with its fixes for alpha.39, AH built for alpha.42, AI read with its fix for alpha.43, AJ fixed for alpha.43; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -40,6 +40,7 @@
 | AG — Twenty-nine findings of an outside, read-only check on 2026-12-22 at 17:53, on `d4aee5be`: RSK-11 (7), IMG-1 (1), SBOM-1 (2), RSK-02 (3), MIG-1 (2), CQ-15 (3), RSK-07 (1), QUAL-4 (10, measured) | ✅ Read 2026-12-22 (§AG): seven true and fixed for alpha.39 in one pull request (an env check's whitespace, a refused pair printed, Zitadel's masterkey on its command line, the demo Nextcloud's known admin password, a doubled status code, an unused optional sign-in, a DNS wait that read only SPF); two true and left for alpha.40 (the sign-in token in the browser's storage, 0158 T2; Microsoft's rotated refresh token, built for alpha.40 on 2026-12-22, ADR-0052 amended on the owner's *"A, B: yes."*), both fixed in it (#2469, #2465; §AG, 2026-12-23); the rest on purpose or not right | read, owner advised; ADR-0052's amendment decided |
 | AH — A sweep of what the alpha still needed, on 2026-12-23, at `974caed5`: 35 things to fix or build at once, 26 for during the alpha, 21 gaps in CI, 22 records out of date and 14 questions for the owner | ✅ Built 2026-12-23, for alpha.42 (§AH), in #2481 to #2501: the 35 but for what waits for the owner's word, and most of the 26. The records are corrected | asked for, 2026-12-23; what waits for the owner is listed in §AH |
 | AI — Eight places under ERR-1 (errors caught and dropped), listed by an outside, read-only check on 2026-12-24 at 01:00, on `b36dd013` | ✅ Read 2026-12-24 (§AI): one true and fixed for alpha.43 (the appliance's *Attention* page could leave out a finished migration), three on purpose and narrowed to one named failure, four where nothing is dropped | read, owner told |
+| AJ — The API ended with a database connection it lost, and did not end when it was asked to: two faults found on 2026-12-24 | ✅ Fixed 2026-12-24, for alpha.43 (§AJ): a lost connection is one log line in every process, held by a guard over every pool; at SIGTERM the API takes no new request, answers those that run within five seconds, closes what it holds and exits 0 | none needed |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1819,6 +1820,9 @@ in #2501.
 **Waits for the owner's word.**
 1. Does somebody whom a recommendation code let in count as let in by the owner? 0138 T3's step 3
    waits until the service admits others, and a code has let people in at once since alpha.21.
+   **Answered 2026-12-24, *"yes to all"*: yes.** So a code's door does not make step 3 due. It is due
+   before the service admits anybody whom neither the owner nor a code let in, and 0138, `SECURITY.md`
+   and the documents that name the trigger say so.
 2. Twelve migrations for one organisation: a family of five can need more (0143 T2).
 3. A second lock at the network layer: a plan for it, or one lock accepted in writing (0136 T4 is
    moot).
@@ -1852,6 +1856,8 @@ in #2501.
     names of contacts and files. ADR-0035 decision 5 is about what failed, and *Deletions* and
     *Moves* were decided apart from it; nobody decided about this list. Does it keep the names, and
     does the page where the person gives access say so, or does it leave them out (0137)?
+    **Answered 2026-12-24, *"yes to all"*: it leaves them out.** Merged in #2507: both count per
+    data type and result, and the export that is made by hand does too (ADR-0035 decision 5).
 
 **Later, during the alpha**, as it stood that evening: calendars that somebody shares (0171 T6 and
 T7); an organisation's own name in the mails it sends, which its owner writes (the invitation names
@@ -1893,6 +1899,47 @@ still stood (the one in `AuthCallback.tsx` at line 159).
 
 The managed edition's page (`routes/attention.ts`) reads each status once, with the list, and never
 had the first. Nothing was suppressed, and no comment was added for the check's sake.
+
+---
+
+## AJ — The API ended with a connection it lost, and did not end when it was asked to (2026-12-24)
+
+**Evidence.** Both were found beside the work on the test that starts the API as the service starts
+it (`apps/api/src/the-api-as-the-service-starts-it.integration.test.ts`, 0178 T6), and both were so
+in alpha.42 (`25b6c8c7`).
+
+- **A lost database connection.** `pg` tells of a connection that PostgreSQL ended by an `'error'`
+  event, and Node ends a process over an `'error'` that nobody listens to. It comes on the pool for
+  a connection nobody is using, and on the client itself for one in use. The pools the API answers
+  its requests on had no listener, nor had the ledger's (the appliance's too) and most of the
+  worker's jobs'. So a database that restarted beside a running API ended the API too, with every
+  request it was answering: with PostgreSQL ending its one idle connection, alpha.42's API exited
+  with code 1. The job queue's own pool has listened for both since 2026-12-03.
+- **The stop.** In its image the API is process 1, and the kernel hands process 1 no signal it has
+  no handler for. The API had none until its first job was queued, and that one closed the queue and
+  then sent the process the same signal again, which does nothing to process 1 either. Run as
+  process 1 of a PID namespace, alpha.42's API still answered ten seconds after SIGTERM, which is
+  when `docker stop` kills it. So each update waited those ten seconds, in which requests were still
+  taken, and then cut whatever ran.
+
+**Done, for alpha.43.**
+
+| What | Where | Shown by |
+|---|---|---|
+| One listener for both halves, on every pool where it is made: a line with the pool's name and the error's words, never the error itself (`pg-pool` hangs the client on it, with its settings). The next query opens another connection; what was asked on the lost one fails as it did | `resilientPool`, `packages/ledger/src/resilient-pool.ts`, in the ten files that make a pool | `resilient-pool.unit.test.ts`, on `pg-pool` itself; the API's integration test, whose connections PostgreSQL ends, idle ones and one in the middle of a request |
+| A pool made without it is refused | `scripts/a-lost-connection-that-ended-the-process.unit.test.ts`, over the sources of `apps/` and `packages/` | its own cases |
+| Asked to stop, by SIGTERM or SIGINT, the API closes its port and the connections on which nothing is being answered, answers the requests that run, closes the job queue's connection and the database's, and exits 0. A request gets five seconds, the whole eight, inside Docker's ten; past them it says what was cut, and exits 1 when something would not close. A second signal ends it at once, and so does one while it still starts | `apps/api/src/the-end-of-the-api.ts`, wired in `index.ts` | `the-end-of-the-api.unit.test.ts`; the integration test, where a request that runs is answered, and where a start cut short in its migrations goes on at the next. As process 1 of a PID namespace it ended with 0 in under a tenth of a second |
+| The job queue's producer no longer listens for signals: whoever ends the process closes it | `apps/api/src/job-runner.ts` | `job-runner.unit.test.ts` |
+
+The worker and the appliance had an ending of their own, with an exit of their own, and keep it. A
+request whose connection was lost is refused with a 500, not asked again: the API cannot know what
+the database had done. The nightly smoke does not stop the API: it runs on a stack that stays up,
+and what it would add to the tests above is Docker's own part.
+
+**A third fault, done for alpha.44.** On a port that another process has, the API said that it runs
+and ended with code 0. Express 5 hands the callback of `listen` the error as well, and ours took
+every call for a start that had worked. It says now which port it could not open, and ends with 1
+(`apps/api/src/index.ts`, in the same test, where a second API is given the first one's port).
 
 ---
 

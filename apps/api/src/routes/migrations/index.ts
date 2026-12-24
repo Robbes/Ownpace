@@ -90,13 +90,18 @@ import { SecretStore } from '@openmig/core/secret-store';
 import {
   A_FINISHED_MIGRATION_COPIES_NOTHING_MORE,
   A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER,
+  CALENDARS_FIELD,
+  CALENDARS_OF_A_NEW_MIGRATION,
   RECENT_ONLY_FIELD,
   RECENT_WINDOW_DAYS,
+  SOURCE_TYPE_DOMAINS,
   copiesOnlyRecent,
   isWindowedDomain,
+  parseCalendars,
   parseRecentOnly,
   readWindowView,
   recentOnlyIsSwitchedOver,
+  withoutTheMigrationsOwn,
   type Bilingual,
 } from '@openmig/shared';
 import { PgCursorStore } from '@openmig/ledger';
@@ -106,6 +111,7 @@ import type { TokenRevoker } from '@openmig/shared';
 import { cutoverBeginRefusal, prepareTransition } from '@openmig/core/cutover-state';
 import { enqueueFailedSentence, enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
 import { countEverythingAgain, forgetWhatTheWindowSaid } from './copy-everything.ts';
+import { recordWhatChanged } from './what-a-change-changed.ts';
 import { freePaceRefusal, paceFor, paceOfOrganisation, scheduleRefusalAtPace } from './free-pace.ts';
 import { whichWaitTheirTurn } from './waits-its-turn.ts';
 import { recordVisit } from './visits.ts';
@@ -968,7 +974,14 @@ export function sourceConfigOverride(
 export function proposedRevisions(
   body: Pick<
     z.infer<typeof UpdateMappingSchema>,
-    'name' | 'sourceType' | 'targetType' | 'sourceConfig' | 'targetConfig' | 'syncConfig' | 'targetFolderPrefix'
+    | 'name'
+    | 'sourceType'
+    | 'targetType'
+    | 'sourceConfig'
+    | 'targetConfig'
+    | 'syncConfig'
+    | 'targetFolderPrefix'
+    | 'calendars'
   >,
 ): readonly RevisableField[] {
   const proposed: RevisableField[] = [];
@@ -988,32 +1001,47 @@ export function proposedRevisions(
   if (body.targetConfig?.username !== undefined) proposed.push('target.account');
   if (body.targetFolderPrefix !== undefined) proposed.push('target.folderPrefix');
   if (body.syncConfig?.schedule !== undefined) proposed.push('schedule');
+  if (body.calendars !== undefined) proposed.push('calendars.copyNotOwned');
   return proposed;
 }
 
 /**
+ * Whether a new migration can come to copy a calendar: from the start, or when
+ * somebody adds the data type later, which is offered of a source that declares
+ * it (`kindChoices`). A source that declares nothing, a plain IMAP server, is
+ * offered nothing later, so what was ticked is all it will ever have.
+ */
+function canCarryCalendars(body: Pick<z.infer<typeof CreateMappingSchema>, 'sourceType' | 'syncConfig'>): boolean {
+  return (SOURCE_TYPE_DOMAINS[body.sourceType] ?? body.syncConfig.domains).includes('calendar');
+}
+
+/**
  * The override a new migration stores (migration 0021, workplan 0170 §5.1):
- * a reused connection's own answers, and a 90-day migration's setting, anchored
- * at the moment it is created so its window never slides. `null` when it has
- * neither, as every migration of everything with its own connection had.
+ * a reused connection's own answers, a 90-day migration's setting, anchored
+ * at the moment it is created so its window never slides, and what becomes of
+ * the calendars somebody else shares with the account (workplan 0171 T6).
+ *
+ * That last one is written into every new migration that can copy a calendar,
+ * because the migrations from before it are told apart by having none: they
+ * copy such a calendar, and go on doing so. `null` when there is nothing to
+ * say, as every migration of everything with its own connection had.
  */
 export function createdOverride(
-  body: Pick<z.infer<typeof CreateMappingSchema>, 'sourceType' | 'sourceConfig' | 'sourceConnectionId' | 'recentOnly'>,
+  body: Pick<
+    z.infer<typeof CreateMappingSchema>,
+    'sourceType' | 'sourceConfig' | 'sourceConnectionId' | 'recentOnly' | 'calendars' | 'syncConfig'
+  >,
   now: Date,
 ): Record<string, unknown> | null {
+  const calendars = body.calendars ?? (canCarryCalendars(body) ? CALENDARS_OF_A_NEW_MIGRATION : undefined);
   const override = {
     ...(body.sourceConnectionId ? sourceConfigOverride(body) : {}),
     ...(body.recentOnly === true
       ? { [RECENT_ONLY_FIELD]: { days: RECENT_WINDOW_DAYS, anchor: now.toISOString() } }
       : {}),
+    ...(calendars !== undefined ? { [CALENDARS_FIELD]: calendars } : {}),
   };
-  return body.sourceConnectionId || body.recentOnly === true ? override : null;
-}
-
-/** A stored override without the 90-day setting: what a SOURCE is configured by. */
-function sourceOwnOverride(override: unknown): Record<string, unknown> {
-  const { [RECENT_ONLY_FIELD]: _migrationsOwn, ...own } = (override as Record<string, unknown> | null) ?? {};
-  return own;
+  return body.sourceConnectionId || Object.keys(override).length > 0 ? override : null;
 }
 
 /** The target half of the same split: the account, never the server. */
@@ -1473,6 +1501,26 @@ export const CreateMappingBase = z.object({
    * the last 90 days first.
    */
   recentOnly: z.boolean().optional(),
+  /**
+   * Which of the calendars somebody else shares with the account are copied
+   * anyway (workplan 0171 T6): `{ copyNotOwned: ['<path>', …] }`, or `'all'`.
+   * Absent at create, the migration is made with the default (none of them);
+   * on update it is the whole choice, not a change to it.
+   *
+   * Read by the shared parser, which is the one a mapping file goes through,
+   * so both editions refuse the same shapes in the same words.
+   */
+  calendars: z
+    .unknown()
+    .transform((value, ctx) => {
+      try {
+        return parseCalendars(value);
+      } catch (err) {
+        ctx.addIssue({ code: 'custom', message: err instanceof Error ? err.message : String(err) });
+        return z.NEVER;
+      }
+    })
+    .optional(),
   /**
    * Put everything this mapping writes under one folder on the target (owner
    * decision 2026-08-16): absent/empty = MERGE, the default and the product's
@@ -2553,36 +2601,37 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
         if (mappings.length === 0) {
           return { mappings, mailboxes: [], connections: [], scopeRows: [], statusRows: [] };
         }
-        const [mailboxes, connections, scopeRows, statusRows] = await Promise.all([
-          db
-            .select({ id: schema.mailbox.id, connectionId: schema.mailbox.connectionId })
-            .from(schema.mailbox)
-            .where(eq(schema.mailbox.tenantId, tenantId)),
-          db
-            .select({ id: schema.connection.id, kind: schema.connection.kind })
-            .from(schema.connection)
-            .where(eq(schema.connection.tenantId, tenantId)),
-          db
-            .select({
-              mappingId: schema.scopeSelection.mappingId,
-              domain: schema.scopeSelection.domain,
-            })
-            .from(schema.scopeSelection)
-            .where(
-              and(
-                eq(schema.scopeSelection.tenantId, tenantId),
-                eq(schema.scopeSelection.included, true),
-              ),
-            )
-            .orderBy(schema.scopeSelection.domain),
-          db
-            .select({
-              mappingId: schema.migrationStatus.mappingId,
-              completedAt: schema.migrationStatus.completedAt,
-            })
-            .from(schema.migrationStatus)
-            .where(eq(schema.migrationStatus.tenantId, tenantId)),
-        ]);
+        // One after another, here and below: a transaction is one connection,
+        // and pg asks it one thing at a time (2026-12-24;
+        // `scripts/a-transaction-asked-several-things-at-once.unit.test.ts`).
+        const mailboxes = await db
+          .select({ id: schema.mailbox.id, connectionId: schema.mailbox.connectionId })
+          .from(schema.mailbox)
+          .where(eq(schema.mailbox.tenantId, tenantId));
+        const connections = await db
+          .select({ id: schema.connection.id, kind: schema.connection.kind })
+          .from(schema.connection)
+          .where(eq(schema.connection.tenantId, tenantId));
+        const scopeRows = await db
+          .select({
+            mappingId: schema.scopeSelection.mappingId,
+            domain: schema.scopeSelection.domain,
+          })
+          .from(schema.scopeSelection)
+          .where(
+            and(
+              eq(schema.scopeSelection.tenantId, tenantId),
+              eq(schema.scopeSelection.included, true),
+            ),
+          )
+          .orderBy(schema.scopeSelection.domain);
+        const statusRows = await db
+          .select({
+            mappingId: schema.migrationStatus.mappingId,
+            completedAt: schema.migrationStatus.completedAt,
+          })
+          .from(schema.migrationStatus)
+          .where(eq(schema.migrationStatus.tenantId, tenantId));
         return { mappings, mailboxes, connections, scopeRows, statusRows };
       },
     );
@@ -2691,33 +2740,34 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
         .orderBy(schema.mailboxMapping.createdAt, schema.mailboxMapping.id);
       const out: MigrationProgressReport[] = [];
       for (const { id: mappingId, status, override } of rows) {
-        const [statuses, adopted, discovery, scopeRows, phases, runs] = await Promise.all([
-          new PgMigrationStatusStore(db).getStatus(tenantId as TenantId, mappingId as MappingId),
-          new PgLedger(db).countAdoptedByDomain(tenantId as TenantId, mappingId as MappingId),
-          new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId),
-          db
-            .select({ domain: schema.scopeSelection.domain })
-            .from(schema.scopeSelection)
-            .where(
-              and(
-                eq(schema.scopeSelection.tenantId, tenantId),
-                eq(schema.scopeSelection.mappingId, mappingId),
-                eq(schema.scopeSelection.included, true),
-              ),
+        const statuses = await new PgMigrationStatusStore(db).getStatus(tenantId as TenantId, mappingId as MappingId);
+        const adopted = await new PgLedger(db).countAdoptedByDomain(tenantId as TenantId, mappingId as MappingId);
+        const discovery = await new schema.PgDiscoveryStore(db).getDiscovery(
+          tenantId as TenantId,
+          mappingId as MappingId,
+        );
+        const scopeRows = await db
+          .select({ domain: schema.scopeSelection.domain })
+          .from(schema.scopeSelection)
+          .where(
+            and(
+              eq(schema.scopeSelection.tenantId, tenantId),
+              eq(schema.scopeSelection.mappingId, mappingId),
+              eq(schema.scopeSelection.included, true),
             ),
-          readPathPhases(db, tenantId, mappingId),
-          db
-            .select()
-            .from(schema.verificationRun)
-            .where(
-              and(
-                eq(schema.verificationRun.tenantId, tenantId),
-                eq(schema.verificationRun.mappingId, mappingId),
-              ),
-            )
-            .orderBy(desc(schema.verificationRun.startedAt))
-            .limit(1),
-        ]);
+          );
+        const phases = await readPathPhases(db, tenantId, mappingId);
+        const runs = await db
+          .select()
+          .from(schema.verificationRun)
+          .where(
+            and(
+              eq(schema.verificationRun.tenantId, tenantId),
+              eq(schema.verificationRun.mappingId, mappingId),
+            ),
+          )
+          .orderBy(desc(schema.verificationRun.startedAt))
+          .limit(1);
         // No failures read: a line counts none of them, and `domainProgressOf`
         // keeps none of the counts they feed.
         const reports = buildDomainStatusReports(
@@ -2943,7 +2993,7 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
             // three-state rule): the static matrix above stays the ceiling,
             // this reads the account's own record beneath it.
             const refusal = measuredNoRefusal(reused.qualification, body.syncConfig.domains);
-            if (refusal) throw new ConfigError(refusal);
+            if (refusal) throw new ConfigError(refusal.en, refusal.nl);
             // AND WHAT ITS CREDENTIALS CARRY (0160 T5): a face the kind takes
             // only with a grant is refused unless the account stores one,
             // whatever its record says, in the sentence that names the button.
@@ -3162,7 +3212,11 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
       // T5). A refusal with its sentence, which until 2026-11-19 reached the
       // person as a 500 that called it a fault on our side. Nothing was stored.
       // `invalid_connection`: the account the body names cannot be used here (0182 T3).
-      writeRefusal(res, 400, { error: 'invalid_connection', message: error.message });
+      writeRefusal(res, 400, {
+        error: 'invalid_connection',
+        message: error.message,
+        ...(error.messageNl !== undefined ? { messageNl: error.messageNl } : {}),
+      });
     } else if (error instanceof ForPersonNotFound) {
       writeRefusal(res, PERSON_NOT_FOUND.status, { error: PERSON_NOT_FOUND.body.error, message: PERSON_NOT_FOUND.body.reason });
     } else if (error instanceof GrantedByAnother) {
@@ -3274,42 +3328,45 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
             .where(and(eq(schema.mailbox.id, mailboxId), eq(schema.mailbox.tenantId, tenantId)));
           return rows[0]?.connection ?? null;
         };
-        const [sourceConn, targetConn, scopeRows, storedStatus, failures, adopted, discovery, stopFacts, graceEnds, said] =
-          await Promise.all([
-          connectionOf(mapping.sourceMailboxId),
-          connectionOf(mapping.targetMailboxId),
-          db
-            .select()
-            .from(schema.scopeSelection)
-            .where(
-              and(
-                eq(schema.scopeSelection.tenantId, tenantId),
-                eq(schema.scopeSelection.mappingId, mappingId),
-                eq(schema.scopeSelection.included, true),
-              ),
-            )
-            .orderBy(schema.scopeSelection.domain),
-          new PgMigrationStatusStore(db).getStatus(tenantId as TenantId, mappingId as MappingId),
-          // The failure queue feeds the attention counts — same derivation as
-          // the appliance's /status (see buildDomainStatusReports).
-          new PgLedger(db).listFailures(tenantId as TenantId, mappingId as MappingId),
-          // What each domain LEFT AS IT WAS (0124 T2) — the one thing that
-          // happened to an item that this page had no counter for, so its
-          // totals never added up and there was nothing to read instead.
-          new PgLedger(db).countAdoptedByDomain(tenantId as TenantId, mappingId as MappingId),
-          // What discovery found of each data type (0154 T2): the *about* in
-          // "18,234 of ~19,000", read in the same transaction as the
-          // counts it is set against.
-          new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId),
-          // What the stop door would accept for each data type (0128 T4,
-          // slice 3c), read the way the door reads it.
-          readPathStopFacts(db, tenantId, mappingId),
-          // When each grace period ended, for the Finish page (0128 D7, T5
-          // slice 7c).
-          readGraceEnds(db, tenantId, mappingId),
-          // How this migration's failures are said (0136 T3, second step).
-          readFailureAnswers(db, tenantId, mappingId),
-        ]);
+        const sourceConn = await connectionOf(mapping.sourceMailboxId);
+        const targetConn = await connectionOf(mapping.targetMailboxId);
+        const scopeRows = await db
+          .select()
+          .from(schema.scopeSelection)
+          .where(
+            and(
+              eq(schema.scopeSelection.tenantId, tenantId),
+              eq(schema.scopeSelection.mappingId, mappingId),
+              eq(schema.scopeSelection.included, true),
+            ),
+          )
+          .orderBy(schema.scopeSelection.domain);
+        const storedStatus = await new PgMigrationStatusStore(db).getStatus(
+          tenantId as TenantId,
+          mappingId as MappingId,
+        );
+        // The failure queue feeds the attention counts — same derivation as
+        // the appliance's /status (see buildDomainStatusReports).
+        const failures = await new PgLedger(db).listFailures(tenantId as TenantId, mappingId as MappingId);
+        // What each domain LEFT AS IT WAS (0124 T2) — the one thing that
+        // happened to an item that this page had no counter for, so its
+        // totals never added up and there was nothing to read instead.
+        const adopted = await new PgLedger(db).countAdoptedByDomain(tenantId as TenantId, mappingId as MappingId);
+        // What discovery found of each data type (0154 T2): the *about* in
+        // "18,234 of ~19,000", read in the same transaction as the
+        // counts it is set against.
+        const discovery = await new schema.PgDiscoveryStore(db).getDiscovery(
+          tenantId as TenantId,
+          mappingId as MappingId,
+        );
+        // What the stop door would accept for each data type (0128 T4,
+        // slice 3c), read the way the door reads it.
+        const stopFacts = await readPathStopFacts(db, tenantId, mappingId);
+        // When each grace period ended, for the Finish page (0128 D7, T5
+        // slice 7c).
+        const graceEnds = await readGraceEnds(db, tenantId, mappingId);
+        // How this migration's failures are said (0136 T3, second step).
+        const said = await readFailureAnswers(db, tenantId, mappingId);
 
         return {
           mapping,
@@ -3331,7 +3388,7 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
     );
 
     if (!mapping) {
-      writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+      writeRefusal(res, 404, NO_SUCH_MIGRATION);
       return;
     }
 
@@ -3399,7 +3456,7 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
         ...(sourceConn?.config as Record<string, unknown> ?? {}),
         // Without the 90-day setting, which is the migration's and is read as
         // `window` below, never a source field (workplan 0170 §5.2).
-        ...sourceOwnOverride(mapping.sourceConfigOverride),
+        ...withoutTheMigrationsOwn(mapping.sourceConfigOverride),
         username: usernameFor(sourceConn),
         password: '***',
       },
@@ -3677,36 +3734,35 @@ router.put(
       const revisesFormat = Object.keys(revisedFormat).length > 0;
 
       const outcome = await withTenantDb(tenantId, pool, async (db) => {
-        // The status this mapping holds BEFORE the write, read inside the same
-        // transaction so nothing can move it in between. Only needed when the
-        // body actually carries a status — otherwise this is not a lifecycle
-        // transition and there is nothing to record. Its test marker beside it
-        // (workplan 0162): a test migration is never switched over, and the
-        // marker is read from the migration's own row, where it never changes.
-        // Held until the write, as the settings below are: an address put right
-        // in between (`../saved-address.ts`) would be laid back over.
-        const previous = updateData.status || body.recentOnly !== undefined
-          ? (
-              await db
-                .select({
-                  status: schema.mailboxMapping.status,
-                  testMarker: schema.mailboxMapping.testMarker,
-                  // Whether it copies only the last 90 days (workplan 0170):
-                  // for D8's refusal below, and for a broadening.
-                  override: schema.mailboxMapping.sourceConfigOverride,
-                })
-                .from(schema.mailboxMapping)
-                .where(
-                  and(
-                    eq(schema.mailboxMapping.id, mappingId),
-                    eq(schema.mailboxMapping.tenantId, tenantId),
-                  ),
-                )
-                .for('update')
-            )[0]
-          : undefined;
+        // The migration as it is BEFORE the write, and held until this commits,
+        // so nothing can move it in between: its status, for what may follow
+        // it; its test marker (workplan 0162: a test migration is never
+        // switched over); and its settings, for what is laid over them and for
+        // the record of what this press changed (`recordWhatChanged`). Held as
+        // the write below holds it (`FOR NO KEY UPDATE`), and no harder: each
+        // item a pass records holds this row's key, and `FOR UPDATE` would have
+        // a press and the copying wait for each other.
+        const [previous] = await db
+          .select({
+            status: schema.mailboxMapping.status,
+            testMarker: schema.mailboxMapping.testMarker,
+            name: schema.mailboxMapping.name,
+            schedule: schema.mailboxMapping.schedule,
+            targetFolderPrefix: schema.mailboxMapping.targetFolderPrefix,
+            mode: schema.mailboxMapping.mode,
+            pattern: schema.mailboxMapping.pattern,
+            sourceConfigOverride: schema.mailboxMapping.sourceConfigOverride,
+          })
+          .from(schema.mailboxMapping)
+          .where(
+            and(
+              eq(schema.mailboxMapping.id, mappingId),
+              eq(schema.mailboxMapping.tenantId, tenantId),
+            ),
+          )
+          .for('no key update');
         const previousStatus = previous?.status;
-        const previousOverride = previous?.override as Record<string, unknown> | null | undefined;
+        const previousOverride = previous?.sourceConfigOverride as Record<string, unknown> | null | undefined;
         const wasRecentOnly = parseRecentOnly(previousOverride?.[RECENT_ONLY_FIELD]) !== undefined;
         /**
          * ONLY THE LAST 90 DAYS, ONE WAY (workplan 0170 §5.3), by the table
@@ -3719,8 +3775,8 @@ router.put(
         const broadens = body.recentOnly === false && wasRecentOnly;
         // Not once it is finished (2026-12-23): no pass runs over it any more,
         // so nothing older would come, and its report and its first copy would
-        // say that something still did.
-        if (broadens && previousStatus === 'done') {
+        // say that something still did. Nor would a calendar chosen now.
+        if ((broadens || body.calendars !== undefined) && previousStatus === 'done') {
           return { kind: 'finished_copies_nothing' } as const;
         }
         if (body.recentOnly === true && !wasRecentOnly) {
@@ -3746,9 +3802,6 @@ router.put(
             return { kind: 'refused', refused: transition, from: previousStatus, to: updateData.status } as const;
           }
         }
-        // Read inside the same transaction, for the same reason the status is:
-        // a merge built from a value read outside it can be written over a row
-        // that moved in between.
         // WHICH SOURCE THE FORMAT IS FOR (0150 T3 (c)). A Paper format on a
         // migration that is not Dropbox's, or Drive's formats on one that is,
         // would be stored and never read, or read by a parser that refuses it
@@ -3793,35 +3846,30 @@ router.put(
               and(eq(schema.mailboxMapping.id, mappingId), eq(schema.mailboxMapping.tenantId, tenantId)),
             );
         }
-        const currentOverride = !revisesFormat && !rootRevised && !broadens
-          ? undefined
-          : ((
-              await db
-                .select({ o: schema.mailboxMapping.sourceConfigOverride })
-                .from(schema.mailboxMapping)
-                .where(
-                  and(
-                    eq(schema.mailboxMapping.id, mappingId),
-                    eq(schema.mailboxMapping.tenantId, tenantId),
-                  ),
-                )
-                .for('update')
-            )[0]?.o as Record<string, unknown> | null | undefined);
         // The override the row holds next: the format merged over it, and the
         // root folder checked against its source (`revisedRoot`).
         let nextOverride: Record<string, unknown> | undefined;
         if (broadens) {
           // Merged, never replaced (0125 §5): only the one key goes.
-          const { [RECENT_ONLY_FIELD]: _broadened, ...rest } = currentOverride ?? {};
+          const { [RECENT_ONLY_FIELD]: _broadened, ...rest } = previousOverride ?? {};
           nextOverride = rest;
         }
         if (revisesFormat || rootRevised) {
-          nextOverride = { ...(nextOverride ?? currentOverride ?? {}), ...revisedFormat };
+          nextOverride = { ...(nextOverride ?? previousOverride ?? {}), ...revisedFormat };
           if (rootRevised && rootSource) {
             const root = revisedRoot(rootRevised, rootSource, nextOverride);
             if (!root.ok) return { kind: 'root_refused', field: root.field, message: root.message } as const;
             nextOverride = root.override;
           }
+        }
+        // WHICH SHARED CALENDARS ARE COPIED (workplan 0171 T6). The whole
+        // choice, laid over the rest of the row's settings. The next pass reads
+        // it, and so does the count, whose numbers it moves without anything
+        // being counted again (`countedAsChosen`).
+        const onlyCalendars =
+          body.calendars !== undefined && nextOverride === undefined && Object.keys(updateData).length === 0;
+        if (body.calendars !== undefined) {
+          nextOverride = { ...(nextOverride ?? previousOverride ?? {}), [CALENDARS_FIELD]: body.calendars };
         }
         const [row] = await db
           .update(schema.mailboxMapping)
@@ -3829,10 +3877,14 @@ router.put(
           // unconditionally: this route is how a mapping reaches `paused`,
           // `cutover` and `done`, so three of the four lifecycle transitions
           // ran through here leaving no timestamp at all (workplan 0109 T1).
+          //
+          // But for a choice of calendars alone: *Review and start* takes a
+          // later stamp to mean that the count is of another migration and
+          // asks for a new one, and this count holds the choice already.
           .set({
             ...updateData,
             ...(nextOverride !== undefined ? { sourceConfigOverride: nextOverride } : {}),
-            updatedAt: new Date(),
+            ...(onlyCalendars ? {} : { updatedAt: new Date() }),
           })
           .where(
             and(
@@ -3845,6 +3897,14 @@ router.put(
         // the first copy is open again, and the check, the counts and the mail
         // about it are of what is no longer the whole (2026-12-23).
         if (row && broadens) await forgetWhatTheWindowSaid(db, tenantId, mappingId);
+        if (row && previous) {
+          await recordWhatChanged(db, tenantId, {
+            mappingId,
+            actor: req.userId ?? 'unknown',
+            before: previous,
+            after: row,
+          });
+        }
         // Only when the row existed AND the status actually moved — the helper
         // drops a from === to change, because a PATCH restating the status a
         // mapping already has is a request, not a transition.
@@ -3950,7 +4010,7 @@ router.put(
       const updated = outcome.row;
 
       if (!updated) {
-        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+        writeRefusal(res, 404, NO_SUCH_MIGRATION);
         return;
       }
       // Counted again now that it copies everything: after the transaction, and
@@ -4086,7 +4146,7 @@ router.delete(
       });
 
       if (!deleted) {
-        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+        writeRefusal(res, 404, NO_SUCH_MIGRATION);
         return;
       }
 
@@ -4194,7 +4254,7 @@ router.post('/:mappingId/visit', authenticate, async (req: AuthenticatedRequest,
         .where(and(eq(schema.mailboxMapping.id, mappingId), eq(schema.mailboxMapping.tenantId, tenantId))),
     );
     if (found.length === 0) {
-      writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+      writeRefusal(res, 404, NO_SUCH_MIGRATION);
       return;
     }
     res.json(await recordVisit(tenantId, mappingId, pool));
@@ -4332,7 +4392,7 @@ router.post(
       });
 
       if (mappings.length === 0) {
-        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+        writeRefusal(res, 404, NO_SUCH_MIGRATION);
         return;
       }
 
@@ -4543,7 +4603,7 @@ router.get(
       // own door (`GET /:mappingId`), rather than an empty list of runs.
       const mapping = await loadMapping(tenantId, mappingId);
       if (!mapping) {
-        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+        writeRefusal(res, 404, NO_SUCH_MIGRATION);
         return;
       }
       // A failed data type's line ends in what the provider answered: kept
@@ -4553,10 +4613,8 @@ router.get(
 
       const pool = getSharedPool();
       const { runs, truncated } = await withTenantDb(tenantId, pool, async (db) => {
-        const [listed, said] = await Promise.all([
-          new RunStore(db).listRunsWithEvents(tenantId as TenantId, mappingId as MappingId),
-          readFailureAnswers(db, tenantId, mappingId),
-        ]);
+        const listed = await new RunStore(db).listRunsWithEvents(tenantId as TenantId, mappingId as MappingId);
+        const said = await readFailureAnswers(db, tenantId, mappingId);
         // A failed data type is logged here as the pass threw it, so its
         // events are said in our words too (0136 T3, second step). The
         // run_event rows keep the full text.
@@ -4650,7 +4708,7 @@ router.post('/:mappingId/discover', authenticate, async (req: AuthenticatedReque
 
     const body = DiscoverSchema.parse(req.body ?? {});
     const mapping = await loadMapping(tenantId, mappingId);
-    if (!mapping) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    if (!mapping) return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
 
     // No `domains`: `run-discovery` resolves the mapping's own scope_selection
     // when the payload omits them, exactly as the start route leaves it to
@@ -4702,23 +4760,21 @@ router.get('/:mappingId/discovery', authenticate, async (req: AuthenticatedReque
     if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
 
     const mapping = await loadMapping(tenantId, mappingId);
-    if (!mapping) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    if (!mapping) return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
 
     const domains = await withTenantDb(tenantId, getSharedPool(), async (db) => {
-      const [stored, scopeRows, said] = await Promise.all([
-        new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId),
-        db
-          .select({ domain: schema.scopeSelection.domain })
-          .from(schema.scopeSelection)
-          .where(
-            and(
-              eq(schema.scopeSelection.tenantId, tenantId),
-              eq(schema.scopeSelection.mappingId, mappingId),
-              eq(schema.scopeSelection.included, true),
-            ),
+      const stored = await new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId);
+      const scopeRows = await db
+        .select({ domain: schema.scopeSelection.domain })
+        .from(schema.scopeSelection)
+        .where(
+          and(
+            eq(schema.scopeSelection.tenantId, tenantId),
+            eq(schema.scopeSelection.mappingId, mappingId),
+            eq(schema.scopeSelection.included, true),
           ),
-        readFailureAnswers(db, tenantId, mappingId),
-      ]);
+        );
+      const said = await readFailureAnswers(db, tenantId, mappingId);
       // A count that stopped is said in our words when the source's host was
       // typed (0136 T3, second step); the row keeps the full text.
       return discoveryForSelection(stored, scopeRows.map((r) => r.domain)).map(said.discovery);
@@ -4762,7 +4818,7 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
     if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
 
     const mapping = await loadMapping(tenantId, mappingId);
-    if (!mapping) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    if (!mapping) return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
 
     // The same refusal `startTransition` makes for the appliance, through the
     // same predicate rather than a second copy of the comparison — this line
@@ -5022,7 +5078,7 @@ router.post('/:mappingId/domains', authenticate, async (req: AuthenticatedReques
     });
 
     if (outcome.kind === 'not-found') {
-      return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+      return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
     }
     if (outcome.kind === 'refused') {
       return void writeRefusal(res, 409, { error: 'kind_refused', message: outcome.reason });
@@ -5071,7 +5127,7 @@ function stopOrResumeRoute(stop: boolean) {
       );
       if ('refused' in outcome) {
         if (outcome.refused === 'not_found') {
-          return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+          return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
         }
         return void writeRefusal(
           res,
@@ -5137,7 +5193,7 @@ function endOrKeepRoute(ending: PathEnding) {
       });
       if ('refused' in outcome) {
         if (outcome.refused === 'not_found') {
-          return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+          return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
         }
         // A test migration is neither ended nor kept (workplan 0162 T3). The
         // Finish page shows this refusal, so it is answered in both halves

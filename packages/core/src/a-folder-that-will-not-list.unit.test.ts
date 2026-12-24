@@ -24,8 +24,10 @@ import { MemoryCursorStore, MemoryLedger } from './__testing__/memory.ts';
 import {
   APP_EVENT_REFERENCE,
   DELETION_CONFIRMATIONS,
+  NAME_LEFT_OUT,
   asTenantId,
   asMappingId,
+  loggableWords,
   setAppEventSink,
   setLogLevel,
   resetLogLevel,
@@ -147,6 +149,7 @@ describe('a folder the source will not list', () => {
         collection: 'Tax returns 2024',
         name: 'Tax returns 2024',
         error: DROPBOX_500,
+        errorWithoutNames: DROPBOX_500,
         // The owner's "1c": a Dropbox 5xx that outlasts the retries stays a
         // failure nobody could classify.
         category: 'unknown',
@@ -164,6 +167,37 @@ describe('a folder the source will not list', () => {
     expect(lines[0]).toContain(DROPBOX_500);
     expect(lines[0]).not.toContain('Tax returns');
     expect(JSON.stringify(events)).not.toContain('Tax returns');
+  });
+
+  it('is not named to the operator by the source’s own words either, and the owner reads them whole', async () => {
+    const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    setLogLevel('warn');
+    const refused = 'The IMAP server refused: NO [NOPERM] No right to read Tax returns 2024 (in answer to: EXAMINE "Tax returns 2024")';
+    const w = files({ Invoices: ['Invoices/1'], 'Tax returns 2024': ['Tax returns 2024/1'] });
+    w.refusing.set('Tax returns 2024', refused);
+
+    const result = await w.run();
+
+    expect(result.unreadCollections).toEqual([
+      expect.objectContaining({ name: 'Tax returns 2024', error: refused, errorWithoutNames: expect.stringContaining('NOPERM') }),
+    ]);
+    const operators = [result.unreadCollections![0]!.errorWithoutNames, ...said.mock.calls.map((line) => line.join(' '))];
+    expect(operators.filter((line) => line.includes('NOPERM'))).toHaveLength(2);
+    expect(operators.filter((line) => line.includes('Tax returns'))).toEqual([]);
+  });
+
+  it('is not named in the error that ends a pass, for whoever logs that further up', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const w = files({ 'My letters': ['My letters/1'] });
+    w.refusing.set('My letters', 'No right to read My letters');
+
+    const thrown = await w.run().then(
+      () => undefined,
+      (err: unknown) => err,
+    );
+
+    expect((thrown as Error).message).toBe('No right to read My letters');
+    expect(loggableWords(thrown)).toBe(`No right to read ${NAME_LEFT_OUT}`);
   });
 
   it("files a refusal as the source's, which is what sent nothing to the destination", async () => {

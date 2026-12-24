@@ -37,6 +37,7 @@
  * is exactly what happened before this existed.
  */
 
+import { loggableWords } from './loggable-error.ts';
 import { log } from './logger.ts';
 import {
   classifyFailure,
@@ -148,7 +149,7 @@ export async function recordAppEvent(event: AppEvent): Promise<void> {
   } catch (err) {
     log.warn(
       `[app-event] ${event.event} (ref ${event.reference}) could not be recorded: ` +
-        `${(err as Error)?.message ?? String(err)}`,
+        `${loggableWords(err)}`,
     );
   }
 }

@@ -86,6 +86,7 @@ describe('Google: a data type that answered with an error page', () => {
       answer: 'unknown',
       reason: 'temporary',
       detail: TEMPORARY_AT('Google', 502),
+      detailNl: 'Google had een tijdelijke fout (502). Test over een minuut opnieuw.',
       plain: { kind: 'answered', provider: 'Google', status: 502 },
     });
     expectPlain(q!.domains.contact.detail);
@@ -207,6 +208,7 @@ describe('nothing answered at all (the managed test environment, the same evenin
       answer: 'unknown',
       reason: 'temporary',
       detail: CUT_OFF,
+      detailNl: 'Google was zojuist niet bereikbaar (de verbinding werd verbroken). Test over een minuut opnieuw.',
       plain: { kind: 'unreachable', provider: 'Google', cause: 'cut' },
     });
     expectPlain(q!.domains.file.detail);

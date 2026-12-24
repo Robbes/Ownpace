@@ -460,7 +460,11 @@ export const SCOPE_MANIFEST: ScopeManifest = {
   // written from the fields the source reads, and has a row of its own that
   // names them. And *Shared calendars* is named under *partial*: each person's
   // migration makes a copy of its own (workplan 0171 T6 plans more).
-  version: '2026-12-23',
+  //
+  // Bumped on 2026-12-24, at the owner's word (*"yes to all"*, 0171 D1): a
+  // calendar somebody else shares is now left to its owner's migration, unless
+  // the person asks for a copy. A migration made before that copies it still.
+  version: '2026-12-24',
   migrates: [
     // MAIL, CALENDARS AND CONTACTS, for the families that carry them (2026-10-16).
     // Read from the code, not from memory: Google (its account, and `gmail`),
@@ -623,27 +627,35 @@ export const SCOPE_MANIFEST: ScopeManifest = {
   ],
   partial: [
     {
-      // Every calendar an account lists is copied, one somebody else shared
-      // with it included, and nothing reads whose it is (2026-12-23; workplan
-      // 0171 §4.1). T6 and T7 there plan to leave it to its owner and to carry
-      // the sharing; until then, this is what happens.
+      // Whose a calendar is, is read since 2026-12-24 (workplan 0171 T6, and
+      // `calendars-not-owned.ts`): what somebody else shares is left to them,
+      // and said. *What is not on that list is copied* is for the calendar a
+      // provider says nothing about, and for a migration made before that day.
+      // Carrying the sharing itself is T7, and not built.
       item: 'Shared calendars',
-      detail: 'Copied as your own, separate copy; the sharing itself does not come along.',
+      detail: "Left to their owner's migration, unless you choose to copy one anyway.",
       more:
-        'A calendar somebody shares with you is copied with your own calendars, and nobody else ' +
-        'sees that copy. When two people who share a calendar both migrate, each gets a copy, and ' +
-        'a change in the one does not reach the other. After the switch, choose one of the copies ' +
-        'and share that one again at the new provider.',
+        'A calendar somebody else shares with you does not come along by itself. If its owner ' +
+        'migrates too, it goes along with their own migration, and they can share it again at the ' +
+        'new provider. Before you start, the app lists the calendars it leaves to their owner, and ' +
+        'you can choose to copy one anyway: as your own, separate copy, which nobody else sees and ' +
+        "which its owner's later changes do not reach. A calendar that is not on that list is " +
+        'copied. Who you share your own calendars with does not come along either: share those ' +
+        'again at the new provider, after the switch.',
       appliesTo: ['google', 'microsoft', 'standards'],
       domains: ['calendar'],
       nl: {
         item: "Gedeelde agenda's",
-        detail: 'Gekopieerd als uw eigen, losse kopie; het delen zelf komt niet mee.',
+        detail: 'Overgelaten aan de migratie van de eigenaar, tenzij u er een toch kopieert.',
         more:
-          "Een agenda die iemand met u deelt, wordt samen met uw eigen agenda's gekopieerd, en " +
-          'niemand anders ziet die kopie. Migreren twee mensen die een agenda delen, dan krijgt ' +
-          'elk een kopie, en een wijziging in de ene komt niet in de andere. Kies na de overstap ' +
-          'één van de kopieën en deel die opnieuw bij de nieuwe aanbieder.',
+          'Een agenda die iemand anders met u deelt, komt niet vanzelf mee. Migreert de eigenaar ' +
+          'ook, dan gaat de agenda mee met diens eigen migratie, en kan de eigenaar die bij de ' +
+          "nieuwe aanbieder opnieuw delen. Voordat u begint, toont de app welke agenda's aan hun " +
+          'eigenaar worden overgelaten, en kunt u er een toch laten kopiëren: als uw eigen, losse ' +
+          'kopie, die niemand anders ziet en waar latere wijzigingen van de eigenaar niet in ' +
+          'komen. Een agenda die niet in die lijst staat, wordt gekopieerd. Met wie u uw eigen ' +
+          "agenda's deelt, komt ook niet mee: deel die na de overstap opnieuw bij de nieuwe " +
+          'aanbieder.',
       },
     },
     {

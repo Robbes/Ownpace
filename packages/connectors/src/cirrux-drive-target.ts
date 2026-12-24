@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, fileContentHash, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileBody, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, withoutEither } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, fileContentHash, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileBody, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, withoutEither, aboutThese, inTheLog, loggableWords } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -632,8 +632,8 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
       // Said, not swallowed: an upload or replace that was not aborted expires
       // after 24 hours by itself, and until then holds the file.
       log.warn(
-        `[cirrux-drive] could not abort the staged ${flow.what} of ${naturalKey} ` +
-          `(${err instanceof Error ? err.message : String(err)}); Cirrux discards it after 24 hours`,
+        `[cirrux-drive] could not abort the staged ${flow.what} of file ${inTheLog(naturalKey)} ` +
+          `(${loggableWords(aboutThese(err, [naturalKey]))}); Cirrux discards it after 24 hours`,
       );
     }
   }
@@ -683,7 +683,7 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
         // Said, and left to Cirrux's own refusal: an upload that does not fit
         // is still refused by name, after the bytes rather than before them.
         log.warn(
-          `[cirrux-drive] the workspace's storage pool could not be read (${err instanceof Error ? err.message : String(err)}); ` +
+          `[cirrux-drive] the workspace's storage pool could not be read (${loggableWords(err)}); ` +
             'uploads go ahead and Cirrux refuses one that does not fit',
         );
         return undefined;
@@ -832,7 +832,7 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
     } catch (err) {
       log.warn(
         `[cirrux-drive] could not download ${entry.targetId} to verify it ` +
-          `(${err instanceof Error ? err.message : String(err)}); counted as not measured`,
+          `(${loggableWords(aboutThese(err, [entry.naturalKey]))}); counted as not measured`,
       );
       return undefined;
     }

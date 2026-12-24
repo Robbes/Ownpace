@@ -66,7 +66,7 @@
  */
 
 import { ImapFlow } from 'imapflow';
-import { log } from '@openmig/shared';
+import { inTheLog, log, loggableWords } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
 import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
 import { allowanceUnderWay } from '@openmig/shared/what-an-answer-may-take';
@@ -217,7 +217,7 @@ export class ImapFlowSource implements SourceConnector {
     client.on('error', (err: Error) => {
       log.warn(
         `[imap] connection error on ${this.config.host}:${this.config.port} ` +
-          `(handled; in-flight operations fail on their own): ${err.message}`,
+          `(handled; in-flight operations fail on their own): ${loggableWords(err)}`,
       );
     });
 
@@ -590,7 +590,7 @@ export class ImapFlowSource implements SourceConnector {
     const found = await client.search({ since: from }, { uid: true });
     if (!Array.isArray(found)) {
       log.warn(
-        `[imap] the server refused SEARCH SINCE in "${folder.path}"; ` +
+        `[imap] the server refused SEARCH SINCE in folder ${inTheLog(folder.path)}; ` +
           'listing the folder whole and keeping the window by each message\'s date',
       );
       const all = await this.fetchListing(client);

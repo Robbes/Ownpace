@@ -239,7 +239,10 @@ describe('JmapTargetWriter.ensureMailbox', () => {
     expect(gets).toBe(2);
   });
 
-  it("takes the server's existingId on a name collision, and never a word out of its prose", async () => {
+  it.each([
+    ['its own words', { type: 'alreadyExists', description: "Mailbox 'Projects' already exists." }],
+    ['no words at all', { type: 'alreadyExists' }],
+  ])("reads the account again on a name collision said with %s, and never takes a word out of its prose", async (_, refusal) => {
     // `alreadyExists` carrying an explicit `existingId` is answered from that.
     // Without one, the recovery is a fresh read — not the regex that used to
     // stand here, which pulled the first quoted word out of the description
@@ -254,9 +257,7 @@ describe('JmapTargetWriter.ensureMailbox', () => {
       },
       'Mailbox/set': () => ({
         accountId: 'a1',
-        notCreated: {
-          '0': { type: 'alreadyExists', description: "Mailbox 'Projects' already exists." },
-        },
+        notCreated: { '0': refusal },
       }),
     });
 

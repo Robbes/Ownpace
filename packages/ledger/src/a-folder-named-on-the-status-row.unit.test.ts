@@ -47,6 +47,7 @@ const PHOTOS: UnreadCollection = {
   collection: '/Photos',
   name: '/Photos',
   error: REFUSED,
+  errorWithoutNames: REFUSED,
   category: 'source_refused',
   reference: '0a0b0c0d',
 };

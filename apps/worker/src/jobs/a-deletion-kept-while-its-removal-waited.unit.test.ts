@@ -29,7 +29,7 @@ describe('the managed deletion job, for a row kept after its press', () => {
   it("asks core's own applyDeletion at the removal, never the route's earlier answer", () => {
     expect(source).toMatch(/^import \{ applyDeletion \} from '@openmig\/core';$/m);
     expect(source).toContain('  apply: applyDeletion,\n');
-    expect(source).toContain('applyOneItem(JOB, pool, payload)');
+    expect(source).toContain('applyOneItem(JOB, pool, payload, context.attempt)');
     expect(source).not.toContain('evaluateApplyDeletion');
     expect(shared).not.toContain('evaluateApplyDeletion');
     expect(run).toContain('outcome = await job.apply(');

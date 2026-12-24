@@ -49,13 +49,14 @@ screen changed that address. The owner, asked whether somebody may change it (00
 
 - **Every copy of the address** changes in one transaction: the account's settings and credentials, its
   mailbox row, each migration's own copy where it names the old one, and the account's name where that
-  is its address. An address in the record of what happened stays what it was: the audit log, a
-  migration's name, the address a person is written to, a change of address somebody declared. Links
-  and mails read the account when they are made, so they follow. Where nothing was copied, what was
-  noted of the old address goes too (how far it was read, its counts, its check, its first copy, its
-  list of shares), and a new count is asked for. At Google, after a change of the second kind, that
-  holds for mail, calendars and contacts; its files are listed once in full, and none is copied twice.
-  A finished migration keeps its record.
+  is its address. A migration's other settings stay, a calendar somebody shares that is copied anyway
+  among them (0171 T6): that choice names the calendar, and not the account. An address in the record
+  of what happened stays what it was: the audit log, a migration's name, the address a person is
+  written to, a change of address somebody declared. Links and mails read the account when they are
+  made, so they follow. Where nothing was copied, what was noted of the old address goes too (how far
+  it was read, its counts, its check, its first copy, its list of shares), and a new count is asked
+  for. At Google, after a change of the second kind, that holds for mail, calendars and contacts; its
+  files are listed once in full, and none is copied twice. A finished migration keeps its record.
 - **An account that goes by two names.** A replacement before this one stored another login in the
   credentials alone, and what goes by the one in the settings stayed there: the mail of an Apple or a
   JMAP account, and all but the files of a Google one with a key. A new password or key for the login
@@ -70,7 +71,8 @@ screen changed that address. The owner, asked whether somebody may change it (00
   account's row, and is then compared with the new address (`holdForAGrant`), so nothing for the old
   one is kept. A plain *Reconnect* that was being tested when the address changed is refused
   (`changed_meanwhile`), or it would have signed the account in as the old one again. And an edit of a
-  migration holds its row from its read to its write, since it lays the settings over what it read.
+  migration, which lays the settings over what it read, holds its row while it does (0137 T4), so it
+  waits too and brings no old address back.
 - **The doors.** All of *Reconnect*'s: a closed organisation, the texts not accepted, the budget of
   tests, a destination that a person connected. Two are this change's own, because it changes what is
   copied: an organisation the operator holds (409 `organisation_held`; a plain *Reconnect* under a hold
@@ -172,8 +174,9 @@ the relative.
     and the first pass still be refused. An account saved with one before keeps it until its next
     *Reconnect* (above): its link asks for the address as it reads, its passes for the one that is
     saved.
-- **An answer names the press it is for** (2026-12-24, for alpha.43): the `state` of the address that
-  press was given. Until then it named the saved account it was for, and a new one has no name yet.
+- **An answer names the press it is for** (2026-12-24, for alpha.43, in #2506): the `state` of the
+  address that press was given. Until then it named the saved account it was for, and a new one has
+  no name yet.
   So where two windows were open at once at one provider, two new accounts on one page (Gmail and
   Google Drive, on *Start a migration*) could take each other's answer, and of two saved ones the
   first heard nothing. Each takes its own now, whichever comes first. A press that is over takes

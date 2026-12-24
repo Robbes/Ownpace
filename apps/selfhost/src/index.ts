@@ -22,6 +22,7 @@
  */
 
 import { createServer, type Server, type ServerResponse, type IncomingMessage } from 'node:http';
+import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
 import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
@@ -3559,8 +3560,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // is what a state needing a human actually is. A 500 is no refusal:
           // it is a fault, said through the writer's 500 case in the one
           // shape, the reason as `message` (0182 T7), and the rest are
-          // refusals in the one shape (0182 T4).
-          if (outcome.code === 'removed_not_recorded') {
+          // refusals in the one shape (0182 T4). So does `removed_record_pending`
+          // (2026-12-24): our own database failed right after the removal, and
+          // the next press writes it down.
+          if (outcome.code === 'removed_not_recorded' || outcome.code === 'removed_record_pending') {
             return writeFault(res, { error: outcome.code, message: outcome.reason });
           }
           const status =
@@ -3618,9 +3621,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // Same status mapping as the deletion route: 404 for "nothing here to
           // act on", 403 for "this exists but you may not remove it".
           // `not_relocated` is a 404 — an ordinary move genuinely has nothing
-          // for this route to act on. `removed_not_recorded` is the deletion
-          // route's 500, as it says why.
-          if (outcome.code === 'removed_not_recorded') {
+          // for this route to act on. `removed_not_recorded` and
+          // `removed_record_pending` are the deletion route's 500, as it says
+          // why.
+          if (outcome.code === 'removed_not_recorded' || outcome.code === 'removed_record_pending') {
             return writeFault(res, { error: outcome.code, message: outcome.reason });
           }
           const status =
@@ -3925,14 +3929,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const body = (await readJsonOrNone(req)) as { digest?: unknown } | undefined;
         const id = decodeURIComponent(applyMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        // In both languages, as managed answers (0168, found on the way),
-        // under its code for the same refusal (0182 T4).
-        const noSuchMigration = {
-          error: 'migration_not_found',
-          message: NO_SUCH_MIGRATION_HERE.en,
-          messageNl: NO_SUCH_MIGRATION_HERE.nl,
-        } as const;
-        if (!m) return writeRefusal(res, 404, noSuchMigration);
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const shown = body?.digest;
         if (typeof shown !== 'string' || !/^[0-9a-f]{64}$/.test(shown)) {
           return writeRefusal(res, 400, {
@@ -3945,7 +3942,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const applied = await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
           applyNewAddressesHere(tdb, tenantId, m.mailboxMappingId, 'operator', shown),
         );
-        if (applied === null) return writeRefusal(res, 404, noSuchMigration);
+        if (applied === null) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         if (applied.moved) {
           return writeRefusal(
             res,
@@ -4425,9 +4422,15 @@ const mxPace = new MxCheckPace();
 
 /**
  * A mapping the config directory does not carry, under the API's code for the
- * same refusal (workplan 0182 T4); its sentence is what `error` said.
+ * same refusal (workplan 0182 T4), and in its words: English and Dutch at
+ * every door (2026-12-24), where all but the address press said *Unknown
+ * mapping.* to a Dutch reader too.
  */
-const UNKNOWN_MAPPING = { error: 'migration_not_found', message: 'Unknown mapping.' } as const;
+const UNKNOWN_MAPPING = {
+  error: 'migration_not_found',
+  message: NO_SUCH_MIGRATION_HERE.en,
+  messageNl: NO_SUCH_MIGRATION_HERE.nl,
+} as const;
 
 /** What the MX check's pace says, as the API and the Finish page say it (0182 T3, group 1). */
 const MX_CHECK_PACED = { error: 'mx_check_paced', message: 'Checked a moment ago; try again in a few seconds.' } as const;
@@ -4498,15 +4501,34 @@ export function lostLedgerWarning(mappingId: string, ledgerRows: number): string
   );
 }
 
-export function startupHint(err: unknown): string | undefined {
+/**
+ * The hint above, in words that keep the data. Until 2026-12-24 its first
+ * advice was `docker compose down -v`, without a word about the database that
+ * deletes; and it gave it for the config folder too, which is the host's own,
+ * mounted read-only, and only has to be readable.
+ */
+export function startupHint(
+  err: unknown,
+  configDir = process.env.CONFIG_DIR ?? DEFAULT_CONFIG_DIR,
+): string | undefined {
   const e = err as { code?: string; path?: string } | null;
   if (e?.code !== 'EACCES' || !e.path) return undefined;
+  if (!relative(configDir, e.path).startsWith('..')) {
+    return (
+      `The appliance cannot read ${e.path}. In Docker, where it runs as uid 10001, that is your own ` +
+      'folder deploy/selfhost/config/, mounted read-only. Make it readable for everyone (`chmod 755` ' +
+      'the folder, `chmod 644` each file in it), and start the appliance again.'
+    );
+  }
   return (
-    `The appliance runs as uid 10001 and cannot write to ${e.path}. ` +
-    'In Docker, that usually means the volume mounted there is owned by root — ' +
-    'which happens when it was created by an image that did not itself create ' +
-    'the directory. Recreate the volume (`docker compose down -v`) on a current ' +
-    'image, or chown it to 10001:10001.'
+    `The appliance cannot write to ${e.path}. ` +
+    'In Docker, where it runs as uid 10001, that usually means the volume mounted there is owned by ' +
+    'root — which happens when it was created by an image that did not itself create the directory. ' +
+    'Give the volume to the appliance, which keeps what is in it: ' +
+    '`docker run --rm -v ownpace-selfhost_appdata:/data alpine chown -R 10001:10001 /data` ' +
+    '(`docker volume ls` shows its name, if yours is another), and start the appliance again. ' +
+    'Do not remove the volume for this: `down -v` deletes the appliance\'s database, and with it ' +
+    'the record of everything it has copied.'
   );
 }
 

@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path';
 import { Pool } from 'pg';
 import { log as appLog } from '@openmig/shared';
 import { pgDriver } from './db.ts';
+import { resilientPool } from './resilient-pool.ts';
 import type { LedgerConnection, LedgerDriver } from './driver.ts';
 
 /** Dedicated advisory-lock key for schema migrations (distinct from app locks). */
@@ -169,7 +170,7 @@ export async function runMigrations(options: RunMigrationsOptions): Promise<RunM
   // this backwards would either leak a pool or close a driver still in use by
   // the process that handed it over.
   const ownsDriver = suppliedDriver === undefined;
-  const driver = suppliedDriver ?? pgDriver(new Pool({ connectionString }));
+  const driver = suppliedDriver ?? pgDriver(resilientPool(new Pool({ connectionString }), 'the migrations'));
   const client = await driver.acquire();
   try {
     // Serialize concurrent migrators. The loser blocks here until the winner

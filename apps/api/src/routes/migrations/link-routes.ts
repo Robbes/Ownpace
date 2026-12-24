@@ -37,7 +37,7 @@ import { authenticate, getDbPool, requireRole, withTenantDb } from '../../middle
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
-import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
+import { NO_SUCH_MIGRATION, NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 
 // An id that is no UUID is refused under the code its door refuses a row it
 // does not find with (`not-found-by-id.ts`, 0182 T3).
@@ -86,7 +86,7 @@ async function scopedMapping(
       ),
   );
   if (!rows[0]) {
-    writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    writeRefusal(res, 404, NO_SUCH_MIGRATION);
     return null;
   }
   return { tenantId, mappingId };

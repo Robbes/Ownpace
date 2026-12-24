@@ -2,7 +2,28 @@
 
 > **In one line:** Trigger.dev tasks reading tenant data as `app_user` under row security instead of the superuser owner via `DATABASE_URL`, owner reach kept to cross-tenant jobs, `DIRECT_DATABASE_URL` dropped from `set-task-env.sh`, a pool guard, docs corrected.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24, later: a transaction is asked one thing at a time (for alpha.44, not merged yet).**
+Six places of the API asked one transaction several things together with `Promise.all`: the list of
+migrations, where each of them is, a migration's own page, its runs, its discovery, and a person's
+progress. A transaction runs on one connection, and a connection answers one question at a time. So
+nothing was quicker for it, and `pg` says that version 9 refuses it, which would have failed each of
+those pages. They ask one after another now.
+`scripts/a-transaction-asked-several-things-at-once.unit.test.ts` reads the source of every package
+and fails at a new one, and `a-page-that-asks-one-thing-at-a-time.integration.test.ts` runs the six
+on a real PostgreSQL and listens for what `pg` says. Found by 0179 T11.
+
+**2026-12-24: somebody whom a recommendation's code let in counts as let in by the owner (T3, step
+3).** Step 3 is parked until the service admits people the owner has not let in. A code has let its
+person in at once since alpha.21, with an organisation of their own and without a yes of the owner's
+for them (0177 §5), and nothing said whether that made the step due. Asked on 2026-12-23 (0006 §AH,
+1), the owner answered on 2026-12-24, *"yes to all"*: they count. So step 3 stays parked, and is due
+before the service admits anybody whom neither the owner nor a code let in. What bounds the code's
+door is 0177's: at most 50 people come in by it, and during the Alpha only somebody whom the owner
+let in themselves can give a code (D16, D18). T3's row, step 3 and open question 2 say it, and so do
+`SECURITY.md`, `docs/rls-guide.md`, the architecture's risk register and 0143 T2, whose second limit
+waits for the same door. Docs only: what a run can reach is as it was.
 
 **2026-12-23: what the pools can open is added up, and it is more than Postgres takes.**
 `pgbouncer.ini` said that its pools were checked against Postgres's `max_connections`. Nothing
@@ -1885,7 +1906,7 @@ step 2's entry still listed, is T6, done in #1303.
 | T0 The alpha's answer: build first, or accept in writing | ✅ **Corrected 2026-12-18 (0147 T3): (a) carried out: T1 to T4 are merged** — *was:* 📋 **Decided 2026-09-28** (open question 1): (a), T1 to T4 built before the first invitation | §4 and open question 1. 0131 T5's row for this plan. The recommendation was (b): accept in writing for the alpha, with T5's first step, T3's first step and T4 in place before the first invitation. |
 | T1 Per-tenant tasks read and write as the application role | Step 1 ✅ **done** in #1302, merged 2026-09-28 (c33b441c; parts 2 to 4). Step 2 ✅ **done** in #1323, merged 2026-09-28 (`d0138607`; parts 1 and 5, the switch) — *was:* 🔨 **built 2026-09-28**, not merged. Both before the first invitation (T0 (a), 2026-09-28) | §3. Eight jobs, the builders that opened their own ledger from `DATABASE_URL` (step 1 hands them the job's pool), the stores that filtered by their own `WHERE` (step 1 scopes them), and the audit sink's key (step 2 reads it on a pool of one of its own). Step 2: the eight jobs and the standalone worker take their pools from `openTaskPools` (`task-pools.ts`), `app_user` on `APP_DATABASE_URL`, with no fallback. Wall time before and after: the owner compares three E2E (managed) runs, #209, #211 and the first with step 2 (Status, 2026-09-28, later still). |
 | T2 The owner's reach kept to the jobs that span tenants | ✅ **done** in #1330, merged 2026-09-28 (`9cbe3240`); before the first invitation (T0 (a), 2026-09-28) — *was:* 🔨 **built 2026-09-28**, not merged | §3. The sync tick, retention and the purge keep the owner's connection. The digest, the drift detector and group discovery are split (open question 3, answered 2026-09-28): the list of active organisations, ids only, on `DATABASE_URL` through `activeOrganisations` (`task-pools.ts`), and each organisation read and written in its own scope on `openTaskPools`'s tenant pool, `app_user`. Guards: `a-pass-that-opened-the-owners-pool` (its `SPLIT` kind) and `a-job-that-reads-each-organisation-as-itself` (integration). No grant was missing. |
-| T3 No superuser in a run's environment | Step 1 ✅ **done** in #1222, merged 2026-09-27. Step 2 🔨 **built 2026-09-28, review fixed 2026-09-29** (`main` merged in, 0033 amended before any stack ran it), ✅ **merged 2026-10-03** as #1358 (`71a19e35`); `person_link`, which `main`'s 0034 made, granted in `0035`, ✅ **merged 2026-10-03** as #1403 (`10ccc800`) (*was:* 🔨 built 2026-10-03, not merged, a follow-up branch, blocking: until it merged no due erasure completed); before the first invitation (T0 (a), 2026-09-28). Its bring-up deletes step 1's stored value too, so the owner's one-off is done wherever it runs. One E2E (managed) on `main` after `0035` merges | §3. Step 1: stop uploading `DIRECT_DATABASE_URL`, which no task reads. Step 2: the sync tick, retention, the purge, the split jobs' list and every task's audit key connect as `ownpace_system` (`SYSTEM_DATABASE_URL`, managed migration 0033, and 0035 for the one purged table made after it): `BYPASSRLS`, no superuser, no role or database of its own, a member of no role and no role a member of it, column-exact grants (33 purge-only tables: 32 in 0033, `person`, `person_migration` and `legal_acceptance` among them, and `person_link` in 0035), a grant to PUBLIC counted as its own; `set-task-env.sh` asks about the role before every upload and uploads its URL, and its forget run, after a deploy that went through, deletes `DATABASE_URL` and `DIRECT_DATABASE_URL`; the bring-up refuses an unfit role before the upload and clears every setting on it with its password. Guards: T3's and T4's (rule 8), `a-superuser-the-bring-up-would-have-uploaded` (runs the phase), `a-system-role-that-is-not-the-owner` (integration). Step 3: 🅿️ **Parked (trigger: the service admits people the owner has not let in personally)**. |
+| T3 No superuser in a run's environment | Step 1 ✅ **done** in #1222, merged 2026-09-27. Step 2 🔨 **built 2026-09-28, review fixed 2026-09-29** (`main` merged in, 0033 amended before any stack ran it), ✅ **merged 2026-10-03** as #1358 (`71a19e35`); `person_link`, which `main`'s 0034 made, granted in `0035`, ✅ **merged 2026-10-03** as #1403 (`10ccc800`) (*was:* 🔨 built 2026-10-03, not merged, a follow-up branch, blocking: until it merged no due erasure completed); before the first invitation (T0 (a), 2026-09-28). Its bring-up deletes step 1's stored value too, so the owner's one-off is done wherever it runs. One E2E (managed) on `main` after `0035` merges | §3. Step 1: stop uploading `DIRECT_DATABASE_URL`, which no task reads. Step 2: the sync tick, retention, the purge, the split jobs' list and every task's audit key connect as `ownpace_system` (`SYSTEM_DATABASE_URL`, managed migration 0033, and 0035 for the one purged table made after it): `BYPASSRLS`, no superuser, no role or database of its own, a member of no role and no role a member of it, column-exact grants (33 purge-only tables: 32 in 0033, `person`, `person_migration` and `legal_acceptance` among them, and `person_link` in 0035), a grant to PUBLIC counted as its own; `set-task-env.sh` asks about the role before every upload and uploads its URL, and its forget run, after a deploy that went through, deletes `DATABASE_URL` and `DIRECT_DATABASE_URL`; the bring-up refuses an unfit role before the upload and clears every setting on it with its password. Guards: T3's and T4's (rule 8), `a-superuser-the-bring-up-would-have-uploaded` (runs the phase), `a-system-role-that-is-not-the-owner` (integration). Step 3: 🅿️ **Parked (trigger: the service admits people whom neither the owner nor a recommendation's code let in)** — *was:* people the owner has not let in personally; the owner, 2026-12-24 (Status). |
 | T4 A guard that fails when a per-tenant job opens the owner's pool | ✅ **done** in #1222, merged 2026-09-27, as a ratchet; the ratchet emptied and deleted by T1 step 2, merged 2026-09-28 as #1323 (*was:* not merged) | §3. A closed list of the files that may read a database URL other than `APP_DATABASE_URL`. Under T0's option (b) it landed first as a ratchet: T1 step 1 took the three orchestration files off `KNOWN_REMOVED_BY_T1` (11 to 8), step 2 took the eight jobs and deleted the list, and added `task-pools.ts` to `CROSS_TENANT` for the audit key alone, with rules that every task file is per-tenant or cross-tenant and every per-tenant one takes its pools from `openTaskPools`. |
 | T5 The documents say which connection the tasks use | ✅ **Step 1 done** in #1218, merged 2026-09-27. Step 2 📋 **Proposed**, after T1 to T3 | §3. Step 1: what is true today, and an owner pool in the API that §1 missed (Status, 2026-09-27). Step 2: what T1 to T3 built. The legal texts' sentence goes to 0139. |
 | T6 The permission report reads as the application role | ✅ **done** in #1303, merged 2026-09-28 (683525c8) | §3. `apps/api/src/routes/permissions.ts`, which the report and the sharing rescan use, on `getDbPool()` inside `withTenant`. Guards: `a-report-under-row-security` (integration, as `app_user`, two organisations) and `a-route-that-opened-the-owners-pool`. Found by T5 step 1 (Status, 2026-09-27). |
@@ -2233,7 +2254,8 @@ with its password.
 **Step 3 (parked): no cross-tenant credential in a run at all.** The questions T2's jobs ask
 become functions owned by the owner (`SECURITY DEFINER`), with `EXECUTE` granted to `app_user`,
 and the system role goes. The trigger is the service admitting people the owner has not let in
-personally, which means after the alpha (open question 2).
+personally, which means after the alpha (open question 2). *(2026-12-24: somebody whom a
+recommendation's code let in counts as let in by the owner; Status.)*
 
 This interacts with D3. On the OTA stack, after the owner changes the owner role's user and
 password (0132 T2), the new owner URL is what every run on that stack's plane receives until
@@ -2415,7 +2437,7 @@ acceptance in their own words, with the date it ends.
    **Answered 2026-09-28: as recommended.** The owner: *"yes, For the Alpha, the jobs that span
    organisations get their own account, one that is not a superuser."* Step 2 (PR E) is the
    alpha's end state; step 3 stays parked until the service admits people the owner has not let
-   in.
+   in. **2026-12-24:** a person a recommendation's code let in is one the owner let in (Status).
 3. **The digest, the drift detector and group discovery.** Split them as T2 proposes, or keep
    them whole on the system connection? They are on T4's list either way, for their list of
    organisations. Splitting puts their per-tenant reads under the policies. Keeping them whole is

@@ -2,7 +2,30 @@
 
 > **In one line:** An export of a customer's migration records — what was copied, what could not be, and why — plus what we hold about a person, made by the operator on request and later in the app, delivered and then deleted, as terms §11, DPA §10 and privacy §10 promise.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24, later: no name of a migration can disturb the export by hand (T0; for alpha.44, not
+merged yet).** The recipe writes one file per migration, in a loop over their ids, and it read those
+ids back from `migrations.csv`, which holds the names too. A name with a line break in it takes two
+lines there, and each word of the second was read as an id: the export had empty files named after
+words. The loop asks the database for the ids alone now.
+`scripts/an-export-no-name-can-disturb.integration.test.ts` types the runbook's own two blocks at a
+bash, for an organisation on a real PostgreSQL whose migrations have such names. Until then nothing
+had run the loop.
+
+**2026-12-24: T0's export says what the app says again, and of a person's own account it counts
+(for alpha.43, merged in #2507).** Two of its queries had gone behind what they copy, which the guard could not see:
+it ran them, and compared nothing.
+
+- **`state`** still called a copy *verified* that had been written again since it was read back
+  (0117 T2), or that waits for a change of an address (0168 S3), where the app's list says
+  *unchecked* and *differs*. Both are in the query now, and the guard compares it with the app's own
+  list over 720 cases: every status, answer, age and address change.
+- **An account that a person connected through their own link is counted** and nothing of it is named
+  (ADR-0035 decision 5; the owner, 2026-12-24: *"yes to all"*). The export goes to the organisation,
+  which the app does not show those names either. A row is about all items of one data type with the
+  same outcome, reason and state, with a last column `items` that says how many. T1's builder does
+  the same when it comes.
 
 **2026-12-23: T4 by hand, written down and held to the schema.** Merged in #2495 (`cc0d681f`).
 Privacy §10 promises what we hold about a person to anybody who asks for their own. T0's last
@@ -206,8 +229,10 @@ connection, not a line typed from `.env`.
   keeps them, and its description. Output: CSV text.
 - **One row per item**, with these columns: `domain`, `collection`, `item` (the natural key),
   `name` (`display_name`), `outcome`, `reason`, `provider_said`, `size_bytes`, `first_seen_at`,
-  `last_copied_at`, `repaired`, and the confirmed list's `state` and `checked_at` where a
-  confirmation pass ran.
+  `last_copied_at`, `repaired`, the confirmed list's `state` and `checked_at` where a
+  confirmation pass ran, and `items`, which is 1. *(2026-12-24: of an account that a person
+  connected themselves, one row per data type, outcome, reason and state, with their number in
+  `items` and every column empty that names one: ADR-0035 decision 5.)*
   - `outcome` is the status in words: *copied*, *updated*, *already there* (`adopted`), *not
     copied: failed*, *not copied: skipped*, *left behind on your decision* (`left_behind`),
     *replaced by a later version* (`superseded`), *waiting* (`pending`), *removed on your

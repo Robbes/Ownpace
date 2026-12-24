@@ -772,6 +772,13 @@ describe('removeItem', () => {
   it('surfaces a per-item refusal', async () => {
     responders['FileNode/set'] = () => ({ notDestroyed: { f1: { type: 'forbidden' } } });
     await expect(target().removeItem('f1', { expectedTargetVersion: 'v1' })).rejects.toThrow(/forbidden/);
+    await expect(target().removeItem('f1', { expectedTargetVersion: 'v1', goneCounts: true })).rejects.toThrow(/forbidden/);
+  });
+
+  it('takes a file that is not found as removed only when a copy that is gone counts (2026-12-24)', async () => {
+    responders['FileNode/set'] = () => ({ notDestroyed: { f1: { type: 'notFound' } } });
+    await expect(target().removeItem('f1', { expectedTargetVersion: 'v1' })).rejects.toThrow(/notFound/);
+    expect(await target().removeItem('f1', { expectedTargetVersion: 'v1', goneCounts: true })).toEqual({ kind: 'deleted' });
   });
 });
 

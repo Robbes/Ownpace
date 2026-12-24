@@ -23,7 +23,8 @@
  *    there is more than one, and the operators' own beside them.
  *
  * Read when the screen opens, never on a timer or on focus; coming back to the
- * screen reads it again, which is how the count of today moves on. An answer
+ * screen reads it again (`refetchOnMount`, since the app keeps an answer for
+ * five minutes), which is how the count of today moves on. An answer
  * that could not be read is said, never shown as zeros. English only, as every
  * operator screen (`operator-strings.ts`).
  */
@@ -65,6 +66,7 @@ export const SupportNumbers: React.FC = () => {
     queryKey: ['support', 'numbers'],
     queryFn: getSupportNumbers,
     retry: false,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
   return (
@@ -196,7 +198,12 @@ const SiteVisits: React.FC<{ site: Numbers['site'] }> = ({ site }) => {
                   <tr key={d.day}>
                     <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-normal text-gray-700">
                       {label(d.day)}
-                      {d.soFar && <span className="ml-2 text-xs text-amber-800">{t('support.numbers.site.soFar')}</span>}
+                      {d.soFar && (
+                        <>
+                          {' '}
+                          <span className="ml-1 text-xs text-amber-800">{t('support.numbers.site.soFar')}</span>
+                        </>
+                      )}
                     </th>
                     <td className={CELL}>{number(d.visits)}</td>
                     <td className={CELL}>{number(d.pageViews)}</td>

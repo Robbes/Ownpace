@@ -267,6 +267,14 @@ describe('a saved account’s address, put right beside a pass of it', () => {
       { sourceConfig: { nativeFilePolicy: 'export-pdf' } },
       { nativeFilePolicy: 'export-pdf', nativeFilePolicies: {} },
     ],
+    [
+      'which shared calendars',
+      'google',
+      { type: 'google' },
+      { calendars: { copyNotOwned: [] } },
+      { calendars: { copyNotOwned: ['/calendars/the-club/'] } },
+      { calendars: { copyNotOwned: ['/calendars/the-club/'] } },
+    ],
   ] as const)('an edit of the migration beside it (%s) waits too, and does not bring the old address back', async (_what, kind, config, itsOwn, edit, then) => {
     const key = { subject: SAVED, serviceAccountKey: '{"client_email":"robot@example.org"}' };
     await pool.query('UPDATE connection SET kind = $2, config = $3, secret_ref = $4 WHERE id = $1', [

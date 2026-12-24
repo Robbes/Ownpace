@@ -45,6 +45,20 @@ When you have chosen a destination, open that migration's page and press **Copy 
 - Then it goes on as any migration of everything: kept in step, checked, and switched over under **Finish** when you are ready.
 - There is no way back. A migration of everything does not become one of only the last 90 days; for that, start a new migration.
 
+## Calendars somebody shares with you {#shared-calendars}
+
+A calendar that somebody else shares with the account is not copied by itself. If its owner migrates too, it goes along with their own migration, and they can share it again in the new place. A copy would be a separate calendar: nobody else sees it, and its owner's later changes do not reach it.
+
+- **Review and start** lists these calendars under **Calendars shared with this account**, with their owner where the provider names one, and how many events each holds. Tick **Copy anyway, as a separate copy** at each calendar you want. The same list is on the migration's page until you finish.
+- **You can change your mind.** A calendar you tick is copied from the next pass on. One without its tick is no longer copied: what is already at the destination stays there, and nothing is deleted.
+- **A calendar that is not on the list is copied.** Not every provider tells us whose a calendar is. One it says nothing about is copied with the account's own calendars.
+- **A calendar you follow at Google**, such as public holidays, is somebody else's too, so the same goes for it. You can add it again in the new account.
+- **A calendar that is shared with the account later** is not copied either. To see it on the list, pause the migration and open **Review and start**, which counts again.
+- **An account that its person connected through a link** shows how many such calendars there are, without their names.
+- **A migration made before this list existed** goes on as it did: it copies every calendar the account shows.
+
+This is about calendars. Task lists are all copied, shared ones too.
+
 ## On a self-hosted appliance {#self-hosted}
 
 On a self-hosted appliance, a migration of only the last 90 days is set in its mapping file:
@@ -54,3 +68,11 @@ On a self-hosted appliance, a migration of only the last 90 days is set in its m
 ```
 
 The 90 days are counted from when the migration is first recorded, and stay put across restarts. To copy everything, remove `recentOnly` from the mapping file and restart: the next pass copies the older items. Adding `recentOnly` to a migration that already runs is refused at the next start: start a new migration instead.
+
+A migration leaves the calendars somebody else shares to their owner when its mapping file says so:
+
+```json
+{ "calendars": { "copyNotOwned": [] } }
+```
+
+The page **Review & confirm your migration** then lists them, each with its path. To copy one anyway, put its path in the list and restart: `{ "calendars": { "copyNotOwned": ["/path/of/the/calendar/"] } }`. With `"all"` instead of a list, every one of them is copied. Taking a path out of the list, and restarting, stops copying that calendar and deletes nothing. A mapping file without `calendars` copies every calendar the account shows, and asks no server whose a calendar is.

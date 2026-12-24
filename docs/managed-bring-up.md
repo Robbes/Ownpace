@@ -1042,18 +1042,18 @@ front of the instance's. It prints both addresses in its summary. A fresh
 instance has them from `managed.yml`. They are always shown, also before the
 texts are published there.
 
-**A second factor offered, and a lock after ten wrong passwords.** The
+**A second factor offered, and a lock after ten wrong passwords or codes.** The
 login policy forces no second factor (`forceMfa` and `forceMfaLocalOnly` both
 false) and allows two, an authenticator app (TOTP) and a security key (U2F):
 anybody may add one from the provider's console, under their own account, and
-nobody has to. Ten wrong passwords in a row lock an account, until an operator
-unlocks it (`docs/operator-runbook.md`, *A sign-in account locked by wrong
-passwords*); the count starts again after a correct password. The number is
-one constant in `setup-zitadel.sh`, `SIGN_IN_LOCKOUT_PASSWORDS`, and the same
-in `managed.yml` for a fresh instance. Every run writes what differs (a forced
-factor back to not forced, a missing factor added, the number, with the
-policy's limit for codes kept as it was), reads all of it back, also when it
-wrote nothing, and stops if it did not take. Its summary says both under
+nobody has to. Ten wrong passwords in a row lock an account, and so do ten
+wrong codes, until an operator unlocks it (`docs/operator-runbook.md`, *A
+sign-in account locked by wrong passwords*); a count starts again after a
+correct one. The numbers are two constants in `setup-zitadel.sh`,
+`SIGN_IN_LOCKOUT_PASSWORDS` and `SIGN_IN_LOCKOUT_CODES`, and the same in
+`managed.yml` for a fresh instance. Every run writes what differs (a forced
+factor back to not forced, a missing factor added, the two numbers), reads all
+of it back, also when it wrote nothing, and stops if it did not take. Its summary says both under
 `sign-in`. **Enrol yours:** the first human and every operator account can
 make an address the API trusts, so each of them adds a second factor in the
 console (`/ui/console`, the account's own page, its multi-factor section) and
@@ -1635,6 +1635,13 @@ deleted nothing: it answers 404 and leaves no row. A preparation whose record
 could not be written is still under way, and the page shows it as
 `cutover.preparation_not_recorded` under a reference.
 
+What a member changes on a migration's own page leaves one too, as
+`mapping.revised`. Its detail names the settings that now hold something else
+(`changed`: `name`, `schedule`, `targetFolderPrefix`, `rootFolderId`,
+`nativeFilePolicies`, `recentOnly`, `calendars`, as they are stored), never what
+they hold. For the calendars that somebody else shares it says how many are
+copied from then on (`sharedCalendars`).
+
 What an audit event changed is not on the page. It stays in `audit_log.detail`
 until the organisation is erased, and an investigation reads it as the database
 owner:
@@ -1931,6 +1938,11 @@ So at Google, once, for the client this deployment uses:
    any of these; the face whose switch is off refuses its first request with
    `accessNotConfigured`, and *Test connection* shows Google's sentence naming
    the API and the page.
+
+   Enable **Google Calendar API** too. No face needs it: it tells which
+   calendars somebody else shares with an account, so that those are left to
+   their owner (workplan 0171 T6). While it is off nothing is refused, every
+   calendar is copied, and the worker's log says so.
 2. **APIs & Services → OAuth consent screen.** Add
    `https://mail.google.com/` and `https://www.googleapis.com/auth/drive.readonly`
    to the scopes, beside the calendar, CardDAV and `tasks.readonly` ones.

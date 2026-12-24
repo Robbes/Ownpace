@@ -379,6 +379,22 @@ is what makes it usable as a signal.
 Mail only for now: calendars and address books have no trash in their listing,
 and the Nextcloud file trashbin lives at an endpoint the tool does not read.
 
+**And a calendar that somebody else shares with the account?** The example
+mapping leaves it to its owner's own migration, and the confirm screen lists it
+with its path. To copy one anyway, as a separate copy, name it:
+
+```yaml
+# Leave every calendar somebody else shares to its owner:
+calendars: { copyNotOwned: [] }
+
+# Copy this one anyway:
+calendars: { copyNotOwned: ['/remote.php/dav/calendars/anna/choir_shared_by_bea/'] }
+```
+
+Without `calendars` every calendar the account lists is copied, so a mapping you
+already have goes on as it did. A calendar whose server does not say whose it is
+is copied either way.
+
 Open `http://127.0.0.1:8081/` in a browser (or over the LAN if you set
 `SELFHOST_BIND=0.0.0.0`) — the root redirects to the confirm screen at
 `/ui/confirm`, part of the shared operating UI. For each configured mapping
@@ -945,7 +961,8 @@ docker run --rm -v ownpace-selfhost_appdata:/data alpine \
 **One process at a time.** The appliance holds a lock on its PGlite database
 (`pglite.lock`, beside it) from its start to its clean stop: PGlite itself lets
 a second process open a directory another holds open, and both then damage it.
-So `forget-me` refuses while the appliance runs on the database; stop it first.
+So [`forget-me`](./selfhost-ending-the-service.md) refuses while the appliance
+runs on the database; stop it first.
 Within one container, the process that took the lock keeps it for as long as it
 runs, paused or not. A lock a stopped or crashed appliance left is taken over by
 itself: at once when the process that took it has ended; when the machine has
@@ -974,8 +991,17 @@ Rules of the road (§22.1):
 
 ```sh
 docker compose -f deploy/selfhost/compose.yml down          # stop, keep data
-docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB volume
+docker compose -f deploy/selfhost/compose.yml down -v       # DELETE the data
 ```
+
+`down -v` deletes the appliance's database, on PostgreSQL and on PGlite alike,
+and with it the record of everything it has copied.
+
+**Before `down -v`, withdraw the access.** Deleting the data ends nothing at the
+providers: a Google token in `.env` still works at Google, and an app password
+still signs in. [Ending the service on the appliance](./selfhost-ending-the-service.md)
+has the steps, for both storages: `forget-me`, which comes with the appliance,
+withdraws what can be withdrawn and lists what only you can remove.
 
 ## Troubleshooting
 
@@ -1012,6 +1038,18 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
   this `compose.yml` mounts `config/` read-only, and the image is older than
   that change (built before 2026-12-19): its launcher writes a probe file
   there. Bring the two together (*Upgrades*, steps 2 and 3) and `up -d`.
+- **On PGlite, the app exits with `The appliance cannot write its database
+  directory`, and `EACCES` for `/data/state/pglite`:** its state volume belongs
+  to root, and the app runs as uid 10001. Docker makes the volume that way for
+  an image that does not create `/data/state` itself. Give the volume to the
+  app, which keeps what is in it, and `up -d` again:
+
+  ```sh
+  docker run --rm -v ownpace-selfhost_appdata:/data alpine \
+    chown -R 10001:10001 /data
+  ```
+
+  Do not remove the volume for this: `down -v` deletes the database.
 - **`app` unhealthy while `/healthz` answers `{"status":"ok"}`:** the checkout
   and the image are from either side of 0.2.0-alpha.5. `docker container
   inspect ownpace-selfhost-app --format '{{json .State.Health.Log}}'` says `exec:

@@ -934,6 +934,83 @@ describe('read on a phone, by keyboard and by finger (the UX sweep)', () => {
   });
 });
 
+/**
+ * AN ACCOUNT ITS PERSON CONNECTED (ADR-0035 decision 5; the owner, 2026-12-24).
+ * The server sends numbers, and one row without a name for each result, which
+ * is for a page from before this one. This page says why, and shows the numbers.
+ */
+describe('an account that the person being migrated connected themselves', () => {
+  const none = Object.fromEntries(ROW_STATES.map((s) => [s, 0])) as Record<RowState, number>;
+  const nameless = { collection: '', naturalKey: '' };
+  const counted = (over: Partial<ConfirmedListQueue> = {}): ConfirmedListQueue =>
+    queue({
+      verified: 4820,
+      total: 4835,
+      rows: [
+        row({ ...nameless, domain: 'email', state: 'missing' }),
+        row({ ...nameless, domain: 'email', state: 'unchecked' }),
+        row({ ...nameless, domain: 'file', state: 'unchecked' }),
+      ],
+      byState: { ...none, verified: 4820, missing: 3, unchecked: 12 },
+      namesWithheld: [
+        { domain: 'email', byState: { ...none, verified: 4610, missing: 3, unchecked: 2 } },
+        { domain: 'file', byState: { ...none, verified: 210, unchecked: 10 } },
+      ],
+      ...over,
+    });
+
+  it('says why no item is named, and how many of each type have which result', async () => {
+    show(counted());
+    expect(await screen.findByText(/^Item names are not shown: the person connected this account themselves/)).toBeVisible();
+    const cells = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .map((r) => [...r.children].map((c) => c.textContent));
+    expect(cells).toEqual([
+      ['Type', 'Result', 'Items'],
+      ['Email', 'Verified', '4,610'],
+      ['Email', 'Missing', '3'],
+      ['Email', 'Not checked', '2'],
+      ['Files', 'Verified', '210'],
+      ['Files', 'Not checked', '10'],
+    ]);
+    // Not a name that was lost: it was never sent, and no later pass fills it in.
+    expect(screen.queryByText(/name not recorded/)).toBeNull();
+    // What the results mean is said as for any account.
+    const fold = screen.getByText('What the results mean').closest('details')!;
+    expect(within(fold).getAllByRole('listitem').map((li) => li.textContent?.split(':')[0])).toEqual([
+      'Verified',
+      'Missing',
+      'Not checked',
+    ]);
+  });
+
+  it('offers the counts to download, never a full list it does not have', async () => {
+    show(counted());
+    expect(await screen.findByRole('button', { name: 'Download the counts' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Download the full list' })).toBeNull();
+  });
+
+  it('says that everything matched where it did, with nothing to count', async () => {
+    show(
+      counted({
+        total: 4820,
+        rows: [],
+        byState: { ...none, verified: 4820 },
+        namesWithheld: [{ domain: 'email', byState: { ...none, verified: 4820 } }],
+      }),
+    );
+    expect(await screen.findByText(/Every item was re-read and matched/)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('names the items of any other account, as before', async () => {
+    show(queue({ total: 1, rows: [row({ state: 'missing' })] }));
+    expect(await screen.findByText('/Documents/tax-2025.pdf')).toBeInTheDocument();
+    expect(screen.queryByText(/Item names are not shown/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Download the full list' })).toBeInTheDocument();
+  });
+});
+
 describe('the full list is saved under a name a person can read (the UX sweep)', () => {
   let names: string[];
   beforeEach(() => {

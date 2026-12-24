@@ -75,6 +75,7 @@ person, no admin needed.
    |---|---|---|
    | Files | **Google Drive API** | every Drive request |
    | Calendar | **CalDAV API** | Google's CalDAV endpoint is a Cloud API like any other |
+   | Calendar, optional | **Google Calendar API** | tells a calendar somebody else shares with the account from its own ([below](#calendar-and-contacts-as-sources)); without it every calendar is copied |
    | Contacts | **Google Contacts CardDAV API** | the same, for CardDAV |
    | Mail | **Gmail API** | IMAP itself needs no API; with this on, the `https://mail.google.com/` scope is listed in the consent screen's scope picker instead of having to be pasted in by hand |
    | Tasks | **Google Tasks API** | Google's tasks are not on its CalDAV; the Tasks face reads this API |
@@ -502,6 +503,14 @@ Both need their API switched on in the project — **CalDAV API** and **Google C
 API**, under APIs & Services → Library, as in the first step of this guide. The OAuth consent
 does not do that for you, and a face whose API is off refuses its first PROPFIND with
 `accessNotConfigured`, naming the API and the page to enable it on.
+
+**Whose each calendar is** needs one API more, since 2026-12-24 (workplan 0171 T6). A migration
+leaves a calendar somebody else shares to its owner's own migration, and Google's CalDAV does not
+say whose a calendar is. So a listing of the calendars also reads the account's calendar list
+from the **Google Calendar API**: for each calendar its id, what this account may do with it, and
+its owner's address. The consent is the same: that call accepts the calendar scope below. The
+API is a switch of its own in the project, and nothing fails while it is off: every calendar is
+copied, as before, and the log says that Google did not say whose each one is.
 
 Each product has its own scope, and the refresh token must be consented with it:
 

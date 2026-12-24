@@ -77,6 +77,13 @@ const ALLOWED: ReadonlyArray<{ file: string; doc: string; reason: string }> = [
       '(`calendarSharingNotReadForThisSource`, 2026-10-14), so no customer reads it.',
   },
   {
+    file: 'packages/connectors/src/google-calendar-owners.ts',
+    doc: 'docs/google-workspace-setup.md',
+    reason:
+      'A line of the log and nowhere else: Google did not say whose each calendar is, because an ' +
+      'API of its Cloud project is off, and only whoever runs the project can turn it on.',
+  },
+  {
     file: 'packages/connectors/src/drive-sharing-availability.ts',
     doc: 'docs/o365-application-access.md',
     reason:

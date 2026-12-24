@@ -568,12 +568,13 @@ docker compose up -d
 
 ```bash
 # DESTROYS every migration record and stored credential. Never run this on a stack
-# holding anyone's data.
-docker compose down -v
+# holding anyone's data. The file is named, or it would be the stack of the folder you are in.
+docker compose -f deploy/compose/managed.yml down -v
+# Removes every unused image, stopped container and network on this machine, of any project
 docker system prune -a
 
 # Rebuild from scratch (`up` builds the databases' image, by itself, where it is missing)
 git pull
-docker compose build api web
-docker compose up -d
+docker compose -f deploy/compose/managed.yml build api web
+docker compose -f deploy/compose/managed.yml up -d
 ```

@@ -65,7 +65,7 @@ import {
   type PassCounts,
   type VerificationResult,
 } from '@openmig/core';
-import { log as appLog } from '@openmig/shared';
+import { log as appLog, loggableWords } from '@openmig/shared';
 import { openTaskPools } from './task-pools.ts';
 import { finalSyncReport, type FinalSyncReport } from './final-sync.ts';
 import { runCutoverGate, testMarkerOf } from './cutover-gate.ts';
@@ -450,11 +450,11 @@ export const runCutoverRun = leavesAReference(
       if (!policy.recordFailed) {
         // Nothing was prepared and nothing was written — see the policy.
         const hint = error instanceof CutoverRefused && error.hint ? ` ${error.hint}` : '';
-        appLog.warn(`Cutover preparation refused: ${err.message}${hint}`, { tenantId, mappingId });
+        appLog.warn(`Cutover preparation refused: ${loggableWords(err)}${hint}`, { tenantId, mappingId });
         throw new RunNotRetried(err.message);
       }
 
-      appLog.error(`Cutover preparation failed: ${err.message}`, { tenantId, mappingId });
+      appLog.error(`Cutover preparation failed: ${loggableWords(err)}`, { tenantId, mappingId });
 
       // Record the failure. Best-effort: a mapping with no cutover row (the very
       // first step failed) has nothing to transition, and that must not mask the

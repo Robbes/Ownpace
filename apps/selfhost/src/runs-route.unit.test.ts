@@ -18,7 +18,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start, type SelfhostHandle } from './index.ts';
-import type { RunsResponse } from '@openmig/shared';
+import { NO_SUCH_MIGRATION_HERE, type RunsResponse } from '@openmig/shared';
 
 /**
  * Temp directories this file makes, and the removal that used to be missing.
@@ -99,7 +99,11 @@ describe('GET /mappings/{id}/runs', () => {
     // who typo'd an id must not be told their migration has never run.
     const res = await fetch(`${base}/mappings/does-not-exist/runs`);
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
+    expect(await res.json()).toEqual({
+      error: 'migration_not_found',
+      message: NO_SUCH_MIGRATION_HERE.en,
+      messageNl: NO_SUCH_MIGRATION_HERE.nl,
+    });
   });
 
   it('serves the run a real (failing) pass just wrote, error events verbatim', async () => {

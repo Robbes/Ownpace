@@ -68,7 +68,15 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import { LINK_SPENT, log, messagePair, pinnedToPublished, type Bilingual, type DiscoveryDomain } from '@openmig/shared';
+import {
+  LINK_SPENT,
+  log,
+  messagePair,
+  pinnedToPublished,
+  withoutTheMigrationsOwn,
+  type Bilingual,
+  type DiscoveryDomain,
+} from '@openmig/shared';
 import { HostInsideOurNetwork, reachableHost } from '@openmig/shared/reachable-host';
 import { withTenantDb } from '../middleware/auth.ts';
 import { refusedAsClosed } from '../closed-organisation.ts';
@@ -302,7 +310,7 @@ async function testInput(
     if (!rows) return null;
     const conn = account.role === 'source' ? rows.source : rows.target;
     if (!conn) return null;
-    const { recentOnly: _own, ...override } = objectOf(account.role === 'source' ? rows.sourceOverride : rows.targetOverride);
+    const override = withoutTheMigrationsOwn(objectOf(account.role === 'source' ? rows.sourceOverride : rows.targetOverride));
     // A kind whose provider publishes its server is tried only there,
     // whatever the row says (§5.8, D3 (a); `pinnedToPublished`). The store
     // writes the same config to the row, so the pass goes where the test went.

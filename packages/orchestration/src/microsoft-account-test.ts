@@ -56,8 +56,9 @@ import {
   providerAnswerFromResponse,
   shownFields,
   withoutABody,
+  loggableWords,
 } from '@openmig/shared';
-import type { BilingualRefusal, DiscoveryDomain, PlainFailure, ProbeUnit, SourceConfig, TlsOlderThanWeAccept } from '@openmig/shared';
+import type { Bilingual, BilingualRefusal, DiscoveryDomain, PlainFailure, ProbeUnit, SourceConfig, TlsOlderThanWeAccept } from '@openmig/shared';
 import { tlsOlderThanWeAcceptIn } from '@openmig/shared';
 import {
   buildCalendarSourceFromConnection,
@@ -66,7 +67,7 @@ import {
   buildSourceConnectorFromCredentials,
   buildTaskSourceFromConnection,
 } from './build-deps-from-mapping.ts';
-import { unansweredFace } from './account-qualification.ts';
+import { FACE_NL, inBoth, unansweredFace } from './account-qualification.ts';
 import type { AccountQualification, MeasuredVolume, QualifiedDomain } from './account-qualification.ts';
 
 /**
@@ -108,6 +109,8 @@ export type MicrosoftGrantRead =
   | {
       readonly ok: false;
       readonly reason: string;
+      /** The same in Dutch, for the faces of a Test (2026-12-24). */
+      readonly reasonNl: string;
       /** What Microsoft answered, in parts: its status and its error words, never its body. */
       readonly plain?: PlainFailure;
       /** Set when the fault is OURS — a stored row missing what the read
@@ -164,6 +167,7 @@ export async function readMicrosoftGrant(
     // as the Accounts form names them, and the deployment's settings never.
     const { refusal } = missingCredentials({
       subject: 'The Microsoft 365 account',
+      subjectNl: 'Het Microsoft 365-account',
       missing: keys,
       shown: shownFields(keys, keys, MICROSOFT_ACCOUNT_LABELS),
       detailEn: !refreshToken
@@ -181,7 +185,7 @@ export async function readMicrosoftGrant(
           'appregistratie, vul dan de toepassings-id (client) en het clientsecret ervan in bij ' +
           'het account.',
     });
-    return { ok: false, reason: refusal.en, refusal };
+    return { ok: false, reason: refusal.en, reasonNl: refusal.nl, refusal };
   }
   const tenant = (creds.tenantId ?? '').trim() || microsoftTenant();
   const tokenEndpoint = options.tokenEndpoint ?? microsoftTokenEndpoint(tenant);
@@ -201,25 +205,36 @@ export async function readMicrosoftGrant(
     });
   } catch (err) {
     const belowTheFloor = tlsOlderThanWeAcceptIn(err);
-    if (belowTheFloor !== undefined) return { ok: false, reason: belowTheFloor.reason, belowTheFloor };
+    if (belowTheFloor !== undefined) {
+      return { ok: false, reason: belowTheFloor.reason, reasonNl: belowTheFloor.reasonNl, belowTheFloor };
+    }
     // Nothing answered (the network) is temporary, said plainly (2026-11-25).
     const plain = providerAnswerFromError(err, 'Microsoft');
-    if (plain) return { ok: false, reason: plainFailureText(plain).en, plain };
-    return { ok: false, reason: `the token exchange failed: ${err instanceof Error ? err.message : String(err)}` };
+    if (plain) return { ok: false, reason: plainFailureText(plain).en, reasonNl: plainFailureText(plain).nl, plain };
+    const words = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      reason: `the token exchange failed: ${words}`,
+      reasonNl: `het ophalen van een token mislukte: ${words}`,
+    };
   }
   if (!response.ok) {
     // The status and Microsoft's own error words (RFC 6749's), never the body
     // (2026-11-25): a 5xx is a temporary error at Microsoft, not a refusal.
     const plain = providerAnswerFromResponse('Microsoft', response.status, await response.text());
-    return { ok: false, reason: plainFailureText(plain).en, plain };
+    return { ok: false, reason: plainFailureText(plain).en, reasonNl: plainFailureText(plain).nl, plain };
   }
   let token: { scope?: unknown };
   try {
     token = (await response.json()) as { scope?: unknown };
   } catch (err) {
     // Not the parser's message: it quotes the start of the body.
-    log.warn(`[microsoft] the token exchange answered something that is not JSON: ${err instanceof Error ? err.message : String(err)}`);
-    return { ok: false, reason: 'the token exchange answered something that is not a token, so nothing was measured.' };
+    log.warn(`[microsoft] the token exchange answered something that is not JSON: ${loggableWords(err)}`);
+    return {
+      ok: false,
+      reason: 'the token exchange answered something that is not a token, so nothing was measured.',
+      reasonNl: 'Microsoft gaf een antwoord dat geen token is, dus er is niets gemeten.',
+    };
   }
   return { ok: true, granted: graphScopesGranted(typeof token.scope === 'string' ? token.scope : '') };
 }
@@ -369,11 +384,11 @@ const FACE_WORD: Readonly<Record<DiscoveryDomain, string>> = {
   task: 'tasks',
 };
 
-function allUnknown(why: string, plain?: PlainFailure): AccountQualification {
+function allUnknown(why: Bilingual, plain?: PlainFailure): AccountQualification {
   const domain: QualifiedDomain = {
     answer: 'unknown',
     reason: isTemporaryFailure(plain) ? 'temporary' : 'refused',
-    detail: why,
+    ...inBoth(why),
     ...(plain ? { plain } : {}),
   };
   return { domains: { mail: domain, calendar: domain, contact: domain, file: domain, task: domain } };
@@ -406,7 +421,11 @@ export async function qualifyMicrosoftAccount(
   // measures too rather than answering "no clientId to read the grant from".
   const creds = withDeploymentMicrosoftClient(true, rawCreds);
   const grant = await readMicrosoftGrant(creds, options);
-  if (!grant.ok) return grant.plain ? allUnknown(grant.reason, grant.plain) : allUnknown(`Unmeasured — ${grant.reason}`);
+  if (!grant.ok) {
+    return grant.plain
+      ? allUnknown({ en: grant.reason, nl: grant.reasonNl }, grant.plain)
+      : allUnknown({ en: `Unmeasured — ${grant.reason}`, nl: `Niet gemeten — ${grant.reasonNl}` });
+  }
 
   const build = options.source ?? microsoftFaceSource;
   const faceFromGrant = async (face: DiscoveryDomain): Promise<QualifiedDomain> => {
@@ -415,16 +434,24 @@ export async function qualifyMicrosoftAccount(
       return {
         answer: 'no',
         reason: 'structural',
-        detail: `A Microsoft 365 account does not carry ${FACE_WORD[face]} through this product.`,
+        ...inBoth({
+          en: `A Microsoft 365 account does not carry ${FACE_WORD[face]} through this product.`,
+          nl: `Uit een Microsoft 365-account kopieert Ownpace geen ${FACE_NL[face]}.`,
+        }),
       };
     }
     if (!grant.granted.has(scope)) {
       return {
         answer: 'no',
         reason: 'notGranted',
-        detail:
-          `The consent did not include ${scope}, so ${FACE_WORD[face]} cannot be read — asking is ` +
-          `granting: connect the account again with ${FACE_WORD[face]} ticked to add it.`,
+        ...inBoth({
+          en:
+            `The consent did not include ${scope}, so ${FACE_WORD[face]} cannot be read — asking is ` +
+            `granting: connect the account again with ${FACE_WORD[face]} ticked to add it.`,
+          nl:
+            `De toestemming omvat ${scope} niet, dus Ownpace kan geen ${FACE_NL[face]} lezen. Verbind het ` +
+            `account opnieuw en vink daarbij ${FACE_NL[face]} aan.`,
+        }),
       };
     }
     const unit = MICROSOFT_FACE_UNIT[face];

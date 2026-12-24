@@ -66,9 +66,16 @@ import {
 } from './target-fan-out.ts';
 import { mailSourceSideCount, withTheSourceSideCount, type OpenedWithCount, type SourceSideCount } from './source-side-count.ts';
 import { discoverDomains, type DomainDiscoveryTask, type DomainDiscoveryOutcome } from './discovery.ts';
-import { log, metrics as registry, MAX_ITEM_ATTEMPTS, type PassMetrics } from '@openmig/shared';
+import { log, metrics as registry, MAX_ITEM_ATTEMPTS, loggableWords, type PassMetrics } from '@openmig/shared';
 import { domainFailedEvent, recordAppEvent } from '@openmig/shared';
-import { DISCOVERY_DOMAINS, DOMAIN_CONFIG_KEY, mailFolderLeftOut, type MailFolder } from '@openmig/shared';
+import {
+  DISCOVERY_DOMAINS,
+  DOMAIN_CONFIG_KEY,
+  mailFolderLeftOut,
+  notOwnedInTheCount,
+  type CalendarFolder,
+  type MailFolder,
+} from '@openmig/shared';
 import { sourceStillDecides, type PassPhases, type PathPhaseOf, type SourceAuthority } from '@openmig/shared';
 import type { CursorStore, PassWindow } from '@openmig/shared';
 import { discoveryWindowFor, planWindow, runWithWindow, type WindowedResult } from './recent-window-pass.ts';
@@ -702,12 +709,26 @@ export async function runAllDomains(
           await deps.close();
         }
       } else if (domain === 'calendar') {
-        const built = { ...buildDomainDeps(config, 'calendar', builtWith), ...startsAs, ...askedWhy(domain) };
+        const built = {
+          ...buildDomainDeps(config, 'calendar', builtWith),
+          ...(config.calendars ? { calendars: config.calendars } : {}),
+          ...startsAs,
+          ...askedWhy(domain),
+        };
         try {
           const deps = { ...built, ...(await addressChangesOf(built.ledger)) };
           const result = await withWindow(deps.cursors, (window) =>
             runCalendarSync(window ? { ...deps, window } : deps),
           );
+          // Said every pass, as mail's Trash and Spam above: how many, and
+          // never which, since a calendar is often called after a person.
+          if (result.leftToTheirOwner) {
+            log.info(
+              `[Worker] ${domain}: ${result.leftToTheirOwner} calendar(s) somebody else shares with this ` +
+                "account left to their owner's migration. Add a calendar's path to calendars.copyNotOwned " +
+                'in the mapping file to copy it anyway.',
+            );
+          }
           // The day's ceiling, carried out of the branch (see budgetPause above).
           budgetPause = result.budgetPause;
           // And the stop it was told to make, the same way (see haltPause above).
@@ -1122,7 +1143,7 @@ export async function runAllDomains(
         // (0182 T10): the same one `markFailed` stores below.
         stated: categoryOfWhatThrew(err),
       });
-      log.error(`[Worker] ${domain} sync failed [ref ${failed.reference}]: ${error.message}`);
+      log.error(`[Worker] ${domain} sync failed [ref ${failed.reference}]: ${loggableWords(err)}`);
       // What the row keeps (0182 T10; the owner's "3 and 4: yes", 2026-12-02):
       // for a fault of ours, our sentence with the event's reference, whose
       // error the line above logged under it; a refusal's own words, as
@@ -1155,7 +1176,7 @@ export async function runAllDomains(
   const settled = await Promise.allSettled(lanes.map(runLane));
   for (const s of settled) {
     if (s.status === 'rejected') {
-      log.error(`[Worker] domain lane failed unexpectedly: ${String(s.reason)}`);
+      log.error('[Worker] domain lane failed unexpectedly:', s.reason);
     }
   }
 
@@ -1241,6 +1262,10 @@ export async function discoverAllDomains(
             ...(domain === 'email'
               ? { isExcluded: (folder: unknown) => mailFolderLeftOut(folder as MailFolder, config.excludeSpecialUse) }
               : {}),
+            // And a calendar somebody else shares, as the pass leaves it (0171 T6).
+            ...(domain === 'calendar'
+              ? { notOwned: (folder: unknown) => notOwnedInTheCount(folder as CalendarFolder, config.calendars) }
+              : {}),
             ...(sourceKeys
               ? {
                   onNaturalKey: (item: unknown) => {
@@ -1268,7 +1293,7 @@ export async function discoverAllDomains(
         } catch (err) {
           log.warn(
             `[discovery] could not enumerate the ${domain} destination: ` +
-              `${err instanceof Error ? err.message : String(err)}`,
+              loggableWords(err),
           );
           return discovery;
         }
@@ -1574,6 +1599,18 @@ async function openSyncDomainDeps(
 }
 
 /**
+ * The deletions this process carried out on the target and could not write down
+ * (2026-12-24), by migration, data type, item and copy. Managed keeps that on the
+ * press's receipt. The appliance answers a press at once and has no receipt, so
+ * the next press finds it here: a mail that is not in its folder any more was
+ * then removed by the press before, and is only written down.
+ *
+ * A restart forgets it. A press on such a mail is then answered as for any that
+ * is not where it was put: this press removed nothing.
+ */
+const removedAndNotWrittenDown = new Set<string>();
+
+/**
  * Apply one owner decision to remove an item's copy from its domain's target.
  *
  * The one entry point the appliance/API needs for the destructive path — see
@@ -1622,7 +1659,8 @@ export async function applyMappingDeletion(
       // reporting a reason that would only make sense for the wrong domain.
       if (!row) continue;
 
-      return await applyDeletion(
+      const which = [mappingId, domain, naturalKeyHash, row.targetId].join(' ');
+      const outcome = await applyDeletion(
         {
           tenantId,
           mappingId,
@@ -1630,12 +1668,16 @@ export async function applyMappingDeletion(
           ledger: deps.ledger,
           target: deps.target,
           stillTheAuthority: async () => sourceStillDecides(await phasesNow(), domain),
+          removalWasSent: removedAndNotWrittenDown.has(which),
           ...(config.targetFolderPrefix !== undefined
             ? { targetFolderPrefix: config.targetFolderPrefix }
             : {}),
         },
         naturalKeyHash,
       );
+      if (outcome.ok) removedAndNotWrittenDown.delete(which);
+      else if (outcome.code === 'removed_record_pending') removedAndNotWrittenDown.add(which);
+      return outcome;
     } finally {
       await deps.close();
     }

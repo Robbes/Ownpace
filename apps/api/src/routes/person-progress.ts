@@ -138,47 +138,48 @@ export async function migrationProgress(
   }
   const tenant = tenantId as TenantId;
   const mapping = mappingId as MappingId;
-  const [domainStatus, failures, adopted, discovery, scopeRows, phases, checks, history, sources] = await Promise.all([
-    new PgMigrationStatusStore(db).getStatus(tenant, mapping),
-    new PgLedger(db).listFailures(tenant, mapping),
-    new PgLedger(db).countAdoptedByDomain(tenant, mapping),
-    // What the line sets each count against, and the time before Start
-    // (0154 T2, T3, T8): discovery, read by the owner's own rule.
-    new schema.PgDiscoveryStore(db).getDiscovery(tenant, mapping),
-    db
-      .select({ domain: schema.scopeSelection.domain })
-      .from(schema.scopeSelection)
-      .where(
-        and(
-          eq(schema.scopeSelection.tenantId, tenantId),
-          eq(schema.scopeSelection.mappingId, mappingId),
-          eq(schema.scopeSelection.included, true),
-        ),
+  // One after another: a transaction is one connection, and pg asks it one
+  // thing at a time (2026-12-24;
+  // `scripts/a-transaction-asked-several-things-at-once.unit.test.ts`).
+  const domainStatus = await new PgMigrationStatusStore(db).getStatus(tenant, mapping);
+  const failures = await new PgLedger(db).listFailures(tenant, mapping);
+  const adopted = await new PgLedger(db).countAdoptedByDomain(tenant, mapping);
+  // What the line sets each count against, and the time before Start
+  // (0154 T2, T3, T8): discovery, read by the owner's own rule.
+  const discovery = await new schema.PgDiscoveryStore(db).getDiscovery(tenant, mapping);
+  const scopeRows = await db
+    .select({ domain: schema.scopeSelection.domain })
+    .from(schema.scopeSelection)
+    .where(
+      and(
+        eq(schema.scopeSelection.tenantId, tenantId),
+        eq(schema.scopeSelection.mappingId, mappingId),
+        eq(schema.scopeSelection.included, true),
       ),
-    // Each data type's phase and stop, and the check: what its stage is read from.
-    readPathPhases(db, tenantId, mappingId),
-    db
-      .select()
-      .from(schema.verificationRun)
-      .where(and(eq(schema.verificationRun.tenantId, tenantId), eq(schema.verificationRun.mappingId, mappingId)))
-      .orderBy(desc(schema.verificationRun.startedAt))
-      .limit(1),
-    // The last passes, for the time left; their events stay here.
-    new RunStore(db).listRunsWithEvents(tenant, mapping, { limit: RATE_PASSES * 2, eventsPerRun: 0 }),
-    // The source's kind and IMAP host, for the time before Start. Read for
-    // the estimate alone: neither reaches the page but the kind, as the
-    // person's page already names it.
-    db
-      .select({
-        kind: schema.connection.kind,
-        config: schema.connection.config,
-        override: schema.mailboxMapping.sourceConfigOverride,
-      })
-      .from(schema.mailboxMapping)
-      .innerJoin(schema.mailbox, eq(schema.mailbox.id, schema.mailboxMapping.sourceMailboxId))
-      .innerJoin(schema.connection, eq(schema.connection.id, schema.mailbox.connectionId))
-      .where(and(eq(schema.mailboxMapping.id, mappingId), eq(schema.mailboxMapping.tenantId, tenantId))),
-  ]);
+    );
+  // Each data type's phase and stop, and the check: what its stage is read from.
+  const phases = await readPathPhases(db, tenantId, mappingId);
+  const checks = await db
+    .select()
+    .from(schema.verificationRun)
+    .where(and(eq(schema.verificationRun.tenantId, tenantId), eq(schema.verificationRun.mappingId, mappingId)))
+    .orderBy(desc(schema.verificationRun.startedAt))
+    .limit(1);
+  // The last passes, for the time left; their events stay here.
+  const history = await new RunStore(db).listRunsWithEvents(tenant, mapping, { limit: RATE_PASSES * 2, eventsPerRun: 0 });
+  // The source's kind and IMAP host, for the time before Start. Read for
+  // the estimate alone: neither reaches the page but the kind, as the
+  // person's page already names it.
+  const sources = await db
+    .select({
+      kind: schema.connection.kind,
+      config: schema.connection.config,
+      override: schema.mailboxMapping.sourceConfigOverride,
+    })
+    .from(schema.mailboxMapping)
+    .innerJoin(schema.mailbox, eq(schema.mailbox.id, schema.mailboxMapping.sourceMailboxId))
+    .innerJoin(schema.connection, eq(schema.connection.id, schema.mailbox.connectionId))
+    .where(and(eq(schema.mailboxMapping.id, mappingId), eq(schema.mailboxMapping.tenantId, tenantId)));
   const selected = scopeRows.map((r) => r.domain);
   const reports = buildDomainStatusReports(
     domainStatus,

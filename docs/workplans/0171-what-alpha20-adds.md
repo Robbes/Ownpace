@@ -4,6 +4,36 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24: a calendar somebody else shares is left to its owner's migration (T6, D1 (a)).** The
+owner answered it with *"yes to all"*. Merged in #2507, for alpha.43, and the privacy policy's lines
+on it in #2508, in words the owner approved (*"Yes, add"*). A migration made from now on leaves such a calendar out, lists
+it on *Review and start* and on its own page with its owner and how much is in it, and copies it when
+it is ticked. The choice is written into a migration's own settings when it is made. One from before
+has none: it copies every calendar as it did, and asks its source nothing new. No database change
+(§8). Taking a tick away stops the copying, and what was copied stays: a pass concludes nothing
+about a calendar it did not list. Built otherwise than §4.2 and §4.3 say:
+- The field is `owner`: Nextcloud names a person, not an address.
+- **CalDAV** is believed only where one answer of the same listing is the account's own. Otherwise
+  the server's two spellings cannot be compared, nothing is said, and its calendars are copied.
+- **Google** says it through the Calendar API's list, on the grant it has. That API has to be on in
+  the Google Cloud project (`docs/google-workspace-setup.md`). Until it is, every calendar is copied
+  and the worker's log says why.
+- **Microsoft** says `isSharedWithMe`; the `isShared` of §4.1 and §4.2 is in its beta alone. A
+  calendar shared from outside Outlook may not carry the mark, and is copied.
+- It is left out in `packages/core/src/dav-sync.ts`'s calendar pass, not in `reconcile.ts`. Task
+  lists are copied as before.
+- The words leave out what only T7 makes true: that the calendars *stay shared*, and that the
+  owner's migration shares them again. They say that the owner can.
+- An account that a person connected through their own link is not named on the organisation's pages
+  (ADR-0035): there it is how many, and one tick for all of them.
+- The scope manifest's line of 2026-12-23, below, is rewritten with it, and the site's page of known
+  limitations has the subject.
+- For alpha.44: who changes the choice afterwards is in the audit log, with how many of these
+  calendars are copied from then on, and never which (0137 T4).
+
+Not seen at a real provider: what Google answers, and Microsoft's mark on a calendar that somebody
+really shared. T7 is still planned.
+
 **2026-12-24: a Microsoft link asks which account, and is told none (T3).** Since alpha.20 it sent the
 named account as a hint beside `prompt=select_account`, a pair that Microsoft's documentation rules
 out and that its own sign-in library says the service refuses. It sends the question alone now, as a
@@ -193,7 +223,7 @@ open earlier. No database change is expected (§8). Every claim about the code b
 | T3 Grant links: the provider seam, and Microsoft | builder | ✅ **Merged 2026-11-25 at 00:05 UTC** as #2136 (`3f397278`), in alpha.20 | §3.2–3.4. Built: `grant-providers.ts` (Google and Microsoft entries; Dropbox and Apple in the id type, no entry); readiness, routes, endings and page per provider; Microsoft bound over UPN, mail and proxy addresses, personal accounts over the sign-in name; `User.Read` on every new Microsoft consent (D7). Proven by unit tests on PGlite (20 route cases) and the pure ones; not proven: a real work tenant's grant link. Two additions to §3.2's interface, said below. Merges before T4 and T5. |
 | T4 Grant links: Dropbox | builder | ⛔ **Superseded 2026-11-25 by 0174 T2** | §3.5. Not in alpha.20. |
 | T5 Grant links: Apple's app-specific password | builder | ⛔ **Superseded 2026-11-25 by 0174 T3–T4** | §3.6. Not in alpha.20; 0174's own-password page covers Apple and every password kind. |
-| T6 Shared calendars: whose calendar it is | builder | 📋 Planned | §4.2–4.4. Ownership read from CalDAV, Google and Graph; a calendar the account does not own is left out by default, listed on *Review and start*. L. |
+| T6 Shared calendars: whose calendar it is | builder | ✅ **Merged 2026-12-24** in #2507 | §4.2–4.4, and the Status entry for what differs. Ownership read from CalDAV, Google and Graph; a calendar the account does not own is left out by default, listed on *Review and start*. Held at a real Nextcloud (`a-shared-calendar-left-to-its-owner.integration.test.ts`) and in a browser. |
 | T7 Shared calendars: their sharing carried over | builder | 📋 Planned | §4.5–4.6. Google's ACL and CalDAV's invite list become share rows; Nextcloud calendar shares applied over CalDAV; the files-share defect fixed. L. After T6's interface. |
 | T8 Flags and read state kept in step | builder | ✅ **Merged 2026-12-06 at 00:15 UTC** as #2331 (`f008c791`), with #2332 (`484fe124`, 02:20 UTC), in alpha.29 | §5. The source's keyword changes patched as a difference until the cutover (`updateKeywords` on both targets, `kw:` in `source_version`), the IMAP source's `keywordChanges` with CONDSTORE under `keywordCursorKey`, the window rule (§5.4), the IMAP target's `\Seen` default fixed, the architecture's lines corrected (§5.5). L. |
 | T9 Free space before Start | builder | ✅ **Merged 2026-11-25 at 00:26 UTC** as #2132 (`d0ef13ea`), in alpha.20 | §6. `capacity()` on WebDAV, IMAP, JMAP (mail and files) and Cirrux Drive; `GET …/destination-space` on managed and the appliance; one line per pool on *Start a migration*, *Review and start* and the appliance's confirm page; *Start anyway* when short (D4 (a)), Start allowed when unknown (D3 (a)). Unit-proved over recorded answers; the Stalwart and Nextcloud integration cases not run (no container runtime in the building session), left to T11. M. |

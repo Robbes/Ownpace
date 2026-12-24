@@ -64,7 +64,8 @@
  * A REFUSAL IS A GATE'S, OR IT IS NOT A REFUSAL. A 403 or 404 with a code
  * the destructive path refuses with (`APPLY_REFUSAL_CODES`, and the managed
  * route's `item_not_found`, its `not_found` in the one shape of workplan 0182
- * T3), or the 500 `removed_not_recorded`, is a gate's answer. A 409 hold or closed account,
+ * T3), or a 500 that says the copy is gone (`removed_not_recorded`,
+ * `removed_record_pending`), is a gate's answer. A 409 hold or closed account,
  * and the 502 that could not queue the removal, started nothing: the row is
  * not deleted, and the run stops, as the next press would meet the same.
  * Anything else (a fault, a code no gate refuses with) is a press that did
@@ -187,8 +188,12 @@ const KNOWN_REFUSALS: ReadonlySet<string> = new Set([...APPLY_REFUSAL_CODES, ITE
  */
 const EVIDENCE_WITHDRAWN: ReadonlySet<string> = new Set(['not_confirmed', 'weak_evidence']);
 
-/** A refusal that means this press removed the copy all the same: the ledger could not record it. */
-const REMOVED_ALL_THE_SAME: ReadonlySet<string> = new Set(['removed_not_recorded']);
+/**
+ * The refusals that mean this press removed the copy all the same: the ledger
+ * could not record it, or we could not write it down yet. The appliance
+ * answers both as a 500.
+ */
+const REMOVED_ALL_THE_SAME: ReadonlySet<string> = new Set(['removed_not_recorded', 'removed_record_pending']);
 
 /**
  * A refusal that means the copy was gone before this press: an earlier
@@ -213,6 +218,7 @@ const REFUSED: Readonly<Record<string, StringKey>> = {
   kept_for_guests: 'deletions.refused.keptForGuests',
   mass_deletion_suspected: 'deletions.refused.massDeletionSuspected',
   removed_not_recorded: 'deletions.refused.removedNotRecorded',
+  removed_record_pending: 'deletions.refused.removedRecordPending',
   platform_held: 'deletions.refused.held',
   organisation_held: 'deletions.refused.organisationHeld',
   account_closed: 'deletions.refused.accountClosed',
@@ -233,29 +239,37 @@ export function deletionRefusalKey(code: string): StringKey | undefined {
 }
 
 /**
- * What one row says of its refused delete (2026-12-23). An English reader
- * reads the gates' own words, as served, and so did a Dutch one, in English.
+ * What one row says of its refused delete (2026-12-23), and *Moves* of an old
+ * copy it did not remove (2026-12-24), which names its own sentences in
+ * `keyFor`. An English reader reads the gates' own words, as served, and so
+ * did a Dutch one, in English.
  * A Dutch reader reads the server's Dutch where it sent one (or a fault of
  * ours, with its reference), and else the dictionary's sentence for the code,
  * which is what a run's list says of the same row. What an operator typed for
  * a hold is said as they typed it, and a code this page has no words for as
  * served.
  */
-export function refusedDeletionWords(
+export function refusedRemovalWords(
   refusal: DecisionRefused,
   locale: string,
   t: (key: StringKey) => string,
+  keyFor: (code: string) => StringKey | undefined = deletionRefusalKey,
 ): string {
   const served = refusalWords(refusal, locale);
-  const key = deletionRefusalKey(refusal.error);
+  const key = keyFor(refusal.error);
   if (locale !== 'nl' || key === undefined || SAID_BY_AN_OPERATOR.has(refusal.error)) return served;
   return refusal.message !== undefined && served !== refusal.message ? served : t(key);
 }
 
 /** The same for what the job refused later, on its receipt: its `reason`, with the code beside it. */
-export function refusedReceiptFor(receipt: ApplyReceipt, locale: string, t: (key: StringKey) => string): ApplyReceipt {
+export function refusedReceiptFor(
+  receipt: ApplyReceipt,
+  locale: string,
+  t: (key: StringKey) => string,
+  keyFor?: (code: string) => StringKey | undefined,
+): ApplyReceipt {
   if (receipt.state !== 'refused') return receipt;
-  return { ...receipt, reason: refusedDeletionWords({ error: receipt.code, message: receipt.reason }, locale, t) };
+  return { ...receipt, reason: refusedRemovalWords({ error: receipt.code, message: receipt.reason }, locale, t, keyFor) };
 }
 
 const isTerminal = (r: ApplyReceipt): boolean =>
@@ -263,8 +277,8 @@ const isTerminal = (r: ApplyReceipt): boolean =>
 
 /**
  * The words a refusal's body carries, as served: `message`, both editions'
- * sentence (workplan 0182 T3, T4), the appliance's 500 `removed_not_recorded`
- * among them since T7.
+ * sentence (workplan 0182 T3, T4), the appliance's 500s that say the copy is
+ * gone among them since T7.
  */
 function wordsOf(err: DecisionRefusedError): string | undefined {
   const said: unknown = err.refusal.message;
@@ -280,7 +294,7 @@ function servedAs(err: DecisionRefusedError): string {
 /**
  * What a thrown press said, where it said something this page counts: a
  * gate's refusal (a 403 or 404 whose code the destructive path refuses with,
- * or the 500 `removed_not_recorded`), or a press the server started nothing
+ * or a 500 that says the copy is gone), or a press the server started nothing
  * for (a 409 hold or closed account, or the 502 that could not queue the
  * removal). Undefined for everything else a press can throw, which is a
  * fault, not an answer.
@@ -290,7 +304,7 @@ export function answerOf(err: unknown): Refusal | undefined {
   const code = err.refusal.error;
   const status = err.httpStatus;
   const reason = wordsOf(err) ?? code;
-  if (((status === 403 || status === 404) && KNOWN_REFUSALS.has(code)) || (status === 500 && code === 'removed_not_recorded')) {
+  if (((status === 403 || status === 404) && KNOWN_REFUSALS.has(code)) || (status === 500 && REMOVED_ALL_THE_SAME.has(code))) {
     return { ok: false, code, reason, technical: `${reason} (${code})` };
   }
   if ((status === 409 && NOTHING_STARTED_409.has(code)) || (status === 502 && code === NOT_QUEUED)) {
@@ -330,6 +344,7 @@ function stoppedKey(by: NotTried): StringKey {
   if (by.by === 'failure') return 'deletions.all.stoppedBy.failure';
   if (BREAKER_CODES.has(by.code)) return 'deletions.all.stoppedBy.breaker';
   if (by.code === 'removed_not_recorded') return 'deletions.all.stoppedBy.notRecorded';
+  if (by.code === 'removed_record_pending') return 'deletions.all.stoppedBy.recordPending';
   if (EVIDENCE_WITHDRAWN.has(by.code)) return 'deletions.all.stoppedBy.evidenceWithdrawn';
   return 'deletions.all.stoppedBy.notStarted';
 }
@@ -340,6 +355,7 @@ function notTriedKey(by: NotTried): StringKey {
   if (by.by === 'failure') return 'deletions.all.notTried.failure';
   if (BREAKER_CODES.has(by.code)) return 'deletions.all.notTried.breaker';
   if (by.code === 'removed_not_recorded') return 'deletions.all.notTried.notRecorded';
+  if (by.code === 'removed_record_pending') return 'deletions.all.notTried.recordPending';
   if (EVIDENCE_WITHDRAWN.has(by.code)) return 'deletions.all.notTried.evidenceWithdrawn';
   return 'deletions.all.notTried.notStarted';
 }
@@ -498,7 +514,7 @@ export const DeleteAllPanel: React.FC<{
       if (answer) {
         setOutcome(hash, {
           state: 'refused',
-          text: err instanceof DecisionRefusedError ? refusedDeletionWords(err.refusal, locale, t) : answer.reason,
+          text: err instanceof DecisionRefusedError ? refusedRemovalWords(err.refusal, locale, t) : answer.reason,
         });
         return answer;
       }

@@ -63,6 +63,7 @@ const SCREENS = [
   '/ui/mappings',
   `/ui/mappings/${MAPPING}`,
   '/ui/decisions',
+  '/ui/people/implicit', // the appliance's one person: IMPLICIT_PERSON_ID in packages/shared/src/people.ts
   '/ui/deletions',
   '/ui/moves',
   '/ui/failures',
@@ -113,8 +114,8 @@ function startAppliance(env: NodeJS.ProcessEnv): Promise<string> {
 }
 
 /** A new page that reports every policy violation it meets, from before the first script runs. */
-async function newPage(own: string[]): Promise<Page> {
-  const page = await browser.newPage({ locale: 'en-GB' });
+async function newPage(own: string[], locale = 'en-GB'): Promise<Page> {
+  const page = await browser.newPage({ locale });
   page.on('console', (m) => {
     if (m.type() === 'error' && m.text().startsWith('csp: ')) {
       own.push(m.text());
@@ -235,15 +236,41 @@ describe("the appliance's screens run under the policy it serves them with (work
     await page.close();
   });
 
-  it.each(SCREENS)('opens %s with no violation', async (path) => {
-    // Only the policy and the mount are asked here. What each screen says is
-    // test/e2e/selfhost-ui.e2e.test.ts's question, against a stack with data.
+  it.each(SCREENS)('opens %s with no violation and one page heading', async (path) => {
+    // The policy, the mount and the page's one heading (workplan 0159 §6 item
+    // 1: where a screen draws an `h1` of its own, the bar's name is a line of
+    // text, `Layout`'s BOTH_EDITIONS_OWN_H1_PREFIXES) are asked here. What
+    // each screen says is test/e2e/selfhost-ui.e2e.test.ts's question, against
+    // a stack with data.
     const own: string[] = [];
     const page = await newPage(own);
     const res = await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle', timeout: 30_000 });
     expect(res?.status(), `${path} did not load`).toBe(200);
     await expect.poll(() => page.locator('#root > *').count(), { timeout: 30_000 }).toBeGreaterThan(0);
     expect(own, `${path} broke the policy`).toEqual([]);
+    const headings = await page.locator('h1').allInnerTexts();
+    expect(headings, `${path}: the page's headings`).toHaveLength(1);
+    await page.close();
+  });
+
+  /**
+   * WHAT SOMEBODY'S OWN APPLIANCE SAYS OF THEIR PASSWORDS (2026-12-24). The
+   * report said *we have deleted our copy* of a password that stood in the
+   * appliance's own file, to the person who runs the appliance. Here because
+   * the sentence is chosen where the bundle is built for this edition, which
+   * the unit tests can only pretend.
+   */
+  it("says in a migration's report where the appliance keeps its credentials, and claims no deletion", async () => {
+    const own: string[] = [];
+    const page = await newPage(own, 'nl-NL');
+    await page.goto(`${BASE}/ui/mappings/${MAPPING}/report`, { waitUntil: 'networkidle', timeout: 30_000 });
+    const heading = page.getByRole('heading', { name: 'Toegang die u gaf en die alleen u kunt intrekken', exact: true });
+    await heading.waitFor({ timeout: 30_000 });
+    const said = await page.locator('section').filter({ has: heading }).innerText();
+    expect(said).toContain('De inloggegevens die deze appliance hiervoor gebruikt, staan in haar eigen bestand');
+    expect(said).toContain('Het verwijderen van de kopie bij Ownpace beëindigt het niet');
+    expect(said).not.toMatch(/\b(?:wij|we|ons|onze)\b/i);
+    expect(own, 'the report broke the policy').toEqual([]);
     await page.close();
   });
 

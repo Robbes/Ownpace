@@ -49,6 +49,13 @@
  * Verify's run, and on the same day both pages said *Checked <date>* about
  * different runs; this one is *read back* / *teruglezen* (GLOSSARY.md).
  *
+ * ## An account that is counted and not named
+ *
+ * Where the person being migrated connected the account themselves, its items
+ * are theirs to name (ADR-0035 decision 5; the owner, 2026-12-24). The server
+ * sends numbers (`namesWithheld`) and this page says why, then how many items
+ * of each type have which result (`Counts`). Its download is those numbers.
+ *
  * ## One list, read on a phone
  *
  * Six columns did not fit a phone: names broke mid-letter and two columns ran
@@ -192,6 +199,9 @@ const BREAKDOWN_ORDER = ROW_STATES.filter((state) => state !== 'verified').sort(
     BREAKDOWN_RANK[b as Exclude<RowState, 'verified'>],
 );
 
+/** What was verified first, then the rest in the order above. */
+const READING_ORDER: readonly RowState[] = ['verified', ...BREAKDOWN_ORDER];
+
 /**
  * WHERE THE REST OF THE ACCOUNT STANDS (owner, 2026-09-17).
  *
@@ -242,10 +252,7 @@ function Breakdown({ q }: { q: ConfirmedListQueue }): React.ReactElement | null 
  */
 function Legend({ q }: { q: ConfirmedListQueue }): React.ReactElement | null {
   const t = useT();
-  const shown: RowState[] = [
-    ...(q.verified > 0 ? (['verified'] as const) : []),
-    ...BREAKDOWN_ORDER.filter((state) => q.byState[state] > 0),
-  ];
+  const shown = READING_ORDER.filter((state) => q.byState[state] > 0);
   if (shown.length === 0) return null;
   return (
     <details className="mt-3 text-sm">
@@ -256,7 +263,7 @@ function Legend({ q }: { q: ConfirmedListQueue }): React.ReactElement | null {
             <span className={STATE[state].className}>{t(STATE[state].nameKey)}</span>: {t(STATE[state].helpKey)}
           </li>
         ))}
-        {q.rows.some((r) => r.displayName === undefined && r.naturalKey === '') && (
+        {q.namesWithheld === undefined && q.rows.some((r) => r.displayName === undefined && r.naturalKey === '') && (
           <li>
             <span className="text-gray-500 italic">{t('confirmed.noKey')}</span>: {t('confirmed.noKey.help')}
           </li>
@@ -388,7 +395,48 @@ function Row({ r }: { r: ConfirmedRowView }): React.ReactElement {
   );
 }
 
-function ExportButton({ mappingId }: { mappingId?: string }): React.ReactElement {
+/**
+ * THE ACCOUNT IN NUMBERS (ADR-0035 decision 5; the owner, 2026-12-24): how many
+ * items of each type have which result, where a row would name what is in an
+ * account its person connected themselves. The verified ones are in it too,
+ * unlike the list's: a number is read at a glance, and per type it says how far
+ * each of them is.
+ */
+function Counts({ counts }: { counts: NonNullable<ConfirmedListQueue['namesWithheld']> }): React.ReactElement {
+  const t = useT();
+  const { number } = useFormatters();
+  return (
+    <div className="mt-3">
+      <p className="text-sm text-gray-600">{t('confirmed.withheld')}</p>
+      <table className="mt-3 w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs uppercase tracking-wide text-gray-500 border-b border-gray-200">
+            <th className="py-2 pr-3 font-medium">{t('confirmed.col.domain')}</th>
+            <th className="py-2 pr-3 font-medium">{t('confirmed.col.state')}</th>
+            <th className="py-2 text-right font-medium">{t('confirmed.col.items')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {counts.flatMap(({ domain, byState }) =>
+            READING_ORDER.filter((state) => byState[state] > 0).map((state) => (
+              <tr key={`${domain}:${state}`} className="border-b border-gray-100 last:border-0 align-top">
+                <td className="py-2 pr-3 text-gray-600">{t(DOMAIN_STRING_KEY[domain])}</td>
+                <td className="py-2 pr-3">
+                  <span className={STATE[state].className} title={t(STATE[state].helpKey)}>
+                    {t(STATE[state].nameKey)}
+                  </span>
+                </td>
+                <td className="py-2 text-right tabular-nums">{number(byState[state])}</td>
+              </tr>
+            )),
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ExportButton({ mappingId, countsOnly }: { mappingId?: string; countsOnly: boolean }): React.ReactElement {
   const t = useT();
   const nameFor = useDownloadName();
   const [busy, setBusy] = React.useState(false);
@@ -423,7 +471,7 @@ function ExportButton({ mappingId }: { mappingId?: string }): React.ReactElement
         className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-gray-300 text-gray-800 hover:bg-gray-50 disabled:opacity-50"
       >
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-        {t('confirmed.export')}
+        {t(countsOnly ? 'confirmed.export.counts' : 'confirmed.export')}
       </button>
       {failed !== null && <span className="ml-2 text-sm text-amber-800">{failed}</span>}
     </span>
@@ -555,6 +603,8 @@ function Mapping({
         <p className="mt-3 text-sm text-gray-600">
           {q.total === 0 ? t('confirmed.nothingYet') : t('confirmed.allVerified')}
         </p>
+      ) : q.namesWithheld !== undefined ? (
+        <Counts counts={q.namesWithheld} />
       ) : (
         // The box takes the focus, so a keyboard can scroll it where the
         // table is wider than the screen.
@@ -810,7 +860,10 @@ const Confirmed: React.FC = () => {
           {checking && <Loader2 className="w-4 h-4 animate-spin" />}
           {t('confirmed.check')}
         </button>
-        <ExportButton {...(mappingId !== undefined ? { mappingId } : {})} />
+        <ExportButton
+          {...(mappingId !== undefined ? { mappingId } : {})}
+          countsOnly={Object.values(list ?? {}).some((q) => q.namesWithheld !== undefined)}
+        />
         {/*
           Said before they press it. A pass re-reads the TARGET item by item
           and costs a request each — an operator who is not told that will

@@ -67,6 +67,7 @@ import {
   type NotificationLocale,
   type NotificationMessage,
   type TenantId,
+  loggableWords,
 } from '@openmig/shared';
 import {
   claimCreditNotice,
@@ -207,7 +208,7 @@ export const managedMonthInvoicesRun = leavesAReference(
         counts.failed++;
         log.error(
           `[month-invoices] organisation ${organisation}: its month could not be read or invoiced:`,
-          err instanceof Error ? err.message : err,
+          loggableWords(err),
         );
         continue;
       }
@@ -227,7 +228,7 @@ export const managedMonthInvoicesRun = leavesAReference(
         notices.failed++;
         log.error(
           `[month-invoices] organisation ${organisation}: whether its credit runs out could not be read, claimed or sent:`,
-          err instanceof Error ? err.message : err,
+          loggableWords(err),
         );
       }
     }

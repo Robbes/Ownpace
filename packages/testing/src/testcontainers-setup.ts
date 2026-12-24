@@ -10,7 +10,7 @@
 // NOTE: Bind mounts to host directories do not sync data in this Docker-in-Docker environment.
 //       We use Docker named volumes instead, which work reliably.
 
-import { GenericContainer, Wait, Network } from 'testcontainers';
+import { GenericContainer, Wait, Network, getContainerRuntimeClient } from 'testcontainers';
 import type { StartedTestContainer } from 'testcontainers';
 import { writeFileSync, appendFileSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,6 +19,7 @@ import { execFile, execFileSync, execSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { nextcloudImageAsked, versionstringOf, wrongServer } from './nextcloud-image.ts';
 import { appendToTestLog, removeContainerOrGone } from './container-chores.ts';
+import { HELPER_IMAGE, fetchPatiently } from './patient-pulls.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -926,6 +927,11 @@ async function startStalwart(): Promise<{
 export async function startTestEnvironment(skipStalwart: boolean = false, skipNextcloud: boolean = false): Promise<TestEnvironment> {
   console.log('[Testcontainers] Starting test environment...');
 
+  // Before anything is started: an image a registry refuses is asked for again, and the
+  // library's own helper, which the network below starts first, has its digest.
+  fetchPatiently((await getContainerRuntimeClient()).image);
+  process.env.RYUK_CONTAINER_IMAGE ||= HELPER_IMAGE;
+
   // Create a shared network for containers
   const network = await new Network().start();
 
@@ -997,6 +1003,11 @@ export async function startTestEnvironment(skipStalwart: boolean = false, skipNe
       const asked = nextcloudImageAsked();
       if (asked) {
         throw new Error(`NEXTCLOUD_IMAGE asks for ${asked}, and that Nextcloud did not start: ${msg}`, { cause: err });
+      }
+      // CI's run is a proof for a merge, so it may not go on without one either
+      // (workplan 0163 T14). Only a developer's own run does, and says so.
+      if (process.env.CI) {
+        throw new Error(`Nextcloud did not start, and without it every calendar, contacts and files suite would skip itself: ${msg}`, { cause: err });
       }
       console.warn(`[Testcontainers] Warning: Could not start Nextcloud: ${msg}`);
       console.warn('[Testcontainers] Continuing without Nextcloud - WebDAV tests will be skipped.');

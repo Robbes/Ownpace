@@ -48,6 +48,7 @@ const { tenant: pool } = openTaskPools();
 /** Its core call and its words; the run itself is `applyOneItem`'s, shared with the other apply job. */
 const JOB: ApplyJob = {
   name: 'run-apply-relocation',
+  action: 'relocation',
   apply: applyRelocation,
   removed: (item, kind) =>
     `removed the OLD copy of ${item} (${kind}) — the same bytes remain under the key the source moved it to.`,
@@ -60,5 +61,5 @@ const JOB: ApplyJob = {
  */
 export const runApplyRelocationRun = leavesAReference(
   'run-apply-relocation',
-  async (payload: z.infer<typeof ApplyJobSchema>, _context: RunContext) => applyOneItem(JOB, pool, payload),
+  async (payload: z.infer<typeof ApplyJobSchema>, context: RunContext) => applyOneItem(JOB, pool, payload, context.attempt),
 );

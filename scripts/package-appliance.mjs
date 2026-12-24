@@ -26,6 +26,8 @@
  *     appliance.mjs        the bundled server (~2.8 MB, one file)
  *     carry-over.mjs       the carry-over of a PostgreSQL 18 database to 19, run
  *                          as a process of its own at a first start (0181)
+ *     forget-me.mjs        ending the service: what an owner runs, the appliance
+ *                          stopped, before they delete the data (0085 T9)
  *     start.mjs            the entry point a service manager runs
  *     package.json         {"type":"module"} — makes .mjs siblings resolvable
  *     migrations/*.sql     the REAL migration chain, byte-identical
@@ -58,6 +60,16 @@
  * `pg` is bundled rather than externalised on purpose: the payload supports the
  * server path too, so an operator who already runs Postgres can point
  * `DATABASE_URL` at it (hard rule 5 — self-host must keep working).
+ *
+ * ### `forget-me.mjs` is a bundle of its own
+ *
+ * It withdraws the appliance's Google tokens at Google, so nothing starts it but
+ * the owner who names it: it is not a switch of `appliance.mjs`, whose bundle a
+ * wrong argument could then turn into the program that ends the service. The
+ * server is in neither: `forget-me` reads the database, the environment and the
+ * mapping files, and serves nothing. Its banner gives it `start.mjs`'s own
+ * defaults for where those are, so a payload run where it was unpacked is ended
+ * where it kept its data; the image and the Windows launcher name all three.
  *
  * ### Migrations are staged, not bundled
  *
@@ -769,6 +781,30 @@ async function main() {
     { stdio: ['ignore', 'ignore', 'inherit'], cwd: REPO },
   );
 
+  // 1c. Ending the service, as a third file (workplan 0085 T9): the header says why it is one of
+  //     its own. The defaults are in the banner because this program reads its settings the
+  //     moment it is evaluated: `start.mjs`'s three, `??=`, so a setting that is given wins.
+  console.log('  bundling forget-me …');
+  execFileSync(
+    esbuildBin(),
+    [
+      join(REPO, 'apps/selfhost/src/forget-me.ts'),
+      '--bundle',
+      '--platform=node',
+      '--format=esm',
+      '--target=node22',
+      '--external:@electric-sql/pglite',
+      "--banner:js=import{createRequire as __cr}from 'node:module';const require=__cr(import.meta.url);\n" +
+        "import{dirname as __dn,join as __jn}from 'node:path';import{fileURLToPath as __fp}from 'node:url';\n" +
+        "const __data=__jn(__dn(__fp(import.meta.url)),'data');\n" +
+        "process.env.SELFHOST_PERSISTENCE??='pglite';\n" +
+        "process.env.SELFHOST_PGLITE_DIR??=__jn(__data,'pglite');\n" +
+        "process.env.CONFIG_DIR??=__jn(__data,'config');",
+      `--outfile=${join(out, 'forget-me.mjs')}`,
+    ],
+    { stdio: ['ignore', 'ignore', 'inherit'], cwd: REPO },
+  );
+
   const build = buildIdentity();
   writeFileSync(
     join(out, 'start.mjs'),
@@ -852,6 +888,7 @@ async function main() {
         dirSize(join(out, 'node_modules/@electric-sql/pglite-tools')),
     )}`,
   );
+  console.log(`  forget-me      ${mb(statSync(join(out, 'forget-me.mjs')).size)}`);
   console.log(`  ui             ${mb(dirSize(join(out, 'ui')))}`);
   if (runtime) console.log(`  ${runtime.padEnd(14)} ${mb(statSync(join(out, runtime)).size)}`);
 

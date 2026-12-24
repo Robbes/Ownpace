@@ -185,7 +185,7 @@ export interface VerificationDeps {
     readonly unguardedKeys?: ReadonlyArray<string>;
     /** Of `olderKeys`, those left because their source changed after the switch (ADR-0055 decision 6). */
     readonly leftKeys?: ReadonlyArray<string>;
-    /** What the rest wait for: the next pass, or past the data type's cutover the press (workplan 0168 D5). */
+    /** What the rest wait for: the next pass, past the data type's cutover the press (workplan 0168 D5), or its owner's *Keep migrating*. */
     readonly waitsFor?: AddressChangeWaitsFor;
   }>;
   
@@ -1037,7 +1037,7 @@ async function verifyDataType(
         `Every one of the ${sourceSamples.length} sampled ${dataType} item(s) waits for an address ` +
         `change to reach it, so no content was compared. The cutover is held. ` +
         'Check again after ' +
-        (address?.waitsFor === 'ended'
+        (address?.waitsFor === 'ended' || address?.waitsFor === 'choice'
           ? 'choosing Keep migrating on the Finish page, pressing Apply the new addresses here too, on the migration\'s page, and the pass after it.'
           : address?.waitsFor === 'press'
             ? 'pressing Apply the new addresses here too, on the migration\'s page, and the pass after it.'
@@ -1111,7 +1111,8 @@ async function verifyDataType(
     // (the screens' review S11). Past the data type's cutover a change waits
     // for a person's press, never for "the next pass" (D5; S4). Only those a
     // pass or the press reaches: the rest are said below (0168). Of a data type
-    // that has ended neither does, until its owner keeps it migrating.
+    // that has ended neither does, nor of one whose grace period is over with
+    // nobody choosing, until its owner keeps it migrating.
     const waitingSampled = olderSampled;
     issues.push({
       id: `ADDRESS_OLDER_TABLE_${dataType}`,
@@ -1120,10 +1121,14 @@ async function verifyDataType(
         (address.waitsFor === 'ended'
           ? `${waitingCount} ${dataType} item(s) keep the old address: this data type has ended, so no pass makes the change. ` +
             'To make it, choose Keep migrating on the Finish page first, then press Apply the new addresses here too, on the migration\'s page. '
-          : `${waitingCount} ${dataType} item(s) wait for an address change to reach them, ` +
-            (address.waitsFor === 'press'
-              ? 'which past the switch happens only when somebody presses Apply the new addresses here too, on the migration\'s page. '
-              : 'which the next pass writes. ')) +
+          : address.waitsFor === 'choice'
+            ? `${waitingCount} ${dataType} item(s) keep the old address: this data type migrates again only once somebody chooses ` +
+              'Keep migrating on the Finish page, so until then no pass makes the change. To make it, choose that first, then press ' +
+              'Apply the new addresses here too, on the migration\'s page. '
+            : `${waitingCount} ${dataType} item(s) wait for an address change to reach them, ` +
+              (address.waitsFor === 'press'
+                ? 'which past the switch happens only when somebody presses Apply the new addresses here too, on the migration\'s page. '
+                : 'which the next pass writes. ')) +
         'None of them is counted as a match' +
         (waitingSampled > 0 ? `; ${waitingSampled} sampled item(s) were set aside for it.` : '.'),
     });
@@ -1199,7 +1204,7 @@ async function verifyDataType(
             ...(unguardedCount > 0 ? { unguarded: unguardedCount } : {}),
             ...(leftCount > 0 ? { left: leftCount } : {}),
             ...(address.waitsFor !== undefined && waitingCount > 0
-              ? { waitsFor: address.waitsFor === 'press' || address.waitsFor === 'ended' ? address.waitsFor : ('pass' as const) }
+              ? { waitsFor: address.waitsFor === 'unguarded' || address.waitsFor === 'left' ? ('pass' as const) : address.waitsFor }
               : {}),
           },
         }

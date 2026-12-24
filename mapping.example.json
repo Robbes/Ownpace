@@ -16,6 +16,8 @@
   },
   "schedule": { "cron": "*/15 * * * *" },
   "concurrency": 4,
+  "calendars": { "copyNotOwned": [] },
+  "_note_calendars": "A calendar somebody else shares with the source account is left to its owner's own migration, and the confirm page lists it with its path. To copy one anyway, put that path in the list; \"all\" instead of a list copies every one. A path taken out again stops being copied, and nothing is deleted. Without this key every calendar the account lists is copied, as before 2026-12-24.",
   "_note": "Placeholders only. Never commit real credentials; secrets are read from the named env vars.",
   "_note_baseUrl": "target.baseUrl is the server ROOT - scheme, host, port, NO path. The session URL is built as ${baseUrl}/.well-known/jmap (RFC 8620 2.2), so a trailing /jmap here asks for /jmap/.well-known/jmap and 404s in a way that looks like the server is wrong. This file carried internal dev-compose values (http://stalwart:8080, target@dev.local) until 2026-08-13; README.md carried the trailing-/jmap form until the same day.",
   "_note_multi_domain": "The optional 'domains' block enables multi-domain sync (calendar, tasks, contacts, files). When absent, only the root source/target is used (backward compatible). The keys are exactly mail, calendar, contacts, files and tasks - a key that is none of those is REFUSED at startup, naming the ones that exist, because a domain block nobody reads is a body of data that silently does not move.",

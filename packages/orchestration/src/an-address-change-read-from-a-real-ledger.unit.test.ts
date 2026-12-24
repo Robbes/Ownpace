@@ -15,7 +15,8 @@
  *    the write (S1, S5);
  *  - a press of *Apply the new addresses here too* records the table's press
  *    digest, which the phases every pass reads hand back, and past a cutover
- *    a waiting copy waits for the press until one covers the table;
+ *    a waiting copy waits for the press until one covers the table, while its
+ *    grace period runs passes; after that, for somebody's choice;
  *  - the completion report's counts come from the same rows.
  *
  * A copy's digest is its own since S4, so "older" is the pass's mark, not a
@@ -244,6 +245,12 @@ describe('the address table in a real ledger', () => {
   it('past the cutover, says a waiting copy waits for the press until a press covers the table as it is (D5)', async () => {
     const waitsFor = () => withTenant(driver, TENANT, (db) => readAddressChangeWaitsFor(db, TENANT, MAPPING));
     await q(`UPDATE mailbox_mapping SET status = 'cutover' WHERE id = $1`, [MAPPING]);
+    // In its grace period, which runs passes (0128 T2).
+    await q(
+      `INSERT INTO cutover_state (tenant_id, mapping_id, state, grace_period_hours, copies_through_grace, grace_period_started_at)
+       VALUES ($1, $2, 'GRACE_PERIOD', 72, true, now())`,
+      [TENANT, MAPPING],
+    );
     try {
       // The press above was for the table as it is: the next pass writes them.
       expect((await waitsFor())('contact')).toBe('pass');
@@ -268,8 +275,21 @@ describe('the address table in a real ledger', () => {
       expect((await waitsFor())('contact')).toBe('ended');
       await q(`UPDATE mailbox_mapping SET status = 'cutover' WHERE id = $1`, [MAPPING]);
       expect((await waitsFor())('contact')).toBe('pass');
+      // THE GRACE PERIOD ENDED AND NOBODY CHOSE (2026-12-24): no pass runs, so
+      // it waits for neither a pass nor a press, but for somebody to choose.
+      await q(`UPDATE cutover_state SET grace_period_started_at = now() - interval '73 hours' WHERE mapping_id = $1`, [MAPPING]);
+      expect((await waitsFor())('contact')).toBe('choice');
+      const waits = await readConfirmedList({ source: driver, tenantId: TENANT, mappingId: MAPPING }, 'cutover' as never);
+      expect(waits.rows.map((r) => r.waitsFor)).toEqual(['choice']);
+      // So does one whose owner had paused it before the switch: it never copied through the period.
+      await q(
+        `UPDATE cutover_state SET grace_period_started_at = now(), copies_through_grace = false WHERE mapping_id = $1`,
+        [MAPPING],
+      );
+      expect((await waitsFor())('contact')).toBe('choice');
     } finally {
       await q(`UPDATE mailbox_mapping SET status = 'active' WHERE id = $1`, [MAPPING]);
+      await q(`DELETE FROM cutover_state WHERE mapping_id = $1`, [MAPPING]);
     }
   });
 });

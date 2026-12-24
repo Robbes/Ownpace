@@ -75,7 +75,6 @@ const SCREEN_TITLE_KEY: Record<MappingScreen, StringKey> = {
 const OWN_H1_PREFIXES = [
   '/mappings',
   '/start',
-  '/connections',
   '/tenants',
   '/billing',
   '/report',
@@ -89,11 +88,12 @@ const OWN_H1_PREFIXES = [
 
 /**
  * The pages that draw their own `<h1>` on both editions: a person's page (the
- * appliance's one person) and Decisions. On the appliance the bar kept its
- * `<h1>` beside theirs while they stood in the managed list above (the UX
- * sweep's follow-up, workplan 0159 §6 item 1).
+ * appliance's one person), Decisions, Accounts and the log, which only the
+ * appliance has here (managed's is under Support). On the appliance the bar
+ * kept its `<h1>` beside theirs while they stood in the managed list above, or
+ * in neither (the UX sweep's follow-up, workplan 0159 §6 item 1).
  */
-const BOTH_EDITIONS_OWN_H1_PREFIXES = ['/people', '/decisions'] as const;
+const BOTH_EDITIONS_OWN_H1_PREFIXES = ['/people', '/decisions', '/connections', '/log'] as const;
 
 /** Whether `path` is `prefix` or under it. */
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);

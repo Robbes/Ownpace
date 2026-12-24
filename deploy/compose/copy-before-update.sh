@@ -127,13 +127,15 @@
 #       The rollback's first step, run with the stack's services stopped and
 #       before the restore. It reads, from the database the copy is about to
 #       replace, what a rollback would bring back that was erased, closed,
-#       reopened or deleted after the copy: every organisation with its status
-#       and its closure, every erasure record, the ids of every connection,
-#       migration, person and membership, and each grant withdrawn. It writes
-#       them into this directory as since-the-copy-<stamp>.sql, SQL that does
-#       it all again in the restored database, in one transaction, and prints
-#       the sign-in accounts to remove again. Every statement it sends is a
-#       SELECT; the file holds ids and dates, no name, address or credential.
+#       reopened, deleted or withdrawn after the copy: every organisation with
+#       its status and its closure, every erasure record, the ids of every
+#       connection, migration, person and membership, each grant, link and
+#       recommendation withdrawn, and each password a person removed from a
+#       destination they had connected. It writes them into this directory as
+#       since-the-copy-<stamp>.sql, SQL that does it all again in the restored
+#       database, in one transaction, and prints the sign-in accounts to remove
+#       again. Every statement it sends is a SELECT; the file holds ids and
+#       dates, no name, address or credential.
 #
 # LIVE ONLY. Each command refuses a .env without live's marker exactly
 # (stack_is_live, stack-kind.sh), and a project the reader refuses: the OTA
@@ -962,6 +964,11 @@ since_part() {
   printf '%s' "$out"
 }
 
+# since_has <table> — yes, or no from a database older than that table.
+since_has() {
+  since_read "SELECT CASE WHEN to_regclass('public.${1}') IS NULL THEN 'no' ELSE 'yes' END;"
+}
+
 # since_ts <column> — that timestamptz as text that reads back exactly on any
 # server, whatever its DateStyle: ISO 8601 in UTC, to the microsecond.
 since_ts() {
@@ -970,6 +977,7 @@ since_ts() {
 
 cmd_since() {
   local taken before answer has_person people='' request_withdrawn='NULL' has_withdrawn_at tenants erasures kept withdrawn stamp when out
+  local has_gift gifts='' revoked has_granted granted='' removed=''
   [ -f "${COPY_DIR}/${COPY_NOTE}" ] ||
     refuse "no copy's note in ${COPY_DIR}: there is no copy to roll back to, and so nothing to write down since. Nothing was written."
   taken="$(note_value taken)"
@@ -981,7 +989,7 @@ cmd_since() {
     refuse "the database could not be read (above). Nothing was written."
   [ "$answer" = yes ] ||
     refuse "the role psql connects as is not a superuser, so row security would hide organisations, and a list without them would have them erased again after the rollback. Nothing was written."
-  has_person="$(since_read "SELECT CASE WHEN to_regclass('public.person') IS NULL THEN 'no' ELSE 'yes' END;")" ||
+  has_person="$(since_has person)" ||
     refuse "the database could not be read (above). Nothing was written."
   [ "$has_person" != yes ] ||
     people=", (SELECT string_agg(format('  (%L, %L)', 'person', id), E',\n' ORDER BY id) FROM person)"
@@ -995,7 +1003,26 @@ cmd_since() {
   tenants="$(since_part 'the organisations' "SELECT string_agg(format('  (%L::uuid, %L, %L::timestamptz, %L::timestamptz, %L)', t.id, t.status, $(since_ts c.closed_at), $(since_ts c.purge_after), c.closed_by), E',\n' ORDER BY t.id) FROM tenant t LEFT JOIN tenant_closure c ON c.tenant_id = t.id;")"
   erasures="$(since_part 'the erasure records' "SELECT string_agg(format('  (%L::uuid, %L, %L::timestamptz, %L::integer, %L::timestamptz, %L::integer, %L::timestamptz, %L::timestamptz, %L::uuid[], %L::text[], %L::jsonb, %L::jsonb, %L::timestamptz)', id, tenant_ref, $(since_ts requested_at), window_days, ${request_withdrawn}, backup_retention_days, $(since_ts backups_expire_at), $(since_ts purged_at), retained_invoice_ids, invoice_numbers, revocations, purged_counts, $(since_ts created_at)), E',\n' ORDER BY created_at, id) FROM erasure_record;")"
   kept="$(since_part 'what is kept' "SELECT concat_ws(E',\n', (SELECT string_agg(format('  (%L, %L)', 'connection', id), E',\n' ORDER BY id) FROM connection), (SELECT string_agg(format('  (%L, %L)', 'mailbox_mapping', id), E',\n' ORDER BY id) FROM mailbox_mapping), (SELECT string_agg(format('  (%L, %L)', 'tenant_member', tenant_id::text || ' ' || user_id), E',\n' ORDER BY tenant_id, user_id) FROM tenant_member)${people});")"
-  withdrawn="$(since_part 'the grants withdrawn' "SELECT string_agg(format('  (%L::uuid, %L::timestamptz)', id, $(since_ts grant_withdrawn_at)), E',\n' ORDER BY id) FROM mailbox_mapping WHERE source_secret_ref IS NULL AND grant_withdrawn_at IS NOT NULL;")"
+  # A grant withdrawn, and one withdrawn after the copy and given again: the
+  # copy holds the one that was withdrawn. The audit log says that of it, where
+  # a removed destination's row has the role 'target'.
+  withdrawn="$(since_part 'the grants withdrawn' "SELECT string_agg(format('  (%L::uuid, %L::timestamptz)', id, $(since_ts at)), E',\n' ORDER BY id) FROM (SELECT id, grant_withdrawn_at AS at FROM mailbox_mapping WHERE source_secret_ref IS NULL AND grant_withdrawn_at IS NOT NULL UNION ALL SELECT m.id, max(a.at) FROM audit_log a JOIN mailbox_mapping m ON m.tenant_id = a.tenant_id AND m.id::text = a.detail->>'mappingId' WHERE m.source_secret_ref IS NOT NULL AND a.action = 'mapping.grant_withdrawn' AND a.detail->>'role' IS DISTINCT FROM 'target' AND a.at >= '${taken}'::timestamptz GROUP BY m.id) w;")"
+  # What somebody sent out and took back (2026-12-24): a migration's link, a
+  # person's, and a recommendation (managed 0065) with who took it back.
+  has_gift="$(since_has gift)" ||
+    refuse "the database could not be read (above). Nothing was written."
+  [ "$has_gift" != yes ] ||
+    gifts=", (SELECT string_agg(format('  (%L, %L::uuid, %L::timestamptz, %L)', 'gift', id, $(since_ts revoked_at), revoked_by), E',\n' ORDER BY id) FROM gift WHERE revoked_at IS NOT NULL)"
+  revoked="$(since_part 'the links withdrawn' "SELECT concat_ws(E',\n', (SELECT string_agg(format('  (%L, %L::uuid, %L::timestamptz, NULL)', 'mapping_link', id, $(since_ts revoked_at)), E',\n' ORDER BY id) FROM mapping_link WHERE revoked_at IS NOT NULL), (SELECT string_agg(format('  (%L, %L::uuid, %L::timestamptz, NULL)', 'person_link', id, $(since_ts revoked_at)), E',\n' ORDER BY id) FROM person_link WHERE revoked_at IS NOT NULL)${gifts});")"
+  # Whose password a destination holds (managed 0064), and when one was last
+  # removed, from the row its removal leaves in the audit log. That one by
+  # migration, so an account with no migration into it has none.
+  has_granted="$(since_has person_granted_connection)" ||
+    refuse "the database could not be read (above). Nothing was written."
+  if [ "$has_granted" = yes ]; then
+    granted="$(since_part 'the destinations people connected' "SELECT string_agg(format('  (%L::uuid, %L::uuid)', connection_id, person_id), E',\n' ORDER BY connection_id) FROM person_granted_connection;")"
+    removed="$(since_part 'the passwords removed' "SELECT string_agg(format('  (%L::uuid, %L::timestamptz)', connection_id, $(since_ts at)), E',\n' ORDER BY connection_id) FROM (SELECT x.connection_id, max(a.at) AS at FROM audit_log a JOIN mailbox_mapping m ON m.tenant_id = a.tenant_id AND m.id::text = a.detail->>'mappingId' JOIN mailbox x ON x.id = m.target_mailbox_id WHERE a.action = 'mapping.grant_withdrawn' AND a.detail->>'role' = 'target' GROUP BY x.connection_id) r;")"
+  fi
 
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   when="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -1025,6 +1052,8 @@ cmd_since() {
 -- records are all of them, a request withdrawn since withdrawn again;
 -- connections, migrations (with their sharing lists), people and memberships
 -- deleted since are deleted again; a grant withdrawn since loses its token
+-- again, a link or a recommendation withdrawn since is withdrawn again, and a
+-- password removed since from a destination a person had connected is removed
 -- again. Everything else testers did after the copy is lost with the rollback.
 --
 -- It holds ids and dates: no name, address or credential. It is part of the
@@ -1036,11 +1065,17 @@ CREATE TEMP TABLE since_tenant (id uuid PRIMARY KEY, status text NOT NULL, close
 CREATE TEMP TABLE since_erasure (id uuid PRIMARY KEY, tenant_ref text NOT NULL, requested_at timestamptz NOT NULL, window_days integer NOT NULL, withdrawn_at timestamptz, backup_retention_days integer, backups_expire_at timestamptz, purged_at timestamptz, retained_invoice_ids uuid[] NOT NULL, invoice_numbers text[] NOT NULL, revocations jsonb NOT NULL, purged_counts jsonb NOT NULL, created_at timestamptz NOT NULL) ON COMMIT DROP;
 CREATE TEMP TABLE since_kept (kind text NOT NULL, key text NOT NULL) ON COMMIT DROP;
 CREATE TEMP TABLE since_withdrawn (id uuid PRIMARY KEY, at timestamptz NOT NULL) ON COMMIT DROP;
+CREATE TEMP TABLE since_revoked (kind text NOT NULL, id uuid PRIMARY KEY, at timestamptz NOT NULL, by text) ON COMMIT DROP;
+CREATE TEMP TABLE since_granted (connection_id uuid PRIMARY KEY, person_id uuid NOT NULL) ON COMMIT DROP;
+CREATE TEMP TABLE since_removed (connection_id uuid PRIMARY KEY, at timestamptz NOT NULL) ON COMMIT DROP;
 HEAD
     [ -z "$tenants" ] || printf '\n-- Every organisation when this was written.\nINSERT INTO since_tenant (id, status, closed_at, purge_after, closed_by) VALUES\n%s;\n' "$tenants"
     [ -z "$erasures" ] || printf '\n-- Every erasure record when this was written.\nINSERT INTO since_erasure (id, tenant_ref, requested_at, window_days, withdrawn_at, backup_retention_days, backups_expire_at, purged_at, retained_invoice_ids, invoice_numbers, revocations, purged_counts, created_at) VALUES\n%s;\n' "$erasures"
     [ -z "$kept" ] || printf '\n-- Every connection, migration and membership%s when this was written.\nINSERT INTO since_kept (kind, key) VALUES\n%s;\n' "${people:+, and every person}" "$kept"
     [ -z "$withdrawn" ] || printf '\n-- Every migration whose granted token was withdrawn, and when.\nINSERT INTO since_withdrawn (id, at) VALUES\n%s;\n' "$withdrawn"
+    [ -z "$revoked" ] || printf '\n-- Every link and recommendation withdrawn, and when.\nINSERT INTO since_revoked (kind, id, at, by) VALUES\n%s;\n' "$revoked"
+    [ -z "$granted" ] || printf '\n-- Every destination a person connected with their own password, and who.\nINSERT INTO since_granted (connection_id, person_id) VALUES\n%s;\n' "$granted"
+    [ -z "$removed" ] || printf '\n-- When a password was last removed from one.\nINSERT INTO since_removed (connection_id, at) VALUES\n%s;\n' "$removed"
     cat <<'CHECK'
 
 -- The database this is applied to must be the one the copy was taken from.
@@ -1140,6 +1175,37 @@ BEGIN
 END
 $erasure$;
 
+-- The destinations whose password a person removed since the copy, read before
+-- the people go: a person deleted takes the row that says whose it was along.
+-- Removed is what the audit log says of the account after the password the
+-- restored database holds was given, whatever was given since: the copy holds
+-- the one that was removed. And, with no migration into it to say so, an
+-- account that is nobody's any more while its person is still here.
+CREATE TEMP TABLE since_taken_back (connection_id uuid PRIMARY KEY, at timestamptz NOT NULL) ON COMMIT DROP;
+CHECK
+    # Only when it was asked who connected which: a database this did not ask
+    # is left as the restore made it.
+    if [ "$has_granted" = yes ]; then
+      cat <<'TAKEN'
+DO $taken$
+BEGIN
+  IF to_regclass('public.person_granted_connection') IS NOT NULL THEN
+    INSERT INTO since_taken_back (connection_id, at)
+      SELECT g.connection_id, coalesce(r.at, now())
+        FROM person_granted_connection g
+        JOIN since_tenant s ON s.id = g.tenant_id
+        LEFT JOIN since_removed r ON r.connection_id = g.connection_id AND r.at >= g.granted_at
+       WHERE r.at IS NOT NULL
+          OR (EXISTS (SELECT 1 FROM since_kept k WHERE k.kind = 'person' AND k.key = g.person_id::text)
+              AND NOT EXISTS (SELECT 1 FROM since_granted k
+                               WHERE k.connection_id = g.connection_id AND k.person_id = g.person_id));
+  END IF;
+END
+$taken$;
+TAKEN
+    fi
+    cat <<'DELETED'
+
 -- 4. Deleted since the copy, in the organisations still here, deleted again:
 --    migrations, each with its sharing list as its delete took it (share_grant
 --    has no foreign key to cascade on), then connections (and the access each
@@ -1155,7 +1221,7 @@ DELETE FROM share_grant g USING gone WHERE g.mapping_id = gone.id AND g.tenant_i
 DELETE FROM connection c USING since_tenant s
  WHERE s.id = c.tenant_id
    AND NOT EXISTS (SELECT 1 FROM since_kept k WHERE k.kind = 'connection' AND k.key = c.id::text);
-CHECK
+DELETED
     # Only when the people were listed: a table this did not list is left as
     # the restore made it, never emptied.
     if [ -n "$people" ]; then
@@ -1177,11 +1243,54 @@ DELETE FROM tenant_member m USING since_tenant s
    AND NOT EXISTS (SELECT 1 FROM since_kept k
                     WHERE k.kind = 'tenant_member' AND k.key = m.tenant_id::text || ' ' || m.user_id);
 
--- 5. A grant withdrawn since the copy: its token gone again, and the
---    withdrawal as it was.
+-- 5. A grant withdrawn since the copy, given again after it or not: its token
+--    gone again, and the withdrawal as it was.
 UPDATE mailbox_mapping m SET source_secret_ref = NULL, grant_withdrawn_at = w.at
   FROM since_withdrawn w
  WHERE w.id = m.id AND (m.source_secret_ref IS NOT NULL OR m.grant_withdrawn_at IS DISTINCT FROM w.at);
+
+-- 6. A link or a recommendation withdrawn since: withdrawn again, at its time,
+--    so that it opens nothing.
+UPDATE mapping_link l SET revoked_at = r.at FROM since_revoked r
+ WHERE r.kind = 'mapping_link' AND r.id = l.id AND l.revoked_at IS NULL;
+UPDATE person_link l SET revoked_at = r.at FROM since_revoked r
+ WHERE r.kind = 'person_link' AND r.id = l.id AND l.revoked_at IS NULL;
+DO $gift$
+BEGIN
+  IF to_regclass('public.gift') IS NOT NULL THEN
+    UPDATE gift g SET revoked_at = r.at, revoked_by = r.by FROM since_revoked r
+     WHERE r.kind = 'gift' AND r.id = g.id AND g.revoked_at IS NULL;
+  END IF;
+END
+$gift$;
+
+-- 7. A password removed since from a destination a person had connected on
+--    their link: removed again, as the removal did it (withdrawPersonDestination
+--    in apps/api). The stored sign-in goes whole. What of it was the owner's is
+--    in the account's settings, but for the workspace of a Cirrux Drive, which
+--    the next sign-in records again. Every migration into the account is held
+--    from the moment of the removal, with a line in the audit log that says it
+--    was the destination, which the person's page reads; and the account is
+--    nobody's, so a new link asks for its password.
+UPDATE connection c SET secret_ref = NULL, status = 'error', updated_at = now()
+  FROM since_taken_back b WHERE b.connection_id = c.id;
+UPDATE mailbox_mapping m SET grant_withdrawn_at = b.at
+  FROM since_taken_back b JOIN mailbox x ON x.connection_id = b.connection_id
+ WHERE x.id = m.target_mailbox_id AND m.grant_withdrawn_at IS NULL;
+INSERT INTO audit_log (tenant_id, actor, action, entity, detail, at)
+  SELECT m.tenant_id, 'the rollback from the copy before an update', 'mapping.grant_withdrawn', 'mapping',
+         jsonb_build_object('mappingId', m.id, 'role', 'target', 'provider', c.kind), b.at
+    FROM since_taken_back b
+    JOIN connection c ON c.id = b.connection_id
+    JOIN mailbox x ON x.connection_id = b.connection_id
+    JOIN mailbox_mapping m ON m.target_mailbox_id = x.id;
+DO $granted$
+BEGIN
+  IF to_regclass('public.person_granted_connection') IS NOT NULL THEN
+    DELETE FROM person_granted_connection g USING since_taken_back b WHERE b.connection_id = g.connection_id;
+  END IF;
+END
+$granted$;
 
 -- What it did, and the sign-in accounts to remove again once the hourly purge
 -- has erased the organisations in 1 (idp-strays.sh refuses one that still
@@ -1197,7 +1306,7 @@ TAIL
   }
   mv -- "${out}.partial" "$out"
   say "written: ${out}"
-  say "It holds what was erased, closed, reopened or deleted after the copy taken ${taken}. Apply it to the app's database once that is restored from the copy, before the stack comes back:"
+  say "It holds what was erased, closed, reopened, deleted or withdrawn after the copy taken ${taken}. Apply it to the app's database once that is restored from the copy, before the stack comes back:"
   say "  docker exec -i ${DB_CONTAINER} sh -c 'psql -X -q -At -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d ${DB_NAME}' < ${out}"
   say "(docs/operator-runbook.md, \"The copy before an update\"). It goes with the copy."
 }

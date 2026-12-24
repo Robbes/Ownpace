@@ -165,7 +165,7 @@ describe('every process that writes audit events points its lines at its output'
 
     expect(sink).not.toContain('getDbPool()');
     expect(sink).toContain('auditKeyPool');
-    expect(api).toMatch(/const auditKeyPool = new Pool\(\{ connectionString: migrationUrl\b/);
+    expect(api).toMatch(/const auditKeyPool = resilientPool\(\s*new Pool\(\{ connectionString: migrationUrl\b/);
     // The operator's download reads the same key on the same connection, so a
     // person is the same pseudonym in a downloaded line as in the printed one.
     expect(api).toContain('setAuditKeyDriver(pgDriver(auditKeyPool))');

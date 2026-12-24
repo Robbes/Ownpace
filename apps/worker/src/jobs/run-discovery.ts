@@ -21,6 +21,8 @@ import type { RunContext } from './run-context.ts';
 import type { Pool } from 'pg';
 import { discoverSource } from '@openmig/core';
 import type {
+  CalendarFolder,
+  CalendarsSetting,
   DiscoveryStore,
   DiscoveryDomain,
   MailFolder,
@@ -32,7 +34,7 @@ import { buildDomainDepsFromMapping, readRecentOnly } from '@openmig/orchestrati
 import { discoveryWindowFor } from '@openmig/orchestration/recent-window-pass';
 import { discoverDomains, type DomainDiscoveryTask } from '@openmig/orchestration/discovery';
 import { enabledDomains } from '@openmig/orchestration/enabled-domains';
-import { DISCOVERY_DOMAINS, log, mailFolderLeftOut } from '@openmig/shared';
+import { DISCOVERY_DOMAINS, log, mailFolderLeftOut, notOwnedInTheCount } from '@openmig/shared';
 import { openTaskPools } from './task-pools.ts';
 
 /**
@@ -150,6 +152,8 @@ const DOMAIN_DISCOVERY: Readonly<
 /** What each row's `open` hands back: a source to count, and a pool to release. */
 interface DomainDepsToCount {
   readonly source: Parameters<typeof discoverSource>[0];
+  /** Calendar only: which of the shared ones this migration copies (workplan 0171 T6). */
+  readonly calendars?: CalendarsSetting;
   close(): Promise<void>;
 }
 
@@ -197,6 +201,10 @@ export function buildTask(
           // Mail in Trash and Spam is counted apart, as managed's passes leave
           // it behind (2026-12-23): no managed setting says otherwise.
           ...(domain === 'email' ? { isExcluded: (folder: unknown) => mailFolderLeftOut(folder as MailFolder) } : {}),
+          // And a calendar somebody else shares, by the setting its pass reads.
+          ...(domain === 'calendar'
+            ? { notOwned: (folder: unknown) => notOwnedInTheCount(folder as CalendarFolder, deps.calendars) }
+            : {}),
           // Asked before each collection is listed (0139 T7): a close while
           // this counts, or a grant taken back, stops it with that refusal,
           // which the loop in `discoverDomains` records as this data type's

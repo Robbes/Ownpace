@@ -37,6 +37,7 @@ import {
   log,
   namesPrefixedElement,
   parseIcalComponents,
+  withoutNames,
 } from '@openmig/shared';
 import type { ListOptions } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
@@ -46,6 +47,7 @@ import {
   normalizeDavHref,
   isSendableAsText,
 } from './dav-http.types.ts';
+import { OWNERSHIP_PROPERTIES, ownershipIn } from './dav-ownership.ts';
 import { parseRemovedHrefs } from './dav-removals.ts';
 import { asksToSlowDown, rateLimitWaitMs } from './rate-limit-once.ts';
 
@@ -170,6 +172,8 @@ export class CalDAVSource implements CalendarSource {
    * is what every caller before workplan 0113 meant and still means.
    */
   private readonly component: CalendarComponent;
+  /** Whether the listing asks whose each calendar is: `false` unless a migration decides by it. */
+  private readonly readOwners: boolean;
 
   constructor(
     config: CalDAVSourceConfig,
@@ -178,6 +182,7 @@ export class CalDAVSource implements CalendarSource {
     this.config = config;
     this.httpClient = deps?.httpClient ?? createDefaultHttpClient();
     this.component = config.component ?? 'VEVENT';
+    this.readOwners = config.readOwners ?? false;
   }
 
   /**
@@ -461,7 +466,7 @@ export class CalDAVSource implements CalendarSource {
           <C:calendar-description/>
           <C:calendar-timezone/>
           <C:supported-calendar-component-set/>
-          <CR:color xmlns:CR="urn:ietf:params:xml:ns:carddav"/>
+          <CR:color xmlns:CR="urn:ietf:params:xml:ns:carddav"/>${this.readOwners ? OWNERSHIP_PROPERTIES : ''}
         </D:prop>
       </D:propfind>`;
 
@@ -641,7 +646,7 @@ export class CalDAVSource implements CalendarSource {
             : kept !== undefined
               ? ', and keeping the sync token it was sent. '
               : ', and dropping the sync token it was sent, so the next pass reads the calendar with none. ') +
-          davRefusalBody(reading.response.body),
+          withoutNames(davRefusalBody(reading.response.body), [collectionPath]),
       );
     } else {
       // What is left to read, counted once the calendar's own href and any
@@ -854,7 +859,7 @@ export class CalDAVSource implements CalendarSource {
       return { objects: [...reading.objects, ...read.objects], ...kept };
     }
     log.warn(
-      `[caldav] ${read.short}, so not every one of the ${toRead.length} member(s) a calendar's ` +
+      `[caldav] ${withoutNames(read.short, [collectionPath])}, so not every one of the ${toRead.length} member(s) a calendar's ` +
         `sync-collection named without their data was read. This pass lists the calendar whole with ` +
         `calendar-query (RFC 4791 §7.8), as it did before, and keeps the ${reading.removed.length} ` +
         `removal(s) the server reported and its sync token.`,
@@ -1093,7 +1098,7 @@ export class CalDAVSource implements CalendarSource {
         log.warn(
           `[caldav] a calendar's server answered a window's calendar-query with ${response.status}, not 207, ` +
             'so this pass lists the calendar whole and the window is decided event by event. ' +
-            davRefusalBody(response.body),
+            withoutNames(davRefusalBody(response.body), [collectionPath]),
         );
         return this.calendarQueryAll(collectionPath);
       }
@@ -1243,7 +1248,11 @@ export class CalDAVSource implements CalendarSource {
     // Extract all response elements - namespace-agnostic regex
     // Each response, a tag at a time (`davElement`): a pattern `<p:response[^>]*>…`
     // read a body that opens an element and never closes it in time quadratic in it.
-    for (const responseXml of textsOf(body, davElement('response', LETTERS_PREFIX))) {
+    const responses = textsOf(body, davElement('response', LETTERS_PREFIX));
+    // Whose each one is, read off all of them together: the calendar home is
+    // among them, and is what shows that the server's answer can be compared.
+    const whose = this.readOwners ? ownershipIn(responses, (text) => this.decodeXmlEntities(text)) : undefined;
+    for (const [at, responseXml] of responses.entries()) {
       if (!responseXml) continue;
 
       // Extract href - namespace-agnostic
@@ -1309,6 +1318,7 @@ export class CalDAVSource implements CalendarSource {
         timezone,
         color,
         ...(components ? { components } : {}),
+        ...(whose?.[at] ? { ownership: whose[at] } : {}),
       });
     }
 

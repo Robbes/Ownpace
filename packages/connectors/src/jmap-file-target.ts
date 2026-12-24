@@ -62,6 +62,8 @@
  */
 
 import { loadJmapSession } from './jmap-session.ts';
+import { doorOf } from './http-rate-limit.ts';
+import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
 import type {
   DestinationCapacity,
@@ -77,7 +79,7 @@ import type {
   RemovalResult,
   FileNodeRef,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, fileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither } from '@openmig/shared';
+import { parseRetryAfterMs, log, fileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -280,6 +282,8 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
    * decides, and its refusal is the failure (0143 T3b).
    */
   private maxSizeUpload: number | undefined;
+  /** The most nodes this server gives in one answer: `readTree`. */
+  private mostInOneGet = Number.POSITIVE_INFINITY;
   /** Which FileNode draft the account speaks, read from its session at connect (`wireOf`). */
   private wire: NodeWire = V016_WIRE;
   private connectPromise: Promise<void> | null = null;
@@ -378,6 +382,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
           `than guess which account to write a customer's files into.`,
       );
     }
+    this.mostInOneGet = mostInOneGet(session);
     this.accountId = resolved;
     this.wire = wireOf(session, resolved);
     this.quotaAnnounced = jmapQuotaAnnounced(session, resolved);
@@ -429,7 +434,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
         : RATE_LIMIT_BASE_BACKOFF_MS * 2 ** attempt + Math.random() * 500;
       await response.text().catch(() => undefined);
       log.warn(
-        `[jmap-files] ${response.status} from ${new URL(url).pathname}; waiting ` +
+        `[jmap-files] ${response.status} from ${doorOf(url)}; waiting ` +
           `${Math.round(waitMs)}ms before retry ${attempt + 2}/${RATE_LIMIT_ATTEMPTS}`,
       );
       await new Promise((resolve) => setTimeout(resolve, waitMs));
@@ -493,22 +498,19 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
   /**
    * Read the account's whole file tree and key it the way the ledger does.
    *
-   * ONE call with `ids: null`, which is how the spike read it. Paging would
-   * need `FileNode/query`, and nothing has confirmed this server implements
-   * it; a paginating enumerator built on an unverified method fails by
-   * returning FEWER nodes than exist, which reads as data loss. That bound is
-   * stated rather than hidden — the same call and the same reasoning as
-   * `JmapContactTarget.listEntries`.
+   * The whole of it, also when it holds more nodes than the server gives in one
+   * answer (`jmap-list-all.ts`): a tree with a folder missing has no path for
+   * what is in that folder.
    */
   private async readTree(): Promise<TreeSnapshot> {
     await this.ensureConnected();
-    const response = await this.apiRequest<NodeGetResponse>('FileNode/get', {
-      accountId: this.accountId,
-      ids: null,
-      properties: [...this.wire.properties],
-    });
+    const raw = await listAll<FileNode>(
+      (method, args) => this.apiRequest(method, args),
+      'FileNode',
+      { accountId: this.accountId!, mostInOneGet: this.mostInOneGet },
+      this.wire.properties,
+    );
 
-    const raw = response.list ?? [];
     const refs: FileNodeRef[] = [];
     for (const node of raw) {
       if (typeof node.id !== 'string' || typeof node.name !== 'string') {
@@ -556,7 +558,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     this.treeSnapshot ??= this.readTree().catch((err: unknown) => {
       log.warn(
         `[jmap-files] could not enumerate the target account ` +
-          `(${err instanceof Error ? err.message : String(err)}); falling back to a per-file ` +
+          `(${loggableWords(err)}); falling back to a per-file ` +
           `existence check`,
       );
       return undefined;
@@ -1103,7 +1105,8 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       headers: { Authorization: this.authHeader },
     });
     if (!downloaded.ok) {
-      log.warn(`[jmap-files] blob download failed: GET ${url} -> ${downloaded.status}`);
+      // Never the URL: it ends with the file's name.
+      log.warn(`[jmap-files] blob download failed for node ${entry.targetId}: HTTP ${downloaded.status}`);
       return undefined;
     }
     return fileContentHash(new Uint8Array(await downloaded.arrayBuffer()));
@@ -1163,7 +1166,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     } catch (err) {
       log.warn(
         `[jmap-files] could not read ${targetId} back to fingerprint it ` +
-          `(${err instanceof Error ? err.message : String(err)}); this file has no overwrite ` +
+          `(${loggableWords(err)}); this file has no overwrite ` +
           `protection on the next pass`,
       );
       return undefined;
@@ -1255,10 +1258,13 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
    * established that a JMAP `FileNode/set destroy` does anything of the kind
    * on Stalwart, and understating recoverability is the safe direction to be
    * wrong in.
+   *
+   * A file that is not found is the server's refusal, unless the caller says
+   * that a copy which is gone counts (`goneCounts`, as the mail writer's).
    */
   async removeItem(
     targetId: string,
-    options?: { readonly expectedTargetVersion?: string },
+    options?: { readonly expectedTargetVersion?: string; readonly goneCounts?: boolean },
   ): Promise<RemovalResult> {
     // NO VERSION, NO REMOVAL (workplan 0149 T3, the owner's D1). Every write
     // records this file's fingerprint, so a row without one cannot say
@@ -1280,6 +1286,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     });
     const failure = response.notDestroyed?.[targetId];
     if (failure) {
+      if (failure.type === 'notFound' && options.goneCounts === true) return { kind: 'deleted' };
       throw new Error(
         `FileNode/set could not destroy ${targetId}: ${failure.type}` +
           (failure.description ? ` - ${failure.description}` : ''),

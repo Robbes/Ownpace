@@ -7,13 +7,14 @@
  * screen regressing to a silent success would be visible: each queue either
  * shows decided items or states why not, and this is Moves' proof.
  */
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
 import {
+  APPLY_REFUSAL_CODES,
   MOVES_MEANING,
   MOVE_GUIDANCE,
   QUEUE_EFFECTS,
@@ -583,5 +584,106 @@ describe('what a press did, on a Dutch page', () => {
     fireEvent.click(await screen.findByRole('button', { name: new RegExp(nl['moves.applyArmed']) }));
     expect(await screen.findByText(said.effectNl)).not.toHaveAttribute('lang');
     expect(screen.queryByText(said.effect)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * A REFUSED REMOVAL, IN THE READER'S LANGUAGE (2026-12-24), as *Deletions*
+ * says one since the day before. The gates say why in English, and a Dutch
+ * reader read that English on the row: after the press, and on the receipt.
+ */
+describe('a refused *Remove the old copy*, in the reader’s language', () => {
+  const EDITED = 'Somebody has edited this item in the new system since we copied it, so it was left alone.';
+  const CLOSED = { en: 'This organisation was closed on 2026-12-01.', nl: 'Deze organisatie is op 2026-12-01 gesloten.' };
+  const RENAMED = {
+    naturalKeyHash: 'Docs/report.pdf',
+    domain: 'file' as const,
+    from: 'Docs',
+    to: 'Docs',
+    toNaturalKeyHash: 'Docs/summary.pdf',
+  };
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+  const pressIt = async (locale: 'en' | 'nl') => {
+    window.localStorage.setItem('ownpace.locale', locale);
+    fetchMovesMock.mockResolvedValue(queue({ open: [RENAMED] }));
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter>
+            <Moves receiptPollMs={10} />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+    fireEvent.click(await screen.findByText(STRINGS[locale]['moves.apply']));
+    fireEvent.click(await screen.findByText(STRINGS[locale]['moves.applyArmed']));
+  };
+  /** The job refused it later, on a receipt. */
+  const refusedLater = (code: string, reason: string) => {
+    applyMoveMock.mockResolvedValue({ mode: 'queued', receipt: { state: 'queued', requestedAt: '2026-12-24T12:00:00Z' } });
+    fetchMoveApplyReceiptMock.mockResolvedValue({
+      state: 'refused',
+      requestedAt: '2026-12-24T12:00:00Z',
+      finishedAt: '2026-12-24T12:00:03Z',
+      code,
+      reason,
+    });
+  };
+
+  it.each([
+    ['en', EDITED],
+    ['nl', STRINGS.nl['moves.refused.editedOnTarget']],
+  ] as const)('says a gate’s refusal in %s: as served in English, from the dictionary in Dutch', async (locale, said) => {
+    applyMoveMock.mockRejectedValue(new DecisionRefusedError({ error: 'edited_on_target', message: EDITED }, 403));
+    await pressIt(locale);
+    expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', EDITED],
+    ['nl', STRINGS.nl['moves.refused.editedOnTarget']],
+  ] as const)('says what the job refused later in %s, with the code to quote', async (locale, said) => {
+    refusedLater('edited_on_target', EDITED);
+    await pressIt(locale);
+    expect(await screen.findByText(`${said} (edited_on_target)`)).toBeInTheDocument();
+  });
+
+  it('has a Dutch sentence of its own for every reason a gate refuses to remove an old copy', async () => {
+    // A deletion's two about its evidence are never a move's.
+    const codes = APPLY_REFUSAL_CODES.filter((code) => code !== 'not_confirmed' && code !== 'weak_evidence');
+    const sentences = Object.entries(STRINGS.nl).flatMap(([key, text]) => (key.startsWith('moves.refused.') ? [text] : []));
+    const said = new Map<string, string>();
+    for (const code of codes) {
+      applyMoveMock.mockRejectedValue(new DecisionRefusedError({ error: code, message: `In English: ${code}` }, 403));
+      await pressIt('nl');
+      await waitFor(() => expect(screen.queryByText(STRINGS.nl['moves.applyArmed'])).not.toBeInTheDocument());
+      const text = sentences.find((sentence) => screen.queryByText(sentence) !== null) ?? document.body.textContent!;
+      expect(text, code).not.toContain('In English');
+      said.set(text, code);
+      cleanup();
+    }
+    expect(said.size).toBe(codes.length);
+  });
+
+  it('says an item no data type of the migration holds in Dutch too: the door’s own code', async () => {
+    applyMoveMock.mockRejectedValue(
+      new DecisionRefusedError({ error: 'item_not_found', message: 'No migrated item under that natural key.' }, 404),
+    );
+    await pressIt('nl');
+    expect(await screen.findByText(STRINGS.nl['moves.refused.notFound'])).toBeInTheDocument();
+  });
+
+  it('says the server’s own Dutch where it sent it, and a code this page has no words for as served', async () => {
+    applyMoveMock.mockRejectedValue(
+      new DecisionRefusedError({ error: 'account_closed', message: CLOSED.en, messageNl: CLOSED.nl }, 409),
+    );
+    await pressIt('nl');
+    expect(await screen.findByText(CLOSED.nl)).toBeInTheDocument();
+    cleanup();
+
+    applyMoveMock.mockRejectedValue(new DecisionRefusedError({ error: 'a_gate_from_later', message: EDITED }, 403));
+    await pressIt('nl');
+    expect(await screen.findByText(EDITED)).toBeInTheDocument();
   });
 });

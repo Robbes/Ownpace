@@ -17,6 +17,7 @@ import {
 } from './driver.ts';
 import type { PgDatabase } from './db-types.ts';
 import { holdUntilCommit } from './after-commit.ts';
+import { resilientPool } from './resilient-pool.ts';
 // Every Drizzle failure, and every one sent through a driver here, is thrown
 // without the values its message would say (workplan 0168).
 import { rethrowWithoutValues } from './driver-errors.ts';
@@ -545,8 +546,9 @@ export function createPgDb(
   connectionString: string,
   maxConnections?: number,
 ): PgDatabase & { $pool: Pool; close: () => Promise<void> } {
-  const pool = new Pool(
-    maxConnections === undefined ? { connectionString } : { connectionString, max: maxConnections },
+  const pool = resilientPool(
+    new Pool(maxConnections === undefined ? { connectionString } : { connectionString, max: maxConnections }),
+    'the ledger',
   );
   const db = drizzlePg(pool, { schema: schemaPg });
   return Object.assign(db, {

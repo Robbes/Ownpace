@@ -30,6 +30,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JOB_CATALOG, concurrencyOf, type JobCatalogEntry, type QueueSpec } from '@openmig/scheduler/pg-boss';
+import { APPLY_TRIES } from './apply-one-item.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '../../../..');
@@ -133,6 +134,8 @@ describe('what the catalog said when Trigger.dev was removed', () => {
     for (const queue of JOB_CATALOG) {
       expect([queue.attempts, queue.retryDelaySeconds, queue.retryDelayMaxSeconds], queue.name).toEqual([3, 5, 60]);
     }
+    // An apply job says on its last try what it keeps to itself on the ones before (`apply-one-item.ts`).
+    for (const name of ['run-apply-deletion', 'run-apply-relocation']) expect(entry(name).attempts, name).toBe(APPLY_TRIES);
     // pg-boss doubles a retry's delay when its queue backs off, which the runner always asks for.
     expect(read('packages/scheduler/src/pg-boss/job-runner.ts')).toContain('retryBackoff: true,');
   });

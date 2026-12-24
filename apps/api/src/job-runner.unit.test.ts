@@ -290,6 +290,14 @@ describe('the enqueue on pg-boss', () => {
     expect(isUnreachable(new Error('outer', { cause: Object.assign(new Error('x'), { code: 'ETIMEDOUT' }) }))).toBe(true);
   });
 
+  it('leaves the signals to whoever ends the process: one that is asked to stop closes this itself (0006 §AJ)', async () => {
+    const listeners = () => [process.listenerCount('SIGTERM'), process.listenerCount('SIGINT')];
+    const before = listeners();
+    await enqueueOnPgBoss('run-delta-sync', {});
+    expect(boss.start).toHaveBeenCalledTimes(1);
+    expect(listeners()).toEqual(before);
+  });
+
   it('closes the producer it made, once, and never logs the URL', async () => {
     const said = [vi.spyOn(log, 'info'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'error')];
     await enqueueOnPgBoss('run-delta-sync', {});

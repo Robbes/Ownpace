@@ -24,8 +24,10 @@
  * door lands that on its row as it lands any failed enqueue. A producer whose
  * start failed (the worker never installed the schema) is closed and
  * forgotten, so the next press tries again rather than failing for the life of
- * the process. It is closed when the process is asked to stop, and the signal
- * then does what it would have done.
+ * the process. Whoever ends the process closes it ({@link closeJobRunner}): the
+ * API when it is asked to stop (`the-end-of-the-api.ts`), the operator's
+ * script after its command. Until 2026-12-24 it listened for the signal itself
+ * and then sent it again, which does nothing to a container's process 1.
  *
  * ## Cancelling by a run's ref
  *
@@ -77,7 +79,6 @@ export function isPgBossRef(ref: string): boolean {
 }
 
 let producer: Promise<PgBossProducer> | null = null;
-let stopOnSignal: ((signal: NodeJS.Signals) => void) | null = null;
 
 /**
  * The process's one producer, made and started on first use. Only
@@ -115,16 +116,6 @@ async function makeProducer(env: NodeJS.ProcessEnv): Promise<PgBossProducer> {
     });
     throw err;
   }
-  if (!stopOnSignal) {
-    stopOnSignal = (signal) => {
-      void closeJobRunner().finally(() => {
-        // Our listener is gone by now (`once`); the signal then does its default.
-        if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
-      });
-    };
-    process.once('SIGTERM', stopOnSignal);
-    process.once('SIGINT', stopOnSignal);
-  }
   return made;
 }
 
@@ -132,11 +123,6 @@ async function makeProducer(env: NodeJS.ProcessEnv): Promise<PgBossProducer> {
 export async function closeJobRunner(): Promise<void> {
   const made = producer;
   producer = null;
-  if (stopOnSignal) {
-    process.removeListener('SIGTERM', stopOnSignal);
-    process.removeListener('SIGINT', stopOnSignal);
-    stopOnSignal = null;
-  }
   if (!made) return;
   let client: PgBossProducer;
   try {

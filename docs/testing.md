@@ -64,6 +64,11 @@ pull request that makes it also tests it where it could be proved wrong:
 The unit tests stay what they were: they hold every case and every fault, and fast. The test above
 holds that it works outside them, so one case that goes all the way through is enough.
 
+**What the API's start puts together is tested on the start.** The other suites import the API's
+`app`, and `index.ts` starts nothing under a test. So a setting it reads at its start, a limit in
+front of every route, or what an empty database gets is asked of the process itself, in
+`apps/api/src/the-api-as-the-service-starts-it.integration.test.ts`.
+
 **A section of the smoke comes with a guard.** No pull request runs the smoke, so a test in
 `scripts/` runs the section as it is written against stand-ins, once as it should be and once per
 fault (`scripts/a-setting-only-its-file-was-asked-for.unit.test.ts` is a small one). The pull
@@ -93,6 +98,13 @@ unencrypted management/JMAP HTTP on 8080, and plain SMTP on 25 and ManageSieve o
 not bind IMAP 143, POP3 110 or submission 587, so there is **no plaintext IMAP**. The tests
 publish only 8080, 993 and 465, and the IMAP client connects to 993 with
 `rejectUnauthorized: false` for the self-signed test certificate.
+
+Every image comes from Docker Hub, which now and then refuses one. The set-up then asks again,
+five times in all with 5, 15, 45 and 135 seconds between them, and says which image and what Docker
+answered (`packages/testing/src/patient-pulls.ts`). *No test files found* at the end of a log means
+that the set-up failed, not that the tests are gone: the reason stands above it. A Nextcloud that
+does not start is a warning on your own machine, and the suites that need it skip. Under CI it ends
+the run.
 
 The optional `deploy/compose/dev.yml` stack (Postgres + Nextcloud) remains available for manual
 exploration, but the integration suite does not depend on it. Its Postgres is `managed.yml`'s
@@ -216,6 +228,9 @@ Use the `*.unit.test.ts` / `*.integration.test.ts` naming convention:
   same shape.
 - `packages/core/src/dav-sync.integration.test.ts` - **target-write** coverage for all three DAV
   domains (see "Multi-domain target-write coverage" below).
+- `apps/worker/src/jobs/a-shared-calendar-left-to-its-owner.integration.test.ts` - a calendar one
+  Nextcloud account shares with another: what the count says of it and what a pass copies, with and
+  without *Copy anyway* (workplan 0171 T6).
 
 ### Multi-domain target-write coverage
 
@@ -239,6 +254,20 @@ message, not the N-item pass shape above. `packages/connectors/src/imapflow-dav-
 carries the same N / 0-on-rerun property one tier down — "adopts on a second pass instead of
 appending a duplicate", asserting `created: false`, `adopted: true`, and a mailbox still holding one
 message — against a **fake imapflow client**.
+
+**Contacts and files over JMAP** meet a real Stalwart three times (workplan 0031):
+
+- the writers, in `packages/connectors/src/jmap-contact-target.integration.test.ts` and
+  `jmap-file-target.integration.test.ts`: written, read back, written again without a second copy, an
+  item that changed, one that somebody edited or deleted there, what the server refuses, and an item past
+  the most the server gives in one answer. What stands there is asked of the server itself (`askJmap`);
+- the loop over them, in `packages/core/src/jmap-contact-sync.integration.test.ts` and
+  `jmap-file-sync.integration.test.ts`: the N-item pass shape above, and what reaches the ledger;
+- the managed pass whole, in
+  `apps/worker/src/jobs/contacts-and-files-into-a-jmap-account.integration.test.ts`: out of a small
+  CardDAV and WebDAV server of the test's own, with both accounts' rows as the create door stores them.
+
+They run on every pull request. The nightly gates write JMAP mail alone.
 
 ### Native Connector Property Tests
 
@@ -622,8 +651,9 @@ What they teach, for any test against a database or a clock:
   the source over IMAPS, builds + starts the self-host appliance, and runs the restart-resume
   idempotency gate, then tears down. Installs `stalwart-cli` itself (same install
   step as `integration-tests`, see below) since it drives `setup-stalwart.sh`'s provisioning phase.
-  **The upgrade gate** (workplan 0179 T5), last, on both nights and every dispatch, Postgres and
-  PGlite (workplan 0181 T4; the Postgres night alone until alpha.27):
+  **The upgrade gate** (workplan 0179 T5), after every gate that reads the targets it writes to,
+  on both nights and every dispatch, Postgres and PGlite (workplan 0181 T4; the Postgres night
+  alone until alpha.27):
   `scripts/previous-release.mjs` names the release to upgrade from (the newest `CHANGELOG.md`
   release whose tag is published and is not this commit, so on the tagged commit itself it is the
   release before; one whose image was published without a signature is named in the script's
@@ -665,6 +695,24 @@ What they teach, for any test against a database or a clock:
     person or a migration answers 409 `one_person_here` with its reason (ADR-0050).
   Its logic is held off the stack by `test/e2e/owner-flows-lib.unit.test.ts`, against a fake
   appliance and Nextcloud (`test/e2e/owner-flows-fake.ts`), one break at a time.
+  **The ending gate** (workplan 0179 T12), the last thing the run does to its appliance, on both
+  nights and every dispatch: `test/e2e/selfhost-ending.e2e.test.ts` follows
+  `docs/selfhost-ending-the-service.md` to its end, by the four commands of the page, read from
+  the page. On PGlite first a dry run beside the running appliance, which must refuse and give the
+  page's command to stop it (over a minute: it watches the other container's lock that long);
+  then the appliance stopped; the dry run, which must read the organisation from the database and
+  exit 0; the run, which must end in *Done* with the page's command to delete the data; `down -v`;
+  and the run again, as after a wipe, which must end *WITHOUT THE DATA*, exit 2, and never *Done*.
+  The data is deleted only after *Done*. The run has no Google token, so Google is never asked,
+  and the gate stops before the real run if the dry run names one. It stands after the
+  diagnostics, which read the container and the database it deletes, and runs only when every
+  gate before it passed. It does nothing without `ENDING_GATE_DELETES_THE_DATA=yes`, which that
+  step alone sets, so `pnpm test:e2e` on a machine with an appliance of somebody's own leaves it
+  alone. Its log is a line per step, and an error shows what the command said without the
+  machine's addresses, ports, name and home folder. Its logic is held off the stack by
+  `test/e2e/ending-gate-lib.unit.test.ts`, against a stand-in for compose and the appliance, one
+  break at a time. Not covered: that Google withdraws a token, which the revoker's own unit tests
+  hold. Windows runs the same program from the zip in `windows-payload.yml`'s `smoke`.
 - `e2e-managed.yml` — nightly (asked for at 03:30 UTC; GitHub starts it hours later: the fourteen
   of 10 to 23 December 2026 began between 09:29 and 23:35 UTC) and on dispatch, on the machine: the
   managed-edition gate, run against a long-lived configured stack, so it does not prove bring-up
@@ -687,7 +735,9 @@ What they teach, for any test against a database or a clock:
   API's image, which must find nothing to do; and every table compared by its rows. The second
   database and the dump are removed whatever happens, the one in use is only read, the log never
   says how many rows there are, and on live it is refused. It does not drill the last step of the
-  way back, `pg_restore --create` over the database in use with the stack stopped.
+  way back, `pg_restore --create` over the database in use with the stack stopped. What is done
+  again after it, by the file `copy-before-update.sh since` writes, is drilled on a PostgreSQL by
+  `apps/api/src/routes/what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts`.
   `scripts/a-copy-no-gate-had-restored.unit.test.ts` runs the script against a stub `docker`, once
   as it should be and once per fault. Before the smoke the gate also runs
   `remove-trigger-plane.sh --yes`, which removes by name whatever Trigger.dev's plane left on the
@@ -953,7 +1003,8 @@ What they teach, for any test against a database or a clock:
   file and line, belongs in code scanning, which only people with write access can read), and fails a scan that did not finish: no SARIF, a file CodeQL could not
   extract, or a source file the checkout tracks that is not among the files CodeQL says it
   extracted, since CodeQL parses TypeScript with its own compiler and not this repository's
-  TypeScript 7. **Its proof:** dispatched with `proof`, it also reads the known-bad fixture in
+  TypeScript 7. The tests are left out since 2026-12-24 (`.github/codeql/`): they type bad input on
+  purpose, and none ships. **Its proof:** dispatched with `proof`, it also reads the known-bad fixture in
   `scripts/fixtures/codeql-known-bad` (which the ordinary run leaves out,
   `.github/codeql/codeql.yml`), uploads nothing, and is red unless `js/sql-injection` and
   `js/reflected-xss` are both reported there. Held by
@@ -1198,6 +1249,17 @@ The `integration-tests` job,
 phases, by one step word for word: a named release (v1.0.14), each architecture's archive checked
 by its SHA-256 before anything is unpacked, and the version the binary prints.
 
+**When Docker Hub refuses a runner.** Of the 237 CI runs from 5 October to 24 December 2026 that
+failed or needed a second attempt, three did so because Docker Hub gave a runner no image, and no
+test had run: once on 25 November, and twice on 24 December, with a page meant for a browser. Two
+things stand against it since that day. On GitHub's own machines `integration-tests`,
+`migration-lint` and the second Nextcloud major have Docker ask Google's copy of Docker Hub first
+(`scripts/docker-hub-copy-first.sh`), and Docker Hub for what the copy has not got. The images are
+named by their digest, so the copy can give no other one. The script restarts Docker, so it refuses
+on the self-hosted runner, whose Docker also runs the live service. And the set-up asks again
+(*Integration tests*, above). A leg in which a test skipped itself is red: each leg's report is read
+after its tests.
+
 **How long a pull request waits (read on 2026-12-23).** For `ci-complete`: the other required
 workflows end within two and a half minutes, in the median of the last twelve passing runs of each.
 
@@ -1221,7 +1283,8 @@ What helps most, in this order:
 2. **The longest unit test, cut in two.** `scripts/a-deploy-from-a-named-tag.unit.test.ts` takes
    279 of the seconds of its shard by itself, so no split of the files goes below it.
 3. **The two upload steps, by a folder's name.** `coverage/` is where vitest writes, and nothing
-   writes a `reports/`. That is 15 to 30 s off every runner of the two suites.
+   writes a `reports/`. That is 15 to 30 s off every runner of the two suites. (Since 2026-12-24 the
+   integration tests write `reports/integration.json`, and their step names that folder.)
 
 More shards are not free. GitHub runs at most 20 jobs of this repository at once, and one push
 starts more than that. Of 2,270 jobs on GitHub's runners from 22 to 23 December, one that was
@@ -1237,7 +1300,7 @@ CalDAV, CardDAV, the DAV sync, the chunked upload and the share verb) against th
 `NEXTCLOUD_IMAGE` names, pinned by tag and digest, without Stalwart, on a GitHub-hosted runner: on a
 push to `main` that touches `packages/**`, `apps/**` or the test setup, weekly, on demand, and on a
 pull request that changes the leg itself. A Nextcloud asked for by name that does not start fails
-the run (the default only warns and lets the suites skip), the version `status.php` reports must be
+the run (as the default does under CI since 2026-12-24), the version `status.php` reports must be
 the one the tag names, and a report with a skipped test fails it too. Locally, the same with
 `NEXTCLOUD_IMAGE=<ref> SKIP_STALWART=true pnpm exec vitest run --project integration
 --no-file-parallelism $(node scripts/nextcloud-suites.mjs)`.
@@ -1254,11 +1317,18 @@ each entry is a candidate for a workplan, not a promise.
   due-evaluation, `cutover-preparation.integration.test.ts` drives
   `prepareCutover`'s body against a real ledger, the colocated suites in
   `jobs/` drive exported pieces such as `buildTask` and `runDigest`, and
-  apply/verify logic lives in `@openmig/core` with its own suites. Against a
-  real mail server two of them run whole: the count
+  apply/verify logic lives in `@openmig/core` with its own suites. Against
+  real servers two of them run whole: the count
   (`a-real-mailbox-counted-without-trash-and-spam.integration.test.ts`) and
-  the pass (`a-real-folder-the-pass-may-not-open.integration.test.ts`), both
-  against Stalwart. The rest meets real mail and DAV servers only in the smoke
+  the pass, for mail (`a-real-folder-the-pass-may-not-open.integration.test.ts`)
+  and, over JMAP, for contacts and files
+  (`contacts-and-files-into-a-jmap-account.integration.test.ts`), all three
+  against Stalwart. The Finish check and both removals run whole on PostgreSQL,
+  with a small file server for the new system
+  (`what-a-failed-run-keeps.integration.test.ts`), and a removal once more with
+  that database failing under it
+  (`a-removal-our-own-database-did-not-write-down.integration.test.ts`). The rest
+  meets real mail and DAV servers only in the smoke
   (`deploy/compose/smoke-managed.sh`, which `e2e-managed.yml` runs nightly).
   The runner that wraps them, `apps/worker/src/runner/` (workplan 0167 T6),
   is tested: `worker.integration.test.ts` runs the worker against a real
@@ -1281,11 +1351,21 @@ each entry is a candidate for a workplan, not a promise.
   none named beside the question).
 - **What only an account at the provider can show**: a contact deleted in
   Microsoft 365, and a change link that Microsoft no longer takes (workplan
-  0114); Cirrux's own answers (0160). Their tests answer in the provider's place.
+  0114); Cirrux's own answers (0160); an answer that says to wait zero seconds,
+  and the next page of one of Microsoft's lists (0006 §X); and the lowest TLS
+  version at a provider we name (0185 T2). Their tests answer in the provider's
+  place.
+- **A target that gives only weak versions**, and a character that its answer
+  writes as a number (0006 §X). Nobody has seen whether the Nextcloud and the
+  Stalwart of the suites give one (0149 D4), so
+  `target-edit-protection.unit.test.ts` and `dav-multistatus.unit.test.ts`
+  answer in a server's place.
 - **The scripts that run on the machine itself**: a deploy, a deploy that goes
   back, the copy before it, and the box's daily checks (`deploy/compose/`).
   Their tests run them against stand-ins for Docker, git and the database. The
-  restore is the exception: every night's E2E (managed) does one.
+  restore is the exception: every night's E2E (managed) does one, and what is
+  done again after it runs on a real PostgreSQL
+  (`what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts`).
 - **A web page with no test of its own**: `NotFound`. `AppRoutes.unit.test.tsx`
   holds that an unknown address leads to it. Every other page is rendered by a
   unit test or by the browser suite.

@@ -192,6 +192,10 @@ strongest class, and `apply` may follow them through per owner decision.
 **From Microsoft 365** the update path reads Graph's `changeKey`. A copy made before
 2026-09-23, when the listing carried no version, records its version on the next pass, and
 the next real edit is the one that is copied.
+**A calendar somebody else shares** with the account is left to its owner's migration and
+listed before *Start*, with *Copy anyway* (`calendars.copyNotOwned`, workplan 0171 T6), for a
+migration made since 2026-12-24 and a source that says whose a calendar is: a CalDAV server,
+Microsoft, and Google where its Calendar API is on in the Google Cloud project.
 
 Not (yet) migrated:
 - 🚫 **JMAP as a calendar target** — parked (workplan 0031 T1): recurring
@@ -231,6 +235,9 @@ because the API has none. A task deleted in Google goes to the Deletions queue.
 Also a target: **JMAP** (workplan 0031 T2), **Soverin** (`soverin`), **Nextcloud**
 (`nextcloud`), **Cirrux** (`cirrux`, ✅ workplan 0160) and **Infomaniak** (`infomaniak`, ⏳
 workplan 0161) — the account kinds' contact face, riding the same CardDAV writer (see Calendars).
+Over JMAP, a contact copied before alpha.44 has a version that cannot tell whether somebody edited it
+on the new side: its next change from the old side still goes through, and until then deleting it is
+left to you.
 Cirrux's ran against a live mailbox on the test environment on 2026-11-19 (0160 T2): 1,244
 contacts arrived in the mailbox's own address book, and the next pass skipped every one.
 

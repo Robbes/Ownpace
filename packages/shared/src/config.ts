@@ -1,9 +1,12 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /** Thrown when a mapping config fails validation; the message carries the offending path. */
 export class ConfigError extends Error {
-  constructor(message: string) {
+  /** The same sentence in Dutch, where the refusal has one: a route answers it as `messageNl`. */
+  readonly messageNl?: string;
+  constructor(message: string, messageNl?: string) {
     super(message);
     this.name = 'ConfigError';
+    if (messageNl !== undefined) this.messageNl = messageNl;
   }
 }
 
@@ -12,6 +15,7 @@ import type { ThrottleConfig } from './throttling.ts';
 import type { SpecialUse } from './mail.ts';
 import { DISCOVERY_DOMAINS, type DiscoveryDomain } from './discovery.ts';
 import { ARCHIVE_PROVIDERS, isArchiveProvider, type ArchiveProvider } from './archive-providers.ts';
+import { CALENDARS_FIELD, type CalendarsSetting } from './calendars-not-owned.ts';
 import { RECENT_ONLY_FIELD, RECENT_WINDOW_DAYS, type RecentOnlySetting } from './recent-window.ts';
 import {
   GOOGLE_EDITOR_KINDS,
@@ -836,6 +840,16 @@ export interface MappingConfig {
    * the `anchor` itself when it first records the mapping.
    */
   readonly recentOnly?: RecentOnlySetting;
+  /**
+   * What this migration does with a calendar somebody else shares with the
+   * account (workplan 0171 T6): left to its owner's migration, except the ones
+   * chosen here. Absent copies them all, which is what every migration from
+   * before 2026-12-24 does and goes on doing.
+   *
+   * Managed writes it when a migration is made and reads it from the mapping's
+   * `source_config_override`; the appliance reads it from its mapping file.
+   */
+  readonly calendars?: CalendarsSetting;
 }
 
 /**
@@ -877,6 +891,61 @@ export function parseRecentOnly(value: unknown): RecentOnlySetting | undefined {
  */
 export function copiesOnlyRecent(override: unknown): boolean {
   return parseRecentOnly((override as Record<string, unknown> | null | undefined)?.[RECENT_ONLY_FIELD]) !== undefined;
+}
+
+/**
+ * Validate a mapping's `calendars` (workplan 0171 T6), or refuse with the
+ * reason. One parser for the appliance's mapping file and managed's stored
+ * override and requests.
+ *
+ * An empty object is refused rather than read as either answer: a person who
+ * wrote `"calendars": {}` meant one of the two, and the wrong one is found out
+ * when a calendar is missing.
+ */
+export function parseCalendars(value: unknown): CalendarsSetting | undefined {
+  if (value === undefined) return undefined;
+  const shape = '{ "copyNotOwned": [] }';
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new ConfigError(`calendars: must be an object such as ${shape}`);
+  }
+  const record = value as Record<string, unknown>;
+  const stranger = Object.keys(record).find((key) => key !== 'copyNotOwned');
+  if (stranger !== undefined) {
+    throw new ConfigError(`calendars.${stranger}: no such setting (expected copyNotOwned)`);
+  }
+  const { copyNotOwned } = record;
+  if (copyNotOwned === 'all') return { copyNotOwned };
+  if (!Array.isArray(copyNotOwned) || copyNotOwned.some((path) => typeof path !== 'string' || path.trim() === '')) {
+    throw new ConfigError(
+      'calendars.copyNotOwned: must be the paths of the calendars to copy, or "all". An empty list, ' +
+        `${shape}, leaves every calendar somebody else shares to its owner's migration`,
+    );
+  }
+  return { copyNotOwned: [...new Set(copyNotOwned as string[])] };
+}
+
+/**
+ * A migration's `calendars` setting off its row: its `source_config_override`,
+ * as `copiesOnlyRecent` reads the 90-day one. A value the parser refuses
+ * throws, so a pass over it fails rather than copying what was left out.
+ */
+export function calendarsOf(override: unknown): CalendarsSetting | undefined {
+  return parseCalendars((override as Record<string, unknown> | null | undefined)?.[CALENDARS_FIELD]);
+}
+
+/**
+ * A source's stored override without the settings that are the MIGRATION'S OWN:
+ * what is left is about the source, and is what a connector, a connection's
+ * test and a page's `sourceConfig` are given.
+ *
+ * One list, because it was written out where each of them reads the override,
+ * and a second setting added to one of those places is a setting the others
+ * hand to a connector.
+ */
+export function withoutTheMigrationsOwn(override: unknown): Record<string, unknown> {
+  const { [RECENT_ONLY_FIELD]: _recentOnly, [CALENDARS_FIELD]: _calendars, ...own } =
+    (override as Record<string, unknown> | null | undefined) ?? {};
+  return own;
 }
 
 /**
@@ -1584,6 +1653,7 @@ export function parseMappingConfig(input: unknown): MappingConfig {
       ? undefined
       : reqBoolean(root, 'autoApplyRelocations', 'autoApplyRelocations');
   const recentOnly = parseRecentOnly(root.recentOnly);
+  const calendars = parseCalendars(root.calendars);
 
   return {
     tenantId,
@@ -1601,6 +1671,7 @@ export function parseMappingConfig(input: unknown): MappingConfig {
     ...(autoApplyRelocations !== undefined ? { autoApplyRelocations } : {}),
     ...(targetFolderPrefix !== undefined ? { targetFolderPrefix } : {}),
     ...(recentOnly !== undefined ? { recentOnly } : {}),
+    ...(calendars !== undefined ? { calendars } : {}),
   };
 }
 

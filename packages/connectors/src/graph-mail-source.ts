@@ -41,7 +41,7 @@ import type {
   ThrottleLimiter,
   SpecialUse,
 } from '@openmig/shared';
-import { specialUseFromName, log } from '@openmig/shared';
+import { inTheLog, specialUseFromName, log } from '@openmig/shared';
 import type { GraphMailFolder, GraphMessage, GraphPage } from './graph-mail-source.types.ts';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
@@ -337,7 +337,7 @@ export class GraphMailSource implements SourceConnector {
     }
     if (unlisted > 0) {
       log.warn(
-        `Graph mail: ${unlisted} message(s) in "${folder.path}" carry no internetMessageId and were not listed`,
+        `Graph mail: ${unlisted} message(s) in folder ${inTheLog(folder.path)} carry no internetMessageId and were not listed`,
       );
     }
 

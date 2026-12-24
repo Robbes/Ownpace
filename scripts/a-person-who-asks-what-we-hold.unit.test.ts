@@ -43,6 +43,11 @@
  *
  *   The migration records' own queries (*An export on request*, 0155 T0), which
  *   had no guard, still run on this schema, and name one organisation only.
+ *
+ *   What they say of an item is what the app's own list says of it, over every
+ *   status, answer, age and address change (2026-12-24: the two had come apart),
+ *   and of an account that a person connected they name nothing (ADR-0035
+ *   decision 5).
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -51,8 +56,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createPgliteDb, runMigrations, type LedgerDriver } from '@openmig/ledger';
+import { ConfirmationStore, createPgliteDb, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
+import type { MappingId, TenantId } from '@openmig/shared';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RUNBOOK_REL = 'docs/operator-runbook.md';
@@ -496,13 +502,16 @@ describe('what cannot be read is not "nothing" (hard rule 9)', () => {
 describe('an export on request: the migration records, from the same schema (0155 T0)', () => {
   const text = section(EXPORT);
   const PRE = /^PRE=\$\(cat <<'SQL'\n([\s\S]*?)^SQL$/m.exec(text)?.[1] ?? '';
-  const questions = [...text.matchAll(/^ *(?:ask|csv)[^\n]*<<'SQL'\n([\s\S]*?)^SQL$/gm)].map((m) => m[1]!);
+  // `IDS=$(ask …` is one too: the ids the loop goes by.
+  const questions = [...text.matchAll(/^ *(?:[A-Z]+=\$\()?(?:ask|csv)[^\n]*<<'SQL'\n([\s\S]*?)^SQL$/gm)].map((m) => m[1]!);
   /** A question as this file can run it: `COPY ( … ) TO STDOUT …` without its wrapper. */
-  const bare = (sql: string): string => /^COPY \(\n([\s\S]*)\n\) TO STDOUT WITH \(FORMAT csv, HEADER\);\s*$/.exec(sql)?.[1] ?? sql;
+  const bare = (sql: string): string => /^COPY \(([\s\S]*)\) TO STDOUT(?: WITH \(FORMAT csv, HEADER\))?;\s*$/.exec(sql)?.[1] ?? sql;
 
   it('each of its queries runs, finds the organisation, and names no other', async () => {
     expect(PRE).not.toBe('');
-    expect(questions.length).toBeGreaterThanOrEqual(6);
+    expect(questions.length).toBeGreaterThanOrEqual(7);
+    const theIds = questions.filter((sql) => sql.startsWith('COPY (SELECT m.id FROM'));
+    expect(theIds).toHaveLength(1);
     await onOneSession(async (conn) => {
       for (const sql of questions) {
         const vars = { tenant: HOME, mapping: id(130), address: JAN.address };
@@ -511,7 +520,141 @@ describe('an export on request: the migration records, from the same schema (015
         expect(rows.length, sql.slice(0, 200)).toBeGreaterThan(0);
         expect(JSON.stringify(rows), sql.slice(0, 200)).not.toContain(STRANGER);
         expect(JSON.stringify(rows), sql.slice(0, 200)).not.toContain(SECRET);
+        // An id says nothing of whose it is, so these are held to the one migration.
+        if (theIds.includes(sql)) expect(rows).toEqual([{ id: id(130) }]);
       }
     });
+  });
+
+  // -------------------------------------------------------------------------
+  // The state of an item, and whose account it is
+  // -------------------------------------------------------------------------
+
+  const RECORDS = id(700);
+  /** The organisation's own account; one its person connected; one whose person took it back. */
+  const OWN = id(730);
+  const GRANTED = id(731);
+  const TAKEN_BACK = id(732);
+  const NAMED = 'a-name-in-their-account';
+  const NO_CHANGE = '2cbba60cb6d49adc1df7c709282f76838ca4cdb6e5062805e6f49e90acd08582';
+  const itemsOf = questions.find((q) => q.includes('FROM public.item i') && q.includes('AS outcome')) ?? '';
+  const summary = questions.find((q) => q.includes('AS data_type_provider_said')) ?? '';
+
+  async function asked(sql: string, mapping: string): Promise<Row[]> {
+    return onOneSession(async (conn) => {
+      const vars = { tenant: RECORDS, mapping, address: '' };
+      await psql(conn, PRE, vars);
+      return psql(conn, bare(sql), vars);
+    });
+  }
+
+  beforeAll(async () => {
+    await insert('tenant', { id: RECORDS, name: 'Records', status: 'active' });
+    for (const [i, kind] of ['imap', 'nextcloud'].entries()) {
+      await insert('connection', { id: id(710 + i), tenant_id: RECORDS, role: i ? 'target' : 'source', kind, display_name: kind });
+      await insert('mailbox', { id: id(720 + i), tenant_id: RECORDS, connection_id: id(710 + i), external_id: kind, primary_address: `${kind}@example.org` });
+    }
+    const whose = [
+      [OWN, {}],
+      [GRANTED, { source_secret_ref: SECRET }],
+      [TAKEN_BACK, { grant_withdrawn_at: new Date() }],
+    ] as const;
+    // Every status, with every answer, about this copy and about the one before,
+    // and every way a change of an address can wait for it.
+    const read = Date.UTC(2026, 11, 20, 9);
+    const DUE = 'a'.repeat(64);
+    const addresses = [
+      {},
+      { address_digest_due: DUE, target_version: '"1"' },
+      { address_digest: DUE, address_digest_due: DUE, target_version: '"1"' },
+      { address_digest: DUE, address_digest_due: NO_CHANGE, target_version: '"1"' },
+      { address_digest_due: NO_CHANGE, target_version: '"1"' },
+      { address_digest_due: DUE },
+      { address_digest_due: DUE, target_version: '' },
+      { address_digest_due: DUE, target_version: 'W/"1"' },
+      { address_digest_due: DUE, target_version: '"1"', address_left_at: new Date(read) },
+    ];
+    let n = 0;
+    for (const [mapping_id, columns] of whose) {
+      await insert('mailbox_mapping', { id: mapping_id, tenant_id: RECORDS, source_mailbox_id: id(720), target_mailbox_id: id(721), status: 'active', mode: 'mirror', pattern: 'shared_s', name: 'Records', target_folder_prefix: mapping_id, ...columns });
+      await insert('migration_status', { tenant_id: RECORDS, mapping_id, domain: 'calendar', state: 'failed', last_error: `no such folder: ${NAMED}`, last_error_category: 'source_refused' });
+      for (const status of ['pending', 'copied', 'updated', 'skipped', 'failed', 'deleted_source', 'adopted', 'left_behind', 'tombstoned', 'superseded']) {
+        for (const answer of [null, 'match', 'differs', 'uncomparable', 'absent', 'unreachable']) {
+          for (const [written, address] of [...addresses.map((a) => [null, a] as const), ...[-1, 0, 1].map((ms) => [ms, {}] as const)]) {
+            n += 1;
+            await insert('item', {
+              tenant_id: RECORDS,
+              mapping_id,
+              domain: 'calendar',
+              collection: `/${NAMED}/`,
+              natural_key: `${n}-${NAMED}`,
+              natural_key_hash: `h${n}`,
+              display_name: NAMED,
+              status,
+              size_bytes: 10,
+              repaired: NAMED,
+              last_error: status === 'failed' ? `could not write ${NAMED}` : null,
+              last_error_category: status === 'failed' ? 'target_refused' : null,
+              confirmed_answer: answer,
+              confirmed_at: answer === null ? null : new Date(read),
+              last_synced_at: written === null ? null : new Date(read + written),
+              ...address,
+            });
+          }
+        }
+      }
+    }
+  }, 120_000);
+
+  /** The app's own list of a migration: what `GET …/confirmed-list` reads. */
+  const appsList = (mapping: string) =>
+    withTenant(driver, RECORDS as TenantId, (db) =>
+      new ConfirmationStore(db).rowsFor({ tenantId: RECORDS as TenantId, mappingId: mapping as MappingId, addressWaitsFor: () => 'pass' }),
+    );
+
+  it('says of every item what the app’s own list says of it, and when it was checked', async () => {
+    const theirs = new Map((await appsList(OWN)).map((r) => [r.naturalKey, [r.state, r.confirmedAt?.toISOString().replace('.000Z', 'Z') ?? null]]));
+    const ours = new Map((await asked(itemsOf, OWN)).map((r) => [String(r.item), [r.state, r.checked_at]]));
+    expect(theirs.size).toBe(10 * 6 * 12); // vacuity: every case is there
+    expect([...theirs.values()].filter(([state]) => state === 'verified').length).toBeGreaterThan(10);
+    expect(ours).toEqual(theirs);
+  });
+
+  it.each([
+    ['a person connected', GRANTED],
+    ['a person connected, and took back', TAKEN_BACK],
+  ])('names nothing of an account that %s, and counts what the app’s list counts', async (_whose, mapping) => {
+    const rows = await asked(itemsOf, mapping);
+    const says = JSON.stringify(rows);
+    expect(says).not.toContain(NAMED);
+    // One row per outcome, reason and state, and no time that points at one item.
+    expect(rows.length).toBeLessThan(60);
+    for (const column of ['collection', 'item', 'name', 'provider_said', 'first_seen_at', 'last_copied_at', 'repaired', 'checked_at']) {
+      expect([...new Set(rows.map((r) => r[column]))], column).toEqual([null]);
+    }
+    const counted: Record<string, number> = {};
+    for (const r of rows) counted[String(r.state)] = (counted[String(r.state)] ?? 0) + Number(r.items);
+    const listed: Record<string, number> = {};
+    for (const r of await appsList(mapping)) listed[r.state] = (listed[r.state] ?? 0) + 1;
+    expect(counted).toEqual(listed);
+    expect(rows.reduce((sum, r) => sum + Number(r.size_bytes), 0)).toBe(10 * 10 * 6 * 12);
+    // Why an item was not copied is a category, which the owner's pages show as well.
+    expect(rows.find((r) => r.outcome === 'not copied: failed')?.reason).toBe('the new account would not accept it');
+  });
+
+  it('names the items of the organisation’s own account, one row each, and what its provider said', async () => {
+    const rows = await asked(itemsOf, OWN);
+    expect(rows).toHaveLength(10 * 6 * 12);
+    expect(new Set(rows.map((r) => Number(r.items)))).toEqual(new Set([1]));
+    expect(rows.find((r) => r.outcome === 'not copied: failed')).toMatchObject({ collection: `/${NAMED}/`, name: NAMED, provider_said: `could not write ${NAMED}` });
+  });
+
+  it('leaves out of the summary what a provider said about an account that a person connected', async () => {
+    const said = new Map((await asked(summary, '')).map((r) => [String(r.migration_id), r]));
+    expect(said.get(OWN)?.data_type_provider_said).toBe(`no such folder: ${NAMED}`);
+    for (const mapping of [GRANTED, TAKEN_BACK]) {
+      expect(said.get(mapping)?.data_type_provider_said, mapping).toBeNull();
+      expect(said.get(mapping)?.data_type_reason).toBe('the old account would not hand it over');
+    }
   });
 });

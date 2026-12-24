@@ -4,7 +4,12 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24: an answer is about the copy that was read (T2; for alpha.43, not merged yet).** A
+**2026-12-24, later: what nobody chose for is said as that (for alpha.44, not merged yet).** For a
+data type whose grace period ended while nobody chose between *End* and *Keep migrating*, *Check*,
+the report and the confirmed list spoke of a next pass that changes the addresses, and no pass comes
+for it. They name the choice now (0168's Status of the same day).
+
+**2026-12-24: an answer is about the copy that was read (T2; for alpha.43, merged in #2506).** A
 document that changed is copied again under its own row, and the row kept the answer about the copy
 before it. So the list went on saying *Verified* about a copy nobody had read, and with nothing else
 on it *Every item was re-read and matched*, on the page somebody decides on before they empty the old
@@ -26,7 +31,9 @@ had put right.
 Guards: `an-answer-a-later-word-would-have-frozen.unit.test.ts` (ledger),
 `a-read-back-that-could-not-finish.unit.test.ts` (two cases through a whole read-back),
 `Confirmed.unit.test.tsx`, and, on a real PostgreSQL,
-`an-answer-dated-by-another-clock.integration.test.ts`.
+`an-answer-dated-by-another-clock.integration.test.ts`. On the running stack the managed gate copies
+a verified task again, finds it *Not checked*, and verified once it is read back (E2E (managed)
+51557840653).
 
 **2026-12-23: *Read everything back* finishes on a large account (T2).** Slice 7 made it one job, and
 a job has an hour: at D9's ten reads a second some 36,000 items. On a larger account the job was

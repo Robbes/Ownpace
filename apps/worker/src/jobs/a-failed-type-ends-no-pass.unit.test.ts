@@ -66,7 +66,7 @@ const stand = vi.hoisted(() => {
     /** How often the pass asked about the first copy. */
     firstCopyAsked: 0,
     /** Each time the pass asked whether somebody must hear, the run row as it stood. */
-    needsYouAsked: [] as Array<{ runId: string; status: unknown; failed: unknown }>,
+    needsYouAsked: [] as Array<{ runId: string; status: unknown; failed: unknown; notTold: unknown }>,
     /** The mail fails. */
     needsYouFails: false,
   };
@@ -123,11 +123,11 @@ vi.mock('./the-needs-you-email.ts', async (importOriginal) => ({
   sayItNeedsYou: async (_pool: unknown, _tenantId: string, _mappingId: string, runId: string) => {
     const conn = await (stand.s.driver as LedgerDriver).acquire();
     try {
-      const { rows } = await conn.query<{ status: string; failed: unknown }>(
-        `SELECT status, stats -> 'failed' AS failed FROM run WHERE id = $1`,
+      const { rows } = await conn.query<{ status: string; failed: unknown; notTold: unknown }>(
+        `SELECT status, stats -> 'failed' AS failed, stats -> 'notTold' AS "notTold" FROM run WHERE id = $1`,
         [runId],
       );
-      stand.s.needsYouAsked.push({ runId, status: rows[0]?.status, failed: rows[0]?.failed });
+      stand.s.needsYouAsked.push({ runId, status: rows[0]?.status, failed: rows[0]?.failed, notTold: rows[0]?.notTold });
     } finally {
       conn.release();
     }
@@ -471,7 +471,8 @@ describe('what a failed pass keeps and asks (2026-12-23)', () => {
     };
     expect(await keptFor()).toEqual(why);
     const [run] = await query<{ id: string }>('SELECT id FROM run WHERE mapping_id = $1', [MAPPING]);
-    expect(stand.s.needsYouAsked).toEqual([{ runId: run!.id, status: 'failed', failed: why }]);
+    // Closed owing the mail (2026-12-24): a worker that stops before it is asked loses none.
+    expect(stand.s.needsYouAsked).toEqual([{ runId: run!.id, status: 'failed', failed: why, notTold: true }]);
   });
 
   it('asks too when something else ended the pass after a data type failed', async () => {
@@ -482,7 +483,9 @@ describe('what a failed pass keeps and asks (2026-12-23)', () => {
 
     const why = { calendar: { category: 'target_refused', side: 'target' } };
     expect(await keptFor()).toEqual(why);
-    expect(stand.s.needsYouAsked.map(({ status, failed }) => ({ status, failed }))).toEqual([{ status: 'failed', failed: why }]);
+    expect(stand.s.needsYouAsked.map(({ status, failed, notTold }) => ({ status, failed, notTold }))).toEqual([
+      { status: 'failed', failed: why, notTold: true },
+    ]);
   });
 
   it('keeps nothing and asks nobody when nothing failed', async () => {

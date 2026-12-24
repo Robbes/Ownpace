@@ -74,6 +74,7 @@ import { Pool } from 'pg';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { log } from '@openmig/shared';
+import { resilientPool } from '@openmig/ledger';
 import { describeStanding, parseLinksCommand, runLinksCommand } from './operator-links.ts';
 import { describeCeilings, parseCeilingsCommand, runCeilingsCommand } from './operator-ceilings.ts';
 import { cancelEnvForTheClose, describeClosed, parseCloseCommand } from './operator-close.ts';
@@ -684,7 +685,7 @@ async function applyClean(
 
 async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
-  const pool = new Pool({ connectionString: connectionString() });
+  const pool = resilientPool(new Pool({ connectionString: connectionString() }), 'operator.sh');
 
   try {
     switch (command) {

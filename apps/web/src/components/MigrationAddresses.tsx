@@ -17,7 +17,8 @@
  *    neither, so neither is in what it offers to apply.
  *  - PAST THE SWITCH, A PRESS (D5): *Apply the new addresses here too*,
  *    wherever copies wait for it (`addressChangesWaiting`), in both editions,
- *    and never for a data type that has ended, or once the migration is done:
+ *    and never for a data type that has ended, or once the migration is done,
+ *    nor for one whose grace period ended with nobody choosing (2026-12-24):
  *    no pass runs to apply it. Those are said apart, with what comes first. On
  *    the edition's own path (`applyAddressChangesHere`). Shown when the last
  *    row is gone too, so copies that still carry a removed change can go back
@@ -57,8 +58,11 @@ export const MigrationAddresses: React.FC<{
   mappingId: string;
   /** The migration's lifecycle: once it is done, no pass runs to apply a press. */
   lifecycle: string | undefined;
-  /** Where each data type is at its ending, as the server says it: one that is `done` runs no pass either. */
-  endings?: readonly Pick<EndingChoiceView, 'domain' | 'phase'>[] | undefined;
+  /**
+   * Where each data type is at its ending, as the server says it: one that is
+   * `done` runs no pass either, nor one whose grace period ended (`graceEndedAt`).
+   */
+  endings?: readonly Pick<EndingChoiceView, 'domain' | 'phase' | 'graceEndedAt'>[] | undefined;
   /** The data types it moves. */
   domains: ReadonlyArray<string>;
   /** Each data type's pass row, for its last pass's counts. */
@@ -76,14 +80,17 @@ export const MigrationAddresses: React.FC<{
   const carried = lastPassSum(rows, 'addressChangesCarried') ?? 0;
   const hasEnded = (d: PassRow) =>
     lifecycle === 'done' || (endings ?? []).some((e) => e.domain === d.domain && e.phase === 'done');
-  const waiting = lastPassSum(rows.filter((d) => !hasEnded(d)), 'addressChangesWaiting') ?? 0;
+  const waitsForAChoice = (d: PassRow) =>
+    !hasEnded(d) && (endings ?? []).some((e) => e.domain === d.domain && e.graceEndedAt !== undefined);
+  const waiting = lastPassSum(rows.filter((d) => !hasEnded(d) && !waitsForAChoice(d)), 'addressChangesWaiting') ?? 0;
   const ended = lastPassSum(rows.filter(hasEnded), 'addressChangesWaiting') ?? 0;
+  const graceEnded = lastPassSum(rows.filter(waitsForAChoice), 'addressChangesWaiting') ?? 0;
   const unguarded = lastPassSum(rows, 'addressChangesUnguarded') ?? 0;
   const left = lastPassSum(rows, 'addressChangesLeft') ?? 0;
   const used = carried > 0 || (changedLastPass ?? 0) > 0;
   // The press needs the table this page read: its digest is what it sends.
   const pressable = waiting > 0 && table.data !== undefined;
-  if (!used && !pressable && unguarded === 0 && left === 0 && ended === 0) return null;
+  if (!used && !pressable && unguarded === 0 && left === 0 && ended === 0 && graceEnded === 0) return null;
   const apply = async () => {
     if (!table.data) return;
     setApplying(true);
@@ -117,6 +124,11 @@ export const MigrationAddresses: React.FC<{
       {ended > 0 && (
         <p className="mt-1" data-address-ended>
           {t('addresses.mapping.ended', { count: number(ended) })}
+        </p>
+      )}
+      {graceEnded > 0 && (
+        <p className="mt-1" data-address-grace-ended>
+          {t('addresses.mapping.graceEnded', { count: number(graceEnded) })}
         </p>
       )}
       {pressable && (

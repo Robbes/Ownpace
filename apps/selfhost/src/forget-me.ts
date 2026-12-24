@@ -77,9 +77,22 @@
  * operator does after "Done" is delete the data. Done is exit 0, and WITHOUT
  * THE DATA exit 2.
  *
- * Usage:
- *   pnpm --filter @openmig/selfhost forget-me            # revoke, then report
- *   pnpm --filter @openmig/selfhost forget-me --dry-run  # report only
+ * ## Where it runs
+ *
+ * Where the appliance does, with the appliance's own settings: `forget-me.mjs`
+ * beside `appliance.mjs`, in the image and in the Windows zip, from
+ * 0.2.0-alpha.43 on (`scripts/package-appliance.mjs`). Until then it was in
+ * neither, and the page sent an owner to a checkout, where the standard
+ * appliance's database cannot be reached: its PostgreSQL publishes no port, and
+ * its address is in no file but `compose.yml`. Followed to the letter, the
+ * commands ended WITHOUT THE DATA over a database that was there.
+ *
+ * Usage, with docs/selfhost-ending-the-service.md for the whole of it (add
+ * `-f deploy/selfhost/compose.pglite.yml` for the appliance without a server):
+ *   docker compose -f deploy/selfhost/compose.yml run --rm app forget-me.mjs --dry-run  # report only
+ *   docker compose -f deploy/selfhost/compose.yml run --rm app forget-me.mjs            # revoke, then report
+ *   node.exe forget-me.mjs [--dry-run]                   # on Windows, in the appliance's folder
+ *   pnpm --filter @openmig/selfhost forget-me [--dry-run]  # from a checkout
  */
 
 import { existsSync, realpathSync } from 'node:fs';
@@ -95,6 +108,7 @@ import {
   keptDirectories,
   pgVersionOf,
   pgliteLayout,
+  PgliteLockHeld,
   type PgliteLock,
   type LedgerConnection,
   type LedgerDriver,
@@ -164,6 +178,42 @@ function codeOf(err: unknown): unknown {
   return code;
 }
 
+/**
+ * The command an owner gives to stop the appliance, or to delete its data: compose's, with the files
+ * the appliance of this storage is started with, or Windows' own task and script. The page gives the
+ * same ones (`docs/selfhost-ending-the-service.md`), and its test holds the two together.
+ */
+export function ownersCommand(
+  what: 'stop' | 'delete',
+  pglite: boolean,
+  windows = process.platform === 'win32',
+): string {
+  if (windows) {
+    return what === 'stop' ? 'schtasks /End /TN OpenMigrateAppliance' : 'scripts\\uninstall-task.cmd -IncludeData';
+  }
+  const files = `-f deploy/selfhost/compose.yml${pglite ? ' -f deploy/selfhost/compose.pglite.yml' : ''}`;
+  return `docker compose ${files} ${what === 'stop' ? 'stop app' : 'down -v'}`;
+}
+
+/**
+ * The lock's pause between two looks, said once. A lock another container holds, or left, is watched
+ * for over a minute before it is taken over or refused: a command that says nothing for that long
+ * looks like one that hangs, and the next thing somebody does is stop it.
+ */
+function sayingThatItWaits(lockPath: string): (ms: number) => Promise<void> {
+  let said = false;
+  return async (ms) => {
+    if (!said) {
+      said = true;
+      process.stdout.write(
+        `The appliance's lock on its database is there (${lockPath}). Looking whether the appliance ` +
+          'still runs: this takes up to a minute and a half.\n',
+      );
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, ms));
+  };
+}
+
 /** A message as a sentence: one full stop at its end, never two. */
 function asSentence(text: string): string {
   return /[.!?]$/.test(text) ? text : `${text}.`;
@@ -208,7 +258,7 @@ async function readTheData(): Promise<TheData> {
     // 19 the appliance moves its directory: nothing here is looked at while it runs.
     let lock: PgliteLock;
     try {
-      lock = await holdPgliteLock(layout.lock, { holder: 'forget-me' });
+      lock = await holdPgliteLock(layout.lock, { holder: 'forget-me', sleep: sayingThatItWaits(layout.lock) });
     } catch (err) {
       const code = codeOf(err);
       if (code === 'ENOENT') return nothingRead(noDatabase); // gone between the look and the lock
@@ -217,7 +267,16 @@ async function readTheData(): Promise<TheData> {
       if ((code === 'EACCES' || code === 'EPERM' || code === 'EROFS') && nothingOfADatabase(layout)) {
         return nothingRead(noDatabase);
       }
-      throw new Error(`${messageOf(err)} Nothing has been withdrawn.`, { cause: err });
+      const refusal = `${messageOf(err)} Nothing has been withdrawn.`;
+      // The lock's own words say to stop "the other one", of whichever program asks. Who that is on
+      // an appliance, and how to stop it, is for this command to say.
+      throw new Error(
+        err instanceof PgliteLockHeld
+          ? `${refusal}\nThe appliance has its database open for as long as it runs. Stop it, and run ` +
+            `forget-me again:\n  ${ownersCommand('stop', true)}`
+          : refusal,
+        { cause: err },
+      );
     }
     // Opening PGlite on a directory with no database in it makes one there, so
     // look first: every PostgreSQL data directory has PG_VERSION at its root.
@@ -241,9 +300,9 @@ async function readTheData(): Promise<TheData> {
         `The database in ${dataDir} (SELFHOST_PGLITE_DIR) was made by PostgreSQL ${major}, and this ` +
           `release reads PostgreSQL ${PGLITE_POSTGRES_MAJOR}. ` +
           (major === CARRIED_FROM_POSTGRES_MAJOR
-            ? 'Run the forget-me of the release before this one, 0.2.0-alpha.27 or older, which reads it; or ' +
-              'start the appliance of this release once, so it carries the database over, stop it, and run ' +
-              'forget-me again.'
+            ? 'Start the appliance of this release once, so it carries the database over, stop it, and run ' +
+              'forget-me again; or run the forget-me of 0.2.0-alpha.27 or older, which reads it, from a ' +
+              'checkout of its tag.'
             : 'Run the forget-me of the release that made it.'),
       );
     }
@@ -289,7 +348,8 @@ async function readTheData(): Promise<TheData> {
     await opened.close();
     throw new Error(
       `The database answered, and refused the connection: ${asSentence(messageOf(err))} Nothing ` +
-        'has been withdrawn. Set DATABASE_URL to the one the appliance uses, and run forget-me again.',
+        'has been withdrawn. Set DATABASE_URL to the one the appliance uses, and run forget-me again. ' +
+        'With Docker, compose.yml makes it from the POSTGRES_ lines in deploy/selfhost/.env.',
       { cause: err },
     );
   }
@@ -537,9 +597,12 @@ function withoutTheDataNext(pglite: boolean): string {
     "appliance's environment.\n" +
     (pglite
       ? 'If you have not deleted it, this is the wrong directory: set SELFHOST_PGLITE_DIR to the one ' +
-        'the appliance keeps its database in, and run forget-me again BEFORE deleting anything.\n'
+        'the appliance keeps its database in, and run forget-me again BEFORE deleting anything.'
       : 'If you have not deleted it, this is the wrong database, or it is not running: set ' +
-        'DATABASE_URL to the one the appliance uses, and run forget-me again BEFORE deleting anything.\n')
+        'DATABASE_URL to the one the appliance uses, and run forget-me again BEFORE deleting anything.') +
+    // Under compose nobody sets either: the files do, and one left out is how this comes about (an
+    // appliance without a server, run with compose.yml alone, is given a new and empty one).
+    ' With Docker that comes from the compose files: name the same -f files as you start the appliance with.\n'
   );
 }
 
@@ -695,7 +758,8 @@ export async function forgetMe(argv: readonly string[] = []): Promise<number> {
     process.stdout.write(
       dryRun
         ? '\nDry run complete. Nothing was revoked. Re-run without --dry-run to withdraw what can be withdrawn.\n'
-        : '\nDone. You may now delete the data (docker compose down -v, or remove the PGlite directory).\n' +
+        : `\nDone. You may now delete the data: ${ownersCommand('delete', process.env.SELFHOST_PERSISTENCE === 'pglite')}\n` +
+            '(or the database itself, where the appliance runs another way).\n' +
             'Anything listed above as still yours to remove will survive that — it is not ours to reach.\n',
     );
     return 0;

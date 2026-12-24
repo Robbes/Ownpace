@@ -33,7 +33,7 @@ import './refuse-internal-addresses.ts';
 import { z } from 'zod';
 import type { Pool } from 'pg';
 import { withTenant } from '@openmig/ledger';
-import { createNotifier, log, renderEvent, type NotificationLocale, type NotificationMessage } from '@openmig/shared';
+import { createNotifier, log, renderEvent, type NotificationLocale, type NotificationMessage, loggableWords } from '@openmig/shared';
 import { notifierFromEnv, smtpTransport } from '@openmig/connectors';
 import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
@@ -133,7 +133,7 @@ export const managedCadenceEmailRun = leavesAReference(
         counts.failed++;
         log.error(
           `[cadence-email] organisation ${organisation}: its slower cadences could not be read, claimed or sent:`,
-          err instanceof Error ? err.message : err,
+          loggableWords(err),
         );
       }
     }

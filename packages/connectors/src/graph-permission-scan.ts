@@ -28,6 +28,7 @@ import {
   permissionsNotDiscoverable,
   type PermissionGrant,
   type PermissionListing,
+  inTheLog,
 } from '@openmig/shared';
 import type { HttpClient } from './dav-http.types.ts';
 import { linkOffOrigin } from './graph-link.ts';
@@ -124,7 +125,7 @@ export async function scanCalendarPermissions(
     grants.push(...listing.grants.map((g) => withOwnName(g, calendar.name)));
   }
 
-  log.debug(`[permission-scan] ${mailbox}: ${grants.length} calendar grant(s)`);
+  log.debug(`[permission-scan] mailbox ${inTheLog(mailbox)}: ${grants.length} calendar grant(s)`);
   return { kind: 'listed', grants };
 }
 
