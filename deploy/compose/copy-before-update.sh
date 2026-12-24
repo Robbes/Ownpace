@@ -633,7 +633,7 @@ EOF
       [ -n "$f" ] || continue
       # Nor the file this is being written into: it is there already, and is
       # the note itself a moment later.
-      [ "$f" != "$COPY_NOTE" ] && [ "$f" != "${COPY_NOTE}.partial" ] || continue
+      if [ "$f" = "$COPY_NOTE" ] || [ "$f" = "${COPY_NOTE}.partial" ]; then continue; fi
       line="$(wc -c <"${COPY_DIR}/${f}" | tr -d ' ') bytes"
       for k in ${BEFORE[@]+"${BEFORE[@]}"}; do
         if [ "$k" = "$f" ]; then line="${line}, found here, made by hand before this copy"; break; fi
