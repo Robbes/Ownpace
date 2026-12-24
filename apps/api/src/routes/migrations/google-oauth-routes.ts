@@ -317,7 +317,7 @@ router.get('/google/callback', async (req: Request, res: Response) => {
       status,
       anyLink
         ? grantResultPage({ ok: false, reason: said, ...(linkAfter ? { link: linkAfter } : {}) }, locale, register)
-        : consentResultPage({ webOrigin: webOrigin(), outcome: { ok: false, reason: said, toThePage }, locale }),
+        : consentResultPage({ webOrigin: webOrigin(), state, outcome: { ok: false, reason: said, toThePage }, locale }),
     );
   };
 
@@ -371,6 +371,7 @@ router.get('/google/callback', async (req: Request, res: Response) => {
       granted: outcome,
       webOrigin: webOrigin(),
       locale,
+      state,
     });
     if (!ending.ok) return refuse(403, ending.said, undefined, ending.toThePage);
     return page(200, ending.html);

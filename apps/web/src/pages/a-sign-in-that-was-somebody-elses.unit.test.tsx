@@ -21,8 +21,8 @@
  *   own button, and the page says whose sign-in it is, or that the provider
  *   did not say. Where they do not press it, the sign-in goes with the
  *   question, and that button cannot store it later;
- * - an answer for one saved account is not taken by another one open on the
- *   same page;
+ * - with several accounts open on the same page, each takes the answer to its
+ *   own press and no other's (`an-answer-that-names-its-press`);
  * - a *Test* that finds another account's sign-in says so, and one on an
  *   account without an address of its own says whose it is.
  */
@@ -118,8 +118,6 @@ function shown(what: React.ReactNode, locale: Locale): void {
 /** One of the two doors on the Accounts page, open and named for Anna, and what each stores with. */
 interface Door {
   readonly at: HTMLElement;
-  /** The saved account the door is for, which the window's answer names. */
-  readonly connectionId?: string;
   readonly stores: typeof rotate;
   /** What was sent to be stored, at one press. */
   readonly sent: (press?: number) => Record<string, string>;
@@ -152,7 +150,6 @@ const DOORS = {
     fireEvent.click(within(at).getByRole('button', { name: said(locale, 'connections.reconnect') }));
     return {
       at,
-      connectionId: 'the-saved-account',
       stores: rotate,
       sent: (press = 0) => rotate.mock.calls[press]![1] as Record<string, string>,
       button: said(locale, 'connections.rotate.save'),
@@ -163,6 +160,12 @@ const DOORS = {
 type DoorName = keyof typeof DOORS;
 const EVERY_DOOR = (Object.keys(DOORS) as DoorName[]).flatMap((door) => PROVIDERS.map((p) => [door, p] as const));
 
+/** The state each press was given, by the door it was made at. */
+const pressed = new Map<HTMLElement, string>();
+let presses = 0;
+/** The address the server gives a press, with a state no other press has. */
+const given = (provider: Provider) => async () => ({ url: `${CONSENT[provider]}&state=press-${++presses}` });
+
 /** Press *Connect with …*, and wait until the server was asked. */
 const connect = async (door: { readonly at: HTMLElement }, provider: Provider, locale: Locale = 'en'): Promise<unknown> => {
   const before = ask[provider].mock.calls.length;
@@ -170,18 +173,19 @@ const connect = async (door: { readonly at: HTMLElement }, provider: Provider, l
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
   await waitFor(() => expect(ask[provider]).toHaveBeenCalledTimes(before + 1));
+  pressed.set(door.at, `press-${presses}`);
   return ask[provider].mock.calls[before]![0];
 };
 
-/** What the provider's window posts to the page that opened it, for the account it was begun for. */
-const hears = (provider: Provider, answer: Record<string, unknown>, door: { readonly connectionId?: string } = {}) =>
+/** What the provider's window posts to the page that opened it, for the last press at this door. */
+const hears = (provider: Provider, answer: Record<string, unknown>, door: { readonly at: HTMLElement }) =>
   act(async () => {
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
         data: {
           type: `ownpace-${provider}-consent`,
-          ...(door.connectionId === undefined ? {} : { connectionId: door.connectionId }),
+          state: pressed.get(door.at),
           ...answer,
         },
       }),
@@ -192,7 +196,7 @@ let opened: MockInstance<typeof window.open>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const p of PROVIDERS) ask[p].mockResolvedValue({ url: CONSENT[p] });
+  for (const p of PROVIDERS) ask[p].mockImplementation(given(p));
   rotate.mockResolvedValue({ ok: true, rotated: true, detail: 'Listed 3 folders.' });
   add.mockResolvedValue({ ok: true, id: 'new', detail: 'Listed 3 folders.' });
   const popup = { location: { href: 'about:blank' }, closed: false, close: vi.fn() };
@@ -395,7 +399,7 @@ describe('nobody can tell whose sign-in it is', () => {
     const at = document.body;
     expect(screen.queryByRole('button', { name: said('en', 'start.connect.check') })).toBeNull();
     await connect({ at }, 'google');
-    await hears('google', { refreshToken: TOKEN, same: false, signedInAs: null, named: NAMED });
+    await hears('google', { refreshToken: TOKEN, same: false, signedInAs: null, named: NAMED }, { at });
     expect(await screen.findByText(new RegExp(said('en', 'start.connect.check')), { selector: 'p' })).toBeVisible();
     expect(screen.getByText(said('en', 'account.google.ownClient')).closest('details')).not.toHaveAttribute('open');
     expect(add).not.toHaveBeenCalled();
@@ -413,44 +417,54 @@ describe.each(PROVIDERS)('two saved accounts at %s, both open', (provider) => {
       conn(kind, { id: 'kims', displayName: 'Kim’s account', knownValues: { username: SELF } }),
     ]);
     shown(<Connections />, 'en');
-    const open = async (name: string, connectionId: string, username: string) => {
+    const open = async (name: string, username: string) => {
       const at = (await screen.findByText(name)).closest('li') as HTMLElement;
       fireEvent.click(within(at).getByRole('button', { name: said('en', 'connections.reconnect') }));
       fireEvent.change(within(at).getByPlaceholderText('someone@example.com'), { target: { value: username } });
-      return { at, connectionId };
+      return { at };
     };
-    return { kims: await open('Kim’s account', 'kims', SELF), annas: await open('Anna’s account', 'annas', NAMED) };
+    return { kims: await open('Kim’s account', SELF), annas: await open('Anna’s account', NAMED) };
   };
 
-  it('the answer for the first is not stored on the second, which asked last', async () => {
+  it('the answer for the first is stored on the first, not on the second, which asked last', async () => {
     const { kims, annas } = await two();
     await connect(kims, provider);
     await connect(annas, provider);
     await hears(provider, { refreshToken: 'kims-sign-in', same: true, signedInAs: SELF, named: SELF }, kims);
-    expect(rotate).not.toHaveBeenCalled();
     expect(within(annas.at).queryByText(said('en', 'account.consent.received'))).toBeNull();
-
-    // And its own still is.
-    await hears(provider, { refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED }, annas);
     await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
-    expect(rotate.mock.calls[0]).toEqual(['annas', expect.objectContaining({ refreshToken: TOKEN, username: NAMED })]);
+    expect(rotate.mock.calls[0]).toEqual(['kims', expect.objectContaining({ refreshToken: 'kims-sign-in', username: SELF })]);
+
+    // And its own is stored on the second.
+    await hears(provider, { refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED }, annas);
+    await waitFor(() => expect(rotate).toHaveBeenCalledTimes(2));
+    expect(rotate.mock.calls[1]).toEqual(['annas', expect.objectContaining({ refreshToken: TOKEN, username: NAMED })]);
   });
 
-  it('nor is a refusal for the first said on the second', async () => {
+  it('and a refusal for the first is said on the first, not on the second', async () => {
     const { kims, annas } = await two();
     await connect(kims, provider);
     await connect(annas, provider);
     await hears(provider, { refused: REFUSED }, kims);
-    expect(screen.queryByText(REFUSED.message)).toBeNull();
+    expect(await within(kims.at).findByRole('alert')).toHaveTextContent(REFUSED.message);
+    expect(within(annas.at).queryByRole('alert')).toBeNull();
     await hears(provider, { refused: REFUSED }, annas);
     expect(await within(annas.at).findByRole('alert')).toHaveTextContent(REFUSED.message);
+    expect(rotate).not.toHaveBeenCalled();
   });
 
   it('nor does the form for a new account take a saved one’s', async () => {
     const door = await DOORS['a new account'](provider, 'en', NAMED);
     await connect(door, provider);
-    await hears(provider, { refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED }, { connectionId: 'kims' });
+    // Begun at the same provider, for no press of this form.
+    await hears(provider, { state: 'another-press', refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED }, door);
     expect(add).not.toHaveBeenCalled();
+    // One that names no press at all is nobody's either.
+    await hears(provider, { state: undefined, refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED }, door);
+    expect(add).not.toHaveBeenCalled();
+    // And its own still lands, after both.
+    await hears(provider, { refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED }, door);
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
   });
 });
 

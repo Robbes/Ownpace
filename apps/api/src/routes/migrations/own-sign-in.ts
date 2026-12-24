@@ -271,6 +271,8 @@ export function ownEnding(p: {
   readonly granted: { readonly refreshToken: string; readonly grantedScopes: ReadonlyArray<string> };
   readonly webOrigin: string | undefined;
   readonly locale: ConsentLocale | undefined;
+  /** The state the consent was begun with: which press this answers. */
+  readonly state: string;
 }):
   | { readonly ok: true; readonly html: string }
   | { readonly ok: false; readonly said: Bilingual; readonly toThePage: ForThePage } {
@@ -287,6 +289,7 @@ export function ownEnding(p: {
     ok: true,
     html: consentResultPage({
       provider: p.provider,
+      state: p.state,
       ...(p.webOrigin === undefined ? {} : { webOrigin: p.webOrigin }),
       ...(p.locale === undefined ? {} : { locale: p.locale }),
       outcome: {

@@ -143,13 +143,21 @@ const theStatus = (text: string): HTMLElement => {
 const aStatus = (text: string): HTMLElement | undefined =>
   screen.queryAllByRole('status').find((el) => el.textContent?.includes(text));
 
-/** The popup's answer, over the same postMessage every door listens for: *Reconnect*'s names its account. */
-const consentLands = async (connectionId?: string) => {
+/** Press *Connect* where the server gives it an address this time, whose window answers. */
+const pressAndConsent = async (connect: HTMLElement) => {
+  googleAuthorize.mockResolvedValueOnce({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=s' });
+  const before = googleAuthorize.mock.calls.length;
+  fireEvent.click(connect);
+  await waitFor(() => expect(googleAuthorize).toHaveBeenCalledTimes(before + 1));
+  await consentLands();
+};
+/** The popup's answer to that press, over the same postMessage every door listens for. */
+const consentLands = async () => {
   await act(async () => {
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
-        data: { type: 'ownpace-google-consent', ...(connectionId ? { connectionId } : {}), refreshToken: '1//landed', same: true },
+        data: { type: 'ownpace-google-consent', state: 's', refreshToken: '1//landed', same: true },
       }),
     );
   });
@@ -238,7 +246,7 @@ describe('an error that is announced (0145 T4)', () => {
         await screen.findByText(REFUSED);
         const refused = theAlert(REFUSED);
 
-        await consentLands();
+        await pressAndConsent(connect);
         const received = words(locale, 'account.consent.received');
         await screen.findByText(received);
         const status = theStatus(received);
@@ -288,7 +296,7 @@ describe('an error that is announced (0145 T4)', () => {
         await screen.findByText(REFUSED);
         theAlert(REFUSED);
         const received = words(locale, 'account.consent.received');
-        await consentLands();
+        await pressAndConsent(connect);
         await screen.findByText(received);
         theStatus(received);
         await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
@@ -325,7 +333,7 @@ describe('an error that is announced (0145 T4)', () => {
         await screen.findByText(REFUSED);
         theAlert(REFUSED);
         const received = words(locale, 'account.consent.received');
-        await consentLands(gmailRow.id);
+        await pressAndConsent(again);
         await screen.findByText(received);
         theStatus(received);
         expect(screen.queryByRole('alert'), 'good news announced as an alert').toBeNull();

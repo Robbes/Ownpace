@@ -205,13 +205,13 @@ const blockedLine = (locale: Locale): HTMLElement | undefined =>
 const expiredLine = (locale: Locale): HTMLElement | undefined =>
   screen.queryAllByRole('status').find((el) => el.textContent?.includes(EXPIRED[locale]));
 
-/** The popup's answer, over the same postMessage every door listens for. */
+/** The popup's answer to the press `CONSENT_URL` was given to, over the postMessage every door listens for. */
 const consentLands = async () => {
   await act(async () => {
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
-        data: { type: 'ownpace-google-consent', refreshToken: '1//landed', same: true },
+        data: { type: 'ownpace-google-consent', state: 's', refreshToken: '1//landed', same: true },
       }),
     );
   });
