@@ -22,9 +22,11 @@
  *
  * WHAT IT DOES NOT CATCH, stated so nobody trusts it further than it goes: this
  * is STATIC. It reads both files as text. It cannot tell you the containers
- * actually started, only that the wiring names match. A runtime assertion in the
- * global setup — refusing to proceed when a service it was asked to start did
- * not export its variables — is the complementary guard, and is NOT written yet.
+ * actually started, only that the wiring names match. CI holds that half since
+ * 2026-12-24 (workplan 0163 T14): its set-up ends the run when Nextcloud did
+ * not start, as Postgres and Stalwart always did, and its job reads the report
+ * afterwards and fails on any test that skipped
+ * (`scripts/a-docker-hub-that-asked-for-a-browser.unit.test.ts`).
  * Deliberately a unit test: it needs no Docker, so it runs on every pull request,
  * which is exactly when the wiring drifts.
  */

@@ -3598,6 +3598,11 @@ reading a file drops off its entry by itself.
 
 - [a-nextcloud-the-demo-does-not-run](../scripts/a-nextcloud-the-demo-does-not-run.unit.test.ts) — A NEXTCLOUD THE DEMO DOES NOT RUN: a customer's own server may run a major no suite here ran against (35 while the demo ran 34, workplan 0119, Status of 2026-10-25; 34 since the demo's move, T5).
 
+### `packages/testing/src/patient-pulls.ts`
+
+- [a-docker-hub-that-asked-for-a-browser](../scripts/a-docker-hub-that-asked-for-a-browser.unit.test.ts) — DOCKER HUB ASKED A TEST RUNNER FOR A BROWSER (workplan 0163 T14, 2026-12-24).
+- [a-nextcloud-the-demo-does-not-run](../scripts/a-nextcloud-the-demo-does-not-run.unit.test.ts) — A NEXTCLOUD THE DEMO DOES NOT RUN: a customer's own server may run a major no suite here ran against (35 while the demo ran 34, workplan 0119, Status of 2026-10-25; 34 since the demo's move, T5).
+
 ### `packages/testing/src/testcontainers-setup.ts`
 
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
@@ -3789,6 +3794,11 @@ reading a file drops off its entry by itself.
 ### `scripts/dav-target-probe.mjs`
 
 - [a-listing-that-counted-closing-tags](../scripts/a-listing-that-counted-closing-tags.unit.test.ts) — A DIAGNOSTIC THAT LIES IS WORSE THAN NO DIAGNOSTIC.
+
+### `scripts/docker-hub-copy-first.sh`
+
+- [a-docker-hub-that-asked-for-a-browser](../scripts/a-docker-hub-that-asked-for-a-browser.unit.test.ts) — DOCKER HUB ASKED A TEST RUNNER FOR A BROWSER (workplan 0163 T14, 2026-12-24).
+- [a-nextcloud-the-demo-does-not-run](../scripts/a-nextcloud-the-demo-does-not-run.unit.test.ts) — A NEXTCLOUD THE DEMO DOES NOT RUN: a customer's own server may run a major no suite here ran against (35 while the demo ran 34, workplan 0119, Status of 2026-10-25; 34 since the demo's move, T5).
 
 ### `scripts/drive-export-choose.ts`
 
@@ -5260,6 +5270,15 @@ Reads:
 - `site/maintained-docs.mjs`
 - `site/proof.mjs`
 
+### [a-docker-hub-that-asked-for-a-browser](../scripts/a-docker-hub-that-asked-for-a-browser.unit.test.ts)
+
+DOCKER HUB ASKED A TEST RUNNER FOR A BROWSER (workplan 0163 T14, 2026-12-24).
+
+Reads:
+
+- `packages/testing/src/patient-pulls.ts`
+- `scripts/docker-hub-copy-first.sh`
+
 ### [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts)
 
 A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
@@ -6185,8 +6204,10 @@ Reads:
 - `packages/core/src/dav-update-propagation.integration.test.ts`
 - `packages/engines/src/a-file-larger-than-the-servers-request-limit.integration.test.ts`
 - `packages/testing/src/nextcloud-image.ts`
+- `packages/testing/src/patient-pulls.ts`
 - `packages/testing/src/testcontainers-setup.ts`
 - `pnpm-lock.yaml`
+- `scripts/docker-hub-copy-first.sh`
 - `scripts/nextcloud-suites.mjs`
 - `vitest.global-setup.ts`
 

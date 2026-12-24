@@ -99,6 +99,13 @@ not bind IMAP 143, POP3 110 or submission 587, so there is **no plaintext IMAP**
 publish only 8080, 993 and 465, and the IMAP client connects to 993 with
 `rejectUnauthorized: false` for the self-signed test certificate.
 
+Every image comes from Docker Hub, which now and then refuses one. The set-up then asks again,
+five times in all with 5, 15, 45 and 135 seconds between them, and says which image and what Docker
+answered (`packages/testing/src/patient-pulls.ts`). *No test files found* at the end of a log means
+that the set-up failed, not that the tests are gone: the reason stands above it. A Nextcloud that
+does not start is a warning on your own machine, and the suites that need it skip. Under CI it ends
+the run.
+
 The optional `deploy/compose/dev.yml` stack (Postgres + Nextcloud) remains available for manual
 exploration, but the integration suite does not depend on it. Its Postgres is `managed.yml`'s
 build, so its first `up` builds `deploy/compose/postgres` (a few seconds: the official image's Alpine
@@ -1226,6 +1233,17 @@ The `integration-tests` job,
 phases, by one step word for word: a named release (v1.0.14), each architecture's archive checked
 by its SHA-256 before anything is unpacked, and the version the binary prints.
 
+**When Docker Hub refuses a runner.** Of the 237 CI runs from 5 October to 24 December 2026 that
+failed or needed a second attempt, three did so because Docker Hub gave a runner no image, and no
+test had run: once on 25 November, and twice on 24 December, with a page meant for a browser. Two
+things stand against it since that day. On GitHub's own machines `integration-tests`,
+`migration-lint` and the second Nextcloud major have Docker ask Google's copy of Docker Hub first
+(`scripts/docker-hub-copy-first.sh`), and Docker Hub for what the copy has not got. The images are
+named by their digest, so the copy can give no other one. The script restarts Docker, so it refuses
+on the self-hosted runner, whose Docker also runs the live service. And the set-up asks again
+(*Integration tests*, above). A leg in which a test skipped itself is red: each leg's report is read
+after its tests.
+
 **How long a pull request waits (read on 2026-12-23).** For `ci-complete`: the other required
 workflows end within two and a half minutes, in the median of the last twelve passing runs of each.
 
@@ -1249,7 +1267,8 @@ What helps most, in this order:
 2. **The longest unit test, cut in two.** `scripts/a-deploy-from-a-named-tag.unit.test.ts` takes
    279 of the seconds of its shard by itself, so no split of the files goes below it.
 3. **The two upload steps, by a folder's name.** `coverage/` is where vitest writes, and nothing
-   writes a `reports/`. That is 15 to 30 s off every runner of the two suites.
+   writes a `reports/`. That is 15 to 30 s off every runner of the two suites. (Since 2026-12-24 the
+   integration tests write `reports/integration.json`, and their step names that folder.)
 
 More shards are not free. GitHub runs at most 20 jobs of this repository at once, and one push
 starts more than that. Of 2,270 jobs on GitHub's runners from 22 to 23 December, one that was
@@ -1265,7 +1284,7 @@ CalDAV, CardDAV, the DAV sync, the chunked upload and the share verb) against th
 `NEXTCLOUD_IMAGE` names, pinned by tag and digest, without Stalwart, on a GitHub-hosted runner: on a
 push to `main` that touches `packages/**`, `apps/**` or the test setup, weekly, on demand, and on a
 pull request that changes the leg itself. A Nextcloud asked for by name that does not start fails
-the run (the default only warns and lets the suites skip), the version `status.php` reports must be
+the run (as the default does under CI since 2026-12-24), the version `status.php` reports must be
 the one the tag names, and a report with a skipped test fails it too. Locally, the same with
 `NEXTCLOUD_IMAGE=<ref> SKIP_STALWART=true pnpm exec vitest run --project integration
 --no-file-parallelism $(node scripts/nextcloud-suites.mjs)`.

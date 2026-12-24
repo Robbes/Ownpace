@@ -72,6 +72,8 @@ on:
     paths:
       - 'packages/testing/src/testcontainers-setup.ts'
       - 'packages/testing/src/nextcloud-image.ts'
+      - 'packages/testing/src/patient-pulls.ts'
+      - 'scripts/docker-hub-copy-first.sh'
       - 'vitest.config.ts'
       - 'vitest.global-setup.ts'
       - 'scripts/nextcloud-suites.mjs'
@@ -132,6 +134,10 @@ jobs:
           check-latest: true # the newest 26.x, not the first one in the runner's tool cache
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Ask Google's copy of Docker Hub first
+        # As in ci.yml's integration-tests, which says why.
+        if: runner.environment == 'github-hosted'
+        run: ./scripts/docker-hub-copy-first.sh
       - name: Run the suites that talk to Nextcloud, against NEXTCLOUD_IMAGE
         env:
           # None of the suites needs Stalwart (scripts/nextcloud-suites.mjs finds
