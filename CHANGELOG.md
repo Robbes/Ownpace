@@ -4,6 +4,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.42] - 2026-12-24
+
+What the Alpha still needed before its first testers from outside. An owner closes their
+organisation from the app (0144 T8), and a migration that stops until somebody acts is told by mail,
+once (0030 T2). What this service does not copy is said before *Start*, and a report says *Complete*
+only when nothing was left (0144 T2, 0154). A member's own sign-in at Google, Microsoft or Dropbox
+is compared with the account it is for (0108 T8 (e)). A read-back finishes on a large account, and a
+pass that was killed lets its migration go (0117, 0143). What a pass could not read is said, where
+it was passed over (0055, 0114, 0164); an account has one organisation; and the first screens speak
+the reader's language and lead on (0093, 0099, 0182). The deploy, the way back from it, the daily
+checks and the nightly gates look at more than they did (0134, 0142, 0158, 0179). Take this version
+and not 0.2.0-alpha.41, whose api, web and selfhost images carry no signature. No migration of the
+ledger or the managed database since alpha.40, and no job schema version (49), pg-boss version or
+identity provider version moved. A deploy recreates three containers once: Postgres takes 200
+connections now (0138), and the identity provider's and the status page's images are pinned by
+digest (0119).
+
 ### Added
 
 - **The box checks say when live's jobs wait and none runs, and when clients wait in its pooler**
