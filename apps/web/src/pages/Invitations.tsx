@@ -46,17 +46,18 @@
  * **Where they belong is what this page read,** and not what their sign-in left
  * in the store (`belongsNow`): *Not now* and the way back go by it. Somebody let
  * in since was signed out by *Not now*, and somebody removed since went round
- * between here and a page that refused them. *Not now* reads it once more where
- * it would sign them out: they may have joined in another tab after this page
- * was opened.
+ * between here and a page that refused them. *Not now* reads it once more at the
+ * press: they may have joined, or been removed, after this page was opened.
+ * Where it cannot be read the page says why and stays; *Sign out* is below.
  *
  * **Somebody else's press is not theirs** (2026-12-24). Families share a
  * computer: another person may have signed in in another tab of this browser,
  * and the cookie is that person's from then on. Both invited to the same
  * organisation, *Decline* on the first one's page declined the second one's
- * invitation and signed them out, and *Join* joined them. So each press asks
- * first whose it is (`whoNow`). Where that is somebody else, nothing is answered
- * and nobody is signed out; the page says so and what to do, and stays whose it
+ * invitation and signed them out, *Join* joined them, and *Not now* took the
+ * first one into the app as the second. So each press asks first whose it is
+ * (`whoNow`). Where that is somebody else, nothing is answered, nobody is signed
+ * out and nobody goes on; the page says so and what to do, and stays whose it
  * was.
  *
  * Nothing here authorises anything. Policies on `tenant_member` do: the row has
@@ -92,6 +93,9 @@ const ROLE_KEY: Record<string, StringKey> = {
   viewer: 'role.viewer',
 };
 
+/** The three presses an invitation takes. *Not now* sends no answer. */
+type Press = 'accept' | 'decline' | 'skip';
+
 /** Whether an answer was refused because the invitation is not there any more. */
 const isGone = (err: unknown): boolean =>
   (err as { response?: { data?: { error?: unknown } } })?.response?.data?.error === 'invitation_not_found';
@@ -114,7 +118,8 @@ const Invitations: React.FC = () => {
     return key ? t(key).toLocaleLowerCase(locale) : role;
   };
   const [waiting, setWaiting] = useState<ReadonlyArray<Invitation> | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  /** The press that waits, or null. No other can be made meanwhile. */
+  const [busy, setBusy] = useState<{ readonly tenantId: string; readonly press: Press } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Asked fresh rather than carried from sign-in. An invitation can be answered
@@ -149,27 +154,26 @@ const Invitations: React.FC = () => {
   };
 
   const notNow = async (tenantId: string) => {
-    if (tenantCount === 0 && !operator) {
-      setBusy(tenantId);
-      setError(null);
-      try {
-        const me = await whoNow();
-        if (me === null) return;
-        belongsNow(me);
-        if (me.tenants.length === 0 && me.operator !== true) return void signOut();
-      } catch {
-        // Not read, so what the page read when it opened stands.
-        return void signOut();
-      } finally {
-        setBusy(null);
-      }
+    setBusy({ tenantId, press: 'skip' });
+    setError(null);
+    try {
+      const me = await whoNow();
+      if (me === null) return;
+      belongsNow(me);
+      if (me.tenants.length === 0 && me.operator !== true) return void signOut();
+      void navigate(pageToReturnTo(me.userId) ?? '/', { replace: true });
+    } catch (err) {
+      // Not read, so nobody knows whose sign-in it would end, or whom the app
+      // would open for.
+      setError(serverMessage(err));
+    } finally {
+      setBusy(null);
     }
-    void navigate(pageToReturnTo(userId ?? '') ?? '/', { replace: true });
   };
 
-  const answer = async (tenantId: string, choice: 'accept' | 'decline') => {
+  const answer = async (tenantId: string, choice: Exclude<Press, 'skip'>) => {
     if (!signedIn) return;
-    setBusy(tenantId);
+    setBusy({ tenantId, press: choice });
     setError(null);
     try {
       if ((await whoNow()) === null) return;
@@ -295,7 +299,9 @@ const Invitations: React.FC = () => {
                     className="inline-flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
                   >
                     <Check className="w-4 h-4" />
-                    {busy === invitation.tenantId ? t('invite.joining') : t('invite.accept')}
+                    {busy?.press === 'accept' && busy.tenantId === invitation.tenantId
+                      ? t('invite.joining')
+                      : t('invite.accept')}
                   </button>
                   <button
                     type="button"

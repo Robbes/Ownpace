@@ -28,13 +28,17 @@
  *    and declines it here is in it, so that is not a decline, and it says so;
  *  - what the page reads of where they belong decides where *Not now* leads, and
  *    not what a sign-in from before it left in the store. It is read again at the
- *    press where that would sign them out: they may have joined in another tab;
+ *    press: they may have joined in another tab, or been removed. Where it cannot
+ *    be read, the page says why and stays, with *Sign out* beside it;
  *  - where somebody else signed in in another tab, every press here would be
- *    theirs: nothing is answered and nobody is signed out, and the page says who
- *    this browser is signed in as and what to do (2026-12-24).
+ *    theirs: nothing is answered, nobody is signed out and nobody is taken into
+ *    the app as somebody else. The page says who this browser is signed in as and
+ *    what to do (2026-12-24);
+ *  - while a press waits no other can be made, only *Join* says *Joining…*, and
+ *    after a press that stopped all three can be pressed again.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { LocaleProvider } from '../i18n/index.tsx';
@@ -113,7 +117,8 @@ function renderPage(locale: 'en' | 'nl' = 'en') {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  // Reset, and not cleared: an answer one case did not use up is not the next one's.
+  vi.resetAllMocks();
   window.localStorage.clear();
   endSessionMock.mockResolvedValue(undefined);
   fetchMeMock.mockResolvedValue(me());
@@ -185,14 +190,51 @@ describe('where they belong now, and not at their sign-in', () => {
     expect(answerMock).not.toHaveBeenCalled();
   });
 
-  it('where that cannot be read, *Not now* signs out, as it did', async () => {
+  it.each([
+    ['somebody who belongs nowhere', 0, {}],
+    ['a member', 1, IN_ONE],
+  ] as const)('where that cannot be read, *Not now* says why to %s, and stays', async (_who, tenantCount, now) => {
+    // It signed them out: whoever this browser is signed in as by then, which
+    // the page had just failed to ask.
+    signedIn(tenantCount);
+    const refusal = Object.assign(new Error('Request failed with status code 429'), {
+      isAxiosError: true,
+      response: { status: 429, data: { error: 'too_many', message: 'Try again later.', messageNl: 'Probeer het later.' } },
+    });
+    fetchMeMock.mockResolvedValueOnce(me(now)).mockRejectedValueOnce(refusal).mockResolvedValue(me(IN_ONE));
+    renderPage('nl');
+    await userEvent.click(await screen.findByRole('button', { name: STRINGS.nl['invite.skip'] }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Probeer het later.');
+    expect(leaveMock).not.toHaveBeenCalled();
+    expect(screen.queryByText('screen:landing')).toBeNull();
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(screen.getByRole('button', { name: STRINGS.nl['nav.signOut'] })).toBeEnabled();
+
+    // And the next press, once it can be read, goes on.
+    await userEvent.click(screen.getByRole('button', { name: STRINGS.nl['invite.skip'] }));
+    expect(await screen.findByText('screen:landing')).toBeInTheDocument();
+  });
+
+  it('made an operator after this page was opened: *Not now* leads to the landing page, which knows the queue', async () => {
     signedIn(0);
-    fetchMeMock.mockResolvedValueOnce(me()).mockRejectedValue(new Error('Network Error'));
+    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValue(me({ operator: true }));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+
+    expect(await screen.findByText('screen:landing')).toBeInTheDocument();
+    expect(leaveMock).not.toHaveBeenCalled();
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, operator: true });
+  });
+
+  it('removed after this page was opened: *Not now* signs out, where every page leads back here', async () => {
+    signedIn(1);
+    fetchMeMock.mockResolvedValueOnce(me(IN_ONE)).mockResolvedValue(me());
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
 
     await waitFor(() => expect(leaveMock).toHaveBeenCalledWith(END));
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(screen.queryByText('screen:landing')).toBeNull();
   });
 
   it('let in since, and nothing waits: there is a way back, beside Sign out', async () => {
@@ -424,6 +466,23 @@ describe('somebody else signed in in another tab of this browser', () => {
     expect(screen.getByRole('button', { name: STRINGS[locale]['nav.signOut'] })).toBeEnabled();
   });
 
+  it.each([
+    ['a member', 1, false, IN_ONE],
+    ['an operator with no organisation', 0, true, { operator: true }],
+  ] as const)('*Not now* of %s does not lead into the app as them', async (_who, tenantCount, operator, now) => {
+    signedIn(tenantCount, operator);
+    fetchMeMock
+      .mockResolvedValueOnce(me(now))
+      .mockResolvedValue({ ...THEIRS, tenantId: 'tenant-c', role: 'owner', tenants: [{ tenantId: 'tenant-c', role: 'owner' }] });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(`${NOTHING_CHANGED.en} ${SAID.en}`);
+    expect(screen.queryByText('screen:landing')).toBeNull();
+    expect(leaveMock).not.toHaveBeenCalled();
+    expect(useAuthStore.getState()).toMatchObject({ ...STILL_MARIEKE, operator });
+  });
+
   it('after the answer went out: this page does not become theirs, nor says that nothing was changed', async () => {
     signedIn(0);
     answerMock.mockResolvedValue({ tenantId: INVITATION.tenantId, outcome: 'accepted' });
@@ -436,6 +495,51 @@ describe('somebody else signed in in another tab of this browser', () => {
     expect(answerMock).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('screen:mappings')).toBeNull();
     expect(useAuthStore.getState()).toMatchObject(STILL_MARIEKE);
+  });
+});
+
+describe('while a press waits', () => {
+  const ALL = ['invite.accept', 'invite.decline', 'invite.skip'] as const;
+  beforeEach(() => void vi.spyOn(globalThis, 'confirm').mockReturnValue(true));
+  afterEach(() => void vi.restoreAllMocks());
+
+  it.each([
+    ['en', 'invite.accept', 'Joining…'],
+    ['en', 'invite.decline', 'Join'],
+    ['en', 'invite.skip', 'Join'],
+    ['nl', 'invite.accept', 'Bezig toe te treden…'],
+    ['nl', 'invite.decline', 'Meedoen'],
+    ['nl', 'invite.skip', 'Meedoen'],
+  ] as const)('in %s, after %s: no other can be made, and the first button reads %s', async (locale, press, reads) => {
+    signedIn(0);
+    // Two organisations wait, and only the pressed one's button says it.
+    const two = me({ invitations: [INVITATION, { ...INVITATION, tenantId: 'tenant-c', name: 'De Wit' }] });
+    let answered: (value: unknown) => void = () => {};
+    fetchMeMock.mockResolvedValueOnce(two).mockReturnValueOnce(new Promise((resolve) => (answered = resolve)));
+    renderPage(locale);
+    const pressed = (await screen.findAllByRole('button', { name: STRINGS[locale][press] }))[0]!;
+    const card = within(pressed.closest('li')!);
+    await userEvent.click(pressed);
+
+    const buttons = card.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      reads,
+      STRINGS[locale]['invite.decline'],
+      STRINGS[locale]['invite.skip'],
+    ]);
+    for (const list of screen.getAllByRole('listitem')) {
+      for (const button of within(list).getAllByRole('button')) expect(button).toBeDisabled();
+    }
+    expect(within(screen.getAllByRole('listitem')[1]!).getAllByRole('button')[0]!.textContent).toBe(
+      STRINGS[locale]['invite.accept'],
+    );
+
+    // Somebody else signed in: it stops, and every button is back as it was.
+    answered(me({ userId: 'sub-2', email: 'daan@example.org' }));
+    await screen.findByRole('alert');
+    for (const key of ALL) {
+      for (const button of screen.getAllByRole('button', { name: STRINGS[locale][key] })) expect(button).toBeEnabled();
+    }
   });
 });
 
@@ -483,6 +587,12 @@ describe('what the page says', () => {
     fetchMeMock.mockResolvedValue(me({ invitations: [{ ...INVITATION, role }] }));
     renderPage('nl');
     expect(await screen.findByText(new RegExp(`^${said}$`))).toBeInTheDocument();
+  });
+
+  it('says in Dutch who signed in, beside a sentence that may say who the browser is signed in as now', async () => {
+    signedIn(0);
+    renderPage('nl');
+    expect(await screen.findByText('U hebt zich aangemeld als marieke@jansen-partners.nl.')).toBeInTheDocument();
   });
 
   it('names the address that signed in, and offers Sign out', async () => {
