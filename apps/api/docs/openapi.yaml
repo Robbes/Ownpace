@@ -6830,10 +6830,12 @@ paths:
         ledger's own status every time the list is read, so a row cannot go on
         claiming something a later, better reading would have corrected.
 
-        `unchecked` means *we did not manage to look* and is deliberately not
-        the same answer as `missing` (*we placed it and it is gone*). A network
-        outage must never read as a lost item on the page somebody empties a
-        folder from.
+        `unchecked` means *we did not look, or did not manage to* and is
+        deliberately not the same answer as `missing` (*we placed it and it is
+        gone*). A network outage must never read as a lost item on the page
+        somebody empties a folder from. An item whose copy was written again
+        after it was read back is `unchecked` too, whatever was answered: that
+        was about the copy before. The next read-back asks about this one.
 
         **This walks the mapping's items**, because the headline is derived
         rather than stored. It is a page somebody opens, not something to poll:
@@ -6934,7 +6936,10 @@ paths:
                             type: string
                             format: date-time
                             nullable: true
-                            description: When the destination was asked. `null` = never.
+                            description: |
+                              When the destination was asked about the copy there
+                              is now. `null` = never, or not since it was last
+                              copied.
                           address:
                             type: string
                             enum: [changed, older]

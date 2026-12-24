@@ -68,6 +68,15 @@ const stillToRead = (since: Date) =>
   );
 
 /**
+ * Whether the answer on a row is about an EARLIER copy than the one there is
+ * (2026-12-24): the copy was written again after the target was asked. In the
+ * same millisecond it is the copy that came later, since an answer is written
+ * down only about a copy from before its read-back began ({@link writtenBefore}).
+ */
+const isAboutAnEarlierCopy = (r: { readonly lastSyncedAt: Date | null; readonly confirmedAt: Date | null }): boolean =>
+  r.lastSyncedAt !== null && r.confirmedAt !== null && r.lastSyncedAt.getTime() >= r.confirmedAt.getTime();
+
+/**
  * One item a pass has to decide about — what the pass needs, plus the id the
  * recorder writes back to.
  *
@@ -100,7 +109,11 @@ export interface ConfirmedListRow extends ConfirmedRow {
    * row written before 2026-09-17. A reader falls back to `naturalKey`.
    */
   readonly displayName: string | null;
-  /** When the target was asked. `null` = never — the row is `unchecked`. */
+  /**
+   * When the target was asked about THIS copy. `null` = never, and a copy
+   * written again since it was last asked about has not been: the row is
+   * `unchecked`.
+   */
   readonly confirmedAt: Date | null;
 }
 
@@ -122,25 +135,39 @@ export class ConfirmationStore {
    *
    * `confirmedAt` and `confirmedByRun` are set in the same statement as the
    * answer, so the three cannot drift apart: an answer whose age nobody knows
-   * is not evidence a person can weigh.
+   * is not evidence a person can weigh. By the DATABASE's clock, which dates the
+   * copies and the read-back's beginning that the age is compared with: a
+   * process a few minutes ahead of it would have called an answer newer than a
+   * copy written after it.
+   *
+   * NOT ABOUT A COPY WRITTEN AGAIN SINCE THE READ-BACK BEGAN (`since`,
+   * 2026-12-24). A read-back reads for hours beside the passes, and the listing
+   * and the hash its answer comes from are of the copy before: written down
+   * after the later copy, it called that one *differs*, or *verified*, though
+   * nobody had read it. Such an item is not one this read-back is about any
+   * more ({@link writtenBefore}); it keeps what it had, and the next one reads
+   * it.
    */
   async record(args: {
     tenantId: TenantId;
     runId: string;
     finding: ConfirmationFinding;
     at?: Date;
+    /** When the read-back this answer belongs to began. */
+    since?: Date;
   }): Promise<void> {
     await this.db
       .update(schemaPg.item)
       .set({
         confirmedAnswer: storedAnswerFor(args.finding.answer),
-        confirmedAt: args.at ?? new Date(),
+        confirmedAt: args.at ?? sql`now()`,
         confirmedByRun: args.runId,
       })
       .where(
         and(
           eq(schemaPg.item.tenantId, args.tenantId),
           eq(schemaPg.item.id, args.finding.itemId),
+          ...(args.since ? [writtenBefore(args.since)] : []),
         ),
       );
   }
@@ -261,7 +288,8 @@ export class ConfirmationStore {
    * derived word is not in the database. An item nobody has confirmed has a
    * NULL answer and is read as `unreachable`, which `rowFor` turns into
    * `unchecked`: *we did not look*, which is exactly true and is not the same
-   * sentence as *it is gone*.
+   * sentence as *it is gone*. So is an item whose answer is about an earlier
+   * copy ({@link isAboutAnEarlierCopy}): nobody looked at the one there is now.
    *
    * ## Ordered and pageable, for the same reason `itemsToConfirm` is
    *
@@ -306,6 +334,9 @@ export class ConfirmationStore {
         status: schemaPg.item.status,
         confirmedAnswer: schemaPg.item.confirmedAnswer,
         confirmedAt: schemaPg.item.confirmedAt,
+        // When the copy was written again: an answer from before that is not
+        // about it.
+        lastSyncedAt: schemaPg.item.lastSyncedAt,
         // Read for the CLAIM, not for the comparison: the pass already did the
         // comparing and stored its answer. What this column still carries is
         // the scheme that produced it, and that is what decides whether the row
@@ -353,7 +384,9 @@ export class ConfirmationStore {
       // not, and inflates the "could not tell" pile with rows that were never
       // in question.
       const status = r.status as LedgerRecord['status'];
-      const answer: TargetAnswer = r.confirmedAnswer
+      // And an answer about an earlier copy is no answer about this one.
+      const stale = isAboutAnEarlierCopy(r);
+      const answer: TargetAnswer = r.confirmedAnswer && !stale
         ? answerFromStored(r.confirmedAnswer)
         : needsTargetRead(status)
           ? { unreachable: true }
@@ -382,7 +415,7 @@ export class ConfirmationStore {
         collection: r.collection,
         naturalKey: r.naturalKey,
         displayName: r.displayName ?? null,
-        confirmedAt: r.confirmedAt ?? null,
+        confirmedAt: stale ? null : (r.confirmedAt ?? null),
       };
     });
   }

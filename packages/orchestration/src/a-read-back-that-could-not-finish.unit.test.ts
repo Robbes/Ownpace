@@ -18,7 +18,9 @@
  *     item is read twice, and so does the next attempt of a part that was
  *     killed; a new press begins anew;
  *  3. it is about the items that were there when it began: one copied later is
- *     not in the listing the answers come from, and was called missing;
+ *     not in the listing the answers come from, and was called missing; and one
+ *     copied AGAIN while it reads gets no answer from it, since what was read
+ *     is the copy before (2026-12-24);
  *  4. a large file still being read when its job's hour is nearly up is left to
  *     the next part, which begins with it, so the job ends by itself; one that
  *     had a part to itself and is still not read is answered without its bytes,
@@ -49,7 +51,13 @@ import {
   type TenantId,
 } from '@openmig/shared';
 import { confirmationRecorder, readEverythingBack as theWholeReadBack, runConfirmationOver } from './run-confirmation-pass.ts';
-import { latestConfirmationPass, readBackThatIsOver, runningConfirmation } from './confirmed-list-read.ts';
+import {
+  latestConfirmationPass,
+  readBackThatIsOver,
+  readConfirmedList,
+  runningConfirmation,
+  streamConfirmedListCsv,
+} from './confirmed-list-read.ts';
 
 // UUID family 0117d3ad-…, unused elsewhere in the repo.
 const TENANT = '0117d3ad-e29b-41d4-a716-446655440001' as TenantId;
@@ -93,6 +101,11 @@ let diesAt: string | undefined;
 let stalls: { readonly key?: string; readonly at?: number; readonly ms?: number } | undefined;
 /** Mails that arrive on the target after its listing. */
 let copiedLater: string[] = [];
+/** A mail that a pass copies again while the read-back reads it, and those that were copied again. */
+let copiedAgainAt: string | undefined;
+let copiedTwice: Set<string> = new Set();
+/** What an item holds, on both sides: another version of it once it was copied again. */
+const holds = (key: string): string => contentOf(copiedTwice.has(key) ? `again, ${key}` : key);
 
 const target = (domain: DiscoveryDomain, keys: readonly string[]): TargetReindexer =>
   ({
@@ -118,7 +131,12 @@ const target = (domain: DiscoveryDomain, keys: readonly string[]): TargetReindex
       }
       clock += MINUTE;
       reads.push(entry.naturalKey);
-      return contentOf(entry.naturalKey);
+      const read = holds(entry.naturalKey);
+      if (entry.naturalKey === copiedAgainAt) {
+        copiedAgainAt = undefined;
+        await copyAgain(entry.naturalKey);
+      }
+      return read;
     },
   }) as TargetReindexer;
 
@@ -135,6 +153,15 @@ async function copied(domain: 'email' | 'file', key: string): Promise<void> {
     `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, content_hash, status)
      VALUES ($1, $2, $3, 'INBOX', $4, $5, $6, 'copied')`,
     [TENANT, MAPPING, domain, key, domain === 'email' ? naturalKeyHash(key) : fileNaturalKeyHash(key), contentOf(key)],
+  );
+}
+
+/** A pass copies an item again: another version of it, under the same row. */
+async function copyAgain(key: string): Promise<void> {
+  copiedTwice.add(key);
+  await q(
+    `UPDATE item SET status = 'updated', content_hash = $3, last_synced_at = now() WHERE mapping_id = $1 AND natural_key = $2`,
+    [MAPPING, key, holds(key)],
   );
 }
 
@@ -237,6 +264,8 @@ beforeEach(async () => {
   diesAt = undefined;
   stalls = undefined;
   copiedLater = [];
+  copiedAgainAt = undefined;
+  copiedTwice = new Set();
   await q(`DELETE FROM run WHERE mapping_id = $1`, [MAPPING]);
   await q(`DELETE FROM item WHERE mapping_id = $1`, [MAPPING]);
   for (const key of MAILS) await copied('email', key);
@@ -495,6 +524,45 @@ describe('an item copied after the read-back began', () => {
     expect(row!.confirmed_answer).toBeNull();
     expect(await unread()).toEqual(['<arrived-later@example.org>']);
     expect(reads).toHaveLength(10);
+  });
+});
+
+/**
+ * A document that changes is copied again under its own row, so the answer on
+ * the row was the one about the copy before it (2026-12-24): the list said
+ * `verified`, and with nothing else on it *every item was re-read and matched*.
+ */
+describe('an item copied again after the read-back began', () => {
+  const again = MAILS[2]!;
+  const theList = () => readConfirmedList(scope(), 'active');
+  const notReadBack = { naturalKey: again, state: 'unchecked', claim: 'none', confirmedAt: null };
+
+  it('gets no answer from it when that was while it read: what was read is the copy before', async () => {
+    copiedAgainAt = again;
+    await readEverythingBack('one', 60);
+    expect(reads).toHaveLength(10);
+    expect(await unread()).toEqual([again]);
+    expect(await theList()).toMatchObject({ verified: 9, total: 10, rows: [notReadBack], lastPass: { state: 'done' } });
+
+    // The next read-back is about the copy there is now.
+    await readEverythingBack('two', 60);
+    expect(await theList()).toMatchObject({ verified: 10, rows: [] });
+  });
+
+  it('keeps no answer when that was afterwards, on the page and in the export', async () => {
+    await readEverythingBack('one', 60);
+    expect(await theList()).toMatchObject({ verified: 10, rows: [] });
+
+    await copyAgain(again);
+    expect(await theList()).toMatchObject({ verified: 9, total: 10, rows: [notReadBack], byState: { unchecked: 1 } });
+    let csv = '';
+    await streamConfirmedListCsv(scope(), (chunk) => void (csv += chunk));
+    const lines = csv.split('\r\n').filter((line) => line.startsWith('email,'));
+    expect(lines.filter((line) => line.includes(',verified,'))).toHaveLength(5);
+    expect(lines.find((line) => line.includes(again))).toBe(`email,INBOX,${again},,unchecked,none,,`);
+
+    await readEverythingBack('two', 60);
+    expect(await theList()).toMatchObject({ verified: 10, rows: [] });
   });
 });
 

@@ -156,6 +156,10 @@ export type RowState =
    * `ports.ts` already states the rule for the other direction — *"treating an
    * outage as absence is how a removal gets authorised by a broken network"* —
    * and this is the same rule on the list's side of the product.
+   *
+   * **And nobody asked about the copy there is now** (2026-12-24): one written
+   * again since it was read back, or for the first time. What was answered was
+   * about the copy before, and says nothing of this one, good or bad.
    */
   | 'unchecked';
 
@@ -750,7 +754,10 @@ export interface ConfirmedRowView extends ConfirmedRow {
    * know how."*
    */
   readonly displayName?: string;
-  /** When the target was asked, ISO-8601. `null` = never — the row is `unchecked`. */
+  /**
+   * When the target was asked about this copy, ISO-8601. `null` = never, or not
+   * since it was last written — the row is `unchecked`.
+   */
   readonly confirmedAt: string | null;
 }
 

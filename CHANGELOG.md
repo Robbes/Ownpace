@@ -45,6 +45,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   name them. The count keeps its numbers and says *Trash* or *Spam* for what stays behind, the history
   says which data type failed, and a finding of the check leaves out what it quotes from the account.
   An account that the organisation connected itself shows everything, as before.
+- **An item copied again after it was read back no longer says *Verified*** (0117 T2). A document that
+  changes is copied again, and the page that says what the destination can confirm went on answering
+  for the copy before: *Verified*, in the download too, on the page somebody decides on before they
+  empty the old account, or *Missing* about one that a later pass had put right. Such an item reads
+  *Not checked* now until the next read-back, as one copied for the first time since does, and one
+  that is copied again while a read-back runs gets no answer from it.
 - **When a hold began is sent in the form the API promises** (0143 T2d). `GET /api/platform-pause`
   and a refused press answered it as the database writes a time (`2026-12-24 03:28:00.123456+00`),
   where the API's description says an ISO 8601 `date-time`.
