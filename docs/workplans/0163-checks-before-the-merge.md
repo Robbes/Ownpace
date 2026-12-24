@@ -4,6 +4,15 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, later: the spot of `unknown-value-with-script-tag` is reworded (§4.3).** The rule took
+the language of the page for a value in its script. The owner dismissed it on 2026-11-21, and it
+came back twice on 2026-12-24, as that file changed. One module writes the script a callback page
+hands its result back with now, `apps/api/src/routes/migrations/hand-back-script.ts`, for the pages
+of all four providers. Before, there were three such scripts and two copies of the encoding that
+keeps a value inside its string. Every page is byte for byte what it was. `KNOWN_FINDINGS` has no
+entry for the rule any more. Guard: `hand-back-script.unit.test.ts` (4, the script run as a browser
+runs it).
+
 **2026-12-24: an image Docker Hub does not give no longer ends the integration tests (T14, new).**
 Merged in #2511; in its last run all six integration legs asked the copy first and were green. Twice
 that morning a pull request went red before a test had run: Docker Hub answered the first image of an
@@ -717,7 +726,8 @@ as D3 decided.
     2026-11-21 it holds the spots of the six rules that may block only (Status, 2026-11-21,
     after the Dutch sentence).
 - **Known, never ignored:** the two spots §4.3 read as false positives, `apps/worker/src/index.ts`
-  (the worker CLI's own `--config`) and `google-consent.ts` (its value goes through `jsString`).
+  (the worker CLI's own `--config`) and `google-consent.ts` (its value goes through `jsString`;
+  reworded 2026-12-24).
   The two ReDoS rules are listed apart and never block.
 - **Report only, and a scan that did not finish is not green:** a warning on a pull request, a
   failure on `main`. Finished means Semgrep exited 0, wrote both reports, calls itself the pinned
@@ -1079,7 +1089,8 @@ parse errors (6 to 234 per pack), which Semgrep skips.
     `template-injection` audit (GEN-26) reports the same line, so it belongs there.
   - `gha-workflow-env-secret`, 8 spots: finding 1's secrets again, seen from another rule.
   - `unknown-value-with-script-tag` at `apps/api/src/routes/migrations/google-consent.ts:832`:
-    false positive; the value goes through `jsString` (JSON) inside the script.
+    false positive; the value goes through `jsString` (JSON) inside the script. Reworded on
+    2026-12-24, so that one module writes that script (Status).
   - `bypass-tls-verification` at `packages/connectors/src/smtp-transport.ts:83`: intended for a
     self-signed test catcher, and `readNotifierConfig` refuses the setting in production. Also at
     `scripts/clock-watch.mjs:344`. Accepted as written.

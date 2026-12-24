@@ -7,7 +7,7 @@
  *
  * WHY. React escapes what it renders, the site's build escapes what it writes
  * (`site/build.mjs`), and the API's few pages put their values in through a
- * JSON encoder under a hash-based CSP (`apps/api/src/routes/migrations/google-consent.ts`).
+ * JSON encoder under a hash-based CSP (`apps/api/src/routes/migrations/hand-back-script.ts`).
  * Each of those holds only while nobody reaches past it. `dangerouslySetInnerHTML`,
  * an assignment to `innerHTML` or `outerHTML`, `insertAdjacentHTML`,
  * `createContextualFragment` and `document.write` are the five ways past, and on

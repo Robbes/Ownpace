@@ -206,7 +206,7 @@ describe('Google says whose each calendar is', () => {
 
   it("a calendar it owns is its own; every other one is somebody else's, with the owner's address", async () => {
     const { source, asked } = google(
-      [MINE, folder(COURSE, 'Course'), folder('anna@example.com', 'Anna'), folder('team@group.calendar.google.com', 'Team'), folder(HOLIDAYS, 'Holidays')],
+      [MINE, folder(COURSE, 'Course'), folder('anna@example.com', 'Anna'), folder('dirk@mycalendar.google.com', 'Dirk'), folder('team@group.calendar.google.com', 'Team'), folder(HOLIDAYS, 'Holidays')],
       [
         json({
           items: [
@@ -214,6 +214,7 @@ describe('Google says whose each calendar is', () => {
             { id: COURSE, accessRole: 'owner', dataOwner: 'bea@example.com' },
             // A person's first calendar has no `dataOwner`: its id is their address.
             { id: 'anna@example.com', accessRole: 'reader' },
+            { id: 'dirk@mycalendar.google.com', accessRole: 'reader' },
             { id: 'team@group.calendar.google.com', accessRole: 'writer', dataOwner: 'carl@example.com' },
             { id: HOLIDAYS, accessRole: 'reader' },
           ],
@@ -224,6 +225,7 @@ describe('Google says whose each calendar is', () => {
       Bea: { owned: true },
       Course: { owned: true },
       Anna: { owned: false, owner: 'anna@example.com' },
+      Dirk: { owned: false, owner: 'dirk@mycalendar.google.com' },
       Team: { owned: false, owner: 'carl@example.com' },
       // One it follows. Its id is no address of anybody's, so nobody is named.
       Holidays: { owned: false },

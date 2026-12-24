@@ -45,8 +45,8 @@ interface ListedCalendar {
   readonly dataOwner?: string;
 }
 
-/** The ids Google gives a calendar that is not a person's first: no address of anybody's. */
-const NOT_AN_ADDRESS = 'calendar.google.com';
+/** How the ids end that Google gives a calendar that is not a person's first: no address of anybody's. */
+const NOT_AN_ADDRESS = '.calendar.google.com';
 
 function ownershipOf({ id, accessRole, dataOwner }: ListedCalendar): CalendarOwnership | undefined {
   if (accessRole === undefined) return undefined;
