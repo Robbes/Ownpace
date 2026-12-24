@@ -270,8 +270,8 @@ if (!BASE || !PASSWORD) {
    * made-up version against it. So they passed while an edit made on the server
    * left our version of the card as it was, while what was taken off a card on
    * the old side stayed on it here, and while an address book larger than one of
-   * the server's answers was read as if it ended there. What the server holds is
-   * asked of the server itself (`askJmap`), not of the writer.
+   * the server's answers took nothing more. What the server holds is asked of the
+   * server itself (`askJmap`), not of the writer.
    */
   describe('a card that changed, and one the server refuses, against a real Stalwart', () => {
     const stamp = `${process.pid}-${Math.floor(Math.random() * 1e6)}`;
@@ -456,17 +456,16 @@ if (!BASE || !PASSWORD) {
         expect(notCreated ?? {}).toEqual({});
         written.push(...Object.values(created ?? {}).map((made) => made.id));
       }
-      // What the writer asked before: every card at once. The server stops at its limit, and says nothing of the rest.
-      const { list } = await askJmap<{ list: unknown[] }>(server, 'ContactCard/get', { ids: null, properties: ['uid'] });
-      expect(list).toHaveLength(limits.maxObjectsInGet);
+      console.log(`[jmap-contacts] this server gives at most ${limits.maxObjectsInGet} objects in one answer`);
+      // What the writer asked before: every card at once. Past its limit this server refuses that.
+      await expect(askJmap(server, 'ContactCard/get', { ids: null, properties: ['uid'] })).rejects.toThrow(/requestTooLarge/);
 
-      const listed = new Set<string>();
-      for await (const entry of writer().listEntries()) listed.add(entry.naturalKey);
-      expect(uids.filter((uid) => !listed.has(uid))).toEqual([]);
+      const listed: string[] = [];
+      for await (const entry of writer().listEntries()) listed.push(entry.naturalKey);
+      expect(listed.filter((uid) => uid.startsWith(`openmig-many-${stamp}-`)).sort()).toEqual([...uids].sort());
 
-      // One the first answer does not have: known, so neither written twice nor taken for deleted.
-      const first = new Set((list as Array<{ uid: string }>).map((held) => held.uid));
-      const past = uids.find((uid) => !first.has(uid))!;
+      // One of the last: known, so neither written twice nor taken for deleted.
+      const past = uids.at(-1)!;
       expect(await writer().upsertContact(bookId, card(past, 'FN:Noor Voorbeeld'))).toMatchObject({ created: false, adopted: true });
       expect(await changed(past, undefined)).toMatchObject({ updated: true });
       expect(await onTheServer(past)).toEqual([expect.stringContaining('Noor de Voorbeeld')]);

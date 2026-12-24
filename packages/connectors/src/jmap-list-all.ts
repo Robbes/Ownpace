@@ -7,14 +7,16 @@
  * The contact and the file writer list the account before they write into it,
  * and again when a migration is checked. They did it in one call, `/get` with
  * `ids: null`, and a server answers that with no more than `maxObjectsInGet`
- * objects (RFC 8620 §2, §5.1). Past it a server may refuse the call or give the
- * first ones, and either was read as all there was. So a contact past the end
- * counted as deleted on the new side, and its changes never arrived; and a
- * drive with a folder past the end took no new file in that folder.
+ * objects (RFC 8620 §2, §5.1). Past that Stalwart refuses the call,
+ * `requestTooLarge`. So once an account held more, every new and every changed
+ * item failed, from the pass after the one that filled it, and the check could
+ * not read the account.
  *
- * So an answer as long as the limit is not taken for everything: the ids are
- * asked for with `/query`, a page at a time (§5.5), and the objects by those
- * ids. An account under the limit costs the one call it always did.
+ * So after that refusal the ids are asked for with `/query`, a page at a time
+ * (§5.5), and the objects by those ids. After an answer as long as the limit
+ * too: a server that gave the first ones and said nothing of the rest would
+ * read as a smaller account. One under the limit costs the one call it always
+ * did.
  *
  * A LIST THAT CAME OUT SHORT IS A FAILURE, NEVER A SHORTER ACCOUNT (hard rule
  * 9). The server says how many there are, and fewer than that throws. What it
