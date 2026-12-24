@@ -53,6 +53,14 @@ no job schema version (49), pg-boss version or identity provider version moved s
 
 ### Fixed
 
+- **A file shared with somebody by the address of their account reaches them** (0104). Most people are
+  in the sharing list by their address, and a press gave that address to the new Nextcloud as if it was
+  the name of an account. A Nextcloud before 35 said yes and kept the share under the address, where no
+  account ever sees it: the row was done, and nobody had the file. One since 35 knew nobody by that
+  name, and mailed a link to a person who has an account there. The account that has the address is
+  found first now, and gets the share under its own name. Where two accounts have one address nobody is
+  guessed, and the address gets the mail. A file that was shared by address before this release, at a
+  Nextcloud before 35, has to be shared there once more by hand.
 - **A new password no longer takes a migration to another account** (0108 T8 (e)). *Replace
   credentials* took any login the server knew beside the new password, and for a CalDAV, CardDAV,
   WebDAV, Nextcloud, Soverin, Cirrux or Infomaniak account, and a Google one with a service account's

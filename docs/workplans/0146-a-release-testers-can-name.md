@@ -17,7 +17,11 @@ owner's standing words of 2026-12-21, *"For what it matters, ik waive all nights
 releases."*: `v0.2.0-alpha.44` joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.45`
 is now the version a waiver is refused for, and `docs/release.md` lists it. A waiver waives the wait,
 not the proof, so C owes one green run of E2E (managed) and one of E2E (self-hosted). C is the last
-commit of #2515, and `main` is frozen from it to the tag.
+commit of #2517, and `main` is frozen from it to the tag. At #2515's last commit the checks a release
+waits for were green, and the tests against the second Nextcloud major, which it does not wait for,
+were red on somebody given by their address. The new calendar share had that fault, and the share of
+a file has had it since it was built (0104); the owner asked for both to be fixed first (*"Fix
+first... We tag later"*, 2026-12-24).
 
 **2026-12-24, afternoon: alpha.43 is tagged and published, and its verify is green on all four
 images (T2).** The Release tagged alpha.43 on 2026-12-24 at 13:15 UTC, at C (`df6ad052`, the privacy

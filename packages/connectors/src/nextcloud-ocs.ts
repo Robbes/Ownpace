@@ -33,6 +33,7 @@
 
 import { retryAfterSecondsOf, whatHappened, type OcsAnswer, type ShareRefused } from '@openmig/shared';
 import type { HttpClient } from './dav-http.types.ts';
+import { whoIsThere } from './nextcloud-accounts.ts';
 
 export interface NextcloudShareOptions {
   /** The WebDAV url the target connection already stores — any path on the server. */
@@ -45,7 +46,7 @@ export interface NextcloudShareOptions {
 export interface CreateUserShareRequest {
   /** Target-side path of the file or folder, from the account root (e.g. `Projects/budget.xlsx`). */
   readonly path: string;
-  /** The target account to share with, as Nextcloud knows it (uid or email it can resolve). */
+  /** Who to share with: the name of an account there, or an address, an account's or not. */
   readonly shareWith: string;
   /** The source's own word for the level — anything write-ish becomes an editor share. */
   readonly role: string;
@@ -264,30 +265,59 @@ export async function createNextcloudUserShare(
  * (`ShareLimit`, `@openmig/shared`), which a second door would only spend
  * again.
  *
- * WHY AN ADDRESS STILL GETS THE USER ATTEMPT FIRST (workplan 0104, Status of
- * 2026-10-25). Skipping it for a grantee that looks like an e-mail address
- * would save one of the 20 calls an account has in ten minutes, and it is
- * not safe: a Nextcloud login may contain `@` and `.` (the admin manual's
- * user configuration page; `OC\User\Manager::validateUserId` refuses only
- * characters outside `a-zA-Z0-9 _.@-'`), the user share checks `shareWith`
- * as a user id (`userExists`), and an install behind LDAP or `user_oidc`
- * can name its accounts by their address. Such a grantee would get a
- * share by mail, a link outside the account, where a share in the account
- * was possible.
+ * AN ADDRESS IS LOOKED UP FIRST (workplan 0104, Status of 2026-12-24;
+ * `nextcloud-accounts.ts`). Where one account there has it, the share is with
+ * that account, under its own name. Asked for under the address, a Nextcloud
+ * since 35 says that it knows nobody, and the person would get a link outside
+ * the account they have; one before 35 says yes, keeps the share under the
+ * address, and nobody ever sees it. So where such a server does not say which
+ * one account it is, several having the address or the search being closed, it
+ * is not asked for a user share at all: the mail reaches whoever reads it. And
+ * where the server could not answer the question (an error of its own, its
+ * sign-in, its limit), nothing is shared and the row stays open, since a yes
+ * under the address could be one that nobody sees.
+ *
+ * WHY AN ADDRESS NOBODY THERE HAS STILL GETS THE USER ATTEMPT (workplan 0104,
+ * Status of 2026-10-25). Skipping it would save one of the 20 calls an account
+ * has in ten minutes, and the lookup is DAV's answer where the share is
+ * OCS's: a Nextcloud login may contain `@` and `.` (the admin manual's user
+ * configuration page; `OC\User\Manager::validateUserId` refuses only
+ * characters outside `a-zA-Z0-9 _.@-'`), and an install behind LDAP or
+ * `user_oidc` can name its accounts by their address. Such a grantee would get
+ * a share by mail where a share in the account was possible.
  */
 export async function createNextcloudShare(
   options: NextcloudShareOptions,
   request: CreateUserShareRequest,
 ): Promise<CreateShareOutcome> {
-  const asUser = await attemptOcsShare(options, request, '0');
-  if (asUser.ok) return { ok: true, via: 'user' };
-  if (asUser.statuscode !== 404) return { ok: false, reason: asUser.reason, said: asUser.said };
+  let inTheAccount: CreateUserShareRequest | undefined = request;
+  const origin = ocsOriginFrom(options.webdavUrl);
+  if (origin !== undefined && request.shareWith.includes('@')) {
+    try {
+      const who = await whoIsThere(options, `${origin}/remote.php/dav/principals/users/`, request.shareWith);
+      const { accounts, takesAddresses, unanswered } = who;
+      if (unanswered) {
+        const { status, asking } = unanswered;
+        return { ok: false, reason: `the target answered ${status} when asked ${asking}`, said: { kind: 'answered', status, ocs: false } };
+      }
+      if (accounts.length === 1) inTheAccount = { ...request, shareWith: accounts[0]! };
+      else if (takesAddresses) inTheAccount = undefined;
+    } catch (err) {
+      return { ok: false, reason: err instanceof Error ? err.message : String(err), said: transportRefusal(err) };
+    }
+  }
+
+  const asUser = inTheAccount === undefined ? undefined : await attemptOcsShare(options, inTheAccount, '0');
+  if (asUser?.ok) return { ok: true, via: 'user' };
+  if (asUser !== undefined && asUser.statuscode !== 404) return { ok: false, reason: asUser.reason, said: asUser.said };
 
   const byMail = await attemptOcsShare(options, request, '4');
   if (byMail.ok) return { ok: true, via: 'mail' };
   return {
     ok: false,
-    reason: `not a target account (${asUser.reason}), and share-by-mail also refused — ${byMail.reason}`,
+    reason:
+      `${asUser === undefined ? 'no one account there by that address' : `not a target account (${asUser.reason})`}, ` +
+      `and share-by-mail also refused — ${byMail.reason}`,
     // When nothing usable answered the second time, that is what failed.
     said: byMail.said.kind === 'answered' ? { kind: 'notAnAccount', byMail: answerOf(byMail.said) } : byMail.said,
   };

@@ -10,6 +10,9 @@
  *  3. A refusal carries the server's own sentence; success requires BOTH a
  *     2xx and OCS's meta saying ok (v2 can wrap a failure in a 200-shaped
  *     envelope on some proxies — trust the envelope, not just the status).
+ *  4. Somebody known by the address of their account gets the share in that
+ *     account, under its own name, whatever the server's version does with an
+ *     address (`nextcloud-accounts.ts`).
  */
 
 import { describe, it, expect } from 'vitest';
@@ -21,11 +24,17 @@ import {
   nextcloudPermissionsFor,
   ocsOriginFrom,
 } from './nextcloud-ocs.ts';
+import { FAKE_CLOUD, FakeNextcloudCalendars, type FakeAccount } from './__testing__/nextcloud-calendars-fake.ts';
+
+/** What the lookup of an address is told where the case is about the share: nobody there. */
+const NOBODY = { status: 404, body: '', headers: {} };
+const isLookup = ({ method }: HttpRequestOptions): boolean => method === 'PROPFIND' || method === 'REPORT';
 
 function fakeHttp(status: number, body: string) {
   const calls: HttpRequestOptions[] = [];
   const httpClient: HttpClient = {
     async request(options) {
+      if (isLookup(options)) return NOBODY;
       calls.push(options);
       return { status, body, headers: {} };
     },
@@ -138,6 +147,7 @@ describe('createNextcloudShare — the grantee the target does not know (0104 T0
     const calls: HttpRequestOptions[] = [];
     const httpClient: HttpClient = {
       async request(options) {
+        if (isLookup(options)) return NOBODY;
         calls.push(options);
         const r = responses[Math.min(calls.length - 1, responses.length - 1)]!;
         return { status: r.status, body: r.body, headers: {} };
@@ -269,7 +279,8 @@ describe('createNextcloudShare: a refusal carries its parts', () => {
   function sequence(responses: ReadonlyArray<{ status: number; body: string }>): HttpClient {
     let n = 0;
     return {
-      async request() {
+      async request(options) {
+        if (isLookup(options)) return NOBODY;
         const r = responses[Math.min(n++, responses.length - 1)]!;
         return { status: r.status, body: r.body, headers: {} };
       },
@@ -373,6 +384,7 @@ describe("createNextcloudShare: the target's limit on new shares", () => {
     const calls: HttpRequestOptions[] = [];
     const httpClient: HttpClient = {
       async request(options) {
+        if (isLookup(options)) return NOBODY;
         calls.push(options);
         const r = replies[Math.min(calls.length - 1, replies.length - 1)]!;
         return { status: r.status, body: r.body, headers: r.headers ?? {} };
@@ -448,10 +460,10 @@ describe("createNextcloudShare: the target's limit on new shares", () => {
     expect(result.ok ? undefined : shareLimitOf(result.said)).toBeUndefined();
   });
 
-  it('an address-shaped grantee still gets the user attempt first: a Nextcloud login may be an address', async () => {
+  it('an address nobody there has still gets the user attempt first: a Nextcloud login may be an address', async () => {
     // Not saved, on purpose (workplan 0104, Status of 2026-10-25): a login may
-    // hold `@` and `.`, the user share looks `shareWith` up as a user id, and
-    // an install behind LDAP or user_oidc can name its accounts by address.
+    // hold `@` and `.`, and an install behind LDAP or user_oidc can name its
+    // accounts by address. The lookup is DAV's answer, and the share is OCS's.
     // Going to the share by mail first would hand such a person a link
     // outside the account they have.
     const { httpClient, calls } = nextcloud([{ status: 200, body: OK_ENVELOPE }]);
@@ -460,5 +472,116 @@ describe("createNextcloudShare: the target's limit on new shares", () => {
     expect(calls).toHaveLength(1);
     expect(String(calls[0]!.body)).toContain('shareType=0');
     expect(String(calls[0]!.body)).toContain('shareWith=anna%40example.nl');
+  });
+});
+
+/**
+ * SOMEBODY KNOWN BY THE ADDRESS OF THEIR ACCOUNT (workplan 0104, Status of
+ * 2026-12-24). The stand-in is a Nextcloud of either kind: its accounts as the
+ * calendars' one has them, and a file's share as `createShare` makes it. That
+ * asks `userExists`, which before 35 finds an account by its address too, and
+ * keeps the share under the word it was given. An account sees what is kept
+ * under its own name, so `kept` says who really has it.
+ */
+describe('createNextcloudShare: an address is the account that has it', () => {
+  const EITHER = [{}, { before35: true }] as const;
+  const CAS: FakeAccount = { name: 'cas de b', email: 'cas@example.org' };
+  const NO_SUCH_ACCOUNT = JSON.stringify({ ocs: { meta: { status: 'failure', statuscode: 404, message: 'Gebruiker bestaat niet' } } });
+
+  function cloudOf(accounts: ReadonlyArray<FakeAccount>, version: (typeof EITHER)[number], over?: HttpClient['request']) {
+    const dav = new FakeNextcloudCalendars([{ name: 'bea' }, ...accounts], [], version);
+    const kept: Array<readonly [type: string, shareWith: string]> = [];
+    let attempts = 0;
+    const is = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase();
+    const httpClient: HttpClient = {
+      async request(options) {
+        if (isLookup(options)) return (over ?? dav.request)(options);
+        attempts += 1;
+        const form = new URLSearchParams(String(options.body));
+        const [type, shareWith] = [form.get('shareType')!, form.get('shareWith')!];
+        const known = accounts.some(({ name, email }) => is(name, shareWith) || ('before35' in version && is(email, shareWith)));
+        if (type === '0' && !known) return { status: 404, body: NO_SUCH_ACCOUNT, headers: {} };
+        kept.push([type, shareWith]);
+        return { status: 200, body: OK_ENVELOPE, headers: {} };
+      },
+    };
+    const share = (shareWith: string) =>
+      createNextcloudShare(
+        { webdavUrl: `${FAKE_CLOUD}/remote.php/dav/files/bea/`, username: 'bea', password: dav.password, httpClient },
+        { path: 'Projects', shareWith, role: 'reader' },
+      );
+    return { share, kept, dav, attempts: () => attempts };
+  }
+
+  it('the share is in their account, under its own name, in every version', async () => {
+    for (const version of EITHER) {
+      const { share, kept } = cloudOf([CAS], version);
+      expect(await share(' Cas@Example.org '), JSON.stringify(version)).toEqual({ ok: true, via: 'user' });
+      expect(kept).toEqual([['0', 'cas de b']]);
+    }
+  });
+
+  it('an account that is called by an address is the one meant, whoever else has that address', async () => {
+    for (const version of EITHER) {
+      const { share, kept } = cloudOf([{ name: 'eva', email: 'dora@example.org' }, { name: 'dora@example.org' }], version);
+      expect(await share('Dora@example.org')).toEqual({ ok: true, via: 'user' });
+      expect(kept).toEqual([['0', 'dora@example.org']]);
+    }
+  });
+
+  it('two accounts with one address: nobody is guessed, and the mail goes to the address', async () => {
+    for (const version of EITHER) {
+      const { share, kept } = cloudOf([{ name: 'eva', email: 'home@example.org' }, { name: 'finn', email: 'home@example.org' }], version);
+      expect(await share('home@example.org'), JSON.stringify(version)).toEqual({ ok: true, via: 'mail' });
+      expect(kept).toEqual([['4', 'home@example.org']]);
+    }
+  });
+
+  it('a server that finds the account and tells nobody which one it is: by mail, and never under the address', async () => {
+    for (const status of [207, 403]) {
+      const { share, kept, dav } = cloudOf([CAS], { before35: true }, async (options) =>
+        options.method === 'REPORT' ? { status, body: '<d:multistatus xmlns:d="DAV:"/>', headers: {} } : dav.request(options),
+      );
+      expect(await share('cas@example.org'), String(status)).toEqual({ ok: true, via: 'mail' });
+      expect(kept).toEqual([['4', 'cas@example.org']]);
+    }
+  });
+
+  it('a server that could not answer who it is: nothing is shared, and the row can be pressed again', async () => {
+    for (const status of [401, 429, 500, 503]) {
+      for (const question of ['PROPFIND', 'REPORT']) {
+        const { share, attempts, dav } = cloudOf([CAS], { before35: true }, async (options) =>
+          options.method === question ? { status, body: '', headers: {} } : dav.request(options),
+        );
+        expect(await share('cas@example.org'), `${question} ${status}`).toMatchObject({
+          ok: false,
+          reason: expect.stringContaining(`answered ${status}`),
+          said: { kind: 'answered', status, ocs: false },
+        });
+        expect(attempts()).toBe(0);
+      }
+    }
+  });
+
+  it('somebody without an account there gets the mail, and a name is asked for as it is', async () => {
+    for (const version of EITHER) {
+      const outsider = cloudOf([CAS], version);
+      expect(await outsider.share('gina@example.org')).toEqual({ ok: true, via: 'mail' });
+      expect(outsider.kept).toEqual([['4', 'gina@example.org']]);
+      expect(outsider.attempts()).toBe(2);
+
+      const byName = cloudOf([CAS], version);
+      expect(await byName.share('cas de b')).toEqual({ ok: true, via: 'user' });
+      expect(byName.kept).toEqual([['0', 'cas de b']]);
+      expect(byName.dav.requests).toEqual([]);
+    }
+  });
+
+  it('a line that broke while it was looked up is said by its kind, and nothing was shared', async () => {
+    const { share, attempts } = cloudOf([CAS], {}, async () => {
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
+    });
+    expect(await share('cas@example.org')).toEqual({ ok: false, reason: 'fetch failed', said: { kind: 'unreachable' } });
+    expect(attempts()).toBe(0);
   });
 });
