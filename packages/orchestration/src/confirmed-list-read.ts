@@ -50,9 +50,12 @@ import {
   READ_BACK_NEXT_PART_WITHIN_MS,
   READ_BACK_PART_LIMIT_MS,
   budgetPauseToReason,
+  confirmedCountsCsv,
+  confirmedCountsOf,
   confirmedListCsv,
   confirmedListOf,
   readBackPartOf,
+  unnamedRowsOf,
   type AddressChangeWaitsFor,
   type BudgetPause,
   type ConfirmationPassState,
@@ -315,17 +318,30 @@ function isBudgetPause(value: unknown): value is BudgetPause {
 export async function readConfirmedList(
   scope: ConfirmedListScope,
   lifecycle: MappingLifecycle,
+  /** Count, and name nothing: the account is the person's own (ADR-0035 decision 5). */
+  options: { readonly withoutNames?: boolean } = {},
 ): Promise<ConfirmedListQueue> {
   const addressDigest = await currentAddressDigest(scope);
-  const list = confirmedListOf<ConfirmedRowView>({ limit: CONFIRMED_ROWS_SHOWN, addressDigest });
-  await walkConfirmedRows(scope, (row) => list.add(row), await addressWaitsForOf(scope));
+  const counts = options.withoutNames === true ? confirmedCountsOf() : undefined;
+  // None is kept, rather than emptied afterwards: no row is held that must not
+  // be sent.
+  const list = confirmedListOf<ConfirmedRowView>({ limit: counts ? 0 : CONFIRMED_ROWS_SHOWN, addressDigest });
+  await walkConfirmedRows(
+    scope,
+    (row) => {
+      list.add(row);
+      counts?.add(row);
+    },
+    await addressWaitsForOf(scope),
+  );
   const shaped = list.result();
+  const namesWithheld = counts?.result();
   const pass = await latestConfirmationPass(scope);
   return {
     migrationStatus: lifecycle,
     verified: shaped.verified,
     total: shaped.total,
-    rows: shaped.rows,
+    rows: namesWithheld ? unnamedRowsOf(namesWithheld) : shaped.rows,
     // Every state counted, so the screen can account for the items the
     // headline does not claim — six thousand `yours` rows behind a headline of
     // nought is what the owner met on 2026-09-17. From the shaper, never
@@ -333,7 +349,9 @@ export async function readConfirmedList(
     byState: shaped.byState,
     // The address table's part of the account, named by its digest (ADR-0055).
     ...(shaped.addressChanges ? { addressChanges: shaped.addressChanges } : {}),
-    ...(shaped.truncated ? { truncated: true } : {}),
+    // Never both: *truncated* says that the export has the rest, and the export
+    // of an account that is only counted has no row either.
+    ...(namesWithheld ? { namesWithheld } : shaped.truncated ? { truncated: true } : {}),
     ...pass,
   };
 }
@@ -374,6 +392,16 @@ export async function streamConfirmedListCsv(
     await addressWaitsForOf(scope),
   );
   await flush();
+}
+
+/**
+ * The export of an account that is only counted (ADR-0035 decision 5): how many
+ * items of each data type are in each state, and no row of them.
+ */
+export async function confirmedCountsExport(scope: ConfirmedListScope): Promise<string> {
+  const counts = confirmedCountsOf();
+  await walkConfirmedRows(scope, (row) => counts.add(row), await addressWaitsForOf(scope));
+  return confirmedCountsCsv(counts.result());
 }
 
 /** Drop the BOM and header line a fresh render carries, for a continuation. */

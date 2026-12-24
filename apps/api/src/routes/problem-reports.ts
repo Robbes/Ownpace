@@ -47,7 +47,7 @@ import { idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
 import type { NextFunction, Request, Response } from 'express';
 import type { Pool } from 'pg';
 import type { LedgerDriver } from '@openmig/ledger';
-import { log, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
+import { log, newAppEvent, newReference, recordAppEvent, loggableWords } from '@openmig/shared';
 import { authenticate, authenticateSubject, getDbPool } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { createKnockLimiter, type KnockLimiter } from '../knock-limit.ts';
@@ -342,7 +342,7 @@ export function problemReportRoutes(deps: ProblemReportDeps = {}): Router {
         });
         log.error(
           `[api] a problem report could not be delivered [ref ${failed.reference}]:`,
-          err instanceof ZammadRefused ? err.message : err,
+          err instanceof ZammadRefused ? loggableWords(err) : err,
         );
         void recordAppEvent(failed);
         // A 502 with a sentence of ours, and the reference the log page finds.

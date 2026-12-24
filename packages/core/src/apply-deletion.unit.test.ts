@@ -18,6 +18,7 @@ import { MemoryLedger } from './__testing__/memory.ts';
 import {
   asTenantId,
   asMappingId,
+  loggableWords,
   type LedgerRecord,
   type RemovalResult,
 } from '@openmig/shared';
@@ -98,6 +99,33 @@ describe('no switch: deleting by hand needs nothing turned on (ADR-0024, 2026-11
 
     expect(outcome.ok).toBe(true);
     expect(target.removeItem).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a removal the destination refuses', () => {
+  it('ends in the destination’s words, which a log can say without the item’s name (0055 T3 (e))', async () => {
+    const ledger = new MemoryLedger();
+    await ledger.recordIfAbsent(
+      baseRow({
+        itemType: 'file',
+        collection: 'Divorce',
+        naturalKey: 'Divorce/settlement.pdf',
+        displayName: 'settlement.pdf',
+        targetId: '/files/someone/Divorce/settlement.pdf',
+        deletionReportedAt: new Date().toISOString(),
+      }),
+    );
+    const target = fakeRemover(() => {
+      throw new Error('423 Locked: /files/someone/Divorce/settlement.pdf ("settlement.pdf" in Divorce)');
+    });
+
+    const thrown: unknown = await applyDeletion(
+      { tenantId: TENANT, mappingId: MAPPING, domain: 'file', ledger, target, stillTheAuthority: BEFORE_CUTOVER },
+      'nk-1',
+    ).catch((err: unknown) => err);
+
+    expect((thrown as Error).message).toContain('/files/someone/Divorce/settlement.pdf');
+    expect(loggableWords(thrown)).toBe('423 Locked: [name left out] ("[name left out]" in [name left out])');
   });
 });
 

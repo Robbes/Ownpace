@@ -13,6 +13,7 @@ import { TimeBeforeStartLine } from './TimeBeforeStartLine.tsx';
 import { CeilingAtStartNote, measuredBytes } from './CeilingAtStartNote.tsx';
 import { PathsAtStartNote } from './PathsAtStartNote.tsx';
 import { DestinationSpaceLines } from './DestinationSpace.tsx';
+import { SharedCalendars } from './SharedCalendars.tsx';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { mappingApi, scopeManifestApi, type DiscoveryResponse } from '../services/mapping-service.ts';
 import { forgetMappingLifecycle } from '../services/mapping-cache.ts';
@@ -72,6 +73,11 @@ const POLL_CEILING_MS = 15 * 60 * 1000;
  * whose counts were taken before that moment is waited for, not shown. Nothing
  * the worker does moves `updatedAt`, so the count this screen started always
  * lands after it.
+ *
+ * One choice does not move it: which of somebody else's calendars are copied
+ * anyway (workplan 0171 T6). It is made on this screen, from the count, and the
+ * count's read works it into the numbers it answers. So the row on screen still
+ * answers after a tick, and an account is not counted again for each one.
  *
  * A row with an error is shown whatever its age, as before: an error is a
  * final answer, and `recordDiscoveryError` keeps the time of the counts beside
@@ -308,12 +314,14 @@ export function useMigrationCount(mappingId: string): MigrationCount {
  * migration, each with its own heading and its own tick-box.
  */
 export function MigrationCountSection({
+  mappingId,
   count,
   acked,
   onAcked,
   heading,
   ackId,
 }: {
+  readonly mappingId: string;
   readonly count: MigrationCount;
   readonly acked: boolean;
   readonly onAcked: (next: boolean) => void;
@@ -363,6 +371,8 @@ export function MigrationCountSection({
         onChange={onAcked}
         {...(ackId === undefined ? {} : { id: ackId })}
       />
+      {/* What stays behind unless it is chosen, and the choice (0171 T6). */}
+      <SharedCalendars mappingId={mappingId} domains={domains} />
     </section>
   );
 }
@@ -455,7 +465,7 @@ export function ConfirmMigration({ mappingId, onStarted }: ConfirmMigrationProps
       </div>
 
       {/* Discovery counts — shared with the appliance's confirm screen. */}
-      <MigrationCountSection count={count} acked={refusedAcked} onAcked={setRefusedAcked} />
+      <MigrationCountSection mappingId={mappingId} count={count} acked={refusedAcked} onAcked={setRefusedAcked} />
       {/* Free space at the destination, once the count (the need) is in (0171 T9). */}
       <DestinationSpaceLines mappingId={mappingId} enabled={!stillCounting} onHolds={onSpaceHolds} />
 

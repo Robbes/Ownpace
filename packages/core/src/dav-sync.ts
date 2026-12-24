@@ -43,6 +43,8 @@ import { applyTargetFolderPrefix,
   fileContentHash,
   applyAddressChanges,
   type AddressTable,
+  type CalendarsSetting,
+  leftToItsOwner,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncResult } from './domain-sync.ts';
 import { eventInWindow, fileInWindow, type PassWindow } from '@openmig/shared';
@@ -253,6 +255,19 @@ export interface CalendarSyncDeps extends PassClock, SourceAuthority {
   readonly recordTargetScheduling?: () => Promise<void>;
   /** The tenant's confirmed address changes for this pass (ADR-0055); absent changes nothing. */
   readonly addressChanges?: AddressChangesForPass;
+  /**
+   * Which calendars somebody else shares are copied (workplan 0171 T6); the
+   * others are left to their owner's migration. Absent copies them all, as a
+   * migration made before the setting existed goes on doing. Read by the
+   * calendar pass only: a shared task list is copied as it was.
+   */
+  readonly calendars?: CalendarsSetting;
+}
+
+/** What a calendar pass did, and how many calendars it left to their owner. */
+export interface CalendarSyncResult extends DomainSyncResult {
+  /** Calendars somebody else shares and nobody chose (workplan 0171 T6). Absent when there was none. */
+  readonly leftToTheirOwner?: number;
 }
 
 /**
@@ -261,14 +276,15 @@ export interface CalendarSyncDeps extends PassClock, SourceAuthority {
  * Idempotent: running twice creates 0 items on the second run.
  * Non-destructive: never deletes or overwrites on the target.
  */
-export async function runCalendarSync(deps: CalendarSyncDeps): Promise<DomainSyncResult> {
+export async function runCalendarSync(deps: CalendarSyncDeps): Promise<CalendarSyncResult> {
   const { tenantId, mappingId, source, target, ledger, cursors, concurrency } = deps;
+  let leftToTheirOwner = 0;
 
   // BEFORE the loop, deliberately — the whole point of the record is that
   // the measurement provably preceded the first write (workplan 0105 T0).
   await deps.recordTargetScheduling?.();
 
-  return runDomainSync<CalendarSource, CalendarTargetWriter, RawCalendarEvent, CalendarFolder>({
+  const result = await runDomainSync<CalendarSource, CalendarTargetWriter, RawCalendarEvent, CalendarFolder>({
     tenantId,
     mappingId,
     domain: 'calendar',
@@ -278,7 +294,15 @@ export async function runCalendarSync(deps: CalendarSyncDeps): Promise<DomainSyn
     // Each cursor read under the table it was stored under (`cursorsUnderTheTable`).
     cursors: cursorsUnderTheTable(cursors, deps.addressChanges, 'icalendar'),
     concurrency,
-    listFolders: () => source.listFolders(),
+    // A calendar left to its owner's migration is one this pass never opens.
+    // So it concludes nothing about it either: what was copied from one that
+    // is no longer chosen is neither missing nor deleted.
+    listFolders: async () => {
+      const calendars = await source.listFolders();
+      const copied = calendars.filter((calendar) => !leftToItsOwner(calendar, deps.calendars));
+      leftToTheirOwner = calendars.length - copied.length;
+      return copied;
+    },
     listSince: (folder, cursor, options) =>
       options ? source.listSince(folder, cursor, options) : source.listSince(folder, cursor),
     ...(deps.window
@@ -333,6 +357,7 @@ export async function runCalendarSync(deps: CalendarSyncDeps): Promise<DomainSyn
     // about itself, and the loop makes a collection at its first marked item.
     ...(source.markedOnly ? { markedOnly: true } : {}),
   });
+  return leftToTheirOwner > 0 ? { ...result, leftToTheirOwner } : result;
 }
 
 /**

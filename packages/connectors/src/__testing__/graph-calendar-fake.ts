@@ -32,6 +32,9 @@ export interface FakeCalendar {
   readonly id: string;
   readonly name: string;
   readonly canEdit?: boolean;
+  /** Whose it is, as Graph's own listing says it; neither is in the answer when absent. */
+  readonly isSharedWithMe?: boolean;
+  readonly owner?: { readonly name?: string; readonly address?: string };
   events: GraphEvent[];
   /** By series master id. */
   series?: Record<string, FakeSeries>;
@@ -91,6 +94,8 @@ export function fakeGraphCalendars(
           isDefaultCalendar: c === calendars[0],
           changeKey: `cal-${c.id}`,
           hexColor: '#3b82f6',
+          ...(c.isSharedWithMe === undefined ? {} : { isSharedWithMe: c.isSharedWithMe }),
+          ...(c.owner ? { owner: c.owner } : {}),
         })),
       });
     }

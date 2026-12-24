@@ -23,6 +23,7 @@ import {
   asMappingId,
   type LedgerRecord,
   type RemovalResult,
+  loggableWords,
 } from '@openmig/shared';
 
 const TENANT = asTenantId('e2880000-e29b-41d4-a716-4466554407aa');
@@ -124,6 +125,28 @@ describe('the happy path', () => {
     const outcome = await applyRelocation(deps(ledger, fakeRemover({ kind: 'deleted' })), OLD_KEY);
 
     expect(outcome).toEqual({ ok: true, kind: 'deleted' });
+  });
+});
+
+describe('a destination that refuses either question', () => {
+  it.each([
+    ['whether the new copy is there', { hasItem: 'target/Docs/summary.pdf' }],
+    ['to remove the old one', { removeItem: 'target/Docs/report.pdf' }],
+  ])('%s: its words, which a log can say without the file’s name (0055 T3 (e))', async (_which, refuses) => {
+    const ledger = await ledgerWithRelocation();
+    const refusing = (path: string) =>
+      vi.fn(async () => {
+        throw new Error(`423 Locked: ${path}`);
+      });
+    const target = {
+      ...fakeRemover(),
+      ...('hasItem' in refuses ? { hasItem: refusing(refuses.hasItem!) } : { removeItem: refusing(refuses.removeItem!) }),
+    };
+
+    const thrown: unknown = await applyRelocation(deps(ledger, target), OLD_KEY).catch((err: unknown) => err);
+
+    expect((thrown as Error).message).toMatch(/^423 Locked: target\/Docs\/(summary|report)\.pdf$/);
+    expect(loggableWords(thrown)).toBe('423 Locked: [name left out]');
   });
 });
 

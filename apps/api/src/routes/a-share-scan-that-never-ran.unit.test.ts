@@ -68,6 +68,8 @@ const h = vi.hoisted(() => ({
 
 vi.mock('pg', () => ({
   Pool: class {
+    // Listened to for a connection it loses (`resilientPool`); this one loses none.
+    on() {}
     async connect() {
       // What `withTenant` sets on this client: `app.current_tenant`, for one
       // transaction.

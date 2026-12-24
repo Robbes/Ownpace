@@ -108,6 +108,8 @@ import {
   type MappingId,
   type RemovalKind,
   type TenantId,
+  askingAbout,
+  namesOf,
 } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
 
@@ -551,13 +553,15 @@ export async function applyDeletion(
   // inside the mailbox it was issued in — see `TargetRemover.removeItem`. Every
   // other writer's id stands on its own and ignores it.
   await deps.beforeTheRemoval?.();
-  const removal = await target.removeItem(row.targetId, {
-    ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
-    ...(row.collection !== undefined
-      ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
-      : {}),
-    ...(deps.removalWasSent === true ? { goneCounts: true } : {}),
-  });
+  const removal = await askingAbout(namesOf(row), () =>
+    target.removeItem(row.targetId, {
+      ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
+      ...(row.collection !== undefined
+        ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
+        : {}),
+      ...(deps.removalWasSent === true ? { goneCounts: true } : {}),
+    }),
+  );
 
   if (removal.conflicted) {
     return {
@@ -785,11 +789,13 @@ export async function applyRelocation(
         'yourself if you are sure, then choose `keep`.',
     };
   }
-  const present = await target.hasItem(arrivalRow!.targetId, {
-    ...(arrivalRow!.collection !== undefined
-      ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, arrivalRow!.collection) }
-      : {}),
-  });
+  const present = await askingAbout(namesOf(arrivalRow!), () =>
+    target.hasItem(arrivalRow!.targetId, {
+      ...(arrivalRow!.collection !== undefined
+        ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, arrivalRow!.collection) }
+        : {}),
+    }),
+  );
   if (!present) {
     return {
       ok: false,
@@ -804,13 +810,15 @@ export async function applyRelocation(
   // GATE 5 happens INSIDE the removal, where the ETag is. An old copy that is
   // not there counts as removed: the target has just said it holds the new one.
   await deps.beforeTheRemoval?.();
-  const removal = await target.removeItem(row.targetId, {
-    ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
-    ...(row.collection !== undefined
-      ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
-      : {}),
-    goneCounts: true,
-  });
+  const removal = await askingAbout(namesOf(row), () =>
+    target.removeItem(row.targetId, {
+      ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
+      ...(row.collection !== undefined
+        ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
+        : {}),
+      goneCounts: true,
+    }),
+  );
 
   if (removal.conflicted) {
     return {

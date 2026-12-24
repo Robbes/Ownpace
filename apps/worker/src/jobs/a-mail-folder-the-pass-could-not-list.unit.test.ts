@@ -27,7 +27,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { createPgliteDb, runMigrations, type LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import { asMappingId, asTenantId, setAppEventSink, type ListOptions, type MailFolder, type SyncCursor } from '@openmig/shared';
+import { NAME_LEFT_OUT, asMappingId, asTenantId, setAppEventSink, type ListOptions, type MailFolder, type SyncCursor } from '@openmig/shared';
 import type { JobRunnerPort, RunContext } from './run-context.ts';
 import {
   MemoryCursorStore,
@@ -70,8 +70,8 @@ const SOURCE_MAILBOX = `${P}03`;
 const TARGET_MAILBOX = `${P}04`;
 const MAPPING = `${P}05`;
 
-/** What the server says for the folder it will not list whole. */
-const ARCHIVE_ANSWERED = 'NO [LIMIT] Too many messages to list in this folder';
+/** What the server says for the folder it will not list whole, by its name, as servers do. */
+const ARCHIVE_ANSWERED = 'NO [LIMIT] Too many messages to list in Archive';
 
 /** A mailbox whose *Archive* answers a listing of its last 90 days and refuses one of everything. */
 class MailboxWithAHugeArchive extends MemorySource {
@@ -223,12 +223,13 @@ describe('a mail pass with a folder the source would not list whole', () => {
     expect(row.failed_side).toBe('source');
     expect(row.last_error_reference).toMatch(/^[0-9a-f]{8}$/);
 
-    // And in the run log, under the same reference, without the folder's name.
+    // And in the run log, under the same reference, without the folder's name,
+    // in the server's words too.
     const [said] = await logged('warn');
     expect(said?.message).toMatch(/^email: 1 collection\(s\) could not be listed, /);
     expect(said?.message).not.toContain('Archive');
     expect(said?.detail?.unreadCollections).toEqual([
-      { error: ARCHIVE_ANSWERED, reference: row.last_error_reference },
+      { error: `NO [LIMIT] Too many messages to list in ${NAME_LEFT_OUT}`, reference: row.last_error_reference },
     ]);
   });
 

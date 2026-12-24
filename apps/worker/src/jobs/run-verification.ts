@@ -29,7 +29,7 @@ import { z } from 'zod';
 import { leavesAReference, planeErrorFor, whatTheRowKeeps } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { eq } from 'drizzle-orm';
-import { asTenantId, asMappingId, log } from '@openmig/shared';
+import { asTenantId, asMappingId, log, loggableWords } from '@openmig/shared';
 import { accessEndedNow, withTenant } from '@openmig/ledger';
 import { openTaskPools } from './task-pools.ts';
 import * as schemaPg from '@openmig/ledger/schema-pg';
@@ -163,7 +163,7 @@ export async function verifyForTheOwner(
     log.error(
       kept.recorded
         ? `[run-verification] ${mappingId}: scan failed on our side (reference ${kept.recorded.reference})`
-        : `[run-verification] ${mappingId}: scan failed: ${kept.text}`,
+        : `[run-verification] ${mappingId}: scan failed: ${loggableWords(err)}`,
     );
     await landRun(pool, tenantId, runId, { state: 'failed', error: kept.text });
     throw kept.recorded ? await planeErrorFor(err, where, kept.recorded) : err;

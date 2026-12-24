@@ -31,7 +31,9 @@
  *     and is red unless `js/sql-injection` and `js/reflected-xss` are both
  *     reported in the fixture. The ordinary run leaves the fixture out, and
  *     the two configurations differ by that line alone. Nothing shipped names
- *     the fixture's folder.
+ *     the fixture's folder. Both leave the tests out (the owner, 2026-12-24):
+ *     they type bad input on purpose, and none ships. The report knows the
+ *     same list, and every tracked test is read against it.
  *  5. A SCAN THAT DID NOT FINISH IS NEVER GREEN (security-scan.yml's rule):
  *     the report reads the SARIF, and fails when it is missing, when a file
  *     could not be extracted, or when a source file the checkout tracks is not
@@ -51,6 +53,8 @@ import {
   FIXTURE,
   MIN_EXTRACTED,
   PROOF_QUERIES,
+  SOURCE,
+  TESTS,
   expectedFiles,
   readSarif,
   report,
@@ -200,7 +204,27 @@ describe('4. a proof that it reads what it should', () => {
   it('has two configurations that differ by the fixture alone', () => {
     const ordinary = parse(read('.github/codeql/codeql.yml')) as Record<string, unknown>;
     const proof = parse(read('.github/codeql/codeql-proof.yml')) as Record<string, unknown>;
-    expect(ordinary).toEqual({ ...proof, 'paths-ignore': [FIXTURE] });
+    expect(ordinary).toEqual({ ...proof, 'paths-ignore': [FIXTURE, ...(proof['paths-ignore'] as string[])] });
+  });
+
+  it('leaves the tests out of both, and the report expects no other file to be missing', () => {
+    const proof = parse(read('.github/codeql/codeql-proof.yml')) as { 'paths-ignore': string[] };
+    expect(proof['paths-ignore']).toEqual(['**/*.test.ts', '**/*.test.tsx', 'test']);
+    /** CodeQL's `paths-ignore`, for the three shapes these lines have: `**` and a name, a folder, a file. */
+    const ignored = (path: string) =>
+      proof['paths-ignore'].some((line) => (line.startsWith('**/*') ? path.endsWith(line.slice('**/*'.length)) : path === line || path.startsWith(`${line}/`)));
+    const listed = spawnSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const source = listed.stdout.split('\0').filter((path) => SOURCE.test(path));
+    expect(source.length).toBeGreaterThan(2_000);
+    expect(source.filter((path) => ignored(path) !== TESTS.test(path))).toEqual([]);
+    // Shipped code whose name speaks of a test stays in.
+    for (const path of ['apps/api/src/routes/password-test.ts', 'packages/connectors/src/zip-test-writer.ts']) {
+      expect(source).toContain(path);
+      expect(TESTS.test(path), path).toBe(false);
+    }
+    const kept = expectedFiles(source, { proof: false });
+    expect(kept.length, 'fewer files than a finished scan must read').toBeGreaterThan(MIN_EXTRACTED);
+    expect(kept.length).toBeLessThan(source.length / 2);
   });
 
   it('keeps its fixture where nothing shipped can reach it', () => {
@@ -252,10 +276,19 @@ const sarif = (results: Array<[string, string]>, extracted: string[], problems: 
 
 const TREE = Array.from({ length: MIN_EXTRACTED }, (_, i) => `packages/p/src/f${i}.ts`);
 const FIXTURE_FILE = `${FIXTURE}/handler.mjs`;
-const TRACKED = [...TREE, FIXTURE_FILE, 'docs/testing.md', 'node_modules/x/index.js', 'apps/web/vendor.min.js'];
+const TRACKED = [
+  ...TREE,
+  FIXTURE_FILE,
+  'docs/testing.md',
+  'node_modules/x/index.js',
+  'apps/web/vendor.min.js',
+  'packages/p/src/f.unit.test.ts',
+  'apps/web/src/pages/P.unit.test.tsx',
+  'test/e2e/seed-dav-source.mjs',
+];
 
 describe('5. a scan that did not finish is never green, and an alert never fails it', () => {
-  it('expects every tracked source file, but those CodeQL leaves out by default, and the fixture outside a proof', () => {
+  it('expects every tracked source file, but those CodeQL leaves out by default, the tests, and the fixture outside a proof', () => {
     expect(expectedFiles(TRACKED, { proof: false })).toEqual(TREE);
     expect(expectedFiles(TRACKED, { proof: true })).toEqual([...TREE, FIXTURE_FILE]);
   });

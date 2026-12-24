@@ -25,7 +25,8 @@
  *     says it extracted (`…/diagnostics/successfully-extracted-files`), or
  *     fewer than MIN_EXTRACTED of them. CodeQL parses TypeScript with its own
  *     compiler, not this repository's TypeScript 7 (0178 §4.1), so a file it
- *     silently read nothing of is the risk this is for;
+ *     silently read nothing of is the risk this is for. The tests are left
+ *     out on purpose (`TESTS`, since 2026-12-24);
  *   - on an ordinary run, an alert in the known-bad fixture, which that run
  *     leaves out (`.github/codeql/codeql.yml`): the configuration was not the
  *     one meant.
@@ -53,8 +54,8 @@ export const FIXTURE = 'scripts/fixtures/codeql-known-bad';
 /** What a proof run must report in the fixture, each of them. */
 export const PROOF_QUERIES = ['js/sql-injection', 'js/reflected-xss'];
 
-/** The fewest files a finished scan of this tree extracts (about 2,500 source files on 2026-11-26). */
-export const MIN_EXTRACTED = 1000;
+/** The fewest files a finished scan of this tree extracts (about 1,070 source files that are no test on 2026-12-24). */
+export const MIN_EXTRACTED = 800;
 
 /** The files CodeQL's JavaScript extractor reads, by extension. */
 export const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
@@ -62,11 +63,14 @@ export const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 /** What CodeQL leaves out by default: installed packages and minified files. */
 export const LEFT_OUT = /(?:^|\/)node_modules\/|[.-]min\.js$/;
 
+/** What both configurations in `.github/codeql/` leave out: the tests (`**\/*.test.ts`, `**\/*.test.tsx`, `test`). */
+export const TESTS = /\.test\.tsx?$|^test\//;
+
 const inFixture = (path) => path === FIXTURE || path.startsWith(`${FIXTURE}/`);
 
 /** The tracked files a finished scan must have extracted. */
 export function expectedFiles(tracked, { proof }) {
-  return tracked.filter((path) => SOURCE.test(path) && !LEFT_OUT.test(path) && (proof || !inFixture(path)));
+  return tracked.filter((path) => SOURCE.test(path) && !LEFT_OUT.test(path) && !TESTS.test(path) && (proof || !inFixture(path)));
 }
 
 const uriOf = (location) => String(location?.physicalLocation?.artifactLocation?.uri ?? '').replace(/^file:\/\/\/?/, '');

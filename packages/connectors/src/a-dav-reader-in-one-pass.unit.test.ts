@@ -15,6 +15,7 @@
 import { describe, it, expect } from 'vitest';
 import { CalDAVSource } from './caldav-source.ts';
 import { CarddavSource } from './carddav-source.ts';
+import { ownershipIn } from './dav-ownership.ts';
 import { parseRemovedHrefs } from './dav-removals.ts';
 import { bodyText, withoutTags } from './graph-todo-source.ts';
 import { parseMultistatus } from './webdav-archive-store.ts';
@@ -83,6 +84,18 @@ describe('a DAV reader, in one pass', () => {
     expect(ms(() => sync(neverClosed('d:response')))).toBeLessThan(LIMIT_MS);
     expect(ms(() => sync(neverEnded('calendar-data')))).toBeLessThan(LIMIT_MS);
     expect(ms(() => sync(neverEnded('propstat')))).toBeLessThan(LIMIT_MS);
+  });
+
+  it('whose each calendar of a listing is', () => {
+    const unclosed = (tag: string): string => `<${tag}>`.repeat(N);
+    for (const tag of ['d:owner', 'd:current-user-principal', 'nc:owner-displayname']) {
+      expect(ms(() => ownershipIn([unclosed(tag)], String)), tag).toBeLessThan(LIMIT_MS);
+      expect(ms(() => ownershipIn([`<${tag} `.repeat(N)], String)), tag).toBeLessThan(LIMIT_MS);
+      expect(ms(() => ownershipIn([`<${tag}>${unclosed('d:href')}</${tag}>`], String)), tag).toBeLessThan(LIMIT_MS);
+    }
+    // And with as many calendars as an answer can hold, each compared once.
+    const mine = '<d:owner><d:href>/p/a/</d:href></d:owner><d:current-user-principal><d:href>/p/a/</d:href></d:current-user-principal>';
+    expect(ms(() => ownershipIn(Array.from({ length: 5_000 }, () => mine), String))).toBeLessThan(LIMIT_MS);
   });
 
   it("a Graph task's HTML body, its tags taken out", () => {

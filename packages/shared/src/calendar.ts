@@ -147,6 +147,27 @@ export interface CalendarFolder {
    * the second reading would silently drop a real calendar.
    */
   readonly components?: ReadonlyArray<CalendarComponent>;
+  /** Whose calendar this is, when the source was asked and said (workplan 0171 §4.2). */
+  readonly ownership?: CalendarOwnership;
+}
+
+/**
+ * Whose calendar this is, as the source says it (workplan 0171 §4.2).
+ *
+ * Asked only for a migration that has the setting which needs the answer
+ * (`calendars-not-owned.ts`), so that one from before it sends what it sent.
+ */
+export interface CalendarOwnership {
+  /**
+   * `true`: this account's own. `false`: somebody else's, shared with it.
+   *
+   * ABSENT: the source does not say, or its answer cannot be read. Never
+   * filled in from a name or a path: absent is copied, as a calendar always
+   * was, and a guess would leave somebody's own calendar behind.
+   */
+  readonly owned?: boolean;
+  /** How the source names the owner, to show: an address, or their name on that server. */
+  readonly owner?: string;
 }
 
 /**

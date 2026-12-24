@@ -39,7 +39,7 @@
  * seconds, as a Zammad call is, and the person is answered with a reference.
  */
 
-import { log, readNotifierConfig, type MailTransport, type SmtpSettings } from '@openmig/shared';
+import { log, readNotifierConfig, type MailTransport, type SmtpSettings, loggableWords } from '@openmig/shared';
 import { smtpTransport, type SmtpTimeouts } from '@openmig/connectors';
 import { createKnockLimiter, type KnockLimiter } from '../knock-limit.ts';
 import { zammadConfigFrom, type ZammadConfig } from './zammad.ts';
@@ -104,7 +104,7 @@ export function reportChannel(env: NodeJS.ProcessEnv = process.env): ReportChann
   try {
     zammad = zammadConfigFrom(env);
   } catch (err) {
-    log.error(`[api] problem reports are switched off: ${(err as Error).message}`);
+    log.error(`[api] problem reports are switched off: ${loggableWords(err)}`);
     return undefined;
   }
   if (zammad) return { kind: 'zammad', zammad };
@@ -208,7 +208,7 @@ export async function sendReportMail(
     (err: unknown) =>
       log.warn(
         `[api] a report mail given up on at ${seconds} seconds failed after all:`,
-        err instanceof Error ? err.message : err,
+        loggableWords(err),
       ),
   );
   throw new Error(`the relay did not take the report mail within ${seconds} seconds`);

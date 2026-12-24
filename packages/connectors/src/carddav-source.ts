@@ -17,7 +17,7 @@
 
 import type { ContactSource, ContactFolder, RawContact, SyncCursor, UnreadableItem } from '@openmig/shared';
 import type { CardDAVSourceConfig, CardDAVSyncToken, CardDAVContactObject, CardDAVHomeSet as _CardDAVHomeSet, CardDAVCollection as _CardDAVCollection } from './carddav-source.types.ts';
-import { carddavMatchAllFilter, davRefusalBody, elementsIn, log, namesPrefixedElement, davElement, firstMatchOf, textsOf, withoutTrailing } from '@openmig/shared';
+import { carddavMatchAllFilter, davRefusalBody, elementsIn, inTheLog, log, namesPrefixedElement, davElement, firstMatchOf, textsOf, withoutTrailing } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import {
@@ -417,7 +417,7 @@ export class CarddavSource implements ContactSource {
         return { ...parsed, ...(await this.addressbookQueryAll(collectionPath)) };
       }
       log.warn(
-        `[carddav] '${collectionPath}': a sync-collection read that sent no sync token came back with ` +
+        `[carddav] address book ${inTheLog(collectionPath)}: a sync-collection read that sent no sync token came back with ` +
           `no cards and no removals. That is a claim the whole address book is empty, which ` +
           `this does not take on trust — falling back to an addressbook-query listing.`,
       );

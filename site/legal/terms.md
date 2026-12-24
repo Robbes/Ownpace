@@ -618,7 +618,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-24
 
 > **These terms do not govern the software.** Ownpace is open source under the Apache
 > License 2.0, and running it yourself is governed by that licence, not by these terms. These
@@ -889,7 +889,8 @@ sure you never need this section.
      (the sync tick, the queued pass and the retry above), and a pass already running finishes
      what it is busy with. -->
 
-**You** may close your account at any time: write to support@ownpace.eu. You choose when its
+**You** may close your account at any time: write to support@ownpace.eu. You can also close it
+yourself, in the app on the *Team* page. You choose when its
 data is erased: at once, or after 7, 30 or 90 days. We confirm the closing, and the date on
 which your data will be erased. From the moment your account is closed, no new migration passes
 start with the access you gave us. A pass that was already running finishes what it is busy

@@ -70,6 +70,7 @@
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -90,11 +91,21 @@ import {
   type Route,
 } from 'playwright-core';
 import { envsubst, headersFor, parseNginx } from '../../scripts/nginx-config.mjs';
+import {
+  confirmedCountsCsv,
+  confirmedCountsOf,
+  confirmedList,
+  unnamedRowsOf,
+  type ConfirmedRowView,
+  type RowState,
+} from '../../packages/shared/src/confirmed-list.ts';
+import { countedAsChosen, type CalendarsSetting } from '../../packages/shared/src/calendars-not-owned.ts';
 import { withheldDiscovery, type DiscoveryRecord } from '../../packages/shared/src/discovery.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
 import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
 import { SIGNED_IN_AS_HEADER, SOMEBODY_ELSE_SIGNED_IN } from '../../packages/shared/src/people.ts';
+import { addressTablePressDigest } from '../../packages/shared/src/address-changes.ts';
 import {
   APP_SCREEN_NOW,
   APP_SCREEN_PERSON,
@@ -424,19 +435,39 @@ const FIXTURES: Record<string, unknown> = {
       },
     ],
   },
+  // The whole answer, as `GET /api/migrations/:id` gives it (`MappingSchema`,
+  // `apps/web/src/services/mapping-service.ts`): short of one field its page
+  // needs, that page says only that it could not be read.
   [`GET /api/migrations/${MAPPING}`]: {
     id: MAPPING,
     tenantId: TENANT,
     name: 'Acme Families — mail',
+    sourceType: 'imap-oauth2',
+    targetType: 'jmap',
+    sourceConfig: { host: 'stalwart', port: 993, username: 'source@dev.local', password: '***' },
+    targetConfig: { username: 'target@dev.local', password: '***' },
+    syncConfig: { domains: ['email'] },
     status: 'active',
     mode: 'mirror',
-    domains: ['email'],
     domainStatus: [
-      { domain: 'email', state: 'completed', itemsSynced: 3, itemsFailed: 0, startedAt: new Date().toISOString() },
+      {
+        domain: 'email',
+        state: 'completed',
+        itemsSynced: 3,
+        itemsFailed: 0,
+        itemsRetrying: 0,
+        itemsNeedingDecision: 0,
+        itemsFound: 3,
+        bytesTransferred: 3000,
+        lastSyncedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+      },
     ],
-    sourceConfig: { type: 'imap-oauth2', host: 'stalwart', port: 993, username: 'source@dev.local', password: '********' },
-    targetConfig: { type: 'jmap', baseUrl: 'http://stalwart:8080', username: 'target@dev.local', password: '********' },
+    createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+    updatedAt: new Date(Date.now() - 86_400_000).toISOString(),
   },
+  // Its links, and the visit each opening of the page is (0157 T7).
+  [`GET /api/migrations/${MAPPING}/links`]: { links: [] },
+  [`POST /api/migrations/${MAPPING}/visit`]: { broughtBackFrom: null },
   // The pace the organisation's migrations run at (0157 T5): a paid tier's, so
   // the person's page draws no Free line. Its own tests hold the line.
   'GET /api/migrations/pace': { leastMinutesBetweenPasses: 0, nextPassAt: {} },
@@ -464,13 +495,15 @@ const FIXTURES: Record<string, unknown> = {
     runs: [
       {
         id: '11111111-1111-4111-8111-111111111111',
-        status: 'succeeded',
+        mappingId: MAPPING,
+        type: 'delta',
         kind: 'incremental',
-        trigger: 'schedule',
+        status: 'success',
         startedAt: new Date(Date.now() - 6 * 60_000).toISOString(),
         finishedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
         itemsProcessed: 3,
         errors: 0,
+        createdAt: new Date(Date.now() - 6 * 60_000).toISOString(),
         events: [],
       },
     ],
@@ -1069,6 +1102,25 @@ async function open(
   return { page, errors, badResponses, origins, text: async () => (await page.textContent('body')) ?? '', settled };
 }
 
+/**
+ * What the app moves focus to from here on, in order, as `<address> <tag>:
+ * <words>`: everything that takes focus and that no press gives it, which is
+ * what `tabindex="-1"` says of it (a new screen's heading, 0145 T3 (b); the
+ * heading of a card a link names, 0144 T8).
+ */
+async function whatIsGivenFocus(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const given: string[] = [];
+    Object.assign(window, { givenFocus: given });
+    document.addEventListener('focusin', ({ target }) => {
+      const el = target as HTMLElement;
+      if (el.getAttribute('tabindex') !== '-1') return;
+      given.push(`${location.pathname}${location.hash} ${el.tagName.toLowerCase()}: ${el.textContent ?? ''}`);
+    });
+  });
+  return () => page.evaluate(() => (window as unknown as { givenFocus: string[] }).givenFocus);
+}
+
 function expectClean(l: Loaded, what: string): void {
   expect(l.errors, `${what} raised errors in the browser`).toEqual([]);
   expect(l.badResponses, `${what} had failed requests`).toEqual([]);
@@ -1318,7 +1370,8 @@ describe('the migrations list', () => {
     await l.page.waitForURL(`**/mappings/${MAPPING}`, { timeout: 10_000 });
 
     expect(l.page.url()).toContain(`/mappings/${MAPPING}`);
-    expect(await l.page.locator('#root > *').count()).toBeGreaterThan(0);
+    // And the page has read it: its name is the heading, once the read is in.
+    await l.page.getByRole('heading', { level: 1, name: 'Acme Families — mail' }).waitFor();
     expectClean(l, 'the migration detail reached by clicking a row');
     await l.page.close();
   });
@@ -1493,7 +1546,7 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     }
   });
 
-  it("opens a person's page from their card, with their steps before they switch (0153 T5)", async () => {
+  it("opens a person's page from their card, with their steps before they switch, and a sheet to print with their link (0153 T5, 0163 T4)", async () => {
     // Their one migration ran, and waits for them to connect again.
     const waits = `GET /api/people/${PERSON}/awaiting-grant`;
     const saved = FIXTURES[waits];
@@ -1505,6 +1558,20 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     FIXTURES[listKey] = {
       mappings: [{ ...(savedList as { mappings: Record<string, unknown>[] }).mappings[0], sourceType: 'gmail' }],
     };
+    // Making the link saves the sender's name first, then answers with its address.
+    const myself = `PUT /api/tenants/${TENANT}/members/me`;
+    FIXTURES[myself] = { displayName: 'Karin', phone: null };
+    const made = `POST /api/people/${PERSON}/links`;
+    FIXTURES[made] = new FromBody(() => ({
+      id: 'd0000000-0000-4000-8000-0000000000d1',
+      purpose: 'grant',
+      url: `${BASE}/grant/${PERSON_GRANT_LINK}`,
+      expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      expiryDays: 30,
+      distribution: 'Send this link yourself.',
+      copies: { domains: ['email'], to: ['jmap'] },
+      voice: 'en',
+    }));
     try {
       const l = await open('/mappings');
       await l.page.getByRole('link', { name: 'Anna', exact: true }).click();
@@ -1522,11 +1589,25 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       await l.page.getByText('Waits for Anna to connect again.').waitFor({ timeout: 10_000 });
       expect(await l.page.locator(`[data-migration="${MAPPING}"] [data-awaiting-grant="ran_before"]`).count()).toBe(1);
       expect(apiHits).toContain(`/api/people/${PERSON}/awaiting-grant`);
+      // The link is made once the member says who they are and that they told
+      // Anna. Beside it is a sheet to print: the page it opens, on one page.
+      const create = l.page.getByRole('button', { name: 'Create grant link', exact: true });
+      await l.page.getByLabel('Your name, as Anna knows you', { exact: true }).fill('Karin');
+      expect(await create.isDisabled(), 'a link can be made before anybody told Anna').toBe(true);
+      await l.page.getByRole('checkbox', { name: /^I have told Anna that a link is coming/ }).check();
+      await create.click();
+      const opened = l.page.waitForEvent('popup', { timeout: 10_000 });
+      await l.page.getByRole('link', { name: /^Print a sheet for Anna/ }).click(); // personLink.print
+      const sheet = await opened;
+      await sheet.getByRole('heading', { level: 1, name: 'Everything on one page' }).waitFor({ timeout: 10_000 }); // grant.onePage.title
+      expect(new URL(sheet.url()).pathname).toBe(`/grant/${PERSON_GRANT_LINK}/all`);
       expectClean(l, "a person's page");
       await l.page.close();
     } finally {
       FIXTURES[waits] = saved;
       FIXTURES[listKey] = savedList;
+      delete FIXTURES[myself];
+      delete FIXTURES[made];
     }
   });
 
@@ -3447,6 +3528,409 @@ describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
   });
 });
 
+/** What Billing reads, for an organisation on Free, with nothing to pay and nothing to withdraw from. */
+const BILLING_ANSWERS: Record<string, unknown> = {
+  'GET /api/billing/usage': {
+    usage: { tenantId: TENANT, period: '2026-12', storageUsedGB: 0, egressGB: 0, computeHours: 0, syncCount: 1, lastUpdated: '2026-12-21T10:00:00.000Z' },
+    tier: { id: 'free', name: 'Free', paths: 12, dataGb: 150, monthlyCents: 0, annualCents: 0 },
+    decidedBy: 'both',
+    evidence: { peakPaths: 1, peakAt: '2026-12-12', gbMoved: 10 },
+    period: '2026-12',
+    billed: { tier: { id: 'free', name: 'Free', paths: 12, dataGb: 150, monthlyCents: 0, annualCents: 0 }, beyond: [] },
+    ceilingGb: 150,
+    topUps: 0,
+    gbMovedInTheAlpha: 0,
+    holds: true,
+  },
+  'GET /api/billing/invoices': { invoices: [] },
+  'GET /api/billing/payment-methods': { paymentMethods: [] },
+  'GET /api/billing/party': { party: null },
+  'GET /api/billing/ceiling': {
+    tier: { id: 'free', name: 'Free', paths: 12, monthly: 0 },
+    ceilingGb: 150,
+    topUps: 0,
+    gbMoved: 10,
+    gbMovedInTheAlpha: 0,
+    share: 0.07,
+    state: 'under',
+    holds: true,
+    moveUp: null,
+    topUp: null,
+    breakEven: null,
+  },
+  'GET /api/billing/pick': {
+    holds: true,
+    billed: { id: 'free', name: 'Free', paths: 12, dataGb: 150, monthlyEur: 0, annualEur: 0 },
+    picked: { now: null, next: null, nextFrom: '2027-01-01T00:00:00.000Z' },
+    raise: [{ id: 'small', name: 'Small', paths: 20, dataGb: 500, monthlyEur: 5, annualEur: 30 }],
+    lower: [],
+  },
+  'GET /api/billing/year': {
+    holds: true,
+    billed: { id: 'free', name: 'Free' },
+    tiers: [],
+    placement: { creditFrom: '2027-01', halfFrom: '2027-07', halfTo: '2027-12' },
+    credit: { leftCents: 0, yearMonth: false },
+    heldCents: 0,
+    years: [],
+    yearsBefore: 0,
+  },
+  'GET /api/billing/withdrawal': { open: false, reason: 'nothing_paid', since: null, until: null, tier: null, name: null, confirmTo: null, yesAsksToBegin: false },
+};
+
+/**
+ * A NEW SCREEN'S HEADING TAKES FOCUS (workplan 0145 T3 (b)). The unit tests
+ * hold when it does, on made-up pages in a document that draws nothing. What
+ * only a browser shows, on the app's own screens: that Tab goes on from the
+ * heading and not from the menu, that no ring is drawn around it, that a
+ * section far down a guide is the one on the screen, and that the page does
+ * not jump. The links are pressed by keyboard, as the people this is for press
+ * them: after a key, a browser draws its ring around whatever takes focus next.
+ */
+describe("a new screen's heading takes focus (0145 T3 (b))", () => {
+  /** What has focus, whether it is on the screen, and how far down the page the reader is. */
+  const focused = (page: Page) =>
+    page.evaluate(() => {
+      const el = document.activeElement!;
+      const { top } = el.getBoundingClientRect();
+      const header = document.querySelector('header')!.getBoundingClientRect();
+      return {
+        what: el.tagName.toLowerCase(),
+        ring: getComputedStyle(el).outlineStyle,
+        onTheScreen: top >= header.bottom && top < window.innerHeight,
+        scrolled: Math.round(window.scrollY),
+      };
+    });
+
+  it('on a link to a screen or to a section of a guide, and not on Back or Forward', async () => {
+    const added: Record<string, unknown> = {
+      'GET /api/decisions': { decisions: [] },
+      'GET /api/decisions/presets': { presets: [] },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/mappings');
+      const page = l.page;
+      const given = await whatIsGivenFocus(page);
+      expect((await focused(page)).what, 'the first page starts where the browser starts it').toBe('body');
+
+      // From the menu, by keyboard: the new screen's heading has focus, draws no ring, and Tab goes on in the page.
+      const inTheMenu = (name: string) => page.locator('nav').getByRole('link', { name, exact: true });
+      await inTheMenu('Help').press('Enter');
+      await page.getByRole('heading', { level: 1, name: 'Help', exact: true }).waitFor({ timeout: 10_000 });
+      await expect.poll(given, { timeout: 5_000 }).toEqual(['/setup h1: Help']);
+      expect(await focused(page)).toMatchObject({ what: 'h1', ring: 'none', scrolled: 0 });
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.querySelector('main')!.contains(document.activeElement)), 'Tab went on in the menu').toBe(true);
+
+      // To a section, far down another guide: that section has focus, and is what the reader sees.
+      await page.getByRole('link', { name: 'Setup guides' }).press('Enter');
+      await page.locator('main ul a[href="/docs/google"]').press('Enter');
+      await page.getByRole('article').getByRole('link', { name: 'From Start a migration' }).press('Enter');
+      const headings = [
+        '/setup h1: Help',
+        '/docs h1: Help',
+        '/docs/google h1: Help',
+        '/docs/archive#from-the-flow h4: From Start a migration',
+      ];
+      await expect.poll(given, { timeout: 10_000 }).toEqual(headings);
+      await l.settled();
+      const section = await focused(page);
+      expect(section).toMatchObject({ what: 'h4', ring: 'none', onTheScreen: true });
+      expect(section.scrolled, 'the section is far down the guide').toBeGreaterThan(720);
+
+      // Back and Forward are the browser's: it puts the page where it was, and no heading takes focus.
+      for (const [way, path] of [
+        [() => page.goBack(), '/docs/google'],
+        [() => page.goForward(), '/docs/archive'],
+      ] as const) {
+        await way();
+        await page.waitForURL((u) => u.pathname === path, { timeout: 10_000 });
+        await l.settled();
+        expect(await given(), `focus was moved on the way to ${path}`).toEqual(headings);
+        expect((await focused(page)).what).toBe('body');
+      }
+
+      // From the end of a guide back to the list of guides, and from there to a
+      // screen that draws its own heading: each opens at its top.
+      headings.push('/docs h1: Help', '/decisions h1: Needs you');
+      await page.locator('main').getByRole('link', { name: '← All setup guides' }).last().press('Enter');
+      await expect.poll(given, { timeout: 10_000 }).toEqual(headings.slice(0, -1));
+      await l.settled();
+      expect(await focused(page)).toMatchObject({ what: 'h1', ring: 'none', scrolled: 0 });
+      await inTheMenu('Needs you').press('Enter');
+      await expect.poll(given, { timeout: 10_000 }).toEqual(headings);
+      await l.settled();
+      expect(await focused(page)).toMatchObject({ what: 'h1', ring: 'none', scrolled: 0 });
+
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'moving between screens by keyboard');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  it('on every screen of the menu, and still once what the screen reads is drawn', async () => {
+    // On a first visit several screens draw their title over *Loading…*, and
+    // again, as another element, once their answers are in: Accounts, Billing
+    // and Migrations lost focus with the first (2026-12-24). So every entry of
+    // the menu is opened once, from a guide, which reads nothing, with answers
+    // that take a moment: the next screen that draws its title twice is asked too.
+    const added: Record<string, unknown> = {
+      ...BILLING_ANSWERS,
+      'GET /api/connections': { connections: [] },
+      'GET /api/decisions': { decisions: [] },
+      'GET /api/decisions/presets': { presets: [] },
+      'GET /api/gifts/mine': { gifts: [], limit: 1, held: 0, room: true, redeemAt: null },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      [`GET /api/tenants/${TENANT}`]: { id: TENANT, name: 'Acme Families', status: 'active', locale: 'en' },
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/docs/imap');
+      const { page } = l;
+      await page.route('**/api/**', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        await route.continue();
+      });
+      // The menu's own list: a guide has one too, of what is on its page.
+      const menu = page.locator('aside nav').getByRole('link');
+      const entries = await menu.evaluateAll((links) => links.map((a) => [a.textContent!, a.getAttribute('href')!] as const));
+      expect(entries.length, 'the menu is not there').toBeGreaterThan(5);
+      const given = await whatIsGivenFocus(page);
+
+      const at: unknown[] = [];
+      for (const [name, href] of entries) {
+        const before = (await given()).length;
+        await menu.and(page.locator(`[href="${href}"]`)).press('Enter');
+        await page.waitForURL((u) => u.pathname === href, { timeout: 10_000 });
+        await l.settled();
+        at.push([name, await focused(page).then((f) => [f.what, f.ring, f.scrolled]), await page.locator('h1').count()]);
+        expect((await given()).length, `${name}: no heading was given focus`).toBeGreaterThan(before);
+      }
+      expect(at).toEqual(entries.map(([name]) => [name, ['h1', 'none', 0], 1]));
+      // Some were given it twice, or this case has nothing left to prove.
+      const twice = (await given()).filter((heading, i, all) => all[i - 1] === heading);
+      expect(twice, 'no screen draws its title twice any more').not.toEqual([]);
+
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'opening every screen of the menu by keyboard');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * A CARD A LINK NAMES IS WHERE THE READER LOOKS (`useBroughtIntoView`). The
+ * unit tests hold when the page is scrolled. What only a browser shows is where
+ * the card then stands: cards above it are drawn when their answers are in, and
+ * one drawn after the scroll pushes it off the screen. Chromium holds the place
+ * by itself (scroll anchoring); not every browser does, so it is told not to.
+ */
+describe('a card a link names is brought to the top of the screen', () => {
+  /**
+   * Billing on a phone, opened at its invoice details. Two cards above it are
+   * answered in the same moment and last of all; `meanwhile` is what the reader
+   * does before that.
+   */
+  async function atTheInvoiceDetails(
+    meanwhile: (page: Page) => Promise<unknown>,
+    walk: (page: Page) => Promise<void>,
+  ): Promise<void> {
+    Object.assign(FIXTURES, BILLING_ANSWERS);
+    const missesBefore = apiMisses.length;
+    const context = await browser.newContext({ ...PHONE, locale: 'nl-NL' });
+    try {
+      const last = ['/api/billing/ceiling', '/api/billing/pick'];
+      const held: (() => Promise<void>)[] = [];
+      await context.route(
+        (u) => last.includes(u.pathname),
+        async (route) => {
+          held.push(() => route.continue());
+          if (held.length < last.length) return;
+          const page = route.request().frame().page();
+          // The other cards are in, and drawn.
+          await page.locator('#invoice-details').waitFor({ timeout: 10_000 });
+          await page.waitForTimeout(500);
+          await meanwhile(page);
+          await Promise.all(held.map((go) => go()));
+        },
+      );
+      await context.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.setProperty('overflow-anchor', 'none');
+        });
+      });
+      const l = await open('/billing#invoice-details', { locale: 'nl', phone: true, on: context });
+      await l.page.getByRole('heading', { name: 'Uw datalimiet', exact: true }).waitFor({ timeout: 10_000 });
+      await l.settled();
+      expect(held, 'the two cards above were not the last').toHaveLength(last.length);
+      await walk(l.page);
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Billing, opened at its invoice details');
+      await l.page.close();
+    } finally {
+      await context.close();
+      for (const key of Object.keys(BILLING_ANSWERS)) delete FIXTURES[key];
+    }
+  }
+  const hasFocus = (page: Page) => page.evaluate(() => document.activeElement?.textContent);
+
+  it('Invoice details on Billing, below the cards that were drawn meanwhile', async () => {
+    await atTheInvoiceDetails(
+      () => Promise.resolve(),
+      async (page) => {
+        await expect.poll(() => hasFocus(page), { timeout: 10_000 }).toBe('Factuurgegevens');
+        const header = (await page.locator('header').boundingBox())!;
+        const at = (await page.locator('#invoice-details').boundingBox())!;
+        expect(at.y, 'the card lies under the bar').toBeGreaterThanOrEqual(header.y + header.height);
+        expect(at.y, 'the card was pushed down after the page was scrolled').toBeLessThan(header.y + header.height + 40);
+      },
+    );
+  });
+
+  it('…and not away from a reader who has scrolled meanwhile', async () => {
+    const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+    let left = 0;
+    await atTheInvoiceDetails(
+      async (page) => {
+        await page.mouse.move(195, 400);
+        await page.mouse.wheel(0, 120);
+        await expect.poll(() => scrolled(page), { timeout: 5_000 }).toBe(120);
+        left = await scrolled(page);
+      },
+      async (page) => {
+        expect(left, 'the reader never scrolled').toBe(120);
+        expect(await scrolled(page), 'the page took the reader somewhere else').toBe(left);
+        expect(await hasFocus(page)).not.toBe('Factuurgegevens');
+      },
+    );
+  });
+});
+
+/**
+ * HELP A FINGER CAN REACH (workplan 0145 T7 (b)). What was only a hover text,
+ * which a phone does not show, is a line on the screen or in a fold. The unit
+ * tests hold the words of each screen. What only a browser shows is the tap: on
+ * a phone with touch, a fold opens under a finger, and what it says is then on
+ * the screen. The taps come before `expectItFitsAPhone`, which opens every fold
+ * by itself.
+ */
+describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
+  /** One data type of a check's report (`DataTypeVerification`); no bytes where the new system gives no size. */
+  const checked = (dataType: string, status: string, source: number, target: number, bytes: number | null) => ({
+    dataType,
+    status,
+    sourceCount: source,
+    targetCount: target,
+    matchedCount: target,
+    missingOnTarget: source - target,
+    extraOnTarget: 0,
+    checksumSampleSize: source > 0 ? 2 : 0,
+    checksumMatches: source > 0 ? 1 : 0,
+    checksumMismatches: 0,
+    checksumUnavailable: source > 0 ? 1 : 0,
+    totalBytesSource: source * 1000,
+    totalBytesTarget: bytes,
+    issues:
+      source > target
+        ? [{ id: `${dataType}_missing`, severity: 'WARNING', message: 'An item is not on the target.', dataType }]
+        : [],
+  });
+
+  /** A fold that is shut, opened with a tap on its own word; what it says then. */
+  const tapOpen = async (page: Page, word: string, says: string): Promise<string[]> => {
+    const fold = page.locator('main details', { hasText: says });
+    const words = fold.locator(':scope > :not(summary)');
+    expect(await words.first().isVisible(), `"${word}" stood open before anybody opened it`).toBe(false);
+    await fold.locator(':scope > summary').getByText(word, { exact: true }).tap({ timeout: 10_000 });
+    await words.first().waitFor({ state: 'visible', timeout: 5_000 });
+    return (await words.first().innerText()).split('\n').filter((line) => line.trim() !== '');
+  };
+
+  /** Each hover text that says something the screen does not, once its folds are open. */
+  const onlyInAHoverText = async (page: Page): Promise<string[]> => {
+    const onTheScreen = await page.locator('main').innerText();
+    const titles = await page.locator('main [title]').evaluateAll((els) => els.map((el) => el.getAttribute('title')!));
+    // The server's token beside its own word, and a migration's id on its name, are there to be quoted.
+    return titles.filter((title) => !/^[A-Z_]+$/.test(title) && title !== MAPPING && !onTheScreen.includes(title));
+  };
+
+  it('Check says what its results mean, and the migration what a pause does and why copies were left, each on a tap', async () => {
+    const REPORT = `GET /api/migrations/${MAPPING}/verify/report`;
+    const DETAIL = `GET /api/migrations/${MAPPING}`;
+    const standing = FIXTURES[DETAIL] as { domainStatus: object[] };
+    const at = new Date(Date.now() - 10 * 60_000).toISOString();
+    const report = {
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      timestamp: at,
+      overallStatus: 'WARN',
+      contentEvidence: 'partial',
+      score: 0.96,
+      mail: checked('mail', 'PASS', 3, 3, 3000),
+      calendar: checked('calendar', 'WARN', 40, 39, 39_000),
+      contacts: checked('contacts', 'PASS', 12, 12, null),
+      files: checked('files', 'NOT_VERIFIABLE', 0, 0, 0),
+      tasks: checked('tasks', 'SKIPPED', 0, 0, 0),
+      totalItemsSource: 55,
+      totalItemsTarget: 54,
+      totalDiscrepancies: 1,
+      totalBytesTransferred: 42_000,
+      canProceedToCutover: false,
+      recommendations: ['Look at the item that is not on the target.'],
+    };
+    FIXTURES[REPORT] = { state: 'done', startedAt: at, finishedAt: at, report: { [MAPPING]: report } };
+    FIXTURES[DETAIL] = { ...standing, domainStatus: [{ ...standing.domainStatus[0], itemsAdopted: 2 }] };
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}/verify`, { locale: 'nl', phone: true });
+      const page = l.page;
+
+      // Check: each result this report has, how far the content was compared,
+      // and the size nobody measured. Not *Niet geslaagd*, which it has not.
+      expect(await tapOpen(page, 'Wat de resultaten betekenen', 'De aantallen kwamen overeen'), 'what the results mean').toEqual([
+        'Geslaagd: De aantallen kwamen overeen en de gecontroleerde inhoud was gelijk.',
+        'Geslaagd, met waarschuwingen: Afwijkingen binnen de tolerantie. Beoordeel de problemen voordat u verdergaat.',
+        'Niet geverifieerd: Uitgeschakeld of gestopt, of er was niets te controleren. Het blokkeert de overstap niet.',
+        'Kon niet worden geverifieerd: Ingeschakeld, maar de controle kon niet worden uitgevoerd (kon niet lezen); blokkeert de overstap.',
+        'Inhoud deels gecontroleerd: Sommige items uit de steekproef zijn vergeleken; andere konden niet gelezen worden.',
+        'Niet gemeten: Het nieuwe systeem geeft geen grootte, dus die is niet vergeleken.',
+      ]); // verify.help.*
+      await expectItFitsAPhone(page, 'Check, with what its results mean');
+      expect(await onlyInAHoverText(page), 'Check says this only to a mouse').toEqual([]);
+
+      // Its heading is the way to the migration itself.
+      await page.locator('main h3').getByRole('link', { name: 'Acme Families — mail' }).tap();
+      await page.waitForURL((u) => u.pathname === `/mappings/${MAPPING}`, { timeout: 10_000 });
+      await page.getByText('Bij pauzeren gaat niets verloren; Controleer en start gaat verder.').waitFor({ timeout: 10_000 }); // mappings.action.pause.hint
+      expect(await tapOpen(page, 'Waarom?', 'Er worden geen nieuwe rondes gestart.'), 'what a pause does').toEqual([
+        'Er worden geen nieuwe rondes gestart. Een ronde die nog loopt gaat niets nieuws aanvangen en rondt af wat nog liep; een heel groot bestand dat al onderweg was, kan nog even duren.',
+      ]); // mappings.action.pause.why
+      // The strip counts what it left, and says why under the same word.
+      await page.getByText('2 ongemoeid gelaten: deze stonden al op het nieuwe systeem, of waren sindsdien gewijzigd').waitFor({ timeout: 10_000 });
+      expect(await tapOpen(page, 'Waarom?', 'daarom met rust gelaten'), 'why copies were left as they are').toEqual([
+        'Deze stonden al op het nieuwe systeem, of waren sindsdien gewijzigd, en zijn daarom met rust gelaten. Ze zijn niet overschreven en er is niets verloren gegaan.',
+      ]); // confirm.progress.leftAsIs.why
+      await expectItFitsAPhone(page, 'a migration, with its folds open');
+      expect(await onlyInAHoverText(page), 'the migration says this only to a mouse').toEqual([]);
+      expect(apiMisses.slice(missesBefore), 'Check or the migration called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Check and the migration on a phone');
+      await page.close();
+    } finally {
+      delete FIXTURES[REPORT];
+      FIXTURES[DETAIL] = standing;
+    }
+  });
+});
+
 /**
  * YOUR NEW ADDRESS, ON A PHONE, IN DUTCH (workplan 0168 T7, §6.2). The same
  * flow, from a mailbox at an address nobody can take along: after
@@ -3563,6 +4047,96 @@ describe('Start a migration, from an own domain to a login on another domain, on
 });
 
 /**
+ * THE ADDRESS PRESS OVER PLAIN HTTP (workplan 0006 X, F17; 0168 D5). *Apply the
+ * new addresses here too* names the table its page showed, by a SHA-256. A
+ * browser hands a page `crypto.subtle` only in a secure context: over https, or
+ * from the computer it runs on. A page reached by a name over plain http, as an
+ * appliance on a home network is, takes the hash itself
+ * (`apps/web/src/services/sha256.ts`), and before it did, no press there was
+ * ever sent. The unit test takes `crypto.subtle` away; here the browser does.
+ */
+describe('the address press, on a page served over plain http (0006 X, F17)', () => {
+  it('names the table the page showed, where the browser gives the page no hash of its own', async () => {
+    const TABLE = 'GET /api/address-changes';
+    const DETAIL = `GET /api/migrations/${MAPPING}`;
+    const APPLY = `POST /api/migrations/${MAPPING}/address-changes/apply`;
+    const tableBefore = FIXTURES[TABLE];
+    const standing = FIXTURES[DETAIL] as { domainStatus: object[] };
+    /** A row of the organisation's table (`AddressChange`), as `GET /api/address-changes` answers it. */
+    const row = (oldAddress: string, newAddress: string, state: 'proposed' | 'confirmed') => ({
+      oldAddress,
+      oldKey: oldAddress.toLowerCase(),
+      newAddress,
+      state,
+      setBy: 'Anna',
+      setByYou: true,
+      confirmedBy: state === 'confirmed' ? 'Anna' : null,
+      confirmedByYou: state === 'confirmed',
+      confirmedByThePerson: false,
+      createdAt: '2026-12-20T09:00:00.000Z',
+      confirmedAt: state === 'confirmed' ? '2026-12-20T09:05:00.000Z' : null,
+      person: null,
+    });
+    // Oldest first, as the server gives them; one nobody confirmed, and one with a letter that is two bytes.
+    const wim = row('Wim@example.com', 'wim@example.org', 'confirmed');
+    const daan = row('daan@example.com', 'daan@example.org', 'proposed');
+    const anna = row('anna@example.com', 'anna@bücher.example', 'confirmed');
+    FIXTURES[TABLE] = { rows: [wim, daan, anna], door: 'api', file: null };
+    // Past the switch, with three copies that wait for the press.
+    FIXTURES[DETAIL] = {
+      ...standing,
+      status: 'cutover',
+      syncConfig: { domains: ['email', 'contact'] },
+      domainStatus: [
+        ...standing.domainStatus,
+        { ...standing.domainStatus[0], domain: 'contact', lastPass: { addressChangesWaiting: 3 } },
+      ],
+    };
+    FIXTURES[APPLY] = new FromBody((body) => ({ id: MAPPING, applied: true, ...(body as { digest: string }), rows: 2 }));
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    // This suite's own server under a name: over plain http, only this computer's own address is a secure context.
+    const byName = await chromium.launch({
+      ...(existsSync(EXPLICIT_CHROMIUM) ? { executablePath: EXPLICIT_CHROMIUM } : {}),
+      args: [
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--no-proxy-server',
+        '--host-resolver-rules=MAP ownpace.example.test 127.0.0.1',
+      ],
+    });
+    try {
+      const l = await open(`/mappings/${MAPPING}`, {
+        on: byName,
+        base: BASE.replace('127.0.0.1', 'ownpace.example.test'),
+      });
+      const page = l.page;
+      expect(new URL(page.url()).hostname).toBe('ownpace.example.test');
+      expect(
+        await page.evaluate(() => ({ secure: window.isSecureContext, subtle: typeof globalThis.crypto.subtle })),
+        'this page is a secure context, so it proves nothing about one that is not',
+      ).toEqual({ secure: false, subtle: 'undefined' });
+
+      await page.getByRole('button', { name: 'Apply the new addresses here too', exact: true }).click(); // addresses.mapping.apply
+      await page.getByRole('status').filter({ hasText: 'The next pass applies the new addresses here.' }).waitFor({ timeout: 10_000 });
+
+      // The confirmed rows, by old address, hashed by node: the bytes the server compares.
+      const table = 'ownpace-address-table-v1\n["anna@example.com","anna@bücher.example"]\n["wim@example.com","wim@example.org"]\n';
+      const digest = createHash('sha256').update(table, 'utf8').digest('hex');
+      expect(apiBodies.slice(bodiesBefore)).toEqual([{ key: APPLY, body: { digest } }]);
+      expect(addressTablePressDigest([wim, anna]), 'the server takes the digest of other bytes').toBe(digest);
+      expect(apiMisses.slice(missesBefore), 'the migration called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the migration over plain http');
+    } finally {
+      await byName.close();
+      FIXTURES[TABLE] = tableBefore;
+      FIXTURES[DETAIL] = standing;
+      delete FIXTURES[APPLY];
+    }
+  });
+});
+
+/**
  * THE COUNT OF AN ACCOUNT ITS PERSON CONNECTED, ON A PHONE, IN DUTCH (ADR-0035
  * decision 5). What their folders are called, and the provider's words about a
  * file of theirs, are not the owner's to read. What stays behind is, by its
@@ -3611,6 +4185,250 @@ describe('Review and start, for an account its person connected, on a phone (ADR
       await expectItFitsAPhone(page, "the count of a person's own account");
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expectClean(l, "the count of a person's own account");
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * WHAT IS CONFIRMED OF THAT ACCOUNT, ON A PHONE, IN DUTCH (ADR-0035 decision 5;
+ * the owner, 2026-12-24). A row of this list names a message, a file or a
+ * contact, so the owner reads how many of each type have which result. The
+ * answer comes from the functions the API makes it with, over items that have
+ * names, and the download is the numbers.
+ */
+describe('What is confirmed, for an account its person connected, on a phone (ADR-0035)', () => {
+  it('counts per type and result, names nothing, and downloads the counts', async () => {
+    const theirs = ['Verjaardag van opa', 'Gedicht voor opa.odt'];
+    const item = (domain: 'email' | 'file', state: RowState): ConfirmedRowView => ({
+      domain,
+      state,
+      collection: theirs[0]!,
+      naturalKey: `${theirs[0]}/${theirs[1]}`,
+      claim: 'byte-hash',
+      confirmedAt: new Date(Date.now() - 3_600_000).toISOString(),
+    });
+    const account = [
+      ...Array.from({ length: 1284 }, () => item('email', 'verified')),
+      ...Array.from({ length: 2 }, () => item('email', 'missing')),
+      ...Array.from({ length: 96 }, () => item('file', 'verified')),
+      item('file', 'unchecked'),
+    ];
+    const list = confirmedList(account, { limit: 0 });
+    const counts = confirmedCountsOf();
+    for (const row of account) counts.add(row);
+    const address = `/api/migrations/${MAPPING}/confirmed-list`;
+    const added: Record<string, unknown> = {
+      [`GET ${address}`]: {
+        [MAPPING]: {
+          migrationStatus: 'active',
+          verified: list.verified,
+          total: list.total,
+          byState: list.byState,
+          rows: unnamedRowsOf(counts.result()),
+          namesWithheld: counts.result(),
+          lastPass: { state: 'done', startedAt: new Date(Date.now() - 3_700_000).toISOString(), finishedAt: new Date(Date.now() - 3_600_000).toISOString() },
+        },
+      },
+      [`GET ${address}/export`]: new PageAt(() => ({
+        html: confirmedCountsCsv(counts.result()),
+        headers: { 'content-type': 'text/csv; charset=utf-8' },
+      })),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}/confirmed`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('cell', { name: '1.284', exact: true }).waitFor({ timeout: 15_000 });
+      const rows = await page.getByRole('row').evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent)));
+      expect(rows).toEqual([
+        ['Type', 'Resultaat', 'Items'],
+        ['E-mail', 'Geverifieerd', '1.284'],
+        ['E-mail', 'Ontbreekt', '2'],
+        ['Bestanden', 'Geverifieerd', '96'],
+        ['Bestanden', 'Niet gecontroleerd', '1'],
+      ]);
+      const said = await l.text();
+      expect(said).toContain('de persoon heeft dit account zelf gekoppeld'); // confirmed.withheld, in part
+      expect(said).not.toContain('Elk item is teruggelezen en kwam overeen'); // confirmed.allVerified
+      for (const name of [...theirs, 'naam niet vastgelegd']) expect(said).not.toContain(name);
+      await expectItFitsAPhone(page, "what is confirmed of a person's own account");
+
+      const [file] = await Promise.all([
+        page.waitForEvent('download', { timeout: 15_000 }),
+        page.getByRole('button', { name: 'Download de aantallen' }).click(), // confirmed.export.counts
+      ]);
+      const saved = readFileSync(await file.path(), 'utf8');
+      expect(saved.split('\r\n').slice(1, 3)).toEqual(['email,verified,1284', 'email,missing,2']);
+      for (const name of theirs) expect(saved).not.toContain(name);
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "what is confirmed of a person's own account");
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * A count with two calendars somebody else shares with the account (workplan
+ * 0171 T6), answered as the API answers it: the stored count stays, and each
+ * read says what is copied by the choice the screen sent last. `personsOwn` is
+ * the account its person connected, whose rows pass the API's own function.
+ */
+function sharedCalendarFixtures(id: string, personsOwn = false): Record<string, unknown> {
+  const read = `GET /api/migrations/${id}/discovery`;
+  const stored: DiscoveryRecord = {
+    domain: 'calendar',
+    collections: 3,
+    items: 1_204,
+    discoveredAt: new Date(Date.now() + 60_000).toISOString(),
+    perCollection: [
+      { name: 'Agenda', items: 1_204 },
+      { name: 'Voetbalteam O11', items: 62, notOwned: { path: '/dav/voetbal/', owner: 'trainer@example.nl', copied: false } },
+      { name: 'Rooster van kantoor', items: 118, notOwned: { path: '/dav/rooster/', owner: 'Een collega', copied: false } },
+    ],
+  };
+  const answer = (copyNotOwned: CalendarsSetting['copyNotOwned']) => {
+    const row = countedAsChosen(stored, { copyNotOwned });
+    return { mappingId: id, discovered: true, domains: [personsOwn ? withheldDiscovery(row) : row] };
+  };
+  return {
+    [read]: answer([]),
+    [`PUT /api/migrations/${id}`]: new FromBody((body) => {
+      FIXTURES[read] = answer((body as { calendars: CalendarsSetting }).calendars.copyNotOwned);
+      return { id };
+    }),
+  };
+}
+
+/** The same, for the migration *Review and start* is opened on. */
+function reviewSharedCalendars(personsOwn = false): { NEW: string; added: Record<string, unknown> } {
+  const { NEW, added } = startFlowFixtures();
+  const detail = added[`GET /api/migrations/${NEW}`] as object;
+  return {
+    NEW,
+    added: {
+      ...added,
+      ...sharedCalendarFixtures(NEW, personsOwn),
+      [`GET /api/migrations/${NEW}`]: { ...detail, syncConfig: { domains: ['calendar'], schedule: '0 2 * * *' } },
+    },
+  };
+}
+
+/**
+ * A CALENDAR SOMEBODY ELSE SHARES, ON A PHONE, IN DUTCH (workplan 0171 T6,
+ * D1 (a); the owner's "yes to all", 2026-12-24). It is left to its owner's own
+ * migration, said before *Start*, and copied when the person ticks it. The
+ * unit tests hold the list's rules, and
+ * `a-shared-calendar-left-to-its-owner` in the worker holds the copying at a
+ * Nextcloud. What only a browser shows is the list drawn on a phone, a tick
+ * pressed there, and the count above it changing with it.
+ */
+describe('a calendar somebody else shares with the account, on a phone (0171 T6)', () => {
+  const LIST = "Agenda's die met dit account gedeeld zijn"; // start.check.notOwned.title
+  const COPY = 'Toch kopiëren, als eigen kopie'; // start.check.notOwned.copy
+
+  it('Review and start lists each with its owner, and copies the one that is ticked', async () => {
+    const { NEW, added } = reviewSharedCalendars();
+    Object.assign(FIXTURES, added);
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    const sent = () => apiBodies.slice(bodiesBefore);
+    const choice = (copyNotOwned: string[]) => ({ key: `PUT /api/migrations/${NEW}`, body: { calendars: { copyNotOwned } } });
+    try {
+      const l = await open(`/mappings/${NEW}/confirm`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const list = page.getByRole('region', { name: LIST, exact: true });
+      await list.waitFor({ timeout: 15_000 });
+      const total = (count: string) => page.getByRole('cell', { name: count, exact: true }).first().waitFor({ timeout: 10_000 });
+      await total('1.204');
+      const said = (await list.innerText()).replace(/\n+/g, '\n');
+      expect(said).toContain('Overgelaten aan de migratie van de eigenaar, tenzij u ze aanvinkt.');
+      expect(said).toContain('Voetbalteam O11\nEigenaar: trainer@example.nl · 62 afspraken');
+      expect(said).toContain('Rooster van kantoor\nEigenaar: Een collega · 118 afspraken');
+      expect(await list.getByRole('checkbox', { checked: true }).count(), 'nothing is ticked for the person').toBe(0);
+      await expectItFitsAPhone(page, 'Review and start, with shared calendars');
+
+      const tick = list.getByRole('checkbox', { name: `Voetbalteam O11 ${COPY}`, exact: true });
+      await tick.check();
+      await total('1.266');
+      await list.getByText('Opgeslagen.', { exact: true }).waitFor({ timeout: 10_000 });
+      expect(sent()).toEqual([choice(['/dav/voetbal/'])]);
+      await list.getByText('Zonder vinkje wordt een agenda niet meer gekopieerd. Wat er al staat, blijft.').waitFor();
+      await expectItFitsAPhone(page, 'Review and start, with a shared calendar ticked');
+
+      await tick.uncheck();
+      await total('1.204');
+      expect(sent()).toEqual([choice(['/dav/voetbal/']), choice([])]);
+      expect(await list.getByRole('checkbox', { checked: true }).count()).toBe(0);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Review and start, with shared calendars');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  it('for an account its person connected: how many there are, one tick, and no name', async () => {
+    const { NEW, added } = reviewSharedCalendars(true);
+    Object.assign(FIXTURES, added);
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open(`/mappings/${NEW}/confirm`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const list = page.getByRole('region', { name: LIST, exact: true });
+      await list.waitFor({ timeout: 15_000 });
+      const said = await list.innerText();
+      expect(said).toContain("2 agenda's · 180 afspraken");
+      expect(said).toContain('Namen worden niet getoond: de persoon heeft dit account zelf gekoppeld.');
+      await expectItFitsAPhone(page, "a person's own shared calendars");
+      const everything = await l.text();
+      for (const theirs of ['Voetbalteam', 'Rooster van', 'trainer@example.nl', 'Een collega', '/dav/']) {
+        expect(everything, "the owner reads a name out of the person's own account").not.toContain(theirs);
+      }
+
+      await list.getByRole('checkbox', { name: `Allemaal ${COPY.toLowerCase()}`, exact: true }).check();
+      await page.getByRole('cell', { name: '1.384', exact: true }).first().waitFor({ timeout: 10_000 });
+      expect(apiBodies.slice(bodiesBefore)).toEqual([
+        { key: `PUT /api/migrations/${NEW}`, body: { calendars: { copyNotOwned: 'all' } } },
+      ]);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "a person's own shared calendars");
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  it('on the page of a migration that runs, the same list, and what happens to one shared later', async () => {
+    const { NEW, added } = reviewSharedCalendars();
+    const detail = `GET /api/migrations/${NEW}`;
+    const none = { itemsFailed: 0, itemsRetrying: 0, itemsNeedingDecision: 0 };
+    const copied = { domain: 'calendar', state: 'completed', itemsSynced: 1_204, bytesTransferred: 9_000, ...none };
+    Object.assign(added, {
+      [detail]: { ...(added[detail] as object), status: 'active', domainStatus: [copied] },
+      [`GET /api/migrations/${NEW}/links`]: { links: [] },
+      [`GET /api/migrations/${NEW}/runs`]: { runs: [], total: 0 },
+      [`POST /api/migrations/${NEW}/visit`]: {},
+    });
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${NEW}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const list = page.getByRole('region', { name: LIST, exact: true });
+      await list.waitFor({ timeout: 15_000 });
+      await list.getByRole('checkbox', { name: `Rooster van kantoor ${COPY}`, exact: true }).check();
+      await list.getByText('Opgeslagen.', { exact: true }).waitFor({ timeout: 10_000 });
+      await expectItFitsAPhone(page, 'the page of a running migration, with shared calendars');
+      // Every fold is open now.
+      expect(await list.innerText()).toContain('Een agenda die later met dit account wordt gedeeld, gaat ook niet mee.');
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the page of a running migration, with shared calendars');
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
@@ -3688,18 +4506,34 @@ describe('an owner closes their organisation and reopens it, on a phone (0144 T8
 
       // The line's link brings the owner to the reopen, and the header that
       // stays at the top of the window lies over nothing of it.
+      const toTheReopen = async (): Promise<void> => {
+        await line.getByRole('link', { name: 'Organisatie heropenen', exact: true }).click();
+        const heading = closed.getByRole('heading', { name: 'Deze organisatie is gesloten' });
+        await expect
+          .poll(
+            async () => {
+              const [at, header] = [await heading.boundingBox(), await page.locator('header').boundingBox()];
+              return at !== null && header !== null && at.y >= header.y + header.height && at.y < 844;
+            },
+            { timeout: 10_000, message: 'the heading the link names is on the screen, below the header' },
+          )
+          .toBe(true);
+      };
       await page.evaluate(() => window.scrollTo(0, 0));
-      await line.getByRole('link', { name: 'Organisatie heropenen', exact: true }).click();
-      const heading = closed.getByRole('heading', { name: 'Deze organisatie is gesloten' });
-      await expect
-        .poll(
-          async () => {
-            const [at, header] = [await heading.boundingBox(), await page.locator('header').boundingBox()];
-            return at !== null && header !== null && at.y >= header.y + header.height && at.y < 844;
-          },
-          { timeout: 10_000, message: 'the heading the link names is on the screen, below the header' },
-        )
-        .toBe(true);
+      await toTheReopen();
+
+      // And from another page, reached by the phone's menu: that page's heading
+      // takes focus and not the menu's button, and the line there leads to the
+      // card, whose own heading takes it and not the Team page's (0145 T3 (b)).
+      const given = await whatIsGivenFocus(page);
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await page.locator('nav').getByRole('link', { name: 'Hulp', exact: true }).click();
+      await expect.poll(given, { timeout: 10_000 }).toEqual(['/setup h1: Hulp']);
+      await l.settled();
+      expect(await page.evaluate(() => document.activeElement?.textContent), 'the new page’s heading keeps focus').toBe('Hulp');
+      await toTheReopen();
+      await l.settled();
+      expect(await given()).toEqual(['/setup h1: Hulp', '/tenants#close-organisation h2: Deze organisatie is gesloten']);
 
       await closed.getByRole('button', { name: 'Heropenen', exact: true }).click();
       await section.waitFor({ timeout: 15_000 });
@@ -3818,6 +4652,249 @@ describe('an operator holds one organisation, on a phone (0143 T2d)', () => {
     } finally {
       FIXTURES[HOLD] = wasNotHeld;
     }
+  });
+});
+
+/**
+ * SUPPORT'S FIRST SCREEN (workplans 0183 and 0184, and the owner's buttons of
+ * 2026-12-06), as an operator opens it on a phone, in an app that is in
+ * Dutch, and on a desktop: its own words and dates are English for every
+ * operator (ADR-0013). The unit tests hold what each part says, in a document
+ * that draws nothing. What only a browser shows: that a day's bar is as high
+ * as its visits, that the wide tables scroll in a box of their own, and that
+ * each button brings its screen. The numbers are made up.
+ */
+describe("support's first screen (0183, 0184)", () => {
+  const NUMBERS = 'GET /api/support/numbers';
+  const siteDay = (day: string, visits: number, pageViews: number, notFound = 0, soFar = false) => ({
+    day,
+    visits,
+    pageViews,
+    notFound,
+    soFar,
+  });
+  const EARLIER = [siteDay('2026-11-24', 2, 3), siteDay('2026-12-15', 8, 21, 1), siteDay('2026-12-20', 4, 9)];
+  /** The answer with these days counted; with none, a deployment that never counts its site. */
+  const numbers = (days: ReturnType<typeof siteDay>[]) => ({
+    readAt: '2026-12-21T10:04:00.000Z',
+    site: {
+      from: '2026-11-24',
+      to: '2026-12-21',
+      days,
+      lastCountedAt: days.length === 0 ? null : '2026-12-21T10:00:00.000Z',
+    },
+    app: {
+      accessRequests: [{ state: 'pending', all: 1, last30: 1, last7: 1 }],
+      organisations: [
+        { state: 'active', all: 4, last30: 3, last7: 1 },
+        { state: 'closed', all: 1, last30: 1, last7: 0 },
+      ],
+      organisationsWithAnOperator: 2,
+      members: [{ state: 'active', all: 6, last30: 5, last7: 2 }],
+      operatorMemberships: 2,
+      runs: [],
+      checks: [],
+    },
+  });
+  const RECORDS = [
+    ['The log: audit events, errors and warnings', '/support/log', 'Log'],
+    ['Invoices kept after an erasure', '/support/retained-invoices', 'Invoices kept after an erasure'],
+    ['Money to give back', '/support/money-to-give-back', 'Money to give back'],
+  ] as const;
+
+  /** The page, as an operator, with these answers; and that every call it made has one. */
+  async function onSupport(
+    device: Parameters<typeof open>[1],
+    answers: Record<string, unknown>,
+    walk: (l: Loaded) => Promise<void>,
+  ): Promise<void> {
+    const restore = asOperator();
+    const added: Record<string, unknown> = {
+      'GET /api/support/log': { entries: [], next: null, limit: 100 },
+      'GET /api/support/retained-invoices': { invoices: [], numbers: [], next: null },
+      'GET /api/support/money-to-give-back': { items: [] },
+      ...answers,
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/support', device);
+      await walk(l);
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+      expectClean(l, "support's first screen and the screens its buttons open");
+      await l.page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      restore();
+    }
+  }
+
+  const theCard = (page: Page) => page.getByRole('region', { name: 'Numbers', exact: true });
+
+  /**
+   * A place for each of the 28 days, and in it a bar only where the site was
+   * counted: as high beside the others as its visits are, and in another
+   * colour while its day is not over.
+   */
+  async function expectTheBars(card: Locator, visits: Record<string, number>, unfinished: string): Promise<void> {
+    const days = await card.locator('[data-day]').evaluateAll((places) =>
+      places.map((place) => {
+        const bar = place.querySelector('[data-bar]');
+        const box = bar?.getBoundingClientRect();
+        return {
+          day: place.getAttribute('data-day')!,
+          bar: box && { high: box.height, wide: box.width, colour: getComputedStyle(bar!).backgroundColor },
+        };
+      }),
+    );
+    expect(days.length, 'a place a day').toBe(28);
+    const drawn = days.flatMap((d) => (d.bar ? [{ day: d.day, ...d.bar }] : []));
+    expect(drawn.map((d) => d.day), 'the days with a bar').toEqual(Object.keys(visits));
+    const highest = Math.max(...drawn.map((d) => d.high));
+    const most = Math.max(...Object.values(visits));
+    expect(highest, 'the highest bar can be seen').toBeGreaterThan(40);
+    for (const d of drawn) {
+      expect(d.high / highest, `${d.day}: as high as its visits`).toBeCloseTo(visits[d.day]! / most, 1);
+      expect(d.wide, `${d.day}: wide enough to be seen`).toBeGreaterThan(5);
+    }
+    const whole = new Set(drawn.filter((d) => d.day !== unfinished).map((d) => d.colour));
+    expect(whole.size, 'the days that are over in one colour').toBe(1);
+    expect(whole.has(drawn.find((d) => d.day === unfinished)!.colour), 'the unfinished day in another').toBe(false);
+  }
+
+  /** The three screens across every organisation, each drawn as a button: its own border around it, and room for a finger. */
+  async function expectButtons(page: Page): Promise<Locator> {
+    const records = page.getByRole('region', { name: 'Records', exact: true }).getByRole('link');
+    expect(
+      await records.evaluateAll((links) =>
+        links.map((a) => {
+          const { borderTopWidth, borderTopStyle } = getComputedStyle(a);
+          return [a.textContent, `${borderTopWidth} ${borderTopStyle}`, a.getBoundingClientRect().height >= 24];
+        }),
+      ),
+    ).toEqual(RECORDS.map(([words]) => [words, '1px solid', true]));
+    return records;
+  }
+
+  it('on a phone: the visits as bars and in a table, and a button to each of the three screens', async () => {
+    const organisation = {
+      tenant_id: TENANT,
+      tenant_name: 'Acme Families',
+      tenant_status: 'active',
+      joined_at: '2026-11-01T09:00:00.000Z',
+      migration_count: '1',
+      failing_domain_count: '0',
+      pending_decision_count: '0',
+      connection_count: '2',
+      member_count: '1',
+      last_pass_at: '2026-12-21T08:20:00.000Z',
+      closed_at: null,
+      purge_after: null,
+      test_marker: null,
+      held_since: null,
+      hold_message: null,
+    };
+    const answers = {
+      [NUMBERS]: numbers([...EARLIER, siteDay('2026-12-21', 2, 5, 0, true)]),
+      'GET /api/support/tenants': { tenants: [organisation] },
+    };
+    await onSupport({ locale: 'nl', phone: true }, answers, async ({ page }) => {
+      const card = theCard(page);
+      for (const said of [
+        'Today so far: 2 visits, 5 page views.',
+        'Last 7 days: 14 visits, 35 page views.',
+        'Last 28 days: 16 visits, 38 page views.',
+      ]) {
+        await card.getByText(said, { exact: true }).waitFor({ timeout: 15_000 });
+      }
+      const visits = { '2026-11-24': 2, '2026-12-15': 8, '2026-12-20': 4, '2026-12-21': 2 };
+      await expectTheBars(card, visits, '2026-12-21');
+
+      // The same numbers in words, newest first, and only the unfinished day says so.
+      const table = card.getByRole('region', { name: 'Day by day', exact: true });
+      expect(
+        await table.locator('tbody tr').evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent))),
+      ).toEqual([
+        ['Mon, Dec 21 so far', '2', '5', '0'],
+        ['Sun, Dec 20', '4', '9', '0'],
+        ['Tue, Dec 15', '8', '21', '1'],
+        ['Tue, Nov 24', '2', '3', '0'],
+      ]);
+
+      // The organisations under a heading of their own, in a table that is
+      // wider than the phone and scrolls in its box; the page does not.
+      const organisations = page.getByRole('region', { name: 'Organisations', exact: true });
+      await organisations.getByRole('link', { name: 'Acme Families', exact: true }).waitFor();
+      expect(await organisations.evaluate((box) => box.scrollWidth > box.clientWidth), 'the table is not wide').toBe(true);
+      await expectItFitsAPhone(page, "support's first screen");
+
+      // Each button brings its screen, and that screen fits as well.
+      const records = await expectButtons(page);
+      for (const [index, [, path, heading]] of RECORDS.entries()) {
+        await records.nth(index).tap();
+        await page.getByRole('heading', { level: 1, name: heading, exact: true }).waitFor({ timeout: 15_000 });
+        expect(new URL(page.url()).pathname).toBe(path);
+        await page.waitForLoadState('networkidle');
+        await expectItFitsAPhone(page, `the screen “${heading}”`);
+        await page.goBack();
+        await card.waitFor({ timeout: 15_000 });
+      }
+    });
+  });
+
+  it('reads the numbers again on coming back to the screen', async () => {
+    const answers = { [NUMBERS]: numbers([...EARLIER, siteDay('2026-12-21', 2, 5, 0, true)]) };
+    await onSupport({}, answers, async ({ page, settled }) => {
+      const card = theCard(page);
+      await card.getByText('Today so far: 2 visits, 5 page views.', { exact: true }).waitFor({ timeout: 15_000 });
+
+      // Ten minutes on, the site was counted again; the operator looks at the queue and comes back.
+      FIXTURES[NUMBERS] = numbers([...EARLIER, siteDay('2026-12-21', 6, 9, 0, true)]);
+      const inTheMenu = (name: string) => page.locator('nav').getByRole('link', { name, exact: true });
+      await inTheMenu('Access requests').click();
+      await page.getByRole('heading', { level: 1, name: 'Access requests' }).waitFor({ timeout: 15_000 });
+      await settled();
+      await inTheMenu('Support').click();
+      await card.getByText('Today so far: 6 visits, 9 page views.', { exact: true }).waitFor({ timeout: 15_000 });
+    });
+  });
+
+  it('on a desktop: the same bars, and a site that is never counted says so', async () => {
+    const answers = { [NUMBERS]: numbers([...EARLIER, siteDay('2026-12-21', 2, 5, 0, true)]) };
+    await onSupport({}, answers, async ({ page }) => {
+      const card = theCard(page);
+      await card.getByText('Today so far: 2 visits, 5 page views.', { exact: true }).waitFor({ timeout: 15_000 });
+      await expectTheBars(card, { '2026-11-24': 2, '2026-12-15': 8, '2026-12-20': 4, '2026-12-21': 2 }, '2026-12-21');
+
+      // Every part under its own heading, and what is said of the
+      // organisations, that there are none, right under theirs.
+      expect(await page.locator('main h2').allTextContents()).toEqual([
+        'The Alpha',
+        'Numbers',
+        'Records',
+        'Hold new passes',
+        'Find a person',
+        'Organisations',
+      ]);
+      expect(await page.locator('#support-organisations + p').textContent()).toBe('No organisations to show.');
+      const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(await sideways(), 'the page scrolls sideways').toBeLessThanOrEqual(0);
+
+      await expectButtons(page);
+
+      // A deployment that never counts its site says so, and draws no empty chart.
+      FIXTURES[NUMBERS] = numbers([]);
+      await page.reload({ waitUntil: 'networkidle' });
+      await card
+        .getByText(
+          'No visits are counted on this deployment: only live counts its website (site-visits.sh), and the OTA stack never does.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 15_000 });
+      expect(await card.locator('[data-day]').count(), 'an empty chart').toBe(0);
+      expect(await card.getByRole('row', { name: 'together 5 4 1', exact: true }).count(), 'the service’s own counts').toBe(1);
+      expect(await sideways(), 'the page scrolls sideways').toBeLessThanOrEqual(0);
+    });
   });
 });
 
@@ -4038,6 +5115,16 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
         {
           what: 'Start a migration, check, then start',
           there: (p) => p.getByRole('button', { name: 'Starten', exact: true }).waitFor(),
+        },
+      ],
+    },
+    {
+      path: `/mappings/${startFlowFixtures().NEW}/confirm`,
+      fixtures: () => reviewSharedCalendars().added,
+      screens: [
+        {
+          what: 'Review and start, with calendars somebody else shares',
+          there: (p) => p.getByRole('region', { name: "Agenda's die met dit account gedeeld zijn", exact: true }).waitFor(),
         },
       ],
     },
@@ -4477,6 +5564,114 @@ describe('a page left open while somebody else signs in, in another tab (0099)',
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
       await one.close();
+    }
+  });
+});
+
+/**
+ * WHAT A NEW ACCOUNT STARTS WITH ON THE ACCOUNTS PAGE (workplan 0153; the
+ * owner, 2026-12-22: "By default a user want to be able to migrate all. So
+ * tick all by default."), on a phone, in Dutch. Every kind this deployment
+ * serves for the account is ticked, and the consent asks for what is still
+ * ticked when its button is pressed. An organisation's own fields wait behind
+ * the company question. *Opnieuw verbinden* starts from what the saved account
+ * was seen to carry instead. The kinds here are not the ones the page assumes
+ * before the deployment has answered: Google's are more, Microsoft's fewer.
+ */
+describe('what a new account starts with, on a phone, in Dutch (0153)', () => {
+  it('every kind this deployment serves, and an organisation’s own fields only once it says so', async () => {
+    const saved = {
+      id: 'c0000000-0000-4000-8000-0000000000c1',
+      role: 'source',
+      kind: 'google',
+      displayName: 'Het account van Anna',
+      status: 'connected',
+      createdAt: '2026-12-01T09:00:00.000Z',
+      usedByMigrations: 1,
+      knownValues: { username: 'anna@example.org' },
+      qualification: {
+        at: '2026-12-20T09:00:00.000Z',
+        domains: {
+          mail: { answer: 'no', reason: 'notGranted', detail: 'The grant does not carry this scope.' },
+          calendar: { answer: 'yes', detail: 'The grant carries this scope; 2 calendars visible.', count: 2, unit: 'calendar' },
+          contact: { answer: 'yes', detail: 'The grant carries this scope; 1 address book visible.', count: 1, unit: 'addressBook' },
+          file: { answer: 'no', reason: 'notGranted', detail: 'The grant does not carry this scope.' },
+          task: { answer: 'unknown', reason: 'temporary', detail: 'Could not be read.' },
+        },
+      },
+    };
+    const added: Record<string, unknown> = {
+      'GET /api/connections': { connections: [saved] },
+      'GET /api/provider-accounts': {
+        google: { domains: ['email', 'calendar', 'contact', 'file', 'task'], client: 'deployment' },
+        microsoft: { domains: ['email', 'calendar', 'contact', 'task'], client: 'deployment' },
+      },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      'POST /api/migrations/google/authorize': new FromBody(() => ({
+        url: 'https://accounts.google.com/o/oauth2/v2/auth?state=press-1',
+        redirectUri: `${BASE}/api/migrations/google/callback`,
+      })),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      /** The kinds with a tick in this account's *Wat dit account gaat leveren*. */
+      const ticked = async (account: Locator): Promise<(string | null)[]> => {
+        const kinds = account.getByRole('group', { name: 'Wat dit account gaat leveren', exact: true }); // connections.googleFaces
+        await kinds.waitFor({ timeout: 10_000 });
+        return kinds.locator('label:has(:checked)').allTextContents();
+      };
+
+      // Saved, and measured: what it was seen not to carry starts without its tick.
+      const row = page.getByRole('listitem').filter({ hasText: saved.displayName });
+      await row.getByRole('button', { name: 'Opnieuw verbinden', exact: true }).tap();
+      expect(await ticked(row)).toEqual(['Agenda', 'Contacten', 'Taken']);
+
+      await page.getByRole('button', { name: 'Account toevoegen', exact: true }).tap();
+      const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+      for (const [card, kinds, itsOwn] of [
+        [/^Google-account/, ['E-mail', 'Agenda', 'Contacten', 'Bestanden', 'Taken'], /^Serviceaccount-sleutel/],
+        [/^Microsoft 365-account/, ['E-mail', 'Agenda', 'Contacten', 'Taken'], /^Tenant-ID/],
+      ] as const) {
+        await form.getByRole('button', { name: card }).tap();
+        expect(await ticked(form), `${card}: what a new one starts with`).toEqual(kinds);
+
+        const company = form.getByRole('group', { name: 'Is dit een bedrijfsaccount met een beheerder?', exact: true });
+        const own = form.getByLabel(itsOwn);
+        expect(await company.getByRole('radio', { name: 'Nee', exact: true }).isChecked()).toBe(true);
+        expect(await own.count(), `${itsOwn} before the question is answered`).toBe(0);
+        await company.getByRole('radio', { name: 'Ja', exact: true }).tap();
+        await own.waitFor({ timeout: 5_000 });
+        await expectItFitsAPhone(page, `the Accounts page with ${card} and its organisation's own fields`);
+        await company.getByRole('radio', { name: 'Nee', exact: true }).tap();
+        await own.waitFor({ state: 'detached', timeout: 5_000 });
+      }
+
+      // The consent asks for what is still ticked, and nothing else.
+      await page.context().route('https://accounts.google.com/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html><p>Google</p>' }),
+      );
+      await form.getByRole('button', { name: /^Google-account/ }).tap();
+      await form.getByLabel(/^Gebruikersnaam/).fill('daan@example.org');
+      await form.getByRole('checkbox', { name: 'Bestanden', exact: true }).tap();
+      const opened = page.waitForEvent('popup', { timeout: 10_000 });
+      await form.getByRole('button', { name: 'Verbinden met Google', exact: true }).tap();
+      await (await opened).getByText('Google', { exact: true }).waitFor({ timeout: 10_000 });
+      expect(apiBodies.slice(bodiesBefore)).toEqual([
+        {
+          key: 'POST /api/migrations/google/authorize',
+          body: { domains: ['email', 'calendar', 'contact', 'task'], account: 'daan@example.org', locale: 'nl' },
+        },
+      ]);
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the Accounts page on a phone');
+      await page.context().close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
     }
   });
 });

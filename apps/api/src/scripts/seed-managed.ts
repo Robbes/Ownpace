@@ -72,7 +72,7 @@ import {
 import { tenantMember } from '@openmig/managed/schema-managed';
 import { runManagedMigrations } from '@openmig/managed';
 import { SecretStore } from '@openmig/core/secret-store';
-import { log } from '@openmig/shared';
+import { log, loggableWords } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
 
 /** One demo tenant's fixed identifiers (deterministic → idempotent re-runs). */
@@ -422,6 +422,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  log.error('Seed failed:', err instanceof Error ? err.message : err);
+  log.error('Seed failed:', loggableWords(err));
   process.exitCode = 1;
 });

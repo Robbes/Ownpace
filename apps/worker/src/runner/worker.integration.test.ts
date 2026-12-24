@@ -24,7 +24,10 @@
  *     time limit, killed before the next run on its key starts (never two on
  *     one key); cancelled, killed within a heartbeat; at a stop, given its
  *     grace, then killed and retried;
- *  6. the tick's interlock across runners, its pg-boss half: held under the
+ *  6. a pass for a migration its owner deleted while it waited in the queue: it
+ *     ends completed at its first attempt, with no run and nothing on the log
+ *     page, also when the delete comes between its question and its run row;
+ *  7. the tick's interlock across runners, its pg-boss half: held under the
  *     other runner's beat (Trigger.dev's, which an alpha.17 plane could still
  *     have written; alpha.18 removed that runner, workplan 0167 T9), and under
  *     a shared beat somebody else wrote; not under its own.
@@ -40,7 +43,7 @@
  * each attempt saw; the rest are the real ones.
  */
 
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -98,6 +101,11 @@ const CLOUD_TARGET = `${P}32`;
 const CLOUD_SOURCE_BOX = `${P}33`;
 const CLOUD_TARGET_BOX = `${P}34`;
 const CLOUD_MAPPING = `${P}35`;
+const GONE_SOURCE = `${P}41`;
+const GONE_TARGET = `${P}42`;
+const GONE_SOURCE_BOX = `${P}43`;
+const GONE_TARGET_BOX = `${P}44`;
+const GONE_MAPPING = `${P}45`;
 
 const BEATS = ['managed-sync-tick', 'managed-sync-tick-trigger', 'managed-sync-tick-pg-boss'] as const;
 
@@ -967,6 +975,115 @@ describe("what a run's process holds in memory, for the worker's limit (0167, de
     measured['run-delta-sync'] = Math.round(peaks.get('run-delta-sync')!);
     expect(peaks.get('run-delta-sync')!).toBeLessThan(512);
   }, 240_000);
+});
+
+/**
+ * A PASS FOR A MIGRATION THAT IS GONE ENDS QUIETLY (the owner, 2026-12-06, for
+ * alpha.30). The tick queues a pass as soon as one is due, and a pass that
+ * waits has no run row yet. Deleted before it started, the migration was gone
+ * when the pass opened that row: the insert failed at its reference to the
+ * migration, so did each retry, and a failed job was left for a migration
+ * nobody has any more. The unit test hands the pass a stale answer; here the
+ * job waits in the real queue, and the delete that comes between the pass's
+ * question and its insert is another connection's, which the insert waits for.
+ */
+describe('a pass whose migration was deleted while it waited in the queue', () => {
+  const ENDED_FOR_A_MIGRATION_GONE = {
+    state: 'completed',
+    attempt: 1,
+    output: { value: { success: true, asked: ['file'], domains: {}, stoppedBefore: 'file', stoppedBecause: 'no_longer_runs' } },
+  };
+
+  /** What a pass that failed would leave: a run of this organisation, an event on the log page. */
+  const left = async () =>
+    (
+      await admin.query<{ runs: number; events: number }>(
+        `SELECT (SELECT count(*)::int FROM run WHERE tenant_id = $1) AS runs,
+                (SELECT count(*)::int FROM app_event WHERE tenant_id = $1) AS events`,
+        [TENANT],
+      )
+    ).rows[0]!;
+
+  const migration = () =>
+    seedDiscovery({
+      source: GONE_SOURCE,
+      target: GONE_TARGET,
+      sourceBox: GONE_SOURCE_BOX,
+      targetBox: GONE_TARGET_BOX,
+      mapping: GONE_MAPPING,
+      url: 'https://cloud.example.invalid/remote.php/dav',
+      username: 'nobody',
+      password: 'not-a-password',
+    });
+  const queued = async () =>
+    (
+      await producer.enqueue(
+        'run-delta-sync',
+        { tenantId: TENANT, mappingId: GONE_MAPPING, domains: ['file'] },
+        { serializeBy: GONE_MAPPING },
+      )
+    ).runId!;
+  const REAL_PASSES = { catalog: catalogOf(['run-delta-sync']), realPass: true };
+
+  // The passes an earlier case left go first: a tick of its own queued one for each of this
+  // organisation's other migrations, and one that failed waits some seconds to be tried again.
+  // Either opens a run while a case below goes on, and `left` counts it (#2507's CI, 2026-12-24).
+  beforeEach(async () => {
+    if (!producerStarted) return; // These cases run alone: no worker has made the queue yet.
+    await admin.query(
+      `DELETE FROM ${await jobTableOf('run-delta-sync')} WHERE name = 'run-delta-sync' AND state IN ('created', 'retry')`,
+    );
+  });
+
+  it('ends completed at its first attempt, with no run and nothing on the log page', async () => {
+    await migration();
+    const before = await left();
+    // Queued while no worker works its queue, so the delete is there before it starts.
+    await (await startWorker(REAL_PASSES)).stop();
+    const runId = await queued();
+    await admin.query('DELETE FROM mailbox_mapping WHERE id = $1', [GONE_MAPPING]);
+    await startWorker(REAL_PASSES);
+
+    expect(await settled(runId)).toMatchObject(ENDED_FOR_A_MIGRATION_GONE);
+    expect(await left()).toEqual(before);
+  }, 120_000);
+
+  it('deleted after the pass asked and before it opened its run: it ends the same way', async () => {
+    await migration();
+    const before = await left();
+    const deleting = await admin.connect();
+    let open = false;
+    try {
+      await deleting.query('BEGIN');
+      open = true;
+      await deleting.query('DELETE FROM mailbox_mapping WHERE id = $1', [GONE_MAPPING]);
+      const { pid } = (await deleting.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!;
+      await startWorker(REAL_PASSES);
+      const runId = await queued();
+      // The pass read the migration, which stands until the delete commits, and
+      // now its run row waits for that delete at the reference between the two.
+      const waiting = await until(
+        'the pass’s run row to wait for the delete',
+        async () =>
+          (
+            await admin.query<{ query: string }>(
+              'SELECT query FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+              [pid],
+            )
+          ).rows[0]?.query,
+        60_000,
+      );
+      expect(waiting).toMatch(/insert into "run"/i);
+      await deleting.query('COMMIT');
+      open = false;
+
+      expect(await settled(runId)).toMatchObject(ENDED_FOR_A_MIGRATION_GONE);
+      expect(await left()).toEqual(before);
+    } finally {
+      if (open) await deleting.query('ROLLBACK').catch(() => undefined);
+      deleting.release();
+    }
+  }, 120_000);
 });
 
 describe("the tick's interlock across runners, its pg-boss half", () => {

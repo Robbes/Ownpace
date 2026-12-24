@@ -17,6 +17,7 @@
 import {
   parseMappingConfig,
   type MappingConfig,
+  loggableWords,
 } from '@openmig/shared';
 import { InProcessScheduler } from '@openmig/scheduler';
 import { readFileSync } from 'fs';
@@ -193,7 +194,7 @@ async function main() {
         log.info(`[Worker] Schedule complete: scanned=${totalScanned}, created=${totalCreated}, failed=${totalFailed}`);
       } catch (err) {
         const error = err as Error;
-        log.error(`[Worker] Schedule failed: ${error.message}`);
+        log.error(`[Worker] Schedule failed: ${loggableWords(error)}`);
         // Don't exit - keep the scheduler running
       }
     });

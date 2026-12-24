@@ -71,6 +71,7 @@ import {
   targetCredentialRecord,
   type Bilingual,
   type PermissionListing,
+  loggableWords,
 } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import {
@@ -299,7 +300,7 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
       scanCalendars: scans.scanCalendars,
       scanDrive: scans.scanDrive,
       ...(measureTargetConduct ? { measureTargetConduct } : {}),
-      error: (m, err) => log.error(m, err instanceof Error ? err.message : err),
+      error: (m, err) => log.error(m, loggableWords(err)),
     });
 
     res.type('text/markdown; charset=utf-8').send(markdown);

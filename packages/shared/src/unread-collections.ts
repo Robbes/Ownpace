@@ -28,8 +28,10 @@ export interface UnreadCollection {
   readonly collection: string;
   /** What the owner calls it: a calendar's or address book's own name, else the path. */
   readonly name: string;
-  /** What the source said, after its own retries. */
+  /** What the source said, after its own retries: the owner's, and it can name the collection. */
   readonly error: string;
+  /** The same for the operator, without the collection's name (`loggableWords`). */
+  readonly errorWithoutNames: string;
   /**
    * What kind of failure that was, classified where it happened, as the
    * source's (0110 T3), and with any category the throw site stated.

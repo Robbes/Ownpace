@@ -63,7 +63,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
 import * as schemaPg from '@openmig/ledger/schema-pg';
 import type { PgDatabase } from '@openmig/ledger';
-import { appEventSinkOn, auditExportOn, pgDriver } from '@openmig/ledger';
+import { appEventSinkOn, auditExportOn, pgDriver, resilientPool } from '@openmig/ledger';
 import { closureDisagreementSentence, findClosuresThatDisagree, purgeTenant } from '@openmig/managed';
 import {
   log,
@@ -71,6 +71,7 @@ import {
   quiescePlan,
   setAppEventSink, setAuditExportSink,
   type QuiescingRun,
+  loggableWords,
 } from '@openmig/shared';
 import { HttpTokenRevoker } from '@openmig/connectors';
 import { revokeStoredCredentials } from '@openmig/orchestration/revoke-stored-credentials';
@@ -88,7 +89,7 @@ if (!SYSTEM_DATABASE_URL) {
         'it starts the worker (system_role_ready, deploy/compose/bootstrap-managed.sh; workplan 0138 T3 step 2).',
   );
 }
-const pool = new Pool({ connectionString: SYSTEM_DATABASE_URL });
+const pool = resilientPool(new Pool({ connectionString: SYSTEM_DATABASE_URL }), 'managed-purge-closed');
 // Each audit event this task records, also as one JSON line on its output (0129 T4).
 setAuditExportSink(auditExportOn(pgDriver(pool), { 'service.name': 'ownpace-worker' }));
 // Its errors go to the operator's log page too (0129 T1), under the reference
@@ -143,7 +144,7 @@ async function verdictsFor(rows: readonly LiveRunRow[], runner: JobRunnerPort): 
       } catch (error) {
         log.warn(
           `[purge] could not ask the orchestrator about run ${r.id} (${r.orchestrator_ref}): ` +
-            `${error instanceof Error ? error.message : String(error)}. Treating as unknown, ` +
+            `${loggableWords(error)}. Treating as unknown, ` +
             'which blocks the purge rather than risking one under a live pass.',
         );
         return { ...base, verdict: 'unknown' };
@@ -196,7 +197,7 @@ export const managedPurgeClosedRun = leavesAReference(
     } catch (error) {
       log.warn(
         '[purge] could not read which organisations have a status and a closure that disagree: ' +
-          `${error instanceof Error ? error.message : String(error)}. The erasures go on.`,
+          `${loggableWords(error)}. The erasures go on.`,
       );
     }
 
@@ -231,7 +232,7 @@ export const managedPurgeClosedRun = leavesAReference(
         } catch (error) {
           log.warn(
             `[purge] could not cancel run ${runId} (${ref}): ` +
-              `${error instanceof Error ? error.message : String(error)}`,
+              `${loggableWords(error)}`,
           );
         }
       }

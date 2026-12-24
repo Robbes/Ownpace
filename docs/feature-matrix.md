@@ -192,6 +192,10 @@ strongest class, and `apply` may follow them through per owner decision.
 **From Microsoft 365** the update path reads Graph's `changeKey`. A copy made before
 2026-09-23, when the listing carried no version, records its version on the next pass, and
 the next real edit is the one that is copied.
+**A calendar somebody else shares** with the account is left to its owner's migration and
+listed before *Start*, with *Copy anyway* (`calendars.copyNotOwned`, workplan 0171 T6), for a
+migration made since 2026-12-24 and a source that says whose a calendar is: a CalDAV server,
+Microsoft, and Google where its Calendar API is on in the Google Cloud project.
 
 Not (yet) migrated:
 - 🚫 **JMAP as a calendar target** — parked (workplan 0031 T1): recurring

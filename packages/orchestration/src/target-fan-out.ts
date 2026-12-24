@@ -51,7 +51,7 @@
  * nothing and reports it as an account with nothing in it.
  */
 
-import { DISCOVERY_DOMAINS, isAccessEndedRefusal, log, type DiscoveryDomain } from '@openmig/shared';
+import { DISCOVERY_DOMAINS, isAccessEndedRefusal, log, type DiscoveryDomain, loggableWords } from '@openmig/shared';
 
 /** Domains the verification gate knows about, in its own spelling. */
 export type VerificationDomain = 'mail' | 'calendar' | 'contacts' | 'files' | 'tasks';
@@ -173,7 +173,7 @@ export async function fanOutTargets<T>(args: {
       // its rows `unchecked` rather than calling them missing.
       log.warn(
         `${args.label} no ${domain} target for this mapping: ` +
-          `${err instanceof Error ? err.message : String(err)}`,
+          loggableWords(err),
       );
       continue;
     }

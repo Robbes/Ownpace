@@ -70,7 +70,7 @@
 
 import { createHash } from 'node:crypto';
 import { graphFailure } from './graph-refusal.ts';
-import type { CalendarSource, CalendarFolder, ListOptions, RawCalendarEvent, SyncCursor, UnreadableItem } from '@openmig/shared';
+import type { CalendarOwnership, CalendarSource, CalendarFolder, ListOptions, RawCalendarEvent, SyncCursor, UnreadableItem } from '@openmig/shared';
 import type { TokenProvider } from '@openmig/shared';
 import type {
   GraphAttendee,
@@ -87,7 +87,7 @@ import { graphItemVersion } from './graph-item-version.ts';
 import { bodyText, escapeText, fold, recurrenceToRrule } from './graph-todo-source.ts';
 import { ianaZoneOf, offsetMinutes, vtimezoneLines, wallIn, wallStamp } from './graph-time-zones.ts';
 import type { ThrottleLimiter } from '@openmig/shared';
-import { log } from '@openmig/shared';
+import { log, aboutThese, inTheLog } from '@openmig/shared';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The tick and the delegated scope this face needs — named in a refusal's way forward (0114 T6). */
@@ -223,6 +223,8 @@ export class GraphCalendarSource implements CalendarSource {
    *
    * A subscribed or holiday calendar (`canEdit: false`) is listed like any
    * other: its events are copied, and a target holds them as ordinary events.
+   * One that somebody else shares is listed too, and says whose it is: the
+   * migration decides what becomes of it (workplan 0171 T6).
    */
   async listFolders(): Promise<ReadonlyArray<CalendarFolder>> {
     const calendars = await this.collect<GraphCalendar>(`${this.scope}/calendars`, 'Failed to list calendars');
@@ -235,6 +237,7 @@ export class GraphCalendarSource implements CalendarSource {
       // Said out loud, as the To Do source says VTODO: a target that creates
       // this calendar asks for an event collection.
       components: ['VEVENT'],
+      ...ownershipOf(cal),
     }));
   }
 
@@ -252,6 +255,8 @@ export class GraphCalendarSource implements CalendarSource {
   }> {
     const calendarId = calendarIdOf(folder);
     const calendarName = folder.name ? `"${folder.name}"` : folder.path;
+    // The log's lines name it by a hash: the owner's screen has its name.
+    const logged = `calendar ${inTheLog(folder.path)}`;
     const since = options?.since;
 
     // A calendar that cannot be listed THROWS, with Graph's own words: the
@@ -269,7 +274,7 @@ export class GraphCalendarSource implements CalendarSource {
     const objects = entries.filter((e) => e.type !== 'occurrence' && e.type !== 'exception');
     if (objects.length < entries.length) {
       log.debug(
-        `Graph calendar: ${entries.length - objects.length} occurrence(s) in ${calendarName} are carried by their series`,
+        `Graph calendar: ${entries.length - objects.length} occurrence(s) in ${logged} are carried by their series`,
       );
     }
 
@@ -291,7 +296,7 @@ export class GraphCalendarSource implements CalendarSource {
             return may;
           });
     if (setAside > 0) {
-      log.info(`Graph calendar: ${setAside} event(s) in ${calendarName} ended before the window and were not read`);
+      log.info(`Graph calendar: ${setAside} event(s) in ${logged} ended before the window and were not read`);
     }
 
     // Events this listing found and could not turn into an event to migrate.
@@ -310,15 +315,18 @@ export class GraphCalendarSource implements CalendarSource {
         // skip earns its silence — see `ports.ts`.
         unreadable += 1;
         unreadableItems.push({ ref: eventPathOf(calendarId, event.id), name: event.subject, error });
-        log.warn(`Graph calendar: could not read event ${event.id} in ${calendarName}:`, error);
+        log.warn(
+          `Graph calendar: could not read event ${event.id} in ${logged}:`,
+          aboutThese(error, [event.subject, folder.name]),
+        );
       }
     }
 
     if (objects.length === 0) {
-      log.info(`Graph calendar: ${calendarName} lists no events`);
+      log.info(`Graph calendar: ${logged} lists no events`);
     }
     if (unreadable > 0) {
-      log.warn(`Graph calendar: ${unreadable} event(s) in ${calendarName} could not be read and were not listed`);
+      log.warn(`Graph calendar: ${unreadable} event(s) in ${logged} could not be read and were not listed`);
     }
 
     const nextCursor: SyncCursor = {
@@ -406,6 +414,18 @@ export class GraphCalendarSource implements CalendarSource {
     }
     return response;
   }
+}
+
+/**
+ * Whose a calendar is, from the answer that lists it (workplan 0171 T6): Graph
+ * says itself which ones somebody shared. The owner's address alone is no sign
+ * of that, since one person can have several.
+ */
+function ownershipOf({ isSharedWithMe, owner }: GraphCalendar): { readonly ownership?: CalendarOwnership } {
+  if (isSharedWithMe === undefined) return {};
+  if (!isSharedWithMe) return { ownership: { owned: true } };
+  const named = owner?.address ?? owner?.name;
+  return { ownership: { owned: false, ...(named ? { owner: named } : {}) } };
 }
 
 function calendarIdOf(folder: CalendarFolder): string {

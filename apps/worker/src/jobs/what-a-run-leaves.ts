@@ -438,6 +438,7 @@ export interface CountedOutcome {
   readonly domain: string;
   readonly ok: boolean;
   readonly error?: string;
+  readonly errorWithoutNames?: string;
 }
 
 /** The same, as the plane keeps it: a failure's category and reference, and no text. */
@@ -466,7 +467,7 @@ export async function outcomesForThePlane(
     const reference = newReference();
     // Discovery only reads the source.
     const category = classifyFailure(outcome.error ?? '', 'source');
-    log.warn(`[${where.task}] ${outcome.domain} could not be counted [ref ${reference}]:`, outcome.error);
+    log.warn(`[${where.task}] ${outcome.domain} could not be counted [ref ${reference}]:`, outcome.errorWithoutNames);
     await recordAppEvent({
       level: 'error',
       event: `discovery.${outcome.domain}.failed`,

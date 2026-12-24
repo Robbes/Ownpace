@@ -243,7 +243,7 @@
 
 **Apply to:** the Alpha of the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-24
 
 ---
 
@@ -363,7 +363,8 @@ after about seven days. You then connect again, with *Reconnect* on the account.
 
 You may stop at any time. Ask us to close your account (§12), and choose when your data is
 erased: at once, or after 7, 30 or 90 days. We close it within 7 days of your request, and tell
-you the date on which your data will be erased.
+you the date on which your data will be erased. You can also close it yourself, in the app on the
+*Team* page.
 
 What stays: the copies at your new provider, and your old account, from which Ownpace removes
 nothing. Access you created yourself at a provider, such as an app password or the permission at

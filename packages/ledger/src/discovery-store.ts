@@ -6,6 +6,8 @@ import {
   type DomainDiscovery,
   type TenantId,
   type MappingId,
+  calendarsOf,
+  countedAsChosen,
   excludedFromCollections,
   sourceTotalFromCollections,
   unlistedFromCollections,
@@ -167,7 +169,7 @@ export class PgDiscoveryStore implements DiscoveryStore {
       )
       .orderBy(schemaPg.migrationDiscovery.domain);
 
-    return rows.map((row) => {
+    const counted = rows.map((row) => {
       const perCollection = row.perCollection
         ? (row.perCollection as DiscoveryRecord['perCollection'])
         : undefined;
@@ -204,5 +206,16 @@ export class PgDiscoveryStore implements DiscoveryStore {
       };
       return record;
     });
+    if (!counted.some((record) => record.perCollection?.some((c) => c.notOwned !== undefined))) return counted;
+
+    // WHICH CALENDARS SOMEBODY ELSE SHARES ARE COPIED is read from the
+    // migration as it is now, not as it was when they were counted (workplan
+    // 0171 T6): one chosen since is in the total, without another count.
+    const [mapping] = await this.db
+      .select({ override: schemaPg.mailboxMapping.sourceConfigOverride })
+      .from(schemaPg.mailboxMapping)
+      .where(and(eq(schemaPg.mailboxMapping.tenantId, tenantId), eq(schemaPg.mailboxMapping.id, mappingId)));
+    const calendars = calendarsOf(mapping?.override);
+    return counted.map((record) => countedAsChosen(record, calendars));
   }
 }

@@ -24,6 +24,7 @@ const unread = (name: string, over: Partial<UnreadCollection> = {}): UnreadColle
   collection: `/${name}`,
   name,
   error: DROPBOX_500,
+  errorWithoutNames: DROPBOX_500,
   category: 'unknown',
   reference: 'aaaa1111',
   ...over,

@@ -24,7 +24,18 @@ export interface GraphCalendar {
   readonly canEdit?: boolean;
   readonly canShare?: boolean;
   readonly isRemovable?: boolean;
+  /**
+   * "true if someone shared this calendar with the user; false otherwise. This
+   * property is always false for a calendar owner." In a plain listing's
+   * answer. Not `isShared`, which v1.0 does not have.
+   */
   readonly isSharedWithMe?: boolean;
+  /**
+   * "For a calendar shared with the user, the owner property is set to the
+   * person who shared that calendar with the user." For one the user made or
+   * added, a holiday calendar among them, it is the user.
+   */
+  readonly owner?: GraphEventAddress;
 }
 
 export interface GraphEventAddress {

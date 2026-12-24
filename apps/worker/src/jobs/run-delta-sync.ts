@@ -27,7 +27,7 @@ import {
   passCounts,
   textToKeep,
 } from '@openmig/core';
-import { budgetPauseToReason, HALT_IN_WORDS, isWindowedDomain } from '@openmig/shared';
+import { budgetPauseToReason, HALT_IN_WORDS, isWindowedDomain, loggableWords } from '@openmig/shared';
 import {
   aRunRowForAMigrationGone,
   migrationIsGone,
@@ -437,7 +437,7 @@ export const runDeltaSyncRun = leavesAReference(
       } catch (err) {
         log.error(
           `[needs-you] ${mappingId}: could not tell its organisation that it stopped:`,
-          err instanceof Error ? err.message : err,
+          loggableWords(err),
         );
       }
     };
@@ -588,7 +588,7 @@ export const runDeltaSyncRun = leavesAReference(
         } catch (err) {
           log.error(
             `[first-copy] ${mappingId}: could not say the first copy is in:`,
-            err instanceof Error ? err.message : err,
+            loggableWords(err),
           );
         }
       };
@@ -793,6 +793,8 @@ export const runDeltaSyncRun = leavesAReference(
              * would mail (workplan 0160). Calendar and task only.
              */
             keptForGuests?: number;
+            /** Calendars somebody else shares, left to their owner's migration (workplan 0171 T6). */
+            leftToTheirOwner?: number;
             budgetPause?: BudgetPause;
             deadlinePause?: DeadlinePause;
             haltPause?: HaltPause;
@@ -1197,6 +1199,23 @@ export const runDeltaSyncRun = leavesAReference(
               );
             });
           }
+          if (result.leftToTheirOwner) {
+            // Said every pass, as the appliance's log says it: what is not
+            // copied on purpose. How many, and never which.
+            const theirs = result.leftToTheirOwner;
+            await withTenant(pool, tenantId, async (db) => {
+              await new RunStore(db).logEvent(
+                tenantId,
+                runId,
+                'info',
+                `${domain}: ${theirs} calendar(s) somebody else shares with this account were left to their ` +
+                  "owner's migration. Nothing failed. To copy one anyway, tick it on the migration, under " +
+                  '*Calendars shared with this account*. One shared after the count is listed after the next ' +
+                  'count: pause, then Review and start.',
+                { domain, leftToTheirOwner: theirs },
+              );
+            });
+          }
           // After the pause's own write, which clears the last error, so the
           // note it would have cleared stands; and on every pass that returned,
           // so a note an earlier pass wrote goes once the collection is read.
@@ -1205,9 +1224,10 @@ export const runDeltaSyncRun = leavesAReference(
             await new PgMigrationStatusStore(db).noteUnreadCollections(tenantId, mappingId, domain, unread);
           });
           if (unread.length > 0) {
-            // The operator's half: how many, the source's words and each one's
-            // reference, and never a collection's name, which is the owner's
-            // (the engine's log line and event carry none either).
+            // The operator's half: how many, the source's words without a name
+            // in them and each one's reference, and never a collection's name,
+            // which is the owner's (the engine's log line and event carry none
+            // either).
             await withTenant(pool, tenantId, async (db) => {
               await new RunStore(db).logEvent(
                 tenantId,
@@ -1216,7 +1236,10 @@ export const runDeltaSyncRun = leavesAReference(
                 `${domain}: ${unread.length} collection(s) could not be listed, even after the ` +
                   "source's own retries, and were skipped this pass. The rest was copied; the next " +
                   'pass asks for them again, and nothing in them is counted as deleted meanwhile.',
-                { domain, unreadCollections: unread.map((u) => ({ error: u.error, reference: u.reference })) },
+                {
+                  domain,
+                  unreadCollections: unread.map((u) => ({ error: u.errorWithoutNames, reference: u.reference })),
+                },
               );
             });
           }
@@ -1345,7 +1368,7 @@ export const runDeltaSyncRun = leavesAReference(
             // it (0182 T10): the same one `markFailed` stores below.
             stated: categoryOfWhatThrew(error),
           });
-          log.error(`Domain ${domain} sync failed [ref ${failed.reference}]:`, errorMessage);
+          log.error(`Domain ${domain} sync failed [ref ${failed.reference}]:`, loggableWords(error));
           // What the run log and the status row keep (0182 T10; the owner's
           // "3 and 4: yes", 2026-12-02): for a fault of ours, our sentence
           // with the event's reference, whose error the line above logged

@@ -904,7 +904,13 @@ describe('every served guide keeps its shape (0148 T6 (a) and (b))', () => {
     const ids = linesOutsideFences(SOURCES[key]!)
       .map((line) => /^## .*\{#([\w-]+)\}\s*$/.exec(line)?.[1])
       .filter((id): id is string => id !== undefined);
-    expect(ids, key).toEqual(['last-90-days-first', 'last-90-days-only', 'copy-everything', 'self-hosted']);
+    expect(ids, key).toEqual([
+      'last-90-days-first',
+      'last-90-days-only',
+      'copy-everything',
+      'shared-calendars',
+      'self-hosted',
+    ]);
   });
 
   /**

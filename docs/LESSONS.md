@@ -401,6 +401,7 @@ reading a file drops off its entry by itself.
 - [a-ceiling-the-screen-could-not-see](../scripts/a-ceiling-the-screen-could-not-see.unit.test.ts) — A DECLARATION THE SERVER HONOURED AND THE SCREEN COULD NOT SEE.
 - [a-door-public-in-one-place-only](../scripts/a-door-public-in-one-place-only.unit.test.ts) — A DOOR PUBLIC IN ONE PLACE ONLY: every route the API registers either signs a session in, or is public in the code and in `apps/api/docs/openapi.yaml` alike, with its reason (workplan 0178 §5.1, G3; the owner's D2 of 2026-11-26).
 - [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
@@ -425,6 +426,7 @@ reading a file drops off its entry by itself.
 
 - [a-bill-of-materials-that-read-one-package-json](../scripts/a-bill-of-materials-that-read-one-package-json.unit.test.ts) — A BILL OF MATERIALS THAT READ ONE PACKAGE.JSON: alpha.18's `bom.json` lacked 56 production packages the apps import, and nothing said so (workplan 0006 §Q).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-refusal-that-links-its-guide](../scripts/a-refusal-that-links-its-guide.unit.test.ts) — A REFUSAL THAT LINKS ITS GUIDE (workplan 0148 T7, the second half).
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
@@ -573,6 +575,10 @@ reading a file drops off its entry by itself.
 - [after-cutover-the-source-is-not-the-authority](../scripts/after-cutover-the-source-is-not-the-authority.unit.test.ts) — After cutover the source is no longer the authority on what exists (workplan 0117 **D4**, owner 2026-09-09).
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
 
+### `apps/api/src/routes/migrations/link-ending.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
 ### `apps/api/src/routes/migrations/microsoft-consent.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
@@ -594,6 +600,10 @@ reading a file drops off its entry by itself.
 ### `apps/api/src/routes/migrations/sync-now.ts`
 
 - [a-verify-that-measured-a-race](../scripts/a-verify-that-measured-a-race.unit.test.ts) — A verify that measured a race, and reported the race as a result.
+
+### `apps/api/src/routes/password-test.ts`
+
+- [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
 
 ### `apps/api/src/routes/permissions.ts`
 
@@ -627,6 +637,7 @@ reading a file drops off its entry by itself.
 ### `apps/api/src/routes/ready.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
 - [every-service-somebody-starts](../scripts/every-service-somebody-starts.unit.test.ts) — A SERVICE NOBODY EVER STARTED, TWICE.
@@ -686,6 +697,8 @@ reading a file drops off its entry by itself.
 
 ### `apps/api/src/scripts/operator.ts`
 
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-recipe-the-env-file-could-not-answer](../scripts/a-recipe-the-env-file-could-not-answer.unit.test.ts) — A documented command must be runnable, and a wrapper must compose what a host-run script cannot inherit.
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
 - [a-secret-handed-to-the-logger](../scripts/a-secret-handed-to-the-logger.unit.test.ts) — A SECRET HANDED TO THE LOGGER: no code in `apps/` or `packages/` hands the logger a value named as a credential or a mail address, outside a named list (workplan 0178 §5.1, G4; the owner's D2 of 2026-11-26: measured first, then blocking …
@@ -699,6 +712,7 @@ reading a file drops off its entry by itself.
 ### `apps/api/src/scripts/seed-managed.ts`
 
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-refusal-that-named-no-remedy](../scripts/a-refusal-that-named-no-remedy.unit.test.ts) — A REFUSAL THAT NAMED NO REMEDY.
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
@@ -729,6 +743,18 @@ reading a file drops off its entry by itself.
 - [a-placeholder-with-no-way-to-fill-it](../scripts/a-placeholder-with-no-way-to-fill-it.unit.test.ts) — A PLACEHOLDER WITH NO WAY TO FILL IT.
 - [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
 
+### `apps/api/src/the-api-as-the-service-starts-it.integration.test.ts`
+
+- [a-drop-that-cut-a-connection-on-its-way-out](../scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts) — A DROP THAT CUT A CONNECTION ON ITS WAY OUT: an integration test dropped the database it made `WITH (FORCE)`, or ran `pg_terminate_backend` over it first, after ending its own pools, and every test passed while the run failed (`docs/test…
+
+### `apps/api/src/undecodable-path.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
+### `apps/api/src/unreadable-body.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
 ### `apps/selfhost/Dockerfile`
 
 - [a-base-image-that-carried-what-nothing-runs](../scripts/a-base-image-that-carried-what-nothing-runs.unit.test.ts) — A BASE IMAGE THAT CARRIED WHAT NOTHING RUNS (workplan 0146 T12).
@@ -756,6 +782,10 @@ reading a file drops off its entry by itself.
 
 - [a-mapping-the-appliance-never-saw](../scripts/a-mapping-the-appliance-never-saw.unit.test.ts) — A MAPPING THE APPLIANCE NEVER SAW (workplan 0010, Status of 2026-12-19; found on 2026-12-18, item 12 of the list the owner answered on 2026-12-19).
 - [a-test-marker-only-a-create-writes](../scripts/a-test-marker-only-a-create-writes.unit.test.ts) — A TEST MARKER ONLY A CREATE WRITES: a migration's marker is written when it is made and never again, which 0070's trigger guarantees, and this guard warns of any update that names it before the merge (workplan 0162 T1, §3; the owner's §2…
+
+### `apps/selfhost/src/forget-me.ts`
+
+- [a-zip-no-windows-had-started](../scripts/a-zip-no-windows-had-started.unit.test.ts) — A ZIP NO WINDOWS HAD STARTED: every release tag attached a Windows zip that no Windows machine had run, because the only Windows check was a person's, by hand, and it was owed (workplan 0119, Status 2026-11-02).
 
 ### `apps/selfhost/src/index.ts`
 
@@ -1129,9 +1159,14 @@ reading a file drops off its entry by itself.
 - [a-first-bring-up-of-live](../scripts/a-first-bring-up-of-live.unit.test.ts) — A FIRST BRING-UP OF LIVE (workplan 0132 T1b to T1e, with T2's check and T5).
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
 
+### `apps/worker/src/cli/cutover-commands.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
 ### `apps/worker/src/cli/index.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 - [a-verb-three-files-have-to-agree-on](../scripts/a-verb-three-files-have-to-agree-on.unit.test.ts) — A SUB-COMMAND IS A HANDSHAKE BETWEEN THREE FILES, and none of them checks the other two.
 
@@ -1144,9 +1179,14 @@ reading a file drops off its entry by itself.
 
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
 - [a-lane-one-edition-runs-and-the-other-does-not](../scripts/a-lane-one-edition-runs-and-the-other-does-not.unit.test.ts) — A LANE ONE EDITION RUNS AND THE OTHER DOES NOT (workplan 0117 T1 slice 2; owner decisions D6 and D4).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 - [a-worker-image-on-the-apis-base](../scripts/a-worker-image-on-the-apis-base.unit.test.ts) — A WORKER IMAGE ON ANOTHER BASE THAN THE API'S (workplan 0167 T7).
 - [every-audit-field-is-classified](../scripts/every-audit-field-is-classified.unit.test.ts) — EVERY AUDIT FIELD IS CLASSIFIED (workplan 0129 T4; the owner's D4: "Email addresses and file names replaced by pseudonyms in the export by default").
+
+### `apps/worker/src/jobs/apply-one-item.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 
 ### `apps/worker/src/jobs/cutover-gate.ts`
 
@@ -1175,6 +1215,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/worker/src/jobs/managed-invoice-push.ts`
 
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 
 ### `apps/worker/src/jobs/managed-month-invoices.ts`
@@ -1184,16 +1225,20 @@ reading a file drops off its entry by itself.
 ### `apps/worker/src/jobs/managed-purge-closed.ts`
 
 - [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 
 ### `apps/worker/src/jobs/managed-retention.ts`
 
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 
 ### `apps/worker/src/jobs/managed-sync-tick.ts`
 
 - [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts) — A DEPLOY THE OWNER WAITED HOURS TO PROVE (workplan 0132 T9; the owner, 2026-10-28).
 - [a-lane-one-edition-runs-and-the-other-does-not](../scripts/a-lane-one-edition-runs-and-the-other-does-not.unit.test.ts) — A LANE ONE EDITION RUNS AND THE OTHER DOES NOT (workplan 0117 T1 slice 2; owner decisions D6 and D4).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
@@ -1260,6 +1305,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/worker/src/jobs/task-pools.ts`
 
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 - [every-audit-field-is-classified](../scripts/every-audit-field-is-classified.unit.test.ts) — EVERY AUDIT FIELD IS CLASSIFIED (workplan 0129 T4; the owner's D4: "Email addresses and file names replaced by pseudonyms in the export by default").
 
@@ -1286,6 +1332,10 @@ reading a file drops off its entry by itself.
 
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 - [the-end-of-the-alpha-empties-the-task-history](../scripts/the-end-of-the-alpha-empties-the-task-history.unit.test.ts) — THE END OF THE ALPHA EMPTIES THE TASK RUNNER'S HISTORY (docs/ending-the-alpha.md, *The switch* and *Checks*; site/legal/privacy.md §9).
+
+### `apps/worker/src/runner/serve-job.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 
 ### `apps/worker/src/runner/worker.ts`
 
@@ -1729,7 +1779,7 @@ reading a file drops off its entry by itself.
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
 - [a-scope-class-the-product-does-not-decide](../scripts/a-scope-class-the-product-does-not-decide.unit.test.ts) — A SETTING THE OPERATOR CANNOT FIND, OR THE API NEVER RECEIVES.
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
-- [a-second-factor-for-the-keys](../scripts/a-second-factor-for-the-keys.unit.test.ts) — A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS (workplan 0135 T4).
+- [a-second-factor-for-the-keys](../scripts/a-second-factor-for-the-keys.unit.test.ts) — A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS OR CODES (workplan 0135 T4).
 - [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
@@ -1984,7 +2034,7 @@ reading a file drops off its entry by itself.
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
 - [a-script-nothing-linted](../scripts/a-script-nothing-linted.unit.test.ts) — A SCRIPT NOTHING LINTED (2026-12-23).
 - [a-second-door-with-the-linking-decided](../scripts/a-second-door-with-the-linking-decided.unit.test.ts) — A SECOND DOOR, WITH THE LINKING DECIDED FIRST (workplan 0102 T2).
-- [a-second-factor-for-the-keys](../scripts/a-second-factor-for-the-keys.unit.test.ts) — A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS (workplan 0135 T4).
+- [a-second-factor-for-the-keys](../scripts/a-second-factor-for-the-keys.unit.test.ts) — A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS OR CODES (workplan 0135 T4).
 - [a-sign-in-button-added-by-hand](../scripts/a-sign-in-button-added-by-hand.unit.test.ts) — A SIGN-IN BUTTON ADDED BY HAND (workplan 0140 T10, the follow-up its Status of 2026-10-21 left open).
 - [a-sign-in-page-in-our-own-words](../scripts/a-sign-in-page-in-our-own-words.unit.test.ts) — A SIGN-IN PAGE IN OUR OWN WORDS (workplan 0135 T6): the languages, and the mails.
 - [an-organisation-a-stranger-could-found](../scripts/an-organisation-a-stranger-could-found.unit.test.ts) — AN ORGANISATION A STRANGER COULD FOUND (workplan 0135 T1).
@@ -2659,9 +2709,6 @@ reading a file drops off its entry by itself.
 ### `docs/workplans/0139-the-legal-gate-for-the-alpha.md`
 
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
-
-### `docs/workplans/0158-what-a-browser-may-do-with-the-app.md`
-
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 
 ### `docs/workplans/README.md`
@@ -2740,12 +2787,17 @@ reading a file drops off its entry by itself.
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-hash-that-was-never-sha256](../scripts/a-hash-that-was-never-sha256.unit.test.ts) — `FileItem.contentHash` WAS DECLARED SHA-256 AND HOLDS FOUR OTHER ALGORITHMS (found 2026-09-09).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-source-that-only-reads](../scripts/a-source-that-only-reads.unit.test.ts) — A SOURCE ONLY READS (workplan 0149 T5).
 - [the-decode-that-was-waiting-in-the-next-connector](../scripts/the-decode-that-was-waiting-in-the-next-connector.unit.test.ts) — The same UTF-8 round trip, sitting in a second connector for three weeks.
 
 ### `packages/connectors/src/dropbox-token-provider.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+
+### `packages/connectors/src/google-calendar-owners.ts`
+
+- [a-refusal-that-links-its-guide](../scripts/a-refusal-that-links-its-guide.unit.test.ts) — A REFUSAL THAT LINKS ITS GUIDE (workplan 0148 T7, the second half).
 
 ### `packages/connectors/src/google-drive-source.ts`
 
@@ -2811,6 +2863,7 @@ reading a file drops off its entry by itself.
 ### `packages/connectors/src/http-rate-limit.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 
 ### `packages/connectors/src/imapflow-dav-target.ts`
 
@@ -2873,6 +2926,10 @@ reading a file drops off its entry by itself.
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-refusal-that-pastes-its-envelope](../scripts/a-refusal-that-pastes-its-envelope.unit.test.ts) — A FIX WRITTEN ONCE AND APPLIED TO ONE OF THIRTEEN SITES.
 - [the-decode-that-was-waiting-in-the-next-connector](../scripts/the-decode-that-was-waiting-in-the-next-connector.unit.test.ts) — The same UTF-8 round trip, sitting in a second connector for three weeks.
+
+### `packages/connectors/src/zip-test-writer.ts`
+
+- [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
 
 ### `packages/core/package.json`
 
@@ -3003,6 +3060,7 @@ reading a file drops off its entry by itself.
 
 ### `packages/ledger/src/db.ts`
 
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
 
 ### `packages/ledger/src/direct-url.ts`
@@ -3030,6 +3088,7 @@ reading a file drops off its entry by itself.
 - [a-blocking-call-in-async-code](../scripts/a-blocking-call-in-async-code.unit.test.ts) — A BLOCKING CALL IN ASYNC CODE: an async function read a file or ran a process with the synchronous call, and held the event loop while it did (an outside, read-only check, PERF-1).
 - [a-chain-that-only-grows](../scripts/a-chain-that-only-grows.unit.test.ts) — A CHAIN THAT ONLY GROWS: nothing said when pre-release ended, so nothing refused a squash, an edit or a deletion of a migration a release had shipped, and the squash script's own advice was to drop a database that would not start (workpl…
 - [a-lock-a-migration-takes](../scripts/a-lock-a-migration-takes.unit.test.ts) — A lock a migration takes, read before the merge, and reported only (workplan 0165).
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-zip-no-windows-had-started](../scripts/a-zip-no-windows-had-started.unit.test.ts) — A ZIP NO WINDOWS HAD STARTED: every release tag attached a Windows zip that no Windows machine had run, because the only Windows check was a person's, by hand, and it was owed (workplan 0119, Status 2026-11-02).
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
 
@@ -3045,6 +3104,10 @@ reading a file drops off its entry by itself.
 ### `packages/ledger/src/pglite-directory.ts`
 
 - [a-drill-that-keeps-its-mapping](../scripts/a-drill-that-keeps-its-mapping.unit.test.ts) — The upgrade drill's appliances start with the mapping the drill wrote for them (workplan 0146's Status, 0025 T5).
+
+### `packages/ledger/src/resilient-pool.ts`
+
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 
 ### `packages/ledger/src/retention.ts`
 
@@ -3201,6 +3264,10 @@ reading a file drops off its entry by itself.
 - [a-client-the-worker-never-got](../scripts/a-client-the-worker-never-got.unit.test.ts) — A CLIENT THE API HAS AND THE WORKER DOES NOT.
 - [an-addressbook-query-without-a-filter](../scripts/an-addressbook-query-without-a-filter.unit.test.ts) — THREE REPORT BODIES, THREE DIFFERENT WAYS OF BEING WRONG.
 
+### `packages/orchestration/src/destination-space.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
 ### `packages/orchestration/src/domain-lanes.unit.test.ts`
 
 - [a-domain-union-typed-out-by-hand](../scripts/a-domain-union-typed-out-by-hand.unit.test.ts) — The sync domains are ONE list — nobody types the four out again (workplan 0113 T1).
@@ -3248,6 +3315,7 @@ reading a file drops off its entry by itself.
 ### `packages/orchestration/src/target-fan-out.ts`
 
 - [a-domain-the-fan-outs-forgot](../scripts/a-domain-the-fan-outs-forgot.unit.test.ts) — Every place that asks "is this domain switched on?" asks it about EVERY domain (workplan 0113 T5).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 
 ### `packages/orchestration/src/target-scheduling.ts`
 
@@ -3279,6 +3347,7 @@ reading a file drops off its entry by itself.
 
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 - [a-job-schema-the-runner-was-not-proved-on](../scripts/a-job-schema-the-runner-was-not-proved-on.unit.test.ts) — A JOB SCHEMA THE RUNNER WAS NOT PROVED ON (ADR-0054; workplan 0167 §5).
+- [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
 
 ### `packages/shared/src/a-grant-mail-that-says-alpha.unit.test.ts`
@@ -3391,6 +3460,10 @@ reading a file drops off its entry by itself.
 
 - [after-cutover-the-source-is-not-the-authority](../scripts/after-cutover-the-source-is-not-the-authority.unit.test.ts) — After cutover the source is no longer the authority on what exists (workplan 0117 **D4**, owner 2026-09-09).
 
+### `packages/shared/src/loggable-error.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
 ### `packages/shared/src/logger.ts`
 
 - [a-secret-handed-to-the-logger](../scripts/a-secret-handed-to-the-logger.unit.test.ts) — A SECRET HANDED TO THE LOGGER: no code in `apps/` or `packages/` hands the logger a value named as a credential or a mail address, outside a named list (workplan 0178 §5.1, G4; the owner's D2 of 2026-11-26: measured first, then blocking …
@@ -3406,6 +3479,10 @@ reading a file drops off its entry by itself.
 ### `packages/shared/src/migration-view.ts`
 
 - [a-stranger-sees-counts-and-states](../scripts/a-stranger-sees-counts-and-states.unit.test.ts) — A progress link opens counts and states, and nothing that names anything.
+
+### `packages/shared/src/names-in-the-log.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 
 ### `packages/shared/src/notifications.ts`
 
@@ -4058,6 +4135,7 @@ reading a file drops off its entry by itself.
 ### `scripts/sast-guard-source.ts`
 
 - [a-door-public-in-one-place-only](../scripts/a-door-public-in-one-place-only.unit.test.ts) — A DOOR PUBLIC IN ONE PLACE ONLY: every route the API registers either signs a session in, or is public in the code and in `apps/api/docs/openapi.yaml` alike, with its reason (workplan 0178 §5.1, G3; the owner's D2 of 2026-11-26).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-page-given-html-as-html](../scripts/a-page-given-html-as-html.unit.test.ts) — A PAGE GIVEN HTML AS HTML: nothing in `apps/`, `packages/` or `site/` puts text into a page as markup, outside a named list (workplan 0178 §5.1, G1; the owner's D2 of 2026-11-26).
 - [a-secret-handed-to-the-logger](../scripts/a-secret-handed-to-the-logger.unit.test.ts) — A SECRET HANDED TO THE LOGGER: no code in `apps/` or `packages/` hands the logger a value named as a credential or a mail address, outside a named list (workplan 0178 §5.1, G4; the owner's D2 of 2026-11-26: measured first, then blocking …
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
@@ -4366,6 +4444,7 @@ reading a file drops off its entry by itself.
 ### `test/e2e/seed-dav-source.mjs`
 
 - [a-domain-the-self-hosted-gate-never-sees](../scripts/a-domain-the-self-hosted-gate-never-sees.unit.test.ts) — The self-hosted gate seeds every domain the appliance it starts is configured to sync (workplan 0113 T8).
+- [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
 
 ### `test/e2e/seed-imap-source.mjs`
 
@@ -5308,6 +5387,7 @@ A DROP THAT CUT A CONNECTION ON ITS WAY OUT: an integration test dropped the dat
 
 Reads:
 
+- `apps/api/src/the-api-as-the-service-starts-it.integration.test.ts`
 - `docs/testing.md`
 - `packages/scheduler/src/pg-boss/job-runner.integration.test.ts`
 - `scripts/a-jobs-role-that-owns-only-its-queue.integration.test.ts`
@@ -5535,8 +5615,11 @@ Reads:
 - `.github/workflows/codeql.yml`
 - `.github/workflows/security-scan.yml`
 - `.github/workflows/semgrep.yml`
+- `apps/api/src/routes/password-test.ts`
 - `docs/testing.md`
+- `packages/connectors/src/zip-test-writer.ts`
 - `scripts/codeql-report.mjs`
+- `test/e2e/seed-dav-source.mjs`
 
 ### [a-folder-that-is-one-row-not-two-hundred](../scripts/a-folder-that-is-one-row-not-two-hundred.unit.test.ts)
 
@@ -5863,6 +5946,32 @@ Reads:
 - `packages/ledger/src/migrate.ts`
 - `scripts/migration-locks-report.mjs`
 
+### [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts)
+
+A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
+Reads:
+
+- `apps/api/src/routes/migrations/link-ending.ts`
+- `apps/api/src/routes/ready.ts`
+- `apps/api/src/scripts/operator.ts`
+- `apps/api/src/scripts/seed-managed.ts`
+- `apps/api/src/undecodable-path.ts`
+- `apps/api/src/unreadable-body.ts`
+- `apps/worker/src/cli/cutover-commands.ts`
+- `apps/worker/src/index.ts`
+- `apps/worker/src/jobs/apply-one-item.ts`
+- `apps/worker/src/jobs/managed-invoice-push.ts`
+- `apps/worker/src/jobs/managed-sync-tick.ts`
+- `apps/worker/src/runner/serve-job.ts`
+- `packages/connectors/src/dropbox-file-source.ts`
+- `packages/connectors/src/http-rate-limit.ts`
+- `packages/orchestration/src/destination-space.ts`
+- `packages/orchestration/src/target-fan-out.ts`
+- `packages/shared/src/loggable-error.ts`
+- `packages/shared/src/names-in-the-log.ts`
+- `scripts/sast-guard-source.ts`
+
 ### [a-log-that-kept-the-link](../scripts/a-log-that-kept-the-link.unit.test.ts)
 
 A LOG THAT KEPT THE LINK, on the web image's nginx.
@@ -5872,6 +5981,25 @@ Reads:
 - `apps/api/src/access-log.ts`
 - `apps/web/nginx.conf.template`
 - `apps/web/src/services/problem-report-service.ts`
+
+### [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts)
+
+EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
+
+Reads:
+
+- `apps/api/src/index.ts`
+- `apps/api/src/middleware/auth.ts`
+- `apps/api/src/scripts/operator.ts`
+- `apps/worker/src/cli/index.ts`
+- `apps/worker/src/jobs/managed-purge-closed.ts`
+- `apps/worker/src/jobs/managed-retention.ts`
+- `apps/worker/src/jobs/managed-sync-tick.ts`
+- `apps/worker/src/jobs/task-pools.ts`
+- `packages/ledger/src/db.ts`
+- `packages/ledger/src/migrate.ts`
+- `packages/ledger/src/resilient-pool.ts`
+- `packages/scheduler/src/pg-boss/job-runner.ts`
 
 ### [a-machine-called-by-its-product-name](../scripts/a-machine-called-by-its-product-name.unit.test.ts)
 
@@ -6629,6 +6757,7 @@ Reads:
 - `docs/shared-mailboxes.md`
 - `packages/connectors/src/directory-availability.ts`
 - `packages/connectors/src/drive-sharing-availability.ts`
+- `packages/connectors/src/google-calendar-owners.ts`
 - `packages/connectors/src/graph-access-check.ts`
 - `packages/connectors/src/graph-directory.ts`
 - `packages/connectors/src/graph-groups.ts`
@@ -7003,7 +7132,7 @@ Reads:
 
 ### [a-second-factor-for-the-keys](../scripts/a-second-factor-for-the-keys.unit.test.ts)
 
-A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS (workplan 0135 T4).
+A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS OR CODES (workplan 0135 T4).
 
 Reads:
 
@@ -7555,7 +7684,7 @@ Reads:
 
 - `apps/api/src/conditions-not-accepted.ts`
 - `apps/web/src/services/legal-links.ts`
-- `docs/workplans/0158-what-a-browser-may-do-with-the-app.md`
+- `docs/workplans/0139-the-legal-gate-for-the-alpha.md`
 - `packages/managed/src/legal-versions.ts`
 - `site/build.mjs`
 - `site/legal/README.md`
@@ -7718,6 +7847,7 @@ Reads:
 
 - `.github/workflows/release.yml`
 - `.github/workflows/windows-payload.yml`
+- `apps/selfhost/src/forget-me.ts`
 - `docs/windows-appliance-runbook.md`
 - `packages/ledger/src/migrate.ts`
 - `scripts/package-appliance.mjs`

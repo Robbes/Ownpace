@@ -67,6 +67,7 @@ import {
   withGranteesNewAddress,
 } from '@openmig/shared';
 import {
+  confirmedCountsExport,
   readBackThatIsOver,
   readConfirmedList,
   streamConfirmedListCsv,
@@ -2234,6 +2235,11 @@ router.post('/:mappingId/confirm', authenticate, async (req: AuthenticatedReques
  * §17 exception the contract documents. A person holding a progress link is
  * shown how far along a migration is; they are not shown a list of the
  * customer's message subjects and file paths.
+ *
+ * Nor is the owner shown a list of the person's. For an account that somebody
+ * connected through their own link, both routes count per data type and result
+ * and name nothing (ADR-0035 decision 5; the owner, 2026-12-24, on whether the
+ * organisation should read those names here: *"yes to all"*, to counts only).
  */
 
 /**
@@ -2261,6 +2267,10 @@ router.get(
         [s.mappingId]: await readConfirmedList(
           { ...scopeOf(s), goesOn: () => goesOnInTheQueue('run-confirmation', `confirm:${s.mappingId}`) },
           s.lifecycle,
+          // WHOSE DATA (ADR-0035 decision 5): counted, never named, for an
+          // account a person connected themselves. Decided here, on the server,
+          // so no browser is sent what it must not show.
+          { withoutNames: s.personGranted },
         ),
       };
       res.json(body);
@@ -2285,6 +2295,10 @@ router.get(
  * too, which also ends the wait when the client goes away: waiting for `drain`
  * alone, the export never settled and the catch below never logged it (an
  * outside, read-only check of 2026-12-01, RSK-01 F3).
+ *
+ * For an account a person connected themselves it is the counts, as the list
+ * above is (ADR-0035 decision 5): how many items of each data type are in each
+ * state, in a file of a few lines, read in full before the first byte leaves.
  */
 router.get(
   '/:mappingId/confirmed-list/export',
@@ -2294,11 +2308,13 @@ router.get(
       const s = await scope(req, res);
       if (!s) return;
 
+      const counts = s.personGranted ? await confirmedCountsExport(scopeOf(s)) : undefined;
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader(
         'Content-Disposition',
         `attachment; filename="confirmed-${s.mappingId}.csv"`,
       );
+      if (counts !== undefined) return void res.end(counts);
       await streamConfirmedListCsv(scopeOf(s), (chunk) => writeWithBackpressure(res, chunk));
       res.end();
     } catch (error) {

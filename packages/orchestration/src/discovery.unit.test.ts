@@ -8,6 +8,7 @@ import type {
   TenantId,
   MappingId,
 } from '@openmig/shared';
+import { discoverSource } from '@openmig/core';
 import { discoverDomains, type DomainDiscoveryTask } from './discovery.ts';
 
 const TENANT = 'tenant-1' as TenantId;
@@ -65,8 +66,28 @@ describe('discoverDomains (0013 T3)', () => {
     expect(errors).toEqual([{ domain: 'email', error: 'IMAP 401 Unauthorized' }]);
     expect(upserts).toEqual([{ domain: 'calendar', discovery: { collections: 1, items: 4 } }]);
     expect(outcomes).toEqual([
-      { domain: 'email', ok: false, error: 'IMAP 401 Unauthorized' },
+      { domain: 'email', ok: false, error: 'IMAP 401 Unauthorized', errorWithoutNames: 'IMAP 401 Unauthorized' },
       { domain: 'calendar', ok: true },
+    ]);
+  });
+
+  it('keeps the source’s words for the owner, and hands the log the same without the folder they name (0055 T3 (e))', async () => {
+    const { store, errors } = fakeStore();
+    const source = {
+      listFolders: () => Promise.resolve([{ path: 'Personal/Divorce lawyer', name: 'Divorce lawyer' }]),
+      listSince: () => Promise.reject(new Error('NO no such mailbox: Personal/Divorce lawyer (Divorce lawyer)')),
+    };
+
+    const outcomes = await discoverDomains([{ domain: 'email', run: () => discoverSource(source) }], store, TENANT, MAPPING);
+
+    expect(errors).toEqual([{ domain: 'email', error: 'NO no such mailbox: Personal/Divorce lawyer (Divorce lawyer)' }]);
+    expect(outcomes).toEqual([
+      {
+        domain: 'email',
+        ok: false,
+        error: 'NO no such mailbox: Personal/Divorce lawyer (Divorce lawyer)',
+        errorWithoutNames: 'NO no such mailbox: [name left out] ([name left out])',
+      },
     ]);
   });
 

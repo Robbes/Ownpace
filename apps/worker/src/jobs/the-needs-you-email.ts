@@ -71,6 +71,7 @@ import {
   type MappingRef,
   type NotificationLocale,
   type StoppedOn,
+  loggableWords,
 } from '@openmig/shared';
 import { firstCopyChannel, type FirstCopyDeps } from './the-first-copy-email.ts';
 
@@ -449,7 +450,7 @@ export async function sayItNeedsYou(
   await withTenant(pool, tenantId, owesNothing).catch((err: unknown) =>
     log.error(
       `[needs-you] ${mappingId}: the mail went, but that it did could not be kept, so the next pass that fails sends it again:`,
-      err instanceof Error ? err.message : err,
+      loggableWords(err),
     ),
   );
   return 'sent';

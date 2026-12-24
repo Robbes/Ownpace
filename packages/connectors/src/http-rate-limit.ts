@@ -227,6 +227,14 @@ export async function fetchWithRateLimitRetry(
   }
 }
 
+/**
+ * Which door of a server a request went to, for a log line: the first two parts
+ * of the path. A JMAP download's URL ends with the file's name.
+ */
+export function doorOf(url: string): string {
+  return pathOf(url).split('/').slice(0, 3).join('/');
+}
+
 /** The path alone, so a log line does not carry credentials in a query string. */
 function pathOf(url: string): string {
   try {

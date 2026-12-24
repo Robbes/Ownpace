@@ -22,6 +22,7 @@ import {
   verifyMappingLink,
   type LedgerDriver,
   type PgDatabase,
+  resilientPool,
 } from '@openmig/ledger';
 import { platformOperator, tenantMember } from '@openmig/managed/schema-managed';
 import { isPersonLinkToken, verifyPersonLink } from '@openmig/managed';
@@ -36,6 +37,7 @@ import {
   messagePair,
   withoutTrailing,
   type Bilingual,
+  loggableWords,
 } from '@openmig/shared';
 import { IN_MORE_THAN_ONE } from '../one-organisation.ts';
 import { configurationFault, serverFault } from '../server-fault.ts';
@@ -229,7 +231,7 @@ export function getDbPool(): Pool {
     throw new Error('DATABASE_URL or APP_DATABASE_URL environment variable not set');
   }
   
-  return new Pool({ connectionString });
+  return resilientPool(new Pool({ connectionString }), 'the requests');
 }
 
 /**
@@ -1456,7 +1458,7 @@ export function respondToAuthError(res: Response, error: unknown): void {
       // by it: it goes to the log. An expired token is nobody's fault, and
       // its code says why.
       const expired = error.cause instanceof joseErrors.JWTExpired;
-      if (!expired) log.warn(`[auth] refused a token (invalid_token): ${error.message}`);
+      if (!expired) log.warn(`[auth] refused a token (invalid_token): ${loggableWords(error)}`);
       writeRefusal(res, 401, expired ? TOKEN_EXPIRED : INVALID_TOKEN);
     } else {
       serverFault(res, 'auth_failed', 'verifying your session', error);
@@ -1536,7 +1538,7 @@ export async function signedInMember(req: Request, tenantId: string): Promise<st
   try {
     subject = (await verifyToken(token)).sub;
   } catch (error) {
-    log.warn(`[auth] a consent came back with a sign-in that does not verify: ${error instanceof Error ? error.message : String(error)}`);
+    log.warn(`[auth] a consent came back with a sign-in that does not verify: ${loggableWords(error)}`);
     return null;
   }
   // As `authenticate` does: development reads unverified tokens and has no gate.

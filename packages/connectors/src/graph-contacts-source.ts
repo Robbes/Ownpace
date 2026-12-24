@@ -31,7 +31,7 @@ import { deltaFailure, fromTheBeginning, sinceTheLink } from './graph-delta.ts';
 import { graphItemVersion } from './graph-item-version.ts';
 import { rateLimitWaitMs } from './rate-limit-once.ts';
 import type { ThrottleLimiter } from '@openmig/shared';
-import { log } from '@openmig/shared';
+import { inTheLog, log, aboutThese } from '@openmig/shared';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The tick and the delegated scope this face needs — named in a refusal's way forward (0114 T6). */
@@ -318,7 +318,7 @@ export class GraphContactsSource implements ContactSource {
         // skip earns its silence — see `ports.ts`.
         unreadable += 1;
         unreadableItems.push({ ref: `${collection.sourcePrefix}/${contact.id}`, name: contact.displayName, error });
-        log.warn(`Failed to process contact ${contact.id}:`, error);
+        log.warn(`Failed to process contact ${contact.id}:`, aboutThese(error, [contact.displayName]));
       }
     }
 
@@ -332,7 +332,7 @@ export class GraphContactsSource implements ContactSource {
 
     if (unreadable > 0) {
       log.warn(
-        `Graph contacts: ${unreadable} card(s) in "${folder.path}" could not be read and were not listed`,
+        `Graph contacts: ${unreadable} card(s) in address book ${inTheLog(folder.path)} could not be read and were not listed`,
       );
     }
 

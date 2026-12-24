@@ -66,8 +66,9 @@ the relative.
     calendars and contacts are read under the saved address, so a link could let the right person in
     and the first pass still be refused. An account saved with one before keeps it: its link asks for
     the address as it reads, its passes for the one that is saved.
-- **An answer names the press it is for** (2026-12-24, for alpha.43): the `state` of the address that
-  press was given. Until then it named the saved account it was for, and a new one has no name yet.
+- **An answer names the press it is for** (2026-12-24, for alpha.43, in #2506): the `state` of the
+  address that press was given. Until then it named the saved account it was for, and a new one has
+  no name yet.
   So where two windows were open at once at one provider, two new accounts on one page (Gmail and
   Google Drive, on *Start a migration*) could take each other's answer, and of two saved ones the
   first heard nothing. Each takes its own now, whichever comes first. A press that is over takes

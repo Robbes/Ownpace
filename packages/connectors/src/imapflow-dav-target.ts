@@ -74,7 +74,7 @@ import type {
   RemovalResult,
   UpsertResult,
 } from '@openmig/shared';
-import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, log, RemoteRefusal } from '@openmig/shared';
+import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, log, RemoteRefusal, aboutThese, inTheLog, loggableWords } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
 import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
@@ -173,7 +173,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     client.on('error', (err: Error) => {
       log.warn(
         `[imap-dav] connection error on ${this.config.host}:${this.config.port} ` +
-          `(handled; in-flight operations fail on their own): ${err.message}`,
+          `(handled; in-flight operations fail on their own): ${loggableWords(err)}`,
       );
       // Drop the cached client so the next call reconnects instead of writing
       // into a dead socket.
@@ -580,7 +580,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     }
     if (!keeps('$Forwarded')) {
       log.warn(
-        `[imapflow-dav-target] ${mailbox} keeps no keywords of its own (PERMANENTFLAGS), so ` +
+        `[imapflow-dav-target] folder ${inTheLog(mailbox)} keeps no keywords of its own (PERMANENTFLAGS), so ` +
           '$Forwarded, $Junk and $NotJunk are left off the messages written there; their read, ' +
           'flagged, draft and answered state is written as ever.',
       );
@@ -871,7 +871,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       // `missingOnTarget`. Loud and correctable beats a tombstone recorded for
       // something this never touched.
       log.warn(
-        `[imapflow-dav-target] UID ${uid} is no longer in ${mailbox}; nothing to remove. ` +
+        `[imapflow-dav-target] UID ${uid} is no longer in folder ${inTheLog(mailbox)}; nothing to remove. ` +
           `Verification will report the item as missing on the target until reconciled.`,
       );
       return {};
@@ -984,7 +984,10 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     try {
       lock = await client.getMailboxLock(entry.mailboxId);
     } catch (err) {
-      log.warn(`[imapflow] could not open ${entry.mailboxId} to sample UID ${uid}: ${message(err)}`);
+      log.warn(
+        `[imapflow] could not open folder ${inTheLog(entry.mailboxId)} to sample UID ${uid}: ` +
+          loggableWords(aboutThese(err, [entry.mailboxId])),
+      );
       return undefined;
     }
 
@@ -1001,7 +1004,10 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       // The RESULT is honest either way — counted as unavailable rather than as
       // a mismatch — but an operator asking "why does the check say not
       // measured?" needs something to read.
-      log.warn(`[imapflow] could not sample UID ${uid} in ${entry.mailboxId}: ${message(err)}`);
+      log.warn(
+        `[imapflow] could not sample UID ${uid} in folder ${inTheLog(entry.mailboxId)}: ` +
+          loggableWords(aboutThese(err, [entry.mailboxId])),
+      );
       return undefined;
     } finally {
       lock.release();

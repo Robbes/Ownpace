@@ -47,7 +47,7 @@ import { PgLedger } from '@openmig/ledger';
 import { readOrganisationClosure, rotationRefusal } from '@openmig/managed';
 import { authenticate, getDbPool, signedInMember, withTenantDb } from '../../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
-import { CIRRUX_DRIVE_SCOPES, cirruxDeploymentClient, cirruxDriveDisconnectRevocation, inLocale, localeOf, log, organisationClosedRefusal, type Bilingual, type RevocationOutcome, type TenantId, withoutTrailing } from '@openmig/shared';
+import { CIRRUX_DRIVE_SCOPES, cirruxDeploymentClient, cirruxDriveDisconnectRevocation, inLocale, localeOf, log, organisationClosedRefusal, type Bilingual, type RevocationOutcome, type TenantId, withoutTrailing, loggableWords } from '@openmig/shared';
 import { forgetCirruxAccess } from '@openmig/connectors';
 import { qualifyCirruxDrive } from '@openmig/orchestration/account-qualification';
 import {
@@ -239,7 +239,7 @@ router.get('/cirrux/callback', async (req: Request, res: Response) => {
           } catch (err) {
             log.warn(
               `[api] Cirrux Drive is connected on ${target.connectionId} through a link, and measuring it failed ` +
-                `(${err instanceof Error ? err.message : String(err)}); the next Test measures it`,
+                `(${loggableWords(err)}); the next Test measures it`,
             );
           }
         },
@@ -357,7 +357,7 @@ router.get('/cirrux/callback', async (req: Request, res: Response) => {
   } catch (err) {
     log.warn(
       `[api] Cirrux Drive is connected on ${connectionId}, and measuring it failed ` +
-        `(${err instanceof Error ? err.message : String(err)}); the next Test measures it`,
+        `(${loggableWords(err)}); the next Test measures it`,
     );
   }
   await carryOnIntoAccount(pool(), { tenantId, connectionId });
