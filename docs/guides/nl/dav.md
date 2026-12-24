@@ -67,7 +67,7 @@ Wat de server zelf antwoordt, toont deze dienst woordelijk, in de taal van de se
 - **De server accepteerde deze inloggegevens niet.** De gebruikersnaam of het wachtwoord klopt niet. Controleer beide, en gebruik een app-wachtwoord als de server dat vraagt.
 - **De server antwoordde** met een getal, zoals 404, of **`Failed to discover calendar home set`** of **`Failed to discover address book home set`**: het adres leidt niet naar de agenda's, contacten of bestanden van dit account. Controleer **Host** en **Poort**, of vul bij **DAV-basis-URL** het volledige adres in.
 - **Geen antwoord binnen 20 seconden.** De test zegt dat.
-- **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterde **Host**, **Poort** of **DAV-basis-URL** getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe.
+- **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterde **Host**, **Poort** of **DAV-basis-URL** getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gemigreerd.
 
 ## Stoppen {#leaving}
 

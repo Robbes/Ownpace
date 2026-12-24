@@ -56,7 +56,7 @@ What a mail server itself answers, this service shows word for word, in the serv
 - **The server did not accept these sign-in details**, for example with `AUTHENTICATIONFAILED` or a line with `LOGIN failed`. Check the user name and the password. With two-factor authentication on, most providers want an app-specific password instead of the account password.
 - **The server cannot be reached**, or refuses the connection. Check **Host** and **Port** against what your provider gives for IMAP with SSL.
 - **No answer within 20 seconds.** The test says so.
-- **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected **Host**, **Port** or **Username** is tested as typed. On the **Accounts** page, delete the account that failed and add it again.
+- **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected **Host**, **Port** or **Username** is tested as typed. On the **Accounts** page, delete the account that failed and add it again. Was only the user name wrong? Then press **Replace credentials** there, and fill in the right one with its password. That is possible while nothing has been copied.
 
 ## Stopping {#leaving}
 

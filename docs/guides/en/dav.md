@@ -67,7 +67,7 @@ What the server itself answers, this service shows word for word, in the server'
 - **The server did not accept these sign-in details.** The user name or the password is wrong. Check both, and use an app password if the server asks for one.
 - **The server answered** with a number, such as 404, or **`Failed to discover calendar home set`** or **`Failed to discover address book home set`**: the address does not lead to this account's calendars, contacts or files. Check **Host** and **Port**, or type the full address in **DAV base URL**.
 - **No answer within 20 seconds.** The test says so.
-- **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected **Host**, **Port** or **DAV base URL** is tested as typed. On the **Accounts** page, delete the account that failed and add it again.
+- **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected **Host**, **Port** or **DAV base URL** is tested as typed. On the **Accounts** page, delete the account that failed and add it again. Was only the user name wrong? Then press **Replace credentials** there, and fill in the right one with its password. That is possible while nothing has been copied.
 
 ## Stopping {#leaving}
 

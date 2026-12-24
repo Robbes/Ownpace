@@ -58,7 +58,7 @@ What Infomaniak itself answers, this service shows word for word, in the server'
 - **Email** followed by **This account stores no mail login, so mail was not measured**: the account was saved without **Mailbox address** and **Mailbox password**. On the **Accounts** page, press **Replace credentials** on the account and fill both in, beside the sync login.
 - **Email** followed by **This account stores no mail server address**: the account was saved without a **Mail server**. An account saved without it carries no mail, and a migration with **Email** ticked on it fails when it runs, with **This infomaniak connection stores no mail server, so its mail face cannot be built**. Delete that migration under **Migrations**, then the account under **Accounts**, and start again with the **Mail server** filled in. Calendars, contacts and tasks need no mail server, so a migration without **Email** can stay on that account.
 - **No answer within 20 seconds.** The test says so.
-- **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so corrected servers and ports are tested as typed. On the **Accounts** page, delete the account that failed and add it again.
+- **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so corrected servers and ports are tested as typed. On the **Accounts** page, delete the account that failed and add it again. Was only the user name wrong? Then press **Replace credentials** there, and fill in the right one with its password. That is possible while nothing has been copied.
 
 ## Stopping {#leaving}
 
