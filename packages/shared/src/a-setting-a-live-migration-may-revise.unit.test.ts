@@ -120,6 +120,27 @@ describe('a refusal names something the reader can do instead', () => {
   });
 });
 
+describe('whose account a migration reads, and at which tenant (2026-12-24)', () => {
+  it.each(['source.account', 'source.tenantId'] as const)('%s is refused here, naming the page that puts it right', (field) => {
+    const verdict = mayRevise(field, { copiedAnything: false });
+    expect(verdict.allowed).toBe(false);
+    const reason = verdict.allowed ? '' : verdict.reason;
+    expect(reason).toMatch(/Reconnect or Replace credentials on the Accounts page/);
+    expect(reason).toMatch(/start a new migration/);
+  });
+
+  it('and neither is in what the appliance compares at boot: no snapshot stored before has one', () => {
+    // Recorded, the first boot after an upgrade would find it changed from
+    // nothing, and refuse every migration that runs.
+    const snapshot = revisionSnapshotOf({
+      source: { type: 'graph', user: 'anna@example.test', tenantId: 'contoso.example' },
+      target: { type: 'nextcloud', user: 'anna' },
+    } as unknown as Parameters<typeof revisionSnapshotOf>[0]);
+    expect(Object.keys(snapshot)).not.toContain('source.account');
+    expect(Object.keys(snapshot)).not.toContain('source.tenantId');
+  });
+});
+
 describe('refusalsFor', () => {
   it('reports EVERY refused field, not the first', () => {
     // Somebody who changed three forbidden fields and is told about one fixes
