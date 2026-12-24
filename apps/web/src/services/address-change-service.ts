@@ -17,7 +17,7 @@ import axios, { type AxiosInstance } from 'axios';
 import { z } from 'zod';
 import { addressTableDigestInput } from '@openmig/shared';
 import { isSelfHost, mappingPath, operatingBaseUrl } from './edition.ts';
-import { onUnauthorized } from './api.ts';
+import { onInvitationUnanswered, onUnauthorized } from './api.ts';
 import { rememberFault } from './recent-errors.ts';
 import { sha256 } from './sha256.ts';
 
@@ -34,12 +34,14 @@ client.interceptors.request.use((config) => {
   return config;
 });
 
-// Session expiry and a fault's reference, as `operating-service.ts` does.
+// Session expiry, an invitation not answered yet and a fault's reference, as
+// `operating-service.ts` does.
 client.interceptors.response.use(
   (response) => response,
   (error) => {
     rememberFault(error);
     if (!isSelfHost() && error.response?.status === 401) onUnauthorized();
+    onInvitationUnanswered(error);
     return Promise.reject(error);
   },
 );

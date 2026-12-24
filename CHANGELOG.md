@@ -509,11 +509,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The first screens lead on, where they stopped** (0093, 0099, 0158, 0177). Somebody who was
   invited and had not answered yet met a refusal on every page of the app; the app opens the
   invitation now. An invitation that was answered in another window, or withdrawn, no longer leaves
-  buttons that can only fail. The page that says an account is in no organisation yet can be
-  reloaded and come back to: it asks again, and whoever was let in or invited meanwhile goes on from
-  there, where it had called their sign-in a failure and signed them out. Somebody let in after they
-  signed in has the whole menu at once, not from their next sign-in. And *already has access*, at
-  the code's own door, leads to a sign-in page that also makes the account.
+  buttons that can only fail, and *Not now* no longer signs out somebody who was let in after they
+  signed in. The page that says an account is in no organisation yet can be reloaded and come back
+  to: it asks again, and whoever was let in or invited meanwhile goes on from there, where it had
+  called their sign-in a failure and signed them out. Somebody let in after they signed in has the
+  whole menu at once, not from their next sign-in. And *already has access*, at the code's own door,
+  leads to a sign-in page that also makes the account.
 
 - **Refusals that a Dutch reader met in English are in Dutch** (0182). *Start* after the switch,
   after a withdrawal and while a permission or a password is missing; *Sync now* on a paused

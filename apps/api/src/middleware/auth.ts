@@ -145,7 +145,7 @@ function waitsForAnAnswer(waiting: ReadonlyArray<{ readonly name: string }>): Bi
     en: `You have ${waiting.length} unanswered invitations. Accept one and this will work.`,
     nl:
       `U hebt ${waiting.length} uitnodigingen waarop u nog niet hebt geantwoord. ` +
-      'Doet u met één daarvan mee, dan werkt dit.',
+      'Kies bij één daarvan Meedoen, dan werkt dit.',
   };
 }
 

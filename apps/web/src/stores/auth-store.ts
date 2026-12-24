@@ -46,7 +46,9 @@ interface AuthState {
    * asked it again while they were signed in (2026-12-23). The hints above and
    * the role, and nothing else: it is no new sign-in, so the faults a report
    * may name stay. Not for an answer about somebody else, who signed in in
-   * another tab of this browser.
+   * another tab of this browser: nothing is written then, because `persist`
+   * writes what this tab holds with every `set`, one that changes nothing too,
+   * and that browser's storage is the other person's by now.
    */
   belongsNow: (me: {
     readonly userId: string;
@@ -79,7 +81,7 @@ type Kept = Pick<AuthState, 'isAuthenticated' | 'user' | 'tenantId' | 'operator'
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       isAuthenticated: false,
       user: null,
       tenantId: null,
@@ -92,18 +94,18 @@ export const useAuthStore = create<AuthState>()(
         forgetUnreadableAnswers();
         set({ isAuthenticated: true, user, tenantId, operator, tenantCount });
       },
-      belongsNow: (me) =>
-        set((state) => {
-          if (state.user?.id !== me.userId) return state;
-          const role = me.role ?? state.user.role;
-          const now = { tenantId: me.tenantId ?? '', operator: me.operator === true, tenantCount: me.tenants.length };
-          const same =
-            now.tenantId === state.tenantId &&
-            now.operator === state.operator &&
-            now.tenantCount === state.tenantCount &&
-            role === state.user.role;
-          return same ? state : { ...now, user: { ...state.user, role } };
-        }),
+      belongsNow: (me) => {
+        const was = get();
+        if (was.user?.id !== me.userId) return;
+        const role = me.role ?? was.user.role;
+        const now = { tenantId: me.tenantId ?? '', operator: me.operator === true, tenantCount: me.tenants.length };
+        const same =
+          now.tenantId === was.tenantId &&
+          now.operator === was.operator &&
+          now.tenantCount === was.tenantCount &&
+          role === was.user.role;
+        if (!same) set({ ...now, user: { ...was.user, role } });
+      },
       logout: () => {
         forgetRecentErrors();
         forgetUnreadableAnswers();

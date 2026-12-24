@@ -14,7 +14,13 @@ invited stood still, found when the first screens were read a second time:
 - *An invitation that is gone.* Answered in another window, or withdrawn, it stayed on the page with
   buttons that could only fail. After the API's 404 the page reads the list again: somebody who
   joined elsewhere goes on as after *Join*, a second *Decline* counts as one, and otherwise the
-  page says what is so and offers the way on.
+  page says what is so and offers the way on. So does a *Decline* of one joined elsewhere: they are
+  in it.
+- *Where they belong now.* The page went by what the sign-in had left in the browser. *Not now*
+  signed out somebody who had been let in meanwhile, and sent somebody who was in no organisation
+  any more to a page that sent them back. It goes by what it reads now.
+- *Two people in one browser.* When somebody else has signed in in another tab, a press on an
+  invitation that is gone shows neither their invitations nor their account.
 - *The mail's steps* are the ones a person meets: the sign-in service mails a code, as the mail that
   grants access says it, where this one spoke of a confirmation email; then *Join* or *Decline*, by
   the buttons' own names, which the mail's test reads from the page's words.

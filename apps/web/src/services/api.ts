@@ -27,14 +27,26 @@ function toTheSignInPage(): void {
 const INVITATIONS = '/invitations';
 
 /**
- * To the page where an invitation is answered, for somebody signed in who is in
- * no organisation yet. Until they answer, every page that needs one has nothing
- * to show them. That page's own requests need none, so it is never sent back to
- * itself by one; by a late answer to the page before it neither.
+ * INVITED, AND NOT ANSWERED (2026-12-23). They signed in, were asked, and closed
+ * the page or came back to it another way. Every page that needs an organisation
+ * then answered this, in a sentence that says to accept the invitation, and
+ * nothing on any of them led to it. So the browser goes where the buttons are,
+ * and in place of the page that refused, so that *Back* does not open that one
+ * again. Every client a page of the app reads with asks this of its refusals:
+ * *Decisions* and a person's report read with `operating-service.ts` alone.
+ *
+ * Not for a platform operator, whose own pages need no organisation. The
+ * invitation's page itself asks nothing that is refused this way, so it is never
+ * sent back to itself; nor is it by a late answer to the page before it.
  */
-function toTheInvitations(): void {
-  const { location } = globalThis as unknown as { location?: { href: string; pathname?: string } };
-  if (location && location.pathname !== INVITATIONS) location.href = INVITATIONS;
+export function onInvitationUnanswered(error: unknown): void {
+  const { response } = error as { response?: { status?: number; data?: { error?: unknown } } };
+  if (response?.status !== 403 || response.data?.error !== INVITATION_UNANSWERED) return;
+  if (useAuthStore.getState().operator) return;
+  const { location } = globalThis as unknown as {
+    location?: { readonly pathname?: string; replace(page: string): void };
+  };
+  if (location && location.pathname !== INVITATIONS) location.replace(INVITATIONS);
 }
 
 /**
@@ -145,19 +157,7 @@ apiClient.interceptors.response.use(
       // Nothing to come back to: signing in again finds the same membership gone.
       toTheSignInPage();
     }
-    // INVITED, AND NOT ANSWERED (2026-12-23). They signed in, were asked, and
-    // closed the page or came back to it another way. Every page that needs an
-    // organisation then answered this, in a sentence that says to accept the
-    // invitation, and nothing on any of them led to it. So the browser goes
-    // where the buttons are. Not for a platform operator, by the rule above:
-    // their own pages need no organisation.
-    if (
-      error.response?.status === 403 &&
-      error.response?.data?.error === INVITATION_UNANSWERED &&
-      !useAuthStore.getState().operator
-    ) {
-      toTheInvitations();
-    }
+    onInvitationUnanswered(error);
     // A door that refused because the texts are not accepted yet (0139 T3):
     // the acceptance screen comes up at once, rather than at the next page
     // load (`conditions-refused.ts`). The error still reaches the caller.

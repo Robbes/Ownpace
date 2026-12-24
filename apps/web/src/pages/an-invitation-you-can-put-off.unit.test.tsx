@@ -24,7 +24,12 @@
  *  - an invitation answered in another window, or withdrawn, leaves no button
  *    that only refuses (2026-12-23): whoever is in by then goes on, a decline
  *    of one that is gone is a decline, and anybody else reads that it is not
- *    there and sees the list as it is now.
+ *    there and sees the list as it is now. Whoever joined it in another window
+ *    and declines it here is in it, so that is not a decline, and it says so;
+ *  - what the page reads of where they belong decides where *Not now* leads, and
+ *    not what a sign-in from before it left in the store;
+ *  - where somebody else signed in in another tab, their answer is not taken for
+ *    this person's.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -73,6 +78,9 @@ const me = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** What the server says of a member of another organisation. */
+const IN_ONE = { tenantId: 'tenant-a', role: 'owner', tenants: [{ tenantId: 'tenant-a', role: 'owner' }] };
+
 /** The store as a sign-in leaves it, belonging to `tenantCount` organisations. */
 function signedIn(tenantCount: number, operator = false): void {
   useAuthStore
@@ -118,6 +126,7 @@ afterEach(() => {
 describe('Not now', () => {
   it('takes a member of another organisation to the landing page, never to the sign-in page', async () => {
     signedIn(1);
+    fetchMeMock.mockResolvedValue(me(IN_ONE));
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
 
@@ -129,6 +138,7 @@ describe('Not now', () => {
 
   it('takes an operator with no organisation to the landing page too, which knows the queue', async () => {
     signedIn(0, true);
+    fetchMeMock.mockResolvedValue(me({ operator: true }));
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
 
@@ -145,6 +155,37 @@ describe('Not now', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(window.localStorage.getItem('auth_token')).toBeNull();
     expect(screen.queryByText('screen:login')).toBeNull();
+  });
+});
+
+describe('where they belong now, and not at their sign-in', () => {
+  it('let in since, with an invitation waiting: *Not now* is a way into the app', async () => {
+    signedIn(0);
+    fetchMeMock.mockResolvedValue(me(IN_ONE));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+
+    expect(await screen.findByText('screen:landing')).toBeInTheDocument();
+    expect(leaveMock).not.toHaveBeenCalled();
+    expect(useAuthStore.getState()).toMatchObject({ tenantId: 'tenant-a', tenantCount: 1, user: { role: 'owner' } });
+  });
+
+  it('let in since, and nothing waits: there is a way back, beside Sign out', async () => {
+    signedIn(0);
+    fetchMeMock.mockResolvedValue(me({ ...IN_ONE, invitations: [] }));
+    renderPage();
+    await userEvent.click(await screen.findByRole('link', { name: STRINGS.en['notFound.back'] }));
+    expect(await screen.findByText('screen:landing')).toBeInTheDocument();
+  });
+
+  it('removed since, and invited elsewhere: *Not now* signs out, where every page leads back here', async () => {
+    signedIn(1);
+    fetchMeMock.mockResolvedValue(me());
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+
+    await waitFor(() => expect(leaveMock).toHaveBeenCalledWith(END));
+    expect(screen.queryByText('screen:landing')).toBeNull();
   });
 });
 
@@ -263,6 +304,45 @@ describe('an invitation that is not there any more', () => {
     expect(screen.queryByText(INVITATION.name)).toBeNull();
     expect(screen.getByText('De Wit')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Join' })).toHaveLength(1);
+  });
+
+  it('joined in another window, and declined here: it says that nothing waits, and does not take them in', async () => {
+    vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+    signedIn(0);
+    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValue(me(IN_IT));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Decline' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(GONE.en);
+    expect(screen.queryByText('screen:mappings')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Decline' })).toBeNull();
+    // They are in it, so there is a way there.
+    expect(screen.getByRole('link', { name: STRINGS.en['notFound.back'] })).toBeInTheDocument();
+  });
+
+  it('one of two joined in another window and the other withdrawn: a way to the one they are in', async () => {
+    signedIn(0);
+    const other = { ...INVITATION, tenantId: 'tenant-c', name: 'De Wit' };
+    fetchMeMock.mockResolvedValueOnce(me({ invitations: [other, INVITATION] })).mockResolvedValue(me(IN_IT));
+    renderPage();
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Join' }))[0]!);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(GONE.en);
+    expect(screen.getByRole('link', { name: STRINGS.en['notFound.back'] })).toBeInTheDocument();
+  });
+
+  it.each(['Join', 'Decline'] as const)('%s, after somebody else signed in in another tab: their list and their account are not shown', async (press) => {
+    vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+    signedIn(0);
+    const theirs = { userId: 'sub-2', email: 'daan@example.org', invitations: [{ ...INVITATION, tenantId: 'tenant-c', name: 'De Wit' }] };
+    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValue(me(theirs));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: press }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(GONE.en);
+    expect(screen.getByText(INVITATION.name)).toBeInTheDocument();
+    expect(screen.queryByText('De Wit')).toBeNull();
+    expect(useAuthStore.getState().user).toMatchObject({ id: 'sub-1', email: 'marieke@jansen-partners.nl' });
   });
 
   it('takes a decline of it for a decline', async () => {

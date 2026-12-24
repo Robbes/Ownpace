@@ -15,7 +15,7 @@ import { publishLocale } from '../i18n/active-locale.ts';
 import { forgetUnreadableAnswers } from './unreadable-answer.ts';
 import { forgetRecentErrors, recentErrors } from './recent-errors.ts';
 import { onAskServedBuild } from './served-build.ts';
-import { AxiosError, AxiosHeaders, type AxiosAdapter } from 'axios';
+import axios, { AxiosError, AxiosHeaders, type AxiosAdapter } from 'axios';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useAuthStore } from '../stores/auth-store.ts';
@@ -558,7 +558,7 @@ describe('the membership 403, and who it is really about', () => {
     useAuthStore.getState().logout();
     original = apiClient.defaults.adapter as AxiosAdapter | undefined;
     Object.defineProperty(globalThis, 'location', {
-      value: { href: '' },
+      value: { href: '', replace: vi.fn() },
       writable: true,
       configurable: true,
     });
@@ -609,29 +609,56 @@ describe('the membership 403, and who it is really about', () => {
     error: 'invitation_unanswered',
     message: 'You have an invitation to Acme that has not been answered yet. Accept it and this will work.',
   };
-  const browser = () => globalThis as unknown as { location: { href: string; pathname?: string } };
+  const browser = () =>
+    globalThis as unknown as { location: { href: string; pathname?: string; replace: ReturnType<typeof vi.fn> } };
 
-  it('takes somebody whose invitation waits to the page that has its button, still signed in', async () => {
+  /**
+   * The three clients the pages of the app read with. A page that asks through
+   * one alone would leave somebody on its refusal: *Decisions* and a person's
+   * report did.
+   */
+  const CLIENTS: Record<string, () => Promise<unknown>> = {
+    'api.ts': () => apiClient.get('/anything'),
+    'operating-service.ts': async () => (await import('./operating-service.ts')).fetchAttention(),
+    'address-change-service.ts': async () => (await import('./address-change-service.ts')).fetchAddressChanges(),
+  };
+  /** What `client` does with the refusal. The two without a name take their wire from axios when they are made. */
+  const refusedBy = async (client: string) => {
+    const everyday = axios.defaults.adapter;
+    axios.defaults.adapter = answering(403, UNANSWERED);
+    apiClient.defaults.adapter = axios.defaults.adapter;
+    try {
+      await expect(CLIENTS[client]!()).rejects.toThrow();
+    } finally {
+      axios.defaults.adapter = everyday;
+      apiClient.defaults.adapter = original;
+    }
+    return useAuthStore.getState();
+  };
+
+  it.each(Object.keys(CLIENTS))('takes somebody whose invitation waits to the page that has its button, still signed in: %s', async (client) => {
     // Every page that needs an organisation refused them, in a sentence that
     // told them to accept it, and nothing on any of them led there (2026-12-23).
     signedInAs(false);
-    const state = await ask(403, UNANSWERED);
+    const state = await refusedBy(client);
     expect(state.isAuthenticated).toBe(true);
-    expect(browser().location.href).toBe('/invitations');
+    // In place of the page that refused: *Back* from there would refuse again.
+    expect(browser().location.replace.mock.calls).toEqual([['/invitations']]);
+    expect(browser().location.href).toBe('');
   });
 
-  it('and leaves them on it once they are there', async () => {
+  it.each(Object.keys(CLIENTS))('and leaves them on it once they are there: %s', async (client) => {
     signedInAs(false);
     browser().location.pathname = '/invitations';
-    await ask(403, UNANSWERED);
-    expect(browser().location.href).toBe('');
+    await refusedBy(client);
+    expect(browser().location.replace).not.toHaveBeenCalled();
   });
 
-  it('but not a platform operator, whose own pages need no organisation', async () => {
+  it.each(Object.keys(CLIENTS))('but not a platform operator, whose own pages need no organisation: %s', async (client) => {
     signedInAs(true);
-    const state = await ask(403, UNANSWERED);
+    const state = await refusedBy(client);
     expect(state.isAuthenticated).toBe(true);
-    expect(browser().location.href).toBe('');
+    expect(browser().location.replace).not.toHaveBeenCalled();
   });
 
   it('leaves a platform operator signed in — their session was never the problem', async () => {

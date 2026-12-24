@@ -46,7 +46,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -99,8 +99,27 @@ describe('the refusal the browser signs a dead membership out by is one the API 
     // opens the page that has the answer's buttons on it.
     expect(shared).toContain("export const INVITATION_UNANSWERED = 'invitation_unanswered';");
     expect(importsFromShared(webClient, 'INVITATION_UNANSWERED')).toBe(true);
-    expect(webClient).toMatch(/status === 403 &&\s*error\.response\?\.data\?\.error === INVITATION_UNANSWERED/);
+    expect(webClient).toMatch(/status !== 403 \|\| response\.data\?\.error !== INVITATION_UNANSWERED\) return;/);
     expect(importsFromShared(apiAuth, 'INVITATION_UNANSWERED')).toBe(true);
     expect(apiAuth).toMatch(/writeRefusal\(res, 403, \{ error: INVITATION_UNANSWERED,/);
+  });
+
+  it('is asked of its refusals by every client that reads for somebody signed in', () => {
+    // *Decisions* and a person's report read through clients of their own
+    // (`operating-service.ts`, `address-change-service.ts`), and stayed on the
+    // refusal (2026-12-24). A client that ends the sign-in on a 401 is one.
+    const services = join(ROOT, 'apps/web/src/services');
+    const clients = readdirSync(services)
+      .filter((name) => name.endsWith('.ts') && !name.includes('.test.'))
+      .map((name) => ({ name, text: readFileSync(join(services, name), 'utf8') }))
+      .filter(({ text }) => /^\s+if \(.*401\) onUnauthorized\(\);|^\s+onUnauthorized\(\);/m.test(text));
+    expect(clients.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['address-change-service.ts', 'api.ts', 'operating-service.ts']),
+    );
+    for (const { name, text } of clients) {
+      expect(text, `${name} does not open the invitation on that refusal`).toMatch(
+        /^\s+onInvitationUnanswered\(error\);/m,
+      );
+    }
   });
 });

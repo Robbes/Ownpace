@@ -52,8 +52,8 @@ export const en = {
     'This deployment’s API uses no identity provider; it accepts a token from the seed script.',
   // What goes wrong between this page and the sign-in service (`oidc.ts`),
   // said here and on the page the service sends the browser back to. Which
-  // address it was, and what was answered there, is in the browser's console.
-  // A refusal the service words itself is shown as it sent it.
+  // address it was, and what was answered there, is in the browser's console,
+  // and so are the service's own words for a refusal.
   'login.oidcFailed': 'We could not reach the sign-in service. Try again in a few minutes.',
   'login.oidc.misconfigured':
     'The sign-in service is not set up correctly, so we do not send you there. Please contact us.',

@@ -1008,6 +1008,10 @@ reading a file drops off its entry by itself.
 
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 
+### `apps/web/src/services/address-change-service.ts`
+
+- [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
+
 ### `apps/web/src/services/api.ts`
 
 - [a-caught-error-shown-as-it-is](../scripts/a-caught-error-shown-as-it-is.unit.test.ts) — A CAUGHT ERROR SHOWN AS IT IS: no page and no component shows a failed request by the error's own `message` (2026-12-23).
@@ -1044,6 +1048,10 @@ reading a file drops off its entry by itself.
 
 - [identity-in-the-gate](../scripts/identity-in-the-gate.unit.test.ts) — The identity provider is actually part of the managed gate (workplan 0099).
 - [idp-wiring](../scripts/idp-wiring.unit.test.ts) — The identity provider's wiring (ADR-0042), checked where it is checkable.
+
+### `apps/web/src/services/operating-service.ts`
+
+- [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
 
 ### `apps/web/src/services/problem-report-service.ts`
 
@@ -7059,7 +7067,9 @@ Reads:
 
 - `apps/api/src/middleware/auth.ts`
 - `apps/api/src/routes/ready.ts`
+- `apps/web/src/services/address-change-service.ts`
 - `apps/web/src/services/api.ts`
+- `apps/web/src/services/operating-service.ts`
 - `packages/shared/src/people.ts`
 - `scripts/status-page.unit.test.ts`
 

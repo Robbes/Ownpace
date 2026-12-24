@@ -600,4 +600,23 @@ describe('somebody let in since they signed in', () => {
     expect(await screen.findByText(/screen:dashboard/)).toBeInTheDocument();
     expect(useAuthStore.getState()).toMatchObject({ tenantId: '', tenantCount: 0, user: { id: 'somebody-else', role: 'member' } });
   });
+
+  it('and leaves what that other tab wrote for this browser, which is who a reload shows', async () => {
+    before('somebody-else');
+    // The other tab's sign-in, as its own store writes it: this tab's is older.
+    const theirs = JSON.stringify({ state: { isAuthenticated: true, user: { id: 'tester' }, tenantId: 'tenant-1' }, version: 1 });
+    localStorage.setItem('auth-storage', theirs);
+    getMock.mockResolvedValue(me(GIVEN));
+    const { unmount } = renderGate();
+    expect(await screen.findByText(/screen:dashboard/)).toBeInTheDocument();
+    expect(localStorage.getItem('auth-storage')).toBe(theirs);
+    unmount();
+
+    // Nor written again by the same person's own answer, which says nothing new.
+    useAuthStore.getState().login({ id: 'tester', email: 'tester@example.invalid', name: 'tester', role: 'owner' }, 'tenant-1', false, 1);
+    localStorage.setItem('auth-storage', theirs);
+    renderGate();
+    expect(await screen.findByText(/screen:dashboard/)).toBeInTheDocument();
+    expect(localStorage.getItem('auth-storage')).toBe(theirs);
+  });
 });

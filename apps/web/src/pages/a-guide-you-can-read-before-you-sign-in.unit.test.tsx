@@ -50,6 +50,7 @@ const { editionFlag, authState, api, attention, STAMP } = vi.hoisted(() => {
       tenantId: null as string | null,
       user: null as null | { name: string; email: string; role?: string },
       logout: () => {},
+      belongsNow: () => {},
       operator: false,
       tenantCount: 0,
     },

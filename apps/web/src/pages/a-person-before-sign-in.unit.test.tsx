@@ -53,6 +53,7 @@ const { editionFlag, authState, reporting, authMode, signIn, me } = vi.hoisted((
     },
     login: () => {},
     logout: () => {},
+    belongsNow: () => {},
     operator: false,
     tenantCount: 1,
   },
