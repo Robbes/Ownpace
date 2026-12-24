@@ -2215,7 +2215,8 @@ finds), `Organisation`, `Build`, then what the API reads from its own records
 in the customer's organisation: `Role`, `Organisation
 status`, the migration on the page with `Grant`, `Grant link`, a `Data type …`
 line for each data type and the two accounts' providers, `Reference match`,
-`Service hold`, `Scheduler` and `Browser`; then what the customer's browser
+`Organisation hold` (theirs alone) and `Service hold` (everybody's),
+`Scheduler` and `Browser`; then what the customer's browser
 said of itself, each line only when it was said in its own
 shape: `Screen language`, `Time zone` (to turn their "at 14:02" into the log's
 UTC), `Window width`, `App build in the browser` (only when it is not the
@@ -4697,7 +4698,8 @@ Each message has a row under its name in the
   stack's `postgres`, live's and the OTA stack's, by size; the five largest volumes
   of the two stacks; live's rows of `run`, `run_event`, `item` and
   `app_event`, the age of the sync tick's beat, whether a hold on new passes
-  is on and since when, how many organisations' erasure is overdue, how many
+  is on and since when, how many organisations are held on their own and since
+  when the oldest, how many organisations' erasure is overdue, how many
   the purge passes by because their status and closure disagree (a count, never
   which: the operator runbook's *An organisation the purge passes by*), how
   many it erased in the last 24 hours, whose two steps by hand are due that day
@@ -6224,9 +6226,9 @@ The sequence:
    to try again after. For the alpha, in Dutch: *"We werken het platform bij
    en kopiëren rond 15:00 weer. Tot die tijd start er niets. Probeer het
    daarna opnieuw."* Leave it empty and customers get a generic sentence — a
-   hold is never wordless, but it is also never as useful. The banner's
-   generic sentence is in the reader's language; a refused button's is in
-   English.
+   hold is never wordless, but it is also never as useful. Both generic
+   sentences, the banner's and a refused button's, are in the reader's
+   language.
 2. Watch the tick's log until the drain is done. Every minute it logs
    `[sync-tick] holding: … N pass(es) still in flight; the drain is done when
    that reaches 0.` A pass ends on its own clock well inside an hour, so this
@@ -6245,9 +6247,11 @@ was on is the exception, and has to be pressed again: a *Start* refused before
 it began leaves the migration unstarted, and a refused verification or
 confirmation, or a deletion or move to follow through, was never queued.
 
-The hold is platform-wide — there is no per-tenant hold. Every hold is kept,
-with who started it, who lifted it and what it said, so *"when were we down and
-what did we tell people"* has an answer afterwards.
+This hold is on everybody. One organisation is held on its own from its support
+page (workplan 0143 T2d; the operator runbook's *Holding one organisation*), and
+the two are lifted apart. Every hold is kept, with who started it, who lifted it
+and what it said, so *"when were we down and what did we tell people"* has an
+answer afterwards.
 
 **A hold left on** stops every migration and shows as nothing but that note. On
 live the box checks' *Daily summary* says each morning whether one is on, and

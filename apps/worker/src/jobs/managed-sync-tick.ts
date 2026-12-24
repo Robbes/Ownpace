@@ -10,7 +10,8 @@
  *
  * Every minute: enumerate `status = 'active'` mappings across ALL tenants,
  * of open organisations only (`tenant.status = 'active'`; a closed one gets
- * no pass, workplan 0085 T2)
+ * no pass, workplan 0085 T2), and leave out those of an organisation an
+ * operator holds (workplan 0143 T2d)
  * (the system role's `SYSTEM_DATABASE_URL` connection bypasses RLS for this
  * trusted, system-level enumeration — the exact trust boundary the poller
  * documented; `ownpace_system` has BYPASSRLS and the grants this job's
@@ -76,6 +77,7 @@ import * as schemaPg from '@openmig/ledger/schema-pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import {
   ANOTHER_RUNNER_BEAT_MS,
+  heldOrganisations,
   readOpenPause,
   readTickBeat,
   recordTickBeat,
@@ -812,7 +814,7 @@ export const managedSyncTickRun = leavesAReference(
       ),
     };
 
-    const { rows } = await pool.query<TickRow>(ACTIVE_MAPPINGS_SQL, [
+    const { rows: active } = await pool.query<TickRow>(ACTIVE_MAPPINGS_SQL, [
       STALE_RUN_AFTER_MS,
       [...SELF_HEALING_CATEGORIES],
       FAILURE_WINDOW_MINUTES,
@@ -820,6 +822,29 @@ export const managedSyncTickRun = leavesAReference(
       [...PASS_RUNNING_STATES],
       UNREAD_NOTE_PREFIX,
     ]);
+
+    /**
+     * AN OPERATOR'S HOLD ON ONE ORGANISATION (workplan 0143 T2d; managed
+     * migration 0075): its migrations are left out here, before anything below
+     * counts, orders or starts them, and every other organisation's go on.
+     *
+     * After the enumeration, so a hold begun while it ran is seen, and no
+     * migration of a held organisation starts on a list read before it. In a
+     * statement of its own beside the query above, and not a condition in it:
+     * the hold is the managed edition's, and that query's words are the
+     * ledger's. A read that fails is not "nobody is held" (hard rule 9): it
+     * fails this tick, and the next minute's tries again.
+     */
+    const held = await heldOrganisations(drizzle(pool));
+    const rows = active.filter((m) => !held.has(m.tenant_id));
+    const onHold = active.length - rows.length;
+    if (onHold > 0) {
+      // The count, never which ones: whose they are is on the support page.
+      log.info(
+        `[sync-tick] ${onHold} active migration(s) get no pass: an operator holds their organisation. ` +
+          'Every other organisation goes on, and theirs run again once the hold is lifted.',
+      );
+    }
 
     let notDue = 0;
     let heldBack = 0;
@@ -1064,7 +1089,9 @@ export const managedSyncTickRun = leavesAReference(
     });
 
     const summary = {
-      active: rows.length,
+      active: active.length,
+      // Of those, the ones an operator holds with their organisation (0143 T2d).
+      onHold,
       // Of those, the ones whose first copy is unfinished, so on the floor
       // whatever their schedule (0156 T5): the number that says why a daily
       // migration ran a pass every hour today.

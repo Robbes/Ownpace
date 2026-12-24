@@ -215,14 +215,17 @@ describe('after fifteen minutes', () => {
 });
 
 describe('nothing holds Start when nothing is counting', () => {
-  it('a count refused while the operator holds the platform', async () => {
+  it.each([
+    ['the platform', 'platform_held'],
+    ['this organisation alone', 'organisation_held'],
+  ])('a count refused while the operator holds %s', async (_what, code) => {
     const refused = new AxiosError('Request failed with status code 409');
     refused.response = {
       status: 409,
       statusText: 'Conflict',
       headers: {},
       config: { headers: new AxiosHeaders() },
-      data: { error: 'platform_held', message: 'Copying resumes at 15:00.', reason: 'Copying resumes at 15:00.' },
+      data: { error: code, message: 'Copying resumes at 15:00.', reason: 'Copying resumes at 15:00.' },
     };
     vi.mocked(mappingApi.discover).mockRejectedValue(refused);
 

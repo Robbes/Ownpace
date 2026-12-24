@@ -187,6 +187,23 @@ describe('it stops where the button stops, says so in one line, and enqueues not
     }
   });
 
+  it('while its organisation is held on its own (0143 T2d), and not while another one is', async () => {
+    const hold = (tenant: string) =>
+      sql(`INSERT INTO organisation_hold (tenant_id, started_by) VALUES ($1, 'operator-sub')`, [tenant]);
+    try {
+      await hold(OTHER);
+      expect((await pressed([TENANT, MAPPING])).out).toEqual(['started\trun_test1']);
+      enqueued.length = 0;
+      await hold(TENANT);
+      const { code, out } = await pressed([TENANT, MAPPING]);
+      expect(out).toEqual(['refused\t409\torganisation_held']);
+      expect(code).toBe(4);
+      expect(enqueued).toEqual([]);
+    } finally {
+      await sql(`UPDATE organisation_hold SET ended_at = now(), ended_by = 'operator-sub' WHERE ended_at IS NULL`);
+    }
+  });
+
   it('on a paused migration', async () => {
     await sql(`UPDATE mailbox_mapping SET status = 'paused' WHERE id = $1`, [MAPPING]);
     try {

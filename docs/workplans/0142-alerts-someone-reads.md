@@ -914,7 +914,9 @@ do. For example:
    signed-in tester. Since 0132 T6 (b) (2026-09-27) it also refuses a pass started by hand, until
    it is lifted. So that nothing starts again when it is lifted, ask the affected tester to pause
    the migration (*Pauzeren*, *Pause* in English, on the migrations list or the migration's page)
-   and not to press *Synchroniseer nu* (*Trigger sync*) until told. If one organisation's migrations have to stop at once, use 0143 T2d's step, which
+   and not to press *Synchroniseer nu* (*Trigger sync*) until told. *(Since 0143 T2d's hold,
+   2026-12-24, the runbook holds that organisation from its support page instead, and keeps the
+   list below for a live from before alpha.43.)* If one organisation's migrations have to stop at once, use 0143 T2d's step, which
    this runbook carries: as the database owner, write down the id and state of each of its
    migrations in a state that runs passes (`active` or `continuous`), then move each by the
    lifecycle's own table, an `active` one to `paused` and a `continuous` one to `cutover`. Never a

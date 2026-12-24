@@ -167,13 +167,14 @@ export interface HaltPause {
 /**
  * Each answer, as the second half of a sentence that starts "because": the
  * loop's log line, the managed run log and the appliance's log all say it the
- * same way. Exhaustive by type, so a sixth reason cannot be added without
+ * same way. Exhaustive by type, so a seventh reason cannot be added without
  * words. Never "deadline" and never "budget": those are the other two stops'.
  */
 export const HALT_IN_WORDS: Readonly<Record<PassStopReason, string>> = {
   no_longer_runs: "the migration no longer runs passes (paused, finished, or past its cutover's grace period)",
   grant_withdrawn: 'the person being migrated withdrew their permission',
   organisation_closed: 'the organisation was closed',
+  organisation_held: "an operator holds this organisation's migrations",
   stopped_by_its_owner: 'its owner stopped this data type',
   data_type_no_longer_runs:
     'this data type no longer runs passes (its own cutover is past its grace period, or it has ended)',

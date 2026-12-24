@@ -124,8 +124,14 @@ const NOT_QUEUED = 'removal_not_queued';
  */
 const ITEM_NOT_FOUND = 'item_not_found';
 
-/** A 409 that started nothing (`enqueueUnlessHeld`): the operator's hold, or the organisation's close. */
-const NOTHING_STARTED_409: ReadonlySet<string> = new Set(['platform_held', 'account_closed']);
+/**
+ * A 409 that started nothing (`enqueueUnlessHeld`): the operator's hold, on
+ * everybody or on this organisation alone (0143 T2d), or the organisation's close.
+ */
+const NOTHING_STARTED_409: ReadonlySet<string> = new Set(['platform_held', 'organisation_held', 'account_closed']);
+
+/** The refusals whose sentence an operator may have typed, and which is then said as they typed it. */
+const SAID_BY_AN_OPERATOR: ReadonlySet<string> = new Set(['platform_held', 'organisation_held']);
 
 /** What one press answered, read to its end. A press that did not answer is thrown, and becomes `failed`. */
 export type DeleteAllAnswer =
@@ -208,6 +214,7 @@ const REFUSED: Readonly<Record<string, StringKey>> = {
   mass_deletion_suspected: 'deletions.refused.massDeletionSuspected',
   removed_not_recorded: 'deletions.refused.removedNotRecorded',
   platform_held: 'deletions.refused.held',
+  organisation_held: 'deletions.refused.organisationHeld',
   account_closed: 'deletions.refused.accountClosed',
   [NOT_QUEUED]: 'deletions.refused.notQueued',
 };
@@ -241,7 +248,7 @@ export function refusedDeletionWords(
 ): string {
   const served = refusalWords(refusal, locale);
   const key = deletionRefusalKey(refusal.error);
-  if (locale !== 'nl' || key === undefined || refusal.error === 'platform_held') return served;
+  if (locale !== 'nl' || key === undefined || SAID_BY_AN_OPERATOR.has(refusal.error)) return served;
   return refusal.message !== undefined && served !== refusal.message ? served : t(key);
 }
 

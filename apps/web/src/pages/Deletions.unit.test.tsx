@@ -551,9 +551,11 @@ describe('a refused *Delete it here too*, in the reader’s language', () => {
     expect(await screen.findByText(CLOSED[locale])).toBeInTheDocument();
   });
 
-  it('says what an operator typed for a hold as they typed it', async () => {
-    const typed = 'Wij werken Ownpace bij tot 15:00.';
-    applyDeletion.mockRejectedValue(new DecisionRefusedError({ error: 'platform_held', message: typed }, 409));
+  it.each([
+    ['everybody', 'platform_held', 'Wij werken Ownpace bij tot 15:00.'],
+    ['this organisation alone', 'organisation_held', 'Your calendar was read wrongly. We are repairing it.'],
+  ])('says what an operator typed for a hold on %s as they typed it', async (_whom, code, typed) => {
+    applyDeletion.mockRejectedValue(new DecisionRefusedError({ error: code, message: typed }, 409));
     await pressIt('nl');
     expect(await screen.findByText(typed)).toBeInTheDocument();
   });

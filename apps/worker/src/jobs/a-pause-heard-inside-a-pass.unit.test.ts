@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Pool } from 'pg';
 import { createPgliteDb, runMigrations, type LedgerDriver } from '@openmig/ledger';
+import { runManagedMigrations } from '@openmig/managed';
 import { asMappingId, asTenantId } from '@openmig/shared';
 import { passStepBefore, whyThisDataTypeStops } from './stopping-a-pass.ts';
 
@@ -67,6 +68,8 @@ async function reset(): Promise<void> {
 beforeAll(async () => {
   driver = (await createPgliteDb({})).driver;
   await runMigrations({ driver, logger: () => {} });
+  // The pass asks whether an operator holds the organisation, which the managed chain keeps (0143 T2d).
+  await runManagedMigrations({ driver, logger: () => {} });
 
   await query(`INSERT INTO tenant (id, name, status) VALUES ($1, 'pausing', 'active')`, [TENANT]);
   await query(

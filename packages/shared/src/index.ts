@@ -40,6 +40,8 @@ export * from './apply-each-in-turn.ts';
 export * from './migration-view.ts';
 export * from './completion-report.ts';
 export * from './lifecycle.ts';
+// Workplan 0143 T2d: how long the sentence of an operator's hold may be.
+export * from './hold-message.ts';
 // Workplan 0162 T1: a test organisation's marker, as the operator types it.
 export * from './test-marker.ts';
 export * from './path-phase.ts';

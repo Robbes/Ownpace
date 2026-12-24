@@ -137,8 +137,8 @@ The jobs run on pg-boss (ADR-0054), which has no dashboard. From the stack's che
 ```
 
 It prints the run's id; follow it with `./deploy/compose/operator.sh jobs show <run-id>`, and a
-refusal with `jobs failures run-rollback`. While the operator's hold is open it starts nothing
-unless given `--despite-hold`. The payload is checked only for being a JSON object here; the job's
+refusal with `jobs failures run-rollback`. While a hold is open, on everybody or on this
+organisation alone, it starts nothing unless given `--despite-hold`. The payload is checked only for being a JSON object here; the job's
 own schema refuses a wrong one, and that run fails once, not retried. The commands are in
 [operator-runbook.md](./operator-runbook.md#the-jobs-on-pg-boss-seeing-and-steering-them).
 Until alpha.18 a stack could also run it on Trigger.dev, from that dashboard's Test runs; alpha.18

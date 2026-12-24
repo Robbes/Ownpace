@@ -33,7 +33,7 @@
  *
  * And, since 2026-09-28, **the facts from our records** (workplan 0130 T6,
  * Part A): the reporter's role, the organisation's status, the migration on
- * the page, whether the reference is a current failure, the service hold, the
+ * the page, whether the reference is a current failure, the two holds, the
  * scheduler, the two accounts' providers, and the browser, from the request's
  * own header. Read on the server (`report-facts.ts`), never from the browser,
  * and written by {@link reportFactLines}, the one function that writes a
@@ -269,6 +269,7 @@ export const REPORT_FACT_LABELS: readonly string[] = [
   'Source account',
   'Destination account',
   'Reference match',
+  'Organisation hold',
   'Service hold',
   'Scheduler',
   'Browser',
@@ -285,9 +286,12 @@ export const REPORT_FACT_LABELS: readonly string[] = [
 const day = (value: string): string => value.slice(0, 10);
 const minute = (value: string): string => `${value.slice(0, 10)} ${value.slice(11, 16)} UTC`;
 
-/** The records' lines: the organisation, the migration on the page, the reference, the hold, the scheduler. */
+/** A hold, the organisation's own or the service's: on, with since when, or off. */
+const holdSaid = (hold: ReportFacts['hold']): string => (hold.on ? (hold.since ? `on since ${minute(hold.since)}` : 'on') : 'off');
+
+/** The records' lines: the organisation, the migration on the page, the reference, the two holds, the scheduler. */
 function recordLines(facts: ReportFacts): string[] {
-  const { organisation, migration, referenceMatch, hold } = facts;
+  const { organisation, migration, referenceMatch, organisationHold, hold } = facts;
   const lines = [
     `Organisation status: ${organisation.status}` +
       (organisation.closedAt && organisation.purgeAfter
@@ -326,7 +330,8 @@ function recordLines(facts: ReportFacts): string[] {
     );
   }
   lines.push(
-    `Service hold: ${hold.on ? (hold.since ? `on since ${minute(hold.since)}` : 'on') : 'off'}`,
+    `Organisation hold: ${holdSaid(organisationHold)}`,
+    `Service hold: ${holdSaid(hold)}`,
     `Scheduler: ${facts.scheduler}`,
   );
   return lines;

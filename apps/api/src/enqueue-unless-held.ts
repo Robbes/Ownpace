@@ -1,9 +1,9 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * The one way this API enqueues a task, and the platform hold and a closed
- * organisation at every door (workplan 0132 T6 (b); 0131 §6 R7 step 4; 0085
- * T2).
+ * The one way this API enqueues a task, and the platform hold, a closed
+ * organisation and a held one at every door (workplan 0132 T6 (b); 0131 §6 R7
+ * step 4; 0085 T2; 0143 T2d).
  *
  * An operator hold (managed migration 0023, `routes/platform-pause.ts`) is a
  * drain: start nothing new, wait until the tick's log says no pass is still
@@ -65,6 +65,21 @@
  * and so in both languages (2026-12-23). The banner above every screen has its
  * own default in the reader's language (`pause.hold.default` in the web app).
  *
+ * ## A hold on one organisation (0143 T2d)
+ *
+ * An operator can hold one organisation while every other goes on (managed
+ * migration 0075, `organisation-hold.ts` in `@openmig/managed`). It is read
+ * here in the same transaction, and answered in the same shape: 409
+ * `organisation_held`, with the operator's words as `message`, or
+ * `ORGANISATION_HELD_DEFAULT` when they typed none, and when it began as
+ * `since`. A code of its own, because the two are lifted apart: a screen that
+ * waits for the platform's hold to end would wait for the wrong one.
+ *
+ * It comes before the platform's hold and after the close, by the same rule:
+ * what outlasts the other is said first. A deploy's hold is over within the
+ * hour, and a person told to try again when *that* one ends would meet this
+ * one.
+ *
  * ## A closed organisation (0085 T2)
  *
  * Closing an organisation stops everything that would start a pass, and these
@@ -84,14 +99,14 @@
  *
  * ## A start nobody pressed
  *
- * Two starts have nobody to answer, and `enqueueIfFree` asks the same two
+ * Two starts have nobody to answer, and `enqueueIfFree` asks the same
  * questions for them and says which stopped it instead of answering 409.
  *
  * A migration that starts by itself when its person's grant lands
  * (`start-when-granted.ts`; ADR-0035's amendment, the owner's answer of
  * 2026-10-03). A closed organisation's migration then stays as it was. Under a
- * hold it becomes active and nothing is enqueued, so the tick starts it once
- * the hold is lifted (2026-12-23).
+ * hold, the platform's or its organisation's own, it becomes active and nothing
+ * is enqueued, so the tick starts it once the hold is lifted (2026-12-23).
  *
  * And the count after *Copy everything* (`copy-everything.ts`, 2026-12-23):
  * the press was answered by the change it made, and stands. Stopped, the
@@ -102,7 +117,7 @@
 import type { Response } from 'express';
 import type { Pool } from 'pg';
 import type { LedgerDriver } from '@openmig/ledger';
-import { readOpenPause, readOrganisationClosure } from '@openmig/managed';
+import { readOpenPause, readOrganisationClosure, readOrganisationHold } from '@openmig/managed';
 import type { EnqueueOptions } from '@openmig/scheduler/pg-boss';
 import { log, messagePair, type Bilingual } from '@openmig/shared';
 import { withTenantDb } from './middleware/auth.ts';
@@ -145,17 +160,30 @@ export const HELD_DEFAULT: Bilingual = {
     'opnieuw zodra het migreren verdergaat.',
 };
 
-/** The organisation's close and the platform hold, read in one transaction, the close first. */
+/** What a held organisation's door says when the operator typed no sentence (0143 T2d). */
+export const ORGANISATION_HELD_DEFAULT: Bilingual = {
+  en: 'We have paused copying for your organisation while we check something. Nothing was started. Try again when copying resumes.',
+  nl:
+    'We hebben het migreren voor uw organisatie gepauzeerd terwijl we iets nakijken. Er is niets gestart. ' +
+    'Probeer het opnieuw zodra het migreren verdergaat.',
+};
+
+/** The organisation's close, its own hold and the platform's, read in one transaction, in the order they are said. */
 async function whatStopsAStart(tenantId: string, source: Pool | LedgerDriver) {
   return withTenantDb(tenantId, source, async (db) => ({
     closure: await readOrganisationClosure(db, tenantId),
+    ownHold: await readOrganisationHold(db, tenantId),
     hold: await readOpenPause(db),
   }));
 }
 
+/** What a held door says: the operator's sentence once, as `message` (workplan 0182 T3), or ours; never an empty one. */
+const saidOf = (hold: { readonly message?: string }, ours: Bilingual) =>
+  hold.message?.trim() ? { message: hold.message } : messagePair(ours);
+
 /**
- * Ask whether the organisation is closed, then the platform hold; answer 409
- * and return null when either stops the press.
+ * Ask whether the organisation is closed, then whether it is held, then the
+ * platform hold; answer 409 and return null when any of them stops the press.
  *
  * Otherwise returns the enqueue. The producer is made when the enqueue is
  * called, not here, so a deployment without `JOBS_DATABASE_URL` still fails
@@ -166,33 +194,39 @@ export async function enqueueUnlessHeld(
   tenantId: string,
   source: Pool | LedgerDriver,
 ): Promise<Enqueue | null> {
-  const { closure, hold } = await whatStopsAStart(tenantId, source);
+  const { closure, ownHold, hold } = await whatStopsAStart(tenantId, source);
   if (closure) {
     refuseAsClosed(res, accountClosedAnswer(closure));
     return null;
   }
+  if (ownHold) {
+    writeRefusal(
+      res,
+      409,
+      { error: 'organisation_held', ...saidOf(ownHold, ORGANISATION_HELD_DEFAULT) },
+      { since: ownHold.startedAt },
+    );
+    return null;
+  }
   if (hold) {
-    // The operator's sentence once, as `message` (workplan 0182 T3), where
-    // `reason` said it a second time; never an empty one.
-    const said = hold.message?.trim() ? { message: hold.message } : messagePair(HELD_DEFAULT);
-    writeRefusal(res, 409, { error: 'platform_held', ...said }, { since: hold.startedAt });
+    writeRefusal(res, 409, { error: 'platform_held', ...saidOf(hold, HELD_DEFAULT) }, { since: hold.startedAt });
     return null;
   }
   return enqueue;
 }
 
 /**
- * `enqueueUnlessHeld` for a start with nobody to answer: the same two
- * questions, in the same order. Hands back the enqueue, or says what stopped
- * it.
+ * `enqueueUnlessHeld` for a start with nobody to answer: the same questions,
+ * in the same order. Hands back the enqueue, or says what stopped it: `held`
+ * for either hold, because what follows is the same.
  */
 export async function enqueueIfFree(
   tenantId: string,
   source: Pool | LedgerDriver,
 ): Promise<{ readonly enqueue: Enqueue } | { readonly stopped: 'closed' | 'held' }> {
-  const { closure, hold } = await whatStopsAStart(tenantId, source);
+  const { closure, ownHold, hold } = await whatStopsAStart(tenantId, source);
   if (closure) return { stopped: 'closed' };
-  if (hold) return { stopped: 'held' };
+  if (ownHold ?? hold) return { stopped: 'held' };
   return { enqueue };
 }
 

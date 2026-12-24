@@ -19,9 +19,9 @@
  * **Only through `pressSyncNow`** (`routes/migrations/sync-now.ts`): the
  * route's gates and its one enqueue, moved there unchanged, so the pass starts
  * exactly as the button starts it. A closed organisation, a paused migration,
- * a withdrawn grant, Free's pace and the hold refuse it here as they refuse the
- * button, and the body is empty, as the button's is, so `final` never skips
- * Free's pace.
+ * a withdrawn grant, Free's pace, a hold on its organisation alone (0143 T2d)
+ * and the hold on everybody refuse it here as they refuse the button, and the
+ * body is empty, as the button's is, so `final` never skips Free's pace.
  *
  * **It records no visit.** A visit is a person checking (`visits.ts`): it
  * brings an automatic migration back to hourly for 14 days. This is a machine
@@ -62,9 +62,9 @@ function idsOf(argv: readonly string[]): { readonly tenantId: string; readonly m
 
 /**
  * The refusal's code, for the shell to say: `not_found` for a 404, or the code
- * the door answered with (`paused`, `platform_held`, `account_closed`,
- * `grant_withdrawn`, `free_pace`), since every refusal's `error` is one
- * (workplan 0182). Anything else is `refused`.
+ * the door answered with (`paused`, `platform_held`, `organisation_held`,
+ * `account_closed`, `grant_withdrawn`, `free_pace`), since every refusal's
+ * `error` is one (workplan 0182). Anything else is `refused`.
  */
 function refusalCode(status: number, body: unknown): string {
   if (status === 404) return 'not_found';

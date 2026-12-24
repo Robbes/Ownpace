@@ -54,20 +54,28 @@
  * checked for what can be known without that: that it is a JSON object; for a
  * schedule, that it is `{}`, as its strict empty schema demands; for a queue
  * that runs one at a time per migration, that it names the migration
- * (`mappingId`), since that is the key. The rest is the run's own schema's to
- * refuse: a `ZodError` settles the run as failed at once, never retried
- * (`settlementFor`), and `jobs failures` shows it.
+ * (`mappingId`), since that is the key; and for an organisation it names
+ * (`tenantId`), that it is an id, since its hold is asked by it. The rest is
+ * the run's own schema's to refuse: a `ZodError` settles the run as failed at
+ * once, never retried (`settlementFor`), and `jobs failures` shows it.
  *
  * THE HOLD. While the operator's hold is open (`platform_pause`), `jobs run`
  * starts nothing, as every door of the API starts nothing
  * (`enqueue-unless-held.ts`), unless it is given `--despite-hold`: a rollback
  * may be exactly what a hold was opened for. Read with the same
  * `readOpenPause`; a hold that could not be read is not "no hold" (hard rule 9).
+ * The same for a hold on the one organisation the payload names (`tenantId`;
+ * workplan 0143 T2d), which is said first, as the doors say it.
  */
 
 import type { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { readOpenPause, type PlatformPause } from '@openmig/managed';
+import {
+  readOpenPause,
+  readOrganisationHold,
+  type OrganisationHold,
+  type PlatformPause,
+} from '@openmig/managed';
 import {
   JOB_CATALOG,
   PgBossProducer,
@@ -90,6 +98,7 @@ export const JOBS_ROLE = 'ownpace_jobs';
 export const DEFAULT_FAILURES = 20;
 export const MAX_FAILURES = 1000;
 
+/** A run's id, and every other id of ours: a UUID. */
 const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const JOBS_USAGE = `Usage (pg-boss mode only):
@@ -213,6 +222,12 @@ export function parseJobsCommand(args: readonly string[]): JobsCommand | { reado
       if (entry.kind === 'schedule' && Object.keys(object).length > 0) {
         return { error: `${task} is a schedule, and a schedule's run takes {} and nothing else.` };
       }
+      // Whether the organisation is held is asked by its id, so an id that is
+      // none is refused here, and not started on as if nobody held it.
+      const { tenantId } = object;
+      if (tenantId !== undefined && (typeof tenantId !== 'string' || !RUN_ID.test(tenantId))) {
+        return { error: `The payload for ${task} must name the organisation by its id, a UUID, as "tenantId".` };
+      }
       if (entry.kind === 'on-demand' && entry.serializedBy !== undefined) {
         // The migration's id is the run's key, so it is checked here and not
         // left to the job: an upper-case id passes the job's own `uuid()`, and
@@ -290,6 +305,8 @@ export interface JobsDeps {
   readonly jobs: JobsPort;
   /** The operator's open hold, or null; throws when it could not be read. */
   readonly readHold: () => Promise<PlatformPause | null>;
+  /** The open hold on this organisation alone, or null; throws when it could not be read. */
+  readonly readOwnHold: (tenantId: string) => Promise<OrganisationHold | null>;
 }
 
 /** A time in UTC, to the second. */
@@ -429,10 +446,14 @@ export async function runJobsCommand(command: JobsCommand, deps: JobsDeps): Prom
     }
 
     case 'run': {
-      const hold = await deps.readHold();
+      // An organisation's job names it, by an id the parser checked.
+      const { tenantId } = command.payload;
+      const own = typeof tenantId === 'string' ? await deps.readOwnHold(tenantId) : null;
+      const hold = own ?? (await deps.readHold());
+      const which = own ? "The operator's hold on this organisation" : "The operator's hold";
       if (hold && !command.despiteHold) {
         return refused(
-          `The operator's hold is open since ${utc(new Date(hold.startedAt))}, so nothing was started: ` +
+          `${which} is open since ${utc(new Date(hold.startedAt))}, so nothing was started: ` +
             'lift the hold, or give --despite-hold to start this run anyway.',
         );
       }
@@ -451,7 +472,7 @@ export async function runJobsCommand(command: JobsCommand, deps: JobsDeps): Prom
         return { lines: [`${command.task} already has a run waiting, so no other was queued: it runs next.`], exitCode: 0 };
       }
       const lines: string[] = [];
-      if (hold) lines.push("The operator's hold is open; started anyway, as --despite-hold asked.");
+      if (hold) lines.push(`${which} is open; started anyway, as --despite-hold asked.`);
       lines.push(`Queued ${command.task} as run ${runId}. Follow it with \`jobs show ${runId}\`.`);
       return { lines, exitCode: 0 };
     }
@@ -460,7 +481,7 @@ export async function runJobsCommand(command: JobsCommand, deps: JobsDeps): Prom
 
 /**
  * `operator.sh jobs …`, whole: the switch, the arguments, the connection, then
- * the command. `ownerPool` is operator.ts's own, used only to read the hold.
+ * the command. `ownerPool` is operator.ts's own, used only to read the holds.
  */
 export async function runJobsVerb(
   args: readonly string[],
@@ -483,6 +504,7 @@ export async function runJobsVerb(
     return await runJobsCommand(command, {
       jobs: producer,
       readHold: () => readOpenPause(drizzle(ownerPool)),
+      readOwnHold: (tenantId) => readOrganisationHold(drizzle(ownerPool), tenantId),
     });
   } finally {
     await producer.stop({ graceful: false });

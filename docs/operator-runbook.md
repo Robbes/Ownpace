@@ -375,13 +375,14 @@ no dashboard; these take the place of the one Trigger.dev had:
   has a run waiting queues no other. A pass, a count or a confirmation needs the migration's
   `mappingId`, which is its key. The payload is checked only for that: a job's schema lives in
   its own module, which opens its pools when it is loaded, so the run's own schema refuses the
-  rest and the run fails once, not retried, and shows in `jobs failures`. **While the
-  operator's hold is open it starts nothing**, as every door of the API starts nothing; add
+  rest and the run fails once, not retried, and shows in `jobs failures`. **While a hold is
+  open it starts nothing**, as every door of the API starts nothing: the one on everybody, or the
+  one on the organisation the payload names (*Holding one organisation*, below). Add
   `--despite-hold` when the run is what the hold is for.
 
 They connect as `ownpace_jobs`, the role that owns pg-boss's schema `pgboss` and nothing else,
 with `.env`'s `JOBS_DB_PASSWORD`, on the port `operator.sh` finds for Postgres; never as the
-owner. The owner connection `operator.sh` composes is used only to read the hold. See
+owner. The owner connection `operator.sh` composes is used only to read the holds. See
 `apps/api/src/scripts/operator-jobs.ts`.
 
 ## Email notifications (workplan 0030)
@@ -1708,6 +1709,47 @@ When that duty fails, its words are in the journal
 (`journalctl --user -u ownpace-box-duties -n 200 --no-pager`); run the script
 without `--delete` once the cause is fixed.
 
+## Holding one organisation
+
+Stops one organisation's migrations while everybody else's go on (workplan 0143 T2d, from
+alpha.43 on). For when something of theirs looks wrong and must not go on while you look, or when
+they ask you to. When others could be touched as well, hold everybody instead (*Hold new passes*;
+the bring-up guide's *Draining first*).
+
+On **Support**, open the organisation, then *Hold this organisation*. Type what its members will
+read, or leave it empty: then each of them reads our own sentence, in their own language. One press
+holds it, and *Lift the hold*, in the same place, lifts it.
+
+- **What stops.** None of its migrations starts a pass, and a pass under way hears it within about
+  fifteen seconds, finishes the items it has begun and keeps what it copied. Every button of theirs
+  that would start work answers `409 organisation_held` with the sentence, and nothing is
+  remembered: they press it again after the lift. So does `jobs run` at the machine, without
+  `--despite-hold`.
+- **What does not.** A check, a count or a removal that was asked for before it is still done, also
+  when it waits for its turn, and the part of a read-back that is running ends by itself: within
+  the hour, as a rule. Links keep working: what somebody grants is kept, and the copying it starts
+  begins after the lift. Pausing a migration is not refused either, so one that must stay still
+  after the lift is paused first.
+- **What its members see.** A note at the top of every page, *Copying is paused for your
+  organisation* (*Migreren is gepauzeerd voor uw organisatie*), with your sentence and since when.
+  Nobody is mailed: write to them. Somebody who opens a link does not see it.
+- **After the lift** what is due starts within a minute or two. Nothing of theirs was changed, so
+  nothing has to be put back.
+- **A grace period goes on counting** while they are held. A data type whose grace period ends in
+  that time copied nothing since the hold began, so what reached the old account after it is not at
+  the new one. Its line on the migration's Finish screen says when it ended; keeping it copying
+  there, with the owner of the migration, brings the rest over.
+- **What is kept.** Every hold on it, with who began it, who lifted it and what it said, and two
+  lines in the organisation's audit log (`tenant.held`, `tenant.hold_lifted`). An erasure takes
+  both, as it takes the rest.
+- **A hold left on** keeps their migrations still for ever. The list on *Support* marks each held
+  organisation *Held*, and on live the *Daily summary* says each morning how many there are and
+  since when the oldest.
+
+A closed organisation copies nothing, so there is nothing to hold; one that was held when it closed
+is held still if it is reopened. By hand, when the app cannot be reached: the [incident
+runbook](./incident-runbook.md#when-a-tester-reports-trouble-with-their-data), step 3.
+
 ## Tenant offboarding (GDPR right to erasure, §17)
 
 > ⚠️ **Never `DELETE` the tenant row and let `ON DELETE CASCADE` do the rest.**
@@ -2323,7 +2365,7 @@ because its text is somebody else's, or ours:
 | `item` | One item of somebody's migration: a mail's subject, a contact, an event, a file's name or path, or the provider's words when it failed |
 | `run_event`, `migration_status`, `migration_discovery`, `verification_run`, `apply_receipt`, `cutover`, `cutover_state` | What a migration keeps beside its items: a line of its log, an error, a note |
 | `collection_mapping`, `scope_selection`, `cursor`, `sync_checkpoint`, `verification` | The name of a folder, a calendar or an address book |
-| `platform_operator`, `platform_pause`, `gift_rule`, `ceiling_override`, `grant_link_allowance`, `test_organisation`, `money_given_back` | An operator's own id, or a note of ours on an organisation |
+| `platform_operator`, `platform_pause`, `organisation_hold`, `gift_rule`, `ceiling_override`, `grant_link_allowance`, `test_organisation`, `money_given_back` | An operator's own id, or a note of ours on an organisation |
 
 Tell them how many rows and of what kind. Do not send the text itself, and do
 not say whose migration it is in: that is somebody else's data (GDPR Art. 15(4)),

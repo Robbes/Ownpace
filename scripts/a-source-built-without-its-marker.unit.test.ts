@@ -43,6 +43,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { createPgliteDb, readPathPhases, runMigrations, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
+import { runManagedMigrations } from '@openmig/managed';
 import { SecretStore } from '@openmig/core/secret-store';
 import {
   DISCOVERY_DOMAINS,
@@ -273,6 +274,8 @@ beforeAll(async () => {
   driver = made.driver;
   ledgerDb = made.db;
   await runMigrations({ driver, logger: () => {} });
+  // The pass asks whether an operator holds the organisation, which the managed chain keeps (0143 T2d).
+  await runManagedMigrations({ driver, logger: () => {} });
   await query(`INSERT INTO tenant (id, name, status) VALUES ($1, 'marker guard', 'active')`, [TENANT]);
 
   const mailFrom = await aConnection(

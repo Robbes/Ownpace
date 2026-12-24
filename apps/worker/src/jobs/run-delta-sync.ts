@@ -645,9 +645,11 @@ export const runDeltaSyncRun = leavesAReference(
           const line =
             halt === 'organisation_closed'
               ? `pass stopped before ${domain}: this organisation was closed — ${notAFailure}, and no new work starts with the access it gave; if it is reopened, the next pass continues from the cursors`
-              : halt === 'grant_withdrawn'
-                ? `pass stopped before ${domain}: the person being migrated withdrew their permission — ${notAFailure}, and this migration copies nothing until they grant it again`
-                : `pass stopped before ${domain}: this migration no longer runs passes (paused, finished, or past its cutover's grace period) — ${notAFailure}, the next pass continues from the cursors when it runs again`;
+              : halt === 'organisation_held'
+                ? `pass stopped before ${domain}: we paused copying for this organisation while we check something — ${notAFailure}, everything copied stays, and the next pass continues from the cursors once copying resumes`
+                : halt === 'grant_withdrawn'
+                  ? `pass stopped before ${domain}: the person being migrated withdrew their permission — ${notAFailure}, and this migration copies nothing until they grant it again`
+                  : `pass stopped before ${domain}: this migration no longer runs passes (paused, finished, or past its cutover's grace period) — ${notAFailure}, the next pass continues from the cursors when it runs again`;
           log.info(`[delta-sync] ${line}`);
           await withTenant(pool, tenantId, async (db) => {
             await new RunStore(db).logEvent(tenantId, runId, 'info', line, { domain });

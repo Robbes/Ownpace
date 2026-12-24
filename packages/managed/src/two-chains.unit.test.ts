@@ -166,6 +166,10 @@ const MANAGED_TABLES = [
   // An organisation marked as a test (workplan 0162 T1, managed 0062): the
   // appliance has no operator to mark one, and no table to hold the mark.
   'test_organisation',
+  // A hold on one organisation (workplan 0143 T2d, managed 0075): the
+  // appliance has one operator, whose own data it is, and stopping its
+  // container is the whole hold.
+  'organisation_hold',
 ];
 
 async function tablesIn(conn: LedgerConnection): Promise<Set<string>> {

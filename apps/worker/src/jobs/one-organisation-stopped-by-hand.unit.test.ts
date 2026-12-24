@@ -4,7 +4,13 @@
  * ONE ORGANISATION, STOPPED BY HAND (workplan 0143 T2d's step in
  * docs/incident-runbook.md, "When a tester reports trouble with their data").
  *
- * The step stops every migration of one organisation at once, as the database's
+ * Since 2026-12-24 an operator holds an organisation from its support page
+ * (managed migration 0075), and the runbook has the same hold as one statement
+ * for when the app cannot be reached, with the statement that lifts it. The
+ * longer step is kept for a live from before alpha.43, whose database has no
+ * such table.
+ *
+ * That step stops every migration of one organisation at once, as the database's
  * owner. Until 2026-12-23 its list asked for the statuses `active` and
  * `continuous` only, `PASS_RUNNING_STATES`, and the tick starts passes for more
  * than those: a migration in `cutover` whose grace period still copies, and one
@@ -27,6 +33,10 @@
  *   - no link of theirs can land a grant any more, and another organisation's can;
  *   - the way back the runbook gives, from what the list said, makes the tick
  *     start exactly what it started before.
+ *
+ * And of the hold by hand: the tick passes that organisation by and no other,
+ * every pass of theirs under way stops, a second one is refused rather than
+ * written beside it, and after the lift nothing of theirs has changed.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -34,8 +44,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Pool } from 'pg';
-import { createPgliteDb, runMigrations, type LedgerDriver } from '@openmig/ledger';
-import { BILLABLE_RUN_KINDS, runManagedMigrations } from '@openmig/managed';
+import { createPgliteDb, runMigrations, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
+import { BILLABLE_RUN_KINDS, heldOrganisations, readOrganisationHold, runManagedMigrations } from '@openmig/managed';
 import { FAILURE_WINDOW_MINUTES, SELF_HEALING_CATEGORIES } from '@openmig/orchestration/failing-backoff';
 import { PASS_RUNNING_STATES, UNREAD_NOTE_PREFIX, asMappingId, asTenantId, isAfterCutover } from '@openmig/shared';
 import { whyThePassStops } from './stopping-a-pass.ts';
@@ -75,15 +85,22 @@ const OTHERS_MAPPING = id(300);
 // The runbook's statements
 // ---------------------------------------------------------------------------
 
-/** The `sql` blocks of the step, in order: the list, the stop, the links, the way back. */
-function runbookBlocks(): string[] {
+const THE_HOLD = "**If one organisation's migrations have to stop at once,**";
+const ONE_BY_ONE = '**On a live from before alpha.43,**';
+const AFTER = '4. **Keep the evidence.**';
+
+/** The `sql` blocks between two of the runbook's own phrases, in order. */
+function runbookBlocks(after: string, before: string): string[] {
   const text = readFileSync(join(ROOT, 'docs', 'incident-runbook.md'), 'utf8');
-  const from = text.indexOf("**If one organisation's migrations have to stop at once**");
-  const to = text.indexOf('4. **Keep the evidence.**');
-  if (from < 0 || to < from) throw new Error("docs/incident-runbook.md no longer has the step that stops one organisation's migrations");
+  const from = text.indexOf(after);
+  const to = text.indexOf(before, from);
+  if (from < 0 || to < 0) throw new Error("docs/incident-runbook.md no longer has the step that stops one organisation's migrations");
   return [...text.slice(from, to).matchAll(/^ *```sql\n([\s\S]*?)^ *```$/gm)].map((m) => m[1]!);
 }
-const [LIST = '', STOP = '', LINKS = '', BACK = ''] = runbookBlocks();
+/** The hold by hand, and its lift. */
+const [HOLD = '', LIFT = ''] = runbookBlocks(THE_HOLD, ONE_BY_ONE);
+/** One by one: the list, the stop, the links, the way back. */
+const [LIST = '', STOP = '', LINKS = '', BACK = ''] = runbookBlocks(ONE_BY_ONE, AFTER);
 const forOrg = (sql: string): string => sql.replaceAll('<organisation id>', STOPPED);
 
 // ---------------------------------------------------------------------------
@@ -91,6 +108,7 @@ const forOrg = (sql: string): string => sql.replaceAll('<organisation id>', STOP
 // ---------------------------------------------------------------------------
 
 let driver: LedgerDriver;
+let db: PgDatabase;
 let ACTIVE_MAPPINGS_SQL: string;
 let STALE_RUN_AFTER_MS: number;
 
@@ -145,7 +163,7 @@ beforeAll(async () => {
   ACTIVE_MAPPINGS_SQL = tick.ACTIVE_MAPPINGS_SQL;
   STALE_RUN_AFTER_MS = tick.STALE_RUN_AFTER_MS;
 
-  driver = (await createPgliteDb({})).driver;
+  ({ db, driver } = await createPgliteDb({}));
   await runMigrations({ driver, logger: () => {} });
   await runManagedMigrations({ driver, logger: () => {} });
 
@@ -198,9 +216,48 @@ afterAll(async () => {
   await driver?.end();
 });
 
+describe('the hold on one organisation, by hand, run as the runbook writes it', () => {
+  /** What a change to one of their migrations would show. */
+  const theirs = () =>
+    query(
+      `SELECT m.id, m.status, m.updated_at, (SELECT count(*)::int FROM person_link WHERE tenant_id = $1 AND revoked_at IS NULL) AS links
+         FROM mailbox_mapping m WHERE m.tenant_id = $1 ORDER BY m.id`,
+      [STOPPED],
+    );
+  const whyEachStops = async (): Promise<Array<string | null>> =>
+    Promise.all(STARTED_BEFORE.map((name) => whyThePassStops(driver as unknown as Pool, STOPPED, asMappingId(mappingOf(name)))));
+
+  it('the runbook has the two statements, each naming the organisation', () => {
+    expect(runbookBlocks(THE_HOLD, ONE_BY_ONE)).toHaveLength(2);
+    for (const block of [HOLD, LIFT]) expect(block, 'a statement without the organisation').toContain('<organisation id>');
+  });
+
+  it('the tick passes that organisation by and no other, every pass of theirs stops, and the lift gives back what was there', async () => {
+    const before = await theirs();
+    expect(await whyEachStops(), 'the fixture is not what this test is about').toEqual(STARTED_BEFORE.map(() => null));
+
+    await runBlock(forOrg(HOLD));
+    expect([...(await heldOrganisations(db))]).toEqual([STOPPED]);
+    expect(await whyEachStops()).toEqual(STARTED_BEFORE.map(() => 'organisation_held'));
+    expect(await whyThePassStops(driver as unknown as Pool, OTHER, asMappingId(OTHERS_MAPPING))).toBeNull();
+    // With no sentence typed, what their members read is ours.
+    expect((await readOrganisationHold(db, STOPPED))?.message).toBeUndefined();
+    // Held already: the runbook says what the database answers, and nothing is written beside the first.
+    await expect(runBlock(forOrg(HOLD))).rejects.toThrow(/duplicate key/);
+
+    await runBlock(forOrg(LIFT));
+    expect([...(await heldOrganisations(db))]).toEqual([]);
+    expect(await whyEachStops()).toEqual(STARTED_BEFORE.map(() => null));
+    expect(await theirs(), 'the hold changed something of theirs').toEqual(before);
+    expect(await query(`SELECT tenant_id, started_by, ended_by, ended_at IS NOT NULL AS ended FROM organisation_hold`)).toEqual([
+      { tenant_id: STOPPED, started_by: 'by hand', ended_by: 'by hand', ended: true },
+    ]);
+  });
+});
+
 describe('the step that stops one organisation, run as the runbook writes it', () => {
   it('the runbook has its four blocks', () => {
-    expect(runbookBlocks()).toHaveLength(4);
+    expect(runbookBlocks(ONE_BY_ONE, AFTER)).toHaveLength(4);
     expect(LIST).toMatch(/^\s*SELECT /);
     for (const block of [LIST, STOP, LINKS]) expect(block, 'a statement without the organisation').toContain('<organisation id>');
   });

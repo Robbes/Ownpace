@@ -4,6 +4,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **One organisation can be held while every other goes on** (0143 T2d). The operator's hold stopped
+  everybody, and one tester's migrations were stopped by SQL on the machine, one by one. Now an
+  operator holds that organisation from its support page: none of its migrations starts a pass, one
+  that is copying stops after the item it is on and keeps what it copied, and a button of theirs
+  that would start work answers 409 `organisation_held` with the operator's sentence, or ours in
+  the reader's language. Its members read the same at the top of every page. *Lift the hold* and
+  what is due starts again within a minute or two; nothing of theirs was changed, so nothing has to
+  be put back. A check, a count or a removal that was asked for before it is still done, and links
+  keep working. `operator.sh jobs run` refuses a held organisation too, a problem report says that its
+  sender's is held, and the daily summary counts the holds that are on, so none is forgotten.
+  Managed migration 0075. The runbook has a section, *Holding one organisation*.
+
 ### Fixed
 
 - **A page one person left open no longer acts as another who signed in after them** (0099). The
@@ -19,6 +33,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   could take each other's answer, and of two saved ones the first heard nothing. The answer names its
   press now, and each takes its own, whichever comes first. A panel closed while the address was still
   asked for opens no provider's page and closes the blank window it had opened.
+- **When a hold began is sent in the form the API promises** (0143 T2d). `GET /api/platform-pause`
+  and a refused press answered it as the database writes a time (`2026-12-24 03:28:00.123456+00`),
+  where the API's description says an ISO 8601 `date-time`.
 
 ## [0.2.0-alpha.42] - 2026-12-24
 

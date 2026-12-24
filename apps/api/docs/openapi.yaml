@@ -1430,6 +1430,35 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/tenants/{tenantId}/hold:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [Tenants]
+      summary: Whether an operator holds this tenant, and what they said about it
+      description: |
+        For every member (workplan 0143 T2d). An operator can stop one
+        organisation's migrations while every other goes on, because of a
+        report or a mistake of ours that touches its data alone. No pass of its
+        migrations starts, one that is copying stops, and every door that would
+        start work answers `409` `organisation_held`. Nothing else on a member's
+        screen says why, so the app says it at the top of every page.
+
+        `held: false` is an answer and not a `404`, as at
+        `GET /api/platform-pause`: that hold is everybody's and this one is not,
+        and both can be open at the same time. `message` is the operator's own
+        words, rendered VERBATIM; it is absent when they typed none, and the
+        screen then says its own sentence in the reader's language.
+      responses:
+        '200':
+          description: Whether a hold is open on it, since when, and its message if it has one.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hold' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /api/tenants/{tenantId}/reopen:
     parameters:
       - $ref: '#/components/parameters/TenantId'
@@ -2923,7 +2952,8 @@ paths:
                       The migrations pressed for whose press did not start a pass,
                       with what *Sync now* answered: `error` is the refusal's code
                       as the button's door writes it (`platform_held`,
-                      `free_pace`, `grant_withdrawn`, `account_closed`, `paused`
+                      `organisation_held`, `free_pace`, `grant_withdrawn`,
+                      `account_closed`, `paused`
                       for a paused migration, `migration_not_found` for one
                       deleted meanwhile) and `reason` its English sentence;
                       `press_failed` with a reference when the press itself
@@ -3718,7 +3748,8 @@ paths:
             started, also carries `startsWhenGranted: true`, and its `message`
             says it starts by itself once that person has connected (ADR-0035's
             amendment, start when granted). These three are said in English and
-            in Dutch (`message`, `messageNl`). `platform_held`: an operator hold
+            in Dutch (`message`, `messageNl`). `platform_held`, or
+            `organisation_held` for this organisation alone: an operator hold
             is open (`PlatformHeld`). `account_closed`: the organisation was
             closed (`AccountClosed`, workplan 0085 T2). `paths_need_a_yes`: the
             start would hold more migrations at the same time than the agreed
@@ -4071,7 +4102,8 @@ paths:
             Nothing was enqueued. The migration is paused (`paused`: review
             discovery and start it first) or its grant was withdrawn
             (`grant_withdrawn`), both said in English and in Dutch (`message`,
-            `messageNl`); or an operator hold is open (`platform_held`,
+            `messageNl`); or an operator hold is open (`platform_held`, or
+            `organisation_held` for this organisation alone,
             `PlatformHeld`), or the organisation was closed (`account_closed`,
             `AccountClosed`, workplan 0085 T2). `anyOf`, not `oneOf`: those two
             bodies are an `Error` too.
@@ -4328,7 +4360,8 @@ paths:
             `messageNl`; asked before the ledger). `state` names the ledger
             state that refused, where one did.
 
-            `platform_held`: the ledger would allow it, and an operator hold is
+            `platform_held`, or `organisation_held` for this organisation
+            alone: the ledger would allow it, and an operator hold is
             open (`PlatformHeld`). `account_closed`: the ledger would allow it,
             and the organisation was closed (`AccountClosed`, workplan 0085 T2).
             Nothing was enqueued.
@@ -4387,7 +4420,8 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `platform_held` (`PlatformHeld`): an operator hold is open.
+            `platform_held` or `organisation_held` (`PlatformHeld`): an operator
+            hold is open, on the whole platform or on this organisation alone.
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2). Either way nothing was enqueued or written.
           content:
@@ -5831,7 +5865,8 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `platform_held` (`PlatformHeld`): an operator hold is open.
+            `platform_held` or `organisation_held` (`PlatformHeld`): an operator
+            hold is open, on the whole platform or on this organisation alone.
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2). Either way nothing was enqueued or written.
           content:
@@ -6523,7 +6558,8 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `platform_held` (`PlatformHeld`): an operator hold is open.
+            `platform_held` or `organisation_held` (`PlatformHeld`): an operator
+            hold is open, on the whole platform or on this organisation alone.
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2). Either way nothing was enqueued or written.
           content:
@@ -6732,7 +6768,8 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `platform_held` (`PlatformHeld`): an operator hold is open.
+            `platform_held` or `organisation_held` (`PlatformHeld`): an operator
+            hold is open, on the whole platform or on this organisation alone.
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2). Either way nothing was enqueued or written.
           content:
@@ -6993,7 +7030,8 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `platform_held` (`PlatformHeld`): an operator hold is open.
+            `platform_held` or `organisation_held` (`PlatformHeld`): an operator
+            hold is open, on the whole platform or on this organisation alone.
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2). Either way nothing was enqueued or written.
           content:
@@ -9905,6 +9943,86 @@ paths:
         '409':
           description: It is not closed, or its window has run out, which a window of 0 has from the start (`cannot_reopen`).
 
+  /api/support/tenants/{tenantId}/hold:
+    parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Support]
+      summary: Hold one organisation's migrations, as the operator
+      description: |
+        Workplan 0143 T2d: stop one organisation's migrations while every other
+        goes on, for a tester's report or a mistake of ours that touches its
+        data alone. The sync tick starts no pass of theirs. A pass that is
+        copying stops at its next look, within seconds, with everything it
+        copied kept: the platform's hold lets a pass finish, and this one does
+        not. Every door that would start work answers `409`
+        `organisation_held`. A check, a count or a removal that was asked for
+        before it is still done, and the part of a read-back that is running
+        ends by itself. The links its people hold keep working. No mail is
+        sent: `message` is what its members read at the top of their pages
+        (`GET /api/tenants/{tenantId}/hold`).
+
+        Nothing of the organisation or of its migrations is changed, so lifting
+        the hold puts nothing back. Recorded as `tenant.held` under the
+        operator, with `via: operator`. Asked about twice, as the close is, and
+        a third time by the database: the hold's own table takes one from an
+        appointed operator only, in their own name.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: string
+                  description: |
+                    What its members read, shown verbatim. Trimmed, and cut at
+                    500 characters. Optional: the screen has a sentence of its
+                    own in the reader's language.
+      responses:
+        '201':
+          description: The hold that is now open.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hold' }
+        '400':
+          description: The tenantId is not a uuid, or `message` was given and is not a string (`invalid_body`).
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: No such organisation, or a subject who is not an operator (the same answer).
+        '409':
+          description: |
+            It is not open (`not_open`): closed, or being erased, and then it
+            copies nothing already. Or it is held already (`already_held`), with
+            `since`: the sentence of that hold stands, and lifting it first is
+            the way to say another.
+    delete:
+      tags: [Support]
+      summary: Lift the hold on one organisation, as the operator
+      description: |
+        Workplan 0143 T2d: the next tick starts its passes again, and each goes
+        on from where the last one stopped. Allowed whatever the organisation's
+        status, because a hold outlives a close. Recorded as
+        `tenant.hold_lifted` under the operator. Asked about twice, as the hold
+        is.
+      responses:
+        '200':
+          description: The hold is lifted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hold' }
+        '400':
+          description: The tenantId is not a uuid.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: |
+            No such organisation, or a subject who is not an operator (the same
+            answer); or no hold is open on it (`hold_not_found`).
+
   /api/support/tenants/{tenantId}/test:
     parameters:
       - name: tenantId
@@ -10528,6 +10646,9 @@ components:
         `platform_held`: an operator hold is open (managed migration 0023), so
         nothing was started and nothing was written. Every door that enqueues
         a task answers this while a hold is open (workplan 0132 T6 (b)).
+        `organisation_held`: the same, for a hold on this organisation alone
+        (workplan 0143 T2d, managed migration 0075), which is said first where
+        both are open.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/PlatformHeld' }
@@ -10667,6 +10788,21 @@ components:
           description: |
             Its marker, when an operator marked it as a test organisation
             (workplan 0162 T1, managed migration 0062), or null.
+        held_since:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            Since when an operator holds it, and it alone (workplan 0143 T2d,
+            managed migration 0075), or null while no hold is open on it. The
+            list and the organisation's own page both carry it.
+        hold_message:
+          type: string
+          nullable: true
+          description: |
+            What its members read about that hold, as the operator typed it, or
+            null when they typed nothing or no hold is open. The organisation's
+            own page carries it, the list does not.
     SupportConnection:
       type: object
       description: |
@@ -11924,16 +12060,30 @@ components:
         code: { type: string, description: "A stable name for the refusal, where the door gives one, such as `test_migration`." }
       required: [error, message]
 
+    Hold:
+      type: object
+      description: |
+        An operator's hold, or that none is open. `since` is there while one is,
+        and `message` when the operator typed one.
+      required: [held]
+      properties:
+        held: { type: boolean }
+        since: { type: string, format: date-time }
+        message: { type: string }
+
     PlatformHeld:
       type: object
       description: |
-        A door that enqueues a task, while an operator hold is open. `message`
+        A door that enqueues a task, while an operator hold is open: on the
+        whole platform (`platform_held`), or on this organisation alone
+        (`organisation_held`, workplan 0143 T2d). The two are lifted apart, so
+        each has a code of its own. `message`
         carries the operator's own words, verbatim, or a default when they
         typed none; only the default, which is ours, has a `messageNl`. Nothing
         was started and nothing was written; press again once the hold is
         lifted.
       properties:
-        error: { type: string, enum: [platform_held] }
+        error: { type: string, enum: [platform_held, organisation_held] }
         message: { type: string }
         messageNl: { type: string, description: The default sentence in Dutch. Absent beside the operator's own words. }
         since: { type: string, format: date-time, description: When the hold began. }

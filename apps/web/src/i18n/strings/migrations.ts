@@ -535,6 +535,13 @@ export const en = {
   // remembered, so nothing restarts it.
   'pause.hold.why':
     'Nothing is wrong with your migration and nothing is lost. Migrations already running finish normally, and scheduled copying picks up again by itself once the update is done. Any migrations you tried to start during the pause did not start: start them again after the update.',
+  // THE SAME FOR ONE ORGANISATION (0143 T2d), and not the same sentences: a
+  // pass that was copying stops, there is no update to wait for, and whether
+  // something is wrong is for the operator's own words to say.
+  'pause.organisation.heading': 'Copying is paused for your organisation',
+  'pause.organisation.default': 'We have paused copying for your organisation while we check something.',
+  'pause.organisation.why':
+    'This pause is for your organisation only, and changes nothing that was copied. A migration that was running stopped, and copying goes on from there by itself once we lift the pause. Anything you tried to start during the pause did not start: start it again after that.',
   // THE DOOR INTO THE CONTINUOUS LANE (workplan 0117 T1 slice 3), and the
   // sentence that had to exist before it (T5, owner's words 2026-09-10).
   //
@@ -928,6 +935,10 @@ export const nl: Record<keyof typeof en, string> = {
   'pause.hold.since': 'Gepauzeerd sinds',
   'pause.hold.why':
     'Er is niets mis met uw migratie, niets gaat verloren. Een migratierun die al liep wordt normaal afgerond, en geplande migratieruns starten vanzelf weer zodra de update klaar is. Migraties die u tijdens de pauze probeerde te starten, zijn niet gestart: probeer het na de update opnieuw.',
+  'pause.organisation.heading': 'Migreren is gepauzeerd voor uw organisatie',
+  'pause.organisation.default': 'We hebben het migreren voor uw organisatie gepauzeerd terwijl we iets nakijken.',
+  'pause.organisation.why':
+    'Deze pauze geldt alleen voor uw organisatie en verandert niets aan wat al gemigreerd is. Een migratierun die bezig was, is gestopt. Het migreren gaat vanaf daar vanzelf verder zodra we de pauze opheffen. Wat u tijdens de pauze probeerde te starten, is niet gestart: probeer het daarna opnieuw.',
   'lane.intro': 'Het oude account blijft het nieuwe voeden en er wordt niets verwijderd.',
   'lane.why':
     'Uw pakket daalt niet zolang dit loopt: het pad houdt zijn plek tot u het beëindigt, net als een migratie die nog niet klaar is. Verwijderingen in uw oude bron worden niet meer gesynchroniseerd — wat u daar weghaalt, blijft op uw nieuwe bestemming staan. Wat u daar wijzigt, overschrijft de kopieën op uw nieuwe bestemming niet meer. We factureren niet langer dan twaalf maanden zonder het u opnieuw te vragen.',

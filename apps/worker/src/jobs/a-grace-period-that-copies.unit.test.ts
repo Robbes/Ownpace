@@ -32,7 +32,7 @@ import {
   type LedgerDriver,
   type PgDatabase,
 } from '@openmig/ledger';
-import { BILLABLE_RUN_KINDS } from '@openmig/managed';
+import { BILLABLE_RUN_KINDS, runManagedMigrations } from '@openmig/managed';
 import { FAILURE_WINDOW_MINUTES, SELF_HEALING_CATEGORIES } from '@openmig/orchestration/failing-backoff';
 import { closeCutover, cutoverWindowOf, enterCutover, type CutoverState, type CutoverStatus } from '@openmig/core';
 import {
@@ -145,6 +145,8 @@ beforeAll(async () => {
   driver = made.driver;
   db = made.db;
   await runMigrations({ driver, logger: () => {} });
+  // The pass asks whether an operator holds the organisation, which the managed chain keeps (0143 T2d).
+  await runManagedMigrations({ driver, logger: () => {} });
 
   await query(`INSERT INTO tenant (id, name, status) VALUES ($1, 'grace', 'active')`, [TENANT]);
   await query(
