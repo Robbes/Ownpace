@@ -1934,6 +1934,11 @@ request whose connection was lost is refused with a 500, not asked again: the AP
 the database had done. The nightly smoke does not stop the API: it runs on a stack that stays up,
 and what it would add to the tests above is Docker's own part.
 
+**A third fault, done for alpha.44.** On a port that another process has, the API said that it runs
+and ended with code 0. Express 5 hands the callback of `listen` the error as well, and ours took
+every call for a start that had worked. It says now which port it could not open, and ends with 1
+(`apps/api/src/index.ts`, in the same test, where a second API is given the first one's port).
+
 ---
 
 ## Out of scope (tracked in feature workplans)

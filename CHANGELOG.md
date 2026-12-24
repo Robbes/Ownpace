@@ -4,6 +4,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **An API that could not open its port no longer says that it runs** (0006 §AJ). Express hands the
+  callback of a start the error as well, and ours took every call for a start that had worked: with
+  its port taken the API logged *API server running* and ended with code 0. It now says which port
+  it could not open, and ends with 1.
+
 ## [0.2.0-alpha.43] - 2026-12-24
 
 What the first testers from outside would have met first, and the owner's answers of 2026-12-24. An
