@@ -2,7 +2,40 @@
 
 > **In one line:** Email-only notifications: the `Notifier` port and nodemailer SMTP transport, EN/NL templates, ad hoc events (decision raised, runs failing, verification, finish, rollback), daily/weekly attention digests via `summariseQueues`, cadence on the Tenants screen.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: the mail about a stopped migration is owed until it went (T2).** The pass wrote on its
+run row why it failed, and only then sent the mail. A row that said nothing more counted as told, so
+a worker stopped between the two, by a deploy or a restart, lost the mail: every pass after it read
+that somebody had been told. The row says now, in the write that closes it, that nobody was
+(`run.stats.notTold`), and that goes once the mail server took the mail, or when there was nothing
+new to say. A row that keeps it is owed, and the next pass that fails sends it, the queue's own next
+try first.
+
+- **Once in the ordinary case,** as before: the note goes with the mail. What can still happen is a
+  second copy, when the worker or the database stops between the mail server taking the mail and the
+  note going, or when the mail server's answer is lost. That is the better mistake: a second copy
+  costs a moment, and a mail nobody got costs the days until somebody opens the app.
+- **Rows from before this** have no note and count as told, so nobody is written to again after the
+  update.
+- **Proved** on a real PostgreSQL and over SMTP
+  (`a-pass-that-tells-its-organisation-it-stopped.integration.test.ts`): a pass left standing before
+  the mail server had the mail, and one left standing after it; and in
+  `a-connection-that-ended-is-told-once` and `a-failed-type-ends-no-pass`, each rule broken once.
+- **The other mails a pass or a job sends,** looked at for the same gap. None was changed. To send one
+  of those that can be lost at least once takes a mark that nothing has today, which is a column and
+  so a migration, and what each says is on a screen or in the log as well. Whether one of them is
+  worth it is the owner's.
+
+  | Mail | When it is written off | A worker that stops in between |
+  |---|---|---|
+  | The first copy is in (`the-first-copy-email.ts`) | Before the send, by design: it is about something that happened | Loses it. So does one that stops after the last data type finished and before it asked: no later pass asks. The migration's page shows the stage of each data type, *Kept in step* |
+  | We look less often (`managed-cadence-email.ts`) | Before the send, by the same design | Loses it. The migration's page says it |
+  | Your credit runs out (`managed-month-invoices.ts`) | Before the send, once per year bought | Loses it. Nothing is charged during the Alpha |
+  | Money to give back (`managed-invoice-push.ts`), to the operator | Before the send, with a line in the log | Loses it. The log and the support page say it |
+  | The daily and weekly summary (`managed-digest-run.ts`) | After the send | Loses none. A run that is tried again writes a second time to the organisations it had already written to |
+  | A decision waits (`managed-drift-detect.ts`, `managed-group-discovery.ts`), to the operator | The decision is stored first | Loses it. *Needs you* and the summary count the decision |
+  | A cutover was rolled back (`run-rollback.ts`), when asked for | The rollback comes first | Loses it. The next try is refused, since the rollback is done, and the log says so |
 
 **2026-12-23: managed tells of a migration that stopped until somebody acts (T2), and the digest
 names it (T3).** `runs_failing` has one sender, the appliance's pass. On managed a migration whose
@@ -35,8 +68,9 @@ days, so this was the ordinary case.
   as on *Needs you* (0153's Status).
 - **The worker needs `WEB_URL`** for the link, and `managed.yml` hands it over. Without it the mail
   names the page and links none.
-- **Known limits.** A worker stopped between closing the row and sending loses that mail. A
-  migration that was failing before this release is told at its first failing pass after it.
+- **Known limits.** A worker stopped between closing the row and sending lost that mail, until
+  2026-12-24 (above). A migration that was failing before this release is told at its first failing
+  pass after it.
 - **Proved by** `a-connection-that-ended-is-told-once` (worker, 27), `a-failed-type-ends-no-pass`
   (worker), `notifications` and `a-stopped-migration-the-digest-names` (shared),
   `a-data-type-waiting-for-somebody` (ledger) and `a-stopped-migration-on-the-appliance`.

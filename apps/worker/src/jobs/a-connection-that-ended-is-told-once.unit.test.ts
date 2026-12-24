@@ -18,7 +18,9 @@
  *    runner's quick second try, or by another data type of the same dead
  *    connection, and again when it ends a second time;
  *  - a data type that has been failing for weeks does not silence it;
- *  - a mail that did not go is sent by the next pass that fails;
+ *  - a mail that did not go is sent by the next pass that fails, and so is the
+ *    one of a pass whose worker stopped before it asked, because every row says
+ *    that nobody was told until somebody is (2026-12-24);
  *  - to the organisation's active owners and admins, in its language, naming
  *    the migration, whose it is and which provider, with the page where it is
  *    put right, and never the provider's own words;
@@ -104,7 +106,7 @@ async function pass(mappingId: string, job: string, gotThrough: readonly string[
     errors: Object.keys(failed).length,
     domainSeconds: Object.fromEntries(gotThrough.map((d) => [d, 3.5])),
     domainMetrics: {},
-    ...(Object.keys(kept).length > 0 ? { failed: kept } : {}),
+    ...(Object.keys(kept).length > 0 ? { failed: kept, notTold: true } : {}),
   };
   minutes += 15;
   const [row] = await q(
@@ -417,6 +419,78 @@ describe('the other causes only a person can end', () => {
 });
 
 describe('a mail that did not go', () => {
+  /** Whether a pass's row says that nobody was told of it. */
+  const owed = async (row: string) => (await q(`SELECT stats -> 'notTold' AS owed FROM run WHERE id = $1`, [row]))[0]!.owed;
+
+  it('is sent by the next try of a pass whose worker stopped before it asked, and by no try after it', async () => {
+    await pass(ANNA_GMAIL, 'job-0', ['contact', 'calendar', 'email', 'file']);
+    // Closed, and then nothing: what a worker leaves that is stopped there.
+    await pass(ANNA_GMAIL, 'job-1', [], SIGNED_OUT);
+    expect(await failingPass(ANNA_GMAIL, 'job-1', [], SIGNED_OUT)).toBe('sent');
+    expect(await failingPass(ANNA_GMAIL, 'job-1', [], SIGNED_OUT)).toBe('nothing_new');
+    expect(await failingPass(ANNA_GMAIL, 'job-2', [], SIGNED_OUT)).toBe('nothing_new');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('is sent by the pass after it, too, when the worker stopped at the third pass that failed on another cause', async () => {
+    const refused: Failed = { calendar: ['target_refused', 'target'] };
+    await failingPass(ANNA_GMAIL, 'job-1', ['email'], refused);
+    await failingPass(ANNA_GMAIL, 'job-2', ['email'], refused);
+    await pass(ANNA_GMAIL, 'job-3', ['email'], refused);
+    expect(await failingPass(ANNA_GMAIL, 'job-4', ['email'], refused)).toBe('sent');
+    expect(await failingPass(ANNA_GMAIL, 'job-5', ['email'], refused)).toBe('nothing_new');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('is owed by its row until it went, and by no row that had nothing new to say', async () => {
+    const first = await pass(ANNA_GMAIL, 'job-1', [], SIGNED_OUT);
+    expect(await owed(first), 'as its pass closed it').toBe(true);
+    await sayItNeedsYou(driver, TENANT, ANNA_GMAIL, first, { send: () => Promise.reject(new Error('hung up')) }).catch(() => undefined);
+    expect(await owed(first), 'the mail server refused it').toBe(true);
+    await sayItNeedsYou(driver, TENANT, ANNA_GMAIL, first, {});
+    expect(await owed(first), 'there was no channel').toBe(true);
+    expect(await sayItNeedsYou(driver, TENANT, ANNA_GMAIL, first, channel)).toBe('sent');
+    expect(await owed(first), 'it went').toBeNull();
+    const second = await pass(ANNA_GMAIL, 'job-2', [], SIGNED_OUT);
+    expect(await sayItNeedsYou(driver, TENANT, ANNA_GMAIL, second, channel)).toBe('nothing_new');
+    expect(await owed(second), 'it had nothing new to say').toBeNull();
+  });
+
+  it('is not one more when a data type that was told with another goes on alone', async () => {
+    // Email failed when contacts had been told of the same account, so its row says nothing new.
+    // Contacts then get through, and email is still what was told.
+    await failingPass(ANNA_GMAIL, 'job-1', ['email'], { contact: ['auth_expired', 'source'] });
+    const both: Failed = { contact: ['auth_expired', 'source'], email: ['auth_expired', 'source'] };
+    expect(await failingPass(ANNA_GMAIL, 'job-2', [], both)).toBe('nothing_new');
+    expect(await failingPass(ANNA_GMAIL, 'job-3', ['contact'], { email: ['auth_expired', 'source'] })).toBe('nothing_new');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('is sent once more when it went and the database could not keep that it did, which is said', async () => {
+    let gone = false;
+    const thenGone = Object.create(driver, {
+      acquire: { value: () => (gone ? Promise.reject(new Error('the connection is gone')) : driver.acquire()) },
+    }) as LedgerDriver;
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const first = await pass(ANNA_GMAIL, 'job-1', [], SIGNED_OUT);
+      const takesIt = {
+        send: async (...mail: Parameters<typeof channel.send>) => {
+          await channel.send(...mail);
+          gone = true;
+        },
+      };
+      expect(await sayItNeedsYou(thenGone, TENANT, ANNA_GMAIL, first, takesIt), 'it did go').toBe('sent');
+      expect(said.mock.calls.flat().join(' ')).toMatch(/the mail went.*sends it again.*the connection is gone/s);
+      expect(await owed(first)).toBe(true);
+    } finally {
+      said.mockRestore();
+    }
+    expect(await failingPass(ANNA_GMAIL, 'job-2', [], SIGNED_OUT)).toBe('sent');
+    expect(await failingPass(ANNA_GMAIL, 'job-3', [], SIGNED_OUT)).toBe('nothing_new');
+    expect(sent).toHaveLength(2);
+  });
+
   it('is sent by the next pass that fails, when the mail server refused the first', async () => {
     const refused = {
       send: () => Promise.reject(new Error('the mail server hung up')),

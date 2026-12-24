@@ -46,6 +46,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   into an account whose password was removed wait for a new link. A file that an earlier release
   wrote still goes through, without them. The mail to the testers says what stays withdrawn, where it
   asked them to do it again.
+- **The mail that a migration has stopped is no longer lost when the worker stops first** (0030 T2). A
+  pass wrote on its row why it failed, and then sent the mail, and that row counted as told. A
+  restart of the worker between the two, an update for one, meant that nobody heard of it: each later
+  pass read that somebody had. The row says that nobody was told until the mail server has the mail,
+  and the next pass that fails sends one that is still owed. In the ordinary case it is still one
+  mail. A second copy can go out when the worker stops just after the mail did.
 - **A page one person left open no longer acts as another who signed in after them** (0099). The
   sign-in is one cookie for a whole browser, so on a computer two people share, a press on the first
   one's page went out as the second one's once they had signed in in another tab: an account typed
