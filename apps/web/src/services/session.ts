@@ -13,6 +13,7 @@
  * first real request.
  */
 
+import axios from 'axios';
 import { withoutTrailing } from '@openmig/shared';
 import apiClient, { signInClient } from './api.ts';
 import type { Acceptance } from './acceptance.ts';
@@ -94,9 +95,17 @@ export async function startSession(token: string): Promise<void> {
  * the hand-over, so a refusal on the screen leaves no live cookie behind. The
  * answer carries nothing. The sign-out itself is not this but a navigation to
  * `signOutAddress()` (`SignOut.tsx`).
+ *
+ * A request that fails is let go: the page already says that the sign-in did,
+ * which is what somebody can act on, and the cookie ends with its token or at
+ * the next sign-in. Anything else is a fault of ours, and is thrown.
  */
 export async function endSession(): Promise<void> {
-  await signInClient.post('/session/end', {});
+  try {
+    await signInClient.post('/session/end', {});
+  } catch (err) {
+    if (!axios.isAxiosError(err)) throw err;
+  }
 }
 
 /**

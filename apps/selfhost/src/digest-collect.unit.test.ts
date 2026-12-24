@@ -78,7 +78,7 @@ describe('a finished migration’s sharing, for the screen and never the digest'
   it('reports its open sharing rows and reads nothing else of it', async () => {
     const finished = await collectFinished(
       deps({
-        status: async () => 'done',
+        status: never,
         listDeletions: never,
         listMoves: never,
         listFailures: never,
@@ -86,6 +86,7 @@ describe('a finished migration’s sharing, for the screen and never the digest'
         countPendingDecisions: never,
         countSharingOpen: async () => 3,
       }),
+      [],
     );
     expect(finished).toEqual([expect.objectContaining({ mappingId: 'm-1', finished: true, sharingOpen: 3 })]);
     expect(finished[0]!.blindSpots).toBeUndefined();
@@ -93,8 +94,29 @@ describe('a finished migration’s sharing, for the screen and never the digest'
   });
 
   it('leaves out one that still reports, and one whose status could not be read: the digest’s collector has both', async () => {
-    expect(await collectFinished(deps({ countSharingOpen: never }))).toEqual([]);
-    expect(await collectFinished(deps({ status: never, countSharingOpen: never }))).toEqual([]);
+    for (const status of [async () => 'active', never]) {
+      const reported = await collectAttention(deps({ status }));
+      expect(await collectFinished(deps({ status, countSharingOpen: never }), reported)).toEqual([]);
+    }
+  });
+
+  // It read each status again itself, and one that failed that time left a
+  // finished migration off the screen with nothing said (2026-12-24).
+  it('is never left off by a status that cannot be read a second time', async () => {
+    let asked = 0;
+    const read = deps({
+      status: async () => {
+        asked += 1;
+        if (asked > 1) throw new Error('the ledger is locked');
+        return 'done';
+      },
+      countSharingOpen: async () => 3,
+    });
+    const reported = await collectAttention(read);
+    expect(reported).toEqual([]);
+    expect(await collectFinished(read, reported)).toEqual([
+      expect.objectContaining({ mappingId: 'm-1', finished: true, sharingOpen: 3 }),
+    ]);
   });
 
   it('says a checklist it could not read as that, never as none', async () => {
@@ -105,6 +127,7 @@ describe('a finished migration’s sharing, for the screen and never the digest'
           throw new Error('the ledger is locked');
         },
       }),
+      [],
     );
     expect(one!.blindSpots).toEqual(['the sharing checklist: the ledger is locked']);
   });

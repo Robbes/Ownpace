@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-23: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39, AG read with its fixes for alpha.39, AH built for alpha.42; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-24: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39, AG read with its fixes for alpha.39, AH built for alpha.42, AI read with its fix for alpha.43; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -39,6 +39,7 @@
 | AF — Fourteen questions of an outside, read-only check on 2026-12-22: three documents reviewed on 2026-11-20 with files changed since, the API's instances, the erasure receipts, closures with one date, an exception a pull request adds, skipped items in billing, the purge's role, the audit log, the runner's stored configuration, live's Moneybird administration, and the organisation's sector and size | ✅ Answered 2026-12-22 (§AF): two documents corrected in this pull request; six proposals for alpha.39, two of them database privileges; the runner's is the owner's decision, decided 2026-12-22 and built for alpha.40 as the runner's own list; sector and size are the owner's to answer | answered, owner advised; the runner's list decided (*"A, B: yes."*) |
 | AG — Twenty-nine findings of an outside, read-only check on 2026-12-22 at 17:53, on `d4aee5be`: RSK-11 (7), IMG-1 (1), SBOM-1 (2), RSK-02 (3), MIG-1 (2), CQ-15 (3), RSK-07 (1), QUAL-4 (10, measured) | ✅ Read 2026-12-22 (§AG): seven true and fixed for alpha.39 in one pull request (an env check's whitespace, a refused pair printed, Zitadel's masterkey on its command line, the demo Nextcloud's known admin password, a doubled status code, an unused optional sign-in, a DNS wait that read only SPF); two true and left for alpha.40 (the sign-in token in the browser's storage, 0158 T2; Microsoft's rotated refresh token, built for alpha.40 on 2026-12-22, ADR-0052 amended on the owner's *"A, B: yes."*), both fixed in it (#2469, #2465; §AG, 2026-12-23); the rest on purpose or not right | read, owner advised; ADR-0052's amendment decided |
 | AH — A sweep of what the alpha still needed, on 2026-12-23, at `974caed5`: 35 things to fix or build at once, 26 for during the alpha, 21 gaps in CI, 22 records out of date and 14 questions for the owner | ✅ Built 2026-12-23, for alpha.42 (§AH), in #2481 to #2501: the 35 but for what waits for the owner's word, and most of the 26. The records are corrected | asked for, 2026-12-23; what waits for the owner is listed in §AH |
+| AI — Eight places under ERR-1 (errors caught and dropped), listed by an outside, read-only check on 2026-12-24 at 01:00, on `b36dd013` | ✅ Read 2026-12-24 (§AI): one true and fixed for alpha.43 (the appliance's *Attention* page could leave out a finished migration), three on purpose and narrowed to one named failure, four where nothing is dropped | read, owner told |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1862,6 +1863,29 @@ the alpha's end: it has a lead time.
 
 **The records.** The 22 were each read again against the code, and corrected where they stood, with
 this section or in the pull requests above, but for what only the owner changes.
+
+---
+
+## AI — Eight places under ERR-1, read one by one (an outside, read-only check, 2026-12-24)
+
+**Evidence.** The check of §J, §K and §R (ERR-1: an error caught and then dropped, or a call nobody
+waits for) read `main` at `b36dd013` on 2026-12-24 at 01:00 and named eight places, six in product
+code and two in tests. Each was read there and at `25b6c8c7`, alpha.42's commit, where all eight
+still stood (the one in `AuthCallback.tsx` at line 159).
+
+**Done, for alpha.43.** By site, with the line on `b36dd013`:
+
+| Site | What it is | Kind | What changed | Shown by |
+|---|---|---|---|---|
+| `apps/selfhost/src/digest-collect.ts:161` | `deps.status(mapping).catch(() => undefined)` in `collectFinished`, which lists the finished migrations for the appliance's *Attention* page, each with its open shares | A real bug, on the appliance alone. The page reads each status first in `collectAttention`, which names every migration but the finished, one it could not read among them. This read it a second time: a finished migration whose second read failed was in neither list, so its open shares were nowhere, with nothing said | The second read goes. Finished is what `collectAttention` did not name | `digest-collect.unit.test.ts`, *is never left off by a status that cannot be read a second time* |
+| `apps/web/src/pages/AuthCallback.tsx:122`, `Login.tsx:282`, `:312` | `endSession().catch(() => undefined)`: the cookie of a sign-in that the page has just called failed is ended behind it | Expected: a request that fails. The page has said what somebody can act on, and the cookie ends with its token or at the next sign-in. But three copies let go of anything at all | One rule, in `endSession` (`session.ts`): only a failed request (`axios.isAxiosError`) is let go, anything else is thrown | `sign-in-could-not-say-why.unit.test.ts`, *the cookie of a sign-in that failed*; letting everything go, or nothing, a test fails |
+| `apps/api/src/job-runner.ts:216` | `.then(...)` without a `.catch` | Nothing dropped: it is an argument to `forAPage`, which catches it, logs it and answers without it | Nothing | — |
+| `packages/core/src/confirmation-run.ts:420` | `next.catch(() => undefined)` | Nothing dropped: the same promise is waited for on the next lines, and its error thrown on. The catch is for a read still under way when a read-back's part ends, whose item the next part reads again | Nothing | — |
+| `apps/api/src/routes/gifts.unit.test.ts:57` | `.then(...)` without a `.catch` | Nothing dropped: `Promise.race` around it is awaited | Nothing | — |
+| `scripts/a-deploy-that-checks-itself.unit.test.ts:1599` | A call whose answer is not used | Nothing dropped: the helper writes a file and answers nothing, and no promise | Nothing | — |
+
+The managed edition's page (`routes/attention.ts`) reads each status once, with the list, and never
+had the first. Nothing was suppressed, and no comment was added for the check's sake.
 
 ---
 

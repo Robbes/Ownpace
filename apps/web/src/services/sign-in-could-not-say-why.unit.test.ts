@@ -47,7 +47,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { AxiosRequestConfig } from 'axios';
 import apiClient, { signInClient } from './api.ts';
-import { fetchMe, fetchMeSignedIn } from './session.ts';
+import { endSession, fetchMe, fetchMeSignedIn } from './session.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 
 /**
@@ -175,5 +175,33 @@ describe('a sign-in that fails can say why', () => {
         'state the dead-membership handling was added to end.',
     ).toBe('/login');
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+});
+
+/**
+ * The page has said that the sign-in failed, and clears the cookie behind it.
+ * Nobody waits for that, so what it lets go of is named (2026-12-24): each of
+ * its three callers dropped whatever came.
+ */
+describe('the cookie of a sign-in that failed', () => {
+  it('is ended once, and a request that fails is let go, with an answer or without one', async () => {
+    const seen = respondWith(200, {});
+    await expect(endSession()).resolves.toBeUndefined();
+    expect(seen.map((c) => `${c.method} ${c.url}`)).toEqual(['post /session/end']);
+
+    respondWith(500, { error: 'internal' });
+    await expect(endSession()).resolves.toBeUndefined();
+
+    signInClient.defaults.adapter = async () => {
+      throw Object.assign(new Error('Network Error'), { isAxiosError: true });
+    };
+    await expect(endSession()).resolves.toBeUndefined();
+  });
+
+  it('throws what is no failed request, so a fault of ours is not dropped', async () => {
+    signInClient.defaults.adapter = async () => {
+      throw new TypeError('withoutTrailing is not a function');
+    };
+    await expect(endSession()).rejects.toThrow(TypeError);
   });
 });
