@@ -66,7 +66,13 @@ describe('who signed in (0171 §3.3)', () => {
       proxyAddresses: ['SMTP:First.Last@example.org', 'smtp:alias@example.org', 'X500:/o=x', 'SIP:u@example.org'],
     });
     const who = await microsoftSignedInAccount({ idToken: idToken(WORK), accessToken: 'at', clientId: CLIENT }, fetchImpl);
-    expect(who).toEqual({ address: 'u@example.org', confirmed: true, alsoKnownAs: ['First.Last@example.org', 'alias@example.org'] });
+    // And the directory: a personal account can have the very same address.
+    expect(who).toEqual({
+      address: 'u@example.org',
+      confirmed: true,
+      alsoKnownAs: ['First.Last@example.org', 'alias@example.org'],
+      directory: TID,
+    });
     expect(asked).toEqual([{ url: MICROSOFT_ME_URL, auth: 'Bearer at' }]);
   });
 
@@ -77,6 +83,7 @@ describe('who signed in (0171 §3.3)', () => {
       address: 'me@outlook.com',
       confirmed: true,
       alsoKnownAs: [],
+      directory: MICROSOFT_PERSONAL_TENANT,
     });
     expect(asked).toEqual([]);
   });

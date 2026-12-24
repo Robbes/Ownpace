@@ -17,7 +17,9 @@
  *
  * - a replacement that is stored writes one `connection.credentials_replaced`
  *   row with the caller as actor, in the update's own transaction, naming the
- *   connection by id, side and kind, with `accountStored: true`;
+ *   connection by id, side and kind, with `accountStored: true`, and, where
+ *   another address was typed than the one it is saved under, that it changed
+ *   (`addressChanged`, 2026-12-24; `an-address-put-right.integration.test.ts`);
  * - one the probe refuses stores nothing and still writes one row, with
  *   `accountStored: false`: somebody tried;
  * - a request refused before any probe, or for another organisation's
@@ -167,7 +169,7 @@ describe('PUT /api/connections/:id/credentials records who replaced the account'
       tenant_id: TENANT,
       actor: `user-${TENANT}`,
       entity: 'connection',
-      detail: { connectionId: TARGET, side: 'target', kind: 'nextcloud', accountStored: true },
+      detail: { connectionId: TARGET, side: 'target', kind: 'nextcloud', accountStored: true, addressChanged: true },
     });
     // Not the old account, not the new one, not the password, not the server.
     expect(JSON.stringify(recorded[0]!.detail)).not.toMatch(/@|password|example|Anna/);
@@ -192,7 +194,7 @@ describe('PUT /api/connections/:id/credentials records who replaced the account'
     expect(res.body.rotated).toBe(true);
 
     expect((await replacementsOf(SOURCE)).rows.map((r) => r.detail)).toEqual([
-      { connectionId: SOURCE, side: 'source', kind: 'imap', accountStored: true },
+      { connectionId: SOURCE, side: 'source', kind: 'imap', accountStored: true, addressChanged: true },
     ]);
   });
 
@@ -217,7 +219,7 @@ describe('PUT /api/connections/:id/credentials records who replaced the account'
     expect(await storedAccount()).toEqual(OLD);
 
     expect((await replacementsOf(TARGET)).rows.map((r) => [r.actor, r.detail])).toEqual([
-      [`user-${TENANT}`, { connectionId: TARGET, side: 'target', kind: 'nextcloud', accountStored: false }],
+      [`user-${TENANT}`, { connectionId: TARGET, side: 'target', kind: 'nextcloud', accountStored: false, addressChanged: false }],
     ]);
   });
 

@@ -11,7 +11,10 @@
  * same rules.
  *
  * Another account's is not saved, whether the account is new or has its
- * sign-in replaced. A *Test* takes nothing away: it says whose the sign-in is,
+ * sign-in replaced. Where somebody types another address in its place, it is
+ * that one it is compared with, and what the provider says decides whether the
+ * account may change to it (`saved-address.ts`, 2026-12-24). A *Test* takes
+ * nothing away: it says whose the sign-in is,
  * and the account goes on with it. Where nobody can say whose it is, all three
  * do what they did before this.
  *
@@ -105,7 +108,17 @@ const WHO: Readonly<
 export interface AskedSignIn {
   readonly provider: OwnProviderId;
   readonly own: OwnAccount;
+  /** Who holds it, as the provider said it, or null when it did not. */
+  readonly who: SignedInAccount | null;
   readonly signIn: OwnSignIn;
+}
+
+/** The provider that can say whose sign-in these credentials hold, or undefined for no such sign-in. */
+export function whoCanSayWhose(kind: string, creds: Credentials): OwnProviderId | undefined {
+  const provider = grantProviderOfKind(kind)?.id;
+  if (provider === undefined || !Object.hasOwn(PROVIDER_NAME, provider)) return undefined;
+  if (!creds.refreshToken || creds.serviceAccountKey || creds.appPassword) return undefined;
+  return provider as OwnProviderId;
 }
 
 /** Whose sign-in these credentials hold, against the account they are for. Undefined for no such sign-in. */
@@ -114,15 +127,13 @@ export async function askWhoseSignIn(
   rawCreds: Credentials,
   own: OwnAccount,
 ): Promise<AskedSignIn | undefined> {
-  const provider = grantProviderOfKind(kind)?.id;
-  if (provider === undefined || !Object.hasOwn(PROVIDER_NAME, provider)) return undefined;
-  if (!rawCreds.refreshToken || rawCreds.serviceAccountKey || rawCreds.appPassword) return undefined;
-  const at = provider as OwnProviderId;
+  const at = whoCanSayWhose(kind, rawCreds);
+  if (at === undefined) return undefined;
   // With the deployment's own application where the account has none, as the probe.
   const creds = credentialsForProbe(kind, { ...rawCreds });
   const signal = AbortSignal.timeout(ASKING_MS);
   const who = await askedWho(at, () => WHO[at](creds, (url, init) => flooredFetch(url, { ...init, signal })));
-  return { provider: at, own, signIn: compareOwnSignIn(at, own, who) };
+  return { provider: at, own, who, signIn: compareOwnSignIn(at, own, who) };
 }
 
 /** What a door that saves a sign-in answers when it is another account's, or null. */

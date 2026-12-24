@@ -69,6 +69,7 @@ import {
   isMicrosoftTenant,
   log,
   MICROSOFT_TENANT_FORMS,
+  messagePair,
   newReference,
   keepingTheMailLogin,
   recordAppEvent,
@@ -85,6 +86,7 @@ import type {
 } from '@openmig/shared';
 import { authenticate, withTenantDb } from '../middleware/auth.ts';
 import { refusedAsClosed } from '../closed-organisation.ts';
+import { refusedAsHeld } from '../enqueue-unless-held.ts';
 import { grantedByForConnections, rotationRefusal } from '@openmig/managed';
 import { refusedUntilAccepted } from '../conditions-not-accepted.ts';
 import type { Answerable, AuthenticatedRequest } from '../types/api.ts';
@@ -101,8 +103,21 @@ import {
 } from './migrations/index.ts';
 import { pressSyncNow } from './migrations/sync-now.ts';
 import { savedAccount } from './migrations/own-sign-in.ts';
+import { savedAs } from './migrations/account-on-connection.ts';
+import { countEverythingAgain } from './migrations/copy-everything.ts';
 import { accountNamed, valueToSave } from './migrations/signed-in-account.ts';
-import { addressToKeep, anothersSignIn, askWhoseSignIn, signInField } from './whose-sign-in.ts';
+import { addressToKeep, anothersSignIn, askWhoseSignIn, signInField, whoCanSayWhose } from './whose-sign-in.ts';
+import {
+  changedInTheRecord,
+  changesAsked,
+  credentialsOf,
+  noAddressTyped,
+  refusedAtOnce,
+  settingsFrom,
+  takeTheChange,
+  type AskedChange,
+  type RefusedChange,
+} from './saved-address.ts';
 import { serverFault } from '../server-fault.ts';
 import { writeRefusal } from '../write-refusal.ts';
 import { loggableError } from '@openmig/shared';
@@ -334,6 +349,34 @@ const MAPPING_USES_THIS_MAILBOX = or(
   eq(schema.mailboxMapping.targetMailboxId, schema.mailbox.id),
 );
 
+/**
+ * WHAT AN ACCOUNT IS SAVED AS, for the boxes of its *Reconnect* panel
+ * (2026-12-24, `saved-address.ts`): the address or login to compare with and
+ * put right, and the tenant where its settings hold one.
+ *
+ * Beside `knownValues`, not in it: 0078 has that one read the settings alone,
+ * by the owner's choice, and a DAV login is kept in the credentials. The login
+ * is all that leaves them here, as it does on a migration's own page since the
+ * owner asked for it there (2026-09-17): left empty, the box had the person
+ * type again what they came to keep, and a slip there asks for another account.
+ */
+function savedAsInThePanel(
+  { role, kind }: { readonly role: string; readonly kind: string },
+  row: { readonly config: unknown; readonly secretRef: string | null },
+): Record<string, string> {
+  const values = {
+    [kind === 'box' ? 'userId' : 'username']: savedAs({ kind, ...row }).name,
+    tenantId: savedAs({ kind, config: row.config }).tenantId,
+  };
+  const asked = credentialFieldsFor(role as 'source' | 'target', wizardTypeForConnectionKind(kind));
+  return Object.fromEntries(
+    asked.flatMap(({ key, required }): Array<[string, string]> => {
+      const value = required ? (values as Record<string, string | null>)[key] : undefined;
+      return value ? [[key, value]] : [];
+    }),
+  );
+}
+
 router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!req.tenantId) {
@@ -356,8 +399,9 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
           // the list shows badges without anybody pressing Test again.
           qualification: schema.connection.qualification,
           updatedAt: schema.connection.updatedAt,
-          // Read for WHICH KEYS a password account carries, never a value,
-          // and destructured away before anything leaves (0174 §8.2).
+          // Read for WHICH KEYS a password account carries (0174 §8.2) and for
+          // the name it signs in with (`savedAsInThePanel`), never a secret,
+          // and destructured away before anything leaves.
           secretRef: schema.connection.secretRef,
         })
         .from(schema.connection)
@@ -422,7 +466,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
       const signIn = await signInPeople(db, tenantId, connections);
       const onMigrations = new Set(connections.filter(signInOnItsMigrations).map((c) => c.id));
 
-      return connections.map(({ config, secretRef: _sealed, ...c }) => {
+      return connections.map(({ config, secretRef, ...c }) => {
         const waitingFor = waiting.get(c.id) ?? signIn.waitingFor.get(c.id);
         const by = grantedBy.get(c.id);
         const connectedBy = by ? { personId: by.personId, name: by.displayName } : signIn.connectedBy.get(c.id);
@@ -457,6 +501,8 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
           wizardTypeForConnectionKind(c.kind),
           config,
         ),
+        // Nothing here is replaced on a row a person fills, or filled.
+        ...(waitingFor || connectedBy ? {} : { savedAs: savedAsInThePanel(c, { config, secretRef }) }),
       };
       });
     });
@@ -1150,6 +1196,7 @@ export const CREDENTIALS_REPLACED_ACTION = 'connection.credentials_replaced';
 /**
  * Who replaced a connection's account, on the transaction it is handed: the
  * connection by id, side and kind, and whether the new account was stored.
+ * Where another address or tenant was asked for, whether that changed too.
  * Never the address, the user name or the password, old or new.
  */
 async function recordCredentialsReplaced(
@@ -1158,12 +1205,19 @@ async function recordCredentialsReplaced(
   actor: string,
   row: { readonly id: string; readonly role: string; readonly kind: string },
   accountStored: boolean,
+  asked: ReadonlyArray<AskedChange>,
 ): Promise<void> {
   await new PgLedger(db).recordAuditEvent(tenantId as TenantId, {
     actor,
     action: CREDENTIALS_REPLACED_ACTION,
     entity: 'connection',
-    detail: { connectionId: row.id, side: row.role, kind: row.kind, accountStored },
+    detail: {
+      connectionId: row.id,
+      side: row.role,
+      kind: row.kind,
+      accountStored,
+      ...changedInTheRecord(asked, accountStored),
+    },
   });
 }
 
@@ -1372,6 +1426,13 @@ async function carryOnAfterRotation(
  * was probed: the update finds no row, nothing is stored, and it answers 404.
  * Guard: `an-account-replaced-is-recorded.integration.test.ts`.
  *
+ * ANOTHER ACCOUNT THAN THE SAVED ONE IS NOT TAKEN UNASKED (2026-12-24). Until
+ * then the record was all there was: whichever login the server knew was
+ * stored. A login, an address or a tenant that is not the one the account is
+ * saved with puts it right now, by the rule in `saved-address.ts`, and one that
+ * is refused there is recorded too. Guards: `an-address-put-right`, unit and
+ * integration.
+ *
  * AND WHAT WAS FAILING ON IT CARRIES ON (2026-11-15). Once the new account is
  * stored, *Sync now* is pressed for each migration standing against this
  * connection for a cause a person had to fix, and the answer says which
@@ -1471,12 +1532,14 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
       }
     }
 
-    // The CONFIG is deliberately left alone: rotation replaces a secret, not
-    // where the migration is rooted. Changing both here would let a rotation
-    // silently re-point a mapping at a different folder. One thing is added,
-    // never changed: an account saved without its address takes the one typed,
-    // where the provider says that it is who signed in (`addressToKeep`,
-    // 2026-12-23), so its next sign-in can be compared.
+    // The CONFIG is left alone but for whose account it is: rotation replaces
+    // a secret, not where the migration is rooted. Changing both here would let
+    // a rotation silently re-point a mapping at a different folder. An account
+    // saved without its address takes the one typed, where the provider says
+    // that it is who signed in (`addressToKeep`, 2026-12-23), so its next
+    // sign-in can be compared. And one saved under another address, or with
+    // another tenant, takes what is typed by the rule in `saved-address.ts`
+    // (2026-12-24): never somebody else's account once something was copied.
     //
     // A closed organisation takes no new access, and nothing is probed with
     // it (0085 T2). Nor does anybody who has not accepted the current texts,
@@ -1505,6 +1568,17 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
       );
     }
     const half = (kept === undefined ? checked.data : { ...checked.data, tenantId: kept }) as never;
+    // Another address, login or tenant than the account is saved with. One it
+    // had and that is dropped, with another registration, is one as well.
+    const asked = changesAsked(row, kept === undefined ? values : { ...values, tenantId: kept });
+    if (noAddressTyped(row, asked)) {
+      return void writeRefusal(
+        res,
+        400,
+        { error: 'invalid_values', message: 'username: fill in the email address this account signs in with.' },
+        { fields: ['username'] },
+      );
+    }
     // A ROTATION KEEPS THE MAILBOX'S LOGIN (workplan 0161 T1). For a kind that
     // signs in to mail apart, the panel offers the two mail boxes beside the
     // sync login, and both left empty means "as it is": the record replaces
@@ -1518,8 +1592,26 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
         ? sourceCredentialRecord({ sourceType: type as never, sourceConfig: half })
         : keepingTheMailLogin(row.kind, storedMailLogin(row), targetCredentialRecord(row.kind, values));
     const answers = probeAnswers('replacing credentials', tenantId);
+    const actor = req.userId ?? 'unknown';
+    // The old sign-in stays, and somebody tried: recorded, whatever refused it.
+    const recordRefused = () =>
+      withTenantDb(tenantId, pool(), (db) => recordCredentialsReplaced(db, tenantId, actor, row, false, asked));
+    const refuseTheChange = ({ error, said, field }: RefusedChange) =>
+      writeRefusal(res, 409, { error, ...messagePair(said) }, { fields: [field] });
+    if (asked.length > 0) {
+      if (await refusedAsHeld(res, tenantId, pool())) return;
+      const canSay = whoCanSayWhose(row.kind, creds as Record<string, string>) !== undefined;
+      const refused = await refusedAtOnce(pool(), tenantId, row, asked, canSay);
+      if (refused) {
+        await recordRefused();
+        return void refuseTheChange(refused);
+      }
+    }
+    // Tested, and measured below, as it is stored: under the address and at
+    // the tenant it has from now on.
+    const config = settingsFrom(row, asked, values);
     // WHOSE SIGN-IN IT IS (2026-12-23, `whose-sign-in.ts`), against the saved
-    // account's own address: the box in the panel is no way around it.
+    // account's own address, or the one typed in its place.
     const own = savedAccount(row, values.username);
     const [probed, whose] = await Promise.all([
       row.role === 'target'
@@ -1527,32 +1619,31 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
             (TARGET_KINDS as ReadonlyArray<string>).includes(row.kind)
               ? (row.kind as TargetKind)
               : 'webdav',
-            (row.config ?? {}) as Record<string, unknown>,
+            config,
             creds as Record<string, string>,
           )
-        : probeSourceConnection(
-            row.kind,
-            (row.config ?? {}) as Record<string, unknown>,
-            creds as Record<string, string>,
-          ),
+        : probeSourceConnection(row.kind, config, creds as Record<string, string>),
       row.role === 'source' ? askWhoseSignIn(row.kind, creds as Record<string, string>, own) : undefined,
     ]);
     const probe = answers.result(probed);
 
-    const actor = req.userId ?? 'unknown';
     const anothers = anothersSignIn(whose);
     if (anothers) {
-      // The old sign-in stays, and somebody tried: recorded, as below.
-      await withTenantDb(tenantId, pool(), (db) => recordCredentialsReplaced(db, tenantId, actor, row, false));
+      await recordRefused();
       return void writeRefusal(res, 409, anothers);
     }
     if (!probe.ok) {
       // The old credentials stay. Every mapping on this connection keeps
       // whatever it had, which may well still be working. Somebody tried to
       // replace the account all the same, and that is recorded (0137 T4).
-      await withTenantDb(tenantId, pool(), (db) => recordCredentialsReplaced(db, tenantId, actor, row, false));
+      await recordRefused();
       return void res.status(200).json({ ...probe, rotated: false });
     }
+    // Whether another address is the same account's: whose the sign-in is that
+    // the account has now, asked only where one is typed, or none is saved.
+    const compares = asked.length > 0 || (own.from === 'unnamed' && whose !== undefined);
+    const before = compares ? await askWhoseSignIn(row.kind, credentialsOf(row), own) : undefined;
+    const said = { now: whose?.who ?? null, before: before?.who ?? null };
 
     // The probe takes seconds, and the connection may be deleted meanwhile.
     // Then the update changes no row: nothing was stored, so it is a 404 and
@@ -1564,7 +1655,11 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     // this transaction, so a refresh in flight cannot store a successor that
     // this would then overwrite with the token it retired (ADR-0052).
     const address = addressToKeep(whose);
-    const stored = await withTenantDb(tenantId, pool(), async (db) => {
+    const outcome = await withTenantDb(tenantId, pool(), async (db) => {
+      // Still the account that was tested, and every copy of another address,
+      // in this transaction (`saved-address.ts`).
+      const taken = await takeTheChange(db, tenantId, row, asked, values, said);
+      if (taken === undefined || 'refused' in taken) return taken;
       const record =
         row.role === 'target' && row.kind === 'cirrux'
           ? await mergeKeepingTheDriveGrant(db, tenantId, id, creds as Record<string, string>)
@@ -1573,6 +1668,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
         .update(schema.connection)
         .set({
           secretRef: JSON.stringify(SecretStore.encryptCredentials(record).encrypted),
+          ...(taken.config === undefined ? {} : { config: taken.config }),
           ...(address === undefined
             ? {}
             : { config: sql`${schema.connection.config} || ${JSON.stringify({ user: address })}::jsonb` }),
@@ -1582,12 +1678,19 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
         .where(and(eq(schema.connection.id, id), eq(schema.connection.tenantId, tenantId)))
         .returning({ id: schema.connection.id });
       if (updated.length === 0) return undefined;
-      await recordCredentialsReplaced(db, tenantId, actor, row, true);
-      return record;
+      await recordCredentialsReplaced(db, tenantId, actor, row, true, asked);
+      return { stored: record, beginAgain: taken.beginAgain };
     });
-    if (!stored) {
+    if (!outcome) {
       return void writeRefusal(res, 404, NO_SUCH_CONNECTION);
     }
+    if ('refused' in outcome) {
+      await recordRefused();
+      return void refuseTheChange(outcome.refused);
+    }
+    const { stored, beginAgain } = outcome;
+    // What a migration was to copy was counted under the old address.
+    for (const again of beginAgain) await countEverythingAgain(pool(), { tenantId, ...again });
 
     // The migrations this connection was failing carry on now, rather than at
     // the failing ladder's next rung. Before the qualification, so the presses
@@ -1604,7 +1707,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
         tenantId,
         id,
         row.kind,
-        (row.config ?? {}) as Record<string, unknown>,
+        config,
         stored,
         actor,
         startedAt + DOOR_BUDGET_MS,

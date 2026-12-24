@@ -38,6 +38,17 @@ vi.mock('../closed-organisation.ts', () => ({
   closedOrganisation: async () => null,
 }));
 
+// Another login or tenant than the stored one is asked about first (2026-12-24).
+// What is stored is this file's; whether it may change is `an-address-put-right`'s.
+vi.mock('../enqueue-unless-held.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../enqueue-unless-held.ts')>()),
+  refusedAsHeld: async () => false,
+}));
+vi.mock('./saved-address.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./saved-address.ts')>()),
+  refusedAtOnce: async () => null,
+}));
+
 vi.mock('../middleware/auth.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../middleware/auth.ts')>();
   return {

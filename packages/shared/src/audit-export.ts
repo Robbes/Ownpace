@@ -164,12 +164,15 @@ export const AUDIT_DETAIL_FIELDS = {
   replaced: 'keep',
   // Who deleted a migration or a connection, replaced an account or prepared
   // a cutover (0137 T4): the status the migration had, the connection's side
-  // (`source` or `target`), whether the new account was stored, the
+  // (`source` or `target`), whether the new account was stored, and whether
+  // another address or tenant typed for it was (2026-12-24), the
   // preparation's run id and whether the ledger, as the door read it, held an
-  // approval it revokes. States, an id and two yes-or-nos, naming nobody.
+  // approval it revokes. States, an id and yes-or-nos, naming nobody.
   statusBefore: 'keep',
   side: 'keep',
   accountStored: 'keep',
+  addressChanged: 'keep',
+  tenantChanged: 'keep',
   runId: 'keep',
   revokesApproval: 'keep',
   // Which of a migration's settings a member changed (0137 T4): the names they

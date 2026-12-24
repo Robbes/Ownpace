@@ -257,6 +257,8 @@ describe('the sweep: nothing in apps/api/src enqueues except through the one fun
         'enqueueUnlessHeld',
         'isUnreachable',
         'pgBossOptionsFor',
+        // The organisation's hold answered for a door that starts nothing (2026-12-24): no enqueue.
+        'refusedAsHeld',
       ].sort(),
     );
     expect(code(join(SRC, THE_FUNCTION_FILE))).not.toMatch(/^export\s*(?:\*|\{|default)/m);
