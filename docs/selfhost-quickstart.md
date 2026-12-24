@@ -945,7 +945,8 @@ docker run --rm -v ownpace-selfhost_appdata:/data alpine \
 **One process at a time.** The appliance holds a lock on its PGlite database
 (`pglite.lock`, beside it) from its start to its clean stop: PGlite itself lets
 a second process open a directory another holds open, and both then damage it.
-So `forget-me` refuses while the appliance runs on the database; stop it first.
+So [`forget-me`](./selfhost-ending-the-service.md) refuses while the appliance
+runs on the database; stop it first.
 Within one container, the process that took the lock keeps it for as long as it
 runs, paused or not. A lock a stopped or crashed appliance left is taken over by
 itself: at once when the process that took it has ended; when the machine has
@@ -976,6 +977,12 @@ Rules of the road (§22.1):
 docker compose -f deploy/selfhost/compose.yml down          # stop, keep data
 docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB volume
 ```
+
+**Before `down -v`, withdraw the access.** Deleting the data ends nothing at the
+providers: a Google token in `.env` still works at Google, and an app password
+still signs in. [Ending the service on the appliance](./selfhost-ending-the-service.md)
+has the steps, for both storages: `forget-me`, which comes with the appliance,
+withdraws what can be withdrawn and lists what only you can remove.
 
 ## Troubleshooting
 

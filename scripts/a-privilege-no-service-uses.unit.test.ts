@@ -556,6 +556,11 @@ export const REVIEWED: Readonly<Record<string, Readonly<Record<string, Review>>>
     '/nodejs/bin/node': NONE("E2E (self-hosted) asks the image's node which programs it has and its version, as uid 10001; reads only"),
     $p: NONE("the upgrade drill asks each candidate path of the released image's node for --version"),
     $released_node: NONE("the upgrade drill reads the released appliance's own state directory with its node, as uid 10001"),
+    // docs/selfhost-ending-the-service.md (workplan 0085 T9): the image's entrypoint is its node, and this its script.
+    'forget-me.mjs': NONE(
+      "withdraws the appliance's access, as uid 10001: reads the mapping files and the database the appliance itself uses " +
+        '(on PGlite in the state directory it owns, with its lock beside it), and asks Google over HTTPS',
+    ),
   },
 };
 
