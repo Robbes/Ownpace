@@ -195,6 +195,32 @@ export function oneUuid(value: unknown): string | null {
 
 type Row = Record<string, unknown>;
 
+/** A moment as the API description promises one, its `date-time`: `2026-12-24T03:28:00.123Z`. */
+const iso = (value: unknown): string => new Date(value as string | Date).toISOString();
+
+/** How the views name a moment: `joined_at`, `purge_after`, `held_since`. A day (`period_start`) is not one. */
+const NAMES_A_MOMENT = /_(?:at|after|since)$/;
+
+/**
+ * A row of a view as an answer says it: every moment in it by {@link iso}, and
+ * the rest as it was read.
+ *
+ * These routes read with raw statements, and Drizzle has those answer a time as
+ * PostgreSQL writes it: `2026-12-24 03:28:00.123456+00`. That is not the form
+ * the description promises, which browsers read it is each browser's own
+ * choice, and a time a page cannot read breaks the page. Told by the column's
+ * name, so a time column a view gains is not sent raw because a list of names
+ * here was not told of it; `support-routes.unit.test.ts` asks for every field
+ * the description calls a `date-time`.
+ */
+const asSaid = (row: Row): Row =>
+  Object.fromEntries(
+    Object.entries(row).map(([column, value]) => [
+      column,
+      value !== null && NAMES_A_MOMENT.test(column) ? iso(value) : value,
+    ]),
+  );
+
 /**
  * The month's tier so far, from what `support_tenant_usage` serves (0109 T4
  * surfaced on the operator screen).
@@ -244,7 +270,7 @@ function usageForScreen(row: Row | undefined) {
     evidence: { peak_paths: evidence.peakPaths, gb_moved: evidence.gbMoved },
     // ...and the raw observations behind it, for the operator reading it.
     recorded_peak_paths: recordedPeak,
-    recorded_peak_at: row?.peak_at ?? null,
+    recorded_peak_at: row?.peak_at == null ? null : iso(row.peak_at),
     paths_now: pathsNow,
     paths_by_state: byState,
   };
@@ -306,7 +332,7 @@ router.get('/tenants', authenticateSubject, async (req: AuthenticatedRequest, re
     });
     const last = page.served[page.served.length - 1];
     res.json({
-      tenants: page.served,
+      tenants: page.served.map(asSaid),
       next:
         page.more && last
           ? tenantsCursor({ name: String(last.tenant_name), id: String(last.tenant_id) })
@@ -403,11 +429,11 @@ router.get(
         await recordSupportRead(db, { operatorUserId: userId, tenantId, view: 'tenant' });
 
         return {
-          tenant: tenantRows[0] as Row,
-          connections: connections.rows as Row[],
-          migrations: migrations.rows as Row[],
-          invoices: invoices.rows as Row[],
-          members: members.rows as Row[],
+          tenant: asSaid(tenantRows[0] as Row),
+          connections: (connections.rows as Row[]).map(asSaid),
+          migrations: (migrations.rows as Row[]).map(asSaid),
+          invoices: (invoices.rows as Row[]).map(asSaid),
+          members: (members.rows as Row[]).map(asSaid),
           usage: usageForScreen(usage.rows[0] as Row | undefined),
           addressChanges: addressChangeCounts(addressChanges.rows[0] as Row | undefined),
         };
@@ -943,7 +969,7 @@ router.get(
           view: 'migration',
         });
 
-        return { migration, domains: domains.rows as Row[] };
+        return { migration: asSaid(migration), domains: (domains.rows as Row[]).map(asSaid) };
       });
 
       if (!found) {
@@ -1038,7 +1064,7 @@ router.get('/people', authenticateSubject, async (req: AuthenticatedRequest, res
       return rows;
     });
 
-    res.json({ people, limit: PEOPLE_LIMIT });
+    res.json({ people: people.map(asSaid), limit: PEOPLE_LIMIT });
   } catch (error) {
     serverFault(res, 'support_people_failed', 'searching for a person', error);
   }
@@ -1221,8 +1247,8 @@ router.get(
           : null,
       };
       res.json({
-        invoices: invoices.map(withoutPageKeys),
-        numbers: numbers.map(withoutPageKeys),
+        invoices: invoices.map(withoutPageKeys).map(asSaid),
+        numbers: numbers.map(withoutPageKeys).map(asSaid),
         next: next.invoices || next.numbers ? retainedCursor(next) : null,
       });
     } catch (error) {
@@ -1616,8 +1642,6 @@ export interface SupportNumbers {
     readonly checks: StateCount[];
   };
 }
-
-const iso = (value: unknown): string => new Date(value as string | Date).toISOString();
 
 /**
  * Both reads, in the caller's `withSubject` transaction, which this sets READ

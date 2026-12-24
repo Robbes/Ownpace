@@ -19,6 +19,8 @@
  *  - does a non-operator's request write a row into the log it is not in?
  *  - does a `404` — a read of nothing — get recorded as a read of somebody?
  *  - does anything the views deliberately omit come back out of a response?
+ *  - does a time leave as the API description promises one, or as PostgreSQL
+ *    wrote it?
  *
  * PGlite as `app_user`, both migration chains, and only `authenticateSubject`
  * stubbed: verifying a JWT is `auth.unit.test.ts`'s job, and everything that
@@ -1069,5 +1071,153 @@ describe("an organisation's address changes, counted and never named (workplan 0
     } finally {
       await rows(`DELETE FROM address_change WHERE tenant_id = $1`, [TENANT_A]);
     }
+  });
+});
+
+describe('a time leaves as the description promises one (0143 T2d)', () => {
+  // A raw statement answers a time as PostgreSQL writes it (`2026-08-14
+  // 09:30:00.123456+00`), and these routes read with nothing else. Until
+  // 2026-12-24 that text went to the screen as it was. Every field the
+  // description calls a `date-time` is asked for here with a value in it, so
+  // a new one that its route sends raw fails in the row of its own schema.
+  const GAMMA = '5f5c0000-e29b-41d4-a716-446655442205';
+  const CONN_G = '5f5c0000-e29b-41d4-a716-446655442215';
+  const BOX_G = '5f5c0000-e29b-41d4-a716-446655442225';
+  const MAPPING_G = '5f5c0000-e29b-41d4-a716-446655442235';
+  const ERASED_LATER = '5f5c0000-e29b-41d4-a716-446655442206';
+  const KEPT_INVOICE = '5f5c0000-e29b-41d4-a716-446655442242';
+  /** To the microsecond, as the database keeps it, and as an answer says it. */
+  const KEPT = '2026-08-14 09:30:00.123456+00';
+  const SAID = '2026-08-14T09:30:00.123Z';
+
+  type Schema = { properties: Record<string, { format?: string }> };
+  const { schemas } = (
+    parseYaml(readFileSync(join(import.meta.dirname, '../../docs/openapi.yaml'), 'utf-8')) as {
+      components: { schemas: Record<string, Schema> };
+    }
+  ).components;
+  const described = (schema: string, format: 'date-time' | 'date'): string[] =>
+    Object.entries(schemas[schema]?.properties ?? {})
+      .filter(([, field]) => field.format === format)
+      .map(([name]) => name);
+
+  beforeAll(async () => {
+    await rows('INSERT INTO tenant (id, name, status, created_at) VALUES ($1, $2, $3, $4::timestamptz)', [
+      GAMMA,
+      'Gamma BV',
+      'closed',
+      KEPT,
+    ]);
+    await rows(
+      `INSERT INTO tenant_closure (tenant_id, closed_at, purge_after, closed_by)
+       VALUES ($1, $2::timestamptz, $2::timestamptz, 'sub-g')`,
+      [GAMMA, KEPT],
+    );
+    // A hold outlives a close, so one organisation has every time there is.
+    await rows(
+      `INSERT INTO organisation_hold (tenant_id, started_at, started_by) VALUES ($1, $2::timestamptz, $3)`,
+      [GAMMA, KEPT, OPERATOR],
+    );
+    await rows(
+      `INSERT INTO tenant_member (tenant_id, user_id, email, role, status, invited_at, joined_at)
+       VALUES ($1, 'sub-g', 'gita@gamma.test', 'owner', 'active', $2::timestamptz, $2::timestamptz)`,
+      [GAMMA, KEPT],
+    );
+    await rows(
+      `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status, secret_ref, created_at, updated_at)
+       VALUES ($1, $2, 'source', 'imap', 'Gamma mail', '{}'::jsonb, 'connected', $3, $4::timestamptz, $4::timestamptz)`,
+      [CONN_G, GAMMA, SECRET_REF, KEPT],
+    );
+    await rows(
+      `INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address)
+       VALUES ($1, $2, $3, 'user', 'gita@example.invalid')`,
+      [BOX_G, GAMMA, CONN_G],
+    );
+    await rows(
+      `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, name, created_at, updated_at)
+       VALUES ($1, $2, $3, 'active', 'Gamma migration', $4::timestamptz, $4::timestamptz)`,
+      [MAPPING_G, GAMMA, BOX_G, KEPT],
+    );
+    await rows(
+      `INSERT INTO migration_status
+         (id, tenant_id, mapping_id, domain, state, started_at, updated_at, completed_at)
+       VALUES (gen_random_uuid(), $1, $2, 'email', 'completed', $3::timestamptz, $3::timestamptz, $3::timestamptz)`,
+      [GAMMA, MAPPING_G, KEPT],
+    );
+    await rows(
+      `INSERT INTO run (id, tenant_id, mapping_id, kind, status, created_at)
+       VALUES (gen_random_uuid(), $1, $2, 'incremental', 'succeeded', $3::timestamptz)`,
+      [GAMMA, MAPPING_G, KEPT],
+    );
+    await rows(
+      `INSERT INTO invoice (id, tenant_id, period_start, period_end, status, total, currency, paid_at)
+       VALUES (gen_random_uuid(), $1, DATE '2026-07-01', DATE '2026-07-31', 'paid', 42.50, 'EUR', $2::timestamptz)`,
+      [GAMMA, KEPT],
+    );
+    // An erasure of its own, later than the one above and so first in its
+    // lists: a completed record is kept as it was written (managed 0074).
+    await rows(
+      `INSERT INTO invoice (id, tenant_id, billed_to_name, period_start, period_end, status, total, currency, paid_at)
+       VALUES ($1, NULL, 'Delta BV', DATE '2026-06-01', DATE '2026-06-30', 'paid', 99.00, 'EUR', $2::timestamptz)`,
+      [KEPT_INVOICE, KEPT],
+    );
+    await rows(
+      `INSERT INTO erasure_record
+         (tenant_ref, requested_at, window_days, purged_at, retained_invoice_ids, invoice_numbers)
+       VALUES ($1, $2::timestamptz, 0, $2::timestamptz, ARRAY[$3::uuid], ARRAY['2026-0011'])`,
+      [tenantRef(ERASED_LATER), KEPT, KEPT_INVOICE],
+    );
+  });
+
+  type Answer = Record<string, unknown>;
+  const body = async (path: string): Promise<Record<string, Answer & Answer[]>> => {
+    caller = OPERATOR;
+    const res = await get(`/api/support${path}`);
+    expect(res.status).toBe(200);
+    return res.body as Record<string, Answer & Answer[]>;
+  };
+  const organisation = () => body(`/tenants/${GAMMA}`);
+  const migration = () => body(`/migrations/${MAPPING_G}`);
+
+  it.each<[string, string, () => Promise<Answer | undefined>]>([
+    ['an organisation in the list', 'SupportTenant', async () => (await body('/tenants')).tenants?.find((t) => t.tenant_id === GAMMA)],
+    ["an organisation's own page", 'SupportTenant', async () => (await organisation()).tenant],
+    ['a connection', 'SupportConnection', async () => (await organisation()).connections?.[0]],
+    ['a migration in its list', 'SupportMigration', async () => (await organisation()).migrations?.[0]],
+    ['an invoice', 'SupportInvoice', async () => (await organisation()).invoices?.[0]],
+    ['a member', 'SupportTenantMember', async () => (await organisation()).members?.[0]],
+    ["a migration's own page", 'SupportMigration', async () => (await migration()).migration],
+    ['one data type of it', 'SupportMigrationDomain', async () => (await migration()).domains?.[0]],
+    ['a person found', 'SupportPerson', async () => (await body('/people?q=gita')).people?.[0]],
+    ['an invoice an erasure kept', 'SupportRetainedInvoice', async () => (await body('/retained-invoices')).invoices?.[0]],
+  ])('%s', async (_what, schema, read) => {
+    const answer = await read();
+    const moments = described(schema, 'date-time');
+    expect(moments, `${schema} describes no date-time`).not.toEqual([]);
+    expect(Object.fromEntries(moments.map((name) => [name, answer?.[name]]))).toEqual(
+      Object.fromEntries(moments.map((name) => [name, SAID])),
+    );
+    // A day is a day, wherever it is read: never a moment made of it.
+    for (const name of described(schema, 'date')) expect(answer?.[name], name).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("an erasure's numbers", async () => {
+    expect((await body('/retained-invoices')).numbers?.[0]).toMatchObject({ erasure_requested_at: SAID, purged_at: SAID });
+  });
+
+  it("when the month's peak was reached, and null while nothing raised it", async () => {
+    const peakOf = async () => ((await organisation()).usage as Answer).recorded_peak_at;
+    expect(await peakOf()).toBeNull();
+    await rows(
+      `INSERT INTO occupancy_peak (tenant_id, month, peak_paths, peak_at)
+       VALUES ($1, date_trunc('month', now() AT TIME ZONE 'UTC')::date, 1, $2::timestamptz)`,
+      [GAMMA, KEPT],
+    );
+    expect(await peakOf()).toBe(SAID);
+  });
+
+  it('no time is null made into a day in 1970: a member nobody invited has none', async () => {
+    const [jan] = (await body(`/tenants/${TENANT_A}`)).members?.filter((m) => m.user_id === 'sub-jan') ?? [];
+    expect(jan).toMatchObject({ invited_at: null, joined_at: expect.stringMatching(/^\d{4}-.*T.*Z$/) });
   });
 });
