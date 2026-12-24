@@ -22,9 +22,10 @@ import {
   sourceFaceIsExperimental,
   type Person,
 } from '@openmig/shared';
-import StartMigration, { CheckStep } from './StartMigration.tsx';
+import StartMigration, { CheckStep, ToStep, type Accounts } from './StartMigration.tsx';
 import type { PlannedMigration } from '../services/start-plan.ts';
 import { STRINGS } from '../i18n/strings.ts';
+import { LocaleProvider } from '../i18n/index.tsx';
 import { personLinkApi } from '../services/grant-link-service.ts';
 import { addMigrationToPerson, createPerson, fetchPeople } from '../services/operating-service.ts';
 import {
@@ -753,6 +754,48 @@ describe('Where does it go? (screen 5)', () => {
     await user.click(screen.getByRole('button', { name: 'Leave email out' }));
     expect(screen.queryByRole('combobox', { name: 'Where email goes' })).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Where files goes' })).toBeInTheDocument();
+  });
+
+  /** The same account, tested since the measure is kept in both languages (2026-12-24). */
+  const MEASURED_IN_DUTCH = account({
+    ...NO_MAIL_SOVERIN,
+    qualification: {
+      domains: {
+        mail: {
+          answer: 'no',
+          detail: 'No mail server answered at imap.soverin.net.',
+          detailNl: 'Op imap.soverin.net antwoordde geen mailserver.',
+        },
+      },
+    },
+  });
+
+  it.each([
+    ['tested since', MEASURED_IN_DUTCH, 'Op imap.soverin.net antwoordde geen mailserver.'],
+    ['tested before, whose record has English alone', NO_MAIL_SOVERIN, 'No mail server answered at imap.soverin.net.'],
+  ] as const)('says to a Dutch reader what the test found on an account %s', (_when, saved, said) => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    try {
+      render(
+        <LocaleProvider>
+          <QueryClientProvider client={new QueryClient()}>
+            <MemoryRouter>
+              <ToStep
+                types={['email']}
+                accounts={{ saved: [saved], loading: false, failed: false, signed: () => undefined } as unknown as Accounts}
+                destinationOf={() => saved.id}
+                onDestination={() => undefined}
+                onAddedFor={() => undefined}
+              />
+            </MemoryRouter>
+          </QueryClientProvider>
+        </LocaleProvider>,
+      );
+      const fold = screen.getByText(STRINGS.nl['start.to.cannotTake.why']).closest('details')!;
+      expect(within(fold).getByText(said)).toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem('ownpace.locale');
+    }
   });
 
   /** A saved Cirrux account, its Drive as its last test measured it (0160 T5). */

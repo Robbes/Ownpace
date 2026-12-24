@@ -1,9 +1,12 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /** Thrown when a mapping config fails validation; the message carries the offending path. */
 export class ConfigError extends Error {
-  constructor(message: string) {
+  /** The same sentence in Dutch, where the refusal has one: a route answers it as `messageNl`. */
+  readonly messageNl?: string;
+  constructor(message: string, messageNl?: string) {
     super(message);
     this.name = 'ConfigError';
+    if (messageNl !== undefined) this.messageNl = messageNl;
   }
 }
 

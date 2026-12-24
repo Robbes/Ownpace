@@ -1948,9 +1948,9 @@ function grantedOnRecord(c: ConnectionSummary, type: DiscoveryDomain): boolean {
 export function measuredCannotTake(
   c: ConnectionSummary,
   type: DiscoveryDomain,
-): { readonly detail: string } | undefined {
+): { readonly detail: string; readonly detailNl?: string } | undefined {
   const record = qualifiedAnswerFor(c.qualification, type);
-  return record?.answer === 'no' ? { detail: record.detail } : undefined;
+  return record?.answer === 'no' ? record : undefined;
 }
 
 /**
@@ -2775,7 +2775,9 @@ export const ToStep: React.FC<{
           // its own evidence (the owner, 2026-10-04: "4. C, without D").
           const refusing = saved.flatMap((c) => {
             const cannot = measuredCannotTake(c, type);
-            return cannot === undefined ? [] : [{ account: c, detail: cannot.detail }];
+            return cannot === undefined
+              ? []
+              : [{ account: c, detail: locale === 'nl' ? (cannot.detailNl ?? cannot.detail) : cannot.detail }];
           });
           return (
             <li key={type}>

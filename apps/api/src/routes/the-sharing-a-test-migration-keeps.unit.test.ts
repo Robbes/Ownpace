@@ -66,6 +66,7 @@ import {
 } from '@openmig/shared';
 import { SecretStore } from '@openmig/core/secret-store';
 import { resetProbeTestLimit } from '../probe-limit.ts';
+import { NO_SUCH_MIGRATION } from './migrations/not-found-by-id.ts';
 
 const TEST_TENANT = '01620007-e29b-41d4-a716-446655440001';
 const TEST_CONN = '01620007-e29b-41d4-a716-446655440011';
@@ -687,7 +688,7 @@ describe('a test migration deleted while a door answers', () => {
     const res = await reportOf(TEST_TENANT, GONE_MEANWHILE);
 
     expect(res.status).toBe(404);
-    expect(JSON.parse(res.body as string)).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
+    expect(JSON.parse(res.body as string)).toEqual(NO_SUCH_MIGRATION);
     expect(h.asked).toEqual([]);
   });
 });

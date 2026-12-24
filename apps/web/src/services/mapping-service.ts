@@ -1002,6 +1002,8 @@ export interface TestConnectionResult {
       {
         answer: 'yes' | 'no' | 'unknown';
         detail: string;
+        /** The same in Dutch, where a screen can say it. Absent on an older record. */
+        detailNl?: string;
         /** What the face counted when it answered (2026-09-02) — data, so the
          *  line can say "5 calendars" in the reader's language. Absent on an
          *  older record, a no, an unknown. */

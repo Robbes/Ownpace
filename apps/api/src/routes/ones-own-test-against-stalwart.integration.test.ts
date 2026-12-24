@@ -85,7 +85,9 @@ if (!IMAP_HOST || !JMAP_URL) {
     readonly reason?: string;
     readonly refusedLogin?: true;
     readonly tls?: ReadonlyArray<{ readonly host: string; readonly version: string | null }>;
-    readonly qualification?: { readonly domains: Readonly<Record<string, { readonly answer: string; readonly detail?: string }>> };
+    readonly qualification?: {
+      readonly domains: Readonly<Record<string, { readonly answer: string; readonly detail?: string; readonly detailNl?: string }>>;
+    };
   }
 
   const ACCOUNTS = [
@@ -176,7 +178,9 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(refused.qualification?.domains.mail).toMatchObject({
         answer: 'unknown',
         detail: expect.stringContaining('did not accept'),
-        ...(kind === 'imap' ? { refusedLogin: true, said: { kind: 'answered', protocol: 'imap' } } : {}),
+        ...(kind === 'imap'
+          ? { refusedLogin: true, said: { kind: 'answered', protocol: 'imap' } }
+          : { detailNl: expect.stringContaining('accepteerde deze gebruikersnaam en dit wachtwoord niet') }),
       });
       expect(right.qualification?.domains.mail?.answer, JSON.stringify(right.qualification?.domains.mail)).toBe('yes');
     }, 120_000);

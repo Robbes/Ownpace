@@ -56,6 +56,7 @@ import {
   type QualificationReason,
 } from '@openmig/shared';
 import {
+  isCredentialRefusal,
   isTemporaryFailure,
   loginWasRefused,
   plainFailureText,
@@ -65,6 +66,7 @@ import {
   withoutABody,
 } from '@openmig/shared';
 import type {
+  Bilingual,
   DiscoveryDomain,
   PlainFailure,
   ProbeUnit,
@@ -111,6 +113,17 @@ export interface QualifiedDomain {
    *  own words, or WHY this stayed unmeasured. The UI words yes/no/unknown
    *  itself; this is the evidence line. */
   readonly detail: string;
+  /**
+   * The same sentence in Dutch (2026-12-24), on every face whose sentence a
+   * screen can say: a measured `no`, and an `unknown` whose reason earns one
+   * (`reasonEarnsASentence`). A server's, a provider's or a reader's own words
+   * inside it stay as they came. Until then a Dutch page said the English one:
+   * *Not measured: the server did not accept this user name and password*.
+   * Absent on a `yes`, whose sentence no screen says; on a face nobody could
+   * ask about (`notAskable`), which none says either; on a record stored
+   * before; and on what the managed API answers from its parts (`said`).
+   */
+  readonly detailNl?: string;
   /**
    * What the face COUNTED when it answered (2026-09-02): the number and the
    * unit, as data, so a screen can say "5 calendars" in its own language
@@ -174,6 +187,12 @@ export interface QualifiedDomain {
   readonly plain?: PlainFailure;
 }
 
+/** A face's sentence in both languages, as the two fields it is kept in. */
+export const inBoth = ({ en, nl }: Bilingual): { readonly detail: string; readonly detailNl: string } => ({
+  detail: en,
+  detailNl: nl,
+});
+
 /**
  * A face that was asked and did not answer, said plainly (2026-11-25): from
  * what the provider answered when it answered with a status, or that nothing
@@ -186,12 +205,18 @@ export function unansweredFace(err: unknown, provider: string): QualifiedDomain 
     return {
       answer: 'unknown',
       reason: isTemporaryFailure(plain) ? 'temporary' : 'refused',
-      detail: plainFailureText(plain).en,
+      ...inBoth(plainFailureText(plain)),
       plain,
     };
   }
-  const message = err instanceof Error ? err.message : String(err);
-  return { answer: 'unknown', reason: 'refused', detail: `Could not be read: ${withoutABody(message)}` };
+  // A refusal of ours has its own Dutch; anything else stands as it came.
+  const words = withoutABody(err instanceof Error ? err.message : String(err));
+  const wordsNl = isCredentialRefusal(err) ? withoutABody(err.refusal.nl) : words;
+  return {
+    answer: 'unknown',
+    reason: 'refused',
+    ...inBoth({ en: `Could not be read: ${words}`, nl: `Kon niet worden gelezen: ${wordsNl}` }),
+  };
 }
 
 /** A face's volume, as data — a screen words and formats it. */
@@ -380,12 +405,14 @@ async function askListable(
     // A refusal is NOT a no: a 401 here may be an app-password scoped to
     // another protocol, and calling that "cannot carry calendars" would send
     // somebody hunting the wrong problem.
+    const words = err instanceof Error ? err.message : String(err);
     return {
       answer: 'unknown',
       reason: 'refused',
-      detail: `Unmeasured — the probe was refused: ${
-        err instanceof Error ? err.message : String(err)
-      }`,
+      ...inBoth({
+        en: `Unmeasured — the probe was refused: ${words}`,
+        nl: `Niet gemeten — de controle werd geweigerd: ${words}`,
+      }),
       ...(typedHost ? { said: whatHappened(err) } : {}),
       ...(typedHost && loginWasRefused(err) ? { refusedLogin: true as const } : {}),
     };
@@ -417,17 +444,32 @@ function accountServes(kind: string, face: DiscoveryDomain): boolean {
  * product states what a Soverin account carries — so `no` is the honest state,
  * and it agrees with the domain step that refuses the same tick.
  */
-function notAFaceOf(kind: string, face: string): QualifiedDomain {
+function notAFaceOf(kind: string, face: DiscoveryDomain, word: string): QualifiedDomain {
   const carried = providerAccountDomains(kind);
-  const carries = carried.length > 1
-    ? `${carried.slice(0, -1).join(', ')} and ${carried[carried.length - 1]}`
-    : (carried[0] ?? 'other faces');
+  const list = (names: ReadonlyArray<string>, and: string, none: string): string =>
+    names.length > 1 ? `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}` : (names[0] ?? none);
   return {
     answer: 'no',
     reason: 'structural',
-    detail: `A ${providerDisplayName(kind)} account carries ${carries}; ${face} is not a face of this connection.`,
+    ...inBoth({
+      en:
+        `A ${providerDisplayName(kind)} account carries ${list(carried, 'and', 'other faces')}; ` +
+        `${word} is not a face of this connection.`,
+      nl:
+        `Een account bij ${providerDisplayName(kind, 'nl')} heeft ` +
+        `${list(carried.map((d) => FACE_NL[d]), 'en', 'andere gegevens')}, en geen ${FACE_NL[face]}.`,
+    }),
   };
 }
+
+/** The data types as a Dutch sentence of this module says them. */
+export const FACE_NL: Readonly<Record<DiscoveryDomain, string>> = {
+  email: 'e-mail',
+  calendar: "agenda's",
+  contact: 'contacten',
+  file: 'bestanden',
+  task: 'taken',
+};
 
 /**
  * The same measured `no`, for the faces where the product knows WHY and the
@@ -461,21 +503,34 @@ function reasonedNo(kind: string, face: DiscoveryDomain): QualifiedDomain | unde
     return {
       answer: 'no',
       reason: 'structural',
-      detail:
-        'kDrive is reached over WebDAV at an address of its own for each drive, which Infomaniak ' +
-        'does not offer on kSuite Free, kSuite Standard, my kSuite or my kSuite+. This account does ' +
-        'not write to kDrive yet, so files cannot go to it from here. Mail, calendars, contacts and ' +
-        'tasks can.',
+      ...inBoth({
+        en:
+          'kDrive is reached over WebDAV at an address of its own for each drive, which Infomaniak ' +
+          'does not offer on kSuite Free, kSuite Standard, my kSuite or my kSuite+. This account does ' +
+          'not write to kDrive yet, so files cannot go to it from here. Mail, calendars, contacts and ' +
+          'tasks can.',
+        nl:
+          'kDrive heeft voor elke drive een eigen WebDAV-adres, en Infomaniak biedt dat niet bij ' +
+          'kSuite Free, kSuite Standard, my kSuite en my kSuite+. Dit account schrijft nog niet naar ' +
+          "kDrive, dus bestanden kunnen er van hieruit niet heen. E-mail, agenda's, contacten en taken " +
+          'kunnen dat wel.',
+      }),
     };
   }
   if (kind === 'apple' && face === 'file') {
     return {
       answer: 'no',
       reason: 'structural',
-      detail:
-        'Apple publishes no API for iCloud Drive — to anyone, not just to us — so these files ' +
-        'cannot be read from the account the way mail, calendars, contacts and reminders can. ' +
-        'The only route to them is your own Data & Privacy export at privacy.apple.com.',
+      ...inBoth({
+        en:
+          'Apple publishes no API for iCloud Drive — to anyone, not just to us — so these files ' +
+          'cannot be read from the account the way mail, calendars, contacts and reminders can. ' +
+          'The only route to them is your own Data & Privacy export at privacy.apple.com.',
+        nl:
+          'Apple biedt voor iCloud Drive niemand een API, dus ook ons niet. Daarom kunnen deze ' +
+          "bestanden niet uit het account worden gelezen; e-mail, agenda's, contacten en herinneringen " +
+          'kunnen dat wel. De enige weg is uw eigen export op privacy.apple.com.',
+      }),
     };
   }
   return undefined;
@@ -491,7 +546,10 @@ function reasonedNo(kind: string, face: DiscoveryDomain): QualifiedDomain | unde
 const PERSONAL_SOVERIN_FILES: QualifiedDomain = {
   answer: 'no',
   reason: 'structural',
-  detail: 'A personal Soverin mailbox has no file storage; a Soverin Suite licence adds it.',
+  ...inBoth({
+    en: 'A personal Soverin mailbox has no file storage; a Soverin Suite licence adds it.',
+    nl: 'Een persoonlijke Soverin-mailbox heeft geen bestandsopslag; een Soverin Suite-licentie voegt die toe.',
+  }),
 };
 
 /**
@@ -514,29 +572,47 @@ function mailNotMeasured(
     return {
       answer: 'unknown',
       reason: 'incomplete',
-      detail:
-        'This account stores no mail server address, so mail was not measured — add the ' +
-        'mail host (mailHost) to the connection to measure this face.',
+      ...inBoth({
+        en:
+          'This account stores no mail server address, so mail was not measured — add the ' +
+          'mail host (mailHost) to the connection to measure this face.',
+        nl:
+          'Bij dit account staat geen adres van een mailserver, dus is de e-mail niet gemeten. Vul de ' +
+          'mailserver (mailHost) in bij het account om dat wel te doen.',
+      }),
     };
   }
   if (!storesMailHost) {
     return {
       answer: 'unknown',
       reason: 'incomplete',
-      detail:
-        'This account stores no mail server address and no mail login, so mail was not measured — ' +
-        `add the mail host (mailHost) and the mailbox's own login (${login}) to the connection to ` +
-        'measure this face.',
+      ...inBoth({
+        en:
+          'This account stores no mail server address and no mail login, so mail was not measured — ' +
+          `add the mail host (mailHost) and the mailbox's own login (${login}) to the connection to ` +
+          'measure this face.',
+        nl:
+          'Bij dit account staan geen adres van een mailserver en geen inloggegevens voor e-mail, dus is ' +
+          'de e-mail niet gemeten. Vul de mailserver (mailHost) en de eigen inloggegevens van de mailbox ' +
+          `(${login}) in bij het account om dat wel te doen.`,
+      }),
     };
   }
   return {
     answer: 'unknown',
     reason: 'incomplete',
-    detail:
-      `This account stores no mail login, so mail was not measured: ${login} ` +
-      `${missingLogin.length > 1 ? 'are' : 'is'} missing. Add the mailbox address and the password ` +
-      'made for that address to the connection to measure this face; an app password is refused ' +
-      'for mail.',
+    ...inBoth({
+      en:
+        `This account stores no mail login, so mail was not measured: ${login} ` +
+        `${missingLogin.length > 1 ? 'are' : 'is'} missing. Add the mailbox address and the password ` +
+        'made for that address to the connection to measure this face; an app password is refused ' +
+        'for mail.',
+      nl:
+        `Bij dit account staan geen inloggegevens voor e-mail, dus is de e-mail niet gemeten: ${login} ` +
+        `${missingLogin.length > 1 ? 'ontbreken' : 'ontbreekt'}. Vul bij het account het adres van de ` +
+        'mailbox in en het wachtwoord dat voor dat adres is gemaakt; een app-wachtwoord wordt voor ' +
+        'e-mail geweigerd.',
+    }),
   };
 }
 
@@ -704,7 +780,7 @@ export async function qualifyAccount(
   ): Promise<QualifiedDomain> =>
     accountServes(kind, face)
       ? askListable(build, unit, typedDav)
-      : Promise.resolve(reasonedNo(kind, face) ?? notAFaceOf(kind, word));
+      : Promise.resolve(reasonedNo(kind, face) ?? notAFaceOf(kind, face, word));
   // WHICH KIND OF SOVERIN MAILBOX (workplan 0175 §5.2): B, the principal at
   // the DAV root the faces below are measured at, asked beside them. The
   // collections it holds are the calendar and contact faces' own counts, so
@@ -839,7 +915,13 @@ function soverinKindFrom(
   const measuredAt = new Date().toISOString();
   const unanswered = [calendar, contact].find((face) => face.answer !== 'yes');
   return unanswered
-    ? decideSoverinKind({ davRoot, b, listing: unanswered.detail, measuredAt })
+    ? decideSoverinKind({
+        davRoot,
+        b,
+        listing: unanswered.detail,
+        ...(unanswered.detailNl !== undefined ? { listingNl: unanswered.detailNl } : {}),
+        measuredAt,
+      })
     : decideSoverinKind({ davRoot, b, collections: (calendar.count ?? 0) + (contact.count ?? 0), measuredAt });
 }
 
@@ -870,19 +952,30 @@ export async function qualifyCirruxDrive(
     return {
       answer: 'no',
       reason: 'structural',
-      detail:
-        'This service has no Cirrux client on this deployment yet, so nobody can sign in to Cirrux ' +
-        'Drive from it, and files cannot be written there. Cirrux registers each client by hand. ' +
-        'Mail, calendars, contacts and tasks can go to this account.',
+      ...inBoth({
+        en:
+          'This service has no Cirrux client on this deployment yet, so nobody can sign in to Cirrux ' +
+          'Drive from it, and files cannot be written there. Cirrux registers each client by hand. ' +
+          'Mail, calendars, contacts and tasks can go to this account.',
+        nl:
+          'Deze dienst staat hier nog niet als app bij Cirrux geregistreerd, dus niemand kan zich van ' +
+          'hieruit aanmelden bij Cirrux Drive en er kunnen geen bestanden heen. Cirrux registreert elke ' +
+          "app met de hand. E-mail, agenda's, contacten en taken kunnen wel naar dit account.",
+      }),
     };
   }
   if (!hasCirruxDriveGrant(creds)) {
     return {
       answer: 'no',
       reason: 'notGranted',
-      detail:
-        'Cirrux Drive is not connected on this account. Press Connect Cirrux Drive on the Accounts ' +
-        'page and sign in to Cirrux, and files can go to its Drive.',
+      ...inBoth({
+        en:
+          'Cirrux Drive is not connected on this account. Press Connect Cirrux Drive on the Accounts ' +
+          'page and sign in to Cirrux, and files can go to its Drive.',
+        nl:
+          'Cirrux Drive is niet verbonden met dit account. Druk op de pagina Accounts op Cirrux Drive ' +
+          'verbinden en meld u aan bij Cirrux. Daarna kunnen er bestanden naartoe.',
+      }),
     };
   }
   if (!deps.cirruxDrive) {
@@ -913,10 +1006,14 @@ export async function qualifyCirruxDrive(
     }
     return face;
   } catch (err) {
+    const words = err instanceof Error ? err.message : String(err);
     return {
       answer: 'unknown',
       reason: 'refused',
-      detail: `Unmeasured — Cirrux Drive refused: ${err instanceof Error ? err.message : String(err)}`,
+      ...inBoth({
+        en: `Unmeasured — Cirrux Drive refused: ${words}`,
+        nl: `Niet gemeten — Cirrux Drive weigerde: ${words}`,
+      }),
     };
   }
 }
@@ -935,8 +1032,8 @@ async function qualifyJmap(
   const sessionUrl = `${baseUrl}/.well-known/jmap`;
   // The base URL is one the tester typed, so a failure that is the server's
   // carries its parts (0136 T3). A status alone is ours to say, and says it.
-  const unknownAll = (why: string, said?: WhatHappened): AccountQualification => {
-    const face: QualifiedDomain = { answer: 'unknown', reason: 'refused', detail: why, ...(said ? { said } : {}) };
+  const unknownAll = (why: Bilingual, said?: WhatHappened): AccountQualification => {
+    const face: QualifiedDomain = { answer: 'unknown', reason: 'refused', ...inBoth(why), ...(said ? { said } : {}) };
     return { domains: { mail: face, calendar: face, contact: face, file: face, task: face } };
   };
   let capabilities: Record<string, unknown>;
@@ -953,9 +1050,18 @@ async function qualifyJmap(
     if (!response.ok) {
       return unknownAll(
         response.status === 401
-          ? 'Not measured: the server did not accept this user name and password (it answered 401).'
-          : `Not measured: the server answered ${response.status} when Ownpace asked what it ` +
-              'offers. Check the server address.',
+          ? {
+              en: 'Not measured: the server did not accept this user name and password (it answered 401).',
+              nl: 'Niet gemeten: de server accepteerde deze gebruikersnaam en dit wachtwoord niet (antwoord: 401).',
+            }
+          : {
+              en:
+                `Not measured: the server answered ${response.status} when Ownpace asked what it ` +
+                'offers. Check the server address.',
+              nl:
+                `Niet gemeten: de server antwoordde ${response.status} op de vraag wat hij aanbiedt. ` +
+                'Controleer het serveradres.',
+            },
       );
     }
     const session = (await response.json()) as { capabilities?: Record<string, unknown> };
@@ -963,37 +1069,47 @@ async function qualifyJmap(
   } catch (err) {
     // The error's own words after ours: the appliance's owner reads them, and
     // on managed `probeAnswers` says this from its parts and logs the rest.
+    const words = err instanceof Error ? err.message : String(err);
     return unknownAll(
-      `Not measured: the server's answer could not be read: ${
-        err instanceof Error ? err.message : String(err)
-      }`,
+      {
+        en: `Not measured: the server's answer could not be read: ${words}`,
+        nl: `Niet gemeten: het antwoord van de server kon niet worden gelezen: ${words}`,
+      },
       whatHappened(err),
     );
   }
   const has = (urn: string): boolean => urn in capabilities;
   // In a tester's words (the owner, 2026-10-14): what the server said, not
   // the capability's URN, which stays the test of it.
-  const fromCapability = (urn: string, noun: string): QualifiedDomain =>
+  const fromCapability = (urn: string, noun: string, nounNl: string): QualifiedDomain =>
     has(urn)
       ? { answer: 'yes', detail: `The server says it offers ${noun}.` }
       : {
           answer: 'no',
           reason: 'structural',
-          detail: `The server answered, and says it does not offer ${noun}.`,
+          ...inBoth({
+            en: `The server answered, and says it does not offer ${noun}.`,
+            nl: `De server antwoordde, en zegt dat hij geen ${nounNl} aanbiedt.`,
+          }),
         };
   return {
     domains: {
-      mail: fromCapability('urn:ietf:params:jmap:mail', 'mail'),
-      contact: fromCapability('urn:ietf:params:jmap:contacts', 'contacts'),
+      mail: fromCapability('urn:ietf:params:jmap:mail', 'mail', FACE_NL.email),
+      contact: fromCapability('urn:ietf:params:jmap:contacts', 'contacts', FACE_NL.contact),
       // A fact about US, stated as ours: calendars are deliberately not
       // carried over JMAP by this product (workplan 0031 T1, parked) — a
       // caldav connection is the calendar door.
       calendar: {
         answer: 'no',
         reason: 'structural',
-        detail:
-          'Ownpace does not copy calendars over this kind of connection. For calendars, connect ' +
-          'the same server again as a calendar account (CalDAV).',
+        ...inBoth({
+          en:
+            'Ownpace does not copy calendars over this kind of connection. For calendars, connect ' +
+            'the same server again as a calendar account (CalDAV).',
+          nl:
+            "Via dit soort verbinding kopieert Ownpace geen agenda's. Verbind dezelfde server daarvoor " +
+            'nog een keer, als agenda-account (CalDAV).',
+        }),
       },
       // Tasks follow calendars, and for the same reason rather than a new one:
       // this product's task face is CalDAV `VTODO` (workplan 0113), so there
@@ -1002,9 +1118,14 @@ async function qualifyJmap(
       task: {
         answer: 'no',
         reason: 'structural',
-        detail:
-          'Ownpace does not copy tasks over this kind of connection: tasks go with calendars. ' +
-          'Connect the same server again as a calendar account (CalDAV).',
+        ...inBoth({
+          en:
+            'Ownpace does not copy tasks over this kind of connection: tasks go with calendars. ' +
+            'Connect the same server again as a calendar account (CalDAV).',
+          nl:
+            "Via dit soort verbinding kopieert Ownpace geen taken: taken gaan mee met agenda's. Verbind " +
+            'dezelfde server daarvoor nog een keer, als agenda-account (CalDAV).',
+        }),
       },
       // No standard capability marks file storage; the product's JMAP file
       // writer exists, but whether THIS server carries it is unmeasured.
@@ -1241,15 +1362,20 @@ export function domainsToScopes(
  * like the other four, and in `allUnknown` it is unmeasured like them.
  */
 
-const DWD_UNMEASURED =
-  "Unmeasured — a service-account key's scopes live in the Workspace admin " +
-  'console domain-wide delegation grant, which no token response enumerates.';
+const DWD_UNMEASURED: Bilingual = {
+  en:
+    "Unmeasured — a service-account key's scopes live in the Workspace admin " +
+    'console domain-wide delegation grant, which no token response enumerates.',
+  nl:
+    'Niet gemeten — wat een serviceaccount-sleutel mag lezen, staat bij de domeinbrede delegatie in ' +
+    'de Admin-console van Workspace, en Google noemt het niet in zijn antwoord.',
+};
 
-function allUnknown(why: string, plain?: PlainFailure): AccountQualification {
+function allUnknown(why: Bilingual, plain?: PlainFailure): AccountQualification {
   const domain: QualifiedDomain = {
     answer: 'unknown',
     reason: isTemporaryFailure(plain) ? 'temporary' : 'refused',
-    detail: why,
+    ...inBoth(why),
     ...(plain ? { plain } : {}),
   };
   return {
@@ -1440,10 +1566,13 @@ export async function qualifyDropbox(
   // The deployment's own app, where it carries one (ADR-0041): the same fill
   // the probe and the pass apply, so a row that stores no pair measures too.
   const creds = withDeploymentDropboxClient(true, rawCreds);
-  const notAFace = (face: string): QualifiedDomain => ({
+  const notAFace = (face: string, faceNl: string): QualifiedDomain => ({
     answer: 'no',
     reason: 'structural',
-    detail: `A Dropbox carries files only; ${face} is not a face of this connection.`,
+    ...inBoth({
+      en: `A Dropbox carries files only; ${face} is not a face of this connection.`,
+      nl: `Een Dropbox heeft alleen bestanden, en geen ${faceNl}.`,
+    }),
   });
   let file: QualifiedDomain;
   try {
@@ -1489,10 +1618,10 @@ export async function qualifyDropbox(
   }
   return {
     domains: {
-      mail: notAFace('mail'),
-      calendar: notAFace('a calendar'),
-      contact: notAFace('an address book'),
-      task: notAFace('a task list'),
+      mail: notAFace('mail', FACE_NL.email),
+      calendar: notAFace('a calendar', FACE_NL.calendar),
+      contact: notAFace('an address book', FACE_NL.contact),
+      task: notAFace('a task list', FACE_NL.task),
       file,
     },
   };
@@ -1541,13 +1670,19 @@ export async function qualifyArchive(
   // Ours, not the provider's: an archive HAS this data and we choose not to
   // read it from here, which is a different sentence from "your export does
   // not contain it" and the person is entitled to the true one.
-  const liveInstead = (face: string): QualifiedDomain => ({
+  const liveInstead = (face: string, faceNl: string): QualifiedDomain => ({
     answer: 'no',
     reason: 'structural',
-    detail:
-      `An export archive is imported for files and photos only, so ${face} is not carried from ` +
-      'it. The export does contain them — they are migrated from the account itself instead, ' +
-      'live, rather than from a snapshot taken on the day the export was prepared.',
+    ...inBoth({
+      en:
+        `An export archive is imported for files and photos only, so ${face} is not carried from ` +
+        'it. The export does contain them — they are migrated from the account itself instead, ' +
+        'live, rather than from a snapshot taken on the day the export was prepared.',
+      nl:
+        `Uit een exportarchief komen alleen bestanden en foto's, en geen ${faceNl}. De export bevat die ` +
+        'wel, maar ze worden uit het account zelf gemigreerd: zoals ze nu zijn, en niet zoals op de dag ' +
+        'van de export.',
+    }),
   });
 
   let file: QualifiedDomain;
@@ -1593,24 +1728,29 @@ export async function qualifyArchive(
     }
   } catch (err) {
     // UNKNOWN, with the reason. Never a measured no — see the header.
+    const words = err instanceof Error ? err.message : String(err);
     file = {
       answer: 'unknown',
       reason: 'refused',
-      detail: `Unmeasured — the archive could not be opened: ${
-        err instanceof Error ? err.message : String(err)
-      }`,
+      ...inBoth({
+        en: `Unmeasured — the archive could not be opened: ${words}`,
+        nl: `Niet gemeten — het archief kon niet worden geopend: ${words}`,
+      }),
     };
   }
 
   return {
     domains: {
-      mail: liveInstead('mail'),
-      calendar: liveInstead('calendars'),
-      contact: liveInstead('contacts'),
+      mail: liveInstead('mail', FACE_NL.email),
+      calendar: liveInstead('calendars', FACE_NL.calendar),
+      contact: liveInstead('contacts', FACE_NL.contact),
       // Each provider's own word: Apple's are Reminders, Google's are tasks.
       // True for Google since workplan 0126 T2, which is what makes "migrated
       // from the account itself instead, live" true of them too.
-      task: liveInstead(config.provider === 'apple-privacy' ? 'reminders' : 'tasks'),
+      task:
+        config.provider === 'apple-privacy'
+          ? liveInstead('reminders', 'herinneringen')
+          : liveInstead('tasks', FACE_NL.task),
       file,
     },
   };
@@ -1661,6 +1801,8 @@ export type GoogleGrantRead =
   | {
       readonly ok: false;
       readonly reason: string;
+      /** The same in Dutch, for the faces of a Test (2026-12-24). */
+      readonly reasonNl: string;
       readonly plain?: PlainFailure;
       /** Google answered below TLS 1.3 (workplan 0185 T2): our refusal, in both languages. */
       readonly belowTheFloor?: TlsOlderThanWeAccept;
@@ -1681,14 +1823,20 @@ export async function readGoogleGrant(
   creds: Readonly<Record<string, string | undefined>>,
   tokenEndpoint: string = GOOGLE_TOKEN_ENDPOINT,
 ): Promise<GoogleGrantRead> {
-  if (creds.serviceAccountKey) return { ok: false, reason: DWD_UNMEASURED };
+  const notRead = (why: Bilingual, plain?: PlainFailure): GoogleGrantRead => ({
+    ok: false,
+    reason: why.en,
+    reasonNl: why.nl,
+    ...(plain ? { plain } : {}),
+  });
+  if (creds.serviceAccountKey) return notRead(DWD_UNMEASURED);
   const clientId = creds.clientId;
   const refreshToken = creds.refreshToken;
   if (!clientId || !refreshToken) {
     // Plain words (2026-11-25): this read *"the stored credentials carry no
     // clientId/refreshToken pair"*, storage keys, on a card a person reads.
     const plain: PlainFailure = { kind: 'noSignIn', provider: 'Google' };
-    return { ok: false, reason: plainFailureText(plain).en, plain };
+    return notRead(plainFailureText(plain), plain);
   }
   try {
     const body = new URLSearchParams({
@@ -1706,26 +1854,32 @@ export async function readGoogleGrant(
       // The status and Google's own error words, never the body (2026-11-25):
       // a 5xx here is Google's temporary error page, printed whole before.
       const plain = providerAnswerFromResponse('Google', response.status, await response.text());
-      return { ok: false, reason: plainFailureText(plain).en, plain };
+      return notRead(plainFailureText(plain), plain);
     }
     let token: { scope?: string };
     try {
       token = (await response.json()) as { scope?: string };
     } catch {
       // Not the parser's message: it quotes the start of the body.
-      return { ok: false, reason: 'Unmeasured — Google answered something that is not a token.' };
+      return notRead({
+        en: 'Unmeasured — Google answered something that is not a token.',
+        nl: 'Niet gemeten — Google gaf een antwoord dat geen token is.',
+      });
     }
     return { ok: true, granted: new Set((token.scope ?? '').split(' ').filter(Boolean)) };
   } catch (err) {
     const belowTheFloor = tlsOlderThanWeAcceptIn(err);
-    if (belowTheFloor !== undefined) return { ok: false, reason: belowTheFloor.reason, belowTheFloor };
+    if (belowTheFloor !== undefined) {
+      return { ok: false, reason: belowTheFloor.reason, reasonNl: belowTheFloor.reasonNl, belowTheFloor };
+    }
     // Nothing answered (the network) is temporary, said plainly (2026-11-25).
     const plain = providerAnswerFromError(err, 'Google');
-    if (plain) return { ok: false, reason: plainFailureText(plain).en, plain };
-    return {
-      ok: false,
-      reason: `Unmeasured — the token exchange failed: ${withoutABody(err instanceof Error ? err.message : String(err))}`,
-    };
+    if (plain) return notRead(plainFailureText(plain), plain);
+    const words = withoutABody(err instanceof Error ? err.message : String(err));
+    return notRead({
+      en: `Unmeasured — the token exchange failed: ${words}`,
+      nl: `Niet gemeten — het ophalen van een token mislukte: ${words}`,
+    });
   }
 }
 
@@ -1766,7 +1920,7 @@ export async function qualifyGoogleGrant(
   // a missing exchange. Already kind-gated by the guard above.
   const creds = withDeploymentGoogleClient(true, rawCreds);
   const read = await readGoogleGrant(creds, options.tokenEndpoint ?? GOOGLE_TOKEN_ENDPOINT);
-  if (!read.ok) return allUnknown(read.reason, read.plain);
+  if (!read.ok) return allUnknown({ en: read.reason, nl: read.reasonNl }, read.plain);
   const granted = read.granted;
 
   const reach = options.reach;
@@ -1776,9 +1930,14 @@ export async function qualifyGoogleGrant(
       return {
         answer: 'no',
         reason: 'notGranted',
-        detail:
-          `The grant does not carry ${GOOGLE_DOMAIN_SCOPES[domain].asked} — asking is ` +
-          'granting: re-consent with that scope to add this domain.',
+        ...inBoth({
+          en:
+            `The grant does not carry ${GOOGLE_DOMAIN_SCOPES[domain].asked} — asking is ` +
+            'granting: re-consent with that scope to add this domain.',
+          nl:
+            `De toestemming omvat ${GOOGLE_DOMAIN_SCOPES[domain].asked} niet. Geef opnieuw toestemming, ` +
+            'met dit gegevenstype erbij, om het toe te voegen.',
+        }),
       };
     }
     if (!reach) return { answer: 'yes', detail: `The grant carries ${carried}.` };

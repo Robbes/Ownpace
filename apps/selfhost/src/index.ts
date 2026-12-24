@@ -3926,14 +3926,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const body = (await readJsonOrNone(req)) as { digest?: unknown } | undefined;
         const id = decodeURIComponent(applyMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        // In both languages, as managed answers (0168, found on the way),
-        // under its code for the same refusal (0182 T4).
-        const noSuchMigration = {
-          error: 'migration_not_found',
-          message: NO_SUCH_MIGRATION_HERE.en,
-          messageNl: NO_SUCH_MIGRATION_HERE.nl,
-        } as const;
-        if (!m) return writeRefusal(res, 404, noSuchMigration);
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const shown = body?.digest;
         if (typeof shown !== 'string' || !/^[0-9a-f]{64}$/.test(shown)) {
           return writeRefusal(res, 400, {
@@ -3946,7 +3939,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const applied = await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
           applyNewAddressesHere(tdb, tenantId, m.mailboxMappingId, 'operator', shown),
         );
-        if (applied === null) return writeRefusal(res, 404, noSuchMigration);
+        if (applied === null) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         if (applied.moved) {
           return writeRefusal(
             res,
@@ -4426,9 +4419,15 @@ const mxPace = new MxCheckPace();
 
 /**
  * A mapping the config directory does not carry, under the API's code for the
- * same refusal (workplan 0182 T4); its sentence is what `error` said.
+ * same refusal (workplan 0182 T4), and in its words: English and Dutch at
+ * every door (2026-12-24), where all but the address press said *Unknown
+ * mapping.* to a Dutch reader too.
  */
-const UNKNOWN_MAPPING = { error: 'migration_not_found', message: 'Unknown mapping.' } as const;
+const UNKNOWN_MAPPING = {
+  error: 'migration_not_found',
+  message: NO_SUCH_MIGRATION_HERE.en,
+  messageNl: NO_SUCH_MIGRATION_HERE.nl,
+} as const;
 
 /** What the MX check's pace says, as the API and the Finish page say it (0182 T3, group 1). */
 const MX_CHECK_PACED = { error: 'mx_check_paced', message: 'Checked a moment ago; try again in a few seconds.' } as const;

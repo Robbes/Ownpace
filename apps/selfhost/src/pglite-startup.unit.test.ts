@@ -18,6 +18,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { NO_SUCH_MIGRATION_HERE } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 
 /**
@@ -226,7 +227,11 @@ describe('the green light', () => {
     });
     expect(res.status).toBe(404);
     // Under the API's code for the same refusal (workplan 0182 T4).
-    expect(await res.json()).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
+    expect(await res.json()).toEqual({
+      error: 'migration_not_found',
+      message: NO_SUCH_MIGRATION_HERE.en,
+      messageNl: NO_SUCH_MIGRATION_HERE.nl,
+    });
   });
 });
 

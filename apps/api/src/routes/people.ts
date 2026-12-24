@@ -56,7 +56,6 @@ import {
 } from '@openmig/managed';
 import {
   ANOTHER_MEMBERS,
-  MIGRATION_NOT_FOUND,
   NOT_A_MEMBER,
   PERSON_EMAIL_MAX,
   PERSON_NAME_MAX,
@@ -68,6 +67,7 @@ import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
 import { refuseInvalid } from '../refuse-invalid.ts';
 import { writeRefusal } from '../write-refusal.ts';
+import { NO_SUCH_MIGRATION } from './migrations/not-found-by-id.ts';
 import personLinkRoutes from './person-link-routes.ts';
 
 const router = idsThatAreNoUuid(Router(), {
@@ -218,10 +218,7 @@ router.post('/:personId/migrations', authenticate, async (req: AuthenticatedRequ
         personNotFound(res);
         return;
       case 'no_such_migration':
-        writeRefusal(res, 404, {
-          error: MIGRATION_NOT_FOUND,
-          message: 'There is no such migration in this organisation.',
-        });
+        writeRefusal(res, 404, NO_SUCH_MIGRATION);
         return;
       case 'with_another_person':
         writeRefusal(

@@ -29,6 +29,7 @@ import { refusedAsClosed } from '../../closed-organisation.ts';
 import { enqueueUnlessHeld, type Enqueue } from '../../enqueue-unless-held.ts';
 import { freePaceRefusal } from './free-pace.ts';
 import { writeRefusal } from '../../write-refusal.ts';
+import { NO_SUCH_MIGRATION } from './not-found-by-id.ts';
 import { resolveSyncJob } from './job-resolution.ts';
 import type { Answerable } from '../../types/api.ts';
 
@@ -67,7 +68,7 @@ export async function pressSyncNow(
   });
 
   if (mappings.length === 0) {
-    writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
+    writeRefusal(res, 404, NO_SUCH_MIGRATION);
     return null;
   }
 
