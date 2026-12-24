@@ -180,7 +180,8 @@ function codeOf(err: unknown): unknown {
 
 /**
  * The command an owner gives to stop the appliance, or to delete its data: compose's, with the files
- * the appliance of this storage is started with, or Windows' own task and script.
+ * the appliance of this storage is started with, or Windows' own task and script. The page gives the
+ * same ones (`docs/selfhost-ending-the-service.md`), and its test holds the two together.
  */
 export function ownersCommand(
   what: 'stop' | 'delete',

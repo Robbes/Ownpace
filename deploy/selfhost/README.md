@@ -27,6 +27,9 @@ docker compose -f deploy/selfhost/compose.yml \
 The full NAS/Pi/WSL2 walkthrough, backup (different on PGlite — no
 `pg_dump`), and upgrade guidance live in `docs/selfhost-quickstart.md`.
 
+Ending the service: `docs/selfhost-ending-the-service.md`, **before** `down -v`.
+Deleting the data does not end the access to your accounts.
+
 ## Files
 
 | Path | What |

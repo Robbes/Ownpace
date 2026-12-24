@@ -36,13 +36,14 @@
  * be: the command was in no image. Now that the image carries it, its own
  * sentences are what an owner reads there: who has the database open and the
  * command that stops it, the command that deletes the data, and what a
- * compose file left out looks like.
+ * compose file left out looks like. They are held to the page's own commands.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { HoldPgliteLockOptions } from '@openmig/ledger';
 
 const revokeStoredCredentials = vi.fn();
@@ -498,7 +499,7 @@ describe('after the data is wiped: the tokens in the environment are still withd
   });
 });
 
-describe('what it tells an owner to do next', () => {
+describe('what it tells an owner to do next, in the words of the page', () => {
   const COMPOSE = 'docker compose -f deploy/selfhost/compose.yml';
   const COMPOSE_PGLITE = `${COMPOSE} -f deploy/selfhost/compose.pglite.yml`;
 
@@ -521,6 +522,17 @@ describe('what it tells an owner to do next', () => {
     expect(ownersCommand('delete', true, false)).toBe(`${COMPOSE_PGLITE} down -v`);
     expect(ownersCommand('stop', true, true)).toBe('schtasks /End /TN OpenMigrateAppliance');
     expect(ownersCommand('delete', true, true)).toBe('scripts\\uninstall-task.cmd -IncludeData');
+  });
+
+  it('the page gives each of them, letter for letter', async () => {
+    const { ownersCommand } = await import('./forget-me.ts');
+    const page = readFileSync(fileURLToPath(new URL('../../../docs/selfhost-ending-the-service.md', import.meta.url)), 'utf8')
+      .replace(/ \\\n +/g, ' ');
+    for (const pglite of [false, true]) {
+      for (const what of ['stop', 'delete'] as const) expect(page).toContain(`\n${ownersCommand(what, pglite, false)}\n`);
+    }
+    expect(page).toContain(`\n${ownersCommand('stop', true, true)}\n`);
+    expect(page).toContain('-IncludeData');
   });
 
   it('says who has the database open, and the command that stops it', async () => {
