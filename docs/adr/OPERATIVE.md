@@ -323,9 +323,9 @@ live in [README.md](./README.md), the register.
   (`withdraw-grant.ts`).
 - Either page can **report** a link to the Ownpace team's helpdesk or support mailbox, never to
   the organisation that asked; a reply address is optional (`link-reports.ts`).
-- **The provider's error text and failing items' names follow whose data it is** (owner, 2026-10-03;
-  decision 5): the progress page shows categories only; the owner sees them for the
-  organisation's accounts, and only the category and a reference for one a person granted
+- **The provider's error text and items' names follow whose data it is** (owner, 2026-10-03,
+  2026-12-24; decision 5): the progress page shows categories only; the owner sees them for the
+  organisation's accounts, and categories, references and counts for one a person granted
   (`whose-data.ts`).
 
 ## [ADR-0036: The managed edition is its own package and its own migration chain](./0036-the-managed-edition-is-its-own-package-and-its-own-chain.md)

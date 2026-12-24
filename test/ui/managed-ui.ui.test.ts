@@ -90,6 +90,14 @@ import {
   type Route,
 } from 'playwright-core';
 import { envsubst, headersFor, parseNginx } from '../../scripts/nginx-config.mjs';
+import {
+  confirmedCountsCsv,
+  confirmedCountsOf,
+  confirmedList,
+  unnamedRowsOf,
+  type ConfirmedRowView,
+  type RowState,
+} from '../../packages/shared/src/confirmed-list.ts';
 import { withheldDiscovery, type DiscoveryRecord } from '../../packages/shared/src/discovery.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
@@ -3611,6 +3619,88 @@ describe('Review and start, for an account its person connected, on a phone (ADR
       await expectItFitsAPhone(page, "the count of a person's own account");
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expectClean(l, "the count of a person's own account");
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * WHAT IS CONFIRMED OF THAT ACCOUNT, ON A PHONE, IN DUTCH (ADR-0035 decision 5;
+ * the owner, 2026-12-24). A row of this list names a message, a file or a
+ * contact, so the owner reads how many of each type have which result. The
+ * answer comes from the functions the API makes it with, over items that have
+ * names, and the download is the numbers.
+ */
+describe('What is confirmed, for an account its person connected, on a phone (ADR-0035)', () => {
+  it('counts per type and result, names nothing, and downloads the counts', async () => {
+    const theirs = ['Verjaardag van opa', 'Gedicht voor opa.odt'];
+    const item = (domain: 'email' | 'file', state: RowState): ConfirmedRowView => ({
+      domain,
+      state,
+      collection: theirs[0]!,
+      naturalKey: `${theirs[0]}/${theirs[1]}`,
+      claim: 'byte-hash',
+      confirmedAt: new Date(Date.now() - 3_600_000).toISOString(),
+    });
+    const account = [
+      ...Array.from({ length: 1284 }, () => item('email', 'verified')),
+      ...Array.from({ length: 2 }, () => item('email', 'missing')),
+      ...Array.from({ length: 96 }, () => item('file', 'verified')),
+      item('file', 'unchecked'),
+    ];
+    const list = confirmedList(account, { limit: 0 });
+    const counts = confirmedCountsOf();
+    for (const row of account) counts.add(row);
+    const address = `/api/migrations/${MAPPING}/confirmed-list`;
+    const added: Record<string, unknown> = {
+      [`GET ${address}`]: {
+        [MAPPING]: {
+          migrationStatus: 'active',
+          verified: list.verified,
+          total: list.total,
+          byState: list.byState,
+          rows: unnamedRowsOf(counts.result()),
+          namesWithheld: counts.result(),
+          lastPass: { state: 'done', startedAt: new Date(Date.now() - 3_700_000).toISOString(), finishedAt: new Date(Date.now() - 3_600_000).toISOString() },
+        },
+      },
+      [`GET ${address}/export`]: new PageAt(() => ({
+        html: confirmedCountsCsv(counts.result()),
+        headers: { 'content-type': 'text/csv; charset=utf-8' },
+      })),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}/confirmed`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('cell', { name: '1.284', exact: true }).waitFor({ timeout: 15_000 });
+      const rows = await page.getByRole('row').evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent)));
+      expect(rows).toEqual([
+        ['Type', 'Resultaat', 'Items'],
+        ['E-mail', 'Geverifieerd', '1.284'],
+        ['E-mail', 'Ontbreekt', '2'],
+        ['Bestanden', 'Geverifieerd', '96'],
+        ['Bestanden', 'Niet gecontroleerd', '1'],
+      ]);
+      const said = await l.text();
+      expect(said).toContain('de persoon heeft dit account zelf gekoppeld'); // confirmed.withheld, in part
+      expect(said).not.toContain('Elk item is teruggelezen en kwam overeen'); // confirmed.allVerified
+      for (const name of [...theirs, 'naam niet vastgelegd']) expect(said).not.toContain(name);
+      await expectItFitsAPhone(page, "what is confirmed of a person's own account");
+
+      const [file] = await Promise.all([
+        page.waitForEvent('download', { timeout: 15_000 }),
+        page.getByRole('button', { name: 'Download de aantallen' }).click(), // confirmed.export.counts
+      ]);
+      const saved = readFileSync(await file.path(), 'utf8');
+      expect(saved.split('\r\n').slice(1, 3)).toEqual(['email,verified,1284', 'email,missing,2']);
+      for (const name of theirs) expect(saved).not.toContain(name);
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "what is confirmed of a person's own account");
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];

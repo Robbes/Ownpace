@@ -52,6 +52,7 @@ import {
   asMappingId,
   asTenantId,
   naturalKeyHash,
+  type ConfirmedListQueue,
   type TargetEntry,
   type TargetReindexer,
 } from '@openmig/shared';
@@ -94,7 +95,16 @@ const FOLDER = 'Divorce-lawyer-0035c700';
 const ITEM = 'Letter to the court 0035c700';
 
 /** The pages of one migration that show an account's names, where the account is the organisation's own. */
-const PAGES = ['', '/completion-report', '/discovery', '/failures', '/runs', '/verify/report'] as const;
+const PAGES = [
+  '',
+  '/completion-report',
+  '/confirmed-list',
+  '/confirmed-list/export',
+  '/discovery',
+  '/failures',
+  '/runs',
+  '/verify/report',
+] as const;
 
 describe("the organisation's pages of an account a person connected", () => {
   let owner: Pool;
@@ -310,5 +320,23 @@ describe("the organisation's pages of an account a person connected", () => {
       '1 calendar item(s) were copied, but the target could not be read for this domain: ' +
         `${PROVIDER_WORDS_WITHHELD} Cutover is blocked: their completeness is unknown.`,
     ]);
+  });
+
+  it.each(['theirs', 'takenBack'] as const)('and count what is confirmed, in the list and in its file (%s)', async (whose) => {
+    const list = ((await read(MIGRATIONS[whose], '/confirmed-list')).body as Record<string, ConfirmedListQueue>)[MIGRATIONS[whose]]!;
+    expect(list).toMatchObject({ verified: 0, total: 2 });
+    expect(list.namesWithheld?.map(({ domain, byState }) => [domain, byState['never-placed'], byState.unchecked])).toEqual([
+      ['email', 1, 0],
+      ['calendar', 0, 1],
+    ]);
+    // A row for each, without a name: an empty list reads on a page left open
+    // from before as *every item was read back and matched*.
+    expect(list.rows.map((r) => [r.domain, r.collection, r.naturalKey, r.displayName, r.state])).toEqual([
+      ['email', '', '', undefined, 'never-placed'],
+      ['calendar', '', '', undefined, 'unchecked'],
+    ]);
+    expect((await read(MIGRATIONS[whose], '/confirmed-list/export')).text).toBe(
+      '\uFEFFdomain,state,items\r\nemail,never-placed,1\r\ncalendar,unchecked,1\r\n',
+    );
   });
 });

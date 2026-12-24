@@ -26,6 +26,12 @@ export const en = {
   'confirmed.intro': 'Reads each item back from the destination and says what was actually compared.',
   'confirmed.check': 'Read everything back',
   'confirmed.export': 'Download the full list',
+  // For an account that the person being migrated connected themselves: counted
+  // and never named to the organisation (ADR-0035 decision 5; the owner,
+  // 2026-12-24).
+  'confirmed.withheld':
+    'Item names are not shown: the person connected this account themselves, and the names say what messages and files they have. Below, for each type, is how many items have which result.',
+  'confirmed.export.counts': 'Download the counts',
   'confirmed.durationHint':
     'Reads the destination item by item. On a large account this takes hours; you can close this page meanwhile.',
   'confirmed.applianceScope': 'On this appliance, reading back covers every configured migration.',
@@ -73,6 +79,7 @@ export const en = {
   'confirmed.col.state': 'Result',
   'confirmed.col.claim': 'Compared',
   'confirmed.col.when': 'Read back',
+  'confirmed.col.items': 'Items',
   'confirmed.state.verified': 'Verified',
   'confirmed.state.differs': 'Differs',
   'confirmed.state.present': 'Present',
@@ -123,6 +130,9 @@ export const nl: Record<keyof typeof en, string> = {
     'Leest elk item terug op de bestemming en zegt wat er precies is vergeleken.',
   'confirmed.check': 'Alles teruglezen',
   'confirmed.export': 'Download de volledige lijst',
+  'confirmed.withheld':
+    'Namen van items worden niet getoond: de persoon heeft dit account zelf gekoppeld, en de namen zeggen welke berichten en bestanden zij hebben. Hieronder staat per type hoeveel items welk resultaat hebben.',
+  'confirmed.export.counts': 'Download de aantallen',
   'confirmed.durationHint':
     'Leest de bestemming item voor item. Bij een groot account duurt dit uren; u kunt deze pagina intussen sluiten.',
   'confirmed.applianceScope':
@@ -157,6 +167,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.col.state': 'Resultaat',
   'confirmed.col.claim': 'Vergeleken',
   'confirmed.col.when': 'Teruggelezen',
+  'confirmed.col.items': 'Items',
   'confirmed.state.verified': 'Geverifieerd',
   'confirmed.state.differs': 'Wijkt af',
   'confirmed.state.present': 'Aanwezig',

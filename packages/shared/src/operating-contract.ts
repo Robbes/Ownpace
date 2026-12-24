@@ -43,7 +43,7 @@ import type { DiscoveryDomain, FoundCount } from './discovery.ts';
 import type { FailureCategory, FailureSide } from './failure-category.ts';
 import { referenceInFaultOnOurSide } from './fault-on-our-side.ts';
 import type { PauseReason } from './pause-reason.ts';
-import type { ConfirmedRowView, RowState } from './confirmed-list.ts';
+import type { ConfirmedCounts, ConfirmedRowView, RowState } from './confirmed-list.ts';
 import {
   DELETION_CONFIRMATIONS,
   MAX_ITEM_ATTEMPTS,
@@ -1570,7 +1570,12 @@ export interface ConfirmedListQueue {
   readonly verified: number;
   /** Every item in the account, including the ones `rows` does not carry. */
   readonly total: number;
-  /** Every row that is NOT verified, up to the server's bound. The working list. */
+  /**
+   * Every row that is NOT verified, up to the server's bound. The working list.
+   *
+   * With `namesWithheld`, one row for all the items of a data type in one state,
+   * and it names none of them: `unnamedRowsOf` says for whom.
+   */
   readonly rows: ReadonlyArray<ConfirmedRowView>;
   /**
    * True when `rows` is the first N of more (0036 T3's rule, stated there:
@@ -1612,6 +1617,15 @@ export interface ConfirmedListQueue {
    * `ConfirmedList.byState`, which this passes through unchanged.
    */
   readonly byState: Readonly<Record<RowState, number>>;
+  /**
+   * Set where the list may name nothing (ADR-0035 decision 5): the person being
+   * migrated connected the account themselves, and a row names a message, a
+   * file or a contact of theirs. This is the account per data type instead, and
+   * what a screen shows; the export of such a migration is these numbers too.
+   * Managed only: the appliance has no links that a person connects an account
+   * through.
+   */
+  readonly namesWithheld?: ReadonlyArray<ConfirmedCounts>;
 }
 
 /**
