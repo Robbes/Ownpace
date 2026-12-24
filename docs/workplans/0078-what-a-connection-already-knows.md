@@ -4,12 +4,13 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24: one thing beside `knownValues`, what the account is saved as (0108 T8 (e)).** The panel is
-where a wrong address is put right now, so it says which one is saved, for a DAV account too, whose login
-is in the encrypted record alone. `GET /api/connections` answers it as `savedAs`: the login, which a
-migration's own page has said since the owner asked for it (2026-09-17), and a tenant only from the
-settings. `knownValues` is as it was, and T2's option, handing back identifiers from that record, stays
-declined for every other one. The owner reads this one with the rest of the change.
+**2026-12-24: one thing beside `knownValues`, what the account is saved as (0108 T8 (e); merged in
+#2514).** The panel is where a wrong address is put right now, so it says which one is saved, for a
+DAV account too, whose login is in the encrypted record alone. `GET /api/connections` answers it as
+`savedAs`: the login, which a migration's own page has said since the owner asked for it (2026-09-17),
+and a tenant only from the settings. `knownValues` is as it was, and T2's option, handing back
+identifiers from that record, stays declined for every other one. The owner reads this one with the
+rest of the change.
 
 | Task | Status | Evidence |
 |---|---|---|

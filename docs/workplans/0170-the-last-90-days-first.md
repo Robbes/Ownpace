@@ -4,10 +4,11 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24: a folder left out no longer holds back the older items of the others.** Phase A was `in`
-once every collection was reached. One folder the source would not list, which a pass skips and asks
-for again (0055 T3 (e)), was never reached, so phase B never came: of every other folder only the last
-90 days were copied, and the page went on saying that the older items were still coming.
+**2026-12-24: a folder left out no longer holds back the older items of the others (merged in #2514,
+for alpha.44).** Phase A was `in` once every collection was reached. One folder the source would not
+list, which a pass skips and asks for again (0055 T3 (e)), was never reached, so phase B never came:
+of every other folder only the last 90 days were copied, and the page went on saying that the older
+items were still coming.
 
 - **The window is in once every collection was reached but the ones it left out** (`windowComplete`,
   §3.3), whether the source would not list them or the destination would not make them, which a pass
