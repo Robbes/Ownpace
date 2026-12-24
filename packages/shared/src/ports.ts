@@ -3296,7 +3296,8 @@ export interface AddressChangesInLedger {
   /**
    * What they wait for: the next pass, or, past this data type's cutover
    * with no press for the table as it is, *Apply the new addresses here too*
-   * (workplan 0168 D5). Absent when none waits.
+   * (workplan 0168 D5), or, where no pass runs for it any more, its owner's
+   * *Keep migrating* (`ended`, `choice`). Absent when none waits.
    */
   readonly waitsFor?: AddressChangeWaitsFor;
 }
@@ -3311,9 +3312,13 @@ export interface AddressChangesInLedger {
  * its source changed after the data type's cutover, so no press rewrites it
  * (ADR-0055 decision 6, the owner's (b) of 2026-11-23); counted apart too.
  * `ended`: the data type has ended (0128 D8), so no pass runs for it, and a
- * press does nothing until its owner keeps it migrating again.
+ * press does nothing until its owner keeps it migrating again. `choice`: it is
+ * in its cutover and no pass runs for it, because its grace period is over and
+ * nobody chose (0128 D7), or because it was paused when it switched. It waits
+ * for somebody to choose *Keep migrating* on the Finish page, and a press does
+ * nothing before that either.
  */
-export type AddressChangeWaitsFor = 'pass' | 'press' | 'ended' | 'unguarded' | 'left';
+export type AddressChangeWaitsFor = 'pass' | 'press' | 'ended' | 'choice' | 'unguarded' | 'left';
 
 /** `Ledger.countAddressChanges`' answer: one data type of one migration, counted. */
 export interface AddressChangesCounted {

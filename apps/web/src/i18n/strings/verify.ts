@@ -86,12 +86,17 @@ export const en = {
   // Ended: no pass runs for it, so a press alone changes nothing (2026-12-23).
   'verify.issue.addressOlderEnded':
     '{n} {type} items keep the old address: this data type has ended, so no pass changes them. To change them, choose Keep migrating {type} on the Finish page first. None of them counts as a match.',
+  // Its grace period is over and nobody chose: no pass runs for it either (2026-12-24).
+  'verify.issue.addressOlderChoice':
+    '{n} {type} items keep the old address: this data type migrates again only once somebody chooses Keep migrating {type} on the Finish page, so until then no pass changes them. None of them counts as a match.',
   'verify.issue.addressNotCompared':
     'Every sampled {type} item waits for an address change, so nothing was compared, and that blocks the switch. Check again after the next pass.',
   'verify.issue.addressNotComparedPress':
     'Every sampled {type} item waits for an address change, so nothing was compared, and that blocks the switch. Press Apply the new addresses here too on the migration’s page, then check again after the next pass.',
   'verify.issue.addressNotComparedEnded':
     'Every sampled {type} item keeps an old address, so nothing was compared. This data type has ended, so no pass changes them. Choose Keep migrating {type} on the Finish page first, then Apply the new addresses here too on the migration’s page, and check again after the next pass.',
+  'verify.issue.addressNotComparedChoice':
+    'Every sampled {type} item keeps an old address, so nothing was compared. This data type migrates again only once somebody chooses Keep migrating {type} on the Finish page. Choose that first, then Apply the new addresses here too on the migration’s page, and check again after the next pass.',
   // No version to guard the write: no pass and no press changes these
   // (workplan 0168 S1). Checked as copied, and never holding the switch (the
   // owner, 2026-11-23; ADR-0055 decision 5).
@@ -182,12 +187,16 @@ export const nl: Record<keyof typeof en, string> = {
     '{n} items ({type}) wachten op een adreswijziging. Na de overstap gebeurt dat pas als iemand op de pagina van de migratie op De nieuwe adressen hier ook toepassen drukt. Geen ervan telt als overeenkomend.',
   'verify.issue.addressOlderEnded':
     '{n} items ({type}) houden het oude adres: dit gegevenstype is beëindigd, dus geen ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst {type} blijven migreren op de pagina Afronden. Geen ervan telt als overeenkomend.',
+  'verify.issue.addressOlderChoice':
+    '{n} items ({type}) houden het oude adres: dit gegevenstype wordt pas weer gemigreerd als iemand {type} blijven migreren kiest op de pagina Afronden, dus tot dan wijzigt geen ronde ze. Geen ervan telt als overeenkomend.',
   'verify.issue.addressNotCompared':
     'Elk item ({type}) uit de steekproef wacht op een adreswijziging, dus is er niets vergeleken, en dat houdt de overstap tegen. Verifieer opnieuw na de volgende ronde.',
   'verify.issue.addressNotComparedPress':
     'Elk item ({type}) uit de steekproef wacht op een adreswijziging, dus is er niets vergeleken, en dat houdt de overstap tegen. Druk op de pagina van de migratie op De nieuwe adressen hier ook toepassen en verifieer opnieuw na de volgende ronde.',
   'verify.issue.addressNotComparedEnded':
     'Elk item ({type}) uit de steekproef houdt een oud adres, dus is er niets vergeleken. Dit gegevenstype is beëindigd, dus geen ronde wijzigt ze nog. Kies eerst {type} blijven migreren op de pagina Afronden, dan De nieuwe adressen hier ook toepassen op de pagina van de migratie, en verifieer opnieuw na de volgende ronde.',
+  'verify.issue.addressNotComparedChoice':
+    'Elk item ({type}) uit de steekproef houdt een oud adres, dus is er niets vergeleken. Dit gegevenstype wordt pas weer gemigreerd als iemand {type} blijven migreren kiest op de pagina Afronden. Kies dat eerst, dan De nieuwe adressen hier ook toepassen op de pagina van de migratie, en verifieer opnieuw na de volgende ronde.',
   'verify.issue.addressUnguarded':
     '{n} items ({type}) houden het oude adres: het nieuwe systeem biedt geen veilige manier om ze bij te werken. Ze zijn gecontroleerd zoals ze zijn gekopieerd en houden de overstap niet tegen.',
   'verify.issue.addressLeft':
