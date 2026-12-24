@@ -1605,9 +1605,11 @@ line. It gives the formula above, and T9's measured figure for both stacks' resi
 **Not in T2.** A limit on connection tests and OAuth starts per organisation (the 26-second probe
 budget, §1) is 🅿️ **Parked (trigger: a door that lets in people the owner has not granted)**.
 While every organisation is the owner's grant (D3), a tester who hammers the connection test is a
-person the owner can write to. Where those probes may go is 0136's subject. The review also found
-no cap on an archive's total bytes or member count (the zip reader caps its central directory
-and each read at 256 MB, `zip-archive.ts`). That is not planned here: as the wizard offers it,
+person the owner can write to. *(2026-12-24: a recommendation's code has let people in since
+alpha.21, and the owner counts them as let in by the owner: 0006 §AH, 1. So this stays parked.)*
+Where those probes may go is 0136's subject. The review also found no cap on an archive's
+total bytes or member count (the zip reader caps its central directory and each read at 256 MB,
+`zip-archive.ts`). That is not planned here: as the wizard offers it,
 the archive card cannot work on managed at all (0131 §1 and T2), and 0148 T3 is to hide it there.
 (Later the same day the owner kept it, labelled experimental: 0148 D10.)
 

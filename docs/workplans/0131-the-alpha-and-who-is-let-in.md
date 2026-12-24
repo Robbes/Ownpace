@@ -1327,7 +1327,10 @@ So the owner grants every organisation from the access queue, adds each tester's
 as a test user by hand, and supports the testers directly. The first answer is about who enters
 the alpha. One door is not the owner's today: a tester who owns an organisation can invite
 others into it without the queue (§1). Whether that stays open during the alpha is open
-question 6. What a member or a viewer may do inside a tester's organisation is still open, and
+question 6. *(2026-12-24: a second door opened with alpha.21. A recommendation's code lets its
+person in at once, with an organisation of their own; 0177 says who may give one and how many people
+it lets in. Somebody it let in counts as let in by the owner: "yes to all", 0006 §AH, 1.)* What a
+member or a viewer may do inside a tester's organisation is still open, and
 0137 covers it.
 
 **D3 — where it runs.** *Where do testers run, and under which host names?* — *"This machine, ci
