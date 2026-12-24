@@ -355,10 +355,11 @@ describe('the header on per-mapping routes (T3)', () => {
     expect(within(screen.getByRole('banner')).getByRole('heading', { level: 1, name: 'Help' })).toBeInTheDocument();
   });
 
-  // A person's page and Decisions draw their own h1 on the appliance too (0159
-  // §6 item 1): the bar's name was a second h1 there, since the list was
-  // managed-only.
-  it.each(['/people/implicit', '/decisions'])('is not a second h1 on the appliance’s %s either', (path) => {
+  // A person's page, Decisions, Accounts and the log draw their own h1 on the
+  // appliance too (0159 §6 item 1): the bar's name was a second h1 there, since
+  // the list was managed-only. What each page draws is counted in a browser
+  // (`test/ui/appliance-ui.ui.test.ts`).
+  it.each(['/people/implicit', '/decisions', '/connections', '/log'])('is not a second h1 on the appliance’s %s either', (path) => {
     editionFlag.selfhost = true;
     renderLayout(path);
     const banner = screen.getByRole('banner');
