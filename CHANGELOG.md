@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.46] - 2026-12-24
+
+One fix, found by the owner on live on the evening alpha.45 was deployed: a test migration from a
+Microsoft account copies its marked mail (0162). Its listing of a mailbox read no subject, which is
+what a test picks mail by, so *Email* said *none found to copy* whatever the mailbox held. No
+migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
+identity provider version moved since alpha.45.
+
 ### Fixed
 
 - **A test migration from a Microsoft account copies its marked mail** (0162). A test migration copies
