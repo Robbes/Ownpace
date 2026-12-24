@@ -549,7 +549,6 @@ reading a file drops off its entry by itself.
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-grant-stored-with-less-than-was-asked](../scripts/a-grant-stored-with-less-than-was-asked.unit.test.ts) — A SILENCE ON ONE SCREEN THAT DEPENDS ON A REFUSAL IN ANOTHER FILE.
-- [a-page-given-html-as-html](../scripts/a-page-given-html-as-html.unit.test.ts) — A PAGE GIVEN HTML AS HTML: nothing in `apps/`, `packages/` or `site/` puts text into a page as markup, outside a named list (workplan 0178 §5.1, G1; the owner's D2 of 2026-11-26).
 - [an-api-that-runs-as-one-process](../scripts/an-api-that-runs-as-one-process.unit.test.ts) — AN API THAT RUNS AS ONE PROCESS (0006 §AF, question 3: an outside, read-only check of 2026-12-22).
 
 ### `apps/api/src/routes/migrations/google-consent.unit.test.ts`
@@ -563,6 +562,10 @@ reading a file drops off its entry by itself.
 ### `apps/api/src/routes/migrations/grant-link-readiness.unit.test.ts`
 
 - [a-read-only-claim-with-its-scope](../scripts/a-read-only-claim-with-its-scope.unit.test.ts) — A READ-ONLY CLAIM WITH ITS SCOPE (workplan 0144 T3).
+
+### `apps/api/src/routes/migrations/hand-back-script.ts`
+
+- [a-page-given-html-as-html](../scripts/a-page-given-html-as-html.unit.test.ts) — A PAGE GIVEN HTML AS HTML: nothing in `apps/`, `packages/` or `site/` puts text into a page as markup, outside a named list (workplan 0178 §5.1, G1; the owner's D2 of 2026-11-26).
 
 ### `apps/api/src/routes/migrations/index.ts`
 
@@ -6266,7 +6269,7 @@ Reads:
 
 - `.github/workflows/semgrep.yml`
 - `apps/api/src/routes/migrations/a-progress-link-you-can-copy.unit.test.ts`
-- `apps/api/src/routes/migrations/google-consent.ts`
+- `apps/api/src/routes/migrations/hand-back-script.ts`
 - `apps/web/src/pages/a-bill-nobody-will-send.unit.test.tsx`
 - `scripts/sast-guard-source.ts`
 - `site/build.mjs`

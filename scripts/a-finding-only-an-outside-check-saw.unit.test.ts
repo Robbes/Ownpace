@@ -477,7 +477,7 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
     location: { path, start: { line, col: line === 1 ? 1 : 10, offset: 0 }, end: { line, col: 20, offset: 10 } },
   });
 
-  /** One spot per rule, the four known ones among them at the files KNOWN_FINDINGS names. */
+  /** One spot per rule, the known ones among them at the files KNOWN_FINDINGS names. */
   const everyRule: Spot[] = RULES.map((r, i) => {
     const name = nameOf(r.id);
     const known = Object.keys(KNOWN_FINDINGS[name] ?? {})[0];
@@ -485,6 +485,9 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
   });
   /** The same, without the spot of the rule that blocks: what main's tree reads like. */
   const reportOnly: Spot[] = everyRule.filter((sp) => !RULES.find((r) => r.id === sp.rule)!.blocks);
+  /** How many of them the list explains, and how many of a rule that may block it does not. */
+  const explained = Object.keys(KNOWN_FINDINGS).length;
+  const unexplained = RULES.filter((r) => !r.never && !r.blocks).length - explained;
 
   /**
    * A docker that pulls, and whose run writes `what` into the directory
@@ -562,8 +565,8 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
       const out = await at(event, stub(reports(everyRule)));
       expect(out.code, event).toBe(1);
       expect(out.sarif, `${event}: the scan finished, so its SARIF is named for the upload`).toBe(join(out.out, CODE_SCANNING_REPORT));
-      expect(out.markdown).toContain('| **8 rules** | | | **8** | **0** | **4** | **2** |');
-      expect(out.markdown).toContain('**8 spots from 8 rules: 1 under the one rule that blocks, 2 under the two rules that never block, 4 known, 2 to read.**');
+      expect(out.markdown).toContain(`| **8 rules** | | | **8** | **0** | **${explained}** | **${unexplained + 1}** |`);
+      expect(out.markdown).toContain(`**8 spots from 8 rules: 1 under the one rule that blocks, 2 under the two rules that never block, ${explained} known, ${unexplained + 1} to read.**`);
       expect(out.markdown).toContain('**1 spot of a rule that blocks: this job fails.**');
       expect(out.markdown).toContain(`Semgrep ${version} scanned 2,400 files.`);
       expect(out.lines).toContain(`Semgrep ${version} scanned 2,400 files.`);
@@ -582,7 +585,7 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
       const errors = out.lines.filter((l) => l.startsWith('::error file='));
       const warnings = out.lines.filter((l) => l.startsWith('::warning file='));
       expect(errors).toHaveLength(1);
-      expect(warnings).toHaveLength(1);
+      expect(warnings).toHaveLength(unexplained);
       for (const spot of everyRule) {
         const rule = RULES.find((r) => r.id === spot.rule)!;
         const name = nameOf(spot.rule);
@@ -598,11 +601,11 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
       const out = await at(event, stub(reports(reportOnly)));
       expect(out.code, event).toBe(0);
       expect(out.sarif, event).toBe(join(out.out, CODE_SCANNING_REPORT));
-      expect(out.markdown).toContain('**7 spots from 8 rules: 0 under the one rule that blocks, 2 under the two rules that never block, 4 known, 1 to read.**');
+      expect(out.markdown).toContain(`**7 spots from 8 rules: 0 under the one rule that blocks, 2 under the two rules that never block, ${explained} known, ${unexplained} to read.**`);
       expect(out.markdown).not.toContain('this job fails');
       expect(out.lines.filter((l) => l.startsWith('::error'))).toEqual([]);
-      expect(out.lines.filter((l) => l.startsWith('::warning file='))).toHaveLength(1);
-      expect(out.lines).toContain('7 spots from 8 rules: 0 under the one rule that blocks, 2 under the two rules that never block, 4 known, 1 to read. No rule that blocks found a spot.');
+      expect(out.lines.filter((l) => l.startsWith('::warning file='))).toHaveLength(unexplained);
+      expect(out.lines).toContain(`7 spots from 8 rules: 0 under the one rule that blocks, 2 under the two rules that never block, ${explained} known, ${unexplained} to read. No rule that blocks found a spot.`);
     }
   });
 
@@ -689,7 +692,7 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
 
   it('calls known exactly what KNOWN_FINDINGS explains, with the reason, and names a known one Semgrep did not report', () => {
     const traversal = RULES.find((r) => nameOf(r.id) === 'path-join-resolve-traversal')!;
-    const script = RULES.find((r) => nameOf(r.id) === 'unknown-value-with-script-tag')!;
+    const href = RULES.find((r) => nameOf(r.id) === 'react-href-var')!;
     const worker = 'apps/worker/src/index.ts';
     const findings = [
       { rule: traversal.id, path: worker, line: 92, message: 'Detected possible user input | <here>' },
@@ -702,8 +705,8 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
     expect(out.markdown).toContain(`- **\`${worker}\`**: ${KNOWN_FINDINGS['path-join-resolve-traversal']![worker]!.replace(/`/g, "'")}`);
     expect(out.markdown).toContain('What Semgrep says: Detected possible user input \\| &lt;here&gt;');
     const unreported = out.markdown.split('### Known, and not reported this run')[1] ?? '';
-    for (const file of Object.keys(KNOWN_FINDINGS[nameOf(script.id)]!)) {
-      expect(unreported).toContain(`\`${file}\`: unknown-value-with-script-tag is known, and Semgrep did not report it here`);
+    for (const file of Object.keys(KNOWN_FINDINGS[nameOf(href.id)]!)) {
+      expect(unreported).toContain(`\`${file}\`: react-href-var is known, and Semgrep did not report it here`);
     }
     expect(unreported, 'the worker’s spot was reported').not.toContain(worker);
     expect(out.markdown).toContain('**2 spots from 8 rules: 0 under the one rule that blocks, 0 under the two rules that never block, 1 known, 1 to read.**');

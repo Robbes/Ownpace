@@ -11,6 +11,12 @@ dismissed by hand each time. Both configurations in `.github/codeql/` leave out 
 other tracked file that was not extracted still fails the job. The alerts open in tests close with
 the first run on `main`.
 
+**2026-12-24, later: what the owner still saw open, read and ended in the code.** The list was short
+that afternoon, and nothing on it was a fault. Of CodeQL there was one, a comparison by how an address
+ends. It decides whether a Google calendar's id is shown as somebody's address, and no request goes
+by it. It asks for the dot before the domain now, so an address at another domain that ends in the
+same letters is one. The rest was Semgrep's, one rule's (0163 §4.3).
+
 **2026-12-23, later: a leak the second identity reads fails a pull request and a dispatch (T10,
 §7).** It asks for the first organisation's records with the second's sign-in, so an answer that
 holds one is a leak. On a pull request that was a warning in a green job, because §7 has it block

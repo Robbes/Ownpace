@@ -299,10 +299,6 @@ export const KNOWN_FINDINGS = {
     'apps/worker/src/index.ts':
       "the path is the worker CLI's own `--config` argument, given by whoever runs the command, not a value a request carries (workplan 0163 §4.3)",
   },
-  'unknown-value-with-script-tag': {
-    'apps/api/src/routes/migrations/google-consent.ts':
-      'what goes inside the script travels as a JSON string, through `jsString`, so no word in it can end the string or the script (workplan 0163 §4.3)',
-  },
 };
 
 /** A test file, by its path: `*.test.*`, or a file in a `__tests__` or `__testing__` directory. */

@@ -47,6 +47,7 @@ import { CONSENT_STATE_TTL_MS, EXCHANGE_FOR_THE_LINK_HOLDER, // In the shared pa
   type Register,
   withoutTrailing,
 } from '@openmig/shared';
+import { handBackScript } from './hand-back-script.ts';
 import type { ProgressPageUrl } from './progress-page-url.ts';
 import { SIGNED_IN_ACCOUNT_SCOPES, accountInIdToken } from './signed-in-account.ts';
 import type { OwnAccount, OwnSignIn } from './own-sign-in.ts';
@@ -675,11 +676,6 @@ function esc(s: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** A JS string literal that cannot break out of its <script> block. */
-function jsString(value: unknown): string {
-  return JSON.stringify(JSON.stringify(value)).replace(/</g, '\\u003c');
-}
-
 const PAGE_STYLE =
   'font-family: system-ui, sans-serif; max-width: 34rem; margin: 4rem auto; line-height: 1.5;';
 
@@ -885,11 +881,10 @@ export function consentResultPage(p: {
         `<p>${esc(p.outcome.reason)}</p>` +
         `<p>${words.closeAndRetry}</p></main>` +
         (told && p.webOrigin
-          ? '<script>' +
-            `const payload = JSON.parse(${jsString({ type, state: p.state, connectionId: told.connectionId, refused: { message: told.said.en, messageNl: told.said.nl } })});` +
-            `const target = JSON.parse(${jsString(p.webOrigin)});` +
-            'if (window.opener) { window.opener.postMessage(payload, target); }' +
-            '</script>'
+          ? handBackScript(
+              { type, state: p.state, connectionId: told.connectionId, refused: { message: told.said.en, messageNl: told.said.nl } },
+              p.webOrigin,
+            )
           : ''),
       lang,
     );
@@ -909,19 +904,10 @@ export function consentResultPage(p: {
     return shell(
       `<main style="${PAGE_STYLE}"><h1>${words.received}</h1>` +
         `<p>${words.handingBack}</p></main>` +
-        '<script>' +
-        `const payload = JSON.parse(${jsString(payload)});` +
-        `const target = JSON.parse(${jsString(p.webOrigin)});` +
-        'if (window.opener) { window.opener.postMessage(payload, target); window.close(); }' +
-        // A window with no opener cannot hand anything back, and a page that
-        // says "handing the result back" while nothing arrives is the owner's
-        // "it told me it worked" of 2026-09-02. Say what happened, and never
-        // show the token: it belongs to the app, not to a screen. The sentence
-        // names this provider's own button, and travels as a JSON string so
-        // no word in either language can end the script's string early.
-        " else { document.querySelector('p').textContent = " +
-        `JSON.parse(${jsString(words.noOpener(PROVIDER_NAME[provider]))}); }` +
-        '</script>',
+        // A window with no page behind it says what happened, and never shows
+        // the token: it belongs to the app, not to a screen. The sentence names
+        // this provider's own button.
+        handBackScript(payload, p.webOrigin, words.noOpener(PROVIDER_NAME[provider])),
       lang,
     );
   }

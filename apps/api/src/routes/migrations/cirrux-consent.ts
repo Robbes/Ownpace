@@ -39,6 +39,7 @@ import {
   type Register,
 } from '@openmig/shared';
 import type { ConsentLocale } from './google-consent.ts';
+import { handBackScript } from './hand-back-script.ts';
 
 /** A PKCE pair: the verifier kept on the server, the `S256` challenge sent in the URL. */
 export function pkcePair(): { readonly verifier: string; readonly challenge: string } {
@@ -305,11 +306,6 @@ function esc(s: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** A JS string literal that cannot break out of its <script> block. */
-function jsString(value: unknown): string {
-  return JSON.stringify(JSON.stringify(value)).replace(/</g, '\\u003c');
-}
-
 const PAGE_STYLE = 'font-family: system-ui, sans-serif; max-width: 34rem; margin: 4rem auto; line-height: 1.5;';
 
 const ENDING: Readonly<
@@ -381,11 +377,7 @@ export function cirruxResultPage(p: {
   const who = [p.outcome.username, p.outcome.workspace].filter(Boolean).join(', ');
   const signedIn = who ? `<p>${esc(words.as(who))}</p>` : '';
   const script = p.webOrigin
-    ? '<script>' +
-      `const payload = JSON.parse(${jsString({ type: 'ownpace-cirrux-drive', connected: true, connectionId: p.outcome.connectionId })});` +
-      `const target = JSON.parse(${jsString(p.webOrigin)});` +
-      'if (window.opener) { window.opener.postMessage(payload, target); }' +
-      '</script>'
+    ? handBackScript({ type: 'ownpace-cirrux-drive', connected: true, connectionId: p.outcome.connectionId }, p.webOrigin)
     : '';
   return shell(`<main style="${PAGE_STYLE}"><h1>${words.done}</h1>${signedIn}<p>${words.next}</p></main>${script}`);
 }
