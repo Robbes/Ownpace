@@ -7,7 +7,7 @@
 **2026-12-24, later: the address of a saved account can be put right (T8 (e)).** *Reconnect* had
 compared the account that signs in with the saved account's own address since the day before, and no
 screen changed that address. The owner, asked whether somebody may change it (0006 §AH, question 12):
-*"yes to all"* (2026-12-24). Built for alpha.44.
+*"yes to all"* (2026-12-24). For alpha.44, merged in #2514 (*was:* built).
 
 - **Where.** The username box that was already in the panel of *Reconnect* and *Replace credentials*
   is where. What is typed there is what the account becomes, for sources and destinations. A line
