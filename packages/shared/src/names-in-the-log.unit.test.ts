@@ -34,6 +34,8 @@ describe('words without the names they hold', () => {
     ['in IMAP’s own encoding', 'Privé & Müller', 'NO no such mailbox: Priv&AOk- &- M&APw-ller', `NO no such mailbox: ${NAME_LEFT_OUT}`],
     ['with a slash in that encoding', '東京', 'NO no such mailbox: &Z3FOrA-', `NO no such mailbox: ${NAME_LEFT_OUT}`],
     ['percent-encoded', 'Privé notes', '404 for https://cloud.example.org/dav/Priv%C3%A9%20notes/', `404 for https://cloud.example.org/dav/${NAME_LEFT_OUT}/`],
+    ['percent-encoded, a folder inside a folder', 'Privé notes/Müller', '404 for https://cloud.example.org/dav/Priv%C3%A9%20notes/M%C3%BCller', `404 for https://cloud.example.org/dav/${NAME_LEFT_OUT}`],
+    ['percent-encoded as one value, its slash too', 'Letters & photos/2024', 'GET /v2/list?folder=Letters%20%26%20photos%2F2024 failed', `GET /v2/list?folder=${NAME_LEFT_OUT} failed`],
     ['decoded, where the path we know is encoded', '/dav/someone/Priv%C3%A9%20notes/', 'File not found: Privé notes', `File not found: ${NAME_LEFT_OUT}`],
     ['twice', 'Lawyers', 'Lawyers is gone, so Lawyers cannot be read', `${NAME_LEFT_OUT} is gone, so ${NAME_LEFT_OUT} cannot be read`],
   ])('%s', (_how, name, said, left) => {
