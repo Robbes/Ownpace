@@ -266,6 +266,37 @@ describe('POST /api/migrations — real persistence', () => {
     });
   });
 
+  it('keeps each account as it reads and its password as it came (0108 T8 (e))', async () => {
+    // An address copied from a page can carry a character no screen shows, and
+    // a pass signs in to Google's mail, calendars and contacts under the name
+    // that was saved.
+    const password = ` ${SECRET_PASSWORD}\u200b`;
+    const res = await request
+      .post('/api/migrations')
+      .set('Authorization', `Bearer ${token(TENANT_B)}`)
+      .send({
+        ...body,
+        name: 'As it reads',
+        sourceConfig: { ...body.sourceConfig, username: '\u202asrc@ac\u200bme.test\u202c', password },
+        targetConfig: { ...body.targetConfig, username: ' tgt@acme.test\u2060', password },
+      });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+
+    const kept = await pool.query<{ role: string; secret_ref: string; primary_address: string; row: string }>(
+      `SELECT c.role, c.secret_ref, m.primary_address, to_jsonb(c)::text || to_jsonb(m)::text AS row
+         FROM connection c JOIN mailbox m ON m.connection_id = c.id
+        WHERE c.tenant_id = $1 AND c.display_name LIKE 'As it reads%' ORDER BY c.role`,
+      [TENANT_B],
+    );
+    const accounts = kept.rows.map((r) => ({ ...SecretStore.decryptCredentials(r.secret_ref), at: r.primary_address }));
+    expect(accounts).toEqual([
+      expect.objectContaining({ username: 'src@acme.test', at: 'src@acme.test', password }),
+      expect.objectContaining({ username: 'tgt@acme.test', at: 'tgt@acme.test', password }),
+    ]);
+    // Nor does anything beside the login keep such a character.
+    expect(kept.rows.map((r) => r.row).join()).not.toMatch(/\p{Default_Ignorable_Code_Point}/u);
+  });
+
   /**
    * REUSING a stored connection (workplan 0064) through the route that
    * consumes it — the path that was never tested here, and shipped broken
