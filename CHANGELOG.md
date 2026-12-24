@@ -37,12 +37,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   taken off the new one as well; it stayed there. A contact copied before this release still follows its
   changes, and until the first of them a press does not delete it, because nothing can tell whether
   somebody edited it.
-- **A large address book or drive on a JMAP server is read whole** (0031 T2, T3). Such a server gives so
-  many items in one answer, 500 at Stalwart, and what came after them was read as not there. A contact
-  past that no longer followed its changes and counted as missing in the check, and a folder past it
-  took no new file. Both kinds are tried against a real Stalwart now with an item that changed, one that
-  somebody edited there, what the server refuses and more items than one answer holds, and by a whole
-  pass of the service.
+- **A large address book or drive on a JMAP server goes on after its first copy** (0031 T2, T3). Such a
+  server gives so many items in one answer, 500 at Stalwart, and refuses a question for more. We asked
+  for everything in one go before each pass. So from the pass after the one that filled it, every new and
+  every changed contact or file failed, and the check could not read the account. It is asked for page by
+  page now. Both kinds are tried against a real Stalwart now with an item that changed, one that somebody
+  edited there, what the server refuses and more items than one answer holds, and by a whole pass of the
+  service.
 
 ## [0.2.0-alpha.43] - 2026-12-24
 

@@ -389,13 +389,10 @@ if (!BASE || !PASSWORD) {
         expect(notCreated ?? {}).toEqual({});
         folders.push(...Object.values(created ?? {}).map((made) => made.id));
       }
-      // What the writer asked before: every node at once. The server stops at its limit, and says nothing of the rest.
-      const { list } = await askJmap<{ list: Array<{ name: string }> }>(server, 'FileNode/get', { ids: null, properties: ['name'] });
-      expect(list).toHaveLength(limits.maxObjectsInGet);
+      // What the writer asked before: every node at once. Past its limit this server refuses that.
+      await expect(askJmap(server, 'FileNode/get', { ids: null, properties: ['name'] })).rejects.toThrow(/requestTooLarge/);
 
-      const first = new Set(list.map((node) => node.name));
-      const past = names.find((name) => !first.has(name))!;
-      const path = `${root}/${past}/brief.txt`;
+      const path = `${root}/${names.at(-1)}/brief.txt`;
       const { id } = await copied(path);
 
       expect(await at(path)).toMatchObject({ id });

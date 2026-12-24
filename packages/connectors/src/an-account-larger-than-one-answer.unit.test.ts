@@ -7,12 +7,14 @@
  * The contact and the file writer list the whole account before they write into
  * it, and again when a migration is checked. They asked for it in one call, and
  * a server answers one call with at most `maxObjectsInGet` objects (RFC 8620
- * §2, §5.1), 500 at Stalwart as it comes. Past that a server may refuse the call
- * or give the first ones, and the writers took either for all there was:
+ * §2, §5.1). Past that:
  *
- *  - a contact past the end read as deleted on the new side, so its changes
- *    never arrived, and as missing when the migration was checked;
- *  - a drive with a folder past the end took no new file in it at all.
+ *  - Stalwart refuses the call. Every new and every changed item then failed,
+ *    from the pass after the one that filled the account, and the check could
+ *    not read it.
+ *  - A server that gave the first ones and said nothing would have been worse: a
+ *    contact past the end read as deleted on the new side, and a folder past it
+ *    took no new file. None is known to; it costs nothing to ask on.
  *
  * The fake below gives five at a time and does either. The real server is asked
  * in the two writers' own integration tests, with more than its limit in it.
