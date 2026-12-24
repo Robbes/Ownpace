@@ -19,6 +19,7 @@ import {
   migrationConnectionString,
   pgDriver,
   poolerInFront,
+  closePools,
   resilientPool,
   runMigrations,
 } from '@openmig/ledger';
@@ -86,7 +87,8 @@ import { renderMetrics, METRICS_CONTENT_TYPE } from '@openmig/shared';
 import { runManagedMigrations } from '@openmig/managed';
 import { log, privacyPolicyUrl, setAppEventSink, setAuditExportSink } from '@openmig/shared';
 import { setAuditKeyDriver } from './audit-key.ts';
-import { jobRunner } from './job-runner.ts';
+import { closeJobRunner, jobRunner } from './job-runner.ts';
+import { endWhenAsked } from './the-end-of-the-api.ts';
 import { acceptanceAtStart } from './conditions-not-accepted.ts';
 
 // Re-export for backwards compatibility
@@ -465,6 +467,13 @@ if (process.env.NODE_ENV !== 'test') {
   if (poolerInFront(process.env)) {
     log.info('[api] a connection pooler is in front of Postgres; migrations bypass it');
   }
+  // Asked to stop from here on, it ends by itself (`the-end-of-the-api.ts`):
+  // in its image it is process 1, which the kernel hands no signal it has no
+  // handler for.
+  const theEnd = endWhenAsked([
+    ['the job queue', closeJobRunner],
+    ['the database', closePools],
+  ]);
   // Both chains, shared first: every table in the managed chain references
   // `public.tenant` (ADR-0036). The API is a MANAGED process, so it applies
   // both; the appliance's entrypoint applies only the shared one, which is the
@@ -490,10 +499,12 @@ if (process.env.NODE_ENV !== 'test') {
       // The same connection for the operator's download of those lines (0129
       // T4, `routes/support.ts`), so a person is the same pseudonym in both.
       setAuditKeyDriver(pgDriver(auditKeyPool));
-      app.listen(PORT, () => {
-        log.info(`API server running on port ${PORT}`);
-        log.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
-      });
+      theEnd.serves(
+        app.listen(PORT, () => {
+          log.info(`API server running on port ${PORT}`);
+          log.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
+        }),
+      );
     })
     .catch((err) => {
       log.error('API failed to start: migrations failed:', err);
