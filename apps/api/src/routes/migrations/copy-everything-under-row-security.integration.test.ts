@@ -6,13 +6,20 @@
  *
  * What the press takes back of the last 90 days lies in five tables of both
  * chains (`copy-everything.ts`), and `app_user` writes each of them under row
- * security. Two things that only the database can say:
+ * security. Three things that only the database can say:
  *
- *  1. all of it goes, and nothing of the organisation's other migration does;
+ *  1. all of it goes, and nothing of the organisation's other migration does.
+ *     Who pressed it is in the audit log (0137 T4), once;
  *  2. it is one transaction with the setting: where one of the writes is
  *     refused, the migration still copies the last 90 days, and its check, its
  *     counts and what its person was told still stand. A migration that copied
- *     everything beside a check of 90 days is what this exists against.
+ *     everything beside a check of 90 days is what this exists against;
+ *  3. somebody else's change of the same migration, made at the same moment,
+ *     is not written over. The settings are one value in one column, and the
+ *     press lays its own over what it read;
+ *  4. it does not wait for the copying. Every item a pass records refers to the
+ *     migration's row, and the database holds that row against its going until
+ *     the item is kept. A press changes the row and leaves its key alone.
  *
  * What each page then reads of it is `a-90-day-migration-at-the-doors.unit.test.ts`.
  */
@@ -109,7 +116,7 @@ describe('Copy everything, as app_user on a real Postgres', () => {
       JSON.stringify(RECENT),
     ]);
     await owner.query('UPDATE person SET first_copy_announced_at = now() WHERE tenant_id = $1', [TENANT]);
-    for (const table of ['migration_status', 'migration_discovery', 'verification_run']) {
+    for (const table of ['migration_status', 'migration_discovery', 'verification_run', 'audit_log']) {
       await owner.query(`DELETE FROM ${table} WHERE tenant_id = $1`, [TENANT]);
     }
     for (const id of [MAPPING, OTHER]) {
@@ -149,6 +156,8 @@ describe('Copy everything, as app_user on a real Postgres', () => {
     };
   };
   const WHOLE = { copiedOnce: 'contact email', counted: 'contact email', checks: 1, told: true };
+  const recorded = async () =>
+    (await owner.query('SELECT actor, action, detail FROM audit_log WHERE tenant_id = $1', [TENANT])).rows as unknown[];
 
   it('takes back what was said of the 90 days, and nothing of the other migration', async () => {
     expect(await saidOf(MAPPING)).toEqual({ recentOnly: true, ...WHOLE });
@@ -164,6 +173,56 @@ describe('Copy everything, as app_user on a real Postgres', () => {
     });
     expect(await saidOf(OTHER)).toMatchObject(WHOLE);
     expect(enqueued).toEqual([`run-discovery ${MAPPING}`]);
+
+    const once = [{ actor: `user-${TENANT}`, action: 'mapping.revised', detail: { mappingId: MAPPING, changed: ['recentOnly'] } }];
+    expect(await recorded()).toEqual(once);
+    // Pressed again it copies everything already: nothing changed, and nobody changed it.
+    expect((await press()).status).toBe(200);
+    expect(await recorded()).toEqual(once);
+  });
+
+  it('waits for somebody else’s change of the same migration, and keeps it', async () => {
+    const other = await owner.connect();
+    try {
+      await other.query('BEGIN');
+      await other.query(
+        `UPDATE mailbox_mapping SET source_config_override = source_config_override || '{"calendars":{"copyNotOwned":"all"}}'::jsonb WHERE id = $1`,
+        [MAPPING],
+      );
+      const pressed = press().then((res) => res.status);
+      await vi.waitFor(async () => {
+        const { rows } = await owner.query(
+          `SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE usename = 'app_user' AND wait_event_type = 'Lock' AND datname = current_database()`,
+        );
+        expect(rows[0]).toEqual({ waiting: 1 });
+      }, 10_000);
+      await other.query('COMMIT');
+      expect(await pressed).toBe(200);
+    } finally {
+      other.release();
+    }
+    const { rows } = await owner.query('SELECT source_config_override AS settings FROM mailbox_mapping WHERE id = $1', [MAPPING]);
+    expect(rows[0]).toEqual({ settings: { userId: RECENT.userId, calendars: { copyNotOwned: 'all' } } });
+    // And the record says what this press changed, not what the other did.
+    expect(await recorded()).toMatchObject([{ detail: { changed: ['recentOnly'] } }]);
+  });
+
+  it('does not wait for a pass that is recording an item', async () => {
+    const pass = await owner.connect();
+    try {
+      await pass.query('BEGIN');
+      await pass.query(
+        `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status)
+         VALUES ($1, $2, 'contact', 'Contacts', 'an-item-being-copied', 'an-item-being-copied', 'copied')`,
+        [TENANT, MAPPING],
+      );
+      // The limit is the case: a press that waited would wait until the pass is done.
+      expect((await press().timeout({ response: 5_000 })).status).toBe(200);
+    } finally {
+      await pass.query('ROLLBACK');
+      pass.release();
+    }
+    expect(await recorded()).toMatchObject([{ detail: { changed: ['recentOnly'] } }]);
   });
 
   it('is one transaction: a write that is refused leaves the migration as it was', async () => {
@@ -174,6 +233,7 @@ describe('Copy everything, as app_user on a real Postgres', () => {
     try {
       expect((await press()).status).toBe(500);
       expect(await saidOf(MAPPING)).toEqual({ recentOnly: true, ...WHOLE });
+      expect(await recorded()).toEqual([]);
       expect(enqueued).toEqual([]);
     } finally {
       await owner.query('DROP TRIGGER IF EXISTS refuse_0170_person ON person');

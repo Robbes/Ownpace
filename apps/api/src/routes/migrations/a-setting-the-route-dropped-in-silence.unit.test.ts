@@ -119,9 +119,10 @@ describe('the route honours the rule rather than restating it', () => {
     // blank them, and the next pass would fall back to the connection's own
     // subject: ADR-0033's one-subject-per-mapping rule, undone by a settings save.
     // Built before the write since the root folder joins it (0153 open
-    // question 5, item 4), and still over what the row holds.
+    // question 5, item 4), and still over what the row holds: read and held in
+    // the same transaction, so nobody else's change is written over either.
     // Over what a broadening in the same request left (workplan 0170), else the row's.
-    expect(SOURCE).toMatch(/nextOverride = \{ \.\.\.\(nextOverride \?\? currentOverride \?\? \{\}\), \.\.\.revisedFormat \}/);
+    expect(SOURCE).toMatch(/nextOverride = \{ \.\.\.\(nextOverride \?\? previousOverride \?\? \{\}\), \.\.\.revisedFormat \}/);
     expect(SOURCE).toContain('sourceConfigOverride: nextOverride');
   });
 

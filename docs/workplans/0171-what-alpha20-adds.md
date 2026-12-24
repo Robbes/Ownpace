@@ -27,6 +27,8 @@ about a calendar it did not list. Built otherwise than §4.2 and §4.3 say:
   (ADR-0035): there it is how many, and one tick for all of them.
 - The scope manifest's line of 2026-12-23, below, is rewritten with it, and the site's page of known
   limitations has the subject.
+- For alpha.44: who changes the choice afterwards is in the audit log, with how many of these
+  calendars are copied from then on, and never which (0137 T4).
 
 Not seen at a real provider: what Google answers, and Microsoft's mark on a calendar that somebody
 really shared. T7 is still planned.

@@ -172,6 +172,12 @@ export const AUDIT_DETAIL_FIELDS = {
   accountStored: 'keep',
   runId: 'keep',
   revokesApproval: 'keep',
+  // Which of a migration's settings a member changed (0137 T4): the names they
+  // are stored under (`schedule`, `calendars`), never what they hold. And how
+  // many of the calendars somebody else shares are copied from then on: a
+  // count, or `all`.
+  changed: 'keep',
+  sharedCalendars: 'keep',
   // Names and addresses.
   on: 'pseudonym',
   folder: 'pseudonym',
