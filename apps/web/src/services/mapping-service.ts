@@ -1560,6 +1560,14 @@ export interface ConnectionSummary {
    */
   knownValues?: Record<string, string>;
   /**
+   * What this account is saved as (2026-12-24, workplan 0108 T8 (e)): the
+   * address or login its *Reconnect* panel compares with and can put right, as
+   * `username` (Box's as `userId`), and the `tenantId` where its settings hold
+   * one. Never a secret. Absent on a row a person fills, or filled, through
+   * their link, and on a server that predates it.
+   */
+  savedAs?: Record<string, string>;
+  /**
    * What the LAST test measured this account can carry (0106 T2) — the
    * stored record, so the list shows badges without anybody pressing Test.
    * Null/absent = never qualified (an older row, or a kind qualification
