@@ -1850,7 +1850,8 @@ T7); a hold for one organisation (0143 T2d); the page of known limits (0144 T2);
 own name in the mails it sends, which its owner writes (the invitation names who sent it); the
 code page, which tells somebody whose organisation was closed before they came that their address
 has access already (0177); an answer from a provider's window that names the press it is for
-(0108 T8 (e)); and a tab that notices that somebody else signed in in another one (0099).
+(0108 T8 (e), built the day after, for alpha.43); and a tab that notices that somebody else signed
+in in another one (0099).
 
 **After the alpha:** the export of the migration records as a command and a button (0155), accepting
 new conditions at the end, backups off the machine and the move to another host (0134 T5), a

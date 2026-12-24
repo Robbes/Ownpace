@@ -57,6 +57,13 @@ const CONSENT = {
 } as const;
 type Provider = keyof typeof CONSENT;
 
+/** The press an answer is for, here named after the account it was pressed for; a new one has no id. */
+const pressFor = (connectionId: string | null | undefined): string => `for-${connectionId ?? 'a-new-account'}`;
+/** The address the server gives a press, with the state that names it. */
+const given = (provider: Provider) => async (asked: { readonly connectionId?: string }) => ({
+  url: `${CONSENT[provider]}&state=${pressFor(asked.connectionId)}`,
+});
+
 const conn = (id: string, kind: string, over: Partial<ConnectionSummary> = {}): ConnectionSummary => ({
   id,
   role: 'source',
@@ -104,8 +111,8 @@ const connect = async (row: HTMLElement, provider: Provider): Promise<void> => {
 
 /**
  * The provider's window hands its answer back to the page that opened it: the
- * named account's, for the saved account the window was begun for, or for a
- * new one (null), which names none.
+ * named account's, for the press that was for this saved account, or for a new
+ * one (null).
  */
 const lands = (provider: Provider, connectionId: string | null, refreshToken = 'given-now') =>
   act(async () => {
@@ -114,7 +121,7 @@ const lands = (provider: Provider, connectionId: string | null, refreshToken = '
         origin: window.location.origin,
         data: {
           type: `ownpace-${provider}-consent`,
-          ...(connectionId === null ? {} : { connectionId }),
+          state: pressFor(connectionId),
           refreshToken,
           same: true,
         },
@@ -129,9 +136,9 @@ let opened: MockInstance<typeof window.open>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  googleAuthorize.mockResolvedValue({ url: CONSENT.google });
-  dropboxAuthorize.mockResolvedValue({ url: CONSENT.dropbox });
-  microsoftAuthorize.mockResolvedValue({ url: CONSENT.microsoft });
+  googleAuthorize.mockImplementation(given('google'));
+  dropboxAuthorize.mockImplementation(given('dropbox'));
+  microsoftAuthorize.mockImplementation(given('microsoft'));
   rotate.mockResolvedValue({ ok: true, rotated: true, detail: 'Listed 3 folders.' });
   const popup = { location: { href: 'about:blank' }, closed: false, close: vi.fn() };
   opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
@@ -222,7 +229,7 @@ describe('only the row that asked hears the answer', () => {
     expect(within(his).queryByText(SAVING)).toBeNull();
   });
 
-  it('is the last one that asked, since the window is one per provider', async () => {
+  it('is the one the answer names, with another one’s asked before it', async () => {
     list.mockResolvedValue([conn('hers', 'google'), conn('his', 'google')]);
     renderPage();
     await connect(await toggle('hers'), 'google');

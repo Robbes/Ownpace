@@ -66,17 +66,21 @@ the relative.
     calendars and contacts are read under the saved address, so a link could let the right person in
     and the first pass still be refused. An account saved with one before keeps it: its link asks for
     the address as it reads, its passes for the one that is saved.
-- **Left for later.** Where two windows are open at once at one provider, two new accounts on one
-  page (Gmail and Google Drive, on *Start a migration*) can still take each other's answer, and of
-  two saved ones the first hears nothing. The page asks for one window per provider, so it takes a
-  browser that opened a second. An answer that names the press it is for would end both.
+- **An answer names the press it is for** (2026-12-24, for alpha.43): the `state` of the address that
+  press was given. Until then it named the saved account it was for, and a new one has no name yet.
+  So where two windows were open at once at one provider, two new accounts on one page (Gmail and
+  Google Drive, on *Start a migration*) could take each other's answer, and of two saved ones the
+  first heard nothing. Each takes its own now, whichever comes first. A press that is over takes
+  nothing: a panel closed while the server was still asked opens no provider's page, offers no link,
+  and closes the blank window it had opened. The answer names the saved account as well, for a page
+  that was open before this.
 - **For the owner.** *Reconnect* reads the saved account's own address, and no screen changes that
   one. So an account saved under another address of the same person's, or with a typing mistake that
   nothing compared before, is refused at every try, naming both; the way out is a new account. So it
   is for a Google account saved with a character nobody can see: its mail, calendars and contacts are
   asked for under the address with it. A *Test* says who this is for, and takes nothing away.
-- **Proved by** `a-sign-in-that-was-somebody-elses` (API, 50; page, 66) and
-  `a-saved-sign-in-asked-whose-it-is` (API, 82).
+- **Proved by** `a-sign-in-that-was-somebody-elses` (API, 68; page, 66),
+  `an-answer-that-names-its-press` (page, 6) and `a-saved-sign-in-asked-whose-it-is` (API, 82).
 
 **2026-12-23: a grant taken back stops a count, a check and a read-back that are running (T8 (c)).**
 T8 (c) stopped the passes: a running one before its next data type, and since 2026-09-29 between two

@@ -2057,6 +2057,10 @@ paths:
         (workplan 0108 T8 (e)). When Google does not say, `same` is false and
         the page asks the person before it saves anything.
 
+        Each of these answers carries the `state` of the address its press was
+        given. The page takes the answer to its own press and no other, so with
+        two windows open at once each account gets its own.
+
         A consent begun from a grant link stores the refresh token only when
         the account that signed in, as Google's ID token names it, is the one
         the migration reads (workplan 0108 T8 (b)). Any other account is
@@ -2192,8 +2196,8 @@ paths:
         begun at Google's is "not one the wizard is waiting for" here, and
         spent. Answers an HTML page under its own headers that hands the
         refresh token to the opening window as `ownpace-dropbox-consent`, with
-        whose sign-in it is as Google's does, or no token when Dropbox says
-        another account signed in than the one named; a
+        the press it answers and whose sign-in it is as Google's does, or no
+        token when Dropbox says another account signed in than the one named; a
         grant missing a read scope is refused with the missing one named, and
         one carrying a scope outside the three the URL asks for and
         `sharing.read` is refused with that scope named and nothing stored.
@@ -2318,9 +2322,9 @@ paths:
         spent. The code is exchanged at the SAME directory the authorize half
         used, carried on that state rather than recomputed. Answers an HTML
         page under its own headers that hands the refresh token to the opening
-        window as `ownpace-microsoft-consent`, with whose sign-in it is as
-        Google's does, or no token when Microsoft says another account signed
-        in than the one named.
+        window as `ownpace-microsoft-consent`, with the press it answers and
+        whose sign-in it is as Google's does, or no token when Microsoft says
+        another account signed in than the one named.
 
         An `AADSTS` refusal is rendered as a sentence rather than a code: a
         tenant may require an administrator to approve the application, or

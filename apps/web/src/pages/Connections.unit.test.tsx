@@ -693,7 +693,7 @@ describe('replacing credentials', () => {
     list.mockResolvedValue([
       conn({ kind: 'google', role: 'source', knownValues: { username: 'anna@acme.net' } }),
     ]);
-    googleAuthorize.mockResolvedValue({ url: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' });
+    googleAuthorize.mockResolvedValue({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=s' });
     // The window opens in the press, blank, and is sent to the provider once
     // the address arrives (0145 T5, `services/consent-window.ts`).
     const popup = { location: { href: 'about:blank' }, closed: false, close: vi.fn() };
@@ -714,7 +714,7 @@ describe('replacing credentials', () => {
     await waitFor(() => expect(googleAuthorize).toHaveBeenCalled());
     expect(opened).toHaveBeenCalledWith('', 'ownpace-google-consent', expect.stringContaining('popup'));
     await waitFor(() =>
-      expect(popup.location.href).toBe('https://accounts.google.com/o/oauth2/v2/auth?x=1'),
+      expect(popup.location.href).toBe('https://accounts.google.com/o/oauth2/v2/auth?state=s'),
     );
 
     // The popup's answer, over the same postMessage the add form listens for.
@@ -722,7 +722,7 @@ describe('replacing credentials', () => {
       window.dispatchEvent(
         new MessageEvent('message', {
           origin: window.location.origin,
-          data: { type: 'ownpace-google-consent', connectionId: 'c1', refreshToken: 'granted-here', same: true },
+          data: { type: 'ownpace-google-consent', state: 's', refreshToken: 'granted-here', same: true },
         }),
       );
     });
@@ -1187,7 +1187,7 @@ describe('adding a connection through the front door', () => {
     // and Drive paths were dead ends. The wizard's consent, on this door.
     providerClients.mockResolvedValue({ google: 'deployment', dropbox: 'connection', microsoft: 'connection' });
     googleAuthorize.mockResolvedValue({
-      url: 'https://accounts.google.com/o/oauth2/v2/auth?scope=x',
+      url: 'https://accounts.google.com/o/oauth2/v2/auth?scope=x&state=s',
       redirectUri: 'https://app.example.test/api/migrations/google/callback',
       scope: 'x',
     });
@@ -1215,7 +1215,7 @@ describe('adding a connection through the front door', () => {
       // The popup hands the token back; same origin, the flow's own shape.
       window.dispatchEvent(
         new MessageEvent('message', {
-          data: { type: 'ownpace-google-consent', refreshToken: '1//granted', same: true },
+          data: { type: 'ownpace-google-consent', state: 's', refreshToken: '1//granted', same: true },
           origin: window.location.origin,
         }),
       );
@@ -1461,7 +1461,7 @@ describe('adding a connection through the front door', () => {
     // no Google client and a Dropbox app folds Dropbox's pair, not Google's.
     providerClients.mockResolvedValue({ google: 'connection', dropbox: 'deployment', microsoft: 'connection' });
     dropboxAuthorize.mockResolvedValue({
-      url: 'https://www.dropbox.com/oauth2/authorize?client_id=x&token_access_type=offline',
+      url: 'https://www.dropbox.com/oauth2/authorize?client_id=x&token_access_type=offline&state=s',
       redirectUri: 'https://app.example.test/api/migrations/dropbox/callback',
     });
     const opened = vi.spyOn(window, 'open').mockReturnValue(null);
@@ -1495,7 +1495,7 @@ describe('adding a connection through the front door', () => {
       // A Google popup's message is not this form's: same origin, wrong flow.
       window.dispatchEvent(
         new MessageEvent('message', {
-          data: { type: 'ownpace-google-consent', refreshToken: 'not-for-dropbox', same: true },
+          data: { type: 'ownpace-google-consent', state: 's', refreshToken: 'not-for-dropbox', same: true },
           origin: window.location.origin,
         }),
       );
@@ -1505,7 +1505,7 @@ describe('adding a connection through the front door', () => {
 
       window.dispatchEvent(
         new MessageEvent('message', {
-          data: { type: 'ownpace-dropbox-consent', refreshToken: 'dbx-granted', same: true },
+          data: { type: 'ownpace-dropbox-consent', state: 's', refreshToken: 'dbx-granted', same: true },
           origin: window.location.origin,
         }),
       );
@@ -1536,7 +1536,7 @@ describe('adding a connection through the front door', () => {
     // the same grant. Once a row exists the button says Added and is inert,
     // and Cancel becomes Close.
     providerClients.mockResolvedValue({ google: 'connection', dropbox: 'deployment', microsoft: 'connection' });
-    dropboxAuthorize.mockResolvedValue({ url: 'https://www.dropbox.com/oauth2/authorize', redirectUri: 'r' });
+    dropboxAuthorize.mockResolvedValue({ url: 'https://www.dropbox.com/oauth2/authorize?state=s', redirectUri: 'r' });
     const opened = vi.spyOn(window, 'open').mockReturnValue(null);
     try {
       add.mockResolvedValue({ ok: true, id: 'c9', detail: 'reachable' });
@@ -1551,7 +1551,7 @@ describe('adding a connection through the front door', () => {
       await waitFor(() => expect(dropboxAuthorize).toHaveBeenCalled());
       window.dispatchEvent(
         new MessageEvent('message', {
-          data: { type: 'ownpace-dropbox-consent', refreshToken: 'dbx-granted', same: true },
+          data: { type: 'ownpace-dropbox-consent', state: 's', refreshToken: 'dbx-granted', same: true },
           origin: window.location.origin,
         }),
       );

@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **An answer from a provider's window reaches the press it is for** (0108 T8 (e)). With two windows
+  open at one provider, two new accounts on one page (Gmail and Google Drive, on *Start a migration*)
+  could take each other's answer, and of two saved ones the first heard nothing. The answer names its
+  press now, and each takes its own, whichever comes first. A panel closed while the address was still
+  asked for opens no provider's page and closes the blank window it had opened.
+
 ## [0.2.0-alpha.42] - 2026-12-24
 
 What the Alpha still needed before its first testers from outside. An owner closes their

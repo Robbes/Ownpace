@@ -138,7 +138,7 @@ let opened: MockInstance<typeof window.open>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  googleAuthorize.mockResolvedValue({ url: 'https://provider.example/consent' });
+  googleAuthorize.mockResolvedValue({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=s' });
   rotate.mockResolvedValue({ ok: true, rotated: true, detail: 'Listed 3 calendars.' });
   const popup = { location: { href: 'about:blank' }, closed: false, close: vi.fn() };
   opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
@@ -270,7 +270,7 @@ describe('a folded box still works', () => {
       window.dispatchEvent(
         new MessageEvent('message', {
           origin: window.location.origin,
-          data: { type: 'ownpace-google-consent', connectionId: 'c1', refreshToken: '1//landed', same: true },
+          data: { type: 'ownpace-google-consent', state: 's', refreshToken: '1//landed', same: true },
         }),
       );
     });

@@ -27,8 +27,10 @@
  *    says;
  *  - Google is told the named account, to offer it first. Microsoft asks which
  *    account every time and is told none, since it takes one or the other;
- *  - an answer says which saved account it was for, so a page with two of them
- *    open does not take one's for the other's;
+ *  - every answer says which press it is for, by the state of the address that
+ *    press was given, so a page with two accounts open, saved or new, does not
+ *    take one's for the other's. It also says the saved account it was for,
+ *    which is what a page left open from before 2026-12-24 goes by;
  *  - the browser's address decides none of it.
  *
  * What this cannot prove: what a real Google, Microsoft or Dropbox answers.
@@ -268,6 +270,8 @@ const authorize = (p: Provider, body: Record<string, unknown>) =>
 
 /** What the window's page did when a browser ran it: what it said, posted and closed. */
 interface Ending {
+  /** The state of the address the press was given. */
+  readonly state?: string;
   readonly status: number;
   readonly says: string;
   readonly posted: ReadonlyArray<{ readonly message: Record<string, unknown>; readonly to: string }>;
@@ -315,7 +319,7 @@ async function signIn(p: Provider, body: Record<string, unknown>, extra: Record<
   const back = await request(app)
     .get(`/api/migrations/${p.door}/callback`)
     .query({ state, code: 'the-code', ...extra });
-  return endingOf(back.status, back.text, back.headers['content-security-policy'] ?? '');
+  return { ...endingOf(back.status, back.text, back.headers['content-security-policy'] ?? ''), state };
 }
 
 /** Nothing of the sign-in reached the page: not posted, and not shown to be copied. */
@@ -438,6 +442,29 @@ describe.each(PROVIDERS)('Connect with $name, for a new account', (p) => {
   });
 });
 
+describe.each(PROVIDERS)('which press an answer from $name is for', (p) => {
+  it.each([
+    ['the named account signed in', { account: NAMED }, 'anna@example.org', 'refreshToken'],
+    ['nobody can tell who did', { account: 'the family' }, SELF, 'refreshToken'],
+    ['another account did', { account: NAMED }, SELF, 'refused'],
+    ['a saved account’s own did', { connectionId: SAVED[p.door][0], account: NAMED }, 'anna@example.org', 'refreshToken'],
+    ['another one did, for a saved account', { connectionId: SAVED[p.door][0], account: NAMED }, SELF, 'refused'],
+  ])('%s: it names the state of the address that press was given', async (_, body, who, carries) => {
+    p.signsIn(who);
+    const ending = await signIn(p, body);
+    expect(ending.posted).toHaveLength(1);
+    expect(ending.posted[0]!.message).toHaveProperty(carries);
+    expect(ending.state).toMatch(/.{20,}/);
+    expect(ending.posted[0]!.message.state).toBe(ending.state);
+  });
+
+  it('two presses for two new accounts are told apart', async () => {
+    p.signsIn('anna@example.org');
+    const [first, second] = [await signIn(p, { account: NAMED }), await signIn(p, { account: NAMED })];
+    expect(first.posted[0]!.message.state).not.toBe(second.posted[0]!.message.state);
+  });
+});
+
 describe.each(PROVIDERS)('Reconnect at $name, on a saved account', (p) => {
   const connectionId = SAVED[p.door][0];
 
@@ -447,7 +474,7 @@ describe.each(PROVIDERS)('Reconnect at $name, on a saved account', (p) => {
     expect(ending.posted[0]!.message).toMatchObject({ refreshToken: REFRESH, same: true, named: NAMED });
   });
 
-  it('says which saved account it was for, and so does its refusal', async () => {
+  it('says which saved account it was for, for a page left open from before, and so does its refusal', async () => {
     p.signsIn('anna@example.org');
     expect((await signIn(p, { connectionId, account: NAMED })).posted[0]!.message).toMatchObject({ connectionId });
     p.signsIn(SELF);

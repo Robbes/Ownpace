@@ -818,8 +818,8 @@ export interface ForThePage {
   readonly said: Bilingual;
   /**
    * The saved account the window was for (*Reconnect*); absent for a new one.
-   * A window is one per provider and the page can have several accounts of it
-   * open, so an answer that did not say could be taken by the wrong one.
+   * Read by a page that was open before 2026-12-24, which knows its answer by
+   * this. A page since then knows it by the press (`state`).
    */
   readonly connectionId?: string | undefined;
 }
@@ -843,9 +843,17 @@ export interface ForThePage {
  * it at once. Left out, it reads as nobody having asked, and the page asks the
  * person. A sign-in with another account carries no token at all: the page is
  * told the refusal, in both languages, and the window stays open to be read.
+ *
+ * WHICH PRESS IT ANSWERS goes with it (`state`, 2026-12-24): the page can have
+ * several accounts of one provider open, and two windows at once where the
+ * browser opened a second, so an answer that does not say could be taken by
+ * the wrong one. It is the state of the address the window was sent to, spent
+ * by the time this page is drawn, and told only to the page that had it.
  */
 export function consentResultPage(p: {
   webOrigin?: string;
+  /** The state this consent was begun with, where one was waited for. */
+  state?: string;
   outcome:
     | {
         readonly ok: true;
@@ -878,7 +886,7 @@ export function consentResultPage(p: {
         `<p>${words.closeAndRetry}</p></main>` +
         (told && p.webOrigin
           ? '<script>' +
-            `const payload = JSON.parse(${jsString({ type, connectionId: told.connectionId, refused: { message: told.said.en, messageNl: told.said.nl } })});` +
+            `const payload = JSON.parse(${jsString({ type, state: p.state, connectionId: told.connectionId, refused: { message: told.said.en, messageNl: told.said.nl } })});` +
             `const target = JSON.parse(${jsString(p.webOrigin)});` +
             'if (window.opener) { window.opener.postMessage(payload, target); }' +
             '</script>'
@@ -889,6 +897,7 @@ export function consentResultPage(p: {
   const { signIn } = p.outcome;
   const payload = {
     type,
+    state: p.state,
     connectionId: p.outcome.connectionId,
     refreshToken: p.outcome.refreshToken,
     grantedScopes: p.outcome.grantedScopes,
