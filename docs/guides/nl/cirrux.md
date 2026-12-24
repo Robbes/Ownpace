@@ -49,7 +49,7 @@ Is het account van een collega, een familielid of een klant, dan hebt u diens wa
 
 ## Bestanden: Cirrux Drive {#drive}
 
-Cirrux Drive is bereikbaar via de eigen koppeling van Cirrux voor apps, met de aanmelding van een persoon bij Cirrux ([Drive](https://cirrux.co/help/drive), [de koppeling](https://cirrux.co/help/api)). Bestanden zijn dus een tweede aanmelding op hetzelfde account, die u toevoegt nadat het account is bewaard. Of de knop er staat, hangt af van de dienst die u gebruikt: Cirrux registreert elke dienst die mensen mag aanmelden met de hand, en een dienst zonder zo'n registratie toont bestanden als niet omvat, met **This service has no Cirrux client on this deployment yet**, en zonder knop.
+Cirrux Drive is bereikbaar via de eigen koppeling van Cirrux voor apps, met de aanmelding van een persoon bij Cirrux ([Drive](https://cirrux.co/help/drive), [de koppeling](https://cirrux.co/help/api)). Bestanden zijn dus een tweede aanmelding op hetzelfde account, die u toevoegt nadat het account is bewaard. Of de knop er staat, hangt af van de dienst die u gebruikt: Cirrux registreert elke dienst die mensen mag aanmelden met de hand, en een dienst zonder zo'n registratie toont bestanden als niet omvat, met **Deze dienst staat hier nog niet als app bij Cirrux geregistreerd**, en zonder knop.
 
 1. Op de pagina **Accounts** staat bij het Cirrux-account **Cirrux Drive verbinden**. Druk erop.
 2. De aanmeldpagina van Cirrux opent in een nieuw venster. Meld u bij Cirrux aan als de persoon van wie de Drive is, en sta toe wat Cirrux vraagt: wie u bent en welke werkruimte, en het lezen, toevoegen, wijzigen en naar de prullenbak verplaatsen van de bestanden in uw Drive.
