@@ -4,6 +4,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **The check after a deploy no longer stops on two things that are right** (0187). `after` said that a
+  file of the copy was missing: the copy's note, under the name it has while it is being written, which
+  every take listed and renamed a moment later. And it could not read the sign-in service, the one
+  container it looks at that has no health check, because it asked Docker for the CPUs by a name
+  Docker's own type does not have, and Docker then refuses the whole question for such a container. The
+  note no longer lists itself, the check knows that name in the notes made before, and a dump made by
+  hand that the daily duties deleted at its time is no missing file either. The integration tests ask a
+  real Docker each question the deploy's scripts ask about a container's health.
+
 ## [0.2.0-alpha.44] - 2026-12-24
 
 What a migration does when something beside it goes wrong, and two things that a person can now do

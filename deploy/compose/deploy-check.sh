@@ -420,7 +420,13 @@ worker_size() {
 
 # ----------------------------------------------------------------- docker --
 
-INSPECT_FMT='{{.Config.Image}}|{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}|{{.State.StartedAt}}|{{.HostConfig.NanoCpus}}|{{.HostConfig.Memory}}|{{.Config.User}}'
+# Docker fills a template from its own type first, where a container without a
+# health check has an empty Health. One field that type does not know sends the
+# whole template to the raw JSON, where the missing Health is an error. So
+# NanoCPUs, the type's name, never the JSON's NanoCpus: with that one, `after`
+# could not read the sign-in service, which has no health check, on the first
+# deploy it checked (2026-12-24).
+INSPECT_FMT='{{.Config.Image}}|{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}|{{.State.StartedAt}}|{{.HostConfig.NanoCPUs}}|{{.HostConfig.Memory}}|{{.Config.User}}'
 
 # service_id <service> — the id of its running container in this project.
 service_id() { "${COMPOSE[@]}" ps -q "$1" 2>/dev/null | awk 'NR == 1'; }
@@ -560,7 +566,7 @@ COPY_HAND=0
 # a copy whose note agrees with its directory and deploys.log (copy), or one
 # that does not (mismatch, COPY_WHY says how) or cannot be read (unread).
 load_copy() {
-  local dir note files listed extra missing epoch mtime said from line prior next duties hm_d gone
+  local dir note files listed may_go extra missing epoch mtime said from line prior next duties hm_d gone
   COPY_STATE='' COPY_WHY='' COPY_TAKEN='' COPY_EPOCH='' COPY_BEFORE='' COPY_FROM_TAG='' COPY_FROM_COMMIT=''
   COPY_DAY='' COPY_GONE_BY='' COPY_HAND=0
   dir="$(copy_before_update_dir)"
@@ -616,12 +622,18 @@ load_copy() {
     COPY_GONE_BY="$(date -u -d "@${gone}" +%F) ${duties} UTC"
   fi
   # Every entry its note names (its Files list, an ADDED line, the note), and
-  # nothing else (copy-before-update.sh's note_files).
+  # nothing else (copy-before-update.sh's note_files). Two names may be gone
+  # with nothing wrong: the note's own .partial, which a take before alpha.45
+  # listed because it was writing the note there, and a dump made by hand
+  # before the copy, which the daily duties delete by its own time, sooner than
+  # the copy (expire_due).
   listed="$(sed -n -E -e 's/^    ([A-Za-z0-9._-]+)   [0-9]+ bytes.*$/\1/p' \
     -e 's/^database, (triggerdb-[A-Za-z0-9._-]+)[.]$/\1/p' "$note")"
   listed="$(printf '%s\n%s\n' "$listed" "$COPY_NOTE" | sed '/^$/d' | sort -u)"
+  may_go="$(sed -n -E 's/^    ([A-Za-z0-9._-]+)   [0-9]+ bytes, found here, made by hand before this copy$/\1/p' "$note")"
+  may_go="$(printf '%s\n%s\n' "$may_go" "${COPY_NOTE}.partial" | sed '/^$/d' | sort -u)"
   extra="$(comm -23 <(printf '%s\n' "$files") <(printf '%s\n' "$listed") | grep -c .)" || true
-  missing="$(comm -13 <(printf '%s\n' "$files") <(printf '%s\n' "$listed") | grep -c .)" || true
+  missing="$(comm -13 <(printf '%s\n' "$files") <(printf '%s\n' "$listed") | comm -23 - <(printf '%s\n' "$may_go") | grep -c .)" || true
   if [ "$extra" -gt 0 ] || [ "$missing" -gt 0 ]; then
     COPY_STATE=mismatch COPY_WHY="its files are not its note's (${extra} extra, ${missing} missing)"
     return 0

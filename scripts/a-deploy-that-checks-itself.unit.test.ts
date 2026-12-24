@@ -272,6 +272,18 @@ case "$1" in
       *) f="$S/inspect/$5" ;;
     esac
     [ -f "$f" ] || { echo "Error: No such container: $5" >&2; exit 1; }
+    # As Docker answers it. A field in the JSON's spelling (.HostConfig.NanoCpus)
+    # is none of its own type's, so the template runs again over the JSON, where
+    # a key that is not there is an error, and a container without a health check
+    # has no Health. Live's deploy of alpha.44 stopped on it, 2026-12-24.
+    case "$4" in
+      *.State.Health*.HostConfig.NanoCpus* | *.HostConfig.NanoCpus*.State.Health*)
+        if [ "$(cut -d '|' -f 3 "$f")" = none ]; then
+          echo 'template parsing error: template: :1:47: executing "" at <.State.Health>: map has no entry for key "Health"' >&2
+          exit 1
+        fi
+        ;;
+    esac
     cat "$f"
     ;;
   ps)
@@ -640,7 +652,10 @@ const deployLine = (msAgo: number, r: Release, outcome = 'took', verdict = 'one-
   [iso(msAgo), r.tag, commitOf(r), outcome, verdict].join('\t');
 
 /** The copy before the running release, as copy-before-update.sh take leaves it. */
-function plantCopy(s: Stage, opts: { before?: string; from?: string; extra?: string; drop?: boolean; ago?: number } = {}): void {
+function plantCopy(
+  s: Stage,
+  opts: { before?: string; from?: string; extra?: string; drop?: boolean; ago?: number; alsoListed?: string } = {},
+): void {
   const dir = join(s.persist, 'copy-before-update');
   const ago = opts.ago ?? AT.copyTaken;
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -651,7 +666,7 @@ function plantCopy(s: Stage, opts: { before?: string; from?: string; extra?: str
   const from = opts.from ?? `${COPY_RELEASE.tag} (${commitOf(COPY_RELEASE)})`;
   writeFileSync(
     join(dir, 'copy-before-update.txt'),
-    `taken=${iso(ago)}\ntaken_epoch=${epoch}\nbefore=${opts.before ?? RUNNING.tag}\nfrom=${from}\n\nA planted copy.\n\n  Files:\n${names.map((n) => `    ${n}   21 bytes\n`).join('')}`,
+    `taken=${iso(ago)}\ntaken_epoch=${epoch}\nbefore=${opts.before ?? RUNNING.tag}\nfrom=${from}\n\nA planted copy.\n\n  Files:\n${names.map((n) => `    ${n}   21 bytes\n`).join('')}${opts.alsoListed ? `    ${opts.alsoListed}\n` : ''}`,
     { mode: 0o600 },
   );
   if (opts.extra) writeFileSync(join(dir, opts.extra), 'a dump made later\n');
@@ -1204,6 +1219,31 @@ describe('before: what stops a deploy before anything moves', () => {
         expect(lineOf(r, 'copy'), r.out).toMatch(/^STOP copy: .*not its note's/);
         expect(r.status).toBe(1);
       }
+    },
+    CASE_MS,
+  );
+
+  // Live's deploy of alpha.44 (2026-12-24) stopped on this line, with every part
+  // of the copy there.
+  it.each([
+    ['the file a take before alpha.45 was writing the note into', 'copy-before-update.txt.partial   331 bytes'],
+    [
+      'a dump made by hand before the copy, gone by its own time',
+      'by-hand-ownpace-live.dump   21 bytes, found here, made by hand before this copy',
+    ],
+  ])(
+    'its note also names %s: nothing is missing',
+    (_label, alsoListed) => {
+      const s = stage('before');
+      const plant = (opts: { drop?: boolean }) => {
+        rmSync(join(s.persist, 'copy-before-update'), { recursive: true });
+        plantCopy(s, { alsoListed, ...opts });
+      };
+      plant({});
+      expect(lineOf(run(s, ['before', NEXT.tag]), 'copy')).toMatch(/^ok {3}copy: before /);
+      // And a part that is gone is still said beside it.
+      plant({ drop: true });
+      expect(lineOf(run(s, ['before', NEXT.tag]), 'copy')).toMatch(/^STOP copy: .*\(0 extra, 1 missing\)/);
     },
     CASE_MS,
   );

@@ -631,7 +631,9 @@ It exists only to undo that update if it fails (workplan 0139, rec-copies (a)).
 EOF
     while IFS= read -r f; do
       [ -n "$f" ] || continue
-      [ "$f" != "$COPY_NOTE" ] || continue
+      # Nor the file this is being written into: it is there already, and is
+      # the note itself a moment later.
+      [ "$f" != "$COPY_NOTE" ] && [ "$f" != "${COPY_NOTE}.partial" ] || continue
       line="$(wc -c <"${COPY_DIR}/${f}" | tr -d ' ') bytes"
       for k in ${BEFORE[@]+"${BEFORE[@]}"}; do
         if [ "$k" = "$f" ]; then line="${line}, found here, made by hand before this copy"; break; fi
