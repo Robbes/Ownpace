@@ -2594,36 +2594,37 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
         if (mappings.length === 0) {
           return { mappings, mailboxes: [], connections: [], scopeRows: [], statusRows: [] };
         }
-        const [mailboxes, connections, scopeRows, statusRows] = await Promise.all([
-          db
-            .select({ id: schema.mailbox.id, connectionId: schema.mailbox.connectionId })
-            .from(schema.mailbox)
-            .where(eq(schema.mailbox.tenantId, tenantId)),
-          db
-            .select({ id: schema.connection.id, kind: schema.connection.kind })
-            .from(schema.connection)
-            .where(eq(schema.connection.tenantId, tenantId)),
-          db
-            .select({
-              mappingId: schema.scopeSelection.mappingId,
-              domain: schema.scopeSelection.domain,
-            })
-            .from(schema.scopeSelection)
-            .where(
-              and(
-                eq(schema.scopeSelection.tenantId, tenantId),
-                eq(schema.scopeSelection.included, true),
-              ),
-            )
-            .orderBy(schema.scopeSelection.domain),
-          db
-            .select({
-              mappingId: schema.migrationStatus.mappingId,
-              completedAt: schema.migrationStatus.completedAt,
-            })
-            .from(schema.migrationStatus)
-            .where(eq(schema.migrationStatus.tenantId, tenantId)),
-        ]);
+        // One after another, here and below: a transaction is one connection,
+        // and pg asks it one thing at a time (2026-12-24;
+        // `scripts/a-transaction-asked-several-things-at-once.unit.test.ts`).
+        const mailboxes = await db
+          .select({ id: schema.mailbox.id, connectionId: schema.mailbox.connectionId })
+          .from(schema.mailbox)
+          .where(eq(schema.mailbox.tenantId, tenantId));
+        const connections = await db
+          .select({ id: schema.connection.id, kind: schema.connection.kind })
+          .from(schema.connection)
+          .where(eq(schema.connection.tenantId, tenantId));
+        const scopeRows = await db
+          .select({
+            mappingId: schema.scopeSelection.mappingId,
+            domain: schema.scopeSelection.domain,
+          })
+          .from(schema.scopeSelection)
+          .where(
+            and(
+              eq(schema.scopeSelection.tenantId, tenantId),
+              eq(schema.scopeSelection.included, true),
+            ),
+          )
+          .orderBy(schema.scopeSelection.domain);
+        const statusRows = await db
+          .select({
+            mappingId: schema.migrationStatus.mappingId,
+            completedAt: schema.migrationStatus.completedAt,
+          })
+          .from(schema.migrationStatus)
+          .where(eq(schema.migrationStatus.tenantId, tenantId));
         return { mappings, mailboxes, connections, scopeRows, statusRows };
       },
     );
@@ -2732,33 +2733,34 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
         .orderBy(schema.mailboxMapping.createdAt, schema.mailboxMapping.id);
       const out: MigrationProgressReport[] = [];
       for (const { id: mappingId, status, override } of rows) {
-        const [statuses, adopted, discovery, scopeRows, phases, runs] = await Promise.all([
-          new PgMigrationStatusStore(db).getStatus(tenantId as TenantId, mappingId as MappingId),
-          new PgLedger(db).countAdoptedByDomain(tenantId as TenantId, mappingId as MappingId),
-          new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId),
-          db
-            .select({ domain: schema.scopeSelection.domain })
-            .from(schema.scopeSelection)
-            .where(
-              and(
-                eq(schema.scopeSelection.tenantId, tenantId),
-                eq(schema.scopeSelection.mappingId, mappingId),
-                eq(schema.scopeSelection.included, true),
-              ),
+        const statuses = await new PgMigrationStatusStore(db).getStatus(tenantId as TenantId, mappingId as MappingId);
+        const adopted = await new PgLedger(db).countAdoptedByDomain(tenantId as TenantId, mappingId as MappingId);
+        const discovery = await new schema.PgDiscoveryStore(db).getDiscovery(
+          tenantId as TenantId,
+          mappingId as MappingId,
+        );
+        const scopeRows = await db
+          .select({ domain: schema.scopeSelection.domain })
+          .from(schema.scopeSelection)
+          .where(
+            and(
+              eq(schema.scopeSelection.tenantId, tenantId),
+              eq(schema.scopeSelection.mappingId, mappingId),
+              eq(schema.scopeSelection.included, true),
             ),
-          readPathPhases(db, tenantId, mappingId),
-          db
-            .select()
-            .from(schema.verificationRun)
-            .where(
-              and(
-                eq(schema.verificationRun.tenantId, tenantId),
-                eq(schema.verificationRun.mappingId, mappingId),
-              ),
-            )
-            .orderBy(desc(schema.verificationRun.startedAt))
-            .limit(1),
-        ]);
+          );
+        const phases = await readPathPhases(db, tenantId, mappingId);
+        const runs = await db
+          .select()
+          .from(schema.verificationRun)
+          .where(
+            and(
+              eq(schema.verificationRun.tenantId, tenantId),
+              eq(schema.verificationRun.mappingId, mappingId),
+            ),
+          )
+          .orderBy(desc(schema.verificationRun.startedAt))
+          .limit(1);
         // No failures read: a line counts none of them, and `domainProgressOf`
         // keeps none of the counts they feed.
         const reports = buildDomainStatusReports(
@@ -3315,42 +3317,45 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
             .where(and(eq(schema.mailbox.id, mailboxId), eq(schema.mailbox.tenantId, tenantId)));
           return rows[0]?.connection ?? null;
         };
-        const [sourceConn, targetConn, scopeRows, storedStatus, failures, adopted, discovery, stopFacts, graceEnds, said] =
-          await Promise.all([
-          connectionOf(mapping.sourceMailboxId),
-          connectionOf(mapping.targetMailboxId),
-          db
-            .select()
-            .from(schema.scopeSelection)
-            .where(
-              and(
-                eq(schema.scopeSelection.tenantId, tenantId),
-                eq(schema.scopeSelection.mappingId, mappingId),
-                eq(schema.scopeSelection.included, true),
-              ),
-            )
-            .orderBy(schema.scopeSelection.domain),
-          new PgMigrationStatusStore(db).getStatus(tenantId as TenantId, mappingId as MappingId),
-          // The failure queue feeds the attention counts — same derivation as
-          // the appliance's /status (see buildDomainStatusReports).
-          new PgLedger(db).listFailures(tenantId as TenantId, mappingId as MappingId),
-          // What each domain LEFT AS IT WAS (0124 T2) — the one thing that
-          // happened to an item that this page had no counter for, so its
-          // totals never added up and there was nothing to read instead.
-          new PgLedger(db).countAdoptedByDomain(tenantId as TenantId, mappingId as MappingId),
-          // What discovery found of each data type (0154 T2): the *about* in
-          // "18,234 of ~19,000", read in the same transaction as the
-          // counts it is set against.
-          new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId),
-          // What the stop door would accept for each data type (0128 T4,
-          // slice 3c), read the way the door reads it.
-          readPathStopFacts(db, tenantId, mappingId),
-          // When each grace period ended, for the Finish page (0128 D7, T5
-          // slice 7c).
-          readGraceEnds(db, tenantId, mappingId),
-          // How this migration's failures are said (0136 T3, second step).
-          readFailureAnswers(db, tenantId, mappingId),
-        ]);
+        const sourceConn = await connectionOf(mapping.sourceMailboxId);
+        const targetConn = await connectionOf(mapping.targetMailboxId);
+        const scopeRows = await db
+          .select()
+          .from(schema.scopeSelection)
+          .where(
+            and(
+              eq(schema.scopeSelection.tenantId, tenantId),
+              eq(schema.scopeSelection.mappingId, mappingId),
+              eq(schema.scopeSelection.included, true),
+            ),
+          )
+          .orderBy(schema.scopeSelection.domain);
+        const storedStatus = await new PgMigrationStatusStore(db).getStatus(
+          tenantId as TenantId,
+          mappingId as MappingId,
+        );
+        // The failure queue feeds the attention counts — same derivation as
+        // the appliance's /status (see buildDomainStatusReports).
+        const failures = await new PgLedger(db).listFailures(tenantId as TenantId, mappingId as MappingId);
+        // What each domain LEFT AS IT WAS (0124 T2) — the one thing that
+        // happened to an item that this page had no counter for, so its
+        // totals never added up and there was nothing to read instead.
+        const adopted = await new PgLedger(db).countAdoptedByDomain(tenantId as TenantId, mappingId as MappingId);
+        // What discovery found of each data type (0154 T2): the *about* in
+        // "18,234 of ~19,000", read in the same transaction as the
+        // counts it is set against.
+        const discovery = await new schema.PgDiscoveryStore(db).getDiscovery(
+          tenantId as TenantId,
+          mappingId as MappingId,
+        );
+        // What the stop door would accept for each data type (0128 T4,
+        // slice 3c), read the way the door reads it.
+        const stopFacts = await readPathStopFacts(db, tenantId, mappingId);
+        // When each grace period ended, for the Finish page (0128 D7, T5
+        // slice 7c).
+        const graceEnds = await readGraceEnds(db, tenantId, mappingId);
+        // How this migration's failures are said (0136 T3, second step).
+        const said = await readFailureAnswers(db, tenantId, mappingId);
 
         return {
           mapping,
@@ -4597,10 +4602,8 @@ router.get(
 
       const pool = getSharedPool();
       const { runs, truncated } = await withTenantDb(tenantId, pool, async (db) => {
-        const [listed, said] = await Promise.all([
-          new RunStore(db).listRunsWithEvents(tenantId as TenantId, mappingId as MappingId),
-          readFailureAnswers(db, tenantId, mappingId),
-        ]);
+        const listed = await new RunStore(db).listRunsWithEvents(tenantId as TenantId, mappingId as MappingId);
+        const said = await readFailureAnswers(db, tenantId, mappingId);
         // A failed data type is logged here as the pass threw it, so its
         // events are said in our words too (0136 T3, second step). The
         // run_event rows keep the full text.
@@ -4749,20 +4752,18 @@ router.get('/:mappingId/discovery', authenticate, async (req: AuthenticatedReque
     if (!mapping) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
 
     const domains = await withTenantDb(tenantId, getSharedPool(), async (db) => {
-      const [stored, scopeRows, said] = await Promise.all([
-        new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId),
-        db
-          .select({ domain: schema.scopeSelection.domain })
-          .from(schema.scopeSelection)
-          .where(
-            and(
-              eq(schema.scopeSelection.tenantId, tenantId),
-              eq(schema.scopeSelection.mappingId, mappingId),
-              eq(schema.scopeSelection.included, true),
-            ),
+      const stored = await new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId);
+      const scopeRows = await db
+        .select({ domain: schema.scopeSelection.domain })
+        .from(schema.scopeSelection)
+        .where(
+          and(
+            eq(schema.scopeSelection.tenantId, tenantId),
+            eq(schema.scopeSelection.mappingId, mappingId),
+            eq(schema.scopeSelection.included, true),
           ),
-        readFailureAnswers(db, tenantId, mappingId),
-      ]);
+        );
+      const said = await readFailureAnswers(db, tenantId, mappingId);
       // A count that stopped is said in our words when the source's host was
       // typed (0136 T3, second step); the row keeps the full text.
       return discoveryForSelection(stored, scopeRows.map((r) => r.domain)).map(said.discovery);
