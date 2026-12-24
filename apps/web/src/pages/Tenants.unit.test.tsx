@@ -335,8 +335,13 @@ describe('removing', () => {
     await screen.findByText('collega@acme.nl');
 
     const removeButton = screen.getByRole('button', { name: 'Remove' });
+    // Nothing is said of their links before a removal is armed.
+    const links = 'Removing them also ends the links they made that still work. A progress page that somebody got by giving access stays.';
+    expect(screen.queryByText(links)).toBeNull();
     await userEvent.click(removeButton);
     expect(memberRemove).not.toHaveBeenCalled();
+    // Armed: what the second press also does is said before it (the owner, 2026-12-24).
+    expect(screen.getByText(links)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Confirm remove' }));
     await waitFor(() => expect(memberRemove).toHaveBeenCalledWith('acme', 'm-2'));

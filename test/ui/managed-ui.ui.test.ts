@@ -4941,6 +4941,64 @@ describe('what the server answers, to a Dutch reader, on a phone', () => {
 });
 
 /**
+ * AN OWNER ARMS *REMOVE* FOR A MEMBER, ON A PHONE, IN DUTCH (the owner,
+ * 2026-12-24). A removal also ends the links that member made, and the row
+ * that says so stands under the member only while *Remove* is armed, before
+ * the second press. The unit tests hold when it shows. What only a browser
+ * shows is the row drawn on a phone, where the table is a stack of blocks: it
+ * stands under the button it explains, and the page still fits.
+ */
+describe('an owner arms Remove for a member, on a phone (the owner, 2026-12-24)', () => {
+  it('says under the armed button that their links end with it, and asks nothing of the API yet', async () => {
+    const members = `GET /api/tenants/${TENANT}/members`;
+    const before = FIXTURES[members] as { members: Array<Record<string, unknown>> };
+    const BEN = 'a0000000-0000-4000-8000-0000000000c2';
+    const added: Record<string, unknown> = {
+      [`GET /api/tenants/${TENANT}`]: {
+        id: TENANT,
+        name: 'Acme Families',
+        slug: 'acme-families',
+        createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+      },
+    };
+    Object.assign(FIXTURES, added);
+    FIXTURES[members] = {
+      members: [
+        ...before.members,
+        { ...before.members[0], id: BEN, userId: 'ben', email: 'ben@demo.openmigrate.test', role: 'admin' },
+      ],
+    };
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open('/tenants', { locale: 'nl', phone: true });
+      const page = l.page;
+      const said = page.getByText('Met het verwijderen werken ook de links die deze persoon maakte niet meer.', { exact: false }); // tenants.members.removeArmed.links
+      const remove = page.getByRole('button', { name: 'Verwijderen', exact: true });
+      await remove.waitFor({ timeout: 15_000 });
+      expect(await remove.count(), 'one member can be removed: the owner cannot remove themselves').toBe(1);
+      expect(await said.count(), 'nothing is said before Remove is pressed').toBe(0);
+
+      await remove.click();
+      const armed = page.getByRole('button', { name: 'Bevestig verwijderen', exact: true });
+      await armed.waitFor({ timeout: 10_000 });
+      await said.waitFor({ timeout: 10_000 });
+      expect(await l.text()).toContain('Een voortgangspagina die iemand kreeg door toegang te geven, blijft.');
+      const [button, sentence] = [await armed.boundingBox(), await said.boundingBox()];
+      expect(sentence!.y, 'the sentence stands under the armed button').toBeGreaterThanOrEqual(button!.y + button!.height);
+      await expectItFitsAPhone(page, 'the Team page with Remove armed');
+      expect(apiBodies.slice(bodiesBefore), 'the first press only asks').toEqual([]);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the Team page with Remove armed');
+      await page.close();
+    } finally {
+      FIXTURES[members] = before;
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
  * AN OWNER CLOSES THEIR ORGANISATION, ON A PHONE, IN DUTCH (workplan 0144 T8).
  * The unit tests hold the section's rules. What only a browser shows is each of
  * its states drawn: the question, the two presses, the answer with everything

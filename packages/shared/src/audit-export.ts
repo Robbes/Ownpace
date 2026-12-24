@@ -110,6 +110,9 @@ export const AUDIT_DETAIL_FIELDS = {
   // (workplan 0104, Status of 2026-10-25): a count.
   waitingForLimit: 'keep',
   links: 'keep',
+  // How many links a removed member had made that ended with their
+  // membership (`links-a-removed-member-made.ts`): a count.
+  linksEnded: 'keep',
   manual: 'keep',
   capability: 'keep',
   sentence: 'keep',

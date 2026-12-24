@@ -4,6 +4,25 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, night: the links a removed member made end with their membership, for alpha.46.**
+Found by the sweep of 2026-12-23 (0006 §AH): a link asks nobody who made it, so one made by
+somebody who was then removed worked on until its date, a progress link for up to 180 days. The
+owner: *"end those links when the member is removed."*
+- **What ends**, in the removal's own transaction: every link they made in that organisation that
+  could still be used, a person's and a migration's, to give access and to follow progress. Each is
+  switched off as *Revoke* switches one off (`links-a-removed-member-made.ts`).
+- **What stays**: a link that could not be used anyway keeps its state; other members' links; and
+  the progress page of somebody who gave access themselves, where *Stop copying* stands. The page a
+  grant hands over is made by no member, and a progress link a member made by hand for a person or
+  a migration that a grant link was used for stays too.
+- **Both doors, one statement.** The Team page's *Remove* and `operator.sh leave` send the same
+  text, and the removal's record says how many ended (`linksEnded`).
+- **Said before the press.** An armed *Remove* says under its row that their links end with it.
+- **Tested** through the Team page's route on a real database (PGlite, both chains, as `app_user`):
+  every kind of link beside what stands, the record, a refused removal, a record that cannot be
+  written, and the same statements over the owner's connection, where no row security narrows them.
+  Thirteen breaks, each failing a case.
+
 **2026-12-24, for alpha.44 (merged in #2511): who changed what a migration does.** The audit log had
 who moved a migration to another state, and who added a data type. The rest of what a member changes
 on its page left nothing: the name, the schedule, the folders, the file format, *Copy everything*,

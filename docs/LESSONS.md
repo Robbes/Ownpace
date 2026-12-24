@@ -3178,6 +3178,10 @@ reading a file drops off its entry by itself.
 
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 
+### `packages/managed/src/links-a-removed-member-made.ts`
+
+- [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+
 ### `packages/managed/src/migrate-upgrade.integration.test.ts`
 
 - [every-release-is-a-starting-point](../scripts/every-release-is-a-starting-point.unit.test.ts) — EVERY RELEASE IS A STARTING POINT: the upgrade gates a pull request runs started from rc.1 (the shared chain) and alpha.1 (the managed chain) alone, so three releases later no pull request proved an upgrade from the release `ownpace-live…
@@ -8893,6 +8897,7 @@ Reads:
 - `packages/ledger/src/migrate.ts`
 - `packages/ledger/src/pglite-carry-over.ts`
 - `packages/managed/src/gift-store.ts`
+- `packages/managed/src/links-a-removed-member-made.ts`
 - `packages/managed/src/offboarding.ts`
 - `packages/scheduler/src/pg-boss/job-runner.ts`
 - `scripts/sast-guard-source.ts`
