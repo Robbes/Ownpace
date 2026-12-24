@@ -156,8 +156,10 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       `<?xml version="1.0" encoding="utf-8"?><o:share xmlns:d="DAV:" xmlns:o="http://owncloud.org/ns"><o:set><d:href>principal:principals/users/${reader.user}</d:href></o:set></o:share>`,
     );
 
-  /** Every calendar a person sees, by its path, with the names of the events in it. */
-  async function calendarsOf(who: Person): Promise<Map<string, string[]>> {
+  /** This test's own events; a new Nextcloud account may hold an example of its own beside them. */
+  const OURS = ['a-rehearsal', 'my-next-meeting', 'my-own-meeting', 'the-concert'];
+  /** Those of them that a person sees, whichever of their calendars holds them. */
+  async function eventsOf(who: Person): Promise<string[]> {
     const home = await calendars(
       who,
       'PROPFIND',
@@ -166,7 +168,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       { Depth: '1' },
     );
     const root = `/calendars/${who.user}/`;
-    const found = new Map<string, string[]>();
+    const found: string[] = [];
     for (const response of home.split(/<\/(?:\w+:)?response>/)) {
       // Not the home itself, the bin or the box of invitations: a calendar says that it is one.
       if (!/<(?:\w+:)?calendar[\s/>]/.test(response)) continue;
@@ -181,14 +183,10 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       );
       // The end of a line is `&#13;` and a newline in Nextcloud's XML.
       const lines = held.replace(/&#13;|\r/g, '').split('\n');
-      found.set(path, lines.filter((line) => line.startsWith('SUMMARY:')).map((line) => line.slice('SUMMARY:'.length)));
+      found.push(...lines.filter((line) => line.startsWith('SUMMARY:')).map((line) => line.slice('SUMMARY:'.length)));
     }
-    return found;
+    return found.filter((name) => OURS.includes(name)).sort();
   }
-  /** This test's own events; a new Nextcloud account may hold an example of its own beside them. */
-  const OURS = ['a-rehearsal', 'my-next-meeting', 'my-own-meeting', 'the-concert'];
-  const eventsOf = async (who: Person): Promise<string[]> =>
-    [...(await calendarsOf(who)).values()].flat().filter((name) => OURS.includes(name)).sort();
 
   describe('a shared calendar left to its owner (real Nextcloud)', () => {
     const db = createPgDb(PG_CONNECTION_STRING);
@@ -205,14 +203,18 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         MAPPING,
         copyNotOwned === null ? null : JSON.stringify({ calendars: { copyNotOwned } }),
       ]);
-    /** The stored count, as the owner's screen reads it. */
+    /** The stored count, as the owner's screen reads it: its total, a row for each calendar, and which are somebody else's. */
     const counted = async () => {
       const [calendar] = await new PgDiscoveryStore(db).getDiscovery(TENANT, MAPPING);
-      return {
-        items: calendar?.items,
-        shared: (calendar?.perCollection ?? []).filter((row) => row.notOwned !== undefined),
-      };
+      const rows = calendar?.perCollection ?? [];
+      return { items: calendar?.items, rows, shared: rows.filter((row) => row.notOwned !== undefined) };
     };
+    /**
+     * What a total has to be, from the count's own rows. Not from a look at the
+     * account: a new Nextcloud account is not empty, and it can hold a calendar
+     * that no migration copies, as the one Nextcloud makes of birthdays.
+     */
+    const total = (rows: ReadonlyArray<{ readonly items: number }>): number => rows.reduce((sum, row) => sum + row.items, 0);
     /** What the last run's log says of calendars it left. */
     const logged = () =>
       query<{ message: string; detail: unknown }>(
@@ -262,12 +264,13 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     it('the count: the shared calendar is listed with its owner, and is in no total', async () => {
       // What makes the rest a proof: the account's own list does hold it.
       expect(await eventsOf(MOVER)).toEqual(['a-rehearsal', 'my-own-meeting']);
-      const own = [...(await calendarsOf(MOVER))].filter(([at]) => !at.includes('choir')).flatMap(([, names]) => names);
 
       await count();
 
-      const { items, shared } = await counted();
-      expect(items).toBe(own.length);
+      const { items, rows, shared } = await counted();
+      const own = rows.filter((row) => row.notOwned === undefined);
+      expect(own).toContainEqual(expect.objectContaining({ name: 'Own work', items: 1 }));
+      expect(items).toBe(total(own));
       expect(shared).toEqual([
         expect.objectContaining({
           name: expect.stringContaining('Choir'),
@@ -324,8 +327,10 @@ if (!NEXTCLOUD_WEBDAV_URL) {
 
       expect(await eventsOf(NEW)).toEqual(OURS);
       expect(await logged()).toEqual([]);
-      const everything = [...(await calendarsOf(MOVER)).values()].flat();
-      expect(await counted()).toEqual({ items: everything.length, shared: [] });
+      const { items, rows, shared } = await counted();
+      expect(shared).toEqual([]);
+      expect(rows).toContainEqual(expect.objectContaining({ name: expect.stringContaining('Choir'), items: 2 }));
+      expect(items).toBe(total(rows));
     }, 120_000);
   });
 }
