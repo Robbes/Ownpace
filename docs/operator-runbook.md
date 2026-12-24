@@ -837,6 +837,9 @@ nothing on their screens says so: step 12 tells them.
    `0 pass(es) still in flight` in the tick's log. Anything else testers did since the update is
    lost with the database; their migrations adopt what the targets hold on their next pass.
    While any hold is on, the box checks delete nothing.
+   **Write down each organisation marked *Held* on Support**, for step 11, while the app still
+   runs: the copy has the holds on single organisations as they were when it was taken, and step 4's
+   file does not carry them.
 2. **Read the note:** `cat "$C/copy-before-update.txt"`. `from=` is the release that ran
    before, the one to go back to; the files are listed below it.
 3. **Stop everything that connects to the databases:**
@@ -925,7 +928,10 @@ nothing on their screens says so: step 12 tells them.
     `./deploy/compose/idp-strays.sh`, then `--remove`, for the accounts nobody let in that the
     restore brought back (*Sign-in accounts nobody let in*, below). An account you removed by
     hand in the provider's console after the copy: remove it again the same way.
-11. **Lift the hold, watch a pass complete** (`./deploy/compose/live-pass-check.sh` starts one),
+11. **First, on Support, put the holds on single organisations as you wrote them down in step 1**
+    (*Holding one organisation*, below): hold again whom you held after the copy, whose migrations
+    would start with everybody's, and lift one that you had lifted since. Then
+    **lift the hold, watch a pass complete** (`./deploy/compose/live-pass-check.sh` starts one),
     then `./deploy/compose/copy-before-update.sh delete`: the rollback is the update the copy now
     proves. The box checks leave this copy to you: the since-the-copy file beside it is not in
     its note.
