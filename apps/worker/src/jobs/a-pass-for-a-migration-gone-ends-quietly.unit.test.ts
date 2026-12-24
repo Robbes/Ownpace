@@ -30,6 +30,7 @@
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { createPgliteDb, runMigrations, type LedgerDriver } from '@openmig/ledger';
+import { runManagedMigrations } from '@openmig/managed';
 import { setAppEventSink, type AppEvent } from '@openmig/shared';
 import type { JobRunnerPort, RunContext } from './run-context.ts';
 import { finalSyncReport, type DeltaSyncOutput } from './final-sync.ts';
@@ -177,6 +178,8 @@ async function runRows(): Promise<number> {
 beforeAll(async () => {
   driver = (await createPgliteDb({})).driver;
   await runMigrations({ driver, logger: () => {} });
+  // The pass asks whether an operator holds the organisation, which the managed chain keeps (0143 T2d).
+  await runManagedMigrations({ driver, logger: () => {} });
 
   await query(`INSERT INTO tenant (id, name, status) VALUES ($1, 'a migration deleted', 'active')`, [TENANT]);
   await query(

@@ -26,7 +26,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { readOpenPause } from '@openmig/managed';
+import { readOpenPause, readOrganisationHold } from '@openmig/managed';
 import { JOB_CATALOG, PgBossJobRunner, PgBossProducer, RunNotRetried } from '@openmig/scheduler/pg-boss';
 import {
   JOBS_ROLE,
@@ -128,7 +128,11 @@ beforeAll(async () => {
 
   producer = new PgBossProducer({ connectionString: JOBS_URL, schema: SCHEMA }, JOB_CATALOG);
   await producer.start();
-  deps = { jobs: producer, readHold: () => readOpenPause(drizzle(admin)) };
+  deps = {
+    jobs: producer,
+    readHold: () => readOpenPause(drizzle(admin)),
+    readOwnHold: (tenantId) => readOrganisationHold(drizzle(admin), tenantId),
+  };
 }, 60_000);
 
 afterAll(async () => {
@@ -177,6 +181,22 @@ describe('operator.sh jobs, on a real pg-boss', () => {
       ]);
     } finally {
       await admin.query(`UPDATE platform_pause SET ended_at = now(), ended_by = 'operator:test' WHERE id = $1`, [HOLD]);
+    }
+  }, 60_000);
+
+  it('starts nothing for an organisation an operator holds, read as the database owner (0143 T2d)', async () => {
+    await admin.query(`INSERT INTO tenant (id, name) VALUES ($1, 'held') ON CONFLICT (id) DO NOTHING`, [TENANT]);
+    await admin.query(`INSERT INTO organisation_hold (tenant_id, started_by) VALUES ($1, 'operator:test')`, [TENANT]);
+    try {
+      const count = async () =>
+        (await admin.query(`SELECT count(*)::int AS n FROM ${SCHEMA}.job WHERE name = 'run-rollback'`)).rows[0].n as number;
+      const before = await count();
+      const held = await jobs('run', 'run-rollback', JSON.stringify({ tenantId: TENANT }));
+      expect(held.exitCode).toBe(1);
+      expect(held.lines[0]).toContain("The operator's hold on this organisation is open since");
+      expect(await count()).toBe(before);
+    } finally {
+      await admin.query('DELETE FROM tenant WHERE id = $1', [TENANT]);
     }
   }, 60_000);
 

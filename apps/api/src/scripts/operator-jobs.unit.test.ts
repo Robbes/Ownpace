@@ -10,7 +10,8 @@
  *    nothing, and is refused in one sentence; so is any value but pg-boss;
  *  - the connection is the jobs role's, never the owner's, and no refusal
  *    quotes a URL, which holds a password;
- *  - `jobs run` starts nothing while the hold is open, unless told to;
+ *  - `jobs run` starts nothing while the hold is open, or one on the
+ *    organisation it is for, unless told to;
  *  - nothing printed holds a payload's values or more of an error than its
  *    name and message;
  *  - this module loads no job module (each opens its pools when imported).
@@ -21,7 +22,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Pool } from 'pg';
-import type { PlatformPause } from '@openmig/managed';
+import type { OrganisationHold, PlatformPause } from '@openmig/managed';
 import { JOB_CATALOG, type EnqueueOptions, type FailedRun, type QueueOverview, type RunStatus } from '@openmig/scheduler/pg-boss';
 import {
   errorLine,
@@ -31,6 +32,7 @@ import {
   runJobsCommand,
   runJobsVerb,
   type JobsCommand,
+  type JobsDeps,
   type JobsPort,
 } from './operator-jobs.ts';
 import { TRIGGER_REMOVED } from '../job-runner.ts';
@@ -78,6 +80,16 @@ function fakeJobs(over: Partial<JobsPort> = {}) {
 }
 
 const OPEN_HOLD: PlatformPause = { id: 'h', startedAt: '2026-11-22T09:00:00.000Z', message: 'deploying' };
+/** A hold on one organisation alone (0143 T2d), begun later than the one above. */
+const OWN_HOLD: OrganisationHold = { startedAt: '2026-12-24T10:30:00.000Z', message: 'We look at your calendar' };
+
+/** What a command is handed: these jobs, and no hold open, unless a case says so. */
+const deps = (jobs: JobsPort, over: Partial<Omit<JobsDeps, 'jobs'>> = {}): JobsDeps => ({
+  jobs,
+  readHold: async () => null,
+  readOwnHold: async () => null,
+  ...over,
+});
 
 describe('the switch', () => {
   it('reads unset, empty and pg-boss as pg-boss', () => {
@@ -141,7 +153,7 @@ describe('the arguments', () => {
       payload: {},
       despiteHold: false,
     });
-    expect(parsed(['run', '--despite-hold', 'run-rollback', '{"tenantId":"t"}'])).toMatchObject({
+    expect(parsed(['run', '--despite-hold', 'run-rollback', JSON.stringify({ tenantId: TENANT })])).toMatchObject({
       kind: 'run',
       task: 'run-rollback',
       despiteHold: true,
@@ -166,7 +178,10 @@ describe('the arguments', () => {
     [['run', 'run-rollback', 'null'], 'The payload for run-rollback must be a JSON object.'],
     [['run', 'run-rollback', '"x"'], 'The payload for run-rollback must be a JSON object.'],
     [['run', 'managed-digest', '{"tenantId":"t"}'], 'managed-digest is a schedule, and a schedule\'s run takes {} and nothing else.'],
-    [['run', 'run-delta-sync', '{"tenantId":"t"}'], 'run-delta-sync runs one at a time per migration'],
+    [['run', 'run-delta-sync', JSON.stringify({ tenantId: TENANT })], 'run-delta-sync runs one at a time per migration'],
+    [['run', 'run-rollback', '{"tenantId":"t"}'], 'must name the organisation by its id, a UUID, as "tenantId".'],
+    [['run', 'run-rollback', '{"tenantId":7}'], 'must name the organisation by its id, a UUID, as "tenantId".'],
+    [['run', 'run-rollback', '{"tenantId":null}'], 'must name the organisation by its id, a UUID, as "tenantId".'],
     [['run', 'run-confirmation', '{"mappingId":1}'], 'run-confirmation runs one at a time per migration'],
     [['run', 'run-discovery', '{"mappingId":"m-1"}'], 'must name the migration by its id, a UUID, as "mappingId".'],
     [['run', 'run-delta-sync', '{"mappingId":"$&"}'], 'must name the migration by its id, a UUID, as "mappingId".'],
@@ -230,7 +245,7 @@ describe('jobs run and the hold', () => {
 
   it('starts nothing while the hold is open', async () => {
     const { jobs, asked } = fakeJobs();
-    const report = await runJobsCommand(rollback, { jobs, readHold: async () => OPEN_HOLD });
+    const report = await runJobsCommand(rollback, deps(jobs, { readHold: async () => OPEN_HOLD }));
     expect(asked).toEqual([]);
     expect(report).toEqual({
       lines: [
@@ -243,7 +258,7 @@ describe('jobs run and the hold', () => {
   it('starts the run despite the hold when told to, and says so', async () => {
     const { jobs, asked } = fakeJobs();
     const despite = parsed(['run', 'run-rollback', '{}', '--despite-hold']);
-    const report = await runJobsCommand(despite, { jobs, readHold: async () => OPEN_HOLD });
+    const report = await runJobsCommand(despite, deps(jobs, { readHold: async () => OPEN_HOLD }));
     expect(asked).toHaveLength(1);
     expect(report.exitCode).toBe(0);
     expect(report.lines[0]).toBe("The operator's hold is open; started anyway, as --despite-hold asked.");
@@ -252,19 +267,73 @@ describe('jobs run and the hold', () => {
   it('a hold that could not be read is not "no hold"', async () => {
     const { jobs, asked } = fakeJobs();
     await expect(
-      runJobsCommand(rollback, {
-        jobs,
-        readHold: async () => {
-          throw new Error('connection refused');
-        },
-      }),
+      runJobsCommand(
+        rollback,
+        deps(jobs, {
+          readHold: async () => {
+            throw new Error('connection refused');
+          },
+        }),
+      ),
     ).rejects.toThrow('connection refused');
+    await expect(
+      runJobsCommand(
+        rollback,
+        deps(jobs, {
+          readOwnHold: async () => {
+            throw new Error('its own could not be read');
+          },
+        }),
+      ),
+    ).rejects.toThrow('its own could not be read');
     expect(asked).toEqual([]);
+  });
+
+  it('a hold on the organisation the run is for is asked by its id, and stops it too (0143 T2d)', async () => {
+    const { jobs, asked } = fakeJobs();
+    const askedFor: string[] = [];
+    const held = deps(jobs, {
+      readOwnHold: async (tenantId) => {
+        askedFor.push(tenantId);
+        return OWN_HOLD;
+      },
+    });
+    expect(await runJobsCommand(rollback, held)).toEqual({
+      lines: [
+        "The operator's hold on this organisation is open since 2026-12-24T10:30:00Z, so nothing was started: lift the hold, or give --despite-hold to start this run anyway.",
+      ],
+      exitCode: 1,
+    });
+    expect(askedFor).toEqual([TENANT]);
+    expect(asked).toEqual([]);
+
+    const despite = parsed(['run', 'run-rollback', JSON.stringify({ tenantId: TENANT }), '--despite-hold']);
+    const started = await runJobsCommand(despite, held);
+    expect(started.exitCode).toBe(0);
+    expect(started.lines[0]).toBe("The operator's hold on this organisation is open; started anyway, as --despite-hold asked.");
+    expect(asked).toHaveLength(1);
+  });
+
+  it('with both open, the organisation’s own is said, which outlasts a deploy', async () => {
+    const { jobs } = fakeJobs();
+    const both = deps(jobs, { readHold: async () => OPEN_HOLD, readOwnHold: async () => OWN_HOLD });
+    expect((await runJobsCommand(rollback, both)).lines[0]).toContain('on this organisation is open since 2026-12-24T10:30:00Z');
+  });
+
+  it('a run for no one organisation asks after no organisation’s hold', async () => {
+    const { jobs, asked } = fakeJobs();
+    const nobodys = deps(jobs, {
+      readOwnHold: async () => {
+        throw new Error('asked after an organisation nobody named');
+      },
+    });
+    expect((await runJobsCommand(parsed(['run', 'managed-digest', '{}']), nobodys)).exitCode).toBe(0);
+    expect(asked).toHaveLength(1);
   });
 
   it('enqueues the payload as given, tagged with its ids, and prints the run id and no value of it', async () => {
     const { jobs, asked } = fakeJobs();
-    const report = await runJobsCommand(rollback, { jobs, readHold: async () => null });
+    const report = await runJobsCommand(rollback, deps(jobs));
     expect(asked).toEqual([
       {
         queue: 'run-rollback',
@@ -278,10 +347,10 @@ describe('jobs run and the hold', () => {
   it('an upper-case migration id keys the run as the tick and the API do, in lower case, in the payload too', async () => {
     const { jobs, asked } = fakeJobs();
     const upper = MAPPING.toUpperCase();
-    await runJobsCommand(parsed(['run', 'run-confirmation', JSON.stringify({ tenantId: TENANT, mappingId: upper })]), {
-      jobs,
-      readHold: async () => null,
-    });
+    await runJobsCommand(
+      parsed(['run', 'run-confirmation', JSON.stringify({ tenantId: TENANT, mappingId: upper })]),
+      deps(jobs),
+    );
     expect(asked[0]!.opts?.serializeBy).toBe(`confirm:${MAPPING}`);
     expect(asked[0]!.payload).toEqual({ tenantId: TENANT, mappingId: MAPPING });
     expect(asked[0]!.opts?.tags).toEqual(['operator', `tenant:${TENANT}`, `mapping:${MAPPING}`]);
@@ -294,20 +363,17 @@ describe('jobs run and the hold', () => {
       ['run-confirmation', `confirm:${MAPPING}`],
     ] as const) {
       const { jobs, asked } = fakeJobs();
-      await runJobsCommand(parsed(['run', task, JSON.stringify({ tenantId: TENANT, mappingId: MAPPING })]), {
-        jobs,
-        readHold: async () => null,
-      });
+      await runJobsCommand(parsed(['run', task, JSON.stringify({ tenantId: TENANT, mappingId: MAPPING })]), deps(jobs));
       expect(asked[0]!.opts?.serializeBy).toBe(key);
     }
   });
 
   it('a schedule that already has a run waiting, under the hold and --despite-hold, says only that nothing was queued', async () => {
     const { jobs } = fakeJobs({ enqueue: async () => ({ runId: null, joined: false }) });
-    const report = await runJobsCommand(parsed(['run', 'managed-digest', '{}', '--despite-hold']), {
-      jobs,
-      readHold: async () => OPEN_HOLD,
-    });
+    const report = await runJobsCommand(
+      parsed(['run', 'managed-digest', '{}', '--despite-hold']),
+      deps(jobs, { readHold: async () => OPEN_HOLD }),
+    );
     expect(report).toEqual({
       lines: ['managed-digest already has a run waiting, so no other was queued: it runs next.'],
       exitCode: 0,
@@ -316,20 +382,20 @@ describe('jobs run and the hold', () => {
 
   it('a schedule that already has a run waiting queues no other, and says so', async () => {
     const { jobs } = fakeJobs({ enqueue: async () => ({ runId: null, joined: false }) });
-    const report = await runJobsCommand(parsed(['run', 'managed-digest', '{}']), { jobs, readHold: async () => null });
+    const report = await runJobsCommand(parsed(['run', 'managed-digest', '{}']), deps(jobs));
     expect(report).toEqual({
       lines: ['managed-digest already has a run waiting, so no other was queued: it runs next.'],
       exitCode: 0,
     });
   });
 
-  it('only `run` reads the hold', async () => {
+  it('only `run` reads a hold', async () => {
     const { jobs } = fakeJobs();
-    const readHold = async (): Promise<PlatformPause | null> => {
+    const read = async (): Promise<null> => {
       throw new Error('read the hold');
     };
     for (const args of [[], ['failures'], ['show', RUN], ['cancel', RUN]]) {
-      await runJobsCommand(parsed(args), { jobs, readHold });
+      await runJobsCommand(parsed(args), deps(jobs, { readHold: read, readOwnHold: read }));
     }
   });
 });
@@ -343,7 +409,7 @@ describe('what is printed', () => {
       { queue: 'managed-digest', policy: 'stately', queued: 0, active: 1, failed: 0, total: 1, activeKeys: [null as unknown as string] },
     ];
     const { jobs } = fakeJobs({ overview: async () => found });
-    const report = await runJobsCommand({ kind: 'overview' }, { jobs, readHold: async () => null });
+    const report = await runJobsCommand({ kind: 'overview' }, deps(jobs));
     expect(report.exitCode).toBe(0);
     expect(report.lines).toHaveLength(1 + 17 + 2);
     expect(report.lines[0]).toMatch(/^queue +queued +active +failed +active keys$/);
@@ -369,7 +435,7 @@ describe('what is printed', () => {
       activeKeys: [],
     }));
     const { jobs } = fakeJobs({ overview: async () => all });
-    const report = await runJobsCommand({ kind: 'overview' }, { jobs, readHold: async () => null });
+    const report = await runJobsCommand({ kind: 'overview' }, deps(jobs));
     expect(report.lines.at(-1)).toBe(
       "Counts are as the worker last counted them, every 15 s while it runs; failed counts the runs pg-boss still keeps.",
     );
@@ -412,7 +478,7 @@ describe('what is printed', () => {
         return [];
       },
     });
-    const report = await runJobsCommand(parsed(['failures', '--limit', '2']), { jobs, readHold: async () => null });
+    const report = await runJobsCommand(parsed(['failures', '--limit', '2']), deps(jobs));
     expect(asked).toHaveLength(17);
     expect(asked.every(([, limit]) => limit === 2)).toBe(true);
     expect(report.lines).toEqual([
@@ -437,7 +503,7 @@ describe('what is printed', () => {
       output: { name: 'ZodError', message: 'tenantId: Required', input: SECRET },
     };
     const { jobs } = fakeJobs({ status: (async () => failed) as JobsPort['status'] });
-    const report = await runJobsCommand(parsed(['show', RUN]), { jobs, readHold: async () => null });
+    const report = await runJobsCommand(parsed(['show', RUN]), deps(jobs));
     expect(report.lines).toEqual([
       `${RUN} on run-rollback: failed, attempt 1`,
       '  created 2026-11-22T09:00:00Z, started 2026-11-22T09:00:01Z, settled 2026-11-22T09:00:02Z',
@@ -446,16 +512,16 @@ describe('what is printed', () => {
     ]);
     const done: RunStatus = { ...failed, state: 'completed', output: { value: { secret: SECRET } } };
     const { jobs: j2 } = fakeJobs({ status: (async () => done) as JobsPort['status'] });
-    const shown = await runJobsCommand(parsed(['show', RUN]), { jobs: j2, readHold: async () => null });
+    const shown = await runJobsCommand(parsed(['show', RUN]), deps(j2));
     expect(shown.lines.join('\n')).not.toContain(SECRET);
   });
 
   it('a run no queue holds, and a cancel that cancelled nothing, exit 1', async () => {
     const { jobs } = fakeJobs();
-    expect((await runJobsCommand(parsed(['show', RUN]), { jobs, readHold: async () => null })).exitCode).toBe(1);
-    expect((await runJobsCommand(parsed(['cancel', RUN]), { jobs, readHold: async () => null })).exitCode).toBe(1);
+    expect((await runJobsCommand(parsed(['show', RUN]), deps(jobs))).exitCode).toBe(1);
+    expect((await runJobsCommand(parsed(['cancel', RUN]), deps(jobs))).exitCode).toBe(1);
     const { jobs: yes } = fakeJobs({ cancel: (async () => true) as JobsPort['cancel'] });
-    expect(await runJobsCommand(parsed(['cancel', RUN]), { jobs: yes, readHold: async () => null })).toEqual({
+    expect(await runJobsCommand(parsed(['cancel', RUN]), deps(yes))).toEqual({
       lines: [`Run ${RUN} is cancelled. A run already going stops at its next heartbeat, within 30 s.`],
       exitCode: 0,
     });

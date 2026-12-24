@@ -28,8 +28,9 @@
 #   3. presses Sync now inside the api container: apps/api/src/scripts/
 #      live-pass.ts, run by Node at its absolute path, as app_user under row
 #      security, through the route's own gates and its one enqueue
-#      (pressSyncNow): the close, the pause, a withdrawn grant, Free's pace and
-#      the hold again, right before the enqueue. It records no visit, so the
+#      (pressSyncNow): the close, the pause, a withdrawn grant, Free's pace, a
+#      hold on its organisation alone (workplan 0143 T2d) and the hold on
+#      everybody again, right before the enqueue. It records no visit, so the
 #      migration keeps its cadence
 #   4. follows the pass it started by the id its runner gave it (the run
 #      row's orchestrator_ref): Trigger.dev's `run_…`, or, where the jobs run
@@ -42,7 +43,8 @@
 #      (copy-before-update.sh delete-if-proven)
 #
 # WHAT IT NEVER DOES. It writes no row, starts no hold and lifts none, and
-# cancels no pass. It runs no smoke (smoke-managed.sh ends every open hold),
+# cancels no pass. It runs no smoke (smoke-managed.sh ends every open hold on
+# everybody, and its demo organisation's own),
 # triggers no task from this machine, mints no token, and makes no user or
 # membership at the identity provider. Ctrl-C stops the watching only: the pass
 # goes on, and the box checks count it when it succeeds.
@@ -203,6 +205,7 @@ main() {
       case "$code" in
         platform_held) refuse 3 "refused, the hold is on: a hold was started after the first read: nothing was started. Lift it yourself, after looking (workplan 0132 T6 step 8), then run this again." ;;
         not_found) refuse 2 "refused, nothing was started: Sync now found no such migration in its organisation." ;;
+        organisation_held) refuse 2 "refused, nothing was started: its organisation is held on its own (Support, its page, Lift the hold). That is not the hold on new passes, which a deploy uses." ;;
         account_closed) refuse 2 "refused, nothing was started: its organisation is closed." ;;
         paused) refuse 2 "refused, nothing was started: the migration is paused." ;;
         grant_withdrawn) refuse 2 "refused, nothing was started: its person withdrew the grant." ;;

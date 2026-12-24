@@ -892,6 +892,66 @@ describe('how far an operator can walk, and what the log says at each step', () 
   });
 });
 
+describe('an operator holds one organisation on the running stack (0143 T2d)', () => {
+  /**
+   * The rule is proved against a database of the tests' own; what the gate adds
+   * is that the DEPLOYED roles and policies agree with it. Four people matter
+   * at once: who presses, who reads it, who may not press it, and the other
+   * organisation, for which nothing may change.
+   */
+  const block = operatorBlock('THE SAME HOLD, ON ONE ORGANISATION');
+  const HOLD = '$API/api/support/tenants/${VERIFY_TENANT}/hold"';
+
+  it('found the block', () => {
+    expect(block.length).toBeGreaterThan(500);
+  });
+
+  it('a member presses it first and is refused, and the database says that nothing was written', () => {
+    const members = block.indexOf(`http POST "${HOLD} "$VERIFY_TOKEN"`);
+    const operators = block.indexOf(`http POST "${HOLD} "$OP_TOKEN"`);
+    expect(members, 'nobody without the appointment tries it').toBeGreaterThan(-1);
+    expect(operators, 'a hold already open would explain the refusal').toBeGreaterThan(members);
+    const between = block.slice(members, operators);
+    expect(between).toContain('oh_n="$(oh_open)"');
+    expect(between).toMatch(/\[ "\$\{oh%% \*\}" = "404" \] && \[ "\$oh_n" = "0" \]/);
+  });
+
+  it("reads the operator's sentence as the member does, and reads the other organisation as not held", () => {
+    expect(block).toContain('$API/api/tenants/${VERIFY_TENANT}/hold" "$VERIFY_TOKEN"');
+    expect(block).toContain('$API/api/tenants/${APPLY_TENANT}/hold" "$APPLY_TOKEN"');
+    expect(block.match(/\[ "\$oh_msg" = "\$OH_SAID" \]/g), 'the banner and the refused press both say it').toHaveLength(2);
+    expect(block).toMatch(/\[ "\$oh_other_held" = "false" \]/);
+  });
+
+  it('presses *Sync now* while it is held, and only then', () => {
+    const pressed = block.indexOf('$API/api/migrations/${VERIFY_MAPPING}/sync" "$VERIFY_TOKEN"');
+    const held = block.indexOf(`http POST "${HOLD} "$OP_TOKEN"`);
+    const lifted = block.indexOf(`http DELETE "${HOLD} "$OP_TOKEN"`);
+    expect(pressed, 'nothing is started while it is held').toBeGreaterThan(held);
+    expect(lifted, 'the hold is not lifted in the block that began it').toBeGreaterThan(pressed);
+    expect(block.slice(pressed, lifted)).toContain('[ "$oh_code" = "organisation_held" ]');
+  });
+
+  it('reads the row that was kept and both audit rows, by this operator', () => {
+    const lifted = block.slice(block.indexOf(`http DELETE "${HOLD} "$OP_TOKEN"`));
+    expect(lifted).toContain("started_by = '${OP_SUBJECT}' AND ended_by = '${OP_SUBJECT}'");
+    expect(lifted).toContain('oh_audit tenant.held');
+    expect(lifted).toContain('oh_audit tenant.hold_lifted');
+    expect(lifted).toMatch(/\[ "\$oh_kept" = "1" \] && \[ "\$oh_a1" = "1" \] && \[ "\$oh_a2" = "1" \]/);
+  });
+
+  it("a hold a dead run left is lifted before the first sync, and only the demo's own", () => {
+    const backstop = smoke.indexOf("UPDATE organisation_hold SET ended_at = now(), ended_by = 'smoke backstop'");
+    expect(backstop).toBeGreaterThan(-1);
+    expect(smoke.indexOf('\nsync_and_wait "$VERIFY_TENANT"'), 'the first sync would meet it').toBeGreaterThan(backstop);
+    const statement = smoke.slice(backstop, smoke.indexOf('>/dev/null', backstop));
+    expect(statement, "a person's hold on another organisation is not this gate's to lift").toContain(
+      "WHERE tenant_id = '${VERIFY_TENANT}' AND ended_at IS NULL",
+    );
+    expect(smoke.match(/UPDATE organisation_hold/g)).toHaveLength(1);
+  });
+});
+
 describe('and when the appointment ends, so does the session', () => {
   /**
    * Being an operator is a row in a table, not a claim in a token — a

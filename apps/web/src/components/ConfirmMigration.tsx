@@ -18,6 +18,8 @@ import { mappingApi, scopeManifestApi, type DiscoveryResponse } from '../service
 import { forgetMappingLifecycle } from '../services/mapping-cache.ts';
 import { serverMessage } from '../services/api.ts';
 import { fetchPlatformPause } from '../services/platform-service.ts';
+import { useOrganisationHold } from '../services/organisation-hold.ts';
+import { useAuthStore } from '../stores/auth-store.ts';
 import { useT } from '../i18n/index.tsx';
 
 export interface ConfirmMigrationProps {
@@ -177,10 +179,13 @@ export function useMigrationCount(mappingId: string): MigrationCount {
   // again after, and on this screen there is nothing to press: the count has
   // no button, and *Start* with no rows landed skips the refused-files tick
   // (`needsAcknowledgement([])` is false). So while a count stands refused the
-  // screen reads the hold the banner reads (same key, same cache), and when a
-  // hold it saw open is lifted it counts again, with the polling's five
-  // minutes started afresh. Only a hold it SAW is waited on: a refusal for
-  // any other reason, with no hold open, is not asked again in a loop.
+  // screen reads the two holds the banners read (same keys, same cache): the
+  // platform's, and the one on this organisation alone (0143 T2d). When a hold
+  // it saw open is lifted, and the other is not on, it counts again, with the
+  // polling's five minutes started afresh. Only a hold it SAW is waited on: a
+  // refusal for any other reason, with no hold open, is not asked again in a
+  // loop.
+  const tenantId = useAuthStore((s) => s.tenantId);
   const hold = useQuery({
     queryKey: ['platform-pause'],
     queryFn: fetchPlatformPause,
@@ -188,7 +193,19 @@ export function useMigrationCount(mappingId: string): MigrationCount {
     refetchInterval: 60_000,
     enabled: countRefused !== null,
   });
-  const held = countRefused === null ? undefined : hold.data?.held;
+  const ownHold = useOrganisationHold(tenantId, { when: countRefused !== null });
+  const holds = [hold, ownHold];
+  // Lifted only when neither is on and each was asked: while one of them has
+  // not answered, nothing is known. A read that failed was asked, and the
+  // count itself then says whether it may start.
+  const held =
+    countRefused === null
+      ? undefined
+      : holds.some((read) => read.data?.held === true)
+        ? true
+        : holds.every((read) => read.isFetched || !read.isEnabled)
+          ? false
+          : undefined;
   React.useEffect(() => {
     if (held === true) {
       sawHold.current = true;

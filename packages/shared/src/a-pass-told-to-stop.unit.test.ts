@@ -40,11 +40,12 @@ function migration(
   };
 }
 
-/** Every answer the question can give, written out so a sixth is a decision. */
+/** Every answer the question can give, written out so a seventh is a decision. */
 const EVERY_REASON: readonly PassStopReason[] = [
   'no_longer_runs',
   'grant_withdrawn',
   'organisation_closed',
+  'organisation_held',
   'stopped_by_its_owner',
   'data_type_no_longer_runs',
 ];

@@ -598,6 +598,7 @@ describe("the press: Node at its absolute path, with the two ids, and Sync now's
   it.each<[string, number, string, string, RegExp]>([
     ['the hold, started since the first read', 3, 'refused\t409\tplatform_held', '4', /^refused, the hold is on: a hold was started after the first read/],
     ['not found', 2, 'refused\t404\tnot_found', '4', /Sync now found no such migration in its organisation/],
+    ['its organisation held on its own (0143 T2d)', 2, 'refused\t409\torganisation_held', '4', /its organisation is held on its own .*Lift the hold/],
     ['its organisation closed', 2, 'refused\t409\taccount_closed', '4', /its organisation is closed/],
     ['paused', 2, 'refused\t409\tpaused', '4', /the migration is paused/],
     ['the grant withdrawn', 2, 'refused\t409\tgrant_withdrawn', '4', /its person withdrew the grant/],

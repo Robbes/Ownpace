@@ -258,14 +258,14 @@ describe('Delete all of these here too, answered over HTTP', () => {
     ]);
   });
 
-  it('says a hold started nothing: not deleted, with the server’s words, and nothing after it is pressed', async () => {
+  it.each([
+    ['everybody', 'platform_held', 'We have paused copying while we update the platform. Nothing was started.', 'deletions.refused.held'],
+    // The hold on this organisation alone (0143 T2d): the same stop, in its own words.
+    ['this organisation alone', 'organisation_held', 'We are repairing your calendar. Nothing was started.', 'deletions.refused.organisationHeld'],
+  ] as const)('says a hold on %s started nothing: not deleted, with the server’s words, and nothing after it is pressed', async (_whom, code, typed, said) => {
     http.answers.set(`POST ${M}/deletions/a/apply`, {
       status: 409,
-      data: {
-        error: 'platform_held',
-        message: 'We have paused copying while we update the platform. Nothing was started.',
-        reason: 'We have paused copying while we update the platform. Nothing was started.',
-      },
+      data: { error: code, message: typed, reason: typed },
     });
     managed();
     await pressAllFour();
@@ -273,8 +273,8 @@ describe('Delete all of these here too, answered over HTTP', () => {
     expect(await screen.findByText(new RegExp(en['deletions.all.stoppedBy.notStarted']))).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(done(0, 4, 0));
     const notDeleted = group(en['deletions.all.notRemoved']);
-    expect(within(notDeleted).getByText(en['deletions.refused.held'])).toBeInTheDocument();
-    expect(within(notDeleted).getByText(/Nothing was started\. \(platform_held, HTTP 409\)/)).toBeInTheDocument();
+    expect(within(notDeleted).getByText(en[said])).toBeInTheDocument();
+    expect(within(notDeleted).getByText(`${typed} (${code}, HTTP 409)`)).toBeInTheDocument();
     expect(presses()).toEqual([`POST ${M}/deletions/a/apply`]);
   });
 

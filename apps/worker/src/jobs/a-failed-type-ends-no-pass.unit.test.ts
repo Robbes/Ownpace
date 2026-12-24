@@ -46,6 +46,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 import { RunNotRetried } from './what-a-run-leaves.ts';
 import { PassAbortError, withFailureSide } from '@openmig/core';
 import { createPgliteDb, runMigrations, type LedgerDriver } from '@openmig/ledger';
+import { runManagedMigrations } from '@openmig/managed';
 import { setAppEventSink, type AppEvent } from '@openmig/shared';
 import type { JobRunnerPort, RunContext } from './run-context.ts';
 
@@ -238,6 +239,8 @@ const called = (): string[] => stand.s.calls.map((c) => c.domain);
 beforeAll(async () => {
   driver = (await createPgliteDb({})).driver;
   await runMigrations({ driver, logger: () => {} });
+  // The pass asks whether an operator holds the organisation, which the managed chain keeps (0143 T2d).
+  await runManagedMigrations({ driver, logger: () => {} });
 
   await query(`INSERT INTO tenant (id, name, status) VALUES ($1, 'every type a turn', 'active')`, [TENANT]);
   await query(

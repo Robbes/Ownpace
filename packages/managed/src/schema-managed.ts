@@ -699,6 +699,30 @@ export const platformPause = pgTable('platform_pause', {
 });
 
 /**
+ * Operator holds on ONE organisation (workplan 0143 T2d; managed migration
+ * 0075): the platform's hold with an organisation on it. A log rather than a
+ * switch, as that one is, with at most one open per organisation.
+ *
+ * `organisation-hold.ts` reads and writes it. It is purged with the
+ * organisation (`PURGED_TABLES`). Its partial unique index is the SQL's alone,
+ * for the reason given above `platformPause`.
+ */
+export const organisationHold = pgTable('organisation_hold', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Null while the hold is on. Set when it is lifted; never unset. */
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    /** The operator's own words, shown to the organisation's members VERBATIM. */
+    message: text('message'),
+    /** The OIDC subject that started it. */
+    startedBy: text('started_by').notNull(),
+    endedBy: text('ended_by'),
+});
+
+/**
  * When each scheduled task last completed a run (workplan 0142 T2, managed
  * migration 0030). The sync tick writes its row at the end of every run, over
  * the owner connection; `GET /api/ready/scheduler` reads it as `app_user`,

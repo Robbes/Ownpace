@@ -201,7 +201,7 @@ describe("the pass's own report, read for the cutover", () => {
 });
 
 describe('a data type the pass was told to stop while it copied it (2026-09-29)', () => {
-  // A pause, a withdrawn grant or a closed organisation is now heard INSIDE a
+  // A pause, a withdrawn grant, a closed or a held organisation is now heard INSIDE a
   // data type's pass, not only between two of them. The data type it lands in
   // was neither finished nor never reached: it was stopped while it copied,
   // and the cutover must say so rather than call its target current.
@@ -213,6 +213,7 @@ describe('a data type the pass was told to stop while it copied it (2026-09-29)'
         'file stopped while copying, because the person being migrated withdrew their permission while the pass ran',
       ],
       ['organisation_closed', 'file stopped while copying, because the organisation was closed while the pass ran'],
+      ['organisation_held', 'file stopped while copying, because we paused copying for your organisation while the pass ran'],
     ] as const) {
       const report = finalSyncReport({
         asked: ['calendar', 'file'],

@@ -577,6 +577,61 @@ describe("group discovery records each organisation's groups in its scope", () =
   });
 });
 
+describe('an organisation an operator holds (0143 T2d)', () => {
+  const held = async <T,>(tenant: string, fn: () => Promise<T>): Promise<T> => {
+    await owner.execute(sql`INSERT INTO organisation_hold (tenant_id, message, started_by) VALUES (${tenant}, 'we are looking', 'system:probe')`);
+    try {
+      return await fn();
+    } finally {
+      await owner.execute(sql`DELETE FROM organisation_hold WHERE tenant_id = ${tenant}`);
+    }
+  };
+  const quiet = { onRaised: async () => {}, warn: () => {}, error: (m: string) => log.error(m) };
+
+  it('has its directory asked by the drift detector and its groups by discovery only after the lift; B is asked as ever', async () => {
+    const asked: string[] = [];
+    const whose = (source: { config: unknown } | undefined) =>
+      String((source?.config as { tenantId?: string } | undefined)?.tenantId ?? 'no Graph tenant');
+    const drift = {
+      ...quiet,
+      listDirectory: async (source: { config: unknown } | undefined): Promise<DirectoryListing> => {
+        asked.push(`drift ${whose(source)}`);
+        return { kind: 'listed', addresses: [] };
+      },
+    };
+    const groups = {
+      ...quiet,
+      listGroups: async (source: { config: unknown }): Promise<GroupListing> => {
+        asked.push(`groups ${whose(source)}`);
+        return { kind: 'listed', groups: [] };
+      },
+    };
+    const both = async (tenant: string) =>
+      (
+        await onTheJobsPools(async (pools) => ({
+          drift: await driftOfOrganisation(pools.tenant, tenant, drift),
+          groups: await groupsOfOrganisation(pools.tenant, tenant, groups),
+        }))
+      ).result;
+
+    await held(A, async () => {
+      expect(await both(A)).toEqual({ drift: 'held', groups: 'held' });
+      expect(asked, 'a source of the held organisation was asked').toEqual([]);
+      const ofB = await both(B);
+      expect(ofB.drift).toMatchObject({ failed: 0 });
+      expect(ofB.groups).toMatchObject({ sources: 1 });
+      expect(asked).toEqual(['drift b-graph-tenant', 'groups b-graph-tenant']);
+    });
+
+    asked.splice(0);
+    const lifted = await both(A);
+    expect(lifted.drift).toMatchObject({ failed: 0 });
+    expect(lifted.groups).toMatchObject({ sources: 2 });
+    expect(asked).toContain('drift a-graph-tenant');
+    expect(asked).toContain('groups a-graph-tenant');
+  });
+});
+
 describe('fail closed: the same statements outside a scope find nothing', () => {
   it('each per-organisation read the three jobs make answers A\'s rows in A\'s scope, and none outside one', async () => {
     const app = new Pool({ connectionString: asAppUser(PG_CONNECTION_STRING), max: 1 });

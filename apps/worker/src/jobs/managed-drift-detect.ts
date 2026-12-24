@@ -52,6 +52,7 @@ import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { activeOrganisations, openTaskPools } from './task-pools.ts';
 import { PgDecisionStore, PgPolicyPresetStore, tenantScopedDb, withTenant } from '@openmig/ledger';
+import { readOrganisationHold } from '@openmig/managed';
 import { log, renderEvent, asTenantId, microsoftTokenEndpoint, type DirectoryListing, type RaiseDecisionInput } from '@openmig/shared';
 import {
   createTokenProvider,
@@ -159,20 +160,24 @@ export interface DriftEdges {
  * in one `withTenant`, and the decision and preset stores on
  * `tenantScopedDb`, one scope per statement, so no transaction stays open
  * while the directory is asked. `undefined` when it migrates nothing: there is
- * nothing to compare against.
+ * nothing to compare against. `'held'` while an operator holds it (0143 T2d):
+ * its directory is not asked and nothing is raised, and the first night after
+ * the lift finds what this one would have.
  */
 export async function driftOfOrganisation(
   pool: Pool,
   organisation: string,
   edges: DriftEdges,
-): Promise<DetectionSummary | undefined> {
+): Promise<DetectionSummary | 'held' | undefined> {
   const tenantId = asTenantId(organisation);
   // What this organisation's mappings cover, straight from the ledger, and
   // the source whose directory is compared with it.
-  const { coverage, microsoftSources } = await withTenant(pool, organisation, async (db) => ({
+  const { hold, coverage, microsoftSources } = await withTenant(pool, organisation, async (db) => ({
+    hold: await readOrganisationHold(db, organisation),
     coverage: rowsOf<CoverageRow>(await db.execute(coverageSql(organisation))),
     microsoftSources: rowsOf<MicrosoftSourceRow>(await db.execute(microsoftSourcesSql(organisation))),
   }));
+  if (hold) return 'held';
   if (coverage.length === 0) return undefined; // nothing migrating; nothing to compare against
 
   const covered = coverage
@@ -259,6 +264,7 @@ export const managedDriftDetectRun = leavesAReference(
     let autoResolved = 0;
     let alreadyPending = 0;
     let blindSpots = 0;
+    let onHold = 0;
 
     for (const organisation of organisations) {
       // Each organisation as itself, on the tenant pool.
@@ -273,7 +279,8 @@ export const managedDriftDetectRun = leavesAReference(
         warn: (m) => log.warn(m),
         error: (m, err) => log.error(m, err instanceof Error ? err.message : err),
       });
-      if (!summary) continue;
+      if (summary === 'held') onHold++;
+      if (!summary || summary === 'held') continue;
 
       raised += summary.raised;
       autoResolved += summary.autoResolved;
@@ -281,7 +288,7 @@ export const managedDriftDetectRun = leavesAReference(
       if (summary.blindSpot) blindSpots++;
     }
 
-    const result = { tenants: organisations.length, raised, autoResolved, alreadyPending, blindSpots };
+    const result = { tenants: organisations.length, raised, autoResolved, alreadyPending, blindSpots, onHold };
     log.info('[drift-detect]', result);
     return result;
   },

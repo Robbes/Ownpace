@@ -59,6 +59,7 @@ vi.mock('@openmig/scheduler/pg-boss', async (importOriginal) => {
 // are handed is what the tests below call: the pg-boss branch has no other way in.
 vi.mock('@openmig/managed', () => ({
   readOrganisationClosure: async () => null,
+  readOrganisationHold: async () => null,
   readOpenPause: async () => null,
 }));
 vi.mock('./middleware/auth.ts', () => ({

@@ -60,6 +60,14 @@ export interface SupportTenant {
    * says nothing either way.
    */
   readonly test_marker?: string | null;
+  /**
+   * Since when an operator holds it, and what its members read (workplan 0143
+   * T2d, managed 0075): both null while it is not held, and `hold_message` null
+   * too for a hold nobody typed a sentence for. The list of organisations sends
+   * the first alone. Optional, as the marker above and for the same reason.
+   */
+  readonly held_since?: string | null;
+  readonly hold_message?: string | null;
 }
 
 export interface SupportConnection {
@@ -390,6 +398,24 @@ export async function setSupportTestMarker(
 /** Clear an organisation's test marker (workplan 0162 T1): recorded as `tenant.test_marker_cleared`. */
 export async function clearSupportTestMarker(tenantId: string): Promise<void> {
   await apiClient.delete(`/support/tenants/${encodeURIComponent(tenantId)}/test`);
+}
+
+/**
+ * Hold one organisation (workplan 0143 T2d): its migrations stop and everybody
+ * else's go on, recorded as `tenant.held`. The sentence is what its members
+ * read, as typed; without one each of them reads ours. Refused, in the API's
+ * own sentence, while it is not open and while it is held already.
+ */
+export async function holdSupportTenant(tenantId: string, message?: string): Promise<void> {
+  await apiClient.post(
+    `/support/tenants/${encodeURIComponent(tenantId)}/hold`,
+    message === undefined ? {} : { message },
+  );
+}
+
+/** Lift an organisation's hold (workplan 0143 T2d): recorded as `tenant.hold_lifted`. */
+export async function liftSupportTenantHold(tenantId: string): Promise<void> {
+  await apiClient.delete(`/support/tenants/${encodeURIComponent(tenantId)}/hold`);
 }
 
 /**

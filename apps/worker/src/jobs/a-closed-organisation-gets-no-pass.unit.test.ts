@@ -27,20 +27,28 @@
  *  3. reopened, each is chosen and runs again;
  *  4. the pass's log and a cutover's final sync say that the close stopped it.
  *
+ * AND ONE AN OPERATOR HOLDS (workplan 0143 T2d, 2026-12-24). The hold is the
+ * organisation's too, and stops a pass at the same two places, with a reason of
+ * its own: `organisation_held`. A lift gives back what ran before, as a reopen
+ * does, and where both are true the close is said, because a lift would not
+ * undo it. That the tick starts none is run on a real database in
+ * `a-hold-on-one-organisation.integration.test.ts`: the hold is read beside the
+ * tick's query, not in it.
+ *
  * It failed before the fix: closed, the tick chose all four states, the pass
  * ran, and the final sync said the migration was paused or finished.
  *
- * PGlite: real Postgres, the ledger chain, no container.
+ * PGlite: real Postgres, both chains, no container.
  */
 
 import { readFile } from 'node:fs/promises';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Pool } from 'pg';
 import { createPgliteDb, runMigrations, type LedgerDriver } from '@openmig/ledger';
-import { BILLABLE_RUN_KINDS } from '@openmig/managed';
+import { BILLABLE_RUN_KINDS, runManagedMigrations } from '@openmig/managed';
 import { FAILURE_WINDOW_MINUTES, SELF_HEALING_CATEGORIES } from '@openmig/orchestration/failing-backoff';
 import { PASS_RUNNING_STATES, UNREAD_NOTE_PREFIX, asMappingId, asTenantId } from '@openmig/shared';
-import { passStepBefore, whyThePassStops } from './stopping-a-pass.ts';
+import { passStepBefore, whyThePassStops, whyThisDataTypeStops } from './stopping-a-pass.ts';
 import { finalSyncReport } from './final-sync.ts';
 
 // UUID family 0085c105-…, unused elsewhere in the repo.
@@ -49,6 +57,7 @@ const CONNECTION = '0085c105-e29b-41d4-a716-446655440002';
 const SOURCE_MAILBOX = '0085c105-e29b-41d4-a716-446655440003';
 const TARGET_MAILBOX = '0085c105-e29b-41d4-a716-446655440004';
 const MAPPING = asMappingId('0085c105-e29b-41d4-a716-446655440005');
+const NEIGHBOUR = asTenantId('0085c105-e29b-41d4-a716-446655440006');
 
 let driver: LedgerDriver;
 let ACTIVE_MAPPINGS_SQL: string;
@@ -80,6 +89,17 @@ async function theTickStartsIt(): Promise<boolean> {
 const pool = () => driver as unknown as Pool;
 const theStop = () => whyThePassStops(pool(), TENANT, MAPPING);
 const theStepBefore = (domain: string) => passStepBefore(pool(), TENANT, MAPPING, domain);
+const insideCalendars = () => whyThisDataTypeStops(pool(), TENANT, MAPPING, 'calendar');
+
+/** While an operator holds an organisation, this one unless another is named, and not after. */
+async function heldBy(fn: () => Promise<void>, tenant = TENANT): Promise<void> {
+  await query(`INSERT INTO organisation_hold (tenant_id, started_by) VALUES ($1, 'an-operator')`, [tenant]);
+  try {
+    await fn();
+  } finally {
+    await query(`UPDATE organisation_hold SET ended_at = now(), ended_by = 'an-operator' WHERE ended_at IS NULL`);
+  }
+}
 
 /** Set the organisation's status, as the close, the purge and the reopen do. */
 const organisation = (status: 'active' | 'closed' | 'deleting') =>
@@ -141,8 +161,13 @@ beforeAll(async () => {
 
   driver = (await createPgliteDb({})).driver;
   await runMigrations({ driver, logger: () => {} });
+  // The pass asks whether an operator holds the organisation, which the managed chain keeps (0143 T2d).
+  await runManagedMigrations({ driver, logger: () => {} });
 
-  await query(`INSERT INTO tenant (id, name, status) VALUES ($1, 'closing', 'active')`, [TENANT]);
+  await query(`INSERT INTO tenant (id, name, status) VALUES ($1, 'closing', 'active'), ($2, 'a neighbour', 'active')`, [
+    TENANT,
+    NEIGHBOUR,
+  ]);
   await query(
     `INSERT INTO connection (id, tenant_id, role, kind, display_name, status, config)
      VALUES ($1, $2, 'source', 'imap', 'fixture', 'connected', '{}'::jsonb)`,
@@ -220,6 +245,57 @@ describe.each(STATES.map((s) => [s.name, s] as const))('%s', (_name, state) => {
     expect(await theStop()).toBeNull();
     expect(await theStepBefore('calendar')).toEqual({ run: true });
   });
+
+  it('stops while an operator holds the organisation, and runs again once the hold is lifted', async () => {
+    await place(state);
+    await heldBy(async () => {
+      expect(await theStop()).toBe('organisation_held');
+      expect(await theStepBefore('email')).toEqual({ halt: 'organisation_held' });
+      expect(await theStepBefore('calendar')).toEqual({ halt: 'organisation_held' });
+      expect(await insideCalendars()).toBe('organisation_held');
+    });
+    expect(await theStop()).toBeNull();
+    expect(await theStepBefore('calendar')).toEqual({ run: true });
+    expect(await insideCalendars()).toBeNull();
+  });
+});
+
+describe('a hold beside something else that stops it', () => {
+  it('says the close of a closed organisation, which a lift would not undo', async () => {
+    await place(STATES[0]!);
+    await heldBy(async () => {
+      await organisation('closed');
+      try {
+        expect(await theStop()).toBe('organisation_closed');
+        expect(await theStepBefore('email')).toEqual({ halt: 'organisation_closed' });
+      } finally {
+        await organisation('active');
+      }
+      expect(await theStop()).toBe('organisation_held');
+    });
+  });
+
+  it('says the hold of a paused migration, which a Resume would not undo', async () => {
+    await place({ name: 'paused', status: 'paused', windowOpen: false, email: 'paused', calendar: 'paused' });
+    await heldBy(async () => expect(await theStop()).toBe('organisation_held'));
+    expect(await theStop()).toBe('no_longer_runs');
+  });
+
+  it('stops nothing of another organisation', async () => {
+    await place(STATES[0]!);
+    await heldBy(async () => expect(await theStop()).toBeNull(), NEIGHBOUR);
+  });
+
+  it('and a hold that cannot be read is an error, never "no hold"', async () => {
+    await place(STATES[0]!);
+    await query(`ALTER TABLE organisation_hold RENAME TO organisation_hold_away`);
+    try {
+      await expect(theStop()).rejects.toThrow();
+      await expect(theStepBefore('email')).rejects.toThrow();
+    } finally {
+      await query(`ALTER TABLE organisation_hold_away RENAME TO organisation_hold`);
+    }
+  });
 });
 
 describe('a closed organisation whose migration is also paused', () => {
@@ -235,7 +311,7 @@ describe('a closed organisation whose migration is also paused', () => {
   });
 });
 
-describe('what the pass says when the close stopped it', () => {
+describe('what the pass says when the close, or a hold, stopped it', () => {
   let source: string;
   beforeAll(async () => {
     source = await readFile(new URL('./run-delta-sync.ts', import.meta.url), 'utf8');
@@ -253,6 +329,13 @@ describe('what the pass says when the close stopped it', () => {
     expect(source).toMatch(/pass stopped before \$\{domain\}: this organisation was closed/);
   });
 
+  it('and one for a hold, which says we did it, what is kept and that nothing is asked of the reader', () => {
+    expect(source).toMatch(/halt === 'organisation_held'/);
+    expect(source).toMatch(/pass stopped before \$\{domain\}: we paused copying for this organisation/);
+    const line = source.slice(source.indexOf('we paused copying for this organisation'));
+    expect(line.slice(0, line.indexOf('`'))).toMatch(/everything copied stays, and the next pass continues .* once copying resumes/);
+  });
+
   it('a cutover’s final sync names the close for the data types it did not reach', () => {
     const report = finalSyncReport({
       asked: ['email', 'calendar'],
@@ -262,6 +345,18 @@ describe('what the pass says when the close stopped it', () => {
     });
     expect(report.notFinished).toEqual([
       'calendar was not reached, because the organisation was closed while the pass ran',
+    ]);
+  });
+
+  it('and names the pause for the ones a hold kept it from', () => {
+    const report = finalSyncReport({
+      asked: ['email', 'calendar'],
+      domains: { email: { created: 1, updated: 0, adopted: 0, skipped: 0 } },
+      stoppedBefore: 'calendar',
+      stoppedBecause: 'organisation_held',
+    });
+    expect(report.notFinished).toEqual([
+      'calendar was not reached, because we paused copying for your organisation while the pass ran',
     ]);
   });
 });

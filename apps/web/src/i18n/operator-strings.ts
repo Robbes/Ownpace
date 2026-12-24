@@ -440,6 +440,32 @@ export const OPERATOR_STRINGS = {
   'support.reopen.confirm': 'Reopen {name}? Its migrations start again at the next tick.',
   'support.reopen.yes': 'Yes, reopen it',
   'support.reopen.failed': 'Could not reopen it: {message}',
+  // ---- One organisation's own hold (workplan 0143 T2d), beside the platform's
+  // (`support.hold.*` above): its migrations stop and everybody else's go on.
+  // What it does not stop is said here, because an operator who holds
+  // somebody's data has to know what may still touch it.
+  'support.ownHold.title': 'Hold this organisation',
+  'support.ownHold.intro':
+    'Stops this organisation’s migrations and nobody else’s. Its members read why at the top of every page, and a button that would start work answers with the same sentence.',
+  'support.ownHold.what':
+    'None of its migrations starts a pass. One that is copying finishes the item it is on, stops, and keeps what it copied. A check, a count or a removal that was asked for before it is still done, and the part of a read-back that is running ends by itself: within the hour, as a rule. Links keep working: what somebody grants is kept, and their copying starts after the lift. No mail is sent and somebody who only has a link is not told, so write to them yourself if they should know now. Nothing else of theirs changes, so a lift has nothing to put back.',
+  'support.ownHold.on': 'Held since {since}. None of its migrations copies.',
+  'support.ownHold.off': 'Not held. Its migrations run as they always do.',
+  'support.ownHold.reads': 'Its members read:',
+  'support.ownHold.reads.ours': '{sentence} (Our own sentence, in each member’s language: none was typed.)',
+  'support.ownHold.message': 'What its members will read',
+  'support.ownHold.message.hint':
+    'Shown to them as you type it, in the language you type. Leave it empty for our own sentence, which each of them reads in their own language.',
+  'support.ownHold.start': 'Hold this organisation',
+  'support.ownHold.end': 'Lift the hold',
+  'support.ownHold.done': 'Held. Nothing of theirs starts, and what is copying stops after the item it is on.',
+  'support.ownHold.lifted': 'Lifted. What is due starts again within a minute or two.',
+  'support.ownHold.failed': 'Could not hold it: {message}',
+  'support.ownHold.unfailed': 'Could not lift it: {message}',
+  'support.ownHold.notOpen': 'It is not open, so it copies nothing and there is nothing to hold.',
+  'support.ownHold.notOpenHeld': 'It is not open either. If it is reopened it is held still, until the hold is lifted.',
+  'support.ownHold.line': 'Held since {since}: none of its migrations copies. Lift the hold further down this page.',
+  'support.ownHold.badge': 'Held',
   // ---- A test organisation (workplan 0162 T1; ADR-0053): marked here, by an
   // appointed operator, only while it holds no migration. Every migration
   // made in it afterwards copies only the items whose own title carries the

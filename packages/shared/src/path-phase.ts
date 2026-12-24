@@ -180,10 +180,12 @@ export type PassPhases = {
 /**
  * Why a pass stops before its next data type: the migration no longer runs
  * (paused, finished or gone), the person who granted it access took the grant
- * back (workplan 0108 T8 (c), ledger migration 0063), or the organisation was
- * closed (workplan 0085 T2; the owner's report of 2026-09-28).
+ * back (workplan 0108 T8 (c), ledger migration 0063), the organisation was
+ * closed (workplan 0085 T2; the owner's report of 2026-09-28), or an operator
+ * holds the organisation's migrations (workplan 0143 T2d; the managed edition
+ * alone, which reads it beside these phases).
  */
-export type PassHalt = 'no_longer_runs' | 'grant_withdrawn' | 'organisation_closed';
+export type PassHalt = 'no_longer_runs' | 'grant_withdrawn' | 'organisation_closed' | 'organisation_held';
 
 /** Why a pass moved past one data type while the migration still ran. */
 export type PassSkip = 'data_type_no_longer_runs' | 'stopped_by_its_owner';
@@ -191,10 +193,10 @@ export type PassSkip = 'data_type_no_longer_runs' | 'stopped_by_its_owner';
 /**
  * What a pass does before one data type (workplan 0128 T5): stop, when the
  * migration itself no longer runs, its grant was withdrawn, or its organisation
- * was closed (0085 T2); move on past this data type, when the migration still
- * runs and this data type does not (its own cutover past its grace period,
- * ended, or stopped by its owner, 0128 T4), so the next one still gets its
- * turn; and otherwise run it.
+ * was closed (0085 T2) or is held by an operator (0143 T2d); move on past this
+ * data type, when the migration still runs and this data type does not (its own
+ * cutover past its grace period, ended, or stopped by its owner, 0128 T4), so
+ * the next one still gets its turn; and otherwise run it.
  */
 export type PassStep =
   | { readonly run: true }

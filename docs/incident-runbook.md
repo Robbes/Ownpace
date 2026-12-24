@@ -77,7 +77,7 @@ terminates TLS for the public names, not with a service. The page runs on the sa
 | **Jobs running again** | No queue of live's jobs has a job due for ten minutes without one of its jobs starting any more. | Nothing, unless it keeps coming back: then the worker's log around the first mail's time. | None. |
 | **Connections waiting** | Clients waited a second or more in live's pooler (PgBouncer) for a server connection, at two checks in a row, ten minutes apart (`box-checks.sh`, workplan 0142 T4). Every server connection of their pool was in use. PgBouncer drops a client that waits `query_wait_timeout` (120 s), and its request fails: a screen that errors, a job run that fails and is retried. One check alone is a burst, and only in the journal. | `./deploy/compose/operator.sh jobs` (how many runs are active), then `docker compose logs --since 30m pgbouncer`, and the API's log for the requests that failed. | Runs that hold connections: the worker runs at most `MAX_PASSES_IN_FLIGHT` + 2 at once. A pool's size is `default_pool_size` in `deploy/compose/pgbouncer/pgbouncer.ini`, which changes with a tag, never by an edit in live's checkout. One mail says it; the next one is *Connections free again*. |
 | **Connections free again** | No client waits a second or more in live's pooler any more. | Nothing, unless it keeps coming back: then the *Daily summary*'s longest wait, day by day. | None. |
-| **Daily summary** | The numbers of the day, sent at the box checks' first run from 07:00 UTC: free space, the duties' last run and pass, the token's date, what the duty `images` removed, each stack's databases, the five largest volumes, live's rows, the sync tick's beat, whether a hold on new passes is on and since when, how many organisations' erasure is overdue, how many the purge passes by and how many it erased in the last 24 hours (counts, never which), the jobs due and running, those that failed in the last 24 hours by queue, live's warnings and errors of the last 24 hours by event name (counts, and the code's own words), the pooler's clients waiting and the longest wait a check saw since the last summary, and the copy before an update (none here, kept and why, or deleted). Its *What could not be read* names anything it could not ask. | The figures against yesterday's: a database or volume that grows by gigabytes a day is 0143's question. Organisations the purge passes by that are not 0: the operator runbook's *An organisation the purge passes by*; the purge's warning in live's log names each. Erasures that are overdue: the row *Erasure overdue*. Organisations erased: two steps by hand are due that day (the operator runbook's *Access, and the part only they can do*). A hold still on after the work it was for: lift it in the app (*Support*, *Hold new passes*), since no migration's next pass starts until then. Jobs that failed: `./deploy/compose/operator.sh jobs failures <queue>` says why. An event that grows day by day: live's log, by its name. | None, when it arrives. **When it does not** by mid-morning, that is the signal: `systemctl --user list-timers ownpace-box-checks.timer --no-pager`, then `journalctl --user -u ownpace-box-checks -n 50 --no-pager`. The summary is sent by the box checks themselves, not through `ownpace-tell-owner@`, so curl's answer for one that could not be sent is in that journal; it is tried again an hour later. |
+| **Daily summary** | The numbers of the day, sent at the box checks' first run from 07:00 UTC: free space, the duties' last run and pass, the token's date, what the duty `images` removed, each stack's databases, the five largest volumes, live's rows, the sync tick's beat, whether a hold on new passes is on and since when, how many organisations are held on their own and since when the oldest, how many organisations' erasure is overdue, how many the purge passes by and how many it erased in the last 24 hours (counts, never which), the jobs due and running, those that failed in the last 24 hours by queue, live's warnings and errors of the last 24 hours by event name (counts, and the code's own words), the pooler's clients waiting and the longest wait a check saw since the last summary, and the copy before an update (none here, kept and why, or deleted). Its *What could not be read* names anything it could not ask. | The figures against yesterday's: a database or volume that grows by gigabytes a day is 0143's question. Organisations the purge passes by that are not 0: the operator runbook's *An organisation the purge passes by*; the purge's warning in live's log names each. Erasures that are overdue: the row *Erasure overdue*. Organisations erased: two steps by hand are due that day (the operator runbook's *Access, and the part only they can do*). A hold still on after the work it was for: lift it in the app (*Support*, *Hold new passes*), since no migration's next pass starts until then. An organisation still held on its own: the list on *Support* marks it *Held*, and its page has *Lift the hold*. Jobs that failed: `./deploy/compose/operator.sh jobs failures <queue>` says why. An event that grows day by day: live's log, by its name. | None, when it arrives. **When it does not** by mid-morning, that is the signal: `systemctl --user list-timers ownpace-box-checks.timer --no-pager`, then `journalctl --user -u ownpace-box-checks -n 50 --no-pager`. The summary is sent by the box checks themselves, not through `ownpace-tell-owner@`, so curl's answer for one that could not be sent is in that journal; it is tried again an hour later. |
 | **Update proven** | The box checks deleted the copy of live's databases taken before an update (`copy-before-update.sh delete-if-proven`, workplan 0132 T9). Its update is proven by `copy-before-update.sh delete`'s own rule, and more: no hold is on, live's checkout is at the commit that took, a data type of a proving pass's migration completed, the hold was last lifted at least an hour ago, and nothing else was in the copy's directory. The mail names the tag, the times, the passes and the number of files. | `journalctl --user -u ownpace-box-checks -n 50 --no-pager`: the files it deleted, by name. | None. Live holds no copy now until the next deploy takes one, so a bad update from here is fixed forward with a new tag. To keep the next copy until you delete it: `./deploy/compose/env-upsert.sh deploy/compose/.env COPY_DELETE_WHEN_PROVEN=false`, or keep a hold on. |
 | **A unit failed** | A user unit other than the daily duties named the mail on a failed run in its `OnFailure=` and failed. None does today; the mail names the unit. | `journalctl --user -u <the unit> -n 200 --no-pager`. | Its own words. |
 | **Test mail** | Sent by hand with `systemctl --user start ownpace-tell-owner@test.service` (the bring-up guide's *Installing them*). It proves the relay, the addresses and the unit a failed run starts. | When it does not arrive: `journalctl --user -u 'ownpace-tell-owner@*' -n 20 --no-pager`, which has curl's answer. | A refusal names the `.env` key to set (`ALERT_SMTP_*` or `SMTP_*`, `ALERT_FROM`, `ALERT_TO`); `Login denied` is the relay's login. Write the date and the outcome in workplan 0142's Status block. |
@@ -94,13 +94,42 @@ terminates TLS for the public names, not with a service. The page runs on the sa
      passes*. It stops scheduled passes, and it is shown to every signed-in tester. It also
      refuses what a tester starts by hand, *Sync now* among it, until it is lifted
      ([`managed-bring-up.md`](./managed-bring-up.md), *Draining first*).
-   - **So that nothing starts again when the hold is lifted,** ask the affected tester to pause the
-     migration (*Pauzeren*, *Pause* in English, on the migrations list or the migration's page),
-     and not to press *Synchroniseer nu* (*Sync now*) until told.
-   - **If one organisation's migrations have to stop at once** (0143 T2d), do it as the database
-     owner on live's database. `docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`
-     opens it. First list its migrations that are not at rest, and write the list down: it is
-     what puts each one back.
+   - **So that nothing of theirs starts again when that hold is lifted,** hold the affected
+     tester's organisation as well, which is the next point. On a live from before alpha.43, ask
+     the tester to pause the migration (*Pauzeren*, *Pause* in English, on the migrations list or
+     the migration's page), and not to press *Synchroniseer nu* (*Sync now*) until told.
+   - **If one organisation's migrations have to stop at once,** hold that organisation (0143 T2d,
+     from alpha.43 on): *Support*, its page, *Hold this organisation*, with a sentence for its
+     members in Dutch, or none for ours. Nothing of theirs starts, by itself or by a press; a pass
+     under way hears it within about fifteen seconds, finishes the items it has begun (a very large
+     file can take longer) and stops; and every other organisation goes on. Nothing of theirs is
+     changed, so there is no list to keep: *Lift the hold*, on the same page, and what is due starts
+     within a minute or two. The operator runbook's *Holding one organisation* has the rest.
+     - A check, a count or a removal that was asked for before it is still done, also when it waits
+       for its turn, and the part of a read-back that is running ends by itself: within the hour, as
+       a rule.
+     - It mails nobody. Write to them, as the owner does anyway.
+     - When one migration has to stay still after the lift, ask its owner to pause that one first:
+       a hold does not refuse a pause.
+     - **When the app cannot be reached,** the same hold by hand, as the database owner on live's
+       database. `docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`
+       opens it:
+
+       ```sql
+       INSERT INTO organisation_hold (tenant_id, started_by) VALUES ('<organisation id>', 'by hand');
+       ```
+
+       It answers *duplicate key* when they are held already. And its lift, here or on the page:
+
+       ```sql
+       UPDATE organisation_hold SET ended_at = now(), ended_by = 'by hand' WHERE tenant_id = '<organisation id>' AND ended_at IS NULL;
+       ```
+
+       By hand it leaves no line in the organisation's audit log, which the page does. Note the
+       date and the organisation in the incident's record.
+   - **On a live from before alpha.43,** which has no such hold, stop them one by one, as the
+     database owner on live's database (opened as above). First list its migrations that are not at
+     rest, and write the list down: it is what puts each one back.
 
      ```sql
      SELECT m.id, m.status,
@@ -186,8 +215,9 @@ terminates TLS for the public names, not with a service. The page runs on the sa
    was lost on the machine cannot be restored. The source account is untouched, because no
    connector writes to it (0131 T4), so a migration can be set up again.
 8. **Write it down,** in the record kept outside the repository: the date, what happened, which
-   organisations, what was done, and what testers were told. The hold keeps its own history (who
-   started it, who lifted it and what it said) for platform-wide holds.
+   organisations, what was done, and what testers were told. Each hold keeps its own history (who
+   started it, who lifted it and what it said): the one on everybody in `platform_pause`, one on an
+   organisation in `organisation_hold`.
 
 ## When a tester quotes a reference from "a form this page does not know"
 

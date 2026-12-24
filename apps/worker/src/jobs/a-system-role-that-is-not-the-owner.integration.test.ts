@@ -276,6 +276,9 @@ const EXPECTED: Record<string, readonly string[]> = {
   gift: PURGED_ONLY(),
   // That the organisation is a test, and its marker (workplan 0162 T1, managed 0062): only the purge.
   test_organisation: PURGED_ONLY(),
+  // A hold on one organisation (workplan 0143 T2d, managed 0075): the tick reads which
+  // organisations are held, never the sentence or who wrote it, and the purge deletes the rows.
+  organisation_hold: PURGED_ONLY('ended_at,tenant_id'),
   payment_method: PURGED_ONLY(),
   usage_metric: PURGED_ONLY(),
   // Which subject each member is, for the gift allowances the purge deletes
@@ -597,6 +600,13 @@ describe('it is refused what it was not given', () => {
     ['changing a connection', "UPDATE connection SET display_name = 'x' WHERE false", /permission denied/],
     ['emptying a table in one go', 'TRUNCATE run', /permission denied/],
     ['a hold of its own', "INSERT INTO platform_pause (message) VALUES ('x')", /permission denied/],
+    [
+      'a hold on an organisation',
+      `INSERT INTO organisation_hold (tenant_id, started_by) VALUES ('${A}', 'x')`,
+      /permission denied/,
+    ],
+    ['the end of one', "UPDATE organisation_hold SET ended_at = now(), ended_by = 'x' WHERE false", /permission denied/],
+    ["reading what a held organisation's members are told", 'SELECT message FROM organisation_hold LIMIT 1', /permission denied/],
   ])('%s', async (_label, statement, why) => {
     expect(await refused(statement, !statement.startsWith('CREATE DATABASE'))).toMatch(why);
   });
@@ -756,6 +766,27 @@ describe('the sync tick runs as the system role', () => {
     expect(summary.skippedRunning).toBeGreaterThanOrEqual(1);
     expect((await theBeat())!.getTime()).toBeGreaterThanOrEqual(before - 1_000);
     expect((await theBeat(ON_PG_BOSS))?.getTime()).toBe((await theBeat())!.getTime());
+  });
+
+  it("under a hold on A alone: starts nothing of A's, beats, and starts it again after the lift (0143 T2d)", async () => {
+    const before = Date.now();
+    await owner.execute(sql`INSERT INTO organisation_hold (tenant_id, message, started_by) VALUES (${A}, 'we are looking', 'system:probe')`);
+    try {
+      stand.triggered.splice(0);
+      const summary = await tickRun({}, {});
+      // Not the platform's hold: every other organisation goes on, and the page of the beats says the tick ran.
+      expect(summary.heldSince).toBeUndefined();
+      expect(summary.onHold).toBe(1);
+      expect(stand.triggered.filter((t) => [A, B, C].includes(t.tenantId))).toEqual([]);
+      expect((await theBeat())!.getTime()).toBeGreaterThanOrEqual(before - 1_000);
+    } finally {
+      await owner.execute(sql`UPDATE organisation_hold SET ended_at = now(), ended_by = 'system:probe' WHERE tenant_id = ${A} AND ended_at IS NULL`);
+    }
+    stand.triggered.splice(0);
+    expect((await tickRun({}, {})).onHold).toBe(0);
+    expect(stand.triggered.filter((t) => [A, B, C].includes(t.tenantId))).toEqual([
+      { tenantId: A, mappingId: A_MAPPING, domains: ['email'] },
+    ]);
   });
 
   it('closes the row of a pass that was killed, with the columns of `run` it may write', async () => {

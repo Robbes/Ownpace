@@ -3226,6 +3226,13 @@ accept_conditions() { # accept_conditions <label> <token> — accept what the AP
 accept_conditions "verify owner" "$VERIFY_TOKEN"
 accept_conditions "apply owner" "$APPLY_TOKEN"
 
+# A HOLD ON THE DEMO'S OWN ORGANISATION, left by a run that died between the two
+# halves of "THE SAME HOLD, ON ONE ORGANISATION" below: open, it refuses every
+# sync this run is about to press. Only the demo's, because only the demo's is
+# ever held by this gate: another organisation's hold is a person's.
+q "UPDATE organisation_hold SET ended_at = now(), ended_by = 'smoke backstop'
+    WHERE tenant_id = '${VERIFY_TENANT}' AND ended_at IS NULL" >/dev/null 2>&1 || true
+
 note "SYNC before VERIFY — measure the target after a pass, never before one"
 sync_and_wait "$VERIFY_TENANT" "$VERIFY_MAPPING" "$VERIFY_TOKEN" mail
 sync_and_wait "$APPLY_TENANT" "$APPLY_MAPPING" "$APPLY_TOKEN" dav
@@ -6065,6 +6072,88 @@ if [ -n "${STACK_ISSUER:-}" ]; then
       echo "the hold was lifted, and the row that says who and when was kept"
     else
       echo "lifting the hold: HTTP ${ph%% *}, .held after -> ${ph_held}, closed rows by this operator -> ${ph_kept}"
+      fail_at
+    fi
+
+    # ---------- THE SAME HOLD, ON ONE ORGANISATION ----------
+    #
+    # An operator holds one organisation while every other goes on (workplan
+    # 0143 T2d, managed migration 0075). The tests prove the rule against a
+    # database of their own; what only this stack can say is that the deployed
+    # roles, views and policies agree with it, for four people at once: the
+    # operator who presses, the member who reads it and whose own press is
+    # refused, a member who may not press it, and the other organisation, for
+    # which nothing changed.
+    #
+    # The demo's mail organisation, with a sentence, for the length of a few
+    # calls, and lifted in the same block. If this run dies in between, the
+    # next one lifts it before its first sync.
+    OH_SAID='Gate hold on one organisation, lifted in a moment.'
+    oh_open() { q "SELECT count(*) FROM organisation_hold WHERE tenant_id = '${VERIFY_TENANT}' AND ended_at IS NULL" 2>/dev/null || echo '?'; }
+    oh_audit() { q "SELECT count(*) FROM audit_log WHERE tenant_id = '${VERIFY_TENANT}' AND actor = '${OP_SUBJECT}' AND action = '$1'" 2>/dev/null || echo '?'; }
+
+    # A MEMBER CANNOT PRESS IT, on their own organisation, where a route that
+    # fell back to membership would let them. 404, as for an id nobody has.
+    oh="$(http POST "$API/api/support/tenants/${VERIFY_TENANT}/hold" "$VERIFY_TOKEN" '{"message":"mine now"}')"
+    oh_n="$(oh_open)"
+    if [ "${oh%% *}" = "404" ] && [ "$oh_n" = "0" ]; then
+      echo "an owner cannot hold their own organisation: HTTP 404, and no row was written"
+    else
+      echo "an owner holding their own organisation: HTTP ${oh%% *}, open holds on it -> ${oh_n} — THE OPERATOR'S BUTTON IS ANYBODY'S"
+      fail_at
+    fi
+
+    oh="$(http POST "$API/api/support/tenants/${VERIFY_TENANT}/hold" "$OP_TOKEN" "$(jq -nc --arg m "$OH_SAID" '{message:$m}')")"
+    oh_held="$(jq -r '.held' <<<"${oh#* }" 2>/dev/null || echo '?')"
+    if [ "${oh%% *}" = "201" ] && [ "$oh_held" = "true" ]; then
+      echo "an operator holds one organisation: HTTP 201"
+    else
+      echo "an operator holding one organisation: HTTP ${oh%% *}, .held -> ${oh_held} — ${oh#* }"
+      fail_at
+    fi
+
+    # ITS MEMBER READS THE OPERATOR'S OWN WORDS, AND THE OTHER ORGANISATION'S
+    # READS NO HOLD. The second half is what makes it one organisation's.
+    oh="$(http GET "$API/api/tenants/${VERIFY_TENANT}/hold" "$VERIFY_TOKEN")"
+    oh_held="$(jq -r '.held' <<<"${oh#* }" 2>/dev/null || echo '?')"
+    oh_msg="$(jq -r '.message // ""' <<<"${oh#* }" 2>/dev/null || echo '')"
+    oh_other="$(http GET "$API/api/tenants/${APPLY_TENANT}/hold" "$APPLY_TOKEN")"
+    oh_other_held="$(jq -r '.held' <<<"${oh_other#* }" 2>/dev/null || echo '?')"
+    if [ "${oh%% *}" = "200" ] && [ "$oh_held" = "true" ] && [ "$oh_msg" = "$OH_SAID" ] &&
+       [ "${oh_other%% *}" = "200" ] && [ "$oh_other_held" = "false" ]; then
+      echo "its member reads the hold and the operator's own sentence, and the other organisation is not held"
+    else
+      echo "the hold on one organisation: its member got HTTP ${oh%% *}, .held -> ${oh_held}, .message -> ${oh_msg};"
+      echo "                              the other's got HTTP ${oh_other%% *}, .held -> ${oh_other_held}"
+      fail_at
+    fi
+
+    # AND THEIR OWN *Sync now* IS REFUSED WITH IT, by the one function every
+    # start goes through. The control is this run's own first sync, which this
+    # same person pressed on this same migration and which was taken.
+    oh="$(http POST "$API/api/migrations/${VERIFY_MAPPING}/sync" "$VERIFY_TOKEN" '{"type":"delta"}')"
+    oh_code="$(jq -r '.error // ""' <<<"${oh#* }" 2>/dev/null || echo '?')"
+    oh_msg="$(jq -r '.message // ""' <<<"${oh#* }" 2>/dev/null || echo '')"
+    if [ "${oh%% *}" = "409" ] && [ "$oh_code" = "organisation_held" ] && [ "$oh_msg" = "$OH_SAID" ]; then
+      echo "Sync now in the held organisation: HTTP 409 organisation_held, with that sentence, and nothing was queued"
+    else
+      echo "Sync now in the held organisation: HTTP ${oh%% *}, .error -> ${oh_code}, .message -> ${oh_msg}"
+      fail_at
+    fi
+
+    # LIFTED, KEPT AND RECORDED. The row says who and when, and the
+    # organisation's own audit log has both presses.
+    oh="$(http DELETE "$API/api/support/tenants/${VERIFY_TENANT}/hold" "$OP_TOKEN")"
+    oh_after="$(http GET "$API/api/tenants/${VERIFY_TENANT}/hold" "$VERIFY_TOKEN")"
+    oh_held="$(jq -r '.held' <<<"${oh_after#* }" 2>/dev/null || echo '?')"
+    oh_kept="$(q "SELECT count(*) FROM organisation_hold WHERE tenant_id = '${VERIFY_TENANT}' AND started_by = '${OP_SUBJECT}' AND ended_by = '${OP_SUBJECT}'" 2>/dev/null || echo '?')"
+    oh_a1="$(oh_audit tenant.held)"
+    oh_a2="$(oh_audit tenant.hold_lifted)"
+    if [ "${oh%% *}" = "200" ] && [ "$oh_held" = "false" ] && [ "$oh_kept" = "1" ] && [ "$oh_a1" = "1" ] && [ "$oh_a2" = "1" ]; then
+      echo "the organisation's hold was lifted, its row was kept, and its audit log has both presses"
+    else
+      echo "lifting the organisation's hold: HTTP ${oh%% *}, .held after -> ${oh_held}, closed rows by this operator -> ${oh_kept},"
+      echo "                                 audit rows: tenant.held ${oh_a1}, tenant.hold_lifted ${oh_a2}"
       fail_at
     fi
 

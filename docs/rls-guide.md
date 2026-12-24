@@ -204,7 +204,7 @@ database roles"):
 | `deploy/compose/bootstrap-managed.sh` | applies the migrations, creates the `pgbouncer_auth` role and the jobs role `ownpace_jobs` with its schema `pgboss` (`jobs-role.sql`, the table above; it asks what that role may do before it sets its password, and refuses it when it may do more), and, in its `data` phase, creates `app_user` when it is missing and sets `app_user`'s and the owner's passwords to `.env`'s, over the socket as the owner, before anything migrates (workplan 0132 T2). In its `app` phase, before the worker starts, it asks what the system role may do and sets its password (below) |
 | `deploy/compose/seed-managed.sh` | writes the demo tenants |
 | `deploy/compose/operator.sh` | appoints operators, manages their memberships, and runs `check` / `clean` — all of which ask questions that span every tenant, which is why they are scripts and not routes (see `apps/api/src/scripts/operator.ts`). It hands one verb, `measure-google-sync` (workplan 0164 T1), to the worker's CLI on the same URL: three SELECTs in a transaction opened `READ ONLY`, to choose the newest migration whose calendars come from Google, and nothing written |
-| `deploy/compose/box-checks.sh` | live's daily summary (workplan 0142 T3): `psql` over each stack's `postgres` container's socket, as `POSTGRES_USER`, without composing a URL. SELECTs only: database sizes, and on live the row counts of `run`, `run_event`, `item` and `app_event` across every organisation, how many organisations' status and closure disagree and how many were erased in the last day (`erasure_record`), and whether a hold is on and since when (`platform_pause`), each given only when that role passes row security, and the sync tick's beat. It sends numbers by mail, never a row's content, with one exception: every ten minutes it reads which closed organisations are still there two hours after their day (`tenant`, `tenant_closure`, by the purge's own condition), and *Erasure overdue* names those by their id. Every ten minutes it also runs `copy-before-update.sh delete-if-proven`, whose proof reads live's database the same way, and reads `pgboss.job`, `pgboss.queue` and `platform_pause` the same way (the jobs due, running and stuck, and whether a hold is on: workplan 0142 T4). The summary adds the jobs that failed in the last day, by queue, and `app_event`'s warnings and errors of the last day, by level and event name, given only when that role passes row security. The pooler it asks `SHOW POOLS` inside its own container, as `pgbouncer_auth`, a stats user |
+| `deploy/compose/box-checks.sh` | live's daily summary (workplan 0142 T3): `psql` over each stack's `postgres` container's socket, as `POSTGRES_USER`, without composing a URL. SELECTs only: database sizes, and on live the row counts of `run`, `run_event`, `item` and `app_event` across every organisation, how many organisations' status and closure disagree and how many were erased in the last day (`erasure_record`), whether a hold is on and since when (`platform_pause`), and how many organisations are held on their own and since when the oldest (`organisation_hold`), each given only when that role passes row security, and the sync tick's beat. It sends numbers by mail, never a row's content, with one exception: every ten minutes it reads which closed organisations are still there two hours after their day (`tenant`, `tenant_closure`, by the purge's own condition), and *Erasure overdue* names those by their id. Every ten minutes it also runs `copy-before-update.sh delete-if-proven`, whose proof reads live's database the same way, and reads `pgboss.job`, `pgboss.queue` and `platform_pause` the same way (the jobs due, running and stuck, and whether a hold is on: workplan 0142 T4). The summary adds the jobs that failed in the last day, by queue, and `app_event`'s warnings and errors of the last day, by level and event name, given only when that role passes row security. The pooler it asks `SHOW POOLS` inside its own container, as `pgbouncer_auth`, a stats user |
 | `deploy/compose/live-pass-check.sh` | live's pass check (workplan 0132 T9): `psql` over the `postgres` container's socket, as `POSTGRES_USER`, without composing a URL. SELECTs only: the open holds; the named migration's organisation, status and selected data types; whether an active owner of that organisation is a platform operator; the passes in flight across every organisation; and that migration's run rows by `orchestrator_ref`. It prints counts, times and the run's id, never a row's content. The pass itself is pressed inside the `api` container as `app_user`, under row security (`apps/api/src/scripts/live-pass.ts`) |
 | `deploy/compose/rotate-db-passwords.sh` | acts as the owner without composing a URL: `psql` over the database container's socket, as `POSTGRES_USER`, to list the login roles and to `ALTER ROLE` the owner and `app_user` to `.env`'s values (`--sync`, `--rotate`; the functions are `db-roles.sh`'s, which the bring-up's `data` phase calls on every run). It asks each password over the stack's network and through PgBouncer, and prints no value (workplan 0132 T2; `docs/managed-bring-up.md`, "Changing the database passwords") |
 
@@ -345,9 +345,11 @@ the tenant, each set transaction-locally by its own helper in `db.ts`:
   memberships and invitations), `tenant` (an organisation you were invited to),
   `platform_operator` (your own operator row) and `support_read` (an operator's
   own reads);
-- **an operator's row in `platform_operator`**: `access_request` and
-  `platform_pause`, which also let anyone ask (`access_request`) and anyone read
-  an open hold (`platform_pause`);
+- **an operator's row in `platform_operator`**: `access_request`,
+  `platform_pause` and `organisation_hold`, which also let anyone ask
+  (`access_request`), anyone read an open hold (`platform_pause`), and an
+  organisation's own members read theirs (`organisation_hold`, in their tenant's
+  context);
 - **a grant link** (`app.current_link`, set by `withMappingLink`):
   `mapping_link`.
 
@@ -402,6 +404,9 @@ a day, which has row security FORCEd and no policy at all, and no `tenant_id`.
 `app_user` holds no privilege on it; `site-visits.sh` writes it over the owner's
 connection, and an operator reads it through the view `support_site_visits`,
 which carries the operator predicate every support view carries.
+And `organisation_hold` (managed `0075`), an operator's hold on one organisation:
+the organisation reads its own open row, and only an appointed operator writes
+one, in their own name.
 
 `cutover_state` and `cutover_event` came under row security in `0055`. The
 cutover job, the rollback job and the operator CLI read those two through

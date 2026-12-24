@@ -114,7 +114,8 @@
  *   And the summary's other lines of that day: the organisations erased in the
  *   last 24 hours, because two steps by hand follow each; whether a hold on new
  *   passes is on, and since when, because one left on stops every migration and
- *   told nobody; and what the daily duty `images` removed, from the record it
+ *   told nobody; how many organisations are held on their own (0143 T2d), for
+ *   the same reason; and what the daily duty `images` removed, from the record it
  *   leaves. None is "none", and what cannot be read is "not read".
  *
  * The units themselves, and the record `box-duties.sh` writes, are asserted in
@@ -305,6 +306,9 @@ case "$1" in
         elif [[ "$sql" == *erasure_record* ]]; then
           [ -z "\${STUB_ERASED_FAIL:-}" ] || { echo 'psql: ERROR:  relation "erasure_record" does not exist' >&2; exit 1; }
           echo "\${STUB_ERASED-yes|0}"
+        elif [[ "$sql" == *organisation_hold* ]]; then
+          [ -z "\${STUB_OWN_HOLDS_FAIL:-}" ] || { echo 'psql: ERROR:  relation "organisation_hold" does not exist' >&2; exit 1; }
+          echo "\${STUB_OWN_HOLDS-yes|0|-|0}"
         elif [[ "$sql" == *platform_pause* && "$sql" != *pgboss* ]]; then
           [ -z "\${STUB_HOLD_FAIL:-}" ] || { echo 'psql: ERROR:  relation "platform_pause" does not exist' >&2; exit 1; }
           echo "\${STUB_HOLD-yes|0|-|0}"
@@ -1259,9 +1263,35 @@ describe("the summary says what was erased, whether a hold is left on, and what 
     expect(on.status, on.out).toBe(0);
   });
 
+  it('the organisations held on their own (0143 T2d): none, or how many, since when the oldest, and where it is lifted; never which', () => {
+    expect(lineOf(summary().body, 'Organisations held on their own')).toBe('Organisations held on their own: none');
+    const two = summary({ STUB_OWN_HOLDS: 'yes|2|2026-10-19T05:00:00Z|51' });
+    expect(two.status, two.out).toBe(0);
+    expect(lineOf(two.body, 'Organisations held on their own')).toBe(
+      'Organisations held on their own: 2, the oldest since 2026-10-19T05:00:00Z, 51 hours: none of their migrations copies until it is lifted in the app (Support, the organisation marked Held, Lift the hold)',
+    );
+    // The hold on everybody is another line, and one does not stand for the other.
+    expect(lineOf(two.body, 'The hold on new passes')).toBe('The hold on new passes: none');
+    const asked = two.sql.split(/^-- /m).filter((chunk) => chunk.includes('organisation_hold'));
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/FROM organisation_hold\s+WHERE ended_at IS NULL;/);
+    expect(asked[0], 'the summary counts, and never says which').not.toContain('tenant_id');
+    // What it tells the reader to look for is what Support shows.
+    const words = readFileSync(join(ROOT, 'apps/web/src/i18n/operator-strings.ts'), 'utf8');
+    expect(words).toContain("'support.ownHold.badge': 'Held'");
+    expect(words).toContain("'support.ownHold.end': 'Lift the hold'");
+  });
+
   it.each([
     ['the erasures done', 'ERASED', 'Organisations erased in the last 24 hours', 'the organisations erased', ['yes|many', '', 'maybe|1']],
     ['the hold', 'HOLD', 'The hold on new passes', 'the hold', ['yes|1|yesterday|5', '', 'yes|1|-|0', 'yes|0|2026-10-19T05:00:00Z|51']],
+    [
+      'the holds on one organisation',
+      'OWN_HOLDS',
+      'Organisations held on their own',
+      'the organisations held on their own',
+      ['yes|1|yesterday|5', '', 'yes|1|-|0', 'yes|0|2026-10-19T05:00:00Z|51'],
+    ],
   ] as const)('%s: what cannot be read is not read, never none, costs no other line, and the run fails (hard rule 9)', (_what, stub, start, problem, answers) => {
     for (const env of [{ [`STUB_${stub}_FAIL`]: '1' }, ...answers.map((a) => ({ [`STUB_${stub}`]: a }))]) {
       const r = summary(env as Record<string, string>);
@@ -1272,7 +1302,7 @@ describe("the summary says what was erased, whether a hold is left on, and what 
       expect(r.body, what).toContain('run 1234, run_event 567890, item 12345, app_event 678');
       expect(r.body, what).not.toContain('does not exist');
     }
-    const bound = summary({ [`STUB_${stub}`]: stub === 'HOLD' ? 'no|0|-|0' : 'no|0' });
+    const bound = summary({ [`STUB_${stub}`]: stub === 'ERASED' ? 'no|0' : 'no|0|-|0' });
     expect(lineOf(bound.body, start)).toMatch(/: not given: [^\n]*row security/);
   });
 
@@ -1618,10 +1648,11 @@ describe('the copy before an update: copy-before-update.sh deletes it once prove
     dutiesPassed(s);
     const r = checks(s, ['--summary']);
     expect(r.status, r.out).toBe(0);
-    // Live's rows, the beat, the hold, the erasures that are overdue, passed by
-    // and done, the jobs, those that failed, the warnings and errors, and the
-    // pooler come first (0142 T4 added four, 2026-12-23 three).
-    expect(summaryOf(s)).toMatch(/^On ownpace-live\n( {2}.*\n){10} {2}The copy before an update: none here$/m);
+    // Live's rows, the beat, the hold, the organisations held on their own, the
+    // erasures that are overdue, passed by and done, the jobs, those that
+    // failed, the warnings and errors, and the pooler come first (0142 T4 added
+    // four, 2026-12-23 three, 0143 T2d one).
+    expect(summaryOf(s)).toMatch(/^On ownpace-live\n( {2}.*\n){11} {2}The copy before an update: none here$/m);
   });
 
   it('a copy deleted is one "Update proven": the tag, the times, the passes, the number of files, and their names in the journal only', () => {

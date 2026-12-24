@@ -5,7 +5,8 @@
  *
  * Shared by two guards that press the same doors for two different reasons:
  * `a-hold-that-holds-every-door.unit.test.ts` (an operator hold, workplan 0132
- * T6 (b)) and `an-organisation-closed-at-every-door.unit.test.ts` (a closed
+ * T6 (b), and a hold on one organisation, 0143 T2d) and
+ * `an-organisation-closed-at-every-door.unit.test.ts` (a closed
  * organisation, workplan 0085 T2). A plain module and not a test, because
  * importing from a `.unit.test.ts` runs every case in it inside the importer.
  * It lives under `__tests__`, which the enqueue sweep skips: it is not the

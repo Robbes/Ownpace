@@ -30,7 +30,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Pool } from 'pg';
 import { createPgliteDb, readPathPhases, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
-import { BILLABLE_RUN_KINDS } from '@openmig/managed';
+import { BILLABLE_RUN_KINDS, runManagedMigrations } from '@openmig/managed';
 import { FAILURE_WINDOW_MINUTES, SELF_HEALING_CATEGORIES } from '@openmig/orchestration/failing-backoff';
 import { PASS_RUNNING_STATES, UNREAD_NOTE_PREFIX, asMappingId, asTenantId, pathRunsNow } from '@openmig/shared';
 import { whyThePassStops } from './stopping-a-pass.ts';
@@ -133,6 +133,8 @@ beforeAll(async () => {
 
   driver = (await createPgliteDb({})).driver;
   await runMigrations({ driver, logger: () => {} });
+  // The pass asks whether an operator holds the organisation, which the managed chain keeps (0143 T2d).
+  await runManagedMigrations({ driver, logger: () => {} });
 
   await query(`INSERT INTO tenant (id, name, status) VALUES ($1, 'kept', 'active')`, [TENANT]);
   await query(
