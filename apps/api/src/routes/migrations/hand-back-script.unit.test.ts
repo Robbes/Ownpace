@@ -14,13 +14,15 @@ import { handBackScript } from './hand-back-script.ts';
 const APP = 'https://app.example.eu';
 const SLY = '</script><script>alert(1)</script><!-- \u2028 "quoted" \\';
 
+/** What the block holds between its two tags, or the test ends here. */
+const codeOf = (block: string) => /^<script>([\s\S]*)<\/script>$/.exec(block)![1]!;
+
 /** The block's own code, run in a window with a page behind it, or with none. */
 function run(block: string, behind = true) {
-  const code = /^<script>([\s\S]*)<\/script>$/.exec(block)![1]!;
   const told: unknown[] = [];
   let closed = 0;
   const paragraph = { textContent: 'as the page was drawn' };
-  runInNewContext(code, {
+  runInNewContext(codeOf(block), {
     window: {
       opener: behind ? { postMessage: (payload: unknown, target: unknown) => void told.push(structuredClone([payload, target])) } : null,
       close: () => void (closed += 1),
@@ -53,7 +55,7 @@ describe('the script a callback page hands its result back with', () => {
 
   it('no value ends the block, or opens another', () => {
     const block = handBackScript({ [SLY]: SLY }, SLY, SLY);
-    expect(block.slice('<script>'.length, -'</script>'.length)).not.toContain('<');
+    expect(codeOf(block)).not.toContain('<');
     expect(run(block).told).toEqual([[{ [SLY]: SLY }, SLY]]);
   });
 });

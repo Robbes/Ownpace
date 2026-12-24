@@ -48,6 +48,7 @@ import {
   isSendableAsText,
 } from './dav-http.types.ts';
 import { OWNERSHIP_PROPERTIES, ownershipIn } from './dav-ownership.ts';
+import { SHARING_PROPERTIES, sharingIn, withoutItsSharing } from './dav-sharing.ts';
 import { parseRemovedHrefs } from './dav-removals.ts';
 import { asksToSlowDown, rateLimitWaitMs } from './rate-limit-once.ts';
 
@@ -174,6 +175,8 @@ export class CalDAVSource implements CalendarSource {
   private readonly component: CalendarComponent;
   /** Whether the listing asks whose each calendar is: `false` unless a migration decides by it. */
   private readonly readOwners: boolean;
+  /** Whether it asks who each is shared with too: for the sharing report alone. */
+  private readonly readSharing: boolean;
 
   constructor(
     config: CalDAVSourceConfig,
@@ -182,7 +185,9 @@ export class CalDAVSource implements CalendarSource {
     this.config = config;
     this.httpClient = deps?.httpClient ?? createDefaultHttpClient();
     this.component = config.component ?? 'VEVENT';
-    this.readOwners = config.readOwners ?? false;
+    this.readSharing = config.readSharing ?? false;
+    // A calendar's sharing is its owner's to give, so the two are asked together.
+    this.readOwners = this.readSharing || (config.readOwners ?? false);
   }
 
   /**
@@ -466,7 +471,7 @@ export class CalDAVSource implements CalendarSource {
           <C:calendar-description/>
           <C:calendar-timezone/>
           <C:supported-calendar-component-set/>
-          <CR:color xmlns:CR="urn:ietf:params:xml:ns:carddav"/>${this.readOwners ? OWNERSHIP_PROPERTIES : ''}
+          <CR:color xmlns:CR="urn:ietf:params:xml:ns:carddav"/>${this.readOwners ? OWNERSHIP_PROPERTIES : ''}${this.readSharing ? SHARING_PROPERTIES : ''}
         </D:prop>
       </D:propfind>`;
 
@@ -1252,8 +1257,14 @@ export class CalDAVSource implements CalendarSource {
     // Whose each one is, read off all of them together: the calendar home is
     // among them, and is what shows that the server's answer can be compared.
     const whose = this.readOwners ? ownershipIn(responses, (text) => this.decodeXmlEntities(text)) : undefined;
-    for (const [at, responseXml] of responses.entries()) {
-      if (!responseXml) continue;
+    // Who each is shared with, off all of them together too: one that has the
+    // list shows that the server keeps such lists.
+    const shared = this.readSharing ? sharingIn(responses, (text) => this.decodeXmlEntities(text)) : undefined;
+    for (const [at, response] of responses.entries()) {
+      if (!response) continue;
+      // The people it is shared with have names of their own in the standard's
+      // list, which the calendar's name must not be read from.
+      const responseXml = shared ? withoutItsSharing(response) : response;
 
       // Extract href - namespace-agnostic
       const hrefMatch = responseXml.match(/<[A-Za-z]+:href>([^<]+)<\/[A-Za-z]+:href>/i);
@@ -1319,6 +1330,7 @@ export class CalDAVSource implements CalendarSource {
         color,
         ...(components ? { components } : {}),
         ...(whose?.[at] ? { ownership: whose[at] } : {}),
+        ...(shared?.[at] ? { sharedWith: shared[at] } : {}),
       });
     }
 

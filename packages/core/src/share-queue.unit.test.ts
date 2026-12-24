@@ -758,7 +758,8 @@ describe('applyShareGrantsInFolder — one press over one folder (2026-09-19)', 
 describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 6, D8)', () => {
   // Calendars cut over on their own while the files keep running: the files'
   // shares wait for the files' own cutover. The calendar's is a person's to
-  // make by hand since 2026-12-23 (below), whatever is cut over.
+  // make by hand here, whatever is cut over: this destination has no share for
+  // one (`a-calendar-shared-again.unit.test.ts` has the one that does).
   const CALENDAR_GRANT: PermissionGrant = {
     subject: 'calendar',
     on: 'Team planning',
@@ -834,9 +835,10 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
    * API the product speaks takes a path, and a calendar's row was sent to it
    * with the calendar's name for one: refused by the target every time, one of
    * the shares an account may create in ten minutes spent on it, and a folder
-   * of that same name shared where there is one. Until workplan 0171 T7 builds
-   * a calendar's own share, a person makes it. A row found before this says
-   * `clean` in the ledger and is judged again when it is read.
+   * of that same name shared where there is one. It has a share of its own
+   * since 2026-12-24 (workplan 0171 T7), and where the destination has none, as
+   * here, a person makes it. A row found before says `clean` in the ledger and
+   * is judged again when it is read.
    */
   it('a calendar\u2019s share never reaches the target, a row stored as clean included', async () => {
     const ledger = new MemoryLedger();
@@ -874,9 +876,9 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
 
   it('a stored row is judged again only towards a person\u2019s step, and said in both languages', async () => {
     const ledger = new MemoryLedger();
-    const row = (over: object) => ({ grantHash: JSON.stringify(over), subject: 'calendar', onLabel: 'Family', role: 'read', viaLink: false, raw: '{}', verdict: 'clean' as const, verdictTarget: 'as stored', ...over });
+    const row = (over: object) => ({ grantHash: JSON.stringify(over), subject: 'calendar', onLabel: 'Family', grantee: 'dan@example.org', role: 'read', viaLink: false, raw: '{}', verdict: 'clean' as const, verdictTarget: 'as stored', ...over });
     await ledger.upsertShareGrants(TENANT, MAPPING, [row({}), row({ subject: 'drive_item' }), row({ subject: 'drive_item', verdict: 'manual' })]);
-    const [calendar, file, theirs] = (await ledger.listShareGrants(TENANT, MAPPING)).map(asJudgedNow);
+    const [calendar, file, theirs] = (await ledger.listShareGrants(TENANT, MAPPING)).map((r) => asJudgedNow(r));
 
     expect(calendar).toMatchObject({ verdict: 'manual' });
     expect(calendar!.verdictTarget).toMatch(/^share this calendar yourself on the new system, read-only/);

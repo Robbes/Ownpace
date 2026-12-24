@@ -13,10 +13,13 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  calendarSharingNotReadForThisSource,
-  calendarSharingNotReadForThisSourceSaid,
+  CALENDAR_SHARING_IS_PER_MIGRATION,
+  CALENDAR_SHARING_NOT_SAID,
+  CALENDAR_SHARING_OF_NO_CALENDARS,
+  calendarSharingNotReadNow,
   fileSharingNotReadForThisSource,
   fileSharingNotReadForThisSourceSaid,
+  googleCalendarSharingRefused,
   googleMailboxDelegationNotRead,
   googleMailboxDelegationNotReadSaid,
   mailboxAccessNotReadForThisSource,
@@ -24,9 +27,21 @@ import {
   microsoftAccountCalendarSharingNotRead,
   microsoftAccountFileSharingNotRead,
   microsoftAccountMailboxAccessNotRead,
+  notReadSaid,
   permissionsNotDiscoverable,
   permissionsNotDiscoverableNl,
 } from './permissions.ts';
+
+/** Every reason who a calendar is shared with was not read (workplan 0171 T7), as the report says it. */
+const whyACalendarsSharingWasNotRead = [
+  CALENDAR_SHARING_NOT_SAID,
+  googleCalendarSharingRefused('403 accessNotConfigured', true),
+  googleCalendarSharingRefused('403 forbidden', false),
+  calendarSharingNotReadNow(503),
+  calendarSharingNotReadNow(),
+  CALENDAR_SHARING_OF_NO_CALENDARS,
+  CALENDAR_SHARING_IS_PER_MIGRATION,
+].map(notReadSaid);
 
 describe('permissionsNotDiscoverable', () => {
   it('says nothing was looked at, never that nothing is set (hard rule 9)', () => {
@@ -62,7 +77,7 @@ describe('every sentence of ours is said in Dutch too (the owner, 2026-10-16)', 
     const pairs = [
       googleMailboxDelegationNotReadSaid(),
       mailboxAccessNotReadForThisSourceSaid(),
-      calendarSharingNotReadForThisSourceSaid(),
+      ...whyACalendarsSharingWasNotRead,
       fileSharingNotReadForThisSourceSaid(),
       microsoftAccountMailboxAccessNotRead(),
       microsoftAccountCalendarSharingNotRead(),
@@ -133,11 +148,7 @@ describe('googleMailboxDelegationNotRead', () => {
 });
 
 describe('a source that is neither Microsoft nor Google (the owner, 2026-10-14)', () => {
-  const said = [
-    mailboxAccessNotReadForThisSource(),
-    calendarSharingNotReadForThisSource(),
-    fileSharingNotReadForThisSource(),
-  ];
+  const said = [mailboxAccessNotReadForThisSource(), fileSharingNotReadForThisSource()];
 
   it("is sent on no provider's errand: no Exchange, no Graph, no OneDrive, no Gmail", () => {
     for (const text of said) {
@@ -151,5 +162,26 @@ describe('a source that is neither Microsoft nor Google (the owner, 2026-10-14)'
       expect(text).toContain('nothing was looked at');
       expect(text).toContain('before you switch over');
     }
+  });
+});
+
+describe('who a calendar is shared with, where that was not read (workplan 0171 T7)', () => {
+  it('says what a person does instead, or where the answer is, in both languages', () => {
+    for (const { en, nl } of whyACalendarsSharingWasNotRead.slice(0, 5)) {
+      expect(en).toContain('Note who you shared each calendar with before you switch over');
+      expect(nl).toContain('Noteer met wie u elke agenda deelde voordat u overstapt');
+    }
+    expect(notReadSaid(CALENDAR_SHARING_IS_PER_MIGRATION).en).toContain('the migration that copies the calendars');
+  });
+
+  it("names Google's API where that is off, and nowhere else", () => {
+    expect(googleCalendarSharingRefused('403 accessNotConfigured', true).en).toContain('once the Google Calendar API is on');
+    expect(googleCalendarSharingRefused('403 accessNotConfigured', true).nl).toContain('zodra de Google Calendar API aanstaat');
+    const other = googleCalendarSharingRefused('403 forbidden', false);
+    for (const text of [other.en, other.nl]) {
+      expect(text).toContain('(403 forbidden)');
+      expect(text).not.toContain('Calendar API');
+    }
+    for (const text of [CALENDAR_SHARING_NOT_SAID.en, calendarSharingNotReadNow(503).en]) expect(text).not.toMatch(/Google|Microsoft/);
   });
 });

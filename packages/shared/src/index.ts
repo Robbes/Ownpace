@@ -83,6 +83,8 @@ export * from './config.ts';
 export * from './recent-window.ts';
 // Workplan 0171 T6: a calendar somebody else shares, left to its owner's migration.
 export * from './calendars-not-owned.ts';
+// Workplan 0171 T7: who a calendar is shared with, in one vocabulary for every source.
+export * from './calendar-shares.ts';
 export * from './ical-occurrences.ts';
 export * from './target-domains.ts';
 // Workplan 0148 T9 — which destinations an export can be read from, beside

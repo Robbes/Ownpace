@@ -256,12 +256,13 @@ export const en = {
     'Three blind spots: who else could open or send from this mailbox, calendar sharing, and OneDrive sharing.',
   'permissions.blindSpot.microsoftAccount.more':
     "Ownpace does not read who you gave access to in a Microsoft account connected with your own sign-in. Note who could open your mailbox or send from it, and who you shared calendars, files and folders with, from Outlook's and OneDrive's settings before you switch over. The document lists the same three.",
-  // The same line for a Google source: Drive sharing IS read, so the two
-  // blind spots are the mailbox's and the calendar's.
-  'permissions.blindSpot.google':
-    'Two blind spots: Gmail delegation and send-as, and Google Calendar sharing.',
+  // The same line for a Google source: Drive sharing IS read, and so is who a
+  // calendar is shared with, since 2026-12-24 (workplan 0171 T7), so the one
+  // blind spot left is the mailbox's. Google can still refuse a list, and the
+  // document says so when it did.
+  'permissions.blindSpot.google': 'One blind spot: Gmail delegation and send-as.',
   'permissions.blindSpot.google.more':
-    'Who could read or send from someone’s Gmail, and who could see whose calendar: Ownpace does not read either from Google yet, so note them yourself in the Gmail and Google Calendar settings. Sharing on Google Drive is read, and is in the list.',
+    'Who could read or send from someone’s Gmail: Ownpace does not read that from Google, so note it yourself in the Gmail settings. Who files on Google Drive and copied calendars are shared with is read, and is in the list. Where Google would not say, the document says so.',
   'permissions.download': 'Get the list of shares',
   'permissions.failed': 'The list of shares could not be fetched.',
   // Shared addresses, on Review & confirm (workplan 0027 T4).
@@ -490,10 +491,9 @@ export const nl: Record<keyof typeof en, string> = {
     'Drie blinde vlekken: wie dit postvak nog meer kon openen of eruit kon verzenden, delen van agenda’s, en delen op OneDrive.',
   'permissions.blindSpot.microsoftAccount.more':
     'Bij een Microsoft-account dat met uw eigen aanmelding is gekoppeld, leest Ownpace niet aan wie u toegang gaf. Noteer vanuit de instellingen van Outlook en OneDrive wie uw postvak kon openen of eruit kon verzenden, en met wie u agenda’s, bestanden en mappen deelde, voordat u overstapt. Het document noemt dezelfde drie.',
-  'permissions.blindSpot.google':
-    'Twee blinde vlekken: Gmail-gemachtigden en verzenden-als, en delen in Google Agenda.',
+  'permissions.blindSpot.google': 'Eén blinde vlek: Gmail-gemachtigden en verzenden-als.',
   'permissions.blindSpot.google.more':
-    "Wie iemand anders' Gmail kon lezen of uit die mailbox kon verzenden, en wie wiens agenda kon zien: Ownpace leest geen van beide uit bij Google, dus noteer zelf deze instellingen en zet die over. Delen op Google Drive wordt wel gelezen en staat in de lijst.",
+    "Wie iemand anders' Gmail kon lezen of uit die mailbox kon verzenden: dat leest Ownpace niet uit bij Google, dus noteer deze instellingen zelf en zet ze over. Met wie bestanden op Google Drive en gekopieerde agenda's gedeeld zijn, wordt wel gelezen en staat in de lijst. Wilde Google het niet zeggen, dan staat dat in het document.",
   'permissions.download': 'Haal de lijst met deelrechten op',
   'permissions.failed': 'De lijst met deelrechten kon niet worden opgehaald.',
   'sharedAddresses.heading': 'Gevonden gedeelde adressen',

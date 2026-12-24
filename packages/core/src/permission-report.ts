@@ -24,7 +24,7 @@
  */
 
 import type { PermissionGrant, PermissionListing } from '@openmig/shared';
-import { mapGrant, type ReportLanguage } from './permission-map.ts';
+import { mapGrant, type CalendarTarget, type ReportLanguage } from './permission-map.ts';
 
 /**
  * The reader's language (workplan 0144). English is the default and the
@@ -74,6 +74,8 @@ export interface PermissionReportInput {
   readonly targetConductLang?: ReportLanguage;
   /** The language of the frame; English when omitted. */
   readonly lang?: ReportLanguage;
+  /** Where this migration's calendars go, which decides what a calendar's right becomes (`mapGrant`). */
+  readonly calendars?: CalendarTarget;
 }
 
 /** Every fixed word the report says, in each language. */
@@ -236,7 +238,7 @@ export function renderPermissionReport(input: PermissionReportInput): string {
     out.push(w.tableHead);
     out.push('|---|---|---|---|');
     for (const g of section.listing.grants) {
-      const m = mapGrant(g, lang);
+      const m = mapGrant(g, lang, input.calendars);
       // The grantee column says LINK rather than a name when there is no
       // person: "anyone with this link" is a different risk, and a blank
       // cell would read as an oversight.

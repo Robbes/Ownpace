@@ -59,6 +59,16 @@ A calendar that somebody else shares with the account is not copied by itself. I
 
 This is about calendars. Task lists are all copied, shared ones too.
 
+## Calendars you share with others {#calendars-you-share}
+
+Who you share your own calendars with does not come along by itself. The migration's **Sharing checklist** lists it: press **Refresh from the source** there, and each person on each calendar the migration copies is a row.
+
+- **Where it can be read.** At Google, and at a calendar server that keeps a list of who a calendar is shared with, as Nextcloud does. Where it was not read, the checklist says so, and why. That is not the same as sharing nothing: then note it yourself before you switch over. For a Microsoft account connected with your own sign-in it is not read.
+- **Is your new home a Nextcloud?** Then press **Share on the new system** at the row, once your calendars have switched. Ownpace shares the calendar there, reads back that it worked, and leaves a share that is there already as it is.
+- **The other person needs an account there.** Enter the name of their account, or the address it has. A calendar cannot be shared by mail.
+- **They see the whole calendar there**, also what was in it before; only events marked as private stay hidden at a Nextcloud. Somebody who could only see when you are busy is therefore not shared with by Ownpace: that row says so, and you decide.
+- **Yours to do yourself**: a group, a whole organisation, a public calendar, an invitation nobody had answered, and every calendar at a new home that is no Nextcloud. Share it there, then press **Mark done**.
+
 ## On a self-hosted appliance {#self-hosted}
 
 On a self-hosted appliance, a migration of only the last 90 days is set in its mapping file:

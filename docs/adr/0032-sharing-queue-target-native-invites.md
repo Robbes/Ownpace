@@ -1,8 +1,9 @@
 # ADR-0032: The sharing queue — re-sharing on the target as an owner decision, invites through the target's own messaging
 
 - **Status:** Accepted (owner decision, 2026-08-16 — "yes, accepted") — first slice built
-  the same day, the folder press 2026-09-19; **amended once**, 2026-09-26 (each share at its own
-  data type's cutover). Dated history: the Amendment log at the end.
+  the same day, the folder press 2026-09-19; **amended** 2026-09-26 (each share at its own data
+  type's cutover), 2026-12-20 (the evidence kept) and 2026-12-24 (a calendar, over CalDAV, at a
+  Nextcloud). Dated history: the Amendment log at the end.
 - **Date:** 2026-08-16
 - **Deciders:** owner
 - **Relates to:** workplan 0029 (the permission inventory — §14.2's read half; this is the
@@ -18,7 +19,7 @@
      scripts/adr-operative.mjs (drift-guarded by scripts/adr-operative.unit.test.ts). -->
 
 - Grants are **rows** (`share_grant`) with verbatim source evidence, less what opens a share without its owner (a link's token, address or password hash), rewritten by each rescan (0006 §AD); applying a share is a **per-grant owner decision** (apply/skip/edit) — never a pass side-effect; bulk is a loop over the same gated per-row apply.
-- **Nextcloud OCS is the only apply-capable target**, and it takes files and folders only; every other row stays manual with the protocol gap named, a calendar's share included (a person makes it, until workplan 0171 T7 builds one). Link shares are **never auto-recreated**.
+- **Nextcloud is the only apply-capable target**: files and folders over OCS, one person's read or write access to a calendar over CalDAV, settled only once the calendar's own list has them. A share that is there already stays as it is. Every other row stays manual and says why. Link shares are **never auto-recreated**.
 - The **target's own messaging notifies the grantee** — Ownpace never emails third parties, ever. Apply is refused until the share's **own data type** is at or past its cutover (`cutover`, `done` or `continuous`; 0128 T5, slice 6); the shares carried by hand are announced once per data type, at its own cutover.
 - Grantee addresses are proposed by the machine and **confirmed by a person**; attribution names the decider.
 
@@ -276,6 +277,54 @@ Gates: `packages/core/src/share-queue.unit.test.ts` (both presses stop),
 `apps/api/src/routes/migrations/a-press-that-meets-the-share-limit.unit.test.ts` and
 `apps/selfhost/src/a-press-that-meets-the-share-limit-on-the-appliance.unit.test.ts`.
 
+## Amendment, 2026-12-24: a calendar, over CalDAV, at a Nextcloud (workplan 0171 T7)
+
+§3 knew one share verb, Nextcloud's for files, and left every other row to a person. Nextcloud's
+calendars have a verb of their own, where they live: a POST to the calendar's address over CalDAV,
+as its own calendar page sends it. So a calendar's row is applied there, in both editions, one row
+at a time and all in one go, with every gate a file's row has: a person presses, the calendars have
+switched, an open row is settled once, and the audit row names who decided and where it went. A
+calendar's row never goes to the verb for files, which takes a path.
+
+Where a calendar is not a file:
+
+- **The list is the answer, not the status.** Nextcloud answers 200 to a share with somebody it does
+  not know, and makes none. So the calendar's own list of who it is shared with is read back, and a
+  row is settled only when the person is in it with the access they had.
+- **What is there already stays.** Somebody in that list was put there by hand, or by an earlier
+  press. Nextcloud would change their access without a word. The press leaves it, and says so
+  (ADR-0048).
+- **Never more than they had.** A share shows the whole calendar, but for events marked as private.
+  So whoever saw less, such as only when there is an event, is a person's to decide about, and so
+  are a group, a whole organisation, a public calendar and an invitation nobody answered.
+- **One calendar's own copy.** The calendar is the one the migration's items were written into, read
+  from what it keeps of each, and never made again from a name. One that also holds the copies of
+  another calendar is not shared, since its people would see the other's events.
+- **An account, and no mail.** A calendar cannot be shared by mail. A grantee is the account of that
+  name, else the one account that has the address; for none, or several, a person says which.
+- **Whether anybody is told is the target's** (§4), and for a calendar that can be nobody. So the page
+  promises no invitation, where a file's does.
+
+Who a calendar is shared with is read when somebody asks for the list, for the calendars the account
+owns and the migration copies: from Google's access list, a CalDAV server's own list of the people
+invited, and Graph. A source that does not say is a blind spot, and never *nobody*. A row that was a
+person's to do from before this becomes one the press can do once the list is read again, while
+nobody has settled it.
+
+And §6 reaches every press: a grantee with a confirmed change of address (ADR-0055) is sent to the
+new one by the press of one row and by the one-go press too, for files as for calendars. Only the
+folder press did that before.
+
+Gates: `packages/core/src/a-calendar-shared-again.unit.test.ts` (the table and the presses),
+`packages/connectors/src/who-each-calendar-is-shared-with.unit.test.ts` and
+`packages/connectors/src/a-calendar-shared-at-nextcloud.unit.test.ts` (what is read and asked),
+`packages/ledger/src/where-a-calendar-went.unit.test.ts` (which calendar), and the doors:
+`a-calendar-shared-again.unit.test.ts`, `a-calendar-shared-again.integration.test.ts` and
+`a-calendar-shared-again-at-nextcloud.integration.test.ts`, a real one, in
+`apps/api/src/routes/migrations`, and
+`apps/selfhost/src/a-calendar-shared-again-on-the-appliance.unit.test.ts`. No test shows what a real
+Google account and a real Apple account answer.
+
 ## What this ADR does not decide
 
 Group shares (needs the target's group model — Pattern D covers discovery), DAV ACLs
@@ -317,3 +366,9 @@ announcement's job to say).
   `manual`, with who to share it with and at what level, and a row stored as `clean` before is judged
   again when it is read (`asJudgedNow`, `packages/core/src/share-queue.ts`), so no press reaches the
   target with one. Workplan 0171 T7 builds a calendar's own share and turns this back.
+- **2026-12-24** — **Amended**: a calendar's row is applied at a Nextcloud too, over CalDAV, and
+  settled only when the calendar's own list has the person with the access they had; what is shared
+  there already stays as it is. Everybody who saw less than its events, and everybody who is not one
+  person, stays a person's step. And a confirmed change of address is used by every press, where
+  only the folder press used it (workplan 0171 T7). Record: *Amendment, 2026-12-24: a calendar, over
+  CalDAV, at a Nextcloud (workplan 0171 T7)*.

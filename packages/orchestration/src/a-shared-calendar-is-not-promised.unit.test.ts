@@ -246,6 +246,8 @@ describe("the appliance's count before Start, and the pass after it", () => {
     expect(result).toMatchObject({ created: items, failed: 0 });
     expect(written).toHaveLength(items);
     expect(opened()).toEqual(calendarsCopied);
+    // Who they are shared with is for the sharing report alone (T7).
+    expect(asked.map(({ body }) => body).join('')).not.toMatch(/invite|publish-url/);
 
     // How many, and what to write in the file: never whose, or what it is called.
     expect(lines).toHaveLength(left > 0 ? 1 : 0);

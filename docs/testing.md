@@ -231,6 +231,11 @@ Use the `*.unit.test.ts` / `*.integration.test.ts` naming convention:
 - `apps/worker/src/jobs/a-shared-calendar-left-to-its-owner.integration.test.ts` - a calendar one
   Nextcloud account shares with another: what the count says of it and what a pass copies, with and
   without *Copy anyway* (workplan 0171 T6).
+- `apps/api/src/routes/migrations/a-calendar-shared-again-at-nextcloud.integration.test.ts` - who a
+  Nextcloud account shares its own calendars with, read from that server, and the copies shared again
+  by a press after the switch, as the people they are shared with then see them (workplan 0171 T7).
+  `a-calendar-shared-again.integration.test.ts` beside it presses one row twice at the same moment,
+  on PostgreSQL.
 
 ### Multi-domain target-write coverage
 
@@ -1358,7 +1363,8 @@ each entry is a candidate for a workplan, not a promise.
   none named beside the question).
 - **What only an account at the provider can show**: a contact deleted in
   Microsoft 365, and a change link that Microsoft no longer takes (workplan
-  0114); Cirrux's own answers (0160); an answer that says to wait zero seconds,
+  0114); who a calendar is shared with, as Google's access list and Apple's
+  calendar server say it (0171 T7); Cirrux's own answers (0160); an answer that says to wait zero seconds,
   and the next page of one of Microsoft's lists (0006 §X); and the lowest TLS
   version at a provider we name (0185 T2). Their tests answer in the provider's
   place.

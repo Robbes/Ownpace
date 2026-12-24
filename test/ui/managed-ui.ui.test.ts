@@ -110,6 +110,8 @@ import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/
 import { SIGNED_IN_AS_HEADER, SOMEBODY_ELSE_SIGNED_IN } from '../../packages/shared/src/people.ts';
 import { CONFIRM_GUARD_MS } from '../../apps/web/src/components/queues/confirm-guard.ts';
 import { NO_SUCH_MIGRATION_HERE, addressTablePressDigest } from '../../packages/shared/src/address-changes.ts';
+import { mailboxAccessNotReadForThisSourceSaid } from '../../packages/shared/src/permissions.ts';
+import { shareRefusalSaid } from '../../packages/shared/src/share-refusals.ts';
 import {
   APP_SCREEN_NOW,
   APP_SCREEN_PERSON,
@@ -4576,6 +4578,133 @@ describe('a calendar somebody else shares with the account, on a phone (0171 T6)
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * A CALENDAR SHARED AGAIN, ON A PHONE, IN DUTCH (workplan 0171 T7; ADR-0032).
+ * The family's calendar has moved, and nobody else can see it there yet. The
+ * unit tests hold what each row says, and
+ * `a-calendar-shared-again-at-nextcloud` in the API holds the sharing at a
+ * Nextcloud. What only a browser shows is somebody doing it on a phone: the
+ * list read from the old system, a press that asks twice, an answer for the one
+ * the new system does not know, and the name of their account typed instead.
+ */
+describe('a calendar shared again on the new system, on a phone (0171 T7)', () => {
+  const at = `/api/migrations/${MAPPING}/sharing`;
+  /** One row of the family's calendar, as the API lists it for a migration to a Nextcloud. */
+  const familyCalendar = (id: string, grantee: string, role: string, verdictTargetNl: string, verdict: 'clean' | 'manual' = 'clean') => ({
+    id,
+    subject: 'calendar',
+    onLabel: 'Gezin',
+    itemKey: '/remote.php/dav/calendars/bea/gezin/',
+    grantee,
+    role,
+    viaLink: false,
+    raw: '{}',
+    verdict,
+    verdictTarget: 'said in Dutch below',
+    verdictTargetNl,
+    state: 'open',
+    scannedAt: new Date().toISOString(),
+  });
+
+  it('reads who had it, shares it at the second press, and takes the name the new system knows', async () => {
+    let rows: Array<Record<string, unknown>> = [];
+    const settle = (id: string) => {
+      rows = rows.map((r) => (r.id === id ? { ...r, state: 'applied', decidedBy: 'bea@example.org', decidedAt: new Date().toISOString() } : r));
+      list();
+      return { status: 'ok', grant: rows.find((r) => r.id === id) };
+    };
+    const list = () => {
+      const open = rows.filter((r) => r.state === 'open');
+      const summary = {
+        total: rows.length,
+        open: open.length,
+        applied: rows.length - open.length,
+        doneManual: 0,
+        skipped: 0,
+        openManual: open.filter((r) => r.verdict === 'manual').length,
+      };
+      FIXTURES[`GET ${at}`] = { migrationStatus: 'cutover', summary, grants: rows };
+    };
+    const delegation = mailboxAccessNotReadForThisSourceSaid();
+    const unknown = shareRefusalSaid({ kind: 'calendar', why: 'calendarNoAccount' });
+    const added: Record<string, unknown> = {
+      [`POST ${at}/rescan`]: new FromBody(() => {
+        rows = [
+          familyCalendar('anna', 'anna', 'read-write', 'een Nextcloud-deling van deze agenda, met schrijfrechten'),
+          familyCalendar('opa', 'opa', 'read', 'een Nextcloud-deling van deze agenda, alleen lezen'),
+          familyCalendar(
+            'koor',
+            'koor',
+            'read (group)',
+            'een groep had deze toegang, niet één persoon. Deel deze agenda zelf op het nieuwe systeem, met de mensen uit die groep die hem nodig hebben',
+            'manual',
+          ),
+        ];
+        list();
+        return { seen: 3, created: 3, open: 3, blindSpots: [delegation.en], blindSpotsNl: [delegation.nl] };
+      }),
+      [`POST ${at}/anna/decision`]: new FromBody(() => settle('anna')),
+      [`POST ${at}/opa/decision`]: new FromBody(() => settle('opa')),
+    };
+    list();
+    Object.assign(FIXTURES, { ...added, [`GET ${at}`]: FIXTURES[`GET ${at}`] });
+    failures.set(`POST ${at}/opa/decision`, {
+      status: 409,
+      body: { error: 'target_refused', message: `${unknown.en} Reference 0171f001.`, messageNl: `${unknown.nl} Referentie 0171f001.` },
+    });
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open(`/mappings/${MAPPING}/sharing`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('button', { name: 'Opnieuw inlezen van de bron…' }).click();
+      const rowOf = (who: string) => page.getByRole('listitem').filter({ hasText: 'Agenda' }).filter({ hasText: who });
+      await rowOf('anna').waitFor({ timeout: 15_000 });
+      await expectItFitsAPhone(page, 'the sharing list with a calendar');
+      expect(await rowOf('koor').innerText()).toContain('een groep had deze toegang, niet één persoon');
+      expect(await rowOf('koor').getByRole('button', { name: 'Delen op het nieuwe systeem' }).count()).toBe(0);
+
+      // One press shares nothing; it says what the second does.
+      const share = (who: string) => rowOf(who).getByRole('button', { name: 'Delen op het nieuwe systeem' }).click();
+      const again = async (who: string) => {
+        const press = rowOf(who).getByRole('button', { name: 'Druk nogmaals: dit deelt de hele agenda' });
+        await press.waitFor();
+        // As somebody who reads it first: one that comes at once is a double click, and shares nothing.
+        await page.waitForTimeout(CONFIRM_GUARD_MS + 100);
+        await press.click();
+      };
+      const sent = () => apiBodies.slice(bodiesBefore).filter(({ key }) => key.endsWith('/decision'));
+      expect(await rowOf('anna').innerText()).toContain('Daarna ziet deze persoon de hele agenda, ook wat er al in stond.');
+      await share('anna');
+      expect(sent()).toEqual([]);
+      await again('anna');
+      await rowOf('anna').getByText('gedeeld op het nieuwe systeem').waitFor({ timeout: 10_000 });
+
+      // The new system knows nobody by that name: its row stays, and says so.
+      await share('opa');
+      await again('opa');
+      await rowOf('opa').getByText(unknown.nl).waitFor({ timeout: 10_000 });
+      await expectItFitsAPhone(page, 'the sharing list with a refused calendar');
+      failures.delete(`POST ${at}/opa/decision`);
+      await rowOf('opa').getByLabel('delen met').fill('jan');
+      await share('opa');
+      await again('opa');
+      await rowOf('opa').getByText('gedeeld op het nieuwe systeem').waitFor({ timeout: 10_000 });
+      expect(sent()).toEqual([
+        { key: `POST ${at}/anna/decision`, body: { action: 'apply', grantee: 'anna' } },
+        { key: `POST ${at}/opa/decision`, body: { action: 'apply', grantee: 'jan' } },
+      ]);
+      expect(await l.text()).toContain('2 / 3 afgewerkt');
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      // The refusal itself is the one thing the browser may log.
+      expect(l.errors.filter((e) => !/status of 409/.test(e)), 'the sharing list raised errors in the browser').toEqual([]);
+      await page.close();
+    } finally {
+      failures.delete(`POST ${at}/opa/decision`);
+      for (const key of [...Object.keys(added), `GET ${at}`]) delete FIXTURES[key];
     }
   });
 });

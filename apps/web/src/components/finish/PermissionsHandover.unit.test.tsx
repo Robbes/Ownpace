@@ -81,11 +81,12 @@ describe("the blind spots are the migration's own source's (the owner, 2026-10-0
   // The Microsoft line was shown on every Finish page, a Google migration's
   // included, beside a list that had read the organisation's other sources.
 
-  it('a Google migration is told its own two blind spots, not Exchange and OneDrive', () => {
+  it('a Google migration is told its own one blind spot, not Exchange and OneDrive', () => {
     render(<PermissionsHandover mappingId="m1" sourceKind="google" />);
 
-    expect(screen.getByText(/Gmail delegation and send-as/)).toBeInTheDocument();
-    expect(screen.getByText(/Sharing on Google Drive is read/)).toBeInTheDocument();
+    // Who a calendar is shared with is read since 2026-12-24 (workplan 0171 T7).
+    expect(screen.getByText('One blind spot: Gmail delegation and send-as.')).toBeInTheDocument();
+    expect(screen.getByText(/files on Google Drive and copied calendars are shared with is read/)).toBeInTheDocument();
     expect(screen.queryByText(/someone else's mailbox/)).not.toBeInTheDocument();
     expect(screen.queryByText(/OneDrive and SharePoint/)).not.toBeInTheDocument();
   });

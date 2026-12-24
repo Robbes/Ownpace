@@ -1,8 +1,13 @@
 # Workplan 0029 — the permission inventory & guidance report
 
-> **In one line:** Read-only permission inventory and handover report: calendar and OneDrive sharing over Graph, Google Drive shares, `mapGrant` to a target equivalent or manual, `renderPermissionReport` Markdown on the Finish checklist; mailbox delegation named as unreadable.
+> **In one line:** Read-only permission inventory and handover report: calendar sharing (Graph, Google and CalDAV), OneDrive sharing over Graph, Google Drive shares, `mapGrant` to a target equivalent or manual, `renderPermissionReport` Markdown on the Finish checklist; mailbox delegation named as unreadable.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24:** who a calendar is shared with is read at Google and at a CalDAV server that keeps a
+list of it too, for the calendars that the account owns and the migration copies (workplan 0171 T7).
+And a calendar's right is `clean` only for one person who saw its events, where the calendars go to a
+Nextcloud: there a press shares it again. T5's *Not done* and T2's *Clean* below are as they stood.
 
 **2026-12-18, index pass (0147 T3):** T1's status cell says *the wiring that produces a report is
 the next slice*, and its evidence cell says *"**The wiring landed the same day.**"* The second is

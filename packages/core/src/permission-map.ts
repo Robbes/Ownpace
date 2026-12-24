@@ -22,10 +22,18 @@
  * runbook says so, rather than letting `clean` be read as `handled`.
  */
 
-import type { PermissionGrant } from '@openmig/shared';
+import { calendarShareIn, type PermissionGrant } from '@openmig/shared';
 
 /** The reader's language for `target` (workplan 0144); `note` stays English. */
 export type ReportLanguage = 'en' | 'nl';
+
+/**
+ * Where this migration's calendars go, as far as sharing one again depends on
+ * it (workplan 0171 T7). A Nextcloud's calendars are shared over CalDAV, and
+ * Ownpace does that; nobody else's, so there a person does. A caller that does
+ * not say which it is gets `other`, which promises nothing.
+ */
+export type CalendarTarget = 'nextcloud' | 'other';
 
 export interface PermissionMapping {
   /**
@@ -52,31 +60,18 @@ export interface PermissionMapping {
  * permission report, and the sharing checklist through `verdictTargetFor`
  * (UX sweep, 2026-10-17). The verdict never depends on it. English is the
  * default, and what the checklist stores in `verdict_target`.
+ *
+ * `calendars` is where this migration's calendars go: the one thing beside the
+ * grant that a verdict depends on.
  */
-export function mapGrant(grant: PermissionGrant, lang: ReportLanguage = 'en'): PermissionMapping {
+export function mapGrant(
+  grant: PermissionGrant,
+  lang: ReportLanguage = 'en',
+  calendars: CalendarTarget = 'other',
+): PermissionMapping {
   const say = (en: string, nl: string): string => (lang === 'nl' ? nl : en);
 
-  if (grant.subject === 'calendar') {
-    // Both sides model "this calendar is shared with this person, read or
-    // read-write", and nothing here can make that share: the one share API the
-    // product speaks is Nextcloud's for FILES, and it takes a path. `clean`
-    // until 2026-12-23, so a press sent it the calendar's name for one. A
-    // person shares it until workplan 0171 T7 builds a calendar's own share.
-    const writable = /write|owner|editor/i.test(grant.role);
-    return {
-      verdict: 'manual',
-      target: writable
-        ? say(
-            'share this calendar yourself on the new system, with write access',
-            'deel deze agenda zelf op het nieuwe systeem, met schrijfrechten',
-          )
-        : say(
-            'share this calendar yourself on the new system, read-only',
-            'deel deze agenda zelf op het nieuwe systeem, alleen lezen',
-          ),
-      note: 'CalDAV calendar sharing is the same idea on both sides; this tool cannot create one yet.',
-    };
-  }
+  if (grant.subject === 'calendar') return mapCalendar(grant, say, calendars);
 
   if (grant.subject === 'drive_item') {
     if (grant.viaLink) {
@@ -140,5 +135,109 @@ export function mapGrant(grant: PermissionGrant, lang: ReportLanguage = 'en'): P
       'voor dit recht is geen tegenhanger bekend. Beslis wat het moet worden',
     ),
     note: 'This table has no entry for it, which is itself worth knowing before cutover.',
+  };
+}
+
+/**
+ * A calendar's share (workplan 0171 T7).
+ *
+ * `clean` is one person who could read the calendar, or read and change it, on
+ * a calendar we know, at a Nextcloud. Nothing else is: a Nextcloud share is one
+ * person's, and shows every event. So whoever saw less than the events, such as
+ * only when there is one, is a person's to decide about, and so is everybody
+ * who is not one person.
+ */
+function mapCalendar(
+  grant: PermissionGrant,
+  say: (en: string, nl: string) => string,
+  calendars: CalendarTarget,
+): PermissionMapping {
+  const byHand = (en: string, nl: string): PermissionMapping => ({ verdict: 'manual', target: say(en, nl) });
+  if (grant.viaLink) {
+    return byHand(
+      'this calendar is public, or opens for whoever has its link: decide whether it should be so on the new ' +
+        'system too, and if so, make it public there yourself',
+      'deze agenda is openbaar, of gaat open voor iedereen met de link. Beslis of dat op het nieuwe systeem ' +
+        'ook moet. Zo ja, maak de agenda daar dan zelf openbaar',
+    );
+  }
+  const { access, holder } = calendarShareIn(grant);
+  if (access === 'part') {
+    return byHand(
+      'this access did not show everything in the calendar, for example only when there is an event. A share on ' +
+        'the new system can show every event, so decide yourself whether to share this calendar',
+      'deze toegang liet niet alles in de agenda zien, bijvoorbeeld alleen wanneer er een afspraak is. Delen op ' +
+        'het nieuwe systeem kan elke afspraak tonen. Beslis daarom zelf of u deze agenda deelt',
+    );
+  }
+  switch (holder) {
+    case 'group':
+      return byHand(
+        'a group had this access, not one person: share this calendar yourself on the new system, with the ' +
+          'people of that group who need it',
+        'een groep had deze toegang, niet één persoon. Deel deze agenda zelf op het nieuwe systeem, met de ' +
+          'mensen uit die groep die hem nodig hebben',
+      );
+    case 'domain':
+      return byHand(
+        'everybody in an organisation had this access, not one person: share this calendar yourself on the new ' +
+          'system, with the people who need it',
+        'iedereen in een organisatie had deze toegang, niet één persoon. Deel deze agenda zelf op het nieuwe ' +
+          'systeem, met de mensen die hem nodig hebben',
+      );
+    case 'not answered':
+      return byHand(
+        'this person was invited and had not answered: share this calendar yourself on the new system, if they ' +
+          'still need it',
+        'deze persoon was uitgenodigd, maar had nog niet geantwoord. Deel deze agenda zelf op het nieuwe ' +
+          'systeem, als die persoon hem nog nodig heeft',
+      );
+    case 'unknown':
+      return byHand(
+        'the old system does not say who this is: look it up there, then share this calendar yourself on the new ' +
+          'system',
+        'het oude systeem zegt niet wie dit is. Zoek dat daar op en deel deze agenda daarna zelf op het nieuwe ' +
+          'systeem',
+      );
+    case undefined:
+      break;
+  }
+  if (access === 'unknown') {
+    return byHand(
+      'it is not known what this access allowed: look it up at the old system, then share this calendar yourself ' +
+        'on the new system',
+      'het is niet bekend wat deze toegang toestond. Zoek dat op bij het oude systeem en deel deze agenda ' +
+        'daarna zelf op het nieuwe systeem',
+    );
+  }
+  const yourself =
+    access === 'write'
+      ? {
+          en: 'share this calendar yourself on the new system, with write access',
+          nl: 'deel deze agenda zelf op het nieuwe systeem, met schrijfrechten',
+        }
+      : {
+          en: 'share this calendar yourself on the new system, read-only',
+          nl: 'deel deze agenda zelf op het nieuwe systeem, alleen lezen',
+        };
+  if (calendars !== 'nextcloud') return byHand(yourself.en, yourself.nl);
+  // A row stored before the readers said which calendar it is on.
+  if (grant.itemKey === undefined) {
+    return byHand(
+      'refresh this list from the source first: Ownpace does not know yet which calendar this is. ' +
+        `Or ${yourself.en}`,
+      'lees deze lijst eerst opnieuw in van de bron: Ownpace weet nog niet welke agenda dit is. ' +
+        `Of ${yourself.nl}`,
+    );
+  }
+  return {
+    verdict: 'clean',
+    target:
+      access === 'write'
+        ? say(
+            'a Nextcloud share of this calendar, with write access',
+            'een Nextcloud-deling van deze agenda, met schrijfrechten',
+          )
+        : say('a Nextcloud share of this calendar, read-only', 'een Nextcloud-deling van deze agenda, alleen lezen'),
   };
 }

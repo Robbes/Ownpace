@@ -48,6 +48,8 @@ export interface ScanOptions extends GraphPermissionOptions {
 interface GraphCalendar {
   readonly id?: string;
   readonly name?: string;
+  /** Somebody else's, shared with this mailbox: its rights are theirs to give (workplan 0171 T7). */
+  readonly isSharedWithMe?: boolean;
 }
 
 interface GraphDriveItem {
@@ -67,7 +69,7 @@ const DEFAULT_MAX_FOLDERS = 500;
 const DEFAULT_MAX_SHARED_ITEMS = 500;
 
 /**
- * Every calendar in a mailbox, with who it is shared with.
+ * Every calendar in a mailbox that is its own, with who it is shared with.
  *
  * Merged into ONE listing rather than one per calendar: the report groups by
  * category, and a mailbox with eight calendars would otherwise produce eight
@@ -94,7 +96,7 @@ export async function scanCalendarPermissions(
 
   const base = (options.baseUrl ?? 'https://graph.microsoft.com/v1.0').replace(/\/$/, '');
   const calendars = await getAll<GraphCalendar>(
-    `${base}/users/${encodeURIComponent(mailbox)}/calendars?$select=id,name`,
+    `${base}/users/${encodeURIComponent(mailbox)}/calendars?$select=id,name,isSharedWithMe`,
     token,
     httpClient,
   );
@@ -104,7 +106,7 @@ export async function scanCalendarPermissions(
 
   const grants: PermissionGrant[] = [];
   for (const calendar of calendars.value) {
-    if (!calendar.id) continue;
+    if (!calendar.id || calendar.isSharedWithMe) continue;
     const label = calendar.name ? `${mailbox} — ${calendar.name}` : mailbox;
     const listing = await listCalendarPermissions(
       mailbox,
@@ -121,8 +123,15 @@ export async function scanCalendarPermissions(
     }
     // The calendar's own name beside the label that puts the mailbox before
     // it: a test migration's marker reads the name (workplan 0162). A
-    // calendar Graph listed without one has none.
-    grants.push(...listing.grants.map((g) => withOwnName(g, calendar.name)));
+    // calendar Graph listed without one has none. And its path, as the
+    // calendar source names it (`graph-calendar-source.ts`): how a press finds
+    // the calendar at the destination (workplan 0171 T7). The mailbox's own
+    // access to its own calendar is no share.
+    grants.push(
+      ...listing.grants
+        .filter((g) => g.grantee?.toLowerCase() !== mailbox.toLowerCase())
+        .map((g) => ({ ...withOwnName(g, calendar.name), itemKey: `/calendars/${calendar.id}` })),
+    );
   }
 
   log.debug(`[permission-scan] mailbox ${inTheLog(mailbox)}: ${grants.length} calendar grant(s)`);

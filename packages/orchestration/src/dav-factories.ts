@@ -59,12 +59,19 @@ export interface CalendarSourceOptions {
    * the answer whether it is asked for or not.
    */
   readonly readOwners?: boolean;
+  /**
+   * Who each calendar is shared with (`CalendarFolder.sharedWith`), and with
+   * it whose it is, for the sharing report and list (workplan 0171 T7). Off
+   * for every pass: it is read when somebody asks for the report. Microsoft's
+   * is not read here but by its own scan (`scanCalendarPermissions`).
+   */
+  readonly readSharing?: boolean;
 }
 
 export function buildCalendarSource(
   e: DavEndpoint,
   throttleLimiter?: ThrottleLimiter,
-  { readOwners }: CalendarSourceOptions = {},
+  { readOwners, readSharing }: CalendarSourceOptions = {},
 ): CalendarSource {
   return new CalDAVSource({
     url: e.url,
@@ -72,6 +79,7 @@ export function buildCalendarSource(
     password: e.password,
     ...(throttleLimiter ? { throttleLimiter } : {}),
     ...(readOwners ? { readOwners } : {}),
+    ...(readSharing ? { readSharing } : {}),
   });
 }
 /**

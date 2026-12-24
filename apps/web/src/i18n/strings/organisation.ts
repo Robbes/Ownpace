@@ -139,6 +139,9 @@ export const en = {
   'sharing.empty': 'No shares on the list yet. Refresh from the source to scan.',
   'sharing.apply': 'Share on the new system',
   'sharing.applyArmed': 'Press again: this shares and sends an invitation',
+  // A calendar's own two lines (workplan 0171 T7). No mail goes out for one, it
+  // can only be shared with an account, and a share shows all of it.
+  'sharing.applyArmed.calendar': 'Press again: this shares the whole calendar',
   'sharing.done': 'Mark done',
   'sharing.done.why': 'This access was re-established by hand on the new system.',
   'sharing.skip': 'Skip',
@@ -148,6 +151,8 @@ export const en = {
   'sharing.granteeLabel': 'share with',
   'sharing.inviteNote':
     'The new system sends this address an invitation. Check the address first.',
+  'sharing.inviteNote.calendar':
+    'They need an account on the new system: enter its name or address. They will then see the whole calendar there, also what was already in it.',
   'sharing.state.applied': 'shared on the new system',
   'sharing.state.doneManual': 'done by hand',
   'sharing.state.skipped': 'skipped',
@@ -428,6 +433,7 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.empty': 'Nog geen gedeelde rechten. Lees opnieuw in van de bron om te scannen.',
   'sharing.apply': 'Delen op het nieuwe systeem',
   'sharing.applyArmed': 'Druk nogmaals: dit deelt en stuurt een uitnodiging',
+  'sharing.applyArmed.calendar': 'Druk nogmaals: dit deelt de hele agenda',
   'sharing.done': 'Afvinken',
   'sharing.done.why': 'Dit recht is handmatig opnieuw ingericht op het nieuwe systeem.',
   'sharing.skip': 'Overslaan',
@@ -437,6 +443,8 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.granteeLabel': 'delen met',
   'sharing.inviteNote':
     'Het nieuwe systeem stuurt dit adres een uitnodiging. Controleer het adres eerst.',
+  'sharing.inviteNote.calendar':
+    'Deze persoon heeft een account op het nieuwe systeem nodig. Vul de naam of het adres daarvan in. Daarna ziet deze persoon de hele agenda, ook wat er al in stond.',
   'sharing.state.applied': 'gedeeld op het nieuwe systeem',
   'sharing.state.doneManual': 'handmatig gedaan',
   'sharing.state.skipped': 'overgeslagen',

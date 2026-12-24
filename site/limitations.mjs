@@ -115,11 +115,11 @@ export const LIMITATIONS = [
     matrixRow: 'Sieve rules, signatures, OOF, ACLs, invitation state, version history',
     nl: {
       title: 'De instellingen van uw agenda',
-      text: 'Afspraken gaan mee, met hun deelnemers. De kleuren, de standaardmeldingen en met wie u een agenda deelt, gaan niet mee. Ownpace nodigt niemand opnieuw uit.',
+      text: 'Afspraken gaan mee, met hun deelnemers. De kleuren en de standaardmeldingen gaan niet mee. Met wie u een agenda deelt, gaat niet vanzelf mee: de <em>Deel-checklist</em> in de app noemt het, als Ownpace het kon lezen. Ownpace nodigt niemand opnieuw uit.',
     },
     en: {
       title: 'Your calendar’s settings',
-      text: 'Events come along, with the people in them. The colours, the default notifications and who you share a calendar with do not. Ownpace invites nobody again.',
+      text: 'Events come along, with the people in them. The colours and the default notifications do not. Who you share a calendar with does not come along by itself: the <em>Sharing checklist</em> in the app lists it, where Ownpace could read it. Ownpace invites nobody again.',
     },
   },
   {
@@ -141,11 +141,11 @@ export const LIMITATIONS = [
     matrixRow: 'Sharing checklist: live Nextcloud OCS proof',
     nl: {
       title: 'Wat u met anderen deelt',
-      text: 'Ownpace deelt niets vanzelf opnieuw. De <em>Deel-checklist</em> in de app noemt wat Ownpace daarvan kon lezen, zoals de bestanden die u in Google Drive deelt. Is uw nieuwe thuis een Nextcloud? Dan kan de app een bestand of map daar na de overstap voor u delen, als u op <em>Delen op het nieuwe systeem</em> drukt. In onze eigen proef met een Nextcloud werkt dat; bij een aanbieder is het nog niet geprobeerd. Al het andere deelt u zelf opnieuw, ook een link of een agenda.',
+      text: 'Ownpace deelt niets vanzelf opnieuw. De <em>Deel-checklist</em> in de app noemt wat Ownpace daarvan kon lezen, zoals de bestanden die u in Google Drive deelt en met wie u een agenda deelt. Is uw nieuwe thuis een Nextcloud? Dan kan de app een bestand, een map of een agenda daar na de overstap voor u delen, als u op <em>Delen op het nieuwe systeem</em> drukt. Een agenda kan alleen gedeeld worden met iemand die daar een account heeft. In onze eigen proef met een Nextcloud werkt dat; bij een aanbieder is het nog niet geprobeerd. Al het andere deelt u zelf opnieuw, ook een link.',
     },
     en: {
       title: 'What you share with others',
-      text: 'Ownpace shares nothing again by itself. The <em>Sharing checklist</em> in the app lists what Ownpace could read of it, such as the files you share in Google Drive. Is your new home a Nextcloud? Then the app can share a file or folder there for you after you switch, when you press <em>Share on the new system</em>. In our own trial with a Nextcloud that works; it has not been tried at a provider yet. Everything else you share again yourself, a link or a calendar too.',
+      text: 'Ownpace shares nothing again by itself. The <em>Sharing checklist</em> in the app lists what Ownpace could read of it, such as the files you share in Google Drive and who you share a calendar with. Is your new home a Nextcloud? Then the app can share a file, a folder or a calendar there for you after you switch, when you press <em>Share on the new system</em>. A calendar can only be shared with somebody who has an account there. In our own trial with a Nextcloud that works; it has not been tried at a provider yet. Everything else you share again yourself, a link too.',
     },
   },
   {

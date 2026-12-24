@@ -254,7 +254,9 @@ describe('a tenant with no Microsoft source', () => {
     h.connections.push({ kind: 'imap', secret_ref: null, config: {} });
     const { scanCalendars, scanDrive, delegationReason } = await tenantInventoryScans(TENANT, MAILBOX);
     const calendars = reasonOf(await scanCalendars());
-    expect(calendars).toContain('calendar sharing is not read by Ownpace for this kind of source');
+    // Whose calendars, and which of them are copied, is one migration's to say
+    // (workplan 0171 T7), and an address asked for directly names none.
+    expect(calendars).toContain('calendar sharing is read for one migration');
     expect(calendars).not.toMatch(/Microsoft 365|Graph|tenant/);
     expect(reasonOf(await scanDrive())).not.toMatch(/OneDrive|SharePoint/);
     expect(delegationReason).not.toMatch(/PowerShell|Get-MailboxPermission/);
