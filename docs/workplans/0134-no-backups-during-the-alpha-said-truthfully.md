@@ -2,7 +2,43 @@
 
 > **In one line:** Making the alpha's no-backups decision true on `ownpace-live`: `BACKUP_RETENTION_DAYS` equal to the days a pre-deploy copy is kept, so the erasure sentence says so, alpha-conditions wording, a runbook note on a lost machine, an off-machine `.env` copy, and a design for drilled database backups.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: what was withdrawn stays withdrawn after the way back.** The file that
+`copy-before-update.sh since` writes did again what was erased, closed, reopened or deleted after
+the copy, and left two withdrawals to the testers: a link its sender had withdrawn worked again
+until it expired, and the password a person had removed from a destination they connected on their
+link was stored, and used, again. Two more of the same kind were found with them. A recommendation
+somebody had taken back let its reader in again, for up to two years, and access to an old account
+that was taken back and then given again came back as the one that was taken back. The file does all
+four again now.
+
+- **A link and a recommendation.** Withdrawing one writes `revoked_at` on `mapping_link`,
+  `person_link` or `gift` (there with who did it) and nothing else, so the file sets that again, at
+  its own time.
+- **A removed password.** Its removal (`withdrawPersonDestination`) takes it out of the connection,
+  deletes the row of `person_granted_connection`, holds every migration into the account and writes
+  one `mapping.grant_withdrawn` a migration with the role *target*. The file knows it by that line,
+  when it is later than the grant the copy holds; and an account no migration goes into by its row,
+  gone while the person is still there. It empties the connection's stored sign-in whole, since SQL
+  cannot open one. What of it was the owner's is in the account's settings, but for the workspace of
+  a Cirrux Drive, which the next sign-in records again. The migrations into the account wait, the
+  person's page says that it was the destination, and a new link takes the password again.
+- **Taken back and given again since.** The copy holds the one that was taken back, so that one
+  goes; the newer one is lost with the rollback, and the person needs a new link. A password that
+  was replaced and never removed stays as the copy holds it, and so does one whose person was
+  deleted, as on the day itself.
+- **An earlier release's file** still goes through and leaves these out, and today's applied twice
+  changes nothing the second time.
+- **Proved** in `scripts/one-copy-before-each-update.unit.test.ts`, each rule broken once and
+  caught; and drilled on a real PostgreSQL by
+  `what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts` (`apps/api/src/routes`): the
+  accounts, the links and the withdrawals by the product's own functions, a copy, the script's own
+  file, the way back, and then its doors asked again.
+- **The mail to the testers** asks them no longer to withdraw their links again. It says what stays
+  deleted and withdrawn, and to send a new link to whoever gave access after the copy.
+- **Not in the file:** a withdrawal from a paid contract (`contract_withdrawal`), since nothing is
+  charged during the Alpha.
 
 **2026-12-23: T5's drill in the managed gate is built, for the app's database; the rest of T5 stays
 parked.** The copy live takes before each update is its one way back, and no gate had ever
@@ -73,11 +109,11 @@ or missing. Each was seen failing first, and is held by a case now.
 - **The tester guide** says that a copy is made before the key of the stored access is replaced too
   (`rotate-secret-key.sh begin`, 0186), in both languages. The Alpha conditions' §6, privacy §9's
   row and the two Alpha mails name an update only; whether they follow is the owner's.
-- **Left open.** Two withdrawals made after the copy are not done again by the file: a link the
-  sender withdrew (`mapping_link` and `person_link`, `revoked_at`) works again until it expires,
-  and the password a person removed from a destination account they connected on their link (0174)
-  is back, with the connection it was on. The runbook says so before its first step, and the mail
-  asks the testers to look at both.
+- **Left open**, and closed by the entry above. Two withdrawals made after the copy are not done
+  again by the file: a link the sender withdrew (`mapping_link` and `person_link`, `revoked_at`)
+  works again until it expires, and the password a person removed from a destination account they
+  connected on their link (0174) is back, with the connection it was on. The runbook says so before
+  its first step, and the mail asks the testers to look at both.
 
 **2026-12-23: during the Alpha the erasure sentence names no backups (T1).** Since the owner set 7
 days for the one copy before an update, every close said *"Backups that still contain it expire
