@@ -367,7 +367,8 @@ const MappingDetail: React.FC = () => {
   const stages: Partial<Record<DiscoveryDomain, Stage>> = lineFacts && lines ? stagesByDomain(lineFacts, lines) : {};
   const everyStage = lineFacts ? lineStages(lineFacts, lines) : [];
   const migrationStage = leastAdvancedStage(everyStage);
-  const windowLine = windowParts(migrationWindow, lineFacts?.domains ?? [], stages)
+  const leftOut = (progressDomains ?? []).filter((d) => d.leftOut).map((d) => d.domain);
+  const windowLine = windowParts(migrationWindow, lineFacts?.domains ?? [], stages, leftOut as DiscoveryDomain[])
     .map((part) => t(WINDOW_WORDS[part.kind]))
     .join(' ');
 

@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * A COLLECTION A PASS COULD NOT LIST, AND THE LINE THAT SAYS SO
+ * A COLLECTION A PASS LEFT OUT, AND THE LINE THAT SAYS SO
  * (2026-09-29; workplan 0055 T3 (e), the owner's "2a").
  *
  * One folder the source would not list used to end the whole data type's pass:
@@ -17,24 +17,35 @@
  * shows what went wrong, and the category's sentence is the way out. It never
  * crosses to a link holder or an operator: the migration view and the support
  * screens do not carry `last_error`, and the folder's name is the owner's.
+ *
+ * THE DESTINATION'S REFUSAL, SINCE 2026-12-24. The rule was the source's alone:
+ * a new folder the DESTINATION would not make still ended the pass, and as it
+ * had no cursor every later pass met it again, so no folder after it was ever
+ * copied. An account can hold as many folders as it may (Stalwart), and a name
+ * can be one the destination will not take. Such a folder is left out in the
+ * same way now, in the same list, with `side: 'target'`.
  */
 
 import type { DiscoveryDomain } from './discovery.ts';
-import type { FailureCategory } from './failure-category.ts';
+import { classifyFailure, type FailureCategory, type FailureSide } from './failure-category.ts';
+import { aboutThese } from './names-in-the-log.ts';
+import { statedFailureCategoryOf, withFailureCategory } from './stated-failure-category.ts';
 
-/** One collection a pass could not list, and why, in the source's words. */
+/** One collection a pass left out, and why, in the words of whoever refused. */
 export interface UnreadCollection {
   /** The collection's path, as the ledger and the cursors name it. */
   readonly collection: string;
   /** What the owner calls it: a calendar's or address book's own name, else the path. */
   readonly name: string;
-  /** What the source said, after its own retries: the owner's, and it can name the collection. */
+  /** Who refused: the source, which would not list it (and which an absent side means), or the destination, which would not make it. */
+  readonly side?: FailureSide;
+  /** What it said, after its own retries: the owner's, and it can name the collection. */
   readonly error: string;
   /** The same for the operator, without the collection's name (`loggableWords`). */
   readonly errorWithoutNames: string;
   /**
-   * What kind of failure that was, classified where it happened, as the
-   * source's (0110 T3), and with any category the throw site stated.
+   * What kind of failure that was, classified where it happened, as that
+   * side's (0110 T3), and with any category the throw site stated.
    */
   readonly category: FailureCategory;
   /** The operator log's reference for it (0129 T1). */
@@ -46,21 +57,84 @@ export interface UnreadCollection {
  * it, and so how clearing it can never touch a real failure's line: a pass
  * error is the provider's prose, and no provider starts one like this. "The
  * last pass" rather than "this pass", because the note is still on the screen
- * while the next pass runs.
+ * while the next pass runs. One the destination refused was not read either:
+ * its items are asked for once they have somewhere to go.
  */
 export const UNREAD_NOTE_PREFIX = 'Not read on the last pass: ';
+
+/** Whether a data type's line is such a note: its passes leave a collection out. */
+export function saysOneWasLeftOut(line: string | undefined): boolean {
+  return line?.startsWith(UNREAD_NOTE_PREFIX) === true;
+}
 
 /** How many collections a note names before it counts the rest. */
 export const UNREAD_NOTE_NAMES = 5;
 
-/** What a pass's status row says about the collections it could not list. */
+/** What a pass's status row says about the collections it left out. */
 export interface UnreadCollectionsNote {
   /** The line itself, starting with `UNREAD_NOTE_PREFIX`. */
   readonly note: string;
   /** The first collection's category, whose sentence is the way out. */
   readonly category: FailureCategory;
+  /** The first collection's side: which of the two accounts to look at. */
+  readonly side: FailureSide;
   /** The first collection's reference, which a person quotes. */
   readonly reference: string;
+}
+
+/** `Symbol.for`, so two copies of this module still read each other's marks. */
+const ABOUT_ONE_FOLDER = Symbol.for('ownpace.aboutOneFolder');
+
+/**
+ * A destination's answer about ONE folder, marked by the writer that asked for
+ * it: the server was reached, and said no to this one. It has no room for one
+ * more, will not take that name, or will not have one there. A pass cannot
+ * tell that from the words alone, and has to: three failures in a row that may
+ * be the destination's own end it, and a mailbox past its limit of folders is
+ * refused every new one while the ones it holds must still be kept in step.
+ *
+ * Its category is stated only where its words name none (an IMAP `NO`, a
+ * `400`), so a full account still reads as full.
+ *
+ * `names` are what its words hold beside the name the pass knows the folder by,
+ * for the operator's log (`aboutThese`): what the folder is called over there,
+ * a folder around it, the account, or that account's other folders.
+ */
+export function wouldNotMakeIt<E extends Error>(refusal: E, names: ReadonlyArray<string | undefined>): E {
+  aboutThese(refusal, names);
+  Object.defineProperty(refusal, ABOUT_ONE_FOLDER, { value: true, enumerable: false, configurable: true });
+  return classifyFailure(refusal.message, 'target', statedFailureCategoryOf(refusal)) === 'unknown'
+    ? withFailureCategory('target_refused', refusal)
+    : refusal;
+}
+
+/** Whether `wouldNotMakeIt` marked this. */
+export function isAboutOneFolder(thrown: unknown): boolean {
+  return thrown instanceof Error && ABOUT_ONE_FOLDER in thrown;
+}
+
+/**
+ * What a run's own log says of the collections it left out: how many, on which
+ * side, and each different answer once with its reference. Never a name.
+ */
+export function leftOutInTheLog(unread: ReadonlyArray<UnreadCollection>): {
+  readonly sentence: string;
+  readonly answers: ReadonlyArray<{ readonly error: string; readonly reference: string }>;
+} {
+  const refused = unread.filter((u) => u.side === 'target').length;
+  const unlisted = unread.length - refused;
+  const said = [
+    ...(unlisted > 0
+      ? [`${unlisted} collection(s) could not be listed, even after the source's own retries, and were skipped this pass.`]
+      : []),
+    ...(refused > 0 ? [`${refused} collection(s) could not be made at the destination, and were skipped this pass.`] : []),
+  ].join(' ');
+  return {
+    sentence:
+      `${said} The rest was copied; the next pass asks for them again, ` +
+      'and nothing in them is counted as deleted meanwhile.',
+    answers: [...new Map(unread.map((u) => [u.reference, { error: u.errorWithoutNames, reference: u.reference }])).values()],
+  };
 }
 
 const WORDS: Record<DiscoveryDomain, readonly [one: string, many: string]> = {
@@ -81,8 +155,8 @@ function listed(names: ReadonlyArray<string>): string {
 }
 
 /**
- * The note for a pass that could not list `unread`, or `undefined` when it
- * listed everything it opened, which is what clears an earlier note.
+ * The note for a pass that left `unread` out, or `undefined` when it left
+ * nothing out, which is what clears an earlier note.
  */
 export function unreadCollectionsNote(
   domain: DiscoveryDomain,
@@ -95,13 +169,22 @@ export function unreadCollectionsNote(
     unread.length === 1
       ? `the ${one} ${listed([first.name])}`
       : `${unread.length} ${many}, ${listed(unread.map((u) => u.name))}`;
+  const refused = unread.filter((u) => u.side === 'target');
+  const [unlisted] = unread.filter((u) => u.side !== 'target');
+  const whichRefused =
+    refused.length < unread.length ? listed(refused.map((u) => u.name)) : refused.length === 1 ? 'it' : 'them';
+  const why = [
+    ...(unlisted ? [`The source answered: ${sentence(unlisted.error)}`] : []),
+    ...(refused[0] ? [`The destination would not make ${whichRefused}, and answered: ${sentence(refused[0].error)}`] : []),
+  ].join(' ');
   const after =
     unread.length === 1
       ? 'The next pass asks for it again, and nothing in it is counted as deleted until it is read.'
       : 'The next pass asks for them again, and nothing in them is counted as deleted until they are read.';
   return {
-    note: `${UNREAD_NOTE_PREFIX}${which}. The source answered: ${sentence(first.error)} ${after}`,
+    note: `${UNREAD_NOTE_PREFIX}${which}. ${why} ${after}`,
     category: first.category,
+    side: first.side ?? 'source',
     reference: first.reference,
   };
 }

@@ -81,7 +81,7 @@ import type {
   TargetEntry,
   RemovalResult,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, loggableWords } from '@openmig/shared';
+import { parseRetryAfterMs, log, loggableWords, aboutThese, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -466,9 +466,8 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
       );
       if (found) return found.id;
     }
-    throw new Error(
-      `Could not create address book '${wanted}': ${setErrorText(failure)}`,
-    );
+    const refused = new Error(`Could not create address book '${wanted}': ${setErrorText(failure)}`);
+    throw failure ? wouldNotMakeIt(refused, [wanted]) : aboutThese(refused, [wanted]);
   }
 
   // ---------------------------------------------------------------------

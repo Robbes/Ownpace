@@ -260,7 +260,7 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
    * standing here is from a pass that has since been superseded by a clean
    * one, and a stale error beside a scheduled pause reads as the cause of it.
    * The one other writer, `noteUnreadCollections`, runs after this in the same
-   * pass, so a collection this pass could not list is still named.
+   * pass, so a collection this pass left out is still named.
    */
   async markPaused(
     tenantId: TenantId,
@@ -292,7 +292,7 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
    * pass said about them (0055 T3 (e), the owner's "2a"). See the port.
    *
    * Written where a failure's line is written, with the first collection's
-   * category, the source as the side, and its reference, because that is
+   * category, its side and its reference, because that is
    * where the owner's screen shows what went wrong and the category's
    * sentence is the way out. The state is left alone: the pass did not finish
    * the data type, and the `in_progress` it began with is true across passes.
@@ -330,8 +330,8 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
       .set({
         lastError: said.note,
         lastErrorCategory: said.category,
-        // Always the source: a listing is only ever asked of the source.
-        failedSide: 'source',
+        // The source, which would not list it, or the destination, which would not make it.
+        failedSide: said.side,
         // One of the wrong shape is dropped rather than refused by the CHECK,
         // as `markFailed` does, which would lose the note itself.
         lastErrorReference: APP_EVENT_REFERENCE.test(said.reference) ? said.reference : null,

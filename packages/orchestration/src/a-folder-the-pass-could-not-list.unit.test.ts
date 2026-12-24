@@ -178,6 +178,23 @@ describe("the appliance's pass, for a data type with a folder it could not list"
     expect(lines[0]).not.toContain('Team');
   });
 
+  it('says the destination’s one answer once, however many calendars it refused', async () => {
+    const refused = { side: 'target', errorWithoutNames: 'status 403', reference: '3b3b3b3b' } as const;
+    next.unread = [
+      { ...TEAM, ...refused },
+      { ...TEAM, ...refused, collection: '/calendars/someone/choir/', name: 'Choir' },
+    ];
+    const said = vi.spyOn(log, 'warn').mockImplementation(() => {});
+
+    await pass();
+
+    const [line, ...others] = said.mock.calls.map((c) => c.join(' ')).filter((l) => l.includes('at the destination'));
+    expect(others).toEqual([]);
+    expect(line).toContain('2 collection(s) could not be made at the destination');
+    expect(line).toMatch(/Refs: 3b3b3b3b\.$/);
+    expect(writes).toEqual([['markInProgress'], ['noteUnreadCollections', ['Team', 'Choir']]]);
+  });
+
   it('still does not mark it completed with a store that cannot hold the note', async () => {
     next.unread = [TEAM];
     vi.spyOn(log, 'warn').mockImplementation(() => {});

@@ -216,6 +216,8 @@ export const MappingDomainStatusSchema = z.object({
    * the text is missing.
    */
   lastErrorWithheld: z.literal(true).optional().catch(undefined),
+  /** A folder was left out of the last pass, on either side; `lastError` names it. */
+  leftOut: z.literal(true).optional().catch(undefined),
   /** PassMetrics — counts and durations only, never names or addresses. */
   lastPass: z.record(z.string(), z.number()).optional(),
   /**

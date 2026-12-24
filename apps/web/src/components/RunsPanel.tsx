@@ -26,7 +26,7 @@ import { formatDateTime, formatNumber } from '../i18n/datetime.ts';
 
 const EventLine: React.FC<{ event: RunReport['events'][number] }> = ({ event }) => (
   <li
-    className={`font-mono text-xs whitespace-pre-wrap ${
+    className={`font-mono text-xs whitespace-pre-wrap break-words ${
       event.level === 'error'
         ? 'text-red-800'
         : event.level === 'warn'

@@ -144,6 +144,22 @@ describe('a pass that could not list a folder', () => {
     expect(after.last_error_reference).toBe('0a0b0c0d');
   });
 
+  it('gives the destination as the side of a folder it would not make', async () => {
+    const said = 'MKCOL failed for Photos with status 403: that name is not allowed';
+    await store.noteUnreadCollections(TENANT, MAPPING, 'file', [
+      { ...PHOTOS, side: 'target', error: said, category: 'target_refused' },
+    ]);
+
+    const after = await row();
+    expect(after.last_error).toContain(`The destination would not make it, and answered: ${said}. `);
+    expect(after.last_error_category).toBe('target_refused');
+    expect(after.failed_side).toBe('target');
+    expect(after.state).toBe('in_progress');
+
+    await store.noteUnreadCollections(TENANT, MAPPING, 'file', []);
+    expect(await row()).toMatchObject({ last_error: null, last_error_category: null, failed_side: null });
+  });
+
   it('leaves the state as the pass began it, with no completion time: the data type has not finished', async () => {
     await store.noteUnreadCollections(TENANT, MAPPING, 'file', [PHOTOS]);
 

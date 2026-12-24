@@ -41,7 +41,7 @@ import {
 import { log, isLevelEnabled, type DiscardedListing, type PassMetrics } from '@openmig/shared';
 import { faultOnOurSide, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
 import { aboutThese, inTheLog, namesOf, loggableWords, withoutNames } from '@openmig/shared';
-import { classifyFailure, type FailureCategory, type UnreadCollection } from '@openmig/shared';
+import { classifyFailure, isAboutOneFolder, type FailureCategory, type FailureSide, type UnreadCollection } from '@openmig/shared';
 import type {
   BudgetPause,
   ByteBudgetState,
@@ -1129,13 +1129,16 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
 export interface DomainSyncResult {
   /**
    * Only for a pass with a `window` (workplan 0170 §3.3): whether it reached
-   * the end of every collection, with no pause, stop or unread collection, so
-   * the window is in. Absent for every other pass.
+   * the end of every collection it did not leave out, with no pause or stop, so
+   * the window is in. What it left out is in `unreadCollections`, and does not
+   * keep the older items of every other collection waiting (2026-12-24). Absent
+   * for every other pass.
    */
   readonly windowComplete?: boolean;
   /**
-   * Collections this pass could not list, even after the source's own
-   * retries, and so skipped (2026-09-29; 0055 T3 (e), the owner's "2a").
+   * Collections this pass left out: the source would not list them, even after
+   * its own retries (2026-09-29; 0055 T3 (e), the owner's "2a"), or the
+   * destination would not make them (`side: 'target'`, 2026-12-24).
    *
    * One folder the source will not list used to end the domain's pass, and
    * every folder after it waited an hour for the next one. Now the pass
@@ -1143,10 +1146,11 @@ export interface DomainSyncResult {
    * skipped collection is concluded: it joins the collections the pass did
    * not finish, so no item in it is counted absent, no removal report is
    * resolved, and its cursor stays where it was. The next pass asks for it
-   * again. A failure that is the whole source's rather than one folder's
-   * still ends the pass (`ABORT_AFTER_CONSECUTIVE_UNREAD_COLLECTIONS`).
+   * again. A failure that is the whole source's or destination's rather than
+   * one folder's still ends the pass
+   * (`ABORT_AFTER_CONSECUTIVE_UNREAD_COLLECTIONS`).
    *
-   * Absent when every collection the pass opened was listed.
+   * Absent when the pass left nothing out.
    */
   readonly unreadCollections?: ReadonlyArray<UnreadCollection>;
   /**
@@ -1810,11 +1814,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const startedAtMs = now();
   /** Collections listed for this domain that the pass never got to. */
   let collectionsNotReached = 0;
-  /** Collections whose listing failed this pass (`DomainSyncResult.unreadCollections`). */
+  /** Collections this pass left out (`DomainSyncResult.unreadCollections`). */
   const unreadCollections: UnreadCollection[] = [];
   /** The first of those failures, which ends the pass when no listing succeeded. */
   let firstUnreadError: unknown;
-  let unreadInARow = 0;
+  /** How many in a row failed for a reason that may be the account's, on either side. */
+  const failedInARow: Record<FailureSide, number> = { source: 0, target: 0 };
+  /** What each answer was logged under, so the same one is logged once a pass. */
+  const loggedAs = new Map<string, string>();
   let listedOne = false;
   /**
    * THE COLLECTIONS THIS PASS DID NOT FINISH: never opened, or stopped inside.
@@ -2260,6 +2267,63 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     );
   };
 
+  /**
+   * A COLLECTION LEFT OUT OF THIS PASS, for what one side answered about it.
+   * Throws `err` again when that is the account's failure and not the
+   * collection's: at once, or as the third in a row. An answer the destination
+   * gave about that one collection is never one of the three.
+   *
+   * The same answer again joins the reference of the first: a mailbox past its
+   * destination's limit of folders is told so for every new one, every pass.
+   */
+  const leaveOut = async (folder: Folder, side: FailureSide, err: unknown): Promise<void> => {
+    const collectionPath = collectionPathOf(folder);
+    // For whoever logs it, here or further up: what its words may name.
+    aboutThese(err, [collectionPath, folder.name]);
+    const message = (err as Error)?.message ?? String(err);
+    const category = classifyFailure(message, side, statedFailureCategoryOf(err));
+    if (ENDS_THE_PASS_AT_ONCE.has(category)) throw err;
+    failedInARow[side] = side === 'target' && isAboutOneFolder(err) ? 0 : failedInARow[side] + 1;
+    if (failedInARow[side] >= ABORT_AFTER_CONSECUTIVE_UNREAD_COLLECTIONS) throw err;
+    firstUnreadError ??= err;
+    // Without the collection's name, in the refusal's words too: the operator's
+    // log is metadata, and the name reaches the customer's own status line
+    // through the result.
+    const errorWithoutNames = loggableWords(err);
+    const answer = `${side} ${category} ${errorWithoutNames}`;
+    let reference = loggedAs.get(answer);
+    if (reference === undefined) {
+      const event = newAppEvent({
+        level: 'warn',
+        event: `sync.${domain}.collection-${side === 'source' ? 'unread' : 'refused'}`,
+        tenantId,
+        mappingId,
+      });
+      reference = event.reference;
+      loggedAs.set(answer, reference);
+      log.warn(
+        `[sync] ${domain}: ${side === 'source' ? 'a collection could not be listed' : 'the destination would not make a collection'}, ` +
+          `so this pass skips it and asks for it again on the next; nothing in it is concluded meanwhile ` +
+          `[ref ${reference}]: ${errorWithoutNames}`,
+      );
+      await recordAppEvent(event);
+    }
+    unreadCollections.push({
+      collection: collectionPath,
+      // What the owner calls it. A mail folder's and a file folder's path is
+      // already its name, and says which of two "Archive" folders it is; a
+      // calendar's or an address book's path is an address, and its name is
+      // what the owner gave it.
+      name: domain === 'email' || domain === 'file' ? collectionPath : (folder.name ?? collectionPath),
+      ...(side === 'target' ? { side } : {}),
+      error: message,
+      errorWithoutNames,
+      category,
+      reference,
+    });
+    unfinishedCollections.add(collectionPath);
+  };
+
   for (const folder of folders) {
     // Set mid-pass by the pre-fetch gate below: stop LISTING new folders too.
     // Counted rather than merely broken out of: "stopped with four
@@ -2335,7 +2399,34 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     let targetCollection: Promise<string> | undefined;
     const collectionIdOf = (): Promise<string> =>
       (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder)));
-    if (prev === undefined && !markedOnly) await collectionIdOf();
+    // ONE THE DESTINATION WILL NOT MAKE IS LEFT OUT, NOT THE PASS (2026-12-24;
+    // the owner's "2a" for the source, 0055 T3 (e)). It ended the pass, and as
+    // it never gets a cursor every later pass met it here again: no folder
+    // after it was ever copied. Its items are not asked for either, since they
+    // have nowhere to go, and it would fail each of them instead of itself.
+    //
+    // A FILE FOLDER INSIDE IT FOLLOWS IT, not asked for: it can only be made
+    // inside the one that was refused. Mail's folders are each asked for, since
+    // nothing here knows a source's separator, and a mail server can make a
+    // folder whose parent it holds none of.
+    if (prev === undefined && !markedOnly) {
+      const around =
+        domain === 'file'
+          ? unreadCollections.find((u) => u.side === 'target' && collectionPath.startsWith(`${u.collection}/`))
+          : undefined;
+      if (around) {
+        unreadCollections.push({ ...around, collection: collectionPath, name: collectionPath });
+        unfinishedCollections.add(collectionPath);
+        continue;
+      }
+      try {
+        await collectionIdOf();
+        failedInARow.target = 0;
+      } catch (err) {
+        await leaveOut(folder, 'target', err);
+        continue;
+      }
+    }
     phases.collectionsOpened += 1;
 
     // A COLLECTION THE SOURCE WILL NOT LIST IS SKIPPED, NOT THE PASS
@@ -2361,45 +2452,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         options ? listSince(folder, prev, options) : listSince(folder, prev),
       );
     } catch (err) {
-      // For whoever logs it, here or further up: what its words may name.
-      aboutThese(err, [collectionPath, folder.name]);
-      const message = (err as Error)?.message ?? String(err);
-      const category = classifyFailure(message, 'source', statedFailureCategoryOf(err));
-      if (ENDS_THE_PASS_AT_ONCE.has(category)) throw err;
-      unreadInARow += 1;
-      if (unreadInARow >= ABORT_AFTER_CONSECUTIVE_UNREAD_COLLECTIONS) throw err;
-      firstUnreadError ??= err;
-      // Without the collection's name, in the source's words too: the operator's
-      // log is metadata, and the name reaches the customer's own status line
-      // through the result.
-      const errorWithoutNames = loggableWords(err);
-      const event = newAppEvent({
-        level: 'warn',
-        event: `sync.${domain}.collection-unread`,
-        tenantId,
-        mappingId,
-      });
-      log.warn(
-        `[sync] ${domain}: a collection could not be listed, so this pass skips it and asks for it ` +
-          `again on the next; nothing in it is concluded meanwhile [ref ${event.reference}]: ${errorWithoutNames}`,
-      );
-      await recordAppEvent(event);
-      unreadCollections.push({
-        collection: collectionPath,
-        // What the owner calls it. A mail folder's and a file folder's path is
-        // already its name, and says which of two "Archive" folders it is; a
-        // calendar's or an address book's path is an address, and its name is
-        // what the owner gave it.
-        name: domain === 'email' || domain === 'file' ? collectionPath : (folder.name ?? collectionPath),
-        error: message,
-        errorWithoutNames,
-        category,
-        reference: event.reference,
-      });
-      unfinishedCollections.add(collectionPath);
+      await leaveOut(folder, 'source', err);
       continue;
     }
-    unreadInARow = 0;
+    failedInARow.source = 0;
     listedOne = true;
     const { nextCursor, removed, listedElsewhere } = listing;
     // A WINDOW SETS ASIDE WHAT IS OLDER THAN IT, as a marker sets aside what
@@ -3726,9 +3782,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     }
   }
 
-  // EVERY LISTING THIS PASS TRIED FAILED: the source, not a folder, however
+  // NOTHING THIS PASS TRIED WAS LISTED: the account, not a folder, however
   // few there were, and the pass ends as it did before the owner's "2a". A
-  // mailbox of two folders that both refuse is not two folder notes.
+  // mailbox of two folders that both refuse is not two folder notes, and nor is
+  // a destination that will make none of them.
   if (unreadCollections.length > 0 && !listedOne) throw firstUnreadError;
 
   /**
@@ -4189,18 +4246,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   }
 
   return {
-    // Whether the window is in: every collection reached, none unread, and the
-    // pass not paused, past its deadline or told to stop (workplan 0170 §3.3).
-    ...(window
-      ? {
-          windowComplete:
-            reachedEveryCollection &&
-            unreadCollections.length === 0 &&
-            !budgetPause &&
-            !deadlinePause &&
-            !haltPause,
-        }
-      : {}),
+    // Whether the window is in: the pass was not paused, past its deadline or
+    // told to stop (workplan 0170 §3.3). Not whether it reached every
+    // collection: one that nobody can read, which it left out, would keep the
+    // older items of all the others from ever being copied.
+    ...(window ? { windowComplete: !paused() } : {}),
     collectionsListed: folders.length,
     scanned,
     created,

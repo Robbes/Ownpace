@@ -13,6 +13,11 @@
  *    pass reached the end of every collection. A phase A that stopped halfway
  *    is run again by the next firing, from the same `since`; the ledger skips
  *    what it copied.
+ *  - **A collection the pass left out** (0055 T3 (e): the source would not list
+ *    it, or the destination would not make it) keeps nobody waiting. The window
+ *    is in without it, phase B asks for it again, and the data type is not
+ *    completed until it is read. Until 2026-12-24 it kept the window open, so
+ *    one such folder meant that no older item of any folder was ever copied.
  *  - **Phase B.** In the same firing, once the window is in: the ordinary
  *    pass, which lists in full with no cursor, since phase A wrote none.
  *  - **A 90-day migration** (`recentOnly`) runs the window pass every time,
@@ -127,7 +132,7 @@ export async function runWithWindow<R extends WindowedResult>(args: {
   const isIn = windowPass.windowComplete === true;
   if (isIn) await cursors?.set(tenantId, mappingId, key, { value: formatWindowRecord({ since, state: 'in' }) });
   // A 90-day migration's pass is done when its window is in: the caller treats
-  // it as any pass, and its own pause, stop or unread collection decides. Done
+  // it as any pass, and its own pause, stop or collection left out decides. Done
   // is not everything: no first-copy mail goes out on it, and its report and
   // its doors say 90 days (`firstCopyOf`, `buildCompletionReport`, 0170 D8).
   if (plan.only) return { result: windowPass, firstCopyOwed: false };

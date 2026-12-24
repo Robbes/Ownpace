@@ -3584,7 +3584,8 @@ steps for a tester's report. The items below are causes it points to.
   not count, whether it then failed on another or was cut off), and the caps
   (`MAX_PASSES_IN_FLIGHT`, `MAX_PASSES_PER_ORGANISATION`). Failed items do not keep it going: the
   pass that parks them still completes. A data type waiting for a provider's daily download ceiling
-  waits until its window resets, and one with a collection its source would not list follows the
+  waits until its window resets, and one with a collection its source would not list, or its
+  destination would not make, follows the
   schedule (`FIRST_COPY_UNFINISHED` in `apps/worker/src/jobs/managed-sync-tick.ts`). The appliance
   has no pass deadline, so a first copy there runs in one pass however long it takes.
 - **A migration says it waits its turn, or somebody says it does not move:** as many passes run as

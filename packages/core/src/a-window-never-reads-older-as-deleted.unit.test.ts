@@ -13,13 +13,15 @@
  *  4. nothing outside the window is read as deleted: no absence is counted,
  *     no move or deletion inferred, and a removal the source reports for an
  *     item the window set aside resolves to nothing;
- *  5. the result says whether the window is in (`windowComplete`).
+ *  5. the result says whether the window is in (`windowComplete`), which a
+ *     collection the pass left out does not decide (2026-12-24).
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { inboxThenSent, runDomainSync, splitByWindow } from './domain-sync.ts';
 import { MemoryLedger, MemoryCursorStore } from './__testing__/memory.ts';
 import {
+  PASS_REREAD_EVERY_MS,
   asTenantId,
   asMappingId,
   setLogLevel,
@@ -57,8 +59,18 @@ function world(domain: 'file' | 'email' | 'calendar' = 'file', opts: { keys?: bo
   const removals = new Map<string, string[]>();
   const unreadable = new Set<string>();
 
-  const pass = (window?: { only: boolean }) =>
-    runDomainSync<unknown, unknown, Item, Folder>({
+  const pass = (window?: { only: boolean }, stop?: { afterCopying: number }) => {
+    let clock = 0;
+    let copied = 0;
+    return runDomainSync<unknown, unknown, Item, Folder>({
+      ...(stop
+        ? {
+            concurrency: 1,
+            // Every gate finds the interval over, so each one asks.
+            now: () => (clock += PASS_REREAD_EVERY_MS),
+            whyItStops: async () => (copied >= stop.afterCopying ? ('no_longer_runs' as const) : null),
+          }
+        : {}),
       sourceIsAuthorityOnExistence: true,
       stillTheAuthority: async () => true,
       tenantId: TENANT,
@@ -109,6 +121,7 @@ function world(domain: 'file' | 'email' | 'calendar' = 'file', opts: { keys?: bo
           ...(options?.collection !== undefined ? { collection: options.collection } : {}),
           ...(options?.sourceRef !== undefined ? { sourceRef: options.sourceRef } : {}),
         });
+        copied += 1;
         return { targetId: at, created: true };
       },
       naturalKey: (i) => i.key,
@@ -116,6 +129,7 @@ function world(domain: 'file' | 'email' | 'calendar' = 'file', opts: { keys?: bo
       contentHash: (raw) => `h:${raw as string}`,
       ensureCollection: async (folder) => `t/${folder.path}`,
     });
+  };
 
   return { folders, ledger, cursors, asked, removals, unreadable, pass };
 }
@@ -269,12 +283,24 @@ describe('5. the result says whether the window is in', () => {
     expect((await w.pass({ only: false })).windowComplete).toBe(true);
   });
 
-  it('not in, when a collection could not be listed', async () => {
+  it('in, without a collection the pass left out, so the older items of the others are not kept waiting', async () => {
     const w = world();
     w.folders.set('Docs', { items: [recent('Docs/new.txt')] });
     w.folders.set('Broken', { items: [] });
     w.unreadable.add('Broken');
-    expect((await w.pass({ only: false })).windowComplete).toBe(false);
+    const r = await w.pass({ only: false });
+    expect(r.windowComplete).toBe(true);
+    expect(r.unreadCollections?.map((u) => u.collection)).toEqual(['Broken']);
+  });
+
+  it('not in, when the pass was told to stop inside one, whatever it left out', async () => {
+    const w = world();
+    w.folders.set('Broken', { items: [] });
+    w.folders.set('Docs', { items: [recent('Docs/a.txt'), recent('Docs/b.txt'), recent('Docs/c.txt')] });
+    w.unreadable.add('Broken');
+    const r = await w.pass({ only: false }, { afterCopying: 1 });
+    expect(r.created).toBe(1);
+    expect(r.windowComplete).toBe(false);
   });
 });
 

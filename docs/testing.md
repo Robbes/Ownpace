@@ -269,6 +269,11 @@ message — against a **fake imapflow client**.
 
 They run on every pull request. The nightly gates write JMAP mail alone.
 
+**A folder the new account will not make** (workplan 0055 T3 (e)) meets both servers in
+`packages/core/src/a-folder-the-destination-will-not-make.integration.test.ts`: a name Nextcloud keeps
+to itself, and one longer than Stalwart takes, over JMAP and over IMAP. It stands between two others,
+which the pass has to copy and keep in step, and the note on the status row names it.
+
 ### Native Connector Property Tests
 
 The native CalDAV, CardDAV, and WebDAV connectors support the following property tests:

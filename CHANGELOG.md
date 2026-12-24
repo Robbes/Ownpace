@@ -51,6 +51,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A Google account saved with a character nobody can see is read again** (0108 T8 (e)). Its mail,
   calendars and contacts were asked for under the address with it, and no *Reconnect* took it out. The
   next one does, whatever was copied.
+- **A folder the new account will not make no longer stops the folders after it** (0055 T3 (e)). A
+  destination can refuse one folder: it holds as many as it may, or keeps that name to itself. The
+  pass ended there, and since every later pass met the same folder at the same place, nothing after
+  it was ever copied. It is left out now, as a folder that the old account will not open already was.
+  Everything else is copied and kept in step, the next pass asks for it again, and the migration's
+  page names it with what the server answered. A destination that cannot be reached, or that makes no
+  folder at all, still ends the pass.
+- **A folder that cannot be opened no longer holds back the older items of the others** (0170). A
+  first copy brings the last 90 days first, and went on to what is older once every folder had given
+  them. With one folder that the old account would not open that moment never came, and of all the
+  others only the last 90 days were copied.
+- **A server's words no longer make a migration's page wider than a phone** (0145). A long folder name
+  in them did, on the row of its data type and in the history.
 - **Two changes of one migration at the same moment are both kept.** Its settings are stored as one
   value, and a change was laid over what the server had read a moment before. So when two people
   pressed together, one for *Copy everything* and the other for a calendar, one press was lost

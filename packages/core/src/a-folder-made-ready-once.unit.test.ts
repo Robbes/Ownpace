@@ -19,8 +19,10 @@
  *     same ones again;
  *  3. it is made ready once, when its first item is written, however many are
  *     written at the same time;
- *  4. a refusal to make it ready fails that collection's items, each recorded,
- *     and the pass goes on with the others.
+ *  4. a refusal to make a collection with a cursor ready fails the items that
+ *     were to go into it, each recorded, and the pass goes on with the others.
+ *     (One without a cursor is left out of the pass whole:
+ *     `a-folder-the-destination-will-not-make.unit.test.ts`.)
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
