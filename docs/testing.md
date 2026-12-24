@@ -687,7 +687,9 @@ What they teach, for any test against a database or a clock:
   API's image, which must find nothing to do; and every table compared by its rows. The second
   database and the dump are removed whatever happens, the one in use is only read, the log never
   says how many rows there are, and on live it is refused. It does not drill the last step of the
-  way back, `pg_restore --create` over the database in use with the stack stopped.
+  way back, `pg_restore --create` over the database in use with the stack stopped. What is done
+  again after it, by the file `copy-before-update.sh since` writes, is drilled on a PostgreSQL by
+  `apps/api/src/routes/what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts`.
   `scripts/a-copy-no-gate-had-restored.unit.test.ts` runs the script against a stub `docker`, once
   as it should be and once per fault. Before the smoke the gate also runs
   `remove-trigger-plane.sh --yes`, which removes by name whatever Trigger.dev's plane left on the

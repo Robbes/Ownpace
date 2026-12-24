@@ -3853,6 +3853,10 @@ reading a file drops off its entry by itself.
 
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 
+### `scripts/fixtures/since-the-copy/written-by-alpha-42.sql`
+
+- [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
+
 ### `scripts/gate-coverage.unit.test.ts`
 
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
@@ -8456,6 +8460,7 @@ Reads:
 - `docs/managed-bring-up.md`
 - `docs/operator-runbook.md`
 - `docs/security-fix-fast-path.md`
+- `scripts/fixtures/since-the-copy/written-by-alpha-42.sql`
 
 ### [one-look-from-the-site-to-the-app](../scripts/one-look-from-the-site-to-the-app.unit.test.ts)
 

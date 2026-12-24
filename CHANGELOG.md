@@ -37,6 +37,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **What was withdrawn stays withdrawn when an update is rolled back** (0134). A rollback puts the
+  database back from the copy made before the update, and then does again what was erased or
+  withdrawn since. It left out a link its sender had withdrawn, which worked again until it expired,
+  and the password a person had removed on their link, which was stored and used again; a
+  recommendation that was taken back let its reader in again too, and so did access that was taken
+  back and then given again. All four are done again now, each at its own time, and the migrations
+  into an account whose password was removed wait for a new link. A file that an earlier release
+  wrote still goes through, without them. The mail to the testers says what stays withdrawn, where it
+  asked them to do it again.
 - **A page one person left open no longer acts as another who signed in after them** (0099). The
   sign-in is one cookie for a whole browser, so on a computer two people share, a press on the first
   one's page went out as the second one's once they had signed in in another tab: an account typed
