@@ -130,7 +130,7 @@ describe('every other account that is measured', () => {
         listFolder: async () => ({ folders: [], files: [] }) as never,
       }),
     });
-    if (canBeSaid(refused)) held('refused', [refused]);
+    held('refused', [refused]);
   });
 
   it('Google: a service account, a token that is none, an exchange that failed, and a data type not granted', async () => {
