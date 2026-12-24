@@ -105,6 +105,7 @@ import { Hint } from '../components/Hint.tsx';
 import { AuditExportDownload } from '../components/AuditExportDownload.tsx';
 import { CeilingLine } from '../components/CeilingLine.tsx';
 import { SupportNumbers } from '../components/SupportNumbers.tsx';
+import { OrganisationHoldCard } from '../components/OrganisationHoldCard.tsx';
 import { listAllGifts } from '../services/gifts.ts';
 import { FAILURE_KEY, FAILURE_SIDE_KEY } from '../i18n/failure-key.ts';
 
@@ -788,6 +789,17 @@ export const SupportTenants: React.FC = () => {
                       >
                         {tenant.tenant_name}
                       </Link>
+                      {/* Held on its own (0143 T2d): the one state in which
+                          nothing of theirs runs and nothing is wrong with it,
+                          which no other column says. */}
+                      {tenant.held_since && (
+                        <span
+                          data-held-badge
+                          className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900"
+                        >
+                          {t('support.ownHold.badge')}
+                        </span>
+                      )}
                       {why.length > 0 && (
                         <span className="mt-0.5 block text-xs text-amber-800">
                           {why.map((key) => t(key)).join(' · ')}
@@ -1089,6 +1101,7 @@ const InvoiceNumber: React.FC<{ invoice: SupportInvoice }> = ({ invoice }) => {
 export const SupportTenantDetail: React.FC = () => {
   const t = useOperatorT();
   const { dateTime, day, currency } = useFormatters();
+  const client = useQueryClient();
   const { tenantId } = useParams<{ tenantId: string }>();
   const query = useQuery({
     queryKey: ['support', 'tenant', tenantId],
@@ -1129,6 +1142,13 @@ export const SupportTenantDetail: React.FC = () => {
       <p className="mb-4 text-sm text-gray-600">
         {t('support.joinedOn')} {dateTime(tenant.joined_at)} · {tenant.tenant_status}
       </p>
+      {/* First among what is said of it: everything below reads as an
+          organisation whose copying died, unless this is read before it. */}
+      {tenant.held_since && (
+        <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-held-line>
+          {t('support.ownHold.line', { since: dateTime(tenant.held_since) })}
+        </p>
+      )}
       <p className="mb-4 text-sm">
         <Link
           to={`/support/log?tenantId=${tenant.tenant_id}`}
@@ -1269,10 +1289,11 @@ export const SupportTenantDetail: React.FC = () => {
 
       {/* Keyed by the organisation, so what was typed for one, or what its
           close answered, is never shown on the next: the route keeps this page
-          mounted from one organisation to another. One key over both sections:
-          two siblings given the same key are one child to React, which then
-          keeps the old one of them on the page beside the new. */}
+          mounted from one organisation to another. One key over the three
+          sections: siblings given the same key are one child to React, which
+          then keeps the old one of them on the page beside the new. */}
       <React.Fragment key={tenant.tenant_id}>
+        <OrganisationHoldCard tenant={tenant} readBack={() => readTheChangeBack(client, tenant.tenant_id)} />
         <TestOrganisation tenant={tenant} />
         <Closure tenant={tenant} />
       </React.Fragment>
@@ -1444,10 +1465,10 @@ const TestOrganisation: React.FC<{ tenant: SupportTenant }> = ({ tenant }) => {
 const REFERENCE_MAX = 200;
 
 /**
- * After a close or a reopen: the page reads again, and the list is dropped so
- * that it is read afresh when next opened. Invalidating it would not do: the
- * list never refetches on mount (`ONCE`), so an invalidated list would come
- * back showing the organisation as it was.
+ * After a close, a reopen, a hold or its lift: the page reads again, and the
+ * list is dropped so that it is read afresh when next opened. Invalidating it
+ * would not do: the list never refetches on mount (`ONCE`), so an invalidated
+ * list would come back showing the organisation as it was.
  */
 async function readTheChangeBack(client: QueryClient, tenantId: string): Promise<void> {
   client.removeQueries({ queryKey: ['support', 'tenants'], exact: true });

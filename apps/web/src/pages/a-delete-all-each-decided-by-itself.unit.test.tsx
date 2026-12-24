@@ -813,6 +813,10 @@ describe('a fault is not a refusal', () => {
     // A gate's code, but on a status no gate answers with: not a refusal.
     ['a gate’s code on a 500', new DecisionRefusedError({ error: 'not_ours', message: 'The copy was already there.' }, 500)],
     ['a hold’s code on a 502', new DecisionRefusedError({ error: 'platform_held', message: 'Ownpace is being updated.' }, 502)],
+    [
+      'the organisation’s own hold on a 502',
+      new DecisionRefusedError({ error: 'organisation_held', message: 'We are repairing your calendar.' }, 502),
+    ],
     ['a time-out', new Error('timeout of 30000ms exceeded')],
   ])('%s is not known, and nothing after it is ordered', async (_what, error) => {
     fetchDeletions.mockResolvedValue(
@@ -850,6 +854,12 @@ describe('a press the server started nothing for', () => {
       new DecisionRefusedError({ error: 'platform_held', message: 'Ownpace is being updated.' }, 409),
       'deletions.refused.held',
       'Ownpace is being updated. (platform_held, HTTP 409)',
+    ],
+    [
+      'the hold on this organisation alone (0143 T2d)',
+      new DecisionRefusedError({ error: 'organisation_held', message: 'We are repairing your calendar.' }, 409),
+      'deletions.refused.organisationHeld',
+      'We are repairing your calendar. (organisation_held, HTTP 409)',
     ],
     [
       'a closed account',

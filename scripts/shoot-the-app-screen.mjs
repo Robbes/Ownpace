@@ -99,6 +99,9 @@ const LAYOUT = {
   // Whether the organisation was closed, which the line above every page reads
   // (workplan 0144 T8): it was not, so that line is not there.
   [`GET /api/tenants/${TENANT}/closure`]: { closed: false },
+  // Whether an operator holds this organisation alone (workplan 0143 T2d), read
+  // for the line above every page as the platform's hold is: nobody does.
+  [`GET /api/tenants/${TENANT}/hold`]: { held: false },
   'GET /api/auth/mode': { mode: 'local', acceptsSeedToken: true },
   // The paste box hands its token to the API once and is answered with the
   // sign-in cookie (workplan 0158 T2). Nothing here reads a cookie, so the

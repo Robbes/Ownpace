@@ -399,6 +399,11 @@ const FIXTURES: Record<string, unknown> = {
    */
   [`GET /api/tenants/${TENANT}/closure`]: { closed: false },
   /**
+   * WHETHER AN OPERATOR HOLDS IT ALONE (workplan 0143 T2d): asked by every page
+   * too, for the line at its top, and nobody does.
+   */
+  [`GET /api/tenants/${TENANT}/hold`]: { held: false },
+  /**
    * WHAT NEEDS EACH PERSON, counted on their card (0153 T3 (a)). `?all=true`
    * keeps the quiet migrations, so this one is here with nothing waiting.
    */
@@ -1864,6 +1869,38 @@ describe("a sign-in's example (the owner, 2026-09-29)", () => {
 });
 
 /**
+ * Swap the whole deployment's answer for a platform operator's, and give it
+ * back. An operator belongs to no organisation by design (0093 T6/T7), and
+ * lands on the access queue at a sign-in.
+ */
+function asOperator(): () => void {
+  const wasMe = FIXTURES['GET /api/me'];
+  FIXTURES['GET /api/me'] = {
+    userId: 'op-smoke',
+    email: 'operator@demo.openmigrate.test',
+    role: 'member',
+    // The two facts that make this person an operator and not a customer.
+    tenants: [],
+    operator: true,
+    invitations: [],
+  };
+  // Every screen they CAN open needs an answer, or `apiMisses` catches it and
+  // the failure reads as a missing fixture rather than as what it is.
+  FIXTURES['GET /api/access-requests'] = { requests: [] };
+  FIXTURES['GET /api/support/tenants'] = { tenants: [] };
+  // The Alpha's counts, on the queue's line and Support's first screen (0177 §20, D17), as built.
+  FIXTURES['GET /api/gifts/operator'] = {
+    gifts: [],
+    giftsPerPerson: 1,
+    allowances: [],
+    alpha: { granted: 0, open: 0, openFromGifts: 0, unusedGifts: 0, byOwner: 0, byRecommendation: 0, ownerCeiling: 50, recommendationCeiling: 50 },
+  };
+  return () => {
+    FIXTURES['GET /api/me'] = wasMe;
+  };
+}
+
+/**
  * THE PERSON THE GATE HAD NEVER SIGNED IN AS.
  *
  * A platform operator belongs to no organisation by design (0093 T6/T7). Every
@@ -1879,36 +1916,6 @@ describe("a sign-in's example (the owner, 2026-09-29)", () => {
  * one that walks it in a real browser, which is where the report came from.
  */
 describe('signed in as a platform operator', () => {
-  const ME = FIXTURES['GET /api/me'];
-
-  /** Swap the whole deployment's answer for an operator's, and give it back. */
-  function asOperator(): () => void {
-    FIXTURES['GET /api/me'] = {
-      userId: 'op-smoke',
-      email: 'operator@demo.openmigrate.test',
-      role: 'member',
-      // The two facts that make this person an operator and not a customer.
-      tenants: [],
-      operator: true,
-      invitations: [],
-    };
-    // Every screen they CAN open needs an answer, or `apiMisses` catches it in
-    // the sweep below and the failure reads as a missing fixture rather than as
-    // what it is.
-    FIXTURES['GET /api/access-requests'] = { requests: [] };
-    FIXTURES['GET /api/support/tenants'] = { tenants: [] };
-    // The Alpha's counts, on the queue's line and Support's first screen (0177 §20, D17), as built.
-    FIXTURES['GET /api/gifts/operator'] = {
-      gifts: [],
-      giftsPerPerson: 1,
-      allowances: [],
-      alpha: { granted: 0, open: 0, openFromGifts: 0, unusedGifts: 0, byOwner: 0, byRecommendation: 0, ownerCeiling: 50, recommendationCeiling: 50 },
-    };
-    return () => {
-      FIXTURES['GET /api/me'] = ME;
-    };
-  }
-
   /** The nav's links, by their visible text. */
   async function navLinks(l: Loaded): Promise<string[]> {
     return l.page.$$eval('nav a', (as) => as.map((a) => (a.textContent ?? '').trim()));
@@ -3551,6 +3558,111 @@ describe('an owner closes their organisation and reopens it, on a phone (0144 T8
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
       FIXTURES[closure] = wasOpen;
+    }
+  });
+});
+
+/**
+ * ONE ORGANISATION HELD FROM SUPPORT, AND WHAT ITS MEMBERS READ (workplan 0143
+ * T2d), on a phone. The unit tests hold both sides' rules. What only a browser
+ * shows is the card and the two lines drawn at a phone's width, with words an
+ * operator typed in them: an address that does not break included, which is
+ * what such a sentence is most likely to hold.
+ */
+describe('an operator holds one organisation, on a phone (0143 T2d)', () => {
+  const HOLD = `GET /api/tenants/${TENANT}/hold`;
+  const ITS_PAGE = `GET /api/support/tenants/${TENANT}`;
+  const TYPED =
+    'Uw agenda is verkeerd gelezen. We herstellen dat vandaag; mail ons op ondersteuning-voor-uw-organisatie@example.org.';
+  const HELD_SINCE = '2026-12-24T03:28:00.123Z';
+
+  it('one press holds it and one lifts it, and the page says which it is', async () => {
+    const page = (held: string | null) => ({
+      tenant: {
+        tenant_id: TENANT,
+        tenant_name: 'Acme Families',
+        tenant_status: 'active',
+        joined_at: '2026-11-01T09:00:00.000Z',
+        migration_count: '1',
+        failing_domain_count: '0',
+        pending_decision_count: '0',
+        connection_count: '2',
+        member_count: '1',
+        last_pass_at: '2026-12-24T03:20:00.000Z',
+        closed_at: null,
+        purge_after: null,
+        test_marker: null,
+        held_since: held === null ? null : HELD_SINCE,
+        hold_message: held,
+      },
+      connections: [],
+      migrations: [],
+      invoices: [],
+      members: [],
+    });
+    const restore = asOperator();
+    const added: Record<string, unknown> = {
+      'GET /api/support/platform': { ready: { status: 'ok', database: 'up', signIn: 'up' }, statusPage: { state: 'off' } },
+      [ITS_PAGE]: page(null),
+      [`POST /api/support/tenants/${TENANT}/hold`]: new FromBody((body) => {
+        FIXTURES[ITS_PAGE] = page((body as { message: string }).message);
+        return { held: true, since: HELD_SINCE };
+      }),
+      [`DELETE /api/support/tenants/${TENANT}/hold`]: new FromBody(() => {
+        FIXTURES[ITS_PAGE] = page(null);
+        return { held: false };
+      }),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open(`/support/tenants/${TENANT}`, { phone: true });
+      const card = l.page.getByRole('region', { name: 'Hold this organisation', exact: true });
+      await card.waitFor({ timeout: 15_000 });
+      await expectItFitsAPhone(l.page, 'the support page of an organisation');
+      await card.getByLabel('What its members will read').fill(TYPED);
+      await card.getByRole('button', { name: 'Hold this organisation', exact: true }).click();
+
+      const lift = card.getByRole('button', { name: 'Lift the hold', exact: true });
+      await lift.waitFor({ timeout: 15_000 });
+      await card.getByText(TYPED, { exact: true }).waitFor();
+      await l.page.getByText(/^Held since .+: none of its migrations copies\./).waitFor();
+      await expectItFitsAPhone(l.page, 'the support page of an organisation that is held');
+
+      await lift.click();
+      await card.getByLabel('What its members will read').waitFor({ timeout: 15_000 });
+      expect(apiBodies.slice(bodiesBefore)).toEqual([
+        { key: `POST /api/support/tenants/${TENANT}/hold`, body: { message: TYPED } },
+        { key: `DELETE /api/support/tenants/${TENANT}/hold`, body: null },
+      ]);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'holding one organisation from its support page on a phone');
+      await l.page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      restore();
+    }
+  });
+
+  it('its members read why, in the operator’s words or in ours in Dutch', async () => {
+    const wasNotHeld = FIXTURES[HOLD];
+    try {
+      for (const [message, words] of [
+        [TYPED, TYPED],
+        [undefined, 'We hebben het migreren voor uw organisatie gepauzeerd terwijl we iets nakijken.'],
+      ] as const) {
+        FIXTURES[HOLD] = { held: true, since: HELD_SINCE, ...(message ? { message } : {}) };
+        const l = await open('/mappings', { locale: 'nl', phone: true });
+        const line = l.page.getByRole('note').filter({ hasText: 'Migreren is gepauzeerd voor uw organisatie' });
+        await line.waitFor({ timeout: 15_000 });
+        await line.getByText(words, { exact: true }).waitFor();
+        await expectItFitsAPhone(l.page, `a page of an organisation that is held, ${message ? 'in the operator’s words' : 'in ours'}`);
+        expectClean(l, 'a page of an organisation that is held, on a phone');
+        await l.page.close();
+      }
+    } finally {
+      FIXTURES[HOLD] = wasNotHeld;
     }
   });
 });

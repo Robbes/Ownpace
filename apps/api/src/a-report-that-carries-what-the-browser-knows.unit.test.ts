@@ -81,6 +81,7 @@ const BROWSER = 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefo
 /** The records, as Part A's reader would give them for a page with no migration. */
 const RECORDS: ReportFacts = {
   organisation: { status: 'active', closedAt: null, purgeAfter: null },
+  organisationHold: { on: false, since: null },
   hold: { on: false, since: null },
   scheduler: 'running',
 };

@@ -101,6 +101,8 @@ const STOPPED: Record<Exclude<PassStop, 'halt'>, string> = {
 /** What stopped a data type's pass while it copied, as the end of a sentence (see `notReachedBecause`). */
 const HALTED: Record<PassHalt, string> = {
   organisation_closed: 'the organisation was closed',
+  // Said to the organisation, about something we did (0143 T2d).
+  organisation_held: 'we paused copying for your organisation',
   grant_withdrawn: 'the person being migrated withdrew their permission',
   no_longer_runs: 'the migration was paused or finished',
 };

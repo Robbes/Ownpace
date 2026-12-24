@@ -239,12 +239,13 @@ top of the screenshot work below, not merged:
   `last_error_category` has no CHECK in the database.
 - **What is never read:** a provider's error text, items and their names, folders, what an
   organisation or a migrated person typed (names, addresses, hosts, the organisation's name and
-  settings), credentials and tokens, and the hold's message. Each read names its columns, and
+  settings), credentials and tokens, and a hold's message. Each read names its columns, and
   `REPORT_FACT_FIELDS` is the whole list of what the facts can hold.
 - **One function writes the lines** (`reportFactLines` in `problem-report.ts`): `Page`,
   `Reference`, `Category`, `Organisation`, `Build`, then `Role`, `Organisation status`,
   `Migration`, `Grant`, `Grant link`, a `Data type …` line each, `Source account`, `Destination
-  account`, `Reference match`, `Service hold`, `Scheduler`, `Browser`. The mail and the Zammad
+  account`, `Reference match`, `Organisation hold` (since 0143 T2d), `Service hold`, `Scheduler`,
+  `Browser`. The mail and the Zammad
   article carry them; `REPORT_FACT_LABELS` lists every label a line can start with.
 - **`GET /api/problem-reports/preview`**, signed in, for the reporter's own organisation, sixty
   an hour per person: where the report goes (`{ kind: 'mail', addresses }` from `REPORT_MAIL_TO`,

@@ -33,6 +33,7 @@ import { fetchReportingAvailable } from '../services/problem-report-service.ts';
 import { fetchAttention } from '../services/operating-service.ts';
 import { needsYouTotal } from '../services/needs-you.ts';
 import OrganisationClosedBanner from './OrganisationClosedBanner.tsx';
+import OrganisationHeldBanner from './OrganisationHeldBanner.tsx';
 import PlatformPauseBanner from './PlatformPauseBanner.tsx';
 import NewVersionPrompt from './NewVersionPrompt.tsx';
 import AlphaNote from './AlphaNote.tsx';
@@ -701,6 +702,10 @@ const Layout: React.FC = () => {
               click away. Renders nothing when nothing is held, and nothing on
               the appliance, which has no such thing. */}
           <PlatformPauseBanner />
+          {/* The same for this organisation alone (workplan 0143 T2d), beside
+              it: an operator holds one organisation while every other goes on,
+              and lifts each of the two by itself. */}
+          <OrganisationHeldBanner />
           {/* A newer page than this one (workplan 0145): the site serves
               another build, most likely after a deploy while the tab stayed
               open. Both editions; nothing while the page is current. */}

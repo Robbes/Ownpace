@@ -257,6 +257,17 @@ const NARROWER_ON_PURPOSE: Record<string, { privileges: string[]; why: string }>
       'insert and reads it, and UPDATE and DELETE are REVOKED from the default the baseline grants. ' +
       'The one deleter is the erasure purge, through the system role (PURGED_TABLES).',
   },
+  organisation_hold: {
+    privileges: ['INSERT', 'SELECT'],
+    why:
+      "An operator's hold on one organisation (workplan 0143 T2d, managed migration 0075): since " +
+      'when, by whom, and what its members were told. It begins and it ends, and says nothing else ' +
+      'afterwards, so the two columns that end it, `ended_at` and `ended_by`, are the only ones the ' +
+      'request path may update, and those grants are column-level, which role_table_grants does not ' +
+      'show. UPDATE of the table and DELETE are REVOKED from the default the baseline grants. Who may ' +
+      'begin or end one is the policies\' (organisation-hold-under-rls.unit.test.ts). The one deleter ' +
+      'is the erasure purge, through the system role (PURGED_TABLES).',
+  },
   platform_operator: {
     privileges: ['SELECT'],
     why:

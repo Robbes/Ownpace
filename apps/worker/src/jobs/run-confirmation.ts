@@ -49,6 +49,8 @@
  * itself back for a few minutes later and reads nothing. So one waits in the
  * queue for as long as the hold is open, and a deploy does not wait for it: it
  * counts no job that waits for its time (`deploy/compose/deploy-live.sh`).
+ * A hold on this organisation alone (workplan 0143 T2d) stops it the same way.
+ * A part that is reading when either begins ends by itself.
  */
 
 // The rule for a host a tenant gives us, on before this run connects anywhere (0136 T1).
@@ -58,7 +60,7 @@ import { z } from 'zod';
 import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { PgRateBudget, plainDb, withTenant } from '@openmig/ledger';
-import { readOpenPause } from '@openmig/managed';
+import { readOpenPause, readOrganisationHold } from '@openmig/managed';
 import { openTaskPools } from './task-pools.ts';
 import {
   DEFAULT_THROTTLE_CONFIG,
@@ -144,10 +146,18 @@ export const runConfirmationRun = leavesAReference(
       );
 
     // A read that fails is not "no hold" (hard rule 9): it fails the job, which is tried again.
-    if (await withTenant(pool, tenantId, (db) => readOpenPause(db))) {
+    const held = await withTenant(pool, tenantId, async (db) => {
+      // The organisation's own first, as the doors say it (`enqueueUnlessHeld`).
+      if (await readOrganisationHold(db, tenantId)) return 'organisation_held' as const;
+      return (await readOpenPause(db)) ? ('platform_held' as const) : null;
+    });
+    if (held !== null) {
       await nextPart(HELD_AGAIN_SECONDS);
-      log.info(`[run-confirmation] ${mappingId}: an operator hold is open, so this part asks again in ${HELD_AGAIN_SECONDS / 60} minutes`);
-      return { started: false as const, reason: 'platform_held' };
+      log.info(
+        `[run-confirmation] ${mappingId}: an operator hold is open${held === 'organisation_held' ? ' on this organisation' : ''}, ` +
+          `so this part asks again in ${HELD_AGAIN_SECONDS / 60} minutes`,
+      );
+      return { started: false as const, reason: held };
     }
 
     const enabled = await enabledDomains(pool, tenantId, mappingId);

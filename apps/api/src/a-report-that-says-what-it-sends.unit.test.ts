@@ -29,7 +29,7 @@
  *   the newest grant link's state and never a progress link's, and each data
  *   type's state, category, side and reference, a reference the column should
  *   never hold written `unrecognised`), whether the report's reference is a
- *   current failure, the service hold, the scheduler, and the two accounts'
+ *   current failure, the two holds, the scheduler, and the two accounts'
  *   providers and last test; and the browser, from the request's own header,
  *   on one line and capped;
  * - **never a name, an address or a provider's words.** A provider's error
@@ -415,6 +415,7 @@ describe('what support needs, from the records', () => {
       'Source account: gmail, connected',
       'Destination account: nextcloud, error',
       `Reference match: the current failure of email on migration ${MAPPING}`,
+      'Organisation hold: off',
       'Service hold: off',
       'Scheduler: running',
       `Browser: ${BROWSER}`,
@@ -515,6 +516,25 @@ describe('what support needs, from the records', () => {
     } finally {
       await sql(`UPDATE platform_pause SET ended_at = now(), ended_by = 'operator-sub' WHERE ended_at IS NULL`);
       await sql(`UPDATE sync_tick_beat SET beat_at = now()`);
+    }
+  });
+
+  it('says whether this organisation is held, since when, and no other organisation’s hold', async () => {
+    const hold = (tenant: string) =>
+      sql(`INSERT INTO organisation_hold (tenant_id, started_at, started_by, message) VALUES ($1, '2026-12-24T03:28:00Z', $2, $3)`, [
+        tenant,
+        'operator-sub',
+        'Typed for them alone',
+      ]);
+    const said = async () => (await preview(app(), { page: '/' })).body.lines as string[];
+    try {
+      await hold(OTHER);
+      expect(await said()).toEqual(expect.arrayContaining(['Organisation hold: off', 'Service hold: off']));
+      await hold(TENANT);
+      expect(await said()).toEqual(expect.arrayContaining(['Organisation hold: on since 2026-12-24 03:28 UTC', 'Service hold: off']));
+      expect((await preview(app(), { page: '/' })).text).not.toContain('Typed for them alone');
+    } finally {
+      await sql(`UPDATE organisation_hold SET ended_at = now(), ended_by = 'operator-sub' WHERE ended_at IS NULL`);
     }
   });
 

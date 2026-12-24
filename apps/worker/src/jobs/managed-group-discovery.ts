@@ -50,6 +50,7 @@ import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { activeOrganisations, openTaskPools } from './task-pools.ts';
 import { PgGroupDefStore, PgDecisionStore, tenantScopedDb, withTenant } from '@openmig/ledger';
+import { readOrganisationHold } from '@openmig/managed';
 import { log, renderEvent, asTenantId, microsoftTokenEndpoint, type GroupListing, type RaiseDecisionInput } from '@openmig/shared';
 import {
   createTokenProvider,
@@ -157,17 +158,22 @@ export interface OrganisationGroups {
  * One organisation's discovery, every read and write in its own scope on the
  * tenant pool (0138 T2): its source connections in one `withTenant`, and the
  * `group_def` and decision stores on `tenantScopedDb`, one scope per
- * statement, so no transaction stays open while a source is asked.
+ * statement, so no transaction stays open while a source is asked. `'held'`
+ * while an operator holds it (0143 T2d): none of its sources is asked and
+ * nothing is raised, and the first morning after the lift finds the same.
  */
 export async function groupsOfOrganisation(
   pool: Pool,
   organisation: string,
   edges: GroupEdges,
-): Promise<OrganisationGroups> {
+): Promise<OrganisationGroups | 'held'> {
   const tenantId = asTenantId(organisation);
   const sources = await withTenant(pool, organisation, async (db) =>
-    rowsOf<SourceRow>(await db.execute(sourcesSql(organisation))),
+    (await readOrganisationHold(db, organisation))
+      ? ('held' as const)
+      : rowsOf<SourceRow>(await db.execute(sourcesSql(organisation))),
   );
+  if (sources === 'held') return 'held';
   const scoped = tenantScopedDb(pool, organisation);
   const groups = new PgGroupDefStore(scoped);
   const decisions = new PgDecisionStore(scoped);
@@ -250,6 +256,7 @@ export const managedGroupDiscoveryRun = leavesAReference(
       membersUnknown: 0,
       blindSpots: 0,
     };
+    let onHold = 0;
     for (const organisation of organisations) {
       // Each organisation as itself, on the tenant pool.
       const summary = await groupsOfOrganisation(pools.tenant, organisation, {
@@ -262,10 +269,15 @@ export const managedGroupDiscoveryRun = leavesAReference(
         warn: (m) => log.warn(m),
         error: (m, err) => log.error(m, err instanceof Error ? err.message : err),
       });
+      if (summary === 'held') {
+        onHold++;
+        continue;
+      }
       for (const key of Object.keys(result) as Array<keyof typeof result>) result[key] += summary[key];
     }
 
-    log.info('[group-discovery]', result);
-    return result;
+    const report = { ...result, onHold };
+    log.info('[group-discovery]', report);
+    return report;
   },
 );

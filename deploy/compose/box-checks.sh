@@ -94,7 +94,8 @@
 # the OTA stack's (managed.yml's own name); the five largest volumes of the two
 # stacks; on live, the rows of run, run_event, item and app_event, the age of
 # the sync tick's beat (0142 T2), whether a hold on new passes is on and since
-# when, how many organisations' erasure is overdue, how many the purge passes by
+# when, how many organisations are held on their own and since when the oldest
+# (0143 T2d), how many organisations' erasure is overdue, how many the purge passes by
 # because their status and closure disagree (0006 §AF, question 7: a count,
 # never which) and how many it erased in the last 24 hours, whose two steps by
 # hand are then due, the jobs due and running and those that failed in the last 24
@@ -867,6 +868,36 @@ SQL
   fi
 }
 
+# own_holds — sets OWN_HOLDS_LINE: how many of live's organisations an operator
+# holds on their own (organisation_hold, 0143 T2d), and since when the oldest.
+# The same mistake on a smaller scale: one left on after the repair it was for
+# keeps one tester's migrations still, and only that tester reads of it. A
+# count, never which: the list on Support marks each. Its own query, as above.
+own_holds() {
+  local su n since hours
+  OWN_HOLDS_LINE='Organisations held on their own: not read'
+  ask_live 'the organisations held on their own' <<'SQL' || return 0
+SELECT (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END
+          FROM pg_roles WHERE rolname = current_user),
+       count(*),
+       coalesce(to_char(min(started_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '-'),
+       coalesce(floor(extract(epoch FROM now() - min(started_at)) / 3600)::bigint, 0)
+  FROM organisation_hold
+ WHERE ended_at IS NULL;
+SQL
+  IFS='|' read -r su n since hours <<<"$OUT"
+  if [ "$su" = no ]; then
+    OWN_HOLDS_LINE='Organisations held on their own: not given: the role psql used is bound by row security, and would see none'
+  elif [ "$su" = yes ] && [ "$n" = 0 ] && [ "$since" = - ]; then
+    OWN_HOLDS_LINE='Organisations held on their own: none'
+  elif [ "$su" = yes ] && [[ "$n" =~ ^[1-9][0-9]*$ && "$since" =~ $ISO_RE && "$hours" =~ ^[0-9]+$ ]]; then
+    OWN_HOLDS_LINE="Organisations held on their own: ${n}, the oldest since ${since}, ${hours} hours: none of their migrations copies until it is lifted in the app (Support, the organisation marked Held, Lift the hold)"
+  else
+    fail_line "the organisations held on their own: an answer this cannot read"
+    PROBLEMS+=("the organisations held on their own")
+  fi
+}
+
 # images_removed — sets IMAGES_LINE, from the line the daily duty `images`
 # leaves of its last run (image-prune.sh says its fields).
 images_removed() {
@@ -1249,6 +1280,7 @@ send_summary() {
   largest_volumes
   live_rows
   hold_on
+  own_holds
   purge_passes_by
   erased_lately
   jobs_failed
@@ -1275,6 +1307,7 @@ On ${COMPOSE_PROJECT}
   ${ROWS_LINE}
   ${BEAT_LINE}
   ${HOLD_LINE}
+  ${OWN_HOLDS_LINE}
   ${OVERDUE_LINE}
   ${PURGE_LINE}
   ${ERASED_LINE}

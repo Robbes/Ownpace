@@ -181,6 +181,7 @@ beforeEach(async () => {
   await query(`DELETE FROM run WHERE tenant_id = $1`, [TENANT]);
   await query(`DELETE FROM item WHERE tenant_id = $1`, [TENANT]);
   await query(`UPDATE platform_pause SET ended_at = now(), ended_by = 'test' WHERE ended_at IS NULL`);
+  await query(`DELETE FROM organisation_hold`);
   for (const key of stand.mails) {
     await query(
       `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, content_hash, status)
@@ -278,9 +279,17 @@ describe('the job of a read-back larger than it can read', () => {
 });
 
 describe('a part under an operator’s hold', () => {
-  it('puts itself back for later and opens no run row, so what is left of it waits for its time', async () => {
-    await query(`INSERT INTO platform_pause (message, started_by) VALUES ('a deploy', 'test')`);
-    expect(await aJob(NEXT_JOB, { readBackId: JOB })).toEqual({ started: false, reason: 'platform_held' });
+  const HELD_ALL = `INSERT INTO platform_pause (message, started_by) VALUES ('a deploy', 'test')`;
+  const HELD_THEM = `INSERT INTO organisation_hold (tenant_id, message, started_by) VALUES ('${TENANT}', 'we are looking', 'test')`;
+
+  it.each([
+    ['on everybody', [HELD_ALL], 'platform_held'],
+    ['on this organisation alone (0143 T2d)', [HELD_THEM], 'organisation_held'],
+    // The organisation's own first, as every door says it.
+    ['on both', [HELD_ALL, HELD_THEM], 'organisation_held'],
+  ])('%s: puts itself back for later and opens no run row, so what is left of it waits for its time', async (_on, holds, reason) => {
+    for (const statement of holds) await query(statement);
+    expect(await aJob(NEXT_JOB, { readBackId: JOB })).toEqual({ started: false, reason });
     expect(stand.reads).toEqual([]);
     expect(await runRows()).toEqual([]);
     expect(enqueued).toEqual([

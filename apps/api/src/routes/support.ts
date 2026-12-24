@@ -55,14 +55,16 @@
  *
  * ## The writes, each its own record
  *
- * Five routes here change something rather than read it: the mark that money
- * was given back, an organisation's close and reopen (0139 T7 (b)), and the
- * marking of an organisation as a test and its clearing (0162 T1). Each is its
- * own record of who and when (`money_given_back`; the audit log's
- * `tenant.closed`, `tenant.reopened`, `tenant.test_marker_set` and
- * `tenant.test_marker_cleared`), so none writes a `support_read` row. The
- * close, the reopen and the two test doors are the one place this file asks
- * "is this an operator" itself, and why is said where they are.
+ * Seven routes here change something rather than read it: the mark that money
+ * was given back, an organisation's close and reopen (0139 T7 (b)), the
+ * marking of an organisation as a test and its clearing (0162 T1), and the
+ * hold on one organisation and its lift (0143 T2d). Each is its own record of
+ * who and when (`money_given_back`; the audit log's `tenant.closed`,
+ * `tenant.reopened`, `tenant.test_marker_set`, `tenant.test_marker_cleared`,
+ * `tenant.held` and `tenant.hold_lifted`), so none writes a `support_read`
+ * row. The close, the reopen, the two test doors and the hold's two are the
+ * one place this file asks "is this an operator" itself, and why is said where
+ * they are.
  */
 
 import { Router } from 'express';
@@ -99,6 +101,7 @@ import {
   runCloseCommand,
 } from '../close-account.ts';
 import { markAsTestAsOperator, unmarkTestAsOperator } from '../test-organisation.ts';
+import { holdAnswer, holdAsOperator, liftHoldAsOperator } from '../organisation-hold.ts';
 import {
   LOG_FILTERS,
   LOG_PAGE,
@@ -285,7 +288,8 @@ router.get('/tenants', authenticateSubject, async (req: AuthenticatedRequest, re
       const result = await db.execute(
         sql`SELECT tenant_id, tenant_name, tenant_status, joined_at,
                    migration_count, failing_domain_count, pending_decision_count,
-                   connection_count, member_count, last_pass_at, closed_at, purge_after
+                   connection_count, member_count, last_pass_at, closed_at, purge_after,
+                   held_since
               FROM public.support_tenants
              WHERE ${after ? sql`(tenant_name, tenant_id) > (${after.name}, ${after.id}::uuid)` : sql`true`}
              ORDER BY tenant_name, tenant_id
@@ -340,7 +344,7 @@ router.get(
           sql`SELECT tenant_id, tenant_name, tenant_status, joined_at,
                      migration_count, failing_domain_count, pending_decision_count,
                      connection_count, member_count, last_pass_at, closed_at, purge_after,
-                     test_marker
+                     test_marker, held_since, hold_message
                 FROM public.support_tenants WHERE tenant_id = ${tenantId}::uuid`,
         );
         const tenantRows = head.rows as Row[];
@@ -762,6 +766,132 @@ router.delete(
         return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
       serverFault(res, 'support_test_unmark_failed', "clearing an organisation's test marker", error);
+    }
+  },
+);
+
+/** The refusal for an organisation that is not open, and so has nothing to hold. */
+function notOpenForAHold(status: string): { error: 'not_open'; message: string } {
+  return {
+    error: 'not_open',
+    message:
+      status === 'closed'
+        ? 'It is closed, and a closed organisation copies nothing: there is nothing to hold'
+        : status === 'deleting'
+          ? 'Its erasure has begun, so there is nothing to hold'
+          : `It is ${status}: an organisation is held only while it is open`,
+  };
+}
+
+/**
+ * THE OPERATOR HOLDS ONE ORGANISATION (workplan 0143 T2d): `POST` with
+ * `{ message? }` stops its migrations while every other goes on, and `DELETE`
+ * lets them go on again. For a tester's report, or a mistake of ours that
+ * touches one organisation's data: what `docs/incident-runbook.md` had
+ * statements by hand for.
+ *
+ * No pass of theirs starts, one that is copying stops within seconds, every
+ * door that would start work refuses with the operator's sentence, and the
+ * organisation's members read it at the top of their screens. Nothing of the
+ * organisation or its migrations changes, so a lift has nothing to put back.
+ *
+ * Asked about twice, as the close is: the organisation must be on the
+ * subject's `support_tenants`, and `platform_operator` must hold the subject
+ * (`holdAsOperator`, `liftHoldAsOperator`), which the policies on the hold's
+ * own table ask again. Anybody else gets the 404 every route here gives, and
+ * nothing is written.
+ *
+ * ## What it answers
+ *
+ * 400 `invalid_body` for a sentence that is no text. 409 `not_open` for an
+ * organisation that is closed or being erased, which copies nothing already.
+ * 409 `already_held` while a hold is open, with `since`: the sentence of the
+ * open one stands, and a new one would have been lost without a word. 201 with
+ * the hold, as the member's own read answers it
+ * (`GET /api/tenants/{tenantId}/hold`). The lift is allowed whatever the
+ * organisation's status, and answers 404 `hold_not_found` where none is open.
+ */
+router.post(
+  '/tenants/:tenantId/hold',
+  authenticateSubject,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const operator = req.userId;
+      if (!operator) {
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
+      }
+      const tenantId = oneUuid(req.params.tenantId);
+      if (!tenantId) {
+        return void writeRefusal(res, 400, TENANT_ID_NOT_ONE_UUID);
+      }
+      const message = (req.body as { message?: unknown } | undefined)?.message;
+      if (message !== undefined && typeof message !== 'string') {
+        return void writeRefusal(res, 400, {
+          error: 'invalid_body',
+          message: 'message must be a string when it is given',
+        });
+      }
+
+      // As the mark: the view decides the 404, the door whether it is open.
+      if ((await statusAsServed(operator, tenantId)) === null) {
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
+      }
+      const outcome = await holdAsOperator(pool(), {
+        tenantId,
+        by: operator,
+        ...(message !== undefined ? { message } : {}),
+      });
+      if ('notOpen' in outcome) {
+        if (outcome.notOpen === null) return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
+        return void writeRefusal(res, 409, notOpenForAHold(outcome.notOpen));
+      }
+      if ('alreadyHeld' in outcome) {
+        return void writeRefusal(
+          res,
+          409,
+          {
+            error: 'already_held',
+            message: 'It is held already, and what its members read stands. Lift that hold first to say something else',
+          },
+          { since: outcome.alreadyHeld.startedAt },
+        );
+      }
+      res.status(201).json(holdAnswer(outcome.held));
+    } catch (error) {
+      if (error instanceof NotAnAppointedOperator) {
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
+      }
+      serverFault(res, 'support_hold_failed', 'holding an organisation', error);
+    }
+  },
+);
+
+router.delete(
+  '/tenants/:tenantId/hold',
+  authenticateSubject,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const operator = req.userId;
+      if (!operator) {
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
+      }
+      const tenantId = oneUuid(req.params.tenantId);
+      if (!tenantId) {
+        return void writeRefusal(res, 400, TENANT_ID_NOT_ONE_UUID);
+      }
+      if ((await statusAsServed(operator, tenantId)) === null) {
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
+      }
+      const lifted = await liftHoldAsOperator(pool(), { tenantId, by: operator });
+      if (lifted === null) {
+        return void writeRefusal(res, 404, { error: 'hold_not_found', message: 'No hold is open on it' });
+      }
+      res.json(holdAnswer(null));
+    } catch (error) {
+      if (error instanceof NotAnAppointedOperator) {
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
+      }
+      serverFault(res, 'support_hold_lift_failed', "lifting an organisation's hold", error);
     }
   },
 );

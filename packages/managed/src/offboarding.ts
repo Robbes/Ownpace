@@ -223,6 +223,11 @@ export const PURGED_TABLES = [
   // nobody left to apply it to. The key would cascade; named so the receipt
   // counts it.
   'test_organisation',
+  // The holds an operator put on the organisation, open and ended (0143 T2d,
+  // managed 0075): our record of when its migrations stood still and what its
+  // members were told, with nobody left to hold. The key would cascade; named
+  // so the receipt counts it.
+  'organisation_hold',
   'payment_method',
   'usage_metric',
   // Which versions of the texts each member accepted, and when (workplan 0139

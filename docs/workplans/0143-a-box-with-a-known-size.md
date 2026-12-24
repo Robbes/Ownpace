@@ -2,7 +2,47 @@
 
 > **In one line:** Sizing the reference machine for the alpha's two stacks: Trigger.dev machine presets, a pass cap in `managed-sync-tick`, per-organisation limits, streamed files to `JmapFileTarget`, a largest-file refusal, plane retention and a measured load rehearsal.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: one organisation held while every other goes on (T2d).** Built, not merged yet; managed
+migration 0075. Until now the hold stopped everybody, and one tester's migrations were stopped with
+the incident runbook's SQL: a list written down, three statements, and a way back per line.
+
+- **What it is.** A row in `organisation_hold`, shaped like `platform_pause`: who began it, when,
+  what its members read, who lifted it. An operator writes it from the organisation's support page,
+  under *Hold this organisation*, through `POST` and `DELETE /api/support/tenants/{tenantId}/hold`.
+  Both the statement and the policy ask for the operator's own row, and anybody else is answered
+  404, as for an organisation that is not there. One can be open at a time, and only on an open
+  organisation. Both presses are in the organisation's audit log.
+- **What it stops.** The tick passes the organisation by, the one enqueue refuses a press with 409
+  `organisation_held` and the sentence, and drift detection, group discovery and a confirmation
+  leave it alone. `operator.sh jobs run` refuses it too, without `--despite-hold`.
+- **What its members read.** The sentence, or ours in their language, at the top of every page
+  (`GET /api/tenants/{tenantId}/hold`), and on the button that was refused.
+- **Two things differ from the text of T2d below.** A pass already under way **stops as well**: it
+  hears the hold within about fifteen seconds, finishes the items it has begun and keeps what it
+  copied. The text spoke of the tick only, and in the incident this is for, the pass under way is
+  the one that has to stop. And where both holds are on, a refused press names **this one**, because
+  a deploy's is over within the hour.
+- **What it does not stop,** said on the operator's card: a check, a count or a removal that was
+  asked for before it is still done, also when it waits for its turn, and the part of a read-back
+  that is running ends by itself. Within the hour, as a rule. Links keep working, and a migration
+  that a grant starts becomes active and copies from the lift on. Nobody is mailed.
+- **It is not forgotten.** The list on *Support* marks each held organisation *Held*, and live's
+  daily summary counts them and says since when the oldest (`box-checks.sh`). A problem report from
+  a held organisation says so (0130), and a deploy's own pass check names it apart from the hold a
+  deploy uses (`live-pass-check.sh`).
+- **When a hold began is ISO 8601 now**, for both holds: the answers carried PostgreSQL's own text
+  where the API's description says `date-time`.
+- **The runbook's SQL stays** for a live from before alpha.43, and for no other: it goes when live
+  runs alpha.43 or later. When the app cannot be reached, one `INSERT` does what the page does.
+- **Guards.** `a-hold-on-one-organisation.integration.test.ts` in `apps/worker/src/jobs`, as T2d asks
+  it: a held organisation's due migrations are not enqueued and another's are. The row's own rules
+  are in `organisation-hold-under-rls` (`packages/managed`), every door's in
+  `a-hold-that-holds-every-door` and `routes/a-hold-on-one-organisation` (`apps/api`), the two
+  sides of the screen in `a-hold-its-members-can-read` and `an-organisation-held-from-support`
+  (`apps/web`), and on a phone in the browser suite. The managed gate holds the demo's organisation
+  for a few calls and asks as four people. That part has not run yet.
 
 **2026-12-23: what a killed pass leaves, a file too slow for a pass, and a migration that waits (T1,
 T4).** Three things §1 and §3 describe that nothing answered.
@@ -998,7 +1038,7 @@ unproved until then:
 |---|---|---|
 | T0 The alpha's numbers | 📋 **Provisional numbers accepted 2026-09-27** (open question 1): 2 passes per organisation, 5 migrations (6 since the owner's decision of 2026-10-14, 12 since that of 2026-12-06), waves of about five, and the largest file 10 GB, which the owner raised from 2 GB the same evening (T4); ✅ **the overall cap decided 2026-09-28**: `small-1x`, live 6, the OTA stack 3 (open question 7), the OTA stack keeping 6 until live is stood up (the owner, 2026-10-03), and 20 GB for the stacks beside a GPU process held to 100 GB (open question 8); ⏳ **Owner**: that GPU process held to 100 GB before live — *was:* ⏳ **Owner** for the overall cap on the machine, the machine reads taken 2026-09-28 (open question 7) | §3. **Alpha minimum.** Five provisional numbers before T9, and final ones after it. They are written in this block. |
 | T1 Every task names its machine, and the tick knows the box's size | ⛔ **Moot 2026-11-23**: the presets and the plane's limit went with Trigger.dev, removed for alpha.18 by 0167 T9, merged as #2083 on 2026-11-23 at about 16:25 UTC (`a10b2c24`) — *was:* 📋 **Proposed** (D1, D2, D6); step 1 read in upstream's source 2026-09-28: presets are enforced, and every task runs on `small-1x`, half a CPU and 512 MB; step 3's tick half ✅ **done** in #1296, merged 2026-09-28 (`67b3e9e`): 3 passes at once on a stack unless its `.env` says otherwise, and 2 per organisation, longest-waiting first; 6 for live from its stand-up, and the OTA stack's `.env` holds 6 until then (the owner, 2026-10-03; the 2026-09-28 note that live's `.env` set 6 was wrong, as live has none yet); step 2 ✅ **done** in #1338, merged 2026-09-28 (`2aeaadf`): every task names `small-1x`; the plane's limit ✅ **done** in #1410, merged 2026-10-03 (`e536841`): `plane-limit.sh`, the cap plus two (8 on live; on the OTA stack 8 while its cap is 6, then 5), set before the task deploy and read back (open question 9), and on the OTA stack set to 8 and read back by E2E (managed) #232 and #233, 2026-10-03; the host's memory and CPU line in the bring-up ✅ **written 2026-10-16** (Status), T9's measured figure still to add — *was:* ⏳ **Owner** | §3. **Alpha minimum.** An explicit preset for the tasks that copy or list, a check on whether its memory is enforced, a cap on passes in flight overall and per organisation, set for each stack, and the host's memory in the bring-up. |
-| T2 What one organisation can make the machine do | 🔨 **T2a built 2026-09-27**, merged as #1258: five unfinished migrations per organisation, the deployment's number, six since the owner's decision of 2026-10-14 and twelve since that of 2026-12-06; **T2d's runbook step written 2026-09-27**, merged as #1252, in 0142 T6's runbook, and made to stop every migration the tick can start 2026-12-23 (Status); **T2b built 2026-09-29**, merged as #1348 (`97bac8c`): no schedule faster than 15 minutes, on either door, and a stored one runs at that floor; **T2c built 2026-09-29**, merged as #1350 (`6282dd9`): `throttleConfig` refused on both managed doors, a stored one held to the defaults, and Gmail's download ceiling never raised on either edition; T2d's built hold 📋 **Proposed** — *was:* T2b and T2c 📋 **Proposed** (D1, D3) | §3. **T2a** (a cap on migrations per organisation) and **T2d's runbook step** are **alpha minimum**. **T2b** (a minimum schedule interval) and **T2c** (`throttleConfig` is the operator's) come after, and are cheap enough to ride in T2a's PR. T2d's runbook step goes into 0142 T6's runbook. **T2d's built hold** comes after. |
+| T2 What one organisation can make the machine do | 🔨 **T2a built 2026-09-27**, merged as #1258: five unfinished migrations per organisation, the deployment's number, six since the owner's decision of 2026-10-14 and twelve since that of 2026-12-06; **T2d's runbook step written 2026-09-27**, merged as #1252, in 0142 T6's runbook, and made to stop every migration the tick can start 2026-12-23 (Status); **T2b built 2026-09-29**, merged as #1348 (`97bac8c`): no schedule faster than 15 minutes, on either door, and a stored one runs at that floor; **T2c built 2026-09-29**, merged as #1350 (`6282dd9`): `throttleConfig` refused on both managed doors, a stored one held to the defaults, and Gmail's download ceiling never raised on either edition; **T2d's built hold** 🔨 **built 2026-12-24**, not merged yet (Status) — *was:* 📋 **Proposed**; T2b and T2c 📋 **Proposed** (D1, D3) | §3. **T2a** (a cap on migrations per organisation) and **T2d's runbook step** are **alpha minimum**. **T2b** (a minimum schedule interval) and **T2c** (`throttleConfig` is the operator's) come after, and are cheap enough to ride in T2a's PR. T2d's runbook step goes into 0142 T6's runbook. **T2d's built hold** came after. |
 | T3 A streamed file reaches a JMAP target | 🔨 **T3a built 2026-09-27**, merged as #1243: the refusal names the file, its size and WebDAV; **T3b built 2026-09-29**, merged as #1355 (`2ce6546`): the stream sent as the upload, and a file over the server's `maxSizeUpload` refused up front, naming it; 0141 T8's nightly leg next — *was:* T3b 📋 **Proposed** | §3. **T3a**, the refusal that tells the truth, is **alpha minimum**. **T3b**, the streamed upload, comes after. Until T3b lands, the owner points a tester who wants files on JMAP at WebDAV, as 0141 T8 already says. |
 | T4 A file no pass can carry is refused up front, with a sentence | 🔨 **(a) built 2026-09-27**, merged as #1259: 10 GB, the owner's number, and a category of its own, `too_large`; the kill loop below the limit 🔨 **built 2026-12-23**, merged in #2498 (Status) — *was:* the attempts after the alpha 📋 **Proposed**; 📋 **Proposed** (D1) | §3. **Alpha minimum.** A stated largest file, refused before a byte moves, and parked for a person rather than retried. The kill loop for smaller files that are still too slow is answered since 2026-12-23: after three passes such a file is parked too. |
 | T5 Every data type of a migration gets a turn in a pass | ✅ **done** in #1262, merged 2026-09-27: (c), small first, then a fair share of what is left — *was:* 📋 **Decided 2026-09-27: (c)** (open question 3) | §3. After the first invitation. It has to be built **before a tester with a large Microsoft 365 mailbox and more than mail ticked** is granted. Small data types go first, and each type gets a fair share of what is left. |
@@ -1125,7 +1165,7 @@ alone, or could not be checked from the repository, it says so.
   web app never sends `throttleConfig`, so only a hand-made request can set it.
 - **Stopping one organisation.** The operator hold (managed migration 0023, `platform_pause`) stops
   every organisation at once: the tick reads it (`readOpenPause`) and starts nothing. There is no
-  hold for one organisation. The support routes have one write, the member-opened mark. An
+  hold for one organisation *(there is since 2026-12-24: T2d, Status)*. The support routes have one write, the member-opened mark. An
   operator belongs to no organisation, so the operator cannot pause a tester's migration through
   the API either.
 - **The public doors** are rate-limited (`createKnockLimiter`, used by `access-requests.ts` and
@@ -1544,7 +1584,7 @@ line. It gives the formula above, and T9's measured figure for both stacks' resi
   - the tester can undo it: *Start* from `paused`, or entering the lane again from `cutover`;
   - the step bypasses the route, row security and the status-change record the route writes
     (0109 T1), so the entry says to note the date and the organisation in the same runbook.
-- **The built hold, after.**
+- **The built hold, after.** *Built 2026-12-24 (Status).*
   - A managed migration adds an organisation hold with the same shape as `platform_pause`. An
     operator writes it (`WHERE EXISTS (platform_operator …)`), and a non-operator's write changes
     nothing and is answered 404.
@@ -1557,7 +1597,7 @@ line. It gives the formula above, and T9's measured figure for both stacks' resi
   - a held organisation's due migrations are not enqueued, and another organisation's are;
   - a member's write to the hold changes nothing.
 
-  It fails today.
+  It fails today *(2026-12-24: it passes)*.
 
 **Not in T2.** A limit on connection tests and OAuth starts per organisation (the 26-second probe
 budget, §1) is 🅿️ **Parked (trigger: a door that lets in people the owner has not granted)**.
@@ -1926,7 +1966,7 @@ As with the other rows, the owner may instead accept a gap in writing, dated, wi
    recorded.
 5. **T7**, sooner when T9's runway or 0142 T3's summary says so. Until 0142 T3 exists, the owner
    reads `df -h` and `docker system df` once a week, as 0142 §4 says.
-6. **T10**, and **T2d's built hold**.
+6. **T10**, and **T2d's built hold**. *The hold: built 2026-12-24.*
 7. **T4's kill-loop half.** *Built 2026-12-23.*
 8. **T6**, only when its trigger fires.
 

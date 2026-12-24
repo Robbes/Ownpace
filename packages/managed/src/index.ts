@@ -34,6 +34,8 @@ export * from './migrate-managed.ts';
 export * as managedSchema from './schema-managed.ts';
 export * from './support-read-log.ts';
 export * from './platform-pause.ts';
+// A hold on one organisation, while every other goes on (workplan 0143 T2d, managed migration 0075).
+export * from './organisation-hold.ts';
 export * from './tick-beat.ts';
 export * from './access-request-retention.ts';
 export * from './vies.ts';

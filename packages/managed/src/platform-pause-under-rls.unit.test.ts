@@ -129,6 +129,20 @@ describe('reading a hold', () => {
     expect(open?.message).toBe('Updating the platform.');
   });
 
+  it('says since when as the API promises it: a time every browser reads', async () => {
+    // A raw statement answers PostgreSQL's own text, `2026-12-24
+    // 03:28:00.123456+00`, and that went to the browser as it was until
+    // 2026-12-24. Whether `new Date` reads it is each browser's own choice,
+    // and a date it cannot read is a page that breaks in the middle of a hold.
+    const isIso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+    const open = await withSubject(driver, CUSTOMER, async (db) => readOpenPause(db));
+    expect(open?.startedAt).toMatch(isIso);
+    await withSubject(driver, OPERATOR, async (db) => endPlatformPause(db, { operatorUserId: OPERATOR }));
+    const [record] = await withSubject(driver, OPERATOR, async (db) => listPlatformPauses(db));
+    expect(record?.startedAt).toBe(open?.startedAt);
+    expect(record?.endedAt).toMatch(isIso);
+  });
+
   it('a customer sees no history', async () => {
     await withSubject(driver, OPERATOR, async (db) =>
       endPlatformPause(db, { operatorUserId: OPERATOR }),

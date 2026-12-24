@@ -30,6 +30,7 @@
 
 import { sql } from 'drizzle-orm';
 import type { PgDatabase } from '@openmig/ledger';
+import { holdMessage, isoTime } from './hold-row.ts';
 
 /** The open hold, as anything reading it needs it. */
 export interface PlatformPause {
@@ -50,9 +51,6 @@ export interface PlatformPauseRecord extends PlatformPause {
   readonly startedBy: string;
   readonly endedBy?: string;
 }
-
-const asIso = (value: unknown): string =>
-  value instanceof Date ? value.toISOString() : String(value);
 
 /**
  * Rows out of a raw result, whichever shape the driver hands back.
@@ -79,7 +77,7 @@ interface PauseRow {
 
 const asPause = (row: PauseRow): PlatformPause => ({
   id: row.id,
-  startedAt: asIso(row.started_at),
+  startedAt: isoTime(row.started_at),
   ...(row.message ? { message: row.message } : {}),
 });
 
@@ -131,7 +129,7 @@ export async function startPlatformPause(
   }
   // Trimmed here rather than at the door: the sentence is shown on a customer
   // screen, and a message long enough to be a page is one nobody reads.
-  const message = input.message?.trim() ? input.message.trim().slice(0, 500) : null;
+  const message = holdMessage(input.message);
   const result = await db.execute(
     sql`INSERT INTO platform_pause (message, started_by)
         SELECT ${message}, ${input.operatorUserId}
@@ -183,7 +181,7 @@ export async function listPlatformPauses(
   );
   return resultRows<PauseRow>(result).map((row) => ({
     ...asPause(row),
-    ...(row.ended_at ? { endedAt: asIso(row.ended_at) } : {}),
+    ...(row.ended_at ? { endedAt: isoTime(row.ended_at) } : {}),
     startedBy: row.started_by ?? '',
     ...(row.ended_by ? { endedBy: row.ended_by } : {}),
   }));

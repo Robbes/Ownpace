@@ -46,13 +46,19 @@
  *     route's but the runner's (an idempotency key, applied inside the
  *     enqueue), so a discovery press is refused even when it would only have
  *     joined a count begun earlier.
+ *
+ * And an operator can hold ONE organisation while every other goes on
+ * (workplan 0143 T2d, managed migration 0075). The same doors answer the same
+ * way, under a code of their own, `organisation_held`: a screen that waits for
+ * the platform's hold to be lifted would wait for the wrong one. Where both
+ * are open the organisation's own is said, because it outlasts a deploy.
  */
 
 // The IMAP source's password is sealed with a key of the test's own (workplan 0174).
 process.env.SECRET_ENCRYPTION_KEY ??= '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
 import { SecretStore } from '@openmig/core/secret-store';
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 import express from 'express';
@@ -241,6 +247,8 @@ describe('the sweep: nothing in apps/api/src enqueues except through the one fun
         'Enqueue',
         'EnqueueAsked',
         'HELD_DEFAULT',
+        // What a door of a held organisation says when the operator typed nothing (0143 T2d): no enqueue.
+        'ORGANISATION_HELD_DEFAULT',
         'QUEUE_UNREACHABLE',
         'durationSeconds',
         // What a door says of a failed enqueue, never the error (workplan 0006 §Y): no enqueue.
@@ -256,13 +264,19 @@ describe('the sweep: nothing in apps/api/src enqueues except through the one fun
 
   it('the function reads the hold before it hands back the enqueue', () => {
     const text = code(join(SRC, THE_FUNCTION_FILE));
-    const readAt = text.indexOf('readOpenPause(');
-    // The hold's refusal, through the writer (0182 T3).
-    const refuseAt = text.indexOf("writeRefusal(res, 409, { error: 'platform_held'");
     const enqueueAt = text.search(ENQUEUE_CALL);
-    expect(readAt).toBeGreaterThan(-1);
-    expect(refuseAt).toBeGreaterThan(readAt);
-    expect(enqueueAt).toBeGreaterThan(refuseAt);
+    // The close, the organisation's own hold, the platform's: read in the order
+    // they are said, which is what outlasts what (0143 T2d).
+    const reads = ['readOrganisationClosure(', 'readOrganisationHold(', 'readOpenPause('].map((name) => text.indexOf(name));
+    expect(Math.min(...reads)).toBeGreaterThan(-1);
+    expect([...reads].sort((a, b) => a - b)).toEqual(reads);
+    // Each refusal, through the writer (0182 T3), before the enqueue is reached.
+    const refusals = ['refuseAsClosed(res', "error: 'organisation_held'", "error: 'platform_held'"].map((name) =>
+      text.indexOf(name),
+    );
+    expect(Math.min(...refusals)).toBeGreaterThan(Math.max(...reads));
+    expect([...refusals].sort((a, b) => a - b)).toEqual(refusals);
+    expect(enqueueAt).toBeGreaterThan(Math.max(...refusals));
   });
 
   it('every door that enqueues calls the function, and each has a row below', () => {
@@ -347,19 +361,26 @@ vi.mock('@openmig/core', async (importOriginal) => {
   return { ...actual, evaluateApplyDeletion: permitted, evaluateApplyRelocation: permitted };
 });
 
-// The hold is read through the real function; `failNextRead` stands in for a
-// database that could not be asked.
-const { failNextRead } = vi.hoisted(() => ({ failNextRead: { on: false } }));
+// Each hold is read through the real function; `failNextRead` stands in for a
+// database that could not be asked for one of them.
+const { failNextRead } = vi.hoisted(() => ({ failNextRead: { on: false as false | 'platform' | 'organisation' } }));
 vi.mock('@openmig/managed', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@openmig/managed')>();
   return {
     ...actual,
     readOpenPause: (db: Parameters<typeof actual.readOpenPause>[0]) => {
-      if (failNextRead.on) {
+      if (failNextRead.on === 'platform') {
         failNextRead.on = false;
         return Promise.reject(new Error('relation "platform_pause" could not be read'));
       }
       return actual.readOpenPause(db);
+    },
+    readOrganisationHold: (...asked: Parameters<typeof actual.readOrganisationHold>) => {
+      if (failNextRead.on === 'organisation') {
+        failNextRead.on = false;
+        return Promise.reject(new Error('relation "organisation_hold" could not be read'));
+      }
+      return actual.readOrganisationHold(...asked);
     },
   };
 });
@@ -400,6 +421,22 @@ async function liftHold(): Promise<void> {
   await sql(`UPDATE platform_pause SET ended_at = now(), ended_by = 'operator-sub' WHERE ended_at IS NULL`);
 }
 
+/** Another organisation, held in a case below and never pressed. */
+const NEIGHBOUR = '0132b6d0-e29b-41d4-a716-446655440002';
+/** What the operator typed for this organisation alone (0143 T2d). */
+const OWN_SENTENCE = 'We kijken uw agenda na. U hoeft niets te doen.';
+
+async function openOwnHold(message: string | null, tenant = TENANT): Promise<void> {
+  await sql(`INSERT INTO organisation_hold (tenant_id, message, started_by) VALUES ($1, $2, 'operator-sub')`, [
+    tenant,
+    message,
+  ]);
+}
+
+async function liftOwnHold(): Promise<void> {
+  await sql(`UPDATE organisation_hold SET ended_at = now(), ended_by = 'operator-sub' WHERE ended_at IS NULL`);
+}
+
 const press = (door: Door) => request(app).post(door.path).send(door.body ?? {});
 
 beforeAll(async () => {
@@ -408,7 +445,7 @@ beforeAll(async () => {
   // `platform_pause` is the managed chain's (0023); these doors are the
   // managed API's, and activation writes a managed table too.
   await runManagedMigrations({ driver, logger: () => {} });
-  await sql('INSERT INTO tenant (id, name) VALUES ($1,$2)', [TENANT, 'held']);
+  await sql('INSERT INTO tenant (id, name) VALUES ($1,$2), ($3,$4)', [TENANT, 'held', NEIGHBOUR, 'beside it']);
   await sql(
     // With its password, as the create door stores one: since workplan 0174 a
     // password source with none waits for a grant, and Start says so first.
@@ -477,11 +514,93 @@ describe('a hold with no sentence', () => {
 });
 
 describe('a hold that could not be read', () => {
-  it('is not taken for no hold: the door fails, and nothing is enqueued (hard rule 9)', async () => {
-    failNextRead.on = true;
+  it.each(['platform', 'organisation'] as const)(
+    'the %s’s is not taken for no hold: the door fails, and nothing is enqueued (hard rule 9)',
+    async (which) => {
+      failNextRead.on = which;
+      const res = await press(DOORS[0]!);
+      expect(res.status).toBe(500);
+      expect(enqueued).toEqual([]);
+    },
+  );
+});
+
+describe('while an operator holds this organisation alone, every door answers 409 and enqueues nothing (0143 T2d)', () => {
+  beforeAll(() => openOwnHold(OWN_SENTENCE));
+  afterAll(() => liftOwnHold());
+
+  it.each(DOORS.map((d) => [d.name, d] as const))('%s', async (_name, door) => {
+    const before = door.wrote ? await door.wrote() : 0;
+
+    const res = await press(door);
+
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    expect(res.body).toEqual({ error: 'organisation_held', message: OWN_SENTENCE, since: expect.any(String) });
+    expect(enqueued, 'a held door enqueued a task').toEqual([]);
+    if (door.wrote) {
+      expect(await door.wrote(), 'a held door wrote before it was refused').toBe(before);
+    }
+    // And the spec describes this answer too, at every one of the doors.
+    const { raw, schema } = responseSchema(door, '409');
+    expect(JSON.stringify(raw)).toContain('PlatformHeld');
+    expect(satisfies(schema, res.body), `${door.spec}: ${JSON.stringify(res.body)}`).toBe(true);
+  });
+});
+
+describe('which hold a door says, and to whom (0143 T2d)', () => {
+  afterEach(async () => {
+    await liftOwnHold();
+    await liftHold();
+  });
+
+  it('with no sentence typed, the door’s own, in both languages, and not the platform’s', async () => {
+    await openOwnHold(null);
     const res = await press(DOORS[0]!);
-    expect(res.status).toBe(500);
-    expect(enqueued).toEqual([]);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('organisation_held');
+    expect(res.body.message).toMatch(/paused copying for your organisation.*Nothing was started/);
+    expect(res.body.messageNl).toMatch(/migreren voor uw organisatie gepauzeerd.*Er is niets gestart/);
+    expect(res.body.message, 'nothing is updated while one organisation is held').not.toMatch(/update/);
+  });
+
+  it('with both open, the organisation’s own: it outlasts a deploy', async () => {
+    await openHold(SENTENCE);
+    await openOwnHold(OWN_SENTENCE);
+    expect((await press(DOORS[0]!)).body).toMatchObject({ error: 'organisation_held', message: OWN_SENTENCE });
+    await liftOwnHold();
+    expect((await press(DOORS[0]!)).body).toMatchObject({ error: 'platform_held', message: SENTENCE });
+  });
+
+  it('closed as well, the close, at every door: lifting the hold would start nothing', async () => {
+    const { enqueueIfFree } = await import('./enqueue-unless-held.ts');
+    await openOwnHold(OWN_SENTENCE);
+    await sql(`UPDATE tenant SET status = 'closed' WHERE id = $1`, [TENANT]);
+    try {
+      for (const door of DOORS) {
+        expect((await press(door)).body, door.name).toMatchObject({ error: 'account_closed' });
+      }
+      expect(enqueued).toEqual([]);
+      expect(await enqueueIfFree(TENANT, driver)).toEqual({ stopped: 'closed' });
+    } finally {
+      await sql(`UPDATE tenant SET status = 'active' WHERE id = $1`, [TENANT]);
+    }
+  });
+
+  it('another organisation’s hold stops nothing here', async () => {
+    await openOwnHold('Not yours', NEIGHBOUR);
+    const res = await press(DOORS[0]!);
+    expect(res.status, JSON.stringify(res.body)).toBe(202);
+    expect(enqueued).toEqual(['run-delta-sync']);
+  });
+
+  it('a start with nobody to answer is held by either, and says so', async () => {
+    const { enqueueIfFree } = await import('./enqueue-unless-held.ts');
+    expect(await enqueueIfFree(TENANT, driver)).toHaveProperty('enqueue');
+    await openOwnHold(OWN_SENTENCE);
+    expect(await enqueueIfFree(TENANT, driver)).toEqual({ stopped: 'held' });
+    await liftOwnHold();
+    await openHold(SENTENCE);
+    expect(await enqueueIfFree(TENANT, driver)).toEqual({ stopped: 'held' });
   });
 });
 

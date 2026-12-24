@@ -144,6 +144,7 @@ function zammad() {
 /** An organisation with nothing closed, no hold, and the scheduler running. */
 const quietRecords = async () => ({
   organisation: { status: 'active', closedAt: null, purgeAfter: null },
+  organisationHold: { on: false, since: null },
   hold: { on: false, since: null },
   scheduler: 'running' as const,
 });

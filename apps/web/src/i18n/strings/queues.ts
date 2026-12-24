@@ -208,6 +208,7 @@ export const en = {
   // A press the server started nothing for (a hold, a closed account, a
   // removal that could not be queued): not deleted, and the run stops.
   'deletions.refused.held': 'Ownpace has paused copying for an update, so nothing was started for it and it was not deleted.',
+  'deletions.refused.organisationHeld': 'We have paused copying for your organisation, so nothing was started for it and it was not deleted.',
   'deletions.refused.accountClosed': 'This account is closed, so nothing was started for it and it was not deleted.',
   'deletions.refused.notQueued': 'The removal could not be queued, so nothing was started for it and it was not deleted.',
   // What a row under *Already decided* says was decided (0159 §6 item 6), as
@@ -385,6 +386,8 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.refused.other': 'Het is geweigerd, om de reden onder Technische details.',
   'deletions.refused.held':
     'Ownpace heeft het migreren gepauzeerd voor een update, dus er is niets in gang gezet en het is niet verwijderd.',
+  'deletions.refused.organisationHeld':
+    'We hebben het migreren voor uw organisatie gepauzeerd, dus er is niets in gang gezet en het is niet verwijderd.',
   'deletions.refused.accountClosed': 'Dit account is gesloten, dus er is niets in gang gezet en het is niet verwijderd.',
   'deletions.refused.notQueued':
     'De verwijdering kon niet in de wachtrij worden gezet, dus er is niets in gang gezet en het is niet verwijderd.',

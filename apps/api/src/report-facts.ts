@@ -17,7 +17,8 @@
  *   two accounts' providers and last test;
  * - **whether the report's reference is a current failure**, and of which
  *   data type on which migration;
- * - **the service hold**, on or off, and **the scheduler**, running or not.
+ * - **the organisation's own hold**, on or off (0143 T2d), **the service
+ *   hold**, on or off, and **the scheduler**, running or not.
  *
  * The reporter's role and browser come from the request (`problem-report.ts`
  * writes the lines).
@@ -29,7 +30,7 @@
  * path, and anybody can type another organisation's there: under row security
  * that migration is not there to read, and the report says the id is not one
  * of this organisation's, which it says of an id that exists nowhere too. The
- * hold and the scheduler's beat are the service's, not an organisation's, and
+ * service's hold and the scheduler's beat are not an organisation's, and
  * `app_user` reads them as the hold banner and `/ready` do.
  *
  * ## Named fields, closed words
@@ -42,7 +43,7 @@
  * migrated person typed (names, addresses, folders, hosts, the organisation's
  * settings), items and their names, credentials and tokens (a grant is read as
  * whether there is one, in SQL, and the token never leaves the database), and
- * the operator's hold message.
+ * what an operator typed for either hold.
  *
  * And every value is one of its column's own words, or it is not sent as
  * itself: a category column has no CHECK in the database, so a value no
@@ -53,7 +54,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import * as schema from '@openmig/ledger';
 import { linkState, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
-import { readOpenPause, readTickBeat } from '@openmig/managed';
+import { readOpenPause, readOrganisationHold, readTickBeat } from '@openmig/managed';
 import { tenantClosure } from '@openmig/managed/schema-managed';
 import {
   APP_EVENT_REFERENCE,
@@ -120,6 +121,9 @@ export interface ReportFacts {
    * organisation's.
    */
   readonly referenceMatch?: { readonly migrationId: string; readonly dataType: string } | null;
+  /** Whether an operator holds this organisation alone (0143 T2d). */
+  readonly organisationHold: { readonly on: boolean; /** ISO. */ readonly since: string | null };
+  /** Whether the whole service is on hold. */
   readonly hold: { readonly on: boolean; /** ISO. */ readonly since: string | null };
   readonly scheduler: 'running' | 'not running';
 }
@@ -153,6 +157,8 @@ export const REPORT_FACT_FIELDS = [
   'referenceMatch',
   'referenceMatch.migrationId',
   'referenceMatch.dataType',
+  'organisationHold.on',
+  'organisationHold.since',
   'hold.on',
   'hold.since',
   'scheduler',
@@ -288,6 +294,7 @@ export async function readReportFacts(db: PgDatabase, ask: ReportFactsAsk, now: 
     referenceMatch = match ? { migrationId: match.migrationId, dataType: oneOf(match.dataType, DISCOVERY_DOMAINS) } : null;
   }
 
+  const ownHold = await readOrganisationHold(db, tenantId);
   const hold = await readOpenPause(db);
   const facts: ReportFacts = {
     organisation: {
@@ -297,6 +304,7 @@ export async function readReportFacts(db: PgDatabase, ask: ReportFactsAsk, now: 
     },
     ...(ask.mappingId !== undefined ? { migration: await readMigration(db, tenantId, ask.mappingId, now) } : {}),
     ...(referenceMatch !== undefined ? { referenceMatch } : {}),
+    organisationHold: { on: ownHold !== null, since: ownHold ? iso(ownHold.startedAt) : null },
     hold: { on: hold !== null, since: hold ? iso(hold.startedAt) : null },
     scheduler: (await readTickBeat(db, now)) === 'up' ? 'running' : 'not running',
   };

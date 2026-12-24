@@ -18,11 +18,13 @@ import { refuseInvalid } from '../../refuse-invalid.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import { closeAccount, copiesKeptFromEnv, organisationClosure, reopenAccount } from '../../close-account.ts';
 import { mailTheOperatorOfAClose } from './closure-mail.ts';
+import { holdAnswer } from '../../organisation-hold.ts';
 import {
   isCloseWindow,
   CLOSE_WINDOWS_DAYS,
   OrganisationClosedAlready,
   OrganisationNotReopenable,
+  readOrganisationHold,
 } from '@openmig/managed';
 import { erasureScopeText } from '@openmig/shared';
 import { eq } from 'drizzle-orm';
@@ -497,6 +499,32 @@ router.get(
       );
     } catch (error) {
       serverFault(res, 'closure_read_failed', 'reading whether this organisation is closed', error);
+    }
+  },
+);
+
+/**
+ * GET /api/tenants/:tenantId/hold — whether an operator holds this
+ * organisation's migrations, and what they said about it (workplan 0143 T2d).
+ *
+ * Every member may read it, as the platform's hold is served to everybody
+ * signed in: it is the reason nothing on their screens moves, and nothing else
+ * on them says so. The sentence is the operator's own, as they typed it.
+ */
+router.get(
+  '/:tenantId/hold',
+  authenticate,
+  requireTenantMatch(),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const tenantId = req.tenantId;
+      if (!tenantId) {
+        writeRefusal(res, 401, NOT_SIGNED_IN);
+        return;
+      }
+      res.json(holdAnswer(await withTenantDb(tenantId, getSharedPool(), (db) => readOrganisationHold(db, tenantId))));
+    } catch (error) {
+      serverFault(res, 'hold_read_failed', 'reading whether this organisation is held', error);
     }
   },
 );

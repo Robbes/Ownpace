@@ -904,6 +904,10 @@ reading a file drops off its entry by itself.
 
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
 
+### `apps/web/src/i18n/operator-strings.ts`
+
+- [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
+
 ### `apps/web/src/i18n/probe-text.unit.test.tsx`
 
 - [a-grant-stored-with-less-than-was-asked](../scripts/a-grant-stored-with-less-than-was-asked.unit.test.ts) — A SILENCE ON ONE SCREEN THAT DEPENDS ON A REFUSAL IN ANOTHER FILE.
@@ -5075,6 +5079,7 @@ A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T
 
 Reads:
 
+- `apps/web/src/i18n/operator-strings.ts`
 - `apps/worker/src/jobs/managed-purge-closed.ts`
 - `deploy/compose/box-checks.sh`
 - `deploy/compose/box-duties.sh`

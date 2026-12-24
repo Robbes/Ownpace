@@ -62,6 +62,8 @@ docker compose -f deploy/compose/managed.yml exec -T postgres psql -U openmigrat
   -c "\copy (SELECT * FROM support_read) TO STDOUT WITH CSV HEADER" > support_read-$(date +%F).csv
 docker compose -f deploy/compose/managed.yml exec -T postgres psql -U openmigrate -d openmigrate \
   -c "\copy (SELECT * FROM platform_pause) TO STDOUT WITH CSV HEADER" > platform_pause-$(date +%F).csv
+docker compose -f deploy/compose/managed.yml exec -T postgres psql -U openmigrate -d openmigrate \
+  -c "\copy (SELECT * FROM organisation_hold) TO STDOUT WITH CSV HEADER" > organisation_hold-$(date +%F).csv
 ```
 
 - **The audit log.** Under Support, **The log** ends with **Audit export**. Press **Download**
