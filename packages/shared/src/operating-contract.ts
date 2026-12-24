@@ -43,6 +43,7 @@ import type { DiscoveryDomain, FoundCount } from './discovery.ts';
 import type { FailureCategory, FailureSide } from './failure-category.ts';
 import { referenceInFaultOnOurSide } from './fault-on-our-side.ts';
 import type { PauseReason } from './pause-reason.ts';
+import { saysOneWasLeftOut } from './unread-collections.ts';
 import type { ConfirmedCounts, ConfirmedRowView, RowState } from './confirmed-list.ts';
 import {
   DELETION_CONFIRMATIONS,
@@ -302,6 +303,13 @@ export interface DomainStatusReport {
    */
   readonly lastErrorWithheld?: true;
   /**
+   * The last pass went on without a folder the source would not list or the
+   * destination would not make: `lastError` names it, where it is shown. Such
+   * a data type never completes a pass, so this tells it from one that is
+   * still copying. Said where the text is withheld too.
+   */
+  readonly leftOut?: true;
+  /**
    * Where the last completed pass spent its time. Absent until a pass
    * completes; never invented as zeros, because zero durations read as
    * "instant" rather than "unknown".
@@ -504,6 +512,7 @@ export function buildDomainStatusReports(
           ? { lastErrorWithheld: true as const }
           : { lastError: s.lastError }
         : {}),
+      ...(saysOneWasLeftOut(s.lastError) ? { leftOut: true as const } : {}),
       ...(s.lastErrorCategory ? { lastErrorCategory: s.lastErrorCategory } : {}),
       ...(s.failedSide ? { failedSide: s.failedSide } : {}),
       ...(s.lastErrorReference ? { lastErrorReference: s.lastErrorReference } : {}),

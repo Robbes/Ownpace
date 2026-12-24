@@ -2,7 +2,21 @@
 
 > **In one line:** Every first copy of mail, files and calendars brings the last 90 days first, then the rest; a migration can also be set to only the last 90 days (plus all contacts and tasks), to try destinations with fresh data, and broadened to everything later without starting over.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: a folder left out no longer holds back the older items of the others.** Phase A was `in`
+once every collection was reached. One folder the source would not list, which a pass skips and asks
+for again (0055 T3 (e)), was never reached, so phase B never came: of every other folder only the last
+90 days were copied, and the page went on saying that the older items were still coming.
+
+- **The window is in once every collection was reached but the ones it left out** (`windowComplete`,
+  §3.3), whether the source would not list them or the destination would not make them, which a pass
+  leaves out since the same day. A pause, a deadline or a stop still keeps it open. Phase B reads a
+  folder that opens later whole, its last 90 days included.
+- **The page claims neither of such a data type**, not that its last 90 days are in and not that older
+  items are coming: it never completes a pass. Its row names the folder, and says so as a fact of its
+  own (`leftOut` on the status row), also where the words are withheld for an account a person
+  connected. A pass that is only slowed down keeps the line.
 
 **2026-12-23, later: what the entry below and *Copy everything* still left.** A review of it found
 such a migration *Ready to switch* on three screens, and what was said of its 90 days still standing
@@ -254,7 +268,8 @@ export interface WindowRecord {
 
 Written by `runAllDomains` through the `CursorStore` it already holds: `copying` when phase A
 starts, `in` when the window pass ends with every collection reached
-(`unfinishedCollections.size === 0`, no budget pause). A phase A that stops halfway stays
+(`unfinishedCollections.size === 0`, no budget pause; since 2026-12-24 a collection the pass left out,
+which its note names, does not count). A phase A that stops halfway stays
 `copying`, and the next pass does phase A again; the ledger skips what it copied.
 
 `CursorStore.clear` (the operator's RETRY) also clears these. That costs one more window pass, which
@@ -494,7 +509,7 @@ appliance, the mapping file's `recentOnly` and how to broaden it.
 ## 8. Proofs (T6, with each task's own unit tests)
 
 - **Unit, in each task.** T1: the window pass writes no content cursor and records `in` only when
-  every collection was reached; nothing set aside is counted absent or resolved deleted; Inbox,
+  every collection was reached (but the ones it left out, since 2026-12-24); nothing set aside is counted absent or resolved deleted; Inbox,
   Sent, rest; `markCompleted` not called by phase A and called by a 90-day migration; the revision
   rule both ways (broadening allowed, narrowing refused before and after a copy), on managed and at
   the appliance's boot; the create route and the spec; `parseMappingConfig` reads `recentOnly`.

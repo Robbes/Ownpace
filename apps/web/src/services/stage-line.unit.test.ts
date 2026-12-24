@@ -222,42 +222,51 @@ describe('the window (0170)', () => {
   it('a 90-day migration, kept in step: for the last 90 days', () => {
     const w = view({ recentOnly: true, in: ['email', 'file'] });
     const kept = { email: 'kept_in_step', file: 'kept_in_step' } as const;
-    expect(kinds(windowParts(w, ['email', 'file', 'contact'], kept))).toEqual(['keptForRecent']);
+    expect(kinds(windowParts(w, ['email', 'file', 'contact'], kept, []))).toEqual(['keptForRecent']);
     // Still copying its window: the stage says so, and the line nothing more.
-    expect(windowParts(w, ['email', 'file'], { email: 'kept_in_step', file: 'copying' })).toEqual([]);
+    expect(windowParts(w, ['email', 'file'], { email: 'kept_in_step', file: 'copying' }, [])).toEqual([]);
   });
 
   it('phase A running: the last 90 days first', () => {
     const w = view({ in: ['email'], copying: ['calendar'] });
-    expect(kinds(windowParts(w, ['email', 'calendar'], { email: 'copying', calendar: 'copying' }))).toEqual([
+    expect(kinds(windowParts(w, ['email', 'calendar'], { email: 'copying', calendar: 'copying' }, []))).toEqual([
       'recentFirst',
     ]);
   });
 
   it('phase A done everywhere, phase B running: the milestone, then the older items', () => {
     const w = view({ in: ['email', 'file'] });
-    expect(kinds(windowParts(w, ['email', 'file', 'task'], { email: 'copying', file: 'kept_in_step' }))).toEqual([
+    expect(kinds(windowParts(w, ['email', 'file', 'task'], { email: 'copying', file: 'kept_in_step' }, []))).toEqual([
       'recentIn',
       'olderComing',
     ]);
   });
 
   it('phase B of one data type while another has not begun its window: only the older items', () => {
-    expect(kinds(windowParts(view({ in: ['email'] }), ['email', 'file'], { email: 'copying' }))).toEqual([
+    expect(kinds(windowParts(view({ in: ['email'] }), ['email', 'file'], { email: 'copying' }, []))).toEqual([
       'olderComing',
     ]);
   });
 
   it('broadened, or every phase B done: nothing', () => {
-    expect(windowParts(view({ in: ['email'] }), ['email'], { email: 'kept_in_step' })).toEqual([]);
+    expect(windowParts(view({ in: ['email'] }), ['email'], { email: 'kept_in_step' }, [])).toEqual([]);
   });
 
   it('claims no phase B on a stage it has not read (hard rule 9)', () => {
-    expect(windowParts(view({ in: ['email'] }), ['email'], {})).toEqual([]);
+    expect(windowParts(view({ in: ['email'] }), ['email'], {}, [])).toEqual([]);
+  });
+
+  it('claims neither of a data type that left a folder out, which its own row names', () => {
+    const stages = { email: 'copying', file: 'copying' } as const;
+    const w = view({ in: ['email', 'file'] });
+    expect(windowParts(w, ['file'], stages, ['file'])).toEqual([]);
+    expect(kinds(windowParts(w, ['email', 'file'], stages, ['file']))).toEqual(['olderComing']);
+    // While its last 90 days are still being read, that is what is happening.
+    expect(kinds(windowParts(view({ copying: ['file'] }), ['file'], stages, ['file']))).toEqual(['recentFirst']);
   });
 
   it('says nothing for contacts and tasks alone, or without a window read', () => {
-    expect(windowParts(view({ recentOnly: true }), ['contact', 'task'], { contact: 'kept_in_step' })).toEqual([]);
-    expect(windowParts(undefined, ['email'], { email: 'copying' })).toEqual([]);
+    expect(windowParts(view({ recentOnly: true }), ['contact', 'task'], { contact: 'kept_in_step' }, [])).toEqual([]);
+    expect(windowParts(undefined, ['email'], { email: 'copying' }, [])).toEqual([]);
   });
 });

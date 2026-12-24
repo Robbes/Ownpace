@@ -27,7 +27,7 @@ import {
   passCounts,
   textToKeep,
 } from '@openmig/core';
-import { budgetPauseToReason, HALT_IN_WORDS, isWindowedDomain, loggableWords } from '@openmig/shared';
+import { budgetPauseToReason, HALT_IN_WORDS, isWindowedDomain, loggableWords, leftOutInTheLog } from '@openmig/shared';
 import {
   aRunRowForAMigrationGone,
   migrationIsGone,
@@ -1224,23 +1224,16 @@ export const runDeltaSyncRun = leavesAReference(
             await new PgMigrationStatusStore(db).noteUnreadCollections(tenantId, mappingId, domain, unread);
           });
           if (unread.length > 0) {
-            // The operator's half: how many, the source's words without a name
-            // in them and each one's reference, and never a collection's name,
+            // The operator's half: how many, what was answered without a name
+            // in it and each answer's reference, and never a collection's name,
             // which is the owner's (the engine's log line and event carry none
             // either).
+            const said = leftOutInTheLog(unread);
             await withTenant(pool, tenantId, async (db) => {
-              await new RunStore(db).logEvent(
-                tenantId,
-                runId,
-                'warn',
-                `${domain}: ${unread.length} collection(s) could not be listed, even after the ` +
-                  "source's own retries, and were skipped this pass. The rest was copied; the next " +
-                  'pass asks for them again, and nothing in them is counted as deleted meanwhile.',
-                {
-                  domain,
-                  unreadCollections: unread.map((u) => ({ error: u.errorWithoutNames, reference: u.reference })),
-                },
-              );
+              await new RunStore(db).logEvent(tenantId, runId, 'warn', `${domain}: ${said.sentence}`, {
+                domain,
+                unreadCollections: said.answers,
+              });
             });
           }
           outcomes[domain] = {

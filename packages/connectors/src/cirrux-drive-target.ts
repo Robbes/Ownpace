@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, fileContentHash, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileBody, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, withoutEither, aboutThese, inTheLog, loggableWords } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, fileContentHash, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileBody, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -235,7 +235,7 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
   private async findOrCreateFolder(parent: string | null, name: string, path: string): Promise<string> {
     const problem = cirruxNameProblem(name);
     if (problem) {
-      throw this.refusedName('folder', path, name, problem);
+      throw wouldNotMakeIt(this.refusedName('folder', path, name, problem), [path, name]);
     }
     const existing = (await this.children(parent)).folders.get(cirruxNameKey(name));
     if (existing) return existing.uuid;
@@ -250,18 +250,21 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
         this.childrenOf.delete(parent ?? '');
         const again = (await this.children(parent)).folders.get(cirruxNameKey(name));
         if (again) return again.uuid;
-        throw withFailureCategory(
-          'format_refused',
-          markNeedsDecision(
-            new Error(
-              `${DRIVE} refused to create the folder ${path}: it says the name is taken, and no folder ` +
-                'of that name is in its listing. A file may hold the name. Nothing was copied into it; ' +
-                'rename one of the two.',
+        throw wouldNotMakeIt(
+          withFailureCategory(
+            'format_refused',
+            markNeedsDecision(
+              new Error(
+                `${DRIVE} refused to create the folder ${path}: it says the name is taken, and no folder ` +
+                  'of that name is in its listing. A file may hold the name. Nothing was copied into it; ' +
+                  'rename one of the two.',
+              ),
             ),
           ),
+          [path, name],
         );
       }
-      throw err;
+      throw err instanceof CirruxApiError && err.status < 500 ? wouldNotMakeIt(err, [path, name]) : err;
     }
   }
 

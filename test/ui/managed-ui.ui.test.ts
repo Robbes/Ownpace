@@ -102,7 +102,8 @@ import {
 } from '../../packages/shared/src/confirmed-list.ts';
 import { countedAsChosen, type CalendarsSetting } from '../../packages/shared/src/calendars-not-owned.ts';
 import { withheldDiscovery, type DiscoveryRecord } from '../../packages/shared/src/discovery.ts';
-import { MOVES_MEANING, MOVE_GUIDANCE } from '../../packages/shared/src/operating-contract.ts';
+import { MOVES_MEANING, MOVE_GUIDANCE, buildDomainStatusReports } from '../../packages/shared/src/operating-contract.ts';
+import { unreadCollectionsNote } from '../../packages/shared/src/unread-collections.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
 import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
@@ -4194,6 +4195,87 @@ describe('the address press, on a page served over plain http (0006 X, F17)', ()
       FIXTURES[TABLE] = tableBefore;
       FIXTURES[DETAIL] = standing;
       delete FIXTURES[APPLY];
+    }
+  });
+});
+
+/**
+ * A FOLDER THE NEW ACCOUNT WOULD NOT MAKE, ON A PHONE, IN DUTCH (0055 T3 (e);
+ * 2026-12-24). The passes go on without it, and this page is where its owner
+ * reads which folder it is and what was answered. A data type with such a
+ * folder never finishes a pass, so the line above it must not say for ever that
+ * older items are still coming. The rows and the note come from the functions a
+ * deployment makes them with.
+ */
+describe('a folder the new account would not make, on a phone, in Dutch (0055 T3 (e))', () => {
+  it('names it with what was answered, and promises no older items', async () => {
+    const DETAIL = `GET /api/migrations/${MAPPING}`;
+    const PROGRESS = 'GET /api/migrations/progress';
+    const HISTORY = `GET /api/migrations/${MAPPING}/runs`;
+    const [detail, progress, history] = [FIXTURES[DETAIL], FIXTURES[PROGRESS], FIXTURES[HISTORY]] as [
+      { domainStatus: object[] },
+      { mappings: Array<{ domains: object[] }> },
+      { runs: object[] },
+    ];
+    const folder = 'Administratie/Belastingdienst/Bijlagen_en_bewijsstukken_per_kwartaal_2019-2024';
+    const answered = `MKCOL failed for ${folder} with status 403: Could not create directory`;
+    const [note] = [
+      unreadCollectionsNote('file', [
+        {
+          collection: folder,
+          name: folder,
+          side: 'target',
+          error: answered,
+          errorWithoutNames: 'MKCOL failed with status 403',
+          category: 'target_refused',
+          reference: '0a1b2c3d',
+        },
+      ]),
+    ];
+    const files = {
+      domain: 'file',
+      state: 'in_progress',
+      itemsSynced: 214,
+      itemsFailed: 0,
+      bytesTransferred: 3000,
+      updatedAt: new Date().toISOString(),
+      lastError: note!.note,
+      lastErrorCategory: note!.category,
+      failedSide: note!.side,
+      lastErrorReference: note!.reference,
+    } as Parameters<typeof buildDomainStatusReports>[0][number];
+    FIXTURES[DETAIL] = {
+      ...detail,
+      syncConfig: { domains: ['email', 'file'] },
+      domainStatus: [...detail.domainStatus, ...buildDomainStatusReports([files], [])],
+      window: { recentOnly: false, since: '2026-09-25T00:00:00.000Z', in: ['email', 'file'], copying: [] },
+    };
+    const [mine] = progress.mappings;
+    FIXTURES[PROGRESS] = {
+      ...progress,
+      mappings: [{ ...mine, domains: [...mine!.domains, { domain: 'file', state: 'in_progress', phase: 'active', itemsSynced: 214, bytesTransferred: 3000 }] }],
+    };
+    // A pass that failed stands open in the history, with the server's words in its log.
+    const failed = { level: 'error', message: `file sync failed: ${answered}`, at: new Date().toISOString() };
+    FIXTURES[HISTORY] = { runs: [{ ...history.runs[0], status: 'failed', errors: 1, events: [failed] }] };
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByText(folder).first().waitFor({ timeout: 15_000 });
+      await page.getByText(failed.message).waitFor({ timeout: 15_000 });
+      const said = await l.text();
+      expect(said).toContain(`The destination would not make it, and answered: ${answered}. `);
+      expect(said).toContain('Referentie: 0a1b2c3d'); // failure.reference
+      expect(said, 'the page promises items no pass can bring').not.toContain('Oudere items komen nog'); // people.line.olderComing
+      await expectItFitsAPhone(page, "a migration's page with a folder left out");
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "a migration's page with a folder left out");
+      await page.close();
+    } finally {
+      FIXTURES[DETAIL] = detail;
+      FIXTURES[PROGRESS] = progress;
+      FIXTURES[HISTORY] = history;
     }
   });
 });

@@ -25,7 +25,7 @@ import type {
 import { naturalKeyForCalendar, naturalKeyForTask, naturalKeyTextForCalendar, naturalKeyTextForTask, calendarContentHash, displayNameForCalendar, isOnTarget, neutraliseScheduling, namesGuests, withoutGuests, asciiLower, namesElement } from '@openmig/shared';
 import { createHash } from 'node:crypto';
 import { CALENDAR_COMPONENTS, collectionCarries, componentOfIcalendar } from '@openmig/shared';
-import { davRefusalBody, withFailureCategory } from '@openmig/shared';
+import { aboutThese, davRefusalBody, withFailureCategory, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { payloadDefectNote } from './dav-payload-defects.ts';
 import type { CalendarComponent } from '@openmig/shared';
@@ -42,7 +42,7 @@ import {
   unescapeXml,
   sizeOf,
 } from './dav-multistatus.ts';
-import { requestWithDavRetry } from './dav-retry.ts';
+import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
 import { NOT_THIS_PLACE, isNamed, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
 import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
@@ -272,8 +272,8 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
    *   3. into the account's ONE calendar that holds this kind, where no new
    *      one can be made.
    *
-   * Several, and none of them this folder's, is not guessed between: the pass
-   * fails, and names them.
+   * Several, and none of them this folder's, is not guessed between: the
+   * folder is left out of the pass, and the error names them.
    */
   private async calendarAfterRefusal(
     folder: CalendarFolder,
@@ -282,16 +282,20 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     refusal: HttpResponse,
   ): Promise<string> {
     const refused = `MKCALENDAR failed for ${assumedPath} with status ${refusal.status}: ${davRefusalBody(refusal.body)}`;
-    if (!NOT_THIS_PLACE.has(refusal.status)) throw new Error(refused);
+    const names = [folder.name, slug, this.config.username];
+    if (!NOT_THIS_PLACE.has(refusal.status)) throw collectionRefused(refusal.status, refused, names);
 
     let account: { home: string; calendars: CalendarAt[] };
     try {
       account = await this.accountCalendars();
     } catch (err) {
-      throw new Error(
-        `${refused}. Looking for this account's own calendars failed too: ` +
-          `${err instanceof Error ? err.message : String(err)}`,
-        { cause: err },
+      throw aboutThese(
+        new Error(
+          `${refused}. Looking for this account's own calendars failed too: ` +
+            `${err instanceof Error ? err.message : String(err)}`,
+          { cause: err },
+        ),
+        names,
       );
     }
     const { home } = account;
@@ -311,7 +315,11 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       const there = await this.createCalendar(path, folder);
       if (there.status === 201) return this.whereItWasMade(path, there, folder, slug, home, account.calendars, kind);
       if (!NOT_THIS_PLACE.has(there.status)) {
-        throw new Error(`MKCALENDAR failed for ${path} with status ${there.status}: ${davRefusalBody(there.body)}`);
+        throw collectionRefused(
+          there.status,
+          `MKCALENDAR failed for ${path} with status ${there.status}: ${davRefusalBody(there.body)}`,
+          names,
+        );
       }
     }
 
@@ -323,13 +331,16 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       );
       return only.path;
     }
-    throw new Error(
+    const theirNames = holding.map((calendar) => calendar.displayName ?? calendar.path).join(', ');
+    throw collectionRefused(
+      refusal.status,
       `${refused}. No calendar could be made for ${folder.name || slug}, and the account has ` +
         (holding.length === 0
           ? `none at ${home} that holds ${kind} to write into.`
           : `${holding.length} at ${home} that hold ${kind}, none of them by that name ` +
-            `(${holding.map((calendar) => calendar.displayName ?? calendar.path).join(', ')}): ` +
+            `(${theirNames}): ` +
             'which one they go into is not guessed.'),
+      [...names, theirNames],
     );
   }
 
@@ -348,8 +359,8 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
    *   3. the calendar the home lists now and did not list before: the one with
    *      the folder's name, or the only new one that holds this kind.
    *
-   * None of these, and the pass fails, naming what it asked for, rather than
-   * writing every event of the folder to an address the server refuses.
+   * None of these, and the folder is left out, naming what it asked for, rather
+   * than writing every event of it to an address the server refuses.
    */
   private async whereItWasMade(
     path: string,
@@ -387,16 +398,19 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       );
       return chosen.path;
     }
-    throw new Error(
-      `MKCALENDAR for ${path} was answered 201, but no calendar is there, the answer named no other ` +
-        `address that holds one, and ${home} ` +
-        (after.status !== 207
-          ? `could not be listed again (status ${after.status}).`
-          : fresh.length === 0
-            ? `lists no new calendar that holds ${kind}.`
-            : `lists ${fresh.length} new ones that hold ${kind}, none of them by that name ` +
-              `(${fresh.map((calendar) => calendar.displayName ?? calendar.path).join(', ')}): ` +
-              'which one it made is not guessed.'),
+    const theirNames = fresh.map((calendar) => calendar.displayName ?? calendar.path).join(', ');
+    throw wouldNotMakeIt(
+      new Error(
+        `MKCALENDAR for ${path} was answered 201, but no calendar is there, the answer named no other ` +
+          `address that holds one, and ${home} ` +
+          (after.status !== 207
+            ? `could not be listed again (status ${after.status}).`
+            : fresh.length === 0
+              ? `lists no new calendar that holds ${kind}.`
+              : `lists ${fresh.length} new ones that hold ${kind}, none of them by that name ` +
+                `(${theirNames}): which one it made is not guessed.`),
+      ),
+      [folder.name, slug, this.config.username, collectionSlug(undefined, path, ''), theirNames],
     );
   }
 

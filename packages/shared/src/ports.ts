@@ -2959,8 +2959,8 @@ export interface ReconcileDeps extends PassClock, SourceAuthority {
 export interface ReconcileResult {
   /**
    * Only for a pass with a `window` (workplan 0170 §3.3): whether it reached
-   * the end of every folder, with no pause, stop or unread folder. Absent for
-   * every other pass.
+   * the end of every folder it did not leave out (`unreadCollections`), with no
+   * pause or stop. Absent for every other pass.
    */
   readonly windowComplete?: boolean;
   /**
@@ -3040,9 +3040,9 @@ export interface ReconcileResult {
    */
   readonly reappearedAfterRemoval?: number;
   /**
-   * Folders the pass could not list, even after the source's own retries, and
-   * so skipped (0055 T3 (e), the owner's "2a"). See the same field on
-   * `DomainSyncResult`. Absent when every folder the pass opened was listed.
+   * Folders the pass left out: the source would not list them, even after its
+   * own retries (0055 T3 (e), the owner's "2a"), or the destination would not
+   * make them. See the same field on `DomainSyncResult`. Absent when none was.
    */
   readonly unreadCollections?: ReadonlyArray<UnreadCollection>;
   /**
@@ -3545,7 +3545,7 @@ export interface MigrationStatusStore {
    * pass said (0055 T3 (e), the owner's "2a"). An empty list clears.
    *
    * The note stands where a pass's error stands, with the category of the
-   * first collection's error, the source as its side, and that collection's
+   * first collection's error, its side, and that collection's
    * reference, because that is where the owner's screen shows what went
    * wrong. The state is not touched: a pass that skipped a collection has not
    * finished the data type, so the runner does not call `markCompleted`, and

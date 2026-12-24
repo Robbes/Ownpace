@@ -18,7 +18,7 @@ import type {
   RemovalResult,
 } from "@openmig/shared";
 import { contentHash } from "@openmig/shared";
-import { arrivalTimeOf, inTheLog, log, withoutNames } from '@openmig/shared';
+import { arrivalTimeOf, inTheLog, log, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
@@ -639,7 +639,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         `[jmap-target] folder ${inTheLog(name)} not created, notCreated:`,
         withoutNames(String(JSON.stringify(mailboxResponse.notCreated)), [name]),
       );
-      throw new Error("Failed to create mailbox: " + JSON.stringify(mailboxResponse.notCreated));
+      const refused = new Error("Failed to create mailbox: " + JSON.stringify(mailboxResponse.notCreated));
+      throw mailboxResponse.notCreated ? wouldNotMakeIt(refused, [name]) : refused;
     }
 
     // Keep the cache current so the next folder in this pass does not re-read,

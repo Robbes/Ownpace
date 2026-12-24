@@ -45,6 +45,8 @@
  * way reads as already gone, because the HEAD after its 412 finds nothing.
  */
 
+import { aboutThese, wouldNotMakeIt } from '@openmig/shared';
+
 /** The minimum an HTTP response needs for a retry decision. */
 export interface RetryableResponse {
   status: number;
@@ -63,6 +65,19 @@ const DEFAULT_BASE_BACKOFF_MS = 200;
 /** True when the status says "busy, try again", as opposed to "no". */
 export function isTransientDavStatus(status: number): boolean {
   return (status >= 500 && status !== 501 && status !== 507) || status === 423 || status === 429;
+}
+
+/**
+ * The error for a collection the server would not make. A status that says
+ * "busy" and outlasted every retry says nothing about that one collection;
+ * every other is the server's answer about it, and marked as one
+ * (`wouldNotMakeIt`), so a pass leaves out the collection and not the rest.
+ *
+ * Either way the operator's log is told which `names` the words hold.
+ */
+export function collectionRefused(status: number, message: string, names: ReadonlyArray<string | undefined>): Error {
+  const refused = new Error(message);
+  return isTransientDavStatus(status) ? aboutThese(refused, names) : wouldNotMakeIt(refused, names);
 }
 
 /**

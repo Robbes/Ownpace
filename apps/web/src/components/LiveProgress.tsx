@@ -84,6 +84,8 @@ export interface LiveProgressRow {
   readonly lastError?: string;
   /** The provider's text is kept from this page (ADR-0035 decision 5). */
   readonly lastErrorWithheld?: true;
+  /** The last pass went on without a folder one of the two sides refused. */
+  readonly leftOut?: true;
   readonly lastErrorCategory?: FailureCategory;
   /** Which side the pass named when it failed (0094 T5); absent when it could not tell. */
   readonly failedSide?: FailureSide;
@@ -359,8 +361,9 @@ const LiveProgress: React.FC<{
                 // Verbatim (the prose boundary): this is the line the operator
                 // acts on, and a paraphrase is a different claim. It stays,
                 // under the sentence above rather than instead of it — the
-                // category is coarse and actionable, this is precise.
-                <span className="basis-full font-mono text-xs text-red-800">{d.lastError}</span>
+                // category is coarse and actionable, this is precise. It can
+                // hold a folder's path, which no space breaks on a phone.
+                <span className="min-w-0 basis-full break-words font-mono text-xs text-red-800">{d.lastError}</span>
               )}
               {d.lastErrorWithheld && (
                 // WHOSE DATA (ADR-0035 decision 5): the person connected this

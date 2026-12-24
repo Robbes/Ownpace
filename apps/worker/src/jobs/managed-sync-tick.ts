@@ -272,10 +272,11 @@ const STALE_RUN_AFTER_MS = 2 * PASS_HARD_LIMIT_MS;
  *    have a time invented for it. Read through `pg_input_is_valid`, so a value
  *    some other build wrote is a wait, never a cast that fails the tick for
  *    every organisation.
- *  - **A collection its source would not list** (`noteUnreadCollections`, 0055
- *    T3 (e); the note begins with `$6`, `UNREAD_NOTE_PREFIX`). The pass skips it
- *    and the data type cannot complete until the source lets go of it, which a
- *    folder the account may not open never does. A pass does not FAIL over it,
+ *  - **A collection its source would not list, or its destination would not
+ *    make** (`noteUnreadCollections`, 0055 T3 (e); the note begins with `$6`,
+ *    `UNREAD_NOTE_PREFIX`). The pass skips it and the data type cannot complete
+ *    until it is read, which a folder the account may not open, or a name the
+ *    destination will not take, never is. A pass does not FAIL over it,
  *    so the failure ladder never spaces it out: the schedule is the only
  *    spacing it has. A data type whose pass THREW still counts: that pass fails
  *    the run, and `heldBackByFailures` widens the gap after this says due.

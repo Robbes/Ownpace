@@ -79,7 +79,7 @@ import type {
   RemovalResult,
   FileNodeRef,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, fileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords } from '@openmig/shared';
+import { parseRetryAfterMs, log, fileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -655,9 +655,12 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
         // WebDAV writer's directory-over-file conflict, and refused for the
         // same reason: replacing it would destroy the customer's data and
         // adopting it would record a directory that is not one.
-        throw new Error(
-          `Cannot create directory ${walked}: the target already holds a FILE at that path. ` +
-            `Rename the source folder and retry, or accept leaving it behind.`,
+        throw wouldNotMakeIt(
+          new Error(
+            `Cannot create directory ${walked}: the target already holds a FILE at that path. ` +
+              `Rename the source folder and retry, or accept leaving it behind.`,
+          ),
+          [walked],
         );
       }
 
@@ -704,10 +707,11 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       const found = again?.directories.get(fullPath);
       if (found) return found.id;
     }
-    throw new Error(
+    const refused = new Error(
       `FileNode/set could not create directory '${fullPath}': ${failure?.type ?? 'no id returned'}` +
         (failure?.description ? ` - ${failure.description}` : ''),
     );
+    throw failure ? wouldNotMakeIt(refused, [fullPath]) : aboutThese(refused, [fullPath]);
   }
 
   // ---------------------------------------------------------------------

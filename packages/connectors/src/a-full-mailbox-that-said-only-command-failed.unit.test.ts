@@ -22,12 +22,22 @@
 
 import { createServer, type Server, type Socket } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { classifyFailure, statedFailureCategoryOf, type MailFolder, type RawMessage } from '@openmig/shared';
+import {
+  classifyFailure,
+  isAboutOneFolder,
+  loggableWords,
+  RemoteRefusal,
+  statedFailureCategoryOf,
+  type MailFolder,
+  type RawMessage,
+} from '@openmig/shared';
 import { ImapFlowDavMailTarget } from './imapflow-dav-target.ts';
 import { ImapFlowSource } from './imapflow-source.ts';
 
 /** RFC 5530 §3's code, with Dovecot's default words for it. */
 const FULL = 'NO [OVERQUOTA] Quota exceeded (mailbox for user is full)';
+/** Not an answer: the server closes the connection instead of giving one. */
+const HANGS_UP = '';
 
 let answer = FULL;
 let signIn = 'OK in';
@@ -59,7 +69,8 @@ function serve(socket: Socket): void {
           break;
         case 'APPEND':
         case 'CREATE':
-          say(`${tag} ${answer}`);
+          if (answer === HANGS_UP) socket.destroy();
+          else say(`${tag} ${answer}`);
           continue;
         case 'LOGOUT':
           say('* BYE');
@@ -121,6 +132,40 @@ describe('a write the mail server refused', () => {
 
     expect(failure.message).toBe(`The IMAP server refused: ${FULL}`);
     expect(filedAs(failure)).toBe('target_full');
+  });
+
+  it.each([
+    ['NO [CANNOT] Invalid mailbox name: Work', 'target_refused'],
+    ['NO [LIMIT] Maximum number of mailboxes reached', 'target_refused'],
+    [FULL, 'target_full'],
+  ])('a new folder, with %s: an answer about that folder, which the pass leaves out', async (said, category) => {
+    answer = said;
+
+    const failure = await refusalOf(() => target.ensureMailbox(WORK));
+
+    expect(isAboutOneFolder(failure)).toBe(true);
+    expect(filedAs(failure)).toBe(category);
+    expect(loggableWords(failure)).not.toContain('Work');
+  });
+
+  it.each(['NO [UNAVAILABLE] Backend is down', 'NO [SERVERBUG] Internal error occurred'])(
+    'a new folder, with %s: the server’s own trouble, which three in a row end the pass for',
+    async (said) => {
+      answer = said;
+
+      expect(isAboutOneFolder(await refusalOf(() => target.ensureMailbox(WORK)))).toBe(false);
+    },
+  );
+
+  it('a new folder, on a connection that was lost: no answer at all, so not one about that folder', async () => {
+    answer = HANGS_UP;
+    const cutOff = new ImapFlowDavMailTarget({ host: '127.0.0.1', port, tls: false, username: 'ana', password: 'app-password' });
+
+    const failure = await refusalOf(() => cutOff.ensureMailbox(WORK));
+    await cutOff.disconnect();
+
+    expect(failure).not.toBeInstanceOf(RemoteRefusal);
+    expect(isAboutOneFolder(failure)).toBe(false);
   });
 
   it('for a limit on traffic, in the same code: a limit that comes back by itself', async () => {

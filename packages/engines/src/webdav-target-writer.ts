@@ -26,7 +26,7 @@ import { fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFil
 import { davRefusalBody, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
 import { capacityFromDavQuota, DAV_QUOTA_PROPFIND, type DestinationCapacity } from '@openmig/shared';
 import { parseMultiStatus, isCollection, hrefRelativeTo, sizeOf } from './dav-multistatus.ts';
-import { requestWithDavRetry } from './dav-retry.ts';
+import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
 import { readVersion, ifMatchFor, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
 import {
@@ -929,8 +929,10 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // PUT of every file underneath, as a 404 naming this path.
     if (response.status === 405) return false;
     if (response.status >= 200 && response.status < 300) return true;
-    throw new Error(
+    throw collectionRefused(
+      response.status,
       `MKCOL failed for ${path} with status ${response.status}: ${davRefusalBody(response.body)}`,
+      [path],
     );
   }
 

@@ -46,11 +46,11 @@ import {
   unescapeXml,
   sizeOf,
 } from './dav-multistatus.ts';
-import { requestWithDavRetry } from './dav-retry.ts';
+import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
 import { NOT_THIS_PLACE, isNamed, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
 import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
-import { log } from '@openmig/shared';
+import { aboutThese, log } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 
 /**
@@ -147,7 +147,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
    *      source with several address books all land in that one.
    *
    * Several books and none of them this folder's is not guessed between: the
-   * pass fails, and names them.
+   * folder is left out of the pass, and the error names them.
    */
   private async addressBookAfterRefusal(
     folder: ContactFolder,
@@ -156,16 +156,20 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     refusal: HttpResponse,
   ): Promise<string> {
     const refused = `MKCOL failed for ${assumedPath} with status ${refusal.status}: ${davRefusalBody(refusal.body)}`;
-    if (!NOT_THIS_PLACE.has(refusal.status)) throw new Error(refused);
+    const names = [folder.name, slug, this.config.username];
+    if (!NOT_THIS_PLACE.has(refusal.status)) throw collectionRefused(refusal.status, refused, names);
 
     let account: { home: string; books: CollectionAt[] };
     try {
       account = await this.accountBooks();
     } catch (err) {
-      throw new Error(
-        `${refused}. Looking for this account's own address books failed too: ` +
-          `${err instanceof Error ? err.message : String(err)}`,
-        { cause: err },
+      throw aboutThese(
+        new Error(
+          `${refused}. Looking for this account's own address books failed too: ` +
+            `${err instanceof Error ? err.message : String(err)}`,
+          { cause: err },
+        ),
+        names,
       );
     }
     const { home, books } = account;
@@ -178,7 +182,11 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
       const there = await this.createAddressBook(path, folder);
       if (there === undefined) return path;
       if (!NOT_THIS_PLACE.has(there.status)) {
-        throw new Error(`MKCOL failed for ${path} with status ${there.status}: ${davRefusalBody(there.body)}`);
+        throw collectionRefused(
+          there.status,
+          `MKCOL failed for ${path} with status ${there.status}: ${davRefusalBody(there.body)}`,
+          names,
+        );
       }
     }
 
@@ -190,13 +198,16 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
       );
       return only.path;
     }
-    throw new Error(
+    const theirNames = books.map((book) => book.displayName ?? book.path).join(', ');
+    throw collectionRefused(
+      refusal.status,
       `${refused}. No address book could be made for ${folder.name || slug}, and the account has ` +
         (books.length === 0
           ? `none at ${home} to write into.`
           : `${books.length} at ${home}, none of them by that name ` +
-            `(${books.map((book) => book.displayName ?? book.path).join(', ')}): ` +
+            `(${theirNames}): ` +
             'which one its contacts go into is not guessed.'),
+      [...names, theirNames],
     );
   }
 

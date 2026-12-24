@@ -22,12 +22,24 @@
  *
  * Before the change both cases below failed: the row read `completed` and said
  * nothing about the folder.
+ *
+ * And a folder the DESTINATION would not make (2026-12-24), which ended every
+ * pass until then: the older mail of the others is copied all the same.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { createPgliteDb, runMigrations, type LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import { NAME_LEFT_OUT, asMappingId, asTenantId, setAppEventSink, type ListOptions, type MailFolder, type SyncCursor } from '@openmig/shared';
+import {
+  NAME_LEFT_OUT,
+  asMappingId,
+  asTenantId,
+  setAppEventSink,
+  wouldNotMakeIt,
+  type ListOptions,
+  type MailFolder,
+  type SyncCursor,
+} from '@openmig/shared';
 import type { JobRunnerPort, RunContext } from './run-context.ts';
 import {
   MemoryCursorStore,
@@ -84,9 +96,25 @@ class MailboxWithAHugeArchive extends MemorySource {
   }
 }
 
+/** A destination that will not make the folders named here, and says what was filed where. */
+class TargetWithNoRoomForMore extends MemoryTarget {
+  readonly refusing = new Set<string>();
+  readonly filed: string[] = [];
+  override async upsertEmail(...args: Parameters<MemoryTarget['upsertEmail']>) {
+    const done = await super.upsertEmail(...args);
+    this.filed.push(`${args[1].item.folder.path} ${args[1].item.messageId}`);
+    return done;
+  }
+  override ensureMailbox(folder: MailFolder): Promise<string> {
+    if (!this.refusing.has(folder.path)) return super.ensureMailbox(folder);
+    return Promise.reject(wouldNotMakeIt(new Error(`There are too many mailboxes to add ${folder.path}`), []));
+  }
+}
+
 let driver: LedgerDriver;
 let runPass: (payload: unknown, context: RunContext) => Promise<unknown>;
 let mailbox: MailboxWithAHugeArchive;
+let target: TargetWithNoRoomForMore;
 
 /** A pass asks nothing of the runner it runs on: each question it might ask fails the case. */
 const NOTHING_ASKED: JobRunnerPort = {
@@ -187,12 +215,13 @@ beforeEach(async () => {
   mailbox = new MailboxWithAHugeArchive();
   mailbox.add({ folderPath: 'INBOX', messageId: '<new@example.org>', rfc822: 'Subject: new\r\n\r\nbody' });
   mailbox.add({ folderPath: 'Archive', messageId: '<old@example.org>', rfc822: 'Subject: old\r\n\r\nbody' });
+  target = new TargetWithNoRoomForMore();
   // One ledger, one target and one set of cursors for the case, as a migration has.
   const kept = {
     tenantId: asTenantId(TENANT),
     mappingId: asMappingId(MAPPING),
     source: mailbox,
-    target: new MemoryTarget(),
+    target,
     ledger: new MemoryLedger(),
     cursors: new MemoryCursorStore(),
     sourceIsAuthorityOnExistence: true,
@@ -253,5 +282,42 @@ describe('a mail pass with a folder the source would not list whole', () => {
     expect(readAgain.last_error).toBeNull();
     const aboutFolders = (await logged('warn')).filter((e) => e.message.includes('could not be listed'));
     expect(aboutFolders, 'a pass that read every folder says nothing about one').toEqual([]);
+  });
+});
+
+describe('a mail pass with folders the destination would not make', () => {
+  it('copies the others, their older mail too, and says of the refused ones what the destination said', async () => {
+    mailbox.refusing = false;
+    // Every message here is older than 90 days, so only the ordinary pass brings it.
+    mailbox.add({ folderPath: 'Zoo', messageId: '<z1@example.org>', rfc822: 'Subject: z1\r\n\r\nbody' });
+    mailbox.add({ folderPath: 'Archive/2019', messageId: '<a1@example.org>', rfc822: 'Subject: a1\r\n\r\nbody' });
+    for (const path of ['Archive', 'Archive/2019']) target.refusing.add(path);
+
+    await aPass();
+    mailbox.add({ folderPath: 'Zoo', messageId: '<z2@example.org>', rfc822: 'Subject: z2\r\n\r\nbody' });
+    await aPass();
+
+    expect(target.filed).toEqual(['INBOX <new@example.org>', 'Zoo <z1@example.org>', 'Zoo <z2@example.org>']);
+    const row = await mailRow();
+    expect(row.state).toBe('in_progress');
+    expect(row.last_error).toBe(
+      'Not read on the last pass: 2 folders, "Archive" and "Archive/2019". The destination would not make them, and ' +
+        'answered: There are too many mailboxes to add Archive. The next pass asks for them again, and nothing in ' +
+        'them is counted as deleted until they are read.',
+    );
+    expect(row).toMatchObject({ failed_side: 'target', last_error_category: 'target_refused' });
+
+    // The run's log says the one answer once, without a folder's name.
+    const [said] = await logged('warn');
+    expect(said?.message).toMatch(/^email: 2 collection\(s\) could not be made at the destination, /);
+    expect(said?.detail?.unreadCollections).toEqual([
+      { error: `There are too many mailboxes to add ${NAME_LEFT_OUT}`, reference: row.last_error_reference },
+    ]);
+
+    // Room for them again: copied whole, and the row says nothing more.
+    target.refusing.clear();
+    await aPass();
+    expect(target.filed.slice(3)).toEqual(['Archive <old@example.org>', 'Archive/2019 <a1@example.org>']);
+    expect(await mailRow()).toMatchObject({ state: 'completed', last_error: null, failed_side: null });
   });
 });
