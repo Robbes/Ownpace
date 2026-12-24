@@ -26,6 +26,9 @@ Nextcloud, in both editions (ADR-0032, its amendment of this day). Built otherwi
   whose names come to the same letters are one there; such a one is not shared.
 - **200 is not the answer**: the calendar's own list is read before and after. Who is in it already
   stays as they are.
+- **A calendar in the bin is not shared.** Nextcloud keeps it at its address, and says that it is no
+  calendar only where one of the calendar's own properties is asked for too. The first run against a
+  real one found that the press did not ask, and shared it; it asks for `deleted-at` now.
 - Without `createCalendarShare` a calendar's row is refused as a person's (`manual_only`), not as
   `no_share_api`.
 - A row that was a person's from before is judged again when the list is read from the source, while

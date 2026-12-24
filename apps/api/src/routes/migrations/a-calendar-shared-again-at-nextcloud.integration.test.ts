@@ -23,7 +23,8 @@
  *  3. It answers 200 to a share with somebody it does not know, and shares
  *     with nobody: why a press reads its list back.
  *  4. What Bea shared there by hand stays as she set it.
- *  5. A calendar she threw away there is not shared.
+ *  5. A calendar she threw away there is not shared. In the bin it keeps its
+ *     address, and answers there.
  *
  * UUID family: `0171aa00-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
@@ -341,7 +342,8 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await eventsIn(ANNA, annas!)).toEqual(['a-birthday']);
       expect(await eventsIn(CARL, carls!)).toEqual(['a-birthday']);
       expect(await addEvent(ANNA, annas!, 'from-anna')).toBe(201);
-      expect(await addEvent(CARL, carls!, 'from-carl')).toBe(403);
+      // To somebody who may only read, a Nextcloud says that there is nothing to write to.
+      expect(await addEvent(CARL, carls!, 'from-carl')).toBe(404);
       expect(await eventsIn(NEW, 'family')).toEqual(['a-birthday', 'a-surprise', 'from-anna']);
     }, 120_000);
 

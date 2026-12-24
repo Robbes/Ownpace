@@ -171,7 +171,8 @@ async function calendarThere(at: CalendarsAt, address: string): Promise<Calendar
   const answer = await at.ask(
     'PROPFIND',
     address,
-    '<D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/><D:owner/><OC:invite xmlns:OC="http://owncloud.org/ns"/></D:prop></D:propfind>',
+    '<D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/><D:owner/><OC:invite xmlns:OC="http://owncloud.org/ns"/>' +
+      '<NC:deleted-at xmlns:NC="http://nextcloud.com/ns"/></D:prop></D:propfind>',
     '0',
   );
   const down = serversOwn(answer.status, 'about the calendar');
@@ -181,7 +182,8 @@ async function calendarThere(at: CalendarsAt, address: string): Promise<Calendar
     return refused('calendarRefused', `the calendar server answered ${answer.status} when asked about the calendar`, answer.status);
   }
   const response = textsOf(answer.body, RESPONSE)[0] ?? '';
-  // In Nextcloud's bin a calendar keeps its address and is no calendar any more.
+  // In Nextcloud's bin a calendar keeps its address and is no calendar any more. It says so only
+  // where one of the calendar's own properties is asked for too, hence `deleted-at`.
   if (!/<(?:[A-Za-z][\w-]*:)?calendar[\s/>]/.test(response)) {
     return refused('calendarGone', 'what is at the address the migration keeps is no calendar any more');
   }

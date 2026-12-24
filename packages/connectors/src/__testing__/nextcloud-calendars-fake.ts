@@ -13,8 +13,9 @@
  * capitals. A search for an address finds the ones it is a part of too, which
  * a Nextcloud's does not and another sabre/dav's can, so whoever asks has to
  * compare the whole of it. A group is shown by its bare name, which can be
- * somebody's as well. A calendar in the bin keeps its address, and is no
- * calendar. Sharing somebody else's is refused.
+ * somebody's as well. A calendar in the bin keeps its address, and is a calendar
+ * like any other until one of its own properties is asked for too (`ITS_OWN`).
+ * Sharing somebody else's is refused.
  *
  * The real one is asked the same in
  * `a-calendar-shared-again-at-nextcloud.integration.test.ts` (`apps/api`),
@@ -43,6 +44,14 @@ export interface FakeCalendar {
   /** Who it is shared with, by their principal (`users/anna`, `groups/board`). */
   readonly shares: Map<string, 'read' | 'read-write'>;
 }
+
+/**
+ * What a calendar keeps itself, where the server answers the rest for every one
+ * alike: what it is, whose it is and who it is shared with. Only beside one of
+ * these does a real Nextcloud say that a calendar is in the bin (seen on one,
+ * 2026-12-24).
+ */
+const ITS_OWN = /<(?:[A-Za-z]+:)?(?:displayname|supported-calendar-component-set|deleted-at)[\s/>]/;
 
 export const FAKE_CLOUD = 'https://cloud.example.org';
 const DAV = '/remote.php/dav';
@@ -177,7 +186,8 @@ export class FakeNextcloudCalendars implements HttpClient {
     );
     return responseOf(`${DAV}/calendars/${encodeURIComponent(asks)}/${own ? calendar.at : `${calendar.at}_shared_by_${calendar.owner}`}/`, asked, {
       displayname: `<d:displayname>${own ? shown : `${shown} (${calendar.owner})`}</d:displayname>`,
-      resourcetype: `<d:resourcetype><d:collection/>${calendar.inTheBin ? '<nc:deleted-calendar/>' : '<cal:calendar/>'}</d:resourcetype>`,
+      resourcetype: `<d:resourcetype><d:collection/>${calendar.inTheBin && ITS_OWN.test(asked) ? '<nc:deleted-calendar/>' : '<cal:calendar/>'}</d:resourcetype>`,
+      ...(calendar.inTheBin ? { 'deleted-at': '<nc:deleted-at>1798126106</nc:deleted-at>' } : {}),
       'supported-calendar-component-set': '<cal:supported-calendar-component-set><cal:comp name="VEVENT"/></cal:supported-calendar-component-set>',
       ...this.whose(calendar.owner, asks),
       ...(this.keepsNoList ? {} : { invite: people.length > 0 ? `<oc:invite>${people.join('')}</oc:invite>` : '<oc:invite/>' }),
