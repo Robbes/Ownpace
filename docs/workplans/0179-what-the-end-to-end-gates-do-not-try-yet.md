@@ -4,6 +4,27 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24: ending the service on the appliance, by its page, to its end (T12, G16).** The page
+could not be followed on the appliance as the quickstart installs it, and no gate had tried: what
+0085 T9 corrects, and why, is in that plan's Status of the same day. The gate reads the four commands
+from `docs/selfhost-ending-the-service.md` and gives them in the page's order on the appliance the
+other gates drove: on PGlite first a dry run beside the running appliance, which must refuse and say
+how to stop it; the appliance stopped; the dry run; the run, which must end in *Done*; the data
+deleted; and the run again, which must end *WITHOUT THE DATA*, exit 2, and never *Done*.
+
+- **Where it stands.** Last, and after the diagnostics: it deletes the container and the database
+  that they read the log and the ledger from. It runs only when every gate before it passed.
+- **What keeps it safe.** The data is deleted only after *Done*. It does nothing unless its step says
+  that the appliance is one to delete, so `pnpm test:e2e` by hand deletes nobody's. The run has no
+  Google token; should one ever be set, the gate stops after the dry run that names it.
+- **What was tried before its first night.** Its logic, against a stand-in, one break at a time
+  (`test/e2e/ending-gate-lib.unit.test.ts`). And the gate itself, on both databases, with the
+  compose program and the packed appliance, under a stand-in for Docker's engine that starts each
+  container's program in namespaces of its own, with PostgreSQL 16 for the image's: 3 seconds on
+  PostgreSQL, 72 on PGlite, of which 70 are the refusal's wait on the other container's lock. With
+  the command taken out of the appliance, the gate was red at the dry run and deleted nothing.
+- **Not yet.** A run on the real stack, on either database.
+
 **2026-12-24: the owner's rule, and what had landed without it (T11, G15).** The owner: *"Make sure
 you add features into the E2e and/or integration tests."* It holds for every feature from now on.
 `AGENTS.md`'s definition of done, the pull request's checklist and `CONTRIBUTING.md` ask for it, and
@@ -268,6 +289,7 @@ lines and §4.2 were read again there.
 | T9 Signing in by the cookie, as a browser does, on the managed smoke | builder | ✅ Merged in #2498, E2E (managed) 51433328715 and 51439580615 passed | G13. A section of its own, through the web's address. |
 | T10 *End*, *Keep copying* and *Read everything back*, on the managed smoke | builder | ✅ Merged in #2498, the same two runs passed | G14. Two migrations of its own, and the next tick. |
 | T11 What landed since alpha.41 with its unit tests alone, and the rule for what comes | builder | 🔨 Built 2026-12-24 in #2506, not merged yet; four of the smoke's seven parts passed in E2E (managed) 51537944905, two more in 51549117994, and the seventh is corrected twice (Status) | G15. The managed smoke, PostgreSQL, Nextcloud and Stalwart, and a browser (Status, 2026-12-24). |
+| T12 Ending the service on the appliance, by its page | builder | 🔨 Built 2026-12-24, not merged yet; no run on the real stack yet | G16. The last gate of `e2e.yml`, on both databases, after the diagnostics; `selfhost-ending.e2e.test.ts`. The page and the command are 0085 T9's. |
 
 ## 1. In short
 
@@ -457,6 +479,7 @@ time stated in the pull request, and a line in `docs/testing.md`.
 | Backup and restore of the appliance | drill | self-hosted | both | `test/e2e/selfhost-backup-restore.e2e.test.ts:258`, `:373` |
 | Finish refused over an open decision, then accepted, idempotent | finish | self-hosted | both | `test/e2e/selfhost-finish.e2e.test.ts:94`, `:112`, `:158` |
 | A Takeout imported (folder, zip, in the target) and a second import writes nothing | archive | self-hosted | both | `test/e2e/selfhost-archive-import.e2e.test.ts:114`, `-zip-import…:135`, `-in-target-import…:176` |
+| Ending the service by its page: a dry run, *Done*, the data deleted, and *WITHOUT THE DATA* after it; on PGlite refused while the appliance runs (T12, 2026-12-24) | ending | self-hosted | both | `test/e2e/selfhost-ending.e2e.test.ts`; its steps are in `ending-gate-lib.ts` |
 | Stack healthy; app through the pooler, migrations direct | managed workflow | managed | Postgres | `.github/workflows/e2e-managed.yml:645-730` |
 | Identity provider's database dumped and restored | managed workflow | managed | Postgres | `e2e-managed.yml:744-747` |
 | Signing in; an invitation answered three ways; an access request and its mail | smoke | managed | Postgres | `deploy/compose/smoke-managed.sh:1293`, `:3747`, `:3891` |
@@ -495,3 +518,4 @@ time stated in the pull request, and a line in `docs/testing.md`.
 | G13 | A person signs in with a browser, by the cookie alpha.40 brought, and signs out | Nobody can sign in, or a browser that signed out still is, on a green gate | Until T9 `smoke-managed.sh` had no `/api/session`: every request carried `Authorization: Bearer`, which the API reads first | S |
 | G14 | An owner on managed ends or keeps one data type, or reads everything back | What was ended goes on copying, or what was kept stops; a copy that is gone is not named | Until T10 the smoke called none of `…/domains/:domain/end`, `…/keep` and `…/confirm`; G7's appliance half is T6 | M |
 | G15 | Anything alpha.42 and alpha.43's first batch brought with its unit tests alone: a migration that stops and who is told, a destination that is full, a mail in two folders, two sign-in windows at once, an invitation left open | It works beside the code, and not on the database, the server, the browser or the stack it runs on | Nothing asked for it: until T11 the definition of done wanted the gates green, and no test of the feature in one of them | M |
+| G16 | An owner ends the service on the appliance as `docs/selfhost-ending-the-service.md` says | The data is deleted while the access to the accounts still works, and nothing here can withdraw it afterwards; or the page cannot be followed at all, as until 2026-12-24 | Until T12 neither `test/e2e/` nor `.github/workflows/` named `forget-me` (searched); its unit tests gave it a database and a revoker of their own | S |
