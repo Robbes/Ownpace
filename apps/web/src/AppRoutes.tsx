@@ -64,6 +64,7 @@ import Report from './pages/Report.tsx';
 import Finish from './pages/Finish.tsx';
 import Confirm from './pages/Confirm.tsx';
 import { isSelfHost } from './services/edition.ts';
+import { fetchMeSignedIn } from './services/session.ts';
 import { EnglishOnly, useT } from './i18n/index.tsx';
 import NotFound from './pages/NotFound.tsx';
 
@@ -127,6 +128,38 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   // And still signed in as whoever opened it: another tab of this browser may
   // have signed somebody else in since.
   return <SomebodyElse>{children}</SomebodyElse>;
+};
+
+/**
+ * AN INVITATION IS ASKED FIRST, WHICHEVER PAGE OPENS (workplan 0099; 2026-12-24).
+ *
+ * Whoever is invited, and in no organisation yet, is sent to the invitation by
+ * the API's refusal of what a page asks (`onInvitationUnanswered` in `api.ts`).
+ * Team, Billing, the setup checklist and the guides ask nothing that is
+ * refused that way, so from those nothing led there. So this asks, once as the
+ * signed-in tree opens, where somebody in no organisation belongs. The page is
+ * shown meanwhile, and a read that fails changes nothing on it.
+ *
+ * Out on purpose: a platform operator, who belongs to no organisation by
+ * design; whoever is in one already, whose pages work and who was asked at
+ * sign-in; the appliance, where nobody signs in; and what is outside this
+ * tree: the sign-in, the doors of a code and of a request, the pages a link
+ * opens, a guide read without a session, and the invitation itself.
+ */
+const InvitationFirst: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated, operator, tenantCount, belongsNow } = useAuthStore();
+  const nowhere = isAuthenticated && !operator && tenantCount === 0;
+  const [invited, setInvited] = React.useState(false);
+  React.useEffect(() => {
+    if (!nowhere) return;
+    void fetchMeSignedIn()
+      .then((me) => {
+        belongsNow(me);
+        setInvited((me.invitations ?? []).length > 0);
+      })
+      .catch(() => undefined);
+  }, [nowhere, belongsNow]);
+  return nowhere && invited ? <Navigate to="/invitations" replace /> : <>{children}</>;
 };
 
 /** The guides' addresses: the `docs` and `docs/:slug` routes in the signed-in tree below. */
@@ -330,9 +363,11 @@ const AppRoutes: React.FC = () => {
         element={
           <GuidesForEverybody>
             <ProtectedRoute>
-              <AcceptanceGate>
-                <Layout />
-              </AcceptanceGate>
+              <InvitationFirst>
+                <AcceptanceGate>
+                  <Layout />
+                </AcceptanceGate>
+              </InvitationFirst>
             </ProtectedRoute>
           </GuidesForEverybody>
         }
