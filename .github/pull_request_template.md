@@ -14,6 +14,7 @@ See [AGENTS.md](../AGENTS.md#definition-of-done). Tick what applies; strike what
 genuinely does not, rather than deleting the line.
 
 - [ ] Gates green (`pnpm lint`, `pnpm typecheck`, `pnpm test`; integration/e2e if touched)
+- [ ] A feature or fix somebody can meet is in the integration tests and/or an E2E gate ([testing.md](../docs/testing.md#a-feature-is-tested-where-it-runs)); what no test can reach is named below
 - [ ] Docs updated in the same commit as the code
 - [ ] Workplan Status block updated with what was proved
 - [ ] ADR added or amended, if a decision changed

@@ -38,9 +38,10 @@ That is enough to make and verify most changes. For the rest:
 CI must be green. Beyond that, the bar is
 [AGENTS.md's Definition of done](./AGENTS.md#definition-of-done), which the pull
 request template restates as a checklist so you do not have to go looking: gates
-green, docs updated, workplan Status block updated, an ADR if a decision changed, no
-secrets, idempotency and non-destructive behaviour intact, self-host intact, no
-docker debris.
+green, a feature or fix somebody can meet in the integration tests and/or an E2E gate
+([which one](./docs/testing.md#a-feature-is-tested-where-it-runs)), docs updated,
+workplan Status block updated, an ADR if a decision changed, no secrets, idempotency
+and non-destructive behaviour intact, self-host intact, no docker debris.
 
 Two of those deserve emphasis because they are this project's hard rules rather than
 style preferences: **a re-run must converge, never duplicate**, and **nothing is

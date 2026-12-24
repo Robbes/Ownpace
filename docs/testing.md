@@ -47,6 +47,31 @@ Two exceptions, both because the subject is not a single file:
   (`test/e2e/o365-scenario.e2e.test.ts`): read-only, least-privilege, a dry run that lists what
   Graph returns and writes to no target; `docs/test-tenant.md` says how. See "CI mapping" below.
 
+## A feature is tested where it runs
+
+The owner, 2026-12-24: *"Make sure you add features into the E2e and/or integration tests."* So a
+feature, or the fix of something somebody could meet, is not done with the unit test beside it. The
+pull request that makes it also tests it where it could be proved wrong:
+
+| What could prove it wrong | Its test |
+|---|---|
+| The database: a role's rights, row security, its own clock, a type the driver hands on as text | An integration test beside the code, on PostgreSQL, as `app_user` |
+| A server we copy from or to: mail, calendars, tasks, contacts, files | An integration test, on the Stalwart or the Nextcloud the suite starts |
+| What somebody sees and presses: two tabs, a phone's width, a page that was left open | `test/ui/`, the built app in a real browser |
+| The hosted service as it is deployed: its images, nginx, the jobs' queue, the tick, a link that starts a copy | A section of `deploy/compose/smoke-managed.sh`, which E2E (managed) runs |
+| The appliance, and a restart halfway | `test/e2e/selfhost-*.e2e.test.ts`, which E2E (self-hosted) runs |
+
+The unit tests stay what they were: they hold every case and every fault, and fast. The test above
+holds that it works outside them, so one case that goes all the way through is enough.
+
+**A section of the smoke comes with a guard.** No pull request runs the smoke, so a test in
+`scripts/` runs the section as it is written against stand-ins, once as it should be and once per
+fault (`scripts/a-setting-only-its-file-was-asked-for.unit.test.ts` is a small one). The pull
+request names the E2E run in which the section ran for real.
+
+**What no test can reach is said by name**, in the pull request and in the list of untested seams at
+the end of this file. A sign-in at Microsoft, Google or Dropbox needs a person with an account there.
+
 ## Running tests locally
 
 ### Unit tests (no dependencies)
@@ -677,6 +702,16 @@ What they teach, for any test against a database or a clock:
   - the worker runs the API's Node as uid 65532, with no shell and its health 200, and holds
     no owner's URL;
   - the tick beat as `managed-sync-tick-pg-boss`;
+  - how the app's files are sent, asked of the image's own nginx (workplan 0145): the app's script
+    compressed and kept for a year, one that is gone a 404 that nobody keeps, the page and
+    `version.json` asked for again each time, and no answer of the API compressed;
+  - how many connections the running PostgreSQL takes, against `managed.yml`'s `max_connections`
+    (workplan 0138): a database that was not made again since that line changed keeps its old number;
+  - what Microsoft is asked when an account is connected: which account, and none is named beside the
+    question (workplan 0108 T8 (e)). `scripts/a-setting-only-its-file-was-asked-for.unit.test.ts`
+    runs these three, and the operator's times below, against stand-ins;
+  - an operator's walk over an organisation they are no member of, in which every time in the answers
+    is in the form the API's description promises, and never in PostgreSQL's own (workplan 0143 T2d);
   - signing in by the cookie, as a browser does (workplan 0158 T2; 0179 T9), through the web's
     own address: the token handed to `POST /api/session` once, and the cookie it answers with
     `__Host-`, HttpOnly, Secure, SameSite=Lax, on `/` and for no other host; who is signed in,
@@ -700,17 +735,26 @@ What they teach, for any test against a database or a clock:
     their grant link, their second migration starts by itself and its first pass completes;
     on their progress link, made in *je*, the page speaks Dutch with *je*, they stop copying to
     the destination, the migration is held and the owner's Start answers `grant_withdrawn`, and
-    a second stop is refused in the *je* twin of its sentence. The copies the passes made are
+    a second stop is refused in the *je* twin of its sentence. On a new grant link the same
+    password sets the migration going again at once: the hold is gone and a pass completes, which the
+    tick would not have started for an hour (0153 T5 (b)). The copies the passes made are
     removed from the demo target by their ledger ids before the rows go.
     `scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts` runs both sections against a fake
     API, database and DAV server;
+  - a person's own passwords on their grant link (workplan 0174 T8): five wrong ones and the lock
+    after them, the right ones on a new link, and none of them in a log, an audit row or a try row.
+    The owner then counts that mailbox, as *Review and start* does, and reads how much is in it with
+    none of its folders named (ADR-0035 decision 5).
+    `scripts/a-password-link-the-gate-types.unit.test.ts` runs the section against stand-ins;
   - one data type ended, one kept, and everything read back (workplan 0179 T10), on two
     migrations of its own from the demo CalDAV source: a task the run puts in the source is
     copied, *Read everything back* says it is done with that task verified and nothing missing,
     *End* for one migration's calendar and *Keep copying* for the other's tasks are each read
     back from the API, and on the next tick the kept tasks run again and the ended calendar does
     not, while the tasks beside it do. Their runs are dated two days back in the database, so the
-    tick, which comes every minute, finds both due. Each wait has a limit and says what it waited
+    tick, which comes every minute, finds both due. The run's own task has changed in the source by
+    then, so its copy is written again, and *What is confirmed* says that it was not checked until
+    everything is read back once more (0117 T2). Each wait has a limit and says what it waited
     for; it takes one to two minutes, most of them the tick's. What it added is taken back, the
     copies before the migrations.
     `scripts/an-ending-nobody-pressed-on-a-real-stack.unit.test.ts` runs the section against a
@@ -1196,7 +1240,7 @@ the one the tag names, and a report with a skipped test fails it too. Locally, t
 `NEXTCLOUD_IMAGE=<ref> SKIP_STALWART=true pnpm exec vitest run --project integration
 --no-file-parallelism $(node scripts/nextcloud-suites.mjs)`.
 
-## Appendix — untested seams (verified against the tree, 2026-09-24)
+## Appendix — untested seams (verified against the tree, 2026-09-24; the first entry, the pages, the services and what needs an account or a machine again on 2026-12-24)
 
 What has **no** dedicated test, stated here so it is a fact in the repo rather
 than a rediscovery. This list is the honest complement to the coverage above;
@@ -1208,8 +1252,11 @@ each entry is a candidate for a workplan, not a promise.
   due-evaluation, `cutover-preparation.integration.test.ts` drives
   `prepareCutover`'s body against a real ledger, the colocated suites in
   `jobs/` drive exported pieces such as `buildTask` and `runDigest`, and
-  apply/verify logic lives in `@openmig/core` with its own suites — and the
-  runs against real mail and DAV servers execute only in live smokes
+  apply/verify logic lives in `@openmig/core` with its own suites. Against a
+  real mail server two of them run whole: the count
+  (`a-real-mailbox-counted-without-trash-and-spam.integration.test.ts`) and
+  the pass (`a-real-folder-the-pass-may-not-open.integration.test.ts`), both
+  against Stalwart. The rest meets real mail and DAV servers only in the smoke
   (`deploy/compose/smoke-managed.sh`, which `e2e-managed.yml` runs nightly).
   The runner that wraps them, `apps/worker/src/runner/` (workplan 0167 T6),
   is tested: `worker.integration.test.ts` runs the worker against a real
@@ -1227,15 +1274,21 @@ each entry is a candidate for a workplan, not a promise.
   `a-sign-in-that-was-somebody-elses`, `a-saved-sign-in-asked-whose-it-is`, and
   the grant links' own. No test signs in at a provider. That is a walk with two
   Google accounts, `owner-test-runbook.md`, Stage 8, steps 2 and 6; Microsoft
-  and Dropbox are not in it.
-- **Web pages with no jsdom suite of their own**: `Invitations`, `NotFound`,
-  `RedirectUris`. (`ReportProblem` is covered by
-  `a-report-that-reaches-a-person.unit.test.tsx`; every other page has a
-  colocated `*.unit.test.tsx`.)
-- **Web services/stores with no suite of their own**: `grant-link-service`,
-  `platform-service`, `view-service`, `mapping-cache`, and `auth-store` (the
-  last exercised through the page and component suites, but with no test of
-  its own).
+  and Dropbox are not in it. What Microsoft is asked is held on the running
+  stack (`smoke-managed.sh`: which account, and none named beside the question).
+- **What only an account at the provider can show**: a contact deleted in
+  Microsoft 365, and a change link that Microsoft no longer takes (workplan
+  0114); Cirrux's own answers (0160). Their tests answer in the provider's place.
+- **The scripts that run on the machine itself**: a deploy, a deploy that goes
+  back, the copy before it, and the box's daily checks (`deploy/compose/`).
+  Their tests run them against stand-ins for Docker, git and the database. The
+  restore is the exception: every night's E2E (managed) does one.
+- **A web page with no test of its own**: `NotFound`. `AppRoutes.unit.test.tsx`
+  holds that an unknown address leads to it. Every other page is rendered by a
+  unit test or by the browser suite.
+- **Web services with no suite of their own**: `mapping-cache`,
+  `organisation-closure` and `progress-poll`, among others, run only inside the
+  suites of the pages that use them.
 - **Mollie billing**: the webhook handler IS covered
   (`invoice-billing.integration.test.ts`, incl. double-delivery no-op) — but
   against a **mocked Mollie client**; no test speaks the real Mollie API.
