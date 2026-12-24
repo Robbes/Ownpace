@@ -4,6 +4,25 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, later: alpha.42 is tagged and published, and its verify is green on all four images
+(T2).** The Release tagged alpha.42 on 2026-12-24 at 06:16 UTC, at C (`25b6c8c7`, the fold, #2502),
+in Release run 51524602502 (#90), after the owner's approval; its own preflight refused nothing. Its
+tag message names *Proved by: CI run #7591, Security Scan run #7876 on main, its image scan,
+Security Scan run #7877, windows-payload run #139, E2E (managed) run #732, E2E (self-hosted) run
+#805* and the gate scan, run 51524841689, and carries the owner's waiver line. At C, before the
+dispatch: E2E (managed) #732, E2E (self-hosted) #803 on PGlite and #804 on PostgreSQL, the scheduled
+night #805, and the image scan of C, run #7877, begun after C's Images run (#3760) published
+`:edge`. The release is published as a prerelease with its ten assets, and its verify passed at
+06:23 UTC. It is the version to take in place of alpha.41. Its deploy is one-way from alpha.37,
+which live runs, so live can take it from 2026-12-25 at 18:12 UTC (0132).
+- **What it was the first to use.** The preflight's check on one green run of each end-to-end gate
+  at C, which named #732 and #805. And a signature on the index as it was pushed: each of the four
+  that the version tag names has one, and the release's SBOM files describe those four.
+- **What it did not need.** The wait for C's own runs: all of them had ended. So that is still
+  proven against a stand-in record alone.
+- **The upgrade was proven from alpha.40.** alpha.41's image has no signature to check, so the gate
+  passes that release over (0179).
+
 **2026-12-24: alpha.42 folded (T2), its nights waived in the owner's standing words (T4).**
 `[Unreleased]` is folded into `0.2.0-alpha.42`, dated 2026-12-24, and `package.json`, the API
 description's `info.version` and `scripts/release-line.json` name it. It carries what the sweep of
@@ -37,7 +56,8 @@ list them as owed, and the preflight did not ask for them.
   E2E (self-hosted) 10, and the three started together for alpha.40 had ended after 32. The wait's 75
   minutes and the job's 90 stay as they are. The form says what to start first.
 - **Proven** against stand-in records, and read once against the real one: alpha.41's commit is
-  refused on both gates, alpha.37's and alpha.40's pass. No Release run has used it yet.
+  refused on both gates, alpha.37's and alpha.40's pass. alpha.42's Release run (#90) was the first
+  to use it.
 - `docs/release.md` said the owner waives the nights *only for a release no tester runs yet*. Testers
   run the releases since the launch on 2026-12-22, and it says so now.
 
@@ -50,8 +70,8 @@ pushed (T2).** Both come from alpha.41's release.
   `main` from 2026-12-19 to 2026-12-23 the median took 37 minutes and the longest 71. What a wait
   cannot change is refused at once, as before, and a run that ends red ends the wait. The image
   scan counts while it runs: its report job is listed only at the end, and until now a scan still
-  running read as none. It is proven against a stand-in record, not yet by a dispatch: the next
-  `preflight` or `release` run is its first.
+  running read as none. It is proven against a stand-in record, not yet by a dispatch: alpha.42's
+  Release run (#90), the first with it, found every run of C ended.
 - **The signature.** Release run #89 tagged and published alpha.41, and its verify refused it: the
   index its version tag names had no signature for `api`, `web` and `selfhost`. `publish` read the
   index it had just pushed back by its `sha-<commit>` tag. `main`'s run had written that tag for the
