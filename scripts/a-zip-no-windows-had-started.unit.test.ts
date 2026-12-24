@@ -35,7 +35,9 @@
  *   migration runner): the payload at the top of the download, the build
  *   stamp, `.\node.exe --version`, `SHA256SUMS.txt` by `Get-FileHash`, the
  *   first line, a first start that migrates and a second that does not, `/ui`
- *   and `/status`, and the two data directories outside the payload.
+ *   and `/status`, what ends the service run on the database they left
+ *   (`forget-me.mjs`, 0085 T9), and the two data directories outside the
+ *   payload.
  * - It keeps the appliance's logs as an artefact when it fails, and each of
  *   its PowerShell steps has a time limit of its own, below the job's: a
  *   step that runs out of time fails, and the upload's `failure()` holds,
@@ -451,6 +453,7 @@ describe('windows-payload.yml runs the payload on Windows before a tag attaches 
   it("checks what the runbook's Phases 1 and 2 check, by the words the payload prints", () => {
     const packager = readFileSync(join(ROOT, 'scripts', 'package-appliance.mjs'), 'utf8');
     const migrate = readFileSync(join(ROOT, 'packages', 'ledger', 'src', 'migrate.ts'), 'utf8');
+    const forgetMe = readFileSync(join(ROOT, 'apps', 'selfhost', 'src', 'forget-me.ts'), 'utf8');
     // The words, where the payload prints them, so a reworded line fails here first.
     expect(packager).toContain('const BUILD = __BUILD_IDENTITY__;');
     expect(packager).toContain('console.log(\\`[appliance] build \\${BUILD.version} (\\${BUILD.commit})\\`);');
@@ -458,8 +461,11 @@ describe('windows-payload.yml runs the payload on Windows before a tag attaches 
     expect(packager).toContain('The appliance cannot write its \\${label} directory:');
     expect(migrate).toMatch(/schema up to date at/);
     expect(migrate).toMatch(/applied \$\{[^}]+\} migration\(s\); now at/);
+    for (const said of ['The database holds no organisation', 'Only you can remove these', 'WITHOUT THE DATA.']) {
+      expect(forgetMe, said).toContain(said);
+    }
     for (const check of [
-      "'start.mjs', 'appliance.mjs', 'node.exe'", // the payload at the top: no zip in a zip
+      "'start.mjs', 'appliance.mjs', 'node.exe', 'forget-me.mjs'", // the payload at the top: no zip in a zip
       "'^const BUILD = (\\{[^}]*\\});$'", // the build stamp
       '--version', // .\node.exe, the version the build pinned
       'EXPECT_NODE',
@@ -469,6 +475,9 @@ describe('windows-payload.yml runs the payload on Windows before a tag attaches 
       '"[appliance] listening on $($Run.Base)"',
       "migration(s); now at $last",
       '"[migrate] schema up to date at $last"', // the second start migrates nothing
+      "Start-Appliance 'phase1-forget-me' 18085 @{} 'forget-me.mjs'", // what ends the service, with nothing set
+      "'[pglite] ready (', 'The database holds no organisation', 'Only you can remove these', 'WITHOUT THE DATA.'",
+      'if ($code -ne 2) { throw', // and its own exit code, never "Done"
       "'/ui'",
       "'/status'",
       'The appliance cannot write its database directory:',

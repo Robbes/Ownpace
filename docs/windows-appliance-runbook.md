@@ -216,9 +216,9 @@ So there is no reason to build it by hand at all.
 3. When it finishes, download the artefact from the run's summary page and
    extract it on the laptop.
 
-The download **expands straight to the payload** — `start.mjs`, `node.exe`,
-`ui`, `migrations`. Before you do anything with it, check you have what you
-think you have:
+The download **expands straight to the payload** — `start.mjs`, `forget-me.mjs`,
+`node.exe`, `ui`, `migrations`. Before you do anything with it, check you have
+what you think you have:
 
 ```powershell
 Select-String -Path .\start.mjs -Pattern 'const BUILD ='
@@ -318,10 +318,10 @@ the artefact `build` uploaded, downloaded by name into a folder of its own with
 nothing checked out beside it. Its step summary has a row for each check, and
 each check fails the job:
 
-- **As downloaded:** `start.mjs`, `appliance.mjs`, `node.exe`, `package.json` and
-  `SHA256SUMS.txt` at the top (a double-zipped artefact would fail here), no
-  `data\` yet; the `const BUILD =` stamp naming the run's commit (its
-  first twelve characters, as `start.mjs` prints it) and the root
+- **As downloaded:** `start.mjs`, `appliance.mjs`, `node.exe`, `forget-me.mjs`,
+  `package.json` and `SHA256SUMS.txt` at the top (a double-zipped artefact
+  would fail here), no `data\` yet; the `const BUILD =` stamp naming the run's
+  commit (its first twelve characters, as `start.mjs` prints it) and the root
   `package.json`'s version; `.\node.exe --version`, called by its path because
   the runner has a Node of its own on `PATH`, equal to the version the build
   read from `apps/selfhost/Dockerfile`; and `SHA256SUMS.txt` holding for every
@@ -338,6 +338,13 @@ each check fails the job:
 - **Second start**, after the job stopped the first: the same first line,
   `[migrate] schema up to date at <last file>`, no `applying` line, listening
   again on another port, the same four answers.
+- **Ending the service**, `.\node.exe forget-me.mjs` once the job has stopped the
+  second start: it opens `data\pglite`, past the lock the stopped process left,
+  says `The database holds no organisation` (no mapping was ever given), lists
+  what only the owner can remove, and ends `WITHOUT THE DATA`, exit 2, with the
+  database still there. No Google token is set, so Google is not asked. What it
+  does over a database that holds an organisation is run on Linux, on this same
+  payload (`scripts/package-appliance.unit.test.ts`).
 
 **The stop is a hard one.** The job stops the process it started, by its own
 handle, with `Kill()`, which is `TerminateProcess`: `start.mjs`'s
@@ -345,7 +352,7 @@ handle, with `Kill()`, which is `TerminateProcess`: `start.mjs`'s
 survives a hard stop (as `Stop-Process -Force` showed in Phase 3), not that
 `Ctrl+C` closed it cleanly. Each wait is bounded (180 s for a first
 start, 120 s for the second, 15 s for each request; a first start took 5 s on
-Linux), the step that starts it is bounded at 18 minutes and the job at 30,
+Linux), the step that starts it is bounded at 16 minutes and the job at 40,
 and when a check fails or a step runs out of time, the job keeps every start's
 output as an `appliance-logs-…` artefact.
 
@@ -878,7 +885,8 @@ the command can be run again with the right one.
 
 `-IncludeData` deletes `config\secrets.cmd` with the rest: the only copy on the
 machine of the Google refresh tokens in it, each of which still works at Google
-afterwards. Withdraw them first, with `forget-me`:
+afterwards. Withdraw them first, with `forget-me.mjs`, which lies beside
+`start.mjs` from 0.2.0-alpha.43 on:
 [Ending the service on the appliance](./selfhost-ending-the-service.md#on-the-windows-appliance)
 says how.
 
@@ -923,9 +931,10 @@ the table at the top says what has been run since, and on what date. The
 `.ps1` files were written the same way, with no Windows in my environment. They
 are short and readable on purpose, so you can see what they do before running
 them. CI's Windows runner for Phases 1 and 2 and the upgrade in place
-(*In CI*, under each) starts `.\node.exe start.mjs`, and for the upgrade a
-short script with each payload's own `node.exe`, and none of the `.ps1`
-files. What the table does not list is still a prediction.
+(*In CI*, under each) starts `.\node.exe start.mjs`, once `.\node.exe
+forget-me.mjs`, and for the upgrade a short script with each payload's own
+`node.exe`, and none of the `.ps1` files. What the table does not list is still
+a prediction.
 
 ## Upgrading to 0.2.0-alpha.28: the database moves to PostgreSQL 19
 
