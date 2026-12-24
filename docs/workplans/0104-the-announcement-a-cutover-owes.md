@@ -2,7 +2,7 @@
 
 > **In one line:** Announcing shares at cutover: `createNextcloudShare` with share-by-mail fallback, one-press `sharing/apply-all` of held share grants so the target platform mails, a Mailpit arrival gate, and a fallback digest via `sharing/announce`.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
 
 | Task | Status | Evidence |
 |---|---|---|
@@ -13,6 +13,27 @@
 | T3 The fallback digest | ✅ **Done 2026-08-26** | `share-announcement.ts` (shared) + `POST /:mappingId/sharing/announce` on BOTH editions, through 0030's channel (`tellMessage` / the appliance's own notifier). Audience: `done_manual` rows only — applied rows the platform announced, skipped rows carry no access, links have no address and are COUNTED, never dropped. One digest per grantee, their items only (§17). Note required (the "where" comes from the person who carried the shares); Template 6 EN/NL in the templates doc, subjects pinned to the code; a prior press makes the next an explicit `confirmResend`, gated on the audit log (`latestAuditEventAt` widened: actor optional, mappingId filter). |
 | T4 Flags restated | ⬜ proposed | The four cloud silence flags recorded beside `applyShareGrant` (0103 T6) are for any **pre-moment** technical write a future needs — at the chosen moment the apply notifies on purpose. Same flags, opposite press, one policy: mail happens exactly once, when a person chose. |
 | T5 The press meets the target's limit on new shares | ✅ **Merged** 2026-10-28 as #1704 (`3fb0dc29`), after E2E (managed) run 40646321229; in alpha.3 | The product half owed by the 2026-10-25 entry below. A 429 from the target is `ShareLimit` (shared) and its own sentence, in English and Dutch, with when to apply again; `applyAllOpenShareGrants` and `applyShareGrantsInFolder` stop at the first one and answer the rows from there as `waitingForLimit`, open and untried, apart from `refused`; both editions and the Sharing page. The order of the two calls is unchanged, on purpose: see the entry *the product half, built*. E2E (managed) run 40646321229 on its pull request, after the tag (a first try, run 40640465619, was cancelled). |
+
+**2026-12-24, build: an address is the account that has it (#2517).** For alpha.44. The first run of a
+calendar's share against Nextcloud 34 (0171 T7) failed on somebody given by their address, and a
+file's share has had the same question in it since T0. By the code of 34.0.7, `userExists` finds an
+account by its mail address too, which it does not since 35, and `createShare` keeps the share under
+the word it was given. So at every Nextcloud before 35 a person known by the address of their account
+had their row *applied*, and never saw the file. Since 35 the answer is 404, and they were mailed a
+link beside the account they have.
+
+- The address is looked up first (`nextcloud-accounts.ts`, which the calendar's press uses too), and
+  the one account that has it gets the share, under its own name.
+- Where a Nextcloud before 35 does not say which one account it is, several having the address or its
+  search being closed, no user share is asked for: the address gets the mail.
+- Where the server could not answer the lookup (an error of its own, the sign-in, a limit), nothing
+  is shared, and the row stays open with that reason.
+- An address that nobody there has goes as before, the user attempt and then the mail, so somebody
+  without an account still costs two of the 20 calls. The lookup is DAV's, which that limit does not count.
+- A row applied by address before this, at a Nextcloud before 35, reads done and reached nobody.
+  Nothing finds those rows again; the changelog says to share such a file there by hand.
+- Guards: `nextcloud-ocs.unit.test.ts` (7 more, over a stand-in of either version),
+  `nextcloud-ocs.integration.test.ts` (1 more, looked at as the person it is for, on both majors).
 
 **2026-12-23, build: how many of T3's mails an organisation may send.** For alpha.42. The fallback
 digest goes to people who have no account with Ownpace, in the presser's own words, and on managed from the

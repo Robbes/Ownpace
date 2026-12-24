@@ -104,6 +104,12 @@ beforeAll(async () => {
     let body = '';
     req.on('data', (c: Buffer) => (body += c.toString()));
     req.on('end', () => {
+      // Who has an address is DAV's to answer, which the limit on new shares does not count. Nobody has it.
+      if (!req.url?.startsWith('/ocs/')) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
       const form = new URLSearchParams(body);
       const shareType = form.get('shareType') ?? '?';
       reached.push(shareType);

@@ -22,8 +22,12 @@
  *  3. A grantee the target does not know, and who is no address, is refused
  *     twice, the user attempt with OCS 404 and share-by-mail with OCS 404, and
  *     comes back as `notAnAccount`; nothing is shared.
+ *  4. Somebody known by the address of their account has the folder in that
+ *     account, looked at as that person (workplan 0104, Status of 2026-12-24).
+ *     Here the two majors differ: one before 35 takes the address for the name,
+ *     says yes, and keeps a share that nobody sees.
  *
- * Three create calls in all. Nextcloud 31 to 35 allow one account 20 in ten
+ * Four create calls in all. Nextcloud 31 to 35 allow one account 20 in ten
  * minutes (`#[UserRateLimit(limit: 20, period: 600)]` on
  * `ShareAPIController::createShare`, read on `stable34` and `stable35`,
  * 2026-10-25), and nothing else in the tier creates a share.
@@ -54,7 +58,9 @@ if (!NEXTCLOUD_WEBDAV_URL) {
   const ORIGIN = new URL(NEXTCLOUD_WEBDAV_URL).origin;
   const FILES_URL = `${NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '')}/files/${NEXTCLOUD_USERNAME}`;
   const FOLDER = `openmig-share-${randomUUID().slice(0, 8)}`;
+  const BY_ADDRESS = `${FOLDER}-by-address`;
   const SHAREE = `sharee-${randomUUID().slice(0, 8)}`;
+  const SHAREE_EMAIL = `${SHAREE}@example.test`;
   /** Long and mixed, for the password policy app Nextcloud ships enabled. */
   const SHAREE_PASSWORD = `${randomBytes(18).toString('base64url')}-Aa1`;
   const NOTE = 'This replaces the share on the old platform.';
@@ -89,26 +95,26 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     return { status: r.status, body: await r.text() };
   };
 
-  /** A WebDAV call as the test admin, its status. */
-  const dav = async (method: string, url: string, body?: string): Promise<number> => {
-    const r = await fetch(url, { method, headers: { Authorization: AUTH }, ...(body === undefined ? {} : { body }) });
+  /** A WebDAV call as the test admin, or as somebody else, its status. */
+  const dav = async (method: string, url: string, body?: string, as = AUTH): Promise<number> => {
+    const r = await fetch(url, { method, headers: { Authorization: as }, ...(body === undefined ? {} : { body }) });
     await r.arrayBuffer();
     return r.status;
   };
 
   describe('the share verb (real Nextcloud)', () => {
     beforeAll(async () => {
-      const created = await ocs('POST', '/ocs/v2.php/cloud/users', { userid: SHAREE, password: SHAREE_PASSWORD });
+      const created = await ocs('POST', '/ocs/v2.php/cloud/users', { userid: SHAREE, password: SHAREE_PASSWORD, email: SHAREE_EMAIL });
       if (created.status !== 200 || !created.body.includes('"status":"ok"')) {
         throw new Error(`Could not create the grantee ${SHAREE}: ${created.status} ${created.body.slice(0, 300)}`);
       }
-      expect(await dav('MKCOL', `${FILES_URL}/${FOLDER}`)).toBe(201);
+      for (const folder of [FOLDER, BY_ADDRESS]) expect(await dav('MKCOL', `${FILES_URL}/${folder}`)).toBe(201);
       expect(await dav('PUT', `${FILES_URL}/${FOLDER}/budget.txt`, 'the budget, shared with one person\n')).toBe(201);
     });
 
     afterAll(async () => {
-      // The folder takes its shares with it; the account goes after.
-      expect(await dav('DELETE', `${FILES_URL}/${FOLDER}`)).toBe(204);
+      // A folder takes its shares with it; the account goes after.
+      for (const folder of [FOLDER, BY_ADDRESS]) expect(await dav('DELETE', `${FILES_URL}/${folder}`)).toBe(204);
       const removed = await ocs('DELETE', `/ocs/v2.php/cloud/users/${SHAREE}`);
       expect(removed.status, `removing ${SHAREE}: ${removed.body.slice(0, 300)}`).toBe(200);
     });
@@ -139,6 +145,17 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       // The server's own record of it: a user share, the editor bits, the note.
       const raw = JSON.parse(grant.raw) as { share_type?: number; permissions?: number; note?: string };
       expect(raw).toMatchObject({ share_type: 0, permissions: 15, note: NOTE });
+    });
+
+    it('somebody known by the address of their account has the folder in that account', async () => {
+      const theirs = `${NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '')}/files/${SHAREE}/${BY_ADDRESS}`;
+      const asThem = `Basic ${Buffer.from(`${SHAREE}:${SHAREE_PASSWORD}`).toString('base64')}`;
+      const seenByThem = () => dav('PROPFIND', theirs, undefined, asThem);
+      expect(await seenByThem()).toBe(404);
+
+      const outcome = await createNextcloudShare(options, { path: BY_ADDRESS, shareWith: SHAREE_EMAIL.toUpperCase(), role: 'reader' });
+      expect(outcome).toEqual({ ok: true, via: 'user' });
+      expect(await seenByThem()).toBe(207);
     });
 
     it('a grantee the target does not know, and who is no address, is refused, and nothing is shared', async () => {
