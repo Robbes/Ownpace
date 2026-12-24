@@ -4,6 +4,21 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, evening: alpha.44 folded (T2), its nights waived in the owner's standing words (T4).**
+`[Unreleased]` is folded into `0.2.0-alpha.44`, dated 2026-12-24, and `package.json`, the API
+description's `info.version` and `scripts/release-line.json` name it. It carries three batches,
+#2511, #2514 and #2515, each change a commit of its own: what was found while alpha.43 waited for its
+tag, the last of the owner's answers of 2026-12-24 (the address of a saved account, 0108 T8 (e)), and
+who a calendar is shared with (0171 T7), which was meant for alpha.45 and which the owner asked for
+in this one, so that there is one release to tag (*"Can you not perhaps merge it into 44 and have me
+tag it?"*, 2026-12-24). No migration of the ledger and no managed one, and no job schema version
+(49), pg-boss version or identity provider version moved since alpha.43. The nights are waived in the
+owner's standing words of 2026-12-21, *"For what it matters, ik waive all nights for alpha
+releases."*: `v0.2.0-alpha.44` joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.45`
+is now the version a waiver is refused for, and `docs/release.md` lists it. A waiver waives the wait,
+not the proof, so C owes one green run of E2E (managed) and one of E2E (self-hosted). C is the last
+commit of #2515, and `main` is frozen from it to the tag.
+
 **2026-12-24, afternoon: alpha.43 is tagged and published, and its verify is green on all four
 images (T2).** The Release tagged alpha.43 on 2026-12-24 at 13:15 UTC, at C (`df6ad052`, the privacy
 policy's lines, #2508), in Release run 51591998745 (#92), after the owner's approval. The owner had
