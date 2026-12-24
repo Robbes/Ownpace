@@ -23,6 +23,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **When a hold began is sent in the form the API promises** (0143 T2d). `GET /api/platform-pause`
   and a refused press answered it as the database writes a time (`2026-12-24 03:28:00.123456+00`),
   where the API's description says an ISO 8601 `date-time`.
+- **So is every time on the operator's pages** (0143 T2d). The organisations, their connections,
+  migrations, invoices and people, one migration's data types, a person found and what an erasure
+  kept were read with raw statements and answered in the database's own form.
 
 ## [0.2.0-alpha.42] - 2026-12-24
 
