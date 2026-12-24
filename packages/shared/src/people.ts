@@ -60,6 +60,18 @@ export const NOT_A_MEMBER = 'not_a_member';
  * the web app opens the page that has the answer's buttons on it.
  */
 export const INVITATION_UNANSWERED = 'invitation_unanswered';
+/**
+ * Whose page a request comes from, by their subject: a signed-in page of the
+ * web app says it with each one, and the API compares it with whoever the
+ * sign-in it carries belongs to.
+ */
+export const SIGNED_IN_AS_HEADER = 'x-ownpace-signed-in-as';
+/**
+ * The page belongs to somebody else than the sign-in: every tab of a browser
+ * sends the one cookie, and somebody else has signed in in another tab since.
+ * Nothing was done. The web app puts a page in front that says so.
+ */
+export const SOMEBODY_ELSE_SIGNED_IN = 'somebody_else_signed_in';
 
 /** One of a person's migrations, and where it is. */
 export interface PersonMigration {

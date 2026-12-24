@@ -31,9 +31,8 @@
  *    press: they may have joined in another tab, or been removed. Where it cannot
  *    be read, the page says why and stays, with *Sign out* beside it;
  *  - where somebody else signed in in another tab, every press here would be
- *    theirs: nothing is answered, nobody is signed out and nobody is taken into
- *    the app as somebody else. The page says who this browser is signed in as and
- *    what to do (2026-12-24);
+ *    theirs, and the API refuses it (2026-12-24): a press that was refused signs
+ *    nobody out and takes nobody into the app;
  *  - while a press waits no other can be made, only *Join* says *Joining…*, and
  *    after a press that stopped all three can be pressed again.
  */
@@ -427,17 +426,20 @@ describe('an invitation that is not there any more', () => {
 describe('somebody else signed in in another tab of this browser', () => {
   // Families share a computer. The cookie is Daan's from then on, and he is
   // invited to the same organisation: every press on Marieke's old page would
-  // answer for him, and end his sign-in.
-  const THEIRS = me({ userId: 'sub-2', email: 'daan@example.org', invitations: [INVITATION, { ...INVITATION, tenantId: 'tenant-c', name: 'De Wit' }] });
-  const SAID = {
-    en:
-      'This browser is signed in as daan@example.org now. Reload the page to go on as daan@example.org, ' +
-      'or sign out and sign in as marieke@jansen-partners.nl.',
-    nl:
-      'Deze browser is nu aangemeld als daan@example.org. Laad de pagina opnieuw om als daan@example.org ' +
-      'verder te gaan, of meld u af en meld u aan als marieke@jansen-partners.nl.',
-  } as const;
-  const NOTHING_CHANGED = { en: 'Nothing was changed.', nl: 'Er is niets gewijzigd.' } as const;
+  // answer for him, and end his sign-in. The API refuses each request of such a
+  // page, and `SomebodyElse.tsx` stands in its place; what the page itself does
+  // with the refusal is this.
+  const REFUSED = {
+    response: {
+      status: 409,
+      data: {
+        error: 'somebody_else_signed_in',
+        message: 'Somebody else is signed in in this browser now, so nothing was done. Reload the page.',
+        messageNl: 'In deze browser is nu iemand anders aangemeld, dus er is niets gedaan. Laad de pagina opnieuw.',
+      },
+    },
+    isAxiosError: true,
+  };
   const STILL_MARIEKE = { isAuthenticated: true, user: { id: 'sub-1', email: 'marieke@jansen-partners.nl' } };
   beforeEach(() => void vi.spyOn(globalThis, 'confirm').mockReturnValue(true));
   afterEach(() => void vi.restoreAllMocks());
@@ -449,49 +451,29 @@ describe('somebody else signed in in another tab of this browser', () => {
     ['nl', 'invite.accept'],
     ['nl', 'invite.decline'],
     ['nl', 'invite.skip'],
-  ] as const)('in %s, %s answers nothing for them, signs nobody out, and says so', async (locale, press) => {
-    signedIn(0);
-    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValue(THEIRS);
+  ] as const)('in %s, %s that was refused signs nobody out and takes nobody on, and says why', async (locale, press) => {
+    signedIn(1);
+    fetchMeMock.mockResolvedValueOnce(me(IN_ONE)).mockRejectedValue(REFUSED);
+    answerMock.mockRejectedValue(REFUSED);
     renderPage(locale);
     await userEvent.click(await screen.findByRole('button', { name: STRINGS[locale][press] }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(`${NOTHING_CHANGED[locale]} ${SAID[locale]}`);
-    expect(answerMock).not.toHaveBeenCalled();
+    const { message, messageNl } = REFUSED.response.data;
+    expect((await screen.findByRole('alert')).textContent).toBe(locale === 'nl' ? messageNl : message);
     expect(leaveMock).not.toHaveBeenCalled();
-    // The page stays Marieke's, with neither his list nor his account on it.
+    expect(screen.queryByText(/^screen:/)).toBeNull();
     expect(screen.getByText(INVITATION.name)).toBeInTheDocument();
-    expect(screen.queryByText('De Wit')).toBeNull();
     expect(useAuthStore.getState()).toMatchObject(STILL_MARIEKE);
-    // And what the sentence says to press is there.
-    expect(screen.getByRole('button', { name: STRINGS[locale]['nav.signOut'] })).toBeEnabled();
   });
 
-  it.each([
-    ['a member', 1, false, IN_ONE],
-    ['an operator with no organisation', 0, true, { operator: true }],
-  ] as const)('*Not now* of %s does not lead into the app as them', async (_who, tenantCount, operator, now) => {
-    signedIn(tenantCount, operator);
-    fetchMeMock
-      .mockResolvedValueOnce(me(now))
-      .mockResolvedValue({ ...THEIRS, tenantId: 'tenant-c', role: 'owner', tenants: [{ tenantId: 'tenant-c', role: 'owner' }] });
-    renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
-
-    expect((await screen.findByRole('alert')).textContent).toBe(`${NOTHING_CHANGED.en} ${SAID.en}`);
-    expect(screen.queryByText('screen:landing')).toBeNull();
-    expect(leaveMock).not.toHaveBeenCalled();
-    expect(useAuthStore.getState()).toMatchObject({ ...STILL_MARIEKE, operator });
-  });
-
-  it('after the answer went out: this page does not become theirs, nor says that nothing was changed', async () => {
+  it('after the answer went out: this page does not become theirs', async () => {
     signedIn(0);
     answerMock.mockResolvedValue({ tenantId: INVITATION.tenantId, outcome: 'accepted' });
-    const joined = me({ ...THEIRS, tenants: [{ tenantId: 'tenant-c', role: 'owner' }], tenantId: 'tenant-c', role: 'owner' });
-    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValueOnce(me()).mockResolvedValue(joined);
+    fetchMeMock.mockResolvedValueOnce(me()).mockRejectedValue(REFUSED);
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Join' }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(SAID.en);
+    expect((await screen.findByRole('alert')).textContent).toBe(REFUSED.response.data.message);
     expect(answerMock).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('screen:mappings')).toBeNull();
     expect(useAuthStore.getState()).toMatchObject(STILL_MARIEKE);
@@ -514,8 +496,8 @@ describe('while a press waits', () => {
     signedIn(0);
     // Two organisations wait, and only the pressed one's button says it.
     const two = me({ invitations: [INVITATION, { ...INVITATION, tenantId: 'tenant-c', name: 'De Wit' }] });
-    let answered: (value: unknown) => void = () => {};
-    fetchMeMock.mockResolvedValueOnce(two).mockReturnValueOnce(new Promise((resolve) => (answered = resolve)));
+    let failed: (why: unknown) => void = () => {};
+    fetchMeMock.mockResolvedValueOnce(two).mockReturnValueOnce(new Promise((_, reject) => (failed = reject)));
     renderPage(locale);
     const pressed = (await screen.findAllByRole('button', { name: STRINGS[locale][press] }))[0]!;
     const card = within(pressed.closest('li')!);
@@ -534,8 +516,8 @@ describe('while a press waits', () => {
       STRINGS[locale]['invite.accept'],
     );
 
-    // Somebody else signed in: it stops, and every button is back as it was.
-    answered(me({ userId: 'sub-2', email: 'daan@example.org' }));
+    // It could not be read who they are now: it stops, and every button is back as it was.
+    failed(new Error('No connection.'));
     await screen.findByRole('alert');
     for (const key of ALL) {
       for (const button of screen.getAllByRole('button', { name: STRINGS[locale][key] })) expect(button).toBeEnabled();
@@ -589,7 +571,7 @@ describe('what the page says', () => {
     expect(await screen.findByText(new RegExp(`^${said}$`))).toBeInTheDocument();
   });
 
-  it('says in Dutch who signed in, beside a sentence that may say who the browser is signed in as now', async () => {
+  it('says in Dutch who signed in, and not who is signed in: another tab may have changed that', async () => {
     signedIn(0);
     renderPage('nl');
     expect(await screen.findByText('U hebt zich aangemeld als marieke@jansen-partners.nl.')).toBeInTheDocument();

@@ -123,3 +123,52 @@ describe('the refusal the browser signs a dead membership out by is one the API 
     }
   });
 });
+
+/**
+ * WHOSE PAGE ASKS, SAID ON ONE SIDE AND COMPARED ON THE OTHER (workplan 0099,
+ * 2026-12-24). A page names the person it was opened by with every request, and
+ * the API refuses one whose sign-in is somebody else's. A client that does not
+ * say it is let through as before: whatever is pressed on a page one person left
+ * open goes out as whoever signed in after them. So every client of the web app
+ * says it, or is named here with why it does not.
+ */
+describe('a page of somebody who is not signed in any more is refused', () => {
+  const SAYS_NOTHING: Readonly<Record<string, string>> = {
+    'api.ts: signInClient': 'starts, reads and ends a sign-in, so it is about whoever signs in',
+    'link-client.ts: linkClient': 'a link is the whole credential, and it carries no sign-in',
+  };
+
+  /** Each client made in the web app, as `file: name`, and whether it says whose page asks. */
+  const clients = readdirSync(join(ROOT, 'apps/web/src'), { recursive: true, encoding: 'utf8' })
+    .filter((path) => /\.tsx?$/.test(path) && !path.includes('.test.'))
+    .flatMap((path) => {
+      const text = readFileSync(join(ROOT, 'apps/web/src', path), 'utf8');
+      return [...text.matchAll(/(?:const (\w+)[^=\n]*= )?axios\.create\(/g)].map((m) => ({
+        client: `${path.split(/[/\\]/).pop()}: ${m[1] ?? '(no name)'}`,
+        saysIt: m[1] !== undefined && new RegExp(`^saysWhosePage\\(${m[1]}\\);$`, 'm').test(text),
+      }));
+    });
+
+  it('by a header and a code both sides name by one constant', () => {
+    const whosePage = readFileSync(join(ROOT, 'apps/web/src/services/whose-page.ts'), 'utf8');
+    for (const name of ['SIGNED_IN_AS_HEADER', 'SOMEBODY_ELSE_SIGNED_IN']) {
+      expect(importsFromShared(whosePage, name), `whose-page.ts: ${name}`).toBe(true);
+      expect(importsFromShared(apiAuth, name), `auth.ts: ${name}`).toBe(true);
+    }
+  });
+
+  it('at both of the API’s doors, once the sign-in is verified', () => {
+    const verified = apiAuth.split('const payload = await verifyToken(token);').slice(1);
+    expect(verified).toHaveLength(2);
+    for (const after of verified) {
+      expect(after.trimStart().split('\n')[0]).toBe('if (refusedAsSomebodyElses(req, res, payload.sub)) return;');
+    }
+  });
+
+  it('by every client of the web app, or by none that is not named here with why', () => {
+    expect(clients.length).toBeGreaterThanOrEqual(5);
+    expect(clients.filter(({ saysIt }) => !saysIt).map(({ client }) => client).sort()).toEqual(
+      Object.keys(SAYS_NOTHING).sort(),
+    );
+  });
+});

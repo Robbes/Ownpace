@@ -30,6 +30,8 @@ import {
   LINK_CHECK_UNAVAILABLE,
   LINK_REFUSAL,
   NOT_A_MEMBER,
+  SIGNED_IN_AS_HEADER,
+  SOMEBODY_ELSE_SIGNED_IN,
   log,
   messagePair,
   withoutTrailing,
@@ -131,6 +133,34 @@ const INVALID_TOKEN = {
  * holds the two sides to the one constant, said at both of its sites.
  */
 const NO_MEMBERSHIP = { error: NOT_A_MEMBER, message: 'No active membership for this tenant' } as const;
+
+/**
+ * SOMEBODY ELSE'S PAGE (2026-12-24). Every tab of a browser sends the one
+ * session cookie. Somebody who signed in in a second tab had every press on the
+ * first one's pages go out as theirs: an account typed there was saved in the
+ * second one's organisation. So a page says whose it is
+ * (`SIGNED_IN_AS_HEADER`), and a request whose sign-in is another person's is
+ * refused before anything is read or done.
+ *
+ * It only ever refuses. The name grants nothing and is believed for nothing
+ * else: who asks is the token's subject, as before, and a request that names
+ * nobody passes, as a program's does. Asked before the organisation is
+ * resolved: *no membership* would sign the second person out of the browser,
+ * and an invitation of theirs would open on the first one's page.
+ */
+const SOMEBODY_ELSES_PAGE = {
+  error: SOMEBODY_ELSE_SIGNED_IN,
+  message: 'Somebody else is signed in in this browser now, so nothing was done. Reload the page.',
+  messageNl: 'In deze browser is nu iemand anders aangemeld, dus er is niets gedaan. Laad de pagina opnieuw.',
+} as const;
+
+/** Whether the page that asks is somebody else's than `subject`'s; the refusal is written then. */
+function refusedAsSomebodyElses(req: Request, res: Response, subject: string): boolean {
+  const page = req.headers[SIGNED_IN_AS_HEADER];
+  if (page === undefined || page === '' || page === subject) return false;
+  writeRefusal(res, 409, SOMEBODY_ELSES_PAGE);
+  return true;
+}
 
 /** To somebody in no organisation yet whose answer to one or more is waited for. */
 function waitsForAnAnswer(waiting: ReadonlyArray<{ readonly name: string }>): Bilingual {
@@ -1324,6 +1354,7 @@ export async function authenticate(
 
     // Verify the token (managed JWKS wins over a local secret — see selectAuthMode).
     const payload = await verifyToken(token);
+    if (refusedAsSomebodyElses(req, res, payload.sub)) return;
 
     // Authorization gate (0020 T1): the signature proved who signed the token;
     // membership proves the subject belongs to the tenant it claims, and the
@@ -1469,6 +1500,7 @@ export async function authenticateSubject(
     if (token === null) return;
 
     const payload = await verifyToken(token);
+    if (refusedAsSomebodyElses(req, res, payload.sub)) return;
 
     const authenticatedReq = req as AuthenticatedRequest;
     authenticatedReq.userId = payload.sub;

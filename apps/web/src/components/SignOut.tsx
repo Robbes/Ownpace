@@ -32,7 +32,7 @@ import React from 'react';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { leaveForIssuer } from '../services/oidc.ts';
 import { signOutAddress } from '../services/session.ts';
-import { forgetThePage } from '../services/sign-in-ended.ts';
+import { forgetThePage, keepThePage } from '../services/sign-in-ended.ts';
 
 export function useSignOut(): () => void {
   const logout = useAuthStore((s) => s.logout);
@@ -42,4 +42,21 @@ export function useSignOut(): () => void {
     logout();
     leaveForIssuer(signOutAddress());
   }, [logout]);
+}
+
+/**
+ * Sign out to sign in again, and come back to this page: for a browser
+ * somebody else has signed in to since (`SomebodyElse.tsx`). The same way out
+ * as above, of the sign-in service too, or it would sign that other person in
+ * again without asking. The page is kept, so the sign-in page says that they
+ * are to sign in again, and whoever this page is of comes back to it.
+ */
+export function useSignInAgain(): () => void {
+  const userId = useAuthStore((s) => s.user?.id);
+  const logout = useAuthStore((s) => s.logout);
+  return React.useCallback(() => {
+    if (userId !== undefined) keepThePage(userId);
+    logout();
+    leaveForIssuer(signOutAddress());
+  }, [userId, logout]);
 }

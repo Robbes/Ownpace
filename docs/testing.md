@@ -681,9 +681,11 @@ What they teach, for any test against a database or a clock:
     own address: the token handed to `POST /api/session` once, and the cookie it answers with
     `__Host-`, HttpOnly, Secure, SameSite=Lax, on `/` and for no other host; who is signed in,
     read with the cookie alone; a change another site sends with it refused (403 `cross_site`),
-    by its `Sec-Fetch-Site` and by its `Origin`, with nothing written; the same change from the
-    app's own page made; and the sign-out, whose cookie must carry the same attributes, since a
-    browser throws another away and keeps the one it holds, after which the next read is 401.
+    by its `Sec-Fetch-Site` and by its `Origin`, with nothing written; one from a page somebody
+    else opened refused (409 `somebody_else_signed_in`, 0099), which a proxy that drops that header
+    would let through; the same change from the app's own page made; and the sign-out, whose cookie
+    must carry the same attributes, since a browser throws another away and keeps the one it holds,
+    after which the next read is 401.
     Neither the token nor the cookie is printed. Every other section signs its requests by header.
     `scripts/a-sign-in-the-gate-never-made.unit.test.ts` runs the section with the real `curl`
     against the API's own session routes, once as they are and once per fault. No browser runs in

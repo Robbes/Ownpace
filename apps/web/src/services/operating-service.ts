@@ -52,6 +52,7 @@ import { isSelfHost, mappingPath, operatingBaseUrl, queuePath, verifyPath } from
 import { onInvitationUnanswered, onUnauthorized } from './api.ts';
 import { rememberFault } from './recent-errors.ts';
 import { refusalWords } from './refusal-words.ts';
+import { saysWhosePage } from './whose-page.ts';
 import type { Locale } from '../i18n/strings.ts';
 import { EndingChoiceSchema, WindowSchema, type EndingChoiceView } from './mapping-service.ts';
 
@@ -63,7 +64,8 @@ const client: AxiosInstance = axios.create({
 
 // No header to add: the appliance has no login (see `edition.ts`), and the
 // managed edition's sign-in is a cookie the browser sends to this origin by
-// itself (workplan 0158 T2).
+// itself (workplan 0158 T2). Whose page asks is said, as `api.ts` does.
+saysWhosePage(client);
 
 // Session expiry, same behaviour as services/api.ts (release-readiness,
 // 2026-08-10): without this, an expired token redirected Dashboard/Mappings

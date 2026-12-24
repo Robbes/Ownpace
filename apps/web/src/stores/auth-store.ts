@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { forgetRecentErrors } from '../services/recent-errors.ts';
 import { forgetUnreadableAnswers } from '../services/unreadable-answer.ts';
+import { KEPT_SIGN_IN } from './last-signed-in.ts';
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -119,7 +120,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'auth-storage',
+      name: KEPT_SIGN_IN,
       // What is kept, named: never a token.
       partialize: (state): Kept => ({
         isAuthenticated: state.isAuthenticated,

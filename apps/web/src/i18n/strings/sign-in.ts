@@ -128,9 +128,15 @@ export const en = {
     "Declining is recorded, and only the organisation's owners and admins can invite you again.",
   'invite.confirmDecline':
     'Decline the invitation from {name}? Only they can invite you again.',
-  'invite.nothingChanged': 'Nothing was changed.',
-  'invite.someoneElse':
-    'This browser is signed in as {other} now. Reload the page to go on as {other}, or sign out and sign in as {you}.',
+  // In the place of a page one person left open, once somebody else has signed
+  // in in another tab of the browser (0099, 2026-12-24).
+  'somebodyElse.title': 'Somebody else has signed in',
+  'somebodyElse.now':
+    'You were signed in as {you}. This browser is signed in as {other} now, so this page has stopped.',
+  'somebodyElse.somebody': 'somebody else',
+  'somebodyElse.goOn': 'Go on as {other}',
+  'somebodyElse.signIn': 'Sign in as {you}',
+  'somebodyElse.signInHelp': 'That signs {other} out in this browser.',
   // The texts, accepted before anything else (workplan 0139 T3): the Alpha
   // conditions, the privacy policy and the terms, with their versions.
   'acceptance.title': 'Before you start',
@@ -289,9 +295,13 @@ export const nl: Record<keyof typeof en, string> = {
     'Afwijzen wordt vastgelegd, en alleen eigenaren en beheerders van de organisatie kunnen u opnieuw uitnodigen.',
   'invite.confirmDecline':
     'De uitnodiging van {name} afwijzen? Alleen zij kunnen u opnieuw uitnodigen.',
-  'invite.nothingChanged': 'Er is niets gewijzigd.',
-  'invite.someoneElse':
-    'Deze browser is nu aangemeld als {other}. Laad de pagina opnieuw om als {other} verder te gaan, of meld u af en meld u aan als {you}.',
+  'somebodyElse.title': 'Iemand anders heeft zich aangemeld',
+  'somebodyElse.now':
+    'U was aangemeld als {you}. Deze browser is nu aangemeld als {other}, dus deze pagina is gestopt.',
+  'somebodyElse.somebody': 'iemand anders',
+  'somebodyElse.goOn': 'Verder als {other}',
+  'somebodyElse.signIn': 'Aanmelden als {you}',
+  'somebodyElse.signInHelp': 'Daarmee meldt u {other} af in deze browser.',
   // "Aanvaarden", the texts' own word (terms §1, Alpha §2 and §11, privacy
   // §4.4), and "afmelden", the nav's: the pair of "aanmelden" (the owner,
   // 2026-10-18; "uitloggen" from the review of 2026-09-29 until then).

@@ -8,6 +8,7 @@ import { useAuthStore } from '../stores/auth-store.ts';
 import { noticeConditionsNotAccepted } from './conditions-refused.ts';
 import { rememberFault } from './recent-errors.ts';
 import { keepThePage } from './sign-in-ended.ts';
+import { saysWhosePage } from './whose-page.ts';
 
 /**
  * Clear all auth state and go to the sign-in page, so the app does not look
@@ -106,7 +107,9 @@ export const signInClient: AxiosInstance = axios.create({
 
 // No request interceptor adds a token any more (workplan 0158 T2): the sign-in
 // is a cookie the API set, which no script reads and the browser sends with
-// every request to this origin by itself.
+// every request to this origin by itself. One says whose page asks, since that
+// cookie is every tab's (`whose-page.ts`).
+saysWhosePage(apiClient);
 
 // Response interceptor - handle errors
 apiClient.interceptors.response.use(

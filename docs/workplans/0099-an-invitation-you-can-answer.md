@@ -4,6 +4,30 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24: every page one person left open is theirs, for alpha.43.** The sign-in is one cookie
+for a whole browser. So on any page left open, once somebody else had signed in in another tab, a
+press went out as that second person's: an account typed there was saved in their organisation.
+Alpha.42 asked first on *Invitations* alone (below). Now:
+
+- *A page says whose it is.* The web app names the person a page was opened by with every request
+  (`X-Ownpace-Signed-In-As`), and the API refuses one whose sign-in is somebody else's: 409
+  `somebody_else_signed_in`, in both languages, at both doors a signed-in request passes, with
+  nothing done. It is asked before the organisation: *no membership* would sign the second person
+  out, and *you have an invitation* would send the first one's page to theirs. Who names nobody is
+  served as before, so a page open since before the deploy goes on as it did.
+- *The page stops by itself*, before anybody presses anything: the browser tells its other tabs that
+  somebody signed in, and one that slept looks when it is looked at. In the place of the page stands
+  who was signed in, who is now, and two ways on: as the second person, or by signing in again as the
+  first, which signs the second one out and comes back to the same page. Once the first is signed in
+  again, in whichever tab, their page is there again.
+- *Signed out in another tab* is signed out in this one. It kept the page on the screen until its
+  next request was refused, on a computer somebody had just signed out of.
+- *Invitations* asks nothing of its own any more: the API's refusal does it there as everywhere.
+- **Proved by** `a-page-opened-by-somebody-else` (API, 18), `a-page-left-open-while-somebody-else-signed-in`
+  (page, 19), `whose-page` (9), a guard that every client of the web app says whose page asks
+  (`a-sentence-two-files-must-agree-on`), two tabs of one real browser in the UI suite, and a step of
+  the managed smoke, which asks through the web's own nginx.
+
 **2026-12-23, later: an invitation leads on (T4), for alpha.42.** Three places where somebody who was
 invited stood still, found when the first screens were read a second time:
 
@@ -28,9 +52,8 @@ invited stood still, found when the first screens were read a second time:
   into the app as the second. Each press asks first whose it is. Where that is somebody else, nothing
   is answered, nobody is signed out and nobody goes on; the page says who this browser is signed in
   as and what to do, and stays whose it was. So its first line says in Dutch who signed in (*U hebt
-  zich aangemeld als …*), as the English did, and not who is signed in. Only this page asks. On any
-  other page left open in such a tab, a press still goes out as whoever signed in last; a tab that
-  notices the other sign-in by itself is for later (0006 §AH).
+  zich aangemeld als …*), as the English did, and not who is signed in. Only this page asked; every
+  other one does since alpha.43 (above).
 - *Joining…* is said after *Join* alone, where *Decline* and *Not now* showed it as well.
 - *The mail's steps* are the ones a person meets: the sign-in service mails a code, as the mail that
   grants access says it, where this one spoke of a confirmation email; then *Join* or *Decline*, by

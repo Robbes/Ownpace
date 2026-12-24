@@ -21,8 +21,8 @@
  *  - it passes against those routes, and asks them in the order a browser does;
  *  - it fails on each fault it exists to catch, one server per fault: an
  *    attribute missing, a cookie not passed on, another site's change let in or
- *    refused and made all the same, the app's own refused, a sign-out that
- *    leaves the browser signed in;
+ *    refused and made all the same, a proxy that drops whose page asks (0099),
+ *    the app's own change refused, a sign-out that leaves the browser signed in;
  *  - the token and the cookie are never printed, and never on a command line
  *    of the section's own requests;
  *  - the person it adds is taken back, an earlier run's first.
@@ -154,7 +154,8 @@ async function run(fault: Fault = {}): Promise<{
     if (req.path.startsWith('/test/')) return next();
     const by = req.headers.authorization ? 'the header' : req.headers.cookie ? 'the cookie' : 'nothing';
     const from = req.headers['sec-fetch-site'] ?? req.headers.origin ?? 'nowhere said';
-    asked.push(`${req.method} ${req.path} by ${by} from ${String(from)}`);
+    const page = req.headers['x-ownpace-signed-in-as'];
+    asked.push(`${req.method} ${req.path} by ${by} from ${String(from)}${page ? `, a page of ${String(page)}` : ''}`);
     next();
   }) satisfies Handler);
   if (fault.front) app.use(fault.front);
@@ -251,6 +252,7 @@ describe('the gate signs in by the cookie, as a browser does (0158 T2; 0179 T9)'
       'the cookie alone signs the demo owner in',
       "another site's change is refused by its Sec-Fetch-Site (HTTP 403 cross_site), and nothing was written",
       "another site's change is refused by its Origin (HTTP 403 cross_site), and nothing was written",
+      'a change from a page somebody else opened is refused (HTTP 409 somebody_else_signed_in), and nothing was written',
       "the same change from the app's own page is let through, and made",
       'signing out cleared the cookie, and the next read is nobody (HTTP 401 not_signed_in)',
     ]) {
@@ -265,7 +267,8 @@ describe('the gate signs in by the cookie, as a browser does (0158 T2; 0179 T9)'
       'GET /api/me by the cookie from same-origin',
       'POST /api/people by the cookie from cross-site',
       'POST /api/people by the cookie from https://elsewhere.example',
-      'POST /api/people by the cookie from same-origin',
+      'POST /api/people by the cookie from same-origin, a page of somebody-else',
+      `POST /api/people by the cookie from same-origin, a page of ${SUBJECT}`,
       'GET /api/session/end by the cookie from same-origin',
       'GET /api/me by nothing from same-origin',
     ]);
@@ -379,6 +382,15 @@ describe('the gate signs in by the cookie, as a browser does (0158 T2; 0179 T9)'
     expect(made).toBe(1);
     expect(fail).toBe(true);
     expect(out).toContain("another site's change, by its Sec-Fetch-Site, answered HTTP 403 cross_site, with 1 added");
+  });
+
+  it('fails when nobody passes on whose page asks: the change of a page left open is made', async () => {
+    const { out, fail, left } = await run({ front: (req, _res, next) => ((req.headers['x-ownpace-signed-in-as'] = undefined), next()) });
+    expect(fail).toBe(true);
+    expect(out).toContain('a change from a page somebody else opened answered HTTP 201, with 1 added');
+    // Taken back there, so what follows still counts its own.
+    expect(out).toContain("the same change from the app's own page is let through, and made");
+    expect(left).toEqual([]);
   });
 
   it("fails when the app's own change is refused, or answered and not made", async () => {

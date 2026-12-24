@@ -55,10 +55,10 @@
  * and the cookie is that person's from then on. Both invited to the same
  * organisation, *Decline* on the first one's page declined the second one's
  * invitation and signed them out, *Join* joined them, and *Not now* took the
- * first one into the app as the second. So each press asks first whose it is
- * (`whoNow`). Where that is somebody else, nothing is answered, nobody is signed
- * out and nobody goes on; the page says so and what to do, and stays whose it
- * was.
+ * first one into the app as the second. The API refuses each of those requests
+ * now, as it does on every page, and `SomebodyElse.tsx` stands in this page's
+ * place. So a refused read or answer changes nothing here either: nobody is
+ * signed out, and nobody goes on.
  *
  * Nothing here authorises anything. Policies on `tenant_member` do: the row has
  * to be an open invitation addressed to the address the issuer VERIFIED, and
@@ -69,7 +69,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Mail, Check, X } from 'lucide-react';
-import { answerInvitation, fetchMeSignedIn, type Invitation, type Me } from '../services/session.ts';
+import { answerInvitation, fetchMeSignedIn, type Invitation } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
 import { serverMessage } from '../services/api.ts';
 import { pageToReturnTo } from '../services/sign-in-ended.ts';
@@ -109,7 +109,6 @@ const Invitations: React.FC = () => {
   const tenantCount = useAuthStore((s) => s.tenantCount);
   const operator = useAuthStore((s) => s.operator);
   const email = useAuthStore((s) => s.user?.email);
-  const userId = useAuthStore((s) => s.user?.id);
   const loginToStore = useAuthStore((s) => s.login);
   const belongsNow = useAuthStore((s) => s.belongsNow);
   const roleWord = (role: string): string => {
@@ -140,25 +139,11 @@ const Invitations: React.FC = () => {
     })();
   }, [signedIn, belongsNow]);
 
-  /**
-   * Who this browser is signed in as, or null, and said, once that is somebody
-   * else (the header). Asked after an answer went out too, and then the page
-   * does not say that nothing was changed.
-   */
-  const whoNow = async (answered = false): Promise<Me | null> => {
-    const me = await fetchMeSignedIn();
-    if (me.userId === userId) return me;
-    const now = t('invite.someoneElse', { other: me.email ?? me.userId, you: email ?? '' });
-    setError(answered ? now : `${t('invite.nothingChanged')} ${now}`);
-    return null;
-  };
-
   const notNow = async (tenantId: string) => {
     setBusy({ tenantId, press: 'skip' });
     setError(null);
     try {
-      const me = await whoNow();
-      if (me === null) return;
+      const me = await fetchMeSignedIn();
       belongsNow(me);
       if (me.tenants.length === 0 && me.operator !== true) return void signOut();
       void navigate(pageToReturnTo(me.userId) ?? '/', { replace: true });
@@ -176,7 +161,6 @@ const Invitations: React.FC = () => {
     setBusy({ tenantId, press: choice });
     setError(null);
     try {
-      if ((await whoNow()) === null) return;
       let gone: unknown;
       try {
         await answerInvitation(tenantId, choice);
@@ -187,8 +171,7 @@ const Invitations: React.FC = () => {
       // Re-read rather than patch the list locally: accepting changes what this
       // subject may do, and the server is the only thing that knows what it
       // became. A client that guessed would be right until it was not.
-      const me = await whoNow(true);
-      if (me === null) return;
+      const me = await fetchMeSignedIn();
       if (gone !== undefined && me.tenants.some((m) => m.tenantId === tenantId) !== (choice === 'accept')) {
         // Withdrawn, or answered the other way in another window: why, and the
         // list as it is now.
