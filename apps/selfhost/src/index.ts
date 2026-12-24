@@ -3266,7 +3266,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // And each finished migration's sharing checklist, which is worked
         // after finishing (2026-12-23). It is no report of a running one, so
         // the organisation's rule reads `collected` alone.
-        const listed = [...collected, ...(await collectFinished(collectDeps()))];
+        const listed = [...collected, ...(await collectFinished(collectDeps(), collected))];
         return sendJson(
           res,
           200,

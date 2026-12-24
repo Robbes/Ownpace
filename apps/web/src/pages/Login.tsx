@@ -279,7 +279,7 @@ const Login: React.FC = () => {
           // for invitations is deliberately not duplicated here: an invitation
           // binds on a verified email from the provider, which is not something
           // a pasted seed token carries. Not signed in, so no cookie stays.
-          void endSession().catch(() => undefined);
+          void endSession();
           setTokenError(t('login.noOrganisation'));
           return;
         }
@@ -309,7 +309,7 @@ const Login: React.FC = () => {
       } catch (err: unknown) {
         // A cookie the hand-over may already have set must not outlive a
         // sign-in the screen refused (workplan 0158 T2).
-        void endSession().catch(() => undefined);
+        void endSession();
         // The API's own sentence — "Invalid token" and "Token expired" are
         // different problems with different remedies, and on a stack with an
         // issuer the answer names the real one.

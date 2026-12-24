@@ -152,14 +152,22 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
  * The finished migrations, for the SCREEN and never the digest: each with its
  * open sharing rows, which ADR-0032 has worked after finishing, and nothing
  * else read (2026-12-23). The managed twin is `finished` in
- * `routes/attention.ts`. One whose status could not be read is
- * `collectAttention`'s to report.
+ * `routes/attention.ts`.
+ *
+ * Finished is every migration that `collectAttention`, just before, had
+ * nothing to report of: that one names all the others, one whose status could
+ * not be read among them. This read each status again itself until 2026-12-24,
+ * and one that failed only that time was dropped, so a finished migration's
+ * open shares were on no screen, with nothing said.
  */
-export async function collectFinished(deps: CollectDeps): Promise<MappingAttention[]> {
+export async function collectFinished(
+  deps: CollectDeps,
+  reported: readonly MappingAttention[],
+): Promise<MappingAttention[]> {
+  const goesOn = new Set(reported.map((m) => m.mappingId));
   const out: MappingAttention[] = [];
   for (const mapping of deps.mappings) {
-    const status = await deps.status(mapping).catch(() => undefined);
-    if (reportsToDigest(status)) continue;
+    if (goesOn.has(mapping.mappingId)) continue;
     const ref = { id: mapping.mappingId };
     out.push(
       await deps.countSharingOpen(mapping).then(

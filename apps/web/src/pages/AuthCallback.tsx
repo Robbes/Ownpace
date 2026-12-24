@@ -156,7 +156,7 @@ const AuthCallback: React.FC = () => {
         // sign-in the screen calls failed (workplan 0158 T2). And only that
         // one: a sign-in that never got to the API set none, and the browser's
         // own is not this page's to end.
-        if (handedOver) void endSession().catch(() => undefined);
+        if (handedOver) void endSession();
         // Why, in the reader's language: "Sign-in failed" tells somebody
         // nothing they can act on. The API's own sentence, or a fault with its
         // reference; and what went wrong at the sign-in service, from the

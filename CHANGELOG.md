@@ -37,6 +37,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   §5). The code's door said that their address *already has access*, and to sign in, and no sign-in
   takes anybody into a closed organisation, so until the purge neither door let them in. It leaves
   such a row out now, as the operator's grant does. Managed migration 0076.
+- **A finished migration's open shares are not left off *Attention*** (self-hosted; 0006 §AI). The
+  page read every migration's status twice, and a finished one whose second read failed was nowhere
+  on it, with nothing said. It is read once now.
 - **When a hold began is sent in the form the API promises** (0143 T2d). `GET /api/platform-pause`
   and a refused press answered it as the database writes a time (`2026-12-24 03:28:00.123456+00`),
   where the API's description says an ISO 8601 `date-time`.
