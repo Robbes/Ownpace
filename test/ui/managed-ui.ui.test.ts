@@ -432,19 +432,39 @@ const FIXTURES: Record<string, unknown> = {
       },
     ],
   },
+  // The whole answer, as `GET /api/migrations/:id` gives it (`MappingSchema`,
+  // `apps/web/src/services/mapping-service.ts`): short of one field its page
+  // needs, that page says only that it could not be read.
   [`GET /api/migrations/${MAPPING}`]: {
     id: MAPPING,
     tenantId: TENANT,
     name: 'Acme Families — mail',
+    sourceType: 'imap-oauth2',
+    targetType: 'jmap',
+    sourceConfig: { host: 'stalwart', port: 993, username: 'source@dev.local', password: '***' },
+    targetConfig: { username: 'target@dev.local', password: '***' },
+    syncConfig: { domains: ['email'] },
     status: 'active',
     mode: 'mirror',
-    domains: ['email'],
     domainStatus: [
-      { domain: 'email', state: 'completed', itemsSynced: 3, itemsFailed: 0, startedAt: new Date().toISOString() },
+      {
+        domain: 'email',
+        state: 'completed',
+        itemsSynced: 3,
+        itemsFailed: 0,
+        itemsRetrying: 0,
+        itemsNeedingDecision: 0,
+        itemsFound: 3,
+        bytesTransferred: 3000,
+        lastSyncedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+      },
     ],
-    sourceConfig: { type: 'imap-oauth2', host: 'stalwart', port: 993, username: 'source@dev.local', password: '********' },
-    targetConfig: { type: 'jmap', baseUrl: 'http://stalwart:8080', username: 'target@dev.local', password: '********' },
+    createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+    updatedAt: new Date(Date.now() - 86_400_000).toISOString(),
   },
+  // Its links, and the visit each opening of the page is (0157 T7).
+  [`GET /api/migrations/${MAPPING}/links`]: { links: [] },
+  [`POST /api/migrations/${MAPPING}/visit`]: { broughtBackFrom: null },
   // The pace the organisation's migrations run at (0157 T5): a paid tier's, so
   // the person's page draws no Free line. Its own tests hold the line.
   'GET /api/migrations/pace': { leastMinutesBetweenPasses: 0, nextPassAt: {} },
@@ -472,13 +492,15 @@ const FIXTURES: Record<string, unknown> = {
     runs: [
       {
         id: '11111111-1111-4111-8111-111111111111',
-        status: 'succeeded',
+        mappingId: MAPPING,
+        type: 'delta',
         kind: 'incremental',
-        trigger: 'schedule',
+        status: 'success',
         startedAt: new Date(Date.now() - 6 * 60_000).toISOString(),
         finishedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
         itemsProcessed: 3,
         errors: 0,
+        createdAt: new Date(Date.now() - 6 * 60_000).toISOString(),
         events: [],
       },
     ],
@@ -1077,6 +1099,25 @@ async function open(
   return { page, errors, badResponses, origins, text: async () => (await page.textContent('body')) ?? '', settled };
 }
 
+/**
+ * What the app moves focus to from here on, in order, as `<address> <tag>:
+ * <words>`: everything that takes focus and that no press gives it, which is
+ * what `tabindex="-1"` says of it (a new screen's heading, 0145 T3 (b); the
+ * heading of a card a link names, 0144 T8).
+ */
+async function whatIsGivenFocus(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const given: string[] = [];
+    Object.assign(window, { givenFocus: given });
+    document.addEventListener('focusin', ({ target }) => {
+      const el = target as HTMLElement;
+      if (el.getAttribute('tabindex') !== '-1') return;
+      given.push(`${location.pathname}${location.hash} ${el.tagName.toLowerCase()}: ${el.textContent ?? ''}`);
+    });
+  });
+  return () => page.evaluate(() => (window as unknown as { givenFocus: string[] }).givenFocus);
+}
+
 function expectClean(l: Loaded, what: string): void {
   expect(l.errors, `${what} raised errors in the browser`).toEqual([]);
   expect(l.badResponses, `${what} had failed requests`).toEqual([]);
@@ -1326,7 +1367,8 @@ describe('the migrations list', () => {
     await l.page.waitForURL(`**/mappings/${MAPPING}`, { timeout: 10_000 });
 
     expect(l.page.url()).toContain(`/mappings/${MAPPING}`);
-    expect(await l.page.locator('#root > *').count()).toBeGreaterThan(0);
+    // And the page has read it: its name is the heading, once the read is in.
+    await l.page.getByRole('heading', { level: 1, name: 'Acme Families — mail' }).waitFor();
     expectClean(l, 'the migration detail reached by clicking a row');
     await l.page.close();
   });
@@ -3456,6 +3498,218 @@ describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
 });
 
 /**
+ * A NEW SCREEN'S HEADING TAKES FOCUS (workplan 0145 T3 (b)). The unit tests
+ * hold when it does, on made-up pages in a document that draws nothing. What
+ * only a browser shows, on the app's own screens: that Tab goes on from the
+ * heading and not from the menu, that no ring is drawn around it, that a
+ * section far down a guide is the one on the screen, and that the page does
+ * not jump. The links are pressed by keyboard, as the people this is for press
+ * them: after a key, a browser draws its ring around whatever takes focus next.
+ */
+describe("a new screen's heading takes focus (0145 T3 (b))", () => {
+  /** What has focus, whether it is on the screen, and how far down the page the reader is. */
+  const focused = (page: Page) =>
+    page.evaluate(() => {
+      const el = document.activeElement!;
+      const { top } = el.getBoundingClientRect();
+      const header = document.querySelector('header')!.getBoundingClientRect();
+      return {
+        what: el.tagName.toLowerCase(),
+        ring: getComputedStyle(el).outlineStyle,
+        onTheScreen: top >= header.bottom && top < window.innerHeight,
+        scrolled: Math.round(window.scrollY),
+      };
+    });
+
+  it('on a link to a screen or to a section of a guide, and not on Back or Forward', async () => {
+    const added: Record<string, unknown> = {
+      'GET /api/decisions': { decisions: [] },
+      'GET /api/decisions/presets': { presets: [] },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/mappings');
+      const page = l.page;
+      const given = await whatIsGivenFocus(page);
+      expect((await focused(page)).what, 'the first page starts where the browser starts it').toBe('body');
+
+      // From the menu, by keyboard: the new screen's heading has focus, draws no ring, and Tab goes on in the page.
+      const inTheMenu = (name: string) => page.locator('nav').getByRole('link', { name, exact: true });
+      await inTheMenu('Help').press('Enter');
+      await page.getByRole('heading', { level: 1, name: 'Help', exact: true }).waitFor({ timeout: 10_000 });
+      await expect.poll(given, { timeout: 5_000 }).toEqual(['/setup h1: Help']);
+      expect(await focused(page)).toMatchObject({ what: 'h1', ring: 'none', scrolled: 0 });
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.querySelector('main')!.contains(document.activeElement)), 'Tab went on in the menu').toBe(true);
+
+      // To a section, far down another guide: that section has focus, and is what the reader sees.
+      await page.getByRole('link', { name: 'Setup guides' }).press('Enter');
+      await page.locator('main ul a[href="/docs/google"]').press('Enter');
+      await page.getByRole('article').getByRole('link', { name: 'From Start a migration' }).press('Enter');
+      const headings = [
+        '/setup h1: Help',
+        '/docs h1: Help',
+        '/docs/google h1: Help',
+        '/docs/archive#from-the-flow h4: From Start a migration',
+      ];
+      await expect.poll(given, { timeout: 10_000 }).toEqual(headings);
+      await l.settled();
+      const section = await focused(page);
+      expect(section).toMatchObject({ what: 'h4', ring: 'none', onTheScreen: true });
+      expect(section.scrolled, 'the section is far down the guide').toBeGreaterThan(720);
+
+      // Back and Forward are the browser's: it puts the page where it was, and no heading takes focus.
+      for (const [way, path] of [
+        [() => page.goBack(), '/docs/google'],
+        [() => page.goForward(), '/docs/archive'],
+      ] as const) {
+        await way();
+        await page.waitForURL((u) => u.pathname === path, { timeout: 10_000 });
+        await l.settled();
+        expect(await given(), `focus was moved on the way to ${path}`).toEqual(headings);
+        expect((await focused(page)).what).toBe('body');
+      }
+
+      // From the end of a guide back to the list of guides, and from there to a
+      // screen that draws its own heading: each opens at its top.
+      headings.push('/docs h1: Help', '/decisions h1: Needs you');
+      await page.locator('main').getByRole('link', { name: '← All setup guides' }).last().press('Enter');
+      await expect.poll(given, { timeout: 10_000 }).toEqual(headings.slice(0, -1));
+      await l.settled();
+      expect(await focused(page)).toMatchObject({ what: 'h1', ring: 'none', scrolled: 0 });
+      await inTheMenu('Needs you').press('Enter');
+      await expect.poll(given, { timeout: 10_000 }).toEqual(headings);
+      await l.settled();
+      expect(await focused(page)).toMatchObject({ what: 'h1', ring: 'none', scrolled: 0 });
+
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'moving between screens by keyboard');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * HELP A FINGER CAN REACH (workplan 0145 T7 (b)). What was only a hover text,
+ * which a phone does not show, is a line on the screen or in a fold. The unit
+ * tests hold the words of each screen. What only a browser shows is the tap: on
+ * a phone with touch, a fold opens under a finger, and what it says is then on
+ * the screen. The taps come before `expectItFitsAPhone`, which opens every fold
+ * by itself.
+ */
+describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
+  /** One data type of a check's report (`DataTypeVerification`); no bytes where the new system gives no size. */
+  const checked = (dataType: string, status: string, source: number, target: number, bytes: number | null) => ({
+    dataType,
+    status,
+    sourceCount: source,
+    targetCount: target,
+    matchedCount: target,
+    missingOnTarget: source - target,
+    extraOnTarget: 0,
+    checksumSampleSize: source > 0 ? 2 : 0,
+    checksumMatches: source > 0 ? 1 : 0,
+    checksumMismatches: 0,
+    checksumUnavailable: source > 0 ? 1 : 0,
+    totalBytesSource: source * 1000,
+    totalBytesTarget: bytes,
+    issues:
+      source > target
+        ? [{ id: `${dataType}_missing`, severity: 'WARNING', message: 'An item is not on the target.', dataType }]
+        : [],
+  });
+
+  /** A fold that is shut, opened with a tap on its own word; what it says then. */
+  const tapOpen = async (page: Page, word: string, says: string): Promise<string[]> => {
+    const fold = page.locator('main details', { hasText: says });
+    const words = fold.locator(':scope > :not(summary)');
+    expect(await words.first().isVisible(), `"${word}" stood open before anybody opened it`).toBe(false);
+    await fold.locator(':scope > summary').getByText(word, { exact: true }).tap({ timeout: 10_000 });
+    await words.first().waitFor({ state: 'visible', timeout: 5_000 });
+    return (await words.first().innerText()).split('\n').filter((line) => line.trim() !== '');
+  };
+
+  /** Each hover text that says something the screen does not, once its folds are open. */
+  const onlyInAHoverText = async (page: Page): Promise<string[]> => {
+    const onTheScreen = await page.locator('main').innerText();
+    const titles = await page.locator('main [title]').evaluateAll((els) => els.map((el) => el.getAttribute('title')!));
+    // The server's token beside its own word, and a migration's id on its name, are there to be quoted.
+    return titles.filter((title) => !/^[A-Z_]+$/.test(title) && title !== MAPPING && !onTheScreen.includes(title));
+  };
+
+  it('Check says what its results mean, and the migration what a pause does and why copies were left, each on a tap', async () => {
+    const REPORT = `GET /api/migrations/${MAPPING}/verify/report`;
+    const DETAIL = `GET /api/migrations/${MAPPING}`;
+    const standing = FIXTURES[DETAIL] as { domainStatus: object[] };
+    const at = new Date(Date.now() - 10 * 60_000).toISOString();
+    const report = {
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      timestamp: at,
+      overallStatus: 'WARN',
+      contentEvidence: 'partial',
+      score: 0.96,
+      mail: checked('mail', 'PASS', 3, 3, 3000),
+      calendar: checked('calendar', 'WARN', 40, 39, 39_000),
+      contacts: checked('contacts', 'PASS', 12, 12, null),
+      files: checked('files', 'NOT_VERIFIABLE', 0, 0, 0),
+      tasks: checked('tasks', 'SKIPPED', 0, 0, 0),
+      totalItemsSource: 55,
+      totalItemsTarget: 54,
+      totalDiscrepancies: 1,
+      totalBytesTransferred: 42_000,
+      canProceedToCutover: false,
+      recommendations: ['Look at the item that is not on the target.'],
+    };
+    FIXTURES[REPORT] = { state: 'done', startedAt: at, finishedAt: at, report: { [MAPPING]: report } };
+    FIXTURES[DETAIL] = { ...standing, domainStatus: [{ ...standing.domainStatus[0], itemsAdopted: 2 }] };
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}/verify`, { locale: 'nl', phone: true });
+      const page = l.page;
+
+      // Check: each result this report has, how far the content was compared,
+      // and the size nobody measured. Not *Niet geslaagd*, which it has not.
+      expect(await tapOpen(page, 'Wat de resultaten betekenen', 'De aantallen kwamen overeen'), 'what the results mean').toEqual([
+        'Geslaagd: De aantallen kwamen overeen en de gecontroleerde inhoud was gelijk.',
+        'Geslaagd, met waarschuwingen: Afwijkingen binnen de tolerantie. Beoordeel de problemen voordat u verdergaat.',
+        'Niet geverifieerd: Uitgeschakeld of gestopt, of er was niets te controleren. Het blokkeert de overstap niet.',
+        'Kon niet worden geverifieerd: Ingeschakeld, maar de controle kon niet worden uitgevoerd (kon niet lezen); blokkeert de overstap.',
+        'Inhoud deels gecontroleerd: Sommige items uit de steekproef zijn vergeleken; andere konden niet gelezen worden.',
+        'Niet gemeten: Het nieuwe systeem geeft geen grootte, dus die is niet vergeleken.',
+      ]); // verify.help.*
+      await expectItFitsAPhone(page, 'Check, with what its results mean');
+      expect(await onlyInAHoverText(page), 'Check says this only to a mouse').toEqual([]);
+
+      // Its heading is the way to the migration itself.
+      await page.locator('main h3').getByRole('link', { name: 'Acme Families — mail' }).tap();
+      await page.waitForURL((u) => u.pathname === `/mappings/${MAPPING}`, { timeout: 10_000 });
+      await page.getByText('Bij pauzeren gaat niets verloren; Controleer en start gaat verder.').waitFor({ timeout: 10_000 }); // mappings.action.pause.hint
+      expect(await tapOpen(page, 'Waarom?', 'Er worden geen nieuwe rondes gestart.'), 'what a pause does').toEqual([
+        'Er worden geen nieuwe rondes gestart. Een ronde die nog loopt gaat niets nieuws aanvangen en rondt af wat nog liep; een heel groot bestand dat al onderweg was, kan nog even duren.',
+      ]); // mappings.action.pause.why
+      // The strip counts what it left, and says why under the same word.
+      await page.getByText('2 ongemoeid gelaten: deze stonden al op het nieuwe systeem, of waren sindsdien gewijzigd').waitFor({ timeout: 10_000 });
+      expect(await tapOpen(page, 'Waarom?', 'daarom met rust gelaten'), 'why copies were left as they are').toEqual([
+        'Deze stonden al op het nieuwe systeem, of waren sindsdien gewijzigd, en zijn daarom met rust gelaten. Ze zijn niet overschreven en er is niets verloren gegaan.',
+      ]); // confirm.progress.leftAsIs.why
+      await expectItFitsAPhone(page, 'a migration, with its folds open');
+      expect(await onlyInAHoverText(page), 'the migration says this only to a mouse').toEqual([]);
+      expect(apiMisses.slice(missesBefore), 'Check or the migration called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Check and the migration on a phone');
+      await page.close();
+    } finally {
+      delete FIXTURES[REPORT];
+      FIXTURES[DETAIL] = standing;
+    }
+  });
+});
+
+/**
  * YOUR NEW ADDRESS, ON A PHONE, IN DUTCH (workplan 0168 T7, §6.2). The same
  * flow, from a mailbox at an address nobody can take along: after
  * *Klaarzetten* the step *Uw nieuwe adres* asks before the check, fits the
@@ -3778,18 +4032,34 @@ describe('an owner closes their organisation and reopens it, on a phone (0144 T8
 
       // The line's link brings the owner to the reopen, and the header that
       // stays at the top of the window lies over nothing of it.
+      const toTheReopen = async (): Promise<void> => {
+        await line.getByRole('link', { name: 'Organisatie heropenen', exact: true }).click();
+        const heading = closed.getByRole('heading', { name: 'Deze organisatie is gesloten' });
+        await expect
+          .poll(
+            async () => {
+              const [at, header] = [await heading.boundingBox(), await page.locator('header').boundingBox()];
+              return at !== null && header !== null && at.y >= header.y + header.height && at.y < 844;
+            },
+            { timeout: 10_000, message: 'the heading the link names is on the screen, below the header' },
+          )
+          .toBe(true);
+      };
       await page.evaluate(() => window.scrollTo(0, 0));
-      await line.getByRole('link', { name: 'Organisatie heropenen', exact: true }).click();
-      const heading = closed.getByRole('heading', { name: 'Deze organisatie is gesloten' });
-      await expect
-        .poll(
-          async () => {
-            const [at, header] = [await heading.boundingBox(), await page.locator('header').boundingBox()];
-            return at !== null && header !== null && at.y >= header.y + header.height && at.y < 844;
-          },
-          { timeout: 10_000, message: 'the heading the link names is on the screen, below the header' },
-        )
-        .toBe(true);
+      await toTheReopen();
+
+      // And from another page, reached by the phone's menu: that page's heading
+      // takes focus and not the menu's button, and the line there leads to the
+      // card, whose own heading takes it and not the Team page's (0145 T3 (b)).
+      const given = await whatIsGivenFocus(page);
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await page.locator('nav').getByRole('link', { name: 'Hulp', exact: true }).click();
+      await expect.poll(given, { timeout: 10_000 }).toEqual(['/setup h1: Hulp']);
+      await l.settled();
+      expect(await page.evaluate(() => document.activeElement?.textContent), 'the new page’s heading keeps focus').toBe('Hulp');
+      await toTheReopen();
+      await l.settled();
+      expect(await given()).toEqual(['/setup h1: Hulp', '/tenants#close-organisation h2: Deze organisatie is gesloten']);
 
       await closed.getByRole('button', { name: 'Heropenen', exact: true }).click();
       await section.waitFor({ timeout: 15_000 });
