@@ -19,6 +19,7 @@ import {
   migrationConnectionString,
   pgDriver,
   poolerInFront,
+  resilientPool,
   runMigrations,
 } from '@openmig/ledger';
 
@@ -83,7 +84,7 @@ import { buildIdentity } from '@openmig/core';
 import { secretKeysAtStart } from '@openmig/core/secrets';
 import { renderMetrics, METRICS_CONTENT_TYPE } from '@openmig/shared';
 import { runManagedMigrations } from '@openmig/managed';
-import { log, loggableWords, privacyPolicyUrl, setAppEventSink, setAuditExportSink } from '@openmig/shared';
+import { log, privacyPolicyUrl, setAppEventSink, setAuditExportSink } from '@openmig/shared';
 import { setAuditKeyDriver } from './audit-key.ts';
 import { jobRunner } from './job-runner.ts';
 import { acceptanceAtStart } from './conditions-not-accepted.ts';
@@ -480,10 +481,11 @@ if (process.env.NODE_ENV !== 'test') {
       // pseudonym key is the owner's alone (ledger migration 0062), so every
       // line would fail. The key is read once, on the owner's connection the
       // migrations just used, from a pool of one that closes itself a second
-      // after, and whose error handler keeps a dropped idle connection from
-      // ending the process.
-      const auditKeyPool = new Pool({ connectionString: migrationUrl, max: 1, idleTimeoutMillis: 1_000 });
-      auditKeyPool.on('error', (err) => log.warn(`[audit-export] the key's connection closed: ${loggableWords(err)}`));
+      // after.
+      const auditKeyPool = resilientPool(
+        new Pool({ connectionString: migrationUrl, max: 1, idleTimeoutMillis: 1_000 }),
+        "the audit export's key",
+      );
       setAuditExportSink(auditExportOn(pgDriver(auditKeyPool), { 'service.name': 'ownpace-api' }));
       // The same connection for the operator's download of those lines (0129
       // T4, `routes/support.ts`), so a person is the same pseudonym in both.

@@ -62,6 +62,8 @@ vi.mock('../middleware/auth.ts', async (importOriginal) => {
 
 vi.mock('pg', () => ({
   Pool: class {
+    // Listened to for a connection it loses (`resilientPool`); this one loses none.
+    on() {}
     async connect() {
       // What `withTenant` sets on this client: `app.current_tenant`, for one
       // transaction. The stored target answers in its own organisation only,
