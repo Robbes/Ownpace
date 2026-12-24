@@ -17,7 +17,7 @@
  * decision says the connection's own pair is the one to use.
  */
 
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
 import { SecretStore } from '@openmig/core/secret-store';
@@ -59,6 +59,38 @@ export interface GrantRows {
   readonly targetOverride: unknown;
   /** Its included `scope_selection` rows — the scheduler's reading. */
   readonly includedDomains: ReadonlyArray<string>;
+}
+
+/**
+ * Hold what a grant's ending reads and writes until the caller's transaction
+ * ends, before it reads whose account it is: the saved accounts these
+ * migrations read, or write, and then the migrations. An address put right
+ * meanwhile (`../saved-address.ts`, 2026-12-24) holds the same rows in the same
+ * order, an account first and each by its id. So a sign-in or a password for
+ * the old address is compared with the new one, and not kept, and no two of
+ * them wait for each other in turn. In statements of their own: after a wait,
+ * the ending's read would see the row it waited for anew, and nothing else.
+ */
+export async function holdForAGrant(
+  db: PgDatabase,
+  tenantId: string,
+  role: 'source' | 'target',
+  mappingIds: readonly string[],
+): Promise<void> {
+  const { connection, mailbox, mailboxMapping: mapping } = schema;
+  const these = and(inArray(mapping.id, [...mappingIds]), eq(mapping.tenantId, tenantId));
+  const accounts = db
+    .select({ id: mailbox.connectionId })
+    .from(mailbox)
+    .innerJoin(mapping, eq(mailbox.id, role === 'source' ? mapping.sourceMailboxId : mapping.targetMailboxId))
+    .where(these);
+  await db
+    .select({ id: connection.id })
+    .from(connection)
+    .where(and(inArray(connection.id, accounts), eq(connection.tenantId, tenantId)))
+    .orderBy(asc(connection.id))
+    .for('no key update');
+  await db.select({ id: mapping.id }).from(mapping).where(these).orderBy(asc(mapping.id)).for('no key update');
 }
 
 /** One mapping's rows, inside the caller's tenant transaction. Null when it has no source. */

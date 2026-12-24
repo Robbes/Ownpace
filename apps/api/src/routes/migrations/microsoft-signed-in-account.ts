@@ -97,6 +97,8 @@ export interface MicrosoftSignedIn {
   readonly address: string;
   readonly confirmed: boolean;
   readonly alsoKnownAs: readonly string[];
+  /** The directory that signed the person in: the ID token's `tid`. */
+  readonly directory: string;
 }
 
 /**
@@ -112,7 +114,7 @@ export async function microsoftSignedInAccount(
   if (claims.tid === MICROSOFT_PERSONAL_TENANT) {
     return claims.preferredUsername === null
       ? null
-      : { address: claims.preferredUsername, confirmed: true, alsoKnownAs: [] };
+      : { address: claims.preferredUsername, confirmed: true, alsoKnownAs: [], directory: claims.tid };
   }
   if (!p.accessToken) return null;
   const response = await fetchImpl(MICROSOFT_ME_URL, {
@@ -133,5 +135,5 @@ export async function microsoftSignedInAccount(
   const also = [...mail, ...smtpProxyAddresses(me.proxyAddresses)].filter(
     (a, i, all) => all.findIndex((b) => b.toLowerCase() === a.toLowerCase()) === i,
   );
-  return { address: upn, confirmed: true, alsoKnownAs: also };
+  return { address: upn, confirmed: true, alsoKnownAs: also, directory: claims.tid };
 }

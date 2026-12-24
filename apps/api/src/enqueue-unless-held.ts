@@ -231,6 +231,23 @@ export async function enqueueIfFree(
 }
 
 /**
+ * Answer the organisation's own hold as `enqueueUnlessHeld` does, for a door
+ * that starts nothing: a saved account's address put right (2026-12-24,
+ * `routes/saved-address.ts`), whose migrations then begin again.
+ */
+export async function refusedAsHeld(res: Answerable, tenantId: string, source: Pool | LedgerDriver): Promise<boolean> {
+  const { ownHold } = await whatStopsAStart(tenantId, source);
+  if (!ownHold) return false;
+  writeRefusal(
+    res,
+    409,
+    { error: 'organisation_held', ...saidOf(ownHold, ORGANISATION_HELD_DEFAULT) },
+    { since: ownHold.startedAt },
+  );
+  return true;
+}
+
+/**
  * The one enqueue in this API, handed out only by the two doors above: the
  * producer's. The switch is read first, so an old `.env` that still names
  * Trigger.dev fails the press rather than enqueueing; its sentence is the
