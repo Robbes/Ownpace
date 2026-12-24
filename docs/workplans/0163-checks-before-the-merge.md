@@ -5,12 +5,13 @@
 ## Status — 2026-12-24 (update this block at the end of every session)
 
 **2026-12-24: an image Docker Hub does not give no longer ends the integration tests (T14, new).**
-Built, not merged yet. Twice that morning a pull request went red before a test had run: Docker Hub
-answered the first image of an integration leg with a page for a browser (*"Just a moment..."*). The
-second was the pull request of alpha.43's last change, which waited for another run. On 25 November
-its sign-in service did not answer in time, with the same end. Of the 237 CI runs since 5 October
-that failed or needed a second attempt, those three are the only ones, by their logs. An image build
-ended that way once, on 27 September.
+Merged in #2511; in its last run all six integration legs asked the copy first and were green. Twice
+that morning a pull request went red before a test had run: Docker Hub answered the first image of an
+integration leg with a page for a browser (*"Just a moment..."*). The second was the pull request of
+alpha.43's last change, which waited for another run. On 25 November its sign-in service did not
+answer in time, with the same end. Of the 237 CI runs since 5 October that failed or needed a second
+attempt, those three are the only ones, by their logs. An image build ended that way once, on
+27 September.
 
 - **Asked again.** Testcontainers asks once for each image. The tests' set-up asks five times now,
   with the waits the workflows give the download of stalwart-cli, and says which image and what
@@ -891,7 +892,7 @@ other work and are only listed here: GEN-21 (the Docker socket proxy runs as roo
 | T11 Finding 4, the overview of routes and who may use them | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"finding 4: also park, we pick up later"*; trigger: the owner takes it up) | The outside check's own rules; the screenshot does not name its two spots (§3). When it is taken up, each spot gets a case in `apps/api`'s door guards or is recorded as intended (§5). |
 | T12 The checks run beside each other | builder | ✅ **Merged 2026-12-23** as #2482 (`27373302`), the tests dealt by their seconds in #2495 (`19a80e59`) (Status, 2026-12-23) | A pull request waited about 24 minutes for `ci-complete`, ten of them for one suite to end before the next could start. The suites start together, and the two longest are split over more runners. A push to `main` keeps the names a release reads. The integration tests are dealt over their runners by the seconds they take (Status, 2026-12-23, later). |
 | T13 Files no check read before a merge | builder | ✅ **Merged 2026-12-23** in #2495 (`19a80e59`) (Status, 2026-12-23, later); ⏳ **Owner**: whether zizmor is a required check | The change filter selects every file but the workplans, and the unit tests that read a workplan run on every change. `deploy-files` has Docker Compose read every compose file in `deploy/`, and ShellCheck every shell script and workflow step, against a list of what it finds. zizmor reports on every pull request; the owner says whether it is required. |
-| T14 An image Docker Hub does not give | builder | 🔨 **Built 2026-12-24**, not merged yet (Status, 2026-12-24) | The integration tests ask for an image five times, and on GitHub's own machines Google's copy of Docker Hub first. Under CI a Nextcloud that does not start ends the run, and a leg in which a test skipped itself is red. |
+| T14 An image Docker Hub does not give | builder | ✅ **Merged 2026-12-24** in #2511 (Status) | The integration tests ask for an image five times, and on GitHub's own machines Google's copy of Docker Hub first. Under CI a Nextcloud that does not start ends the run, and a leg in which a test skipped itself is red. |
 
 ## 1. Why
 

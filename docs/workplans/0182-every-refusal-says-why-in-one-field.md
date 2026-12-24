@@ -4,7 +4,7 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24: two more have their Dutch (for alpha.44, not merged yet).** Both are on the list that
+**2026-12-24: two more have their Dutch (for alpha.44, merged in #2511).** Both are on the list that
 the entry below ends with.
 
 - *A refused removal on Moves.* A refused *Remove the old copy* says the dictionary's Dutch for its
