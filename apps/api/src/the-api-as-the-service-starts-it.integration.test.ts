@@ -1,13 +1,14 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * THE API AS THE SERVICE STARTS IT (workplans 0178 T6, 0130 and 0182 T2).
+ * THE API AS THE SERVICE STARTS IT (workplans 0178 T6, 0130, 0182 T2 and
+ * 0006 §AJ).
  *
  * Every other test of the API imports `app`, and `index.ts` starts nothing
  * where `NODE_ENV` is `test`. So no test held what the start puts together:
  * the settings it reads, both migration chains on an empty database, the one
  * request limit under `TRUST_PROXY`, the body parsers where they are mounted,
- * and how the process ends.
+ * what it does when PostgreSQL ends its connections, and how the process ends.
  *
  * Here `index.ts` runs as a process of its own, as the image runs it
  * (`node apps/api/src/index.ts` with `NODE_ENV=production`), on an empty
@@ -52,6 +53,9 @@ const ANSWERS_WITHIN_MS = 10_000;
 
 const DB = `api_as_started_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
 
+/** The database whose first start is cut short. */
+const CUT_SHORT = `${DB}_cut`;
+
 /** One process of the API, what it printed so far, and how it ended. */
 interface Api {
   readonly child: ChildProcess;
@@ -74,18 +78,28 @@ async function freePort(): Promise<number> {
   return port;
 }
 
+/** The owner's address of a database on the suite's server. */
+function ownersUrl(database: string): string {
+  const own = new URL(ADMIN_URL!);
+  own.pathname = `/${database}`;
+  return own.toString();
+}
+
+/** The two addresses the service gives the API: the owner's, and `app_user`'s for the requests. */
+const onDatabase = (database: string) => ({
+  DATABASE_URL: ownersUrl(database),
+  APP_DATABASE_URL: asAppUser(ownersUrl(database)),
+});
+
 /** The API with the settings the service gives it, and nothing of this process's own. */
 async function start(settings: Readonly<Record<string, string>> = {}): Promise<Api> {
   const port = await freePort();
-  const own = new URL(ADMIN_URL!);
-  own.pathname = `/${DB}`;
   const child = spawn(process.execPath, [INDEX], {
     env: {
       PATH: process.env.PATH,
       NODE_ENV: 'production',
       API_PORT: String(port),
-      DATABASE_URL: own.toString(),
-      APP_DATABASE_URL: asAppUser(own.toString()),
+      ...onDatabase(DB),
       JWT_SECRET,
       SECRET_ENCRYPTION_KEY: randomBytes(32).toString('hex'),
       API_MAX_REQUESTS_PER_MINUTE: String(PER_MINUTE),
@@ -178,7 +192,9 @@ afterAll(async () => {
   }
   // The processes that had connections to it have ended, and PostgreSQL waits up
   // to five seconds for a connection to go by itself, so nothing is cut here.
-  await asOwner((owner) => owner.query(`DROP DATABASE IF EXISTS ${DB}`));
+  await asOwner(async (owner) => {
+    for (const database of [DB, CUT_SHORT]) await owner.query(`DROP DATABASE IF EXISTS ${database}`);
+  });
 }, 60_000);
 
 describe('the start', () => {
@@ -282,19 +298,111 @@ describe('the most a body may carry', () => {
   });
 });
 
+/** Who is asked about here: the API's own connections to its database, and no other's. */
+const ITS_CONNECTIONS = `FROM pg_stat_activity WHERE datname = '${DB}' AND usename = 'app_user'`;
+
+/** How many of the API's connections are as `where` says, asked until it is at least one. */
+async function connectionsThat(pool: Pool, where: string): Promise<number> {
+  const deadline = Date.now() + ANSWERS_WITHIN_MS;
+  for (;;) {
+    const { rows } = await pool.query<{ n: number }>(`SELECT count(*)::int AS n ${ITS_CONNECTIONS} AND ${where}`);
+    if (rows[0]!.n > 0) return rows[0]!.n;
+    if (Date.now() > deadline) throw new Error(`no connection of the API's was ever ${where}:\n${api.printed()}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/** A request that waits on the database for as long as `inTheMeantime` runs: its own organisations, behind a lock. */
+async function whileARequestRuns<T>(
+  from: string,
+  inTheMeantime: (owner: Pool, answer: Promise<Response>) => Promise<T>,
+): Promise<{ answer: PromiseSettledResult<Response>; meantime: T }> {
+  const owner = new Pool({ connectionString: ownersUrl(DB) });
+  const lock = await owner.connect();
+  try {
+    await lock.query('BEGIN');
+    await lock.query('LOCK TABLE tenant_member IN ACCESS EXCLUSIVE MODE');
+    const token = jwt.sign({ sub: 'one-who-waits', email: 'waits@example.test' }, JWT_SECRET);
+    const answer = ask('/api/me', from, { headers: { authorization: `Bearer ${token}` } });
+    // Kept from here on, so that a refusal while the rest runs is nobody's unhandled one.
+    const kept = Promise.allSettled([answer]);
+    await connectionsThat(owner, "wait_event_type = 'Lock'");
+    const meantime = await inTheMeantime(owner, answer);
+    await lock.query('ROLLBACK');
+    return { answer: (await kept)[0], meantime };
+  } finally {
+    lock.release();
+    await owner.end();
+  }
+}
+
+describe('when PostgreSQL ends its connections', () => {
+  it('one nobody was using: it says so in one line each, and goes on answering', async () => {
+    let ended = 0;
+    await asOwner(async (owner) => {
+      await connectionsThat(owner, "state = 'idle'");
+      const { rows } = await owner.query<{ ended: boolean }>(
+        `SELECT pg_terminate_backend(pid) AS ended ${ITS_CONNECTIONS} AND state = 'idle'`,
+      );
+      ended = rows.filter((row) => row.ended).length;
+    });
+    expect(ended).toBeGreaterThan(0);
+
+    const lines = () => api.printed().match(/^\[pg\] .*: a connection nobody was using was lost \(terminating connection.*$/gm) ?? [];
+    await expect.poll(() => lines().length, { timeout: ANSWERS_WITHIN_MS }).toBe(ended);
+    expect([api.child.exitCode, api.child.signalCode], api.printed()).toEqual([null, null]);
+    expect(await (await ready(api, ANSWERS_WITHIN_MS)).json()).toMatchObject({ status: 'ok', database: 'up' });
+  }, 40_000);
+
+  it('one in the middle of a request: that request is refused, and the next is answered', async () => {
+    const { answer, meantime } = await whileARequestRuns('192.0.2.70', async (owner) => {
+      const { rows } = await owner.query<{ ended: boolean }>(
+        `SELECT pg_terminate_backend(pid) AS ended ${ITS_CONNECTIONS} AND wait_event_type = 'Lock'`,
+      );
+      return rows.map((row) => row.ended);
+    });
+    expect(meantime).toEqual([true]);
+    expect(answer, api.printed()).toMatchObject({ status: 'fulfilled', value: { status: 500 } });
+    expect(api.printed()).toMatch(/^\[pg\] .*: a connection in use was lost \(/m);
+    expect(await (await ready(api, ANSWERS_WITHIN_MS)).json()).toMatchObject({ status: 'ok', database: 'up' });
+  }, 40_000);
+});
+
 describe('the end', () => {
-  it('ends at SIGTERM, and gives its port back', async () => {
-    api.child.kill('SIGTERM');
-    const ended = await endOf(api, 10_000);
-    // By the signal itself today: it has no handler of its own until a job was
-    // enqueued (`job-runner.ts`), and that one closes the queue and signals
-    // again. A start that closed its server first and ended with 0 is as good.
-    // Not held here: in its image node is PID 1, which the kernel hands no
-    // signal it has no handler for.
-    expect(
-      [{ code: null, signal: 'SIGTERM' }, { code: 0, signal: null }],
-      `it ended as ${JSON.stringify(ended)}, having printed:\n${api.printed()}`,
-    ).toContainEqual(ended);
-    await expect(fetch(`${api.url}/health`)).rejects.toMatchObject({ cause: { code: 'ECONNREFUSED' } });
-  }, 30_000);
+  it('at SIGTERM it takes no new request, answers the one that runs, and exits 0 by itself', async () => {
+    const { answer } = await whileARequestRuns('192.0.2.80', async () => {
+      api.child.kill('SIGTERM');
+      await expect
+        .poll(() => fetch(`${api.url}/health`).then(() => 'answered', (err: { cause?: { code?: string } }) => err.cause?.code), {
+          timeout: 4_000,
+        })
+        .toBe('ECONNREFUSED');
+      expect([api.child.exitCode, api.child.signalCode], api.printed()).toEqual([null, null]);
+    });
+    expect(answer, api.printed()).toMatchObject({ status: 'fulfilled', value: { status: 200 } });
+    // A handler of its own, and an exit of its own. In its image it is process
+    // 1, which a signal without a handler does nothing to, and nor does the
+    // same signal sent again by the process itself: ending by the signal, as
+    // it did here until 2026-12-24, was no ending there.
+    expect(await endOf(api, 10_000), api.printed()).toEqual({ code: 0, signal: null });
+    expect(api.printed()).toContain('[api] SIGTERM: ending. No new requests; 1 still running.');
+    expect(api.printed()).toContain('[api] ended.');
+  }, 40_000);
+
+  it('at SIGTERM while it brings a database up, it ends at once, and the next start goes on where it was', async () => {
+    await asOwner((owner) => owner.query(`CREATE DATABASE ${CUT_SHORT}`));
+    const early = await start(onDatabase(CUT_SHORT));
+    const begun = (of: Api) => of.printed().match(/^\[migrate\] applying .*$/gm) ?? [];
+    await expect.poll(() => begun(early).length, { timeout: 20_000, interval: 10 }).toBeGreaterThan(3);
+    early.child.kill('SIGTERM');
+    expect(await endOf(early, 4_000), early.printed()).toEqual({ code: 0, signal: null });
+    expect(early.printed()).toContain('[api] SIGTERM while it was starting: ended.');
+    expect(early.printed()).not.toContain('API server running');
+
+    const next = await start(onDatabase(CUT_SHORT));
+    expect((await ready(next, 60_000)).status).toBe(200);
+    // What the first one finished is there and is not done again; the last it began may have been cut.
+    expect(begun(next).length).toBeGreaterThan(0);
+    expect(begun(next).filter((line) => begun(early).slice(0, -1).includes(line))).toEqual([]);
+  }, 90_000);
 });

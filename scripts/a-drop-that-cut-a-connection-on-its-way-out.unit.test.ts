@@ -41,6 +41,8 @@ const TERMINATE = /\bpg_terminate_backend\s*\(/i;
 
 /** The files that end a connection on purpose, and why. */
 const ON_PURPOSE: Record<string, string> = {
+  'apps/api/src/the-api-as-the-service-starts-it.integration.test.ts':
+    "ends the running API's own connections, idle ones and one in the middle of a request, as a restart would, and holds that it goes on answering",
   'packages/scheduler/src/pg-boss/job-runner.integration.test.ts':
     "ends the runner's own pool's connections, as an operator or a restart would, and holds that the pool's 'error' listener takes it",
 };
