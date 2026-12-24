@@ -255,6 +255,20 @@ carries the same N / 0-on-rerun property one tier down — "adopts on a second p
 appending a duplicate", asserting `created: false`, `adopted: true`, and a mailbox still holding one
 message — against a **fake imapflow client**.
 
+**Contacts and files over JMAP** meet a real Stalwart three times (workplan 0031):
+
+- the writers, in `packages/connectors/src/jmap-contact-target.integration.test.ts` and
+  `jmap-file-target.integration.test.ts`: written, read back, written again without a second copy, an
+  item that changed, one that somebody edited or deleted there, what the server refuses, and an item past
+  the most the server gives in one answer. What stands there is asked of the server itself (`askJmap`);
+- the loop over them, in `packages/core/src/jmap-contact-sync.integration.test.ts` and
+  `jmap-file-sync.integration.test.ts`: the N-item pass shape above, and what reaches the ledger;
+- the managed pass whole, in
+  `apps/worker/src/jobs/contacts-and-files-into-a-jmap-account.integration.test.ts`: out of a small
+  CardDAV and WebDAV server of the test's own, with both accounts' rows as the create door stores them.
+
+They run on every pull request. The nightly gates write JMAP mail alone.
+
 ### Native Connector Property Tests
 
 The native CalDAV, CardDAV, and WebDAV connectors support the following property tests:
@@ -1303,14 +1317,18 @@ each entry is a candidate for a workplan, not a promise.
   due-evaluation, `cutover-preparation.integration.test.ts` drives
   `prepareCutover`'s body against a real ledger, the colocated suites in
   `jobs/` drive exported pieces such as `buildTask` and `runDigest`, and
-  apply/verify logic lives in `@openmig/core` with its own suites. Against a
-  real mail server two of them run whole: the count
+  apply/verify logic lives in `@openmig/core` with its own suites. Against
+  real servers two of them run whole: the count
   (`a-real-mailbox-counted-without-trash-and-spam.integration.test.ts`) and
-  the pass (`a-real-folder-the-pass-may-not-open.integration.test.ts`), both
+  the pass, for mail (`a-real-folder-the-pass-may-not-open.integration.test.ts`)
+  and, over JMAP, for contacts and files
+  (`contacts-and-files-into-a-jmap-account.integration.test.ts`), all three
   against Stalwart. The Finish check and both removals run whole on PostgreSQL,
   with a small file server for the new system
-  (`what-a-failed-run-keeps.integration.test.ts`). The rest meets real mail and
-  DAV servers only in the smoke
+  (`what-a-failed-run-keeps.integration.test.ts`), and a removal once more with
+  that database failing under it
+  (`a-removal-our-own-database-did-not-write-down.integration.test.ts`). The rest
+  meets real mail and DAV servers only in the smoke
   (`deploy/compose/smoke-managed.sh`, which `e2e-managed.yml` runs nightly).
   The runner that wraps them, `apps/worker/src/runner/` (workplan 0167 T6),
   is tested: `worker.integration.test.ts` runs the worker against a real
@@ -1344,7 +1362,9 @@ each entry is a candidate for a workplan, not a promise.
 - **The scripts that run on the machine itself**: a deploy, a deploy that goes
   back, the copy before it, and the box's daily checks (`deploy/compose/`).
   Their tests run them against stand-ins for Docker, git and the database. The
-  restore is the exception: every night's E2E (managed) does one.
+  restore is the exception: every night's E2E (managed) does one, and what is
+  done again after it runs on a real PostgreSQL
+  (`what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts`).
 - **A web page with no test of its own**: `NotFound`. `AppRoutes.unit.test.tsx`
   holds that an unknown address leads to it. Every other page is rendered by a
   unit test or by the browser suite.

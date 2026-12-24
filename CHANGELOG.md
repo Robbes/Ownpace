@@ -172,6 +172,20 @@ alpha.42. A deploy from alpha.42 recreates the identity provider's container, fo
   that the copy is gone, and that pressing once more only writes that down. A mail that its owner
   moved elsewhere in the new system is not taken for one that was removed. Nothing is removed when
   our database takes no write to begin with.
+- **What somebody changes on a contact at a JMAP server is kept** (0031 T2). For a contact copied over
+  JMAP, to a Stalwart for one, we kept a version that said nothing of the name, the numbers or the
+  addresses on it. So an edit of those on the new system was not seen: the next change of that contact
+  on the old side went over it, and a press on its deletion took it. The version is of all that somebody
+  can change now. And what is taken off a contact on the old side, a note or the last phone number, is
+  taken off the new one as well; it stayed there. A contact copied before this release still follows its
+  changes, and until the first of them a press does not delete it, because nothing can tell whether
+  somebody edited it.
+- **A large address book or drive on a JMAP server is read whole** (0031 T2, T3). Such a server gives so
+  many items in one answer, 500 at Stalwart, and what came after them was read as not there. A contact
+  past that no longer followed its changes and counted as missing in the check, and a folder past it
+  took no new file. Both kinds are tried against a real Stalwart now with an item that changed, one that
+  somebody edited there, what the server refuses and more items than one answer holds, and by a whole
+  pass of the service.
 - **A page one person left open no longer acts as another who signed in after them** (0099). The
   sign-in is one cookie for a whole browser, so on a computer two people share, a press on the first
   one's page went out as the second one's once they had signed in in another tab: an account typed
