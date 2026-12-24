@@ -495,6 +495,10 @@ describe('with a tenant to act on', () => {
   it('lists what only the operator can remove', async () => {
     await run();
     expect(out).toMatch(/Only you can remove these/i);
+    // On their own machine, before they delete anything: no *we*, and no copy already gone (2026-12-24).
+    const listed = out.slice(out.indexOf('Only you can remove these'), out.indexOf('Done.'));
+    expect(listed).toContain('Deleting the copy Ownpace keeps does not end it');
+    expect(listed).not.toMatch(/\b(?:we|our)\b/i);
   });
 
   it('says the wipe is safe to do now, and what will survive it', async () => {

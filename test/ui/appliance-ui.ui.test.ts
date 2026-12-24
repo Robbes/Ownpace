@@ -113,8 +113,8 @@ function startAppliance(env: NodeJS.ProcessEnv): Promise<string> {
 }
 
 /** A new page that reports every policy violation it meets, from before the first script runs. */
-async function newPage(own: string[]): Promise<Page> {
-  const page = await browser.newPage({ locale: 'en-GB' });
+async function newPage(own: string[], locale = 'en-GB'): Promise<Page> {
+  const page = await browser.newPage({ locale });
   page.on('console', (m) => {
     if (m.type() === 'error' && m.text().startsWith('csp: ')) {
       own.push(m.text());
@@ -244,6 +244,27 @@ describe("the appliance's screens run under the policy it serves them with (work
     expect(res?.status(), `${path} did not load`).toBe(200);
     await expect.poll(() => page.locator('#root > *').count(), { timeout: 30_000 }).toBeGreaterThan(0);
     expect(own, `${path} broke the policy`).toEqual([]);
+    await page.close();
+  });
+
+  /**
+   * WHAT SOMEBODY'S OWN APPLIANCE SAYS OF THEIR PASSWORDS (2026-12-24). The
+   * report said *we have deleted our copy* of a password that stood in the
+   * appliance's own file, to the person who runs the appliance. Here because
+   * the sentence is chosen where the bundle is built for this edition, which
+   * the unit tests can only pretend.
+   */
+  it("says in a migration's report where the appliance keeps its credentials, and claims no deletion", async () => {
+    const own: string[] = [];
+    const page = await newPage(own, 'nl-NL');
+    await page.goto(`${BASE}/ui/mappings/${MAPPING}/report`, { waitUntil: 'networkidle', timeout: 30_000 });
+    const heading = page.getByRole('heading', { name: 'Toegang die u gaf en die alleen u kunt intrekken', exact: true });
+    await heading.waitFor({ timeout: 30_000 });
+    const said = await page.locator('section').filter({ has: heading }).innerText();
+    expect(said).toContain('De inloggegevens die deze appliance hiervoor gebruikt, staan in haar eigen bestand');
+    expect(said).toContain('Het verwijderen van de kopie bij Ownpace beëindigt het niet');
+    expect(said).not.toMatch(/\b(?:wij|we|ons|onze)\b/i);
+    expect(own, 'the report broke the policy').toEqual([]);
     await page.close();
   });
 
