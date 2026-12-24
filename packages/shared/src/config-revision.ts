@@ -67,6 +67,8 @@ export const REVISABLE_FIELDS = [
   'source.nativeFilePolicy',
   'source.rootFolderId',
   'source.type',
+  'source.account',
+  'source.tenantId',
   'target.type',
   'target.account',
   'target.folderPrefix',
@@ -225,6 +227,39 @@ const RULES: ReadonlyArray<Rule> = [
         'recorded so far is keyed to the old one, so the next pass would copy the whole ' +
         'account again alongside what is already there. Start a new migration for the ' +
         'other system.',
+    },
+  },
+  {
+    /**
+     * WHOSE ACCOUNT IT READS, AND AT WHICH TENANT (2026-12-24). Both are the
+     * saved account's, which other migrations may share, and it is put right
+     * where it is saved: there somebody signs in, and the provider can say
+     * whether the two are one account. Managed answered 200 with either and
+     * stored neither.
+     *
+     * Not in `revisionSnapshotOf`: a snapshot the appliance stored before this
+     * has neither, so its next boot would read every running migration as
+     * changed, and refuse it.
+     */
+    field: 'source.account',
+    verdict: {
+      allowed: false,
+      reason:
+        'Whose account this migration copies from is not changed here: it belongs to the saved ' +
+        'account. To put its address right, use Reconnect or Replace credentials on the Accounts ' +
+        'page and fill in the right one. To copy from another account, start a new migration.',
+    },
+  },
+  {
+    // As the row above, for the directory a Microsoft account is asked at.
+    field: 'source.tenantId',
+    verdict: {
+      allowed: false,
+      reason:
+        'The Microsoft tenant this migration asks for its account is not changed here: it belongs ' +
+        'to the saved account. To put it right, use Reconnect or Replace credentials on the Accounts ' +
+        'page and fill in the right one. To copy from an account in another tenant, start a new ' +
+        'migration.',
     },
   },
   {

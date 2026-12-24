@@ -974,6 +974,13 @@ export function proposedRevisions(
   const proposed: RevisableField[] = [];
   if (body.name !== undefined) proposed.push('name');
   if (body.sourceType !== undefined) proposed.push('source.type');
+  // Whose account it reads, and the tenant that is asked for it, are the saved
+  // account's (2026-12-24): answered 200 with either, this route stored
+  // neither. Box names an account by its user id.
+  if (body.sourceConfig?.username !== undefined || body.sourceConfig?.userId !== undefined) {
+    proposed.push('source.account');
+  }
+  if (body.sourceConfig?.tenantId !== undefined) proposed.push('source.tenantId');
   if (body.targetType !== undefined) proposed.push('target.type');
   if (body.sourceConfig?.rootFolderId !== undefined || body.sourceConfig?.rootPath !== undefined) {
     proposed.push('source.rootFolderId');
