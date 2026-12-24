@@ -41,6 +41,7 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { DISCOVERY_DOMAINS } from '@openmig/shared';
 import { GOOGLE_ACCOUNT_CONSENT_DOMAINS } from './routes/migrations/google-account-consent.ts';
+import { CreateMappingBase } from './routes/migrations/index.ts';
 import { MICROSOFT_CONSENT_DOMAINS } from './routes/migrations/microsoft-consent.ts';
 import { UUID_PATH_PARAMS } from './an-id-that-is-no-uuid.ts';
 
@@ -371,6 +372,18 @@ describe('the spec says the things a reader would otherwise get wrong', () => {
         new RegExp(`"${secret}":\\{[^}]*"writeOnly":true`),
       );
     }
+  });
+
+  it('offers no way to leave a server’s certificate unchecked, because no door takes one (2026-12-24)', () => {
+    // `tlsVerify` is a mapping file's, for a development server (ADR-0037
+    // decision 5). The description offered it to every caller, and the doors
+    // that store an account, all on these two shapes, dropped it in silence.
+    const { sourceConfig, targetConfig } = CreateMappingBase.shape;
+    const typed = { host: 'imap.example.test', username: 'jan@example.test', password: 'typed', tlsVerify: false };
+    expect(sourceConfig.parse(typed)).not.toHaveProperty('tlsVerify');
+    expect(targetConfig.parse(typed)).not.toHaveProperty('tlsVerify');
+    expect(sourceConfig.partial().parse(typed)).not.toHaveProperty('tlsVerify');
+    expect(read('docs/openapi.yaml').includes('tlsVerify'), 'the description names it').toBe(false);
   });
 });
 

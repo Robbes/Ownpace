@@ -17,15 +17,17 @@
  * and the account no longer shown as connected) and with the right one (none
  * of it).
  *
+ * AND WHAT THE ACCOUNT HAS, beside the answer (2026-12-24). The harness's
+ * Stalwart signs its own certificate, and the IMAP row says so (`tlsVerify`).
+ * The Test read that and the measure beside it did not, so mail was never
+ * measured here, whichever password was typed. Both read it now: the refused
+ * password is refused on the data type too, and the right one finds mail.
+ *
  * AND THE TLS VERSION OF A TEST THAT CONNECTS (workplan 0185 T2, ADR-0037
  * decision 5). The IMAP account's server is reached over IMAPS, so its answer
  * names the version the two agreed on, 1.2 or 1.3. The JMAP one is reached over
  * plain http here, and its answer says that there was none. (A refused password
  * is not looked at: the mail client hands over its socket once it is signed in.)
- *
- * NOT LOOKED AT: the data types beside the answer of the IMAP account. They are
- * measured with the certificate checked, whatever the row says, and the
- * harness's Stalwart signs its own.
  *
  * NOT AGAINST NEXTCLOUD: a Test asks a Nextcloud account about every data type,
  * so one wrong password is several refused logins, and Nextcloud's brute-force
@@ -170,10 +172,13 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(JSON.stringify(right)).not.toContain(REFUSED_LOGIN.en);
       expect(await status()).toBe('connected');
 
-      if (kind === 'jmap') {
-        expect(refused.qualification?.domains.mail).toMatchObject({ answer: 'unknown', detail: expect.stringContaining('did not accept') });
-        expect(right.qualification?.domains.mail?.answer).toBe('yes');
-      }
+      // And the data type beside it: refused as the Test was, and there once the password is right.
+      expect(refused.qualification?.domains.mail).toMatchObject({
+        answer: 'unknown',
+        detail: expect.stringContaining('did not accept'),
+        ...(kind === 'imap' ? { refusedLogin: true, said: { kind: 'answered', protocol: 'imap' } } : {}),
+      });
+      expect(right.qualification?.domains.mail?.answer, JSON.stringify(right.qualification?.domains.mail)).toBe('yes');
     }, 120_000);
   });
 }
