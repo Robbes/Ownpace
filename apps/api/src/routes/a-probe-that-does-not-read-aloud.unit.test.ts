@@ -89,6 +89,8 @@ vi.mock('../middleware/auth.ts', async (importOriginal) => {
 // the target's section.
 vi.mock('pg', () => ({
   Pool: class {
+    // Listened to for a connection it loses (`resilientPool`); this one loses none.
+    on() {}
     async connect() {
       // What `withTenant` sets on this client, for one transaction.
       let tenant: unknown;

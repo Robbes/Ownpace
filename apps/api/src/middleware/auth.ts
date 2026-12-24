@@ -22,6 +22,7 @@ import {
   verifyMappingLink,
   type LedgerDriver,
   type PgDatabase,
+  resilientPool,
 } from '@openmig/ledger';
 import { platformOperator, tenantMember } from '@openmig/managed/schema-managed';
 import { isPersonLinkToken, verifyPersonLink } from '@openmig/managed';
@@ -230,7 +231,7 @@ export function getDbPool(): Pool {
     throw new Error('DATABASE_URL or APP_DATABASE_URL environment variable not set');
   }
   
-  return new Pool({ connectionString });
+  return resilientPool(new Pool({ connectionString }), 'the requests');
 }
 
 /**

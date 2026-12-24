@@ -27,6 +27,7 @@ import {
   pathLifecyclePort,
   readPathStopFacts,
   withTenant,
+  resilientPool,
 } from '@openmig/ledger';
 import { asTenantId, asMappingId, DISCOVERY_DOMAINS, type TenantId, type MappingId, type DiscoveryDomain } from '@openmig/shared';
 import { reindexFromTarget } from '@openmig/core';
@@ -340,7 +341,7 @@ async function main() {
   }
 
   const { Pool } = await import('pg');
-  const pool = new Pool({ connectionString: dbUrl });
+  const pool = resilientPool(new Pool({ connectionString: dbUrl }), 'this command');
 
   // Workplan 0164 T1: read-only, at the machine, on the owner's connection,
   // which it reads in one READ ONLY transaction (measure-google-sync.ts).

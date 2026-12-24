@@ -129,8 +129,8 @@
  */
 
 import { Pool } from 'pg';
-import { appEventSinkOn, auditExportOn, pgDriver } from '@openmig/ledger';
-import { log, loggableWords, setAppEventSink, setAuditExportSink } from '@openmig/shared';
+import { appEventSinkOn, auditExportOn, pgDriver, resilientPool } from '@openmig/ledger';
+import { setAppEventSink, setAuditExportSink } from '@openmig/shared';
 
 /** The environment a task reads its two URLs from: `process.env`, or a test's own. */
 export type TaskEnv = Readonly<Record<string, string | undefined>>;
@@ -184,11 +184,12 @@ export function openTaskPools(env: TaskEnv = process.env, options: TaskPoolOptio
     );
   }
 
-  const tenant = new Pool({ connectionString: appUrl });
-  // One connection, closed a second after its last use, whose error handler
-  // keeps a dropped idle connection from ending the process: the API's.
-  const auditKey = new Pool({ connectionString: systemUrl, max: 1, idleTimeoutMillis: 1_000 });
-  auditKey.on('error', (err) => log.warn(`[audit-export] the key's connection closed: ${loggableWords(err)}`));
+  const tenant = resilientPool(new Pool({ connectionString: appUrl }), "this job's organisations");
+  // One connection, closed a second after its last use: the API's.
+  const auditKey = resilientPool(
+    new Pool({ connectionString: systemUrl, max: 1, idleTimeoutMillis: 1_000 }),
+    "the audit export's key",
+  );
 
   // This process's errors and warnings go to the operator's log page (0129
   // T1), under the reference a failure carries in the plane (0134, open
@@ -237,8 +238,7 @@ export async function activeOrganisations(env: TaskEnv = process.env): Promise<s
         'T3 step 2).',
     );
   }
-  const list = new Pool({ connectionString: systemUrl, max: 1 });
-  list.on('error', (err) => log.warn(`[organisations] the list's connection closed: ${loggableWords(err)}`));
+  const list = resilientPool(new Pool({ connectionString: systemUrl, max: 1 }), 'the list of organisations');
   try {
     const seen = await list.query<{ sees_every_organisation: boolean }>(SEES_EVERY_ORGANISATION_SQL);
     if (seen.rows[0]?.sees_every_organisation !== true) {

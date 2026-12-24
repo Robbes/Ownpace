@@ -72,6 +72,7 @@ import {
   auditExportOn,
   pgDriver,
   type PgDatabase,
+  resilientPool,
 } from '@openmig/ledger';
 import * as schemaPg from '@openmig/ledger/schema-pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -119,7 +120,7 @@ if (!SYSTEM_DATABASE_URL) {
         'it starts the worker (system_role_ready, deploy/compose/bootstrap-managed.sh; workplan 0138 T3 step 2).',
   );
 }
-const pool = new Pool({ connectionString: SYSTEM_DATABASE_URL });
+const pool = resilientPool(new Pool({ connectionString: SYSTEM_DATABASE_URL }), 'managed-sync-tick');
 // Each audit event this task records, also as one JSON line on its output (0129 T4).
 setAuditExportSink(auditExportOn(pgDriver(pool), { 'service.name': 'ownpace-worker' }));
 // Its errors go to the operator's log page too (0129 T1), under the reference
