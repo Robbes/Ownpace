@@ -4,6 +4,30 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, night: an organisation of one's own that holds nothing gives way at *Join*, for
+alpha.46.** The owner, asked whether the empty one gives way (0006 §AH, question 11): *"let their
+empty organisation give way"*.
+- **What was so.** An account has one organisation. Somebody we let in has one of their own from
+  their first sign-in, so an invitation from their family was refused at *Join*
+  (`already_in_an_organisation`), and only an operator could end theirs, by hand.
+- **What changed.** `acceptInvitation` asks first whether their own gives way
+  (`own-organisation-gives-way.ts`): the only one they are in, their membership active and an
+  owner's, the organisation open, nobody else in it or invited to it, and no account, person,
+  invoice, billing details, payment method or recommendation given from it. Then they leave it and
+  join, in one transaction. An invitation withdrawn at that moment takes nobody out of their own:
+  everything is rolled back.
+- **Nothing is erased.** The membership ends as *Remove* on the Team page ends one, recorded as
+  `member.removed` with this door as its `via`. The organisation stays, with nobody in it, where
+  the operator's housekeeping lists it (`empty-tenant`) with what it holds.
+- **Said before the press.** `GET /api/me` marks such an invitation `joining: leavesOwn`, and the
+  invitation's page says above its buttons that joining takes them out of their own.
+- **Tested** against a real database, as `app_user` under row security
+  (`an-empty-organisation-gives-way.integration.test.ts`): the join; one case for each thing that
+  makes an organisation stand, each planting a row the question has to see; the withdrawn
+  invitation; two presses at the same moment; and the scope the question sets, which it takes away
+  again. Seventeen breaks, each failing a case. The page in both languages, and on a phone in the
+  browser suite.
+
 **2026-12-24, later: two more places where somebody stood still (T4; for alpha.44, merged in
 #2511).**
 

@@ -1630,6 +1630,15 @@ two could open neither: every screen refused them. Since 2026-12-23 no door adds
 before anything is written, and say so. The refusals of the first two carry the code
 `already_in_an_organisation`.
 
+**One of their own that holds nothing gives way by itself,** since 2026-12-24. When the only
+organisation somebody is in is their own, with nobody else in it or invited to it, and it holds no
+account, person, invoice, billing details, payment method or recommendation given, *Join* takes
+them out of it and into the one that invited them; the invitation says so before the press. Nothing
+is erased. Their own stays as it is, with nobody in it, and its record holds a `member.removed`
+whose `via` is *Join, on an invitation to another organisation*. `operator.sh check empty-tenant`
+lists it with what it holds, and prints the command that removes it. What follows is for an
+organisation that does not give way.
+
 **When a grant is refused,** the queue names the organisation the address is in, or is invited to.
 Ask the person which one they want. For that one, decline the request with *Email them if you
 decline* unticked, since the refusal it mails is not what is so. For one of their own, the other

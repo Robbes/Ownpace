@@ -1844,7 +1844,9 @@ in #2501.
     on Infomaniak, whose guests are copied since the owner's decision of 2026-11-20 (0161 T2).
 11. Somebody who is let in, and invited into another organisation before their first sign-in, has
     one of their own when they read the invitation, and an account has one: *Join* refuses them.
-    Does the empty one give way (0177)?
+    Does the empty one give way (0177)? **Answered 2026-12-24:** *"let their empty organisation give
+    way"*. Built for alpha.46 (0099's Status): *Join* takes somebody out of an organisation of their
+    own that holds nothing and nobody else, and says so before the press; nothing is erased.
 12. No screen changes the address of a saved account, so one saved under another address of the
     same person's, or with a typing mistake that nothing compared before, is refused at every
     *Reconnect*, and only a new account helps (0108 T8 (e)). Nor does anything else help one saved

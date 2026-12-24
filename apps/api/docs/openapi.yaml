@@ -558,6 +558,15 @@ paths:
         in one already is refused with a `409`, because the app cannot let a
         person choose between two yet, and somebody in two could open neither.
 
+        **An organisation of the caller's own that holds nothing gives way**
+        (2026-12-24). Somebody who is the only one in their organisation, an
+        owner of it, with nobody invited to it and nothing in it (no account,
+        person, invoice, billing details, payment method or recommendation
+        given), leaves it and joins, in one transaction. `GET /api/me` marks
+        such an invitation `joining: leavesOwn` beforehand, and the answer
+        carries `leftOwn: true`. Nothing is erased: the membership ends and is
+        recorded as a removal is, and the organisation stays, with nobody in it.
+
         Authorised by policy, not by this route (migration 0006). The row must
         be an open invitation addressed to the address in `app.current_email`,
         which is set only when the issuer asserted `email_verified: true`, and
@@ -589,9 +598,9 @@ paths:
         '409':
           description: |
             `already_in_an_organisation`: this caller is in an organisation
-            already, and an account has one. Nothing was written, and the
-            invitation stays open. Said in English and Dutch (`message`,
-            `messageNl`), with what to do.
+            already, one that does not give way, and an account has one.
+            Nothing was written, and the invitation stays open. Said in English
+            and Dutch (`message`, `messageNl`), with what to do.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -12582,6 +12591,12 @@ components:
         name: { type: string, description: What the organisation is called. }
         role: { $ref: '#/components/schemas/Role' }
         invitedAt: { type: string, format: date-time, nullable: true }
+        joining:
+          type: string
+          enum: [leavesOwn]
+          description: |
+            Present when joining takes the caller out of an organisation of
+            their own that holds nothing and nobody else. Absent otherwise.
       required: [tenantId, name, role]
 
     InvitationAnswer:
@@ -12589,6 +12604,11 @@ components:
       properties:
         tenantId: { type: string, format: uuid }
         outcome: { type: string, enum: [accepted, declined] }
+        leftOwn:
+          type: boolean
+          description: |
+            True when an organisation of the caller's own, which held nothing,
+            gave way for this one. Absent otherwise.
       required: [tenantId, outcome]
 
     AccessRequestCreate:

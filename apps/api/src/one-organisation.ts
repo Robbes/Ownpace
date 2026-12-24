@@ -13,7 +13,9 @@
  *
  *  - accepting an invitation, and taking up a granted organisation at sign-in:
  *    `acceptInvitation` and `claimRequestedMembership` (`middleware/auth.ts`),
- *    by the account;
+ *    by the account. Since 2026-12-24 an invitation is accepted all the same
+ *    by somebody whose own organisation holds nothing and nobody else: they
+ *    leave it first (`own-organisation-gives-way.ts`);
  *  - granting an access request (`routes/access-requests.ts`), by the address,
  *    because the person has no account here yet;
  *  - a recommendation's code asks the same of the address in managed migration

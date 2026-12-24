@@ -12,6 +12,17 @@ what a test picks mail by, so *Email* said *none found to copy* whatever the mai
 migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
 identity provider version moved since alpha.45.
 
+### Changed
+
+- **An organisation of your own that holds nothing gives way when you join another** (0099). An account
+  belongs to one organisation. Somebody we let in has one of their own from their first sign-in, so when
+  their family then invited them, *Join* was refused, and only we could end theirs, by hand. *Join* now
+  takes somebody out of their own organisation first, when they are alone in it, nobody is invited to
+  it, and it holds nothing: no account, person, invoice, billing details, payment method or
+  recommendation given from it. The invitation says so above its buttons, before the press. Nothing is
+  erased: the membership ends and is recorded as a removal is, and the organisation stays, with nobody
+  in it, on the operator's housekeeping list. In every other case *Join* is refused as before.
+
 ### Fixed
 
 - **A test migration from a Microsoft account copies its marked mail** (0162). A test migration copies

@@ -148,6 +148,13 @@ const answer = (
         writeRefusal(res, 409, { error: ALREADY_IN_AN_ORGANISATION, ...messagePair(IN_ONE_ALREADY) });
         return;
       }
+      // `leftOwn`: an organisation of their own, which held nothing, gave
+      // way for this one (`own-organisation-gives-way.ts`). The page said so
+      // before the press.
+      if (outcome === 'acceptedAndLeftOwn') {
+        res.json({ tenantId, outcome: 'accepted', leftOwn: true });
+        return;
+      }
       res.json({ tenantId, outcome });
     } catch (error) {
       serverFault(res, failure, 'answering this invitation', error);

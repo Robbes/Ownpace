@@ -89,6 +89,7 @@ vi.mock('../../middleware/auth.ts', async (importOriginal) => {
 
 const { default: memberRoutes, MEMBER_REMOVED_ACTION } = await import('./members.ts');
 const { MEMBERSHIP_REMOVED_ACTION } = await import('../../scripts/operator.ts');
+const { MEMBER_LEFT_OWN_ACTION } = await import('../../own-organisation-gives-way.ts');
 
 const app = express();
 app.use(express.json());
@@ -183,6 +184,9 @@ describe('a member removed on the Team page is recorded', () => {
 
   it('under the action operator.sh leave writes, which the strays duty reads on the owner connection', async () => {
     expect(MEMBER_REMOVED_ACTION).toBe(MEMBERSHIP_REMOVED_ACTION);
+    // And as somebody who leaves an organisation of their own that holds
+    // nothing, to join the one that invited them (2026-12-24).
+    expect(MEMBER_LEFT_OWN_ACTION).toBe(MEMBER_REMOVED_ACTION);
     const statement = theStraysDutysStatement();
     expect(statement).toContain(`action = '${MEMBER_REMOVED_ACTION}'`);
 

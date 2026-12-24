@@ -40,6 +40,7 @@ import {
   loggableWords,
 } from '@openmig/shared';
 import { IN_MORE_THAN_ONE } from '../one-organisation.ts';
+import { leaveOwnOrganisation, ownOrganisation } from '../own-organisation-gives-way.ts';
 import { configurationFault, serverFault } from '../server-fault.ts';
 import { writeRefusal, type DoorFields, type Refusal } from '../write-refusal.ts';
 import { NOT_TO_BE_KEPT, crossSiteRefusal, crossSiteSaid, sessionCookieOf } from '../session-cookie.ts';
@@ -841,6 +842,13 @@ export interface PendingInvitation {
   readonly name: string;
   readonly role: string;
   readonly invitedAt: string | null;
+  /**
+   * Present when joining takes this account out of an organisation of its own
+   * that holds nothing (`own-organisation-gives-way.ts`): the page says so
+   * before *Join* is pressed. Absent for somebody in none, and for somebody in
+   * one that stands, whose *Join* is refused as before.
+   */
+  readonly joining?: 'leavesOwn';
 }
 
 export async function pendingInvitations(
@@ -884,11 +892,15 @@ export async function pendingInvitations(
             itsOrganisationTakesMembers(),
           ),
         );
+      // Asked only where something is offered: what *Join* would do to an
+      // organisation of their own.
+      const leavesOwn = rows.length > 0 && (await ownOrganisation(db, userId)).state === 'givesWay';
       return rows.map((r) => ({
         tenantId: r.tenantId,
         name: r.name,
         role: r.role,
         invitedAt: r.invitedAt ? new Date(r.invitedAt).toISOString() : null,
+        ...(leavesOwn ? { joining: 'leavesOwn' as const } : {}),
       }));
     },
     { verifiedEmail: address },
@@ -996,9 +1008,14 @@ export async function claimRequestedMembership(
 /**
  * What became of an answer. `notFound` covers invisible and absent alike;
  * `inOneAlready` is an acceptance refused because the account has an
- * organisation, with nothing written.
+ * organisation, with nothing written; `acceptedAndLeftOwn` is an acceptance
+ * for which an organisation of the account's own, which held nothing, gave way
+ * (`own-organisation-gives-way.ts`).
  */
-export type InvitationAnswer = 'accepted' | 'declined' | 'notFound' | 'inOneAlready';
+export type InvitationAnswer = 'accepted' | 'acceptedAndLeftOwn' | 'declined' | 'notFound' | 'inOneAlready';
+
+/** The invitation was gone once the account had left its own organisation: everything is rolled back. */
+class InvitationGoneMeanwhile extends Error {}
 
 /**
  * Say yes to ONE named organisation.
@@ -1013,6 +1030,12 @@ export type InvitationAnswer = 'accepted' | 'declined' | 'notFound' | 'inOneAlre
  * AND NOT A SECOND ORGANISATION (2026-12-23, `one-organisation.ts`): somebody
  * in one already is refused before anything is written. Only for an invitation
  * that is really theirs: one that is not there stays `notFound` for everybody.
+ *
+ * UNLESS THEIR OWN GIVES WAY (the owner, 2026-12-24): an organisation of
+ * their own with nobody else in it, that holds nothing, is left first, in this
+ * transaction (`own-organisation-gives-way.ts`). Somebody we let in who is
+ * then invited by their family could join nothing until an operator ended
+ * theirs by hand.
  */
 export async function acceptInvitation(
   userId: string,
@@ -1023,36 +1046,60 @@ export async function acceptInvitation(
   const address = verifiedAddress(email, emailVerified);
   if (!address) return 'notFound';
 
-  const answer = await ledgerWithSubject(
-    getAuthPool(),
-    userId,
-    async (db): Promise<InvitationAnswer> => {
-      const offered = and(
-        eq(tenantMember.tenantId, tenantId),
-        addressedTo(address),
-        eq(tenantMember.status, 'invited'),
-        // The row that was offered, and none in an organisation this
-        // subject is already in: 404, not UNIQUE's 500 (see the helper).
-        firstOpenInvitationNotYetJoined(address, userId),
-        // Nor in one that is closed or being erased: 404, as for a row
-        // that is not offered (see the helper).
-        itsOrganisationTakesMembers(),
-      );
-      if (await inAnOrganisationAlready(db, userId)) {
-        const [theirs] = await db.select({ id: tenantMember.id }).from(tenantMember).where(offered).limit(1);
-        return theirs ? 'inOneAlready' : 'notFound';
-      }
-      const bound = await db
-        .update(tenantMember)
-        .set({ userId, status: 'active', joinedAt: new Date() })
-        .where(offered)
-        .returning({ tenantId: tenantMember.tenantId });
-      return bound.length === 0 ? 'notFound' : 'accepted';
-    },
-    { verifiedEmail: address },
-  );
+  const accept = (): Promise<InvitationAnswer> =>
+    ledgerWithSubject(
+      getAuthPool(),
+      userId,
+      async (db): Promise<InvitationAnswer> => {
+        const offered = and(
+          eq(tenantMember.tenantId, tenantId),
+          addressedTo(address),
+          eq(tenantMember.status, 'invited'),
+          // The row that was offered, and none in an organisation this
+          // subject is already in: 404, not UNIQUE's 500 (see the helper).
+          firstOpenInvitationNotYetJoined(address, userId),
+          // Nor in one that is closed or being erased: 404, as for a row
+          // that is not offered (see the helper).
+          itsOrganisationTakesMembers(),
+        );
+        let leftOwn = false;
+        if (await inAnOrganisationAlready(db, userId)) {
+          const [theirs] = await db.select({ id: tenantMember.id }).from(tenantMember).where(offered).limit(1);
+          if (!theirs) return 'notFound';
+          // Behind the account's lock, which `inAnOrganisationAlready` holds
+          // to the end: what is read here is what is acted on.
+          const standing = await ownOrganisation(db, userId);
+          if (standing.state !== 'givesWay' || !(await leaveOwnOrganisation(db, userId, standing.own))) {
+            return 'inOneAlready';
+          }
+          leftOwn = true;
+        }
+        const bound = await db
+          .update(tenantMember)
+          .set({ userId, status: 'active', joinedAt: new Date() })
+          .where(offered)
+          .returning({ tenantId: tenantMember.tenantId });
+        if (bound.length > 0) return leftOwn ? 'acceptedAndLeftOwn' : 'accepted';
+        // Withdrawn between the read and the write. Whoever left their own
+        // organisation for it has not: thrown, so that nothing is committed.
+        if (leftOwn) throw new InvitationGoneMeanwhile();
+        return 'notFound';
+      },
+      { verifiedEmail: address },
+    );
+
+  let answer: InvitationAnswer;
+  try {
+    answer = await accept();
+  } catch (error) {
+    if (!(error instanceof InvitationGoneMeanwhile)) throw error;
+    answer = 'notFound';
+  }
 
   if (answer === 'accepted') log.info(`[auth] ${userId} accepted an invitation to ${tenantId}`);
+  if (answer === 'acceptedAndLeftOwn') {
+    log.info(`[auth] ${userId} accepted an invitation to ${tenantId}, and left an organisation of their own that held nothing`);
+  }
   return answer;
 }
 
