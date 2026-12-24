@@ -9,7 +9,9 @@
  * it stopped being tolerable the moment anybody could be invited to a second
  * organisation: reading your own account joined you to things. Joining a second
  * one is refused since 2026-12-23, because an account can belong to only one for
- * now; the server says so, and what to do.
+ * now; the server says so, and what to do. Unless their own holds nothing: then
+ * joining takes them out of it, and the invitation says so above its buttons
+ * (`joining: 'leavesOwn'`, 2026-12-24).
  *
  * Three answers, and the third one is the reason the other two are honest:
  *
@@ -273,6 +275,15 @@ const Invitations: React.FC = () => {
                     {invitation.invitedAt ? ` · ${dateTime(invitation.invitedAt)}` : ''}
                   </p>
                 </div>
+
+                {/* Said before the press (the owner, 2026-12-24): their own
+                    organisation holds nothing, and joining takes them out of
+                    it. The server decides and says; see the header. */}
+                {invitation.joining === 'leavesOwn' && (
+                  <p role="note" className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-md p-3">
+                    {t('invite.leavesOwn')}
+                  </p>
+                )}
 
                 <div className="flex flex-wrap gap-2">
                   <button

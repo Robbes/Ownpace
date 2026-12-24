@@ -1410,6 +1410,27 @@ describe('somebody in no organisation, on a phone, in Dutch', () => {
       FIXTURES['GET /api/me'] = ME;
     }
   });
+
+  it('reads above the buttons, on a phone, that joining takes them out of an organisation of their own that holds nothing', async () => {
+    const l = await open('/docs', { locale: 'nl', phone: true });
+    const { page } = l;
+    // As the API marks it for somebody whose own organisation gives way (the owner, 2026-12-24).
+    FIXTURES['GET /api/me'] = { ...ME, invitations: [{ ...INVITATION, joining: 'leavesOwn' }] };
+    try {
+      await page.goto(`${BASE}/invitations`, { waitUntil: 'networkidle', timeout: 30_000 });
+      const said = page.getByText('U hebt een eigen organisatie, waar nog niets in staat.', { exact: false }); // invite.leavesOwn
+      await said.waitFor({ timeout: 10_000 });
+      const [sentence, button] = await Promise.all([
+        said.boundingBox(),
+        page.getByRole('button', { name: 'Meedoen' }).boundingBox(), // invite.accept
+      ]);
+      expect(sentence!.y + sentence!.height, 'the sentence does not stand above Join').toBeLessThanOrEqual(button!.y);
+      await expectItFitsAPhone(page, 'the invitation that takes somebody out of their own organisation');
+      await page.close();
+    } finally {
+      FIXTURES['GET /api/me'] = ME;
+    }
+  });
 });
 
 describe('the migrations list', () => {

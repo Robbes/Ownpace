@@ -124,6 +124,10 @@ export const en = {
   'invite.subtitle': 'Join if you want to migrate.',
   'invite.none': 'Nothing is waiting for you.',
   'invite.asRole': 'as {role}',
+  // Before the press, to somebody whose own organisation holds nothing and
+  // gives way (the owner, 2026-12-24; `own-organisation-gives-way.ts`).
+  'invite.leavesOwn':
+    'You have an organisation of your own, with nothing in it yet. An account can belong to only one: if you join this one, you leave your own, and you can no longer open it.',
   'invite.accept': 'Join',
   'invite.joining': 'Joining…',
   'invite.decline': 'Decline',
@@ -293,6 +297,8 @@ export const nl: Record<keyof typeof en, string> = {
   'invite.subtitle': 'Wilt u migreren?',
   'invite.none': 'Er wacht niets op u.',
   'invite.asRole': 'als {role}',
+  'invite.leavesOwn':
+    'U hebt een eigen organisatie, waar nog niets in staat. Een account kan maar bij één organisatie horen: als u hier meedoet, verlaat u uw eigen organisatie en kunt u die niet meer openen.',
   'invite.accept': 'Meedoen',
   'invite.joining': 'Bezig toe te treden…',
   'invite.decline': 'Afwijzen',

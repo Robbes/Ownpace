@@ -13,6 +13,10 @@
  *    on, and not the transport's *Request failed with status code 400*;
  *  - the screen for somebody in no organisation has a *Sign out*. It had no
  *    way out: with the provider still signed in, every sign-in came back to it.
+ *
+ * And since 2026-12-24 an organisation of somebody's own that holds nothing
+ * gives way (`apps/api/src/own-organisation-gives-way.ts`): the invitation
+ * says before the press that joining takes them out of their own.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -21,6 +25,7 @@ import { MemoryRouter, Routes, Route } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { LocaleProvider } from '../i18n/index.tsx';
+import { STRINGS } from '../i18n/strings.ts';
 
 const { fetchMeMock, answerMock, leaveMock, completeMock, listMock, peopleMock } = vi.hoisted(() => ({
   fetchMeMock: vi.fn(),
@@ -141,6 +146,47 @@ describe('Join, for somebody who has an organisation', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(IN_ONE_ALREADY[locale]);
     expect(screen.getByText('Family Jansen')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: locale === 'nl' ? 'Meedoen' : 'Join' })).toBeEnabled();
+  });
+});
+
+describe('Join, for somebody whose own organisation holds nothing (the owner, 2026-12-24)', () => {
+  const me = (invitation: Record<string, unknown>) => ({
+    userId: 'sub-1',
+    email: 'marieke@example.org',
+    tenantId: 'tenant-a',
+    role: 'owner',
+    tenants: [{ tenantId: 'tenant-a', role: 'owner' }],
+    invitations: [invitation],
+    operator: false,
+  });
+  beforeEach(() => {
+    useAuthStore
+      .getState()
+      .login({ id: 'sub-1', email: 'marieke@example.org', name: 'marieke', role: 'owner' }, 'tenant-a', false, 1);
+  });
+
+  it.each(LANGUAGES)('says before the press that joining takes them out of their own, in %s', async (locale) => {
+    fetchMeMock.mockResolvedValue(me({ ...INVITATION, joining: 'leavesOwn' }));
+    renderAt('/invitations', locale);
+
+    const said = await screen.findByText(STRINGS[locale]['invite.leavesOwn']);
+    // In the invitation's own card, above its buttons.
+    const card = said.closest('li')!;
+    expect(card.textContent).toContain('Family Jansen');
+    const join = screen.getByRole('button', { name: locale === 'nl' ? 'Meedoen' : 'Join' });
+    expect(card.contains(join)).toBe(true);
+    expect(said.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(join).toBeEnabled();
+    // Nothing was answered by reading it.
+    expect(answerMock).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of it on an invitation that takes them out of nothing', async () => {
+    fetchMeMock.mockResolvedValue(me(INVITATION));
+    renderAt('/invitations', 'en');
+
+    await screen.findByRole('button', { name: 'Join' });
+    expect(screen.queryByText(STRINGS.en['invite.leavesOwn'])).toBeNull();
   });
 });
 

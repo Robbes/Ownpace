@@ -67,6 +67,11 @@ export interface Invitation {
   readonly name: string;
   readonly role: string;
   readonly invitedAt?: string | null;
+  /**
+   * Present when joining takes this person out of an organisation of their
+   * own that holds nothing (2026-12-24): the page says so before *Join*.
+   */
+  readonly joining?: 'leavesOwn';
 }
 
 /**

@@ -13,7 +13,9 @@
 // Until the app lets a person choose, a second membership is refused at every
 // door that would write one, inside the transaction that would write it:
 //
-//  - accepting an invitation (`acceptInvitation`): 409, said in both languages;
+//  - accepting an invitation (`acceptInvitation`): 409, said in both languages,
+//    unless the account's own organisation holds nothing and gives way
+//    (`an-empty-organisation-gives-way.integration.test.ts`, 2026-12-24);
 //  - taking up a granted organisation at the first sign-in
 //    (`claimRequestedMembership`): the first one binds, and no second;
 //  - granting a request (`POST /api/access-requests/:id/grant`): refused for an
@@ -203,6 +205,9 @@ describe('one organisation per account', () => {
       await organisation(OWN, 'Sam');
       await organisation(FAMILY, 'Familie Jansen');
       await member(OWN, `${MARK}sam`, address);
+      // Somebody else is in their own, so it does not give way (2026-12-24,
+      // `an-empty-organisation-gives-way.integration.test.ts`).
+      await member(OWN, `${MARK}partner`, `${MARK}partner@example.org`, 'admin');
       await openRow(FAMILY, address, 'invited');
 
       // Offered, as before: the person may still decline it, or put it off.
