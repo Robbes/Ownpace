@@ -2,7 +2,7 @@
 
 > **In one line:** Invitations answered Join, Decline or Not now, never silently claimed (managed migration 0008, `Invitations.tsx`), Zitadel sign-in in `smoke-managed.sh`, then a managed-stack fix log: `triggerdb` backup drill, image pins, build version, Mailpit, healthchecks.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
 
 **2026-12-23, later: an invitation leads on (T4), for alpha.42.** Three places where somebody who was
 invited stood still, found when the first screens were read a second time:
@@ -18,9 +18,16 @@ invited stood still, found when the first screens were read a second time:
   in it.
 - *Where they belong now.* The page went by what the sign-in had left in the browser. *Not now*
   signed out somebody who had been let in meanwhile, and sent somebody who was in no organisation
-  any more to a page that sent them back. It goes by what it reads now.
-- *Two people in one browser.* When somebody else has signed in in another tab, a press on an
-  invitation that is gone shows neither their invitations nor their account.
+  any more to a page that sent them back. It goes by what the page reads now. And *Not now* reads it
+  once more before it signs anybody out: they may have joined in another tab since.
+- *Two people in one browser* (2026-12-24, found when these changes were read again). Families share
+  a computer. When somebody else had signed in in another tab, a press on the first one's page went
+  out as the second one's. With both invited to the same organisation, *Decline* declined the
+  second one's invitation and signed them out, and *Join* joined them. Each press asks first whose
+  it is. Where that is somebody else, nothing is answered and nobody is signed out; the page says who
+  this browser is signed in as and what to do, and stays whose it was. Only this page asks. On any
+  other page left open in such a tab, a press still goes out as whoever signed in last; a tab that
+  notices the other sign-in by itself is for later (0006 §AH).
 - *The mail's steps* are the ones a person meets: the sign-in service mails a code, as the mail that
   grants access says it, where this one spoke of a confirmation email; then *Join* or *Decline*, by
   the buttons' own names, which the mail's test reads from the page's words.

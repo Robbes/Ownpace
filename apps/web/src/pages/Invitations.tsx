@@ -16,7 +16,7 @@
  *  - **Join** binds your subject and makes the membership active.
  *  - **Decline** records the refusal WITHOUT binding you to it. The database
  *    enforces that (migration 0008), not this screen.
- *  - **Not now** does nothing at all — no call, no state. The invitation is
+ *  - **Not now** answers nothing. The invitation stays open and is
  *    offered again next time you sign in. A person who is not ready to decide
  *    must not be cornered into deciding, and "ask me later" is the answer most
  *    people actually want when a stranger's organisation appears in front of
@@ -46,12 +46,18 @@
  * **Where they belong is what this page read,** and not what their sign-in left
  * in the store (`belongsNow`): *Not now* and the way back go by it. Somebody let
  * in since was signed out by *Not now*, and somebody removed since went round
- * between here and a page that refused them.
+ * between here and a page that refused them. *Not now* reads it once more where
+ * it would sign them out: they may have joined in another tab after this page
+ * was opened.
  *
- * **Somebody else's answer is not theirs.** Another person may have signed in in
- * another tab of this browser, and the cookie is that person's from then on. A
- * press that finds the invitation gone then says so, and leaves the list, and
- * whose page this is, as they were.
+ * **Somebody else's press is not theirs** (2026-12-24). Families share a
+ * computer: another person may have signed in in another tab of this browser,
+ * and the cookie is that person's from then on. Both invited to the same
+ * organisation, *Decline* on the first one's page declined the second one's
+ * invitation and signed them out, and *Join* joined them. So each press asks
+ * first whose it is (`whoNow`). Where that is somebody else, nothing is answered
+ * and nobody is signed out; the page says so and what to do, and stays whose it
+ * was.
  *
  * Nothing here authorises anything. Policies on `tenant_member` do: the row has
  * to be an open invitation addressed to the address the issuer VERIFIED, and
@@ -62,7 +68,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Mail, Check, X } from 'lucide-react';
-import { answerInvitation, fetchMeSignedIn, type Invitation } from '../services/session.ts';
+import { answerInvitation, fetchMeSignedIn, type Invitation, type Me } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
 import { serverMessage } from '../services/api.ts';
 import { pageToReturnTo } from '../services/sign-in-ended.ts';
@@ -129,11 +135,44 @@ const Invitations: React.FC = () => {
     })();
   }, [signedIn, belongsNow]);
 
+  /**
+   * Who this browser is signed in as, or null, and said, once that is somebody
+   * else (the header). Asked after an answer went out too, and then the page
+   * does not say that nothing was changed.
+   */
+  const whoNow = async (answered = false): Promise<Me | null> => {
+    const me = await fetchMeSignedIn();
+    if (me.userId === userId) return me;
+    const now = t('invite.someoneElse', { other: me.email ?? me.userId, you: email ?? '' });
+    setError(answered ? now : `${t('invite.nothingChanged')} ${now}`);
+    return null;
+  };
+
+  const notNow = async (tenantId: string) => {
+    if (tenantCount === 0 && !operator) {
+      setBusy(tenantId);
+      setError(null);
+      try {
+        const me = await whoNow();
+        if (me === null) return;
+        belongsNow(me);
+        if (me.tenants.length === 0 && me.operator !== true) return void signOut();
+      } catch {
+        // Not read, so what the page read when it opened stands.
+        return void signOut();
+      } finally {
+        setBusy(null);
+      }
+    }
+    void navigate(pageToReturnTo(userId ?? '') ?? '/', { replace: true });
+  };
+
   const answer = async (tenantId: string, choice: 'accept' | 'decline') => {
     if (!signedIn) return;
     setBusy(tenantId);
     setError(null);
     try {
+      if ((await whoNow()) === null) return;
       let gone: unknown;
       try {
         await answerInvitation(tenantId, choice);
@@ -144,20 +183,15 @@ const Invitations: React.FC = () => {
       // Re-read rather than patch the list locally: accepting changes what this
       // subject may do, and the server is the only thing that knows what it
       // became. A client that guessed would be right until it was not.
-      const me = await fetchMeSignedIn();
-      if (gone !== undefined) {
-        const isTheirs = me.userId === userId;
-        const isIn = me.tenants.some((m) => m.tenantId === tenantId);
-        if (!isTheirs || isIn !== (choice === 'accept')) {
-          // Withdrawn, or answered the other way in another window: why, and
-          // the list as it is now, where the answer is this person's.
-          if (isTheirs) {
-            belongsNow(me);
-            setWaiting(me.invitations ?? []);
-          }
-          setError(serverMessage(gone));
-          return;
-        }
+      const me = await whoNow(true);
+      if (me === null) return;
+      if (gone !== undefined && me.tenants.some((m) => m.tenantId === tenantId) !== (choice === 'accept')) {
+        // Withdrawn, or answered the other way in another window: why, and the
+        // list as it is now.
+        belongsNow(me);
+        setWaiting(me.invitations ?? []);
+        setError(serverMessage(gone));
+        return;
       }
       // The name from the address, as the two sign-in doors derive it
       // (`Login.tsx`, `AuthCallback.tsx`): the sidebar showed the whole
@@ -280,16 +314,12 @@ const Invitations: React.FC = () => {
                   <button
                     type="button"
                     disabled={busy !== null}
-                    // NO REQUEST. Skipping is the absence of an answer, so the
-                    // invitation stays open and is offered again next sign-in.
-                    // To the page their sign-in ended on, or the landing page,
-                    // for somebody it has somewhere to send; signed out for
-                    // somebody who belongs nowhere yet.
-                    onClick={() =>
-                      tenantCount > 0 || operator
-                        ? void navigate(pageToReturnTo(userId ?? '') ?? '/', { replace: true })
-                        : signOut()
-                    }
+                    // NO ANSWER IS SENT. Skipping is the absence of one, so
+                    // the invitation stays open and is offered again next
+                    // sign-in. To the page their sign-in ended on, or the
+                    // landing page, for somebody it has somewhere to send;
+                    // signed out for somebody who belongs nowhere yet.
+                    onClick={() => void notNow(invitation.tenantId)}
                     className="inline-flex items-center gap-1 px-3 py-2 text-sm text-gray-600 hover:text-gray-900 disabled:opacity-50"
                   >
                     {t('invite.skip')}
