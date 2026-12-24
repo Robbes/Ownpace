@@ -36,7 +36,9 @@
  *   no scroll of its own. Not on the first load, not on Back and Forward, not
  *   for a new query or section on the same page, and not over a field the
  *   page focuses itself or a dialog that holds focus. A heading drawn once
- *   the page's data is read takes it when it comes, unless focus has moved.
+ *   the page's data is read takes it when it comes, unless focus has moved,
+ *   and so does the one that replaces the heading over *Loading…*, unless the
+ *   reader has pressed something.
  *   A link in the phone menu gives it to the new page, not to the menu
  *   button.
  *
@@ -478,6 +480,30 @@ describe("a new page's heading takes focus", () => {
     return <div>{read ? <h1>Read at last</h1> : <p>Loading</p>}</div>;
   };
 
+  /** A page that draws its title over *Loading…*, and again, as another element, once its data is read: Accounts, Billing, Migrations. */
+  const TitledTwice: FC = () => {
+    const [read, setRead] = useState(false);
+    useEffect(() => {
+      drawHeading = () => setRead(true);
+    }, []);
+    if (!read) {
+      return (
+        <div>
+          <h1>Twice</h1>
+          <p>Loading</p>
+        </div>
+      );
+    }
+    return (
+      <div>
+        <div>
+          <h1>Twice</h1>
+        </div>
+        <p>What was read</p>
+      </div>
+    );
+  };
+
   /** A page that puts focus on a field of its own on arrival. */
   const OwnField: FC = () => (
     <div>
@@ -504,6 +530,7 @@ describe("a new page's heading takes focus", () => {
     <div>
       <Page />
       <Link to="/billing">to-late</Link>
+      <Link to="/give">to-twice</Link>
       <Link to="/tenants">to-own-field</Link>
       <Link to="/support">to-a-dialog</Link>
     </div>
@@ -516,6 +543,7 @@ describe("a new page's heading takes focus", () => {
         <Route path="connections" element={<Titled title="Your accounts" />} />
         <Route path="mappings" element={<Titled title="Your migrations" />} />
         <Route path="billing" element={<LateTitle />} />
+        <Route path="give" element={<TitledTwice />} />
         <Route path="tenants" element={<OwnField />} />
         <Route path="support" element={<WithDialog />} />
         <Route path="docs/:slug" element={<Docs />} />
@@ -643,6 +671,49 @@ describe("a new page's heading takes focus", () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Read at last' })).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.activeElement).toBe(menu);
+  });
+
+  it('the heading that replaces the one over Loading takes focus after it', async () => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-twice' }));
+    const first = screen.getByRole('heading', { level: 1, name: 'Twice' });
+    expect(document.activeElement).toBe(first);
+
+    act(() => drawHeading());
+
+    const second = screen.getByRole('heading', { level: 1, name: 'Twice' });
+    expect(second, 'the page kept its element, so this case proves nothing').not.toBe(first);
+    await vi.waitFor(() => expect(document.activeElement).toBe(second));
+    expect(second).toHaveAttribute('data-new-page-heading');
+    expect(focusCalls()).toEqual([
+      { on: 'h1', preventScroll: true },
+      { on: 'h1', preventScroll: true },
+    ]);
+  });
+
+  /** On the page that draws its title twice, what the reader does while it reads, and the end of the read. */
+  const whileItReads = async (does: () => void): Promise<void> => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-twice' }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Twice' }));
+    does();
+    act(() => drawHeading());
+    expect(screen.getByText('What was read')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  it.each([
+    ['a key', () => fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })],
+    ['a press beside the heading', () => fireEvent.pointerDown(screen.getByText('Loading'))],
+  ])('…and not once the reader has gone on: %s', async (_what, does) => {
+    await whileItReads(does);
+    expect(document.activeElement).toBe(document.body);
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('…though a key still held down is the press that opened the page', async () => {
+    await whileItReads(() => fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat: true }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Twice' }));
   });
 
   it('a link in the phone menu gives focus to the new page, not back to the menu button', () => {

@@ -3527,6 +3527,56 @@ describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
   });
 });
 
+/** What Billing reads, for an organisation on Free, with nothing to pay and nothing to withdraw from. */
+const BILLING_ANSWERS: Record<string, unknown> = {
+  'GET /api/billing/usage': {
+    usage: { tenantId: TENANT, period: '2026-12', storageUsedGB: 0, egressGB: 0, computeHours: 0, syncCount: 1, lastUpdated: '2026-12-21T10:00:00.000Z' },
+    tier: { id: 'free', name: 'Free', paths: 12, dataGb: 150, monthlyCents: 0, annualCents: 0 },
+    decidedBy: 'both',
+    evidence: { peakPaths: 1, peakAt: '2026-12-12', gbMoved: 10 },
+    period: '2026-12',
+    billed: { tier: { id: 'free', name: 'Free', paths: 12, dataGb: 150, monthlyCents: 0, annualCents: 0 }, beyond: [] },
+    ceilingGb: 150,
+    topUps: 0,
+    gbMovedInTheAlpha: 0,
+    holds: true,
+  },
+  'GET /api/billing/invoices': { invoices: [] },
+  'GET /api/billing/payment-methods': { paymentMethods: [] },
+  'GET /api/billing/party': { party: null },
+  'GET /api/billing/ceiling': {
+    tier: { id: 'free', name: 'Free', paths: 12, monthly: 0 },
+    ceilingGb: 150,
+    topUps: 0,
+    gbMoved: 10,
+    gbMovedInTheAlpha: 0,
+    share: 0.07,
+    state: 'under',
+    holds: true,
+    moveUp: null,
+    topUp: null,
+    breakEven: null,
+  },
+  'GET /api/billing/pick': {
+    holds: true,
+    billed: { id: 'free', name: 'Free', paths: 12, dataGb: 150, monthlyEur: 0, annualEur: 0 },
+    picked: { now: null, next: null, nextFrom: '2027-01-01T00:00:00.000Z' },
+    raise: [{ id: 'small', name: 'Small', paths: 20, dataGb: 500, monthlyEur: 5, annualEur: 30 }],
+    lower: [],
+  },
+  'GET /api/billing/year': {
+    holds: true,
+    billed: { id: 'free', name: 'Free' },
+    tiers: [],
+    placement: { creditFrom: '2027-01', halfFrom: '2027-07', halfTo: '2027-12' },
+    credit: { leftCents: 0, yearMonth: false },
+    heldCents: 0,
+    years: [],
+    yearsBefore: 0,
+  },
+  'GET /api/billing/withdrawal': { open: false, reason: 'nothing_paid', since: null, until: null, tier: null, name: null, confirmTo: null, yesAsksToBegin: false },
+};
+
 /**
  * A NEW SCREEN'S HEADING TAKES FOCUS (workplan 0145 T3 (b)). The unit tests
  * hold when it does, on made-up pages in a document that draws nothing. What
@@ -3620,6 +3670,147 @@ describe("a new screen's heading takes focus (0145 T3 (b))", () => {
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
     }
+  });
+
+  it('on every screen of the menu, and still once what the screen reads is drawn', async () => {
+    // On a first visit several screens draw their title over *Loading…*, and
+    // again, as another element, once their answers are in: Accounts, Billing
+    // and Migrations lost focus with the first (2026-12-24). So every entry of
+    // the menu is opened once, from a guide, which reads nothing, with answers
+    // that take a moment: the next screen that draws its title twice is asked too.
+    const added: Record<string, unknown> = {
+      ...BILLING_ANSWERS,
+      'GET /api/connections': { connections: [] },
+      'GET /api/decisions': { decisions: [] },
+      'GET /api/decisions/presets': { presets: [] },
+      'GET /api/gifts/mine': { gifts: [], limit: 1, held: 0, room: true, redeemAt: null },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      [`GET /api/tenants/${TENANT}`]: { id: TENANT, name: 'Acme Families', status: 'active', locale: 'en' },
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/docs/imap');
+      const { page } = l;
+      await page.route('**/api/**', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        await route.continue();
+      });
+      // The menu's own list: a guide has one too, of what is on its page.
+      const menu = page.locator('aside nav').getByRole('link');
+      const entries = await menu.evaluateAll((links) => links.map((a) => [a.textContent!, a.getAttribute('href')!] as const));
+      expect(entries.length, 'the menu is not there').toBeGreaterThan(5);
+      const given = await whatIsGivenFocus(page);
+
+      const at: unknown[] = [];
+      for (const [name, href] of entries) {
+        const before = (await given()).length;
+        await menu.and(page.locator(`[href="${href}"]`)).press('Enter');
+        await page.waitForURL((u) => u.pathname === href, { timeout: 10_000 });
+        await l.settled();
+        at.push([name, await focused(page).then((f) => [f.what, f.ring, f.scrolled]), await page.locator('h1').count()]);
+        expect((await given()).length, `${name}: no heading was given focus`).toBeGreaterThan(before);
+      }
+      expect(at).toEqual(entries.map(([name]) => [name, ['h1', 'none', 0], 1]));
+      // Some were given it twice, or this case has nothing left to prove.
+      const twice = (await given()).filter((heading, i, all) => all[i - 1] === heading);
+      expect(twice, 'no screen draws its title twice any more').not.toEqual([]);
+
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'opening every screen of the menu by keyboard');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * A CARD A LINK NAMES IS WHERE THE READER LOOKS (`useBroughtIntoView`). The
+ * unit tests hold when the page is scrolled. What only a browser shows is where
+ * the card then stands: cards above it are drawn when their answers are in, and
+ * one drawn after the scroll pushes it off the screen. Chromium holds the place
+ * by itself (scroll anchoring); not every browser does, so it is told not to.
+ */
+describe('a card a link names is brought to the top of the screen', () => {
+  /**
+   * Billing on a phone, opened at its invoice details. Two cards above it are
+   * answered in the same moment and last of all; `meanwhile` is what the reader
+   * does before that.
+   */
+  async function atTheInvoiceDetails(
+    meanwhile: (page: Page) => Promise<unknown>,
+    walk: (page: Page) => Promise<void>,
+  ): Promise<void> {
+    Object.assign(FIXTURES, BILLING_ANSWERS);
+    const missesBefore = apiMisses.length;
+    const context = await browser.newContext({ ...PHONE, locale: 'nl-NL' });
+    try {
+      const last = ['/api/billing/ceiling', '/api/billing/pick'];
+      const held: (() => Promise<void>)[] = [];
+      await context.route(
+        (u) => last.includes(u.pathname),
+        async (route) => {
+          held.push(() => route.continue());
+          if (held.length < last.length) return;
+          const page = route.request().frame().page();
+          // The other cards are in, and drawn.
+          await page.locator('#invoice-details').waitFor({ timeout: 10_000 });
+          await page.waitForTimeout(500);
+          await meanwhile(page);
+          await Promise.all(held.map((go) => go()));
+        },
+      );
+      await context.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.setProperty('overflow-anchor', 'none');
+        });
+      });
+      const l = await open('/billing#invoice-details', { locale: 'nl', phone: true, on: context });
+      await l.page.getByRole('heading', { name: 'Uw datalimiet', exact: true }).waitFor({ timeout: 10_000 });
+      await l.settled();
+      expect(held, 'the two cards above were not the last').toHaveLength(last.length);
+      await walk(l.page);
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Billing, opened at its invoice details');
+      await l.page.close();
+    } finally {
+      await context.close();
+      for (const key of Object.keys(BILLING_ANSWERS)) delete FIXTURES[key];
+    }
+  }
+  const hasFocus = (page: Page) => page.evaluate(() => document.activeElement?.textContent);
+
+  it('Invoice details on Billing, below the cards that were drawn meanwhile', async () => {
+    await atTheInvoiceDetails(
+      () => Promise.resolve(),
+      async (page) => {
+        await expect.poll(() => hasFocus(page), { timeout: 10_000 }).toBe('Factuurgegevens');
+        const header = (await page.locator('header').boundingBox())!;
+        const at = (await page.locator('#invoice-details').boundingBox())!;
+        expect(at.y, 'the card lies under the bar').toBeGreaterThanOrEqual(header.y + header.height);
+        expect(at.y, 'the card was pushed down after the page was scrolled').toBeLessThan(header.y + header.height + 40);
+      },
+    );
+  });
+
+  it('…and not away from a reader who has scrolled meanwhile', async () => {
+    const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+    let left = 0;
+    await atTheInvoiceDetails(
+      async (page) => {
+        await page.mouse.move(195, 400);
+        await page.mouse.wheel(0, 120);
+        await expect.poll(() => scrolled(page), { timeout: 5_000 }).toBe(120);
+        left = await scrolled(page);
+      },
+      async (page) => {
+        expect(left, 'the reader never scrolled').toBe(120);
+        expect(await scrolled(page), 'the page took the reader somewhere else').toBe(left);
+        expect(await hasFocus(page)).not.toBe('Factuurgegevens');
+      },
+    );
   });
 });
 
