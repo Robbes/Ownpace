@@ -2,7 +2,28 @@
 
 > **In one line:** Live's deploy ran from a sheet of some 37 pasted blocks whose expected output was written out by hand; `deploy-check.sh before`, `after` and `afternoon` work out every expectation from the tag, deploys.log, the copy's note and the stack, and print one short line per check, `ok` or `STOP`.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: the first deploy with it, and two stops that were its own (T6).** Live went from
+alpha.37 to alpha.44, with `before` from the tag's copy through a pipe (§6). `after` said `ok` to 19
+of its 21 checks and `STOP` to two, with nothing wrong behind either:
+
+- `copy`: one file missing. `copy-before-update.sh take` lists the copy's directory while it writes
+  the note, so every note so far names the note's own temporary file, which gets its real name a
+  moment later. The note no longer lists itself. The check passes over that name in the notes made
+  before, and over a dump the note lists as made by hand before the copy: the daily duties delete
+  that one at its own time.
+- `images`: the sign-in service's container could not be inspected. The question to Docker named the
+  CPUs in the JSON's spelling (`NanoCpus`), which Docker's own type does not have. Docker then fills
+  the whole template from the raw JSON, where a container without a health check has no `Health`, and
+  asking for it is an error. The sign-in service is the one container the check looks at without a
+  health check. The question uses the type's own name now (`NanoCPUs`).
+
+Both had passed because a stand-in answered what the script's writer believed. The test of `take`
+holds the note to the files that are there, the stand-in for Docker refuses what Docker refuses, and
+`scripts/a-container-without-a-health-check.integration.test.ts` asks a real Docker every question
+the scripts in `deploy/compose` ask about a container's health. What is left of T6 is `afternoon`, on
+2026-12-25.
 
 **2026-12-23: two stops that were not the deploy's.** The path from alpha.37 to the next release was
 read against the scripts and the code, before the first deploy that uses this one (T6).
@@ -83,7 +104,7 @@ from a pipe (§6), and T7, what that first real run shows.
 | T3 `afternoon <tag>` and `hold` | ✅ Built 2026-12-22 | S. The first daily duties since the deploy, the hold lifted, the runner on, the copy kept and why or deleted and by whom, the queues; the hold and the drain. |
 | T4 The guard | ✅ Written 2026-12-22 | S. `scripts/a-deploy-that-checks-itself.unit.test.ts`, 54 cases since 2026-12-23. |
 | T5 The docs | ✅ Written 2026-12-22 | S. docs/managed-bring-up.md, *A deploy, step by step*; the runbook's Upgrade; docs/release.md §5; the changelog. |
-| T6 The first deploy with it | 📋 The next deploy | S. From alpha.37, whose checkout has no copy of the script: `before` from the tag's copy, through a pipe (§6). |
+| T6 The first deploy with it | 🔨 `before` and `after` on 2026-12-24; `afternoon` on 2026-12-25 | S. From alpha.37, whose checkout has no copy of the script: `before` from the tag's copy, through a pipe (§6). |
 | T7 What the first real run shows | ⏳ The owner's run | S. A check a stub answered and live answers otherwise is fixed in the script, with a case. |
 
 ## 1. Why

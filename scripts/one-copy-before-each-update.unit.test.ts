@@ -495,7 +495,11 @@ describe('take: one copy, right before an update, in one directory', () => {
       expect(n).toMatch(/^taken_epoch=\d+$/m);
       expect(n).toMatch(new RegExp(`^before=${TAG.replace(/\./g, '\\.')}$`, 'm'));
       expect(n).toMatch(new RegExp(`^from=${RUNNING.replace(/\./g, '\\.')}\\b`, 'm'));
-      for (const f of files.filter((x) => x !== NOTE)) expect(n, `the note does not name ${f}`).toContain(f);
+      // Exactly the files that are there: it listed the file it was itself being
+      // written into, and the check of a deploy read that as a part gone missing
+      // (found at live's deploy of alpha.44, 2026-12-24).
+      const listed = [...n.matchAll(/^ {4}([A-Za-z0-9._-]+) {3}\d+ bytes/gm)].map((m) => m[1]);
+      expect(listed.sort()).toEqual(files.filter((x) => x !== NOTE).sort());
       expect(n).toMatch(/copy-before-update\.sh delete/);
       expect(n).toMatch(/day 6/);
       expect(n).not.toContain(MASTERKEY);
