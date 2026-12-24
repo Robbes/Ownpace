@@ -496,13 +496,16 @@ describe('what cannot be read is not "nothing" (hard rule 9)', () => {
 describe('an export on request: the migration records, from the same schema (0155 T0)', () => {
   const text = section(EXPORT);
   const PRE = /^PRE=\$\(cat <<'SQL'\n([\s\S]*?)^SQL$/m.exec(text)?.[1] ?? '';
-  const questions = [...text.matchAll(/^ *(?:ask|csv)[^\n]*<<'SQL'\n([\s\S]*?)^SQL$/gm)].map((m) => m[1]!);
+  // `IDS=$(ask …` is one too: the ids the loop goes by.
+  const questions = [...text.matchAll(/^ *(?:[A-Z]+=\$\()?(?:ask|csv)[^\n]*<<'SQL'\n([\s\S]*?)^SQL$/gm)].map((m) => m[1]!);
   /** A question as this file can run it: `COPY ( … ) TO STDOUT …` without its wrapper. */
-  const bare = (sql: string): string => /^COPY \(\n([\s\S]*)\n\) TO STDOUT WITH \(FORMAT csv, HEADER\);\s*$/.exec(sql)?.[1] ?? sql;
+  const bare = (sql: string): string => /^COPY \(([\s\S]*)\) TO STDOUT(?: WITH \(FORMAT csv, HEADER\))?;\s*$/.exec(sql)?.[1] ?? sql;
 
   it('each of its queries runs, finds the organisation, and names no other', async () => {
     expect(PRE).not.toBe('');
-    expect(questions.length).toBeGreaterThanOrEqual(6);
+    expect(questions.length).toBeGreaterThanOrEqual(7);
+    const theIds = questions.filter((sql) => sql.startsWith('COPY (SELECT m.id FROM'));
+    expect(theIds).toHaveLength(1);
     await onOneSession(async (conn) => {
       for (const sql of questions) {
         const vars = { tenant: HOME, mapping: id(130), address: JAN.address };
@@ -511,6 +514,8 @@ describe('an export on request: the migration records, from the same schema (015
         expect(rows.length, sql.slice(0, 200)).toBeGreaterThan(0);
         expect(JSON.stringify(rows), sql.slice(0, 200)).not.toContain(STRANGER);
         expect(JSON.stringify(rows), sql.slice(0, 200)).not.toContain(SECRET);
+        // An id says nothing of whose it is, so these are held to the one migration.
+        if (theIds.includes(sql)) expect(rows).toEqual([{ id: id(130) }]);
       }
     });
   });
