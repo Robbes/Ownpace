@@ -269,10 +269,12 @@ message — against a **fake imapflow client**.
 
 They run on every pull request. The nightly gates write JMAP mail alone.
 
-**A folder the new account will not make** (workplan 0055 T3 (e)) meets both servers in
-`packages/core/src/a-folder-the-destination-will-not-make.integration.test.ts`: a name Nextcloud keeps
-to itself, and one longer than Stalwart takes, over JMAP and over IMAP. It stands between two others,
-which the pass has to copy and keep in step, and the note on the status row names it.
+**A folder the new account will not make** (workplan 0055 T3 (e)) meets both servers, in a file each:
+`packages/core/src/a-folder-the-destination-will-not-make.integration.test.ts` asks Nextcloud for a name
+it keeps to itself, and `a-mail-folder-the-destination-will-not-make.integration.test.ts` asks Stalwart
+for one longer than it takes, over JMAP and over IMAP. It stands between two others, which the pass has
+to copy and keep in step, and the note on the status row names it. The first also runs on the second
+major of Nextcloud, where no mail server is started.
 
 ### Native Connector Property Tests
 
