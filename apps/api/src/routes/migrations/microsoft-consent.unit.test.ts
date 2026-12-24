@@ -8,9 +8,9 @@
  *
  *  1. a tenant missing from the path builds a different URL, not an error;
  *  2. `offline_access` missing yields a consent that works for an hour;
- *  3. neither an account named nor `prompt=select_account` migrates the wrong
- *     mailbox, silently, for a user signed into both a personal and a work
- *     account; and the two together are a pair Microsoft does not take;
+ *  3. `prompt=select_account` missing migrates the wrong mailbox, silently,
+ *     for a user signed into both a personal and a work account; and beside it
+ *     Microsoft takes no name of an account;
  *  4. asking every scope regardless of what was ticked reads someone's mail
  *     because they wanted their calendar.
  *
@@ -118,21 +118,24 @@ describe('what the consent asks for', () => {
     expect(url.searchParams.get('prompt')).not.toBe('consent');
   });
 
-  it('names the account or asks which, never both: Microsoft takes one of the two', () => {
+  it('sends that question and nothing beside it that names an account or says where it belongs', () => {
     // "You can't use both login_hint and select_account." (Microsoft identity
-    // platform, OpenID Connect, the `login_hint` parameter; read 2026-12-23).
-    const asked = (p: { loginHint?: string; domainHint?: 'consumers' | 'organizations' }) =>
-      new URL(microsoftConsentUrl({ ...BASE, domains: ['email'], ...p })).searchParams;
-    for (const domainHint of [undefined, 'consumers', 'organizations'] as const) {
-      const named = asked({ loginHint: 'anna@example.org', ...(domainHint ? { domainHint } : {}) });
-      expect(named.get('login_hint')).toBe('anna@example.org');
-      expect(named.get('domain_hint')).toBe(domainHint ?? null);
-      expect(named.has('prompt')).toBe(false);
-
-      const unnamed = asked(domainHint ? { domainHint } : {});
-      expect(unnamed.get('prompt')).toBe('select_account');
-      expect(unnamed.has('login_hint')).toBe(false);
-      expect(unnamed.has('domain_hint')).toBe(false);
+    // platform, OpenID Connect, the `login_hint` parameter; read 2026-12-23),
+    // and nothing says what the hint alone does where another account is
+    // signed in. So the whole list, for every tenant and every type of data.
+    for (const tenant of ['common', 'contoso.onmicrosoft.com']) {
+      for (const domains of [['email'], ['calendar', 'contact'], []]) {
+        const { searchParams } = new URL(microsoftConsentUrl({ ...BASE, tenant, domains }));
+        expect([...searchParams.keys()].sort()).toEqual([
+          'client_id',
+          'prompt',
+          'redirect_uri',
+          'response_mode',
+          'response_type',
+          'scope',
+          'state',
+        ]);
+      }
     }
   });
 

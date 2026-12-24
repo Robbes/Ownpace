@@ -570,32 +570,30 @@ describe('what a provider says of its accounts', () => {
   });
 });
 
-describe('the provider is asked for the named account first', () => {
+describe('what the provider is told of the account that was named', () => {
   const asked = async (p: Provider, body: Record<string, unknown>) =>
     new URL((await authorize(p, body)).body.url as string).searchParams;
 
-  it('Google and Microsoft are told it, for a new account and for a saved one', async () => {
-    for (const p of [GOOGLE, MICROSOFT]) {
-      expect((await asked(p, { account: NAMED })).get('login_hint')).toBe(NAMED);
-      expect((await asked(p, { connectionId: SAVED[p.door][0], account: SELF })).get('login_hint')).toBe(NAMED);
-    }
+  it('Google is told it, to offer that one first, for a new account and for a saved one', async () => {
+    expect((await asked(GOOGLE, { account: NAMED })).get('login_hint')).toBe(NAMED);
+    expect((await asked(GOOGLE, { connectionId: SAVED.google[0], account: SELF })).get('login_hint')).toBe(NAMED);
   });
 
-  it('a name that is no address is not offered as one, and Microsoft is not told which kind of account it is', async () => {
+  it('a name that is no address is not offered as one', async () => {
     expect((await asked(GOOGLE, { account: 'the family' })).has('login_hint')).toBe(false);
-    // A personal account may have any address, so a guess at the kind could
-    // send its owner to the sign-in page of an organisation.
-    expect((await asked(MICROSOFT, { account: NAMED })).has('domain_hint')).toBe(false);
   });
 
-  it('Microsoft is asked to let the person choose only where no address is named: it takes one of the two', async () => {
-    for (const body of [{ account: NAMED }, { connectionId: SAVED.microsoft[0], account: 'the family' }]) {
-      expect((await asked(MICROSOFT, body)).has('prompt')).toBe(false);
-    }
-    for (const body of [{ account: 'the family' }, { connectionId: BY_NAME, account: NAMED }]) {
+  it('Microsoft asks which account, whatever was named, and is told none: it does not take the two together', async () => {
+    for (const body of [
+      { account: NAMED },
+      { account: 'the family' },
+      { connectionId: SAVED.microsoft[0], account: SELF },
+      { connectionId: BY_NAME, account: NAMED },
+    ]) {
       const params = await asked(MICROSOFT, body);
       expect(params.get('prompt')).toBe('select_account');
       expect(params.has('login_hint')).toBe(false);
+      expect(params.has('domain_hint')).toBe(false);
     }
   });
 

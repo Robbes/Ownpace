@@ -2,7 +2,14 @@
 
 > **In one line:** alpha.20's six features: Apple's export read (Experimental), grant links for Microsoft, Dropbox and Apple, shared calendars left to their owner and re-shared, flag changes kept in step, free space checked before Start, aliases and MX checked on Finish.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: a Microsoft link asks which account, and is told none (T3).** Since alpha.20 it sent the
+named account as a hint beside `prompt=select_account`, a pair that Microsoft's documentation rules
+out and that its own sign-in library says the service refuses. It sends the question alone now, as a
+member's own *Connect with Microsoft* always has (§3.3; why not the hint alone is in 0108 T8 (e)).
+Whoever signed in with another account is told to open the link again and choose, where the page
+told them to sign out of Microsoft first (§3.4). A real Microsoft link has still not been seen (§10).
 
 **2026-12-23: the defect of §4.1 is closed without T7, and a shared calendar is named for what it
 is.** A calendar's share row went to Nextcloud's share API for files with the calendar's name for a
@@ -445,14 +452,13 @@ export interface SignedInAccount {
 
 ### 3.3 Microsoft, personal and work (T3)
 
-- **The consent.** `microsoft-consent.ts`'s URL with the link's account as `login_hint` *(and
-  without `prompt=select_account` since 2026-12-23: Microsoft's documentation says the two cannot
-  be used together, and links had sent both; 0108 T8 (e))*, and the
-  scopes `openid email profile User.Read` added to the read scopes of
-  `packages/shared/src/microsoft-scopes.ts:52-58`. The tenant is `common` unless the link's
-  connection names one (`microsoft-deployment-client.ts:48,170-212`); `domain_hint=consumers`
-  for an address on a Microsoft consumer domain (`address-forms.ts` `NOT_TAKEN_ALONG`), else
-  `organizations`.
+- **The consent.** `microsoft-consent.ts`'s URL, at which Microsoft asks which account
+  (`prompt=select_account`), and the scopes `openid email profile User.Read` added to the read
+  scopes of `packages/shared/src/microsoft-scopes.ts:52-58`. The tenant is `common` unless the
+  link's connection names one (`microsoft-deployment-client.ts:48,170-212`). *(Until 2026-12-24 it
+  also named the link's account as `login_hint`, with `domain_hint=consumers` for an address on a
+  Microsoft consumer domain and `organizations` for any other. Microsoft's documentation says that
+  a hint cannot be used beside that question; 0108 T8 (e).)*
 - **The binding.** At the callback: the ID token's `iss` must be
   `https://login.microsoftonline.com/{tid}/v2.0` for the `tid` it carries, `aud` the client id;
   then `GET /me?$select=mail,userPrincipalName,proxyAddresses` with the new token. The named
@@ -473,7 +479,7 @@ export interface SignedInAccount {
 | `grant.continue.microsoft` | Continue with Microsoft as {account} | Doorgaan met Microsoft als {account} |
 | `grant.continue.dropbox` | Continue with Dropbox as {account} | Doorgaan met Dropbox als {account} |
 | `grant.wrongAccount` | You signed in as {signedIn}; this link is for {account}. | U meldde zich aan als {signedIn}; deze link is voor {account}. |
-| `grant.wrongAccount.why` | Nothing was stored. Sign out of {provider} in this browser, then use the link again. | Er is niets opgeslagen. Meld u in deze browser af bij {provider} en gebruik de link opnieuw. |
+| `grant.wrongAccount.why` | Nothing was stored. Sign out of {provider} in this browser, then use the link again. | Er is niets opgeslagen. Meld u in deze browser af bij {provider} en gebruik de link opnieuw. *(At Microsoft since 2026-12-24: open your link again and choose {account} at Microsoft, as Google's says. Its page asks which account every time.)* |
 
 ### 3.5 Dropbox (T4)
 

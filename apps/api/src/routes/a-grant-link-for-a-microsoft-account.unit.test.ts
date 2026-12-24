@@ -292,27 +292,30 @@ describe('the page and the button of a Microsoft account’s link', () => {
     expect(JSON.stringify(res.body)).not.toContain(CLIENT_ID);
   });
 
-  it('sends the browser to Microsoft, offering the named account first, as a work account', async () => {
+  it('sends the browser to Microsoft, which asks which account', async () => {
     const { token } = await mintLink(MAPPING);
     const res = await begin(token);
     expect(res.status).toBe(200);
     const url = new URL(res.body.url);
     expect(url.host).toBe('login.microsoftonline.com');
     expect(url.pathname).toBe('/common/oauth2/v2.0/authorize');
-    expect(url.searchParams.get('login_hint')).toBe(NAMED);
-    expect(url.searchParams.get('domain_hint')).toBe('organizations');
-    // Named, so not asked which: Microsoft takes one of the two (`microsoft-consent.ts`).
-    expect(url.searchParams.has('prompt')).toBe(false);
+    expect(url.searchParams.get('prompt')).toBe('select_account');
     expect(url.searchParams.get('redirect_uri')).toBe('https://api.example/api/migrations/microsoft/callback');
     expect(url.searchParams.get('scope')).toContain('User.Read');
     expect(url.toString()).not.toContain(CLIENT_SECRET);
   });
 
-  it('sends a personal address to the consumer sign-in', async () => {
-    const { token } = await mintLink(PERSONAL);
-    const url = new URL((await begin(token)).body.url);
-    expect(url.searchParams.get('login_hint')).toBe(PERSONAL_NAMED);
-    expect(url.searchParams.get('domain_hint')).toBe('consumers');
+  it('tells Microsoft neither the named account nor its kind, for a work account and for a personal one', async () => {
+    // From alpha.20 a link sent both beside the question, a pair Microsoft
+    // refuses (`microsoft-consent.ts`). The page names the account, and the
+    // ending compares who signed in.
+    for (const mapping of [MAPPING, PERSONAL]) {
+      const { token } = await mintLink(mapping);
+      const { searchParams } = new URL((await begin(token)).body.url);
+      expect(searchParams.get('prompt')).toBe('select_account');
+      expect(searchParams.has('login_hint')).toBe(false);
+      expect(searchParams.has('domain_hint')).toBe(false);
+    }
   });
 
   it('refuses to open Google for a Microsoft account’s link, and Microsoft for a Google one', async () => {
@@ -393,7 +396,9 @@ describe('the account that signs in must be the one the link names (0171 §3.3)'
     const { res, id, token } = await grantWith(MAPPING);
     expect(res.status).toBe(403);
     expect(res.text).toContain('You signed in as other@example.invalid; this link is for Someone@Example.Invalid.');
-    expect(res.text).toContain('Sign out of Microsoft in this browser');
+    // Microsoft asks which account every time, so there is nothing to sign out of.
+    expect(res.text).toContain('Open your link again and choose Someone@Example.Invalid at Microsoft.');
+    expect(res.text).not.toContain('Sign out');
     expect(res.text).toMatch(/your link still works/);
     expect(res.text).not.toContain(REFRESH);
     expect(await mappingSecret(MAPPING)).toBeNull();

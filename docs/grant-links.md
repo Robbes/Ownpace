@@ -232,8 +232,9 @@ steps say Microsoft where a Google account's say Google: *What you will see at M
 files*, and so on), and the exact string under *Technical details*. Every Microsoft permission a
 link asks for is one of the read permissions *Connect with Microsoft* asks for, so the box says
 *Read-only*. The button goes to Microsoft's
-own sign-in, offering the named account first, at the consumer sign-in for an address on one of
-Microsoft's own domains and at the work sign-in for any other.
+own sign-in, which asks which account every time: they pick the one the page names, or type it.
+Microsoft is not told which one that is, because it takes no name of an account beside that
+question.
 
 Beside the data it asks for **who signed in** (`openid`, `email`, `profile` and `User.Read`, the
 person's own profile). Every new Microsoft consent asks for these since alpha.20, the owner's
@@ -347,10 +348,10 @@ Microsoft work account an alias **is** accepted. The address the sign-in claims 
 enough on its own, because an organisation's administrator can set it to anything. A personal
 account has no such profile to read, and its sign-in name is compared. If somebody signs in with
 another account, the page says *You signed in as … ; this link is for …*, that nothing was
-stored, and to sign out of Microsoft in that browser before using the link again: Microsoft
-offers the account last signed in first. If the migration names an **alias**
-of the account, sign-in is refused, and the page shows the account's own address. A
-migration's account cannot be changed afterwards, so create it again with that address.
+stored, and to open the link again and choose the right account at Microsoft. If the migration
+names an **alias** of any other kind of account, sign-in is refused, and the page shows the
+account's own address. A migration's account cannot be changed afterwards, so create it again with
+that address.
 
 ### If they doubt it
 

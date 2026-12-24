@@ -100,7 +100,8 @@ import {
   targetConnectionConfig,
 } from './migrations/index.ts';
 import { pressSyncNow } from './migrations/sync-now.ts';
-import { accountNamed, savedAccount } from './migrations/own-sign-in.ts';
+import { savedAccount } from './migrations/own-sign-in.ts';
+import { accountNamed } from './migrations/signed-in-account.ts';
 import { addressToKeep, anothersSignIn, askWhoseSignIn, signInField } from './whose-sign-in.ts';
 import { serverFault } from '../server-fault.ts';
 import { writeRefusal } from '../write-refusal.ts';
@@ -1462,8 +1463,9 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     // The CONFIG is deliberately left alone: rotation replaces a secret, not
     // where the migration is rooted. Changing both here would let a rotation
     // silently re-point a mapping at a different folder. One thing is added,
-    // never changed: an account saved without its address takes the one typed
-    // (`addressToKeep`, 2026-12-23), so its next sign-in can be compared.
+    // never changed: an account saved without its address takes the one typed,
+    // where the provider says that it is who signed in (`addressToKeep`,
+    // 2026-12-23), so its next sign-in can be compared.
     //
     // A closed organisation takes no new access, and nothing is probed with
     // it (0085 T2). Nor does anybody who has not accepted the current texts,

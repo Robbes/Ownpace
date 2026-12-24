@@ -69,7 +69,7 @@ import {
   exchangeMicrosoftCode,
 } from './microsoft-consent.ts';
 import { microsoftSignedInAccount } from './microsoft-signed-in-account.ts';
-import { OWN_ACCOUNT_FIELDS, askedWho, offeredFirst, ownAccountFor, ownEnding } from './own-sign-in.ts';
+import { OWN_ACCOUNT_FIELDS, askedWho, ownAccountFor, ownEnding } from './own-sign-in.ts';
 
 const router = idsThatAreNoUuid(Router());
 
@@ -161,11 +161,6 @@ router.post('/microsoft/authorize', authenticate, async (req: AuthenticatedReque
       redirectUri,
       state,
       domains: parsed.data.domains,
-      // The named account first, and no `domainHint` beside it, which a link
-      // sends: Microsoft then skips finding out where the address signs in,
-      // so a personal account on an address of its own domain could be taken
-      // for an organisation's and be unable to sign in.
-      ...offeredFirst(own),
     }),
     redirectUri,
   });
