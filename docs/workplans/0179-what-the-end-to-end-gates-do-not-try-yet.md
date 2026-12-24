@@ -143,7 +143,8 @@ that tag. `scripts/previous-release.mjs` names such a release in `PUBLISHED_UNSI
 reason, passes it over and says so; the gate starts from alpha.40. The list is written by hand: a
 gate that walked round a missing signature by itself would hide the next one. Its guard asks for
 an entry to go once two releases have followed it. No gate starts from alpha.41, then; its
-migrations are in the chain that runs from alpha.40.
+migrations are in the chain that runs from alpha.40. (The entry went on 2026-12-24, with alpha.43's
+fold: the gate starts from alpha.42, whose image is signed, and the list is empty.)
 
 **2026-12-23: T9 and T10 built, and green on the real stack.** Merged in #2498, with 0134 T5's drill
 of the app's database (#2496). Both are new sections of `smoke-managed.sh`, as D1 (a) says.

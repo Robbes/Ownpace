@@ -85,12 +85,10 @@ export function registryFor(version) {
  * walked round it unasked would hide the next one.
  *
  * An entry is for nothing once a newer release is published, and the guard asks
- * for it to go when two have followed.
+ * for it to go when two have followed. So the list is empty now: 0.2.0-alpha.41
+ * stood here from its own release to 0.2.0-alpha.43's (0146 T2).
  */
-export const PUBLISHED_UNSIGNED = {
-  '0.2.0-alpha.41':
-    "images.yml read the index back by the commit's own tag, which main's run had written, and signed that older index a second time (0146 T2)",
-};
+export const PUBLISHED_UNSIGNED = {};
 
 /**
  * The newest release whose tag is published, is not `head` and has a signed image.
