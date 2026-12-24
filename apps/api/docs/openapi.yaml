@@ -10416,6 +10416,13 @@ components:
         (`POST /api/session`, workplan 0158 T2); a request with this header is
         read by the header.
 
+        A page of the web app also names the person it belongs to, by the
+        token's subject, in `X-Ownpace-Signed-In-As`: every tab of a browser
+        sends the one cookie. Where that is somebody else than the request's
+        sign-in, every route behind this scheme answers 409
+        `somebody_else_signed_in` (in Dutch too, `messageNl`), and nothing is
+        read or done. The header is optional, and grants nothing.
+
         The token's subject must be a MEMBER of the tenant it names — an
         arbitrary subject with a valid signature is refused. Roles (`owner`,
         `admin`, `member`, `viewer`) gate the routes marked owner/admin above,

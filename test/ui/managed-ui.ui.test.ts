@@ -68,7 +68,7 @@
 // invisible here: the UI rendered exactly what the API told it. Those are
 // caught by the ledger and worker tests, and by looking at a live deployment.
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -82,6 +82,7 @@ import {
   devices,
   webkit,
   type Browser,
+  type BrowserContext,
   type BrowserContextOptions,
   type Locator,
   type Page,
@@ -91,6 +92,7 @@ import { envsubst, headersFor, parseNginx } from '../../scripts/nginx-config.mjs
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
 import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
+import { SIGNED_IN_AS_HEADER, SOMEBODY_ELSE_SIGNED_IN } from '../../packages/shared/src/people.ts';
 import {
   APP_SCREEN_NOW,
   APP_SCREEN_PERSON,
@@ -675,7 +677,13 @@ const apiAsked: string[] = [];
  * What each `/api` request carried: the sign-in cookie, and an Authorization
  * header (workplan 0158 T2: the first, by the browser's doing; never the second).
  */
-const apiCredentials: Array<{ readonly key: string; readonly cookie: boolean; readonly bearer: boolean }> = [];
+const apiCredentials: Array<{
+  readonly key: string;
+  readonly cookie: boolean;
+  readonly bearer: boolean;
+  /** Whose page asked, as the page says it (0099, 2026-12-24). */
+  readonly page: string | undefined;
+}> = [];
 /** Every body a fixture ANSWERED FROM (`FromBody`), as sent: what a screen posted. */
 const apiBodies: Array<{ readonly key: string; readonly body: unknown }> = [];
 
@@ -718,7 +726,15 @@ function startServer(dist: string = DIST): Promise<{ server: Server; base: strin
         key,
         cookie: (req.headers.cookie ?? '').split(';').some((c) => c.trim().startsWith(`${SESSION_COOKIE}=`)),
         bearer: /^Bearer\s/i.test(req.headers.authorization ?? ''),
+        page: req.headers[SIGNED_IN_AS_HEADER] as string | undefined,
       });
+      // As both of the API's doors do (`refusedAsSomebodyElses`, `apps/api/src/middleware/auth.ts`).
+      const page = req.headers[SIGNED_IN_AS_HEADER];
+      if (page !== undefined && page !== (FIXTURES['GET /api/me'] as { userId: string }).userId) {
+        res.writeHead(409, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: SOMEBODY_ELSE_SIGNED_IN, message: 'Somebody else is signed in now.' }));
+        return;
+      }
       const forced = failures.get(key);
       if (forced) {
         const status = typeof forced === 'number' ? forced : forced.status;
@@ -895,6 +911,14 @@ async function whatSticksOutOfItsCard(page: Page): Promise<string[]> {
 const NARROW: BrowserContextOptions = { viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true };
 
 /**
+ * What a page is opened in: a browser, where every page is a visitor of its
+ * own, or one context, where two pages are two tabs of one browser, with one
+ * cookie and one storage. A context was made with its width and language, and
+ * takes none from the page.
+ */
+type OpenedIn = Browser | BrowserContext;
+
+/**
  * A new page that reports every policy violation it meets: as a console error
  * the page's own listeners see, and into `violations`. Before any script of
  * the app runs, so a violation while the bundle loads is caught too.
@@ -902,9 +926,9 @@ const NARROW: BrowserContextOptions = { viewport: { width: 320, height: 720 }, i
 async function newPage(
   locale: 'en-GB' | 'nl-NL' = 'en-GB',
   options: Pick<BrowserContextOptions, 'timezoneId' | 'viewport' | 'isMobile' | 'hasTouch' | 'userAgent' | 'deviceScaleFactor'> = {},
-  on: Browser = browser,
+  on: OpenedIn = browser,
 ): Promise<Page> {
-  const page = await on.newPage({ ...options, locale });
+  const page = await ('newContext' in on ? on.newPage({ ...options, locale }) : on.newPage());
   page.on('console', (m) => {
     if (m.type() === 'error' && m.text().startsWith('csp: ')) violations.push(`${page.url()} ${m.text()}`);
   });
@@ -921,8 +945,8 @@ async function newPage(
 /**
  * Load a route, signed in as an operator unless `signedIn: false`, on a phone
  * when `phone` (PHONE), from another build's server when `base` names one, as
- * the `device` and in the browser `on` names (this suite's Chromium unless it
- * does), recording what a user cannot see.
+ * the `device` and in the browser or the context `on` names (this suite's
+ * Chromium unless it does), recording what a user cannot see.
  */
 async function open(
   path: string,
@@ -934,7 +958,7 @@ async function open(
     narrow?: boolean;
     base?: string;
     device?: (typeof devices)[string];
-    on?: Browser;
+    on?: OpenedIn;
   } = {},
 ): Promise<Loaded> {
   const base = opts.base ?? BASE;
@@ -1132,6 +1156,11 @@ describe('the managed UI talks to its own origin', () => {
       'asked without the sign-in cookie',
     ).toEqual([]);
     expect(asked.filter((r) => r.bearer).map((r) => r.key), 'a script sent the token in a header').toEqual([]);
+    // And whose page asks, which the cookie cannot say: it is every tab's (0099).
+    const { userId } = FIXTURES['GET /api/me'] as { userId: string };
+    const migrations = asked.filter((r) => r.key === 'GET /api/migrations');
+    expect(migrations.length, 'the migrations were not asked for').toBeGreaterThan(0);
+    expect(migrations.map((r) => r.page)).toEqual(migrations.map(() => userId));
 
     const reachable = await l.page.evaluate((token) => {
       const values = (s: Storage) => Array.from({ length: s.length }, (_, i) => s.getItem(s.key(i) ?? '') ?? '');
@@ -3764,6 +3793,25 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
     },
     { path: `/view/${VIEW_LINK}`, signedOut: true, screens: [{ what: "a migration's progress link", there: heading(1, 'Uw migratie') }] },
     {
+      path: '/mappings',
+      screens: [
+        {
+          what: 'a page left open while somebody else signed in',
+          there: async (p) => {
+            await p.waitForSelector('[data-migration]');
+            // What the other tab's sign-in leaves, and what the browser tells this one; both for real in 0099's case below.
+            await p.evaluate(() => {
+              const kept = JSON.parse(localStorage.getItem('auth-storage') ?? '') as { state: { user: object } };
+              kept.state.user = { ...kept.state.user, id: 'somebody-else', email: 'somebody.else@demo.openmigrate.test' };
+              localStorage.setItem('auth-storage', JSON.stringify(kept));
+              window.dispatchEvent(new StorageEvent('storage', { key: 'auth-storage' }));
+            });
+            await heading(1, 'Iemand anders heeft zich aangemeld')(p);
+          },
+        },
+      ],
+    },
+    {
       path: `/view/${PERSON_VIEW_LINK}`,
       signedOut: true,
       screens: [{ what: "a person's progress link", there: heading(1, 'Hoe ver is het kopiëren?') }],
@@ -3989,6 +4037,80 @@ describe('the app runs under the policy nginx serves it with (workplan 0158)', (
  * a tab from before asks for names that are gone, and nginx says 404. That was
  * a blank page.
  */
+/**
+ * TWO PEOPLE, ONE BROWSER (workplan 0099, 2026-12-24). A page is left open, and
+ * somebody else signs in in another tab: one cookie and one storage, by the
+ * browser's own doing and not a test's. Nobody touches the first tab. On a
+ * phone, in Dutch, with an address as long as people have them.
+ */
+describe('a page left open while somebody else signs in, in another tab (0099)', () => {
+  const ME = FIXTURES['GET /api/me'] as Record<string, unknown>;
+  const DAAN = { ...ME, userId: 'ui-smoke-daan', email: 'daan.van.der.heijden-kwekerij@demo.openmigrate.test' };
+  const LEFT = 'Iemand anders heeft zich aangemeld'; // somebodyElse.title
+  const END = 'GET /api/session/end';
+
+  /** The first one's page, and the tab Daan signed in in, each through the front door. */
+  async function twoTabs(): Promise<{ readonly hers: Loaded; readonly his: Loaded }> {
+    const one = await browser.newContext({ ...PHONE, locale: 'nl-NL' });
+    const hers = await open('/mappings', { locale: 'nl', on: one });
+    await hers.page.waitForSelector('[data-migration]');
+    FIXTURES['GET /api/me'] = DAAN;
+    const his = await open('/mappings', { locale: 'nl', on: one });
+    await his.page.waitForSelector('[data-migration]');
+    return { hers, his };
+  }
+
+  /**
+   * What a tab met that it should not have. A refusal (409) in the moment
+   * between his sign-in and its being told is right, and what the sign-in page
+   * asks is aborted as the browser leaves it for the API's sign-out.
+   */
+  const unexpected = (l: Loaded): string[] => [
+    ...l.errors.filter((e) => !e.includes('status of 409')),
+    ...l.badResponses.filter((r) => !/ -> 409$|net::ERR_ABORTED/.test(r)),
+  ];
+
+  afterEach(() => {
+    FIXTURES['GET /api/me'] = ME;
+    delete FIXTURES[END];
+  });
+
+  it('stops by itself, says whose sign-in it is now, and goes on as them', async () => {
+    const { hers } = await twoTabs();
+    const { page } = hers;
+    await page.getByRole('heading', { level: 1, name: LEFT }).waitFor({ timeout: 10_000 });
+    expect(await page.locator('[data-migration]').count(), 'her migrations are still there').toBe(0);
+    await expectItFitsAPhone(page, 'the page in the place of hers');
+
+    const before = apiCredentials.length;
+    await page.getByRole('link', { name: `Verder als ${DAAN.email}` }).click(); // somebodyElse.goOn
+    await page.waitForSelector('[data-migration]', { timeout: 15_000 });
+    const whose = new Set(apiCredentials.slice(before).flatMap((r) => r.page ?? []));
+    expect([...whose], 'after going on as him, a request was still said to be hers').toEqual([DAAN.userId]);
+    expect(unexpected(hers)).toEqual([]);
+    await page.context().close();
+  });
+
+  it('or signs him out in every tab, and says so to whoever signs in next', async () => {
+    const { hers, his } = await twoTabs();
+    // As the API answers it where there is no address of a sign-in service to go to.
+    FIXTURES[END] = new Answer(303, {
+      location: '/login',
+      'set-cookie': `${SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`,
+    });
+    await hers.page.getByRole('button', { name: `Aanmelden als ${String(ME.email)}` }).click(); // somebodyElse.signIn
+
+    for (const [whose, { page }] of [['hers', hers], ['his', his]] as const) {
+      await page.waitForURL((u) => u.pathname === '/login', { timeout: 15_000 });
+      await page.waitForSelector('#token');
+      // login.ended, in part
+      expect(await page.innerText('body'), `the sign-in page of ${whose}`).toContain('meld u opnieuw aan');
+    }
+    expect([...unexpected(hers), ...unexpected(his)]).toEqual([]);
+    await hers.page.context().close();
+  });
+});
+
 describe('a tab left open across a deploy (workplan 0145)', () => {
   /** The deploy, as that tab meets it: another build is served, and these files are gone. */
   async function deploy(page: Page, files: RegExp): Promise<{ readonly refused: () => number }> {

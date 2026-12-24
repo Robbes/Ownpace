@@ -6,6 +6,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **A page one person left open no longer acts as another who signed in after them** (0099). The
+  sign-in is one cookie for a whole browser, so on a computer two people share, a press on the first
+  one's page went out as the second one's once they had signed in in another tab: an account typed
+  there was saved in their organisation. A page says whose it is with every request now, and the API
+  refuses somebody else's (409 `somebody_else_signed_in`) with nothing done. The page stops by itself
+  too: it says who this browser is signed in as now, and offers to go on as them or to sign in again
+  as whoever it was. Signed out in one tab is signed out in the others. An older page, or anything
+  else that calls the API, names nobody and is served as before.
 - **An answer from a provider's window reaches the press it is for** (0108 T8 (e)). With two windows
   open at one provider, two new accounts on one page (Gmail and Google Drive, on *Start a migration*)
   could take each other's answer, and of two saved ones the first heard nothing. The answer names its

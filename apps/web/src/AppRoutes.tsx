@@ -18,6 +18,7 @@ import { useAuthStore } from './stores/auth-store.ts';
 import { useSignedIn } from './stores/signed-in.ts';
 import Layout from './components/Layout.tsx';
 import AcceptanceGate from './components/AcceptanceGate.tsx';
+import SomebodyElse from './components/SomebodyElse.tsx';
 import { lazyPart } from './components/lazy-part.tsx';
 import Mappings from './pages/Mappings.tsx';
 import Person from './pages/Person.tsx';
@@ -123,7 +124,9 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     return <Navigate to="/login" replace />;
   }
 
-  return <>{children}</>;
+  // And still signed in as whoever opened it: another tab of this browser may
+  // have signed somebody else in since.
+  return <SomebodyElse>{children}</SomebodyElse>;
 };
 
 /** The guides' addresses: the `docs` and `docs/:slug` routes in the signed-in tree below. */

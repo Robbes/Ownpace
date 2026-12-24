@@ -1082,6 +1082,10 @@ reading a file drops off its entry by itself.
 
 - [a-country-both-builds-know-about](../scripts/a-country-both-builds-know-about.unit.test.ts) — A COUNTRY BOTH BUILDS KNOW ABOUT (workplan 0176 D16 (a), §22.5; the owner, 2026-11-26: *"P16: a"*).
 
+### `apps/web/src/services/whose-page.ts`
+
+- [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
+
 ### `apps/web/src/stores/auth-store.ts`
 
 - [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
@@ -7070,6 +7074,7 @@ Reads:
 - `apps/web/src/services/address-change-service.ts`
 - `apps/web/src/services/api.ts`
 - `apps/web/src/services/operating-service.ts`
+- `apps/web/src/services/whose-page.ts`
 - `packages/shared/src/people.ts`
 - `scripts/status-page.unit.test.ts`
 

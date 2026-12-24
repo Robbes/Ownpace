@@ -1928,10 +1928,11 @@ CK_CODE=""
 CK_BODY=""
 CK_SET=""
 
-# ck_ask <method> <path> <header that says where from> [json] — one request
-# through the web, with the cookie the browser holds. Sets CK_CODE, CK_BODY and
-# CK_SET, the answer's Set-Cookie, and does with that what a browser does: it
-# keeps the cookie, or, set with Max-Age=0, drops the one it holds by that name.
+# ck_ask <method> <path> <header that says where from> [json] [whose page asks]
+# — one request through the web, with the cookie the browser holds. Sets
+# CK_CODE, CK_BODY and CK_SET, the answer's Set-Cookie, and does with that what
+# a browser does: it keeps the cookie, or, set with Max-Age=0, drops the one it
+# holds by that name.
 ck_ask() {
   local out
   CK_SET=""
@@ -1939,6 +1940,7 @@ ck_ask() {
     {
       [ -z "$CK_HELD" ] || printf 'header = "Cookie: %s"\n' "$CK_HELD"
       [ -z "${4:-}" ] || printf 'header = "Content-Type: application/json"\ndata = "%s"\n' "$(sed 's/[\\"]/\\&/g' <<<"$4")"
+      [ -z "${5:-}" ] || printf 'header = "X-Ownpace-Signed-In-As: %s"\n' "$5"
     } | curl -sS -m 30 -X "$1" -H "$3" -D - -w '\n%{http_code}' -K - "$WEB$2"
   )" || true
   CK_CODE="${out##*$'\n'}"
@@ -2038,8 +2040,22 @@ if [ -n "$CK_HELD" ]; then
     fi
   done
 
-  # 4. THE APP'S OWN PAGE.
-  ck_ask POST /api/people "$CK_OWN" "{\"displayName\":\"${CK_PERSON}\"}"
+  # 4. A PAGE SOMEBODY ELSE OPENED (0099). The cookie is every tab's, so a page
+  # says whose it is, and one that was left open is refused once another person
+  # has signed in. Through the web, because the header is one of ours: a proxy
+  # that dropped it would have the API serve that page as whoever signed in last.
+  ck_ask POST /api/people "$CK_OWN" "{\"displayName\":\"${CK_PERSON}\"}" somebody-else
+  ck_now="$(ck_added)"
+  if [ "$(ck_said)" = "HTTP 409 somebody_else_signed_in" ] && [ "$ck_now" = "0" ]; then
+    echo "a change from a page somebody else opened is refused ($(ck_said)), and nothing was written"
+  else
+    echo "a change from a page somebody else opened answered $(ck_said), with ${ck_now:-?} added"
+    fail_at "a change from a page somebody else opened was not refused, or was made all the same"
+    ck_take_back || true
+  fi
+
+  # 5. THE APP'S OWN PAGE, opened by the person who is signed in.
+  ck_ask POST /api/people "$CK_OWN" "{\"displayName\":\"${CK_PERSON}\"}" "$APPLY_SUBJECT"
   ck_now="$(ck_added)"
   if [ "$CK_CODE" = "201" ] && [ "$ck_now" = "1" ]; then
     echo "the same change from the app's own page is let through, and made"
@@ -2048,7 +2064,7 @@ if [ -n "$CK_HELD" ]; then
     fail_at "a change from the app's own page, signed in by the cookie, was not made"
   fi
 
-  # 5. SIGNING OUT, a page the browser goes to. Its address is not followed:
+  # 6. SIGNING OUT, a page the browser goes to. Its address is not followed:
   # it leads to the issuer, which has the token's own session to end.
   ck_ask GET /api/session/end "$CK_OWN"
   ck_without="$(ck_lacks)"

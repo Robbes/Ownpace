@@ -20,6 +20,7 @@ import { isSelfHost, mappingPath, operatingBaseUrl } from './edition.ts';
 import { onInvitationUnanswered, onUnauthorized } from './api.ts';
 import { rememberFault } from './recent-errors.ts';
 import { sha256 } from './sha256.ts';
+import { saysWhosePage } from './whose-page.ts';
 
 const client: AxiosInstance = axios.create({
   timeout: 30000,
@@ -33,6 +34,7 @@ client.interceptors.request.use((config) => {
   config.baseURL = operatingBaseUrl();
   return config;
 });
+saysWhosePage(client);
 
 // Session expiry, an invitation not answered yet and a fault's reference, as
 // `operating-service.ts` does.

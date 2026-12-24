@@ -85,6 +85,9 @@ three choices it left to the building:
   the cookie is `SameSite=Lax`, so it rides along when a person follows another site's link to
   the API, which a header never did, and a read is not always free of effects (`GET /api/me`
   claims an invitation). `session-cookie.ts` holds the rule with the cookie.
+- **One cookie, every tab** (added 2026-12-24, for alpha.43). Somebody who signs in in one tab is
+  signed in in all of them, so a page another person left open says whose it is with every request,
+  and is refused (409 `somebody_else_signed_in`). 0099's Status has it.
 
 The sign-out is a navigation now: the page leaves for `GET /api/session/end`, which expires the
 cookie and answers `303` to the issuer's end-session address built from the token the cookie
