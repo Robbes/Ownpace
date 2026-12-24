@@ -29,6 +29,7 @@ import {
   type VerificationResult,
   type VerificationRunReport,
 } from '@openmig/shared';
+import { isSelfHost } from '../services/edition.ts';
 import type { ReadReport } from '../services/report-service.ts';
 import { DataTypeLabel } from './icons/data-type-icons.tsx';
 import StateChip from './StateChip.tsx';
@@ -338,7 +339,10 @@ export const MigrationReport: React.FC<{
       {access.length > 0 && (
         <section>
           <H className={heading}>{t('migrationReport.access.heading')}</H>
-          <p className="mt-1 text-sm text-gray-700">{t('migrationReport.access.lead')}</p>
+          <p className="mt-1 text-sm text-gray-700">
+            {t('migrationReport.access.lead')}{' '}
+            {t(isSelfHost() ? 'migrationReport.access.kept.selfhost' : 'migrationReport.access.kept')}
+          </p>
           <ul className="mt-2 space-y-2 text-sm">
             {access.map((a) => (
               <li key={a.id} className="rounded border border-gray-200 p-3">
