@@ -11,7 +11,7 @@ import { fetchAuthMode, type AuthMode } from '../services/auth-mode.ts';
 import { endSession, fetchMe, startSession } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
 import { serverMessage } from '../services/api.ts';
-import { pageToReturnTo, signInHasEnded } from '../services/sign-in-ended.ts';
+import { belongedNowhere, pageToReturnTo, signInHasEnded } from '../services/sign-in-ended.ts';
 import StatusLink from '../components/StatusLink.tsx';
 import AccessibilityLink from '../components/AccessibilityLink.tsx';
 import BuildStamp from '../components/BuildStamp.tsx';
@@ -124,8 +124,11 @@ const Login: React.FC = () => {
   // Which button is on its way to the issuer, so only that one says so.
   const [redirecting, setRedirecting] = useState<'signIn' | 'create' | null>(null);
   const [verifying, setVerifying] = useState(false);
-  // Read once, on arrival: whether they are here because their sign-in ended.
-  const [ended] = useState(signInHasEnded);
+  // Read once, on arrival: whether they are here because their sign-in ended,
+  // or because their account belongs to no organisation here.
+  const [why] = useState<'login.ended' | 'login.nowhere' | null>(() =>
+    signInHasEnded() ? 'login.ended' : belongedNowhere() ? 'login.nowhere' : null,
+  );
 
   // Read once at render: this is a build-time value, and a page that could
   // change its mind about whether authentication exists would not be a
@@ -390,9 +393,9 @@ const Login: React.FC = () => {
 
         {/* Why they are here, when they did not ask to be (2026-12-23). A
             status: they are on this page to read it, and nothing failed. */}
-        {ended && (
+        {why && (
           <p role="status" className="rounded border border-gray-300 bg-white p-3 text-center text-sm text-gray-900">
-            {t('login.ended')}
+            {t(why)}
           </p>
         )}
 

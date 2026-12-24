@@ -21,6 +21,12 @@
  * browser's own address and from nothing else: no link and no parameter can
  * name one. It is read back through `ownPage` all the same, because what
  * stands in storage is not this module's word.
+ *
+ * AND THE OTHER WAY SOMEBODY IS SENT THERE (2026-12-24): their account belongs
+ * to no organisation here. They were removed, or the organisation was erased,
+ * and the API's `not_a_member` signs them out (`api.ts`). No page is kept,
+ * since signing in again finds the same; only that it was so, for the sign-in
+ * page to say it.
  */
 
 const KEY = 'ownpace.signInEnded';
@@ -29,6 +35,8 @@ const KEY = 'ownpace.signInEnded';
 interface Ended {
   readonly userId: string;
   readonly page: string | null;
+  /** They were signed out because they belong to no organisation here. Absent for a sign-in that ended. */
+  readonly nowhere?: true;
 }
 
 /** The browser's own window, typed as `oidc.ts` types it, and for the same reason. */
@@ -76,7 +84,15 @@ export function ownPage(page: unknown): string | null {
 /** Keep the page `userId` is on now. Called as their sign-in ends, before the browser leaves it. */
 export function keepThePage(userId: string): void {
   const { pathname = '', search = '', hash = '' } = browser.location;
-  const ended: Ended = { userId, page: ownPage(`${pathname}${search}${hash}`) };
+  keep({ userId, page: ownPage(`${pathname}${search}${hash}`) });
+}
+
+/** Keep that `userId` belongs to no organisation here, as the API's answer to that signs them out. */
+export function keepThatTheyBelongNowhere(userId: string): void {
+  keep({ userId, page: null, nowhere: true });
+}
+
+function keep(ended: Ended): void {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(ended));
   } catch {
@@ -88,8 +104,9 @@ function read(): Ended | null {
   try {
     const kept: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
     if (!kept || typeof kept !== 'object') return null;
-    const { userId, page } = kept as { userId?: unknown; page?: unknown };
-    return typeof userId === 'string' ? { userId, page: ownPage(page) } : null;
+    const { userId, page, nowhere } = kept as { userId?: unknown; page?: unknown; nowhere?: unknown };
+    if (typeof userId !== 'string') return null;
+    return { userId, page: ownPage(page), ...(nowhere === true ? { nowhere } : {}) };
   } catch {
     return null;
   }
@@ -97,7 +114,13 @@ function read(): Ended | null {
 
 /** Whether a sign-in ended in this tab, and nobody has signed in since. */
 export function signInHasEnded(): boolean {
-  return read() !== null;
+  const ended = read();
+  return ended !== null && ended.nowhere !== true;
+}
+
+/** Whether somebody was signed out in this tab because they belong to no organisation, and nobody has signed in since. */
+export function belongedNowhere(): boolean {
+  return read()?.nowhere === true;
 }
 
 /** Forget it: somebody signed out, or signed in. */

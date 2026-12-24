@@ -20,7 +20,10 @@
  *    everybody lands;
  *  - only a page of this app, whatever stands in the browser's storage, and
  *    never the sign-in's own pages;
- *  - and a membership that ended is not a sign-in that ended.
+ *  - and a membership that ended is not a sign-in that ended: it has words of
+ *    its own (2026-12-24), since signing in again would change nothing. Until
+ *    then the browser went to the sign-in page without a word, and so did
+ *    somebody whose organisation had been erased.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -42,7 +45,7 @@ vi.mock('../services/auth-mode.ts', () => ({
 vi.mock('../components/BuildStamp.tsx', () => ({ default: () => null }));
 
 import apiClient, { signInClient } from '../services/api.ts';
-import { ownPage, pageToReturnTo, signInHasEnded } from '../services/sign-in-ended.ts';
+import { belongedNowhere, ownPage, pageToReturnTo, signInHasEnded } from '../services/sign-in-ended.ts';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { useAuthStore } from '../stores/auth-store.ts';
@@ -109,6 +112,12 @@ const ENDED = {
   nl: 'Uw aanmelding is verlopen: meld u opnieuw aan. Wat u nog niet had opgeslagen, vult u opnieuw in.',
 } as const;
 
+const NOT_A_MEMBER = { error: 'not_a_member', message: 'No active membership for this tenant' };
+const NOWHERE = {
+  en: 'You were signed out, because this account does not belong to an organisation here, or no longer does. Sign in with another account, or ask whoever manages your organisation to invite you again.',
+  nl: 'U bent afgemeld, want dit account hoort hier niet (meer) bij een organisatie. Meld u aan met een ander account, of vraag wie uw organisatie beheert om u opnieuw uit te nodigen.',
+} as const;
+
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -158,10 +167,32 @@ describe('the sign-in page says it', () => {
     expect(screen.queryByText(ENDED.en)).toBeNull();
   });
 
-  it('not for a membership that ended: signing in again would not bring them back', async () => {
-    const browser = await onAPage(WHERE, 403, { error: 'not_a_member', message: 'No active membership for this tenant' });
+  it.each(['en', 'nl'] as const)('of a membership that ended, that it did and what to do, in %s', async (locale) => {
+    const browser = await onAPage(WHERE, 403, NOT_A_MEMBER);
     expect(browser.href).toBe('/login');
+    // Signing in again would not bring them back, so it is not said that the sign-in ended.
     expect(signInHasEnded()).toBe(false);
+    open('/login', locale);
+    expect(await screen.findByRole('status')).toHaveTextContent(NOWHERE[locale]);
+    expect(screen.queryByText(ENDED[locale])).toBeNull();
+  });
+
+  it('and no longer once somebody has signed in, or signed out themselves', async () => {
+    await onAPage(WHERE, 403, NOT_A_MEMBER);
+    expect(belongedNowhere()).toBe(true);
+    // Another account signs in: it lands where every one lands, and the words are gone.
+    open('/auth/callback?code=c&state=s');
+    expect(await screen.findByText('at:/mappings')).toBeInTheDocument();
+    expect(belongedNowhere()).toBe(false);
+  });
+
+  it('nor to a platform operator, whose session goes on', async () => {
+    const browser = browserAt('/mappings');
+    useAuthStore.getState().login({ id: 'op-1', email: 'op@example.org', name: 'op', role: 'member' }, '', true, 0);
+    answers['GET /mappings'] = { status: 403, data: NOT_A_MEMBER };
+    await expect(apiClient.get('/mappings')).rejects.toThrow();
+    expect(browser.href).not.toBe('/login');
+    expect(belongedNowhere()).toBe(false);
   });
 
   it('not once they signed in again and out, before they were back on the page', async () => {

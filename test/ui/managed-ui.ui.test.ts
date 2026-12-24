@@ -1295,6 +1295,38 @@ describe('an invitation, on a phone, in Dutch (0093)', () => {
   });
 });
 
+/**
+ * SOMEBODY WHO BELONGS TO NO ORGANISATION, OR NO LONGER DOES (2026-12-24), on
+ * a phone, in Dutch. The API's answer to a member who was removed took them to
+ * the sign-in page without a word.
+ */
+describe('somebody in no organisation, on a phone, in Dutch', () => {
+  it('is told on the sign-in page that they were signed out, why, and what to do', async () => {
+    const l = await open('/docs', { locale: 'nl', phone: true });
+    const { page } = l;
+    failures.set('GET /api/migrations', {
+      status: 403,
+      body: { error: 'not_a_member', message: 'No active membership for this tenant' },
+    });
+    try {
+      await page.goto(`${BASE}/mappings`, { waitUntil: 'commit', timeout: 30_000 });
+      await page.waitForURL('**/login', { timeout: 15_000 });
+      await page
+        .getByRole('status')
+        .getByText(
+          'U bent afgemeld, want dit account hoort hier niet (meer) bij een organisatie. Meld u aan met een ander account, ' +
+            'of vraag wie uw organisatie beheert om u opnieuw uit te nodigen.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 10_000 });
+      await expectItFitsAPhone(page, 'the sign-in page, for somebody whose membership ended');
+      await page.close();
+    } finally {
+      failures.delete('GET /api/migrations');
+    }
+  });
+});
+
 describe('the migrations list', () => {
   it('renders the migrations the API returned, on the card of the person they are for', async () => {
     const l = await open('/mappings');
