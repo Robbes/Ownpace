@@ -526,8 +526,9 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * the server chooses and may localise, so it answers "Sent Items" for "Sent"
    * and nothing for "Verzonden". Reading them all is one round trip and the
    * only way to see `role` and `parentId` at all. An account with more folders
-   * than the server gives in one answer, 500 at Stalwart, takes a few more
-   * (`jmap-list-all.ts`, 2026-12-24): a folder past the end would be made again,
+   * than the server gives in one answer takes a few more (`jmap-list-all.ts`,
+   * 2026-12-24; not at Stalwart, which holds some 250 folders in an account and
+   * gives 500 objects at once): a folder past the end would be made again,
    * and refused for being there, and a bin past it would not be found, so that a
    * removal destroyed what it should have put there.
    *
