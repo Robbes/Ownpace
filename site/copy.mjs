@@ -697,7 +697,7 @@ export const COPY = {
         ['Eén soort gegevens stoppen werkt als pauzeren, tot u bent overgestapt.', 'En als ik één soort gegevens stop?'],
         ['Er zijn geen inrichtingskosten.', 'Zijn er inrichtingskosten?'],
         ['Een jaar kost zes maanden.', 'Wat kost een jaar?'],
-        ['Het gegevensgetal telt alleen de eerste kopie van iets.', 'Wat telt als gemigreerde gegevens?'],
+        ['De gegevenshoeveelheid telt alleen de eerste kopie van iets.', 'Wat telt als gemigreerde gegevens?'],
         ['Ruimte tekort komen hoeft niet te betekenen dat u omhoog moet.', 'En als ik ruimte tekortkom?'],
         ['We verdienen niet aan onoplettendheid.', 'En als een migratie niets meer te doen heeft?'],
         ['Opzeggen wanneer u wilt.', 'Kan ik opzeggen wanneer ik wil?'],

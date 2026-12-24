@@ -4,6 +4,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- The pricing page's Dutch says *de gegevenshoeveelheid* instead of *het gegevensgetal*.
+
 ### Fixed
 
 - **The check after a deploy no longer stops on two things that are right** (0187). `after` said that a

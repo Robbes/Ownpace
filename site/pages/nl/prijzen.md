@@ -60,8 +60,8 @@ terug. Wat er na het jaar over is, betaalt de maanden daarna, tegen de volle maa
 op is; daarna betaalt u per maand. Sluit u uw account, dan vervalt wat er over is. Een jaar wordt
 nooit vanzelf verlengd.
 
-**Het gegevensgetal telt alleen de eerste kopie van iets.** Opnieuw kopiëren, herkansingen en
-latere wijzigingen tellen niet mee, en onze eigen fouten al helemaal niet. Het is een maat
+**De gegevenshoeveelheid telt alleen de eerste kopie van iets.** Opnieuw kopiëren, herkansingen en
+latere wijzigingen tellen niet mee, en onze eigen fouten al helemaal niet. Dat is een maat
 voor hoeveel van uw spullen we hebben gemigreerd — een getal dat u vóór de start kunt opzoeken
 op de opslagpagina van uw eigen aanbieder.
 
