@@ -1845,6 +1845,11 @@ in #2501.
     same person's, or with a typing mistake that nothing compared before, is refused at every
     *Reconnect*, and only a new account helps (0108 T8 (e)). Nor does anything else help one saved
     with a character nobody can see, which no door takes since 2026-12-24.
+13. The list of what is confirmed, and its export, name every item of an account that somebody
+    connected through their own link to the organisation that asked them: subjects, titles, and the
+    names of contacts and files. ADR-0035 decision 5 is about what failed, and *Deletions* and
+    *Moves* were decided apart from it; nobody decided about this list. Does it keep the names, and
+    does the page where the person gives access say so, or does it leave them out (0137)?
 
 **Later, during the alpha**, as it stood that evening: calendars that somebody shares (0171 T6 and
 T7); the page of known limits (0144 T2); an organisation's own name in the mails it sends, which

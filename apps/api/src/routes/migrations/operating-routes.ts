@@ -1496,7 +1496,7 @@ async function latestRunReport(s: Scoped): Promise<VerificationRunReport> {
       .orderBy(desc(schema.verificationRun.startedAt))
       .limit(1),
   );
-  return verificationInOurWords(runReportOf(rows[0]));
+  return verificationInOurWords(runReportOf(rows[0]), { personGranted: s.personGranted });
 }
 
 /**

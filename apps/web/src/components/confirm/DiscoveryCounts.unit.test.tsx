@@ -149,6 +149,43 @@ describe('the two things the customer has to be told', () => {
       window.localStorage.removeItem('ownpace.locale');
     });
 
+    // An account the person connected themselves: its folders' names are kept
+    // from this page (ADR-0035 decision 5), so the reason stands in for them.
+    describe('of an account whose folders are not named here', () => {
+      const unnamed = () =>
+        counted({
+          perCollection: [
+            { name: '', items: 1240, excluded: 'trash' },
+            { name: '', items: 12, excluded: 'junk' },
+          ],
+        });
+
+      it('says Trash and Spam in the reader’s own words', () => {
+        render(<DiscoveryCounts domains={[unnamed()]} />);
+        expect(screen.getByRole('note')).toHaveTextContent(
+          '1,252 messages stay behind: Trash (1,240) and Spam (12). These folders are not migrated.',
+        );
+      });
+
+      it('never says Trash of a folder that stays behind for another reason', () => {
+        render(<DiscoveryCounts domains={[counted({ perCollection: [{ name: '', items: 3, excluded: 'drafts' }] })]} />);
+        expect(screen.getByRole('note')).toHaveTextContent('3 messages stay behind: drafts (3).');
+      });
+
+      it('and in Dutch', () => {
+        window.localStorage.setItem('ownpace.locale', 'nl');
+        render(
+          <LocaleProvider>
+            <DiscoveryCounts domains={[unnamed()]} />
+          </LocaleProvider>,
+        );
+        expect(screen.getByRole('note')).toHaveTextContent(
+          '1.252 berichten blijven achter: Prullenbak (1.240) en Spam (12). Deze mappen worden niet gemigreerd.',
+        );
+        window.localStorage.removeItem('ownpace.locale');
+      });
+    });
+
     it('says nothing where they are empty', () => {
       render(
         <DiscoveryCounts

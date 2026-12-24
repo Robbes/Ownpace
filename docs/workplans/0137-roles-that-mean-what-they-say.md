@@ -2,7 +2,24 @@
 
 > **In one line:** Role enforcement in the managed API: a role matrix amending ADR-0035, `requireRole` on write routes with a route-table guard, owner-role guards, audit rows for deletes, credential swaps and cutover preparation, viewer-aware web buttons.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: three more answers keep to ADR-0035 decision 5** (the first item under *Not in this
+plan*), for alpha.43; not merged yet. For a migration whose account a person connected through their
+own link, three answers could still name that person's folders to the organisation: the count before
+*Start*, the run history and the check's technical details. The server leaves the names out of them
+now.
+
+- The count keeps its numbers, and says what stays behind by its reason, *Trash* or *Spam*. The
+  history says which data type failed. A finding of the check keeps our words and leaves out what it
+  quotes from an account. A migration whose account the organisation connected shows everything, as
+  before.
+- `what-the-owners-pages-do-not-name.unit.test.ts` opens every read the migrations router answers,
+  over a ledger with one name planted wherever a job can leave one, so a page that is new is held to
+  the rule without a line for it. `a-check-that-quotes-an-account.unit.test.ts` runs the real check
+  once for each way it quotes an account. Each rule was broken once and noticed.
+- *Deletions*, *Moves* and *Sharing* name their items as before, since the owner decides on them.
+  *What is confirmed* and its export do too, which nobody decided: 0006 §AH, 13.
 
 **2026-12-23: open question 4 answered yes.** Asked on the morning list whether invitations and
 role changes are recorded in the audit log, the owner answered: *"3: yes"*. The rows built the

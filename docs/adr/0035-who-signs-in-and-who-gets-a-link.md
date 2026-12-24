@@ -235,6 +235,15 @@ it answers with would read that text one guess at a time. Guards: the two
 page tests. The preflight's count follows the same rule: a data type it could not count says that it
 stopped, without the provider's text (`withheldDiscovery`), and still reads as answered.
 
+Since 2026-12-24 three more answers keep to it. The count names nothing it counted: its numbers
+stay, and what stays behind is said by its reason (*Trash*, *Spam*). The run history says which data
+type failed, without the provider's line (`withheldRun`). A finding of the check leaves out what it
+quotes from an account (`verificationInOurWords`). The pages are not listed by hand any more:
+`what-the-owners-pages-do-not-name.unit.test.ts` opens every read of a migration, over rows that
+carry one name wherever a job can leave one. Its exceptions are the queues *Deletions*, *Moves* and
+*Sharing*, whose items the owner decides on, and the list of what is confirmed, which is a question
+for the owner (workplan 0006 §AH, 13).
+
 ### 6. There are no seats, and this ADR must not invent one
 
 **Nothing counts people**: ADR-0014 bills a tier on paths at the same time and data moved, and a
@@ -412,3 +421,6 @@ The full record, word for word as it read before this consolidation:
   meaning unchanged: two dashes became colons (first and second), *start when granted* says
   *awaiting a grant* and *before then*, the withdrawal and the reporting bullets are reworded,
   and the error-text bullet says *the organisation's accounts*.
+- **2026-12-24** — Three answers did not keep to decision 5 yet: the names of what the count found,
+  the provider's line in the run history, and what a finding of the check quotes from an account.
+  Nothing was decided. Record: *Decision* 5.

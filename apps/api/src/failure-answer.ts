@@ -59,7 +59,7 @@
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
-import { PROVIDER_WORDS_CAP, providerErrorWords } from '@openmig/shared';
+import { PROVIDER_WORDS_CAP, PROVIDER_WORDS_WITHHELD, providerErrorWords } from '@openmig/shared';
 import type {
   ApplyReceipt,
   DiscoveryRecord,
@@ -308,23 +308,23 @@ export function failureAnswers(hosts: FailureHosts): FailureAnswers {
   };
 }
 
-/** An issue's message as the rule says it, when it has one. */
-function issueInOurWords<T>(issue: T): T {
+/** An issue's message as `say` says it, when it has one. */
+function issueSaid<T>(issue: T, say: (text: string) => string): T {
   if (typeof issue !== 'object' || issue === null) return issue;
   const { message } = issue as { message?: unknown };
-  return typeof message === 'string' ? { ...issue, message: failureInOurWords(message) } : issue;
+  return typeof message === 'string' ? { ...issue, message: say(message) } : issue;
 }
 
-/** One migration's verification result, each issue and recommendation by the rule. */
-function resultInOurWords(result: unknown): unknown {
+/** One migration's verification result, each issue and recommendation as `say` says it. */
+function resultSaid(result: unknown, say: (text: string) => string): unknown {
   if (typeof result !== 'object' || result === null) return result;
   const said: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(result)) {
     if (key === 'recommendations' && Array.isArray(value)) {
-      said[key] = value.map((r: unknown) => (typeof r === 'string' ? failureInOurWords(r) : r));
+      said[key] = value.map((r: unknown) => (typeof r === 'string' ? say(r) : r));
     } else if (typeof value === 'object' && value !== null && Array.isArray((value as { issues?: unknown }).issues)) {
       // A data type's verification.
-      said[key] = { ...value, issues: (value as { issues: unknown[] }).issues.map(issueInOurWords) };
+      said[key] = { ...value, issues: (value as { issues: unknown[] }).issues.map((i) => issueSaid(i, say)) };
     } else {
       said[key] = value;
     }
@@ -333,17 +333,53 @@ function resultInOurWords(result: unknown): unknown {
 }
 
 /**
+ * Where a finding of the check quotes what an account answered: our words up
+ * to the quote, and ours after it (`runVerification` in `@openmig/core`).
+ * `a-check-that-quotes-an-account.unit.test.ts` runs the check itself for each
+ * of them, so a sentence that changes there is noticed here.
+ */
+const QUOTES: ReadonlyArray<{ readonly upTo: string; readonly after: string }> = [
+  { upTo: ' could not be read for this domain: ', after: '. Cutover is blocked' },
+  { upTo: ' own count could not be read: ', after: '. Cutover is blocked' },
+  { upTo: ' item(s) it holds (', after: '), so this check counts against our own record' },
+];
+
+/** A finding without what the account answered; one that quotes nothing is as it was. */
+function withoutItsQuote(text: string): string {
+  for (const { upTo, after } of QUOTES) {
+    const start = text.indexOf(upTo);
+    if (start < 0) continue;
+    const from = start + upTo.length;
+    const end = text.lastIndexOf(after);
+    return `${text.slice(0, from)}${PROVIDER_WORDS_WITHHELD.replace(/\.$/, '')}${end < from ? '' : text.slice(end)}`;
+  }
+  return text;
+}
+
+/**
  * THE CHECK PAGE (`verify/report`, review of T3's second step). A check
  * reads the target, whose host was typed, and an issue quotes what a target
  * that could not be read answered (`verification.ts`); a recommendation may
  * repeat it, and a failed scan's error is the pass's message. All three by
  * the rule. The row keeps them.
+ *
+ * `personGranted` (ADR-0035 decision 5; 2026-12-24): of an account the person
+ * being migrated connected themselves, a quote is left out whole. A listing
+ * that failed names the folder, calendar or address book it was of, and those
+ * are theirs. A check that did not complete keeps its text: it stopped while
+ * the accounts were opened, before anything in them was listed, and that text
+ * can be ours, of an access that was taken back.
  */
-export function verificationInOurWords(run: VerificationRunReport): VerificationRunReport {
+export function verificationInOurWords(
+  run: VerificationRunReport,
+  options?: { readonly personGranted?: boolean },
+): VerificationRunReport {
   if (run.state === 'failed') return { ...run, error: failureInOurWords(run.error) };
   if (run.state !== 'done') return run;
+  const say = (text: string): string =>
+    failureInOurWords(options?.personGranted === true ? withoutItsQuote(text) : text);
   const report: Record<string, unknown> = {};
-  for (const [mappingId, result] of Object.entries(run.report)) report[mappingId] = resultInOurWords(result);
+  for (const [mappingId, result] of Object.entries(run.report)) report[mappingId] = resultSaid(result, say);
   return { ...run, report: report as VerifyResponse };
 }
 

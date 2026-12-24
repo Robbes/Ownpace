@@ -49,6 +49,9 @@ export const en = {
   // here. {folders} is each folder's own name with its count.
   'discovery.leftOut.one': '{count} message stays behind: {folders}.',
   'discovery.leftOut.many': '{count} messages stay behind: {folders}.',
+  // Where the folder's own name is not sent to the page (ADR-0035 decision 5).
+  'discovery.leftOut.trash': 'Trash',
+  'discovery.leftOut.junk': 'Spam',
   'discovery.leftOut.how':
     'These folders are not migrated. To bring a message along, move it to another folder in your old account.',
   // Gmail's own count beside ours (the owner, 2026-11-24): All Mail holds
@@ -351,6 +354,8 @@ export const nl: Record<keyof typeof en, string> = {
   'discovery.unlisted.post': '— er verandert niets op uw oude server.',
   'discovery.leftOut.one': '{count} bericht blijft achter: {folders}.',
   'discovery.leftOut.many': '{count} berichten blijven achter: {folders}.',
+  'discovery.leftOut.trash': 'Prullenbak',
+  'discovery.leftOut.junk': 'Spam',
   'discovery.leftOut.how':
     'Deze mappen worden niet gemigreerd. Wilt u een bericht toch meenemen, verplaats het dan in uw oude account naar een andere map.',
   'discovery.gmailTotal':
