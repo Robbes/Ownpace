@@ -258,8 +258,19 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // acceptance of 1.0 recorded before these words reach a stack counts for them, and only the
   // owner's own and test accounts can hold one. four-changes-that-waited-for-the-lawyer holds the
   // new words and refuses the old ones.
-  'alpha.md@1.0': { words: '517a714b6059fb7ba359fd97fde5ee2c07d112e16006c8044536acd6dbb14bf0' },
-  'alpha.nl.md@1.0': { words: '3857bb59704eed9ce085eae65e5139b981ead396d5a909917ec32be834a36ac3' },
+  // ALL SIX RE-PINNED UNDER 1.0 on 2026-12-24, on the owner's "yes to all" that day to three lines
+  // asked with their words: ten wrong codes lock a sign-in account as ten wrong passwords do (privacy
+  // §4.4, §5, §9), the sign-in service logs the address of who comes from an invitation too (privacy
+  // §4.5), and an owner can close the organisation in the app (Alpha §10, terms §11). Workplan
+  // 0139's Status has the day and these words; the Last updated line moved to it in all six files.
+  'alpha.md@1.0': {
+    words: '8028b0f65d16dab394297d8ad8a3e38cc64261c0f17f92f3fbffd1ee1fbbad48',
+    kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+  },
+  'alpha.nl.md@1.0': {
+    words: 'c5b6e59a4ca130b570e7ee20f1e4a29985c323ff9ae7afb2d421f17197bef800',
+    kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+  },
   // PRIVACY RE-PINNED UNDER 1.0 AGAIN on 2026-11-25, for alpha.21's gift invitations (workplan
   // 0172; the owner's read of the gift's privacy sentence, verbatim: "ok, I take your advice"):
   // §4.4 ends with Gifts (Cadeaus): what is kept of a gift, and nothing of the person it is for;
@@ -284,13 +295,14 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // ("1: yes" to §5's new paragraph, and "2: no, keep 1.0"): §5 says that the app keeps the sign-in
   // in one cookie of its own, `__Host-ownpace-session`, and only the language and a few choices in
   // the browser's storage; the Last updated line moved to 2026-12-23, in both languages.
+  // Re-pinned on 2026-12-24 with the other four (the comment above the alpha pins).
   'privacy.md@1.0': {
-    words: '3ca2abc565d889ec29b49cd264f3dc8070ff3441a78220fba4d5346b7f384771',
-    kept: { by: 'the owner', on: '2026-12-23', where: 'docs/workplans/0158-what-a-browser-may-do-with-the-app.md' },
+    words: '9ad62854a6fbf97a2955a9e6bda1d4ef0dc8cceb6ea72098833533ef9a50e0d0',
+    kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'privacy.nl.md@1.0': {
-    words: 'd64216dc68dd69ef4dad107f60cc13a36a6c456bc5bd94b0e9a934359edffd3a',
-    kept: { by: 'the owner', on: '2026-12-23', where: 'docs/workplans/0158-what-a-browser-may-do-with-the-app.md' },
+    words: '6f238b0282fae336397e2bf3e9fe5d9a38b467919caecc160c09b466f051404f',
+    kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
@@ -303,8 +315,15 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // stack counts for them, and only the owner's own and test accounts can hold one.
   // Re-pinned on 2026-12-19 with the other four (the comment above the alpha pins): the Dutch
   // names the free plan Gratis; the English moves only its Last updated line.
-  'terms.md@1.0': { words: 'c51009e68216102ef257816a6a50465717eeb095537df0a28db43c576972739f' },
-  'terms.nl.md@1.0': { words: '95a253c3d06ca39da633155d7777c2003dc304a8caac2508852e0692720d3da5' },
+  // Re-pinned on 2026-12-24 with the other four (the comment above the alpha pins).
+  'terms.md@1.0': {
+    words: '34333d811839bfaf794863ab3937f40041d3871dc23d615ba40ea1139838470c',
+    kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+  },
+  'terms.nl.md@1.0': {
+    words: '7fd2781474aae240bab34665eb446fe9188db2972f44a018ec6285b2c310018c',
+    kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+  },
 };
 
 /**

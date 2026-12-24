@@ -40,6 +40,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The code scan leaves our own tests out** (0178 T6). CodeQL read the tests too, which type bad
   input on purpose and never ship, so each alert there was read and dismissed by hand. The scan's
   report still fails when any other source file was not read.
+- **Three lines of the legal texts** (0139 T3; the owner's *"yes to all"*, 2026-12-24). The privacy
+  policy says that ten wrong codes lock a sign-in account as ten wrong passwords do (§4.4, §5, §9),
+  and that the sign-in service logs the address you register with when you arrive from the mail that
+  invites you, as from the one that grants you access (§4.5). The Alpha conditions (§10) and the
+  terms (§11) say that you can close your organisation yourself, on the *Team* page, beside the mail
+  to support. The texts stay 1.0, as the owner decided for the last such edit.
 
 ### Fixed
 

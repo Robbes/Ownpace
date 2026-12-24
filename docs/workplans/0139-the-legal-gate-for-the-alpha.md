@@ -2,7 +2,24 @@
 
 > **In one line:** Legal gate for the alpha: `site/legal` placeholders filled and published, a lawyer's pass, alpha conditions, acceptance recorded at first sign-in, notices where data is collected, sub-processors, retention, account closure, breach procedure, `SECURITY.md`.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: three lines the owner said yes to, in place under 1.0 (T3).** Asked with their words,
+one by one, the owner answered *"yes to all"*. The texts stay 1.0, as the owner decided for the edit
+of 2026-12-23 (*"2: no, keep 1.0"*).
+
+- **Ten wrong codes lock a sign-in account as ten wrong passwords do** (0135 T4b). Privacy §4.4, §5
+  (its row, and the paragraph on automated decisions) and §9 say *passwords or codes* /
+  *wachtwoorden of codes*. The lock itself ships in the same release.
+- **Who comes from an invitation is logged as who comes from a granted request is** (0109). Privacy
+  §4.5 says *"the mail that grants you access or invites you"* / *"die u toegang geeft of
+  uitnodigt"*: the sign-in service did both, and the text named one.
+- **An owner can close their organisation in the app** (0144 T8, since alpha.42). The Alpha
+  conditions §10 and the terms §11 say so beside the mail to support.
+
+The *Last updated* line reads 2026-12-24 in all six files. The words pinned on 2026-12-24, by the
+start of their digest: `privacy.md` 9ad62854a6fb, `privacy.nl.md` 6f238b0282fa, `alpha.md`
+8028b0f65d16, `alpha.nl.md` c5b6e59a4ca1, `terms.md` 34333d811839, `terms.nl.md` 7fd2781474aa.
 
 **2026-12-23: the settings behind published sentences are held to them, and two promises get their
 steps (T6).** Merged in #2495 (`cc0d681f`).
