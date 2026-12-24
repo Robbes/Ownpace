@@ -209,9 +209,10 @@ jobs:
           | build stamp | \`${STAMP}\` |
 
           Download the artefact below and extract it. **It expands straight to
-          the payload**: \`start.mjs\`, \`appliance.mjs\`, \`node.exe\`, \`ui\`,
-          \`migrations\`, and the Windows operator scripts in \`scripts\\\` —
-          nothing to install first, nothing to fetch from the repository.
+          the payload**: \`start.mjs\`, \`appliance.mjs\`, \`forget-me.mjs\` (for
+          when the service ends), \`node.exe\`, \`ui\`, \`migrations\`, and the
+          Windows operator scripts in \`scripts\\\` — nothing to install first,
+          nothing to fetch from the repository.
 
           Before installing it anywhere, check you have what you think you have:
 
@@ -292,7 +293,10 @@ jobs:
   #   listening on http://127.0.0.1:<port>`, and /ui (the UI's HTML and its
   #   bundle), /status and /version answering. Stopped, and started again:
   #   `[migrate] schema up to date at <the same migration>`, nothing applied,
-  #   listening again.
+  #   listening again. Stopped again, `.\node.exe forget-me.mjs`, what ends the
+  #   service (0085 T9): it finds that database with nothing set, takes over
+  #   the lock the stopped process left, and says that no organisation is in
+  #   it, WITHOUT THE DATA, exit 2.
   # - Phase 2: SELFHOST_PGLITE_DIR beneath a regular file refuses to start and
   #   names the directory and the variable; then SELFHOST_PGLITE_DIR and
   #   CONFIG_DIR outside the payload, not there yet, are made there, a
@@ -394,7 +398,7 @@ jobs:
           # 1. It expands straight to the payload, not to a zip of it.
           $top = @(Get-ChildItem -LiteralPath $payload -Force | ForEach-Object { $_.Name })
           Write-Host "The download's top level: $($top -join ', ')"
-          foreach ($file in 'start.mjs', 'appliance.mjs', 'node.exe', 'package.json', 'SHA256SUMS.txt') {
+          foreach ($file in 'start.mjs', 'appliance.mjs', 'node.exe', 'forget-me.mjs', 'package.json', 'SHA256SUMS.txt') {
             if (-not (Test-Path -LiteralPath (Join-Path $payload $file) -PathType Leaf)) {
               throw "No $file at the top of the download. A payload expands straight to start.mjs and node.exe; this one holds: $($top -join ', ')"
             }
@@ -460,10 +464,10 @@ jobs:
 
       # Its waits, at their limits: 180 s to listen, four requests of 15 s,
       # 30 s to exit after Kill() and 15 s for the output (first start);
-      # 120 s, 60 s and 45 s (second); 60 s and 15 s (refused); 180 s, 60 s
-      # and 45 s (outside). 870 s, and the finally's 45 s for a start still
-      # running: under 16 minutes. A first start took 5 s on Linux, the
-      # second 1 s.
+      # 120 s, 60 s and 45 s (second); 20 s and 15 s (forget-me); 60 s and
+      # 15 s (refused); 180 s, 60 s and 45 s (outside). 905 s, and the
+      # finally's 45 s for a start still running: under 16 minutes. A first
+      # start took 5 s on Linux, the second 1 s, forget-me 1 s.
       - name: 'Phases 1 and 2: start it, start it again, then with its data outside it'
         shell: pwsh
         timeout-minutes: 16
@@ -491,12 +495,13 @@ jobs:
 
           # `.\node.exe start.mjs` from the payload directory, as the runbook
           # runs it, with PORT set and the data directories only when given:
-          # nothing the runner or an earlier start set is passed on. The
+          # nothing the runner or an earlier start set is passed on. Another
+          # of the payload's programs when it is named (forget-me.mjs). The
           # process is this step's own, held by the handle Process.Start
           # returned, so its exit code survives it, and nothing here stops a
           # node.exe this step did not start.
-          function Start-Appliance([string] $Label, [int] $Port, [hashtable] $Data = @{}) {
-            $info = [System.Diagnostics.ProcessStartInfo]::new($nodeExe, 'start.mjs')
+          function Start-Appliance([string] $Label, [int] $Port, [hashtable] $Data = @{}, [string] $Script = 'start.mjs') {
+            $info = [System.Diagnostics.ProcessStartInfo]::new($nodeExe, $Script)
             $info.WorkingDirectory = $payload
             $info.UseShellExecute = $false
             $info.RedirectStandardOutput = $true
@@ -519,7 +524,7 @@ jobs:
             $run.Files = @($outFile, $errFile)
             $run.Copies = @($run.Process.StandardOutput.BaseStream.CopyToAsync($outFile), $run.Process.StandardError.BaseStream.CopyToAsync($errFile))
             $named = ($Data.GetEnumerator() | ForEach-Object { '{0}={1}' -f $_.Key, $_.Value }) -join ' '
-            Write-Host "${Label}: .\node.exe start.mjs, pid $($run.Process.Id), PORT=$Port $named"
+            Write-Host "${Label}: .\node.exe $Script, pid $($run.Process.Id), PORT=$Port $named"
             return $run
           }
 
@@ -605,6 +610,24 @@ jobs:
             Assert-Serves $run
             Stop-Appliance $run
             $rows.Add(('| Phase 1, second start | `[migrate] schema up to date at {0}`, nothing applied; listening on 18082; the same four answered 200 |' -f $last))
+
+            # Phase 1, what ends the service (0085 T9), after the same hard stop, which is
+            # how Task Scheduler ends the appliance too: forget-me.mjs beside start.mjs
+            # finds the same database with nothing set, past the lock of a process that
+            # is gone. No mapping was ever given, so it holds no organisation, and that
+            # is WITHOUT THE DATA, exit 2; every provider's page is listed. No Google
+            # token is set here, so Google is not asked.
+            $run = Start-Appliance 'phase1-forget-me' 18085 @{} 'forget-me.mjs'
+            if (-not $run.Process.WaitForExit(20000)) { throw 'phase1-forget-me: still running after 20 s.' }
+            Close-Logs $run
+            $code = $run.Process.ExitCode
+            $text = Read-Log $run.Out
+            if ($code -ne 2) { throw "phase1-forget-me: exited $code, not 2." }
+            foreach ($want in '[pglite] ready (', 'The database holds no organisation', 'Only you can remove these', 'WITHOUT THE DATA.') {
+              if (-not $text.Contains($want)) { throw "phase1-forget-me: no '$want'." }
+            }
+            if (-not (Test-Path -LiteralPath (Join-Path $payload 'data\pglite\PG_VERSION') -PathType Leaf)) { throw 'phase1-forget-me: the database is gone, and it deletes nothing.' }
+            $rows.Add('| Phase 1, ending the service | `.\node.exe forget-me.mjs`: opened `data\pglite`, "The database holds no organisation", WITHOUT THE DATA, exit 2; the database is still there |')
 
             # Phase 2, a directory it cannot make: refuses, naming it and the variable.
             $blocker = Join-Path $env:RUNNER_TEMP 'not-a-directory'
