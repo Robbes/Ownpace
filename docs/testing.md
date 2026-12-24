@@ -221,6 +221,9 @@ Use the `*.unit.test.ts` / `*.integration.test.ts` naming convention:
   same shape.
 - `packages/core/src/dav-sync.integration.test.ts` - **target-write** coverage for all three DAV
   domains (see "Multi-domain target-write coverage" below).
+- `apps/worker/src/jobs/a-shared-calendar-left-to-its-owner.integration.test.ts` - a calendar one
+  Nextcloud account shares with another: what the count says of it and what a pass copies, with and
+  without *Copy anyway* (workplan 0171 T6).
 
 ### Multi-domain target-write coverage
 

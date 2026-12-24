@@ -1929,6 +1929,11 @@ So at Google, once, for the client this deployment uses:
    any of these; the face whose switch is off refuses its first request with
    `accessNotConfigured`, and *Test connection* shows Google's sentence naming
    the API and the page.
+
+   Enable **Google Calendar API** too. No face needs it: it tells which
+   calendars somebody else shares with an account, so that those are left to
+   their owner (workplan 0171 T6). While it is off nothing is refused, every
+   calendar is copied, and the worker's log says so.
 2. **APIs & Services → OAuth consent screen.** Add
    `https://mail.google.com/` and `https://www.googleapis.com/auth/drive.readonly`
    to the scopes, beside the calendar, CardDAV and `tasks.readonly` ones.
