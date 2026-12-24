@@ -87,6 +87,7 @@ import {
   type Locator,
   type Page,
   type Request,
+  type Route,
 } from 'playwright-core';
 import { envsubst, headersFor, parseNginx } from '../../scripts/nginx-config.mjs';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
@@ -704,6 +705,17 @@ class FromBody {
   }
 }
 
+/**
+ * A fixture that answers with a page of its own, for the address it was asked
+ * at: what a provider's window comes back to (0108 T8 (e)).
+ */
+class PageAt {
+  readonly answer: (asked: URL) => { readonly html: string; readonly headers: Readonly<Record<string, string>> };
+  constructor(answer: PageAt['answer']) {
+    this.answer = answer;
+  }
+}
+
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -761,6 +773,12 @@ function startServer(dist: string = DIST): Promise<{ server: Server; base: strin
           res.writeHead(201, { 'content-type': 'application/json' });
           res.end(JSON.stringify(body.answer(sent)));
         });
+        return;
+      }
+      if (body instanceof PageAt) {
+        const { html, headers } = body.answer(url);
+        res.writeHead(200, { 'content-type': MIME['.html'], ...headers });
+        res.end(html);
         return;
       }
       if (body instanceof Answer) {
@@ -4186,13 +4204,6 @@ describe('the app runs under the policy nginx serves it with (workplan 0158)', (
 });
 
 /**
- * A TAB LEFT OPEN ACROSS A DEPLOY, IN A REAL BROWSER (workplan 0145). The
- * Billing screen and the two notes at *Start* are files of their own, loaded
- * the first time they are needed. A deploy replaces them under other names, so
- * a tab from before asks for names that are gone, and nginx says 404. That was
- * a blank page.
- */
-/**
  * TWO PEOPLE, ONE BROWSER (workplan 0099, 2026-12-24). A page is left open, and
  * somebody else signs in in another tab: one cookie and one storage, by the
  * browser's own doing and not a test's. Nobody touches the first tab. On a
@@ -4266,6 +4277,188 @@ describe('a page left open while somebody else signs in, in another tab (0099)',
   });
 });
 
+/**
+ * TWO WINDOWS OF ONE PROVIDER, OPEN AT ONCE (workplan 0108 T8 (e),
+ * 2026-12-24). Every account on a page that connects at Google listens for
+ * what Google's window posts back, so the answer names the press it is for and
+ * no other takes it. The unit tests post that answer by hand. Here the browser
+ * opens the windows, each goes to a stand-in for Google's page and back to the
+ * callback, and the callback's page and its headers are the API's own.
+ *
+ * WHY THERE ARE TWO. The page asks for one window per provider, by name
+ * (`consent-window.ts`), and a second press gets the first one's window for as
+ * long as that keeps the name. A page may name the window it is in, and the
+ * stand-in does, so the second press opens a second.
+ */
+describe('two windows of one provider, open at once (0108 T8 (e))', () => {
+  /** The API's own code, read as it runs: its types would bring all of the API under the DOM's names. */
+  let api: {
+    readonly consentUrl: (p: Record<'clientId' | 'scope' | 'redirectUri' | 'state' | 'loginHint', string>) => string;
+    readonly consentResultPage: (p: Readonly<Record<string, unknown>>) => string;
+    readonly callbackPageHeaders: (html: string) => Record<string, string>;
+  };
+  beforeAll(async () => {
+    api = (await import(join(REPO, 'apps/api/src/routes/migrations/google-consent.ts'))) as typeof api;
+  });
+
+  /** What a press sends: the address, and which card a new account is of, or which saved account it is. */
+  interface Press {
+    readonly account: string;
+    readonly sourceType?: string;
+    readonly connectionId?: string;
+  }
+  /** What Google hands out for a press: a sentence, and nobody's token. */
+  const signInFor = (which: string): string => `ui-smoke, signed in for ${which}`;
+
+  /** The API: a state for each press, and at the callback the sign-in for the press whose state comes back. */
+  function theApi(): Record<string, unknown> {
+    const presses = new Map<string, Press>();
+    const redirectUri = `${BASE}/api/migrations/google/callback`;
+    return {
+      'GET /api/provider-accounts': { google: { domains: ['calendar', 'contact', 'task'], client: 'deployment' } },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      'POST /api/migrations/google/authorize': new FromBody((sent) => {
+        const state = `press-${presses.size + 1}`;
+        presses.set(state, sent as Press);
+        const loginHint = (sent as Press).account;
+        return { url: api.consentUrl({ clientId: 'ui-smoke', scope: 'openid', redirectUri, state, loginHint }), redirectUri };
+      }),
+      'GET /api/migrations/google/callback': new PageAt((asked) => {
+        const state = asked.searchParams.get('state') ?? '';
+        const { account, sourceType, connectionId } = presses.get(state)!;
+        const html = api.consentResultPage({
+          webOrigin: BASE,
+          state,
+          outcome: {
+            ok: true,
+            refreshToken: signInFor(String(sourceType ?? connectionId)),
+            grantedScopes: [],
+            connectionId,
+            signIn: { verdict: 'same', signedInAs: account, named: account, isNamed: true },
+          },
+        });
+        return { html, headers: api.callbackPageHeaders(html) };
+      }),
+    };
+  }
+
+  /** Google's page, as far as a window goes: it names its window, and leads back to the address it was given. */
+  const googlesPage = (route: Route): Promise<void> =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><a>Allow</a><script>
+        window.name = 'a-name-of-its-own';
+        const asked = new URLSearchParams(location.search);
+        const back = new URLSearchParams({ state: asked.get('state'), code: 'ui-smoke' });
+        document.querySelector('a').href = asked.get('redirect_uri') + '?' + back;
+      </script>`,
+    });
+
+  /**
+   * Presses *Connect with Google* in both places, and only then says yes in
+   * the two windows, the first or the second one's first. What is stored after
+   * that is `own` and no more, and the page says `done` for both.
+   */
+  async function connectsEach(l: Loaded, places: readonly Locator[], first: 0 | 1, own: readonly string[], done: string): Promise<void> {
+    const { page } = l;
+    const before = apiBodies.length;
+    const stored = (): string[] =>
+      apiBodies
+        .slice(before)
+        .filter(({ key }) => key.includes('/connections'))
+        .map(({ key, body }) => {
+          const { type, values } = body as { type?: string; values: Record<string, string> };
+          return `${type ?? key}, ${values.username}: ${values.refreshToken}`;
+        })
+        .sort();
+    await page.context().route('https://accounts.google.com/**', googlesPage);
+
+    const windows: Page[] = [];
+    for (const place of places) {
+      const opened = page.waitForEvent('popup', { timeout: 10_000 });
+      await place.getByRole('button', { name: 'Connect with Google' }).click(); // account.google.connect
+      windows.push(await opened);
+      await windows.at(-1)!.getByRole('link', { name: 'Allow' }).waitFor({ timeout: 10_000 });
+    }
+    expect(windows.map((w) => w.isClosed()), 'the two were not open at once').toEqual([false, false]);
+
+    for (const its of first === 0 ? windows : [...windows].reverse()) {
+      const closed = its.waitForEvent('close', { timeout: 10_000 });
+      await its.getByRole('link', { name: 'Allow' }).click();
+      await closed;
+    }
+    await expect.poll(stored, { timeout: 10_000 }).toEqual(own);
+    await expect.poll(() => page.getByText(done).count(), { timeout: 10_000 }).toBe(2);
+    await l.settled();
+    expect(stored(), 'an answer was taken more than once').toEqual(own);
+    expectClean(l, 'two windows of one provider');
+    await page.context().close();
+  }
+
+  it('Reconnect on two saved accounts stores with each the sign-in of its own window', async () => {
+    const saved = ['anna', 'daan'].map((name, i) => ({
+      id: `c0000000-0000-4000-8000-0000000000b${i + 1}`,
+      role: 'source',
+      kind: 'google',
+      displayName: `The account of ${name}`,
+      status: 'connected',
+      createdAt: new Date().toISOString(),
+      usedByMigrations: 1,
+      knownValues: { username: `${name}@example.org` },
+    }));
+    const stores = (id: string) => `PUT /api/connections/${id}/credentials`;
+    const added: Record<string, unknown> = {
+      ...theApi(),
+      'GET /api/connections': { connections: saved },
+      ...Object.fromEntries(saved.map(({ id }) => [stores(id), new FromBody(() => ({ ok: true, rotated: true }))])),
+    };
+    Object.assign(FIXTURES, added);
+    try {
+      const l = await open('/connections');
+      const rows = saved.map(({ displayName }) => l.page.getByRole('listitem').filter({ hasText: displayName }));
+      for (const row of rows) await row.getByRole('button', { name: 'Reconnect' }).click(); // connections.reconnect
+      const own = saved.map(({ id, knownValues }) => `${stores(id)}, ${knownValues.username}: ${signInFor(id)}`);
+      await connectsEach(l, rows, 1, own, 'Reached it. The credentials still work.'); // connections.ok
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  it('two new accounts on Start a migration are each saved with the sign-in of their own window', async () => {
+    const added: Record<string, unknown> = {
+      ...startFlowFixtures().added,
+      ...theApi(),
+      'GET /api/connections': { connections: [] },
+      'POST /api/connections': new FromBody((sent) => ({ id: `saved-${(sent as { type: string }).type}`, ok: true })),
+    };
+    Object.assign(FIXTURES, added);
+    try {
+      const l = await open(`/start?person=${PERSON}`);
+      const { page } = l;
+      const next = () => page.getByRole('button', { name: 'Next' }).click();
+      await next();
+      await page.getByRole('checkbox', { name: /^Google/ }).check();
+      await next();
+      await page.getByRole('heading', { level: 2, name: 'What moves?' }).waitFor({ timeout: 10_000 });
+      await next();
+      // One Google account, where mail and files each take a sign-in of their own.
+      const cards = ['email', 'files'].map((type) => page.getByRole('listitem').filter({ hasText: `One sign-in: ${type}` })); // start.connect.asks
+      for (const card of cards) await card.getByRole('textbox', { name: 'Username' }).fill('anna@example.org');
+      const own = ['gmail', 'google-drive'].map((type) => `${type}, anna@example.org: ${signInFor(type)}`);
+      await connectsEach(l, cards, 0, own, 'Connected as anna@example.org'); // start.connect.as
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * A TAB LEFT OPEN ACROSS A DEPLOY, IN A REAL BROWSER (workplan 0145). The
+ * Billing screen and the two notes at *Start* are files of their own, loaded
+ * the first time they are needed. A deploy replaces them under other names, so
+ * a tab from before asks for names that are gone, and nginx says 404. That was
+ * a blank page.
+ */
 describe('a tab left open across a deploy (workplan 0145)', () => {
   /** The deploy, as that tab meets it: another build is served, and these files are gone. */
   async function deploy(page: Page, files: RegExp): Promise<{ readonly refused: () => number }> {
