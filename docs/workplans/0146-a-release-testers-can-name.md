@@ -2,7 +2,22 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: alpha.42 folded (T2), its nights waived in the owner's standing words (T4).**
+`[Unreleased]` is folded into `0.2.0-alpha.42`, dated 2026-12-24, and `package.json`, the API
+description's `info.version` and `scripts/release-line.json` name it. It carries what the sweep of
+2026-12-23 found missing before the first testers from outside (0006 §AH), merged as #2487, #2495,
+#2498, #2499 and #2501, each change a commit of its own. No migration since alpha.40, and no job
+schema version (49), pg-boss version or identity provider version moved; that image and the status
+page's are pinned by digest now, and Postgres takes 200 connections, so a deploy recreates those
+three containers once. From alpha.37, which live runs, its deploy is one-way, as alpha.40's would
+be. The nights are waived in the owner's standing words of 2026-12-21, *"For what it matters, ik
+waive all nights for alpha releases."*: `v0.2.0-alpha.42` joins `WAIVER_VERSIONS`; both list guards
+name it, `v0.2.0-alpha.43` is now the version a waiver is refused for, and `docs/release.md` lists
+it. A waiver waives the wait, not the proof, so C owes one green run of E2E (managed) and one of E2E
+(self-hosted), which the preflight asks for the first time. This squash is C, and `main` is frozen
+from it to the tag.
 
 **2026-12-23, last: a waiver waives the wait for the nights, not the proof (T2).** alpha.41 was
 tagged at a commit that neither E2E (managed) nor E2E (self-hosted) had run. Its nights were waived.
