@@ -4091,11 +4091,12 @@ describe('opened as an Android phone and as an iPhone, in Dutch (0145 T8 (c))', 
     await expectTheHoldIsDrawn('Pixel 10', browser);
   });
 
-  it.skipIf(!required && !installed)('an iPhone SE, in WebKit, draws one too', async () => {
+  it.skipIf(!required && !installed)('an iPhone SE, in WebKit, draws one too', async ({ annotate }) => {
     const iphone = await webkit.launch();
     try {
       const reads = await expectTheHoldIsDrawn('iPhone SE (3rd gen)', iphone);
-      console.log(`::notice title=A time as the database writes it::WebKit ${reads ? 'reads it' : 'does not read it'}`);
+      // On GitHub this is a notice on the run, which a printed line is not.
+      await annotate(`WebKit ${reads ? 'reads' : 'does not read'} a time as the database writes it`, 'notice');
     } finally {
       await iphone.close();
     }
