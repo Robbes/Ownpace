@@ -43,7 +43,7 @@
  * each attempt saw; the rest are the real ones.
  */
 
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -1024,6 +1024,16 @@ describe('a pass whose migration was deleted while it waited in the queue', () =
       )
     ).runId!;
   const REAL_PASSES = { catalog: catalogOf(['run-delta-sync']), realPass: true };
+
+  // The passes an earlier case left go first: a tick of its own queued one for each of this
+  // organisation's other migrations, and one that failed waits some seconds to be tried again.
+  // Either opens a run while a case below goes on, and `left` counts it (#2507's CI, 2026-12-24).
+  beforeEach(async () => {
+    if (!producerStarted) return; // These cases run alone: no worker has made the queue yet.
+    await admin.query(
+      `DELETE FROM ${await jobTableOf('run-delta-sync')} WHERE name = 'run-delta-sync' AND state IN ('created', 'retry')`,
+    );
+  });
 
   it('ends completed at its first attempt, with no run and nothing on the log page', async () => {
     await migration();
