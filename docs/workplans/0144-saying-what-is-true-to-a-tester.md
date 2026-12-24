@@ -2,7 +2,38 @@
 
 > **In one line:** What a tester is told: a Dutch tester guide, a known-limitations page guarded by the feature matrix, corrected read-only wording on site and grant page, `APPLY_FLAG_WARNING`, a support contact, Request access on sign-in, organisation closure.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: the page of known limitations is built, and the app links it (T2, and 0131 T2 (b)).**
+On the branch `claude/ownpace-public-readiness-y7orc6-a43-known-limits`; not merged.
+`/known-limitations.html` and `/nl/bekende-beperkingen.html`, in every build of the site, in the
+three parts §3 names. The home page's *Whatever cannot be moved* leads there, where it led to a file
+of code; the fold beside the app's *Experimental* tag ends in a link to it, in a new tab, because
+the form beside it is half filled in; and the tester guide links it under *Wat experimenteel is* /
+*What is experimental*. The entries are in `site/limitations.mjs`, and
+`scripts/a-limitation-the-tester-can-read.unit.test.ts` fails when the matrix's open gaps or the
+app's own verdicts say something else. What differs from the plan:
+
+- **Most of the third part stays after the Alpha.** Very large files, a new home that is not empty,
+  a permission broader than needed and what ending a migration does are true in every build, so they
+  have a kind of their own, `always`. The Alpha's part holds what the Alpha itself brings: no
+  backups, Google's list of addresses and its seven days, and links opened in a chat or mail app.
+- **The tagged sources are drawn from the *Leaving…* pages' data** (`site/sources.mjs`), so the two
+  cannot say different things, on a stack that asks Google once or per product. The export archive
+  is in it as those pages say it, *through an export*.
+- **Two new homes not tried yet are named under that list**: Infomaniak, and Cirrux for mail and
+  tasks. The app's tag is on sources only (0131, open question 5).
+- **Two lines of the plan are left out, because they are no longer true.** A file over 8 MB reaches
+  a JMAP target (0143 T3b, #1355), and a large Microsoft 365 mailbox no longer holds up its
+  calendars, contacts and files (0143 T5, #1262).
+- **It links nothing that is the Alpha's.** A visitor comes to it from the home page, and no page a
+  visitor reaches links the tester guide or the conditions. So its Alpha part says each thing whole.
+- **Lines the plan did not have**: Trash and Spam, a calendar somebody shares with you, Gmail's
+  labels, and two files with one name in one folder.
+
+Rows of the matrix that are no limit to a person taking part keep their reason in the file, and the
+page does not show them. The Dutch is the owner's to read before this merges.
+
 
 **2026-12-23, later: five more sentences that were not right (T1, T2).** Found in a review of the
 entries below, before they merged.
@@ -933,9 +964,9 @@ T6).
 - T6, a person to write to, before and after sign-in;
 - T7, *Request access* on the sign-in page.
 
-**After the first invitation**, during or after the alpha: T2, T4, T5's screen changes and T8 (built
-2026-12-23). Until they land, the guide carries their advice: keep the old account, and start with an
-empty target. What it says about *apply deletions* follows 0149 D1 (T1).
+**After the first invitation**, during or after the alpha: T2 (built 2026-12-24), T4, T5's screen
+changes and T8 (built 2026-12-23). Until they land, the guide carries their advice: keep the old
+account, and start with an empty target. What it says about *apply deletions* follows 0149 D1 (T1).
 
 Everything a tester reads is written in Dutch first and translated into English (D1).
 
@@ -943,7 +974,7 @@ Everything a tester reads is written in Dutch first and translated into English 
 |---|---|---|
 | T0 The owner's words: the address, the site copy, the guide read in Dutch | ✅ **all three answered.** The Dutch read of the tester guide ✅ **answered 2026-10-17**: *"The Dutch read-through of the tester guide: ok"* (T1's guide only); *was:* ⏳ **Owner**: the Dutch read. The site copy ✅ **answered** 2026-10-05 (open question 2): option B, *"P1a, P2a, P3b, P4a, P5a, P6a, P7a, P8 keep, P9a now, P10b later, P11b. Dutch as written."*, built as T3 (b); *was:* ⏳ **Owner**: the site copy and the Dutch read. The address ✅ **answered** 2026-09-27, in 0133 (open questions 2 and 3): `support@ownpace.eu`; it goes in `ownpace-live`'s `.env` as `VITE_SUPPORT_EMAIL`; *was:* ⏳ **Owner**, all three | §3. The address testers write to (0133 open question 3). Approval or rewrite of T3's site copy. A read of T1's Dutch before it is published. **Before the first invitation.** |
 | T1 A Dutch tester guide | 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-guide-for-the-alpha-tester`, merged (#1439)** (2026-10-03), the short form; the Dutch read ⏳ **Owner**. ✅ **2026-10-04, merged in #1460 (`db67747f`):** spelt *Alpha*, served at `/nl/alpha-handleiding.html`, and linked by the alpha note (on every page it stands on, the request page included), the access-granted mail and the invitation. The Dutch read ✅ **2026-10-17**, the owner: *"The Dutch read-through of the tester guide: ok"* (T0) — *was:* the Dutch read ⏳ **Owner**; the 2026-10-04 change on `claude/ownpace-public-readiness-y7orc6-the-alpha-by-its-name`, not merged; 📋 **Proposed** (D1, D3). *(2026-11-08: one sentence added under *Geen back-ups* / *No backups*, how long the copy before an update is kept, in the conditions' §6 words; the owner's read of it is owed, 0152 T0. Status, 2026-11-08.)* *(2026-12-19: the three passages that had no read, #2158, #2198 and #2196, accepted with the fix *Wij sturen ze nooit* / *We never send them*, by the owner's *"rest as advised"* to item 7; T1's read covers them as they read with the fix. Status, 2026-12-19.)* | §3. One page on the site that carries the alpha's texts (0139 T10): what the alpha is, before you start, how to start, what is experimental, how to get help, how to leave. Built only when the site is built for the alpha. **Before the first invitation**, in its short form. |
-| T2 A known-limitations page the feature matrix keeps true | 📋 **Proposed** (D4) | §3. A copy on the site, in Dutch and English, and a guard that fails when it disagrees with the matrix's open gaps or 0131 T2's verdicts. **After.** |
+| T2 A known-limitations page the feature matrix keeps true | 🔨 **Built 2026-12-24** on branch `claude/ownpace-public-readiness-y7orc6-a43-known-limits`, not merged; the owner's read of its Dutch is open, and comes before the merge — *was:* 📋 **Proposed** (D4) | §3. A copy on the site, in Dutch and English, and a guard that fails when it disagrees with the matrix's open gaps or 0131 T2's verdicts. **After.** |
 | T3 "Read-only" replaced by what is true | ✅ **(b), the site copy, and the setup title done** in #1529, merged 2026-10-05 (`08c84e0d`), in the owner's words (open question 2); the guard's `PENDING` is empty. ✅ **(a) and (c) done** in #1188, merged 2026-09-26. 📋 **Decided 2026-09-25 (owner)**. The password hint 📋 **Proposed** (after). The app's other *read-only* strings, P10 (b), 📋 **Later** (the owner, 2026-10-05) — *was:* (b) and the setup title 🔨 built 2026-10-05 on branch `claude/ownpace-public-readiness-y7orc6-the-site-says-ownpace-only-reads`, not merged; (b), the site copy, ⏳ **Owner** (T0); the setup title 📋 **Proposed** (after) | §3. The grant page says "read-only" only when Google enforces it. One line beside *Connect with Google*. Site copy, how-it-works, the grant-link guide and one setup title. **Before the first invitation**: the Connect line and the site copy, and the grant page if testers send grant links (0140 open question 2). |
 | T4 The warning in front of the delete switch says what the check does | ✅ **done** in #1607, merged 2026-10-16 (`256734c2`), with 0149 T6; guard `a-warning-the-check-keeps` — *was:* 📋 **Proposed** | §3. `APPLY_FLAG_WARNING` in both languages. Making removal fail closed is W18, now 0149, whose T1 to T3 land before the first invitation (0149 D1). **After**, written once 0149 T3 has landed, because T3 changes what the check does (0149 T6). |
 | T5 A destination that is not empty | ✅ **The advice, before, done** in #1439, merged 2026-10-04 (`d7ffc16e`): T1's guide, *Voordat u begint*, in both languages; 📋 **Proposed** (the confirm screen, after) — *was:* 📋 **Proposed** | §3. The advice goes into T1 (**before**). The confirm screen names what adoption means later, and an IMAP target's exception (**after**). |
@@ -1313,7 +1344,9 @@ section 3's first sentence. Sections 3 and 4 grow as T2 and the first testers' s
 - neither page appears in the nav;
 - without the setting, neither file is written.
 
-### T2 — a known-limitations page the feature matrix keeps true (proposed; after)
+### T2 — a known-limitations page the feature matrix keeps true (built 2026-12-24)
+
+*(Built as below, but for what the Status of 2026-12-24 names.)*
 
 **Why a copy and not an import.** `site/` imports nothing from the workspace. Its prices are a
 copy that a guard holds to ADR-0014 (`site/prices.mjs`:3-16), so the public pages can be moved

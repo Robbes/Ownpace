@@ -536,9 +536,22 @@ describe('leaving Google, where the stack asks once (point 10; the owner, 2026-1
         'data-experimental',
       );
       expect(mailRow(googlePage(today, locale)), `${locale}: mail through Gmail is tagged`).not.toContain('data-experimental');
-      // Only the Google page differs between the two builds.
+      // Only the Google page differs between the two builds, and the page of
+      // known limitations by its Google line, which says what wears the tag
+      // (0144 T2; `a-limitation-the-tester-can-read`).
+      const googleLine = /<li class="move" data-source="google">[\s\S]*?<\/li>/;
       for (const page of today.filter((p) => p.locale === locale && p.key !== 'leaving-google')) {
-        expect(once.find((p) => p.file === page.file)?.html, `${page.file} differs between the two builds`).toBe(page.html);
+        const other = once.find((p) => p.file === page.file)?.html;
+        if (page.key !== 'limitations') {
+          expect(other, `${page.file} differs between the two builds`).toBe(page.html);
+          continue;
+        }
+        expect(other?.replace(googleLine, ''), `${page.file} differs by more than its Google line`).toBe(
+          page.html.replace(googleLine, ''),
+        );
+        expect(googleLine.exec(other ?? '')?.[0], `${page.file}: mail through the account is not among the tagged`).not.toBe(
+          googleLine.exec(page.html)?.[0],
+        );
       }
     }
   });

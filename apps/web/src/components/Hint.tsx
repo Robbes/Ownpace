@@ -31,6 +31,8 @@ export const Hint: React.FC<{
   text?: string;
   /** What folds away — omitted, there is no fold at all. */
   why?: string;
+  /** A link that belongs to the why, on a line of its own under it, inside the fold. */
+  more?: React.ReactNode;
   /** The word on the fold: "Why?" for a hint, "How?" for a step, "More" for a choice. */
   label?: FoldLabel;
   /** Grey by default; `caution` for the one line that must be read before typing. */
@@ -44,7 +46,7 @@ export const Hint: React.FC<{
    * it (`aria-describedby`) because the sentence comes after it in the page.
    */
   id?: string;
-}> = ({ text, why, label = 'why', tone = 'muted', className = 'mt-1', open, id }) => {
+}> = ({ text, why, more, label = 'why', tone = 'muted', className = 'mt-1', open, id }) => {
   const t = useT();
   // On a person's own page a sentence is 18 pixels and 7 to 1, and the fold a
   // target a finger finds (workplan 0176 T9); the member's screens are unchanged.
@@ -80,6 +82,7 @@ export const Hint: React.FC<{
             {t(`fold.${label}` as StringKey)}
           </summary>
           <p className={`mt-1 ${foldClass}`}>{why}</p>
+          {more && <p className="mt-1">{more}</p>}
         </details>
       )}
     </div>

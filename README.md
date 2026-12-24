@@ -128,7 +128,9 @@ database server at all** (embedded PGlite, one container), and the end-to-end ga
 both. See the [quickstart](./docs/selfhost-quickstart.md) and `deploy/selfhost/`.
 
 **Known gaps** are listed in
-[the feature matrix's open gaps](./docs/feature-matrix.md#the-open-gaps-in-one-place). DNS
+[the feature matrix's open gaps](./docs/feature-matrix.md#the-open-gaps-in-one-place), and said for
+somebody who wants to move, in Dutch and English, on the site's page *Known limitations*
+([`site/limitations.mjs`](./site/limitations.mjs)). DNS
 **writes** are out of scope: cutover DNS is verify-only, with a generated manual runbook, so
 rollback does not restore DNS or notify users (see
 [`docs/rollback-mechanisms.md`](./docs/rollback-mechanisms.md)).

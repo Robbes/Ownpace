@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **A page of known limitations on the site** (0144 T2). What is built and not proven yet, what
+  cannot come along, and what is good to know before you start, in Dutch and English:
+  `/known-limitations.html` and `/nl/bekende-beperkingen.html`. All of it was written down, in
+  English and for developers, and a person met each point on the screen where it bites. The home
+  page's *Whatever cannot be moved* leads there now, where it led to a file of code, and so do the
+  tester guide and the fold beside the app's *Experimental* tag (0131 T2 (b)). A site built for the
+  Alpha adds what holds during the Alpha only. The page is held to the feature matrix's open gaps
+  and to the app's own list of sources that have not met a real account: a gap or a source it does
+  not answer for fails a test, and so does an answer whose gap has closed.
+
 ## [0.2.0-alpha.42] - 2026-12-24
 
 What the Alpha still needed before its first testers from outside. An owner closes their

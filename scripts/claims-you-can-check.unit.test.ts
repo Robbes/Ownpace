@@ -18,8 +18,10 @@
  *    owner, 2026-10-18; its title opened a test file without saying so), and
  *    *the software has no code that changes or deletes anything at a source*
  *    (the card's words since 2026-10-05, workplan 0144 T3 (b)) the guard that
- *    counts every source connector's methods; *Whatever cannot be moved* the
- *    scope manifest; the open-source sentence the repository.
+ *    counts every source connector's methods; the open-source sentence the
+ *    repository. *Whatever cannot be moved* links the page of known limitations
+ *    since 2026-12-24 (workplan 0144 T2): a page a visitor can read, in their
+ *    language, and it links the scope manifest, by a link that says it is code.
  * 3. **The repository is the one the README clones,** so the site cannot point
  *    at a fork or an old name.
  */
@@ -82,13 +84,13 @@ describe('the site links each claim to what holds it (0152 T8)', () => {
       en: [
         ['The test that checks this', PROOF_LINKS.readsOnly!],
         ['the software has no code that changes or deletes anything at a source', PROOF_LINKS.readsOnly!],
-        ['Whatever cannot be moved', PROOF_LINKS.cannotMove!],
+        ['Whatever cannot be moved', '/known-limitations.html'],
         ['open source', PROOF_LINKS.repository!],
       ],
       nl: [
         ['De test die dit controleert', PROOF_LINKS.readsOnly!],
         ['de software heeft geen code die bij een bron iets wijzigt of verwijdert', PROOF_LINKS.readsOnly!],
-        ['Wat niet mee kan', PROOF_LINKS.cannotMove!],
+        ['Wat niet mee kan', '/nl/bekende-beperkingen.html'],
         ['open source', PROOF_LINKS.repository!],
       ],
     };
@@ -119,6 +121,13 @@ describe('the site links each claim to what holds it (0152 T8)', () => {
       ]);
       expect(first![2], `${home.file}: the link to the proof does not say it is code`).toMatch(
         locale === 'en' ? /<\/a> \(code, on GitHub\)\.$/ : /<\/a> \(code, op GitHub\)\.$/,
+      );
+      // The page that card links holds the claim to the app's own list, and says that link is code.
+      const limits = pages.find((p) => p.locale === locale && p.key === 'limitations')!;
+      expect(limits.html, `${limits.file}: the app's list of what cannot move is not linked, or not said to be code`).toContain(
+        locale === 'en'
+          ? `<a href="${PROOF_LINKS.cannotMove}">The list the app uses for that</a> (code, on GitHub).`
+          : `<a href="${PROOF_LINKS.cannotMove}">De lijst die de app daarvoor gebruikt</a> (code, op GitHub).`,
       );
       for (const page of pages.filter((p) => p.locale === locale)) {
         const foot = linksOf(page.html.slice(page.html.indexOf('<footer')));
