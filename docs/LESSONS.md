@@ -573,6 +573,10 @@ reading a file drops off its entry by itself.
 - [after-cutover-the-source-is-not-the-authority](../scripts/after-cutover-the-source-is-not-the-authority.unit.test.ts) — After cutover the source is no longer the authority on what exists (workplan 0117 **D4**, owner 2026-09-09).
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
 
+### `apps/api/src/routes/migrations/link-ending.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
 ### `apps/api/src/routes/migrations/microsoft-consent.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
@@ -631,6 +635,7 @@ reading a file drops off its entry by itself.
 ### `apps/api/src/routes/ready.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
 - [every-service-somebody-starts](../scripts/every-service-somebody-starts.unit.test.ts) — A SERVICE NOBODY EVER STARTED, TWICE.
@@ -690,6 +695,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/api/src/scripts/operator.ts`
 
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-recipe-the-env-file-could-not-answer](../scripts/a-recipe-the-env-file-could-not-answer.unit.test.ts) — A documented command must be runnable, and a wrapper must compose what a host-run script cannot inherit.
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
 - [a-secret-handed-to-the-logger](../scripts/a-secret-handed-to-the-logger.unit.test.ts) — A SECRET HANDED TO THE LOGGER: no code in `apps/` or `packages/` hands the logger a value named as a credential or a mail address, outside a named list (workplan 0178 §5.1, G4; the owner's D2 of 2026-11-26: measured first, then blocking …
@@ -703,6 +709,7 @@ reading a file drops off its entry by itself.
 ### `apps/api/src/scripts/seed-managed.ts`
 
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-refusal-that-named-no-remedy](../scripts/a-refusal-that-named-no-remedy.unit.test.ts) — A REFUSAL THAT NAMED NO REMEDY.
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
@@ -733,6 +740,14 @@ reading a file drops off its entry by itself.
 - [a-placeholder-with-no-way-to-fill-it](../scripts/a-placeholder-with-no-way-to-fill-it.unit.test.ts) — A PLACEHOLDER WITH NO WAY TO FILL IT.
 - [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
 
+### `apps/api/src/undecodable-path.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
+### `apps/api/src/unreadable-body.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
 ### `apps/selfhost/Dockerfile`
 
 - [a-base-image-that-carried-what-nothing-runs](../scripts/a-base-image-that-carried-what-nothing-runs.unit.test.ts) — A BASE IMAGE THAT CARRIED WHAT NOTHING RUNS (workplan 0146 T12).
@@ -760,6 +775,10 @@ reading a file drops off its entry by itself.
 
 - [a-mapping-the-appliance-never-saw](../scripts/a-mapping-the-appliance-never-saw.unit.test.ts) — A MAPPING THE APPLIANCE NEVER SAW (workplan 0010, Status of 2026-12-19; found on 2026-12-18, item 12 of the list the owner answered on 2026-12-19).
 - [a-test-marker-only-a-create-writes](../scripts/a-test-marker-only-a-create-writes.unit.test.ts) — A TEST MARKER ONLY A CREATE WRITES: a migration's marker is written when it is made and never again, which 0070's trigger guarantees, and this guard warns of any update that names it before the merge (workplan 0162 T1, §3; the owner's §2…
+
+### `apps/selfhost/src/forget-me.ts`
+
+- [a-zip-no-windows-had-started](../scripts/a-zip-no-windows-had-started.unit.test.ts) — A ZIP NO WINDOWS HAD STARTED: every release tag attached a Windows zip that no Windows machine had run, because the only Windows check was a person's, by hand, and it was owed (workplan 0119, Status 2026-11-02).
 
 ### `apps/selfhost/src/index.ts`
 
@@ -1133,6 +1152,10 @@ reading a file drops off its entry by itself.
 - [a-first-bring-up-of-live](../scripts/a-first-bring-up-of-live.unit.test.ts) — A FIRST BRING-UP OF LIVE (workplan 0132 T1b to T1e, with T2's check and T5).
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
 
+### `apps/worker/src/cli/cutover-commands.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
 ### `apps/worker/src/cli/index.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
@@ -1148,9 +1171,14 @@ reading a file drops off its entry by itself.
 
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
 - [a-lane-one-edition-runs-and-the-other-does-not](../scripts/a-lane-one-edition-runs-and-the-other-does-not.unit.test.ts) — A LANE ONE EDITION RUNS AND THE OTHER DOES NOT (workplan 0117 T1 slice 2; owner decisions D6 and D4).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 - [a-worker-image-on-the-apis-base](../scripts/a-worker-image-on-the-apis-base.unit.test.ts) — A WORKER IMAGE ON ANOTHER BASE THAN THE API'S (workplan 0167 T7).
 - [every-audit-field-is-classified](../scripts/every-audit-field-is-classified.unit.test.ts) — EVERY AUDIT FIELD IS CLASSIFIED (workplan 0129 T4; the owner's D4: "Email addresses and file names replaced by pseudonyms in the export by default").
+
+### `apps/worker/src/jobs/apply-one-item.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 
 ### `apps/worker/src/jobs/cutover-gate.ts`
 
@@ -1179,6 +1207,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/worker/src/jobs/managed-invoice-push.ts`
 
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 
 ### `apps/worker/src/jobs/managed-month-invoices.ts`
@@ -1198,6 +1227,7 @@ reading a file drops off its entry by itself.
 
 - [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts) — A DEPLOY THE OWNER WAITED HOURS TO PROVE (workplan 0132 T9; the owner, 2026-10-28).
 - [a-lane-one-edition-runs-and-the-other-does-not](../scripts/a-lane-one-edition-runs-and-the-other-does-not.unit.test.ts) — A LANE ONE EDITION RUNS AND THE OTHER DOES NOT (workplan 0117 T1 slice 2; owner decisions D6 and D4).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
@@ -1290,6 +1320,10 @@ reading a file drops off its entry by itself.
 
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 - [the-end-of-the-alpha-empties-the-task-history](../scripts/the-end-of-the-alpha-empties-the-task-history.unit.test.ts) — THE END OF THE ALPHA EMPTIES THE TASK RUNNER'S HISTORY (docs/ending-the-alpha.md, *The switch* and *Checks*; site/legal/privacy.md §9).
+
+### `apps/worker/src/runner/serve-job.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 
 ### `apps/worker/src/runner/worker.ts`
 
@@ -2663,9 +2697,6 @@ reading a file drops off its entry by itself.
 ### `docs/workplans/0139-the-legal-gate-for-the-alpha.md`
 
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
-
-### `docs/workplans/0158-what-a-browser-may-do-with-the-app.md`
-
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 
 ### `docs/workplans/README.md`
@@ -2744,6 +2775,7 @@ reading a file drops off its entry by itself.
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-hash-that-was-never-sha256](../scripts/a-hash-that-was-never-sha256.unit.test.ts) — `FileItem.contentHash` WAS DECLARED SHA-256 AND HOLDS FOUR OTHER ALGORITHMS (found 2026-09-09).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-source-that-only-reads](../scripts/a-source-that-only-reads.unit.test.ts) — A SOURCE ONLY READS (workplan 0149 T5).
 - [the-decode-that-was-waiting-in-the-next-connector](../scripts/the-decode-that-was-waiting-in-the-next-connector.unit.test.ts) — The same UTF-8 round trip, sitting in a second connector for three weeks.
 
@@ -2815,6 +2847,7 @@ reading a file drops off its entry by itself.
 ### `packages/connectors/src/http-rate-limit.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 
 ### `packages/connectors/src/imapflow-dav-target.ts`
 
@@ -3209,6 +3242,10 @@ reading a file drops off its entry by itself.
 - [a-client-the-worker-never-got](../scripts/a-client-the-worker-never-got.unit.test.ts) — A CLIENT THE API HAS AND THE WORKER DOES NOT.
 - [an-addressbook-query-without-a-filter](../scripts/an-addressbook-query-without-a-filter.unit.test.ts) — THREE REPORT BODIES, THREE DIFFERENT WAYS OF BEING WRONG.
 
+### `packages/orchestration/src/destination-space.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
 ### `packages/orchestration/src/domain-lanes.unit.test.ts`
 
 - [a-domain-union-typed-out-by-hand](../scripts/a-domain-union-typed-out-by-hand.unit.test.ts) — The sync domains are ONE list — nobody types the four out again (workplan 0113 T1).
@@ -3256,6 +3293,7 @@ reading a file drops off its entry by itself.
 ### `packages/orchestration/src/target-fan-out.ts`
 
 - [a-domain-the-fan-outs-forgot](../scripts/a-domain-the-fan-outs-forgot.unit.test.ts) — Every place that asks "is this domain switched on?" asks it about EVERY domain (workplan 0113 T5).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 
 ### `packages/orchestration/src/target-scheduling.ts`
 
@@ -3399,6 +3437,10 @@ reading a file drops off its entry by itself.
 
 - [after-cutover-the-source-is-not-the-authority](../scripts/after-cutover-the-source-is-not-the-authority.unit.test.ts) — After cutover the source is no longer the authority on what exists (workplan 0117 **D4**, owner 2026-09-09).
 
+### `packages/shared/src/loggable-error.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
 ### `packages/shared/src/logger.ts`
 
 - [a-secret-handed-to-the-logger](../scripts/a-secret-handed-to-the-logger.unit.test.ts) — A SECRET HANDED TO THE LOGGER: no code in `apps/` or `packages/` hands the logger a value named as a credential or a mail address, outside a named list (workplan 0178 §5.1, G4; the owner's D2 of 2026-11-26: measured first, then blocking …
@@ -3414,6 +3456,10 @@ reading a file drops off its entry by itself.
 ### `packages/shared/src/migration-view.ts`
 
 - [a-stranger-sees-counts-and-states](../scripts/a-stranger-sees-counts-and-states.unit.test.ts) — A progress link opens counts and states, and nothing that names anything.
+
+### `packages/shared/src/names-in-the-log.ts`
+
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 
 ### `packages/shared/src/notifications.ts`
 
@@ -4062,6 +4108,7 @@ reading a file drops off its entry by itself.
 ### `scripts/sast-guard-source.ts`
 
 - [a-door-public-in-one-place-only](../scripts/a-door-public-in-one-place-only.unit.test.ts) — A DOOR PUBLIC IN ONE PLACE ONLY: every route the API registers either signs a session in, or is public in the code and in `apps/api/docs/openapi.yaml` alike, with its reason (workplan 0178 §5.1, G3; the owner's D2 of 2026-11-26).
+- [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
 - [a-page-given-html-as-html](../scripts/a-page-given-html-as-html.unit.test.ts) — A PAGE GIVEN HTML AS HTML: nothing in `apps/`, `packages/` or `site/` puts text into a page as markup, outside a named list (workplan 0178 §5.1, G1; the owner's D2 of 2026-11-26).
 - [a-secret-handed-to-the-logger](../scripts/a-secret-handed-to-the-logger.unit.test.ts) — A SECRET HANDED TO THE LOGGER: no code in `apps/` or `packages/` hands the logger a value named as a credential or a mail address, outside a named list (workplan 0178 §5.1, G4; the owner's D2 of 2026-11-26: measured first, then blocking …
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
@@ -5871,6 +5918,32 @@ Reads:
 - `packages/ledger/src/migrate.ts`
 - `scripts/migration-locks-report.mjs`
 
+### [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts)
+
+A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
+
+Reads:
+
+- `apps/api/src/routes/migrations/link-ending.ts`
+- `apps/api/src/routes/ready.ts`
+- `apps/api/src/scripts/operator.ts`
+- `apps/api/src/scripts/seed-managed.ts`
+- `apps/api/src/undecodable-path.ts`
+- `apps/api/src/unreadable-body.ts`
+- `apps/worker/src/cli/cutover-commands.ts`
+- `apps/worker/src/index.ts`
+- `apps/worker/src/jobs/apply-one-item.ts`
+- `apps/worker/src/jobs/managed-invoice-push.ts`
+- `apps/worker/src/jobs/managed-sync-tick.ts`
+- `apps/worker/src/runner/serve-job.ts`
+- `packages/connectors/src/dropbox-file-source.ts`
+- `packages/connectors/src/http-rate-limit.ts`
+- `packages/orchestration/src/destination-space.ts`
+- `packages/orchestration/src/target-fan-out.ts`
+- `packages/shared/src/loggable-error.ts`
+- `packages/shared/src/names-in-the-log.ts`
+- `scripts/sast-guard-source.ts`
+
 ### [a-log-that-kept-the-link](../scripts/a-log-that-kept-the-link.unit.test.ts)
 
 A LOG THAT KEPT THE LINK, on the web image's nginx.
@@ -7563,7 +7636,7 @@ Reads:
 
 - `apps/api/src/conditions-not-accepted.ts`
 - `apps/web/src/services/legal-links.ts`
-- `docs/workplans/0158-what-a-browser-may-do-with-the-app.md`
+- `docs/workplans/0139-the-legal-gate-for-the-alpha.md`
 - `packages/managed/src/legal-versions.ts`
 - `site/build.mjs`
 - `site/legal/README.md`
@@ -7726,6 +7799,7 @@ Reads:
 
 - `.github/workflows/release.yml`
 - `.github/workflows/windows-payload.yml`
+- `apps/selfhost/src/forget-me.ts`
 - `docs/windows-appliance-runbook.md`
 - `packages/ledger/src/migrate.ts`
 - `scripts/package-appliance.mjs`

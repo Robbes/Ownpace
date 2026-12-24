@@ -24,7 +24,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Nextcloud, a mail server, a browser and the managed stack: among it a migration that stops and who
   is told, a grant that lands during a hold, a destination that is full, a mail that was in two
   folders, a folder the pass may not open, two sign-in windows open at once, an invitation left open,
-  and how the app's files are sent. What no test can reach is listed by name in the same document.
+  and how the app's files are sent. So are 23 older features and fixes, back to 27 November: among
+  them the API as the service starts it, with its limits on requests and on a body; the audit log,
+  which only grows; a check or a removal that fails on our side; the operator's two commands and the
+  numbers on *Support*; the Microsoft 365 tenant each door keeps; mails with an empty Message-ID;
+  and, in a browser, a new screen's heading under a keyboard and help under a finger. What no test
+  can reach is listed by name in the same document.
 - **A page of known limitations on the site** (0144 T2). What is built and not proven yet, what
   cannot come along, and what is good to know before you start, in Dutch and English:
   `/known-limitations.html` and `/nl/bekende-beperkingen.html`. All of it was written down, in
@@ -46,6 +51,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   invites you, as from the one that grants you access (§4.5). The Alpha conditions (§10) and the
   terms (§11) say that you can close your organisation yourself, on the *Team* page, beside the mail
   to support. The texts stay 1.0, as the owner decided for the last such edit.
+- **`SECURITY.md` says when the last connection across organisations goes** (0138 T3): before the
+  hosted service admits anybody whom neither the owner nor a recommendation's code let in. Somebody
+  with such a code counts as let in by the owner (the owner's *"yes to all"*, 2026-12-24).
 
 ### Fixed
 
@@ -100,6 +108,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   error is printed without the names of what it was about, as it already was without the values and
   addresses it carried. That holds for a line that quotes only the error's words as well, in every
   package, the worker and the API. The owner's own pages keep the server's words whole.
+- **Ending the service on your own appliance works as the page says** (0085 T9, 0179 T12).
+  `docs/selfhost-ending-the-service.md` asks you to withdraw the access to your accounts with
+  `forget-me` before you delete the data. The command was in neither the appliance's image nor the
+  Windows zip, and from a checkout it reaches no database that compose keeps: followed to the letter
+  on the standard appliance, the page ended *WITHOUT THE DATA* over a database that was there. Both
+  carry it now: `docker compose -f deploy/selfhost/compose.yml run --rm app forget-me.mjs`, with
+  `--dry-run` to look first, and `node.exe forget-me.mjs` on Windows. On the appliance without a
+  database server it refuses while the appliance runs, as before; it now says that the appliance has
+  the database open, that looking may take over a minute, and how to stop it. *Done* gives the
+  command that deletes the data. The self-hosted gate follows the page to its end on both databases,
+  and the Windows check runs the command from the zip.
 
 ### Security
 
