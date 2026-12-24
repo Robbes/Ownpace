@@ -29,6 +29,7 @@ import { describe, it, expect, beforeEach, beforeAll, afterAll } from 'vitest';
 import { createPgliteDb } from './pglite-driver.ts';
 import { runMigrations } from './migrate.ts';
 import { ConfirmationStore } from './confirmation-store.ts';
+import { PgLedger } from './ledger.ts';
 import { RunStore, toRunReport, type RunKind } from './run-store.ts';
 import { statementsInTurn, type LedgerDriver, type StatementsInTurn } from './driver.ts';
 import type { PgDatabase } from './db-types.ts';
@@ -286,6 +287,99 @@ describe('an unconfirmed row says what the ledger already knows', () => {
         needsTargetRead(status),
       );
     }
+  });
+});
+
+/**
+ * An answer is about the copy that was read, and of no other (2026-12-24).
+ *
+ * A document that changed on the source is copied again under the same row, so
+ * the answer that stood on the row was the one about the copy before it. The
+ * list went on saying `verified`, and with one such document it said *every
+ * item was re-read and matched*, on the page somebody decides on before they
+ * empty the old account. The other way round it went on saying `missing`, or
+ * `differs`, about an item that a later pass had put right.
+ *
+ * So an answer older than the copy is no answer: the row reads `unchecked`,
+ * undated, exactly as an item copied for the first time after the read-back
+ * does. Dated by the copy's last WRITE alone: a row that is only marked keeps
+ * its answer. And where the copy is written again while a read-back is under
+ * way, the answer it comes back with is not written down: what it was compared
+ * with is the copy before.
+ */
+describe('an answer is about the copy that was read', () => {
+  const READ_AT = new Date('2026-12-20T09:00:00.000Z');
+  const answered = (answer: TargetAnswer, more: { at?: Date; since?: Date } = {}) =>
+    store.record({ tenantId: TENANT, runId, finding: { itemId: ITEM, answer }, at: READ_AT, ...more });
+  /** The copy written again, by the ledger's own door for it. */
+  const copiedAgain = () =>
+    new PgLedger(db).recordUpdate({
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      itemType: 'email',
+      naturalKeyHash: 'h1',
+      contentHash: 'h2',
+      targetId: 'target-1',
+      createdAt: new Date().toISOString(),
+      status: 'updated',
+    });
+  const dated = (first: string, again: string | null) =>
+    conn.query(`UPDATE item SET first_seen_at = $2, last_synced_at = $3 WHERE id = $1`, [ITEM, first, again]);
+  const theRow = async () => (await store.rowsFor({ tenantId: TENANT, mappingId: MAPPING }))[0]!;
+
+  it('reads as unchecked once the copy was written again, whatever was answered', async () => {
+    for (const answer of EVERY_ANSWER) {
+      await dated('2026-12-19T09:00:00Z', null);
+      await answered(answer);
+      expect((await theRow()).confirmedAt?.toISOString(), JSON.stringify(answer)).toBe(READ_AT.toISOString());
+
+      await copiedAgain();
+      expect(await theRow(), JSON.stringify(answer)).toMatchObject({
+        state: 'unchecked',
+        claim: 'none',
+        // Nobody asked about this copy, so there is no date to give for it.
+        confirmedAt: null,
+      });
+    }
+  });
+
+  it('stands for a copy written before it was given, and for that one alone', async () => {
+    await dated('2026-12-18T09:00:00Z', '2026-12-20T08:59:59.999Z');
+    await answered({ onTarget: true, comparison: 'match' });
+    expect((await theRow()).state).toBe('verified');
+
+    // In the same millisecond it is the copy that came later: an answer is
+    // only written down about a copy older than its read-back.
+    await dated('2026-12-18T09:00:00Z', READ_AT.toISOString());
+    expect((await theRow()).state).toBe('unchecked');
+  });
+
+  it('is dated by the write of the copy, not by a mark on its row', async () => {
+    await dated('2026-12-19T09:00:00Z', null);
+    await answered({ onTarget: true, comparison: 'match' });
+    const ledger = new PgLedger(db);
+    await ledger.recordSourceVersion(TENANT, MAPPING, 'email', 'h1', 'v2');
+    await ledger.markAddressChangeDue(TENANT, MAPPING, 'email', 'h1', 'a'.repeat(64));
+    expect(await theRow()).toMatchObject({ state: 'verified', confirmedAt: READ_AT });
+  });
+
+  it('is not written down about a copy written again since the read-back began', async () => {
+    const began = new Date('2026-12-20T08:00:00.000Z');
+    await dated('2026-12-19T09:00:00Z', '2026-12-20T08:30:00Z');
+    await answered({ onTarget: true, comparison: 'differ' }, { since: began });
+    expect(await storedAnswerOf()).toBeNull();
+    expect((await theRow()).state).toBe('unchecked');
+
+    // Copied for the first time since: it has no other date.
+    await dated('2026-12-20T08:30:00Z', null);
+    await answered({ onTarget: false }, { since: began });
+    expect(await storedAnswerOf()).toBeNull();
+
+    // And one that is as it was when the read-back began is.
+    await dated('2026-12-19T09:00:00Z', '2026-12-20T07:59:59.999Z');
+    await answered({ onTarget: true, comparison: 'match' }, { since: began });
+    expect(await storedAnswerOf()).toBe('match');
+    expect((await theRow()).state).toBe('verified');
   });
 });
 

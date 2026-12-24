@@ -93,8 +93,11 @@ export const en = {
     'It was never copied — skipped, failed, or left behind by choice.',
   'confirmed.help.removed':
     'We removed our own copy, on a decision recorded at the time.',
+  // Two reasons, and the first is the ordinary one: a document that changed is
+  // copied again, and an answer about the copy before says nothing about it
+  // (2026-12-24).
   'confirmed.help.unchecked':
-    'The destination could not be asked. Nothing is known either way.',
+    'Not read back since it was last copied, or the destination could not be asked. Nothing is known either way.',
   'confirmed.claim.byteHash': 'by hash',
   'confirmed.claim.fingerprint': 'by fingerprint',
   'confirmed.claim.containerParts': "by the document's parts",
@@ -179,7 +182,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.help.removed':
     'Wij verwijderden onze eigen kopie, op een destijds vastgelegd besluit.',
   'confirmed.help.unchecked':
-    'De bestemming kon niet worden bevraagd. Er is niets over bekend.',
+    'Niet teruggelezen sinds het voor het laatst is gekopieerd, of de bestemming kon niet worden bevraagd. Er is niets over bekend.',
   'confirmed.claim.byteHash': 'via hash',
   'confirmed.claim.fingerprint': 'via digitale vingerafdruk',
   'confirmed.claim.containerParts': 'via stukjes van het document',

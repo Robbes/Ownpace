@@ -134,7 +134,7 @@ export function confirmationRecorder(
     await withTenant(source, tenantId, async (db: PgDatabase) => {
       const store = new ConfirmationStore(db);
       for (const { runId, finding } of batch) {
-        await store.record({ tenantId, runId, finding });
+        await store.record({ tenantId, runId, finding, ...(of.since ? { since: of.since } : {}) });
       }
     });
   };

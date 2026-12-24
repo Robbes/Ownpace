@@ -2,7 +2,31 @@
 
 > **In one line:** A `continuous` lane keeping a mapping copying after cutover with deletion detectors off, a confirmed list (`Confirmed.tsx`) checking each target item by hash or fingerprint, and safety rules for draining the source with attributed tombstones.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: an answer is about the copy that was read (T2; for alpha.43, not merged yet).** A
+document that changed is copied again under its own row, and the row kept the answer about the copy
+before it. So the list went on saying *Verified* about a copy nobody had read, and with nothing else
+on it *Every item was re-read and matched*, on the page somebody decides on before they empty the old
+account. The other way round it went on saying *Missing* or *Differs* about an item that a later pass
+had put right.
+
+- **Read:** an answer older than the copy is no answer (`isAboutAnEarlierCopy`,
+  `packages/ledger/src/confirmation-store.ts`). The item reads *Not checked*, undated, on the page and
+  in the download, as one copied for the first time after the read-back always did, until the next
+  read-back. Dated by the copy's last write (`last_synced_at`), so a row that is only marked keeps its
+  answer.
+- **By one clock.** The database dated the copy, and the process that read it back dated the answer.
+  With the database on a machine of its own those are two clocks, so the database dates both now.
+- **Written down:** a read-back reads for hours beside the passes. An item copied again while it runs
+  gets no answer from it, since the listing and the hash are of the copy before.
+- *Not checked* means both now, in both languages: not read back since it was last copied, or the
+  destination could not be asked.
+
+Guards: `an-answer-a-later-word-would-have-frozen.unit.test.ts` (ledger),
+`a-read-back-that-could-not-finish.unit.test.ts` (two cases through a whole read-back),
+`Confirmed.unit.test.tsx`, and, on a real PostgreSQL,
+`an-answer-dated-by-another-clock.integration.test.ts`.
 
 **2026-12-23: *Read everything back* finishes on a large account (T2).** Slice 7 made it one job, and
 a job has an hour: at D9's ten reads a second some 36,000 items. On a larger account the job was

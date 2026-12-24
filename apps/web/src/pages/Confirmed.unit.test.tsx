@@ -914,6 +914,19 @@ describe('read on a phone, by keyboard and by finger (the UX sweep)', () => {
     expect(said.indexOf('Missing')).toBeLessThan(said.indexOf('Not checked'));
   });
 
+  it('says of an unchecked item both that it may have been copied since, and that nothing is known', async () => {
+    // It said only that the destination could not be asked, over a document
+    // that was copied again after a read-back that reached everything.
+    show(queue({ verified: 1, total: 2, rows: [row({ state: 'unchecked', naturalKey: '/a.pdf', confirmedAt: null })] }));
+    const fold = (await screen.findByText('What the results mean')).closest('details')!;
+    expect(within(fold).getByText(/Not read back since it was last copied/)).toHaveTextContent(
+      /or the destination could not be asked\. Nothing is known either way/,
+    );
+    expect(STRINGS.nl['confirmed.help.unchecked']).toMatch(
+      /^Niet teruggelezen sinds het voor het laatst is gekopieerd, of de bestemming kon niet worden bevraagd\./,
+    );
+  });
+
   it('has no legend where there is no result to explain', async () => {
     show(queue({ verified: 0, total: 0 }));
     expect(await screen.findByText(/no items yet/i)).toBeInTheDocument();
