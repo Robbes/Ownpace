@@ -110,7 +110,10 @@ migration reads the wrong mailbox — a failure that looks like success until so
 whose mail arrived. Pick the one under **Username**: the account that signs in is compared with
 it, or with the saved account at a *Reconnect*. Another one saves nothing, and the page says
 which one signed in and which one was named. (Microsoft is not told which to offer first: it
-takes no name of an account beside that question.)
+takes no name of an account beside that question.) An account saved under a wrong address is put
+right in the same panel: fill in the right one as the username, and then press the button
+(workplan 0108 T8 (e)). Its tenant, where you brought your own registration, is beside that
+registration's two boxes; left empty, it stays as it is for the same registration.
 
 You can still use your own registration instead: open *Use your own app registration*
 and enter the Application (client) ID and client secret **as a pair**. Half a pair is refused

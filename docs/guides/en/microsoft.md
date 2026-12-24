@@ -18,7 +18,7 @@ One Microsoft 365 account, one sign-in: mail, calendars, contacts and OneDrive, 
 
 **The short way: press Connect with Microsoft.** It opens Microsoft's consent screen for the account being migrated, and when that account approves, the refresh token lands in the **Refresh token** field by itself and the connection is saved and tested in one go. Nothing is typed, and the client secret never leaves the server.
 
-The screen asks **which account** before it asks anything else, deliberately: pick the one under **Username**. Without that question, somebody already signed in to the wrong Microsoft account grants that one, silently, and the migration reads the wrong mailbox — a failure that looks like success until somebody notices whose mail arrived. So the account that signs in is also compared with that address, or, when you press **Reconnect**, with the saved account. If it is another one, nothing is saved, and the page says which one signed in and which one was named. If Microsoft does not say which account signed in, the page asks you before it saves anything.
+The screen asks **which account** before it asks anything else, deliberately: pick the one under **Username**. Without that question, somebody already signed in to the wrong Microsoft account grants that one, silently, and the migration reads the wrong mailbox — a failure that looks like success until somebody notices whose mail arrived. So the account that signs in is also compared with that address, or, when you press **Reconnect**, with the saved account. If it is another one, nothing is saved, and the page says which one signed in and which one was named. If Microsoft does not say which account signed in, the page asks you before it saves anything. Was the account saved with a typing mistake, or under another address of the same account? Press **Reconnect**, fill in the right address under **Username**, and then press the button. That is possible while nothing has been copied. After that, only when Microsoft says that both are the same account; if it does not, nothing changes, and the page says what you can do instead.
 
 You can still use your own registration instead: open **Use your own app registration** and enter the Application (client) ID and client secret **as a pair**. Half a pair is refused rather than completed with this service's other half, because a client id that is not this service's paired with a secret that is would be refused by Entra at its token endpoint — hours later, from a sync pass. [With your own app](#own-app) has the steps.
 
@@ -113,6 +113,8 @@ Two refusals are a **tenant policy**, not something to try again:
 Both are rendered as sentences rather than codes, so the person reading them knows to ask somebody rather than to press the button again.
 
 With your own registration, **`AADSTS700016`** — "Application with identifier '…' was not found in the directory '…'" — is the [supported account types](#own-app-account-types) setting, not a typo in the client id.
+
+Was the **Tenant ID** of a saved account wrong? On the **Accounts** page, press **Replace credentials** on it and fill in the right one, with the **Client secret**. That is possible while nothing has been copied.
 
 ## Stopping {#leaving}
 

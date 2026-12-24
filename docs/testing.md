@@ -1343,11 +1343,12 @@ each entry is a candidate for a workplan, not a promise.
   same entries were live-only; alpha.18 removed them, workplan 0167 T9.)
 - **What Google, Microsoft and Dropbox say of who signed in.** Every test of
   the account check stands in for their answers: the API's and the page's
-  `a-sign-in-that-was-somebody-elses`, `a-saved-sign-in-asked-whose-it-is`, and
-  the grant links' own. No test signs in at a provider. That is a walk with two
-  Google accounts, `owner-test-runbook.md`, Stage 8, steps 2 and 6; Microsoft
-  and Dropbox are not in it. What Microsoft is asked is held on the running
-  stack (`smoke-managed.sh`: which account, and none named beside the question).
+  `a-sign-in-that-was-somebody-elses`, `a-saved-sign-in-asked-whose-it-is`,
+  `an-address-put-right`, and the grant links' own. No test signs in at a
+  provider. That is a walk with two Google accounts, `owner-test-runbook.md`,
+  Stage 8, steps 2 and 6; Microsoft and Dropbox are not in it. What Microsoft is
+  asked is held on the running stack (`smoke-managed.sh`: which account, and
+  none named beside the question).
 - **What only an account at the provider can show**: a contact deleted in
   Microsoft 365, and a change link that Microsoft no longer takes (workplan
   0114); Cirrux's own answers (0160); an answer that says to wait zero seconds,

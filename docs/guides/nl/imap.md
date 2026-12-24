@@ -56,7 +56,7 @@ Wat een mailserver zelf antwoordt, toont deze dienst woordelijk, in de taal van 
 - **De server accepteerde deze inloggegevens niet**, bijvoorbeeld met `AUTHENTICATIONFAILED` of een regel met `LOGIN failed`. Controleer de gebruikersnaam en het wachtwoord. Staat tweestapsverificatie aan, dan willen de meeste aanbieders een app-specifiek wachtwoord in plaats van het accountwachtwoord.
 - **De server is niet bereikbaar** of weigert de verbinding. Controleer **Host** en **Poort** tegen wat uw aanbieder voor IMAP met SSL opgeeft.
 - **Geen antwoord binnen 20 seconden.** De test zegt dat.
-- **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterde **Host**, **Poort** of **Gebruikersnaam** getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe.
+- **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterde **Host**, **Poort** of **Gebruikersnaam** getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gemigreerd.
 
 ## Stoppen {#leaving}
 
