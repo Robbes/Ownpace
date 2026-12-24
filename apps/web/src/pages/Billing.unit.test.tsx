@@ -5,7 +5,7 @@
  * server's (T3), the pay loop is reachable and role-gated (T1/T4), and the
  * payment-methods read is actually performed (T4).
  */
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { AxiosError, type AxiosResponse } from 'axios';
@@ -410,6 +410,66 @@ describe('the buyer, as data (0111 T1)', () => {
       expect(scrolled.mock.contexts[0]).toBe(document.getElementById('invoice-details'));
     } finally {
       Element.prototype.scrollIntoView = scrollIntoView;
+    }
+  });
+
+  /**
+   * Opened at the card, with two cards above it still reading: the pick and the
+   * data ceiling. `answer` lets both go at once, as answers of one page do.
+   */
+  const openAtTheCard = async (scrolled: () => void) => {
+    const scrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrolled;
+    let answerPick!: (pick: Awaited<ReturnType<typeof billingApi.getPick>>) => void;
+    let answerCeiling!: (ceiling: Awaited<ReturnType<typeof billingApi.getCeiling>>) => void;
+    vi.mocked(billingApi.getPick).mockReturnValue(new Promise((resolve) => (answerPick = resolve)));
+    vi.mocked(billingApi.getCeiling).mockReturnValue(new Promise((resolve) => (answerCeiling = resolve)));
+    renderBilling('/billing#invoice-details');
+    await screen.findByText('Not provided yet. Invoices cannot be issued until this is filled in.');
+    return {
+      heading: screen.getByRole('heading', { name: 'Invoice details' }),
+      answer: () => {
+        answerPick(NOTHING_TO_PICK);
+        answerCeiling(UNDER_THE_CEILING);
+      },
+      putBack: () => {
+        Element.prototype.scrollIntoView = scrollIntoView;
+      },
+    };
+  };
+  /** The heading of the data ceiling's card, which draws nothing until its answer is in. */
+  const ceilingCard = () => screen.queryByRole('heading', { name: 'Your data ceiling' });
+
+  it('…and once the last of them is drawn, not only answered', async () => {
+    const drawnThen: boolean[] = [];
+    const page = await openAtTheCard(() => drawnThen.push(ceilingCard() !== null));
+    try {
+      expect(ceilingCard()).toBeNull();
+      page.answer();
+      await waitFor(() => expect(page.heading).toHaveFocus());
+      expect(drawnThen, 'the card above was drawn after the page was scrolled, and pushed this one down').toEqual([true]);
+    } finally {
+      page.putBack();
+    }
+  });
+
+  it.each([
+    ['scrolled with a wheel', () => fireEvent.wheel(window)],
+    ['scrolled with a finger', () => fireEvent.touchMove(window)],
+    ['pressed a key', () => fireEvent.keyDown(document.body, { key: 'Tab' })],
+    ['pressed something', () => fireEvent.pointerDown(document.body)],
+  ])('…and leaves somebody who has %s meanwhile where they are', async (_what, does) => {
+    const scrolled = vi.fn();
+    const page = await openAtTheCard(scrolled);
+    try {
+      does();
+      page.answer();
+      expect(await screen.findByRole('heading', { name: 'Your data ceiling' })).toBeInTheDocument();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(scrolled).not.toHaveBeenCalled();
+      expect(page.heading).not.toHaveFocus();
+    } finally {
+      page.putBack();
     }
   });
 

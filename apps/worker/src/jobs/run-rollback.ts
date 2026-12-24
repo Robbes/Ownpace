@@ -43,7 +43,7 @@ import type { Pool } from 'pg';
 import * as schemaPg from '@openmig/ledger/schema-pg';
 import { asTenantId, asMappingId, renderEvent } from '@openmig/shared';
 import { raiseThePeakWhereThereIsOne } from '../the-peak-where-there-is-one.ts';
-import { log } from '@openmig/shared';
+import { log, loggableWords } from '@openmig/shared';
 import { openTaskPools } from './task-pools.ts';
 import { notifierFromEnv } from '@openmig/connectors';
 
@@ -211,13 +211,13 @@ export const runRollbackRun = leavesAReference(
         // Nothing was written. A refused rollback is not a failed cutover,
         // and marking it FAILED would turn "we did not do this" into "we
         // tried and broke it" in the event trail.
-        log.error(`Rollback refused: ${error.message}${error.hint ? ` ${error.hint}` : ''}`);
+        log.error(`Rollback refused: ${loggableWords(error)}${error.hint ? ` ${error.hint}` : ''}`);
         throw error;
       }
 
       const err = error as Error;
-      log.error('Rollback failed', { error: err.message });
-      log.error(`Rollback failed: ${err.message}`);
+      log.error('Rollback failed', { error: loggableWords(err) });
+      log.error(`Rollback failed: ${loggableWords(err)}`);
 
       // Try to log the failure even if rollback failed
       try {

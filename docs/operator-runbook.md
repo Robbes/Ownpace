@@ -1566,8 +1566,11 @@ remove them by hand with `--remove`.
 
 ## A sign-in account locked by wrong passwords
 
-Ten wrong passwords in a row lock an account at the identity provider. The
-count starts again after a correct password or a reset.
+Ten wrong passwords in a row lock an account at the identity provider, and so do
+ten wrong codes from an authenticator app. Each count starts again after a
+correct one, the passwords' also after a reset. Codes are asked only after the
+password was right, so codes that lock an account say that somebody has its
+password: ask the person to change it.
 Nothing unlocks it by itself: the provider's lockout policy says the person
 *"has to be unlocked by an administrator afterward"*, which during the alpha is
 you. Anybody who knows a tester's login name can lock that tester out by
@@ -1599,9 +1602,10 @@ unset PAT
 (`proto/zitadel/user/v2/user_service.proto` at v4.19.4); it refuses an account
 that is not locked. An empty listing means nobody is locked. Unlock only an
 account whose owner asked you to, by the address they wrote from: an unlock
-gives the next guesser ten more tries. The number is
-`SIGN_IN_LOCKOUT_PASSWORDS` in `deploy/compose/setup-zitadel.sh`, the same in
-`managed.yml` for a fresh instance.
+gives the next guesser ten more tries. The numbers are
+`SIGN_IN_LOCKOUT_PASSWORDS` and `SIGN_IN_LOCKOUT_CODES` in
+`deploy/compose/setup-zitadel.sh`, the same in `managed.yml` for a fresh
+instance.
 
 ## Somebody in two organisations
 
@@ -1785,7 +1789,10 @@ organisation has the id.
 **What it holds, and what it never holds.** Per migration: every item the
 ledger has, its outcome in words, and the reason when it was not copied; a
 summary per migration and data type, with the counts; and what the support log
-records about the organisation. Never a credential, a token, a connection's
+records about the organisation. **Of an account that a person connected through
+their own link, how many items had which outcome, and no names**: the export
+goes to the organisation, which the app does not show them either (ADR-0035
+decision 5). Never a credential, a token, a connection's
 configuration (`secret_ref`, `encrypted_credentials`, `config`, the mapping's
 `*_config_override` and `source_secret_ref`), the providers' own identifiers
 (`source_ref`, `target_ref`), and nothing of another organisation. The queries
@@ -1795,9 +1802,10 @@ below select named columns only; do not add `*` to one.
 migration, for a member of the organisation who signs in: the completion report
 (`GET /api/migrations/:mappingId/completion-report`, *Download the report* on
 the Finish page and the migration's page) and the confirmed list's CSV
-(`GET /api/migrations/:mappingId/confirmed-list/export`). Neither is refused
-while the organisation is closed, so a requester who can still sign in can
-download both until the purge. You are not a member of their organisation, and
+(`GET /api/migrations/:mappingId/confirmed-list/export`), which for an account
+that a person connected is counts as well. Neither is refused while the
+organisation is closed, so a requester who can still sign in can download both
+until the purge. You are not a member of their organisation, and
 the support screens cannot show items, by design. So the export by hand is read
 at the machine, on the owner's connection: `psql` as `POSTGRES_USER` in the
 stack's own Postgres container, as *Sign-in accounts nobody let in* and
@@ -1805,9 +1813,12 @@ stack's own Postgres container, as *Sign-in accounts nobody let in* and
 force there** (the owner is a superuser, `docs/rls-guide.md` §2), so every
 query names the organisation, and that filter is the only thing that keeps
 every other organisation's rows out of the file. The confirmed list's `state`
-is derived in the query exactly as `rowFor` derives it
-(`packages/shared/src/confirmed-list.ts`), so the export never says `verified`
-of a row the app's list would not.
+is derived in the query exactly as the app derives it (`rowFor` in
+`packages/shared/src/confirmed-list.ts`, `ConfirmationStore.rowsFor`), so the
+export never says `verified` of a row the app's list would not: nor of a copy
+that was written again after it was checked, nor of one that waits for a change
+of an address. `scripts/a-person-who-asks-what-we-hold.unit.test.ts` compares
+the two over every case.
 
 **1. The organisation, and where the file goes.** From the stack's checkout,
 `~/ownpace-live` for testers. The organisation's id is read into the shell
@@ -1900,10 +1911,16 @@ SQL
 for M in $IDS; do
   csv "$M" > "$D/items-$M.csv" <<'SQL'
 COPY (
-  SELECT i.domain,
-         regexp_replace(i.collection, '^([=+@\t\r-])', '''\1') AS collection,
-         regexp_replace(i.natural_key, '^([=+@\t\r-])', '''\1') AS item,
-         regexp_replace(i.display_name, '^([=+@\t\r-])', '''\1') AS name,
+  WITH whose AS (
+    -- An account its person connected: counted, and nothing of it is named.
+    SELECT source_secret_ref IS NOT NULL OR grant_withdrawn_at IS NOT NULL AS the_persons
+      FROM public.mailbox_mapping WHERE tenant_id = :'tenant' AND id::text = :'mapping'
+  ), listed AS (
+  SELECT CASE WHEN NOT w.the_persons THEN i.id END AS one,
+         i.domain,
+         CASE WHEN NOT w.the_persons THEN regexp_replace(i.collection, '^([=+@\t\r-])', '''\1') END AS collection,
+         CASE WHEN NOT w.the_persons THEN regexp_replace(i.natural_key, '^([=+@\t\r-])', '''\1') END AS item,
+         CASE WHEN NOT w.the_persons THEN regexp_replace(i.display_name, '^([=+@\t\r-])', '''\1') END AS name,
          CASE i.status
            WHEN 'copied'         THEN 'copied'
            WHEN 'updated'        THEN 'updated'
@@ -1936,28 +1953,43 @@ COPY (
            WHEN i.last_error IS NOT NULL                 THEN 'not classified'
          END AS reason,
          CASE
-           WHEN i.status NOT IN ('copied', 'updated', 'adopted', 'tombstoned', 'deleted_source')
+           WHEN NOT w.the_persons AND i.status NOT IN ('copied', 'updated', 'adopted', 'tombstoned', 'deleted_source')
            THEN regexp_replace(i.last_error, '^([=+@\t\r-])', '''\1')
          END AS provider_said,
          i.size_bytes,
-         to_char(i.first_seen_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first_seen_at,
-         to_char(i.last_synced_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_copied_at,
-         regexp_replace(i.repaired, '^([=+@\t\r-])', '''\1') AS repaired,
+         CASE WHEN NOT w.the_persons THEN to_char(i.first_seen_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS first_seen_at,
+         CASE WHEN NOT w.the_persons THEN to_char(i.last_synced_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS last_copied_at,
+         CASE WHEN NOT w.the_persons THEN regexp_replace(i.repaired, '^([=+@\t\r-])', '''\1') END AS repaired,
          CASE
-           WHEN i.confirmed_answer = 'unreachable' THEN 'unchecked'
+           WHEN i.confirmed_answer = 'unreachable' AND a.about_it THEN 'unchecked'
            WHEN i.status IN ('pending', 'skipped', 'failed', 'left_behind', 'superseded') THEN 'never-placed'
            WHEN i.status = 'adopted'    THEN 'yours'
            WHEN i.status = 'tombstoned' THEN 'removed'
-           WHEN i.confirmed_answer IS NULL           THEN 'unchecked'
+           WHEN i.confirmed_answer IS NULL OR NOT a.about_it THEN 'unchecked'
            WHEN i.confirmed_answer = 'absent'        THEN 'missing'
+           -- A copy that waits for a change of an address is not what the table says now.
+           -- The digest is the one of no change (ADDRESS_DIGEST_OF_NO_CHANGE).
+           WHEN i.confirmed_answer = 'match'
+            AND i.address_digest_due <> coalesce(i.address_digest, '2cbba60cb6d49adc1df7c709282f76838ca4cdb6e5062805e6f49e90acd08582')
+            AND i.address_left_at IS NULL AND i.target_version <> '' AND i.target_version NOT LIKE 'W/%' THEN 'differs'
            WHEN i.confirmed_answer = 'match'         THEN 'verified'
            WHEN i.confirmed_answer = 'differs'       THEN 'differs'
            WHEN i.confirmed_answer = 'uncomparable'  THEN 'present'
          END AS state,
-         to_char(i.confirmed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS checked_at
-    FROM public.item i
+         CASE WHEN NOT w.the_persons AND a.about_it THEN to_char(i.confirmed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS checked_at
+    FROM public.item i CROSS JOIN whose w
+   -- An answer from before the copy was written again is not about it any more.
+   CROSS JOIN LATERAL (
+     SELECT (date_trunc('milliseconds', i.last_synced_at) >= date_trunc('milliseconds', i.confirmed_at)) IS NOT TRUE AS about_it
+   ) a
    WHERE i.tenant_id = :'tenant' AND i.mapping_id::text = :'mapping'
-   ORDER BY i.domain, i.collection, i.natural_key
+  )
+  SELECT domain, collection, item, name, outcome, reason, provider_said, sum(size_bytes) AS size_bytes,
+         first_seen_at, last_copied_at, repaired, state, checked_at, count(*) AS items
+    FROM listed
+   GROUP BY one, domain, collection, item, name, outcome, reason, provider_said,
+            first_seen_at, last_copied_at, repaired, state, checked_at
+   ORDER BY domain, collection, item, outcome, reason, state
 ) TO STDOUT WITH (FORMAT csv, HEADER);
 SQL
 done
@@ -1969,8 +2001,12 @@ COPY (
       FROM public.item WHERE tenant_id = :'tenant'
      GROUP BY mapping_id, domain, status
   ), state AS (
-    SELECT mapping_id, domain, state, last_error_category, last_error
-      FROM public.migration_status WHERE tenant_id = :'tenant'
+    -- What the provider said is left out for an account its person connected.
+    SELECT s.mapping_id, s.domain, s.state, s.last_error_category, s.last_error,
+           m.source_secret_ref IS NOT NULL OR m.grant_withdrawn_at IS NOT NULL AS the_persons
+      FROM public.migration_status s
+      JOIN public.mailbox_mapping m ON m.id = s.mapping_id AND m.tenant_id = s.tenant_id
+     WHERE s.tenant_id = :'tenant'
   )
   SELECT coalesce(c.mapping_id, s.mapping_id) AS migration_id,
          coalesce(c.domain, s.domain) AS domain,
@@ -1993,7 +2029,7 @@ COPY (
            WHEN s.last_error_category IS NOT NULL        THEN replace(s.last_error_category, '_', ' ')
            WHEN s.last_error IS NOT NULL                 THEN 'not classified'
          END AS data_type_reason,
-         CASE WHEN s.state = 'failed'
+         CASE WHEN s.state = 'failed' AND NOT s.the_persons
               THEN regexp_replace(s.last_error, '^([=+@\t\r-])', '''\1') END AS data_type_provider_said,
          CASE c.status
            WHEN 'copied'         THEN 'copied'
@@ -2044,10 +2080,17 @@ delete `$D` and start step 2 again. The files, and their columns:
 | File | One row per | Columns |
 | --- | --- | --- |
 | `migrations.csv` | migration | `migration_id`, `migration` (its name), `status`, `from_account`, `to_account`, `created_at` |
-| `items-<migration_id>.csv` | item the ledger has for that migration | `domain`, `collection`, `item` (the natural key), `name` (`display_name`), `outcome`, `reason`, `provider_said`, `size_bytes`, `first_seen_at`, `last_copied_at`, `repaired`, `state`, `checked_at` |
+| `items-<migration_id>.csv` | item the ledger has for that migration; of an account that a person connected, data type, outcome, reason and state | `domain`, `collection`, `item` (the natural key), `name` (`display_name`), `outcome`, `reason`, `provider_said`, `size_bytes`, `first_seen_at`, `last_copied_at`, `repaired`, `state`, `checked_at`, `items` (how many the row is about) |
 | `summary.csv` | migration, data type and outcome | `migration_id`, `domain`, `data_type_state`, `data_type_reason`, `data_type_provider_said`, `outcome`, `items`, `size_bytes` |
 | `support-log.csv` | support-screen read | `at`, `operator` (the subject), `screen`, `searched_for`, `result_count` |
 
+- **Of an account that a person connected** (`source_secret_ref` or
+  `grant_withdrawn_at` on its migration), a row is about all items of one data
+  type with the same outcome, reason and state. `items` says how many,
+  `size_bytes` is their sum, and `collection`, `item`, `name`, `provider_said`,
+  `repaired` and the times are empty, as is `data_type_provider_said` in
+  `summary.csv`. Say so in the mail, or the empty columns read as a fault. Every
+  other row is about one item.
 - `outcome` is the ledger's status in words: *copied*, *updated*, *already
   there* (`adopted`), *not copied: failed*, *not copied: skipped*, *left behind
   on your decision* (`left_behind`), *replaced by a later version*
@@ -2065,9 +2108,10 @@ delete `$D` and start step 2 again. The files, and their columns:
 - `state` and `checked_at` are the confirmed list's: `verified`, `differs`,
   `present`, `yours`, `missing`, `never-placed`, `removed` or `unchecked`, and
   when the target was asked. `unchecked` with no `checked_at` is an item no
-  confirmation pass has reached.
+  confirmation pass has reached, or one that was copied again since it was
+  checked.
 - `summary.csv` takes the place of the completion report's counts, which only a
-  member can download: its `items` add up, per migration, to the rows of that
+  member can download: its `items` add up, per migration, to the `items` of that
   migration's file.
 - `support-log.csv` is privacy §4.5's: every read of a support screen that names
   the organisation, and, with an address, each search by address whose text is

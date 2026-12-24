@@ -29,6 +29,7 @@ import { formatDateTime } from '../i18n/datetime.ts';
 import type { StringKey } from '../i18n/index.tsx';
 import DiscoveryCounts from '../components/confirm/DiscoveryCounts.tsx';
 import { DestinationSpaceLines } from '../components/DestinationSpace.tsx';
+import { SharedCalendarsInTheFile } from '../components/SharedCalendars.tsx';
 import {
   RefusedNativeAcknowledgement,
   needsAcknowledgement,
@@ -270,6 +271,8 @@ const Confirm: React.FC = () => {
                   }
                   id={m.mappingId}
                 />
+                {/* What stays behind unless its mapping file says so (0171 T6). */}
+                <SharedCalendarsInTheFile domains={domains} />
               </>
             ) : (
               // After the start it is a historical snapshot: the source keeps
@@ -290,6 +293,7 @@ const Confirm: React.FC = () => {
                     long ago. A domain missing from an old snapshot is missing
                     from the record, not in flight. */}
                 <DiscoveryCounts domains={domains} />
+                <SharedCalendarsInTheFile domains={domains} />
               </details>
             )}
 

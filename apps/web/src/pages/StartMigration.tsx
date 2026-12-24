@@ -3572,6 +3572,7 @@ const MigrationCheck: React.FC<{
         </div>
       )}
       <MigrationCountSection
+        mappingId={mappingId}
         count={count}
         acked={acked}
         onAcked={setAcked}

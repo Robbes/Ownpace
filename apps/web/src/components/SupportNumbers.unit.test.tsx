@@ -170,6 +170,40 @@ describe('the website’s visits', () => {
   });
 });
 
+describe('coming back to the screen', () => {
+  it('reads the numbers again, though the app keeps an answer for five minutes', async () => {
+    const later: Numbers = {
+      ...NUMBERS,
+      site: { ...NUMBERS.site, days: NUMBERS.site.days.map((d) => (d.soFar ? { ...d, visits: 9 } : d)) },
+    };
+    numbersMock.mockResolvedValueOnce(NUMBERS).mockResolvedValueOnce(later);
+    // As `App.tsx` makes it: an answer counts as fresh for five minutes.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } } });
+    const page = (shown: boolean) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter>{shown ? <SupportNumbers /> : <p>another screen</p>}</MemoryRouter>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page(true));
+    await screen.findByText(fill(S['support.numbers.site.today'], { visits: 2, views: 3 }));
+
+    rerender(page(false));
+    rerender(page(true));
+
+    expect(await screen.findByText(fill(S['support.numbers.site.today'], { visits: 9, views: 3 }))).toBeInTheDocument();
+    expect(numbersMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('says a day that is not over in a word of its own', async () => {
+    numbersMock.mockResolvedValue(NUMBERS);
+    mount(<SupportNumbers />);
+    const days = await screen.findByRole('region', { name: S['support.numbers.site.days'] });
+    const today = within(days).getAllByRole('rowheader')[0]!;
+    // What a screen reader and a copied table get: the space is in the text, and not only drawn.
+    expect(today.textContent).toMatch(new RegExp(`\\S ${S['support.numbers.site.soFar']}$`));
+  });
+});
+
 describe('the service’s own counts', () => {
   it('a block per kind: each state in all, 30 days and 7, a sum where there are more, none yet where none, and the operators’ own beside them', async () => {
     numbersMock.mockResolvedValue(NUMBERS);

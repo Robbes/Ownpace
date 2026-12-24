@@ -191,7 +191,7 @@ Dit ene antwoord bepaalt of u überhaupt beveiligingswaarschuwingen ziet. **Kies
 2. **APIs & Services → Library →** zet de API aan achter elk onderdeel dat deze client bedient. Elk is een aparte schakelaar, en een schakelaar die uit staat, weigert het eerste verzoek met `accessNotConfigured`.
 
    - Bestanden: **Google Drive API**, voor elk Drive-verzoek.
-   - Agenda: **CalDAV API**. De CalDAV-server van Google is een Cloud-API zoals elke andere.
+   - Agenda: **CalDAV API**. De CalDAV-server van Google is een Cloud-API zoals elke andere. Zet ook **Google Calendar API** aan: deze dienst weet dan welke agenda's iemand anders met u deelt, en [laat die aan hun eigenaar over](start.md#shared-calendars). Zonder die API wordt elke agenda gekopieerd.
    - Contacten: **Google Contacts CardDAV API**, hetzelfde, voor CardDAV.
    - Mail: **Gmail API**. IMAP zelf heeft geen API nodig; staat deze aan, dan staat de scope `https://mail.google.com/` in de scopekiezer van het toestemmingsscherm en hoeft u hem niet met de hand te plakken.
    - Taken: **Google Tasks API**. De taken van Google staan niet op de CalDAV; het onderdeel Taken leest deze API.

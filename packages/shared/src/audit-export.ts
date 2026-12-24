@@ -37,6 +37,7 @@
  */
 
 import { createHmac } from 'node:crypto';
+import { loggableWords } from './loggable-error.ts';
 import { log } from './logger.ts';
 
 /** The purpose the pseudonym key is kept under (`deploymentKeyFor`). */
@@ -396,7 +397,7 @@ export function exportAuditEvent(event: AuditExportEvent): void {
       await current.record(event);
     } catch (err) {
       log.warn(
-        `[audit-export] a line was not written (${err instanceof Error ? err.message : 'unknown error'}); ` +
+        `[audit-export] a line was not written (${loggableWords(err)}); ` +
           'the event itself is recorded, and the download serves it.',
       );
     }

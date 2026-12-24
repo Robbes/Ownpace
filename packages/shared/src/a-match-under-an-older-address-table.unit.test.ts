@@ -187,12 +187,12 @@ describe('the mutation that drops the check of the mark', () => {
     const rule = '  if (waitsForAnAddressChange(digest.item, digest.due)) {';
     expect(source).toContain(rule);
     // The mutant: a copy is older only by its own digest's absence, as before S3.
+    // It stands elsewhere, so whatever the module imports from beside itself is
+    // named in full.
     const here = (f: string) => pathToFileURL(join(import.meta.dirname, f)).href;
     const mutated = source
       .replace(rule, '  if (false) {')
-      .replace("from './fingerprint-scheme.ts'", `from '${here('fingerprint-scheme.ts')}'`)
-      .replace("from './address-changes.ts'", `from '${here('address-changes.ts')}'`)
-      .replace("from './address-digest-due.ts'", `from '${here('address-digest-due.ts')}'`);
+      .replace(/from '\.\/([^']+)'/g, (_, file: string) => `from '${here(file)}'`);
     const dir = mkdtempSync(join(tmpdir(), 'confirmed-list-mutant-'));
     try {
       const file = join(dir, 'confirmed-list.ts');

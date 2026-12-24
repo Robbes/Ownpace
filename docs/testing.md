@@ -64,6 +64,11 @@ pull request that makes it also tests it where it could be proved wrong:
 The unit tests stay what they were: they hold every case and every fault, and fast. The test above
 holds that it works outside them, so one case that goes all the way through is enough.
 
+**What the API's start puts together is tested on the start.** The other suites import the API's
+`app`, and `index.ts` starts nothing under a test. So a setting it reads at its start, a limit in
+front of every route, or what an empty database gets is asked of the process itself, in
+`apps/api/src/the-api-as-the-service-starts-it.integration.test.ts`.
+
 **A section of the smoke comes with a guard.** No pull request runs the smoke, so a test in
 `scripts/` runs the section as it is written against stand-ins, once as it should be and once per
 fault (`scripts/a-setting-only-its-file-was-asked-for.unit.test.ts` is a small one). The pull
@@ -216,6 +221,9 @@ Use the `*.unit.test.ts` / `*.integration.test.ts` naming convention:
   same shape.
 - `packages/core/src/dav-sync.integration.test.ts` - **target-write** coverage for all three DAV
   domains (see "Multi-domain target-write coverage" below).
+- `apps/worker/src/jobs/a-shared-calendar-left-to-its-owner.integration.test.ts` - a calendar one
+  Nextcloud account shares with another: what the count says of it and what a pass copies, with and
+  without *Copy anyway* (workplan 0171 T6).
 
 ### Multi-domain target-write coverage
 
@@ -622,8 +630,9 @@ What they teach, for any test against a database or a clock:
   the source over IMAPS, builds + starts the self-host appliance, and runs the restart-resume
   idempotency gate, then tears down. Installs `stalwart-cli` itself (same install
   step as `integration-tests`, see below) since it drives `setup-stalwart.sh`'s provisioning phase.
-  **The upgrade gate** (workplan 0179 T5), last, on both nights and every dispatch, Postgres and
-  PGlite (workplan 0181 T4; the Postgres night alone until alpha.27):
+  **The upgrade gate** (workplan 0179 T5), after every gate that reads the targets it writes to,
+  on both nights and every dispatch, Postgres and PGlite (workplan 0181 T4; the Postgres night
+  alone until alpha.27):
   `scripts/previous-release.mjs` names the release to upgrade from (the newest `CHANGELOG.md`
   release whose tag is published and is not this commit, so on the tagged commit itself it is the
   release before; one whose image was published without a signature is named in the script's
@@ -665,6 +674,24 @@ What they teach, for any test against a database or a clock:
     person or a migration answers 409 `one_person_here` with its reason (ADR-0050).
   Its logic is held off the stack by `test/e2e/owner-flows-lib.unit.test.ts`, against a fake
   appliance and Nextcloud (`test/e2e/owner-flows-fake.ts`), one break at a time.
+  **The ending gate** (workplan 0179 T12), the last thing the run does to its appliance, on both
+  nights and every dispatch: `test/e2e/selfhost-ending.e2e.test.ts` follows
+  `docs/selfhost-ending-the-service.md` to its end, by the four commands of the page, read from
+  the page. On PGlite first a dry run beside the running appliance, which must refuse and give the
+  page's command to stop it (over a minute: it watches the other container's lock that long);
+  then the appliance stopped; the dry run, which must read the organisation from the database and
+  exit 0; the run, which must end in *Done* with the page's command to delete the data; `down -v`;
+  and the run again, as after a wipe, which must end *WITHOUT THE DATA*, exit 2, and never *Done*.
+  The data is deleted only after *Done*. The run has no Google token, so Google is never asked,
+  and the gate stops before the real run if the dry run names one. It stands after the
+  diagnostics, which read the container and the database it deletes, and runs only when every
+  gate before it passed. It does nothing without `ENDING_GATE_DELETES_THE_DATA=yes`, which that
+  step alone sets, so `pnpm test:e2e` on a machine with an appliance of somebody's own leaves it
+  alone. Its log is a line per step, and an error shows what the command said without the
+  machine's addresses, ports, name and home folder. Its logic is held off the stack by
+  `test/e2e/ending-gate-lib.unit.test.ts`, against a stand-in for compose and the appliance, one
+  break at a time. Not covered: that Google withdraws a token, which the revoker's own unit tests
+  hold. Windows runs the same program from the zip in `windows-payload.yml`'s `smoke`.
 - `e2e-managed.yml` — nightly (asked for at 03:30 UTC; GitHub starts it hours later: the fourteen
   of 10 to 23 December 2026 began between 09:29 and 23:35 UTC) and on dispatch, on the machine: the
   managed-edition gate, run against a long-lived configured stack, so it does not prove bring-up
@@ -953,7 +980,8 @@ What they teach, for any test against a database or a clock:
   file and line, belongs in code scanning, which only people with write access can read), and fails a scan that did not finish: no SARIF, a file CodeQL could not
   extract, or a source file the checkout tracks that is not among the files CodeQL says it
   extracted, since CodeQL parses TypeScript with its own compiler and not this repository's
-  TypeScript 7. **Its proof:** dispatched with `proof`, it also reads the known-bad fixture in
+  TypeScript 7. The tests are left out since 2026-12-24 (`.github/codeql/`): they type bad input on
+  purpose, and none ships. **Its proof:** dispatched with `proof`, it also reads the known-bad fixture in
   `scripts/fixtures/codeql-known-bad` (which the ordinary run leaves out,
   `.github/codeql/codeql.yml`), uploads nothing, and is red unless `js/sql-injection` and
   `js/reflected-xss` are both reported there. Held by
@@ -1258,7 +1286,10 @@ each entry is a candidate for a workplan, not a promise.
   real mail server two of them run whole: the count
   (`a-real-mailbox-counted-without-trash-and-spam.integration.test.ts`) and
   the pass (`a-real-folder-the-pass-may-not-open.integration.test.ts`), both
-  against Stalwart. The rest meets real mail and DAV servers only in the smoke
+  against Stalwart. The Finish check and both removals run whole on PostgreSQL,
+  with a small file server for the new system
+  (`what-a-failed-run-keeps.integration.test.ts`). The rest meets real mail and
+  DAV servers only in the smoke
   (`deploy/compose/smoke-managed.sh`, which `e2e-managed.yml` runs nightly).
   The runner that wraps them, `apps/worker/src/runner/` (workplan 0167 T6),
   is tested: `worker.integration.test.ts` runs the worker against a real
@@ -1280,7 +1311,15 @@ each entry is a candidate for a workplan, not a promise.
   stack (`smoke-managed.sh`: which account, and none named beside the question).
 - **What only an account at the provider can show**: a contact deleted in
   Microsoft 365, and a change link that Microsoft no longer takes (workplan
-  0114); Cirrux's own answers (0160). Their tests answer in the provider's place.
+  0114); Cirrux's own answers (0160); an answer that says to wait zero seconds,
+  and the next page of one of Microsoft's lists (0006 §X); and the lowest TLS
+  version at a provider we name (0185 T2). Their tests answer in the provider's
+  place.
+- **A target that gives only weak versions**, and a character that its answer
+  writes as a number (0006 §X). Nobody has seen whether the Nextcloud and the
+  Stalwart of the suites give one (0149 D4), so
+  `target-edit-protection.unit.test.ts` and `dav-multistatus.unit.test.ts`
+  answer in a server's place.
 - **The scripts that run on the machine itself**: a deploy, a deploy that goes
   back, the copy before it, and the box's daily checks (`deploy/compose/`).
   Their tests run them against stand-ins for Docker, git and the database. The

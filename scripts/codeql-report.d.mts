@@ -17,6 +17,8 @@ export declare const MIN_EXTRACTED: number;
 export declare const SOURCE: RegExp;
 /** What CodeQL leaves out by default. */
 export declare const LEFT_OUT: RegExp;
+/** Our own tests, which its configuration leaves out. */
+export declare const TESTS: RegExp;
 
 /** The tracked files a finished scan must have extracted. */
 export declare function expectedFiles(tracked: ReadonlyArray<string>, options: { readonly proof: boolean }): string[];

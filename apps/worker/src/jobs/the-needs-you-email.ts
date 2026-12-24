@@ -62,6 +62,7 @@ import {
   type MappingRef,
   type NotificationLocale,
   type StoppedOn,
+  loggableWords,
 } from '@openmig/shared';
 import { firstCopyChannel, type FirstCopyDeps } from './the-first-copy-email.ts';
 
@@ -438,7 +439,7 @@ export async function sayItNeedsYou(
     await send(to, locale, renderEvent({ kind: 'migration_needs_you', ...said }, locale));
   } catch (err) {
     await nobodyTold('no_channel').catch((e: unknown) =>
-      log.error(`[needs-you] ${mappingId}: could not keep that the mail is still owed:`, e instanceof Error ? e.message : e),
+      log.error(`[needs-you] ${mappingId}: could not keep that the mail is still owed:`, loggableWords(e)),
     );
     throw err;
   }

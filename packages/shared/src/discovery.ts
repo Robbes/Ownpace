@@ -49,6 +49,9 @@ export interface DomainDiscovery {
    * away — but that is a choice the owner makes at the confirm screen, and it
    * can only be a choice if the number is in front of them. Totalled when read,
    * as `unlistedItems` is (`excludedFromCollections`).
+   *
+   * Not here either: the events of a calendar left to its owner's migration.
+   * They are in no total of this row, and in that calendar's own `notOwned`.
    */
   readonly excludedItems?: number;
   /**
@@ -137,6 +140,25 @@ export interface DiscoveryCollection {
    * decision.
    */
   readonly excluded?: string;
+  /**
+   * A calendar somebody else shares with the account (workplan 0171 T6), and
+   * what this migration does with it.
+   *
+   * Beside `excluded` and not one of its reasons: that one is a rule about
+   * Trash and Spam, and this is a choice, made per calendar on the page that
+   * shows the count. Set for a calendar that is copied anyway too, so the
+   * choice can be taken back where it was made.
+   */
+  readonly notOwned?: {
+    /** What the choice names it by. Absent where the names are withheld. */
+    readonly path?: string;
+    /** How the source names its owner, when it does. */
+    readonly owner?: string;
+    /** Copied, because it was chosen; otherwise left to its owner's migration. */
+    readonly copied: boolean;
+    /** For a row whose names are withheld: how many calendars it stands for. */
+    readonly calendars?: number;
+  };
 }
 
 /**
@@ -207,18 +229,29 @@ export interface DiscoveryRecord extends DomainDiscovery {
  * that is all that is left of them: one row for each reason, with an EMPTY
  * name. Empty rather than absent, because a page left open from the version
  * before reads `name` as text and would refuse the whole answer without it.
+ *
+ * The calendars somebody else shares with that person are such rows too: one
+ * for those that are left out and one for those copied anyway, each with how
+ * many it stands for, and neither a name, an owner nor a path (0171 T6).
  */
 export function withheldDiscovery(row: DiscoveryRecord): DiscoveryRecord {
   const { lastError, perCollection, ...kept } = row;
   const leftBehind = new Map<string, number>();
-  for (const { excluded, items } of perCollection ?? []) {
+  const notOwned = new Map<boolean, { items: number; calendars: number }>();
+  for (const { excluded, items, notOwned: theirs } of perCollection ?? []) {
     if (excluded !== undefined && items > 0) leftBehind.set(excluded, (leftBehind.get(excluded) ?? 0) + items);
+    if (theirs === undefined) continue;
+    const so = notOwned.get(theirs.copied) ?? { items: 0, calendars: 0 };
+    // An empty calendar counts among them: whoever shared it may fill it.
+    notOwned.set(theirs.copied, { items: so.items + items, calendars: so.calendars + 1 });
   }
+  const rows: DiscoveryCollection[] = [
+    ...[...leftBehind].map(([excluded, items]) => ({ name: '', items, excluded })),
+    ...[...notOwned].map(([copied, { items, calendars }]) => ({ name: '', items, notOwned: { copied, calendars } })),
+  ];
   return {
     ...kept,
-    ...(leftBehind.size > 0
-      ? { perCollection: [...leftBehind].map(([excluded, items]) => ({ name: '', items, excluded })) }
-      : {}),
+    ...(rows.length > 0 ? { perCollection: rows } : {}),
     ...(lastError ? { lastErrorWithheld: true as const } : {}),
   };
 }

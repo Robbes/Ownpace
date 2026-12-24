@@ -2,7 +2,26 @@
 
 > **In one line:** The web app on phones, screen readers and in-app browsers: phone menu focus, `CreateMapping` wizard focus, the consent popup opened on the press, grant page language, ARIA state, axe and WebKit tests, an accessibility statement.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24, build: a new screen's heading keeps focus once its data is read, for alpha.43.** The
+browser cases written that day found three things that the unit tests could not:
+
+- **Focus went with *Loading…*** (T3 (b)). A screen that draws its title over *Loading…*, and again
+  once its data is read, draws two elements, and the first took focus with it when it went: seen in
+  Chromium on Accounts, Billing and a first visit to Migrations, and read in the source of a
+  person's page. `useNewPageTakesFocus` now gives it to the heading that takes that one's place, for
+  as long as the reader has pressed nothing. It is one rule for every screen, so
+  `managed-ui.ui.test.ts` opens every entry of the menu by keyboard, with answers that take a
+  moment, and asks for focus on its one heading once all is drawn: the next such screen is in it.
+- **Two page headings on the appliance's Accounts and log.** Both draw their own `<h1>` and the bar
+  kept its own beside it, as 0159 §6 item 1 had found of two others. `appliance-ui.ui.test.ts` now
+  asks for one on each of the appliance's screens, with no exception left.
+- **A card that a link names, pushed down again.** `useBroughtIntoView` scrolled once the last answer
+  was counted as read, which is before it is drawn, so a card above could still push the named one
+  down. Chromium holds the place by itself, and a browser need not: with that held off, *Invoice
+  details* stood more than 400 pixels too low on a phone. It now waits until the last answer is drawn,
+  and leaves somebody who scrolled or pressed something meanwhile where they are.
 
 **2026-12-23, build: a tab left open across a deploy says so, and a first visit is 0.6 MB, for
 alpha.42.** The reload prompt of 2026-09-29 (below) offers a reload when the site serves a newer

@@ -21,7 +21,7 @@
  */
 
 import { CONTAINER_FINGERPRINT_VERSION } from './fingerprint-scheme.ts';
-import type { DiscoveryDomain } from './discovery.ts';
+import { DISCOVERY_DOMAINS, type DiscoveryDomain } from './discovery.ts';
 import type { AddressChangeWaitsFor, LedgerRecord } from './ports.ts';
 import { guardsAnAddressRewrite, waitsForAnAddressChange } from './address-digest-due.ts';
 
@@ -731,7 +731,9 @@ export function confirmedList<Row extends ConfirmedRow>(
  * missing is not a list anybody can act on, and this is the one somebody
  * deletes their originals on the strength of. The privacy answer is that the
  * list is served to the owner's own session only — never to a 0122 view link,
- * which sees counts and states and no keys at all.
+ * which sees counts and states and no keys at all — and that an account which
+ * the person being migrated connected themselves is only counted, for the owner
+ * too ({@link ConfirmedCounts}).
  */
 export interface ConfirmedRowView extends ConfirmedRow {
   readonly domain: DiscoveryDomain;
@@ -802,30 +804,106 @@ export function confirmedListCsv(rows: readonly ConfirmedRowView[]): string {
   // `older`, and empty where no address change touched the copy. The screen
   // says these as counts; this file says them per item (the review's S8).
   const header = ['domain', 'collection', 'item', 'name', 'state', 'claim', 'checked_at', 'address'];
-  const lines = [header.map(csvField).join(',')];
-  for (const r of rows) {
-    lines.push(
-      [
-        r.domain,
-        r.collection,
-        r.naturalKey,
-        // A SUMMARY and an FN are written by whoever wrote them, so this field
-        // goes through `csvField` like every other — see the formula note
-        // above, which named calendar summaries before one could reach here.
-        r.displayName ?? '',
-        r.state,
-        r.claim,
-        r.confirmedAt ?? '',
-        r.address ?? '',
-      ]
-        .map(csvField)
-        .join(','),
-    );
-  }
+  return csvFile(
+    header,
+    rows.map((r) => [
+      r.domain,
+      r.collection,
+      r.naturalKey,
+      // A SUMMARY and an FN are written by whoever wrote them, so this field
+      // goes through `csvField` like every other — see the formula note
+      // above, which named calendar summaries before one could reach here.
+      r.displayName ?? '',
+      r.state,
+      r.claim,
+      r.confirmedAt ?? '',
+      r.address ?? '',
+    ]),
+  );
+}
+
+/** A header and its rows, as the file a spreadsheet opens: see {@link confirmedListCsv}. */
+function csvFile(header: readonly string[], rows: ReadonlyArray<readonly string[]>): string {
   // Written as an escape, never as a literal: an invisible U+FEFF in source is
   // one a formatter, a linter's no-irregular-whitespace rule or a careless
   // paste removes without anybody seeing it go.
-  return `\uFEFF${lines.join('\r\n')}\r\n`;
+  return `\uFEFF${[header, ...rows].map((fields) => fields.map(csvField).join(',')).join('\r\n')}\r\n`;
+}
+
+/**
+ * ONE DATA TYPE'S PART OF THE ACCOUNT, IN NUMBERS ONLY.
+ *
+ * What the list says to an organisation about an account that the person being
+ * migrated connected themselves (ADR-0035 decision 5): a row names a message's
+ * subject, a file or a contact, and those are that person's. How many items
+ * are in each state says as much as the organisation may know, and per data
+ * type it still says where to look.
+ */
+export interface ConfirmedCounts {
+  readonly domain: DiscoveryDomain;
+  /** Every state, the empty ones too, as `ConfirmedList.byState` counts them. */
+  readonly byState: Readonly<Record<RowState, number>>;
+}
+
+/**
+ * Count rows per data type, one at a time, as {@link confirmedListOf} does and
+ * for its reason: the read that feeds it is paged. A data type with no item is
+ * not in the answer; the others stand in the order a person ticks them.
+ */
+export function confirmedCountsOf(): {
+  add(row: Pick<ConfirmedRowView, 'domain' | 'state'>): void;
+  result(): ConfirmedCounts[];
+} {
+  const counted = new Map<DiscoveryDomain, Record<RowState, number>>();
+  return {
+    add(row) {
+      const byState = counted.get(row.domain) ?? noRowsYet();
+      byState[row.state] += 1;
+      counted.set(row.domain, byState);
+    },
+    result: () =>
+      DISCOVERY_DOMAINS.flatMap((domain) => {
+        const byState = counted.get(domain);
+        return byState === undefined ? [] : [{ domain, byState }];
+      }),
+  };
+}
+
+/**
+ * THE SAME ACCOUNT AS ROWS THAT NAME NOTHING: one for each data type and state
+ * that is not verified, whatever number of items it stands for.
+ *
+ * For a page that does not know the counts, and there is one: a tab left open
+ * from before them. It reads `rows` alone, and an empty `rows` says there that
+ * every item was read back and matched, on the page somebody deletes their
+ * originals by. A row without an identifier reads there as *name not recorded*,
+ * beside its own result.
+ */
+export function unnamedRowsOf(counts: readonly ConfirmedCounts[]): ConfirmedRowView[] {
+  return counts.flatMap(({ domain, byState }) =>
+    ROW_STATES.filter((state) => state !== 'verified' && byState[state] > 0).map((state) => ({
+      domain,
+      collection: '',
+      naturalKey: '',
+      state,
+      claim: 'none' as const,
+      confirmedAt: null,
+    })),
+  );
+}
+
+/**
+ * The export of the same account (ADR-0035 decision 5): a line for each data
+ * type and state that has items, and nothing that names one. The first two
+ * columns read as the full export's do.
+ */
+export function confirmedCountsCsv(counts: readonly ConfirmedCounts[]): string {
+  return csvFile(
+    ['domain', 'state', 'items'],
+    counts.flatMap(({ domain, byState }) =>
+      ROW_STATES.filter((state) => byState[state] > 0).map((state) => [domain, state, String(byState[state])]),
+    ),
+  );
 }
 
 /** The characters a spreadsheet reads as "this cell is code, run it". */

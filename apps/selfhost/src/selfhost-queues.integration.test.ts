@@ -41,6 +41,7 @@ import { start, type SelfhostHandle } from './index.ts';
 import { giveAppUserItsPasswordBack } from './__tests__/app-user-password-fixture.ts';
 import { uuidFromString } from './config-dir.ts';
 import { collectAttention } from './digest-collect.ts';
+import { APPLIANCE_BODY_LIMIT_BYTES } from './request-body.ts';
 
 /**
  * Temp directories this file makes, and the removal that used to be missing.
@@ -535,6 +536,33 @@ describe('the decision queue', () => {
       effect: DECISION_EFFECTS.dismissed.en,
       effectNl: DECISION_EFFECTS.dismissed.nl,
     });
+  });
+
+  it('refuses an answer over 100 kB, and the question stays open', async () => {
+    // The appliance reads a body itself, up to the 100 kB that the API's
+    // parsers take (`request-body.ts`). Refused before it is acted on: the row
+    // is as it was, and the same answer without the padding is taken.
+    const { decision } = await decisions.raise({
+      tenantId: asTenantId(TENANT_ID),
+      category: 'new_mailbox',
+      subjectKey: 'te-groot@example.nl',
+      summary: 'te-groot@example.nl is on the old system, and no migration covers it.',
+      proposedDefault: 'Noted, I will handle it',
+    });
+    const answer = (padding: string) =>
+      fetch(`${base}/decisions/${decision.id}/resolve`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ resolution: { action: 'accept_default' }, padding }),
+      });
+    const status = async () =>
+      (await pool.query<{ status: string }>('SELECT status FROM decision WHERE id = $1', [decision.id])).rows[0]?.status;
+
+    expect((await answer('x'.repeat(APPLIANCE_BODY_LIMIT_BYTES))).status).toBe(413);
+    expect(await status()).toBe('pending');
+
+    expect((await answer('')).status).toBe(200);
+    expect(await status()).toBe('resolved');
   });
 
   /**

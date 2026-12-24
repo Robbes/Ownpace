@@ -18,7 +18,7 @@ import type {
   RemovalResult,
 } from "@openmig/shared";
 import { contentHash } from "@openmig/shared";
-import { arrivalTimeOf, log } from '@openmig/shared';
+import { arrivalTimeOf, inTheLog, log, withoutNames } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
 
@@ -632,15 +632,19 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
               : undefined) ?? matchChild(fresh, name, parentId, role);
           if (adopted) {
             log.info(
-              `[jmap-target] adopting existing mailbox ${JSON.stringify(adopted.name)}` +
+              `[jmap-target] adopting existing mailbox ${inTheLog(adopted.name)}` +
                 (adopted.role ? ` (role ${adopted.role})` : '') +
-                ` rather than creating ${JSON.stringify(name)}: ${conflict.description}`,
+                ` rather than creating ${inTheLog(name)}: ` +
+                withoutNames(String(conflict.description), [adopted.name, name]),
             );
             return adopted.id;
           }
         }
       }
-      log.error('[jmap-target] Mailbox not created, notCreated:', JSON.stringify(mailboxResponse.notCreated));
+      log.error(
+        `[jmap-target] folder ${inTheLog(name)} not created, notCreated:`,
+        withoutNames(String(JSON.stringify(mailboxResponse.notCreated)), [name]),
+      );
       throw new Error("Failed to create mailbox: " + JSON.stringify(mailboxResponse.notCreated));
     }
 
@@ -937,7 +941,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       // `checksumUnavailable` with no indication why, so §20's content leg was
       // reported as "not exercised" run after run and nothing said the download
       // was failing (hard rule 9).
-      log.warn(`[jmap] blob download failed: GET ${url} -> ${response.status}`);
+      log.warn(`[jmap] blob download failed for ${entry.targetId}: HTTP ${response.status}`);
       return undefined;
     }
 

@@ -90,13 +90,18 @@ import { SecretStore } from '@openmig/core/secret-store';
 import {
   A_FINISHED_MIGRATION_COPIES_NOTHING_MORE,
   A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER,
+  CALENDARS_FIELD,
+  CALENDARS_OF_A_NEW_MIGRATION,
   RECENT_ONLY_FIELD,
   RECENT_WINDOW_DAYS,
+  SOURCE_TYPE_DOMAINS,
   copiesOnlyRecent,
   isWindowedDomain,
+  parseCalendars,
   parseRecentOnly,
   readWindowView,
   recentOnlyIsSwitchedOver,
+  withoutTheMigrationsOwn,
   type Bilingual,
 } from '@openmig/shared';
 import { PgCursorStore } from '@openmig/ledger';
@@ -968,7 +973,14 @@ export function sourceConfigOverride(
 export function proposedRevisions(
   body: Pick<
     z.infer<typeof UpdateMappingSchema>,
-    'name' | 'sourceType' | 'targetType' | 'sourceConfig' | 'targetConfig' | 'syncConfig' | 'targetFolderPrefix'
+    | 'name'
+    | 'sourceType'
+    | 'targetType'
+    | 'sourceConfig'
+    | 'targetConfig'
+    | 'syncConfig'
+    | 'targetFolderPrefix'
+    | 'calendars'
   >,
 ): readonly RevisableField[] {
   const proposed: RevisableField[] = [];
@@ -981,32 +993,47 @@ export function proposedRevisions(
   if (body.targetConfig?.username !== undefined) proposed.push('target.account');
   if (body.targetFolderPrefix !== undefined) proposed.push('target.folderPrefix');
   if (body.syncConfig?.schedule !== undefined) proposed.push('schedule');
+  if (body.calendars !== undefined) proposed.push('calendars.copyNotOwned');
   return proposed;
 }
 
 /**
+ * Whether a new migration can come to copy a calendar: from the start, or when
+ * somebody adds the data type later, which is offered of a source that declares
+ * it (`kindChoices`). A source that declares nothing, a plain IMAP server, is
+ * offered nothing later, so what was ticked is all it will ever have.
+ */
+function canCarryCalendars(body: Pick<z.infer<typeof CreateMappingSchema>, 'sourceType' | 'syncConfig'>): boolean {
+  return (SOURCE_TYPE_DOMAINS[body.sourceType] ?? body.syncConfig.domains).includes('calendar');
+}
+
+/**
  * The override a new migration stores (migration 0021, workplan 0170 §5.1):
- * a reused connection's own answers, and a 90-day migration's setting, anchored
- * at the moment it is created so its window never slides. `null` when it has
- * neither, as every migration of everything with its own connection had.
+ * a reused connection's own answers, a 90-day migration's setting, anchored
+ * at the moment it is created so its window never slides, and what becomes of
+ * the calendars somebody else shares with the account (workplan 0171 T6).
+ *
+ * That last one is written into every new migration that can copy a calendar,
+ * because the migrations from before it are told apart by having none: they
+ * copy such a calendar, and go on doing so. `null` when there is nothing to
+ * say, as every migration of everything with its own connection had.
  */
 export function createdOverride(
-  body: Pick<z.infer<typeof CreateMappingSchema>, 'sourceType' | 'sourceConfig' | 'sourceConnectionId' | 'recentOnly'>,
+  body: Pick<
+    z.infer<typeof CreateMappingSchema>,
+    'sourceType' | 'sourceConfig' | 'sourceConnectionId' | 'recentOnly' | 'calendars' | 'syncConfig'
+  >,
   now: Date,
 ): Record<string, unknown> | null {
+  const calendars = body.calendars ?? (canCarryCalendars(body) ? CALENDARS_OF_A_NEW_MIGRATION : undefined);
   const override = {
     ...(body.sourceConnectionId ? sourceConfigOverride(body) : {}),
     ...(body.recentOnly === true
       ? { [RECENT_ONLY_FIELD]: { days: RECENT_WINDOW_DAYS, anchor: now.toISOString() } }
       : {}),
+    ...(calendars !== undefined ? { [CALENDARS_FIELD]: calendars } : {}),
   };
-  return body.sourceConnectionId || body.recentOnly === true ? override : null;
-}
-
-/** A stored override without the 90-day setting: what a SOURCE is configured by. */
-function sourceOwnOverride(override: unknown): Record<string, unknown> {
-  const { [RECENT_ONLY_FIELD]: _migrationsOwn, ...own } = (override as Record<string, unknown> | null) ?? {};
-  return own;
+  return body.sourceConnectionId || Object.keys(override).length > 0 ? override : null;
 }
 
 /** The target half of the same split: the account, never the server. */
@@ -1466,6 +1493,26 @@ export const CreateMappingBase = z.object({
    * the last 90 days first.
    */
   recentOnly: z.boolean().optional(),
+  /**
+   * Which of the calendars somebody else shares with the account are copied
+   * anyway (workplan 0171 T6): `{ copyNotOwned: ['<path>', …] }`, or `'all'`.
+   * Absent at create, the migration is made with the default (none of them);
+   * on update it is the whole choice, not a change to it.
+   *
+   * Read by the shared parser, which is the one a mapping file goes through,
+   * so both editions refuse the same shapes in the same words.
+   */
+  calendars: z
+    .unknown()
+    .transform((value, ctx) => {
+      try {
+        return parseCalendars(value);
+      } catch (err) {
+        ctx.addIssue({ code: 'custom', message: err instanceof Error ? err.message : String(err) });
+        return z.NEVER;
+      }
+    })
+    .optional(),
   /**
    * Put everything this mapping writes under one folder on the target (owner
    * decision 2026-08-16): absent/empty = MERGE, the default and the product's
@@ -3401,7 +3448,7 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
         ...(sourceConn?.config as Record<string, unknown> ?? {}),
         // Without the 90-day setting, which is the migration's and is read as
         // `window` below, never a source field (workplan 0170 §5.2).
-        ...sourceOwnOverride(mapping.sourceConfigOverride),
+        ...withoutTheMigrationsOwn(mapping.sourceConfigOverride),
         username: usernameFor(sourceConn),
         password: '***',
       },
@@ -3685,14 +3732,15 @@ router.put(
         // transition and there is nothing to record. Its test marker beside it
         // (workplan 0162): a test migration is never switched over, and the
         // marker is read from the migration's own row, where it never changes.
-        const previous = updateData.status || body.recentOnly !== undefined
+        const previous = updateData.status || body.recentOnly !== undefined || body.calendars !== undefined
           ? (
               await db
                 .select({
                   status: schema.mailboxMapping.status,
                   testMarker: schema.mailboxMapping.testMarker,
                   // Whether it copies only the last 90 days (workplan 0170):
-                  // for D8's refusal below, and for a broadening.
+                  // for D8's refusal below, and for a broadening. And what a
+                  // choice of calendars is laid over (0171 T6).
                   override: schema.mailboxMapping.sourceConfigOverride,
                 })
                 .from(schema.mailboxMapping)
@@ -3718,8 +3766,8 @@ router.put(
         const broadens = body.recentOnly === false && wasRecentOnly;
         // Not once it is finished (2026-12-23): no pass runs over it any more,
         // so nothing older would come, and its report and its first copy would
-        // say that something still did.
-        if (broadens && previousStatus === 'done') {
+        // say that something still did. Nor would a calendar chosen now.
+        if ((broadens || body.calendars !== undefined) && previousStatus === 'done') {
           return { kind: 'finished_copies_nothing' } as const;
         }
         if (body.recentOnly === true && !wasRecentOnly) {
@@ -3821,16 +3869,29 @@ router.put(
             nextOverride = root.override;
           }
         }
+        // WHICH SHARED CALENDARS ARE COPIED (workplan 0171 T6). The whole
+        // choice, laid over the rest of the row's settings. The next pass reads
+        // it, and so does the count, whose numbers it moves without anything
+        // being counted again (`countedAsChosen`).
+        const onlyCalendars =
+          body.calendars !== undefined && nextOverride === undefined && Object.keys(updateData).length === 0;
+        if (body.calendars !== undefined) {
+          nextOverride = { ...(nextOverride ?? previousOverride ?? {}), [CALENDARS_FIELD]: body.calendars };
+        }
         const [row] = await db
           .update(schema.mailboxMapping)
           // Stamped LAST so it cannot be spread away by a field above, and
           // unconditionally: this route is how a mapping reaches `paused`,
           // `cutover` and `done`, so three of the four lifecycle transitions
           // ran through here leaving no timestamp at all (workplan 0109 T1).
+          //
+          // But for a choice of calendars alone: *Review and start* takes a
+          // later stamp to mean that the count is of another migration and
+          // asks for a new one, and this count holds the choice already.
           .set({
             ...updateData,
             ...(nextOverride !== undefined ? { sourceConfigOverride: nextOverride } : {}),
-            updatedAt: new Date(),
+            ...(onlyCalendars ? {} : { updatedAt: new Date() }),
           })
           .where(
             and(

@@ -25,6 +25,7 @@ import {
   type DiscoveryDomain,
   type PoolSpace,
   type MappingConfig,
+  loggableWords,
 } from '@openmig/shared';
 import { buildDeps, buildDomainDeps, resolveMailConfig, type LedgerOptions } from './build-deps.ts';
 import { isTopLevelMailSource } from './orchestration.ts';
@@ -51,9 +52,6 @@ interface CapacityReader {
 
 const notAnswered: DestinationCapacity = { known: false, why: 'not_answered' };
 
-/** What an error says, for a log line. */
-const said = (err: unknown): string => (err instanceof Error ? err.message : String(err));
-
 /**
  * `capacity()` within the limit; the writer's own connection is closed once it
  * settles, whenever that is. `label` names the destination in a log line.
@@ -70,12 +68,14 @@ async function askWithin(target: CapacityReader, timeoutMs: number, label: strin
     .then(
       () => undefined,
       (err: unknown) => {
-        if (timedOut) log.warn(`[destination-space] ${label} failed after its limit: ${said(err)}`);
+        if (timedOut) log.warn(`[destination-space] ${label} failed after its limit: ${loggableWords(err)}`);
       },
     )
     .then(() => target.disconnect?.())
     .catch((err: unknown) => {
-      log.warn(`[destination-space] ${label}: its connection did not close after the free-space answer: ${said(err)}`);
+      log.warn(
+        `[destination-space] ${label}: its connection did not close after the free-space answer: ${loggableWords(err)}`,
+      );
     });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
@@ -100,11 +100,11 @@ async function readOne(opener: DestinationOpener, timeoutMs: number, where: stri
     opened = await opener.open();
     return await askWithin(opened.target as CapacityReader, timeoutMs, label);
   } catch (err) {
-    log.warn(`[destination-space] ${label} did not say its free space: ${said(err)}`);
+    log.warn(`[destination-space] ${label} did not say its free space: ${loggableWords(err)}`);
     return notAnswered;
   } finally {
     await opened?.close().catch((err: unknown) => {
-      log.warn(`[destination-space] ${label}: what was opened to ask did not close: ${said(err)}`);
+      log.warn(`[destination-space] ${label}: what was opened to ask did not close: ${loggableWords(err)}`);
     });
   }
 }

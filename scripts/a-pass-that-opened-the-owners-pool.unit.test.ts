@@ -84,9 +84,10 @@
  *          query builder, no schema.
  *        - every pool it builds on the owner's URL (any pool whose connection
  *          string is not read from `APP_DATABASE_URL`: today the key's and
- *          the list's) is a `const`'s value, and that name is named again
- *          only to ask it one of the two statements, to `.end()` it, to hear
- *          its `.on(…)`, or, as the key's is, as `pgDriver(…)` inside
+ *          the list's) is a `const`'s value, handed first to `resilientPool`,
+ *          which listens to it and gives it back (0006 §AJ), and that name is
+ *          named again only to ask it one of the two statements, to `.end()`
+ *          it, or, as the key's is, as `pgDriver(…)` inside
  *          `auditExportOn(…)`. Never returned, handed to another call, stored
  *          or spread. Every `.query(` in the module asks
  *          `ACTIVE_ORGANISATIONS_SQL` or `SEES_EVERY_ORGANISATION_SQL`, and
@@ -373,7 +374,7 @@ const TASK_POOLS_IMPORTS: Record<string, string> = {
   '@openmig/ledger: appEventSinkOn': "the operator's log page's sink, on the tenant pool",
   '@openmig/ledger: auditExportOn': "the audit export's sink, on the key's pool",
   '@openmig/ledger: pgDriver': 'the driver each sink writes through',
-  '@openmig/shared: log': "a dropped connection's warning",
+  '@openmig/ledger: resilientPool': 'the listener for a connection each pool may lose',
   '@openmig/shared: setAppEventSink': 'points the log page at the tenant pool',
   '@openmig/shared: setAuditExportSink': "points the audit export at the key's pool",
 };
@@ -1152,9 +1153,10 @@ const READS_THE_TENANT_URL = (text: string): boolean =>
  * A pool is the owner's unless its connection string is read from
  * `APP_DATABASE_URL`, followed through the `const` it is named by: every other
  * `new Pool`/`new Client`, whatever it is built from, counts, a pool with no
- * connection string among them. Each must be a `const`'s value, so it has a
- * name to follow; each other place that name is read must be
- * `.query(<one of THE_MODULES_STATEMENTS>, …)`, `.end()`, `.on(…)`, or the one
+ * connection string among them. Each must be a `const`'s value, by itself or
+ * as the first argument of `resilientPool(…)`, which gives back the pool it is
+ * handed, so it has a name to follow; each other place that name is read must
+ * be `.query(<one of THE_MODULES_STATEMENTS>, …)`, `.end()`, or the one
  * argument of `pgDriver(…)` that is itself the first argument of
  * `auditExportOn(…)`, the key's sink. Anything else (returned, handed to a
  * call, stored, spread, `.connect()`, another statement) is listed with its
@@ -1206,7 +1208,14 @@ function ownerPoolUses(file: string, text: string): { owners: string[]; outside:
   const findOwners = (node: ts.Node) => {
     if (ts.isNewExpression(node) && isAPool(node.expression.getText(sf)) && !onTheTenantsUrl(node)) {
       let up: ts.Node = node;
-      while (ts.isParenthesizedExpression(up.parent) || ts.isAsExpression(up.parent) || ts.isSatisfiesExpression(up.parent)) {
+      const isHeard = (of: ts.Node): boolean =>
+        ts.isCallExpression(of) && of.expression.getText(sf) === 'resilientPool' && of.arguments[0] === up;
+      while (
+        ts.isParenthesizedExpression(up.parent) ||
+        ts.isAsExpression(up.parent) ||
+        ts.isSatisfiesExpression(up.parent) ||
+        isHeard(up.parent)
+      ) {
         up = up.parent;
       }
       const decl = up.parent;
@@ -1235,7 +1244,7 @@ function ownerPoolUses(file: string, text: string): { owners: string[]; outside:
     if (ts.isPropertyAccessExpression(p) && p.expression === id) {
       const call = p.parent;
       if (!ts.isCallExpression(call) || call.expression !== p) return false;
-      if (p.name.text === 'end' || p.name.text === 'on') return true;
+      if (p.name.text === 'end') return true;
       const first = call.arguments[0];
       return (
         p.name.text === 'query' &&
@@ -1869,7 +1878,7 @@ describe("what reaches a job from the owner's connection is ids, closed at both 
     expect(imported).toEqual(Object.keys(TASK_POOLS_IMPORTS).sort());
   });
 
-  it("every pool task-pools.ts builds on the owner's URL is asked its two statements, ended and heard, and goes nowhere", () => {
+  it("every pool task-pools.ts builds on the owner's URL is asked its two statements and ended, and goes nowhere", () => {
     const { owners, outside } = ownerPoolUses(TASK_POOLS, moduleText());
     expect(
       outside,
@@ -2004,8 +2013,7 @@ describe("what reaches a job from the owner's connection is ids, closed at both 
     const ownersList =
       'export async function activeOrganisations(env: E): Promise<string[]> {\n' +
       '  const ownerUrl = env.DATABASE_URL?.trim();\n' +
-      '  const list = new Pool({ connectionString: ownerUrl, max: 1 });\n' +
-      "  list.on('error', () => {});\n" +
+      "  const list = resilientPool(new Pool({ connectionString: ownerUrl, max: 1 }), 'the list');\n" +
       '  try {\n' +
       '    await list.query(SEES_EVERY_ORGANISATION_SQL);\n' +
       '    const { rows } = await list.query(ACTIVE_ORGANISATIONS_SQL);\n' +
@@ -2027,6 +2035,9 @@ describe("what reaches a job from the owner's connection is ids, closed at both 
       owned(ownersList.replace('return rows.map((row) => row.id);', "return (await list.query('SELECT id, name FROM tenant')).rows;"))
         .outside,
     ).toHaveLength(1);
+    // One of its connections, by the pool's own event, and a pool the listener's maker hands back to nobody's name.
+    expect(owned(ownersList.replace('  try {\n', "  list.on('connect', (c) => work(c));\n  try {\n")).outside).toHaveLength(1);
+    expect(owned("export function f(env: E) { return resilientPool(new Pool({ connectionString: env.DATABASE_URL }), 'x'); }").outside).toHaveLength(1);
     expect(owned('export function f(env: E) { return new Pool({ connectionString: env.DATABASE_URL }); }').outside).toHaveLength(1);
     // A pool with no connection string, or one read through something unseen, is the owner's.
     expect(owned('export function f() { const p = new Pool(); return p; }')).toEqual({
@@ -2039,8 +2050,7 @@ describe("what reaches a job from the owner's connection is ids, closed at both 
       '  const appUrl = env.APP_DATABASE_URL?.trim();\n' +
       '  const ownerUrl = env.DATABASE_URL?.trim();\n' +
       '  const tenant = new Pool({ connectionString: appUrl });\n' +
-      '  const auditKey = new Pool({ connectionString: ownerUrl, max: 1 });\n' +
-      "  auditKey.on('error', () => {});\n" +
+      "  const auditKey = resilientPool(new Pool({ connectionString: ownerUrl, max: 1 }), 'the key');\n" +
       '  setAppEventSink(appEventSinkOn(pgDriver(tenant)));\n' +
       '  setAuditExportSink(auditExportOn(pgDriver(auditKey), {}));\n' +
       '  return { tenant, end: () => tenant.end() };\n' +

@@ -362,6 +362,8 @@ describe('a hint that names env-upsert.sh calls it the way it is written', () =>
  *
  * Read: the code blocks of docs/*.md and of every README there is to start a
  * stack from, and the text the products' own sources hold outside comments.
+ * `forget-me` puts its command together (`ownersCommand`), so no line of it has
+ * the whole of it: `forget-me.unit.test.ts` holds that one.
  */
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -410,14 +412,15 @@ describe('a command that deletes the volumes of a stack', () => {
     [...line.matchAll(REMOVES_VOLUMES)].map((m) => ({ file, n, before: m[1] as string, line: line.trim() })),
   );
 
-  it('is found in the documents and in the text a program prints', () => {
+  it('is found in the documents, and would be in the text a program prints', () => {
     expect(removals.map((r) => r.file)).toEqual(
       expect.arrayContaining([
         join('docs', 'operator-runbook.md'),
         join('docs', 'selfhost-ending-the-service.md'),
-        join('apps', 'selfhost', 'src', 'forget-me.ts'),
+        join('docs', 'selfhost-quickstart.md'),
       ]),
     );
+    expect(printed.some(({ file }) => file === join('apps', 'selfhost', 'src', 'index.ts'))).toBe(true);
   });
 
   it('names the compose file or the project it means', () => {

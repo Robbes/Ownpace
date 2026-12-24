@@ -2522,7 +2522,7 @@ The instance's login policy allows ${allowed}. Read it with:
 }
 offer_second_factor
 
-# ------------------------------------------- a lock after ten wrong passwords --
+# --------------------------------- a lock after ten wrong passwords or codes --
 #
 # TEN WRONG PASSWORDS IN A ROW LOCK AN ACCOUNT (workplan 0135 T4b). Upstream's
 # lockout policy locks nobody (`DefaultInstance.LockoutPolicy` in
@@ -2536,55 +2536,60 @@ offer_second_factor
 # name can lock that tester out by guessing. A person who signs in only through
 # Google, Microsoft or another provider has no password here to lock.
 #
-# ONE NUMBER, HERE. Not a .env setting: no other policy this script writes is
-# one, and the number is the owner's decision, not a deployment's. managed.yml
-# gives a fresh instance the same (ZITADEL_DEFAULTINSTANCE_LOCKOUTPOLICY_
-# MAXPASSWORDATTEMPTS), and a-second-factor-for-the-keys holds the two equal.
+# TEN WRONG CODES IN A ROW DO THE SAME. Upstream's limit for codes is a nought
+# as well (MaxOTPAttempts), so whoever had somebody's password could try codes
+# from an authenticator app without end. Zitadel counts each kind of code by
+# itself, and starts again after a correct one (policy.proto). A code used a
+# second time is refused and not counted (checkTOTP in user_human_otp.go).
 #
-# THE WHOLE POLICY IS WRITTEN, THE CODES' LIMIT COPIED BACK. The update
-# (`PUT /admin/v1/policies/password/lockout`, the path admin.proto declares at
+# TWO NUMBERS, HERE. Not .env settings: no other policy this script writes is
+# one, and the numbers are the owner's decision, not a deployment's. managed.yml
+# gives a fresh instance the same (ZITADEL_DEFAULTINSTANCE_LOCKOUTPOLICY_
+# MAXPASSWORDATTEMPTS and _MAXOTPATTEMPTS), and a-second-factor-for-the-keys
+# holds them equal.
+#
+# THE WHOLE POLICY IS WRITTEN. The update (`PUT
+# /admin/v1/policies/password/lockout`, the path admin.proto declares at
 # v4.19.4; the read is `GET /admin/v1/policies/lockout`) replaces both of its
-# fields, and a field left out is a nought, so `maxOtpAttempts` goes back as it
-# was read: the owner has not answered for codes (0135 open question 3). It is
-# written only when the number differs, because Zitadel refuses an update that
-# changes nothing. The read writes the numbers as strings (uint64 in protojson)
-# and leaves a nought out, so absent is 0. Then it is read back twice, as the
-# privacy policy is: the instance's, and what the project's organisation
-# resolves, whose own lockout policy would stand in front of the instance's.
+# fields, and a field left out is a nought. It is written only when one of the
+# two differs, because Zitadel refuses an update that changes nothing. The read
+# writes the numbers as strings (uint64 in protojson) and leaves a nought out,
+# so absent is 0. Then it is read back twice, as the privacy policy is: the
+# instance's, and what the project's organisation resolves, whose own lockout
+# policy would stand in front of the instance's.
 SIGN_IN_LOCKOUT_PASSWORDS=10
-lockout_passwords() {   # <instance|organisation> — wrong passwords before a lock; 0 is never
+SIGN_IN_LOCKOUT_CODES=10
+lockout_limits() {   # <instance|organisation> — "10 10": wrong passwords and wrong codes before a lock; 0 is never
   local path=/admin/v1/policies/lockout
   [ "$1" = organisation ] && path=/management/v1/policies/lockout
-  jq -r '(.policy.maxPasswordAttempts // "0") | tostring' <<<"$(api GET "$path")"
+  jq -r '"\(.policy.maxPasswordAttempts // "0") \(.policy.maxOtpAttempts // "0")"' <<<"$(api GET "$path")"
 }
-set_sign_in_lockout() {   # <wrong passwords before a lock>
-  local want="$1" current have
-  current="$(api GET /admin/v1/policies/lockout)"
-  have="$(jq -r '(.policy.maxPasswordAttempts // "0") | tostring' <<<"$current")"
+set_sign_in_lockout() {   # <wrong passwords before a lock> <wrong codes before a lock>
+  local passwords="$1" codes="$2" want="$1 $2" have
+  have="$(lockout_limits instance)"
   if [ "$have" != "$want" ]; then
-    say "an account is locked after ${have} wrong passwords (0 is never): locking it after ${want}"
-    api PUT /admin/v1/policies/password/lockout "$(jq -c --argjson w "$want" '{
-        maxPasswordAttempts: $w,
-        maxOtpAttempts: ((.policy.maxOtpAttempts // "0") | tonumber)}' <<<"$current")" >/dev/null
+    say "an account is locked after ${have% *} wrong passwords or ${have#* } wrong codes (0 is never): locking it after ${passwords} or ${codes}"
+    api PUT /admin/v1/policies/password/lockout "$(jq -nc --argjson p "$passwords" --argjson c "$codes" \
+        '{maxPasswordAttempts: $p, maxOtpAttempts: $c}')" >/dev/null
   fi
-  have="$(lockout_passwords instance)"
-  [ "$have" = "$want" ] || die "could not lock an account after ${want} wrong passwords.
+  have="$(lockout_limits instance)"
+  [ "$have" = "$want" ] || die "could not lock an account after ${passwords} wrong passwords or ${codes} wrong codes.
 
-The instance's lockout policy reads ${have} (0 is never), so the sign-in page
-lets anybody guess a password without end. Read it with:
+The instance's lockout policy reads ${have% *} and ${have#* } (0 is never), so the
+sign-in page lets anybody guess a password, or a code, for longer. Read it with:
 
     curl -sS ${ISSUER}/admin/v1/policies/lockout -H \"Authorization: Bearer \$PAT\" | jq .policy"
-  have="$(lockout_passwords organisation)"
-  [ "$have" = "$want" ] || die "the project's organisation has its own lockout policy, which locks after ${have} (0 is never).
+  have="$(lockout_limits organisation)"
+  [ "$have" = "$want" ] || die "the project's organisation has its own lockout policy, which locks after ${have% *} wrong passwords or ${have#* } wrong codes (0 is never).
 
 An organisation's own policy stands in front of the instance's for its people.
 Read it, and put it back to the instance's, with the provisioning token:
 
     curl -sS ${ISSUER}/management/v1/policies/lockout -H \"Authorization: Bearer \$PAT\" | jq .policy
     curl -sS -X DELETE ${ISSUER}/management/v1/policies/lockout -H \"Authorization: Bearer \$PAT\""
-  say "an account is locked after ${want} wrong passwords in a row, until an operator unlocks it"
+  say "an account is locked after ${passwords} wrong passwords or ${codes} wrong codes in a row, until an operator unlocks it"
 }
-set_sign_in_lockout "$SIGN_IN_LOCKOUT_PASSWORDS"
+set_sign_in_lockout "$SIGN_IN_LOCKOUT_PASSWORDS" "$SIGN_IN_LOCKOUT_CODES"
 
 # ---------------------------------------------------- the organisation's name --
 #
@@ -2890,7 +2895,7 @@ cat <<EOF
   mails      ${SIGN_IN_MAILS_SAID}
              (sign-up, address, password reset and changed, passkey link, from sign-in-mails.json)
   sign-in    a second factor offered, not forced: an authenticator app (TOTP) or a security key (U2F)
-             locked after ${SIGN_IN_LOCKOUT_PASSWORDS} wrong passwords, until an operator unlocks it
+             locked after ${SIGN_IN_LOCKOUT_PASSWORDS} wrong passwords or ${SIGN_IN_LOCKOUT_CODES} wrong codes, until an operator unlocks it
   organisation ${ORG_NAME_SAID}
   first user $(read_env ZITADEL_ADMIN_USERNAME owner)@${ORG_DOMAIN}
              (the login name carries the ORGANISATION's domain, not the issuer's)

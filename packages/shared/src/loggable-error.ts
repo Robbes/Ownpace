@@ -11,7 +11,13 @@
  * And one layer down, `errorWithoutValues` gives the ledger an error to throw
  * in place of a database driver's, whose own message already says no value:
  * a line that writes `${err.message}` into its own text then prints none.
+ *
+ * An error about somebody's folder or file is printed without its name too,
+ * where whoever threw it said what it is about (`names-in-the-log.ts`).
  */
+
+import { namesItIsAbout, withoutNames } from './names-in-the-log.ts';
+import { RemoteRefusal } from './remote-refusal.ts';
 
 /** How deep a chain of causes is followed before the rest is printed as it is. */
 const MAX_DEPTH = 8;
@@ -39,6 +45,13 @@ const VALUE_FIELDS: ReadonlySet<PropertyKey> = new Set([
   'recipient',
   'envelope',
 ]);
+
+/**
+ * What imapflow's error says of the folder it was about: the command it sent
+ * (`executedCommand`), the mailbox a lock waited for (`path`), and the server's
+ * whole answer (`response`). What the server said is in its `responseText`.
+ */
+const IMAP_CLIENT_FIELDS: ReadonlySet<PropertyKey> = new Set(['executedCommand', 'path', 'response']);
 
 /**
  * The fields of Postgres's own report that quote values, as `pg` and PGlite
@@ -112,8 +125,13 @@ function statementWithoutValues(text: string): string {
  *   values, not names, so all from the first double quote to the last goes.
  * - A mail server's refusal names the address it refused (`isMailError`): every
  *   address in it goes, and the status and the words around it stay.
+ * - An IMAP refusal ends with the command we sent, which names the folder:
+ *   what the server answered is a part of it, and is all that stays.
  */
 function messageWithoutValues(error: object, message: string): string {
+  if (error instanceof RemoteRefusal && error.protocol === 'imap') {
+    return error.providerWords === undefined ? 'The IMAP server refused.' : `The IMAP server refused: ${error.providerWords}`;
+  }
   const query = ownValue(error, 'query');
   if (typeof query === 'string') {
     const head = `Failed query: ${query}\nparams: `;
@@ -149,8 +167,18 @@ interface OwnRedactions {
   readonly leftOut: (key: PropertyKey) => boolean;
 }
 
-function ownRedactions(error: object): OwnRedactions {
+function ownRedactions(error: object, names: ReadonlyArray<string> = []): OwnRedactions {
   const replaced = new Map<PropertyKey, unknown>();
+  // What a server answered is on more than the message: imapflow keeps its
+  // sentence as `responseText`, a refusal its words as `providerWords`.
+  if (names.length > 0) {
+    for (const key of Reflect.ownKeys(error)) {
+      const text = ownValue(error, key);
+      if (typeof text !== 'string') continue;
+      const kept = withoutNames(text, names);
+      if (kept !== text) replaced.set(key, kept);
+    }
+  }
   for (const key of STATEMENT_FIELDS) {
     const text = ownValue(error, key);
     if (typeof text !== 'string') continue;
@@ -164,7 +192,7 @@ function ownRedactions(error: object): OwnRedactions {
   }
   const message = ownValue(error, 'message');
   if (typeof message === 'string') {
-    const told = messageWithoutValues(error, message);
+    const told = withoutNames(messageWithoutValues(error, message), names);
     if (told !== message) {
       replaced.set('message', told);
       const stack: unknown = (error as { stack?: unknown }).stack;
@@ -172,9 +200,11 @@ function ownRedactions(error: object): OwnRedactions {
     }
   }
   const fromServer = sqlState(error) !== undefined;
+  const fromImapClient = typeof ownValue(error, 'responseStatus') === 'string' || typeof ownValue(error, 'rejectedFrom') === 'string';
   return {
     replaced,
-    leftOut: (key) => VALUE_FIELDS.has(key) || (fromServer && SERVER_VALUE_FIELDS.has(key)),
+    leftOut: (key) =>
+      VALUE_FIELDS.has(key) || (fromServer && SERVER_VALUE_FIELDS.has(key)) || (fromImapClient && IMAP_CLIENT_FIELDS.has(key)),
   };
 }
 
@@ -224,6 +254,10 @@ function copyOf(error: object, { replaced, leftOut }: OwnRedactions): object {
  * it (`isMailError`): the address goes from the reply and the message, the
  * lists go, and the code, the status and the command stay.
  *
+ * And an error somebody said is about a folder, a file or a calendar
+ * (`aboutThese`) says none of their names, in none of its own texts nor in
+ * those of what caused it.
+ *
  * What diagnoses stays: the message, name and stack, `code`, `severity`,
  * `routine`, `file` and `line`, the names in `schema`, `table`, `column`,
  * `dataType` and `constraint`, a statement up to its first literal, and every
@@ -235,21 +269,33 @@ function copyOf(error: object, { replaced, leftOut }: OwnRedactions): object {
  * those, and its message and stack read into the copy, so the line still names
  * the error and where it began.
  */
-export function loggableError(error: unknown, depth = 0): unknown {
+export function loggableError(error: unknown, depth = 0, further: ReadonlyArray<string> = []): unknown {
   if (typeof error !== 'object' || error === null || depth > MAX_DEPTH) return error;
-  const own = ownRedactions(error);
+  const names = [...further, ...namesItIsAbout(error)];
+  const own = ownRedactions(error, names);
   const cause = Object.getOwnPropertyDescriptor(error, 'cause');
   if (cause && 'value' in cause) {
-    const kept = loggableError(cause.value, depth + 1);
+    const kept = loggableError(cause.value, depth + 1, names);
     if (kept !== cause.value) own.replaced.set('cause', kept);
   }
   const errors = ownValue(error, 'errors');
   if (Array.isArray(errors)) {
-    const kept = errors.map((e: unknown) => loggableError(e, depth + 1));
+    const kept = errors.map((e: unknown) => loggableError(e, depth + 1, names));
     if (kept.some((e, i) => e !== errors[i])) own.replaced.set('errors', kept);
   }
   if (!Reflect.ownKeys(error).some(own.leftOut) && own.replaced.size === 0) return error;
   return copyOf(error, own);
+}
+
+/**
+ * An error's words, for a line that writes them into its own text: the message
+ * {@link loggableError} leaves, so without the values, the addresses and the
+ * names it holds. A thrown value that is no error is said as it is.
+ */
+export function loggableWords(thrown: unknown): string {
+  const read = loggableError(thrown);
+  const said = (read as { message?: unknown } | null | undefined)?.message;
+  return typeof said === 'string' ? said : String(read);
 }
 
 /** The errors `errorWithoutValues` made: nothing of theirs is hidden twice. */

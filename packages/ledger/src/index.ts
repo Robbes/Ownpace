@@ -12,6 +12,7 @@ export * from './path-phases.ts';
 export * from './first-copy-facts.ts';
 export * from './organisation-open.ts';
 export * from './db.ts';
+export * from './resilient-pool.ts';
 // The connection seam (workplan 0015 T1) — what a PGlite driver would implement.
 export * from './driver.ts';
 // The PGlite implementation (workplan 0016). Imported explicitly by the

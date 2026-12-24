@@ -772,7 +772,7 @@ describe('the organisation’s name (open question 8)', () => {
 describe('the bring-up, the organisation’s name', () => {
   it('names it after the lockout and before the summary reads its domain, and says it in its summary', () => {
     const code = directives(setup);
-    const locked = code.search(/^set_sign_in_lockout "\$SIGN_IN_LOCKOUT_PASSWORDS"$/m);
+    const locked = code.search(/^set_sign_in_lockout "\$SIGN_IN_LOCKOUT_PASSWORDS" "\$SIGN_IN_LOCKOUT_CODES"$/m);
     const named = code.search(/^name_the_organisation "\$\(wanted_organisation_name\)"$/m);
     const domain = code.search(/^org_me="\$\(api GET \/management\/v1\/orgs\/me/m);
     expect(named, 'nothing names the organisation').toBeGreaterThan(0);

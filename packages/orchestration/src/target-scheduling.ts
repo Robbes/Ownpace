@@ -18,7 +18,7 @@
 
 import { detectCaldavScheduling } from '@openmig/connectors';
 import type { CaldavSchedulingCapability, HttpClient } from '@openmig/connectors';
-import { guestsUntestedAt, log, mailsGuestsItself } from '@openmig/shared';
+import { guestsUntestedAt, log, mailsGuestsItself, loggableWords } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import type { Ledger, MappingId, TenantId } from '@openmig/shared';
 
@@ -192,7 +192,7 @@ export function schedulingRecorder(
     } catch (err) {
       log.error(
         '[scheduling] the verdict could not be recorded; the pass continues — the writer neutralises regardless (ADR-0043)',
-        err instanceof Error ? err.message : err,
+        loggableWords(err),
       );
     }
   };

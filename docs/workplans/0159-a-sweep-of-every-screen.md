@@ -456,6 +456,8 @@ accepted any version (the Status block).
 1. ~~**The appliance's /people and /decisions have two h1s.** `pageHasOwnH1` in `Layout.tsx` is
    managed-only, so on the appliance the bar keeps its h1 beside the page's own (D4).~~
    **Resolved for alpha.31:** both are in `BOTH_EDITIONS_OWN_H1_PREFIXES`, read on either edition.
+   Accounts (`/connections`) and the log (`/log`) had two on the appliance as well, found and
+   resolved for alpha.43 (2026-12-24, 0145).
 2. ~~**Billing has no h1 for a moment while it loads.** Its lazy route's `Suspense` fallback is
    `null` (`AppRoutes.tsx`); T16's h1 is in the page's own loading state, which comes after.~~
    **Resolved for alpha.31:** the fallback draws that same title and heard spinner.

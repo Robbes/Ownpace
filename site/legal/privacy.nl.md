@@ -79,7 +79,7 @@
 
 **Geldt voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`, en deze website.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-23
+**Laatst bijgewerkt:** 2026-12-24
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
@@ -203,10 +203,11 @@ met de adressen van hun leden.
 
 Wanneer u uw migratie controleert, leest Ownpace uw bron om te tellen wat er staat. Die telling is
 gratis. Daarvan worden **aantallen, omvang en totalen per map** bewaard — geen inventaris van
-afzonderlijke items — en de reden van de aanbieder als iets niet te tellen was. Kenmerken van
-items komen pas in het register terecht wanneer de migratie echt begint. De tellingen horen bij
-de migratie waarvoor ze zijn geteld: ze blijven daarbij bewaard en verdwijnen wanneer u die
-migratie verwijdert of uw gegevens worden gewist (§9).
+afzonderlijke items — en de reden van de aanbieder als iets niet te tellen was. Van een agenda die
+iemand anders met het account deelt, bewaren we ook van wie die is, zoals de aanbieder het opgeeft:
+een naam of een adres (§4.6). Kenmerken van items komen pas in het register terecht wanneer de
+migratie echt begint. De tellingen horen bij de migratie waarvoor ze zijn geteld: ze blijven daarbij
+bewaard en verdwijnen wanneer u die migratie verwijdert of uw gegevens worden gewist (§9).
 
 ### 4.4 Uw aanvraag voor toegang, en uw account
 
@@ -237,8 +238,8 @@ ervan en de naam die u eraan geeft; de privésleutel die erbij hoort, krijgen wi
 inlogdienst legt elke mislukte poging vast: een verkeerd wachtwoord, een verkeerde code uit uw
 authenticatie-app, of een beveiligingssleutel of passkey die niet wordt herkend. Hij bewaart
 daarbij het tijdstip, en bij een aanmeldpoging ook de browser en het IP-adres. Het wachtwoord of de
-code die werd geprobeerd, bewaart hij nooit. Na 10 verkeerde wachtwoorden op rij blokkeert hij uw
-inlogaccount, tot wij het op uw verzoek weer vrijgeven. Dit alles dient om uw inlogaccount te
+code die werd geprobeerd, bewaart hij nooit. Na 10 verkeerde wachtwoorden of 10 verkeerde codes op
+rij blokkeert hij uw inlogaccount, tot wij het op uw verzoek weer vrijgeven. Dit alles dient om uw inlogaccount te
 beschermen. Een tweede stap of passkey blijft bewaard tot u die verwijdert, of tot uw
 inlogaccount wordt verwijderd. Wat de inlogdienst daarvan bijhoudt in de geschiedenis van uw
 inlogaccount, blijft zo lang als §9 zegt; dat geldt ook voor elke mislukte poging.
@@ -339,7 +340,7 @@ zelf in het log van het proces dat de fout tegenkwam, naast een referentie, zoda
 kunnen helpen; die tekst kan een map, een bestand of een adres noemen. Een aanvraag voor
 toegang, en ons besluit erover, worden gelogd met de referentie van de aanvraag, niet met het
 e-mailadres dat erin staat. De inlogdienst logt wel het adres waarmee u zich registreert, als u
-via de mail komt die u toegang geeft.
+via de mail komt die u toegang geeft of uitnodigt.
 
 <!-- ONE MORE SUCH LINE, ONCE alpha.3 RUNS (workplan 0095 T6; the owner, 2026-10-29, accepted it
      with the grant link that fills in the address). The grant mail's link carries the granted
@@ -495,6 +496,9 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
   alleen als u die opnieuw laat versturen. Van elk van die e-mails blijft een kopie in onze
   supportmailbox staan, zo lang als §9 zegt (§4.5). De lijst verdwijnt wanneer u de migratie
   verwijdert waar die bij hoort, of wanneer uw gegevens worden gewist.
+- **Mensen die een agenda delen met een account dat u migreert**: hun naam of adres, zoals uw
+  aanbieder het opgeeft, zodat de app u kan laten zien van wie een agenda is die aan de eigenaar
+  wordt overgelaten. Dat hoort bij de telling (§4.3) en verdwijnt daarmee.
 - **Mensen die u uitnodigt** in uw organisatie: hun adres, hun rol, en of ze lid werden. Ieder
   van hen krijgt een e-mail van support@ownpace.eu die zegt wie hen voor welke organisatie
   uitnodigde en waar ze zich aanmelden; en nog eens alleen als u die opnieuw laat versturen. Van
@@ -520,7 +524,7 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
 | Uw aanvraag voor toegang | Besluiten of we u toelaten, en u dat laten weten | Stappen die u vóór een overeenkomst vraagt (art. 6 lid 1 sub b) |
 | Een aanbeveling (§4.4) | Een lid iemand laten aanbevelen, die persoon toelaten, een aanvraag als die aanbeveling herkennen, en wie de code typt de naam van de gever tonen, als die er een gaf | Overeenkomst met de gever; voor uw aanvraag: stappen die u vóór een overeenkomst vraagt (art. 6 lid 1 sub b) |
 | Uw account en inlogaccount, facturen, gebruikscijfers | De dienst leveren, zorgen dat u zich veilig kunt aanmelden, en factureren | Overeenkomst (art. 6 lid 1 sub b); wettelijke plicht voor het bewaren van facturen (art. 6 lid 1 sub c). Tijdens de Alpha geen facturen |
-| De vastlegging van mislukte pogingen, en de blokkering van uw inlogaccount na 10 verkeerde wachtwoorden op rij (§4.4) | Uw inlogaccount beschermen tegen gebruik door een ander | Gerechtvaardigd belang (art. 6 lid 1 sub f) — dat van u evenzeer als dat van ons |
+| De vastlegging van mislukte pogingen, en de blokkering van uw inlogaccount na 10 verkeerde wachtwoorden of codes op rij (§4.4) | Uw inlogaccount beschermen tegen gebruik door een ander | Gerechtvaardigd belang (art. 6 lid 1 sub f) — dat van u evenzeer als dat van ons |
 | Uw Google-adres op de lijst van testgebruikers bij Google (Alpha) | Google de koppeling laten toestaan waar u om vraagt | Overeenkomst (art. 6 lid 1 sub b) |
 | Gegevens van andere mensen (§4.6): in wat u migreert, de toegang en het adres van een gezinslid, de mensen die u uitnodigt, en de mail aan mensen met wie u items deelde | De migratie uitvoeren die u vroeg, de mensen binnenlaten die u uitnodigt, en mensen op uw verzoek laten weten waar hun gedeelde items zijn | Gerechtvaardigd belang (art. 6 lid 1 sub f): het uwe, bij het migreren van de e-mail en bestanden van uw huishouden, en het onze, bij het uitvoeren daarvan; de grenzen in §4 en §9 beschermen het hunne |
 | Het auditlog van wie wat deed in uw organisatie, en wanneer | U, en ons, laten zien wat er in uw organisatie is gedaan en door wie | Gerechtvaardigd belang (art. 6 lid 1 sub f) |
@@ -541,7 +545,7 @@ laadt niets van andere servers.
 We nemen geen besluit over u dat alleen op geautomatiseerde verwerking berust: over elke aanvraag
 voor toegang zonder code beslist een medewerker, en met een code wordt u meteen toegelaten, op
 aanbeveling van het lid dat die code maakte (§4.4). Alleen de blokkering na 10 verkeerde
-wachtwoorden op rij (§4.4) gebeurt vanzelf, en die heffen wij op als u daarom vraagt. Om mee te
+wachtwoorden of codes op rij (§4.4) gebeurt vanzelf, en die heffen wij op als u daarom vraagt. Om mee te
 doen, geeft u ons uw e-mailadres; om tijdens de Alpha een Google-account te koppelen, geeft u ons
 ook het adres daarvan. Zonder die gegevens kunnen we u niet toelaten, of dat account niet koppelen.
 
@@ -838,7 +842,7 @@ die bestemming koos. We laten u de bestemming zien voordat er iets wordt weggesc
 | De eigen fouten en waarschuwingen van de app (een categorie en een referentie, geen tekst) | 30 dagen. |
 | Uw account, uw organisatie en uw inlogaccount | Zolang uw account bestaat. Sluit u het, dan kiest u wanneer uw gegevens worden gewist: meteen, of na 7, 30 of 90 dagen. Op die dag halen we ook uw inlogaccount uit onze inlogdienst, en uw Google-adres en dat van een gezinslid van de lijst van testgebruikers bij Google (§6); dat zijn stappen die we met de hand doen. |
 | Een tweede stap of passkey die u aan uw inlogaccount toevoegde: de versleutelde geheime sleutel van een authenticatie-app, of de openbare sleutel en de naam van een beveiligingssleutel of passkey (§4.4) | Tot u die verwijdert, of tot uw inlogaccount wordt verwijderd. Wat de geschiedenis van onze inlogdienst ervan bijhoudt, blijft zo lang als de rij over die geschiedenis zegt. |
-| De blokkering van uw inlogaccount na 10 verkeerde wachtwoorden op rij (§4.4) | Tot wij uw inlogaccount op uw verzoek weer vrijgeven, of tot het wordt verwijderd. |
+| De blokkering van uw inlogaccount na 10 verkeerde wachtwoorden of codes op rij (§4.4) | Tot wij uw inlogaccount op uw verzoek weer vrijgeven, of tot het wordt verwijderd. |
 | De geschiedenis die onze inlogdienst van uw inlogaccount bijhoudt: elke wijziging eraan, zoals uw naam en e-mailadres zoals ze waren en een tweede stap of passkey die u toevoegde, ook nadat u die verwijderde; uw inlogmomenten; en elke mislukte poging, zoals een verkeerd wachtwoord (§4.4) | Zolang we deze inlogdienst draaien, omdat die ze niet kan verwijderen. Het verwijderen van uw inlogaccount voegt een regel aan die geschiedenis toe; het verwijdert de eerdere niet. |
 | Uw aanvraag voor toegang (§4.4) | Zolang die openstaat. Afgewezen: verwijderd 30 dagen na ons besluit. Toegekend: bewaard bij uw account, en daarmee gewist. |
 | Een aanbeveling (§4.4) | Tot de organisatie van de gever wordt verwijderd. |

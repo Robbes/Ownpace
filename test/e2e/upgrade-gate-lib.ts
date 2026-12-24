@@ -135,7 +135,7 @@ export const PGLITE_OVERRIDE = 'deploy/selfhost/compose.pglite.yml';
 export function backendOf(override: string): 'postgres' | 'pglite' {
   if (override === '') return 'postgres';
   if (override === PGLITE_OVERRIDE) return 'pglite';
-  throw new Error(`the upgrade gate does not know the override "${override}": it reads a Postgres or a PGlite appliance`);
+  throw new Error(`this gate does not know the override "${override}": it reads a Postgres or a PGlite appliance`);
 }
 
 /**

@@ -23,6 +23,12 @@
  * measured here, whichever password was typed. Both read it now: the refused
  * password is refused on the data type too, and the right one finds mail.
  *
+ * AND THE TLS VERSION OF A TEST THAT CONNECTS (workplan 0185 T2, ADR-0037
+ * decision 5). The IMAP account's server is reached over IMAPS, so its answer
+ * names the version the two agreed on, 1.2 or 1.3. The JMAP one is reached over
+ * plain http here, and its answer says that there was none. (A refused password
+ * is not looked at: the mail client hands over its socket once it is signed in.)
+ *
  * NOT AGAINST NEXTCLOUD: a Test asks a Nextcloud account about every data type,
  * so one wrong password is several refused logins, and Nextcloud's brute-force
  * guard slows the logins that come after from the same address, which are every
@@ -78,6 +84,7 @@ if (!IMAP_HOST || !JMAP_URL) {
     readonly ok: boolean;
     readonly reason?: string;
     readonly refusedLogin?: true;
+    readonly tls?: ReadonlyArray<{ readonly host: string; readonly version: string | null }>;
     readonly qualification?: {
       readonly domains: Readonly<Record<string, { readonly answer: string; readonly detail?: string; readonly detailNl?: string }>>;
     };
@@ -96,6 +103,7 @@ if (!IMAP_HOST || !JMAP_URL) {
       // The server's own refusal, in its words, after ours.
       refusal: { said: { kind: 'answered', protocol: 'imap', providerWords: expect.stringMatching(/^NO /) } },
       afterOurs: /The mail server answered: NO /,
+      tls: { host: IMAP_HOST, version: expect.stringMatching(/^TLSv1\.[23]$/) },
     },
     {
       what: 'a JMAP account, as a destination',
@@ -107,6 +115,7 @@ if (!IMAP_HOST || !JMAP_URL) {
       password: process.env.STALWART_JMAP_PASSWORD ?? 'target_password',
       refusal: { outcome: { code: 'targetStatus', status: 401 } },
       afterOurs: /The JMAP session document at \S+ answered 401\./,
+      tls: { host: new URL(JMAP_URL).hostname, version: null },
     },
   ] as const;
 
@@ -138,7 +147,7 @@ if (!IMAP_HOST || !JMAP_URL) {
     beforeEach(() => resetProbeTestLimit());
 
     it.each(ACCOUNTS)('$what: a refused password is said in words, and the right one connects', async (account) => {
-      const { id, role, kind, config, username, password, refusal, afterOurs } = account;
+      const { id, role, kind, config, username, password, refusal, afterOurs, tls } = account;
       /** The account as the create door stores it, with the password typed. */
       const save = (typed: string) =>
         pool.query(
@@ -160,6 +169,7 @@ if (!IMAP_HOST || !JMAP_URL) {
       await save(password);
       const right = await test(id);
       expect(right.ok, right.reason).toBe(true);
+      expect(right.tls).toEqual([tls]);
       expect(right.refusedLogin).toBeUndefined();
       expect(JSON.stringify(right)).not.toContain(REFUSED_LOGIN.en);
       expect(await status()).toBe('connected');

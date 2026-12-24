@@ -28,6 +28,7 @@
  */
 import React from 'react';
 import { useLocation, useNavigationType } from 'react-router';
+import { onceTheReaderActs } from './once-the-reader-acts.tsx';
 
 /** The attribute a heading carries once it has taken focus for its page; `index.css` draws no ring for it. */
 export const PAGE_HEADING_ATTRIBUTE = 'data-new-page-heading';
@@ -57,6 +58,12 @@ export function useNewPageAtTheTop(): void {
  *   once its data is read is waited for, until it comes or focus moves. An
  *   address that names a section of the new page (`/docs/<guide>#<section>`)
  *   gives focus to that section, where the guide has scrolled;
+ * - **and the heading that takes its place**: a page that draws its title over
+ *   *Loading…*, and again once its data is read, draws two elements, and the
+ *   first took the focus with it when it went (Accounts, Billing, Migrations
+ *   and a person's page, 2026-12-24). The second takes it, for as long as the
+ *   reader has pressed nothing: from their first key or press on, focus is
+ *   theirs;
  * - **when**, as `useNewPageAtTheTop`: a new path, reached by a link or by
  *   the app. Not on the first load, and not on Back and Forward (`POP`, both),
  *   where focus is the browser's to put; not for a new query or `#section` on
@@ -86,28 +93,33 @@ export function useNewPageTakesFocus(frame: React.RefObject<HTMLElement | null>)
     const before = document.activeElement;
     if (!focusIsTheFrames(root, before)) return;
     const heading = (): HTMLElement | null => sectionIn(root, hash) ?? root.querySelector('h1');
-    const now = heading();
-    if (now) {
-      takeFocus(now);
-      return;
-    }
-    // Drawn once the page's data is read: taken when it comes, unless the
-    // reader, or the page, has moved focus meanwhile.
+    /** The heading that was given focus last; nothing yet where none is drawn. */
+    let given: HTMLElement | null = null;
+    let untilPressed: () => void = () => {};
     const observer = new MutationObserver(() => {
       // Moved to somewhere, not dropped to nothing: a link that went inert
-      // with the phone menu drops focus to the body, and is still owed.
+      // with the phone menu drops focus to the body, as a heading that went
+      // with *Loading…* does, and is still owed.
       const active = document.activeElement;
-      if (active !== before && active !== null && active !== document.body) {
-        observer.disconnect();
+      if (active !== (given ?? before) && active !== null && active !== document.body) {
+        stop();
         return;
       }
-      const later = heading();
-      if (!later) return;
-      observer.disconnect();
-      takeFocus(later);
+      if (!given?.isConnected) give(heading());
     });
+    const stop = (): void => {
+      observer.disconnect();
+      untilPressed();
+    };
+    const give = (to: HTMLElement | null): void => {
+      if (!to) return;
+      takeFocus(to);
+      if (!given) untilPressed = onceTheReaderActs(['keydown', 'pointerdown'], stop);
+      given = to;
+    };
+    give(heading());
     observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return stop;
   }, [pathname]); // the path alone, as `useNewPageAtTheTop`: a new query or hash on the same path is not a new page
 }
 

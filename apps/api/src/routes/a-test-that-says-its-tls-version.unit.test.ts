@@ -54,6 +54,8 @@ vi.mock('../middleware/auth.ts', async (importOriginal) => {
 // what this file holds.
 vi.mock('pg', () => ({
   Pool: class {
+    // Listened to for a connection it loses (`resilientPool`); this one loses none.
+    on() {}
     async connect() {
       return { query: async () => ({ rows: [] }), release() {} };
     }

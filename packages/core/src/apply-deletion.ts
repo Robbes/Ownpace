@@ -96,6 +96,8 @@ import {
   type MappingId,
   type RemovalKind,
   type TenantId,
+  askingAbout,
+  namesOf,
 } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
 
@@ -461,12 +463,14 @@ export async function applyDeletion(
   // `collection` goes down with it because an IMAP UID is only meaningful
   // inside the mailbox it was issued in — see `TargetRemover.removeItem`. Every
   // other writer's id stands on its own and ignores it.
-  const removal = await target.removeItem(row.targetId, {
-    ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
-    ...(row.collection !== undefined
-      ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
-      : {}),
-  });
+  const removal = await askingAbout(namesOf(row), () =>
+    target.removeItem(row.targetId, {
+      ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
+      ...(row.collection !== undefined
+        ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
+        : {}),
+    }),
+  );
 
   if (removal.conflicted) {
     return {
@@ -680,11 +684,13 @@ export async function applyRelocation(
         'yourself if you are sure, then choose `keep`.',
     };
   }
-  const present = await target.hasItem(arrivalRow!.targetId, {
-    ...(arrivalRow!.collection !== undefined
-      ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, arrivalRow!.collection) }
-      : {}),
-  });
+  const present = await askingAbout(namesOf(arrivalRow!), () =>
+    target.hasItem(arrivalRow!.targetId, {
+      ...(arrivalRow!.collection !== undefined
+        ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, arrivalRow!.collection) }
+        : {}),
+    }),
+  );
   if (!present) {
     return {
       ok: false,
@@ -697,12 +703,14 @@ export async function applyRelocation(
   }
 
   // GATE 5 happens INSIDE the removal, where the ETag is.
-  const removal = await target.removeItem(row.targetId, {
-    ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
-    ...(row.collection !== undefined
-      ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
-      : {}),
-  });
+  const removal = await askingAbout(namesOf(row), () =>
+    target.removeItem(row.targetId, {
+      ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
+      ...(row.collection !== undefined
+        ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
+        : {}),
+    }),
+  );
 
   if (removal.conflicted) {
     return {

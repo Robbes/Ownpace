@@ -62,6 +62,7 @@
  */
 
 import { loadJmapSession } from './jmap-session.ts';
+import { doorOf } from './http-rate-limit.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
 import type {
   DestinationCapacity,
@@ -77,7 +78,7 @@ import type {
   RemovalResult,
   FileNodeRef,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, fileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither } from '@openmig/shared';
+import { parseRetryAfterMs, log, fileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -429,7 +430,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
         : RATE_LIMIT_BASE_BACKOFF_MS * 2 ** attempt + Math.random() * 500;
       await response.text().catch(() => undefined);
       log.warn(
-        `[jmap-files] ${response.status} from ${new URL(url).pathname}; waiting ` +
+        `[jmap-files] ${response.status} from ${doorOf(url)}; waiting ` +
           `${Math.round(waitMs)}ms before retry ${attempt + 2}/${RATE_LIMIT_ATTEMPTS}`,
       );
       await new Promise((resolve) => setTimeout(resolve, waitMs));
@@ -556,7 +557,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     this.treeSnapshot ??= this.readTree().catch((err: unknown) => {
       log.warn(
         `[jmap-files] could not enumerate the target account ` +
-          `(${err instanceof Error ? err.message : String(err)}); falling back to a per-file ` +
+          `(${loggableWords(err)}); falling back to a per-file ` +
           `existence check`,
       );
       return undefined;
@@ -1103,7 +1104,8 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       headers: { Authorization: this.authHeader },
     });
     if (!downloaded.ok) {
-      log.warn(`[jmap-files] blob download failed: GET ${url} -> ${downloaded.status}`);
+      // Never the URL: it ends with the file's name.
+      log.warn(`[jmap-files] blob download failed for node ${entry.targetId}: HTTP ${downloaded.status}`);
       return undefined;
     }
     return fileContentHash(new Uint8Array(await downloaded.arrayBuffer()));
@@ -1163,7 +1165,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     } catch (err) {
       log.warn(
         `[jmap-files] could not read ${targetId} back to fingerprint it ` +
-          `(${err instanceof Error ? err.message : String(err)}); this file has no overwrite ` +
+          `(${loggableWords(err)}); this file has no overwrite ` +
           `protection on the next pass`,
       );
       return undefined;
