@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.45] - 2026-12-24
+
+A small release, with what was found on the evening alpha.44 was deployed. On *Accounts*, the fields
+of a new account come right under the provider that was picked, where a phone showed them two or
+three screens further down, and a new account no longer starts with the name of the one added before
+it (0145). The check after a deploy no longer stops on two things that are right (0187). And the
+pricing page's Dutch says *gegevenshoeveelheid*. No migration of the ledger and no managed one, and
+no job schema version (49), pg-boss version or identity provider version moved since alpha.44.
+
 ### Changed
 
 - **On *Accounts*, the fields come right under the provider you pick** (0145). *Add an account* drew its
