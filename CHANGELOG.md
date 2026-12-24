@@ -6,10 +6,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **On *Accounts*, the fields come right under the provider you pick** (0145). *Add an account* drew its
+  fields under the whole list of providers. On a phone that list is some fifteen cards one under the
+  other, so the fields began two or three screens below the card that was pressed, and nothing on the
+  screen said so. A pick now folds the list away: the picked card stands alone at the top of the
+  window, *Choose another provider* under it opens the list again, and the fields follow.
 - The pricing page's Dutch says *de gegevenshoeveelheid* instead of *het gegevensgetal*.
 
 ### Fixed
 
+- **A new account no longer starts with the name of the one added before** (0145). On *Accounts*, *Name
+  for this account* kept what the account before it was called: at another provider's card, on the
+  other side, and the next time *Add an account* was opened. Each new account now starts with an empty
+  box. That box was never marked as required, and *Add and test* waited for it all the same. Left
+  empty, the account is named after its address, or after its provider where it has no address, and
+  the box shows that name in grey until something is typed.
 - **The check after a deploy no longer stops on two things that are right** (0187). `after` said that a
   file of the copy was missing: the copy's note, under the name it has while it is being written, which
   every take listed and renamed a moment later. And it could not read the sign-in service, the one

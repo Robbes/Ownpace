@@ -229,6 +229,10 @@ export const en = {
   // The two Microsoft 365 connection methods (0107 T1): the family heading
   // says WHO, the card says HOW — "OAuth2" as a card name said neither.
   'account.group.provider': 'Your provider',
+  // The picked card, drawn alone (`FrontDoorChooser`): what a screen reader
+  // calls it, and the button under it that opens the list again.
+  'account.chosen': 'Chosen: {provider}',
+  'account.chooseAnother': 'Choose another provider',
   'account.group.protocol': 'Any server, by protocol',
   'account.m365.viaImap': 'Via IMAP',
   'account.m365.viaGraph': 'Via the Graph API',
@@ -981,6 +985,8 @@ export const nl: Record<keyof typeof en, string> = {
   'account.proto.microsoft.hint':
     'Eén Microsoft 365-account, één aanmelding: e-mail, agenda’s, taken, contacten en bestanden.',
   'account.group.provider': 'Uw aanbieder',
+  'account.chosen': 'Gekozen: {provider}',
+  'account.chooseAnother': 'Andere aanbieder kiezen',
   'account.group.protocol': 'Elke server, via protocol',
   'account.m365.viaImap': 'Via IMAP',
   'account.m365.viaGraph': 'Via de Graph-API',

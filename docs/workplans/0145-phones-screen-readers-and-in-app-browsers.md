@@ -4,6 +4,37 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, build: on *Accounts*, the fields come right under the provider that was picked, for
+alpha.45.** Two remarks of the owner's, from adding accounts on a phone the evening alpha.44 went
+live.
+
+- **The fields stood at the far end** (*"it is weird to select a provider, and find the fields to
+  fill in way at the bottom"*). *Add an account* drew its form under the whole chooser. At 390
+  pixels the cards stand one under the other, fifteen on the source side: photographed in Chromium,
+  the page was 3,769 pixels long before a pick and 4,549 after one, in a window of 844, and the one
+  thing a pick changed on the screen was the card's border. A pick now folds the list away
+  (`FrontDoorChooser`): the picked card stands alone, a button under it opens the list again, and
+  the form follows. The page goes to that card, with focus on it. With the last card picked the page
+  is 1,484 pixels, and the first box is in the first window.
+- **T2's half of it.** The picked card said so with `aria-pressed`. Alone, it is no button: the group
+  it stands in is named *Chosen: …*, and the check mark beside its name stays.
+- **The name of the account before** (*"when adding Microsoft, then Cirrux, and still seeing that
+  Microsoft name"*). The page kept *Name for this account* across a pick, the other side and the next
+  opening. Each of the three now starts with nothing typed; a Cancel still keeps what was typed for
+  the same card. The box carried no asterisk and *Add and test* waited for it all the same, which
+  nobody met while it held the earlier name. Left empty, the account is named after its address, or
+  after its provider where it has none, which is how a sign-in that lands already named it; the box
+  shows that name in grey.
+- **Tested.** `a-state-said-in-words` for the chooser and `Connections.unit.test.tsx` for the page;
+  each rule was broken once to see a test fail for it, eleven breaks. In the browser, on a phone in
+  Dutch (`managed-ui.ui.test.ts`), the card farthest down is the one pressed: the picked card must
+  be at the top of the window and clear of the header, the name's box in the same window, and the
+  page less than half as long as with the list.
+- **Seen beside it, not changed.** In *Start a migration*, *Where does it go?* draws a new account's
+  form under all the rows of data types and not under the row that asked for it, since one form can
+  serve several rows. With one row it stands right under it, as photographed; with more rows it has
+  not been looked at on a phone.
+
 **2026-12-24, build: a new screen's heading keeps focus once its data is read, for alpha.43.** The
 browser cases written that day found three things that the unit tests could not:
 
@@ -1151,7 +1182,7 @@ only a keyboard, and T9 (a) says so before anyone starts.
 |---|---|---|
 | T0 One press of *Connect with Google* on an iPhone, today | ⏳ **Owner**: the press again with *Block Pop-ups* on once T5 is on the OTA stack, and the repeat from the mail app's browser; the first press ✅ **done** 2026-09-28, in Safari on iOS 26.5.2: with *Block Pop-ups* on the button did nothing, with pop-ups allowed the round trip completed — *was:* ⏳ **Owner** | §3. Settled the review's popup claim on the code as it was: the claim holds, and T5 is the fix. **Before the first invitation.** |
 | T1 The phone menu takes focus and gives it back | ✅ **done** in #1169, merged 2026-09-25 (`41c77a01`, `144c6f69`), all but the skip link; the skip link ✅ **done** in #1613 (0159 T1), read 2026-12-23 (Status) — *was:* the skip link 📋 **Proposed**, after; *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-menu-that-gives-focus-back`, not merged** (2026-09-24), all but the skip link | §3. Closed below 1024 px, the menu is `inert`. When it opens, focus goes into it and the page behind is `inert`. Escape closes it, and focus returns to the menu button. A skip link comes **after**. **Before the first invitation.** |
-| T2 State said in words, not only in colour | ✅ **Corrected 2026-12-18 (0147 T3): built, in #1347, #1617 and #1624; the wizard's progress strip went with the wizard (#1463)** — *was:* 📋 **Proposed** (D5) | §3. `aria-pressed` on the chooser cards, `aria-current` on the wizard step, step labels that can be read, the Finish states in text, and two labels translated. **After.** |
+| T2 State said in words, not only in colour | ✅ **Corrected 2026-12-18 (0147 T3): built, in #1347, #1617 and #1624; the wizard's progress strip went with the wizard (#1463)**; the chooser's half changed on 2026-12-24 (Status): a picked card stands alone, in a group named *Chosen: …*, and carries no `aria-pressed` — *was:* 📋 **Proposed** (D5) | §3. `aria-pressed` on the chooser cards, `aria-current` on the wizard step, step labels that can be read, the Finish states in text, and two labels translated. **After.** |
 | T3 A new step or page starts at the top and says where you are | (a) ✅ **done** in #1206, merged 2026-09-27; (b) the titles ✅ **done** in #1613 (0159 T1), the focus ✅ **done** in #2476, merged 2026-12-23 (`bdc96af5`), for alpha.41 (Status) — *was:* (b) 📋 **Proposed**, after; *was:* 📋 **Proposed** | §3. (a) Each wizard step and each route change starts at the top, and the new step's heading takes focus. **Before.** (b) A title for each screen, and focus on the page heading. **After.** |
 | T4 Errors are announced | ✅ **done** in #1207, merged 2026-09-27, all but the Grant and View lines; those ✅ **done** in #1208, merged 2026-09-27, with T6 — *was:* 📋 **Proposed** | §3. `role="alert"` on the refusals and failures that have none, and `role="status"` on the waiting lines. **After**; the Grant and View lines go in with T6, which rewrites them. |
 | T5 The consent window opens on the press itself | ✅ **done** in #1308, merged 2026-09-28 (`7e7d89ca`), with T7 (a); T0 found Safari blocking the window it replaces (2026-09-28), and T0's retest after it is the owner's — *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-consent-window-opened-by-the-press`, not merged** (2026-09-28); 📋 **Proposed** | §3. The window opens in the click and is pointed at the provider afterwards. A blocked window says so and offers a link. One shared helper serves both call sites. A same-tab fallback is 🅿️ **Parked (trigger: a phone or browser in T0 or T10 where neither the window nor the link comes back)**. **Before.** |

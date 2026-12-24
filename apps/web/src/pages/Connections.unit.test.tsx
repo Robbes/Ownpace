@@ -1690,15 +1690,160 @@ describe('adding a connection through the front door', () => {
     expect(screen.getByLabelText(/^Port/)).toHaveValue(443);
     expect(screen.getByLabelText(/^Host/)).toHaveValue('');
     expect(screen.queryByText(/Pre-filled from/)).toBeNull();
+    // A picked card stands alone: the list comes back for the next one.
+    const another = () => fireEvent.click(screen.getByRole('button', { name: 'Choose another provider' }));
+    another();
     fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
     expect(screen.getByLabelText(/^Port/)).toHaveValue(993);
+    another();
     fireEvent.click(screen.getByRole('button', { name: /^Soverin/ }));
     expect(screen.getByDisplayValue('caldav.soverin.net')).toBeTruthy();
+    another();
     fireEvent.click(screen.getByRole('button', { name: /^CardDAV/ }));
     expect(screen.queryByDisplayValue('caldav.soverin.net')).toBeNull();
     expect(screen.queryByDisplayValue('imap.soverin.net')).toBeNull();
     expect(screen.getByLabelText(/^Port/)).toHaveValue(443);
     expect(screen.queryByText(/Pre-filled from/)).toBeNull();
+  });
+});
+
+/**
+ * THE FIELDS COME RIGHT UNDER THE PICK, AND A NEW ACCOUNT STARTS WITH NO
+ * NAME (the owner, 2026-12-24).
+ *
+ * Two remarks from adding accounts on a phone. *"It is weird to select a
+ * provider, and find the fields to fill in way at the bottom"*: the form was
+ * drawn under the whole list of cards, some fifteen of them one under the
+ * other. And *"when adding Microsoft, then Cirrux, and still seeing that
+ * Microsoft name"*: the name box kept what the account before it was called,
+ * across a pick of another card, the other side, and the next opening.
+ *
+ * The chooser's own half (the picked card alone, and where the page and the
+ * focus go) is pinned beside it, in `a-state-said-in-words`; a phone's window
+ * is the browser suite's. Here: the page draws its form with the list folded
+ * away, what is typed is one account's, and the name is the person's to
+ * give, not to owe: its box carries no asterisk, and the button waited for it.
+ */
+describe('the fields come right under the pick, and a new account starts with no name (owner 2026-12-24)', () => {
+  const open = async () => {
+    list.mockResolvedValue([]);
+    renderPage();
+    fireEvent.click(await screen.findByText('Add an account'));
+  };
+  const cards = () => document.querySelectorAll('button[data-card]');
+  const nameBox = () => screen.getByLabelText<HTMLInputElement>(STRINGS.en['connections.name']);
+  const another = () => fireEvent.click(screen.getByRole('button', { name: 'Choose another provider' }));
+  const typeAccount = () => {
+    fireEvent.change(screen.getByPlaceholderText('someone@example.com'), { target: { value: ' owner@example.invalid ' } });
+    fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'app-password' } });
+  };
+
+  it('a pick folds the list away: the picked card, the way back to the list, and then its fields', async () => {
+    await open();
+    const before = cards().length;
+    expect(before).toBeGreaterThan(10);
+    fireEvent.click(screen.getByRole('button', { name: /^WebDAV/ }));
+
+    expect(cards(), 'cards are still drawn between the pick and its fields').toHaveLength(0);
+    const chosen = screen.getByRole('group', { name: 'Chosen: WebDAV' });
+    expect(chosen.compareDocumentPosition(nameBox()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText('Choose a provider above.')).toBeNull();
+
+    another();
+    expect(cards()).toHaveLength(before);
+    expect(screen.queryByLabelText(STRINGS.en['connections.name'])).toBeNull();
+    expect(screen.getByText('Choose a provider above.')).toBeTruthy();
+  });
+
+  it('a name typed for one card is gone at the next pick, and on the other side', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+    fireEvent.change(nameBox(), { target: { value: 'Work mail' } });
+    another();
+    fireEvent.click(screen.getByRole('button', { name: /^CalDAV/ }));
+    expect(nameBox().value, 'the name of the card before').toBe('');
+
+    fireEvent.change(nameBox(), { target: { value: 'Work calendar' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Destinations' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Soverin/ }));
+    expect(nameBox().value, 'the name from the other side').toBe('');
+  });
+
+  it('a Cancel keeps what was typed, for the same card; once the account is added, the next opening starts with nothing', async () => {
+    add.mockResolvedValue({ ok: true, id: 'c9', detail: 'Connected. 2 collections visible.' });
+    await open();
+    fireEvent.click(screen.getByRole('radio', { name: 'Destinations' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Soverin/ }));
+    fireEvent.change(nameBox(), { target: { value: 'My Soverin' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add an account' }));
+    expect(screen.getByRole('group', { name: 'Chosen: Soverin' })).toBeTruthy();
+    expect(nameBox().value, 'a Cancel lost what was typed').toBe('My Soverin');
+
+    typeAccount();
+    fireEvent.click(screen.getByRole('button', { name: /Add and test/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Close$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add an account' }));
+    // The owner's own case: one account added, then another of another
+    // provider, "and still seeing that" first one's name.
+    expect(screen.queryByRole('group', { name: /^Chosen: / }), 'the form opens on the account that was added').toBeNull();
+    expect(cards().length).toBeGreaterThan(5);
+    fireEvent.click(screen.getByRole('button', { name: /^Cirrux/ }));
+    expect(nameBox().value, 'the name of the account added before').toBe('');
+  });
+
+  it('a second account begun on the form of one just added, and cancelled, keeps what was typed for it', async () => {
+    add.mockResolvedValue({ ok: true, id: 'c9', detail: 'Connected. 2 collections visible.' });
+    await open();
+    fireEvent.click(screen.getByRole('radio', { name: 'Destinations' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Soverin/ }));
+    typeAccount();
+    fireEvent.click(screen.getByRole('button', { name: /Add and test/ }));
+    await screen.findByRole('button', { name: /^Close$/ });
+    // Not closed: straight on to the next one.
+    another();
+    fireEvent.click(screen.getByRole('button', { name: /^JMAP/ }));
+    fireEvent.change(nameBox(), { target: { value: 'Second' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add an account' }));
+    expect(screen.getByRole('group', { name: 'Chosen: JMAP' })).toBeTruthy();
+    expect(nameBox().value, 'the account added before it ended this one’s form').toBe('Second');
+  });
+
+  it('the name may be left empty: the box says what the account will be called, and it is added as that', async () => {
+    add.mockResolvedValue({ ok: true, id: 'c9', detail: 'Connected. 2 collections visible.' });
+    await open();
+    fireEvent.click(screen.getByRole('radio', { name: 'Destinations' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Soverin/ }));
+    const button = screen.getByRole('button', { name: /Add and test/ });
+    expect(button, 'the button waits for a name the form does not mark as required').toBeEnabled();
+    // Its provider's name until it has an address, then the address.
+    expect(nameBox().placeholder).toBe('Soverin');
+    typeAccount();
+    expect(nameBox().placeholder).toBe('owner@example.invalid');
+    fireEvent.click(button);
+    await waitFor(() => expect(add).toHaveBeenCalled());
+    expect(add.mock.calls[0]![0]).toMatchObject({ role: 'target', type: 'soverin', displayName: 'owner@example.invalid' });
+    // The box still holds nothing: what was sent is not typed into it for the person.
+    expect(nameBox().value).toBe('');
+  });
+
+  it('a typed name wins over the address, and with neither the account is called after its provider', async () => {
+    add.mockResolvedValue({ ok: true, id: 'c9', detail: 'Connected. 2 collections visible.' });
+    await open();
+    fireEvent.click(screen.getByRole('radio', { name: 'Destinations' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Soverin/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Add and test/ }));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    expect(add.mock.calls[0]![0]).toMatchObject({ displayName: 'Soverin' });
+
+    another();
+    fireEvent.click(screen.getByRole('button', { name: /^Soverin/ }));
+    typeAccount();
+    fireEvent.change(nameBox(), { target: { value: '  Home  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Add and test/ }));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
+    expect(add.mock.calls[1]![0]).toMatchObject({ displayName: 'Home' });
   });
 });
 

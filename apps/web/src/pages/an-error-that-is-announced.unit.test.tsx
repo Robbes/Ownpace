@@ -292,6 +292,8 @@ describe('an error that is announced (0145 T4)', () => {
 
         // The door still speaks: a new press, a new refusal, then the consent
         // lands, the connection is saved, and the form is closed and opened.
+        // An account that was added is done with: the form opens on the list
+        // again (the owner, 2026-12-24), and the same card is picked once more.
         fireEvent.click(connect);
         await screen.findByText(REFUSED);
         theAlert(REFUSED);
@@ -302,7 +304,7 @@ describe('an error that is announced (0145 T4)', () => {
         await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
         fireEvent.click(await screen.findByRole('button', { name: words(locale, 'common.close') }));
         await addConnection(locale);
-        await liveConnect(locale);
+        await pickGmail(locale);
         expect(aStatus(received), 'the old received line came back as a new status').toBeUndefined();
         expect(screen.queryByRole('alert')).toBeNull();
       });

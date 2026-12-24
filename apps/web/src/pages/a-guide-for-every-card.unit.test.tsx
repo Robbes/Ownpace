@@ -285,6 +285,8 @@ describe('the account form links the picked card’s section, at both doors (014
       const link = within(document.body).getByText(STRINGS.en['setup.fullGuide']);
       expect(link.getAttribute('href'), card.id).toBe(hrefFor(card));
       expectNewTab(link, card.id);
+      // A picked card stands alone: the list comes back for the next one.
+      fireEvent.click(screen.getByRole('button', { name: STRINGS.en['account.chooseAnother'] }));
     }
   });
 });

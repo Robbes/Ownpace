@@ -6135,6 +6135,8 @@ describe('what a new account starts with, on a phone, in Dutch (0153)', () => {
         await expectItFitsAPhone(page, `the Accounts page with ${card} and its organisation's own fields`);
         await company.getByRole('radio', { name: 'Nee', exact: true }).tap();
         await own.waitFor({ state: 'detached', timeout: 5_000 });
+        // A picked card stands alone (the case under this one): the list comes back for the next.
+        await form.getByRole('button', { name: 'Andere aanbieder kiezen', exact: true }).tap(); // account.chooseAnother
       }
 
       // The consent asks for what is still ticked, and nothing else.
@@ -6156,6 +6158,89 @@ describe('what a new account starts with, on a phone, in Dutch (0153)', () => {
 
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expectClean(l, 'the Accounts page on a phone');
+      await page.context().close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  /**
+   * THE FIELDS COME RIGHT UNDER THE PICK (the owner, 2026-12-24: *"it is weird
+   * to select a provider, and find the fields to fill in way at the bottom"*).
+   * On a phone the cards stand one under the other, some fifteen of them, and
+   * the form was drawn under the last one: two or three screens below the card
+   * that was pressed, with nothing on the screen saying so. A pick now folds
+   * the list away. Only a window can say where the fields ended up, so the
+   * card pressed here is the one farthest down. And the name typed for one
+   * card is not the next card's (the same evening: *"still seeing that
+   * Microsoft name"*).
+   */
+  it('a pick brings its fields under it: the picked card at the top of the window, its first box on the same screen', async () => {
+    const added: Record<string, unknown> = {
+      'GET /api/connections': { connections: [] },
+      'GET /api/provider-accounts': {
+        google: { domains: ['email', 'calendar', 'contact', 'file', 'task'], client: 'deployment' },
+        microsoft: { domains: ['email', 'calendar', 'contact', 'task'], client: 'deployment' },
+      },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      const height = page.viewportSize()!.height;
+      const pageHeight = (): Promise<number> => page.evaluate(() => document.documentElement.scrollHeight);
+      const where = async (it: Locator) => (await it.boundingBox())!;
+      const hasFocus = (it: Locator): Promise<boolean> => it.evaluate((el) => el === document.activeElement);
+
+      await page.getByRole('button', { name: 'Account toevoegen', exact: true }).tap();
+      const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+      const cards = form.locator('button[data-card]');
+      await cards.first().waitFor({ timeout: 10_000 });
+      const listed = await cards.count();
+      const before = await pageHeight();
+      expect(before, 'the list is not longer than a few windows: this case would prove nothing').toBeGreaterThan(3 * height);
+
+      await cards.last().tap();
+      const chosen = form.getByRole('group', { name: /^Gekozen: / }); // account.chosen
+      await chosen.waitFor({ timeout: 5_000 });
+      expect(await cards.count(), 'the list is still drawn under the pick').toBe(0);
+      const nameBox = form.getByLabel('Naam voor dit account', { exact: true }); // connections.name
+      const card = await where(chosen);
+      const box = await where(nameBox);
+      expect(card.y, 'the picked card is above the window').toBeGreaterThanOrEqual(0);
+      expect(card.y, 'the picked card is not at the top of the window').toBeLessThan(height / 4);
+      expect(
+        await chosen.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 4));
+        }),
+        'the header that stays at the top lies over the picked card',
+      ).toBe(true);
+      expect(box.y, 'the first box is not under the picked card').toBeGreaterThan(card.y);
+      expect(box.y + box.height, 'the first box is below the window').toBeLessThanOrEqual(height);
+      expect(await hasFocus(chosen), 'focus is not on the picked card').toBe(true);
+      expect(await pageHeight(), 'the page is still about as long as with the list').toBeLessThan(before / 2);
+      await expectItFitsAPhone(page, 'the Accounts page with a card picked');
+
+      // Back to the list, which begins where the picked card stood; and the
+      // name typed for that card is not the next one's.
+      await nameBox.fill('Werkbestanden');
+      await form.getByRole('button', { name: 'Andere aanbieder kiezen', exact: true }).tap(); // account.chooseAnother
+      await cards.first().waitFor({ timeout: 5_000 });
+      expect(await cards.count()).toBe(listed);
+      expect(await hasFocus(cards.first()), 'focus is not on the first card of the list').toBe(true);
+      const first = await where(cards.first());
+      expect(first.y >= 0 && first.y + first.height <= height, 'the first card of the list is outside the window').toBe(true);
+      await form.getByRole('button', { name: /^IMAP/ }).tap();
+      await chosen.waitFor({ timeout: 5_000 });
+      expect(await nameBox.inputValue(), 'the name typed for the card before').toBe('');
+      const again = await where(nameBox);
+      expect(again.y + again.height, 'the first box is below the window, at the second pick').toBeLessThanOrEqual(height);
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the Accounts page with a card picked, on a phone');
       await page.context().close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
