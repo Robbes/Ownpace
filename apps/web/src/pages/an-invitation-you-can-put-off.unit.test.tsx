@@ -27,9 +27,11 @@
  *    there and sees the list as it is now. Whoever joined it in another window
  *    and declines it here is in it, so that is not a decline, and it says so;
  *  - what the page reads of where they belong decides where *Not now* leads, and
- *    not what a sign-in from before it left in the store;
- *  - where somebody else signed in in another tab, their answer is not taken for
- *    this person's.
+ *    not what a sign-in from before it left in the store. It is read again at the
+ *    press where that would sign them out: they may have joined in another tab;
+ *  - where somebody else signed in in another tab, every press here would be
+ *    theirs: nothing is answered and nobody is signed out, and the page says who
+ *    this browser is signed in as and what to do (2026-12-24).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -168,6 +170,29 @@ describe('where they belong now, and not at their sign-in', () => {
     expect(await screen.findByText('screen:landing')).toBeInTheDocument();
     expect(leaveMock).not.toHaveBeenCalled();
     expect(useAuthStore.getState()).toMatchObject({ tenantId: 'tenant-a', tenantCount: 1, user: { role: 'owner' } });
+  });
+
+  it('let in after this page was opened, in another tab: *Not now* is a way into the app too', async () => {
+    signedIn(0);
+    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValue(me(IN_ONE));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+
+    expect(await screen.findByText('screen:landing')).toBeInTheDocument();
+    expect(leaveMock).not.toHaveBeenCalled();
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, tenantId: 'tenant-a', tenantCount: 1 });
+    // Asked, and still not answered.
+    expect(answerMock).not.toHaveBeenCalled();
+  });
+
+  it('where that cannot be read, *Not now* signs out, as it did', async () => {
+    signedIn(0);
+    fetchMeMock.mockResolvedValueOnce(me()).mockRejectedValue(new Error('Network Error'));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+
+    await waitFor(() => expect(leaveMock).toHaveBeenCalledWith(END));
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
 
   it('let in since, and nothing waits: there is a way back, beside Sign out', async () => {
@@ -331,20 +356,6 @@ describe('an invitation that is not there any more', () => {
     expect(screen.getByRole('link', { name: STRINGS.en['notFound.back'] })).toBeInTheDocument();
   });
 
-  it.each(['Join', 'Decline'] as const)('%s, after somebody else signed in in another tab: their list and their account are not shown', async (press) => {
-    vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
-    signedIn(0);
-    const theirs = { userId: 'sub-2', email: 'daan@example.org', invitations: [{ ...INVITATION, tenantId: 'tenant-c', name: 'De Wit' }] };
-    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValue(me(theirs));
-    renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: press }));
-
-    expect((await screen.findByRole('alert')).textContent).toBe(GONE.en);
-    expect(screen.getByText(INVITATION.name)).toBeInTheDocument();
-    expect(screen.queryByText('De Wit')).toBeNull();
-    expect(useAuthStore.getState().user).toMatchObject({ id: 'sub-1', email: 'marieke@jansen-partners.nl' });
-  });
-
   it('takes a decline of it for a decline', async () => {
     vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
     signedIn(1);
@@ -368,6 +379,63 @@ describe('an invitation that is not there any more', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(GONE.en);
     await userEvent.click(screen.getByRole('link', { name: STRINGS.en['notFound.back'] }));
     expect(await screen.findByText('screen:landing')).toBeInTheDocument();
+  });
+});
+
+describe('somebody else signed in in another tab of this browser', () => {
+  // Families share a computer. The cookie is Daan's from then on, and he is
+  // invited to the same organisation: every press on Marieke's old page would
+  // answer for him, and end his sign-in.
+  const THEIRS = me({ userId: 'sub-2', email: 'daan@example.org', invitations: [INVITATION, { ...INVITATION, tenantId: 'tenant-c', name: 'De Wit' }] });
+  const SAID = {
+    en:
+      'This browser is signed in as daan@example.org now. Reload the page to go on as daan@example.org, ' +
+      'or sign out and sign in as marieke@jansen-partners.nl.',
+    nl:
+      'Deze browser is nu aangemeld als daan@example.org. Laad de pagina opnieuw om als daan@example.org ' +
+      'verder te gaan, of meld u af en meld u aan als marieke@jansen-partners.nl.',
+  } as const;
+  const NOTHING_CHANGED = { en: 'Nothing was changed.', nl: 'Er is niets gewijzigd.' } as const;
+  const STILL_MARIEKE = { isAuthenticated: true, user: { id: 'sub-1', email: 'marieke@jansen-partners.nl' } };
+  beforeEach(() => void vi.spyOn(globalThis, 'confirm').mockReturnValue(true));
+  afterEach(() => void vi.restoreAllMocks());
+
+  it.each([
+    ['en', 'invite.accept'],
+    ['en', 'invite.decline'],
+    ['en', 'invite.skip'],
+    ['nl', 'invite.accept'],
+    ['nl', 'invite.decline'],
+    ['nl', 'invite.skip'],
+  ] as const)('in %s, %s answers nothing for them, signs nobody out, and says so', async (locale, press) => {
+    signedIn(0);
+    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValue(THEIRS);
+    renderPage(locale);
+    await userEvent.click(await screen.findByRole('button', { name: STRINGS[locale][press] }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(`${NOTHING_CHANGED[locale]} ${SAID[locale]}`);
+    expect(answerMock).not.toHaveBeenCalled();
+    expect(leaveMock).not.toHaveBeenCalled();
+    // The page stays Marieke's, with neither his list nor his account on it.
+    expect(screen.getByText(INVITATION.name)).toBeInTheDocument();
+    expect(screen.queryByText('De Wit')).toBeNull();
+    expect(useAuthStore.getState()).toMatchObject(STILL_MARIEKE);
+    // And what the sentence says to press is there.
+    expect(screen.getByRole('button', { name: STRINGS[locale]['nav.signOut'] })).toBeEnabled();
+  });
+
+  it('after the answer went out: this page does not become theirs, nor says that nothing was changed', async () => {
+    signedIn(0);
+    answerMock.mockResolvedValue({ tenantId: INVITATION.tenantId, outcome: 'accepted' });
+    const joined = me({ ...THEIRS, tenants: [{ tenantId: 'tenant-c', role: 'owner' }], tenantId: 'tenant-c', role: 'owner' });
+    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValueOnce(me()).mockResolvedValue(joined);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Join' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(SAID.en);
+    expect(answerMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('screen:mappings')).toBeNull();
+    expect(useAuthStore.getState()).toMatchObject(STILL_MARIEKE);
   });
 });
 

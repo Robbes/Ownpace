@@ -128,6 +128,9 @@ export const en = {
     "Declining is recorded, and only the organisation's owners and admins can invite you again.",
   'invite.confirmDecline':
     'Decline the invitation from {name}? Only they can invite you again.',
+  'invite.nothingChanged': 'Nothing was changed.',
+  'invite.someoneElse':
+    'This browser is signed in as {other} now. Reload the page to go on as {other}, or sign out and sign in as {you}.',
   // The texts, accepted before anything else (workplan 0139 T3): the Alpha
   // conditions, the privacy policy and the terms, with their versions.
   'acceptance.title': 'Before you start',
@@ -246,7 +249,7 @@ export const nl: Record<keyof typeof en, string> = {
   'login.oidc.otherTab': 'Deze aanmelding is niet in dit browsertabblad begonnen. Begin opnieuw op de aanmeldpagina.',
   'login.oidc.notCompleted': 'De aanmeldservice heeft uw aanmelding niet voltooid. Probeer het opnieuw.',
   'login.oidc.nothingKept':
-    'Uw browser bewaart niets voor deze site, en dat is nodig om aan te melden. Sta cookies en sitegegevens toe voor deze site en probeer het opnieuw.',
+    'Uw browser bewaart niets voor deze site. Voor het aanmelden is dat wel nodig. Sta cookies en sitegegevens toe voor deze site en probeer het opnieuw.',
   'login.requestAccess': 'Nog geen account? Vraag toegang aan.',
   // ---- De link in de toegangsmail (0095 T6) — zie het Engelse blok. ----
   'login.createAccount': 'Maak uw account aan',
@@ -284,6 +287,9 @@ export const nl: Record<keyof typeof en, string> = {
     'Afwijzen wordt vastgelegd, en alleen eigenaren en beheerders van de organisatie kunnen u opnieuw uitnodigen.',
   'invite.confirmDecline':
     'De uitnodiging van {name} afwijzen? Alleen zij kunnen u opnieuw uitnodigen.',
+  'invite.nothingChanged': 'Er is niets gewijzigd.',
+  'invite.someoneElse':
+    'Deze browser is nu aangemeld als {other}. Laad de pagina opnieuw om als {other} verder te gaan, of meld u af en meld u aan als {you}.',
   // "Aanvaarden", the texts' own word (terms §1, Alpha §2 and §11, privacy
   // §4.4), and "afmelden", the nav's: the pair of "aanmelden" (the owner,
   // 2026-10-18; "uitloggen" from the review of 2026-09-29 until then).
