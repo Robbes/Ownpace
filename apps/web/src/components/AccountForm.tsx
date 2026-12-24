@@ -61,6 +61,7 @@ import {
   providerDefaultsProvenance,
   type CredentialField,
   type DiscoveryDomain,
+  providerDisplayName,
 } from '@openmig/shared';
 import { ChoiceField } from './ChoiceField.tsx';
 import { ExperimentalTag, wholeDomainOptionIsExperimental } from './ExperimentalTag.tsx';
@@ -329,7 +330,17 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     return 'shown';
   };
 
-  const submit = async (name: string = displayName) => {
+  /**
+   * THE NAME IS THE PERSON'S TO GIVE, NOT TO OWE (the owner, 2026-12-24). Its
+   * box carries no asterisk, and the button stayed dead until it was filled:
+   * a form that said *optional* and meant *required*, which nobody met while
+   * the box still held the name of the account added before. Left empty, an
+   * account is named as a sign-in that lands already names it: after its
+   * address, or after its provider where it has none. The box shows that name
+   * in grey until something is typed.
+   */
+  const nameWhenNoneTyped = (values.username ?? '').trim() || providerDisplayName(type, locale);
+  const submit = async (name: string = displayName.trim() || nameWhenNoneTyped) => {
     setBusy(true);
     setResult(null);
     consent.checked();
@@ -364,7 +375,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
   submitRef.current = submit;
   React.useEffect(() => {
     if (consent.landed === 0) return;
-    const name = displayName.trim() || (values.username ?? '').trim() || type;
+    const name = displayName.trim() || nameWhenNoneTyped;
     if (!displayName.trim()) setDisplayName(name);
     if (consent.toCheck === null) void submitRef.current(name);
     // The values of THIS render carry the token the handler just set; the
@@ -532,6 +543,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
             <input
               className="input w-full"
               value={displayName}
+              placeholder={nameWhenNoneTyped}
               onChange={(e) => setDisplayName(e.target.value)}
             />
           </label>
@@ -769,7 +781,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         {(!flow || !consent.isGrantKind || typedAny(manualKeys) || busy || added || result !== null) && (
         <button
           type="button"
-          disabled={busy || added || !displayName.trim()}
+          disabled={busy || added}
           onClick={() => void submit()}
           className={
             flow

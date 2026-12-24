@@ -810,6 +810,32 @@ const AddConnection: React.FC<{ open: boolean; onClose: () => void; onAdded: () 
   const [displayName, setDisplayName] = React.useState('');
   // Empty until a card is picked: a pick starts from that card's usual port.
   const [values, setValues] = React.useState<Record<string, string>>({});
+  /**
+   * WHAT IS TYPED IS ONE ACCOUNT'S (the owner, 2026-12-24: *"when adding
+   * Microsoft, then Cirrux, and still seeing that Microsoft name"*). The name
+   * outlived the account it was typed for: a pick of another card, the other
+   * side, and the next opening after an account was added all showed it
+   * again, on a form for something else. Each of the three now starts with no
+   * name and no card's answers; only a Cancel keeps what was typed, for the
+   * same card, as before.
+   */
+  /** An account was added on the form as it stands: closing it ends that account's form. */
+  const added = React.useRef(false);
+  const startOver = (card = '', side = role): void => {
+    added.current = false;
+    setType(card);
+    // THE DIRECTORY FILLS THE BOXES (0106 T5, owner 2026-09-03): a named
+    // provider's published servers and ports, editable, and measured by Test
+    // like anything typed. A protocol card names no provider, so it starts
+    // from its usual port alone (owner 2026-10-04): "IMAP" is 993 whoever
+    // serves it.
+    setValues(card === '' ? {} : { ...formDefaultsFor(side, card) });
+    setDisplayName('');
+  };
+  const close = (): void => {
+    if (added.current) startOver();
+    onClose();
+  };
 
   // Mounted while closed, so what was typed is still here at the next opening.
   // Its button is the page's, beside the title (`Connections`).
@@ -838,8 +864,7 @@ const AddConnection: React.FC<{ open: boolean; onClose: () => void; onAdded: () 
               aria-checked={role === r}
               onClick={() => {
                 setRole(r);
-                setType('');
-                setValues({});
+                startOver('', r);
               }}
               className={`px-4 py-1.5 text-sm font-medium ${
                 role === r ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'
@@ -857,22 +882,17 @@ const AddConnection: React.FC<{ open: boolean; onClose: () => void; onAdded: () 
           cards={accountCards(role)}
           role={role}
           selectedId={type}
-          onPick={(card) => {
-            setType(card.id);
-            // THE DIRECTORY FILLS THE BOXES (0106 T5, owner 2026-09-03): a
-            // named provider's published servers and ports, editable, and
-            // measured by Test like anything typed. A protocol card names no
-            // provider, so it starts from its usual port alone (owner
-            // 2026-10-04): "IMAP" is 993 whoever serves it.
-            setValues({ ...formDefaultsFor(role, card.id) });
-          }}
+          onPick={(card) => startOver(card.id)}
+          onChooseAnother={() => startOver()}
           gridClass={role === 'source' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}
         />
       </div>
 
       {/* A fresh form for each card: its answer and its consent belong to
-          the card they were given for. Before a pick, one sentence and the
-          way out, so the form can still be closed. */}
+          the card they were given for. It is drawn right under the picked
+          card, which stands alone by then (`FrontDoorChooser`). Before a
+          pick, one sentence and the way out, so the form can still be
+          closed. */}
       {type !== '' ? (
         <AccountForm
           key={`${role}:${type}`}
@@ -882,15 +902,18 @@ const AddConnection: React.FC<{ open: boolean; onClose: () => void; onAdded: () 
           onValues={setValues}
           displayName={displayName}
           onDisplayName={setDisplayName}
-          onAdded={() => onAdded()}
-          onCancel={onClose}
+          onAdded={() => {
+            added.current = true;
+            onAdded();
+          }}
+          onCancel={close}
         />
       ) : (
         <>
           <p className="mt-4 text-sm text-gray-600">{t('connections.pickFirst')}</p>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             className="mt-3 text-sm px-3 py-1.5 border border-gray-300 rounded"
           >
             {t('common.cancel')}

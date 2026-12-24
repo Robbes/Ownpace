@@ -43,7 +43,7 @@ describe('a provider named in the reader\'s language', () => {
     inLocale('nl');
     render(
       <LocaleProvider>
-        <FrontDoorChooser cards={SOURCE_CARDS} role="source" selectedId="" onPick={() => undefined} gridClass="" />
+        <FrontDoorChooser cards={SOURCE_CARDS} role="source" selectedId="" onPick={() => undefined} onChooseAnother={() => undefined} gridClass="" />
       </LocaleProvider>,
     );
     for (const name of ['Google-account', 'Microsoft 365-account', 'Apple-account (iCloud)', 'Google Agenda', 'Google Contacten']) {
@@ -60,7 +60,7 @@ describe('a provider named in the reader\'s language', () => {
     inLocale('en');
     render(
       <LocaleProvider>
-        <FrontDoorChooser cards={SOURCE_CARDS} role="source" selectedId="" onPick={() => undefined} gridClass="" />
+        <FrontDoorChooser cards={SOURCE_CARDS} role="source" selectedId="" onPick={() => undefined} onChooseAnother={() => undefined} gridClass="" />
       </LocaleProvider>,
     );
     for (const name of ['Google account', 'Microsoft 365 account', 'Apple account (iCloud)']) {

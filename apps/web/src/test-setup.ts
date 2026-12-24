@@ -29,3 +29,18 @@ Object.defineProperty(globalThis, 'scrollTo', {
   writable: true,
   value: () => {},
 });
+
+// And no `scrollIntoView` at all, for the same reason. The chooser on the
+// Accounts page brings the picked card to the top of the window
+// (`FrontDoorChooser`), so every test that picks a card would stop there. A
+// test that asks what was brought into view puts its own function here
+// (`a-state-said-in-words`), as the tests of the guide and of *Invoice
+// details* did before this stood here.
+const elementPrototype = (globalThis as { Element?: { prototype: object } }).Element?.prototype;
+if (elementPrototype !== undefined && !('scrollIntoView' in elementPrototype)) {
+  Object.defineProperty(elementPrototype, 'scrollIntoView', {
+    configurable: true,
+    writable: true,
+    value: () => {},
+  });
+}

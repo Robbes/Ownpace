@@ -362,6 +362,8 @@ describe('nobody can tell whose sign-in it is', () => {
   it('a new account: another card’s form is sent nothing of it', async () => {
     const door = await DOORS['a new account']('dropbox', 'en', NAMED);
     await asks(door, 'dropbox');
+    // A picked card stands alone: the list comes back for the other card.
+    fireEvent.click(within(door.at).getByRole('button', { name: 'Choose another provider' }));
     fireEvent.click(within(door.at).getByRole('button', { name: /^IMAP/ }));
     fireEvent.click(within(door.at).getByRole('button', { name: door.button }));
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1));

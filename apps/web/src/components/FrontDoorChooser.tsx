@@ -9,6 +9,16 @@
  * different products. Extracted verbatim, so both rendered one component,
  * which is the only way two screens stop drifting apart. The wizard has
  * retired since (0153 D5), and the Accounts page draws it.
+ *
+ * A PICKED CARD STANDS ALONE (the owner, 2026-12-24: *"it is weird to select
+ * a provider, and find the fields to fill in way at the bottom"*). The
+ * Accounts page drew its form under the whole list: some fifteen cards, one
+ * under the other on a phone, so the fields began two or three screens below
+ * the card that was pressed. A pick now folds the list away: the picked card
+ * is drawn alone, with a button under it that opens the list again, and
+ * whatever the door draws next begins right under it. The pick moves the page
+ * so that card is at the top of the window, with focus on it; opening the
+ * list again puts focus on its first card.
  */
 import React from 'react';
 import { Check } from 'lucide-react';
@@ -28,8 +38,11 @@ export interface FrontDoorChooserProps<C extends FrontDoorCard> {
    * `imap` is a card on both sides.
    */
   readonly role: 'source' | 'target';
+  /** The picked card's id; empty, or an id none of these cards has, draws the list. */
   readonly selectedId: string;
   readonly onPick: (card: C) => void;
+  /** The button under the picked card: the door forgets its pick, and the list is drawn again. */
+  readonly onChooseAnother: () => void;
   /** Tailwind columns for the card grid. */
   readonly gridClass: string;
 }
@@ -39,10 +52,37 @@ export function FrontDoorChooser<C extends FrontDoorCard>({
   role,
   selectedId,
   onPick,
+  onChooseAnother,
   gridClass,
 }: FrontDoorChooserProps<C>): React.ReactElement {
   const { t, locale } = useLocale();
   const grouped = partitionFrontDoor(cards, (c) => c.id);
+  const picked = cards.find((c) => c.id === selectedId);
+  const alone = picked !== undefined;
+  const chosen = React.useRef<HTMLDivElement>(null);
+  const list = React.useRef<HTMLDivElement>(null);
+  /**
+   * Which press of the person's own changed what is drawn. Only such a press
+   * moves the page and the focus: a door that opens on the card it remembered,
+   * or forgets its pick for a reason of its own, leaves both where they are.
+   */
+  const pressed = React.useRef<'card' | 'another' | null>(null);
+  // Before the window is drawn again, so nobody sees the shorter page at the
+  // place the long one was left.
+  React.useLayoutEffect(() => {
+    const press = pressed.current;
+    pressed.current = null;
+    if (press === 'card' && alone) {
+      // The card that was pressed is gone from where it was, and the page is
+      // some screens shorter: the picked card goes to the top of the window,
+      // so what the door draws under it is what the person sees next.
+      chosen.current?.focus({ preventScroll: true });
+      chosen.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+    if (press === 'another' && !alone) {
+      list.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    }
+  }, [alone]);
   // A card's name in the reader's language: Dutch writes a few its own way
   // (`providerDisplayName`: *Google-account*), and every other card keeps the
   // name it was given.
@@ -52,6 +92,60 @@ export function FrontDoorChooser<C extends FrontDoorCard>({
     return named !== providerDisplayName(card.id, 'en') ? named : card.name;
   };
   const grid = `grid grid-cols-1 gap-4 ${gridClass}`;
+  const experimentalHere = (card: FrontDoorCard): boolean => role === 'source' && sourceCardIsExperimental(card.id);
+
+  /** What a card says: its icon, its name with the tag's word, and its hint. */
+  const face = (card: FrontDoorCard, mark: boolean): React.ReactElement => (
+    <div className="flex items-start gap-3">
+      <FrontDoorIcon type={card.id} />
+      <div>
+        <p className="font-medium text-gray-900">
+          {nameOf(card)}
+          {experimentalHere(card) && <ExperimentalTag />}
+        </p>
+        <p className="text-sm text-gray-500 mt-1">{t(card.hintKey)}</p>
+      </div>
+      {mark && <Check aria-hidden="true" data-picked-mark="" className="ml-auto h-5 w-5 shrink-0 text-blue-700" />}
+    </div>
+  );
+
+  /**
+   * THE PICKED CARD SAYS SO, NOT ONLY IN BLUE (0145 T2). It stands alone, in
+   * a group a screen reader calls *Chosen: …*, which is where focus goes; and
+   * it carries a check mark beside its name, a shape, for somebody who cannot
+   * tell the two light colours apart. The mark is hidden from the name, which
+   * the group's own already says. It is no button any more: it is what was
+   * chosen, and the choice is the button under it.
+   *
+   * `scroll-mt-28` keeps the card, and the door's word above it that says
+   * what it is, clear of the layout's header, which stays at the top of the
+   * window.
+   */
+  if (picked !== undefined) {
+    return (
+      <div
+        ref={chosen}
+        tabIndex={-1}
+        role="group"
+        aria-label={t('account.chosen', { provider: nameOf(picked) ?? picked.id })}
+        data-chosen-card={picked.id}
+        className="scroll-mt-28 focus:outline-none"
+      >
+        <div className="p-4 border-2 rounded-lg border-blue-500 bg-blue-50">{face(picked, true)}</div>
+        {experimentalHere(picked) && <ExperimentalWhy />}
+        <button
+          type="button"
+          onClick={() => {
+            pressed.current = 'another';
+            onChooseAnother();
+          }}
+          className="mt-3 min-h-[44px] px-4 py-2 border border-gray-300 rounded-lg text-gray-800 hover:bg-gray-50"
+        >
+          {t('account.chooseAnother')}
+        </button>
+      </div>
+    );
+  }
 
   /**
    * One chooser card — the body every group renders identically.
@@ -63,48 +157,23 @@ export function FrontDoorChooser<C extends FrontDoorCard>({
    * leaves: a row of untagged cards stays one height, and a tagged card's
    * button ends a fold's height above an untagged neighbour's, with the fold
    * under it.
-   *
-   * THE PICKED CARD SAYS SO, NOT ONLY IN BLUE (0145 T2): `aria-pressed` for a
-   * screen reader, which read every card alike, and a check mark beside the
-   * name for somebody who cannot tell the two light colours apart. The mark
-   * is hidden from the name, which `aria-pressed` already carries.
    */
-  const renderCard = (raw: C): React.ReactElement => {
-    const card: FrontDoorCard = raw;
-    const selected = selectedId === card.id;
-    const experimental = role === 'source' && sourceCardIsExperimental(raw.id);
-    return (
-      <div key={card.id} className="flex flex-col">
-        <button
-          type="button"
-          aria-pressed={selected}
-          onClick={() => onPick(raw)}
-          className={`w-full flex-1 p-4 border-2 rounded-lg text-left transition-colors ${
-            selected ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            <FrontDoorIcon type={card.id} />
-            <div>
-              <p className="font-medium text-gray-900">
-                {nameOf(card)}
-                {experimental && <ExperimentalTag />}
-              </p>
-              <p className="text-sm text-gray-500 mt-1">{t(card.hintKey)}</p>
-            </div>
-            {selected && (
-              <Check
-                aria-hidden="true"
-                data-picked-mark=""
-                className="ml-auto h-5 w-5 shrink-0 text-blue-700"
-              />
-            )}
-          </div>
-        </button>
-        {experimental && <ExperimentalWhy />}
-      </div>
-    );
-  };
+  const renderCard = (raw: C): React.ReactElement => (
+    <div key={raw.id} className="flex flex-col">
+      <button
+        type="button"
+        data-card={raw.id}
+        onClick={() => {
+          pressed.current = 'card';
+          onPick(raw);
+        }}
+        className="w-full flex-1 p-4 border-2 rounded-lg text-left transition-colors border-gray-200 hover:border-gray-300"
+      >
+        {face(raw, false)}
+      </button>
+      {experimentalHere(raw) && <ExperimentalWhy />}
+    </div>
+  );
 
   /*
    * Both doors render through the ONE shared partition (0107 T1): "Your
@@ -114,7 +183,7 @@ export function FrontDoorChooser<C extends FrontDoorCard>({
    * Neither door owns the algorithm, so neither can group differently.
    */
   return (
-    <div className="space-y-5">
+    <div ref={list} className="space-y-5">
       {(grouped.families.length > 0 || grouped.providers.length > 0) && (
         <div>
           <h4 className="text-sm font-semibold text-gray-700 mb-2">{t('account.group.provider')}</h4>
