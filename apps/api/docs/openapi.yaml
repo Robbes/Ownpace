@@ -2646,6 +2646,19 @@ paths:
                             How many migrations (mailbox mappings) depend on
                             this connection — of any kind, not only mail.
                         updatedAt: { type: string, format: date-time }
+                        savedAs:
+                          type: object
+                          additionalProperties: { type: string }
+                          description: |
+                            What the account is saved as, for the boxes of its
+                            *Reconnect* panel (2026-12-24, workplan 0108 T8
+                            (e)): its address or login as `username` (Box's as
+                            `userId`), and the Microsoft `tenantId` where the
+                            account's settings hold one. Never a secret. Sent
+                            as `values` to
+                            `PUT /api/connections/{id}/credentials`, another
+                            one there asks for the account to be put right.
+                            Absent beside `waitingFor` and `connectedBy`.
                         qualification:
                           type: object
                           nullable: true
@@ -2871,28 +2884,47 @@ paths:
         The new credentials are PROBED BEFORE they replace the old ones, and a
         failure leaves the old ones in place (`rotated: false`): turning a
         working connection into a broken one because somebody pasted the wrong
-        value is worse than refusing. The stored config is deliberately not
-        touched — rotation replaces a secret, not where a migration is rooted.
-        One thing is added to it, never changed: a Google Drive or Dropbox
-        account saved without its address, as each was until 2026-12-23, takes
-        the one sent as `username`, where the provider says that this is the
-        account that signed in.
+        value is worse than refusing. The stored config is not touched, but
+        for whose account it is — rotation replaces a secret, not where a
+        migration is rooted. A Google Drive or Dropbox account saved without
+        its address, as each was until 2026-12-23, takes the one sent as
+        `username`, where the provider says that this is the account that
+        signed in.
 
         A Google, Microsoft or Dropbox sign-in is asked whose it is, beside the
-        probe, and compared with the saved account's own address, whatever
-        `username` says; an account that has none is compared with `username`.
-        Another account's replaces nothing (`another_account`; workplan 0108
-        T8 (e)).
+        probe, and compared with the saved account's own address, or with
+        `username` where that is another address, or where the account has
+        none. Another account's replaces nothing (`another_account`; workplan
+        0108 T8 (e)).
+
+        **Another address puts the account right** (2026-12-24). A `username`
+        (Box's `userId`, Infomaniak's `mailUsername`) that is not the one the
+        account is saved as (`savedAs` in `GET /api/connections`) becomes the
+        account's, and a Microsoft `tenantId` likewise, or one that is left out
+        with another `clientId` than the account's, in every place that
+        keeps it and in one transaction. Never somebody else's account where a
+        migration has copied something: it is taken while none on the account
+        has, and no pass of one runs, or where the provider says that both are
+        one account. Where nobody says so it is refused in words
+        (`address_not_changed`), and while a pass runs it waits
+        (`pass_running`). A Google Drive or Dropbox account saved without its
+        address goes by the same rule, as long as the sign-in it has still says
+        whose it is. What was counted, checked and noted of the old
+        address is taken back, and a new count is asked for. An address in
+        other capitals is the same one, and at Google so is one with other dots
+        in a Gmail name; a character nobody can see is taken out of it.
 
         Every probed replacement is recorded in the audit log as
         `connection.credentials_replaced`, with the caller as actor, the
         connection's id, side and kind, and `accountStored`: true in the
         update's own transaction when the new account is stored, false when
         the probe refused it, or the sign-in was another account's (workplan
-        0137 T4). No address, user name or
-        password goes in the record. A request refused before the probe
-        records nothing, and nor does one whose connection was deleted while
-        the new account was probed: nothing is stored, and it answers 404.
+        0137 T4). Where another address or tenant was sent, `addressChanged` or
+        `tenantChanged` says whether it was stored, and one that is refused is
+        recorded too, probed or not. No address, user name or password goes in
+        the record. Any other request refused before the probe records
+        nothing, and nor does one whose connection was deleted while the new
+        account was probed: nothing is stored, and it answers 404.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -2985,6 +3017,19 @@ paths:
             `another_account`: the provider says the new sign-in is another
             account's than this one; the one it had is still there. `message`
             and `messageNl` name both, and say what to do.
+            Or `connected_by_the_person` (workplan 0174 D6): a person connected
+            this destination through their own link; or, where another address
+            is sent, signed in to this source on a migration of theirs.
+
+            Since 2026-12-24 also these, with nothing changed. `changed_meanwhile`:
+            the account's address, login or tenant changed while the new sign-in
+            was probed. And only where another address or tenant is sent, or the
+            account was saved without an address: `address_not_changed`, copying
+            has begun and nobody says that both are one account; and
+            `pass_running`, a pass of a migration on this account runs, so try
+            again later. Each says so in both languages, with the box it is about
+            in `fields`. Last, `organisation_held` (with `since`), where another
+            address or tenant is sent while an operator holds the organisation.
           content:
             application/json:
               schema:
@@ -3598,9 +3643,12 @@ paths:
 
         Fields that cannot change on a migration that already holds items are
         REFUSED rather than dropped: the source or target system, the source
-        root folder, and the destination account. Reconnecting the same account
-        with a new password or a renewed sign-in is a different act and is done
-        on the connections routes.
+        root folder, the destination account, and (2026-12-24) the source's
+        account and its Microsoft tenant (`sourceConfig.username`, `userId` and
+        `tenantId`), which were answered 200 and stored nowhere. Reconnecting
+        the same account with a new password or a renewed sign-in, and putting
+        its address or its tenant right, is a different act and is done on the
+        connections routes.
       requestBody:
         required: true
         content:
@@ -3677,7 +3725,7 @@ paths:
                           properties:
                             field:
                               type: string
-                              enum: [source.type, target.type, source.rootFolderId, target.account, target.folderPrefix]
+                              enum: [source.type, source.account, source.tenantId, target.type, source.rootFolderId, target.account, target.folderPrefix]
                             reason: { type: string }
     delete:
       tags: [Migrations]
@@ -11072,14 +11120,16 @@ components:
       description: |
         The account that is to sign in, as the form names it. Required without
         `connectionId`. Kept on the pending consent and compared with the
-        account that signs in. With `connectionId` it is used only where that
-        account was saved without an address of its own.
+        account that signs in. With `connectionId` it is used where that account
+        was saved without an address of its own, and where it is another address
+        than the saved one: the account may be put right to it when the sign-in
+        is stored (`PUT /api/connections/{id}/credentials`; 2026-12-24).
     ConsentConnection:
       type: string
       format: uuid
       description: |
         *Reconnect*: the saved account this sign-in is for. Its own address is
-        the one that is compared.
+        the one that is compared, or the one sent as `account` in its place.
     WhoseSignIn:
       type: object
       description: |

@@ -65,7 +65,7 @@ import { LINK_SPENT, log, organisationClosedRefusal, reasonPair, type TenantId, 
 import { readOrganisationClosure } from '@openmig/managed';
 import { withTenantDb } from '../../middleware/auth.ts';
 import { progressPageUrl, type ProgressPageUrl } from './progress-page-url.ts';
-import { namedAccount, readGrantRows, whereFromAndTo } from './grant-subject.ts';
+import { holdForAGrant, namedAccount, readGrantRows, whereFromAndTo } from './grant-subject.ts';
 import { liftTheHold } from './withdrawal-hold.ts';
 import type { GrantProviderId, StoredSourceSecret } from '../grant-providers.ts';
 import {
@@ -221,6 +221,7 @@ export async function storeGrantedToken(
       });
       if (!spent) return { ok: false as const, ...reasonPair(LINK_SPENT) };
 
+      await holdForAGrant(db, target.tenantId, 'source', [target.mappingId]);
       const rows = await readGrantRows(db, target.tenantId, target.mappingId);
       const refusal = signedInAccountRefusal(
         rows ? namedAccount(rows) : null,

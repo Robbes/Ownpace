@@ -3683,6 +3683,8 @@ router.put(
         // transition and there is nothing to record. Its test marker beside it
         // (workplan 0162): a test migration is never switched over, and the
         // marker is read from the migration's own row, where it never changes.
+        // Held until the write, as the settings below are: an address put right
+        // in between (`../saved-address.ts`) would be laid back over.
         const previous = updateData.status || body.recentOnly !== undefined
           ? (
               await db
@@ -3700,6 +3702,7 @@ router.put(
                     eq(schema.mailboxMapping.tenantId, tenantId),
                   ),
                 )
+                .for('update')
             )[0]
           : undefined;
         const previousStatus = previous?.status;
@@ -3802,6 +3805,7 @@ router.put(
                     eq(schema.mailboxMapping.tenantId, tenantId),
                   ),
                 )
+                .for('update')
             )[0]?.o as Record<string, unknown> | null | undefined);
         // The override the row holds next: the format merged over it, and the
         // root folder checked against its source (`revisedRoot`).

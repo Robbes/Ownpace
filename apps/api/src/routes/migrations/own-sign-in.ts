@@ -48,7 +48,7 @@ import { isAddress, log, messagePair, type Bilingual } from '@openmig/shared';
 import { getDbPool, withTenantDb } from '../../middleware/auth.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import { grantProviderOfKind } from '../grant-providers.ts';
-import { accountOnConnection } from './account-on-connection.ts';
+import { oneSavedName, savedAs } from './account-on-connection.ts';
 import { PROVIDER_NAME, consentResultPage, type ConsentLocale, type ForThePage } from './google-consent.ts';
 import { accountNamed, signedInAccountRefusal, type SignedInAccount } from './signed-in-account.ts';
 
@@ -60,13 +60,16 @@ export interface OwnAccount {
   /** What the sign-in is compared with, or null when nothing names an account. */
   readonly named: string | null;
   /**
-   * - `form`: an account being added, by what its form says.
-   * - `saved`: *Reconnect*, by the saved account's own address, whatever the
-   *   panel's box says.
+   * - `form`: an account being added, by what its form says. And *Reconnect*
+   *   with another address typed in the panel's box (2026-12-24): whoever signs
+   *   in has to be that one, and the door that saves it says whether the
+   *   account may change to it (`../saved-address.ts`).
+   * - `saved`: *Reconnect*, by the saved account's own address.
    * - `unnamed`: *Reconnect* on an account saved without an address. A Dropbox
    *   account and the single Google Drive card kept none until 2026-12-23.
    *   Compared with what the panel's box says, and never called the same: the
-   *   box is the person's word, not the account's.
+   *   box is the person's word, not the account's. The door that saves it asks
+   *   the sign-in the account has as well (`../saved-address.ts`).
    */
   readonly from: 'form' | 'saved' | 'unnamed';
   /**
@@ -140,14 +143,19 @@ export async function ownAccountFor(
   return { ...savedAccount(row, typed), connectionId };
 }
 
-/** A saved account's own address, or, where it has none, what was typed beside it. */
+/**
+ * A saved account's own address; the one typed in its place, where that is
+ * another; or, where it has none, what was typed beside it.
+ */
 export function savedAccount(
-  row: { readonly secretRef?: string | null; readonly config?: unknown },
+  row: { readonly kind: string; readonly secretRef?: string | null; readonly config?: unknown },
   typed: string | null | undefined,
 ): OwnAccount {
-  const saved = accountNamed(accountOnConnection(row));
-  if (saved !== null) return { named: saved, from: 'saved' };
-  return { named: accountNamed(typed), from: 'unnamed' };
+  const saved = savedAs(row).name;
+  const box = accountNamed(typed);
+  if (saved === null) return { named: box, from: 'unnamed' };
+  if (box !== null && isAddress(box) && !oneSavedName(row.kind, saved, box)) return { named: box, from: 'form' };
+  return { named: saved, from: 'saved' };
 }
 
 /**
@@ -232,15 +240,19 @@ export function anotherAccountSignedIn(
     nl: `${first.nl}Druk opnieuw op Verbinden met ${name} en meld u aan als ${named}.`,
   };
   if (own.from === 'saved') {
+    // The two reasons to meet this, and what each needs: the address was wrong
+    // from the start (2026-12-24), or this is somebody else's.
     return {
       en:
         `You signed in to ${name} as ${signedInAs}, but this account is ${named}. Nothing was ` +
-        `replaced: the sign-in it had is still there. ${again.en} To use ${signedInAs}, add it as ` +
-        'an account of its own.',
+        `replaced: the sign-in it had is still there. ${again.en} Is ${named} a typing mistake, or ` +
+        `another address of the same account? Then fill in ${signedInAs} as the username first. Is ` +
+        `${signedInAs} another account? Then add it as an account of its own.`,
       nl:
         `U hebt zich bij ${name} aangemeld als ${signedInAs}, maar dit account is ${named}. Er is ` +
-        `niets vervangen: de aanmelding die het had, is er nog. ${again.nl} Wilt u ${signedInAs} ` +
-        'gebruiken, voeg dat dan toe als apart account.',
+        `niets vervangen: de aanmelding die het had, is er nog. ${again.nl} Is ${named} een tikfout, ` +
+        `of een ander adres van hetzelfde account? Vul dan eerst ${signedInAs} in als gebruikersnaam. ` +
+        `Is ${signedInAs} een ander account? Voeg dat dan toe als apart account.`,
     };
   }
   return {
