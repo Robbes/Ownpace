@@ -17,8 +17,9 @@
  *  - granting an access request (`routes/access-requests.ts`), by the address,
  *    because the person has no account here yet;
  *  - a recommendation's code asks the same of the address in managed migration
- *    0066's function, and keeps its own code and sentence (`already_in`,
- *    `GIFT_ALREADY_IN`).
+ *    0066's function (0076 since, which leaves out a row waiting in a closed
+ *    organisation, as the grant does), and keeps its own code and sentence
+ *    (`already_in`, `GIFT_ALREADY_IN`).
  *
  * What the operator does when somebody writes to us is in
  * docs/operator-runbook.md, *Somebody in two organisations*.

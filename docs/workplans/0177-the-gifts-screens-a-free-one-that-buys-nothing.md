@@ -2,7 +2,16 @@
 
 > **In one line:** The screens a gift's giver and recipient see: a free gift becomes a recommendation that lets a person in at once and buys nothing; the code gets a door of its own; the card reads without a screen; the two mails say what happened; the Alpha gets two ceilings; a paid gift code stays as 0172 left it.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24, build: a closed organisation is no access (§5), for alpha.43. Not merged yet.** An
+address whose organisation was closed before its person came was told at the code's door that it
+*already has access*, and to sign in; no sign-in takes anybody into a closed organisation (0139 T7
+(b)), so until the purge neither door let them in. The operator's grant has left such a row out
+since 2026-12-23, and the code's door does now: managed migration 0076 is 0066's function whole,
+with that one question changed. Somebody who did come is in their organisation, closed or not, as
+before. Tests: `gift-under-rls.unit.test.ts` holds each state an organisation can have, and
+`one-organisation-per-account.integration.test.ts` the way from the code to the first sign-in.
 
 **2026-12-23, build: *already has access* leads to an account too (§7), for alpha.42.** Somebody let
 in by a code who came back before making their account, and used the code again, was sent to a
@@ -718,7 +727,8 @@ can write none of it, and that no session of a code can read how many people are
 server's words (§7).
 
 - **A code that stopped working since step 1** is refused as there.
-- **An address that already has access:** the page says so, and offers to sign in.
+- **An address that already has access:** the page says so, and offers to sign in. A row waiting
+  in an organisation that was closed before its person came is no access (managed 0076).
 - **The Alpha is full:** a calm screen, which says until when the code works (§20).
 
 **Let in.** One `h1`: the person is in. Then:

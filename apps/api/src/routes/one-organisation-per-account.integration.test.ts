@@ -19,7 +19,8 @@
 //  - granting a request (`POST /api/access-requests/:id/grant`): refused for an
 //    address that is in an organisation or invited to one, with no way round it;
 //  - a recommendation's code: refused by managed migration 0066's own function
-//    already (`already_in`), held here beside the others.
+//    already (`already_in`), held here beside the others. It leaves out a row
+//    waiting in a closed organisation since 0076, as the grant does.
 //
 // WHAT ONLY A SERVED REQUEST ON A REAL DATABASE SHOWS is two presses at the
 // same moment: each reads "in no organisation yet" unless one waits for the
@@ -378,6 +379,33 @@ describe('one organisation per account', () => {
     expect(await madeFor(address)).toEqual([]);
     const { rows } = await pool.query(`SELECT redeemed_at FROM gift WHERE giver_user_id = $1`, [giver]);
     expect(rows).toEqual([{ redeemed_at: null }]);
+  });
+
+  it("lets a recommendation's code in for somebody whose organisation was closed before they came, and their sign-in takes them there", async () => {
+    const giver = `${MARK}giver`;
+    await organisation(CLUB, 'De Club');
+    await member(CLUB, giver, `${MARK}giver@example.org`);
+    const address = `${MARK}vera@example.org`;
+    // Granted, and closed before her first sign-in, which takes nobody in there.
+    await organisation(OWN, 'Vera', 'closed');
+    await openRow(OWN, address, 'requested', '2026-12-01T10:00:00Z');
+    const code = mintGiftCode();
+    await pool.query(
+      `INSERT INTO gift (tenant_id, giver_user_id, code_hash, locale, expires_at)
+       VALUES ($1, $2, $3, 'nl', now() + interval '1 year')`,
+      [CLUB, giver, giftFingerprint(readGiftCode(code)!)],
+    );
+
+    const used = await request.post('/api/gifts/redeem').send({ code, email: address, locale: 'nl' });
+    expect(used.status, JSON.stringify(used.body)).toBe(201);
+    const fresh = (await madeFor(address)).filter((id) => id !== OWN);
+    expect(fresh).toHaveLength(1);
+
+    // The sign-in passes the closed one by, though its row waits longer.
+    const me = await request.get('/api/me').set('Authorization', signedIn(`${MARK}vera`, address));
+    expect(me.status).toBe(200);
+    expect(await holding(`${MARK}vera`)).toEqual(fresh);
+    expect(await waitingIn(OWN)).toEqual([{ user_id: `pending:${OWN}`, status: 'invited' }]);
   });
 
   it('tells somebody who has two already what is so and what to do, in both languages', async () => {

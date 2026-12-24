@@ -1044,9 +1044,11 @@ paths:
         '409':
           description: |
             Nothing written, and the code kept. `already_in`: the address
-            already has access, so sign in with it. `full`: the Alpha has no
-            room for a code now, with `until` (0177 §20.3). Each with the
-            server's sentence in English and Dutch.
+            already has access, so sign in with it; a membership still waiting
+            in an organisation that was closed is none (managed migration
+            0076). `full`: the Alpha has no room for a code now, with `until`
+            (0177 §20.3). Each with the server's sentence in English and
+            Dutch.
           content:
             application/json:
               schema:

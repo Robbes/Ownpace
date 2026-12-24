@@ -33,6 +33,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   could take each other's answer, and of two saved ones the first heard nothing. The answer names its
   press now, and each takes its own, whichever comes first. A panel closed while the address was still
   asked for opens no provider's page and closes the blank window it had opened.
+- **A recommendation's code lets in somebody whose organisation was closed before they came** (0177
+  §5). The code's door said that their address *already has access*, and to sign in, and no sign-in
+  takes anybody into a closed organisation, so until the purge neither door let them in. It leaves
+  such a row out now, as the operator's grant does. Managed migration 0076.
 - **When a hold began is sent in the form the API promises** (0143 T2d). `GET /api/platform-pause`
   and a refused press answered it as the database writes a time (`2026-12-24 03:28:00.123456+00`),
   where the API's description says an ISO 8601 `date-time`.
