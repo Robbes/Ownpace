@@ -991,8 +991,11 @@ Rules of the road (§22.1):
 
 ```sh
 docker compose -f deploy/selfhost/compose.yml down          # stop, keep data
-docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB volume
+docker compose -f deploy/selfhost/compose.yml down -v       # DELETE the data
 ```
+
+`down -v` deletes the appliance's database, on PostgreSQL and on PGlite alike,
+and with it the record of everything it has copied.
 
 **Before `down -v`, withdraw the access.** Deleting the data ends nothing at the
 providers: a Google token in `.env` still works at Google, and an app password
@@ -1035,6 +1038,18 @@ withdraws what can be withdrawn and lists what only you can remove.
   this `compose.yml` mounts `config/` read-only, and the image is older than
   that change (built before 2026-12-19): its launcher writes a probe file
   there. Bring the two together (*Upgrades*, steps 2 and 3) and `up -d`.
+- **On PGlite, the app exits with `The appliance cannot write its database
+  directory`, and `EACCES` for `/data/state/pglite`:** its state volume belongs
+  to root, and the app runs as uid 10001. Docker makes the volume that way for
+  an image that does not create `/data/state` itself. Give the volume to the
+  app, which keeps what is in it, and `up -d` again:
+
+  ```sh
+  docker run --rm -v ownpace-selfhost_appdata:/data alpine \
+    chown -R 10001:10001 /data
+  ```
+
+  Do not remove the volume for this: `down -v` deletes the database.
 - **`app` unhealthy while `/healthz` answers `{"status":"ok"}`:** the checkout
   and the image are from either side of 0.2.0-alpha.5. `docker container
   inspect ownpace-selfhost-app --format '{{json .State.Health.Log}}'` says `exec:
