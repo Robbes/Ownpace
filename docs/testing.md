@@ -748,15 +748,16 @@ What they teach, for any test against a database or a clock:
     `scripts/a-password-link-the-gate-types.unit.test.ts` runs the section against stand-ins;
   - one data type ended, one kept, and everything read back (workplan 0179 T10), on two
     migrations of its own from the demo CalDAV source: a task the run puts in the source is
-    copied, *Read everything back* says it is done with that task verified and nothing missing,
-    *End* for one migration's calendar and *Keep copying* for the other's tasks are each read
-    back from the API, and on the next tick the kept tasks run again and the ended calendar does
-    not, while the tasks beside it do. Their runs are dated two days back in the database, so the
-    tick, which comes every minute, finds both due. The run's own task has changed in the source by
-    then, so its copy is written again, and *What is confirmed* says that it was not checked until
-    everything is read back once more (0117 T2). Each wait has a limit and says what it waited
-    for; it takes one to two minutes, most of them the tick's. What it added is taken back, the
-    copies before the migrations.
+    copied, *Read everything back* says it is done with that task verified and nothing missing.
+    The task changes in the source and *Sync now* writes its copy again, and *What is confirmed*
+    says that it was not checked until everything is read back once more (0117 T2). *End* for one
+    migration's calendar and *Keep copying* for the other's tasks are each read back from the API,
+    and on the next tick the kept tasks run again and the ended calendar does not, while the tasks
+    beside it do. Their runs are dated two days back in the database, so the tick, which comes
+    every minute, finds both due. The task has changed in the source a second time by then: what is
+    kept is past its switch, so that pass meets the change and overwrites nothing (ADR-0048). Each
+    wait has a limit and says what it waited for; it takes one to two minutes, most of them the
+    tick's. What it added is taken back, the copies before the migrations.
     `scripts/an-ending-nobody-pressed-on-a-real-stack.unit.test.ts` runs the section against a
     stand-in that keeps state, once as it should be and once per fault.
 
