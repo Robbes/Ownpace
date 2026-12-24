@@ -32,6 +32,8 @@ export interface GraphMessage {
   readonly isRead?: boolean;
   readonly isDraft?: boolean;
   readonly flag?: { readonly flagStatus?: 'notFlagged' | 'flagged' | 'complete' };
+  /** Only where the listing asked for it (`ListOptions.titles`). Null or absent for a message without one. */
+  readonly subject?: string | null;
   /** Present on delta entries for deleted messages; carries no other fields. */
   readonly '@removed'?: { readonly reason: string };
 }

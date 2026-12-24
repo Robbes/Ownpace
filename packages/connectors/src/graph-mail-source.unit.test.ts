@@ -293,6 +293,134 @@ describe('listSince', () => {
     });
   });
 
+  describe('with titles (workplan 0162 §2 (a); the owner, on live, 2026-12-24)', () => {
+    // A test migration picks its mail by the subject. Graph's listing named no
+    // subject, so the marker found none in any message, and the screen said
+    // that no mail was found to copy.
+    const PLAIN = '$select=id,internetMessageId,receivedDateTime,isRead,isDraft,flag';
+    const whole = `${BASE}/me/mailFolders/id-inbox/messages/delta`;
+    const firstListings = (seen: string[]) => seen.filter((url) => url.startsWith(`${whole}?`));
+
+    it('asks Graph for no subject, and carries none, for a caller that does not pick by titles', async () => {
+      const { client, seen } = fakeClient(
+        listingRoutes({
+          [whole]: json(200, {
+            // Sent all the same, which Graph would not do: it is not passed on.
+            value: [{ id: 'g1', internetMessageId: '<a@x>', subject: 'Not asked for' }],
+            '@odata.deltaLink': `${BASE}/delta-plain`,
+          }),
+        }),
+      );
+      const s = source(client);
+      const { items, nextCursor } = await s.listSince(inboxFolder);
+
+      expect(firstListings(seen)).toEqual([`${whole}?${PLAIN}`]);
+      expect(items.map((item) => 'subject' in item)).toEqual([false]);
+      expect(nextCursor.value).toBe(`graph-mail-delta:${BASE}/delta-plain`);
+    });
+
+    it('asked for titles, asks Graph for each subject and carries one on every item, empty where a message has none', async () => {
+      const { client, seen } = fakeClient(
+        listingRoutes({
+          [whole]: json(200, {
+            value: [
+              { id: 'g1', internetMessageId: '<a@x>', subject: 'Re: [Ownpace-test] test mail' },
+              { id: 'g2', internetMessageId: '<b@x>', subject: null },
+              { id: 'g3', internetMessageId: '<c@x>' },
+            ],
+            '@odata.deltaLink': `${BASE}/delta-titled`,
+          }),
+        }),
+      );
+      const s = source(client);
+      const { items, nextCursor } = await s.listSince(inboxFolder, undefined, { titles: true });
+
+      expect(firstListings(seen)).toEqual([`${whole}?${PLAIN},subject`]);
+      expect(items.map((item) => item.subject)).toEqual(['Re: [Ownpace-test] test mail', '', '']);
+      // The cursor says its link was made with subjects: Graph keeps a listing's fields in its link.
+      expect(nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled`);
+    });
+
+    it('goes on from a link that was made with subjects, and the cursor it ends on says so too', async () => {
+      const { client, seen } = fakeClient({
+        [`${BASE}/delta-titled`]: json(200, {
+          value: [{ id: 'g4', internetMessageId: '<d@x>', subject: '[Ownpace-test] later' }],
+          '@odata.deltaLink': `${BASE}/delta-titled-2`,
+        }),
+      });
+      const { items, nextCursor } = await source(client).listSince(
+        inboxFolder,
+        { value: `graph-mail-delta+subject:${BASE}/delta-titled` },
+        { titles: true },
+      );
+
+      expect(seen).toEqual([`${BASE}/delta-titled`]);
+      expect(items.map((item) => item.subject)).toEqual(['[Ownpace-test] later']);
+      expect(nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled-2`);
+    });
+
+    it('does not follow a link that was made without subjects: the folder is read from its beginning with them, once', async () => {
+      // No route for the stored link: asking it is an error here. What it
+      // would answer carries no subject, for a message that came later either.
+      const { client, seen } = fakeClient(
+        listingRoutes({
+          [whole]: json(200, {
+            value: [{ id: 'g1', internetMessageId: '<a@x>', subject: '[Ownpace-test] there all along' }],
+            '@odata.deltaLink': `${BASE}/delta-titled`,
+          }),
+          [`${BASE}/delta-titled`]: json(200, { value: [], '@odata.deltaLink': `${BASE}/delta-titled-2` }),
+        }),
+      );
+      const s = source(client);
+      const first = await s.listSince(inboxFolder, { value: `graph-mail-delta:${BASE}/delta-plain` }, { titles: true });
+
+      expect(seen).not.toContain(`${BASE}/delta-plain`);
+      expect(firstListings(seen)).toEqual([`${whole}?${PLAIN},subject`]);
+      expect(first.items.map((item) => item.subject)).toEqual(['[Ownpace-test] there all along']);
+      expect(first.nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled`);
+
+      // Once: the next listing goes on from the link that reading ended on.
+      const second = await s.listSince(inboxFolder, first.nextCursor, { titles: true });
+      expect(firstListings(seen)).toHaveLength(1);
+      expect(second.items).toEqual([]);
+      expect(second.nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled-2`);
+    });
+
+    it('claims nothing for a folder that reading finds empty, as any reading from the beginning for a pass that held a cursor', async () => {
+      const { client } = fakeClient(
+        listingRoutes({ [whole]: json(200, { value: [], '@odata.deltaLink': `${BASE}/delta-titled` }) }),
+      );
+      const { items, nextCursor } = await source(client).listSince(
+        inboxFolder,
+        { value: `graph-mail-delta:${BASE}/delta-plain` },
+        { titles: true },
+      );
+      expect(items).toEqual([]);
+      expect(nextCursor.value).toBe('');
+    });
+
+    it('keeps a link the kind it was made: with subjects for a caller that asks for none, and without', async () => {
+      const { client, seen } = fakeClient({
+        [`${BASE}/delta-titled`]: json(200, {
+          value: [{ id: 'g5', internetMessageId: '<e@x>', subject: 'Given by the link' }],
+          '@odata.deltaLink': `${BASE}/delta-titled-2`,
+        }),
+        [`${BASE}/delta-plain`]: json(200, {
+          value: [{ id: 'g6', internetMessageId: '<f@x>' }],
+          '@odata.deltaLink': `${BASE}/delta-plain-2`,
+        }),
+      });
+      const s = source(client);
+      const titled = await s.listSince(inboxFolder, { value: `graph-mail-delta+subject:${BASE}/delta-titled` });
+      const plain = await s.listSince(inboxFolder, { value: `graph-mail-delta:${BASE}/delta-plain` });
+
+      expect(seen).toEqual([`${BASE}/delta-titled`, `${BASE}/delta-plain`]);
+      expect(titled.nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled-2`);
+      expect(plain.nextCursor.value).toBe(`graph-mail-delta:${BASE}/delta-plain-2`);
+      expect(plain.items.map((item) => 'subject' in item)).toEqual([false]);
+    });
+  });
+
   it('counts the messages it cannot list instead of dropping them silently, as unlisted and never as unkeyable', async () => {
     const { client } = fakeClient(
       listingRoutes({

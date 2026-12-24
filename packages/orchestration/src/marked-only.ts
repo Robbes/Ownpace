@@ -72,7 +72,9 @@
  *
  * ## What it reads (§7)
  *
- * Only titles the listings already return. It keeps none that is unmarked:
+ * Only titles the listings already return, or return when asked: mail's
+ * listing is asked for them (`ListOptions.titles`), which Graph's reads for
+ * no other caller. It keeps none that is unmarked:
  * nothing here stores, logs or writes one, and the loop reads what it hands
  * back as `unmarked` for their keys, holds those for the pass, and writes
  * none of them anywhere.
@@ -356,8 +358,10 @@ export class MarkedOnlyMail implements SourceConnector {
     options?: ListOptions,
   ): ReturnType<SourceConnector['listSince']> {
     // The window's `since` passes through (workplan 0170 §3.5): the marker
-    // selects from whatever the inner source lists.
-    const listed = await this.inner.listSince(folder, cursor, options);
+    // selects from whatever the inner source lists. And it asks for what it
+    // selects by: a listing that reads a subject only when asked (Graph's)
+    // gave none until 2026-12-24, and no message carried the marker.
+    const listed = await this.inner.listSince(folder, cursor, { ...options, titles: true });
     const { items: _all, unkeyable: _counted, unmarked, keywordChanges: _seen, ...rest } = listed;
     const split = byMarker(listed.items, (item) => carriesMarker(item.subject, this.marker), unmarked);
     // Promised a copy under a generated id: only what is kept will get one.
