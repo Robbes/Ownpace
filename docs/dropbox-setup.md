@@ -40,7 +40,9 @@ instead: open *Use your own Dropbox app* and enter the App key and App secret as
 Dropbox offers the account this browser is signed in to there, and cannot be told another. So the
 account that signs in is compared with the one under **Username**, or with the saved account at a
 *Reconnect*. Another one saves nothing, and the page says which one signed in: sign out of Dropbox
-in this browser first, and press the button again.
+in this browser first, and press the button again. An account saved under a wrong address is put
+right in the same panel: fill in the right one as the username, and then press the button
+(workplan 0108 T8 (e)).
 
 The button asks Dropbox for `files.metadata.read`, `files.content.read` and
 `account_info.read`, and nothing else, whichever app it runs on (workplan 0140 T7 (b),

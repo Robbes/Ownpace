@@ -51,11 +51,14 @@ who did them without a database query. Open question 4 (`member.invited`,
 - **`connection.deleted`** `{ connectionId, side, kind }`, in the delete's own transaction. A 409
   or 404 writes none. The delete gives back the row it removed. The second of two overlapping
   deletes removes none, so it answers 404, records nothing and does not revoke again.
-- **`connection.credentials_replaced`** `{ connectionId, side, kind, accountStored }`:
+- **`connection.credentials_replaced`** `{ connectionId, side, kind, accountStored }`, and since
+  2026-12-24 `addressChanged` or `tenantChanged`, where another address or tenant was typed for the
+  account (0108 T8 (e)): whether that was stored, never which:
   - `true` in the update's own transaction, only when the update changed the row. A connection
     deleted while the new account was probed stores nothing and answers 404.
   - `false` in a transaction of its own when the probe refuses the new account: somebody tried.
-  - A request refused before the probe writes none.
+  - A request refused before the probe writes none, but for another address or tenant that is
+    refused: somebody asked to point the account elsewhere.
 - **`cutover.preparation_requested`** `{ mappingId, runId, revokesApproval }`, and `domain` when
   one data type was named.
   - `revokesApproval` is the door's reading of the ledger. The job re-reads it and remains the
@@ -642,7 +645,7 @@ An `audit_log` row, with `actor = req.userId`, written in the same transaction a
 | Act | Action | Detail |
 |---|---|---|
 | Delete a migration | `mapping.deleted` | the mapping id (as `mappingId`) and its status before |
-| Replace a connection's credentials | `connection.credentials_replaced` | connection id, side, kind, and whether the new account was stored |
+| Replace a connection's credentials | `connection.credentials_replaced` | connection id, side, kind, whether the new account was stored, and whether another address or tenant typed for it was |
 | Delete a connection | `connection.deleted` | connection id, side, kind |
 | Prepare a cutover | `cutover.preparation_requested` | the mapping id (as `mappingId`), the run id, and whether it revoked an approval |
 

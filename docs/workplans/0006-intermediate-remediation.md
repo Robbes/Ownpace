@@ -1844,7 +1844,9 @@ in #2501.
 12. No screen changes the address of a saved account, so one saved under another address of the
     same person's, or with a typing mistake that nothing compared before, is refused at every
     *Reconnect*, and only a new account helps (0108 T8 (e)). Nor does anything else help one saved
-    with a character nobody can see, which no door takes since 2026-12-24.
+    with a character nobody can see, which no door takes since 2026-12-24. **Answered 2026-12-24:**
+    *"yes to all"*. Built for alpha.44: the address is put right in the panel of *Reconnect*, and never
+    to somebody else's account once something was copied.
 13. The list of what is confirmed, and its export, name every item of an account that somebody
     connected through their own link to the organisation that asked them: subjects, titles, and the
     names of contacts and files. ADR-0035 decision 5 is about what failed, and *Deletions* and

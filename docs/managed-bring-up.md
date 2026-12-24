@@ -1616,8 +1616,8 @@ the reference it showed (`incident-runbook.md`).
 **Who deleted it.** Four acts leave an audit row with the
 member who did them: deleting a migration (`mapping.deleted`), deleting a
 connection (`connection.deleted`), replacing a connection's account
-(`connection.credentials_replaced`, written when the probe refused the new
-account too) and preparing a cutover (`cutover.preparation_requested`). Type
+(`connection.credentials_replaced`, written when the new account was refused
+too) and preparing a cutover (`cutover.preparation_requested`). Type
 the name in **Event starts with**. A deleted migration's row still carries its
 id in the **Migration** column, without a name, because its own row is gone;
 the id narrows the log to the audit rows that migration left (its errors and
@@ -1625,8 +1625,10 @@ warnings lost their migration when it was deleted, because
 `app_event.mapping_id` is set to null). A row's `audit_log.detail`, which the
 page does not show (read it with the query below), holds the status a deleted
 migration had (`statusBefore`), whether a replaced account was stored
-(`accountStored`), and a preparation's run and whether the ledger, as the door
-read it, held an approval the preparation revokes (`runId`,
+(`accountStored`) and, where somebody typed another address or tenant for it,
+whether that was (`addressChanged`, `tenantChanged`), and a preparation's run
+and whether the ledger, as the door read it, held an approval the preparation
+revokes (`runId`,
 `revokesApproval`; the job re-reads the ledger and remains the authority). Of
 two deletes of the same migration or connection that overlap, the second
 deleted nothing: it answers 404 and leaves no row. A preparation whose record

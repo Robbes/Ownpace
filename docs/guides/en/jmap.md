@@ -41,7 +41,7 @@ If the account belongs to a colleague, a family member or a client, you do not n
 - **The server did not accept these sign-in details. Check them and test again. The server at … answered 401.** The user name or the password is wrong. Check both, or create a new app password.
 - **The server at … answered** with another number, then **Check the target host and port.** No JMAP server answers at that address. Check **Host** and **Port**.
 - **No answer within 20 seconds.** The test says so.
-- **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected **Host** or **Port** is tested as typed. On the **Accounts** page, delete the account that failed and add it again.
+- **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected **Host** or **Port** is tested as typed. On the **Accounts** page, delete the account that failed and add it again. Was only the user name wrong? Then press **Replace credentials** there, and fill in the right one with its password. That is possible while nothing has been copied.
 
 What the server itself answers, this service shows word for word, in the server's language; usually that is English.
 

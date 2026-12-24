@@ -4,6 +4,110 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, later: the address of a saved account can be put right (T8 (e)).** *Reconnect* had
+compared the account that signs in with the saved account's own address since the day before, and no
+screen changed that address. The owner, asked whether somebody may change it (0006 §AH, question 12):
+*"yes to all"* (2026-12-24). Built for alpha.44.
+
+- **Where.** The username box that was already in the panel of *Reconnect* and *Replace credentials*
+  is where. What is typed there is what the account becomes, for sources and destinations. A line
+  under the box says from which address to which, and when that is possible, while another one is in
+  it; the window of *Connect with …* is compared with the address in the box; a refusal is the
+  server's sentence in the reader's language, with the panel as it was.
+- **The rule** (`apps/api/src/routes/saved-address.ts`). A change never makes a migration read, or
+  write, somebody else's account: what was copied from the first would be missing at the second, which
+  this service reports as deleted there, and both would end in one destination. So:
+
+  | Case | Answer | Why |
+  |---|---|---|
+  | The same name: other capitals, Gmail's dots at Google, a character nobody can see | As a plain *Reconnect* | One account. The character goes out of every copy; the spelling stays, because a calendar's place in the ledger can hold it. A login that is no address is only itself: a server may tell `Jan` from `jan` |
+  | No migration on the account holds an item, and no pass of one runs | Taken | Whoever the new one is, nothing of the old one is there to go missing. Every migration on the account counts, whoever's data it names: mail is read under the account's own address |
+  | The same, and a pass runs | Refused until it is done (`pass_running`) | It may be copying its first item from the old one |
+  | Copied, and the sign-in the account has is the new one's account: the same name, and at Microsoft in the same directory | Taken, but not at Google where mail, a calendar or a contact was copied | Files and tasks, and everything at Microsoft and Dropbox, are the sign-in's own, so nothing changes in what is read. Google is asked for the other three by the address, and serves a calendar somebody shared: what was read under the old one was that account's |
+  | Copied, and the sign-in the account has is somebody else's | Refused | Theirs is what was copied, whatever address stood beside it |
+  | Copied, and that sign-in no longer works, or a password, a key, an app password or an organisation's own app | Refused (`address_not_changed`) | Nobody says that the two are one. A server says that a login fits its password, and not whose a second login is |
+  | The same, and Microsoft names the old address for the new sign-in too | Refused. Under the saved address that sign-in is still taken, by a plain *Reconnect*, as since 2026-12-23 | An address moves: a successor's account has it as well, and a personal and a work account can have the same one |
+  | An item that only failed | Counts as copied | Its state does not tell whether a copy stands behind it, and the folders of a migration are held by the same question (`hasCopiedAnything`). So the refusal says that copying has begun |
+  | Two logins: Infomaniak's mailbox beside its account, and an account that goes by two names (below) | Each by the data types that go by it | A mistake in one is not kept by what the other one copied |
+  | An account saved without an address: a Dropbox or a single Google Drive one from before 2026-12-23 | By the rows above, where the sign-in it has says whose it is. Taken where that one says nothing any more | There is no address to compare with. Nobody can tell then, so the page has shown who signed in, and asked; a refusal would leave each of those accounts without a way back |
+
+  A refusal says both ways on: the address it is saved as, or the other one as an account of its own
+  with a new migration.
+- **What each kind did before, and does now.** It is one door for all, so one rule for all:
+
+  | Kind | Until now |
+  |---|---|
+  | Google, Gmail, Google Calendar, Google Contacts, Google Drive, Microsoft, Dropbox (sign-in) | Refused, naming both. The address is compared, and Google's mail, calendars and contacts are asked for under it |
+  | A Google account with a service account's key | Drive went on as the login that was typed, the rest under the saved one |
+  | IMAP (both sides) | Tested and read under the saved login with the new password; the page showed the new login |
+  | Apple | Mail under the saved login, the other data types and the test under the new one |
+  | CalDAV, CardDAV, WebDAV (both sides), Nextcloud, Soverin, Cirrux, Infomaniak | Every migration went on with whichever login was typed. The box came up empty |
+  | JMAP | Mail under the saved login, the rest under the new one |
+  | Infomaniak's mailbox login | Mail went on into whichever was typed |
+  | Box's user ID | Dropped, and answered as replaced |
+  | Microsoft 365 through Graph or IMAP | The mailbox and, through Graph, the tenant stayed as they were, and it answered as replaced |
+
+- **Every copy of the address** changes in one transaction: the account's settings and credentials, its
+  mailbox row, each migration's own copy where it names the old one, and the account's name where that
+  is its address. An address in the record of what happened stays what it was: the audit log, a
+  migration's name, the address a person is written to, a change of address somebody declared. Links
+  and mails read the account when they are made, so they follow. Where nothing was copied, what was
+  noted of the old address goes too (how far it was read, its counts, its check, its first copy, its
+  list of shares), and a new count is asked for. At Google, after a change of the second kind, that
+  holds for mail, calendars and contacts; its files are listed once in full, and none is copied twice.
+  A finished migration keeps its record.
+- **An account that goes by two names.** A replacement before this one stored another login in the
+  credentials alone, and what goes by the one in the settings stayed there: the mail of an Apple or a
+  JMAP account, and all but the files of a Google one with a key. A new password or key for the login
+  beside it is taken, and leaves each where it is. Any other address is judged for each by what goes by
+  it, and makes the two one again; so is a sign-in or an app password in place of a key, which has no
+  login beside it. IMAP and Microsoft 365 read under their settings alone, so they have the one there.
+- **Who comes meanwhile.** The change holds the account's row and its migrations' rows. A pass writes its
+  run row before it reads the account, and that row waits for the migration's: it either ran first, and
+  the change is refused, or it begins after and reads the new address. The question is asked again with
+  the rows held, so a first item copied while the new sign-in was tested is seen too, and a person who
+  connected it meanwhile. One who signs in or types a password on their link after that waits for the
+  account's row, and is then compared with the new address (`holdForAGrant`), so nothing for the old
+  one is kept. A plain *Reconnect* that was being tested when the address changed is refused
+  (`changed_meanwhile`), or it would have signed the account in as the old one again. And an edit of a
+  migration holds its row from its read to its write, since it lays the settings over what it read.
+- **The doors.** All of *Reconnect*'s: a closed organisation, the texts not accepted, the budget of
+  tests, a destination that a person connected. Two are this change's own, because it changes what is
+  copied: an organisation the operator holds (409 `organisation_held`; a plain *Reconnect* under a hold
+  goes on, as before), and a source a person signed in to on a migration of theirs
+  (`connected_by_the_person`). There is no gate by role at these doors, for this as for *Reconnect*: it
+  waits for the owner (0137 T2).
+- **The record.** `connection.credentials_replaced`, as before, with `addressChanged` and
+  `tenantChanged`: whether the one that was asked for was stored. Never an address.
+- **Microsoft's tenant goes by the same rule**, at the same door, and is tested and stored where it
+  is read. For an account that signs in, the sign-in it has must be the same account's as the new
+  one, also where it was saved without a tenant, and where one is dropped because another app came
+  without it: a guest in another directory has the same mail address there, and other files. Where
+  the old sign-in no longer works, the directory of the new one can show it: the saved tenant is
+  that directory's id, or the domain of the sign-in's own name. `common` is what is asked where none
+  is saved, so dropping it changes nothing. A tenant stored in a form that is refused since alpha.27
+  can be asked nothing any more, so the right one ends it, for a member's own account and not for a
+  guest's or a personal one. Its box is in the panel now, beside the two of one's own app.
+  `PUT /api/migrations/{mappingId}` refuses a tenant, an address and a user ID in words, where it
+  answered 200 and stored none (0125).
+- **Managed only.** The appliance has no saved accounts to reconnect: its accounts are its mapping
+  file's, and it does not serve these routes. The refusal of `source.account` and `source.tenantId` is
+  in the table both editions read, and is left out of what the appliance compares at boot: no snapshot
+  stored before has them, so its first boot would have refused every running migration.
+- **Left as it is.** The host, port and address of a server in the same panel are still not stored.
+  An account that waits for a person's sign-in or password has no such panel, so one saved for them
+  under a wrong address is saved again. An account whose sign-in turned out to be somebody else's
+  goes back to the one it is saved as at a plain *Reconnect*, whatever was copied from the other:
+  its address was right, and a *Test* has said to do so since alpha.42. One whose saved login cannot
+  be read any more takes the one that is typed, as before: nobody can say which it was. The shared
+  addresses that were found in a tenant's directory (0027) stay in their list when the tenant
+  changes, as one that has gone since does; nothing is copied by that list. Who holds a sign-in is
+  not kept beside it, so once the old one no longer works nobody can say that a new one is the same
+  account's. A server with DAV or JMAP can name the account behind a login, as long as the old
+  password still works; it is not asked.
+- **Proved by** `an-address-put-right` (API, every kind on both sides; PostgreSQL, with a pass beside
+  it; page, in both languages) and a case on a phone's width in `test/ui/managed-ui.ui.test.ts`.
+
 **2026-12-23, later: a member's own sign-in is asked whose it is too (T8 (e)).** T8 (b) bound a
 grant link to the account the page names. The member's own door never asked. *Connect with Google*,
 *Microsoft* and *Dropbox* saved whatever sign-in came back under the address in the form, and
@@ -29,11 +133,12 @@ the relative.
 - **The address is always there.** In the app the button is greyed out until the username is filled
   in, for all seven kinds with such a button, so it stays required: the API refuses a consent that
   names nobody (`account_required`). *Reconnect* names the saved account by its id, and its own
-  address is read on the server, whatever the box says.
+  address is read on the server; since 2026-12-24 another address in the box is the one compared.
 - **The two kinds that kept no address,** Google Drive on its own card and Dropbox, asked for one
   and dropped it. Such an account is not refused for want of one: the page says whose sign-in it
-  is. New ones keep the address, and an old one keeps the one typed at its next *Reconnect*. For
-  the same reason a grant link for either was refused with `no_named_account`; it can be made now.
+  is, and since 2026-12-24 the sign-in it had is asked too (above). New ones keep the address, and an
+  old one keeps the one typed at its next *Reconnect*. For the same reason a grant link for either
+  was refused with `no_named_account`; it can be made now.
 - **The doors that save a sign-in** ask the provider too (`apps/api/src/routes/whose-sign-in.ts`),
   because a refresh token can be pasted. Adding and replacing refuse another account's (409
   `another_account`), and the one it had stays. A *Test* takes nothing away: it says when a saved
@@ -64,8 +169,9 @@ the relative.
     a grant link either (2026-12-24). And no door saves one any more, for any account or login
     (`nameToSave`), a user name somebody types on their link's page (0174) among them. Google's mail,
     calendars and contacts are read under the saved address, so a link could let the right person in
-    and the first pass still be refused. An account saved with one before keeps it: its link asks for
-    the address as it reads, its passes for the one that is saved.
+    and the first pass still be refused. An account saved with one before keeps it until its next
+    *Reconnect* (above): its link asks for the address as it reads, its passes for the one that is
+    saved.
 - **An answer names the press it is for** (2026-12-24, for alpha.43): the `state` of the address that
   press was given. Until then it named the saved account it was for, and a new one has no name yet.
   So where two windows were open at once at one provider, two new accounts on one page (Gmail and
@@ -74,11 +180,12 @@ the relative.
   nothing: a panel closed while the server was still asked opens no provider's page, offers no link,
   and closes the blank window it had opened. The answer names the saved account as well, for a page
   that was open before this.
-- **For the owner.** *Reconnect* reads the saved account's own address, and no screen changes that
-  one. So an account saved under another address of the same person's, or with a typing mistake that
-  nothing compared before, is refused at every try, naming both; the way out is a new account. So it
-  is for a Google account saved with a character nobody can see: its mail, calendars and contacts are
-  asked for under the address with it. A *Test* says who this is for, and takes nothing away.
+- **For the owner, and answered on 2026-12-24** (above). *Reconnect* read the saved account's own
+  address, and no screen changed that one. So an account saved under another address of the same
+  person's, or with a typing mistake that nothing compared before, was refused at every try, naming
+  both; the way out was a new account. So it was for a Google account saved with a character nobody
+  can see: its mail, calendars and contacts were asked for under the address with it. A *Test* says
+  who this is for, and takes nothing away.
 - **Proved by** `a-sign-in-that-was-somebody-elses` (API, 68; page, 66),
   `an-answer-that-names-its-press` (page, 6) and `a-saved-sign-in-asked-whose-it-is` (API, 82).
 
