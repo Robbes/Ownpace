@@ -8,8 +8,10 @@
  * destination on the demo Nextcloud, both saved for them without a password;
  * opens their grant link; types five wrong passwords and a sixth that must be
  * answered `card_locked` without a login (the try row and Stalwart's own log
- * both say five); connects both on a new link; and looks for every password
- * it typed in the API's and the worker's log, the audit rows and the try rows.
+ * both say five); connects both on a new link; has the owner count that
+ * mailbox, whose folders the owner's answers may not name (ADR-0035 decision
+ * 5); and looks for every password it typed in the API's and the worker's log,
+ * the audit rows and the try rows.
  *
  * No pull request runs the gate (T9 is the owner's), so a section that cannot
  * pass, or one that passes whatever the stack does, would merge green. These
@@ -21,6 +23,8 @@
  *  - it fails when the sixth try is tried, when the try row or Stalwart's log
  *    says other than five, when the page lacks a card's server or shows the
  *    destination first, when a password is found in a log or an audit row;
+ *  - it fails when the owner reads a folder's name, and when the count met no
+ *    folder, which would make "none is named" say nothing;
  *  - it says, without failing, when Stalwart's log names no failed login;
  *  - a password is never on a command line and never in its output;
  *  - it takes back what it added, and an earlier run's leftovers, by name.
@@ -33,6 +37,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withheldDiscovery, type DiscoveryRecord } from '../packages/shared/src/discovery.ts';
 
 const SMOKE = join(dirname(fileURLToPath(import.meta.url)), '..', 'deploy', 'compose', 'smoke-managed.sh');
 const script = readFileSync(SMOKE, 'utf8');
@@ -96,6 +101,23 @@ const refused = (left: number): Answer => [
     tries: { left, locked: left === 0 },
   },
 ];
+/** The person's mailbox as the ledger has it counted, every folder by its name. */
+const COUNTED: DiscoveryRecord = {
+  domain: 'email',
+  collections: 3,
+  items: 12,
+  bytes: 34_567,
+  discoveredAt: '2026-12-24T03:30:00.000Z',
+  perCollection: [
+    { name: 'INBOX', items: 9 },
+    { name: 'Lening "2026"', items: 3 },
+    { name: 'Trash', items: 4, excluded: 'trash' },
+  ],
+};
+const FOLDERS = COUNTED.perCollection!.map((c) => c.name).join('\n');
+/** The answer the owner reads: `domains` as the API sends them. */
+const counted = (...domains: readonly unknown[]): Answer => [200, { mappingId: MAIL, discovered: domains.length > 0, domains }];
+
 const STALWART_FIVE = Array.from({ length: 5 }, (_, i) => `2026-11-25T00:00:0${i}Z INFO Authentication failed (auth.failed) accountName = "source@dev.local"`).join('\n');
 
 /** The whole section passing, as a stack built by T1 to T6 answers it. */
@@ -135,6 +157,10 @@ function passing(over: Api = {}): Api {
     ],
     [`PUT /api/grant/${T2}/password source`]: [200, { connected: true, faces: ['email'], linkSpent: false }],
     [`PUT /api/grant/${T2}/password target`]: [200, { connected: true, faces: ['calendar'], linkSpent: true }],
+    [`POST /api/migrations/${MAIL}/discover`]: [202, { success: true, jobType: 'run-discovery' }],
+    [`GET /api/migrations/${MAIL}/discovery`]: [counted(), counted(withheldDiscovery(COUNTED))],
+    [`GET /api/migrations/${MAIL}`]: [200, { id: MAIL, status: 'paused', domainStatus: [{ domain: 'email', found: 12 }] }],
+    'q folders': [0, FOLDERS],
     [`DELETE /api/migrations/${MAIL}`]: [200, {}],
     [`DELETE /api/migrations/${CAL}`]: [200, {}],
     [`DELETE /api/connections/${SOURCE}`]: [200, {}],
@@ -178,6 +204,9 @@ function run(api: Api): { out: string; calls: string[]; argv: string; fail: bool
       'TARGET_DAV_USER="tenant-b-target"',
       `TARGET_DAV_PASSWORD="${TARGET_PASSWORD}"`,
       `STALWART_SOURCE_PASSWORD="${SOURCE_PASSWORD}"`,
+      'SYNC_POLLS=3',
+      'POLL_SLEEP=0',
+      'sleep() { :; }',
       'API_CONTAINER="ownpace-api"',
       'WORKER_CONTAINER="ownpace-worker"',
       `ANSWERS="${join(dir, 'answers')}"`,
@@ -246,6 +275,7 @@ function run(api: Api): { out: string; calls: string[]; argv: string; fail: bool
       '    *"FROM person_granted_connection"*) key=granted ;;',
       '    *"FROM audit_log"*) key=audit ;;',
       '    *"FROM person_link_try t"*) key=trylog ;;',
+      '    *"FROM migration_discovery d"*) key=folders ;;',
       '    *) key=unknown ;;',
       '  esac',
       '  printf "q %s\\n" "$key" >> "$CALLS"',
@@ -299,6 +329,7 @@ describe('the gate types a person’s own passwords on their grant link', () => 
       'stalwart\'s own log: five failed logins, not six',
       'the right passwords connected both, and the link is spent',
       'and nothing of theirs waits any more',
+      "the owner counts the person's mailbox: 12 message(s) in 3 folder(s), and none of the folders is named",
       'no password typed on the link is in the api',
       'no password typed on the link is in the worker',
       'no password typed on the link is in the audit',
@@ -401,6 +432,58 @@ describe('the gate types a person’s own passwords on their grant link', () => 
     const waits = run(passing({ [`GET /api/people/${PERSON}/awaiting-grant`]: [200, { migrations: [{ mappingId: MAIL }, { mappingId: CAL }] }] }));
     expect(waits.fail).toBe(true);
     expect(waits.out).toContain('the migrations still wait after both passwords were stored');
+  });
+
+  it('counts the mailbox once it is connected, and before it looks for the passwords in the logs', () => {
+    const { calls } = run(passing());
+    const count = calls.indexOf(`POST /api/migrations/${MAIL}/discover`);
+    expect(count).toBeGreaterThan(calls.indexOf(`PUT /api/grant/${T2}/password target ${TARGET_REF}`));
+    // The count signs in with the typed password, so its lines are among those that are searched.
+    expect(count).toBeLessThan(calls.indexOf('docker ownpace-worker'));
+
+    const refusedIt = run(passing({ [`PUT /api/grant/${T2}/password source`]: refused(4) }));
+    expect(refusedIt.calls).not.toContain(`POST /api/migrations/${MAIL}/discover`);
+  });
+
+  it.each<[string, Api]>([
+    ['the count names them', { [`GET /api/migrations/${MAIL}/discovery`]: counted(COUNTED) }],
+    ['the count names one that stays behind', {
+      [`GET /api/migrations/${MAIL}/discovery`]: counted({ ...COUNTED, perCollection: [{ name: 'Trash', items: 4, excluded: 'trash' }] }),
+    }],
+    ['the count names one beside its rows', {
+      [`GET /api/migrations/${MAIL}/discovery`]: counted({ ...withheldDiscovery(COUNTED), largest: 'Lening "2026"' }),
+    }],
+    ['a row has no reason beside its empty name', {
+      [`GET /api/migrations/${MAIL}/discovery`]: counted({ ...COUNTED, perCollection: [{ name: '', items: 9 }] }),
+    }],
+    ["the migration's own page names one", {
+      [`GET /api/migrations/${MAIL}`]: [200, { id: MAIL, domainStatus: [{ domain: 'email', lastFolder: 'Lening "2026"' }] }],
+    }],
+    ['the page was not read', { [`GET /api/migrations/${MAIL}`]: [500, { error: 'boom' }] }],
+    ['the count met no folder, so that nothing could be named', { 'q folders': [0, ''] }],
+    ['the count found nothing', { [`GET /api/migrations/${MAIL}/discovery`]: counted({ ...withheldDiscovery(COUNTED), items: 0 }) }],
+  ])('fails when %s, without printing a name', (_what, over) => {
+    const { out, fail } = run(passing(over));
+    expect(fail, out).toBe(true);
+    expect(out).toContain("the owner's count of a mailbox the person connected named its folders, or counted nothing");
+    for (const name of ['INBOX', 'Lening', 'Trash']) expect(out).not.toContain(name);
+  });
+
+  it('fails when the count does not start, never ends, or failed, and says which', () => {
+    const start = run(passing({ [`POST /api/migrations/${MAIL}/discover`]: [409, { error: 'awaiting_grant' }] }));
+    expect(start.fail).toBe(true);
+    expect(start.out).toContain("counting the person's mailbox answered 409");
+
+    const never = run(passing({ [`GET /api/migrations/${MAIL}/discovery`]: counted() }));
+    expect(never.fail).toBe(true);
+    expect(never.out).toContain("the owner's count of a mailbox the person connected did not finish");
+
+    const failed = run(passing({
+      [`GET /api/migrations/${MAIL}/discovery`]: counted(withheldDiscovery({ ...COUNTED, lastError: 'Mailbox "Lening" is locked' })),
+    }));
+    expect(failed.fail).toBe(true);
+    expect(failed.out).toContain("the owner's count of a mailbox the person connected failed");
+    expect(failed.out).not.toContain('Lening');
   });
 
   it('takes back what it added even when a step failed, and an earlier run’s leftovers first', () => {

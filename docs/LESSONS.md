@@ -810,7 +810,7 @@ reading a file drops off its entry by itself.
 
 - [a-log-that-kept-the-link](../scripts/a-log-that-kept-the-link.unit.test.ts) — A LOG THAT KEPT THE LINK, on the web image's nginx.
 - [a-screenshot-the-front-door-lets-through](../scripts/a-screenshot-the-front-door-lets-through.unit.test.ts) — A SCREENSHOT THE FRONT DOOR LETS THROUGH (workplan 0130).
-- [a-setting-only-its-file-was-asked-for](../scripts/a-setting-only-its-file-was-asked-for.unit.test.ts) — A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138 and 0108 T8 (e); 2026-12-24).
+- [a-setting-only-its-file-was-asked-for](../scripts/a-setting-only-its-file-was-asked-for.unit.test.ts) — A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138, 0108 T8 (e) and 0143 T2d; 2026-12-24).
 - [a-tab-left-open-across-a-deploy](../scripts/a-tab-left-open-across-a-deploy.unit.test.ts) — A TAB LEFT OPEN ACROSS A DEPLOY (workplan 0145).
 - [a-visitor-every-log-called-netbird](../scripts/a-visitor-every-log-called-netbird.unit.test.ts) — A VISITOR EVERY LOG CALLED NETBIRD (the owner, 2026-09-28, ops-trust-proxy (b): *"Keep visitors' addresses in all our logs"*; privacy §4.5).
 - [an-error-log-that-kept-the-link](../scripts/an-error-log-that-kept-the-link.unit.test.ts) — AN ERROR LOG THAT KEPT THE LINK, on the web image's nginx (workplan 0108).
@@ -1729,7 +1729,7 @@ reading a file drops off its entry by itself.
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
-- [a-setting-only-its-file-was-asked-for](../scripts/a-setting-only-its-file-was-asked-for.unit.test.ts) — A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138 and 0108 T8 (e); 2026-12-24).
+- [a-setting-only-its-file-was-asked-for](../scripts/a-setting-only-its-file-was-asked-for.unit.test.ts) — A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138, 0108 T8 (e) and 0143 T2d; 2026-12-24).
 - [a-sign-in-page-in-our-own-words](../scripts/a-sign-in-page-in-our-own-words.unit.test.ts) — A SIGN-IN PAGE IN OUR OWN WORDS (workplan 0135 T6): the languages, and the mails.
 - [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts) — A SITE ANOTHER STACK'S TEARDOWN DELETED.
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
@@ -2045,7 +2045,7 @@ reading a file drops off its entry by itself.
 - [a-publish-that-moved-and-a-caller-that-did-not](../scripts/a-publish-that-moved-and-a-caller-that-did-not.unit.test.ts) — A PUBLISH THAT MOVED AND A CALLER THAT STAYED AT LOCALHOST.
 - [a-restart-nobody-in-the-run-asked-for](../scripts/a-restart-nobody-in-the-run-asked-for.unit.test.ts) — A RESTART NOBODY IN THE RUN ASKED FOR, AND A VERDICT THAT BLAMED WHICHEVER CHECK WAS RUNNING (E2E (managed) #195, 2026-09-23).
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
-- [a-setting-only-its-file-was-asked-for](../scripts/a-setting-only-its-file-was-asked-for.unit.test.ts) — A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138 and 0108 T8 (e); 2026-12-24).
+- [a-setting-only-its-file-was-asked-for](../scripts/a-setting-only-its-file-was-asked-for.unit.test.ts) — A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138, 0108 T8 (e) and 0143 T2d; 2026-12-24).
 - [a-sign-in-the-gate-never-made](../scripts/a-sign-in-the-gate-never-made.unit.test.ts) — A SIGN-IN THE GATE NEVER MADE (workplan 0158 T2; 0179 T9, 2026-12-23).
 - [a-sync-the-gate-pressed-on-free](../scripts/a-sync-the-gate-pressed-on-free.unit.test.ts) — A SYNC THE GATE PRESSED ON FREE (E2E (managed) #238, 2026-10-05).
 - [a-test-marker-only-a-create-writes](../scripts/a-test-marker-only-a-create-writes.unit.test.ts) — A TEST MARKER ONLY A CREATE WRITES: a migration's marker is written when it is made and never again, which 0070's trigger guarantees, and this guard warns of any update that names it before the merge (workplan 0162 T1, §3; the owner's §2…
@@ -7122,7 +7122,7 @@ Reads:
 
 ### [a-setting-only-its-file-was-asked-for](../scripts/a-setting-only-its-file-was-asked-for.unit.test.ts)
 
-A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138 and 0108 T8 (e); 2026-12-24).
+A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138, 0108 T8 (e) and 0143 T2d; 2026-12-24).
 
 Reads:
 

@@ -22,7 +22,8 @@
  *  - it passes against a stack that does what its routes say;
  *  - it fails on each fault it exists to catch: a copy missing or unread, a
  *    press that is refused or that ends more than one data type, a tick that
- *    runs what ended or passes over what was kept;
+ *    runs what ended or passes over what was kept, and an answer that still
+ *    counts for a copy that was written again after it (2026-12-24);
  *  - each wait has a limit, and says what it waited for when the limit comes;
  *  - what it added is gone afterwards, the copies before the migrations, and
  *    an earlier run's leftovers first; what was there before stays.
@@ -71,6 +72,8 @@ interface Fault {
   readonly end?: 'refused' | 'answers and does nothing' | 'ends the whole migration';
   readonly keep?: 'refused' | 'answers and does nothing';
   readonly tick?: 'never comes' | 'runs what ended' | 'runs what ended, last' | 'passes over what was kept' | 'passes over the tasks beside it';
+  /** What goes wrong with the run's own task once it has changed in the source. */
+  readonly again?: 'the source refuses it' | 'it is not copied' | 'the old answer stays' | 'the press is refused' | 'it is not read again' | 'the list is cut short';
   /** The API does not answer the read of the kept tasks' last pass, before the tick. */
   readonly timeUnread?: boolean;
   /** The question, by its own words, the database does not answer. */
@@ -104,6 +107,8 @@ interface Migration {
   readsKept: number;
   /** What it wrote on the destination, by its ledger: the path to the source's file name. */
   readonly copied: Map<string, string>;
+  /** What it wrote again since everything was last read back. */
+  readonly again: Set<string>;
   /** `reading` from the press to the next `sleep`. */
   readBack?: 'reading' | 'done' | 'failed';
 }
@@ -127,7 +132,7 @@ function stack(fault: Fault) {
   const make = (name: string, domains: readonly string[]): Migration => {
     made += 1;
     const id = `01790000-0000-4000-8000-00000000000${made}`;
-    const m: Migration = { id, name, domains, status: 'paused', phase: {}, synced: {}, queued: false, aged: false, later: [], readsKept: 0, copied: new Map() };
+    const m: Migration = { id, name, domains, status: 'paused', phase: {}, synced: {}, queued: false, aged: false, later: [], readsKept: 0, copied: new Map(), again: new Set() };
     migrations.set(id, m);
     connections.set(`c-${made}-source`, `${name} (source)`);
     connections.set(`c-${made}-target`, `${name} (target)`);
@@ -138,6 +143,11 @@ function stack(fault: Fault) {
     if (!domains.includes('task')) return;
     for (const [file, text] of source) {
       if (fault.adoptsEverything) target.set(COPIES + file, 'there before');
+      // Changed in the source, and the copy there is its own: written again.
+      if (m.copied.has(COPIES + file) && target.get(COPIES + file) !== text && fault.again !== 'it is not copied') {
+        target.set(COPIES + file, text);
+        m.again.add(COPIES + file);
+      }
       if (target.has(COPIES + file)) continue;
       target.set(COPIES + file, text);
       m.copied.set(COPIES + file, file);
@@ -154,7 +164,10 @@ function stack(fault: Fault) {
   /** One `sleep` of the script: what was queued runs, and then the tick comes. */
   const sleep = () => {
     for (const m of migrations.values()) {
-      if (m.readBack === 'reading' && fault.readBack !== 'never ends') m.readBack = fault.readBack === 'fails' ? 'failed' : 'done';
+      if (m.readBack === 'reading' && fault.readBack !== 'never ends') {
+        m.readBack = fault.readBack === 'fails' ? 'failed' : 'done';
+        if (fault.again !== 'it is not read again') m.again.clear();
+      }
       pass(m, m.later);
       m.later = [];
       const running = m.domains.filter((d) => ['active', 'continuous'].includes(m.phase[d] ?? ''));
@@ -232,16 +245,27 @@ function stack(fault: Fault) {
       return [200, { status: 'active', firstRun: { queued: true } }];
     }
     if (door === 'confirm') {
-      if (fault.readBack === 'refused') return [502, { error: 'confirmation_not_started' }];
+      if (fault.readBack === 'refused' || (fault.again === 'the press is refused' && m.readBack === 'done')) return [502, { error: 'confirmation_not_started' }];
       m.readBack = 'reading';
       return [202, { [id]: { started: true } }];
     }
     if (door === 'confirmed-list') {
-      const total = source.size;
       const wrong = fault.readBack && LEFT_AS[fault.readBack];
-      const verified = m.copied.size - (wrong ? 1 : 0);
-      const byState = { verified, differs: 0, present: 0, yours: total - m.copied.size, missing: 0, unchecked: 0, ...(wrong ? { [wrong]: 1 } : {}) };
-      return [200, { [id]: { verified, total, rows: [], byState, lastPass: { state: m.readBack === 'reading' ? 'running' : (m.readBack ?? 'never-run') } } }];
+      const last = [...m.copied.values()].pop();
+      const stateOf = (file: string): string => {
+        if (!m.copied.has(COPIES + file)) return 'yours';
+        if (wrong && file === last) return wrong;
+        return m.again.has(COPIES + file) && fault.again !== 'the old answer stays' ? 'unchecked' : 'verified';
+      };
+      const states = [...source.keys()].map((file) => ({ file, state: stateOf(file) }));
+      const byState = { verified: 0, differs: 0, present: 0, yours: 0, missing: 0, unchecked: 0 } as Record<string, number>;
+      for (const { state } of states) byState[state]! += 1;
+      // Every item that is not verified is a row, by the UID its file is named for.
+      const rows = states
+        .filter(({ state }) => state !== 'verified')
+        .map(({ file, state }) => ({ state, domain: 'task', collection: LIST, naturalKey: file.replace('.ics', ''), confirmedAt: null }));
+      const cut = fault.again === 'the list is cut short' && m.again.size > 0 ? { rows: [], truncated: true } : { rows };
+      return [200, { [id]: { verified: byState.verified, total: source.size, ...cut, byState, lastPass: { state: m.readBack === 'reading' ? 'running' : (m.readBack ?? 'never-run') } } }];
     }
     const press = /^domains\/(\w+)\/(end|keep)$/.exec(door);
     if (!press) return [404, { error: 'no_such_door' }];
@@ -262,9 +286,10 @@ function stack(fault: Fault) {
       return [207, [...source.keys()].map((f) => `<d:href>/remote.php/dav${LIST}${f}</d:href>`).join('')];
     const file = path.startsWith(LIST) ? path.slice(LIST.length) : undefined;
     if (user === 'tenant-b-source' && file && method === 'PUT') {
-      if (fault.refusesTheTask) return [507, 'full'];
+      const there = source.has(file);
+      if (fault.refusesTheTask || (there && fault.again === 'the source refuses it')) return [507, 'full'];
       source.set(file, text);
-      return [201, ''];
+      return [there ? 204 : 201, ''];
     }
     if (user === 'tenant-b-source' && file && method === 'DELETE') return source.delete(file) ? [204, ''] : [404, ''];
     if (user === 'tenant-b-target' && method === 'GET') return target.has(path) ? [200, target.get(path)!] : [404, ''];
@@ -385,6 +410,8 @@ describe('the gate ends one data type, keeps another, and reads everything back 
       'Keep copying for the tasks: they are in the lane that goes on',
       'the tick ran the kept tasks again, and the tasks beside the ended calendar',
       'and the calendar that ended did not run: its last pass is still the one before End',
+      "the run's own task was copied again, so it reads Not checked: verified were 2, and now 1",
+      'and once everything is read back again it is verified, and verified are 2',
       "the copies, the two migrations, their accounts and the run's task are taken back",
     ]) {
       expect(out).toContain(said);
@@ -401,6 +428,7 @@ describe('the gate ends one data type, keeps another, and reads everything back 
       'POST /api/migrations/m1/confirm',
       'POST /api/migrations/m2/domains/calendar/end',
       'POST /api/migrations/m1/domains/task/keep',
+      'POST /api/migrations/m1/confirm',
     ]);
   });
 
@@ -435,6 +463,12 @@ describe('the gate ends one data type, keeps another, and reads everything back 
     ['the tick does not come to the other', { tick: 'passes over the tasks beside it' }, 'waited 6s for the tick to run the tasks beside the ended calendar'],
     // The old time unread, any time at all would pass for a new one.
     ['the last pass before the tick cannot be read', { timeUnread: true, tick: 'passes over what was kept' }, "the tick to run the kept tasks again: the last one's time could not be read"],
+    ['the source does not take the change', { again: 'the source refuses it' }, "changing this run's task in the demo source's list answered 507"],
+    ['a change in the source is not copied', { again: 'it is not copied' }, "for the run's own task, without the change made in the source"],
+    ['an answer about the copy before still counts', { again: 'the old answer stays' }, "after the run's own task was copied again: 'verified 2' (expected 'unchecked 1')"],
+    ['the list of what is confirmed is cut short', { again: 'the list is cut short' }, "after the run's own task was copied again: 'unread (cut short)'"],
+    ['a second read-back does not start', { again: 'the press is refused' }, 'Read everything back, asked again, answered 502; after 0s'],
+    ['a second read-back does not read what was copied again', { again: 'it is not read again' }, "asked again, answered 202; after 6s it says 'unchecked 1' of the run's own task (expected 'verified 2')"],
     ['the last runs cannot be dated back', { noAnswer: 'UPDATE run SET started_at' }, "the two migrations' last runs could not be dated back"],
   ])('fails when %s, says so, and takes back what is its own', async (_what, fault, said) => {
     const { out, left, fail } = await run(fault);
@@ -450,6 +484,12 @@ describe('the gate ends one data type, keeps another, and reads everything back 
     } else {
       expect(left, out).toEqual(NOTHING_OF_ITS_OWN);
     }
+  });
+
+  it('gives one reason for a change the source refused: it does not look for a copy of it', async () => {
+    const { out, asked } = await run({ again: 'the source refuses it' });
+    expect(out).not.toContain('without the change made in the source');
+    expect(asked.filter((a) => a.endsWith('/confirm'))).toHaveLength(1);
   });
 
   it('does not take a migration away from under a job of its own, and says what it waited for', async () => {

@@ -1,17 +1,19 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138 and 0108 T8 (e);
- * 2026-12-24).
+ * A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138, 0108 T8 (e) and
+ * 0143 T2d; 2026-12-24).
  *
- * Three things alpha.42 changed were held by tests that read a file or call a
- * function, and by nothing that asks the stack that runs:
+ * Four things alpha.42 and alpha.43 changed were held by tests that read a
+ * file or call a function, and by nothing that asks the stack that runs:
  *
  *  - how the web image's nginx sends the app's files: the template is read, and
  *    run where a machine has nginx, but not in the image, with the build in it;
  *  - how many connections PostgreSQL takes: `managed.yml` says it, and a
  *    database that was not made again since goes on with its old number;
- *  - that Microsoft is asked which account, and told none.
+ *  - that Microsoft is asked which account, and told none;
+ *  - that a time on an operator's page is in the form the API's description
+ *    promises, where the driver answers in PostgreSQL's own.
  *
  * `deploy/compose/smoke-managed.sh` asks each of the running stack now. No pull
  * request runs it, so this runs those pieces of it as they are written there,
@@ -260,5 +262,73 @@ describe.concurrent('the gate reads what Microsoft is asked, and that no account
     const { out, fail } = await consent(change);
     expect(fail, out).toBe(true);
     expect(out).toContain(said);
+  });
+});
+
+// ------------------------------------------- the times an operator reads --
+
+const TIMES = piece('# ---- AND EVERY TIME IN THOSE FOUR IS AS THE DESCRIPTION SAYS ----', '# ---------- THE DRAIN, AND THE SENTENCE IT PUTS');
+const AS_DESCRIBED = '2026-12-24T03:28:00.123Z';
+const AS_POSTGRES_WRITES = '2026-12-24 03:28:00.123456+00';
+/** The four answers as the operator's section has them, each with its code in front where it keeps it. */
+const FOUR = {
+  l1: { tenants: [{ tenant_name: 'A', joined_at: AS_DESCRIBED, held_since: null }], next: null },
+  l2_body: { tenant: { joined_at: AS_DESCRIBED }, connections: [{ created_at: AS_DESCRIBED }], migrations: [], next: null },
+  l3_body: { migration: { created_at: AS_DESCRIBED }, domains: [{ domain: 'email', updated_at: AS_DESCRIBED, items: 3 }] },
+  ri: { invoices: [], numbers: [], next: null },
+};
+const read = (over: Partial<Record<keyof typeof FOUR, unknown>> = {}) =>
+  run(
+    Object.entries({ ...FOUR, ...over }).map(([name, body]) => {
+      const text = typeof body === 'string' ? body : JSON.stringify(body);
+      return `${name}=${quoted(name.endsWith('_body') ? text : `200 ${text}`)}`;
+    }),
+    TIMES,
+  );
+
+describe.concurrent("the gate reads the times in an operator's answers (0143 T2d)", () => {
+  it('passes when each is as the description promises, with no invoice at all, and with a cursor in its own form', async () => {
+    const { out, fail } = await read();
+    expect(fail, out).toBe(false);
+    expect(out).toContain("every time in those four answers is as the API's description says");
+    // Where a list goes on, `next` keeps the exact moment, to the microsecond.
+    const paged = await read({ ri: { invoices: [{ issued_at: AS_DESCRIBED }], numbers: [], next: { at: AS_POSTGRES_WRITES } } });
+    expect(paged.fail, paged.out).toBe(false);
+  });
+
+  it.each<[string, Partial<Record<keyof typeof FOUR, unknown>>, string]>([
+    ['the list of organisations sends one raw', { l1: { tenants: [{ joined_at: AS_POSTGRES_WRITES }] } }, 'the organisations 0 1'],
+    ['one organisation does, deep in a list', { l2_body: { ...FOUR.l2_body, connections: [{ last_verified_at: AS_POSTGRES_WRITES }] } }, 'one organisation 1 1'],
+    ['one migration does, under a name nobody listed', { l3_body: { ...FOUR.l3_body, a_new_field: AS_POSTGRES_WRITES } }, 'one migration 2 1'],
+    ['a kept invoice does', { ri: { invoices: [{ issued_at: AS_POSTGRES_WRITES }] } }, 'the kept invoices 0 1'],
+    ['an answer that always has one has none', { l1: { tenants: [] } }, 'the organisations 0 0'],
+    ['an answer is no JSON', { l2_body: '<html>' }, 'one organisation 0 ?'],
+  ])('fails when %s', async (_what, over, said) => {
+    const { out, fail } = await read(over);
+    expect(fail, out).toBe(true);
+    expect(out).toContain(said);
+  });
+
+  const HELD = piece("# ITS MEMBER READS THE OPERATOR'S OWN WORDS", '# AND THEIR OWN *Sync now* IS REFUSED WITH IT');
+  const member = (since: string) =>
+    run(
+      [
+        'API=http://api.test',
+        'VERIFY_TENANT=held',
+        'APPLY_TENANT=other',
+        'VERIFY_TOKEN=a',
+        'APPLY_TOKEN=b',
+        "OH_SAID='A sentence.'",
+        `http() { case "$2" in */held/*) echo ${quoted(`200 ${JSON.stringify({ held: true, since, message: 'A sentence.' })}`)} ;; *) echo '200 {"held":false}' ;; esac; }`,
+      ],
+      HELD,
+    );
+
+  it("and reads a member's *since when* on the hold the same way", async () => {
+    const right = await member(AS_DESCRIBED);
+    expect(right.fail, right.out).toBe(false);
+    const raw = await member(AS_POSTGRES_WRITES);
+    expect(raw.fail).toBe(true);
+    expect(raw.out).toContain(`.since -> ${AS_POSTGRES_WRITES}`);
   });
 });
