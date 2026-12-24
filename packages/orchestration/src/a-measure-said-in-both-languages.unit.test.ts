@@ -13,12 +13,12 @@
  *
  * What this holds: each sentence a screen can say has its Dutch beside it,
  * for every kind of account that is measured, with the server's or the
- * provider's own words inside it as they came; and no face is written in
- * these two files without it, unless nobody could ask about it, which no
- * screen says.
+ * provider's own words inside it as they came; no face is written in these
+ * two files without it, unless nobody could ask about it, which no screen
+ * says; and a Dutch guide that quotes such a line quotes the Dutch one.
  */
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reasonEarnsASentence } from '@openmig/shared';
@@ -218,5 +218,25 @@ describe('no face is written without it', () => {
     const faces = facesWrittenIn(file);
     expect(faces.length).toBeGreaterThanOrEqual(atLeast);
     expect(faces.filter((f) => !f.inBoth && f.reason !== 'notAskable').map((f) => `${file}:${f.line}`)).toEqual([]);
+  });
+
+  /** What the guides in a language quote of these sentences, in bold, for somebody to find the line on their screen. */
+  function quotedIn(language: 'en' | 'nl'): string[] {
+    const sentences = ['./account-qualification.ts', './microsoft-account-test.ts']
+      .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8').replace(/['"`]\s*\+\s*['"`]/g, ''))
+      .join('\n');
+    const guides = new URL(`../../../docs/guides/${language}/`, import.meta.url);
+    return readdirSync(guides).flatMap((name) =>
+      [...readFileSync(new URL(name, guides), 'utf8').matchAll(/\*\*([A-Z][^*\n]+)\*\*/g)]
+        .map((match) => match[1]!)
+        .filter((quote) => quote.split(' ').length > 4 && sentences.includes(quote))
+        .map((quote) => `${name}: ${quote}`),
+    );
+  }
+
+  it('and the Dutch guides quote it in Dutch, as many of them as the English ones do', () => {
+    expect(quotedIn('nl').filter((quote) => ENGLISH.test(quote))).toEqual([]);
+    expect(quotedIn('nl')).toHaveLength(quotedIn('en').length);
+    expect(quotedIn('en').length).toBeGreaterThan(3);
   });
 });
