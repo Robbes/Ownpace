@@ -19,8 +19,14 @@ Four of those are scripts that run on the machine itself; the others are asked n
   (b)). They have run on the real stack, on `main` with nothing else beside them: E2E (managed) run
   51537944905 (#733) on `c0b1c1ad`, green. Three are the batch's own: the operator's times (0143
   T2d), the count of a person's own mailbox without a folder's name (ADR-0035), and a task copied
-  again that reads *Not checked* until the next read-back (0117 T2). Those run for the first time
-  with the batch's own E2E.
+  again that reads *Not checked* until the next read-back (0117 T2). **Their first run, 51549117994
+  (#734) on `3c7bef6c`, was red by one step, and the step was wrong.** It changed a task in the
+  source after *Keep copying* and waited for the copy to follow. What is kept is past its switch, and
+  from there on a change on the old side overwrites nothing (ADR-0048; the owner, 2026-10-05: *"Stop
+  overwriting"*): the product did as decided. The step's stand-in answered what the step believed, so
+  it could not have noticed; it follows the rule now. The gate asks both sides of it: before *Keep
+  copying* the change reaches the copy, whose answer then no longer counts, and after it the tick's
+  pass meets a second change, says so in the run's history, and leaves the copy as it was.
 - **On PostgreSQL**, as the roles the service runs under: a migration that stops, told by mail once,
   in the digest every morning, on *Needs you* and on the list until it got through (0030); one data
   type that keeps failing and slows no other (0143); a grant that lands while a hold is on (0153); a
@@ -254,7 +260,7 @@ lines and §4.2 were read again there.
 | T8 Soverin | — | 🕓 Later | D3 (a): stand-ins first, a real account later. |
 | T9 Signing in by the cookie, as a browser does, on the managed smoke | builder | ✅ Merged in #2498, E2E (managed) 51433328715 and 51439580615 passed | G13. A section of its own, through the web's address. |
 | T10 *End*, *Keep copying* and *Read everything back*, on the managed smoke | builder | ✅ Merged in #2498, the same two runs passed | G14. Two migrations of its own, and the next tick. |
-| T11 What landed since alpha.41 with its unit tests alone, and the rule for what comes | builder | 🔨 Built 2026-12-24 in #2506, not merged yet; four of the smoke's seven parts passed in E2E (managed) 51537944905 | G15. The managed smoke, PostgreSQL, Nextcloud and Stalwart, and a browser (Status, 2026-12-24). |
+| T11 What landed since alpha.41 with its unit tests alone, and the rule for what comes | builder | 🔨 Built 2026-12-24 in #2506, not merged yet; four of the smoke's seven parts passed in E2E (managed) 51537944905, two more in 51549117994, and the seventh is corrected (Status) | G15. The managed smoke, PostgreSQL, Nextcloud and Stalwart, and a browser (Status, 2026-12-24). |
 
 ## 1. In short
 
@@ -456,7 +462,7 @@ time stated in the pull request, and a line in `docs/testing.md`.
 | Signing in by the cookie: the token handed over, the cookie's attributes, another site's change refused, the sign-out (T9, 2026-12-23) | smoke | managed | Postgres | `smoke-managed.sh`, *signing in by the cookie, as a browser does* |
 | One data type ended and one kept, what the next tick then runs, and everything read back (T10, 2026-12-23) | smoke | managed | Postgres | `smoke-managed.sh`, *one data type ended, one kept, and everything read back* |
 | How the app's files are sent; the connections PostgreSQL takes; which account Microsoft is asked for; the operator's times (T11, 2026-12-24) | smoke | managed | Postgres | `smoke-managed.sh`; its guard `scripts/a-setting-only-its-file-was-asked-for.unit.test.ts` |
-| A person's mailbox counted without a folder's name; the same password on a new link after a stop; a task copied again, *Not checked* until the next read-back (T11, 2026-12-24) | smoke | managed | Postgres | `smoke-managed.sh`, inside the sections of 0174 T8, T3 and T10 |
+| A person's mailbox counted without a folder's name; the same password on a new link after a stop; a task copied again, *Not checked* until the next read-back; a change on the old side that overwrites nothing of what is kept (T11, 2026-12-24) | smoke | managed | Postgres | `smoke-managed.sh`, inside the sections of 0174 T8, T3 and T10 |
 | The app's database dumped, restored beside itself, both migration chains run on it, its rows compared (0134 T5, 2026-12-23) | managed workflow | managed | Postgres | `deploy/compose/restore-drill.sh` |
 | The status page; the cutover door; jobs across organisations; one sandbox invoice | smoke | managed | Postgres | `smoke-managed.sh:7364`, `:7456`, `:7636`, `:7682` |
 | Every job on pg-boss completed; no runner started | smoke | managed | Postgres | `smoke-managed.sh:7700` |

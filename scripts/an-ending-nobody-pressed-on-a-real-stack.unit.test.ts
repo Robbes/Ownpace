@@ -22,8 +22,9 @@
  *  - it passes against a stack that does what its routes say;
  *  - it fails on each fault it exists to catch: a copy missing or unread, a
  *    press that is refused or that ends more than one data type, a tick that
- *    runs what ended or passes over what was kept, and an answer that still
- *    counts for a copy that was written again after it (2026-12-24);
+ *    runs what ended or passes over what was kept, an answer that still
+ *    counts for a copy that was written again after it, and a change on the
+ *    old side that is written over what is kept (2026-12-24);
  *  - each wait has a limit, and says what it waited for when the limit comes;
  *  - what it added is gone afterwards, the copies before the migrations, and
  *    an earlier run's leftovers first; what was there before stays.
@@ -72,8 +73,12 @@ interface Fault {
   readonly end?: 'refused' | 'answers and does nothing' | 'ends the whole migration';
   readonly keep?: 'refused' | 'answers and does nothing';
   readonly tick?: 'never comes' | 'runs what ended' | 'runs what ended, last' | 'passes over what was kept' | 'passes over the tasks beside it';
-  /** What goes wrong with the run's own task once it has changed in the source. */
+  /** *Sync now*, pressed over the run's own task once it has changed in the source. */
+  readonly syncNow?: 'refused' | 'never ends' | 'fails';
+  /** What goes wrong with that task then. */
   readonly again?: 'the source refuses it' | 'it is not copied' | 'the old answer stays' | 'the press is refused' | 'it is not read again' | 'the list is cut short';
+  /** And once it has changed there again, after *Keep copying*. */
+  readonly kept?: 'the source refuses it' | 'it is written over' | 'it is not met' | 'its copy is gone' | 'it reads as not checked';
   /** The API does not answer the read of the kept tasks' last pass, before the tick. */
   readonly timeUnread?: boolean;
   /** The question, by its own words, the database does not answer. */
@@ -98,8 +103,10 @@ interface Migration {
   status: string;
   readonly phase: Record<string, string>;
   readonly synced: Record<string, string>;
-  /** A pass the start or the tick queued; it runs at the next `sleep`. */
+  /** A pass the start or *Sync now* queued; it runs at the next `sleep`. */
   queued: boolean;
+  /** Its passes that met a change on the old side after the switch, by the run's history. */
+  met: number;
   aged: boolean;
   /** The data types a pass that is still running takes at the next `sleep`. */
   later: readonly string[];
@@ -111,6 +118,8 @@ interface Migration {
   readonly again: Set<string>;
   /** `reading` from the press to the next `sleep`. */
   readBack?: 'reading' | 'done' | 'failed';
+  /** Its last pass failed. */
+  failed?: boolean;
 }
 
 /** The API, the database and the demo Nextcloud, in one server that keeps state. */
@@ -132,7 +141,7 @@ function stack(fault: Fault) {
   const make = (name: string, domains: readonly string[]): Migration => {
     made += 1;
     const id = `01790000-0000-4000-8000-00000000000${made}`;
-    const m: Migration = { id, name, domains, status: 'paused', phase: {}, synced: {}, queued: false, aged: false, later: [], readsKept: 0, copied: new Map(), again: new Set() };
+    const m: Migration = { id, name, domains, status: 'paused', phase: {}, synced: {}, queued: false, met: 0, aged: false, later: [], readsKept: 0, copied: new Map(), again: new Set() };
     migrations.set(id, m);
     connections.set(`c-${made}-source`, `${name} (source)`);
     connections.set(`c-${made}-target`, `${name} (target)`);
@@ -143,8 +152,15 @@ function stack(fault: Fault) {
     if (!domains.includes('task')) return;
     for (const [file, text] of source) {
       if (fault.adoptsEverything) target.set(COPIES + file, 'there before');
-      // Changed in the source, and the copy there is its own: written again.
-      if (m.copied.has(COPIES + file) && target.get(COPIES + file) !== text && fault.again !== 'it is not copied') {
+      // Changed in the source, and the copy there is its own: written again,
+      // until the data type is past its switch, as one that is kept is.
+      if (m.copied.has(COPIES + file) && target.get(COPIES + file) !== text) {
+        if (m.phase.task === 'continuous' && fault.kept !== 'it is written over') {
+          if (fault.kept !== 'it is not met') m.met += 1;
+          if (fault.kept === 'it reads as not checked') m.again.add(COPIES + file);
+          continue;
+        }
+        if (fault.again === 'it is not copied') continue;
         target.set(COPIES + file, text);
         m.again.add(COPIES + file);
       }
@@ -171,9 +187,12 @@ function stack(fault: Fault) {
       pass(m, m.later);
       m.later = [];
       const running = m.domains.filter((d) => ['active', 'continuous'].includes(m.phase[d] ?? ''));
-      if (m.queued && fault.firstPass !== 'never ends') {
+      // Its first pass, or the one that *Sync now* asked for.
+      const goes = m.synced[m.domains[0]!] === undefined ? fault.firstPass : fault.syncNow;
+      if (m.queued && goes !== 'never ends') {
         m.queued = false;
-        if (fault.firstPass !== 'fails') pass(m, running);
+        if (goes === 'fails') m.failed = true;
+        else pass(m, running);
       }
       if (!m.aged || fault.tick === 'never comes' || !['active', 'continuous'].includes(m.status)) continue;
       m.aged = false;
@@ -202,6 +221,8 @@ function stack(fault: Fault) {
       for (const m of mine) m.aged = true;
       return '3';
     }
+    const met = /^SELECT count\(\*\) FROM run_event WHERE detail->>'changedAfterCutover' = '1' AND run_id IN \(SELECT id FROM run WHERE .* AND mapping_id = '([^']+)'\)$/.exec(text);
+    if (met && text.includes(whose)) return String(migrations.get(met[1]!)!.met);
     const one = /^SELECT target_ref->>'id' FROM item WHERE .* AND mapping_id = '([^']+)' AND status = 'copied' AND .* LIKE '%([^%']+)'$/.exec(text);
     if (one) return [...migrations.get(one[1]!)!.copied].filter(([, file]) => file === one[2]).map(([id]) => id).join('\n');
     if (text.startsWith("SELECT target_ref->>'id' FROM item WHERE") && text.includes(whose) && text.endsWith("AND status IN ('copied', 'updated')"))
@@ -233,7 +254,7 @@ function stack(fault: Fault) {
           status: m.status,
           domainStatus: m.domains.map((domain) => ({
             domain,
-            state: m.queued ? (fault.firstPass === 'fails' ? 'failed' : 'in_progress') : 'completed',
+            state: m.failed ? 'failed' : m.queued ? 'in_progress' : 'completed',
             ...(m.synced[domain] ? { lastSyncedAt: m.synced[domain] } : {}),
           })),
           endingChoices: m.domains.map((domain) => ({ domain, phase: m.phase[domain] ?? 'ready', stopped: false, offers: [] })),
@@ -243,6 +264,11 @@ function stack(fault: Fault) {
       Object.assign(m, { status: 'active', queued: true });
       for (const d of m.domains) m.phase[d] = 'active';
       return [200, { status: 'active', firstRun: { queued: true } }];
+    }
+    if (door === 'sync') {
+      if (fault.syncNow === 'refused') return [409, { error: 'paused' }];
+      m.queued = true;
+      return [202, { success: true, runId: 'r-1' }];
     }
     if (door === 'confirm') {
       if (fault.readBack === 'refused' || (fault.again === 'the press is refused' && m.readBack === 'done')) return [502, { error: 'confirmation_not_started' }];
@@ -287,12 +313,15 @@ function stack(fault: Fault) {
     const file = path.startsWith(LIST) ? path.slice(LIST.length) : undefined;
     if (user === 'tenant-b-source' && file && method === 'PUT') {
       const there = source.has(file);
-      if (fault.refusesTheTask || (there && fault.again === 'the source refuses it')) return [507, 'full'];
+      // Full is full: a source that refused the first change refuses the second.
+      const refused = there && (fault.again === 'the source refuses it' || (text.includes('changed after it was kept') && fault.kept === 'the source refuses it'));
+      if (fault.refusesTheTask || refused) return [507, 'full'];
       source.set(file, text);
       return [there ? 204 : 201, ''];
     }
     if (user === 'tenant-b-source' && file && method === 'DELETE') return source.delete(file) ? [204, ''] : [404, ''];
-    if (user === 'tenant-b-target' && method === 'GET') return target.has(path) ? [200, target.get(path)!] : [404, ''];
+    const gone = fault.kept === 'its copy is gone' && [...source.values()].some((t) => t.includes('changed after it was kept'));
+    if (user === 'tenant-b-target' && method === 'GET') return target.has(path) && !gone ? [200, target.get(path)!] : [404, ''];
     if (user === 'tenant-b-target' && method === 'DELETE') return target.delete(path) ? [204, ''] : [404, ''];
     return [405, ''];
   };
@@ -412,6 +441,7 @@ describe('the gate ends one data type, keeps another, and reads everything back 
       'and the calendar that ended did not run: its last pass is still the one before End',
       "the run's own task was copied again, so it reads Not checked: verified were 2, and now 1",
       'and once everything is read back again it is verified, and verified are 2',
+      "the tick's pass met it and overwrote nothing, and it reads 'verified 2' as before",
       "the copies, the two migrations, their accounts and the run's task are taken back",
     ]) {
       expect(out).toContain(said);
@@ -421,14 +451,15 @@ describe('the gate ends one data type, keeps another, and reads everything back 
 
   it('presses the routes a person presses, on migrations of its own', async () => {
     const { asked } = await run();
-    const presses = asked.filter((a) => /\/(start|confirm|end|keep)$/.test(a)).map((a) => a.replace(/0179[0-9a-f-]+/, (id) => `m${id.slice(-1)}`));
+    const presses = asked.filter((a) => /\/(start|sync|confirm|end|keep)$/.test(a)).map((a) => a.replace(/0179[0-9a-f-]+/, (id) => `m${id.slice(-1)}`));
     expect(presses).toEqual([
       'POST /api/migrations/m1/start',
       'POST /api/migrations/m2/start',
       'POST /api/migrations/m1/confirm',
+      'POST /api/migrations/m1/sync',
+      'POST /api/migrations/m1/confirm',
       'POST /api/migrations/m2/domains/calendar/end',
       'POST /api/migrations/m1/domains/task/keep',
-      'POST /api/migrations/m1/confirm',
     ]);
   });
 
@@ -464,17 +495,26 @@ describe('the gate ends one data type, keeps another, and reads everything back 
     // The old time unread, any time at all would pass for a new one.
     ['the last pass before the tick cannot be read', { timeUnread: true, tick: 'passes over what was kept' }, "the tick to run the kept tasks again: the last one's time could not be read"],
     ['the source does not take the change', { again: 'the source refuses it' }, "changing this run's task in the demo source's list answered 507"],
+    ['Sync now is refused', { syncNow: 'refused' }, 'Sync now for (keeps) answered 409'],
+    ['the pass that Sync now asked for never ends', { syncNow: 'never ends' }, 'waited 6s for the pass that Sync now asked for'],
+    ['the pass that Sync now asked for fails', { syncNow: 'fails' }, 'the pass that Sync now asked for: that pass failed'],
     ['a change in the source is not copied', { again: 'it is not copied' }, "for the run's own task, without the change made in the source"],
     ['an answer about the copy before still counts', { again: 'the old answer stays' }, "after the run's own task was copied again: 'verified 2' (expected 'unchecked 1')"],
     ['the list of what is confirmed is cut short', { again: 'the list is cut short' }, "after the run's own task was copied again: 'unread (cut short)'"],
     ['a second read-back does not start', { again: 'the press is refused' }, 'Read everything back, asked again, answered 502; after 0s'],
     ['a second read-back does not read what was copied again', { again: 'it is not read again' }, "asked again, answered 202; after 6s it says 'unchecked 1' of the run's own task (expected 'verified 2')"],
     ['the last runs cannot be dated back', { noAnswer: 'UPDATE run SET started_at' }, "the two migrations' last runs could not be dated back"],
+    ['the source does not take the change after Keep copying', { kept: 'the source refuses it' }, "in the demo source's list, after Keep copying, answered 507"],
+    ['a change after Keep copying is written over the copy', { kept: 'it is written over' }, "the copy of the run's own task has the change made in the source after Keep copying"],
+    ['no pass over what is kept says that it met the change', { kept: 'it is not met' }, 'the passes over (keeps) that say they met it: 0 (expected 1)'],
+    ['the history of the passes cannot be read', { noAnswer: 'FROM run_event' }, 'the passes over (keeps) that say they met it: unread (expected 1)'],
+    ['the copy of what is kept is gone after the tick', { kept: 'its copy is gone' }, "the destination answered 404 for the copy of the run's own task, after the tick"],
+    ['what is confirmed changes though nothing wrote the copy', { kept: 'it reads as not checked' }, "was 'verified 2' and is 'unchecked 1', and nothing wrote its copy"],
   ])('fails when %s, says so, and takes back what is its own', async (_what, fault, said) => {
     const { out, left, fail } = await run(fault);
     expect(fail, out).toBe(true);
     expect(out).toContain(said);
-    if (fault.firstPass === 'never ends' || fault.readBack === 'never ends') {
+    if (fault.firstPass === 'never ends' || fault.readBack === 'never ends' || fault.syncNow === 'never ends') {
       // A job still on its way keeps its migration: the next run takes it back.
       expect(left.migrations.length).toBeGreaterThan(0);
     } else if (fault.adoptsEverything) {
@@ -486,10 +526,10 @@ describe('the gate ends one data type, keeps another, and reads everything back 
     }
   });
 
-  it('gives one reason for a change the source refused: it does not look for a copy of it', async () => {
+  it('gives one reason for a change the source refused: no look for a copy of it, and no second try', async () => {
     const { out, asked } = await run({ again: 'the source refuses it' });
-    expect(out).not.toContain('without the change made in the source');
-    expect(asked.filter((a) => a.endsWith('/confirm'))).toHaveLength(1);
+    expect(out.match(/^ {2}- .*\(line \d+\): .*$/gm), out).toEqual([expect.stringContaining("this run's own task could not be changed in the demo source")]);
+    expect(asked.filter((a) => /\/(sync|confirm)$/.test(a))).toHaveLength(1);
   });
 
   it('does not take a migration away from under a job of its own, and says what it waited for', async () => {

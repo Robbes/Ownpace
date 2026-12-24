@@ -8318,15 +8318,20 @@ fi
 #     one this migration wrote can read `verified`;
 #  2. (ends) starts, and everything (keeps) holds is read back: the pass says it
 #     is done, the run's own task is verified, and nothing is missing;
-#  3. *End* for the calendar of (ends), *Keep copying* for the tasks of
+#  3. The run's own task changes in the source and *Sync now* is pressed, so its
+#     copy is written again. *What is confirmed* says so: that copy was not
+#     checked, whatever the read-back said of the one before it, until
+#     everything is read back once more (0117 T2, 2026-12-24);
+#  4. *End* for the calendar of (ends), *Keep copying* for the tasks of
 #     (keeps), and what the API then says of each;
-#  4. THE NEXT TICK: the kept tasks run again, and the calendar that ended does
+#  5. THE NEXT TICK: the kept tasks run again, and the calendar that ended does
 #     not. The tasks beside it do, which says the tick came to that migration
 #     and passed the calendar by;
-#  5. The run's own task had changed in the source by then, so that tick's pass
-#     wrote its copy again. *What is confirmed* says so: that copy was not
-#     checked, whatever the read-back said of the one before it, until
-#     everything is read back once more (0117 T2, 2026-12-24).
+#  6. The run's own task had changed in the source once more by then. What is
+#     kept is past its switch, and from there on a change on the old side
+#     overwrites nothing (ADR-0048; the owner, 2026-10-05: "Stop overwriting"):
+#     that tick's pass met the change, and the copy is as it was, still
+#     verified.
 #
 # THE TICK IS NOT WAITED FOR AN HOUR. A migration with no schedule of its own
 # looks every hour, counted from its last run. So the runs of these two are
@@ -8596,7 +8601,62 @@ if [ -n "$EK_COPIED" ]; then
   fi
 fi
 
-# 3. ONE ENDED, ONE KEPT, each as the API then says it. First no pass is on its
+# 3. WHAT WAS COPIED AGAIN IS NOT CONFIRMED ANY MORE. Before *Keep copying*,
+# after which a change in the source is not written over a copy any more (6).
+# First nothing is on its way: a pass that had listed the tasks before the
+# change would else be taken for the one that *Sync now* asked for.
+EK_TAKES=""
+if [ -n "$EK_READ" ]; then
+  if ! ek_settled; then
+    fail_at "the run's own task was not changed: a pass or a read-back before it did not finish"
+  else
+    code="$(ek_put_task "Ownpace gate task changed after it was read back")"
+    case "$code" in
+      201|204) EK_TAKES=1 ;;
+      *)
+        echo "changing this run's task in the demo source's list answered ${code}"
+        fail_at "this run's own task could not be changed in the demo source" ;;
+    esac
+  fi
+fi
+if [ -n "$EK_TAKES" ]; then
+  kept_was="$(ek_synced "$EK_KEEPS" task)"
+  read -r code body <<<"$(http POST "$API/api/migrations/$EK_KEEPS/sync" "$APPLY_TOKEN" '{"type":"delta"}')"
+  if [ "$code" != "202" ]; then
+    echo "Sync now for (keeps) answered $code: ${body:0:300}"
+    fail_at "Sync now did not start a pass over the changed task"
+  elif ! ek_wait_pass "$POLLS" "$EK_KEEPS" task "$kept_was" "the pass that Sync now asked for" || ! ek_settled; then
+    fail_at "the pass over the changed task did not finish"
+  else
+    out="$(ek_dav target GET "$ek_copy")"
+    says="$(ek_confirmed)"
+    if [[ "$out" != *"changed after it was read back"* ]]; then
+      echo "the destination answered ${out##*$'\n'} for the run's own task, without the change made in the source"
+      fail_at "a change in the source did not reach the copy in the pass that Sync now asked for"
+    elif [ "$says" != "unchecked $((EK_READ - 1))" ]; then
+      echo "What is confirmed, after the run's own task was copied again: '${says}' (expected 'unchecked $((EK_READ - 1))')"
+      fail_at "an answer about an earlier copy still counts for the copy there is now"
+    else
+      echo "the run's own task was copied again, so it reads Not checked: verified were ${EK_READ}, and now $((EK_READ - 1))"
+      read -r code body <<<"$(http POST "$API/api/migrations/$EK_KEEPS/confirm" "$APPLY_TOKEN" '{}')"
+      i=0
+      while [ "$code" = "202" ] && [ "$i" -lt "$POLLS" ]; do
+        says="$(ek_confirmed)"
+        [ "$says" = "verified ${EK_READ}" ] && break
+        sleep "$POLL_SLEEP"
+        i=$((i + 1))
+      done
+      if [ "$says" = "verified ${EK_READ}" ]; then
+        echo "and once everything is read back again it is verified, and verified are ${EK_READ}"
+      else
+        echo "Read everything back, asked again, answered $code; after $((i * POLL_SLEEP))s it says '${says}' of the run's own task (expected 'verified ${EK_READ}')"
+        fail_at "reading everything back again did not check the copy that was made since"
+      fi
+    fi
+  fi
+fi
+
+# 4. ONE ENDED, ONE KEPT, each as the API then says it. First no pass is on its
 # way, so that the times read below are those of the last one before the tick.
 EK_PRESSED=""
 if [ -n "$EK_ENDS" ]; then
@@ -8627,18 +8687,21 @@ if [ -n "$EK_ENDS" ]; then
   fi
 fi
 
-# 4. THE NEXT TICK, once both are due. The run's own task changes in the source
-# first, for step 5.
-EK_AGAIN=""
+# 5. THE NEXT TICK, once both are due. The run's own task changes in the source
+# first, for step 6: once more, where the source took the change of step 3.
+EK_LEFT=""
 if [ -n "$EK_PRESSED" ]; then
-  code="$(ek_put_task "Ownpace gate task changed after it was read back")"
   changed=""
-  case "$code" in
-    201|204) changed=1 ;;
-    *)
-      echo "changing this run's task in the demo source's list answered ${code}"
-      fail_at "this run's own task could not be changed in the demo source" ;;
-  esac
+  if [ -n "$EK_TAKES" ]; then
+    says_was="$(ek_confirmed)"
+    code="$(ek_put_task "Ownpace gate task changed after it was kept")"
+    case "$code" in
+      201|204) changed=1 ;;
+      *)
+        echo "changing this run's task in the demo source's list, after Keep copying, answered ${code}"
+        fail_at "this run's own task could not be changed in the demo source after Keep copying" ;;
+    esac
+  fi
   calendar_was="$(ek_synced "$EK_ENDS" calendar)"
   beside_was="$(ek_synced "$EK_ENDS" task)"
   kept_was="$(ek_synced "$EK_KEEPS" task)"
@@ -8649,7 +8712,7 @@ if [ -n "$EK_PRESSED" ]; then
     ek_wait_pass "$EK_TICK_POLLS" "$EK_ENDS" task "$beside_was" "the tick to run the tasks beside the ended calendar"; then
     echo "their last runs (${aged}) dated two days back, the tick ran the kept tasks again, and the tasks beside the ended calendar"
     # The whole pass first: the calendar's turn in it could come after the tasks'.
-    if ek_settled; then EK_AGAIN="$changed"; else fail_at "a pass the tick started did not end"; fi
+    if ek_settled; then EK_LEFT="$changed"; else fail_at "a pass the tick started did not end"; fi
     calendar_is="$(ek_synced "$EK_ENDS" calendar)"
     ends_say="$(ek_phase "$EK_ENDS" calendar)"
     if [ "$calendar_is" = "$calendar_was" ] && [ "$ends_say" = "active done" ]; then
@@ -8664,33 +8727,27 @@ if [ -n "$EK_PRESSED" ]; then
   fi
 fi
 
-# 5. WHAT WAS COPIED AGAIN IS NOT CONFIRMED ANY MORE. First that it was: the
-# copy on the destination has the new summary.
-if [ -n "$EK_AGAIN" ] && [ -n "$EK_READ" ]; then
+# 6. A CHANGE ON THE OLD SIDE OVERWRITES NOTHING THAT IS KEPT (ADR-0048; the
+# owner, 2026-10-05: "Stop overwriting"). The pass says in the run's history
+# that it met the change: one that never saw it leaves the copy alone too.
+if [ -n "$EK_LEFT" ]; then
   out="$(ek_dav target GET "$ek_copy")"
   says="$(ek_confirmed)"
-  if [[ "$out" != *"changed after it was read back"* ]]; then
-    echo "the destination answered ${out##*$'\n'} for the run's own task, without the change made in the source"
-    fail_at "a change in the source did not reach the copy in the tick's pass"
-  elif [ "$says" != "unchecked $((EK_READ - 1))" ]; then
-    echo "What is confirmed, after the run's own task was copied again: '${says}' (expected 'unchecked $((EK_READ - 1))')"
-    fail_at "an answer about an earlier copy still counts for the copy there is now"
+  met="$(ek_list "SELECT count(*) FROM run_event WHERE detail->>'changedAfterCutover' = '1' AND run_id IN (SELECT id FROM run WHERE ${EK_OURS} AND mapping_id = '${EK_KEEPS}')")" || met="unread"
+  if [ "${out##*$'\n'}" != "200" ]; then
+    echo "the destination answered ${out##*$'\n'} for the copy of the run's own task, after the tick"
+    fail_at "the copy of what is kept could not be read after the tick"
+  elif [[ "$out" == *"changed after it was kept"* ]]; then
+    echo "the copy of the run's own task has the change made in the source after Keep copying"
+    fail_at "a change on the old side was written over the copy of what is kept"
+  elif ! [ "$met" -ge 1 ] 2>/dev/null; then
+    echo "the run's own task changed in the source after Keep copying, and the passes over (keeps) that say they met it: ${met:-unread} (expected 1)"
+    fail_at "the tick's pass over what is kept did not meet the change made in the source"
+  elif [ "$says" != "$says_was" ]; then
+    echo "What is confirmed of the run's own task was '${says_was}' and is '${says}', and nothing wrote its copy"
+    fail_at "what is confirmed of a copy changed without the copy"
   else
-    echo "the run's own task was copied again, so it reads Not checked: verified were ${EK_READ}, and now $((EK_READ - 1))"
-    read -r code body <<<"$(http POST "$API/api/migrations/$EK_KEEPS/confirm" "$APPLY_TOKEN" '{}')"
-    i=0
-    while [ "$code" = "202" ] && [ "$i" -lt "$POLLS" ]; do
-      says="$(ek_confirmed)"
-      [ "$says" = "verified ${EK_READ}" ] && break
-      sleep "$POLL_SLEEP"
-      i=$((i + 1))
-    done
-    if [ "$says" = "verified ${EK_READ}" ]; then
-      echo "and once everything is read back again it is verified, and verified are ${EK_READ}"
-    else
-      echo "Read everything back, asked again, answered $code; after $((i * POLL_SLEEP))s it says '${says}' of the run's own task (expected 'verified ${EK_READ}')"
-      fail_at "reading everything back again did not check the copy that was made since"
-    fi
+    echo "the run's own task changed in the source after Keep copying: the tick's pass met it and overwrote nothing, and it reads '${says}' as before"
   fi
 fi
 
