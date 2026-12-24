@@ -149,9 +149,14 @@ export interface HoldPgliteLockOptions {
   readonly holder?: string;
   /** How long to wait for a fresh lock from another host before refusing. */
   readonly waitMs?: number;
-  /** For tests: the clock and the pause between looks. */
-  readonly now?: () => number;
+  /**
+   * The pause between two looks at a lock that is there: a timer, unless the
+   * caller brings its own. `forget-me` does: it says that it waits, before the
+   * first one, since the wait can take over a minute.
+   */
   readonly sleep?: (ms: number) => Promise<void>;
+  /** For tests: the clock, how often a held lock is touched, and how old one is when it counts as left. */
+  readonly now?: () => number;
   readonly refreshMs?: number;
   readonly staleMs?: number;
   /** For tests: this process's id namespace as it reads it, or undefined where it cannot. */
