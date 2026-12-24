@@ -1100,7 +1100,8 @@ T7(a) and its open questions 5 and 8). The sitting, on live:
 
 Once 0140 T7(b) narrows the consent to read scopes, the first consent is also recorded there. This
 proof does not cover Dropbox Business team folders, which 0055 T3(c) left untouched. 0144 T2's
-known-limitations page says so, in its alpha part.
+known-limitations page says so. *(2026-12-24: built, and it says so after the Alpha too, because it
+stays true.)*
 
 **Box, after.** Box needs a Box Platform app approved in a Box enterprise (0140 T8).
 

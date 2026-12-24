@@ -33,6 +33,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname, extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import type * as Axe from 'axe-core';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = join(REPO, 'site', 'dist');
@@ -155,7 +157,7 @@ describe('the public site renders', () => {
   }, 90_000);
 
   it('does not scroll sideways on a phone', async () => {
-    for (const path of ['/', '/pricing.html', '/privacy.html', '/nl/privacy.html', '/accessibility.html', '/nl/toegankelijkheid.html']) {
+    for (const path of ['/', '/pricing.html', '/privacy.html', '/nl/privacy.html', '/accessibility.html', '/nl/toegankelijkheid.html', '/known-limitations.html', '/nl/bekende-beperkingen.html']) {
       const { page } = await open(path, 390);
       const overflows = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 1,
@@ -506,6 +508,53 @@ describe('the public site renders', () => {
     await page.close();
   }, 60_000);
 
+  /**
+   * THE PAGE OF KNOWN LIMITATIONS, AS A VISITOR COMES TO IT (workplan 0144 T2).
+   * What it says is `scripts/a-limitation-the-tester-can-read.unit.test.ts`'s.
+   * This presses the home page's own words on a phone, reads the page with axe,
+   * an accessibility checker, and goes on to a limit that stands on another
+   * page: the browser has to open that page there, with the limit in sight.
+   */
+  it.each([
+    ['en', '/', 'Whatever cannot be moved', '/known-limitations.html', 'Known limitations', '/leaving-dropbox.html'],
+    ['nl', '/nl/', 'Wat niet mee kan', '/nl/bekende-beperkingen.html', 'Bekende beperkingen', '/nl/weg-bij-dropbox.html'],
+  ] as const)('says what cannot come along, from the home page’s own words to one provider’s own limit (%s, 0144 T2)', async (lang, home, words, path, title, leaving) => {
+    const { page, failed } = await open(home, 390);
+    await page.getByRole('link', { name: words, exact: true }).click();
+    await page.waitForURL(`${base}${path}`, { waitUntil: 'networkidle' });
+    expect(await page.getAttribute('html', 'lang')).toBe(lang);
+    expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe(title);
+
+    await page.evaluate(readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'));
+    const read = await page.evaluate(async () => {
+      const { axe } = window as unknown as { axe: typeof Axe };
+      const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
+      return {
+        looked: r.passes.map((rule) => rule.id),
+        found: r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+      };
+    });
+    expect(read.looked, `axe did not read ${path}`).toContain('color-contrast');
+    expect(read.found, `axe on ${path}`).toEqual([]);
+
+    await page.getByRole('link', { name: 'Dropbox Paper', exact: true }).click();
+    await page.waitForURL(`${base}${leaving}#limit-paper`, { waitUntil: 'networkidle' });
+    const limit = await page.evaluate(() => {
+      const at = document.querySelector(':target');
+      return {
+        shown: at?.checkVisibility({ visibilityProperty: true }) ?? false,
+        top: at?.getBoundingClientRect().top ?? -1,
+        header: document.querySelector('header.site')!.getBoundingClientRect().bottom,
+        window: window.innerHeight,
+      };
+    });
+    expect(limit.shown, `${leaving} does not show its limit`).toBe(true);
+    expect(limit.top, `the limit is under the header of ${leaving}`).toBeGreaterThanOrEqual(limit.header);
+    expect(limit.top, `${leaving} does not open at its limit`).toBeLessThan(limit.window);
+    expect(failed).toEqual([]);
+    await page.close();
+  }, 60_000);
+
   it('refuses indexing unless the build was told it is public', async () => {
     // The default build is for a test host carrying unfilled placeholders.
     // Fail-safe: a build that does not say it is public must not be indexable.
@@ -620,6 +669,19 @@ describe('during the Alpha, every page says it under the header (0152 T1 (a))', 
       }
     }
     await page.close();
+  }, 60_000);
+
+  it('says on the page of known limitations what holds during the Alpha only, and the build without the setting does not (0144 T2)', async () => {
+    const during = async (origin: string): Promise<string[]> => {
+      const { page } = await open('/nl/bekende-beperkingen.html', 390, origin);
+      const said = await page.getByRole('heading', { level: 3 }).allInnerTexts();
+      const backups = await page.getByText('Geen back-ups.', { exact: true }).count();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+      await page.close();
+      return [...said, `${backups} × Geen back-ups.`];
+    };
+    expect(await during(alpha!.origin)).toEqual(['Bij uw nieuwe thuis', 'Tijdens de Alpha', '1 × Geen back-ups.']);
+    expect(await during(base)).toEqual(['Bij uw nieuwe thuis', '0 × Geen back-ups.']);
   }, 60_000);
 
   it('keeps the phone’s menu working above it, and the build without the setting says none', async () => {

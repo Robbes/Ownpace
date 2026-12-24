@@ -852,6 +852,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/web/src/components/ProviderTile.tsx`
 
+- [a-limitation-the-tester-can-read](../scripts/a-limitation-the-tester-can-read.unit.test.ts) — A LIMITATION A TESTER CAN READ (workplan 0144 T2).
 - [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
 
 ### `apps/web/src/components/SiteMark.tsx`
@@ -1040,6 +1041,10 @@ reading a file drops off its entry by itself.
 - [a-notice-before-a-password](../scripts/a-notice-before-a-password.unit.test.ts) — A NOTICE BEFORE A PASSWORD (workplan 0135 T5, for 0139 T4).
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
+
+### `apps/web/src/services/limitations-link.ts`
+
+- [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 
 ### `apps/web/src/services/mapping-service.ts`
 
@@ -2412,6 +2417,7 @@ reading a file drops off its entry by itself.
 
 - [a-doc-a-test-reads-that-ci-skipped](../scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts) — A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
+- [a-limitation-the-tester-can-read](../scripts/a-limitation-the-tester-can-read.unit.test.ts) — A LIMITATION A TESTER CAN READ (workplan 0144 T2).
 - [a-proof-that-was-written-down](../scripts/a-proof-that-was-written-down.unit.test.ts) — A PROOF THAT WAS WRITTEN DOWN (workplan 0141 T1, with 0131 T2 (a)).
 
 ### `docs/google-workspace-setup.md`
@@ -4153,6 +4159,7 @@ reading a file drops off its entry by itself.
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 - [a-doc-a-test-reads-that-ci-skipped](../scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts) — A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
+- [a-limitation-the-tester-can-read](../scripts/a-limitation-the-tester-can-read.unit.test.ts) — A LIMITATION A TESTER CAN READ (workplan 0144 T2).
 - [a-mount-that-went-blind](../scripts/a-mount-that-went-blind.unit.test.ts) — THE REPUBLISH THAT MADE THE SITE DISAPPEAR.
 - [a-page-given-html-as-html](../scripts/a-page-given-html-as-html.unit.test.ts) — A PAGE GIVEN HTML AS HTML: nothing in `apps/`, `packages/` or `site/` puts text into a page as markup, outside a named list (workplan 0178 §5.1, G1; the owner's D2 of 2026-11-26).
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
@@ -4175,6 +4182,7 @@ reading a file drops off its entry by itself.
 ### `site/copy.mjs`
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
+- [a-limitation-the-tester-can-read](../scripts/a-limitation-the-tester-can-read.unit.test.ts) — A LIMITATION A TESTER CAN READ (workplan 0144 T2).
 - [a-site-that-says-what-a-persons-page-says](../scripts/a-site-that-says-what-a-persons-page-says.unit.test.ts) — THE SITE SAYS WHAT A PERSON'S PAGE SAYS (workplan 0176 T15, with step A).
 - [an-issue-route-for-the-hosted-service](../scripts/an-issue-route-for-the-hosted-service.unit.test.ts) — AN ISSUE ROUTE FOR THE HOSTED SERVICE: a tester of the hosted Alpha who lands on GitHub's "New issue" page finds their way to a person first (workplan 0144 T6 (c)).
 - [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
@@ -4273,6 +4281,10 @@ reading a file drops off its entry by itself.
 - [four-changes-that-waited-for-the-lawyer](../scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts) — FOUR CHANGES THAT WAITED FOR THE LAWYER (workplan 0139; the owner, 2026-12-19: *"D: yes and now"*).
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 
+### `site/limitations.mjs`
+
+- [a-limitation-the-tester-can-read](../scripts/a-limitation-the-tester-can-read.unit.test.ts) — A LIMITATION A TESTER CAN READ (workplan 0144 T2).
+
 ### `site/maintained-docs.mjs`
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
@@ -4330,6 +4342,7 @@ reading a file drops off its entry by itself.
 
 ### `site/sources.mjs`
 
+- [a-limitation-the-tester-can-read](../scripts/a-limitation-the-tester-can-read.unit.test.ts) — A LIMITATION A TESTER CAN READ (workplan 0144 T2).
 - [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
 
 ### `site/tsconfig.json`
@@ -5776,6 +5789,19 @@ Reads:
 - `deploy/compose/managed.env.example`
 - `deploy/compose/managed.yml`
 
+### [a-limitation-the-tester-can-read](../scripts/a-limitation-the-tester-can-read.unit.test.ts)
+
+A LIMITATION A TESTER CAN READ (workplan 0144 T2).
+
+Reads:
+
+- `apps/web/src/components/ProviderTile.tsx`
+- `docs/feature-matrix.md`
+- `site/build.mjs`
+- `site/copy.mjs`
+- `site/limitations.mjs`
+- `site/sources.mjs`
+
 ### [a-link-the-gate-asked-of-a-migration](../scripts/a-link-the-gate-asked-of-a-migration.unit.test.ts)
 
 A LINK THE GATE STILL ASKED OF A MIGRATION (E2E (managed) #232, 2026-10-03).
@@ -6299,6 +6325,7 @@ Reads:
 - `apps/web/src/pages/Grant.unit.test.tsx`
 - `apps/web/src/services/accessibility-link.ts`
 - `apps/web/src/services/legal-links.ts`
+- `apps/web/src/services/limitations-link.ts`
 - `apps/web/src/services/tester-guide-link.ts`
 - `apps/web/vite.config.ts`
 - `deploy/compose/managed.env.example`

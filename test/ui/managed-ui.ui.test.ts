@@ -1599,6 +1599,42 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     }
   });
 
+  /**
+   * WHERE THE FOLD BESIDE *EXPERIMENTEEL* LEADS (0131 T2 (b), 0144 T2): to the
+   * site's page of known limitations, in the reader's language and in a tab of
+   * its own, because the form beside it is half filled in. The site is not
+   * here, so a page of the test's own answers at its address.
+   */
+  it('leads from the fold beside Experimenteel to the site’s page of known limitations, and leaves the form as it was (0144 T2)', async () => {
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, added);
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.context().route('https://www.ownpace.eu/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>the site</title>' }),
+      );
+      await page.getByRole('button', { name: 'Volgende' }).click(); // start.next
+      const tick = page.getByRole('checkbox', { name: /^Apple iCloud Experimenteel/ });
+      await tick.check();
+      const tile = page.locator('fieldset > div > div', { has: tick });
+      await tile.getByText('Waarom?').click(); // fold.why
+      const opened = page.waitForEvent('popup', { timeout: 10_000 });
+      await tile.getByRole('link', { name: /^Bekende beperkingen/ }).click(); // frontDoor.experimental.more
+      const site = await opened;
+      await site.waitForLoadState();
+      expect(site.url()).toBe('https://www.ownpace.eu/nl/bekende-beperkingen.html');
+      expect(await site.evaluate(() => window.opener), 'the site can reach the page it was opened from').toBeNull();
+      await site.close();
+      expect(await tick.isChecked(), 'reading why lost what was ticked').toBe(true);
+      await expectItFitsAPhone(page, 'the accounts being left');
+      expectClean(l, 'the accounts being left');
+      await page.context().close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
   it('lets Anna connect her own iCloud and her own Soverin account, with a link: nothing asks the owner for her passwords (0174 T6)', async () => {
     const { NEW, added } = startFlowFixtures();
     const ICLOUD = 'c0000000-0000-4000-8000-0000000000a1';

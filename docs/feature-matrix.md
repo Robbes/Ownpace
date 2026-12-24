@@ -496,6 +496,10 @@ These hold across all object types, and are features rather than gaps:
 
 ## The open gaps, in one place
 
+A person reads these on the public site's page *Known limitations*, in Dutch and English. Each row
+has its answer in `site/limitations.mjs`, or the reason why it is not for them; a row without one, or
+an answer whose row has gone, fails `scripts/a-limitation-the-tester-can-read.unit.test.ts`.
+
 | Gap | Status | Where it is tracked |
 |---|---|---|
 | Gmail / Google Calendar / Google Contacts against a SECOND real Google account (another organisation's sharing policy, declined scopes, Workspace admin restrictions) — the owner's own account has run all three routinely (see the note at the top) | ⏳ one account proven | Owner runbook Stages 5–6 |
