@@ -29,6 +29,12 @@ Nextcloud, in both editions (ADR-0032, its amendment of this day). Built otherwi
 - **A calendar in the bin is not shared.** Nextcloud keeps it at its address, and says that it is no
   calendar only where one of the calendar's own properties is asked for too. The first run against a
   real one found that the press did not ask, and shared it; it asks for `deleted-at` now.
+- **An address is the account's in every version** (#2517). A Nextcloud before 35 finds an account by
+  its address where its name is asked for, takes the first of several, and answers under the address.
+  The first run against 34, on `main` after the merge, found that the press took the address for the
+  name: the share was made, and the page said that it was not. The press reads the account's own name
+  now, and looks an address up as at 35. That run is part of a pull request too since then, when one
+  changes an integration test.
 - Without `createCalendarShare` a calendar's row is refused as a person's (`manual_only`), not as
   `no_share_api`.
 - A row that was a person's from before is judged again when the list is read from the source, while

@@ -10,7 +10,10 @@
  * know, an address where an account's name belongs, the owner themselves and
  * somebody the account may not share with are passed over in silence, and the
  * answer is 200 all the same. An account is found by its name whatever the
- * capitals. A search for an address finds the ones it is a part of too, which
+ * capitals, and before Nextcloud 35 by its mail address as well (`before35`);
+ * the answer is then under the name it was asked for, and only the account's
+ * own `principal-URL` says what it is called. A search for an address finds
+ * the ones it is a part of too, which
  * a Nextcloud's does not and another sabre/dav's can, so whoever asks has to
  * compare the whole of it. A group is shown by its bare name, which can be
  * somebody's as well. A calendar in the bin keeps its address, and is a calendar
@@ -92,15 +95,18 @@ export class FakeNextcloudCalendars implements HttpClient {
   private readonly calendars: ReadonlyArray<FakeCalendar>;
   /** Set for a CalDAV server that is no Nextcloud: it keeps no list of who a calendar is shared with. */
   private readonly keepsNoList: boolean;
+  /** Set for a Nextcloud before 35, which takes a mail address wherever it is asked for an account's name. */
+  private readonly before35: boolean;
 
   constructor(
     accounts: ReadonlyArray<FakeAccount>,
     calendars: ReadonlyArray<FakeCalendar>,
-    options: { readonly keepsNoList?: boolean } = {},
+    options: { readonly keepsNoList?: boolean; readonly before35?: boolean } = {},
   ) {
     this.accounts = accounts;
     this.calendars = calendars;
     this.keepsNoList = options.keepsNoList ?? false;
+    this.before35 = options.before35 ?? false;
   }
 
   /** The requests that would change something. */
@@ -129,8 +135,8 @@ export class FakeNextcloudCalendars implements HttpClient {
       return multistatus(this.accounts.filter((one) => one.email?.toLowerCase().includes(wanted)).map((one) => this.principal(one, xml)));
     }
     if (path[0] === 'principals' && path[1] === 'users' && path.length === 3 && method === 'PROPFIND') {
-      const account = this.accounts.find(({ name }) => name.toLowerCase() === path[2]!.toLowerCase());
-      return account ? multistatus([this.principal(account, xml)]) : error(404, 'NotFound');
+      const account = this.called(path[2]!);
+      return account ? multistatus([this.principal(account, xml, path[2]!)]) : error(404, 'NotFound');
     }
     if (method === 'PROPFIND' && path.length === 0) return multistatus([responseOf(`${DAV}/`, xml, {})]);
     if (method === 'PROPFIND' && path[0] === 'calendars' && path[1] === me.name && path.length === 2) {
@@ -155,16 +161,24 @@ export class FakeNextcloudCalendars implements HttpClient {
     if (!/application\/xml|text\/xml/.test(type) || !/<[a-z]+:share[\s>]/i.test(xml) || this.keepsNoList) return error(501, 'NotImplemented');
     for (const [, set] of xml.matchAll(/<[a-z]+:set>([\s\S]*?)<\/[a-z]+:set>/gi)) {
       const [, name] = /<[a-z]+:href>principal:principals\/users\/([^<]*)<\/[a-z]+:href>/i.exec(set ?? '') ?? [];
-      const account = this.accounts.find((one) => one.name.toLowerCase() === decodeURIComponent(name ?? '').toLowerCase());
+      const account = this.called(decodeURIComponent(name ?? ''));
       if (!account || account.notToShareWith || account.name === calendar.owner) continue;
       calendar.shares.set(`users/${account.name}`, /<[a-z]+:read-write\s*\/>/i.test(set ?? '') ? 'read-write' : 'read');
     }
     return { status: 200, headers: { 'x-sabre-status': 'everything-went-well' }, body: '' };
   }
 
-  private principal(account: FakeAccount, asked: string): string {
-    return responseOf(`${DAV}/principals/users/${encodeURIComponent(account.name)}/`, asked, {
+  /** The account a name is asked for. */
+  private called(name: string): FakeAccount | undefined {
+    const by = (of: (one: FakeAccount) => string | undefined) => this.accounts.find((one) => of(one)?.toLowerCase() === name.toLowerCase());
+    return by((one) => one.name) ?? (this.before35 ? by((one) => one.email) : undefined);
+  }
+
+  private principal(account: FakeAccount, asked: string, askedFor = account.name): string {
+    return responseOf(`${DAV}/principals/users/${encodeURIComponent(askedFor)}/`, asked, {
       displayname: `<d:displayname>${account.name}</d:displayname>`,
+      // As sabre/dav writes it: the account's own name, with its spaces as they are.
+      'principal-URL': `<d:principal-URL><d:href>${DAV}/principals/users/${account.name}/</d:href></d:principal-URL>`,
       ...(account.email ? { 'email-address': `<s:email-address>${account.email}</s:email-address>` } : {}),
     });
   }
