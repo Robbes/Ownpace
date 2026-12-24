@@ -91,8 +91,9 @@ export interface MailItem {
   /**
    * The Subject as the LISTING read it, decoded (RFC 2047), when the source
    * lists it: the IMAP source takes it from the envelope it already fetches
-   * for every message. Absent where a listing carries none (Graph's delta
-   * asks for no subject).
+   * for every message. Absent where a listing carries none: Graph's delta
+   * asks for the subject only for a caller that picks by titles
+   * (`ListOptions.titles`), and then carries one on every item.
    *
    * Read by a test migration's marker and by nothing else (`MarkedOnly`,
    * workplan 0162 §2 (a)): whether a message is in scope is decided before

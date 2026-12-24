@@ -4,6 +4,36 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24: a test migration from a Microsoft account copies its marked mail, for alpha.46.**
+- **What was wrong.** The owner sent a mail with the marker in its subject from a Microsoft account,
+  on live, and the test migration kept saying *none found to copy* for Email, while its calendar,
+  its contact and its task were copied. A test migration picks mail by the subject the listing
+  read, and Graph's listing named no subject. This plan has had it under *Not done* since the day
+  the marker was built (2026-11-20, below), and no screen said so.
+- **What changed.** The marker asks the listing for titles (`ListOptions.titles`, `ports.ts`), and
+  `GraphMailSource` then asks Graph for `subject` as well and carries one on every item, the empty
+  text where a message has none. No other listing asks: for a migration that copies everything,
+  Graph reads no subject, as before.
+- **A link keeps its fields.** Graph encodes a listing's parameters in the link it ends on
+  (Microsoft's page for the delta function of messages, read 2026-12-24), so a link made without
+  subjects gives none for a message that arrives later either. A cursor now says by its prefix
+  which of the two its link is. One made without, handed to a listing that needs subjects, is not
+  followed: the folder is read from its beginning with them, once, and what was copied already is
+  found in the ledger. A release from before this that is deployed again takes the new prefix for a
+  cursor that holds no link, and reads the folder from its beginning too.
+- **Tested.** `a-test-migration-that-found-no-microsoft-mail` runs the product's own
+  `GraphMailSource`, wrapped by `markedOnlyMail`, through the real `runShadowPass`, against a
+  stand-in mailbox held to the two things Microsoft's documentation says of this listing: a message
+  comes with the fields the first request named, and a link goes on with them. It shows the pass
+  the owner saw, which copies nothing, and the next one, which copies both mails.
+  `a-test-migration-copies-only-what-is-marked` could not notice: its mail source was written for
+  that test, and lists a subject on every message. Six unit cases in
+  `graph-mail-source.unit.test.ts`; nine breaks, each failing a test. A last case names every class
+  that is a mail source, with where a marker is shown to find its mail, so the next one is asked
+  the same.
+- **Not proven:** against a real Microsoft account, which no lane reads. The owner's test migration
+  on live is the first, once alpha.46 is deployed.
+
 **2026-12-23: two things this plan left, changed for every migration**, with 0164's entry of the
 same day, in #2495 (`2f161233`).
 - **A Dropbox rename.** T1 found, and left, that without a marker a renamed file's tombstone is
@@ -690,7 +720,8 @@ Not done, or not exact yet:
   a WebDAV server with no bin) is never reported as deleted. The bins of Drive, Dropbox, Box and
   Nextcloud are read on every pass, which is how §6's step 5 deletes;
 - Microsoft 365 mail: Graph's delta listing selects no subject, so a test migration from it would
-  copy no mail, never all of it; T4 tests a Google account;
+  copy no mail, never all of it; T4 tests a Google account. Built on 2026-12-24 (Status, above),
+  after the owner met it on live;
 - discovery counts marked items only, but its count of collections is every folder, and what the
   wrapper forwards as measures is of the whole account: `measureMailbox`, `countMessages`,
   `storageUsage`, and `nativeRefusals`, the preflight's count of files Google will not export,

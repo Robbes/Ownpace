@@ -26,6 +26,9 @@
  *   read-only, and hard rule 2 forbids removing the target copy.
  * - `fetch` reads `/messages/{id}/$value` and returns `bodyBytes` — MIME must
  *   never round-trip through a UTF-8 string (see dav-http.types.ts on why).
+ * - A message's subject is asked for only by a listing whose caller picks by
+ *   titles (`ListOptions.titles`), and a cursor says whether its link was made
+ *   with subjects: see `TITLED_CURSOR_PREFIX`.
  */
 
 import { graphFailure } from './graph-refusal.ts';
@@ -64,8 +67,48 @@ const WELL_KNOWN_TO_SPECIAL_USE: ReadonlyArray<readonly [string, SpecialUse]> = 
 
 const DELTA_SELECT = 'id,internetMessageId,receivedDateTime,isRead,isDraft,flag';
 
+/**
+ * The same, and each message's subject: for a caller that picks what it copies
+ * by titles (`ListOptions.titles`, a test migration's marker). No other listing
+ * asks for it: a migration that copies everything decides nothing by a subject.
+ */
+const TITLED_SELECT = `${DELTA_SELECT},subject`;
+
 /** The prefix distinguishing our persisted deltaLink cursors. */
 const CURSOR_PREFIX = 'graph-mail-delta:';
+
+/**
+ * The prefix of a cursor whose link was made by a listing that asked for subjects.
+ *
+ * GRAPH KEEPS A LISTING'S FIELDS IN ITS LINK. *"Microsoft Graph automatically
+ * encodes any specified parameters into the token portion of the
+ * `@odata.nextLink` or `@odata.deltaLink` URL provided in the response"*, and a
+ * later request goes by that URL, which *"already includes the encoded, desired
+ * parameters"* (https://learn.microsoft.com/en-us/graph/api/message-delta?view=graph-rest-1.0,
+ * read 2026-12-24). So a link made without `subject` gives none for a message
+ * that arrives later either, and a cursor has to say which of the two its link
+ * is. One made without, handed to a listing that needs subjects, is not
+ * followed: the folder is read from its beginning with them, once, and the
+ * cursor that reading ends on carries this prefix.
+ *
+ * A release from before 2026-12-24 that is deployed again does not know this
+ * prefix, takes the cursor for one that holds no link, and reads the folder
+ * from its beginning too. What was copied is found in the ledger either way.
+ */
+const TITLED_CURSOR_PREFIX = 'graph-mail-delta+subject:';
+
+/** The link a stored cursor holds, and whether its listing asked for subjects; undefined when it holds none. */
+function linkIn(cursor: SyncCursor): { readonly link: string; readonly titled: boolean } | undefined {
+  for (const [prefix, titled] of [
+    [TITLED_CURSOR_PREFIX, true],
+    [CURSOR_PREFIX, false],
+  ] as const) {
+    if (cursor.value.startsWith(prefix) && cursor.value.length > prefix.length) {
+      return { link: cursor.value.slice(prefix.length), titled };
+    }
+  }
+  return undefined;
+}
 
 export class GraphMailSource implements SourceConnector {
   private readonly tokenProvider: TokenProvider;
@@ -248,29 +291,43 @@ export class GraphMailSource implements SourceConnector {
   async listSince(
     folder: MailFolder,
     cursor?: SyncCursor,
-    // Accepted and deliberately unused: see above.
-    _options?: ListOptions,
+    // `since` is accepted and deliberately unused: see above. `titles` is read.
+    options?: ListOptions,
   ): Promise<{
     items: ReadonlyArray<MailItem>;
     nextCursor: SyncCursor;
     unlisted?: number;
     removed?: ReadonlyArray<string>;
   }> {
+    const titled = options?.titles === true;
     const whole = async () => {
       const folderId = await this.resolveFolderId(folder.path);
-      return this.listFrom(`${this.scope}/mailFolders/${folderId}/messages/delta?$select=${DELTA_SELECT}`, folder);
+      const select = titled ? TITLED_SELECT : DELTA_SELECT;
+      return this.listFrom(`${this.scope}/mailFolders/${folderId}/messages/delta?$select=${select}`, folder, titled);
     };
     if (!cursor) return whole();
-    const link = cursor.value.startsWith(CURSOR_PREFIX) ? cursor.value.slice(CURSOR_PREFIX.length) : '';
-    const since = link ? await sinceTheLink('mail', () => this.listFrom(link, folder)) : undefined;
+    const stored = linkIn(cursor);
+    if (stored && titled && !stored.titled) {
+      log.info(
+        '[graph] mail: a folder last read without subjects is read from its beginning, once, for a listing that ' +
+          'picks by subject. What was copied already is found in the ledger, and is not copied again.',
+      );
+      return fromTheBeginning(await whole());
+    }
+    const since = stored ? await sinceTheLink('mail', () => this.listFrom(stored.link, folder, stored.titled)) : undefined;
     // Undefined when Graph refused the cursor's link, or the cursor holds none.
     return since ?? fromTheBeginning(await whole());
   }
 
-  /** One reading of a folder, every page: from its beginning, or from the link the last one ended on. */
+  /**
+   * One reading of a folder, every page: from its beginning, or from the link
+   * the last one ended on. `titled` says the address it starts from gives each
+   * message's subject: the items carry it then, and so does the cursor's prefix.
+   */
   private async listFrom(
     firstUrl: string,
     folder: MailFolder,
+    titled: boolean,
   ): Promise<{
     items: ReadonlyArray<MailItem>;
     nextCursor: SyncCursor;
@@ -324,6 +381,9 @@ export class GraphMailSource implements SourceConnector {
           ...(typeof m.isRead === 'boolean' ? {} : { readStateUnknown: true as const }),
           receivedAt: m.receivedDateTime ?? new Date(0).toISOString(),
           sourceRef: m.id,
+          // On every item of a listing that asked for it, so that "no subject"
+          // and "not asked" are never the same thing to the caller.
+          ...(titled ? { subject: typeof m.subject === 'string' ? m.subject : '' } : {}),
         });
       }
       deltaLink = page['@odata.deltaLink'] ?? deltaLink;
@@ -341,7 +401,7 @@ export class GraphMailSource implements SourceConnector {
       );
     }
 
-    const nextCursor: SyncCursor = { value: `${CURSOR_PREFIX}${deltaLink}` };
+    const nextCursor: SyncCursor = { value: `${titled ? TITLED_CURSOR_PREFIX : CURSOR_PREFIX}${deltaLink}` };
     // Both fields omitted rather than sent empty, so "the server reported
     // none" and "this listing cannot report" read differently downstream.
     return {

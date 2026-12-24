@@ -64,7 +64,8 @@ export function discardedScanCursorKey(collectionPath: string): string {
 }
 
 /**
- * What a listing may be asked to leave out (workplan 0170 §3.5).
+ * What a listing may be asked to leave out (workplan 0170 §3.5), and the one
+ * thing it may be asked to carry (`titles`).
  *
  * Passed as the third argument of `listSince` on the mail, calendar and file
  * ports. Not on `ContactSource`: contacts are never windowed.
@@ -86,6 +87,21 @@ export interface ListOptions {
    * sees. Any other source ignores it.
    */
   readonly keywordCursor?: SyncCursor;
+  /**
+   * Mail only: the caller picks what it copies by each message's own title, its
+   * Subject (a test migration's marker, workplan 0162 §2 (a)), so the listing
+   * has to carry one on every item (`MailItem.subject`), the empty text for a
+   * message that has none.
+   *
+   * A source whose listing reads the subject anyway (IMAP's envelope) ignores
+   * this. One that reads it only when asked reads it for this call, and where
+   * what it stored cannot give one (Graph's delta link, which keeps the fields
+   * its first request named), reads the folder from its beginning. Until
+   * 2026-12-24 nothing asked: Microsoft's listing carried no subject, the
+   * marker found none in any message, and a test migration from a Microsoft
+   * account copied no mail and said that none was found.
+   */
+  readonly titles?: true;
 }
 
 /**

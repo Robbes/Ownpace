@@ -4,6 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **A test migration from a Microsoft account copies its marked mail** (0162). A test migration copies
+  only what carries its marker, `[Ownpace-test]` unless another was typed, and it picks mail by the
+  subject. The listing of a Microsoft account's mail read no subject, so no message was ever picked:
+  *Email* said *none found to copy*, whatever the mailbox held, while the calendars, contacts and tasks
+  beside it were copied. The listing is asked for the subject now, by a test migration only. One that
+  ran before this reads each mail folder from its beginning once, and copies what carried the marker
+  all along. A migration that is not a test was not affected.
+
 ## [0.2.0-alpha.45] - 2026-12-24
 
 A small release, with what was found on the evening alpha.44 was deployed. On *Accounts*, the fields
