@@ -34,7 +34,8 @@ the incident runbook's SQL: a list written down, three statements, and a way bac
   deploy uses (`live-pass-check.sh`).
 - **When a hold began is ISO 8601 now**, for both holds: the answers carried PostgreSQL's own text
   where the API's description says `date-time`. Every time on the operator's pages did too, and is in
-  that form as well (`routes/support.ts`).
+  that form as well (`routes/support.ts`). And a time that a browser cannot read is shown as it was
+  sent: `Intl` throws on one, inside a render, which took the whole page with it (`datetime.ts`).
 - **The runbook's SQL stays** for a live from before alpha.43, and for no other: it goes when live
   runs alpha.43 or later. When the app cannot be reached, one `INSERT` does what the page does.
 - **Guards.** `a-hold-on-one-organisation.integration.test.ts` in `apps/worker/src/jobs`, as T2d asks

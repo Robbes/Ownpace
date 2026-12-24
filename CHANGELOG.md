@@ -26,6 +26,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **So is every time on the operator's pages** (0143 T2d). The organisations, their connections,
   migrations, invoices and people, one migration's data types, a person found and what an erasure
   kept were read with raw statements and answered in the database's own form.
+- **A time that a browser cannot read no longer takes the page with it** (0143 T2d). Which forms
+  beside ISO 8601 a browser reads is its own choice, and a page that wrote out one it could not read
+  drew nothing at all. It shows what was sent now, and the rest of the page stands.
 
 ## [0.2.0-alpha.42] - 2026-12-24
 
