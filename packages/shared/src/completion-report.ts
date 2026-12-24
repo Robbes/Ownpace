@@ -102,8 +102,8 @@ export interface CompletionSharingSummary {
  * address as the table says (`changed`) and how many wait for a change a pass
  * found should reach them (`older`): for the next pass, or, past the data
  * type's cutover, for somebody to press *Apply the new addresses here too*
- * (`waitsFor`, D5), or, once it has ended, for its owner to keep it migrating,
- * save those with no version to guard the write, which are
+ * (`waitsFor`, D5), or, once it has ended or its grace period is over, for its
+ * owner to keep it migrating, save those with no version to guard the write, which are
  * left as they are (`unguarded`, S1), and those whose source changed after the
  * switch, which no press rewrites (`left`; ADR-0055 decision 6, the owner's (b)
  * of 2026-11-23). Counts only: the report narrates counts, never the addresses
@@ -158,6 +158,9 @@ export function addressChangesSaid(changes: CompletionAddressChanges): Completio
     const press = d.waitsFor === 'press';
     // Ended, it has no pass a press could reach: what comes first is said.
     const ended = d.waitsFor === 'ended';
+    // Nor has one whose grace period is over with nobody choosing: it waits
+    // for that choice, and for no pass before it.
+    const choice = d.waitsFor === 'choice';
     const one = waiting === 1;
     lines.push({
       en:
@@ -167,7 +170,12 @@ export function addressChangesSaid(changes: CompletionAddressChanges): Completio
             `changes ${one ? 'it' : 'them'}. To change ${one ? 'it' : 'them'}, choose Keep migrating ` +
             `${name.en.toLowerCase()} on the Finish page first.`
           : '') +
-        (waiting > 0 && !ended
+        (waiting > 0 && choice
+          ? ` ${waiting} ${one ? 'keeps' : 'keep'} the old address: this data type migrates again only once ` +
+            `somebody chooses Keep migrating ${name.en.toLowerCase()} on the Finish page, so until then no pass ` +
+            `changes ${one ? 'it' : 'them'}.`
+          : '') +
+        (waiting > 0 && !ended && !choice
           ? ` ${waiting} ${one ? 'waits' : 'wait'} ` +
             (press ? 'for somebody to press Apply the new addresses here too.' : 'for the next pass.')
           : '') +
@@ -186,7 +194,12 @@ export function addressChangesSaid(changes: CompletionAddressChanges): Completio
             `ronde wijzigt ${one ? 'die' : 'ze'} nog. Kies eerst ${name.nl} blijven migreren op de pagina Afronden ` +
             `om ${one ? 'die' : 'ze'} te wijzigen.`
           : '') +
-        (waiting > 0 && !ended
+        (waiting > 0 && choice
+          ? ` ${waiting} ${one ? 'houdt' : 'houden'} het oude adres: dit gegevenstype wordt pas weer gemigreerd ` +
+            `als iemand ${name.nl} blijven migreren kiest op de pagina Afronden, dus tot dan wijzigt geen ronde ` +
+            `${one ? 'die' : 'ze'}.`
+          : '') +
+        (waiting > 0 && !ended && !choice
           ? ` ${waiting} ${one ? 'wacht' : 'wachten'} ` +
             (press ? 'tot iemand drukt op De nieuwe adressen hier ook toepassen.' : 'op de volgende ronde.')
           : '') +

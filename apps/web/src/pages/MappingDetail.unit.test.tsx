@@ -1569,6 +1569,46 @@ describe('the new address, on a migration’s page (0168 §6.3, D5)', () => {
     },
   );
 
+  // Past its grace period with nobody choosing, a data type copies nothing
+  // (0128 D7): the press said *the next pass applies the new addresses here*,
+  // and none came (2026-12-24).
+  it.each([false, true])(
+    'offers no press for a data type whose grace period ended with nobody choosing, on the appliance %s too',
+    async (selfhost) => {
+      const ending = (domain: string, over: object = {}) => ({ domain, phase: 'cutover', stopped: false, offers: ['end', 'keep'], ...over });
+      const endings = [ending('contact', { graceEndedAt: '2026-12-20T09:00:00.000Z' }), ending('calendar')];
+      const rows = [
+        { ...contactRow({ addressChangesWaiting: 2 }), domain: 'contact' },
+        { ...contactRow({ addressChangesWaiting: 5 }), domain: 'calendar' },
+      ];
+      editionFlag.selfhost = selfhost;
+      if (selfhost) {
+        fetchStatusMock.mockResolvedValue({
+          status: 'ok',
+          mappings: [{ mappingId: 'acme-mail', migrationStatus: 'cutover', domains: rows, endings }],
+        });
+      } else {
+        mappingApiGet.mockResolvedValue(
+          aMapping({
+            status: 'cutover',
+            syncConfig: { domains: ['contact', 'calendar'] },
+            domainStatus: rows,
+            endingChoices: endings,
+          } as never),
+        );
+      }
+      addressTableMock.mockResolvedValue({ rows: [CONFIRMED], door: selfhost ? 'page' : 'api', file: null });
+      renderHub();
+      expect(
+        await screen.findByText(
+          'Keep the old address: 2. The grace period of their data type ended and nobody chose, so no pass changes them. To change them, choose Keep migrating on the Finish page first.',
+        ),
+      ).toBeInTheDocument();
+      // The five of the calendars, still in their grace period, are offered, and not the two of the contacts.
+      expect(await screen.findByText(/Waiting for it: 5\./)).toBeInTheDocument();
+    },
+  );
+
   it('offers no press where all that waits has ended', async () => {
     addressTableMock.mockResolvedValue({ rows: [CONFIRMED], door: 'api', file: null });
     mappingApiGet.mockResolvedValue(contacts('done', { addressChangesWaiting: 1 }));

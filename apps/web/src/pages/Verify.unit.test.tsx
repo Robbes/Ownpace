@@ -817,6 +817,24 @@ describe('a new address in what the check found (workplan 0168)', () => {
     }
   });
 
+  // Its grace period ended and nobody chose: no pass runs for it either, and the
+  // check promised its reader the next one (2026-12-24).
+  it.each([
+    ['en', '2 contacts items keep the old address: this data type migrates again only once somebody chooses Keep migrating contacts on the Finish page, so until then no pass changes them. None of them counts as a match.', 'Every sampled calendar item keeps an old address, so nothing was compared. This data type migrates again only once somebody chooses Keep migrating calendar on the Finish page. Choose that first, then Apply the new addresses here too on the migration’s page, and check again after the next pass.'],
+    ['nl', '2 items (contacten) houden het oude adres: dit gegevenstype wordt pas weer gemigreerd als iemand contacten blijven migreren kiest op de pagina Afronden, dus tot dan wijzigt geen ronde ze. Geen ervan telt als overeenkomend.', 'Elk item (agenda) uit de steekproef houdt een oud adres, dus is er niets vergeleken. Dit gegevenstype wordt pas weer gemigreerd als iemand agenda blijven migreren kiest op de pagina Afronden. Kies dat eerst, dan De nieuwe adressen hier ook toepassen op de pagina van de migratie, en verifieer opnieuw na de volgende ronde.'],
+  ] as const)('says in %s what somebody must choose for a data type whose grace period is over', async (locale, older, notCompared) => {
+    const before = { contacts: REPORT.contacts, calendar: REPORT.calendar };
+    REPORT.contacts = { ...before.contacts, addressChanges: { digest: null, changed: 1, older: 2, waitsFor: 'choice' } } as never;
+    REPORT.calendar = { ...before.calendar, addressChanges: { digest: null, changed: 0, older: 3, waitsFor: 'choice' } } as never;
+    try {
+      await renderIn(locale);
+      expect(shown(older)).toHaveLength(1);
+      expect(shown(notCompared)).toHaveLength(1);
+    } finally {
+      Object.assign(REPORT, before);
+    }
+  });
+
   /**
    * NO VERSION TO GUARD THE WRITE, AND CHANGED AFTER THE SWITCH (the owner,
    * 2026-11-23; ADR-0055 decisions 5 and 6). Neither waits for anything: they

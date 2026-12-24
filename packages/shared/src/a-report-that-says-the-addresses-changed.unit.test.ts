@@ -99,6 +99,29 @@ describe('Addresses changed', () => {
     expect(lineOf(1).nl).toContain('1 houdt het oude adres: dit gegevenstype is hier beëindigd, dus geen ronde wijzigt die nog.');
   });
 
+  it('says of a data type that waits for a choice what somebody must choose, and names no pass and no press', () => {
+    // Its grace period ended and nobody chose, so no pass runs for it (2026-12-24).
+    const lineOf = (older: number) =>
+      addressChangesSaid({
+        rows: 1,
+        digest: 'd'.repeat(64),
+        byDomain: [{ domain: 'calendar', changed: 4, older, unguarded: 0, waitsFor: 'choice' }],
+      }).lines[1]!;
+    expect(lineOf(2)).toEqual({
+      en:
+        'Calendars: 4 copies carry a new address. 2 keep the old address: this data type migrates again only once ' +
+        'somebody chooses Keep migrating calendars on the Finish page, so until then no pass changes them.',
+      nl:
+        "Agenda's: 4 kopieën hebben een nieuw adres. 2 houden het oude adres: dit gegevenstype wordt pas weer gemigreerd " +
+        "als iemand Agenda's blijven migreren kiest op de pagina Afronden, dus tot dan wijzigt geen ronde ze.",
+    });
+    expect(lineOf(1).en).toContain('1 keeps the old address: ');
+    expect(lineOf(1).en).toContain('so until then no pass changes it.');
+    expect(lineOf(1).nl).toContain('1 houdt het oude adres: ');
+    expect(lineOf(1).nl).toContain('dus tot dan wijzigt geen ronde die.');
+    expect(`${lineOf(2).en} ${lineOf(2).nl}`).not.toMatch(/next pass|volgende ronde|Apply the new|hier ook toepassen/);
+  });
+
   it('says the copies that keep the old address, with no safe way to update them, apart from those that wait', () => {
     const said = addressChangesSaid({
       rows: 1,

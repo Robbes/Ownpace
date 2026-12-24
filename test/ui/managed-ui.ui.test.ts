@@ -4437,6 +4437,93 @@ describe('a calendar somebody else shares with the account, on a phone (0171 T6)
 });
 
 /**
+ * A CHANGE OF ADDRESS NO PASS BRINGS (workplan 0168; 2026-12-24). Contacts
+ * whose grace period ended while nobody chose are copied by no pass, and the
+ * page offered a press all the same, which then said that the next pass
+ * applies the addresses. It says what somebody must choose, and on a phone the
+ * way to that choice is on the same page.
+ */
+describe('a change of address that waits for a choice, on a phone, in Dutch (0168)', () => {
+  it('names the choice on the Finish page, and offers no press that changes nothing', async () => {
+    const { NEW, added } = startFlowFixtures();
+    const table = FIXTURES['GET /api/address-changes'];
+    const at = new Date(Date.now() - 6 * 86_400_000).toISOString();
+    added[`GET /api/migrations/${NEW}`] = {
+      ...(added[`GET /api/migrations/${NEW}`] as object),
+      status: 'cutover',
+      syncConfig: { domains: ['contact'], schedule: '0 2 * * *' },
+      domainStatus: [
+        {
+          domain: 'contact',
+          state: 'completed',
+          itemsSynced: 3,
+          itemsFailed: 0,
+          bytesTransferred: 900,
+          itemsRetrying: 0,
+          itemsNeedingDecision: 0,
+          lastPass: { addressChangesCarried: 1, addressChangesWaiting: 2 },
+        },
+      ],
+      endingChoices: [
+        {
+          domain: 'contact',
+          phase: 'cutover',
+          stopped: false,
+          offers: ['end', 'keep'],
+          graceEndedAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+        },
+      ],
+    };
+    added[`GET /api/migrations/${NEW}/runs`] = { runs: [] };
+    added[`GET /api/migrations/${NEW}/links`] = { links: [] };
+    added[`POST /api/migrations/${NEW}/visit`] = {};
+    added['GET /api/address-changes'] = {
+      rows: [
+        {
+          oldAddress: 'anna@old.example.test',
+          oldKey: 'anna@old.example.test',
+          newAddress: 'anna@example.test',
+          state: 'confirmed',
+          setBy: 'ui-smoke',
+          setByYou: true,
+          confirmedBy: 'ui-smoke',
+          confirmedByYou: true,
+          confirmedByThePerson: false,
+          createdAt: at,
+          confirmedAt: at,
+          person: null,
+        },
+      ],
+      door: 'api',
+      file: null,
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${NEW}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page
+        .getByText(
+          'Houden het oude adres: 2. De overgangsperiode van hun gegevenstype liep af en er is niets gekozen, dus geen ' +
+            'ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst op de pagina Afronden om het te blijven migreren.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 15_000 });
+      expect(await page.getByRole('button', { name: 'De nieuwe adressen hier ook toepassen' }).count()).toBe(0);
+      expect(await l.text()).not.toContain('Wachten hierop:'); // addresses.mapping.apply.line, in part
+      expect(await page.locator(`a[href="/mappings/${NEW}/finish"]`).count(), 'the way to the choice').toBeGreaterThan(0);
+      await expectItFitsAPhone(page, "a migration's page with a change of address that waits for a choice");
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "a migration's page with a change of address that waits for a choice");
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES['GET /api/address-changes'] = table;
+    }
+  });
+});
+
+/**
  * AN OWNER CLOSES THEIR ORGANISATION, ON A PHONE, IN DUTCH (workplan 0144 T8).
  * The unit tests hold the section's rules. What only a browser shows is each of
  * its states drawn: the question, the two presses, the answer with everything
