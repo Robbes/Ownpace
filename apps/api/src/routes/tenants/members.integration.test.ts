@@ -807,4 +807,154 @@ describe('Members Route Isolation', () => {
       expect(await rowOf(org.ids.other!)).toBeUndefined();
     });
   });
+
+  /**
+   * WHO LET THIS PERSON IN, AND AS WHAT (workplan 0137 T4, open question 4;
+   * the owner answered yes on 2026-12-23).
+   *
+   * An invitation and a role change leave one `audit_log` row each, in the
+   * act's own transaction, with the caller as actor and no address. The unit
+   * test (`an-invitation-and-a-role-change-are-recorded`) hands the route its
+   * caller. Here the caller is whoever the token and the member row say, and
+   * `app_user` writes the row under row security.
+   */
+  describe('what the log keeps of an invitation and a role change (0137 T4)', () => {
+    const made: string[] = [];
+
+    /** An organisation of its own, with an owner, an admin and a colleague who is one too. */
+    async function organisation() {
+      const tenantId = randomUUID();
+      made.push(tenantId);
+      await superuserPool.query(
+        `INSERT INTO tenant (id, name, status, settings) VALUES ($1, 'The log', 'active', '{}')`,
+        [tenantId],
+      );
+      const person = async (key: string, role: 'owner' | 'admin' | 'member') => {
+        const sub = `${key}-${tenantId}`;
+        const { rows } = await superuserPool.query<{ id: string }>(
+          `INSERT INTO tenant_member (tenant_id, user_id, email, role, status)
+           VALUES ($1, $2, $3, $4, 'active') RETURNING id`,
+          [tenantId, sub, `${key}@the-log.example.test`, role],
+        );
+        return { id: rows[0]!.id, sub, token: createTestToken(tenantId, role, sub) };
+      };
+      return {
+        tenantId,
+        owner: await person('owner', 'owner'),
+        admin: await person('admin', 'admin'),
+        colleague: await person('colleague', 'admin'),
+        viewer: await person('viewer', 'member'),
+      };
+    }
+    type Organisation = Awaited<ReturnType<typeof organisation>>;
+
+    const invite = (org: Organisation, token: string, who: string, role: string) =>
+      request
+        .post(`/api/tenants/${org.tenantId}/members`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ email: `${who}@the-log.example.test`, role });
+
+    const change = (org: Organisation, token: string, memberId: string, role: string) =>
+      request
+        .patch(`/api/tenants/${org.tenantId}/members/${memberId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ role });
+
+    /** Everything the log holds of the organisation, oldest first. */
+    async function logged(tenantId: string) {
+      const { rows } = await superuserPool.query<Record<'actor' | 'action' | 'entity' | 'detail', unknown>>(
+        `SELECT actor, action, entity, detail FROM audit_log WHERE tenant_id = $1 ORDER BY at`,
+        [tenantId],
+      );
+      return rows;
+    }
+
+    afterAll(async () => {
+      await superuserPool.query(`DELETE FROM tenant WHERE id = ANY($1::uuid[])`, [made]);
+    });
+
+    it('one row each, naming who did it, the member and the role, and no address', async () => {
+      const org = await organisation();
+
+      const invited = await invite(org, org.admin.token, 'new', 'admin');
+      expect(invited.status, JSON.stringify(invited.body)).toBe(201);
+      const changed = await change(org, org.owner.token, org.colleague.id, 'owner');
+      expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+
+      const log = await logged(org.tenantId);
+      expect(log).toEqual([
+        {
+          actor: org.admin.sub,
+          action: 'member.invited',
+          entity: 'member',
+          detail: { memberId: invited.body.id, role: 'admin', via: 'the Team page' },
+        },
+        {
+          actor: org.owner.sub,
+          action: 'member.role_changed',
+          entity: 'member',
+          detail: {
+            memberId: org.colleague.id,
+            userId: org.colleague.sub,
+            from: 'admin',
+            to: 'owner',
+            status: 'active',
+            via: 'the Team page',
+          },
+        },
+      ]);
+      expect(JSON.stringify(log)).not.toContain('@');
+    });
+
+    it('what is refused, and a role that stays as it is, leave none', async () => {
+      const org = await organisation();
+      const other = await organisation();
+
+      const answers = [
+        // Whoever may not: a member who only looks, another organisation's owner, and an admin for an owner.
+        await invite(org, org.viewer.token, 'new', 'admin'),
+        await invite(org, other.owner.token, 'new', 'admin'),
+        await invite(org, org.admin.token, 'new', 'owner'),
+        await change(org, org.viewer.token, org.colleague.id, 'owner'),
+        await change(org, other.owner.token, org.colleague.id, 'owner'),
+        await change(org, org.admin.token, org.colleague.id, 'owner'),
+        // Somebody who is in already, and the last owner.
+        await invite(org, org.owner.token, 'colleague', 'admin'),
+        await change(org, org.owner.token, org.owner.id, 'admin'),
+        // The role the colleague has.
+        await change(org, org.owner.token, org.colleague.id, 'admin'),
+      ];
+
+      expect(answers.map((a) => a.status)).toEqual([403, 403, 403, 403, 403, 403, 409, 400, 200]);
+      expect(await logged(org.tenantId)).toEqual([]);
+      expect(await logged(other.tenantId)).toEqual([]);
+    });
+
+    it('a record the database refuses leaves no invitation and no changed role: both or neither', async () => {
+      const org = await organisation();
+      // This organisation's records alone, so nothing else on this database is refused.
+      await superuserPool.query(`CREATE FUNCTION refuse_the_log_0137() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN RAISE EXCEPTION 'the record is refused'; END $$`);
+      try {
+        await superuserPool.query(`CREATE TRIGGER refuse_the_log_0137 BEFORE INSERT ON audit_log
+          FOR EACH ROW WHEN (NEW.tenant_id = '${org.tenantId}') EXECUTE FUNCTION refuse_the_log_0137()`);
+        expect((await invite(org, org.owner.token, 'new', 'admin')).status).toBe(500);
+        expect((await change(org, org.owner.token, org.colleague.id, 'owner')).status).toBe(500);
+      } finally {
+        await superuserPool.query('DROP FUNCTION refuse_the_log_0137() CASCADE');
+      }
+
+      const { rows } = await superuserPool.query<{ email: string; role: string }>(
+        `SELECT email, role FROM tenant_member WHERE tenant_id = $1 ORDER BY email`,
+        [org.tenantId],
+      );
+      expect(rows).toEqual([
+        { email: 'admin@the-log.example.test', role: 'admin' },
+        { email: 'colleague@the-log.example.test', role: 'admin' },
+        { email: 'owner@the-log.example.test', role: 'owner' },
+        { email: 'viewer@the-log.example.test', role: 'member' },
+      ]);
+      expect(await logged(org.tenantId)).toEqual([]);
+    });
+  });
 });
