@@ -4,9 +4,10 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24: every page one person left open is theirs, for alpha.43.** The sign-in is one cookie
-for a whole browser. So on any page left open, once somebody else had signed in in another tab, a
-press went out as that second person's: an account typed there was saved in their organisation.
+**2026-12-24: every page one person left open is theirs, for alpha.43 (#2506).** The sign-in is one
+cookie for a whole browser. So on any page left open, once somebody else had signed in in another
+tab, a press went out as that second person's: an account typed there was saved in their
+organisation.
 Alpha.42 asked first on *Invitations* alone (below). Now:
 
 - *A page says whose it is.* The web app names the person a page was opened by with every request

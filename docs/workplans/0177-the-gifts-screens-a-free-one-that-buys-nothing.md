@@ -4,7 +4,7 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24, build: a closed organisation is no access (§5), for alpha.43. Not merged yet.** An
+**2026-12-24, build: a closed organisation is no access (§5), for alpha.43. Merged in #2506.** An
 address whose organisation was closed before its person came was told at the code's door that it
 *already has access*, and to sign in; no sign-in takes anybody into a closed organisation (0139 T7
 (b)), so until the purge neither door let them in. The operator's grant has left such a row out

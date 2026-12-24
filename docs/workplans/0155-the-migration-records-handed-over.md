@@ -5,8 +5,8 @@
 ## Status — 2026-12-24 (update this block at the end of every session)
 
 **2026-12-24: T0's export says what the app says again, and of a person's own account it counts
-(for alpha.43, not merged yet).** Two of its queries had gone behind what they copy, which the guard
-could not see: it ran them, and compared nothing.
+(for alpha.43).** Two of its queries had gone behind what they copy, which the guard could not see:
+it ran them, and compared nothing.
 
 - **`state`** still called a copy *verified* that had been written again since it was read back
   (0117 T2), or that waits for a change of an address (0168 S3), where the app's list says

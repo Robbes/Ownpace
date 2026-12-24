@@ -5,7 +5,7 @@
 ## Status — 2026-12-24 (update this block at the end of every session)
 
 **2026-12-24: three more answers keep to ADR-0035 decision 5** (the first item under *Not in this
-plan*), for alpha.43; not merged yet. For a migration whose account a person connected through their
+plan*), for alpha.43; merged in #2506. For a migration whose account a person connected through their
 own link, three answers could still name that person's folders to the organisation: the count before
 *Start*, the run history and the check's technical details. The server leaves the names out of them
 now.
@@ -19,7 +19,9 @@ now.
   the rule without a line for it. `a-check-that-quotes-an-account.unit.test.ts` runs the real check
   once for each way it quotes an account. Each rule was broken once and noticed.
 - *Deletions*, *Moves* and *Sharing* name their items as before, since the owner decides on them.
-  *What is confirmed* and its export do too, which nobody decided: 0006 §AH, 13.
+  *What is confirmed* and its export did too, which nobody had decided (0006 §AH, 13). The owner's
+  answer came the same day, *"yes to all"*: for such an account both count, and name nothing. Built
+  after #2506, for alpha.43 as well.
 
 **2026-12-23: open question 4 answered yes.** Asked on the morning list whether invitations and
 role changes are recorded in the audit log, the owner answered: *"3: yes"*. The rows built the
