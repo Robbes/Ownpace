@@ -523,11 +523,17 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
     const createdId = response.created?.['0']?.id;
     if (!createdId) {
       const failure = response.notCreated?.['0'];
-      // `alreadyExists` is the SERVER reaching the outcome we wanted. The
+      // The card being there is the SERVER reaching the outcome we wanted. The
       // snapshot is taken once per pass, so the window between "not in the
       // snapshot" and this write is a whole pass wide — the server, not our
       // snapshot, is what actually guarantees no second copy here.
-      if (failure?.type === 'alreadyExists') {
+      //
+      // It says so in one of two ways: `alreadyExists`, or, as Stalwart does,
+      // `invalidProperties` naming the `uid` that is taken. Read for the first
+      // alone until 2026-12-24, so such a card failed until the next pass. Which
+      // it is, the look that follows says: with no card under the UID, the
+      // refusal stands.
+      if (failure?.type === 'alreadyExists' || failure?.properties?.includes('uid')) {
         const found = await this.findContactByNaturalKey(folderId, uid);
         if (found) {
           snapshot?.set(uid, found);

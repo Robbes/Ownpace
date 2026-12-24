@@ -4,7 +4,7 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
-**2026-12-24: contacts and files are tried where they run, and three things were wrong (T2, T3).** Both
+**2026-12-24: contacts and files are tried where they run, and four things were wrong (T2, T3).** Both
 connectors have met a real Stalwart in CI's integration legs since August, on every pull request. But
 they met it with three items, the same bytes again and a made-up version. The new cases change an item,
 hold somebody's own edit against it, ask what the server refuses and put more in the account than it
@@ -21,14 +21,18 @@ job runs whole, from a CardDAV and a WebDAV account into a JMAP one
 - **What was taken off a card on the old side stayed on the new one.** A JMAP update is a patch: what it
   does not name stays (RFC 8620 §5.3). Where the card is known to be ours, what the old side no longer
   has is taken off by name.
-- **An account larger than one answer was read as if it ended there.** A server gives at most
-  `maxObjectsInGet` objects for one `/get`, 500 at Stalwart, which says nothing of the rest. A contact
-  past that read as deleted on the new side and as missing in the check, and a drive with a folder past
-  it took no new file there. The rest is asked for with `/query` (`jmap-list-all.ts`), which Stalwart
-  answers for both, and a list shorter than the server says it is, is a failure.
+- **An account larger than one answer took nothing more.** A server gives at most `maxObjectsInGet`
+  objects for one `/get`, 500 at Stalwart, and refuses more (`requestTooLarge`), and both connectors
+  list the account in one. So from the pass after the one that filled it, every new and every changed
+  item failed, and the check could not read the account. After that refusal it is listed with `/query`,
+  page by page (`jmap-list-all.ts`), and a list shorter than the server says it is, is a failure.
+- **A contact that somebody else had just put there failed until the next pass.** The connector takes a
+  card that is there already as its own copy when the server refuses a second one, and read that refusal
+  as `alreadyExists` alone. Stalwart says `invalidProperties` and names the `uid`. A file it refuses as
+  `alreadyExists`, which was read.
 
-Files had none of the first two: a node is versioned by its content's handle, its size, its name and its
-folder, and a rewrite replaces the content whole. Calendars stay parked (T1). The nightly E2E still
+Files had only the third: a node is versioned by its content's handle, its size, its name and its folder,
+and a rewrite replaces the content whole. Calendars stay parked (T1). The nightly E2E still
 writes JMAP mail alone: its stack would add the deployed images, which mail and the DAV kinds go through.
 
 | Task | Status | Evidence |
@@ -645,7 +649,7 @@ claims and only one of them is true today.
   nothing has confirmed this server implements it; a paginating enumerator built
   on an unverified method fails by returning FEWER nodes than exist, which reads
   as data loss. Same bound, same reasoning, as `JmapContactTarget`.~~ Done
-  2026-12-24, for both: the one call was what returned fewer than exist (Status).
+  2026-12-24, for both: past 500 objects the one call was refused (Status).
 
 ### T4 — surface + manifest truth
 

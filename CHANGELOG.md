@@ -66,6 +66,44 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   development server that signs its own certificate, an account read *Connected* and, on the next
   line, that its mail could not be measured. The API's description no longer offers `tlsVerify`,
   which no door of it takes.
+- **What was withdrawn stays withdrawn when an update is rolled back** (0134). A rollback puts the
+  database back from the copy made before the update, and then does again what was erased or
+  withdrawn since. It left out a link its sender had withdrawn, which worked again until it expired,
+  and the password a person had removed on their link, which was stored and used again; a
+  recommendation that was taken back let its reader in again too, and so did access that was taken
+  back and then given again. All four are done again now, each at its own time, and the migrations
+  into an account whose password was removed wait for a new link. A file that an earlier release
+  wrote still goes through, without them. The mail to the testers says what stays withdrawn, where it
+  asked them to do it again.
+- **The mail that a migration has stopped is no longer lost when the worker stops first** (0030 T2). A
+  pass wrote on its row why it failed, and then sent the mail, and that row counted as told. A
+  restart of the worker between the two, an update for one, meant that nobody heard of it: each later
+  pass read that somebody had. The row says that nobody was told until the mail server has the mail,
+  and the next pass that fails sends one that is still owed. In the ordinary case it is still one
+  mail. A second copy can go out when the worker stops just after the mail did.
+- **A removal that happened is no longer said to have failed** (0017; ADR-0024). A deletion or a move
+  you approve takes the copy from the new system first and is written down second. When our own
+  database failed right in between, the page said that removing had failed while the copy was gone,
+  and a second press could say that nothing had been changed. The record is tried again now, and on
+  managed the page goes on waiting until it is there. Where it still cannot be written, the page says
+  that the copy is gone, and that pressing once more only writes that down. A mail that its owner
+  moved elsewhere in the new system is not taken for one that was removed. Nothing is removed when
+  our database takes no write to begin with.
+- **What somebody changes on a contact at a JMAP server is kept** (0031 T2). For a contact copied over
+  JMAP, to a Stalwart for one, we kept a version that said nothing of the name, the numbers or the
+  addresses on it. So an edit of those on the new system was not seen: the next change of that contact
+  on the old side went over it, and a press on its deletion took it. The version is of all that somebody
+  can change now. And what is taken off a contact on the old side, a note or the last phone number, is
+  taken off the new one as well; it stayed there. A contact copied before this release still follows its
+  changes, and until the first of them a press does not delete it, because nothing can tell whether
+  somebody edited it.
+- **A large address book or drive on a JMAP server goes on after its first copy** (0031 T2, T3). Such a
+  server gives so many items in one answer, 500 at Stalwart, and refuses a question for more. We asked
+  for everything in one go before each pass. So from the pass after the one that filled it, every new and
+  every changed contact or file failed, and the check could not read the account. It is asked for page by
+  page now. Both kinds are tried against a real Stalwart now with an item that changed, one that somebody
+  edited there, what the server refuses and more items than one answer holds, and by a whole pass of the
+  service.
 
 ## [0.2.0-alpha.43] - 2026-12-24
 
@@ -149,43 +187,6 @@ alpha.42. A deploy from alpha.42 recreates the identity provider's container, fo
 
 ### Fixed
 
-- **What was withdrawn stays withdrawn when an update is rolled back** (0134). A rollback puts the
-  database back from the copy made before the update, and then does again what was erased or
-  withdrawn since. It left out a link its sender had withdrawn, which worked again until it expired,
-  and the password a person had removed on their link, which was stored and used again; a
-  recommendation that was taken back let its reader in again too, and so did access that was taken
-  back and then given again. All four are done again now, each at its own time, and the migrations
-  into an account whose password was removed wait for a new link. A file that an earlier release
-  wrote still goes through, without them. The mail to the testers says what stays withdrawn, where it
-  asked them to do it again.
-- **The mail that a migration has stopped is no longer lost when the worker stops first** (0030 T2). A
-  pass wrote on its row why it failed, and then sent the mail, and that row counted as told. A
-  restart of the worker between the two, an update for one, meant that nobody heard of it: each later
-  pass read that somebody had. The row says that nobody was told until the mail server has the mail,
-  and the next pass that fails sends one that is still owed. In the ordinary case it is still one
-  mail. A second copy can go out when the worker stops just after the mail did.
-- **A removal that happened is no longer said to have failed** (0017; ADR-0024). A deletion or a move
-  you approve takes the copy from the new system first and is written down second. When our own
-  database failed right in between, the page said that removing had failed while the copy was gone,
-  and a second press could say that nothing had been changed. The record is tried again now, and on
-  managed the page goes on waiting until it is there. Where it still cannot be written, the page says
-  that the copy is gone, and that pressing once more only writes that down. A mail that its owner
-  moved elsewhere in the new system is not taken for one that was removed. Nothing is removed when
-  our database takes no write to begin with.
-- **What somebody changes on a contact at a JMAP server is kept** (0031 T2). For a contact copied over
-  JMAP, to a Stalwart for one, we kept a version that said nothing of the name, the numbers or the
-  addresses on it. So an edit of those on the new system was not seen: the next change of that contact
-  on the old side went over it, and a press on its deletion took it. The version is of all that somebody
-  can change now. And what is taken off a contact on the old side, a note or the last phone number, is
-  taken off the new one as well; it stayed there. A contact copied before this release still follows its
-  changes, and until the first of them a press does not delete it, because nothing can tell whether
-  somebody edited it.
-- **A large address book or drive on a JMAP server is read whole** (0031 T2, T3). Such a server gives so
-  many items in one answer, 500 at Stalwart, and what came after them was read as not there. A contact
-  past that no longer followed its changes and counted as missing in the check, and a folder past it
-  took no new file. Both kinds are tried against a real Stalwart now with an item that changed, one that
-  somebody edited there, what the server refuses and more items than one answer holds, and by a whole
-  pass of the service.
 - **A page one person left open no longer acts as another who signed in after them** (0099). The
   sign-in is one cookie for a whole browser, so on a computer two people share, a press on the first
   one's page went out as the second one's once they had signed in in another tab: an account typed
