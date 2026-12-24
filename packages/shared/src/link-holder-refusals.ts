@@ -418,21 +418,35 @@ export function unconfirmedAccountAt(provider: string, named: string): Bilingual
 /**
  * Somebody signed in with another account, at another provider: the plan's
  * `grant.wrongAccount` and its `why`, as one sentence pair. Both addresses are
- * shown as they are. Signing out is the remedy because Microsoft keeps the
- * last account signed in and offers it first.
+ * shown as they are.
+ *
+ * Signing out first is the remedy at a provider that offers the account this
+ * browser is signed in to and cannot be told another, as Dropbox does.
+ * Microsoft asks which account every time (`microsoft-consent.ts`), so there
+ * the remedy is Google's: open the link again and choose.
  */
 export function anotherAccountAt(provider: string, signedInAs: string, named: string): Bilingual {
   const name = providerName(provider);
+  const again: Bilingual =
+    provider === 'microsoft'
+      ? {
+          en: `Open your link again and choose ${named} at ${name}.`,
+          nl: `Open uw link opnieuw en kies ${named} bij ${name}.`,
+          nlJe: `Open je link opnieuw en kies ${named} bij ${name}.`,
+        }
+      : {
+          en: `Sign out of ${name} in this browser, then use the link again.`,
+          nl: `Meld u in deze browser af bij ${name} en gebruik de link opnieuw.`,
+          nlJe: `Meld je in deze browser af bij ${name} en gebruik de link opnieuw.`,
+        };
   return {
-    en:
-      `You signed in as ${signedInAs}; this link is for ${named}. Nothing was stored. Sign out ` +
-      `of ${name} in this browser, then use the link again.`,
+    en: `You signed in as ${signedInAs}; this link is for ${named}. Nothing was stored. ${again.en}`,
     nl:
       `U meldde zich aan als ${signedInAs}; deze link is voor ${named}. Er is niets opgeslagen. ` +
-      `Meld u in deze browser af bij ${name} en gebruik de link opnieuw.`,
+      again.nl,
     nlJe:
       `Je meldde je aan als ${signedInAs}; deze link is voor ${named}. Er is niets opgeslagen. ` +
-      `Meld je in deze browser af bij ${name} en gebruik de link opnieuw.`,
+      (again.nlJe ?? again.nl),
   };
 }
 

@@ -146,6 +146,16 @@ export function sameGoogleAccount(a: string, b: string): boolean {
   return x !== null && x === googleAccountKey(b);
 }
 
+/**
+ * An account as it is named, or null for no name: without the spaces around it
+ * and the characters nobody can see (a zero-width space, a direction mark),
+ * which a pasted address can carry. Compared with one of those in it, the
+ * account that signed in was turned away beside its own address.
+ */
+export function accountNamed(name: string | null | undefined): string | null {
+  return (name ?? '').replace(/\p{Cf}/gu, '').trim() || null;
+}
+
 /** Which of the three ways a sign-in was refused: a code for the record, never an address. */
 export type SignedInAccountRefusalCode = 'no_named_account' | 'unconfirmed' | 'another_account';
 
@@ -167,7 +177,7 @@ export interface SignedInAccountRefusal {
  * is what the audit record keeps (0108 T8 (d)), and it carries no address.
  */
 export function signedInAccountRefusal(
-  named: string | null | undefined,
+  account: string | null | undefined,
   signedIn: SignedInAccount | string | null,
   provider: GrantProviderId = 'google',
   /**
@@ -181,6 +191,7 @@ export function signedInAccountRefusal(
   // A string is Google's ending as it was before the seam: an address Google
   // verified (`accountInIdToken` answers null for any other).
   const who = typeof signedIn === 'string' ? signedInFromAddress(signedIn) : signedIn;
+  const named = accountNamed(account);
   if (provider === 'google') {
     // Google's rule, word for word as before the seam: its own fold, its own
     // sentences. Only the address counts; Google names no aliases.

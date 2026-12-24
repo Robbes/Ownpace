@@ -17,9 +17,10 @@
  *   its refusal codes, `include_granted_scopes` and the recorded permission
  *   predate the seam, and moving them would change what is proven of them.
  *   Its entry names its kinds, when it is served, and its consent URL.
- * - **Microsoft** is built here (§3.3): its consent bound to the named account
- *   with `login_hint`, and its ending, which exchanges the code and asks
- *   Microsoft who signed in (`microsoft-signed-in-account.ts`).
+ * - **Microsoft** is built here (§3.3): its consent, at which Microsoft asks
+ *   which account (it takes no hint beside that question), and its ending,
+ *   which exchanges the code and asks Microsoft who signed in
+ *   (`microsoft-signed-in-account.ts`).
  * - **Dropbox** is built here since alpha.21 (workplan 0174 §6, superseding
  *   0171 T4): its consent as the owner's own Connect with Dropbox asks it
  *   (Dropbox takes no login hint), and its ending, which exchanges the code
@@ -74,7 +75,6 @@ import { consentUrl as googleConsentUrl } from './migrations/google-consent.ts';
 import {
   exchangeMicrosoftCode,
   microsoftConsentUrl,
-  microsoftDomainHint,
 } from './migrations/microsoft-consent.ts';
 import { microsoftSignedInAccount } from './migrations/microsoft-signed-in-account.ts';
 import { cirruxConsentUrl, cirruxSignedInAs, exchangeCirruxCode } from './migrations/cirrux-consent.ts';
@@ -242,8 +242,6 @@ const MICROSOFT: GrantProvider = {
       redirectUri: a.redirectUri,
       state: a.state,
       domains: a.domains,
-      loginHint: a.account,
-      domainHint: microsoftDomainHint(a.account),
     }),
   finish: async (code, redirectUri, client) => {
     const tenant = client.tenant ?? 'common';

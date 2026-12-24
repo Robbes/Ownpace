@@ -107,9 +107,10 @@ secret never leaves the server.
 The screen asks **which account** before it asks anything else, deliberately. Without that,
 somebody already signed in to the wrong Microsoft account grants that one, silently, and the
 migration reads the wrong mailbox — a failure that looks like success until somebody notices
-whose mail arrived. The account under **Username** is offered first, and the account that signs
-in is compared with it, or with the saved account at a *Reconnect*. Another one saves nothing,
-and the page says which one signed in and which one was named.
+whose mail arrived. Pick the one under **Username**: the account that signs in is compared with
+it, or with the saved account at a *Reconnect*. Another one saves nothing, and the page says
+which one signed in and which one was named. (Microsoft is not told which to offer first: it
+takes no name of an account beside that question.)
 
 You can still use your own registration instead: open *Use your own app registration*
 and enter the Application (client) ID and client secret **as a pair**. Half a pair is refused

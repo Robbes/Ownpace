@@ -2243,12 +2243,11 @@ paths:
         read-only. The secret never appears in the URL.
 
         **Whose sign-in it is for** (workplan 0108 T8 (e)): `account`, and
-        `connectionId` for a *Reconnect*, as at Google's. Microsoft is asked to
-        offer it first (`login_hint`), and the callback compares. Where the
-        account named is no address, Microsoft asks which account
-        (`prompt=select_account`), so that a person already signed in to
-        another one does not grant it without a word. Never both: its
-        documentation says they cannot be used together.
+        `connectionId` for a *Reconnect*, as at Google's, and the callback
+        compares. Microsoft asks which account (`prompt=select_account`), so
+        that a person already signed in to another one does not grant it
+        without a word. It is not told which to offer first: its documentation
+        says that `login_hint` cannot be used beside that question.
       requestBody:
         required: true
         content:
@@ -2836,7 +2835,8 @@ paths:
         touched — rotation replaces a secret, not where a migration is rooted.
         One thing is added to it, never changed: a Google Drive or Dropbox
         account saved without its address, as each was until 2026-12-23, takes
-        the one sent as `username`.
+        the one sent as `username`, where the provider says that this is the
+        account that signed in.
 
         A Google, Microsoft or Dropbox sign-in is asked whose it is, beside the
         probe, and compared with the saved account's own address, whatever
@@ -4735,9 +4735,8 @@ paths:
       description: |
         For a Microsoft account (workplan 0171 §3.3) the same, at Microsoft:
         the deployment's Entra application or the connection's own whole pair,
-        the named account as `login_hint` and `domain_hint` by its domain,
-        without a `prompt`, and beside the data scopes
-        `openid email profile User.Read`. The ending,
+        `prompt=select_account` and no hint beside it, and beside the data
+        scopes `openid email profile User.Read`. The ending,
         at `/api/migrations/microsoft/callback`, checks the ID token's issuer
         and audience and reads `/me`, and stores the token only when the named
         account is the sign-in name, the primary address or a proxy address.

@@ -16,7 +16,6 @@ import {
   microsoftSignedInAccount,
   smtpProxyAddresses,
 } from './microsoft-signed-in-account.ts';
-import { microsoftDomainHint } from './microsoft-consent.ts';
 
 const CLIENT = '00000000-0000-0000-0000-0000000000aa';
 const TID = '11111111-2222-3333-4444-555555555555';
@@ -102,15 +101,5 @@ describe('who signed in (0171 §3.3)', () => {
   it('reads only smtp: proxies, either case of the prefix', () => {
     expect(smtpProxyAddresses(['SMTP:a@x.org', 'smtp:b@x.org', 'x500:c', 7, 'smtp:'])).toEqual(['a@x.org', 'b@x.org']);
     expect(smtpProxyAddresses(undefined)).toEqual([]);
-  });
-});
-
-describe('which sign-in Microsoft is asked to offer (0171 §3.3)', () => {
-  it('consumers for Microsoft’s own consumer domains, organisations for every other', () => {
-    expect(microsoftDomainHint('me@outlook.com')).toBe('consumers');
-    expect(microsoftDomainHint('me@Hotmail.NL')).toBe('consumers');
-    expect(microsoftDomainHint('me@contoso.onmicrosoft.com')).toBe('organizations');
-    expect(microsoftDomainHint('me@example.org')).toBe('organizations');
-    expect(microsoftDomainHint('not an address')).toBe('organizations');
   });
 });

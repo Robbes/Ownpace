@@ -50,7 +50,7 @@ import { writeRefusal } from '../../write-refusal.ts';
 import { grantProviderOfKind } from '../grant-providers.ts';
 import { accountOnConnection } from './account-on-connection.ts';
 import { PROVIDER_NAME, consentResultPage, type ConsentLocale, type ForThePage } from './google-consent.ts';
-import { signedInAccountRefusal, type SignedInAccount } from './signed-in-account.ts';
+import { accountNamed, signedInAccountRefusal, type SignedInAccount } from './signed-in-account.ts';
 
 /** The providers a member's own consent signs in at. */
 export type OwnProviderId = keyof typeof PROVIDER_NAME;
@@ -98,16 +98,6 @@ let _pool: ReturnType<typeof getDbPool> | null = null;
 function pool(): ReturnType<typeof getDbPool> {
   if (!_pool) _pool = getDbPool();
   return _pool;
-}
-
-/**
- * An account as it is named, or null for no name: without the spaces around it
- * and the characters nobody can see (a zero-width space, a direction mark),
- * which a pasted address can carry. Compared with one of those in it, the
- * account that signed in was turned away beside its own address.
- */
-export function accountNamed(name: string | null | undefined): string | null {
-  return (name ?? '').replace(/\p{Cf}/gu, '').trim() || null;
 }
 
 /**
@@ -160,7 +150,11 @@ export function savedAccount(
   return { named: accountNamed(typed), from: 'unnamed' };
 }
 
-/** The named account as an address to offer the provider first, where it is one. */
+/**
+ * The named account as an address for Google to offer first, where it is one.
+ * Dropbox takes none, and Microsoft asks which account instead
+ * (`microsoft-consent.ts`).
+ */
 export function offeredFirst(own: OwnAccount): { readonly loginHint?: string } {
   return own.named !== null && isAddress(own.named) ? { loginHint: own.named } : {};
 }

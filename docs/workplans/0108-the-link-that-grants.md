@@ -2,7 +2,7 @@
 
 > **In one line:** Grant links: the `mapping_link` bearer table and middleware, the public `/grant/:link` page where a migrated person gives Google consent for their own migration, with account binding, withdrawal, audit rows and a per-tier live-link limit.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
 
 **2026-12-23, later: a member's own sign-in is asked whose it is too (T8 (e)).** T8 (b) bound a
 grant link to the account the page names. The member's own door never asked. *Connect with Google*,
@@ -14,9 +14,9 @@ the relative.
 
 - **Built.** The press names the account. It is kept with the pending consent on the server, never
   in the redirect, and the callback compares it with the account the provider says signed in, by
-  (b)'s own rules (`apps/api/src/routes/migrations/own-sign-in.ts`). Google and Microsoft offer it
-  first. Google is asked for `openid` and `userinfo.email` beside the data, as a link asks;
-  Microsoft and Dropbox were asked enough already.
+  (b)'s own rules (`apps/api/src/routes/migrations/own-sign-in.ts`). Google offers it first;
+  Microsoft asks which account. Google is asked for `openid` and `userinfo.email` beside the data,
+  as a link asks; Microsoft and Dropbox were asked enough already.
 - **Three answers.** The named account: its sign-in is saved at once, as before. Another account:
   nothing is handed back (403) and nothing is saved, and the window and the page say who signed in,
   who was named and what to do. Nobody can tell: the page says whose sign-in it is, or that the
@@ -47,18 +47,29 @@ the relative.
 - **Read a second time the same day,** by somebody who had not built it. Changed for it:
   - Microsoft was sent the account's address and `prompt=select_account` together, which its
     [documentation](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc)
-    rules out. It gets the address, or the question where no address is named. Grant links had sent
-    both since alpha.20 (0171 §3.3). What its page does with both was never seen here.
+    rules out; its own sign-in library leaves the address out there, because the service refuses the
+    two. Grant links had sent both since alpha.20 (0171 §3.3). Both doors send the question alone
+    now. The address alone is the other choice, and was built for a few hours. But without the
+    question the documented default is *"to either sign in the sole current user, show the account
+    picker if there are multiple users, or show the login page"*, and no page says that a hint
+    changes it. So somebody signed in to another account could have got that one back at every
+    press. No real Microsoft link has been seen here yet.
   - With two saved accounts open on one page, an answer names the one it was for, and the other does
     not take it. Two windows can be open where the browser refused the first and the link was used.
   - A sign-in the person was asked about and did not say yes to goes out of the form with the
     question: at the next press, and when the panel or the form is closed. The form's own button is
     still there after that, and would have saved it without a word.
   - An account saved without an address keeps a typed one only where the provider confirmed it.
-  - Characters nobody can see, as an address copied from a page can carry, make no other account.
+  - Characters nobody can see, as an address copied from a page can carry, make no other account, on
+    a grant link either (2026-12-24).
+- **Left for later.** Where two windows are open at once at one provider, two new accounts on one
+  page (Gmail and Google Drive, on *Start a migration*) can still take each other's answer, and of
+  two saved ones the first hears nothing. The page asks for one window per provider, so it takes a
+  browser that opened a second. An answer that names the press it is for would end both.
 - **For the owner.** *Reconnect* reads the saved account's own address, and no screen changes that
-  one. So an account saved under another address of the same person's is refused at every try,
-  naming both; the way out is a new account. A *Test* says who this is for, and takes nothing away.
+  one. So an account saved under another address of the same person's, or with a typing mistake that
+  nothing compared before, is refused at every try, naming both; the way out is a new account. A
+  *Test* says who this is for, and takes nothing away.
 - **Proved by** `a-sign-in-that-was-somebody-elses` (API, 50; page, 66) and
   `a-saved-sign-in-asked-whose-it-is` (API, 77).
 

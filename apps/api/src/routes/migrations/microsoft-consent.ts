@@ -17,21 +17,28 @@
  *    granted scopes and not otherwise. Forgetting it yields a working consent,
  *    an access token good for an hour, and a migration that dies overnight.
  *
- *  - **The account is named, or asked for: never both.** Microsoft users very
- *    commonly hold a personal and a work account in one browser session, and
- *    without either the consent is granted silently by whichever is signed in.
- *    The failure is not an error: it is a successful migration OF THE WRONG
- *    MAILBOX, discovered later by someone who cannot tell why their mail is
- *    not there. So an address that is known goes along as `login_hint`, and
- *    where none is, `prompt=select_account` lets the person choose. Both in one
- *    address is a pair Microsoft's own page rules out: *"You can't use both
- *    login_hint and select_account"* (Microsoft identity platform, OpenID
- *    Connect; read 2026-12-23), and its own sign-in library leaves the hint
- *    out beside that prompt. The hint decides nothing: both endings compare who
- *    signed in. `prompt=consent` is NOT used — unlike Google, Microsoft
- *    re-issues a refresh token on every authorization carrying
- *    `offline_access`, so forcing the consent screen again would buy nothing
- *    and cost a click.
+ *  - **Microsoft asks which account, always: `prompt=select_account`.** Its
+ *    users very commonly hold a personal and a work account in one browser
+ *    session, and without the question the consent is granted silently by
+ *    whichever is signed in. The failure is not an error: it is a successful
+ *    migration OF THE WRONG MAILBOX, discovered later by someone who cannot
+ *    tell why their mail is not there. `prompt=consent` is NOT used — unlike
+ *    Google, Microsoft re-issues a refresh token on every authorization
+ *    carrying `offline_access`, so forcing the consent screen again would buy
+ *    nothing and cost a click.
+ *
+ *    **And it is not told which one was named** (2026-12-24). A grant link sent
+ *    the address beside the question from alpha.20 on, a pair Microsoft's own
+ *    page rules out: *"You can't use both login_hint and select_account"*
+ *    (Microsoft identity platform, OpenID Connect); its own sign-in library
+ *    leaves the hint out there, because the service refuses the two together.
+ *    The hint without the question is the other choice. But then the default
+ *    holds, *"to either sign in the sole current user, show the account picker
+ *    if there are multiple users, or show the login page"* (authorization code
+ *    flow), and no page says that a hint changes it: where one account is
+ *    signed in and it is another one, every press could bring that one back.
+ *    So the person picks the account the page names, or types it, and both
+ *    endings compare who signed in.
  *
  *  - **Scopes are asked PER DOMAIN.** A consent for someone who only wants
  *    their calendar should not ask for their mail. The map below is the whole
@@ -60,8 +67,6 @@ import {
   microsoftAuthEndpoint,
   microsoftScopesFor,
   microsoftTokenEndpoint,
-  cannotTakeAlong,
-  isMicrosoftTenantDomain,
   type Bilingual,
 } from '@openmig/shared';
 import { flooredFetch } from '@openmig/shared/tls-floor';
@@ -72,15 +77,6 @@ export function microsoftConsentUrl(p: {
   redirectUri: string;
   state: string;
   domains: ReadonlyArray<string>;
-  /**
-   * The account the sign-in is for, where it is named by an address: a grant
-   * link's (workplan 0171 §3.3), and since 2026-12-23 a member's own form's
-   * (0108 T8 (e)). Offered first, and a convenience only, since the ending
-   * refuses another account's sign-in. Absent, the person is asked which.
-   */
-  loginHint?: string;
-  /** `consumers` for a personal address, `organizations` otherwise; with `loginHint` only. */
-  domainHint?: 'consumers' | 'organizations';
 }): string {
   const url = new URL(microsoftAuthEndpoint(p.tenant));
   url.searchParams.set('client_id', p.clientId);
@@ -90,13 +86,8 @@ export function microsoftConsentUrl(p: {
   url.searchParams.set('scope', microsoftScopesFor(p.domains).join(' '));
   url.searchParams.set('state', p.state);
   // See the header: the wrong-mailbox failure is a successful migration, and
-  // Microsoft takes the hint or the prompt, never both.
-  if (p.loginHint) {
-    url.searchParams.set('login_hint', p.loginHint);
-    if (p.domainHint) url.searchParams.set('domain_hint', p.domainHint);
-  } else {
-    url.searchParams.set('prompt', 'select_account');
-  }
+  // nothing that names the account goes beside this.
+  url.searchParams.set('prompt', 'select_account');
   return url.toString();
 }
 
@@ -316,17 +307,4 @@ export async function exchangeMicrosoftCode(
     ...(typeof json.id_token === 'string' ? { idToken: json.id_token } : {}),
     ...(typeof json.access_token === 'string' ? { accessToken: json.access_token } : {}),
   };
-}
-
-/**
- * Where Microsoft should send a grant link's named account (workplan 0171
- * §3.3): `consumers` for an address on one of Microsoft's own consumer
- * domains (`cannotTakeAlong` names Microsoft for it, and it is not a tenant's
- * `onmicrosoft.com` name), `organizations` for anything else.
- */
-export function microsoftDomainHint(account: string): 'consumers' | 'organizations' {
-  const at = account.lastIndexOf('@');
-  const domain = at < 0 ? '' : account.slice(at + 1).trim().toLowerCase();
-  if (domain === '' || isMicrosoftTenantDomain(domain)) return 'organizations';
-  return cannotTakeAlong(account)?.provider === 'Microsoft' ? 'consumers' : 'organizations';
 }

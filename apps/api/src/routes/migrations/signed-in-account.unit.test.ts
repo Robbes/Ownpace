@@ -126,6 +126,21 @@ describe('what the person who signed in is told', () => {
     expect(signedInAccountRefusal('Someone@Example.org', 'someone@example.org')).toBeNull();
   });
 
+  it('nothing, when all that differs is a character nobody can see', () => {
+    // An address copied from a page can carry one, and an account is saved with
+    // it. Its owner was turned away in a sentence with the same address twice.
+    const pasted = 'some\u200bone@example\u2060.org\u200e';
+    for (const provider of ['google', 'microsoft', 'dropbox'] as const) {
+      expect(signedInAccountRefusal(pasted, { address: 'someone@example.org', confirmed: true }, provider), provider).toBeNull();
+      // Another account stays another one, and is told of the named one as it reads.
+      const other = signedInAccountRefusal(pasted, { address: 'other@example.org', confirmed: true }, provider);
+      expect(other?.code, provider).toBe('another_account');
+      expect(other?.reason, provider).toContain('someone@example.org');
+    }
+    // And nothing but such characters names nobody.
+    expect(signedInAccountRefusal('\u200b\u2060', 'someone@example.org')?.code).toBe('no_named_account');
+  });
+
   it('both addresses, and to choose the named one, when it is another account', () => {
     const said = signedInAccountRefusal('someone@example.org', 'personal@gmail.com');
     expect(said?.code).toBe('another_account');
@@ -189,16 +204,16 @@ describe('the refusals per provider (0171 §3.2)', () => {
     expect(signedInAccountRefusal('some.one@example.org', work, 'microsoft')?.code).toBe('another_account');
   });
 
-  it('Microsoft: another account, in the plan’s words, both addresses shown', () => {
+  it('Microsoft: another account, both addresses shown, and choosing the right one is enough', () => {
     const said = signedInAccountRefusal('someone@example.org', { address: 'other@example.org', confirmed: true }, 'microsoft');
     expect(said?.code).toBe('another_account');
     expect(said?.reason).toBe(
       'You signed in as other@example.org; this link is for someone@example.org. Nothing was stored. ' +
-        'Sign out of Microsoft in this browser, then use the link again.',
+        'Open your link again and choose someone@example.org at Microsoft.',
     );
     expect(said?.reasonNl).toBe(
       'U meldde zich aan als other@example.org; deze link is voor someone@example.org. Er is niets ' +
-        'opgeslagen. Meld u in deze browser af bij Microsoft en gebruik de link opnieuw.',
+        'opgeslagen. Open uw link opnieuw en kies someone@example.org bij Microsoft.',
     );
   });
 
