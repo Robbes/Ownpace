@@ -28,7 +28,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -145,6 +145,9 @@ describe('startupHint', () => {
       expect(config).toContain(`[selfhost] The appliance cannot read ${mayNotRead}.`);
       expect(config).not.toMatch(/chown|down -v/);
     } finally {
+      // Opened again first: root removes a folder it has closed, and an
+      // ordinary user, as CI's is, may not even look into it.
+      for (const name of readdirSync(root)) chmodSync(join(root, name), 0o755);
       rmSync(root, { recursive: true, force: true });
     }
   }, 240_000);
