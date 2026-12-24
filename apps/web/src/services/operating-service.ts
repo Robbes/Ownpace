@@ -49,7 +49,7 @@ import type {
 import { MAPPING_LIFECYCLES } from '@openmig/shared';
 import { z } from 'zod';
 import { isSelfHost, mappingPath, operatingBaseUrl, queuePath, verifyPath } from './edition.ts';
-import { onUnauthorized } from './api.ts';
+import { onInvitationUnanswered, onUnauthorized } from './api.ts';
 import { rememberFault } from './recent-errors.ts';
 import { refusalWords } from './refusal-words.ts';
 import type { Locale } from '../i18n/strings.ts';
@@ -78,6 +78,7 @@ client.interceptors.response.use(
     if (!isSelfHost() && error.response?.status === 401) {
       onUnauthorized();
     }
+    onInvitationUnanswered(error);
     return Promise.reject(error);
   },
 );

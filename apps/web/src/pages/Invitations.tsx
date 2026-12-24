@@ -39,8 +39,19 @@
  * where they were, each press refused as the one before it. So who this person
  * is gets asked again: somebody who joined in the other window goes on as after
  * *Join*, a decline of one that is gone is a decline, and anybody else reads the
- * server's sentence over the list as it is now. Somebody in an organisation has
- * a way back to it when that list is empty.
+ * server's sentence over the list as it is now. So does somebody who joined it
+ * there and declines it here: they are in it. Somebody in an organisation has a
+ * way back to it when that list is empty.
+ *
+ * **Where they belong is what this page read,** and not what their sign-in left
+ * in the store (`belongsNow`): *Not now* and the way back go by it. Somebody let
+ * in since was signed out by *Not now*, and somebody removed since went round
+ * between here and a page that refused them.
+ *
+ * **Somebody else's answer is not theirs.** Another person may have signed in in
+ * another tab of this browser, and the cookie is that person's from then on. A
+ * press that finds the invitation gone then says so, and leaves the list, and
+ * whose page this is, as they were.
  *
  * Nothing here authorises anything. Policies on `tenant_member` do: the row has
  * to be an open invitation addressed to the address the issuer VERIFIED, and
@@ -90,6 +101,7 @@ const Invitations: React.FC = () => {
   const email = useAuthStore((s) => s.user?.email);
   const userId = useAuthStore((s) => s.user?.id);
   const loginToStore = useAuthStore((s) => s.login);
+  const belongsNow = useAuthStore((s) => s.belongsNow);
   const roleWord = (role: string): string => {
     // Own keys only: the role is the API's string, and `constructor` is not one.
     const key = Object.prototype.hasOwnProperty.call(ROLE_KEY, role) ? ROLE_KEY[role] : undefined;
@@ -107,6 +119,7 @@ const Invitations: React.FC = () => {
     void (async () => {
       try {
         const me = await fetchMeSignedIn();
+        belongsNow(me);
         setWaiting(me.invitations ?? []);
       } catch (err) {
         // And not an empty list beside it: a list that was not read says
@@ -114,7 +127,7 @@ const Invitations: React.FC = () => {
         setError(serverMessage(err));
       }
     })();
-  }, [signedIn]);
+  }, [signedIn, belongsNow]);
 
   const answer = async (tenantId: string, choice: 'accept' | 'decline') => {
     if (!signedIn) return;
@@ -132,11 +145,19 @@ const Invitations: React.FC = () => {
       // subject may do, and the server is the only thing that knows what it
       // became. A client that guessed would be right until it was not.
       const me = await fetchMeSignedIn();
-      if (gone !== undefined && choice === 'accept' && !me.tenants.some((m) => m.tenantId === tenantId)) {
-        // Withdrawn, or declined in another window: the list as it is now, and why.
-        setWaiting(me.invitations ?? []);
-        setError(serverMessage(gone));
-        return;
+      if (gone !== undefined) {
+        const isTheirs = me.userId === userId;
+        const isIn = me.tenants.some((m) => m.tenantId === tenantId);
+        if (!isTheirs || isIn !== (choice === 'accept')) {
+          // Withdrawn, or answered the other way in another window: why, and
+          // the list as it is now, where the answer is this person's.
+          if (isTheirs) {
+            belongsNow(me);
+            setWaiting(me.invitations ?? []);
+          }
+          setError(serverMessage(gone));
+          return;
+        }
       }
       // The name from the address, as the two sign-in doors derive it
       // (`Login.tsx`, `AuthCallback.tsx`): the sidebar showed the whole

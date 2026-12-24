@@ -10,7 +10,8 @@ reader's language and in our own words; the service's words go to the browser's 
 that failed before its token was handed over ends nothing: the browser's own sign-in stands. The
 sign-in page's sentence for a sign-in that has ended also says that what was not saved yet has to be
 filled in again, since the page comes back without it. A page to go back to is held to its rule a
-second time, as it is written back.
+second time, as it is written back, and the sign-in's own pages are known in any spelling the router
+takes for them.
 
 **2026-12-23, later: the managed gate signs in by the cookie (T2).** Until now no gate did on a
 real stack. The managed smoke signs its requests by header, which the API reads first, so a cookie

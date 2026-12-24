@@ -400,6 +400,20 @@ describe('the page that stays, reloaded or come back to', () => {
     expect(navigateMock).toHaveBeenCalledWith(0);
   });
 
+  it.each(['?error=access_denied&state=s', '?state=s', '?code=c&state=s'])(
+    'reads %s as an answer of the sign-in service’s, for somebody signed in too',
+    async (answer) => {
+      signedInNowhere();
+      completeSignInMock.mockRejectedValue(new Error(EN['login.oidc.notCompleted']));
+
+      renderCallback(Passthrough, `${BARE}${answer}`);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(EN['login.oidc.notCompleted']);
+      expect(completeSignInMock).toHaveBeenCalledWith(answer);
+      expect(fetchMeSignedInMock).not.toHaveBeenCalled();
+    },
+  );
+
   it('is what the way back always was for somebody who is not signed in', async () => {
     completeSignInMock.mockRejectedValue(new Error(EN['login.oidc.otherTab']));
 

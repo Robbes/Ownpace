@@ -40,7 +40,16 @@ const browser = globalThis as unknown as {
 const ONE_SLASH = /^\/(?![/\\])/;
 
 /** The sign-in's own pages, and the invitation's, which a sign-in opens by itself while one waits. */
-const NOT_TO_RETURN_TO = /^\/(login|auth|invitations)([/?#]|$)/;
+const NOT_TO_RETURN_TO = /^\/(login|auth|invitations)(\/|$)/i;
+
+/** A path as the router reads it, whatever its capitals: decoded, where it can be. */
+function asTheRouterReads(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
 
 /**
  * `page` when it is a page of this app to go back to, or null.
@@ -61,7 +70,7 @@ export function ownPage(page: unknown): string | null {
   }
   if (url.origin !== browser.location.origin) return null;
   const own = `${url.pathname}${url.search}${url.hash}`;
-  return !ONE_SLASH.test(own) || NOT_TO_RETURN_TO.test(own) ? null : own;
+  return !ONE_SLASH.test(own) || NOT_TO_RETURN_TO.test(asTheRouterReads(url.pathname)) ? null : own;
 }
 
 /** Keep the page `userId` is on now. Called as their sign-in ends, before the browser leaves it. */

@@ -230,7 +230,7 @@ describe('only a page of this app', () => {
   beforeEach(() => void browserAt('/login'));
 
   it('takes its own pages, with their query and their place', () => {
-    for (const page of ['/', '/mappings', WHERE, '/start?person=p-1', '/docs/google#gmail', '/support/tenants/t-1']) {
+    for (const page of ['/', '/mappings', WHERE, '/start?person=p-1', '/docs/google#gmail', '/support/tenants/t-1', '/docs/%E0%A4%A', '/authors']) {
       expect(ownPage(page), page).toBe(page);
     }
   });
@@ -253,6 +253,11 @@ describe('only a page of this app', () => {
       '/login?locale=nl#register=a%40example.org',
       '/auth/callback?code=c&state=s',
       '/invitations',
+      // The router opens a page whatever its capitals, and reads its letters decoded.
+      '/Auth/callback',
+      '/%61uth/callback',
+      '/LOGIN',
+      '/invitation%73?x=1',
     ]) {
       expect(ownPage(page), JSON.stringify(page)).toBeNull();
     }
