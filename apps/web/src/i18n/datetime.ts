@@ -33,13 +33,28 @@ const RELATIVE_UNITS: Array<{
   { limit: Infinity, divisor: 31_536_000, unit: 'year' },
 ];
 
+/**
+ * The moment, or nothing where this browser reads none in it.
+ *
+ * ISO 8601, which the API's description promises, is read by every browser.
+ * Any other form is each browser's own choice, and until alpha.43 some answers
+ * held the database's own (0143 T2d). `Intl` THROWS on a date that is none,
+ * inside a render, and that takes the whole page with it. So a time nobody can
+ * read is shown as it was sent, which is odd, and the page around it stands.
+ */
+function momentOf(when: string | Date): Date | undefined {
+  const date = when instanceof Date ? when : new Date(when);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
 /** "5 minutes ago" / "5 minuten geleden". `now` is injectable for tests. */
 export function formatRelativeToNow(
   when: string | Date,
   locale: Locale,
   now: Date = new Date(),
 ): string {
-  const then = when instanceof Date ? when : new Date(when);
+  const then = momentOf(when);
+  if (!then) return String(when);
   const diffSeconds = Math.round((then.getTime() - now.getTime()) / 1000);
   const magnitude = Math.abs(diffSeconds);
   const { divisor, unit } = RELATIVE_UNITS.find((u) => magnitude < u.limit)!;
@@ -56,7 +71,8 @@ export function formatDateTime(
   locale: Locale,
   options?: Intl.DateTimeFormatOptions,
 ): string {
-  const date = when instanceof Date ? when : new Date(when);
+  const date = momentOf(when);
+  if (!date) return String(when);
   return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -70,7 +86,8 @@ export function formatDateTime(
  * (workplan 0176 T6.4: *Last updated at {time}*).
  */
 export function formatTime(when: string | Date, locale: Locale, options?: Intl.DateTimeFormatOptions): string {
-  const date = when instanceof Date ? when : new Date(when);
+  const date = momentOf(when);
+  if (!date) return String(when);
   return new Intl.DateTimeFormat(locale, { timeStyle: 'short', ...options }).format(date);
 }
 

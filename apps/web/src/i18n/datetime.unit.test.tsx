@@ -15,7 +15,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
 import { LocaleProvider, useFormatters } from './index.tsx';
-import { formatRelativeToNow, formatDateTime, formatNumber, formatCurrency, formatMonth } from './datetime.ts';
+import { formatRelativeToNow, formatDateTime, formatNumber, formatCurrency, formatMonth, formatTime } from './datetime.ts';
 
 const NOW = new Date('2026-08-02T12:00:00Z');
 
@@ -62,6 +62,37 @@ describe('formatDateTime', () => {
     expect(nl).toContain('2026');
     expect(nl).toMatch(/jul/);
     expect(en).not.toBe(nl);
+  });
+});
+
+/**
+ * A TIME THIS BROWSER CANNOT READ (0143 T2d). Which forms beside ISO 8601 a
+ * browser reads is its own choice, so what one shows another may not. `Intl`
+ * throws on a date that is none, and a throw inside a render is no page at all.
+ */
+describe('a time that cannot be read', () => {
+  // A form no engine reads, so the case is the same wherever it runs.
+  const UNREAD = '24 december 2026, half vijf';
+
+  it.each([
+    ['formatDateTime', () => formatDateTime(UNREAD, 'nl')],
+    ['formatTime', () => formatTime(UNREAD, 'nl')],
+    ['formatRelativeToNow', () => formatRelativeToNow(UNREAD, 'nl', NOW)],
+  ])('%s shows it as it was sent, and does not throw', (_name, format) => {
+    expect(format()).toBe(UNREAD);
+  });
+
+  it('leaves the page around it standing', () => {
+    const Since: React.FC = () => {
+      const { dateTime } = useFormatters();
+      return <p>Paused since {dateTime(UNREAD)}. Nothing is lost.</p>;
+    };
+    render(
+      <LocaleProvider>
+        <Since />
+      </LocaleProvider>,
+    );
+    expect(screen.getByText(`Paused since ${UNREAD}. Nothing is lost.`)).toBeTruthy();
   });
 });
 
