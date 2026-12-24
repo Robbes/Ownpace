@@ -6095,6 +6095,32 @@ if [ -n "${STACK_ISSUER:-}" ]; then
       fail_at
     fi
 
+    # ---- AND EVERY TIME IN THOSE FOUR IS AS THE DESCRIPTION SAYS ----
+    #
+    # The API's description calls each a date-time: `2026-12-24T03:28:00.123Z`.
+    # PostgreSQL writes its own form, with a space before the hour, and until
+    # 2026-12-24 these answers sent that one on (0143 T2d). They are looked for
+    # by what they are and not by a field's name, so a field that joins one of
+    # these answers is looked at too. The first three always have a time, when
+    # each organisation, account and migration came; the invoices may be none.
+    # `next` is left out: a cursor keeps the exact moment it stopped at.
+    op_times() { # op_times <answer> -> "<times as described> <times as PostgreSQL writes them>"
+      jq -r '[del(.next) | .. | strings] | [map(select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:"))), map(select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:")))]
+             | map(length) | join(" ")' <<<"$1" 2>/dev/null || echo '0 ?'
+    }
+    op_l1="$(op_times "${l1#* }")"
+    op_l2="$(op_times "$l2_body")"
+    op_l3="$(op_times "$l3_body")"
+    op_ri="$(op_times "${ri#* }")"
+    if [[ "$op_l1" =~ ^[1-9][0-9]*\ 0$ ]] && [[ "$op_l2" =~ ^[1-9][0-9]*\ 0$ ]] &&
+       [[ "$op_l3" =~ ^[1-9][0-9]*\ 0$ ]] && [[ "$op_ri" =~ ^[0-9]+\ 0$ ]]; then
+      echo "and every time in those four answers is as the API's description says"
+    else
+      echo "times in the operator's answers, as described / as PostgreSQL writes them:"
+      echo "    the organisations ${op_l1}, one organisation ${op_l2}, one migration ${op_l3}, the kept invoices ${op_ri}"
+      fail_at "a time on an operator's page is not in the form the API's description promises"
+    fi
+
     # ---------- THE DRAIN, AND THE SENTENCE IT PUTS ON A CUSTOMER'S SCREEN ----------
     #
     # A hold stops the sync tick starting new passes while the platform is
@@ -6216,13 +6242,16 @@ if [ -n "${STACK_ISSUER:-}" ]; then
     oh="$(http GET "$API/api/tenants/${VERIFY_TENANT}/hold" "$VERIFY_TOKEN")"
     oh_held="$(jq -r '.held' <<<"${oh#* }" 2>/dev/null || echo '?')"
     oh_msg="$(jq -r '.message // ""' <<<"${oh#* }" 2>/dev/null || echo '')"
+    # Since when, in the form the API's description promises: they read a date.
+    oh_since="$(jq -r '.since // ""' <<<"${oh#* }" 2>/dev/null || echo '')"
     oh_other="$(http GET "$API/api/tenants/${APPLY_TENANT}/hold" "$APPLY_TOKEN")"
     oh_other_held="$(jq -r '.held' <<<"${oh_other#* }" 2>/dev/null || echo '?')"
     if [ "${oh%% *}" = "200" ] && [ "$oh_held" = "true" ] && [ "$oh_msg" = "$OH_SAID" ] &&
+       [[ "$oh_since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}: ]] &&
        [ "${oh_other%% *}" = "200" ] && [ "$oh_other_held" = "false" ]; then
       echo "its member reads the hold and the operator's own sentence, and the other organisation is not held"
     else
-      echo "the hold on one organisation: its member got HTTP ${oh%% *}, .held -> ${oh_held}, .message -> ${oh_msg};"
+      echo "the hold on one organisation: its member got HTTP ${oh%% *}, .held -> ${oh_held}, .message -> ${oh_msg}, .since -> ${oh_since};"
       echo "                              the other's got HTTP ${oh_other%% *}, .held -> ${oh_other_held}"
       fail_at
     fi
@@ -7360,7 +7389,9 @@ fi
 #     tried: the try row says five, and Stalwart's own log five failed logins;
 #  4. a new link starts at zero, the right passwords connect both, the link is
 #     spent and nothing of theirs waits any more;
-#  5. none of the passwords typed, right or wrong, is in the API's or the
+#  5. the owner counts the person's mailbox, as *Review and start* does, and
+#     reads numbers alone: none of its folders is named (ADR-0035 decision 5);
+#  6. none of the passwords typed, right or wrong, is in the API's or the
 #     worker's log since this section began, in an `audit_log` row it wrote, or
 #     in the try table. Only counts are printed, never a password.
 #
@@ -7371,7 +7402,7 @@ fi
 # owner's half of each is made with the demo's own placeholders, as the
 # Nextcloud door above makes its rows. Both migrations stay drafts: nothing of
 # this person's was ever started, so a grant starts nothing (start-when-granted)
-# and no pass writes into a demo account.
+# and no pass writes into a demo account. The count in step 5 only reads.
 #
 # THE DEMO STALWART'S CERTIFICATE IS SELF-SIGNED. The create door takes no
 # `tlsVerify`, so the person's IMAP row is opted out in writing afterwards,
@@ -7398,6 +7429,7 @@ PW_SOURCE=""
 PW_TARGET=""
 PW_MAIL_MAPPING=""
 PW_CAL_MAPPING=""
+PW_CONNECTED=""
 
 # pw_put <token> <ref> <password> — "<code> <body>". The password reaches jq
 # through its environment and curl through stdin, so it is never on a command
@@ -7626,6 +7658,7 @@ if [ -n "$PW_SOURCE_REF" ] && [ -n "$PW_TARGET_REF" ]; then
     if [ "$scode" = "200" ] && [ "$(jq -r '.connected' <<<"$sbody")" = "true" ] &&
        [ "$tcode" = "200" ] && [ "$(jq -r '.connected' <<<"$tbody")" = "true" ] &&
        [ "$(jq -r '.linkSpent' <<<"$tbody")" = "true" ]; then
+      PW_CONNECTED=1
       echo "the right passwords connected both, and the link is spent"
     else
       echo "the right passwords answered ${scode}: ${sbody:0:200} and ${tcode}: ${tbody:0:200}"
@@ -7645,7 +7678,56 @@ if [ -n "$PW_SOURCE_REF" ] && [ -n "$PW_TARGET_REF" ]; then
   fi
 fi
 
-# 5. THE PASSWORDS, IN NO LOG, AUDIT ROW OR TRY ROW. Counts only: a password is
+# 5. THE OWNER COUNTS THAT MAILBOX, AND READS HOW MUCH IS IN IT, NEVER WHAT IT IS
+# CALLED (ADR-0035 decision 5; 2026-12-24). The person connected it, so what is
+# left of a folder's row in the owner's answer is how much stays behind and why,
+# under an empty name. The ledger has every folder by its name, and is asked for
+# them: an answer without names says nothing about a count that met none. They
+# are looked for as JSON writes them, and never printed. The other half stands
+# above, where the export archive's folder IS named: an account of the owner's.
+if [ -n "$PW_CONNECTED" ]; then
+  read -r code body <<<"$(http POST "$API/api/migrations/$PW_MAIL_MAPPING/discover" "$APPLY_TOKEN" '{}')"
+  if [ "$code" != "202" ]; then
+    echo "counting the person's mailbox answered $code: ${body:0:250}"
+    fail_at "the owner's count of a mailbox the person connected did not start"
+  else
+    mail=""
+    i=0
+    while [ "$i" -lt "$SYNC_POLLS" ]; do
+      read -r code body <<<"$(http GET "$API/api/migrations/$PW_MAIL_MAPPING/discovery" "$APPLY_TOKEN")"
+      mail="$(jq -c '.domains[]? | select(.domain == "email")' <<<"$body" 2>/dev/null || true)"
+      [ -n "$mail" ] && break
+      sleep "$POLL_SLEEP"
+      i=$((i + 1))
+    done
+    folders="$(q "SELECT c->>'name' FROM migration_discovery d CROSS JOIN LATERAL jsonb_array_elements(d.per_collection) c WHERE d.mapping_id = '${PW_MAIL_MAPPING}' AND d.domain = 'email'")"
+    # The migration's own page counts beside it, so it is read for them too.
+    read -r pcode page <<<"$(http GET "$API/api/migrations/$PW_MAIL_MAPPING" "$APPLY_TOKEN")"
+    met=0
+    named=0
+    while IFS= read -r folder; do
+      [ -n "$folder" ] || continue
+      met=$((met + 1))
+      [[ "$body $page" == *"$(jq -n --arg f "$folder" '$f')"* ]] && named=$((named + 1))
+    done <<<"$folders"
+    if [ -z "$mail" ]; then
+      echo "the count of the person's mailbox stored nothing in $((i * POLL_SLEEP))s: HTTP $code"
+      fail_at "the owner's count of a mailbox the person connected did not finish"
+    elif jq -e '.lastError or .lastErrorWithheld' >/dev/null <<<"$mail"; then
+      echo "the count of the person's mailbox failed; its row in migration_discovery has the sentence, which the owner's answer keeps back"
+      fail_at "the owner's count of a mailbox the person connected failed"
+    elif [ "$pcode" = "200" ] && [ "$met" -ge 1 ] && [ "$named" = "0" ] &&
+      jq -e '.items >= 1 and ([.perCollection[]? | .name == "" and (.excluded | type) == "string"] | all)' >/dev/null <<<"$mail"; then
+      echo "the owner counts the person's mailbox: $(jq -r .items <<<"$mail") message(s) in ${met} folder(s), and none of the folders is named"
+    else
+      echo "the owner's count of the person's mailbox: $(jq -r '.items // "no"' <<<"$mail") message(s), ${named} of its ${met} folder(s) named to the owner, the migration's page HTTP ${pcode}"
+      echo "  its rows, without their names: $(jq -c '[.perCollection[]? | {items, excluded, named: (.name != "")}]' <<<"$mail" 2>/dev/null)"
+      fail_at "the owner's count of a mailbox the person connected named its folders, or counted nothing"
+    fi
+  fi
+fi
+
+# 6. THE PASSWORDS, IN NO LOG, AUDIT ROW OR TRY ROW. Counts only: a password is
 # never printed, and never put in a query, where the database's own log could
 # keep it. Each is looked for as typed and in base64.
 pw_count() { # pw_count <haystack> — how many of the typed passwords it holds, in any form
@@ -8240,7 +8322,11 @@ fi
 #     (keeps), and what the API then says of each;
 #  4. THE NEXT TICK: the kept tasks run again, and the calendar that ended does
 #     not. The tasks beside it do, which says the tick came to that migration
-#     and passed the calendar by.
+#     and passed the calendar by;
+#  5. The run's own task had changed in the source by then, so that tick's pass
+#     wrote its copy again. *What is confirmed* says so: that copy was not
+#     checked, whatever the read-back said of the one before it, until
+#     everything is read back once more (0117 T2, 2026-12-24).
 #
 # THE TICK IS NOT WAITED FOR AN HOUR. A migration with no schedule of its own
 # looks every hour, counted from its last run. So the runs of these two are
@@ -8350,6 +8436,40 @@ ek_phase() {
   jq -r --arg d "$2" '"\(.status) \([.endingChoices[]? | select(.domain == $d) | .phase][0] // "none")"' <<<"$body" 2>/dev/null || echo "unread"
 }
 
+# ek_put_task <summary> — this run's own task in the demo source's list, new or
+# with another summary, and the code that answered. It has the properties the
+# demo's have (seed-demo-dav-content.sh), and no attendee.
+ek_put_task() {
+  local out
+  out="$(ek_dav source PUT "${EK_LIST}${EK_TASK}.ics" -H 'Content-Type: text/calendar; charset=utf-8' \
+    --data-binary "BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Ownpace//managed smoke//EN
+BEGIN:VTODO
+UID:${EK_TASK}
+DTSTAMP:20260101T000000Z
+DUE:20260101T170000Z
+SUMMARY:$1
+DESCRIPTION:Put here by smoke-managed.sh to be copied and read back, and removed by the same run.
+STATUS:NEEDS-ACTION
+PERCENT-COMPLETE:0
+END:VTODO
+END:VCALENDAR")"
+  echo "${out##*$'\n'}"
+}
+
+# ek_confirmed — "<this run's own task> <how many are verified>", as *What is
+# confirmed* of (keeps) has them now. The list names every item that is not
+# verified, so a task it does not name is one: `verified`.
+ek_confirmed() {
+  local code body
+  read -r code body <<<"$(http GET "$API/api/migrations/$EK_KEEPS/confirmed-list" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { echo "unread (HTTP $code)"; return 0; }
+  jq -r --arg id "$EK_KEEPS" --arg t "$EK_TASK" '.[$id]
+    | if .truncated then "unread (cut short)"
+      else "\([.rows[] | select(.naturalKey | contains($t)) | .state][0] // "verified") \(.verified)" end' <<<"$body" 2>/dev/null || echo "unread"
+}
+
 # ek_answer — what a press answered, read from standard input: "<changed> <to>",
 # or why it was refused.
 ek_answer() { jq -r '.refused // .error // "\(.changed) \(.to)"' 2>/dev/null || echo "unread"; }
@@ -8413,28 +8533,14 @@ if ! ek_take_back; then
   fail_at "what an earlier run of this section left could not be taken back"
 fi
 
-# 1. A TASK OF THIS RUN'S OWN, AND THE MIGRATION THAT COPIES IT. The task has the
-# properties the demo's have (seed-demo-dav-content.sh), and no attendee.
+# 1. A TASK OF THIS RUN'S OWN, AND THE MIGRATION THAT COPIES IT.
 EK_COPIED=""
-out="$(ek_dav source PUT "${EK_LIST}${EK_TASK}.ics" -H 'Content-Type: text/calendar; charset=utf-8' \
-  --data-binary "BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//Ownpace//managed smoke//EN
-BEGIN:VTODO
-UID:${EK_TASK}
-DTSTAMP:20260101T000000Z
-DUE:20260101T170000Z
-SUMMARY:Ownpace gate task ${EK_TASK}
-DESCRIPTION:Put here by smoke-managed.sh to be copied and read back, and removed by the same run.
-STATUS:NEEDS-ACTION
-PERCENT-COMPLETE:0
-END:VTODO
-END:VCALENDAR")"
-case "${out##*$'\n'}" in
+code="$(ek_put_task "Ownpace gate task ${EK_TASK}")"
+case "$code" in
   201|204)
     EK_KEEPS="$(ek_started keeps '["task"]')" || fail_at "the migration that keeps its tasks could not be made and started" ;;
   *)
-    echo "putting this run's task in the demo source's list answered ${out##*$'\n'}"
+    echo "putting this run's task in the demo source's list answered ${code}"
     fail_at "this run's own task could not be put in the demo source" ;;
 esac
 if [ -n "$EK_KEEPS" ]; then
@@ -8457,6 +8563,7 @@ fi
 
 # 2. THE OTHER MIGRATION, AND EVERYTHING READ BACK while its first pass runs:
 # what that pass meets on the destination is there already.
+EK_READ=""
 if [ -n "$EK_COPIED" ]; then
   EK_ENDS="$(ek_started ends '["calendar", "task"]')" || fail_at "the migration that ends its calendar could not be made and started"
   read -r code body <<<"$(http POST "$API/api/migrations/$EK_KEEPS/confirm" "$APPLY_TOKEN" '{}')"
@@ -8480,6 +8587,7 @@ if [ -n "$EK_COPIED" ]; then
     # Every item is one it verified or one that was there before: none missing,
     # none it could not read, none that differs.
     elif jq -e --arg id "$EK_KEEPS" '.[$id] | .verified >= 1 and .byState.missing == 0 and .verified + .byState.yours == .total' >/dev/null 2>&1 <<<"$body"; then
+      EK_READ="$(jq -r --arg id "$EK_KEEPS" '.[$id].verified' <<<"$body")"
       echo "read everything back: done, ${counts}"
     else
       echo "read everything back: done, ${counts:-unread}; by state: $(jq -c --arg id "$EK_KEEPS" '.[$id].byState' <<<"$body" 2>/dev/null)"
@@ -8519,8 +8627,18 @@ if [ -n "$EK_ENDS" ]; then
   fi
 fi
 
-# 4. THE NEXT TICK, once both are due.
+# 4. THE NEXT TICK, once both are due. The run's own task changes in the source
+# first, for step 5.
+EK_AGAIN=""
 if [ -n "$EK_PRESSED" ]; then
+  code="$(ek_put_task "Ownpace gate task changed after it was read back")"
+  changed=""
+  case "$code" in
+    201|204) changed=1 ;;
+    *)
+      echo "changing this run's task in the demo source's list answered ${code}"
+      fail_at "this run's own task could not be changed in the demo source" ;;
+  esac
   calendar_was="$(ek_synced "$EK_ENDS" calendar)"
   beside_was="$(ek_synced "$EK_ENDS" task)"
   kept_was="$(ek_synced "$EK_KEEPS" task)"
@@ -8531,7 +8649,7 @@ if [ -n "$EK_PRESSED" ]; then
     ek_wait_pass "$EK_TICK_POLLS" "$EK_ENDS" task "$beside_was" "the tick to run the tasks beside the ended calendar"; then
     echo "their last runs (${aged}) dated two days back, the tick ran the kept tasks again, and the tasks beside the ended calendar"
     # The whole pass first: the calendar's turn in it could come after the tasks'.
-    ek_settled || fail_at "a pass the tick started did not end"
+    if ek_settled; then EK_AGAIN="$changed"; else fail_at "a pass the tick started did not end"; fi
     calendar_is="$(ek_synced "$EK_ENDS" calendar)"
     ends_say="$(ek_phase "$EK_ENDS" calendar)"
     if [ "$calendar_is" = "$calendar_was" ] && [ "$ends_say" = "active done" ]; then
@@ -8543,6 +8661,36 @@ if [ -n "$EK_PRESSED" ]; then
   else
     echo "  a tick holds a pass back while other passes take its places: the worker's log, in the evidence, says what each tick did"
     fail_at "what was kept did not run again on the next tick"
+  fi
+fi
+
+# 5. WHAT WAS COPIED AGAIN IS NOT CONFIRMED ANY MORE. First that it was: the
+# copy on the destination has the new summary.
+if [ -n "$EK_AGAIN" ] && [ -n "$EK_READ" ]; then
+  out="$(ek_dav target GET "$ek_copy")"
+  says="$(ek_confirmed)"
+  if [[ "$out" != *"changed after it was read back"* ]]; then
+    echo "the destination answered ${out##*$'\n'} for the run's own task, without the change made in the source"
+    fail_at "a change in the source did not reach the copy in the tick's pass"
+  elif [ "$says" != "unchecked $((EK_READ - 1))" ]; then
+    echo "What is confirmed, after the run's own task was copied again: '${says}' (expected 'unchecked $((EK_READ - 1))')"
+    fail_at "an answer about an earlier copy still counts for the copy there is now"
+  else
+    echo "the run's own task was copied again, so it reads Not checked: verified were ${EK_READ}, and now $((EK_READ - 1))"
+    read -r code body <<<"$(http POST "$API/api/migrations/$EK_KEEPS/confirm" "$APPLY_TOKEN" '{}')"
+    i=0
+    while [ "$code" = "202" ] && [ "$i" -lt "$POLLS" ]; do
+      says="$(ek_confirmed)"
+      [ "$says" = "verified ${EK_READ}" ] && break
+      sleep "$POLL_SLEEP"
+      i=$((i + 1))
+    done
+    if [ "$says" = "verified ${EK_READ}" ]; then
+      echo "and once everything is read back again it is verified, and verified are ${EK_READ}"
+    else
+      echo "Read everything back, asked again, answered $code; after $((i * POLL_SLEEP))s it says '${says}' of the run's own task (expected 'verified ${EK_READ}')"
+      fail_at "reading everything back again did not check the copy that was made since"
+    fi
   fi
 fi
 
