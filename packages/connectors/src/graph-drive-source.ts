@@ -790,7 +790,7 @@ export class GraphDriveSource implements FileSource {
 
   private warnUnplaced(item: GraphDriveItem): void {
     log.warn(
-      `[graph-drive] cannot place "${item.name}" (id ${item.id}): its parent is no ` +
+      `[graph-drive] cannot place a file (id ${item.id}): its parent is no ` +
         'folder this pass read and Graph reported no parentReference.path, so ' +
         'where it lives cannot be named and a natural key would be a guess.',
     );

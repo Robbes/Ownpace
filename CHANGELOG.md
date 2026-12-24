@@ -82,6 +82,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A time that a browser cannot read no longer takes the page with it** (0143 T2d). Which forms
   beside ISO 8601 a browser reads is its own choice, and a page that wrote out one it could not read
   drew nothing at all. It shows what was sent now, and the rest of the page stands.
+- **The operator's log names no folder, file or calendar** (0055 T3 (e), 0129, 0168). A pass names an
+  item in its log by a hash, and a line about a folder left the name out, but could then repeat a
+  server's words that held it. A folder has a hash there now too, the same on every line, and an
+  error is printed without the names of what it was about, as it already was without the values and
+  addresses it carried. That holds for a line that quotes only the error's words as well, in every
+  package, the worker and the API. The owner's own pages keep the server's words whole.
 
 ## [0.2.0-alpha.42] - 2026-12-24
 

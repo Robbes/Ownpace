@@ -56,6 +56,7 @@ import {
   providerAnswerFromResponse,
   shownFields,
   withoutABody,
+  loggableWords,
 } from '@openmig/shared';
 import type { BilingualRefusal, DiscoveryDomain, PlainFailure, ProbeUnit, SourceConfig, TlsOlderThanWeAccept } from '@openmig/shared';
 import { tlsOlderThanWeAcceptIn } from '@openmig/shared';
@@ -218,7 +219,7 @@ export async function readMicrosoftGrant(
     token = (await response.json()) as { scope?: unknown };
   } catch (err) {
     // Not the parser's message: it quotes the start of the body.
-    log.warn(`[microsoft] the token exchange answered something that is not JSON: ${err instanceof Error ? err.message : String(err)}`);
+    log.warn(`[microsoft] the token exchange answered something that is not JSON: ${loggableWords(err)}`);
     return { ok: false, reason: 'the token exchange answered something that is not a token, so nothing was measured.' };
   }
   return { ok: true, granted: graphScopesGranted(typeof token.scope === 'string' ? token.scope : '') };

@@ -56,7 +56,7 @@ import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { activeOrganisations, openTaskPools } from './task-pools.ts';
 import { PgLedger, PgDecisionStore, readFailingUntilSomebodyActs, readGraceEndedWithoutAChoice, tenantScopedDb, withTenant } from '@openmig/ledger';
-import { log, createNotifier, asTenantId, asMappingId } from '@openmig/shared';
+import { log, createNotifier, asTenantId, asMappingId, loggableWords } from '@openmig/shared';
 import { notifierFromEnv, smtpTransport } from '@openmig/connectors';
 import { runDigest, type DigestDeps, type DigestTenant, type DigestMapping } from './managed-digest-run.ts';
 
@@ -252,7 +252,7 @@ export const managedDigestRun = leavesAReference(
         createNotifier(transport, { from, to, locale }).notify(message),
 
       warn: (message) => log.warn(message),
-      error: (message, err) => log.error(message, err instanceof Error ? err.message : err),
+      error: (message, err) => log.error(message, loggableWords(err)),
     });
 
     log.info('[digest]', summary);

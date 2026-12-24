@@ -19,6 +19,7 @@ import type {
   TenantId,
   MappingId,
 } from '@openmig/shared';
+import { loggableWords } from '@openmig/shared';
 
 /** One domain's discovery unit: `run()` produces its counts (and closes any connection it opened). */
 export interface DomainDiscoveryTask {
@@ -31,6 +32,8 @@ export interface DomainDiscoveryOutcome {
   readonly domain: DiscoveryDomain;
   readonly ok: boolean;
   readonly error?: string;
+  /** The same words as the operator's log may repeat them: without the folder's name. */
+  readonly errorWithoutNames?: string;
 }
 
 /**
@@ -53,7 +56,7 @@ export async function discoverDomains(
       const message = err instanceof Error ? err.message : String(err);
       // Best-effort: never let one domain's failure abort discovery of the rest.
       await store.recordDiscoveryError(tenantId, mappingId, task.domain, message);
-      outcomes.push({ domain: task.domain, ok: false, error: message });
+      outcomes.push({ domain: task.domain, ok: false, error: message, errorWithoutNames: loggableWords(err) });
     }
   }
   return outcomes;

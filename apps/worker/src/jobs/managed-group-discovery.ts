@@ -51,7 +51,7 @@ import type { RunContext } from './run-context.ts';
 import { activeOrganisations, openTaskPools } from './task-pools.ts';
 import { PgGroupDefStore, PgDecisionStore, tenantScopedDb, withTenant } from '@openmig/ledger';
 import { readOrganisationHold } from '@openmig/managed';
-import { log, renderEvent, asTenantId, microsoftTokenEndpoint, type GroupListing, type RaiseDecisionInput } from '@openmig/shared';
+import { log, renderEvent, asTenantId, microsoftTokenEndpoint, type GroupListing, type RaiseDecisionInput, loggableWords } from '@openmig/shared';
 import {
   createTokenProvider,
   listMailEnabledGroups,
@@ -267,7 +267,7 @@ export const managedGroupDiscoveryRun = leavesAReference(
           );
         },
         warn: (m) => log.warn(m),
-        error: (m, err) => log.error(m, err instanceof Error ? err.message : err),
+        error: (m, err) => log.error(m, loggableWords(err)),
       });
       if (summary === 'held') {
         onHold++;

@@ -90,6 +90,7 @@ import {
   standingGrantReminders,
   type ErasureTimeline,
   type TenantId,
+  loggableWords,
 } from '@openmig/shared';
 import { alphaFrom } from './access-notify.ts';
 
@@ -181,7 +182,7 @@ export async function closeAccount(
     } catch (error) {
       log.warn(
         `[close] could not ask the orchestrator to cancel run ${run.id} ` +
-          `(${run.orchestrator_ref}): ${error instanceof Error ? error.message : String(error)}. ` +
+          `(${run.orchestrator_ref}): ${loggableWords(error)}. ` +
           'The erasure quiesce will deal with it before any purge runs.',
       );
     }

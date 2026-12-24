@@ -83,7 +83,7 @@ import { buildIdentity } from '@openmig/core';
 import { secretKeysAtStart } from '@openmig/core/secrets';
 import { renderMetrics, METRICS_CONTENT_TYPE } from '@openmig/shared';
 import { runManagedMigrations } from '@openmig/managed';
-import { log, privacyPolicyUrl, setAppEventSink, setAuditExportSink } from '@openmig/shared';
+import { log, loggableWords, privacyPolicyUrl, setAppEventSink, setAuditExportSink } from '@openmig/shared';
 import { setAuditKeyDriver } from './audit-key.ts';
 import { jobRunner } from './job-runner.ts';
 import { acceptanceAtStart } from './conditions-not-accepted.ts';
@@ -483,7 +483,7 @@ if (process.env.NODE_ENV !== 'test') {
       // after, and whose error handler keeps a dropped idle connection from
       // ending the process.
       const auditKeyPool = new Pool({ connectionString: migrationUrl, max: 1, idleTimeoutMillis: 1_000 });
-      auditKeyPool.on('error', (err) => log.warn(`[audit-export] the key's connection closed: ${err.message}`));
+      auditKeyPool.on('error', (err) => log.warn(`[audit-export] the key's connection closed: ${loggableWords(err)}`));
       setAuditExportSink(auditExportOn(pgDriver(auditKeyPool), { 'service.name': 'ownpace-api' }));
       // The same connection for the operator's download of those lines (0129
       // T4, `routes/support.ts`), so a person is the same pseudonym in both.

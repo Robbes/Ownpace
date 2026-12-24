@@ -71,6 +71,7 @@ import {
   quiescePlan,
   setAppEventSink, setAuditExportSink,
   type QuiescingRun,
+  loggableWords,
 } from '@openmig/shared';
 import { HttpTokenRevoker } from '@openmig/connectors';
 import { revokeStoredCredentials } from '@openmig/orchestration/revoke-stored-credentials';
@@ -143,7 +144,7 @@ async function verdictsFor(rows: readonly LiveRunRow[], runner: JobRunnerPort): 
       } catch (error) {
         log.warn(
           `[purge] could not ask the orchestrator about run ${r.id} (${r.orchestrator_ref}): ` +
-            `${error instanceof Error ? error.message : String(error)}. Treating as unknown, ` +
+            `${loggableWords(error)}. Treating as unknown, ` +
             'which blocks the purge rather than risking one under a live pass.',
         );
         return { ...base, verdict: 'unknown' };
@@ -196,7 +197,7 @@ export const managedPurgeClosedRun = leavesAReference(
     } catch (error) {
       log.warn(
         '[purge] could not read which organisations have a status and a closure that disagree: ' +
-          `${error instanceof Error ? error.message : String(error)}. The erasures go on.`,
+          `${loggableWords(error)}. The erasures go on.`,
       );
     }
 
@@ -231,7 +232,7 @@ export const managedPurgeClosedRun = leavesAReference(
         } catch (error) {
           log.warn(
             `[purge] could not cancel run ${runId} (${ref}): ` +
-              `${error instanceof Error ? error.message : String(error)}`,
+              `${loggableWords(error)}`,
           );
         }
       }

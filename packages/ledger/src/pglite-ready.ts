@@ -26,7 +26,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-import { log as sharedLog } from '@openmig/shared';
+import { log as sharedLog, loggableWords } from '@openmig/shared';
 import {
   CARRIED_FROM_POSTGRES_MAJOR,
   CARRY_OVER_RESULT,
@@ -150,7 +150,7 @@ function removeWorkArea(layout: PgliteLayout, log: Logger): void {
     rmSync(layout.work, { recursive: true, force: true, maxRetries: 2 });
   } catch (err) {
     log.warn(
-      `[pglite] the carry-over's work area ${layout.work} could not be removed whole (${codeOf(err) ?? (err as Error).message}): ` +
+      `[pglite] the carry-over's work area ${layout.work} could not be removed whole (${codeOf(err) ?? loggableWords(err)}): ` +
         'a process may still hold part of it. The next start tries again',
     );
   }

@@ -2,6 +2,7 @@
 
 import type { DomainDiscovery, DiscoveryCollection, ListOptions, SyncCursor } from '@openmig/shared';
 import { refuseOnceAccessEnded, type AccessEndedNow } from './while-the-organisation-is-open.ts';
+import { askingAbout } from '@openmig/shared';
 
 /**
  * Pre-sync discovery (workplan 0013 T1).
@@ -146,9 +147,15 @@ function messageIdOf<I>(item: I): string | undefined {
   return id ? id : undefined;
 }
 
+/** What every data type's folder may carry. */
+interface Named {
+  readonly name?: string;
+  readonly path?: string;
+}
+
 /** Best-effort default label from a folder's `name`/`path` fields. */
 function defaultFolderName<F>(folder: F): string {
-  const f = folder as { name?: string; path?: string };
+  const f = folder as Named;
   return f.name ?? f.path ?? '';
 }
 
@@ -191,9 +198,10 @@ export async function discoverSource<F, I>(
     await refuseOnceAccessEnded(options.accessEnded);
     // Metadata-only: listSince returns item descriptors; bodies come from fetch(), never called here.
     const window = options.window;
-    const listed = window
-      ? await source.listSince(folder, undefined, { since: window.since })
-      : await source.listSince(folder);
+    const named = folder as Named;
+    const listed = await askingAbout([named.path, named.name], () =>
+      window ? source.listSince(folder, undefined, { since: window.since }) : source.listSince(folder),
+    );
     const { unkeyable, unlisted } = listed;
     // A 90-day migration counts only its window (workplan 0170 §3.2), the
     // catch-all's own total included, as the Check's count does.

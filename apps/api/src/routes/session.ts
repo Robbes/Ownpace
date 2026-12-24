@@ -30,7 +30,7 @@
 
 import { Router, type Request, type Response } from 'express';
 import { decodeJwt } from 'jose';
-import { log, withoutTrailing } from '@openmig/shared';
+import { log, withoutTrailing, loggableWords } from '@openmig/shared';
 import { appUrl } from '../access-notify.ts';
 import { respondToAuthError, verifyToken } from '../middleware/auth.ts';
 import {
@@ -118,7 +118,7 @@ function endSessionEndpoint(issuer: string): Promise<string | null> {
     })().catch((error: unknown) => {
       endpointByIssuer.delete(issuer);
       log.warn(
-        `[session] the issuer's end-session endpoint could not be read (${error instanceof Error ? error.message : 'unknown'}); ` +
+        `[session] the issuer's end-session endpoint could not be read (${loggableWords(error)}); ` +
           'the sign-out ends this app\'s session only',
       );
       return null;

@@ -202,7 +202,12 @@ describe('discovery’s output', () => {
     const kept = await outcomesForThePlane(
       [
         { domain: 'email', ok: true },
-        { domain: 'calendar', ok: false, error: `401 Unauthorized for ${ADDRESS} at /calendars/jan/${FOLDER}` },
+        {
+          domain: 'calendar',
+          ok: false,
+          error: `401 Unauthorized for ${ADDRESS} at /calendars/jan/${FOLDER}`,
+          errorWithoutNames: `401 Unauthorized for ${ADDRESS} at /calendars/jan/[name left out]`,
+        },
       ],
       { task: 'run-discovery', tenantId: TENANT, mappingId: MAPPING },
     );
@@ -223,7 +228,9 @@ describe('discovery’s output', () => {
       },
     ]);
     expect(lines.join('\n')).toContain(`[ref ${failed.reference}]`);
-    expect(lines.join('\n')).toContain(ADDRESS);
+    // The source's words are in the operator's log, and the folder's name is not.
+    expect(lines.join('\n')).toContain(`401 Unauthorized for ${ADDRESS}`);
+    expect(lines.join('\n')).not.toContain('Belastingdienst');
   });
 });
 

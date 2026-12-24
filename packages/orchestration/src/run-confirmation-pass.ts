@@ -91,6 +91,7 @@ import {
   type MappingId,
   type ReadBackPart,
   type TenantId,
+  loggableWords,
 } from '@openmig/shared';
 
 import { buildConfirmationReaders, type ConfirmationReaders } from './build-confirmation-readers.ts';
@@ -453,7 +454,7 @@ export async function runConfirmationOver(args: {
     await ledger.flush().catch((err: unknown) => {
       log.error(
         `[confirm] ${mappingId}: could not write the last batch of findings: ` +
-          `${err instanceof Error ? err.message : String(err)}`,
+          loggableWords(err),
       );
     });
     await readers.close().catch(() => {});

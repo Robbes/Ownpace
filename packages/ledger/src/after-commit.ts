@@ -14,7 +14,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { log } from '@openmig/shared';
+import { log, loggableWords } from '@openmig/shared';
 
 /** One transaction's waiting work. */
 export interface HeldUntilCommit {
@@ -54,7 +54,7 @@ export function holdUntilCommit(): HeldUntilCommit {
           then();
         } catch (err) {
           log.warn(
-            `[after-commit] work after a commit failed (${err instanceof Error ? err.message : 'unknown error'}); ` +
+            `[after-commit] work after a commit failed (${loggableWords(err)}); ` +
               'the transaction itself committed.',
           );
         }

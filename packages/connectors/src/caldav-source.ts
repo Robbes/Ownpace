@@ -37,6 +37,7 @@ import {
   log,
   namesPrefixedElement,
   parseIcalComponents,
+  withoutNames,
 } from '@openmig/shared';
 import type { ListOptions } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
@@ -641,7 +642,7 @@ export class CalDAVSource implements CalendarSource {
             : kept !== undefined
               ? ', and keeping the sync token it was sent. '
               : ', and dropping the sync token it was sent, so the next pass reads the calendar with none. ') +
-          davRefusalBody(reading.response.body),
+          withoutNames(davRefusalBody(reading.response.body), [collectionPath]),
       );
     } else {
       // What is left to read, counted once the calendar's own href and any
@@ -854,7 +855,7 @@ export class CalDAVSource implements CalendarSource {
       return { objects: [...reading.objects, ...read.objects], ...kept };
     }
     log.warn(
-      `[caldav] ${read.short}, so not every one of the ${toRead.length} member(s) a calendar's ` +
+      `[caldav] ${withoutNames(read.short, [collectionPath])}, so not every one of the ${toRead.length} member(s) a calendar's ` +
         `sync-collection named without their data was read. This pass lists the calendar whole with ` +
         `calendar-query (RFC 4791 §7.8), as it did before, and keeps the ${reading.removed.length} ` +
         `removal(s) the server reported and its sync token.`,
@@ -1093,7 +1094,7 @@ export class CalDAVSource implements CalendarSource {
         log.warn(
           `[caldav] a calendar's server answered a window's calendar-query with ${response.status}, not 207, ` +
             'so this pass lists the calendar whole and the window is decided event by event. ' +
-            davRefusalBody(response.body),
+            withoutNames(davRefusalBody(response.body), [collectionPath]),
         );
         return this.calendarQueryAll(collectionPath);
       }
