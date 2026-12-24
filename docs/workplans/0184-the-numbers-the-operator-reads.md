@@ -2,7 +2,12 @@
 
 > **In one line:** What Ownpace counts for its owner's own insight, and where: the service's totals from live's database by `operator.sh numbers`, counts only and private; no counting in the app's or the website's pages; what `/metrics` is and is not; and the owner's decisions of 2026-12-05.
 
-## Status — 2026-12-21 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: the card reads its numbers again when somebody comes back to it, for alpha.43.** Its
+own description said so, but the app keeps an answer for five minutes, and within those the
+operator saw the count of today as it was. And the table's unfinished day has a space before *so
+far*: a screen reader, and a table copied elsewhere, had *Mon, Dec 21so far*.
 
 **2026-12-21: T4 built, the numbers on the support page.** The owner, before go-live: *"Also do a
 small stats in the UI: i need it before golive to have some idea of number of visitors."*, and the

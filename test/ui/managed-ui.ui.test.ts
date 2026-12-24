@@ -4650,11 +4650,9 @@ describe("support's first screen (0183, 0184)", () => {
       // The same numbers in words, newest first, and only the unfinished day says so.
       const table = card.getByRole('region', { name: 'Day by day', exact: true });
       expect(
-        await table.locator('tbody tr').evaluateAll((rows) =>
-          rows.map((row) => [...row.children].map((cell) => [...cell.childNodes].map((n) => n.textContent).join(', '))),
-        ),
+        await table.locator('tbody tr').evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent))),
       ).toEqual([
-        ['Mon, Dec 21, so far', '2', '5', '0'],
+        ['Mon, Dec 21 so far', '2', '5', '0'],
         ['Sun, Dec 20', '4', '9', '0'],
         ['Tue, Dec 15', '8', '21', '1'],
         ['Tue, Nov 24', '2', '3', '0'],
@@ -4678,6 +4676,23 @@ describe("support's first screen (0183, 0184)", () => {
         await page.goBack();
         await card.waitFor({ timeout: 15_000 });
       }
+    });
+  });
+
+  it('reads the numbers again on coming back to the screen', async () => {
+    const answers = { [NUMBERS]: numbers([...EARLIER, siteDay('2026-12-21', 2, 5, 0, true)]) };
+    await onSupport({}, answers, async ({ page, settled }) => {
+      const card = theCard(page);
+      await card.getByText('Today so far: 2 visits, 5 page views.', { exact: true }).waitFor({ timeout: 15_000 });
+
+      // Ten minutes on, the site was counted again; the operator looks at the queue and comes back.
+      FIXTURES[NUMBERS] = numbers([...EARLIER, siteDay('2026-12-21', 6, 9, 0, true)]);
+      const inTheMenu = (name: string) => page.locator('nav').getByRole('link', { name, exact: true });
+      await inTheMenu('Access requests').click();
+      await page.getByRole('heading', { level: 1, name: 'Access requests' }).waitFor({ timeout: 15_000 });
+      await settled();
+      await inTheMenu('Support').click();
+      await card.getByText('Today so far: 6 visits, 9 page views.', { exact: true }).waitFor({ timeout: 15_000 });
     });
   });
 
