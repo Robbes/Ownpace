@@ -245,6 +245,8 @@ describe('the tick on the page', () => {
       code: 'finished',
       from: 'done',
     });
+    // *Copy everything* is refused in the same words, and somebody who ticks one calendar did not ask for that.
+    expect(`${res.body.message} ${res.body.messageNl}`).not.toMatch(/everything|alles/);
     expect((await migration()).override).toEqual({ ...OTHERS, ...NONE });
   });
 });
