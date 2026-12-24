@@ -622,8 +622,9 @@ What they teach, for any test against a database or a clock:
   the source over IMAPS, builds + starts the self-host appliance, and runs the restart-resume
   idempotency gate, then tears down. Installs `stalwart-cli` itself (same install
   step as `integration-tests`, see below) since it drives `setup-stalwart.sh`'s provisioning phase.
-  **The upgrade gate** (workplan 0179 T5), last, on both nights and every dispatch, Postgres and
-  PGlite (workplan 0181 T4; the Postgres night alone until alpha.27):
+  **The upgrade gate** (workplan 0179 T5), after every gate that reads the targets it writes to,
+  on both nights and every dispatch, Postgres and PGlite (workplan 0181 T4; the Postgres night
+  alone until alpha.27):
   `scripts/previous-release.mjs` names the release to upgrade from (the newest `CHANGELOG.md`
   release whose tag is published and is not this commit, so on the tagged commit itself it is the
   release before; one whose image was published without a signature is named in the script's
@@ -665,6 +666,24 @@ What they teach, for any test against a database or a clock:
     person or a migration answers 409 `one_person_here` with its reason (ADR-0050).
   Its logic is held off the stack by `test/e2e/owner-flows-lib.unit.test.ts`, against a fake
   appliance and Nextcloud (`test/e2e/owner-flows-fake.ts`), one break at a time.
+  **The ending gate** (workplan 0179 T12), the last thing the run does to its appliance, on both
+  nights and every dispatch: `test/e2e/selfhost-ending.e2e.test.ts` follows
+  `docs/selfhost-ending-the-service.md` to its end, by the four commands of the page, read from
+  the page. On PGlite first a dry run beside the running appliance, which must refuse and give the
+  page's command to stop it (over a minute: it watches the other container's lock that long);
+  then the appliance stopped; the dry run, which must read the organisation from the database and
+  exit 0; the run, which must end in *Done* with the page's command to delete the data; `down -v`;
+  and the run again, as after a wipe, which must end *WITHOUT THE DATA*, exit 2, and never *Done*.
+  The data is deleted only after *Done*. The run has no Google token, so Google is never asked,
+  and the gate stops before the real run if the dry run names one. It stands after the
+  diagnostics, which read the container and the database it deletes, and runs only when every
+  gate before it passed. It does nothing without `ENDING_GATE_DELETES_THE_DATA=yes`, which that
+  step alone sets, so `pnpm test:e2e` on a machine with an appliance of somebody's own leaves it
+  alone. Its log is a line per step, and an error shows what the command said without the
+  machine's addresses, ports, name and home folder. Its logic is held off the stack by
+  `test/e2e/ending-gate-lib.unit.test.ts`, against a stand-in for compose and the appliance, one
+  break at a time. Not covered: that Google withdraws a token, which the revoker's own unit tests
+  hold. Windows runs the same program from the zip in `windows-payload.yml`'s `smoke`.
 - `e2e-managed.yml` — nightly (asked for at 03:30 UTC; GitHub starts it hours later: the fourteen
   of 10 to 23 December 2026 began between 09:29 and 23:35 UTC) and on dispatch, on the machine: the
   managed-edition gate, run against a long-lived configured stack, so it does not prove bring-up
