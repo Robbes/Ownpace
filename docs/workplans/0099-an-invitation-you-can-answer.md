@@ -4,6 +4,24 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, later: two more places where somebody stood still (T4; for alpha.44, not merged
+yet).**
+
+- *Signed out without a word.* Whoever was removed from their only organisation, or whose
+  organisation was erased, is signed out by the API's `not_a_member`, and the sign-in page said
+  nothing about it. It says now that the account belongs to no organisation here, or no longer does,
+  and what they can do: sign in with another account, or ask whoever manages the organisation to
+  invite them again.
+- *Invited, and landed elsewhere.* The API's refusal leads to *Invitations* from every page that
+  asks it something. *Team*, *Billing*, the setup checklist and the guides ask nothing that is
+  refused that way, so from those nothing led there. One place asks now where somebody in no
+  organisation belongs, once as the signed-in part of the app opens (`InvitationFirst` in
+  `AppRoutes.tsx`).
+- *Out on purpose:* a platform operator, who belongs to no organisation by design; whoever is in one
+  already, who was asked at sign-in; the appliance; and what stands outside the signed-in part: the
+  sign-in, the doors of a code and of a request, the pages a link opens, and a guide read without a
+  session.
+
 **2026-12-24: every page one person left open is theirs, for alpha.43 (#2506).** The sign-in is one
 cookie for a whole browser. So on any page left open, once somebody else had signed in in another
 tab, a press went out as that second person's: an account typed there was saved in their

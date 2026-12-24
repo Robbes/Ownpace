@@ -4,6 +4,21 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, later: the reminders of access say what is true when they are read, in both editions
+(T4b; for alpha.44, not merged yet).** Of a mail, calendar or file password they said *We have
+deleted our copy*, of a Cirrux Drive sign-in that our copy *is deleted too*, and of an export that
+its path *is now deleted*. None of the three places that say it had deleted anything: a migration's
+report leaves the password where it is, a close erases days later, and `forget-me` runs before its
+owner deletes the data. And on somebody's own appliance there is no *we*. They say now that the
+password still works, and that deleting the copy Ownpace keeps does not end it. The page of a report
+adds how long that copy is there: on the service until the account is deleted or the organisation
+erased, on an appliance in its own file until its owner deletes it.
+
+Beside it: `pglite-lock.ts` called the pause between two looks at the database's lock an option for
+tests, and since T9 below `forget-me` passes one of its own, to say that it waits. The comment says
+what it is for now, and `scripts/an-option-called-for-tests.unit.test.ts` holds every such comment
+in what ships to it.
+
 **2026-12-24: the page on ending the service can be followed on the standard appliance (T9).**
 `docs/selfhost-ending-the-service.md` ran `forget-me` from a checkout. On the appliance as the
 quickstart installs it, that reaches no database: PostgreSQL publishes no port, `.env` holds no

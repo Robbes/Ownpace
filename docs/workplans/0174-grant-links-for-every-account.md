@@ -2,7 +2,29 @@
 
 > **In one line:** alpha.21's grant links for every account a person can grant, sources and destinations: Dropbox and Cirrux Drive on the sign-in seam, and a page where the person types their own password for Apple and every password kind, tested before it is stored.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: what a *Test* finds out about each data type is said in both languages, and an IMAP
+account is measured as its *Test* connects (for alpha.44, not merged yet).** Both are about the
+lines beside the answer of a *Test*.
+
+- *In both languages.* Each line was one sentence, in English, on a Dutch page too: *Not measured:
+  the server did not accept this user name and password (it answered 401)*. Every sentence a screen
+  can say is written in both now, side by side
+  (`packages/orchestration/src/account-qualification.ts` and what it calls), and the account's
+  record keeps both, as `detail` and `detailNl`. *Accounts*, *Where does it go?* and the refusal of
+  a migration to such an account say the reader's. A record from before has the English alone, which
+  is said until the account is tested again. A server's own words stay as they came, and so does
+  what the reader of an export says about a file it cannot open. On managed, a line that holds what
+  an address somebody typed answered is still said from its parts. Held by
+  `a-measure-said-in-both-languages`, over every kind of account and over the source, so a new line
+  without its Dutch fails.
+- *As its Test connects.* The *Test* of an IMAP account reads `tlsVerify`, which a development
+  server that signs its own certificate needs, and the measure did not: such an account read
+  *Connected* and, on the next line, that its mail could not be measured. Both read it now. It can
+  be off in a mapping file and in the demo's own rows, and nowhere else: no door of the API takes
+  it, so the API's description no longer offers it, and a provider's account is measured and copied
+  with verification on whatever its row says.
 
 **2026-12-23: a member's own Test says a refused sign-in plainly, as the link's page does.** Merged
 in #2495 (`d9cb0c05`). The probe has marked the one case since T3 (`refusedLogin`), and only §5.4's

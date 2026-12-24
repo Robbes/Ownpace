@@ -4,6 +4,15 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, later: no name of a migration can disturb the export by hand (T0; for alpha.44, not
+merged yet).** The recipe writes one file per migration, in a loop over their ids, and it read those
+ids back from `migrations.csv`, which holds the names too. A name with a line break in it takes two
+lines there, and each word of the second was read as an id: the export had empty files named after
+words. The loop asks the database for the ids alone now.
+`scripts/an-export-no-name-can-disturb.integration.test.ts` types the runbook's own two blocks at a
+bash, for an organisation on a real PostgreSQL whose migrations have such names. Until then nothing
+had run the loop.
+
 **2026-12-24: T0's export says what the app says again, and of a person's own account it counts
 (for alpha.43).** Two of its queries had gone behind what they copy, which the guard could not see:
 it ran them, and compared nothing.
