@@ -34,9 +34,11 @@
  * guard that cannot fire where it matters is not the protection it looks like.
  */
 
+import { createHash } from 'node:crypto';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { JmapContactTarget } from './jmap-contact-target.ts';
-import { destroyJmapFixtures } from './__testing__/jmap-fixture-cleanup.ts';
+import { loadJmapSession } from './jmap-session.ts';
+import { askJmap, destroyJmapFixtures } from './__testing__/jmap-fixture-cleanup.ts';
 import type { RawContact, TargetEntry } from '@openmig/shared';
 import { contactNaturalKeyHash } from '@openmig/shared';
 
@@ -259,5 +261,215 @@ if (!BASE || !PASSWORD) {
       for await (const entry of target.listEntries()) entries.push(entry);
       expect(entries.some((e) => e.naturalKey === doomed)).toBe(false);
     }, 60_000);
+  });
+
+  /**
+   * WHAT CHANGED, AND WHAT THE SERVER WILL NOT TAKE (2026-12-24).
+   *
+   * The cases above rewrite a card with the bytes it already has, and hold a
+   * made-up version against it. So they passed while an edit made on the server
+   * left our version of the card as it was, while what was taken off a card on
+   * the old side stayed on it here, and while an address book larger than one of
+   * the server's answers was read as if it ended there. What the server holds is
+   * asked of the server itself (`askJmap`), not of the writer.
+   */
+  describe('a card that changed, and one the server refuses, against a real Stalwart', () => {
+    const stamp = `${process.pid}-${Math.floor(Math.random() * 1e6)}`;
+    const server = { baseUrl: BASE, username: USER, password: PASSWORD, type: 'ContactCard' } as const;
+    const written: string[] = [];
+    let bookId = '';
+
+    /** A writer of its own for each step, as each pass has. */
+    const writer = () => new JmapContactTarget({ baseUrl: BASE, username: USER, password: PASSWORD });
+
+    const card = (uid: string, ...lines: string[]): RawContact => {
+      const vcard = ['BEGIN:VCARD', 'VERSION:4.0', `UID:${uid}`, ...lines, 'END:VCARD', ''].join('\r\n');
+      return { vcard, item: { uid, vcard } as unknown as RawContact['item'] };
+    };
+    const PHONE = '+31600000001';
+    const copied = async (uid: string, ...lines: string[]) => {
+      const result = await writer().upsertContact(bookId, card(uid, 'FN:Noor Voorbeeld', `TEL;TYPE=cell:${PHONE}`, ...lines));
+      expect(result.created).toBe(true);
+      written.push(result.targetId);
+      return { id: result.targetId, version: result.targetVersion };
+    };
+    const changed = (uid: string, version: string | undefined, ...lines: string[]) =>
+      writer().upsertContact(bookId, card(uid, 'FN:Noor de Voorbeeld', ...lines), {
+        overwrite: true,
+        ...(version !== undefined ? { expectedTargetVersion: version } : {}),
+      });
+
+    /** The cards the server holds under one UID, each as one text. `vCard` is asked for by name: it is not volunteered. */
+    const onTheServer = async (uid: string): Promise<string[]> => {
+      const properties = ['uid', 'name', 'phones', 'emails', 'notes', 'anniversaries', 'media', 'vCard'];
+      const { ids } = await askJmap<{ ids: string[] }>(server, 'ContactCard/query', { filter: { uid } });
+      const { list } = await askJmap<{ list: Array<Record<string, unknown>> }>(server, 'ContactCard/get', { ids, properties });
+      return list.filter((held) => held.uid === uid).map((held) => JSON.stringify(held));
+    };
+    /** Somebody corrects the name on a card, in an app of their own. */
+    const somebodyRenames = async (id: string, full: string): Promise<void> => {
+      const { notUpdated } = await askJmap<{ notUpdated?: object | null }>(server, 'ContactCard/set', {
+        update: { [id]: { name: { full } } },
+      });
+      expect(notUpdated ?? {}, 'the server did not take the edit this case is about').toEqual({});
+    };
+    /** The version a pass recorded until 2026-12-24: of the ids, the address books and the leftovers alone. */
+    const versionUntilThen = async (id: string): Promise<string> => {
+      const { list } = await askJmap<{ list: Array<Record<string, unknown>> }>(server, 'ContactCard/get', {
+        ids: [id],
+        properties: ['id', 'uid', 'addressBookIds', 'vCard'],
+      });
+      const { id: _id, ...rest } = list[0]!;
+      const sorted = (value: unknown): unknown =>
+        Array.isArray(value)
+          ? value.map(sorted)
+          : value !== null && typeof value === 'object'
+            ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, sorted(v)]))
+            : value;
+      return createHash('sha256').update(JSON.stringify(sorted(rest))).digest('hex');
+    };
+
+    beforeAll(async () => {
+      bookId = await writer().ensureContactFolder({ path: '/books/default', name: 'Contacts' });
+    }, 60_000);
+
+    afterAll(() => destroyJmapFixtures({ ...server, ids: written }), 120_000);
+
+    it('rewrites a changed card in place: what came on it is there, and what was taken off it is not', async () => {
+      const uid = `openmig-changed-${stamp}`;
+      const first = await copied(uid, 'NOTE:belt liever na zessen', 'X-OPENMIG-PROBE:only here');
+
+      const second = await changed(uid, first.version, 'EMAIL:noor@example.org', 'BDAY:19800102');
+
+      expect(second).toMatchObject({ targetId: first.id, updated: true });
+      const held = await onTheServer(uid);
+      expect(held).toHaveLength(1);
+      for (const there of ['Noor de Voorbeeld', 'noor@example.org', '1980']) expect(held[0]).toContain(there);
+      for (const gone of [PHONE, 'belt liever', 'only here']) expect(held[0]).not.toContain(gone);
+      // The version it leaves is the card's own, so the next change comes through too.
+      expect(await changed(uid, second.targetVersion, `TEL:${PHONE}`)).toMatchObject({ targetId: first.id, updated: true });
+      expect((await onTheServer(uid))[0]).toContain(PHONE);
+    }, 60_000);
+
+    it('reads a card with a photo the same twice, so a change of it is not taken for an edit', async () => {
+      const uid = `openmig-photo-${stamp}`;
+      const PHOTO =
+        'PHOTO:data:image/png;base64,' +
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+      const first = await copied(uid, PHOTO);
+      expect((await onTheServer(uid))[0]).toContain('"media"');
+
+      expect(await changed(uid, first.version, PHOTO)).toMatchObject({ targetId: first.id, updated: true });
+    }, 60_000);
+
+    it('keeps an edit somebody makes on the server, against a change and against a removal', async () => {
+      const uid = `openmig-edited-${stamp}`;
+      const first = await copied(uid);
+      const before = await versionUntilThen(first.id);
+      await somebodyRenames(first.id, 'Noor van Dijk');
+      // Why the version is of the whole card: what it was made of until then says nothing of this edit.
+      expect(await versionUntilThen(first.id)).toBe(before);
+
+      expect(await changed(uid, first.version)).toMatchObject({ targetId: first.id, conflicted: true });
+      expect(await writer().removeItem(first.id, { expectedTargetVersion: first.version! })).toEqual({ conflicted: true });
+
+      const held = await onTheServer(uid);
+      expect(held).toHaveLength(1);
+      expect(held[0]).toContain('Noor van Dijk');
+      expect(held[0]).not.toContain('Noor de Voorbeeld');
+    }, 60_000);
+
+    it('takes a version recorded until 2026-12-24 for a change, and not for a removal', async () => {
+      const uid = `openmig-older-${stamp}`;
+      const first = await copied(uid);
+      const recorded = await versionUntilThen(first.id);
+
+      expect(await writer().removeItem(first.id, { expectedTargetVersion: recorded })).toEqual({ unversioned: true });
+      const second = await changed(uid, recorded, `TEL:${PHONE}`);
+
+      expect(second).toMatchObject({ targetId: first.id, updated: true });
+      expect(second.targetVersion).not.toBe(recorded);
+      expect(await writer().removeItem(first.id, { expectedTargetVersion: second.targetVersion! })).toEqual({ kind: 'deleted' });
+      expect(await onTheServer(uid)).toEqual([]);
+    }, 60_000);
+
+    it('says a card somebody deleted there is gone, and makes it not again', async () => {
+      const uid = `openmig-gone-${stamp}`;
+      const first = await copied(uid);
+      await destroyJmapFixtures({ ...server, ids: [first.id] });
+
+      expect(await changed(uid, first.version)).toMatchObject({ created: false, goneFromTarget: true });
+      const remove = (goneCounts: boolean) => writer().removeItem(first.id, { expectedTargetVersion: first.version!, goneCounts });
+      // Not found is what a wrong id gets as well, so it counts only for a removal that was sent before.
+      await expect(remove(false)).rejects.toThrow(/could not destroy .*notFound/);
+      expect(await remove(true)).toEqual({ kind: 'deleted' });
+      expect(await onTheServer(uid)).toEqual([]);
+    }, 60_000);
+
+    it('writes no second card when somebody else wrote it since this writer looked', async () => {
+      const uid = `openmig-raced-${stamp}`;
+      const early = writer();
+      // Its first card makes it look at what is there: this one is not yet.
+      const other = await early.upsertContact(bookId, card(`openmig-raced-other-${stamp}`, 'FN:Iemand Anders'));
+      written.push(other.targetId);
+      const first = await copied(uid);
+
+      const again = await early.upsertContact(bookId, card(uid, 'FN:Noor Voorbeeld'));
+
+      expect(again).toMatchObject({ targetId: first.id, created: false, adopted: true });
+      expect(await onTheServer(uid)).toHaveLength(1);
+    }, 60_000);
+
+    it('says what the server refused, in the words it gave, and writes nothing', async () => {
+      const broken = `openmig-broken-${stamp}`;
+      const noCard = { ...card(broken), vcard: `UID:${broken}\r\nthis is not a card\r\n` };
+      await expect(writer().upsertContact(bookId, noCard)).rejects.toThrow(
+        new RegExp(`ContactCard/parse produced no card for ${broken}: .+ Nothing was written`),
+      );
+
+      const homeless = `openmig-homeless-${stamp}`;
+      await expect(writer().upsertContact('zzzzzz', card(homeless, 'FN:Noor Voorbeeld'))).rejects.toThrow(
+        new RegExp(`ContactCard/set refused ${homeless}: invalidProperties \\(properties: addressBookIds`),
+      );
+      expect(await onTheServer(broken)).toEqual([]);
+      expect(await onTheServer(homeless)).toEqual([]);
+    }, 60_000);
+
+    it('finds a card past the most the server gives in one answer, changes it, and lists them all', async () => {
+      const authorization = `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}`;
+      const session = await loadJmapSession(`${BASE}/.well-known/jmap`, authorization);
+      const limits = session.capabilities?.['urn:ietf:params:jmap:core'] as { maxObjectsInGet: number; maxObjectsInSet: number };
+      const uids = Array.from({ length: limits.maxObjectsInGet + 20 }, (_, i) => `openmig-many-${stamp}-${i}`);
+      const step = Math.min(limits.maxObjectsInSet, 200);
+      for (let at = 0; at < uids.length; at += step) {
+        const create = Object.fromEntries(
+          uids.slice(at, at + step).map((uid, i) => [
+            `k${i}`,
+            { '@type': 'Card', version: '1.0', uid, name: { full: `Contact ${uid}` }, addressBookIds: { [bookId]: true } },
+          ]),
+        );
+        const { created, notCreated } = await askJmap<{ created?: Record<string, { id: string }>; notCreated?: object | null }>(
+          server,
+          'ContactCard/set',
+          { create },
+        );
+        expect(notCreated ?? {}).toEqual({});
+        written.push(...Object.values(created ?? {}).map((made) => made.id));
+      }
+      // What the writer asked before: every card at once. The server stops at its limit, and says nothing of the rest.
+      const { list } = await askJmap<{ list: unknown[] }>(server, 'ContactCard/get', { ids: null, properties: ['uid'] });
+      expect(list).toHaveLength(limits.maxObjectsInGet);
+
+      const listed = new Set<string>();
+      for await (const entry of writer().listEntries()) listed.add(entry.naturalKey);
+      expect(uids.filter((uid) => !listed.has(uid))).toEqual([]);
+
+      // One the first answer does not have: known, so neither written twice nor taken for deleted.
+      const first = new Set((list as Array<{ uid: string }>).map((held) => held.uid));
+      const past = uids.find((uid) => !first.has(uid))!;
+      expect(await writer().upsertContact(bookId, card(past, 'FN:Noor Voorbeeld'))).toMatchObject({ created: false, adopted: true });
+      expect(await changed(past, undefined)).toMatchObject({ updated: true });
+      expect(await onTheServer(past)).toEqual([expect.stringContaining('Noor de Voorbeeld')]);
+    }, 180_000);
   });
 }

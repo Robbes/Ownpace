@@ -34,7 +34,8 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { JmapFileTarget } from './jmap-file-target.ts';
-import { destroyJmapFixtures } from './__testing__/jmap-fixture-cleanup.ts';
+import { loadJmapSession } from './jmap-session.ts';
+import { askJmap, destroyJmapFixtures } from './__testing__/jmap-fixture-cleanup.ts';
 import type { RawFileItem, TargetEntry } from '@openmig/shared';
 import { fileNaturalKeyHash, fileContentHash } from '@openmig/shared';
 
@@ -215,5 +216,191 @@ if (!BASE || !PASSWORD) {
       for await (const entry of target.listEntries()) entries.push(entry);
       expect(entries.some((e) => e.naturalKey === doomedPath)).toBe(false);
     }, 60_000);
+  });
+
+  /**
+   * WHAT CHANGED, AND WHAT THE SERVER WILL NOT TAKE (2026-12-24).
+   *
+   * The cases above hold a made-up version against a file, and an account of a
+   * few files. These hold the version a file really had against somebody
+   * else's change of it, a file as large as a source hands over in a stream, an
+   * empty one, what the server refuses, and a drive larger than one of the
+   * server's answers. How many copies stand there is asked of the server itself
+   * (`askJmap`): the writer keys by path, so it would show two as one.
+   */
+  describe('a file that changed, and one the server refuses, against a real Stalwart', () => {
+    const stamp = `${process.pid}-${Math.floor(Math.random() * 1e6)}`;
+    const root = `openmig-changed-${stamp}`;
+    const server = { baseUrl: BASE, username: USER, password: PASSWORD, type: 'FileNode' } as const;
+    const files: string[] = [];
+    const folders: string[] = [];
+    let rootId = '';
+
+    /** A writer of its own for each step, as each pass has. */
+    const writer = () => new JmapFileTarget({ baseUrl: BASE, username: USER, password: PASSWORD });
+    const text = (words: string) => new TextEncoder().encode(words);
+    const ANOTHER_DAY = text('what the old drive has today, and it is longer\n');
+
+    const copied = async (path: string, content = text('what the old drive had\n')) => {
+      const result = await writer().upsertFile('', raw(path, content));
+      expect(result.created, path).toBe(true);
+      files.push(result.targetId);
+      return { id: result.targetId, version: result.targetVersion };
+    };
+    const changed = (path: string, version: string | undefined, content = ANOTHER_DAY) =>
+      writer().upsertFile('', raw(path, content), {
+        overwrite: true,
+        ...(version !== undefined ? { expectedTargetVersion: version } : {}),
+      });
+    /** What stands at a path: its size, and the hash of the bytes the server gives back. */
+    const at = async (path: string) => {
+      const target = writer();
+      for await (const entry of target.listEntries()) {
+        if (entry.naturalKey === path) return { id: entry.targetId, size: entry.sizeBytes, hash: await target.contentHashFor(entry) };
+      }
+      return undefined;
+    };
+    /** How many nodes have this name: every name below is of this run alone. */
+    const copiesOf = async (path: string): Promise<number> => {
+      const { list } = await askJmap<{ list: Array<{ name: string }> }>(server, 'FileNode/get', { ids: null, properties: ['name'] });
+      return list.filter((node) => node.name === path.split('/').pop()).length;
+    };
+
+    beforeAll(async () => {
+      rootId = await writer().ensureDirectory({ path: root, name: root });
+    }, 60_000);
+
+    // Files before the folders they are in: the server keeps a folder that is not empty.
+    afterAll(() => destroyJmapFixtures({ ...server, ids: [...files, ...folders, rootId] }), 120_000);
+
+    it('rewrites a changed file in place, and the version it leaves lets the next change through', async () => {
+      const path = `${root}/changed-${stamp}.txt`;
+      const first = await copied(path);
+
+      const second = await changed(path, first.version);
+
+      expect(second).toMatchObject({ targetId: first.id, updated: true });
+      expect(await at(path)).toEqual({ id: first.id, size: ANOTHER_DAY.byteLength, hash: fileContentHash(ANOTHER_DAY) });
+      const last = text('and shorter again\n');
+      expect(await changed(path, second.targetVersion, last)).toMatchObject({ targetId: first.id, updated: true });
+      expect(await at(path)).toMatchObject({ hash: fileContentHash(last) });
+      expect(await copiesOf(path)).toBe(1);
+    }, 60_000);
+
+    it('keeps what somebody else wrote over it, against a change and against a removal', async () => {
+      const path = `${root}/edited-${stamp}.txt`;
+      const first = await copied(path);
+      const theirs = text('what somebody wrote over it on the new drive\n');
+      // Another program on the same account: it holds no version, so it writes over whatever is there.
+      expect(await changed(path, undefined, theirs)).toMatchObject({ targetId: first.id, updated: true });
+
+      expect(await changed(path, first.version)).toMatchObject({ targetId: first.id, conflicted: true });
+      expect(await writer().removeItem(first.id, { expectedTargetVersion: first.version! })).toEqual({ conflicted: true });
+
+      expect(await at(path)).toMatchObject({ id: first.id, hash: fileContentHash(theirs) });
+    }, 60_000);
+
+    it('says a file somebody deleted there is gone, and makes it not again', async () => {
+      const path = `${root}/gone-${stamp}.txt`;
+      const first = await copied(path);
+      await destroyJmapFixtures({ ...server, ids: [first.id] });
+
+      expect(await changed(path, first.version)).toMatchObject({ created: false, goneFromTarget: true });
+      const remove = (goneCounts: boolean) => writer().removeItem(first.id, { expectedTargetVersion: first.version!, goneCounts });
+      // Not found is what a wrong id gets as well, so it counts only for a removal that was sent before.
+      await expect(remove(false)).rejects.toThrow(/could not destroy .*notFound/);
+      expect(await remove(true)).toEqual({ kind: 'deleted' });
+      expect(await at(path)).toBeUndefined();
+    }, 60_000);
+
+    it('writes no second file when somebody else wrote it since this writer looked', async () => {
+      const path = `${root}/raced-${stamp}.txt`;
+      const early = writer();
+      // Asking for the folder makes it look at what is there: this file is not yet.
+      await early.ensureDirectory({ path: root, name: root });
+      const first = await copied(path);
+
+      const again = await early.upsertFile('', raw(path, ANOTHER_DAY));
+
+      expect(again).toMatchObject({ targetId: first.id, created: false, adopted: true });
+      expect(await copiesOf(path)).toBe(1);
+    }, 60_000);
+
+    it('takes a file handed over as a stream whole, and an empty one as empty', async () => {
+      const large = new Uint8Array(8 * 1024 * 1024 + 321).map((_, i) => (i * 31 + (i >> 8)) % 251);
+      const path = `${root}/streamed-${stamp}.bin`;
+      const item = raw(path, large, 'application/octet-stream').item;
+      const body = { sizeBytes: large.byteLength, open: async () => new Blob([large]).stream() };
+      const streamed = await writer().upsertFile('', { item, body });
+      files.push(streamed.targetId);
+      expect(streamed.created).toBe(true);
+      expect(await at(path)).toEqual({ id: streamed.targetId, size: large.byteLength, hash: fileContentHash(large) });
+
+      const empty = `${root}/empty-${stamp}.txt`;
+      const { id } = await copied(empty, new Uint8Array(0));
+      expect(await at(empty)).toEqual({ id, size: 0, hash: fileContentHash(new Uint8Array(0)) });
+    }, 120_000);
+
+    it('refuses a file larger than the server takes, by the server’s own limit, and does not read it', async () => {
+      const authorization = `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}`;
+      const session = await loadJmapSession(`${BASE}/.well-known/jmap`, authorization);
+      const { maxSizeUpload } = session.capabilities?.['urn:ietf:params:jmap:core'] as { maxSizeUpload: number };
+      const path = `${root}/not made/too-large-${stamp}.bin`;
+      let read = false;
+      const body = {
+        sizeBytes: maxSizeUpload + 1,
+        open: async () => {
+          read = true;
+          return new Blob([]).stream();
+        },
+      };
+
+      await expect(writer().upsertFile('', { item: raw(path, new Uint8Array(0)).item, body })).rejects.toThrow(
+        /This JMAP server takes files up to .+ in one upload, so it would refuse this one\. Nothing was copied/,
+      );
+
+      expect(read).toBe(false);
+      expect(await copiesOf('not made')).toBe(0);
+    }, 60_000);
+
+    it('says what the server refused, in the words it gave, and writes the next one', async () => {
+      const path = `${root}/${stamp}-${'n'.repeat(300)}.txt`;
+      await expect(writer().upsertFile('', raw(path, ANOTHER_DAY))).rejects.toThrow(/^FileNode\/set refused .+: \w+/);
+      expect(await copiesOf(path)).toBe(0);
+
+      await copied(`${root}/next-${stamp}.txt`);
+    }, 60_000);
+
+    it('finds a folder past the most the server gives in one answer, and writes into it', async () => {
+      const authorization = `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}`;
+      const session = await loadJmapSession(`${BASE}/.well-known/jmap`, authorization);
+      const limits = session.capabilities?.['urn:ietf:params:jmap:core'] as { maxObjectsInGet: number; maxObjectsInSet: number };
+      const names = Array.from({ length: limits.maxObjectsInGet + 20 }, (_, i) => `many-${stamp}-${i}`);
+      const step = Math.min(limits.maxObjectsInSet, 200);
+      for (let from = 0; from < names.length; from += step) {
+        const create = Object.fromEntries(
+          names.slice(from, from + step).map((name, i) => [`k${i}`, { '@type': 'Directory', name, parentId: rootId }]),
+        );
+        const { created, notCreated } = await askJmap<{ created?: Record<string, { id: string }>; notCreated?: object | null }>(
+          server,
+          'FileNode/set',
+          { create },
+        );
+        expect(notCreated ?? {}).toEqual({});
+        folders.push(...Object.values(created ?? {}).map((made) => made.id));
+      }
+      // What the writer asked before: every node at once. The server stops at its limit, and says nothing of the rest.
+      const { list } = await askJmap<{ list: Array<{ name: string }> }>(server, 'FileNode/get', { ids: null, properties: ['name'] });
+      expect(list).toHaveLength(limits.maxObjectsInGet);
+
+      const first = new Set(list.map((node) => node.name));
+      const past = names.find((name) => !first.has(name))!;
+      const path = `${root}/${past}/brief.txt`;
+      const { id } = await copied(path);
+
+      expect(await at(path)).toMatchObject({ id });
+      expect(await writer().upsertFile('', raw(path, ANOTHER_DAY))).toMatchObject({ targetId: id, adopted: true });
+      expect(await changed(path, undefined)).toMatchObject({ targetId: id, updated: true });
+    }, 180_000);
   });
 }

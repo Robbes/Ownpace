@@ -235,6 +235,9 @@ because the API has none. A task deleted in Google goes to the Deletions queue.
 Also a target: **JMAP** (workplan 0031 T2), **Soverin** (`soverin`), **Nextcloud**
 (`nextcloud`), **Cirrux** (`cirrux`, ✅ workplan 0160) and **Infomaniak** (`infomaniak`, ⏳
 workplan 0161) — the account kinds' contact face, riding the same CardDAV writer (see Calendars).
+Over JMAP, a contact copied before alpha.44 has a version that cannot tell whether somebody edited it
+on the new side: its next change from the old side still goes through, and until then deleting it is
+left to you.
 Cirrux's ran against a live mailbox on the test environment on 2026-11-19 (0160 T2): 1,244
 contacts arrived in the mailbox's own address book, and the next pass skipped every one.
 
