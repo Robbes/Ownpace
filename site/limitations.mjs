@@ -323,11 +323,11 @@ export const LIMITATIONS = [
     manifestRow: 'Shared calendars',
     nl: {
       title: 'Een agenda die iemand met u deelt',
-      text: 'Die komt aan als uw eigen, losse kopie. Migreren twee mensen die een agenda delen, dan krijgt elk een kopie, en een wijziging in de ene komt niet in de andere. Kies na de overstap één van de kopieën, en deel die opnieuw.',
+      text: 'Die komt niet vanzelf mee: migreert de eigenaar ook, dan gaat de agenda mee met diens eigen migratie. Voordat u begint, toont de app zulke agenda\'s onder <em>Agenda\'s die met dit account gedeeld zijn</em>. Vink er een aan om die toch te kopiëren, als losse kopie waar latere wijzigingen van de eigenaar niet in komen. Staat een gedeelde agenda niet in die lijst? Dan wordt die gekopieerd: niet elke aanbieder vertelt ons van wie een agenda is.',
     },
     en: {
       title: 'A calendar somebody shares with you',
-      text: 'It arrives as your own, separate copy. When two people who share a calendar both migrate, each gets a copy, and a change in the one does not reach the other. After the switch, choose one of the copies and share that one again.',
+      text: 'It does not come along by itself: if its owner migrates too, it goes along with their own migration. Before you start, the app lists such calendars under <em>Calendars shared with this account</em>. Tick one to copy it anyway, as a separate copy that its owner’s later changes do not reach. Is a shared calendar not on that list? Then it is copied: not every provider tells us whose a calendar is.',
     },
   },
   {

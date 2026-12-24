@@ -35,7 +35,7 @@ beide kanten op.
 seconde verder, en dat is precies het nut ervan. Afronden is wat de plek vrijmaakt.
 
 **Tenzij u ons vraagt te blijven kopiëren.** Sommige mensen willen dat het oude account het
-nieuwe blijft aanvullen nadat ze zijn overgestapt: nieuwe afspraken in een gedeelde agenda waar
+nieuwe blijft aanvullen nadat ze zijn overgestapt: nieuwe afspraken in een agenda waar
 iemand anders nog in schrijft, nieuwe bestanden in een map waar een collega nog dingen in zet.
 Alleen nieuwe items komen nog aan: wat daar wordt gewijzigd of verwijderd, bereikt uw nieuwe
 bestemming niet meer. Dat is een migratie die nooit klaar is,
