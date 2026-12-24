@@ -25,8 +25,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const COMPOSE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'deploy', 'compose');
@@ -344,5 +344,98 @@ describe('a hint that names env-upsert.sh calls it the way it is written', () =>
       wrong.map(({ file, n, line }) => `${file}:${n}: ${line.trim()}`),
       'env-upsert.sh takes <env-file> first — a KEY=VALUE there is read AS the file',
     ).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+/**
+ * A COMMAND THAT DELETES A STACK'S VOLUMES NAMES THE STACK (2026-12-24).
+ *
+ * `docker compose down -v` with no file and no project acts on whatever
+ * compose file the shell's folder has, or a folder above it. From this
+ * repository's own folder that is none, so somebody who thinks their data is
+ * deleted still has it; from another project's folder it is that project's,
+ * and its data is gone. The appliance advised it that way at a start that
+ * failed and at the end of `forget-me`, and TROUBLESHOOTING.md in "Reset
+ * Everything". So whatever a program here prints, and whatever a document has
+ * in a block to paste, names a file (`-f`) or a project (`-p`).
+ *
+ * Read: the code blocks of docs/*.md and of every README there is to start a
+ * stack from, and the text the products' own sources hold outside comments.
+ * `forget-me` puts its command together (`ownersCommand`), so no line of it has
+ * the whole of it: `forget-me.unit.test.ts` holds that one.
+ */
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Every line inside a fenced block, by its number. */
+function fencedLines(text: string): { n: number; line: string }[] {
+  let fenced = false;
+  return text.split('\n').flatMap((line, i) => {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      fenced = !fenced;
+      return [];
+    }
+    return fenced ? [{ n: i + 1, line }] : [];
+  });
+}
+
+/** The products' sources, tests left out: `apps/*` and `packages/*`. */
+function productSources(): string[] {
+  return ['apps', 'packages'].flatMap((top) =>
+    readdirSync(join(ROOT, top)).flatMap((name) => {
+      const src = join(ROOT, top, name, 'src');
+      if (!existsSync(src)) return [];
+      return readdirSync(src, { recursive: true, encoding: 'utf8' })
+        .filter((f) => /\.(?:ts|tsx)$/.test(f) && !/\.(?:test|spec)\.tsx?$/.test(f))
+        .map((f) => relative(ROOT, join(src, f)));
+    }),
+  );
+}
+
+/** A `docker compose … down` that takes the volumes with it, and what stands before its `down`. */
+const REMOVES_VOLUMES = /docker compose\b([^`'"\n]*?)\bdown\b[^`'"\n]*?\s(?:-v|--volumes)\b/g;
+const namesItsStack = (before: string): boolean => /\s(?:-f|--file|-p|--project-name)[ =]\S/.test(before);
+
+describe('a command that deletes the volumes of a stack', () => {
+  const pasted = [
+    ...readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => join('docs', f)),
+    'README.md',
+    join('deploy', 'selfhost', 'README.md'),
+  ].flatMap((file) => fencedLines(readFileSync(join(ROOT, file), 'utf8')).map((l) => ({ file, ...l })));
+  const printed = productSources().flatMap((file) =>
+    readFileSync(join(ROOT, file), 'utf8')
+      .split('\n')
+      .map((line, i) => ({ file, n: i + 1, line }))
+      .filter(({ line }) => !/^\s*(?:\/\/|\/?\*)/.test(line)),
+  );
+  const removals = [...pasted, ...printed].flatMap(({ file, n, line }) =>
+    [...line.matchAll(REMOVES_VOLUMES)].map((m) => ({ file, n, before: m[1] as string, line: line.trim() })),
+  );
+
+  it('is found in the documents, and would be in the text a program prints', () => {
+    expect(removals.map((r) => r.file)).toEqual(
+      expect.arrayContaining([
+        join('docs', 'operator-runbook.md'),
+        join('docs', 'selfhost-ending-the-service.md'),
+        join('docs', 'selfhost-quickstart.md'),
+      ]),
+    );
+    expect(printed.some(({ file }) => file === join('apps', 'selfhost', 'src', 'index.ts'))).toBe(true);
+  });
+
+  it('names the compose file or the project it means', () => {
+    expect(
+      removals.filter((r) => !namesItsStack(r.before)).map((r) => `${r.file}:${r.n}: ${r.line}`),
+      'without -f or -p it acts on whatever compose file the folder has',
+    ).toEqual([]);
+  });
+
+  it('reads one that names none as naming none', () => {
+    const before = (command: string): string => [...command.matchAll(REMOVES_VOLUMES)][0]?.[1] ?? 'not found';
+    expect(namesItsStack(before('docker compose down -v'))).toBe(false);
+    expect(namesItsStack(before('docker compose down --remove-orphans --volumes'))).toBe(false);
+    expect(namesItsStack(before('docker compose -f managed.yml down -v'))).toBe(true);
+    expect(namesItsStack(before('docker compose -p <old> down -v --remove-orphans'))).toBe(true);
+    expect([...'docker compose down'.matchAll(REMOVES_VOLUMES)]).toEqual([]);
   });
 });
