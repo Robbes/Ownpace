@@ -4,6 +4,20 @@
 
 ## Status — 2026-12-24 (update this block at the end of every session)
 
+**2026-12-24, late: alpha.46 folded (T2), its nights waived in the owner's standing words (T4).**
+alpha.45 was tagged and published that day at 20:46 UTC, at C (`9e4e1aad`, the last commit of
+#2518), by Release run 51663780079, with all four images signed. `[Unreleased]` is folded into
+`0.2.0-alpha.46`, dated 2026-12-24, and `package.json`, the API description's `info.version` and
+`scripts/release-line.json` name it. It carries one change, #2519, which the owner met on live on
+the evening alpha.45 was deployed and asked for at once (*"make 46"*, 2026-12-24): a test migration
+from a Microsoft account copies its marked mail (0162). No migration of the ledger and no managed
+one, and no job schema version (49), pg-boss version or identity provider version moved since
+alpha.45. The nights are waived in the owner's standing words of 2026-12-21, *"For what it matters,
+ik waive all nights for alpha releases."*: `v0.2.0-alpha.46` joins `WAIVER_VERSIONS`; both list
+guards name it, `v0.2.0-alpha.47` is now the version a waiver is refused for, and `docs/release.md`
+lists it. A waiver waives the wait, not the proof, so C owes one green run of E2E (managed) and one
+of E2E (self-hosted). C is the fold itself, and `main` is frozen from it to the tag.
+
 **2026-12-24, night: alpha.45 folded (T2), its nights waived in the owner's words (T4).**
 alpha.44 was tagged and published that day at 17:18 UTC, at C (`037dfedf`, the last commit of
 #2517), by Release run 51632157580, with all four images signed. `[Unreleased]` is folded into
