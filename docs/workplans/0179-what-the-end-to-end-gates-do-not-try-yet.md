@@ -2,7 +2,56 @@
 
 > **In one line:** A read of the three E2E workflows and the managed UI smoke as they stand on `main` at `4283d37`: what a person does with Ownpace that no gate tries end to end, in what order to add it, and what each costs on the one self-hosted runner.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-24 (update this block at the end of every session)
+
+**2026-12-24: the owner's rule, and what had landed without it (T11, G15).** The owner: *"Make sure
+you add features into the E2e and/or integration tests."* It holds for every feature from now on.
+`AGENTS.md`'s definition of done, the pull request's checklist and `CONTRIBUTING.md` ask for it, and
+`docs/testing.md`, *A feature is tested where it runs*, says which test fits what.
+
+What had landed was read commit by commit: the 46 of alpha.42, and the nine of alpha.43's first batch
+(#2506) that change what runs. Twenty of them had code and neither an integration test nor a gate.
+Four of those are scripts that run on the machine itself; the others are asked now, all in #2506:
+
+- **On the managed smoke, seven parts.** Four are alpha.42's: how the app's files are sent (0145),
+  the connections PostgreSQL takes (0138), that Microsoft is asked which account and none is named
+  (0108 T8 (e)), and a migration that goes on at once after the same password on a new link (0153 T5
+  (b)). They have run on the real stack, on `main` with nothing else beside them: E2E (managed) run
+  51537944905 (#733) on `c0b1c1ad`, green. Three are the batch's own: the operator's times (0143
+  T2d), the count of a person's own mailbox without a folder's name (ADR-0035), and a task copied
+  again that reads *Not checked* until the next read-back (0117 T2). Those run for the first time
+  with the batch's own E2E.
+- **On PostgreSQL**, as the roles the service runs under: a migration that stops, told by mail once,
+  in the digest every morning, on *Needs you* and on the list until it got through (0030); one data
+  type that keeps failing and slows no other (0143); a grant that lands while a hold is on (0153); a
+  check whose job was killed (0143); an account saved as it reads (0108); the operator's times, on a
+  database whose clock is not UTC (0143); a person's own account, which the organisation's pages do
+  not name (ADR-0035); and on the appliance a finished migration's open shares (0006 §AI).
+- **Against Nextcloud and Stalwart**: a destination that is full, by each of four ways in (0110); a
+  mail in two folders of which one copy is thrown away (0164); one's own *Test* with a password the
+  server refuses (0174); a mailbox counted without its Trash and Spam (0162); and a folder the pass
+  may not open (0055).
+- **In a browser**: two of one provider's windows open at once (0108 T8 (e)); an invitation after the
+  sign-in ended, and one left open while somebody else signed in (0093, 0099); the count without
+  folder names, on a phone (ADR-0035); and the page of known limitations, from the home page and
+  from the app (0144 T2).
+
+Every rule these tests hold was taken out once, to see its test fail. For the five against Nextcloud
+and Stalwart that was done with small stand-ins for the two, and CI runs them at the real ones. In
+the smoke's parts the rules were 52, and two of them went unnoticed at first. For one the guard had
+no case. The other's fault showed again at the step after it, so the run was red for a reason that
+hid its own; a step that needs an earlier one is left out now when that one failed, and one cause
+gives one reason.
+
+What it costs a night cannot be measured for the first four: the smoke took 4 min 5 s in #733, and 4
+min 14 s and 4 min 1 s in the two runs before it.
+
+**What no test reaches** is said by name in the appendix of `docs/testing.md`.
+
+**Found beside it, and left as it is.** `pg` 8.23.1 warns when a connection is given a second query
+before its first has answered: *"deprecated and will be removed in pg@9.0"*. `Promise.all` inside one
+transaction does that, in the API in five places of `routes/migrations/index.ts` and in
+`routes/person-progress.ts`. Their answers are right today. Before `pg` 9 they ask one after another.
 
 **2026-12-23: the upgrade gate passes over a release whose image has no signature (T5).** The
 appliance's image of `v0.2.0-alpha.41` was published without one (0146 T2), so
@@ -205,6 +254,7 @@ lines and §4.2 were read again there.
 | T8 Soverin | — | 🕓 Later | D3 (a): stand-ins first, a real account later. |
 | T9 Signing in by the cookie, as a browser does, on the managed smoke | builder | ✅ Merged in #2498, E2E (managed) 51433328715 and 51439580615 passed | G13. A section of its own, through the web's address. |
 | T10 *End*, *Keep copying* and *Read everything back*, on the managed smoke | builder | ✅ Merged in #2498, the same two runs passed | G14. Two migrations of its own, and the next tick. |
+| T11 What landed since alpha.41 with its unit tests alone, and the rule for what comes | builder | 🔨 Built 2026-12-24 in #2506, not merged yet; four of the smoke's seven parts passed in E2E (managed) 51537944905 | G15. The managed smoke, PostgreSQL, Nextcloud and Stalwart, and a browser (Status, 2026-12-24). |
 
 ## 1. In short
 
@@ -405,6 +455,8 @@ time stated in the pull request, and a line in `docs/testing.md`.
 | A person's own passwords on their grant link: five wrong, locked, right, never logged | smoke | managed | Postgres | `smoke-managed.sh:6949`, `:7153` |
 | Signing in by the cookie: the token handed over, the cookie's attributes, another site's change refused, the sign-out (T9, 2026-12-23) | smoke | managed | Postgres | `smoke-managed.sh`, *signing in by the cookie, as a browser does* |
 | One data type ended and one kept, what the next tick then runs, and everything read back (T10, 2026-12-23) | smoke | managed | Postgres | `smoke-managed.sh`, *one data type ended, one kept, and everything read back* |
+| How the app's files are sent; the connections PostgreSQL takes; which account Microsoft is asked for; the operator's times (T11, 2026-12-24) | smoke | managed | Postgres | `smoke-managed.sh`; its guard `scripts/a-setting-only-its-file-was-asked-for.unit.test.ts` |
+| A person's mailbox counted without a folder's name; the same password on a new link after a stop; a task copied again, *Not checked* until the next read-back (T11, 2026-12-24) | smoke | managed | Postgres | `smoke-managed.sh`, inside the sections of 0174 T8, T3 and T10 |
 | The app's database dumped, restored beside itself, both migration chains run on it, its rows compared (0134 T5, 2026-12-23) | managed workflow | managed | Postgres | `deploy/compose/restore-drill.sh` |
 | The status page; the cutover door; jobs across organisations; one sandbox invoice | smoke | managed | Postgres | `smoke-managed.sh:7364`, `:7456`, `:7636`, `:7682` |
 | Every job on pg-boss completed; no runner started | smoke | managed | Postgres | `smoke-managed.sh:7700` |
@@ -429,3 +481,4 @@ time stated in the pull request, and a line in `docs/testing.md`.
 | G12 | The managed stack brought up from nothing | A new deployment fails on a step only a first bring-up runs | `e2e-managed.yml:52-54` says so itself | L |
 | G13 | A person signs in with a browser, by the cookie alpha.40 brought, and signs out | Nobody can sign in, or a browser that signed out still is, on a green gate | Until T9 `smoke-managed.sh` had no `/api/session`: every request carried `Authorization: Bearer`, which the API reads first | S |
 | G14 | An owner on managed ends or keeps one data type, or reads everything back | What was ended goes on copying, or what was kept stops; a copy that is gone is not named | Until T10 the smoke called none of `…/domains/:domain/end`, `…/keep` and `…/confirm`; G7's appliance half is T6 | M |
+| G15 | Anything alpha.42 and alpha.43's first batch brought with its unit tests alone: a migration that stops and who is told, a destination that is full, a mail in two folders, two sign-in windows at once, an invitation left open | It works beside the code, and not on the database, the server, the browser or the stack it runs on | Nothing asked for it: until T11 the definition of done wanted the gates green, and no test of the feature in one of them | M |

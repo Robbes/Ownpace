@@ -17,6 +17,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   keep working. `operator.sh jobs run` refuses a held organisation too, a problem report says that its
   sender's is held, and the daily summary counts the holds that are on, so none is forgotten.
   Managed migration 0075. The runbook has a section, *Holding one organisation*.
+- **What is new is tested where it runs** (0179 T11). The owner's rule, for every feature from now
+  on: *"Make sure you add features into the E2e and/or integration tests."* The definition of done and
+  the pull request's checklist ask for it, and `docs/testing.md` says which test fits what. What
+  alpha.42 and this release brought with its unit tests alone is asked now of a real PostgreSQL, a
+  Nextcloud, a mail server, a browser and the managed stack: among it a migration that stops and who
+  is told, a grant that lands during a hold, a destination that is full, a mail that was in two
+  folders, a folder the pass may not open, two sign-in windows open at once, an invitation left open,
+  and how the app's files are sent. What no test can reach is listed by name in the same document.
 - **A page of known limitations on the site** (0144 T2). What is built and not proven yet, what
   cannot come along, and what is good to know before you start, in Dutch and English:
   `/known-limitations.html` and `/nl/bekende-beperkingen.html`. All of it was written down, in

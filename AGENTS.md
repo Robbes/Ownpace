@@ -142,5 +142,12 @@ Inline all code/commands/paths as backtick inline code within prose — no separ
 so the whole prompt is one copy-pasteable unit.
 
 ## Definition of done
-Gates green · docs updated · workplan Status block updated · ADR if a decision changed ·
+Gates green · a feature or fix somebody can meet is in the integration tests and/or an E2E gate ·
+docs updated · workplan Status block updated · ADR if a decision changed ·
 no secrets · idempotency + non-destructive intact · self-host intact · no docker debris.
+
+The second is the owner's rule of 2026-12-24: *"Make sure you add features into the E2e and/or
+integration tests."* The unit test beside the code is not enough. In the pull request that makes it,
+the feature is asked of what could prove it wrong: a real database, a real server, the browser or the
+stack that runs. `docs/testing.md`, "A feature is tested where it runs", says which test that is.
+What no test can reach, such as a sign-in at Microsoft or Google, the pull request says by name.
