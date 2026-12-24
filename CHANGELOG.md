@@ -17,6 +17,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   keep working. `operator.sh jobs run` refuses a held organisation too, a problem report says that its
   sender's is held, and the daily summary counts the holds that are on, so none is forgotten.
   Managed migration 0075. The runbook has a section, *Holding one organisation*.
+- **A calendar that somebody else shares is left to its owner's migration** (0171 T6; the owner's
+  *"yes to all"*, 2026-12-24). When two people who share a calendar both moved, each got a copy, and
+  a change in the one never reached the other. A migration made from now on leaves such a calendar
+  out, lists it on *Review and start* with its owner and how many events it has, and copies it when
+  you tick it. The same list stands on the migration's own page. Of an account that somebody connected
+  themselves it says how many there are, and no names. On your own appliance the choice is
+  `calendars.copyNotOwned` in the mapping file. Whose a calendar is, the server says: a CalDAV server,
+  Microsoft, and Google where its Calendar API is on in the Google Cloud project
+  (`docs/google-workspace-setup.md`). Where nothing is said the calendar is copied, and a migration
+  from before copies every calendar, as it did.
 - **What is new is tested where it runs** (0179 T11). The owner's rule, for every feature from now
   on: *"Make sure you add features into the E2e and/or integration tests."* The definition of done and
   the pull request's checklist ask for it, and `docs/testing.md` says which test fits what. What
@@ -119,6 +129,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the database open, that looking may take over a minute, and how to stop it. *Done* gives the
   command that deletes the data. The self-hosted gate follows the page to its end on both databases,
   and the Windows check runs the command from the zip.
+- **A database that restarts no longer ends the API** (0006 §AJ). PostgreSQL ending a connection
+  ended the whole process, with every request it was answering, and most of the worker's jobs were
+  built the same way. Such a connection is one line in the log now, and the next query opens another.
+  A request that was using it fails, as it did.
+- **The API ends by itself when it is stopped** (0006 §AJ). In its container it did not hear the
+  signal, so an update waited the ten seconds after which Docker kills it, while it still took
+  requests, and then cut whatever it was answering. Asked to stop, it takes no new requests now,
+  gives those that run up to five seconds, closes its connections and ends.
+- **Opening another screen keeps the keyboard and the screen reader at its heading** (0145 T3 (b)).
+  Accounts, Billing and a first visit to Migrations draw their title over *Loading…*, and again once
+  their data is read, and focus went with the first. The title that replaces it takes focus now,
+  until you press something yourself.
+- **One page heading on the appliance's Accounts and log** (0159), where the bar's name was a second.
+- **A link to a card on a page brings it into view once everything above it is drawn** (0145), so it
+  is not pushed down again. It leaves you where you are if you scrolled or pressed something meanwhile.
+- **Support's numbers are read again when an operator comes back to the screen** (0184 T4). An answer
+  up to five minutes old stood there before.
 
 ### Security
 
