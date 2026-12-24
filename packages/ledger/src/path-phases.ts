@@ -317,7 +317,8 @@ export interface AddressChangesInDomain {
   /**
    * What the rest of `older` waits for: the next pass, or, past this data
    * type's cutover with no press for the table as it is, *Apply the new
-   * addresses here too* (D5). Absent when none waits for either.
+   * addresses here too* (D5), or, where no pass runs any more, its owner's
+   * *Keep migrating*. Absent when none waits.
    */
   readonly waitsFor?: AddressChangeWaitsFor;
 }
@@ -344,7 +345,9 @@ async function confirmedRowsOf(db: PgDatabase, tenantId: string) {
  * answer for the confirmed list, verification and the report, so none of
  * them says "the next pass" of a copy that waits for a person. Nor the press
  * of a data type that has ended: no pass runs for it, so a press, made or not,
- * changes nothing there.
+ * changes nothing there. Nor either of one in its cutover that no longer
+ * copies: its grace period is over and nobody chose (2026-12-24). It waits for
+ * somebody to choose *Keep migrating*, and only then for the pass or the press.
  */
 export async function readAddressChangeWaitsFor(
   db: PgDatabase,
@@ -357,7 +360,9 @@ export async function readAddressChangeWaitsFor(
     phases.addressChangesApplied !== undefined &&
     phases.addressChangesApplied === addressTablePressDigest(await confirmedRowsOf(db, tenantId));
   return (domain) => {
-    if (phases.phaseOf(domain).phase === 'done') return 'ended';
+    const path = phases.phaseOf(domain);
+    if (path.phase === 'done') return 'ended';
+    if (path.phase === 'cutover' && !path.stillCopies) return 'choice';
     return !pressCovers && !sourceStillDecides(phases, domain) ? 'press' : 'pass';
   };
 }

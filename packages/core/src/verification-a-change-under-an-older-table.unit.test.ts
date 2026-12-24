@@ -56,7 +56,7 @@ function deps(overrides: Partial<VerificationDeps> = {}): VerificationDeps {
   } as VerificationDeps;
 }
 
-const withTable = (olderKeys: string[], waitsFor?: 'pass' | 'press' | 'ended', over: Partial<VerificationDeps> = {}) =>
+const withTable = (olderKeys: string[], waitsFor?: 'pass' | 'press' | 'ended' | 'choice', over: Partial<VerificationDeps> = {}) =>
   deps({
     getAddressChanges: async () => ({ digest: DIGEST, changed: 2, olderKeys, ...(waitsFor ? { waitsFor } : {}) }),
     ...over,
@@ -120,6 +120,20 @@ describe('verification under the address table', () => {
     expect(issue?.message).toMatch(/keep the old address: this data type has ended, so no pass makes the change/);
     expect(issue?.message).toMatch(/choose Keep migrating on the Finish page first, then press Apply the new addresses here too/);
     const all = (await runVerification(withTable(['aaa', 'bbb', 'ccc'], 'ended'))).contacts;
+    expect(all.issues.find((i) => i.id === 'ADDRESS_NOT_COMPARED_contacts')?.message).toMatch(
+      /Check again after choosing Keep migrating on the Finish page, pressing Apply the new addresses here too/,
+    );
+  });
+
+  it('names no pass and no press alone for a data type that waits for a choice (2026-12-24)', async () => {
+    const some = (await runVerification(withTable(['bbb'], 'choice'))).contacts;
+    expect(some.addressChanges?.waitsFor).toBe('choice');
+    const issue = some.issues.find((i) => i.id === 'ADDRESS_OLDER_TABLE_contacts');
+    expect(issue?.message).toMatch(
+      /keep the old address: this data type migrates again only once somebody chooses Keep migrating on the Finish page, so until then no pass makes the change/,
+    );
+    expect(issue?.message).toMatch(/choose that first, then press Apply the new addresses here too/);
+    const all = (await runVerification(withTable(['aaa', 'bbb', 'ccc'], 'choice'))).contacts;
     expect(all.issues.find((i) => i.id === 'ADDRESS_NOT_COMPARED_contacts')?.message).toMatch(
       /Check again after choosing Keep migrating on the Finish page, pressing Apply the new addresses here too/,
     );

@@ -6461,7 +6461,8 @@ paths:
         changed*: how many address changes the organisation confirmed, per
         data type how many copies carry a new address, how many do not yet and
         what those wait for (the next pass, a press past the switch, or, once
-        the data type has ended, *Keep migrating* first), and that mail was
+        the data type has ended or its grace period is over with nobody
+        choosing, *Keep migrating* first), and that mail was
         copied unchanged, with each sentence in English and Dutch under `said`. Counts only, never an address.
         Absent when the organisation confirmed no change and no copy carries
         one.
@@ -12790,13 +12791,19 @@ components:
             The address table's part of this data type (ADR-0055; workplan 0168
             T5), when the ledger keeps one: the organisation's confirmed table's
             `digest` now, how many copies carry a change under it (`changed`),
-            and how many under an OLDER table (`older`). Those wait for the next
-            pass, and a sample of one is never a match: it counts in
-            `checksumUnavailable`, and an `ADDRESS_OLDER_TABLE_*` warning says so.
+            and how many under an OLDER table (`older`). A sample of one that
+            waits is never a match: it counts in `checksumUnavailable`, and an
+            `ADDRESS_OLDER_TABLE_*` warning says so. `waitsFor` is what they
+            wait for: the next pass (`pass`); past the data type's cutover, a
+            press of *Apply the new addresses here too* (`press`); and where no
+            pass runs for it, *Keep migrating* on the Finish page before
+            either, because it has ended (`ended`) or because its grace period
+            is over and nobody chose (`choice`). Absent when none waits.
           properties:
             digest: { type: [string, 'null'] }
             changed: { type: integer }
             older: { type: integer }
+            waitsFor: { type: string, enum: [pass, press, ended, choice] }
         totalBytesSource: { type: integer }
         totalBytesTarget: { type: [integer, 'null'] }
         issues:

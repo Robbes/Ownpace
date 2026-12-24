@@ -140,6 +140,9 @@ export const en = {
   // (2026-12-23): said, with what comes first, and never in the press's count.
   'addresses.mapping.ended':
     'Keep the old address: {count}. Their data type has ended here, so no pass changes them. To change them, choose Keep migrating on the Finish page first.',
+  // The grace period is over and nobody chose (0128 D7): no pass runs for it either (2026-12-24).
+  'addresses.mapping.graceEnded':
+    'Keep the old address: {count}. The grace period of their data type ended and nobody chose, so no pass changes them. To change them, choose Keep migrating on the Finish page first.',
   // Changed at the old account after the switch: never rewritten, never
   // waiting (the owner, 2026-11-23; ADR-0055 decision 6).
   'addresses.mapping.left':
@@ -275,6 +278,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Houden het oude adres: {count}. Het nieuwe systeem biedt geen veilige manier om ze bij te werken, dus blijven ze zoals ze zijn.',
   'addresses.mapping.ended':
     'Houden het oude adres: {count}. Hun gegevenstype is hier beëindigd, dus geen ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst op de pagina Afronden om het te blijven migreren.',
+  'addresses.mapping.graceEnded':
+    'Houden het oude adres: {count}. De overgangsperiode van hun gegevenstype liep af en er is niets gekozen, dus geen ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst op de pagina Afronden om het te blijven migreren.',
   'addresses.mapping.left':
     'Na de overstap gewijzigd in uw oude account, niet bijgewerkt: {count}. De nieuwe adressen hier ook toepassen laat ze zoals ze zijn.',
   'addresses.mapping.applying': 'Bezig met toepassen…',

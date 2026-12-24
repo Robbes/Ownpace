@@ -128,8 +128,9 @@ export interface DataTypeVerification {
    * press reaches either, so they keep the old address, are sampled and
    * compared as plain copies (the bytes as copied), and never hold the gate
    * (the owner, 2026-11-23). `waitsFor` is what the rest wait for (0168):
-   * `ended` when the data type has ended, and nothing changes them until its
-   * owner keeps it migrating.
+   * `ended` when the data type has ended, and `choice` when its grace period is
+   * over and nobody chose; nothing changes either until its owner keeps it
+   * migrating.
    */
   addressChanges?: {
     digest: string | null;
@@ -137,7 +138,7 @@ export interface DataTypeVerification {
     older: number;
     unguarded?: number;
     left?: number;
-    waitsFor?: 'pass' | 'press' | 'ended';
+    waitsFor?: 'pass' | 'press' | 'ended' | 'choice';
   };
   
   // Bytes.

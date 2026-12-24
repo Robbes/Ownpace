@@ -83,21 +83,25 @@ export function issueSentence(
   // account after the switch, wait for neither: they keep the old address,
   // are checked as copied, and are said apart (the owner, 2026-11-23;
   // ADR-0055 decisions 5 and 6). A data type that has ended has no pass for
-  // either, and says what comes first.
+  // either, and says what comes first; so does one whose grace period is over
+  // and that waits for somebody to choose.
   const press = d.addressChanges?.waitsFor === 'press';
   const ended = d.addressChanges?.waitsFor === 'ended';
+  const choice = d.addressChanges?.waitsFor === 'choice';
   const older = d.addressChanges?.older ?? 0;
   const unguarded = Math.min(d.addressChanges?.unguarded ?? 0, older);
   const left = Math.min(d.addressChanges?.left ?? 0, older - unguarded);
   const waiting = older - unguarded - left;
   if (is('ADDRESS_OLDER_TABLE') && waiting > 0) {
     if (ended) return { key: 'verify.issue.addressOlderEnded', n: waiting };
+    if (choice) return { key: 'verify.issue.addressOlderChoice', n: waiting };
     return { key: press ? 'verify.issue.addressOlderPress' : 'verify.issue.addressOlder', n: waiting };
   }
   if (is('ADDRESS_UNGUARDED') && unguarded > 0) return { key: 'verify.issue.addressUnguarded', n: unguarded };
   if (is('ADDRESS_LEFT') && left > 0) return { key: 'verify.issue.addressLeft', n: left };
   if (is('ADDRESS_NOT_COMPARED')) {
     if (ended) return { key: 'verify.issue.addressNotComparedEnded' };
+    if (choice) return { key: 'verify.issue.addressNotComparedChoice' };
     return { key: press ? 'verify.issue.addressNotComparedPress' : 'verify.issue.addressNotCompared' };
   }
   return null;
