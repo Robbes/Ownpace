@@ -4106,6 +4106,49 @@ describe('opened as an Android phone and as an iPhone, in Dutch (0145 T8 (c))', 
       await iphone.close();
     }
   });
+
+  /**
+   * A TIME IN THE DATABASE'S OWN FORM (0143 T2d). The line a hold draws at the
+   * top of every page says since when, and until alpha.43 the API sent that as
+   * PostgreSQL writes it. ECMAScript leaves it to each browser whether it reads
+   * that form, and one that did not lost the whole page while a deploy's hold
+   * was on. The API sends ISO 8601 now, and the page stands either way.
+   */
+  const AS_THE_DATABASE_WRITES_IT = '2026-12-24 03:28:00.123456+00';
+
+  async function expectTheHoldIsDrawn(name: 'Pixel 10' | 'iPhone SE (3rd gen)', on: Browser): Promise<boolean> {
+    const PAUSE = 'GET /api/platform-pause';
+    const lifted = FIXTURES[PAUSE];
+    FIXTURES[PAUSE] = { held: true, since: AS_THE_DATABASE_WRITES_IT };
+    try {
+      const l = await open('/mappings', { locale: 'nl', device: devices[name]!, on });
+      const line = l.page.getByRole('note').filter({ hasText: 'Migreren is gepauzeerd' }); // pause.hold.heading
+      await line.waitFor({ timeout: 15_000 });
+      const reads = await l.page.evaluate((time) => !Number.isNaN(Date.parse(time)), AS_THE_DATABASE_WRITES_IT);
+      // Read, it is a day in the reader's words; not read, it is what was sent.
+      expect(await line.textContent()).toContain(reads ? '24 dec 2026' : AS_THE_DATABASE_WRITES_IT);
+      expectClean(l, `a hold on the ${name}`);
+      await l.page.close();
+      return reads;
+    } finally {
+      FIXTURES[PAUSE] = lifted;
+    }
+  }
+
+  it('a Pixel 10 draws a hold whose time is in the form of the database', async () => {
+    await expectTheHoldIsDrawn('Pixel 10', browser);
+  });
+
+  it.skipIf(!required && !installed)('an iPhone SE, in WebKit, draws one too', async ({ annotate }) => {
+    const iphone = await webkit.launch();
+    try {
+      const reads = await expectTheHoldIsDrawn('iPhone SE (3rd gen)', iphone);
+      // On GitHub this is a notice on the run, which a printed line is not.
+      await annotate(`WebKit ${reads ? 'reads' : 'does not read'} a time as the database writes it`, 'notice');
+    } finally {
+      await iphone.close();
+    }
+  });
 });
 
 describe('the app runs under the policy nginx serves it with (workplan 0158)', () => {
