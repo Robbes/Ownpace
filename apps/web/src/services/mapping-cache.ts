@@ -52,6 +52,24 @@ export async function forgetMappingLifecycle(
 }
 
 /**
+ * A migration's count answers differently from now on: a calendar somebody else
+ * shares with the account is to be copied anyway, or no longer is (workplan
+ * 0171 T6). Awaited for the count itself, under both keys it is read by, since
+ * the list pressed on shows it. What sets the copied against it (the page's
+ * own numbers, a person's lines, the report) is read again too, and nobody
+ * waits for that.
+ */
+export async function forgetTheCount(client: QueryClient, mappingId: string): Promise<void> {
+  void client.invalidateQueries({ queryKey: mappingDetailKey(mappingId) });
+  void client.invalidateQueries({ queryKey: ['progress'] });
+  void client.invalidateQueries({ queryKey: ['report', mappingId] });
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ['mapping-discovery', mappingId] }),
+    client.invalidateQueries({ queryKey: ['discovery', mappingId] }),
+  ]);
+}
+
+/**
  * *Copy everything* on a migration of only the last 90 days (workplan 0170;
  * 2026-12-23): the server forgot its check and its counts, which said what was
  * true of those days, and its first copy is running again. So every read that

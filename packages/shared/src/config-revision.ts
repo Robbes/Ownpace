@@ -43,6 +43,7 @@
  * that already holds items, and names the way round it.
  */
 
+import type { CalendarsSetting } from './calendars-not-owned.ts';
 import type { GoogleNativeFilePolicy } from './config.ts';
 import {
   GOOGLE_EDITOR_KINDS,
@@ -71,6 +72,7 @@ export const REVISABLE_FIELDS = [
   'target.account',
   'target.folderPrefix',
   'recentOnly',
+  'calendars.copyNotOwned',
 ] as const;
 
 export type RevisableField = (typeof REVISABLE_FIELDS)[number];
@@ -306,6 +308,25 @@ const RULES: ReadonlyArray<Rule> = [
         'and choose Only the last 90 days.',
     },
   },
+  {
+    /**
+     * WHICH CALENDARS SOMEBODY ELSE SHARES ARE COPIED ANYWAY (workplan 0171 T6).
+     *
+     * Either way, at any time. One chosen is copied from the next pass on, as
+     * a calendar made yesterday would be. One no longer chosen is simply not
+     * listed: a pass concludes nothing about a calendar it did not list, so
+     * its copies are neither counted as deleted nor touched, and nothing sits
+     * in doubt the way a narrowed folder's files would, because the choice
+     * says for itself that the calendar was never this account's own.
+     */
+    field: 'calendars.copyNotOwned',
+    verdict: {
+      allowed: true,
+      consequence:
+        'A calendar chosen here is copied from the next pass on. One no longer chosen stops being ' +
+        'copied: what was copied from it stays where it is, and nothing is deleted.',
+    },
+  },
 ];
 
 /**
@@ -472,6 +493,7 @@ export function revisionSnapshotOf(config: {
   };
   readonly target: { readonly type: string; readonly user?: unknown };
   readonly recentOnly?: unknown;
+  readonly calendars?: CalendarsSetting | undefined;
 }): RevisionSnapshot {
   // Declared optional-and-`unknown` rather than narrowed here: every config
   // union member satisfies it (a member without the field simply has it
@@ -484,6 +506,9 @@ export function revisionSnapshotOf(config: {
     // Whether, never its anchor: the appliance writes the anchor itself after
     // the first record, and that is not a change (workplan 0170 §5.4).
     ...(config.recentOnly !== undefined ? { recentOnly: RECENT_ONLY_SNAPSHOT } : {}),
+    // The choice itself, in one order, so moving a line in the file is no
+    // change. No setting is left out: it copies them all, and an empty list none.
+    ...(config.calendars !== undefined ? { 'calendars.copyNotOwned': chosenCalendars(config.calendars) } : {}),
     'source.type': source.type,
     'target.type': target.type,
     ...('rootFolderId' in source && typeof source.rootFolderId === 'string'
@@ -505,6 +530,11 @@ export function revisionSnapshotOf(config: {
             },
           ),
   };
+}
+
+/** `calendars.copyNotOwned` as a snapshot records it (workplan 0171 T6). */
+function chosenCalendars({ copyNotOwned }: CalendarsSetting): string {
+  return copyNotOwned === 'all' ? copyNotOwned : JSON.stringify([...copyNotOwned].sort());
 }
 
 /**

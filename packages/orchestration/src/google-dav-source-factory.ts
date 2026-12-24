@@ -28,7 +28,14 @@ import {
   missingAccountAddress,
 } from '@openmig/shared';
 import type { CalendarSource, ContactSource, TokenProvider } from '@openmig/shared';
-import { CalDAVSource, CarddavSource, GoogleTokenProvider } from '@openmig/connectors';
+import {
+  CalDAVSource,
+  CarddavSource,
+  GoogleCalendarsWithOwners,
+  GoogleTokenProvider,
+  googleDriveTransport,
+} from '@openmig/connectors';
+import type { CalendarSourceOptions } from './dav-factories.ts';
 import {
   GOOGLE_STORED_LABELS,
   type GoogleCredentialNaming,
@@ -199,6 +206,7 @@ export function buildGoogleCalendarDavSourceFrom(
   creds: GoogleCredentialsAsFound,
   naming: GoogleCredentialNaming = ENV_GOOGLE_CALENDAR_CREDENTIAL_NAMES,
   makeTokenProvider: GoogleDavTokenProviderFactory = defaultProvider,
+  { readOwners }: CalendarSourceOptions = {},
 ): CalendarSource {
   // A service-account key selects domain-wide delegation (ADR-0033); the
   // subject is the account whose principal URL the discovery starts from.
@@ -209,11 +217,14 @@ export function buildGoogleCalendarDavSourceFrom(
       refuseMissing('Calendar', GOOGLE_CALDAV_SCOPE, user, creds, naming),
       GOOGLE_CALDAV_SCOPE,
     );
-  return new CalDAVSource({
+  const calendars = new CalDAVSource({
     url: googleCalDavPrincipalUrl(user),
     username: user,
     tokenProvider,
   });
+  // Google's CalDAV does not say whose a calendar is; its Calendar API does,
+  // on the same token (workplan 0171 T6).
+  return readOwners ? new GoogleCalendarsWithOwners(calendars, googleDriveTransport(tokenProvider)) : calendars;
 }
 
 /** Build the Google Contacts source: the ordinary CardDAV connector, aimed at Google, on Bearer. */
