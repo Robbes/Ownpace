@@ -312,7 +312,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   no account to name. An account saved before now keeps the address typed at its next *Reconnect*,
   where the provider says that this is the account that signed in. And a character nobody can see,
   which an address copied from a page can carry, no longer turns an account's own owner away, on a
-  grant link either.
+  grant link either. Nor is one saved any more, with any account or login. Google's mail, calendars
+  and contacts are read under the saved address, so a link could let the right person in and the
+  first copy still be refused. An account saved with one before keeps it.
 
 - **A grant link for a Microsoft account no longer sends a pair Microsoft does not take** (0171 T3,
   0108 T8 (e)). Since 0.2.0-alpha.20 it named the account (`login_hint`, `domain_hint`) beside the

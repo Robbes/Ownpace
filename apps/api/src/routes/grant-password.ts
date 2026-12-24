@@ -95,6 +95,7 @@ import {
   type PersonPasswordTarget,
 } from './migrations/person-grant-ending.ts';
 import { claimATry, giveTheTryBack, keepTheTry } from './migrations/person-link-tries.ts';
+import { nameToSave, valueToSave } from './migrations/signed-in-account.ts';
 import { startWhenGranted } from './migrations/start-when-granted.ts';
 import { runPasswordTest, type PasswordTestDeps, type PasswordTestRun } from './password-test.ts';
 import { isAddressLiteral } from './grant-server-domain.ts';
@@ -256,10 +257,12 @@ function readBody(
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return bodyRefused(400, 'values_missing');
   const values: Record<string, string> = {};
   for (const [k, value] of Object.entries(v as Record<string, unknown>)) {
-    if (typeof value !== 'string' || value === '' || value.length > VALUE_LIMIT) {
-      return bodyRefused(400, 'values_not_the_fields');
-    }
-    values[k] = value;
+    if (typeof value !== 'string' || value.length > VALUE_LIMIT) return bodyRefused(400, 'values_not_the_fields');
+    // The login as it reads, without what nobody can see in it; a password as
+    // it came, whatever is in it.
+    const kept = valueToSave(k, value);
+    if (kept === '') return bodyRefused(400, 'values_not_the_fields');
+    values[k] = kept;
   }
   return { ok: true, ref: b.ref, values };
 }
@@ -314,8 +317,9 @@ async function testInput(
     }
     const stored = { ...stringValues(storedCredentials(conn.secretRef)), ...mine };
     // A row saved for the person by its address alone (0174 §8.2) keeps the
-    // account in its config: the DAV and JMAP logins read `username`.
-    const user = typeof config.user === 'string' ? config.user : typeof config.username === 'string' ? config.username : '';
+    // account in its config: the DAV and JMAP logins read `username`. One saved
+    // before 2026-12-24 can hold a character nobody can see.
+    const user = nameToSave(typeof config.user === 'string' ? config.user : typeof config.username === 'string' ? config.username : '');
     // Stored with the password when the record had none, so the pass logs in
     // as the test did.
     const filled = user && !stored.username && !values.username ? ['username'] : [];

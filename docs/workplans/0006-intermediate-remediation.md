@@ -1842,7 +1842,8 @@ in #2501.
     Does the empty one give way (0177)?
 12. No screen changes the address of a saved account, so one saved under another address of the
     same person's, or with a typing mistake that nothing compared before, is refused at every
-    *Reconnect*, and only a new account helps (0108 T8 (e)).
+    *Reconnect*, and only a new account helps (0108 T8 (e)). Nor does anything else help one saved
+    with a character nobody can see, which no door takes since 2026-12-24.
 
 **Later, during the alpha**, as it stood that evening: calendars that somebody shares (0171 T6 and
 T7); a hold for one organisation (0143 T2d); the page of known limits (0144 T2); an organisation's

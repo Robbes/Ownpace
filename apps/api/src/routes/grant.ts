@@ -813,8 +813,10 @@ router.post(
       });
 
       res.json({
-        // The provider offers the named account first. Only a convenience:
-        // the callback refuses any other account that signs in (T8 (b)).
+        // Google is told the named account, and offers it first. Microsoft
+        // asks which one every time and Dropbox takes no name, so each decides
+        // what of this it uses. A convenience in any case: the callback
+        // refuses any other account that signs in (T8 (b)).
         url: GRANT_PROVIDERS[provider]!.consentUrl!({
           account: loaded.subject.from,
           state,

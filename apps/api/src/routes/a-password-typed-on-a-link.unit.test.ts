@@ -360,6 +360,64 @@ describe('stored only when it works (§5.3 step 7, §4.3)', () => {
   });
 });
 
+describe('a login is tried, and kept, as it reads', () => {
+  // A name copied from a page or an address book can carry a character no
+  // screen shows. Its server refused it as a wrong password, and five of those
+  // lock the card, with nothing on the page to correct.
+  /** The destination as a kind and config of the case's own; the row is put back after it. */
+  async function withDestination(kind: string, config: Record<string, unknown>, run: () => Promise<void>): Promise<void> {
+    const [was] = await q('SELECT kind, config FROM connection WHERE id = $1', [R.soverin]);
+    const set = (k: unknown, c: unknown) =>
+      q('UPDATE connection SET kind = $2, config = $3::jsonb WHERE id = $1', [R.soverin, k, JSON.stringify(c)]);
+    await set(kind, config);
+    try {
+      await run();
+    } finally {
+      await set(was!.kind, was!.config);
+    }
+  }
+  const destinationCard = async (token: string) => {
+    const page = await request(app).get(`/api/grant/${token}`);
+    return (page.body.accounts as Array<{ ref: string; role: string; fields: Array<{ key: string; who: string }> }>).find(
+      (a) => a.role === 'target',
+    )!;
+  };
+  const keptLogin = async () => {
+    const [row] = await q('SELECT secret_ref FROM connection WHERE id = $1', [R.soverin]);
+    return SecretStore.decryptCredentials(row!.secret_ref as string);
+  };
+
+  it('typed by the person: Infomaniak’s sync user, whose password is kept as it came', async () => {
+    await withDestination('infomaniak', { host: 'sync.infomaniak.com', port: 443 }, async () => {
+      const { token } = await mintFor(driver, R);
+      const card = await destinationCard(token);
+      expect(card.fields.filter((f) => f.who === 'person').map((f) => f.key)).toEqual(['username', 'password']);
+
+      const password = 'placeholder\u200b-as-it-came ';
+      const res = await put(token, { ref: card.ref, values: { username: '\u200bAB12345\u2060 ', password } });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(server.logins[0]!.creds).toMatchObject({ username: 'AB12345', password });
+      expect(await keptLogin()).toMatchObject({ username: 'AB12345', password });
+
+      // And nothing but such characters is a field left empty: no login is tried.
+      const none = await put(token, { ref: card.ref, values: { username: '\u200b', password } });
+      expect(none.body.error).toBe('values_not_the_fields');
+      expect(server.logins).toHaveLength(1);
+    });
+  });
+
+  it('saved for them by its address alone, before such a character was left out', async () => {
+    await withDestination('caldav', { host: 'dav.example.org', port: 443, user: '\u202aanna@example.org\u202c' }, async () => {
+      const { token } = await mintFor(driver, R);
+      const card = await destinationCard(token);
+      const res = await put(token, { ref: card.ref, values: { password: ANNAS_SOVERIN } });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(server.logins[0]!.creds).toMatchObject({ username: 'anna@example.org' });
+      expect(await keptLogin()).toMatchObject({ username: 'anna@example.org' });
+    });
+  });
+});
+
 describe('replay, revocation and whose account (§7.2, §7.5, D1, D3)', () => {
   it('answers a replay already_connected and tries no login', async () => {
     await q('UPDATE connection SET secret_ref = NULL WHERE id = $1', [R.soverin]);

@@ -101,7 +101,7 @@ import {
 } from './migrations/index.ts';
 import { pressSyncNow } from './migrations/sync-now.ts';
 import { savedAccount } from './migrations/own-sign-in.ts';
-import { accountNamed } from './migrations/signed-in-account.ts';
+import { accountNamed, valueToSave } from './migrations/signed-in-account.ts';
 import { addressToKeep, anothersSignIn, askWhoseSignIn, signInField } from './whose-sign-in.ts';
 import { serverFault } from '../server-fault.ts';
 import { writeRefusal } from '../write-refusal.ts';
@@ -522,13 +522,24 @@ function invalidValuesRefusal(error: z.ZodError): {
   };
 }
 
+/**
+ * Field key → what the person typed. Which keys are expected comes from the
+ * shared descriptor, so a form and this route cannot disagree.
+ *
+ * An account's name is taken as it reads (`valueToSave`), here and before
+ * anything uses it: a target's login is stored from these values and not from
+ * the create door's shape, which takes it the same way. A name with nothing
+ * left in it is a missing one.
+ */
+const TypedValues = z
+  .record(z.string(), z.string())
+  .overwrite((values) => Object.fromEntries(Object.entries(values).map(([key, typed]) => [key, valueToSave(key, typed)])));
+
 const AddSchema = z.object({
   role: z.enum(['source', 'target']),
   type: z.string().min(1),
   displayName: z.string().min(1).max(255),
-  /** Field key → what the person typed. Which keys are expected comes from
-   *  the shared descriptor, so a form and this route cannot disagree. */
-  values: z.record(z.string(), z.string()),
+  values: TypedValues,
   /**
    * Saved for this person, who types its password on their grant link's page
    * (workplan 0174 §8.2): a password kind only, no secret taken, not probed.
@@ -1377,7 +1388,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     if (!id) return void writeRefusal(res, 400, { error: 'invalid_path', message: 'id is required' });
 
-    const parsed = z.object({ values: z.record(z.string(), z.string()) }).safeParse(req.body);
+    const parsed = z.object({ values: TypedValues }).safeParse(req.body);
     if (!parsed.success) {
       return void writeRefusal(res, 400, { error: 'invalid_body', message: 'Send { values }.' });
     }
