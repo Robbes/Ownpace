@@ -1298,9 +1298,14 @@ describe('an invitation, on a phone, in Dutch (0093)', () => {
 /**
  * SOMEBODY WHO BELONGS TO NO ORGANISATION, OR NO LONGER DOES (2026-12-24), on
  * a phone, in Dutch. The API's answer to a member who was removed took them to
- * the sign-in page without a word.
+ * the sign-in page without a word; and somebody who is invited, and in no
+ * organisation yet, was led to the invitation from some pages and not from
+ * others. The page that is asked for here is loaded afresh each time, as an
+ * address somebody typed or kept is.
  */
 describe('somebody in no organisation, on a phone, in Dutch', () => {
+  const ME = FIXTURES['GET /api/me'] as object;
+
   it('is told on the sign-in page that they were signed out, why, and what to do', async () => {
     const l = await open('/docs', { locale: 'nl', phone: true });
     const { page } = l;
@@ -1323,6 +1328,28 @@ describe('somebody in no organisation, on a phone, in Dutch', () => {
       await page.close();
     } finally {
       failures.delete('GET /api/migrations');
+    }
+  });
+
+  it('is led to the invitation that waits for them from each page they can open first', async () => {
+    const l = await open('/docs', { locale: 'nl', phone: true });
+    const { page } = l;
+    // Out of the organisation they signed in to, and invited to one: the page of the invitation reads that.
+    FIXTURES['GET /api/me'] = { ...ME, tenantId: undefined, role: undefined, tenants: [], invitations: [INVITATION] };
+    try {
+      await page.goto(`${BASE}/invitations`, { waitUntil: 'networkidle', timeout: 30_000 });
+      await page.getByText(INVITATION.name).waitFor({ timeout: 10_000 });
+      for (const path of ['/tenants', '/billing', '/setup', '/docs/google']) {
+        await page.goto(`${BASE}${path}`, { waitUntil: 'commit', timeout: 30_000 });
+        await expect
+          .poll(() => new URL(page.url()).pathname, { timeout: 15_000, message: `${path} did not lead to the invitation` })
+          .toBe('/invitations');
+        await page.getByRole('heading', { name: 'U bent uitgenodigd' }).waitFor({ timeout: 10_000 }); // invite.title
+        await page.getByText(INVITATION.name).waitFor({ timeout: 10_000 });
+      }
+      await page.close();
+    } finally {
+      FIXTURES['GET /api/me'] = ME;
     }
   });
 });

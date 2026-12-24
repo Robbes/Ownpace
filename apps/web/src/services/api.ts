@@ -35,6 +35,8 @@ const INVITATIONS = '/invitations';
  * and in place of the page that refused, so that *Back* does not open that one
  * again. Every client a page of the app reads with asks this of its refusals:
  * *Decisions* and a person's report read with `operating-service.ts` alone.
+ * From a page that asks nothing of an organisation, the route table leads there
+ * (`InvitationFirst` in `AppRoutes.tsx`).
  *
  * Not for a platform operator, whose own pages need no organisation. The
  * invitation's page itself asks nothing that is refused this way, so it is never
