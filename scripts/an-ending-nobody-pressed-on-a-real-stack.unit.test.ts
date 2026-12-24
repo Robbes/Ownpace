@@ -38,6 +38,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { confirmedListCsv, type ConfirmedRowView } from '../packages/shared/src/confirmed-list.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const script = readFileSync(join(ROOT, 'deploy/compose/smoke-managed.sh'), 'utf8');
@@ -76,7 +77,7 @@ interface Fault {
   /** *Sync now*, pressed over the run's own task once it has changed in the source. */
   readonly syncNow?: 'refused' | 'never ends' | 'fails';
   /** What goes wrong with that task then. */
-  readonly again?: 'the source refuses it' | 'it is not copied' | 'the old answer stays' | 'the press is refused' | 'it is not read again' | 'the list is cut short';
+  readonly again?: 'the source refuses it' | 'it is not copied' | 'the old answer stays' | 'the press is refused' | 'it is not read again' | 'the export does not name it' | 'the export is refused';
   /** And once it has changed there again, after *Keep copying*. */
   readonly kept?: 'the source refuses it' | 'it is written over' | 'it is not met' | 'its copy is gone' | 'it reads as not checked';
   /** The API does not answer the read of the kept tasks' last pass, before the tick. */
@@ -275,7 +276,7 @@ function stack(fault: Fault) {
       m.readBack = 'reading';
       return [202, { [id]: { started: true } }];
     }
-    if (door === 'confirmed-list') {
+    if (door === 'confirmed-list' || door === 'confirmed-list/export') {
       const wrong = fault.readBack && LEFT_AS[fault.readBack];
       const last = [...m.copied.values()].pop();
       const stateOf = (file: string): string => {
@@ -286,12 +287,15 @@ function stack(fault: Fault) {
       const states = [...source.keys()].map((file) => ({ file, state: stateOf(file) }));
       const byState = { verified: 0, differs: 0, present: 0, yours: 0, missing: 0, unchecked: 0 } as Record<string, number>;
       for (const { state } of states) byState[state]! += 1;
-      // Every item that is not verified is a row, by the UID its file is named for.
-      const rows = states
-        .filter(({ state }) => state !== 'verified')
-        .map(({ file, state }) => ({ state, domain: 'task', collection: LIST, naturalKey: file.replace('.ics', ''), confirmedAt: null }));
-      const cut = fault.again === 'the list is cut short' && m.again.size > 0 ? { rows: [], truncated: true } : { rows };
-      return [200, { [id]: { verified: byState.verified, total: source.size, ...cut, byState, lastPass: { state: m.readBack === 'reading' ? 'running' : (m.readBack ?? 'never-run') } } }];
+      // Every item is a row, by the UID its file is named for, in lower case as
+      // the CalDAV reader keeps one (`normalizeUid`).
+      const rows = states.map(({ file, state }) => ({ state, claim: 'fingerprint', domain: 'task', collection: LIST, naturalKey: file.replace('.ics', '').toLowerCase(), displayName: file, confirmedAt: null }) as ConfirmedRowView);
+      if (door === 'confirmed-list/export') {
+        if (m.again.size > 0 && fault.again === 'the export is refused') return [500, { error: 'confirmed_export_failed' }];
+        // As the product writes it, so a column that moves is seen here.
+        return [200, confirmedListCsv(m.again.size > 0 && fault.again === 'the export does not name it' ? rows.slice(0, -1) : rows)];
+      }
+      return [200, { [id]: { verified: byState.verified, total: source.size, rows: rows.filter(({ state }) => state !== 'verified'), byState, lastPass: { state: m.readBack === 'reading' ? 'running' : (m.readBack ?? 'never-run') } } }];
     }
     const press = /^domains\/(\w+)\/(end|keep)$/.exec(door);
     if (!press) return [404, { error: 'no_such_door' }];
@@ -337,7 +341,7 @@ function stack(fault: Fault) {
     }
     const [path = '', query] = url.split('?');
     const [code, body] = api(req.method!, path, query === 'force=true', text ? (JSON.parse(text) as Record<string, unknown>) : {});
-    return [code, JSON.stringify(body)];
+    return [code, typeof body === 'string' ? body : JSON.stringify(body)];
   };
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     let text = '';
@@ -500,7 +504,8 @@ describe('the gate ends one data type, keeps another, and reads everything back 
     ['the pass that Sync now asked for fails', { syncNow: 'fails' }, 'the pass that Sync now asked for: that pass failed'],
     ['a change in the source is not copied', { again: 'it is not copied' }, "for the run's own task, without the change made in the source"],
     ['an answer about the copy before still counts', { again: 'the old answer stays' }, "after the run's own task was copied again: 'verified 2' (expected 'unchecked 1')"],
-    ['the list of what is confirmed is cut short', { again: 'the list is cut short' }, "after the run's own task was copied again: 'unread (cut short)'"],
+    ['what is confirmed does not name the task', { again: 'the export does not name it' }, "after the run's own task was copied again: 'not named 1' (expected 'unchecked 1')"],
+    ['what is confirmed cannot be read', { again: 'the export is refused' }, "after the run's own task was copied again: 'unread (HTTP 500)'"],
     ['a second read-back does not start', { again: 'the press is refused' }, 'Read everything back, asked again, answered 502; after 0s'],
     ['a second read-back does not read what was copied again', { again: 'it is not read again' }, "asked again, answered 202; after 6s it says 'unchecked 1' of the run's own task (expected 'verified 2')"],
     ['the last runs cannot be dated back', { noAnswer: 'UPDATE run SET started_at' }, "the two migrations' last runs could not be dated back"],
