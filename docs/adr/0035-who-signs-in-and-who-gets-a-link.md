@@ -41,9 +41,9 @@
   (`withdraw-grant.ts`).
 - Either page can **report** a link to the Ownpace team's helpdesk or support mailbox, never to
   the organisation that asked; a reply address is optional (`link-reports.ts`).
-- **The provider's error text and failing items' names follow whose data it is** (owner, 2026-10-03;
-  decision 5): the progress page shows categories only; the owner sees them for the
-  organisation's accounts, and only the category and a reference for one a person granted
+- **The provider's error text and items' names follow whose data it is** (owner, 2026-10-03,
+  2026-12-24; decision 5): the progress page shows categories only; the owner sees them for the
+  organisation's accounts, and categories, references and counts for one a person granted
   (`whose-data.ts`).
 
 ## Context
@@ -216,10 +216,14 @@ action (`classifyFailure`). **The text follows whose data it is** (the owner, 20
   organisation cannot read this person's data — would otherwise leak through an error message.
   Support finds the full line by the reference, so the failure is surfaced, not masked (hard
   rule 9).
+- **What is confirmed, and its export, count that account's items and name none** (the owner,
+  2026-12-24: *"yes to all"*, to counts only). The list named every item: a mail's subject, an
+  appointment, a contact, a file. The owner sees how many items of each data type have which
+  result, and nobody is asked to decide on one.
 - **The Deletions and Moves queues keep naming that person's files and folders** to the owner
   (the owner, 2026-10-03: *"b"*): the owner is who decides on them, and a decision has to know
-  what it is about. This decision covers a failure's text and the failing items' names, not those
-  queues.
+  what it is about. This decision covers a failure's text, the failing items' names and the list
+  of what is confirmed, not those queues.
 
 The admin may **see, and nudge — never act on someone's behalf**: see who is stuck, re-issue a
 link, never hold the credential. That is the support burden this ADR buys, accepted knowingly.
@@ -238,11 +242,13 @@ stopped, without the provider's text (`withheldDiscovery`), and still reads as a
 Since 2026-12-24 three more answers keep to it. The count names nothing it counted: its numbers
 stay, and what stays behind is said by its reason (*Trash*, *Spam*). The run history says which data
 type failed, without the provider's line (`withheldRun`). A finding of the check leaves out what it
-quotes from an account (`verificationInOurWords`). The pages are not listed by hand any more:
+quotes from an account (`verificationInOurWords`). The list of what is confirmed and its export
+count (`confirmedCountsOf`, `namesWithheld`), and so does the export of the migration records that
+is made by hand (`docs/operator-runbook.md`, *An export on request*), since it goes to the
+organisation. The pages are not listed by hand any more:
 `what-the-owners-pages-do-not-name.unit.test.ts` opens every read of a migration, over rows that
 carry one name wherever a job can leave one. Its exceptions are the queues *Deletions*, *Moves* and
-*Sharing*, whose items the owner decides on, and the list of what is confirmed, which is a question
-for the owner (workplan 0006 §AH, 13).
+*Sharing*, whose items the owner decides on.
 
 ### 6. There are no seats, and this ADR must not invent one
 
@@ -424,3 +430,7 @@ The full record, word for word as it read before this consolidation:
 - **2026-12-24** — Three answers did not keep to decision 5 yet: the names of what the count found,
   the provider's line in the run history, and what a finding of the check quotes from an account.
   Nothing was decided. Record: *Decision* 5.
+- **2026-12-24, after that** — **Amended**, by the owner (*"yes to all"*, on whether *What is
+  confirmed* and its export show the organisation counts only): decision 5 covers that list too, for
+  an account that a person connected through their own link. Record: *Decision* 5, and *Operative
+  rules*, the last bullet.

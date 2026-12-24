@@ -6837,6 +6837,12 @@ paths:
         after it was read back is `unchecked` too, whatever was answered: that
         was about the copy before. The next read-back asks about this one.
 
+        **An account that the person being migrated connected themselves is
+        counted, and not named** (ADR-0035 decision 5): a row names a message, a
+        file or a contact of theirs. `namesWithheld` carries the numbers per data
+        type then, and `rows` holds one row for all the items of a data type in
+        one state, with an empty `collection` and `naturalKey`.
+
         **This walks the mapping's items**, because the headline is derived
         rather than stored. It is a page somebody opens, not something to poll:
         a screen watching a pass should poll the mapping's runs, which reads one
@@ -6880,6 +6886,12 @@ paths:
                         digest: { type: [string, 'null'] }
                         changed: { type: integer }
                         older: { type: integer }
+                        unguarded:
+                          type: integer
+                          description: Of `older`, the copies that nothing changes, because they have no version to guard the write with.
+                        left:
+                          type: integer
+                          description: Of `older`, the copies whose source changed after the switch. No press rewrites those.
                     byState:
                       type: object
                       description: |
@@ -6912,6 +6924,34 @@ paths:
                     truncated:
                       type: boolean
                       description: '`rows` is the first N of more. The export carries the rest.'
+                    namesWithheld:
+                      type: array
+                      description: |
+                        Present where the person being migrated connected the
+                        account themselves, held or taken back: every item counted
+                        by data type and state, the verified ones included, in
+                        place of rows that would name them (ADR-0035 decision 5).
+                        A data type without an item is not in it. Managed only.
+                      items:
+                        type: object
+                        required: [domain, byState]
+                        properties:
+                          domain: { type: string }
+                          byState:
+                            type: object
+                            description: The same eight states as `byState` above, of this data type alone.
+                            required:
+                              [verified, differs, present, yours, missing, never-placed, removed, unchecked]
+                            additionalProperties: false
+                            properties:
+                              verified: { type: integer }
+                              differs: { type: integer }
+                              present: { type: integer }
+                              yours: { type: integer }
+                              missing: { type: integer }
+                              never-placed: { type: integer }
+                              removed: { type: integer }
+                              unchecked: { type: integer }
                     rows:
                       type: array
                       items:
@@ -6923,7 +6963,7 @@ paths:
                             enum: [verified, differs, present, yours, missing, never-placed, removed, unchecked]
                           claim:
                             type: string
-                            enum: [byte-hash, fingerprint, none]
+                            enum: [byte-hash, fingerprint, container-parts, none]
                             description: |
                               What "matched" means for this row. A calendar server
                               re-serialises what it stores, so a calendar row can
@@ -6995,7 +7035,7 @@ paths:
       - $ref: '#/components/parameters/MappingId'
     get:
       tags: [Operating]
-      summary: The confirmed list as CSV — every row, verified ones included
+      summary: The confirmed list as CSV — every row, verified ones included, or the counts
       description: |
         The full export half of decision D10, and the difference from the list
         above is the point: the screen shows what is actionable, while somebody
@@ -7008,6 +7048,11 @@ paths:
         Its columns are `domain`, `collection`, `item`, `name`, `state`,
         `claim`, `checked_at` and `address`, the row's address mark (`changed`,
         `older`, or empty), as the list's `rows[].address` says it.
+
+        For an account that the person being migrated connected themselves it is
+        the counts instead, as the list's `namesWithheld` (ADR-0035 decision 5):
+        the columns are `domain`, `state` and `items`, with a line for each data
+        type and state that has items, and nothing in it names one.
 
         Written for a spreadsheet: a UTF-8 BOM (without one Excel reads the file
         in the local codepage and every accented name arrives as mojibake), CRLF

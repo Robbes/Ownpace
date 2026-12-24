@@ -422,6 +422,10 @@ describe('the headline is assembled in one place', () => {
       // match, and the list asks that of the two digests a row carries. The
       // predicate lived beside the address change, which hashes; it moved to a
       // module that imports nothing, rather than be copied here.
+      //
+      // `discovery.ts` lent its types from the start, and since 2026-12-24 the
+      // order of the data types too, for the counts of an account whose names
+      // are its person's own (ADR-0035 decision 5). It imports nothing.
       './address-digest-due.ts',
       './discovery.ts',
       './fingerprint-scheme.ts',
@@ -429,7 +433,7 @@ describe('the headline is assembled in one place', () => {
     ]);
     // The new dependency is only safe while it stays pure, so say so here
     // rather than trusting it.
-    for (const pure of ['fingerprint-scheme.ts', 'address-digest-due.ts']) {
+    for (const pure of ['fingerprint-scheme.ts', 'address-digest-due.ts', 'discovery.ts']) {
       const text = source(`packages/shared/src/${pure}`);
       expect(
         [...text.matchAll(/^import .*? from '([^']+)';$/gm)].map((m) => m[1]!),

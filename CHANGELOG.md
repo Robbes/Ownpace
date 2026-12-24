@@ -62,6 +62,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   name them. The count keeps its numbers and says *Trash* or *Spam* for what stays behind, the history
   says which data type failed, and a finding of the check leaves out what it quotes from the account.
   An account that the organisation connected itself shows everything, as before.
+- **Nor the names of what is in it, on *What is confirmed*** (ADR-0035). The page and its download
+  named every item: a mail's subject, an appointment, a contact, a file. For an account that somebody
+  connected themselves they say how many items of each type have which result, and no more. So does
+  the export of the migration records that an operator makes by hand (0155 T0), whose words for an
+  item also follow the app's again.
 - **An item copied again after it was read back no longer says *Verified*** (0117 T2). A document that
   changes is copied again, and the page that says what the destination can confirm went on answering
   for the copy before: *Verified*, in the download too, on the page somebody decides on before they

@@ -24,7 +24,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { createPgliteDb, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver, LedgerConnection } from '@openmig/ledger';
 import type { MappingId, TenantId } from '@openmig/shared';
-import { readConfirmedList, runningConfirmation, streamConfirmedListCsv } from './confirmed-list-read.ts';
+import { confirmedCountsExport, readConfirmedList, runningConfirmation, streamConfirmedListCsv } from './confirmed-list-read.ts';
 
 // UUID family 0047…, unused elsewhere in the repo.
 const TENANT = '00470000-e29b-41d4-a716-446655440001' as TenantId;
@@ -129,6 +129,43 @@ describe('the count is of the ACCOUNT, not of what is shown', () => {
     expect(list.verified).toBe(38);
     expect(list.rows).toHaveLength(2);
     expect(list.rows.every((r) => r.state !== 'verified')).toBe(true);
+  });
+
+  /**
+   * AN ACCOUNT ITS PERSON CONNECTED (ADR-0035 decision 5; the owner,
+   * 2026-12-24): the same walk, every item counted, and no name in the answer.
+   */
+  it('counts the whole of an account whose names are its person’s own, and sends none of them', async () => {
+    await seed(40, 38);
+    await q(
+      `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, display_name, content_hash, status)
+       VALUES ($1,$2,'file','/Home','/Home/k-file.odt','k-file','k-file.odt','h','copied')`,
+      [TENANT, MAPPING],
+    );
+    const list = await readConfirmedList(scope(), 'active', { withoutNames: true });
+    expect(list).toMatchObject({ total: 41, verified: 38, byState: { verified: 38, missing: 2, unchecked: 1 } });
+    expect(list.namesWithheld?.map((c) => [c.domain, c.byState.verified, c.byState.missing, c.byState.unchecked])).toEqual([
+      ['email', 38, 2, 0],
+      ['file', 0, 0, 1],
+    ]);
+    // One row for what is missing and one for what was not asked: never none,
+    // which reads as *every item matched*, and never *there are more*, which
+    // points at a download that has no row either.
+    expect(list.rows.map((r) => [r.domain, r.state, r.naturalKey, r.collection])).toEqual([
+      ['email', 'missing', '', ''],
+      ['file', 'unchecked', '', ''],
+    ]);
+    expect(list.truncated).toBeUndefined();
+    expect(await confirmedCountsExport(scope())).toBe(
+      '\uFEFFdomain,state,items\r\nemail,verified,38\r\nemail,missing,2\r\nfile,unchecked,1\r\n',
+    );
+    for (const said of [JSON.stringify(list), await confirmedCountsExport(scope())]) {
+      expect(said).not.toMatch(/k-\d|k-file|INBOX|Home/);
+    }
+    // The control: the organisation's own account keeps its names.
+    const ours = await readConfirmedList(scope(), 'active');
+    expect(ours.namesWithheld).toBeUndefined();
+    expect(JSON.stringify(ours)).toContain('/Home/k-file.odt');
   });
 
   it('states a total larger than the rows it carries', async () => {

@@ -17,8 +17,11 @@
  * - For an account a person connected, held or taken back: in none of them.
  *   What may name items to the organisation is in `NAMED_ON_PURPOSE`, each
  *   with who decided it. A read that is new is walked from the day it exists.
- * - For an account the organisation connected itself: in the six that always
+ * - For an account the organisation connected itself: in the eight that always
  *   showed it. That is the control: the same rows, so each had it to send.
+ *
+ * What is confirmed, and its export, were on the list of exceptions until the
+ * owner was asked (2026-12-24, *"yes to all"*, to numbers only).
  */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
@@ -27,7 +30,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import { PROVIDER_WORDS_WITHHELD } from '@openmig/shared';
+import { PROVIDER_WORDS_WITHHELD, type ConfirmedListQueue } from '@openmig/shared';
 
 // UUID family 0035c500-…, unused elsewhere in the repo.
 const TENANT = '0035c500-e29b-41d4-a716-446655440001';
@@ -55,14 +58,14 @@ const NAMED_ON_PURPOSE: Readonly<Record<string, string>> = {
   '/:mappingId/moves': 'the owner decides on them, so they are named (ADR-0035 decision 5, "b")',
   '/:mappingId/moves/:hash/receipt': 'of a removal ordered by name on that queue',
   '/:mappingId/sharing': 'a share is given again by whoever runs the migration, which needs what it is of',
-  '/:mappingId/confirmed-list': 'asked of the owner (workplan 0006 AH)',
-  '/:mappingId/confirmed-list/export': 'asked of the owner (workplan 0006 AH)',
 };
 
 /** Where the folder's name showed, and shows, for an account the organisation connected. */
 const SHOWS_OUR_OWN = [
   '/:mappingId',
   '/:mappingId/completion-report',
+  '/:mappingId/confirmed-list',
+  '/:mappingId/confirmed-list/export',
   '/:mappingId/discovery',
   '/:mappingId/failures',
   '/:mappingId/runs',
@@ -284,6 +287,22 @@ describe('and each still says that something went wrong', () => {
           `${PROVIDER_WORDS_WITHHELD} Cutover is blocked: their completeness is unknown.`,
       }),
     ]);
+  });
+
+  it('what is confirmed: how many items of each data type have which result, in the list and in its export', async () => {
+    const body = (await read('/confirmed-list')) as unknown as Record<string, ConfirmedListQueue>;
+    const list = body[MIGRATIONS.theirs.mapping]!;
+    expect(list).toMatchObject({ verified: 0, total: 1, byState: { 'never-placed': 1, missing: 0 } });
+    expect(list.namesWithheld?.map(({ domain, byState }) => [domain, byState['never-placed'], byState.verified])).toEqual([
+      ['email', 1, 0],
+    ]);
+    // Not empty: an empty `rows` reads on a page from before as *every item matched*.
+    expect(list.rows).toEqual([
+      { domain: 'email', collection: '', naturalKey: '', state: 'never-placed', claim: 'none', confirmedAt: null },
+    ]);
+
+    const { said } = await answer('/:mappingId/confirmed-list/export', MIGRATIONS.theirs.mapping);
+    expect(said).toBe('\uFEFFdomain,state,items\r\nemail,never-placed,1\r\n');
   });
 
   it('the count: how much stays behind and why, and which count stopped', async () => {

@@ -1850,6 +1850,8 @@ in #2501.
     names of contacts and files. ADR-0035 decision 5 is about what failed, and *Deletions* and
     *Moves* were decided apart from it; nobody decided about this list. Does it keep the names, and
     does the page where the person gives access say so, or does it leave them out (0137)?
+    **Answered 2026-12-24, *"yes to all"*: it leaves them out.** Built for alpha.43: both count per
+    data type and result, and the export that is made by hand does too (ADR-0035 decision 5).
 
 **Later, during the alpha**, as it stood that evening: calendars that somebody shares (0171 T6 and
 T7); an organisation's own name in the mails it sends, which its owner writes (the invitation names
