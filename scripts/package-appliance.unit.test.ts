@@ -31,7 +31,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createHash } from 'node:crypto';
 import { nodeRuntimeVersion, shaFor, verifySha256 } from './package-appliance.mjs';
-import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, execFileSync, type ChildProcess } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
@@ -124,6 +124,18 @@ async function waitForHealth(url: string, deadlineMs = 90_000): Promise<void> {
   }
 }
 
+/**
+ * Where the child says it listens. It is started on port 0, so the system gives it a free one, and
+ * nobody else can answer for it: on a fixed port, an appliance that an earlier run of this file had
+ * left behind did, while this run's had stopped because the port was taken (2026-12-24).
+ */
+async function whereItListens(): Promise<string> {
+  await waitForLog('[appliance] listening on', 90_000);
+  const at = /\[appliance\] listening on (http:\/\/127\.0\.0\.1:\d+)/.exec(log)?.[1];
+  if (at === undefined) throw new Error(`the appliance never said where it listens:\n${log}`);
+  return at;
+}
+
 /** Start `start.mjs` from INSIDE the payload, with no repository in sight. */
 function launch(port: number): ChildProcess {
   const proc = spawn(process.execPath, ['start.mjs'], {
@@ -187,6 +199,9 @@ describe('the staged payload', () => {
       'carry-over.mjs',
       'node_modules/pglite-postgres18/package.json',
       'node_modules/@electric-sql/pglite-tools/package.json',
+      // What ends the service (0085 T9): from the image and the zip, where an owner has no
+      // checkout to run it from.
+      'forget-me.mjs',
       // The operator scripts. Without these, Phase 3 of the Windows runbook
       // tells somebody to fetch four files out of a source checkout — on a
       // machine the product promises needs nothing installed.
@@ -213,7 +228,7 @@ describe('the staged payload', () => {
     // reader of the user's environment is `pg`'s pgpass, which reads $HOME,
     // and the image sets HOME. A dependency that starts calling it fails here
     // rather than at a self-hoster's start.
-    for (const file of ['appliance.mjs', 'start.mjs', 'carry-over.mjs']) {
+    for (const file of ['appliance.mjs', 'start.mjs', 'carry-over.mjs', 'forget-me.mjs']) {
       const text = readFileSync(join(payload, file), 'utf-8');
       expect(text.match(/\buserInfo\s*\(/g), `${file} calls os.userInfo()`).toBeNull();
     }
@@ -412,8 +427,8 @@ describe('the staged payload', () => {
 
 describe('the staged payload, running', () => {
   it('boots from its own directory with no DATABASE_URL and no repository', async () => {
-    child = launch(18_431);
-    base = 'http://127.0.0.1:18431';
+    child = launch(0);
+    base = await whereItListens();
     await waitForHealth(`${base}/healthz`);
     await waitForLog('persistence: pglite');
 
@@ -447,16 +462,80 @@ describe('the staged payload, running', () => {
   }, 30_000);
 
   it('comes back up on the same data directory, and does not re-migrate', async () => {
-    child = launch(18_432);
+    child = launch(0);
     log = '';
-    await waitForHealth('http://127.0.0.1:18432/healthz');
+    base = await whereItListens();
+    await waitForHealth(`${base}/healthz`);
     await waitForLog('schema up to date');
     expect(log).toContain('schema up to date');
     expect(log).not.toContain('applying 0001_baseline.sql');
 
-    const res = await fetch('http://127.0.0.1:18432/status');
+    const res = await fetch(`${base}/status`);
     expect(((await res.json()) as { mappings: unknown[] }).mappings).toHaveLength(1);
   }, 180_000);
+});
+
+describe('ending the service from the payload, as its owner does (0085 T9)', () => {
+  /**
+   * `forget-me.mjs` in the payload, with the bare environment `launch` starts the appliance with: it
+   * has to find what the appliance keeps with nothing set, as the appliance did. No Google token is
+   * in it, so Google is never asked.
+   */
+  function forgetMe(...args: string[]): { code: number | null; said: string } {
+    const { status, stdout, stderr } = spawnSync(process.execPath, ['forget-me.mjs', ...args], {
+      cwd: payload,
+      env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' },
+      encoding: 'utf-8',
+      timeout: 60_000,
+    });
+    return { code: status, said: `${stdout}\n${stderr}` };
+  }
+
+  it('is a program of its own, and nothing else in its bundle runs when it does', () => {
+    // Every module of a bundle has the bundle's own URL, so one more that asks whether it is the
+    // script Node was given would answer yes, and run beside it: the server's entry point does.
+    const own = readFileSync(join(payload, 'forget-me.mjs'), 'utf-8');
+    expect(own.match(/process\.argv\[1\]/g)).toHaveLength(1);
+    // And the server is not a program that could end the service, whatever it is started with.
+    expect(readFileSync(join(payload, 'appliance.mjs'), 'utf-8')).not.toContain('WITHOUT THE DATA');
+  });
+
+  it('refuses while the appliance runs, and says how to stop it', () => {
+    // Started on this data by the case before, and still running.
+    expect(child?.exitCode).toBeNull();
+    const { code, said } = forgetMe('--dry-run');
+    expect(code, said).toBe(1);
+    expect(said).toContain('Nothing has been withdrawn.');
+    expect(said).toContain('Stop it, and run forget-me again:');
+    expect(said).not.toContain('Only you can remove these');
+  }, 90_000);
+
+  it('once it is stopped: a dry run, and Done, on the database and the files the appliance used', async () => {
+    expect(await stop(child)).toBe(0);
+    const dry = forgetMe('--dry-run');
+    expect(dry.code, dry.said).toBe(0);
+    expect(dry.said).toContain(`(${TENANT}), credentials kept in the database`);
+    expect(dry.said).toContain('Dry run complete. Nothing was revoked.');
+
+    const { code, said } = forgetMe();
+    expect(code, said).toBe(0);
+    // From the mapping file: what only its owner can remove.
+    expect(said).toContain('Only you can remove these');
+    expect(said).toContain('Done. You may now delete the data');
+    // It withdraws, and deletes nothing: that is the owner's next step.
+    expect(existsSync(join(payload, 'data/pglite/PG_VERSION'))).toBe(true);
+    expect(existsSync(join(payload, 'data/pglite.lock'))).toBe(false);
+  }, 180_000);
+
+  it('after the data is deleted: WITHOUT THE DATA, and no database made where there was one', () => {
+    rmSync(join(payload, 'data/pglite'), { recursive: true });
+    const { code, said } = forgetMe();
+    expect(code, said).toBe(2);
+    expect(said).toContain(`There is no database in ${join(payload, 'data/pglite')}`);
+    expect(said).toContain('WITHOUT THE DATA.');
+    expect(said).not.toContain('You may now delete the data');
+    expect(existsSync(join(payload, 'data/pglite'))).toBe(false);
+  }, 90_000);
 });
 
 describe('a PostgreSQL 18 database, carried over by the payload at its first start (0181 T2)', () => {

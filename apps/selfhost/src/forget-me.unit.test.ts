@@ -30,12 +30,20 @@
  * operator can remove from the mapping files where they survive and from every
  * provider where they do not, and never says Done: exit 2, or NOT DONE (1)
  * over a failure. It never makes a database where there is none.
+ *
+ * AND WHAT IT TELLS AN OWNER TO DO NEXT (2026-12-24). The page on ending the
+ * service was followed to the letter on a standard appliance, and could not
+ * be: the command was in no image. Now that the image carries it, its own
+ * sentences are what an owner reads there: who has the database open and the
+ * command that stops it, the command that deletes the data, and what a
+ * compose file left out looks like.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { HoldPgliteLockOptions } from '@openmig/ledger';
 
 const revokeStoredCredentials = vi.fn();
 vi.mock('@openmig/orchestration/revoke-stored-credentials', () => ({
@@ -71,18 +79,29 @@ const fakeDriver = () => ({
 /** The PGlite opener, counted: one call where there is no database would make one. */
 const createPgliteDb = vi.fn();
 
-vi.mock('@openmig/ledger', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@openmig/ledger')>()),
-  createPgDb: () => ({
-    $pool: {},
-    close: () => {
-      closed.count++;
-      return Promise.resolve();
-    },
-  }),
-  pgDriver: () => fakeDriver(),
-  createPgliteDb: (...args: unknown[]) => createPgliteDb(...args),
-}));
+/**
+ * What the lock is given beside what the command gives it, and what taking it fails with: the real
+ * lock waits over a minute for another container's.
+ */
+const theLock = { options: {} as HoldPgliteLockOptions, error: null as Error | null };
+
+vi.mock('@openmig/ledger', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@openmig/ledger')>();
+  return {
+    ...real,
+    createPgDb: () => ({
+      $pool: {},
+      close: () => {
+        closed.count++;
+        return Promise.resolve();
+      },
+    }),
+    pgDriver: () => fakeDriver(),
+    createPgliteDb: (...args: unknown[]) => createPgliteDb(...args),
+    holdPgliteLock: (path: string, options: HoldPgliteLockOptions) =>
+      theLock.error ? Promise.reject(theLock.error) : real.holdPgliteLock(path, { ...options, ...theLock.options }),
+  };
+});
 
 /** What the real revoker is handed. Google is never called from a unit test. */
 const revoke = vi.fn();
@@ -158,6 +177,8 @@ beforeEach(async () => {
   rowsByQuery.tenants = [];
   storage.acquireError = null;
   storage.tenantQueryError = null;
+  theLock.options = {};
+  theLock.error = null;
   released.count = 0;
   closed.count = 0;
   queries.length = 0;
@@ -342,7 +363,8 @@ describe('after the data is wiped: the tokens in the environment are still withd
     const code = await run();
     expect(createPgliteDb).not.toHaveBeenCalled();
     expect(revoke).toHaveBeenCalledTimes(1);
-    expect(out).toMatch(/made by PostgreSQL 18, and this release reads PostgreSQL 19\. Run the forget-me of the release before this one, 0\.2\.0-alpha\.27 or older, which reads it/);
+    // First what works in the image and the zip alike; the older command is in neither, only in a checkout.
+    expect(out).toMatch(/made by PostgreSQL 18, and this release reads PostgreSQL 19\. Start the appliance of this release once, so it carries the database over, stop it, and run forget-me again; or run the forget-me of 0\.2\.0-alpha\.27 or older, which reads it, from a checkout of its tag\./);
     expect(out).toMatch(/NOT DONE\. The appliance's database is still there/);
     expect(out).not.toMatch(/You may now delete|already deleted the data/);
     expect(code).toBe(1);
@@ -473,6 +495,97 @@ describe('after the data is wiped: the tokens in the environment are still withd
     expect(out).toMatch(/Nothing was revoked/);
     expect(out).toMatch(/WITHOUT THE DATA/);
     expect(code).toBe(2);
+  });
+});
+
+describe('what it tells an owner to do next', () => {
+  const COMPOSE = 'docker compose -f deploy/selfhost/compose.yml';
+  const COMPOSE_PGLITE = `${COMPOSE} -f deploy/selfhost/compose.pglite.yml`;
+
+  /** A PGlite directory with a lock beside it that names this holder, touched just now. */
+  function lockedBy(note: Record<string, unknown>): string {
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
+    writeFileSync(join(dir, 'PG_VERSION'), '19\n');
+    writeFileSync(`${dir}.lock`, JSON.stringify({ since: new Date().toISOString(), token: 'the-appliance', ...note }));
+    tempDirs.push(dir, `${dir}.lock`);
+    vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
+    vi.stubEnv('SELFHOST_PGLITE_DIR', dir);
+    return dir;
+  }
+
+  it('gives the command for the storage, and Windows’ own on Windows', async () => {
+    const { ownersCommand } = await import('./forget-me.ts');
+    expect(ownersCommand('stop', false, false)).toBe(`${COMPOSE} stop app`);
+    expect(ownersCommand('delete', false, false)).toBe(`${COMPOSE} down -v`);
+    expect(ownersCommand('stop', true, false)).toBe(`${COMPOSE_PGLITE} stop app`);
+    expect(ownersCommand('delete', true, false)).toBe(`${COMPOSE_PGLITE} down -v`);
+    expect(ownersCommand('stop', true, true)).toBe('schtasks /End /TN OpenMigrateAppliance');
+    expect(ownersCommand('delete', true, true)).toBe('scripts\\uninstall-task.cmd -IncludeData');
+  });
+
+  it('says who has the database open, and the command that stops it', async () => {
+    const { ownersCommand } = await import('./forget-me.ts');
+    lockedBy({ pid: process.ppid, host: hostname() });
+    const refusal = (await run().catch((e: unknown) => e)) as Error;
+    expect(refusal.message).toContain(
+      'Nothing has been withdrawn.\nThe appliance has its database open for as long as it runs. Stop it, and ' +
+        `run forget-me again:\n  ${ownersCommand('stop', true)}`,
+    );
+    expect(out, 'refused at once, so nothing said about waiting').toBe('');
+  });
+
+  it('says that it waits, once, while it looks whether another container’s appliance still runs', async () => {
+    // Under compose the appliance is in another container, whose processes this one cannot see: the
+    // lock is watched for over a minute. Until 2026-12-24 that minute passed without a word.
+    const dir = lockedBy({ pid: 1, host: 'another-container' });
+    let t = Date.now();
+    theLock.options = { waitMs: 200, now: () => (t += 10) };
+    await expect(run()).rejects.toThrow(/The database is open in process 1 on "another-container".*Stop it, and run forget-me again/s);
+    expect(out).toBe(
+      `The appliance's lock on its database is there (${dir}.lock). Looking whether the appliance still runs: ` +
+        'this takes up to a minute and a half.\n',
+    );
+    expect(revoke).not.toHaveBeenCalled();
+  });
+
+  it('does not say to stop the appliance over a lock it could not make for another reason', async () => {
+    lockedBy({ pid: 1, host: 'another-container' });
+    theLock.error = Object.assign(new Error('EACCES: permission denied, open'), { code: 'EACCES' });
+    const refusal = (await run().catch((e: unknown) => e)) as Error;
+    expect(refusal.message).toBe('EACCES: permission denied, open Nothing has been withdrawn.');
+  });
+
+  it.each([
+    ['PostgreSQL', false],
+    ['PGlite', true],
+  ])('Done names the command that deletes the data on %s', async (_storage, pglite) => {
+    const { ownersCommand } = await import('./forget-me.ts');
+    configWith({ source: IMAP_SOURCE, target: JMAP_TARGET });
+    if (pglite) rmSync(`${lockedBy({ pid: 1, host: 'x' })}.lock`);
+    rowsByQuery.tenants = [{ id: TENANT, name: 'Acme' }];
+    expect(await run()).toBe(0);
+    expect(out).toContain(`\nDone. You may now delete the data: ${ownersCommand('delete', pglite)}\n`);
+  });
+
+  it.each([
+    ['PostgreSQL', false],
+    ['PGlite', true],
+  ])('without the data, on %s, it says that Docker’s settings come with the compose files', async (_storage, pglite) => {
+    // `compose.yml` alone, on the appliance that has no database server, starts a new and empty one:
+    // it reads as a wiped appliance, and DATABASE_URL is nothing its owner ever set.
+    configWith({ source: IMAP_SOURCE, target: JMAP_TARGET });
+    if (pglite) {
+      const dir = lockedBy({ pid: 1, host: 'x' });
+      rmSync(`${dir}.lock`);
+      rmSync(join(dir, 'PG_VERSION'));
+    }
+    expect(await run()).toBe(2);
+    expect(out).toMatch(/BEFORE deleting anything\. With Docker that comes from the compose files: name the same -f files as you start the appliance with\.\n$/);
+  });
+
+  it('says where compose takes the address from, when the database refuses it', async () => {
+    storage.acquireError = Object.assign(new Error('password authentication failed for user "x"'), { code: '28P01' });
+    await expect(run()).rejects.toThrow(/With Docker, compose\.yml makes it from the POSTGRES_ lines in deploy\/selfhost\/\.env\.$/);
   });
 });
 
