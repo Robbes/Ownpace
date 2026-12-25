@@ -2,7 +2,22 @@
 
 > **In one line:** The web app on phones, screen readers and in-app browsers: phone menu focus, `CreateMapping` wizard focus, the consent popup opened on the press, grant page language, ARIA state, axe and WebKit tests, an accessibility statement.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25, build: in *Start a migration*, a new account's form stands under the row that asks
+for it, for alpha.46.** Seen beside the change to *Accounts* of 2026-12-24 (below), and the same
+remark of the owner's taken to this step.
+- **What was so.** On *Where does it go?* the forms for new accounts were drawn after all the rows of
+  data types. One row and its form fit a phone's first window; with the four rows of an iCloud
+  account, the form began under the last of them.
+- **What changed.** Each form is drawn inside the list item of the first row that asks for its
+  account (`firstToAsk`, `ToStep`), the export's row included. A later row that asks for the same
+  new account draws no second form and says *Goes to the account you add above: …*. When the first
+  row chooses another, the form stands under the next one that asks.
+- **Tested.** Three unit cases on the two rows of the wizard's own flow, and a browser case on a
+  phone that walks to the step with every data type of an iCloud account: each form above the row
+  after it, the first one beginning in the first window, one form for each new account, and the
+  page fits. Five breaks, each failing a case.
 
 **2026-12-24, build: on *Accounts*, the fields come right under the provider that was picked, for
 alpha.45.** Two remarks of the owner's, from adding accounts on a phone the evening alpha.44 went

@@ -1892,6 +1892,76 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     }
   });
 
+  it('draws a new account’s form under the first row that asks for it, on a phone, and the rows after it say that it is that one', async () => {
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, added, {
+      // Nothing saved yet, so every row asks for a new account.
+      'GET /api/connections': { connections: [] },
+      'POST /api/connections': new FromBody(() => ({ id: 'c0000000-0000-4000-8000-0000000000a1', forPerson: true })),
+    });
+    const missesBefore = apiMisses.length;
+    let l: Loaded | undefined;
+    try {
+      l = await open(`/start?person=${PERSON}`, { phone: true });
+      const page = l.page;
+      const next = () => page.getByRole('button', { name: 'Next' }).click();
+      await page.getByRole('radio', { name: 'They do, with a link' }).check();
+      await next();
+      await page.getByRole('checkbox', { name: /^Apple/ }).check();
+      await next();
+      // Everything an iCloud account holds: a destination row for each.
+      await page.getByRole('heading', { level: 2, name: 'What moves?' }).waitFor({ timeout: 10_000 });
+      await next();
+      await page.getByRole('heading', { level: 2, name: 'Connect your accounts' }).waitFor({ timeout: 10_000 });
+      const icloud = page.locator('[data-for-person="apple"]');
+      await icloud.getByRole('textbox').first().fill('anna@icloud.invalid');
+      await icloud.getByRole('button', { name: 'Save for Anna' }).click();
+      await page.getByText('By link: anna@icloud.invalid').waitFor({ timeout: 10_000 });
+      await next();
+      await page.getByRole('heading', { level: 2, name: 'Where does it go?' }).waitFor({ timeout: 10_000 });
+
+      // Each row, top to bottom: what it asks for, where its select stands, and what its own item holds under it.
+      const rows = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLSelectElement>('select[aria-label^="Where "]')].map((select) => {
+          const item = select.closest('li')!;
+          const form = item.querySelector('section');
+          return {
+            choice: select.value,
+            top: select.getBoundingClientRect().top + window.scrollY,
+            form: form === null ? null : form.getBoundingClientRect().top + window.scrollY,
+            saysAbove: item.querySelector('[data-same-new]') !== null,
+          };
+        }),
+      );
+      expect(rows.length, 'an iCloud account’s data types, a row each').toBeGreaterThanOrEqual(3);
+      const asked = new Set<string>();
+      for (const [n, row] of rows.entries()) {
+        expect(row.choice, `row ${n + 1} asks for a new account`).toMatch(/^new:/);
+        if (asked.has(row.choice)) {
+          // The same new account as a row above: no second form, and it says so.
+          expect(row, `row ${n + 1}`).toMatchObject({ form: null, saysAbove: true });
+        } else {
+          expect(row.saysAbove, `row ${n + 1} is the first to ask`).toBe(false);
+          expect(row.form, `row ${n + 1} has its form under it`).not.toBeNull();
+          expect(row.form!).toBeGreaterThan(row.top);
+          const below = rows[n + 1];
+          if (below) expect(row.form!, `the form of row ${n + 1} stands above the next row`).toBeLessThan(below.top);
+        }
+        asked.add(row.choice);
+      }
+      expect(asked.size, 'no two rows share a new account, so this shows nothing').toBeLessThan(rows.length);
+      // It stood under all the rows: a screen further down. Now it begins in the first window.
+      expect(rows[0]!.form!, 'the first form begins below the first window').toBeLessThan(page.viewportSize()!.height);
+      expect(await page.getByRole('heading', { level: 3 }).count(), 'one form for each new account').toBe(asked.size);
+      await expectItFitsAPhone(page, 'Start a migration, where it goes, with one new account for several rows');
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'where it goes, on a phone, with several rows');
+    } finally {
+      await l?.page.close();
+      for (const key of [...Object.keys(added), 'POST /api/connections']) delete FIXTURES[key];
+    }
+  });
+
   it('sends an old /dashboard link to Migrations, so a bookmark still lands', async () => {
     const l = await open('/dashboard');
     await l.page.waitForURL((u) => u.pathname === '/mappings', { timeout: 10_000 });

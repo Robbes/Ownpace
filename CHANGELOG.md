@@ -28,6 +28,11 @@ identity provider version moved since alpha.45.
   they made that could still be used, in the same step, and says so before you confirm. The progress
   page of somebody who gave access themselves stays, because *Stop copying* stands there, and so do
   the links that others made.
+- **In *Start a migration*, a new account's form stands under the row that asks for it** (0145). On
+  *Where does it go?* the forms for new accounts stood under all the rows of data types. With four or
+  five rows on a phone, a form began a screen below the row whose choice made it. Each form now stands
+  under the first row that asks for its account, and every later row that asks for the same one says
+  that it goes to the account added above.
 
 ### Fixed
 

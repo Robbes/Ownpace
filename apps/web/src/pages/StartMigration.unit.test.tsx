@@ -672,6 +672,122 @@ describe('Where does it go? (screen 5)', () => {
     expect(setUp()).toHaveAccessibleDescription('Add each new account first.');
   });
 
+  describe('a new account’s form stands under the row that asks for it (the owner, 2026-12-24)', () => {
+    const row = (type: 'email' | 'files') => screen.getByRole('combobox', { name: `Where ${type} goes` });
+    /** A form's name, without the letter its provider's tile draws before it. */
+    const named = (h: HTMLElement) => /Add .+$/.exec(h.textContent ?? '')?.[0];
+    /** The names on the forms a row's own list item holds. */
+    const formsUnder = (type: 'email' | 'files') =>
+      within(row(type).closest('li')!)
+        .queryAllByRole('heading', { level: 3 })
+        .map(named);
+    const allForms = () => screen.queryAllByRole('heading', { level: 3 }).map(named);
+
+    it('each under its own row, where they stood under all the rows', async () => {
+      listMock.mockResolvedValue(SAVED_SOURCES);
+      const user = userEvent.setup();
+      renderAt();
+      await toWhereTo(user);
+      expect(formsUnder('email')).toEqual(['Add Soverin']);
+      expect(formsUnder('files')).toEqual(['Add Nextcloud']);
+      expect(allForms()).toEqual(['Add Soverin', 'Add Nextcloud']);
+      // The row's own controls come first, then its form: the select is above it.
+      const select = row('email');
+      const form = within(select.closest('li')!).getByRole('heading', { level: 3 });
+      expect(select.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // And files' row follows mail's form.
+      expect(form.compareDocumentPosition(row('files')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('once for an account that two rows ask for: under the first, and the second says that it goes to that one', async () => {
+      listMock.mockResolvedValue(SAVED_SOURCES);
+      const user = userEvent.setup();
+      renderAt();
+      await toWhereTo(user);
+      await user.selectOptions(row('email'), 'Add JMAP');
+      await user.selectOptions(row('files'), 'Add JMAP');
+
+      expect(allForms()).toEqual(['Add JMAP']);
+      expect(formsUnder('email')).toEqual(['Add JMAP']);
+      expect(formsUnder('files')).toEqual([]);
+      const files = within(row('files').closest('li')!);
+      expect(files.getByText('Goes to the account you add above: JMAP.')).toBeInTheDocument();
+      // The first row says no such thing: its account is added under it.
+      expect(within(row('email').closest('li')!).queryByText(/Goes to the account you add above/)).toBeNull();
+    });
+
+    it('moves with the first row that asks: when that one chooses another, the form stands under the next', async () => {
+      listMock.mockResolvedValue(SAVED_SOURCES);
+      const user = userEvent.setup();
+      renderAt();
+      await toWhereTo(user);
+      await user.selectOptions(row('email'), 'Add JMAP');
+      await user.selectOptions(row('files'), 'Add JMAP');
+      await user.selectOptions(row('email'), 'Add Soverin');
+
+      expect(formsUnder('email')).toEqual(['Add Soverin']);
+      expect(formsUnder('files')).toEqual(['Add JMAP']);
+      expect(screen.queryByText(/Goes to the account you add above/)).toBeNull();
+    });
+
+    it('the export’s row too: its own form under it, or the account a row above it adds', () => {
+      const accounts = {
+        saved: [],
+        loading: false,
+        failed: false,
+        signed: () => undefined,
+        keep: () => undefined,
+        // What the form reads of an account being typed: nothing typed yet, nothing tried.
+        values: (_key: string, initial: Record<string, string>) => initial,
+        onValues: () => () => undefined,
+        formKey: () => 0,
+        failedCheck: () => undefined,
+        tryAgain: () => undefined,
+        onAdded: () => undefined,
+        choice: () => undefined,
+        choose: () => undefined,
+        personName: 'Anna',
+      } as unknown as Accounts;
+      const drawn = (photos: string) => {
+        const view = render(
+          <LocaleProvider>
+            <QueryClientProvider client={new QueryClient()}>
+              <MemoryRouter>
+                <ToStep
+                  types={['file']}
+                  accounts={accounts}
+                  destinationOf={() => 'new:nextcloud'}
+                  onDestination={() => undefined}
+                  onAddedFor={() => undefined}
+                  exportRow={{ choice: photos, onChoice: () => undefined }}
+                />
+              </MemoryRouter>
+            </QueryClientProvider>
+          </LocaleProvider>,
+        );
+        const exportItem = view.container.querySelector<HTMLElement>('[data-export-row]')!;
+        const under = within(exportItem).queryAllByRole('heading', { level: 3 }).map(named);
+        const says = within(exportItem).queryByText(/Goes to the account you add above/)?.textContent;
+        const all = allForms();
+        view.unmount();
+        return { under, says, all };
+      };
+      // The same new account as the files' row above it: no second form.
+      expect(drawn('new:nextcloud')).toEqual({
+        under: [],
+        says: 'Goes to the account you add above: Nextcloud.',
+        all: ['Add Nextcloud'],
+      });
+      // Another one: its form under the export's own row, after the files' form.
+      expect(drawn('new:webdav')).toEqual({ under: ['Add WebDAV'], says: undefined, all: ['Add Nextcloud', 'Add WebDAV'] });
+    });
+
+    it('says it in Dutch with the provider’s name', () => {
+      expect(STRINGS.nl['start.to.sameNew']).toBe('Gaat naar het account dat u hierboven toevoegt: {provider}.');
+      expect(STRINGS.en['start.to.sameNew']).toContain('{provider}');
+    });
+  });
+
   it('asks Soverin for two fields, its servers filled in and folded (T7 (b))', async () => {
     listMock.mockResolvedValue(SAVED_SOURCES);
     const user = userEvent.setup();
