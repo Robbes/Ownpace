@@ -2,7 +2,14 @@
 
 > **In one line:** alpha.21's grant links for every account a person can grant, sources and destinations: Dropbox and Cirrux Drive on the sign-in seam, and a page where the person types their own password for Apple and every password kind, tested before it is stored.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: the password test's limit can be set (§7.4), for alpha.46.** A lead of the sweep of
+2026-12-23, read again in the code: `passwordLimiter` reads `GRANT_PASSWORD_TESTS_PER_HOUR`, its own
+header names it as what a deployment sets, and `deploy/compose/managed.yml` handed it to nobody, so
+the number was 30 whatever `.env` said. The compose file hands it to the API now, empty by default,
+and `managed.env.example` names it. `scripts/a-limit-the-api-was-never-handed.unit.test.ts` reads the
+name from the limiter's own body and holds both files to it; without either line it fails.
 
 **2026-12-24: what a *Test* finds out about each data type is said in both languages, and an IMAP
 account is measured as its *Test* connects (for alpha.44, merged in #2511).** Both are about the

@@ -59,6 +59,10 @@ however many ask (0178). No migration of the ledger and no managed one, and no j
   beside it were copied. The listing is asked for the subject now, by a test migration only. One that
   ran before this reads each mail folder from its beginning once, and copies what carried the marker
   all along. A migration that is not a test was not affected.
+- **A limit that could not be set** (0174). How many times an hour one address may have a password
+  tested on a person's link is a setting, `GRANT_PASSWORD_TESTS_PER_HOUR`. The API read it, and the
+  compose file handed it to nobody, so setting it in `.env` changed nothing. It is handed over now and
+  named in `managed.env.example`. Empty is 30, as it was.
 
 ## [0.2.0-alpha.45] - 2026-12-24
 
