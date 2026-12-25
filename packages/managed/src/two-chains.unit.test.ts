@@ -170,6 +170,9 @@ const MANAGED_TABLES = [
   // appliance has one operator, whose own data it is, and stopping its
   // container is the whole hold.
   'organisation_hold',
+  // Sign-ins ended by signing out (workplan 0158, managed 0077): the appliance
+  // signs nobody in, so it has no sign-out and no token to end.
+  'ended_sign_in',
 ];
 
 async function tablesIn(conn: LedgerConnection): Promise<Set<string>> {

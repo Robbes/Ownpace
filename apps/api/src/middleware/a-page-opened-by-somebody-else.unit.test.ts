@@ -40,9 +40,10 @@ vi.mock('@openmig/ledger', async (importOriginal) => {
   return { ...actual, withSubject: async () => waiting.invitations };
 });
 
-const { authenticate, authenticateSubject, __setMembershipLookupForTests, __setMembershipsLookupForTests } = await import(
-  './auth.ts'
-);
+const { authenticate, authenticateSubject, __setMembershipLookupForTests, __setMembershipsLookupForTests, __setEndedSignInsForTests } =
+  await import('./auth.ts');
+// No database in this file: the list of ended sign-ins every verified token is asked about is the one in memory.
+__setEndedSignInsForTests((await import('../__tests__/ended-sign-ins-in-memory.ts')).endedSignInsInMemory());
 
 const SECRET = 'a-secret-for-the-tests-of-somebody-elses-page';
 const THEIRS = '09900000-e29b-41d4-a716-446655440001';
