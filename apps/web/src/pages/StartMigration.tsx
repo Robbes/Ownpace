@@ -2694,7 +2694,17 @@ const FolderToStartFrom: React.FC<{
  * suggested; otherwise a new one, whose form shows only what a person must
  * type (T7 (b), (c)). A card chosen for one data type that cannot take
  * another is blamed by name under it (T7 (e)): *Soverin does not take files*.
+ *
+ * A NEW ACCOUNT'S FORM STANDS UNDER THE FIRST ROW THAT ASKS FOR IT (the owner,
+ * 2026-12-24, on *Accounts*: *"it is weird to select a provider, and find the
+ * fields to fill in way at the bottom"*). The forms stood under all the rows,
+ * so with five data types on a phone a form began a screen below the row whose
+ * choice made it. Every later row that asks for the same new account says that
+ * it goes to the one added above: one account, typed once.
  */
+/** The export's row, as a key beside the data types' own. */
+const EXPORT_ROW = 'export';
+
 export const ToStep: React.FC<{
   types: ReadonlyArray<DiscoveryDomain>;
   accounts: Accounts;
@@ -2746,13 +2756,40 @@ export const ToStep: React.FC<{
       }),
     ),
   ];
-  const pending = [
-    ...new Set(
-      [...types.map(destinationOf), ...(exportRow ? [exportRow.choice] : [])].flatMap((choice) =>
-        choice.startsWith('new:') ? [choice.slice(4) as WizardTargetType] : [],
-      ),
-    ),
-  ];
+  // Which row is the first to ask for each new account, in the order the rows
+  // stand: its form is drawn there, once.
+  const newCardOf = (choice: string): WizardTargetType | undefined =>
+    choice.startsWith('new:') ? (choice.slice(4) as WizardTargetType) : undefined;
+  const firstToAsk = new Map<WizardTargetType, string>();
+  for (const [row, choice] of [
+    ...types.map((type) => [type, destinationOf(type)] as const),
+    ...(exportRow ? [[EXPORT_ROW, exportRow.choice] as const] : []),
+  ]) {
+    const card = newCardOf(choice);
+    if (card !== undefined && !firstToAsk.has(card)) firstToAsk.set(card, row);
+  }
+  /** Under a row that asks for a new account: its form, or that it is the one added above. */
+  const newAccountUnder = (row: string, choice: string): React.ReactNode => {
+    const card = newCardOf(choice);
+    if (card === undefined) return null;
+    if (firstToAsk.get(card) !== row) {
+      return (
+        <p data-same-new={card} className="mt-1 text-sm text-gray-600 sm:ml-36">
+          {t('start.to.sameNew', { provider: providerDisplayName(card, locale) })}
+        </p>
+      );
+    }
+    return (
+      <div className="mt-3">
+        <NewDestination
+          card={card}
+          accounts={accounts}
+          onAdded={(id) => onAddedFor(card, id)}
+          {...(someoneElse && personFor && destinationByLink(card) ? { personFor } : {})}
+        />
+      </div>
+    );
+  };
   const photos = t('start.what.photos');
   const savedForExport = savedExportTargets(accounts.saved);
   return (
@@ -2849,6 +2886,7 @@ export const ToStep: React.FC<{
                   )}
                 </div>
               )}
+              {newAccountUnder(type, destinationOf(type))}
             </li>
           );
         })}
@@ -2892,6 +2930,7 @@ export const ToStep: React.FC<{
               </select>
             </div>
             <p className="mt-1 text-sm text-gray-600 sm:ml-36">{t('start.to.exportFolder', { folder: TAKEOUT_FOLDER })}</p>
+            {newAccountUnder(EXPORT_ROW, exportRow.choice)}
           </li>
         )}
       </ul>
@@ -2901,15 +2940,6 @@ export const ToStep: React.FC<{
           {t('start.connect.byLink', { person: accounts.personName })}
         </p>
       )}
-      {pending.map((card) => (
-        <NewDestination
-          key={card}
-          card={card}
-          accounts={accounts}
-          onAdded={(id) => onAddedFor(card, id)}
-          {...(someoneElse && personFor && destinationByLink(card) ? { personFor } : {})}
-        />
-      ))}
       {lands && lands.planned.length > 0 && <WhereTheCopiesLand {...lands} />}
       {alsoChanging && (
         <div>

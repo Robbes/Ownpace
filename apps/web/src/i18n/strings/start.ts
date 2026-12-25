@@ -119,6 +119,8 @@ export const en = {
   'start.to.yours': 'Your accounts',
   'start.to.new': 'A new account',
   'start.to.add': 'Add {provider}',
+  // Under a later row that asks for the same new account (the owner, 2026-12-24).
+  'start.to.sameNew': 'Goes to the account you add above: {provider}.',
   'start.to.doesNotTake': '{provider} does not take {type}.',
   // A saved account whose last test found it does not take a ticked type
   // (the owner, 2026-10-04, on 0153's *not carried over*: "4. C, without D").
@@ -344,6 +346,7 @@ export const nl: Record<keyof typeof en, string> = {
   'start.to.yours': 'Uw accounts',
   'start.to.new': 'Een nieuw account',
   'start.to.add': '{provider} toevoegen',
+  'start.to.sameNew': 'Gaat naar het account dat u hierboven toevoegt: {provider}.',
   'start.to.doesNotTake': '{provider} neemt geen {type} aan.',
   'start.to.cannotTake.option': '{account} — neemt geen {type} aan',
   'start.to.cannotTake': 'Bij de laatste test bleek dat {account} geen {type} aanneemt.',
