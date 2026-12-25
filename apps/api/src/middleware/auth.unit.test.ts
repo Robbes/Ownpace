@@ -68,7 +68,10 @@ const {
   __setMembershipLookupForTests,
   __setMembershipsLookupForTests,
   __resetJwksCacheForTests,
+  __setEndedSignInsForTests,
 } = await import('./auth.ts');
+// No database in this file: the list of ended sign-ins every verified token is asked about is the one in memory.
+__setEndedSignInsForTests((await import('../__tests__/ended-sign-ins-in-memory.ts')).endedSignInsInMemory());
 
 const ISSUER = 'https://issuer.example';
 const AUDIENCE = 'openmig-api';

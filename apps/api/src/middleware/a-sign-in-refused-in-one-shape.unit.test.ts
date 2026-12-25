@@ -50,7 +50,10 @@ const {
   TENANT_HEADER,
   __setMembershipLookupForTests,
   __setMembershipsLookupForTests,
+  __setEndedSignInsForTests,
 } = await import('./auth.ts');
+// No database in this file: the list of ended sign-ins every verified token is asked about is the one in memory.
+__setEndedSignInsForTests((await import('../__tests__/ended-sign-ins-in-memory.ts')).endedSignInsInMemory());
 
 const SECRET = 'a-test-secret-that-is-no-placeholder-0182';
 const A = '01820500-e29b-41d4-a716-446655440001';

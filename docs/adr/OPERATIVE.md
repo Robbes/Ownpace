@@ -483,10 +483,9 @@ live in [README.md](./README.md), the register.
   rebuild: `JWT_ISSUER`, `JWT_AUDIENCE`, `VITE_OIDC_ISSUER`, `VITE_OIDC_CLIENT_ID`
   (`scripts/idp-wiring.unit.test.ts`); on managed, for an issuer at `scheme://host[:port]` with
   its token endpoint on that origin (workplan 0158 D8).
-- **Signing out ends the ISSUER'S session, not only this tab's**: RP-Initiated Logout, the API
-  redirecting the sign-out's navigation with the cookie's token as `id_token_hint` and the
-  registered `post_logout_redirect_uri`; the local half first: `SignOut.tsx`,
-  `the-sign-in-in-a-cookie.unit.test.ts`.
+- **Signing out ends the ISSUER'S session and the TOKEN**: the API ends the token first (managed
+  0077, `signed_out`), then redirects to RP-Initiated Logout, with the token only once it is
+  worth nothing here: `a-sign-out-that-ends-the-token.unit.test.ts`.
 - **The answer to a question you asked is not an invitation** (owner, 2026-09-01): a granted
   access request (`tenant_member.origin` `requested`, managed migration 0021) binds at the first
   VERIFIED sign-in; an invitation (`invited`, the default) still asks:

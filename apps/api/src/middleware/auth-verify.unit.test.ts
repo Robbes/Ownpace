@@ -30,7 +30,12 @@ import {
   assertManagedAudience,
   assertTokenVerifierConfigured,
   __setMembershipLookupForTests,
+  __setEndedSignInsForTests,
 } from './auth.ts';
+import { endedSignInsInMemory } from '../__tests__/ended-sign-ins-in-memory.ts';
+
+// No database in this file: the list of ended sign-ins every verified token is asked about is the one in memory.
+__setEndedSignInsForTests(endedSignInsInMemory());
 
 const SECRET = 'unit-test-secret';
 

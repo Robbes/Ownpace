@@ -1,8 +1,8 @@
 # ADR-0042: Who holds the passwords — an issuer we can replace
 
 - **Status:** Accepted 2026-08-22, on the owner's condition; consolidated 2026-10-03
-  (ADR-0051); amended nine times (latest 2026-12-22: the API discovers the end-session endpoint
-  and builds the sign-out's address, since it holds the token in the sign-in cookie, 0158 T2)
+  (ADR-0051); amended ten times (latest 2026-12-25: signing out ends the token at the API as
+  well, on a list its verification asks, managed migration 0077)
 - **Date:** 2026-08-22; consolidated 2026-10-03
 - **Deciders:** Owner, 2026-08-22 — accepted with a condition: *confirm* the issuer is
   replaceable rather than assert it (*Decision* 4)
@@ -43,10 +43,9 @@
   rebuild: `JWT_ISSUER`, `JWT_AUDIENCE`, `VITE_OIDC_ISSUER`, `VITE_OIDC_CLIENT_ID`
   (`scripts/idp-wiring.unit.test.ts`); on managed, for an issuer at `scheme://host[:port]` with
   its token endpoint on that origin (workplan 0158 D8).
-- **Signing out ends the ISSUER'S session, not only this tab's**: RP-Initiated Logout, the API
-  redirecting the sign-out's navigation with the cookie's token as `id_token_hint` and the
-  registered `post_logout_redirect_uri`; the local half first: `SignOut.tsx`,
-  `the-sign-in-in-a-cookie.unit.test.ts`.
+- **Signing out ends the ISSUER'S session and the TOKEN**: the API ends the token first (managed
+  0077, `signed_out`), then redirects to RP-Initiated Logout, with the token only once it is
+  worth nothing here: `a-sign-out-that-ends-the-token.unit.test.ts`.
 - **The answer to a question you asked is not an invitation** (owner, 2026-09-01): a granted
   access request (`tenant_member.origin` `requested`, managed migration 0021) binds at the first
   VERIFIED sign-in; an invitation (`invited`, the default) still asks:
@@ -195,6 +194,29 @@ happens before the browser leaves, so an issuer with no such endpoint, one that 
 that cannot be read leaves somebody signed out here rather than stuck: the redirect goes to the
 sign-in page instead (`apps/api/src/the-sign-in-in-a-cookie.unit.test.ts`); one that hangs delays
 it by at most the API's five seconds.
+
+**The token ends too, and first (2026-12-25).** The API verifies the issuer's token by itself:
+signature, issuer, audience, time. None of that knows the person signed out, so the token went on
+being a sign-in at the API until its own time ran out, for anybody who held a copy; and the
+address above put it where the issuer, and whatever stands in front of it, write addresses down
+(noted by the sweep of 2026-12-23). The sign-out now writes the token on a list of ended
+sign-ins (`ended_sign_in`, managed migration 0077), and the verification asks that list for every
+token it has verified, on the cookie, as a bearer token and at the hand-over: a signed-out token
+is refused with `401` `signed_out`. A row is the SHA-256 of the token's signed part and when the
+token would have ended, with nothing of its person; the signed part and not the whole token,
+because the same token verifies with its signature written another way. Only that sign-in ends:
+the person's sign-in in another browser is another token.
+
+The token then rides in the end-session address only once it is worth nothing at the API: ended
+by this request, ended before, or past its own time. Where that cannot be said (it could not be
+verified, or its end could not be written, each logged as an error), the address carries
+`client_id` and `post_logout_redirect_uri` alone, and the issuer ends the session by its own
+cookie in the browser. Zitadel documents that leg ("No parameters are needed apart from the user
+agent cookie", and the return address is checked against the client named; its *OpenID Connect
+endpoints* page, read 2026-12-25). It is the exception and not the rule, because RP-Initiated
+Logout 1.0 lets an issuer ask the person to confirm when no token says whose session it is. No
+call here is specific to an issuer, so *Decision* 4 holds
+(`apps/api/src/a-sign-out-that-ends-the-token.unit.test.ts`, with an issuer's real keys).
 
 ### 8. The answer to a question you asked is not an invitation
 
@@ -361,6 +383,15 @@ they meant to link.
   Nothing new was decided: the sign-out still ends the issuer's session by plain RP-Initiated
   Logout. Record: the operative bullets "Every endpoint is
   DISCOVERED" and "Signing out ends the ISSUER'S session", and *Decision* 7.
+- **2026-12-25** — Signing out ends the token at the API as well (noted by the sweep of
+  2026-12-23; the owner, asked on 2026-12-25 whether to do it now: *"Now, I allow the docs"*,
+  the documentation being the issuer's on ending a session). A list of ended sign-ins
+  (`ended_sign_in`, managed migration 0077) that the verification asks for every token it has
+  verified; and the token rides in the end-session address only once it is worth nothing at the
+  API, the address going without it where that cannot be said. Nothing else was decided: the
+  sign-out still ends the issuer's session by plain RP-Initiated Logout, and no call is specific
+  to an issuer. Record: the operative bullet "Signing out ends the ISSUER'S session and the
+  TOKEN", and *Decision* 7, *The token ends too, and first*.
 
 The full record, word for word as it read before this consolidation:
 [history/0042-who-holds-the-passwords.md](./history/0042-who-holds-the-passwords.md).

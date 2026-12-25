@@ -90,6 +90,7 @@ const NOTHING_ABOUT_A_PERSON: Readonly<Record<string, string>> = {
   credit_draw: 'what a month took from the credit, per organisation',
   credit_notice: 'when the mail about the credit went out, per organisation',
   deployment_key: "the deployment's own keys",
+  ended_sign_in: "a digest of a signed-out token's signed part and two times; made so that it names nobody",
   erasure_record: 'a hash of an organisation, dates and counts; made so that it names nobody',
   migration_cadence_said: 'which mail about the pace was sent, per migration',
   migration_visit: 'when a migration was looked at, and by nobody it names',

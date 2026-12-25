@@ -2,7 +2,48 @@
 
 > **In one line:** The managed app, and the appliance's screens, tell the browser which scripts may run in it, where it may send, that no page may frame it, that it is reached over HTTPS only, and that no request carries its address as a Referer; and the sign-in moves out of the browser's storage.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25, last: a sign-out ends the token too, for alpha.47.** Noted by the sweep of 2026-12-23
+(0006 §AH); the owner, asked on 2026-12-25 whether to do it now: *"Now, I allow the docs"*, the
+documentation being the sign-in service's on ending a session.
+- **What was so.** The API verifies the issuer's token by itself: signature, issuer, audience, time.
+  None of that knows its person signed out. So T2's sign-out cleared the cookie and ended the
+  issuer's session, and the token went on being a sign-in at the API until its own time ran out, for
+  anybody who held a copy; and the sign-out put that token in the address the browser is sent to,
+  which the issuer and whatever stands in front of it write down.
+- **What is so now.** The sign-out writes the token on a list of ended sign-ins (`ended_sign_in`,
+  managed migration 0077), and the verification asks that list for every token it has verified:
+  on the cookie, as a bearer token, and at the hand-over that would make a new cookie of it. A
+  signed-out token is refused with `401` `signed_out`. Only that sign-in ends: the person's sign-in
+  in another browser is another token.
+- **The address.** The token rides in it only once it is worth nothing at the API: ended by this
+  request, ended before, or past its own time. Where that cannot be said (it could not be verified,
+  or its end could not be written, each logged as an error) the address carries `client_id` and
+  `post_logout_redirect_uri` alone, and the issuer ends the session by its own cookie, which its
+  documentation says is all it needs (ADR-0042, *Decision* 7).
+- **What names a sign-in.** The SHA-256 of the token's signed part, not of the whole token: the
+  issuer's verifier reads the same token with the last character of its signature written another
+  way (measured, with real keys, RS256 and ES256), so a list of whole tokens would be passed by
+  changing one letter. A row holds that digest and when the token would have ended, and nothing of
+  its person.
+- **What the database itself says.** The request path asks and writes; it changes no row; and it
+  removes a row only once its token has ended by itself, which each sign-out does. So nothing the
+  API can be made to do takes a sign-out back.
+- **What it does not do.** `POST /api/session/end`, for a sign-in that failed after the hand-over,
+  ends nothing but the cookie: nobody signed out. A token an earlier sign-in in the same browser
+  was given, and that a later one replaced, ends when its own time does; it was never in an
+  address. And where a seed token is pasted to sign in (no issuer), signing out ends that token:
+  the seed script makes another.
+- **A list that cannot be asked lets nobody in**: the gate answers a fault, never a sign-in.
+- **Tested.** The table's rules on PGlite as the request path's role (14 cases); the routes and
+  gates with the product's own digest, and with an issuer's real keys (17 cases); the real app on
+  PostgreSQL (5 cases); and the stack's smoke, which signs in a second time, signs out, and shows
+  the signed-out token again on the cookie and on a header (`smoke-managed.sh`, *signing in by the
+  cookie*; its section runs in `scripts/a-sign-in-the-gate-never-made.unit.test.ts`, which also
+  fails it on a sign-out that leaves its token a sign-in, and on one that ends a sign-in nobody
+  signed out of).
+- **One-way.** The migration makes the deploy that takes it one-way, by `deploy-live.sh`'s rule.
 
 **2026-12-23, last: the way back from the sign-in service (T2), for alpha.42.** The page a sign-in
 comes back to checks first that the sign-in started in this tab, and says what went wrong in the

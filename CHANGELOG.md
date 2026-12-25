@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Security
+
+- **Signing out ends the sign-in everywhere it could be used** (0158). Signing out cleared the
+  browser's cookie and ended the session at the sign-in service, and the token behind the cookie
+  went on working at the API until its own time ran out, for anybody who held a copy of it. The API
+  now writes a sign-out down and refuses that token from then on, wherever it is shown. Only that
+  sign-in ends: the same person signed in on another device stays signed in. The deploy that takes
+  this is one-way: it adds a table to the database.
+
 ## [0.2.0-alpha.46] - 2026-12-24
 
 One fix, found by the owner on live on the evening alpha.45 was deployed, and six changes made the
