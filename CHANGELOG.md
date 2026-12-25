@@ -13,6 +13,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   it is, and fails the probe when the answer is one of live's own services: the database, the job
   dashboard, the app, the API, the sign-in service or the status page. Any other answer is a note,
   and the list is gone.
+- **Two roles: owner and admin** (0137). An organisation's people could hold four roles, and the
+  Team page has offered only owner and admin since September: a member could do what an admin does
+  on nearly every screen, and a viewer, called read-only, could change things. Both are gone. A
+  member is now an admin. A viewer has no access to the organisation any more, and the links that
+  person made have ended; give somebody who should only watch a progress link, which shows a
+  migration and can change nothing. Each change is in the organisation's own record. The deploy that
+  takes this is one-way.
 
 ### Security
 

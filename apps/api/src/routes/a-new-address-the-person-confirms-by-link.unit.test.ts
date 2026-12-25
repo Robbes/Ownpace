@@ -219,7 +219,7 @@ beforeAll(async () => {
   await q('INSERT INTO tenant (id, name) VALUES ($1, $2), ($3, $4)', [TENANT, 'Example family', OTHER, 'Other family']);
   await q(
     `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES
-       ($1, $2, 'owner@example.org', 'owner', 'active'), ($1, $3, 'kid.member@example.org', 'member', 'active')`,
+       ($1, $2, 'owner@example.org', 'owner', 'active'), ($1, $3, 'kid.member@example.org', 'admin', 'active')`,
     [TENANT, OWNER, KID_MEMBER],
   );
   await q(

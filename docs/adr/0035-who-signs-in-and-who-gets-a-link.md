@@ -56,7 +56,8 @@ seems to need them present: the thousand logins again. A link answers both. It a
 **transport** of each person's secret to an operator, which [ADR-0033](./0033-domain-wide-delegation.md)'s
 domain-wide delegation was answering.
 
-Managed has accounts already: `tenant_member` (roles `owner | admin | member | viewer`) and a JWT
+Managed has accounts already: `tenant_member` (roles `owner | admin`; until managed migration
+0078 also `member | viewer`) and a JWT
 boundary that takes the role from an active `tenant_member` row, never from the token
 (`apps/api/src/middleware/auth.ts`, [ADR-0042](./0042-who-holds-the-passwords.md)). The owner
 restated the substance on 2026-08-19: *"owners login, and owner decides who gets a link to manage

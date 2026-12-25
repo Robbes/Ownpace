@@ -529,8 +529,8 @@ testcontainers):**
 - The API route suites (`apps/api/src/routes/**/*.integration.test.ts`) run
   every request through `withTenant` + the membership gate; each seeds the
   memberships its tokens imply (`apps/api/src/__tests__/seed-membership.ts`),
-  and the apply-flag suite proves role-from-row (a viewer with an
-  owner-claiming token gets 403).
+  and the apply-flag suite proves role-from-row (an admin with an
+  owner-claiming token gets 403 where only an owner may).
 
 ### Manual spot-check
 

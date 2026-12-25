@@ -56,7 +56,7 @@ beforeEach(async () => {
     await conn.query(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES
          ($1,$3,'alice@example.test','owner','active'),
-         ($2,$3,'alice@example.test','viewer','active'),
+         ($2,$3,'alice@example.test','admin','active'),
          ($1,$4,'bob@example.test','admin','active')`,
       [TENANT_A, TENANT_B, ALICE, BOB],
     );
@@ -96,7 +96,7 @@ describe('a subject can read their own memberships, in every tenant', () => {
     // Both of hers, with the role each tenant gave her — which is the point:
     // the role is per membership, not per person.
     expect(rows).toHaveLength(2);
-    expect(rows.map((r) => (r as { role: string }).role)).toEqual(['owner', 'viewer']);
+    expect(rows.map((r) => (r as { role: string }).role)).toEqual(['admin', 'owner']);
   });
 
   it("shows a subject NOTHING of anybody else's", async () => {
@@ -179,7 +179,7 @@ describe('the new policy opens nothing else', () => {
         `SELECT role FROM tenant_member WHERE user_id = $1 AND tenant_id = $2`,
         [ALICE, TENANT_B],
       );
-      expect(rows[0]?.role, `alice promoted herself (${String(failure)})`).toBe('viewer');
+      expect(rows[0]?.role, `alice promoted herself (${String(failure)})`).toBe('admin');
     } finally {
       conn.release();
     }

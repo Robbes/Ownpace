@@ -416,7 +416,7 @@ describe('who may recommend, as the owner answered D18 (§20.7)', () => {
     const { cato, dirk } = await catoAndDirk();
     await rows(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status, joined_at)
-       VALUES ($1, $2, 'evert@example.com', 'member', 'active', now())`,
+       VALUES ($1, $2, 'evert@example.com', 'admin', 'active', now())`,
       [cato.tenantId, EVERT],
     );
     caller = { userId: EVERT, tenantId: cato.tenantId };

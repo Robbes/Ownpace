@@ -217,17 +217,12 @@ describe('nobody is moved below admin', () => {
     expect(await rowsFor('colleague@acme.test')).toEqual([{ role: 'admin', status: 'active' }]);
   });
 
-  it('a row that already holds member can be moved up to admin', async () => {
-    // Existing rows keep working: the stack may hold one from before, and the
-    // way out of it is up.
-    const id = await seeded('older@acme.test', 'member');
-
-    const res = await request(app)
-      .patch(`/api/tenants/${TENANT}/members/${id}`)
-      .send({ role: 'admin' });
-
-    expect(res.status).toBe(200);
-    expect(await rowsFor('older@acme.test')).toEqual([{ role: 'admin', status: 'active' }]);
+  it('no row can hold a role below admin any more: the database refuses one', async () => {
+    // Until managed migration 0078 a stack could hold a member from before,
+    // and the way out was up. The column takes the two roles now.
+    for (const role of ['member', 'viewer']) {
+      await expect(seeded(`older-${role}@acme.test`, role)).rejects.toMatchObject({ code: '23514' });
+    }
   });
 });
 

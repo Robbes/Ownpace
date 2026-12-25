@@ -536,19 +536,20 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
     // none (ADR-0024, 2026-11-25). Runs LAST in this file on purpose: it drives
     // the flag to known states itself rather than inheriting whatever the
     // gates' tests left behind.
-    const VIEWER_SUB = `viewer-${TENANT}`;
-    const viewerAuth = () => ({
+    const ADMIN_SUB = `admin-${TENANT}`;
+    const adminAuth = () => ({
       Authorization: `Bearer ${jwt.sign(
-        { sub: VIEWER_SUB, tenantId: TENANT, role: 'owner', email: 'v@t.test' },
+        { sub: ADMIN_SUB, tenantId: TENANT, role: 'owner', email: 'v@t.test' },
         process.env.JWT_SECRET!,
       )}`,
     });
 
     beforeAll(async () => {
-      // A real viewer membership: the token above CLAIMS owner, and the 0020 T1
+      // A real admin's membership: the token above CLAIMS owner, and the 0020 T1
       // gate takes the role from this row instead — which is exactly what the
-      // 403 below proves.
-      await seedMembership(pool, TENANT, VIEWER_SUB, 'viewer');
+      // 403 below proves. A viewer stood here until managed migration 0078;
+      // the switch is the owner's alone, so an admin proves the same.
+      await seedMembership(pool, TENANT, ADMIN_SUB, 'admin');
     });
 
     it('reads off by default, with no deleting-by-hand field in the answer', async () => {
@@ -571,17 +572,18 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
       expect(read.body).toEqual({ autoApplyRelocations: false, source: 'mapping' });
     });
 
-    it('a viewer may READ the flag but not change it — role from the ROW, not the token', async () => {
+    it('an admin may READ the flag but not change it, which only an owner may — role from the ROW, not the token', async () => {
       const read = await request
         .get(`/api/migrations/${MAPPING}/apply-deletions`)
-        .set(viewerAuth());
+        .set(adminAuth());
       expect(read.status).toBe(200);
 
       const patched = await request
         .patch(`/api/migrations/${MAPPING}/apply-deletions`)
-        .set(viewerAuth())
+        .set(adminAuth())
         .send({ autoApplyRelocations: true });
       expect(patched.status).toBe(403);
+      expect(patched.body.error).toBe('not_permitted');
 
       // And the refusal changed nothing.
       const after = await request.get(`/api/migrations/${MAPPING}/apply-deletions`).set(auth);

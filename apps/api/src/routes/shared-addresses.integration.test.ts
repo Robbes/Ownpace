@@ -66,7 +66,7 @@ describe('GET /api/shared-addresses', () => {
       [TENANT_A, TENANT_B],
     );
     for (const tenant of [TENANT_A, TENANT_B]) {
-      await seedMembership(pool, tenant, `user-member-${tenant}`, 'member');
+      await seedMembership(pool, tenant, `user-member-${tenant}`, 'admin');
       const conn = await pool.query(
         `INSERT INTO connection (tenant_id, role, kind, display_name, config, status)
          VALUES ($1, 'source', 'o365', 'Source', '{}', 'connected') RETURNING id`,

@@ -63,7 +63,11 @@ const app = express();
 app.use(express.json());
 app.use('/api/people', peopleRoutes);
 
-/** Signed in to an organisation as a subject; a viewer, the narrowest role, unless told. */
+/**
+ * Signed in to an organisation as a subject, with a role that manages nothing
+ * unless told: `viewer` was that role, and stands for it here, though no row
+ * can hold it since managed migration 0078.
+ */
 const as = (tenantId: string, userId: string, userRole = 'viewer') => {
   caller = { tenantId, userId, userRole };
 };
@@ -118,7 +122,7 @@ beforeAll(async () => {
     [THEIRS, DIRK],
   ]) {
     await owner(
-      `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES ($1, $2, $3, 'viewer', 'active')`,
+      `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES ($1, $2, $3, 'admin', 'active')`,
       [tenant, subject, `${subject}@example.com`],
     );
   }

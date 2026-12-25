@@ -40,7 +40,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** The files allowed SQL a value is put into, how many spots, and what checks the value first. */
 const PLACES: Record<string, { spots: number; reason: string }> = {
   'apps/api/src/scripts/operator-housekeeping.ts': {
-    spots: 8,
+    spots: 7,
     reason:
       'The operator’s housekeeping command, run by hand, never loaded by the API. Its finding queries put constant fragments in (AGE_DAYS, notASubject, MADE_BY_A_GRANT); the statements it PRINTS for the operator to read put in ids it read from the database, which are uuids. joinByHand, two of the spots, prints values that come to it as SQL literals: operator.ts makes each with sqlLit, which doubles every quote.',
   },

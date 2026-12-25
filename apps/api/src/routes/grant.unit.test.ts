@@ -236,7 +236,7 @@ beforeAll(async () => {
     );
     // The member who issues every link below (`mintLink`'s createdBy): the page
     // names them by the address they sign in with (0108 T8a).
-    await q(`INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1,$2,$3)`, [
+    await q(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1,$2,$3, 'admin')`, [
       TENANT,
       'pat',
       'owner@example.org',

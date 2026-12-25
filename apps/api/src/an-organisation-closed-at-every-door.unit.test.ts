@@ -506,7 +506,7 @@ beforeAll(async () => {
      VALUES ($1, 'tier', 'large', 6000, 0, 'room for the test')`,
     [TENANT],
   );
-  await sql(`INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, 'tester', 'owner@example.invalid')`, [
+  await sql(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, 'tester', 'owner@example.invalid', 'admin')`, [
     TENANT,
   ]);
   await sql(

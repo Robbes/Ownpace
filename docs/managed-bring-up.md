@@ -1432,23 +1432,14 @@ existed and holding a token where an address belongs.
 ./deploy/compose/operator.sh clean <kind> --confirm      # do it
 ```
 
-One check is a precondition rather than a tidy-up: `check role-below-admin`
-lists every membership whose role is `member` or `viewer` (organisation,
-address, role, status), prints `none` when there is none, and exits non-zero
-while there is one. A declined or removed row grants nothing and is not listed.
-Until every write route names its roles, those two roles promise less than they
-allow, and the product does not grant them. Run it on `ownpace-live` before the
-first invitation, from live's own checkout, because `operator.sh` drives
-whichever stack the checkout's `.env` names:
-
-```bash
-cd ~/ownpace-live && ./deploy/compose/operator.sh check role-below-admin
-```
-
-Because it gates a step, the full `check` exits 1 too while `role-below-admin`
-finds anything, and `pnpm` then prints its own failure after the report
-(`ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL … Exit status 1` with the pinned pnpm 11).
-The report above that line is still the whole answer, and it wrote nothing.
+There were two roles below admin, `member` and `viewer`, and a check that listed
+the memberships that held one (`check role-below-admin`), run on `ownpace-live`
+before the first invitation. Both roles are gone since managed migration 0078
+(2026-12-25): a member became an admin, a viewer's row was removed and the
+links that person made ended, each said in the organisation's own record
+(`member.role_changed`, `member.removed`). The column takes `owner` and `admin`
+and no other, so there is nothing left for the check to find, and it went with
+them. Somebody who should only watch a migration is given a progress link.
 
 `check` writes nothing and each finding is printed with the statement or command
 that resolves it. Most kinds are **report-only**: choosing who owns a customer's

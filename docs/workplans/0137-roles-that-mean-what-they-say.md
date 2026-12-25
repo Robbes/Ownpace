@@ -2,7 +2,40 @@
 
 > **In one line:** Role enforcement in the managed API: a role matrix amending ADR-0035, `requireRole` on write routes with a route-table guard, owner-role guards, audit rows for deletes, credential swaps and cutover preparation, viewer-aware web buttons.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: two roles, owner and admin, for alpha.47.** The owner, asked on 2026-12-24 what
+becomes of the two roles the product no longer grants (*"Perhaps one should be able to add a member
+with equal rights, but not a viewer, since viewing doesn't add any features"*), and on 2026-12-25
+which of the ways: *"Member to admin"*.
+- **What was so.** `member` and `viewer` stayed in the database after T7 stopped granting them, and
+  T1, T2, T5 and T6 planned a matrix of what each may do, a named role on every write route, and a
+  screen that shows a viewer no button it cannot press.
+- **What is so now** (managed migration 0078). A member is an admin: they could do what an admin
+  does already, on every route but the Team page's own, and the name now says so. A viewer's row is
+  removed, as the Team page's *Remove* takes one, and the links that person made end by the rule a
+  removed member's end by. The organisation's own record says each (`member.role_changed`,
+  `member.removed`, with how many links ended), for every row that granted something or could. The
+  column takes the two roles and no other, and has no default: every writer names the role it gives.
+  Somebody who should only watch a migration is given a progress link, which shows it and can change
+  nothing.
+- **What that settles.** T1, T2, T5 and T6 are not needed: there is no role below admin left to
+  gate, to hide a button from, or to refuse. `requireRole('owner', 'admin')` stays on the routes
+  that carry it, as the place a third role would be named. The routes that only an owner may use
+  (T3) are as they were.
+- **What went with it.** The operator's check for a role below admin (`operator.sh check
+  role-below-admin`), and the rule that such a check holds a step back, which nothing else used:
+  the column cannot hold what it looked for. The Team page no longer shows a role it cannot grant,
+  and the two words for them (`role.member`, `role.viewer`) left the app's texts.
+- **One-way.** A viewer's row is gone, and which admin was a member before is said only by the
+  record. Before the deploy that takes it, the check that is still in the release before it says who
+  holds one of the two roles on live.
+- **Tested.** The migration on PGlite, applied to a database as it could stand the day before
+  (every state of a member and of a viewer, links that end and links that stand in both tables of
+  links, a person a viewer had said they were, a second organisation), and applied twice
+  (`two-roles.unit.test.ts`); the code's own schema is held to the column there. Thirty-three
+  deliberate breaks, of the migration and of the code, were each noticed. The suites that seeded
+  one of the two roles now seed what the column takes.
 
 **2026-12-24, night: the links a removed member made end with their membership, for alpha.46.**
 Found by the sweep of 2026-12-23 (0006 §AH): a link asks nobody who made it, so one made by
@@ -350,12 +383,12 @@ links, and until T2 lands the product offers owner and admin only.
 | Task | Status | Notes |
 |---|---|---|
 | T0 The alpha rule for a second person in a tester's organisation | ✅ **Answered 2026-09-28: (b)**, *"6. The Roles (0137 T0): b"* | §4 and open question 1. Testers add nobody and share progress links, and T7 keeps the product from offering a role that promises less than it allows. The sentence goes to 0139's alpha conditions, with T7's checked wording for what an admin can do. |
-| T1 The role matrix, written down | 📋 **Proposed** (D1, D2) | §3. An amendment to ADR-0035: which acts are owner only, owner and admin, or open to every role, and what a member may do that a viewer may not. |
-| T2 Every write route names its roles, and a guard fails when one does not | 📋 **Proposed** (D2) | §3. Named role constants on 34 of the 36 ungated writes, and an allowlist with reasons for the other two; a route-table guard in `scripts/` that fails today. The 36 are 2026-09-24's (§1). Counted the same way on 2026-12-23, 29 writes name a role, 55 carry none, and one asks it in its handler (`PUT /api/address-changes/:oldKey`), so T1's matrix has to take in the new ones first. |
+| T1 The role matrix, written down | ⏹ **Not needed since 2026-12-25**: there is no role below admin to gate (Status) — *was:* 📋 **Proposed** (D1, D2) | §3. An amendment to ADR-0035: which acts are owner only, owner and admin, or open to every role, and what a member may do that a viewer may not. |
+| T2 Every write route names its roles, and a guard fails when one does not | ⏹ **Not needed since 2026-12-25**: there is no role below admin to gate (Status) — *was:* 📋 **Proposed** (D2) | §3. Named role constants on 34 of the 36 ungated writes, and an allowlist with reasons for the other two; a route-table guard in `scripts/` that fails today. The 36 are 2026-09-24's (§1). Counted the same way on 2026-12-23, 29 writes name a role, 55 carry none, and one asks it in its handler (`PUT /api/address-changes/:oldKey`), so T1's matrix has to take in the new ones first. |
 | T3 The owner role is guarded on every door | ✅ **done**: (b) and (c), decided 2026-10-04, in #1484, merged 2026-10-04 (`7126b8e3`); (a) the invite half in #1137, merged 2026-09-24 — *was:* 🔨 **(b) and (c) built on branch `claude/ownpace-public-readiness-y7orc6-the-owner-guarded-on-every-door`, not merged** | §3. An admin cannot invite as owner (done). The last-owner guard counts active owners only, in one locked transaction. Only an owner can demote or remove an owner; an admin gets 403. The owner's answer: *"(b) and (c) together (Recommended)"*, not *"(b) only"*. |
 | T4 Who deleted it, who replaced the password, who prepared the cutover | ✅ **done** without the membership rows, in #1648, merged 2026-10-21 (`efcaeef8`); `member.invited` and `member.role_changed` ✅ **merged 2026-12-23** as #2467 (`8c6befd3`), in alpha.40, on the owner's yes to open question 4 (*"3: yes"*); `mapping.revised` ✅ **merged 2026-12-24** in #2511, for alpha.44 — *was:* 📋 **Proposed** | §3. An `audit_log` row with the actor for deleting a migration or a connection, replacing credentials, and preparing a cutover. |
-| T5 The web app shows a viewer no button it cannot press | 📋 **Proposed**, after T2 | §3. One table in the web app that mirrors T1, checked against the API's. |
-| T6 A viewer and a member are refused, and a test says so | 📋 **Proposed**, with T2 | §3. 403 cases for every gated write, driven by T2's table; the migrations suite stops asserting that a member may delete. |
+| T5 The web app shows a viewer no button it cannot press | ⏹ **Not needed since 2026-12-25**: there is no role below admin to gate (Status) — *was:* 📋 **Proposed**, after T2 | §3. One table in the web app that mirrors T1, checked against the API's. |
+| T6 A viewer and a member are refused, and a test says so | ⏹ **Not needed since 2026-12-25**: there is no role below admin to gate (Status) — *was:* 📋 **Proposed**, with T2 | §3. 403 cases for every gated write, driven by T2's table; the migrations suite stops asserting that a member may delete. |
 | T7 Until T2 lands: nobody is invited or moved below admin | ✅ **done** in #1294, merged 2026-09-28 (`a1625f08`); the check run on `ownpace-live` on 2026-10-29, exit 0 (0139 Status, 2026-10-29) — *was:* the check not yet run on `ownpace-live` — *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-an-owner-or-an-admin-for-the-alpha`, not merged** (2026-09-28) | §3 and the Status block. The invite and role-change routes answer 400 `owner_or_admin_only` for any role but owner and admin; the Team page offers those two, defaults to admin and says what an admin can do; `operator.sh check role-below-admin` lists the rows below admin and exits 1 while there is one. T2's PR undoes it. |
 
 ## 1. What there is today

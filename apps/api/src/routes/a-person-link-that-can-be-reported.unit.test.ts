@@ -90,7 +90,7 @@ beforeAll(async () => {
   await runMigrations({ driver, logger: () => {} });
   await runManagedMigrations({ driver, logger: () => {} });
   await sql('INSERT INTO tenant (id, name) VALUES ($1, $2)', [TENANT, 'Acme Legal']);
-  await sql(`INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, 'pat', 'owner@example.org')`, [TENANT]);
+  await sql(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, 'pat', 'owner@example.org', 'admin')`, [TENANT]);
   await sql(
     `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status) VALUES
        ($1, $3, 'source', 'google', 'g', '{"user":"anna@gmail.com"}'::jsonb, 'connected'),

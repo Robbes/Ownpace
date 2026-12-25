@@ -64,7 +64,7 @@ export const encrypted = (creds: Record<string, string>) => JSON.stringify(Secre
 export async function setUpAnna(driver: LedgerDriver, r: AnnasRows): Promise<void> {
   const q = (sql: string, params: unknown[] = []) => query(driver, sql, params);
   await q('INSERT INTO tenant (id, name) VALUES ($1,$2)', [r.tenant, 'Acme Legal']);
-  await q('INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1,$2,$3)', [r.tenant, 'pat', 'owner@example.org']);
+  await q(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1,$2,$3, 'admin')`, [r.tenant, 'pat', 'owner@example.org']);
   for (const [id, role, kind, config, secret] of [
     [r.icloud, 'source', 'apple', { user: 'anna@icloud.com' }, null],
     [r.oldMail, 'source', 'imap', { host: 'imap.old.example', port: 993 }, encrypted({ username: 'anna@old.example', password: OWNERS_OLD_MAIL_PASSWORD })],

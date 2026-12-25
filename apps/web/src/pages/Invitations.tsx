@@ -91,8 +91,6 @@ import SupportLine from '../components/SupportLine.tsx';
 const ROLE_KEY: Record<string, StringKey> = {
   owner: 'role.owner',
   admin: 'role.admin',
-  member: 'role.member',
-  viewer: 'role.viewer',
 };
 
 /** The three presses an invitation takes. *Not now* sends no answer. */

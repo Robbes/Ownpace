@@ -169,7 +169,7 @@ beforeAll(async () => {
   await owner.execute(sql`
     INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES
       (${A}, 'user-0138e-a-owner', 'owner@a.example.invalid', 'owner', 'active'),
-      (${A}, 'user-0138e-a-viewer', 'viewer@a.example.invalid', 'viewer', 'active'),
+      (${A}, 'user-0138e-a-asked', 'asked@a.example.invalid', 'admin', 'invited'),
       (${B}, 'user-0138e-b-owner', 'owner@b.example.invalid', 'owner', 'active'),
       (${C}, 'user-0138e-c-owner', 'owner@c.example.invalid', 'owner', 'active')
     ON CONFLICT DO NOTHING`);
@@ -410,7 +410,7 @@ describe("the digest writes each organisation its own, read in that organisation
     expect(result).toMatchObject({ tenants: 2, sent: 2, failed: 0, noRecipients: 0 });
     const toA = sent.find((s) => s.to.includes('owner@a.example.invalid'))!;
     const toB = sent.find((s) => s.to.includes('owner@b.example.invalid'))!;
-    // Owners and admins only; the viewer is not told.
+    // Owners and admins who are in it; somebody invited who has not joined is not told.
     expect(toA.to).toEqual(['owner@a.example.invalid']);
     expect(toB.to).toEqual(['owner@b.example.invalid']);
     // A's migration by the name A gave it, and every queue of A's, line for

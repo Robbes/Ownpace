@@ -204,7 +204,7 @@ beforeAll(async () => {
      VALUES ($1, 'tier', 'large', 6000, 0, 'room for the test')`,
     [TENANT],
   );
-  await q(`INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, 'pat', 'owner@example.org')`, [TENANT]);
+  await q(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, 'pat', 'owner@example.org', 'admin')`, [TENANT]);
   await q(
     // The IMAP mailbox and the Nextcloud are the owner's own, with the owner's
     // password: since workplan 0174 one without would be asked of Anna too.

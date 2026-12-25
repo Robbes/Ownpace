@@ -85,8 +85,10 @@ const member = (id: string, email: string, role: string) => ({
 const MEMBERS = [
   { ...member('m-1', 'owner@acme.nl', 'owner'), userId: 'user-owner' },
   member('m-2', 'beheerder@acme.nl', 'admin'),
-  member('m-3', 'lid@acme.nl', 'member'),
-  member('m-4', 'kijker@acme.nl', 'viewer'),
+  // Two more who were a member and a viewer until managed migration 0078 made
+  // the one an admin and removed the other: admins here, by their old addresses.
+  member('m-3', 'lid@acme.nl', 'admin'),
+  member('m-4', 'kijker@acme.nl', 'admin'),
 ];
 
 /** The refusal as the API sends it: the code, and the English beside it. */
@@ -198,34 +200,12 @@ describe('what an admin can do, said once', () => {
   });
 });
 
-describe('a row that already holds a role below admin', () => {
-  it.each([
-    ['lid@acme.nl', 'member', 'Member'],
-    ['kijker@acme.nl', 'viewer', 'Viewer'],
-  ])('%s still shows %s, and changing it offers owner and admin only', async (email, role, word) => {
+describe('no row holds a role below admin', () => {
+  it('every row is offered owner and admin, and nothing below', async () => {
     renderScreen();
     await screen.findByText('lid@acme.nl');
 
-    const select = screen.getByLabelText(`Role ${email}`) as HTMLSelectElement;
-    expect(select.value, 'the row shows the role it holds').toBe(role);
-    expect(select.selectedOptions[0]?.textContent).toBe(word);
-    expect(choosable(select)).toEqual(['owner', 'admin']);
-  });
-
-  it('can be moved up to admin', async () => {
-    memberUpdateRole.mockResolvedValue({ id: 'm-3', tenantId: 'acme', role: 'admin', updatedAt: 'x' });
-    renderScreen();
-    await screen.findByText('lid@acme.nl');
-
-    await userEvent.selectOptions(screen.getByLabelText('Role lid@acme.nl'), 'admin');
-    await waitFor(() => expect(memberUpdateRole).toHaveBeenCalledWith('acme', 'm-3', 'admin'));
-  });
-
-  it('a row that holds owner or admin is offered nothing below admin', async () => {
-    renderScreen();
-    await screen.findByText('lid@acme.nl');
-
-    for (const email of ['owner@acme.nl', 'beheerder@acme.nl']) {
+    for (const email of ['owner@acme.nl', 'beheerder@acme.nl', 'lid@acme.nl', 'kijker@acme.nl']) {
       const values = optionsOf(screen.getByLabelText(`Role ${email}`)).map((o) => o.value);
       expect(values, email).toEqual(['owner', 'admin']);
     }

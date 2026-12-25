@@ -102,7 +102,7 @@ describe('Members Route Isolation', () => {
       API_TENANT_A,
       'user-member-001',
       'member@example.com',
-      'member',
+      'admin',
       'active',
     ]);
     memberAId = result.rows[0].id;
@@ -124,9 +124,9 @@ describe('Members Route Isolation', () => {
 
     // Membership gate (0020 T1): rows for the minted member/admin tokens (the
     // owner token reuses user-owner-001 above), and tenant B's requester.
-    await seedMembership(superuserPool, API_TENANT_A, `user-member-${API_TENANT_A}`, 'member');
+    await seedMembership(superuserPool, API_TENANT_A, `user-member-${API_TENANT_A}`, 'admin');
     await seedMembership(superuserPool, API_TENANT_A, `user-admin-${API_TENANT_A}`, 'admin');
-    await seedMembership(superuserPool, API_TENANT_B, `user-member-${API_TENANT_B}`, 'member');
+    await seedMembership(superuserPool, API_TENANT_B, `user-member-${API_TENANT_B}`, 'admin');
 
     request = supertest(app);
   });
@@ -254,17 +254,10 @@ describe('Members Route Isolation', () => {
       expect(response.body.status).toBe('invited');
     });
 
-    it('should prevent member role from inviting members', async () => {
-      const response = await request
-        .post(`/api/tenants/${API_TENANT_A}/members`)
-        .set('Authorization', `Bearer ${TOKEN_TENANT_A}`)
-        .send({
-          email: 'hacker@example.com',
-          role: 'admin',
-        });
-
-      expect(response.status).toBe(403);
-    });
+    // "A member may not invite" stood here, and "a member may not change a role"
+    // further down, until managed migration 0078: no row can hold a role below
+    // admin. What an admin may not do, which is whatever makes or unmakes an
+    // owner, is held in *the owner role on every door* below.
 
     it('should prevent tenant B from adding members to tenant A', async () => {
       const response = await request
@@ -272,7 +265,7 @@ describe('Members Route Isolation', () => {
         .set('Authorization', `Bearer ${TOKEN_TENANT_B}`)
         .send({
           email: 'hacker@example.com',
-          role: 'member',
+          role: 'admin',
         });
 
       // Should fail because tenant B is not a member of tenant A
@@ -313,22 +306,6 @@ describe('Members Route Isolation', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.role).toBe('admin');
-    });
-
-    it('should prevent member from updating roles', async () => {
-      // Reset member role first
-      await superuserPool.query(`
-        UPDATE tenant_member SET role = 'member' WHERE id = $1
-      `, [memberAId]);
-
-      const response = await request
-        .patch(`/api/tenants/${API_TENANT_A}/members/${memberAId}`)
-        .set('Authorization', `Bearer ${TOKEN_TENANT_A}`)
-        .send({
-          role: 'admin',
-        });
-
-      expect(response.status).toBe(403);
     });
 
     it('should prevent tenant B from updating tenant A members', async () => {
@@ -379,7 +356,7 @@ describe('Members Route Isolation', () => {
         API_TENANT_A,
         'user-to-delete',
         'todelete@example.com',
-        'member',
+        'admin',
         'active',
       ]);
 
@@ -883,7 +860,7 @@ describe('Members Route Isolation', () => {
         `INSERT INTO tenant (id, name, status, settings) VALUES ($1, 'The log', 'active', '{}')`,
         [tenantId],
       );
-      const person = async (key: string, role: 'owner' | 'admin' | 'member') => {
+      const person = async (key: string, role: 'owner' | 'admin') => {
         const sub = `${key}-${tenantId}`;
         const { rows } = await superuserPool.query<{ id: string }>(
           `INSERT INTO tenant_member (tenant_id, user_id, email, role, status)
@@ -897,7 +874,6 @@ describe('Members Route Isolation', () => {
         owner: await person('owner', 'owner'),
         admin: await person('admin', 'admin'),
         colleague: await person('colleague', 'admin'),
-        viewer: await person('viewer', 'member'),
       };
     }
     type Organisation = Awaited<ReturnType<typeof organisation>>;
@@ -965,11 +941,9 @@ describe('Members Route Isolation', () => {
       const other = await organisation();
 
       const answers = [
-        // Whoever may not: a member who only looks, another organisation's owner, and an admin for an owner.
-        await invite(org, org.viewer.token, 'new', 'admin'),
+        // Whoever may not: another organisation's owner, and an admin for an owner.
         await invite(org, other.owner.token, 'new', 'admin'),
         await invite(org, org.admin.token, 'new', 'owner'),
-        await change(org, org.viewer.token, org.colleague.id, 'owner'),
         await change(org, other.owner.token, org.colleague.id, 'owner'),
         await change(org, org.admin.token, org.colleague.id, 'owner'),
         // Somebody who is in already, and the last owner.
@@ -979,7 +953,7 @@ describe('Members Route Isolation', () => {
         await change(org, org.owner.token, org.colleague.id, 'admin'),
       ];
 
-      expect(answers.map((a) => a.status)).toEqual([403, 403, 403, 403, 403, 403, 409, 400, 200]);
+      expect(answers.map((a) => a.status)).toEqual([403, 403, 403, 403, 409, 400, 200]);
       expect(await logged(org.tenantId)).toEqual([]);
       expect(await logged(other.tenantId)).toEqual([]);
     });
@@ -1006,7 +980,6 @@ describe('Members Route Isolation', () => {
         { email: 'admin@the-log.example.test', role: 'admin' },
         { email: 'colleague@the-log.example.test', role: 'admin' },
         { email: 'owner@the-log.example.test', role: 'owner' },
-        { email: 'viewer@the-log.example.test', role: 'member' },
       ]);
       expect(await logged(org.tenantId)).toEqual([]);
     });
