@@ -37,7 +37,9 @@
  *
  * **`/api/ready` is never limited.** A status page polls it, and a 429 there
  * would read as the service being down. It is skipped by path, inside the one
- * mount, so no route can come before the limiter by being mounted first.
+ * mount, so no route can come before the limiter by being mounted first. What
+ * an answer there costs is held in the route itself: its checks run at most
+ * once a second, however many ask (`keptForAMoment`, `routes/ready.ts`).
  *
  * The appliance (`apps/selfhost`) is its own server and does not run this API,
  * so nothing here limits a household's own box.

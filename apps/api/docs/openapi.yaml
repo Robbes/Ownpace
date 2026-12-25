@@ -285,6 +285,11 @@ paths:
         The body publishes STATES, never reasons — an unauthenticated endpoint
         that reported *why* the database was unreachable would be describing
         internal topology to anybody who asked. The reason goes to the log.
+
+        The checks run at most once a second and one at a time, however many
+        ask: everybody who asks in the same second gets the same answer, which
+        can so be up to a second old. This address has no request limit, so
+        that a status page is never refused.
       security: []
       responses:
         '200':
@@ -331,7 +336,8 @@ paths:
         `down` when it did not or its beat cannot be read, and `off` where no
         orchestrator is configured, so no tick runs. States, never reasons: the
         reason goes to the log. Always `200`, because the API is serving; a page
-        reads the body. Also served at `/ready/scheduler`.
+        reads the body. Also served at `/ready/scheduler`. Read at most once a
+        second, as `/api/ready` is.
       security: []
       responses:
         '200':

@@ -37,6 +37,15 @@
  * see it and a stranger cannot. A readiness endpoint that echoes
  * `getaddrinfo ENOTFOUND db.internal` has published an internal hostname to
  * everybody who asks.
+ *
+ * ## One check for everybody who asks in the same second
+ *
+ * It is public, and the request limit passes it, so that a status page is
+ * never told to come back later (`api-rate-limit.ts`). Each answer used to run
+ * its own checks: a query, and a request to the identity provider. So whoever
+ * asked a thousand times a second had this API ask both a thousand times a
+ * second, with no credential and no limit. `keptForAMoment` runs the checks
+ * once for everybody who asks while they run and in the second after.
  */
 
 import { Router } from 'express';
@@ -76,6 +85,60 @@ export function rollUp(checks: Omit<Readiness, 'status'>): Readiness['status'] {
   return 'ok';
 }
 
+/** How long an answer is given again after it came: a second. The status page asks once a minute. */
+export const READY_ANSWER_KEPT_MS = 1_000;
+
+/** An answer that is asked for once, however many read it in the same moment. */
+export interface KeptAnswer<T> {
+  /** The answer of the check that is running or that ended under a second ago, or of a new one. */
+  read(): Promise<T>;
+  /** The next reader asks again. */
+  forget(): void;
+}
+
+/**
+ * AT MOST ONE CHECK AT A TIME, AND AT MOST ONE A SECOND.
+ *
+ * Whoever reads while a check runs waits for that one, however long it
+ * takes: a second caller never starts a second check beside it. Its answer is
+ * then given for `READY_ANSWER_KEPT_MS`, counted from when it CAME, not from
+ * when it was asked for, so a check that took five seconds is not thrown away
+ * the moment it lands. A check that threw has no answer to keep, and the next
+ * reader asks again. So does the first reader after the machine's clock was
+ * set back: an answer from "later" is never kept until the clock catches up.
+ */
+export function keptForAMoment<T>(check: () => Promise<T>, now: () => number = () => Date.now()): KeptAnswer<T> {
+  interface Kept {
+    readonly answer: Promise<T>;
+    cameAt: number | null;
+  }
+  let kept: Kept | null = null;
+  const stillGiven = (k: Kept): boolean => {
+    if (k.cameAt === null) return true;
+    const age = now() - k.cameAt;
+    return age >= 0 && age < READY_ANSWER_KEPT_MS;
+  };
+  return {
+    read() {
+      if (kept !== null && stillGiven(kept)) return kept.answer;
+      const mine: Kept = { answer: check(), cameAt: null };
+      kept = mine;
+      mine.answer.then(
+        () => {
+          mine.cameAt = now();
+        },
+        () => {
+          if (kept === mine) kept = null;
+        },
+      );
+      return mine.answer;
+    },
+    forget() {
+      kept = null;
+    },
+  };
+}
+
 /** The pool is built once: a readiness probe that opens a pool per request is
  *  a load test pointed at the thing it is meant to be reassuring you about. */
 let _pool: Pool | null = null;
@@ -91,9 +154,13 @@ function pool(): Pool {
  * It exists because the case worth proving is the one where the database is
  * UNREACHABLE, and there is no other way to arrange that against a live
  * Postgres without taking it away from every other test sharing it.
+ *
+ * An answer about the pool before is forgotten with it.
  */
 export function __setPoolForTests(replacement: Pool | null): void {
   _pool = replacement;
+  answer.forget();
+  schedulerAnswer.forget();
 }
 
 async function checkDatabase(): Promise<CheckState> {
@@ -206,8 +273,12 @@ export async function schedulerReadiness(now: Date = new Date()): Promise<Schedu
   }
 }
 
+/** What the two public addresses answer from: one check for everybody who asks in the same second. */
+const answer = keptForAMoment(() => readiness());
+const schedulerAnswer = keptForAMoment(() => schedulerReadiness());
+
 const handler = async (_req: Request, res: Response): Promise<void> => {
-  const body = await readiness();
+  const body = await answer.read();
   // 503 only when nothing can be served. `degraded` is a 200 on purpose: the
   // API IS serving, and a load balancer that pulled it out of rotation for a
   // sign-in outage would turn a partial problem into a total one.
@@ -218,7 +289,7 @@ router.get('/', handler);
 
 const schedulerHandler = async (_req: Request, res: Response): Promise<void> => {
   // A 200 whatever it says: the API is serving, and the page reads the body.
-  res.json(await schedulerReadiness());
+  res.json(await schedulerAnswer.read());
 };
 
 router.get('/scheduler', schedulerHandler);
