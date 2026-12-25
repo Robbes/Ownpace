@@ -30,8 +30,9 @@ import { format, promisify } from 'node:util';
 import jwt from 'jsonwebtoken';
 import { Pool, type QueryResult } from 'pg';
 import supertest from 'supertest';
-import { runMigrations } from '@openmig/ledger';
-import { runManagedMigrations } from '@openmig/managed';
+import { runMigrations, type PgDatabase } from '@openmig/ledger';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { endSignIn, runManagedMigrations, signInWasEnded } from '@openmig/managed';
 import { asAppUser } from '../../../../packages/testing/src/managed-job.ts';
 import { seedMigration } from '../../../../packages/testing/src/seeded-migration.ts';
 import type { StateCount, SupportNumbers } from '../routes/support.ts';
@@ -191,10 +192,21 @@ beforeAll(async () => {
   }
 
   vi.stubEnv('JWT_SECRET', JWT_SECRET);
+  // The gate asks the list of ended sign-ins for every token it verifies
+  // (workplan 0158, 2026-12-25), on a pool of its own that it makes from the
+  // environment. This file's database is its own and named in no environment,
+  // so the list is asked in it, by the product's own functions, on this file's
+  // pool: the mock above reaches the routes' pool and not the gate's.
+  const listIn = (): PgDatabase => drizzle(app) as unknown as PgDatabase;
+  (await import('../middleware/auth.ts')).__setEndedSignInsForTests({
+    wasEnded: (token) => signInWasEnded(listIn(), token),
+    end: (token, tokenEndsAt) => endSignIn(listIn(), token, tokenEndsAt),
+  });
   request = supertest((await import('../index.ts')).default);
 }, 120_000);
 
 afterAll(async () => {
+  (await import('../middleware/auth.ts')).__setEndedSignInsForTests(null);
   vi.unstubAllEnvs();
   await Promise.all([owner?.end(), app?.end()]);
   await onTheServer(`DROP DATABASE IF EXISTS ${DB}`);

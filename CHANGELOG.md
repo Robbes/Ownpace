@@ -6,6 +6,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **The outside probe asks a port what it is** (0132). The probe that looks at live from the
+  internet failed whenever a port answered on the front's address that was not on a list the owner
+  kept by hand. The front is a shared proxy, which holds ports for others that never reach the
+  machine, so each new one cost a red run and a look. A port that answers there is now asked what
+  it is, and fails the probe when the answer is one of live's own services: the database, the job
+  dashboard, the app, the API, the sign-in service or the status page. Any other answer is a note,
+  and the list is gone.
 - **An organisation's name is a name** (0093). The name of an organisation goes into the invitation
   mail, which Ownpace sends to any address an owner or admin names. It was free text: whoever asked
   for access, or renamed their organisation, could put a web address or a sentence of their own
@@ -14,6 +21,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   The invitation mail reads the name again before it carries it, and leaves out one that would be
   refused today: a name stored before this, or an organisation that nobody named, which is called
   after its owner's address. Nothing stored is changed, and the mail still says who invited.
+
+### Security
+
+- **Signing out ends the sign-in everywhere it could be used** (0158). Signing out cleared the
+  browser's cookie and ended the session at the sign-in service, and the token behind the cookie
+  went on working at the API until its own time ran out, for anybody who held a copy of it. The API
+  now writes a sign-out down and refuses that token from then on, wherever it is shown. Only that
+  sign-in ends: the same person signed in on another device stays signed in. The deploy that takes
+  this is one-way: it adds a table to the database.
 
 ## [0.2.0-alpha.46] - 2026-12-24
 

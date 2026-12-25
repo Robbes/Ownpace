@@ -334,6 +334,7 @@ reading a file drops off its entry by itself.
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
 - [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts) — A TAG THAT FLOATS, AND THAT NOTHING EVER PULLS AGAIN, RUNS WHATEVER COPY THE MACHINE PULLED FIRST (workplan 0119 §4; the lifecycle survey of 2026-10-21).
 - [a-gate-on-a-version-nothing-ships](../scripts/a-gate-on-a-version-nothing-ships.unit.test.ts) — A GATE ON A VERSION NOTHING SHIPS.
+- [a-probe-that-knows-its-own-services](../scripts/a-probe-that-knows-its-own-services.unit.test.ts) — THE OUTSIDE PROBE KNOWS ITS OWN SERVICES BY WHAT THEY REALLY ANSWER (the owner, 2026-12-25: *"Yes, ask the port"*; workplan 0132 T3 (c)).
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
 - [a-worker-image-on-the-apis-base](../scripts/a-worker-image-on-the-apis-base.unit.test.ts) — A WORKER IMAGE ON ANOTHER BASE THAN THE API'S (workplan 0167 T7).
@@ -404,6 +405,7 @@ reading a file drops off its entry by itself.
 - [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
 - [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
+- [a-probe-that-knows-its-own-services](../scripts/a-probe-that-knows-its-own-services.unit.test.ts) — THE OUTSIDE PROBE KNOWS ITS OWN SERVICES BY WHAT THEY REALLY ANSWER (the owner, 2026-12-25: *"Yes, ask the port"*; workplan 0132 T3 (c)).
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
 - [a-secret-a-pull-request-could-add](../scripts/a-secret-a-pull-request-could-add.unit.test.ts) — A SECRET A PULL REQUEST COULD ADD (workplan 0163 T6; the owner's decision D4 of 2026-11-20: gitleaks may ignore test-file paths and the one placeholder doc, with no inline ignore comments, and fails the build).
@@ -428,6 +430,7 @@ reading a file drops off its entry by itself.
 - [a-bill-of-materials-that-read-one-package-json](../scripts/a-bill-of-materials-that-read-one-package-json.unit.test.ts) — A BILL OF MATERIALS THAT READ ONE PACKAGE.JSON: alpha.18's `bom.json` lacked 56 production packages the apps import, and nothing said so (workplan 0006 §Q).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
+- [a-probe-that-knows-its-own-services](../scripts/a-probe-that-knows-its-own-services.unit.test.ts) — THE OUTSIDE PROBE KNOWS ITS OWN SERVICES BY WHAT THEY REALLY ANSWER (the owner, 2026-12-25: *"Yes, ask the port"*; workplan 0132 T3 (c)).
 - [a-refusal-that-links-its-guide](../scripts/a-refusal-that-links-its-guide.unit.test.ts) — A REFUSAL THAT LINKS ITS GUIDE (workplan 0148 T7, the second half).
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
@@ -1159,6 +1162,7 @@ reading a file drops off its entry by itself.
 
 - [a-country-both-builds-know-about](../scripts/a-country-both-builds-know-about.unit.test.ts) — A COUNTRY BOTH BUILDS KNOW ABOUT (workplan 0176 D16 (a), §22.5; the owner, 2026-11-26: *"P16: a"*).
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
+- [a-probe-that-knows-its-own-services](../scripts/a-probe-that-knows-its-own-services.unit.test.ts) — THE OUTSIDE PROBE KNOWS ITS OWN SERVICES BY WHAT THEY REALLY ANSWER (the owner, 2026-12-25: *"Yes, ask the port"*; workplan 0132 T3 (c)).
 - [a-release-that-names-itself](../scripts/a-release-that-names-itself.unit.test.ts) — A RELEASE THAT NAMES ITSELF: nothing checked that a tag, the root `package.json` and `CHANGELOG.md` name the same release before the tag published images and a release (workplan 0146 T2).
 - [package-appliance](../scripts/package-appliance.unit.test.ts) — The staged appliance payload actually runs (workplan 0015 T3).
 - [the-issuer-the-bundle-never-learned](../scripts/the-issuer-the-bundle-never-learned.unit.test.ts) — THE ISSUER THE BUNDLE NEVER LEARNED.
@@ -1378,6 +1382,7 @@ reading a file drops off its entry by itself.
 - [a-plane-removed](../scripts/a-plane-removed.unit.test.ts) — A PLANE REMOVED, AND WHAT IT LEFT REMOVED BY NAME (workplan 0167 T9; ADR-0054).
 - [a-pooler-file-another-workflow-deleted](../scripts/a-pooler-file-another-workflow-deleted.unit.test.ts) — A POOLER FILE ANOTHER WORKFLOW DELETED (2026-11-03, workplan 0132).
 - [a-port-published-on-purpose](../scripts/a-port-published-on-purpose.unit.test.ts) — A PORT PUBLISHED ON PURPOSE.
+- [a-probe-that-knows-its-own-services](../scripts/a-probe-that-knows-its-own-services.unit.test.ts) — THE OUTSIDE PROBE KNOWS ITS OWN SERVICES BY WHAT THEY REALLY ANSWER (the owner, 2026-12-25: *"Yes, ask the port"*; workplan 0132 T3 (c)).
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
 - [a-pull-that-never-came-back](../scripts/a-pull-that-never-came-back.unit.test.ts) — A PULL THAT NEVER CAME BACK (live's deploy of alpha.2, 2026-10-28).
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
@@ -1632,6 +1637,7 @@ reading a file drops off its entry by itself.
 ### `deploy/compose/gatus.yaml`
 
 - [a-dependabot-directory-with-nothing-to-read](../scripts/a-dependabot-directory-with-nothing-to-read.unit.test.ts) — A DEPENDABOT DIRECTORY WITH NOTHING TO READ: `.github/dependabot.yml` listed `/deploy/compose` for its `docker-compose` updater from 2026-09-06, and in seven weeks of Mondays it never moved one image there (workplan 0146 T8).
+- [a-probe-that-knows-its-own-services](../scripts/a-probe-that-knows-its-own-services.unit.test.ts) — THE OUTSIDE PROBE KNOWS ITS OWN SERVICES BY WHAT THEY REALLY ANSWER (the owner, 2026-12-25: *"Yes, ask the port"*; workplan 0132 T3 (c)).
 - [a-promise-the-architecture-keeps](../scripts/a-promise-the-architecture-keeps.unit.test.ts) — A PROMISE THE ARCHITECTURE KEEPS (workplan 0142 T8).
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
@@ -2117,6 +2123,7 @@ reading a file drops off its entry by itself.
 - [a-person-opened-in-the-wrong-organisation](../scripts/a-person-opened-in-the-wrong-organisation.unit.test.ts) — A SEARCH THAT FINDS ONE PERSON IN TWO ORGANISATIONS, AND A GATE THAT OPENED WHICHEVER ROW POSTGRES HAPPENED TO RETURN FIRST.
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-port-the-gate-assumed](../scripts/a-port-the-gate-assumed.unit.test.ts) — A PORT THE GATE ASSUMED.
+- [a-probe-that-knows-its-own-services](../scripts/a-probe-that-knows-its-own-services.unit.test.ts) — THE OUTSIDE PROBE KNOWS ITS OWN SERVICES BY WHAT THEY REALLY ANSWER (the owner, 2026-12-25: *"Yes, ask the port"*; workplan 0132 T3 (c)).
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
 - [a-publish-that-moved-and-a-caller-that-did-not](../scripts/a-publish-that-moved-and-a-caller-that-did-not.unit.test.ts) — A PUBLISH THAT MOVED AND A CALLER THAT STAYED AT LOCALHOST.
 - [a-restart-nobody-in-the-run-asked-for](../scripts/a-restart-nobody-in-the-run-asked-for.unit.test.ts) — A RESTART NOBODY IN THE RUN ASKED FOR, AND A VERDICT THAT BLAMED WHICHEVER CHECK WAS RUNNING (E2E (managed) #195, 2026-09-23).
@@ -3726,6 +3733,10 @@ reading a file drops off its entry by itself.
 
 - [a-door-and-a-grant-the-gate-walks](../scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts) — A DOOR AND A GRANT THE GATE WALKS (workplan 0179 T2, T3 and T4; the maintainer's D1 (a) of 2026-11-27: new sections of the managed smoke).
 
+### `scripts/a-probe-that-knows-its-own-services.unit.test.ts`
+
+- [exposure-probe](../scripts/exposure-probe.unit.test.ts) — WHAT THE OUTSIDE PROBE PRINTS, AND WHEN IT PASSES (workplan 0132 T3 (c)).
+
 ### `scripts/a-refusal-that-named-no-remedy.unit.test.ts`
 
 - [a-database-without-a-container](../scripts/a-database-without-a-container.unit.test.ts) — A DATABASE YOU CAN ASK, ON A MACHINE WITH NO CONTAINER RUNTIME.
@@ -3873,6 +3884,7 @@ reading a file drops off its entry by itself.
 ### `scripts/exposure-probe.mjs`
 
 - [a-probe-that-knows-every-port](../scripts/a-probe-that-knows-every-port.unit.test.ts) — A PROBE THAT KNOWS EVERY PORT (workplan 0132 T3 (c)).
+- [a-probe-that-knows-its-own-services](../scripts/a-probe-that-knows-its-own-services.unit.test.ts) — THE OUTSIDE PROBE KNOWS ITS OWN SERVICES BY WHAT THEY REALLY ANSWER (the owner, 2026-12-25: *"Yes, ask the port"*; workplan 0132 T3 (c)).
 - [a-sign-in-in-front-of-the-front-door](../scripts/a-sign-in-in-front-of-the-front-door.unit.test.ts) — A SIGN-IN IN FRONT OF THE FRONT DOOR (workplan 0139, item 8 of *Promised in the drafts, not yet true on `main`*; privacy §7's NetBird row).
 - [exposure-probe](../scripts/exposure-probe.unit.test.ts) — WHAT THE OUTSIDE PROBE PRINTS, AND WHEN IT PASSES (workplan 0132 T3 (c)).
 
@@ -6626,6 +6638,21 @@ Reads:
 - `scripts/exposure-probe.mjs`
 - `scripts/exposure-probe.unit.test.ts`
 
+### [a-probe-that-knows-its-own-services](../scripts/a-probe-that-knows-its-own-services.unit.test.ts)
+
+THE OUTSIDE PROBE KNOWS ITS OWN SERVICES BY WHAT THEY REALLY ANSWER (the owner, 2026-12-25: *"Yes, ask the port"*; workplan 0132 T3 (c)).
+
+Reads:
+
+- `apps/api/Dockerfile`
+- `apps/api/src/index.ts`
+- `apps/api/src/middleware/auth.ts`
+- `apps/web/vite.config.ts`
+- `deploy/compose/bootstrap-managed.sh`
+- `deploy/compose/gatus.yaml`
+- `deploy/compose/smoke-managed.sh`
+- `scripts/exposure-probe.mjs`
+
 ### [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts)
 
 A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
@@ -8444,6 +8471,7 @@ WHAT THE OUTSIDE PROBE PRINTS, AND WHEN IT PASSES (workplan 0132 T3 (c)).
 Reads:
 
 - `.github/workflows/exposure-probe.yml`
+- `scripts/a-probe-that-knows-its-own-services.unit.test.ts`
 - `scripts/exposure-probe-ports.mjs`
 - `scripts/exposure-probe.mjs`
 

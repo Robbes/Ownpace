@@ -43,12 +43,12 @@ export interface ProbeConfig {
   /** Every port tried on every address, sorted, once each. */
   readonly ports: readonly number[];
   /**
-   * EXPOSURE_PROBE_FRONT_PORTS: ports the front answers by itself, a note on
-   * a production name's address while they do not answer as PostgreSQL and
-   * present no certificate from Caddy's own local CA. Absent or empty: every
-   * answer fails.
+   * Whether EXPOSURE_PROBE_FRONT_PORTS is still set. It listed the ports the
+   * front answers by itself until 2026-12-25, and is not read since: a port
+   * that answers on the front is asked what it is. Set, it is said once, so
+   * that the variable can be deleted.
    */
-  readonly frontPorts?: readonly number[];
+  readonly frontListSet?: boolean;
   /** EXPOSURE_PROBE_HOST: the machine's own address or name, or ''. */
   readonly host: string;
   readonly otaMode: OtaMode;
@@ -107,6 +107,54 @@ export type CertificateAnswer =
 /** The name Caddy's own local CA gives itself, the issuer of the Trigger.dev dashboard front's certificate. */
 export declare const CADDY_LOCAL_CA: string;
 
+/** The OTA stack's issuer: the other sign-in service a forward from the front could reach. */
+export declare const OTA_ISSUER: string;
+/** How much of an answer's body is read, in bytes. */
+export declare const ANSWER_BYTES: number;
+/** The group the stack's status page gives its own rows. */
+export declare const STATUS_GROUP: string;
+
+/**
+ * What one HTTP request to an address and port met: an answer, with its
+ * status, its headers as they arrived and the start of its body; a connection
+ * that gave no HTTP answer; or not tried.
+ */
+export type HttpAnswer =
+  | {
+      readonly kind: 'http';
+      readonly status: number;
+      readonly headers: ReadonlyArray<readonly [string, string]>;
+      readonly body: string;
+    }
+  | { readonly kind: 'no-http' }
+  | { readonly untried: string };
+
+/** One request of `ProbeIo.http`: over TLS or plainly, by which name (null: the address itself), and for which path. */
+export interface HttpAsk {
+  readonly tls: boolean;
+  readonly host: string | null;
+  readonly path: string;
+}
+
+/** One question a port that answers on the front is asked in HTTP, and what an answer says it is. */
+export interface ServiceQuestion {
+  readonly path: string;
+  readonly host: string | null;
+  ours(answer: Extract<HttpAnswer, { kind: 'http' }>): boolean;
+  /** What a finding says, and all it says. */
+  readonly whose: string;
+}
+export declare const SERVICE_QUESTIONS: readonly ServiceQuestion[];
+
+/** A build stamp as the app's `version.json` and the API's `/api/version` give one. */
+export declare function isBuildStamp(body: string): boolean;
+/** Whether a discovery document names `issuer` as its own. */
+export declare function namesIssuer(body: string, issuer: string): boolean;
+/** Whether this is the status page's own list, with a row in the stack's group. */
+export declare function isOurStatusList(body: string): boolean;
+/** Whether an answer names the product, in a header or in its text. */
+export declare function namesOwnpace(answer: Extract<HttpAnswer, { kind: 'http' }>): boolean;
+
 /** An issuer to print: itself when it is a name under ownpace.eu, else a sentence saying it is not printed. */
 export declare function shownIssuer<T>(issuer: T): T | string;
 /** A redirect's host to print: itself when it is a name, else a sentence saying it is not printed. */
@@ -119,10 +167,12 @@ export declare function fromCaddyLocalCa(issuer: readonly string[]): boolean;
 export interface ProbeIo {
   resolve(name: string): Promise<{ readonly addresses: readonly string[]; readonly error?: string }>;
   connect(address: string, port: number): Promise<ConnectAnswer>;
-  /** Asked only of a port the front holds by itself, after it answered. */
+  /** Asked only of a port that answered on the front. */
   postgres(address: string, port: number): Promise<PostgresAnswer>;
-  /** A TLS hello with no server name, asked only of a port the front holds by itself, after it answered. */
+  /** A TLS hello with no server name, asked only of a port that answered on the front. */
   certificate(address: string, port: number): Promise<CertificateAnswer>;
+  /** One HTTP request, asked only of a port that answered on the front; over TLS only where its hello finished a handshake. */
+  http(address: string, port: number, ask: HttpAsk): Promise<HttpAnswer>;
   tls(name: string): Promise<TlsAnswer>;
   issuer(url: string): Promise<{ readonly issuer?: string; readonly why?: string }>;
   page(url: string): Promise<PageAnswer>;

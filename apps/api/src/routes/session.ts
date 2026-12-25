@@ -11,17 +11,38 @@
  * this origin by itself, and no script can read it.
  *
  * The sign-out is a NAVIGATION, `GET /api/session/end`: the page leaves for
- * it, and the API expires the cookie and answers `303` to the issuer's
- * end-session address for the token the cookie held, `id_token_hint` and all,
- * so the issuer's session ends too; or to the sign-in page where there is no
- * address to build (no cookie, no issuer, an issuer that publishes no
- * end-session endpoint, a document naming another issuer, or one that cannot
- * be read). The address rides in the `Location` of an answer to a navigation,
- * which no script reads: answered as JSON, it handed the token to any script
- * on the page that asked, which is what the cookie is for (a review of
- * 2026-12-23). `POST /api/session/end` only expires the cookie, with nothing
- * in the answer, for a page that must drop it and stay: a sign-in that failed
- * after the hand-over.
+ * it, and the API expires the cookie, ENDS THE TOKEN ITSELF (below), and
+ * answers `303` to the issuer's end-session address, so the issuer's session
+ * ends too; or to the sign-in page where there is no address to build (no
+ * cookie, no issuer, an issuer that publishes no end-session endpoint, a
+ * document naming another issuer, or one that cannot be read). The address
+ * rides in the `Location` of an answer to a navigation, which no script reads:
+ * answered as JSON, it handed the token to any script on the page that asked,
+ * which is what the cookie is for (a review of 2026-12-23). `POST
+ * /api/session/end` only expires the cookie, with nothing in the answer, for a
+ * page that must drop it and stay: a sign-in that failed after the hand-over,
+ * which nobody signed out of.
+ *
+ * ## The token ends here first, and only then goes anywhere
+ *
+ * The issuer's end-session address takes the token as `id_token_hint`, which
+ * says whose session to end. An address is written down: by the issuer, and by
+ * whatever stands in front of it. Until 2026-12-25 the token in it was still a
+ * sign-in at this API until its own time ran out, for whoever read it there
+ * (the sweep of 2026-12-23). So the sign-out now ends the token at this API
+ * before it answers (`endTheSignInOf`: the list every verification asks,
+ * managed migration 0077), and the token rides in the address only once it is
+ * worth nothing here: ended now, ended before, or past its own time.
+ *
+ * Where that cannot be said (the token could not be verified, or the list
+ * could not be written, each logged as an error), the address goes WITHOUT
+ * the token: `client_id` and `post_logout_redirect_uri` alone. The issuer
+ * then ends the session by its own cookie in the browser: its end-session
+ * endpoint needs "no parameters ... apart from the user agent cookie", and
+ * checks the return address against the client named (Zitadel's
+ * documentation of its OpenID Connect endpoints, read 2026-12-25). That leg
+ * is the exception and not the rule, because RP-Initiated Logout 1.0 lets an
+ * issuer ask the person to confirm when no token says whose session it is.
  *
  * Every route here refuses another site's request (`crossSiteRefusal`)
  * whatever it carries: a cross-site sign-in would sign a person's browser in
@@ -32,7 +53,7 @@ import { Router, type Request, type Response } from 'express';
 import { decodeJwt } from 'jose';
 import { log, withoutTrailing, loggableWords } from '@openmig/shared';
 import { appUrl } from '../access-notify.ts';
-import { respondToAuthError, verifyToken } from '../middleware/auth.ts';
+import { endTheSignInOf, respondToAuthError, verifyToken } from '../middleware/auth.ts';
 import {
   NOT_TO_BE_KEPT,
   crossSiteRefusal,
@@ -76,7 +97,9 @@ router.get('/end', async (req: Request, res: Response) => {
 
   const token = sessionCookieOf(req);
   res.append('Set-Cookie', sessionCookieCleared());
-  const issuer = token ? await endSessionUrl(token) : null;
+  // Ended at this API before the browser is sent anywhere, and the address
+  // carries the token only when that is so.
+  const issuer = token ? await endSessionUrl(token, await endTheSignInOf(token)) : null;
   const app = appUrl();
   // No body: what an answer to a navigation says is for the browser alone.
   res.status(303).location(issuer ?? (app ? `${app}/login` : '/login')).end();
@@ -130,12 +153,13 @@ function endSessionEndpoint(issuer: string): Promise<string | null> {
 
 /**
  * Where the browser goes to end the issuer's session as well: its end-session
- * endpoint with `id_token_hint`, `post_logout_redirect_uri` (this app's
- * sign-in page) and `client_id` (the token's `azp`, else its first audience).
- * The token is not verified again: an expired one still names the session to
- * end, and this address only ever ends a session.
+ * endpoint with `post_logout_redirect_uri` (this app's sign-in page),
+ * `client_id` (the token's `azp`, else its first audience) and, when the
+ * token is `worthNothingHere`, the token itself as `id_token_hint`. The claims
+ * are read without verifying: a client's id is no secret, an expired token
+ * still names the session to end, and this address only ever ends a session.
  */
-async function endSessionUrl(token: string): Promise<string | null> {
+async function endSessionUrl(token: string, worthNothingHere: boolean): Promise<string | null> {
   const issuer = process.env.JWT_ISSUER;
   const app = appUrl();
   if (!issuer || !app) return null;
@@ -150,7 +174,7 @@ async function endSessionUrl(token: string): Promise<string | null> {
   const clientId =
     typeof claims.azp === 'string' ? claims.azp : Array.isArray(claims.aud) ? claims.aud[0] : claims.aud;
   const params = new URLSearchParams({
-    id_token_hint: token,
+    ...(worthNothingHere ? { id_token_hint: token } : {}),
     post_logout_redirect_uri: `${app}/login`,
     ...(typeof clientId === 'string' && clientId !== '' ? { client_id: clientId } : {}),
   });

@@ -278,6 +278,17 @@ const NARROWER_ON_PURPOSE: Record<string, { privileges: string[]; why: string }>
       'because an operator who could appoint another one would take the decision away from the ' +
       'person whose deployment it is. See operator-under-rls.unit.test.ts.',
   },
+  ended_sign_in: {
+    privileges: ['DELETE', 'INSERT', 'SELECT'],
+    why:
+      'Sign-ins ended by signing out (workplan 0158, managed migration 0077): the SHA-256 of the ' +
+      "token's signed part, and when the token would have ended by itself. The request path asks it " +
+      'for every token it verifies and writes it at a sign-out. It may not change a row, so UPDATE ' +
+      'is REVOKED from the default the baseline grants, and the DELETE it keeps is held by the ' +
+      'policy to rows whose token has ended, which say nothing the verification does not ' +
+      '(ended-sign-ins-under-rls.unit.test.ts). No organisation owns a row and none holds personal ' +
+      'data, so the erasure purge has nothing to remove here.',
+  },
   sync_tick_beat: {
     privileges: ['SELECT'],
     why:

@@ -57,45 +57,68 @@
  * routed, requires the name to resolve to live's front alone and 443 to
  * answer over TLS.
  *
- * PORTS THE FRONT ANSWERS BY ITSELF (the owner, 2026-10-29). The front in
- * front of live can hold a port open that never reaches the machine. On
+ * A PORT THAT ANSWERS ON THE FRONT IS ASKED WHAT IT IS (the owner,
+ * 2026-12-25: *"Yes, ask the port"*). The front in front of live is NetBird's
+ * shared proxy, and it holds ports open that never reach the machine. On
  * 2026-10-28 and 2026-10-29 TCP 5432 answered on both of live's front IPv4
  * addresses, and a 15-minute capture on the machine, across a probe run, saw
- * no connection to 5432 arrive from outside: only the containers' own. So the
- * repository variable `EXPOSURE_PROBE_FRONT_PORTS` lists such ports, and on an
- * address a production name resolves to, and only there, a listed port that
- * answers is a note, not a finding. It is never a blind spot: the probe then
- * sends that port PostgreSQL's SSLRequest, and an answer in PostgreSQL's
- * protocol (`S` or `N`) FAILS, since a database answering there is not the
- * front's, and so does a tripwire that could not ask. The machine's own
- * address (`EXPOSURE_PROBE_HOST`), and an address only the OTA names resolve
- * to, get no such list: there every answer still fails. An address the OTA
- * names share with a production name is a production name's. A listed port
- * that no longer answers is said, so the list can shrink. The variable is
- * optional; unset, every answer fails, as before.
+ * no connection to 5432 arrive from outside: only the containers' own. On
+ * 2026-11-21 five more ports answered there, and a capture on the machine's
+ * mesh interface across a probe run saw nothing arrive; on 2026-12-24 more
+ * again. Until 2026-12-25 the owner listed each such port in a repository
+ * variable (`EXPOSURE_PROBE_FRONT_PORTS`), after the machine had shown that
+ * nothing arrived, and a port that was not on the list failed the probe: five
+ * red runs in one day, for ports that were the front's own. The list is gone.
+ * On an address a production name resolves to, and only there, a tried port
+ * that answers is asked, and it FAILS when the answer is one of live's own
+ * services:
  *
- * THE DASHBOARD'S CERTIFICATE, A SECOND TRIPWIRE (the owner, 2026-11-21).
- * That day five more ports answered on both front addresses, and a capture
- * on the machine's mesh interface across a probe run saw nothing arrive: the
- * front is NetBird's shared proxy, and holds them for someone else. The owner
- * listed them. Of this repository's services, the one a forward from the
- * front could reach and that is not public otherwise is the OTA stack's
+ *  - PostgreSQL: its SSLRequest, answered in PostgreSQL's protocol (`S` or
+ *    `N`);
+ *  - the job dashboard's TLS front: a TLS hello with no server name, answered
+ *    with a certificate from Caddy's own local CA (below);
+ *  - the app and the API: `/version.json` and `/api/version`, answered with a
+ *    build stamp, a version and a commit id, as `apps/web/vite.config.ts`
+ *    writes one and the API's `/api/version` answers one;
+ *  - the sign-in service: the discovery document, asked by the issuer's own
+ *    name, live's and the OTA stack's, and naming that issuer;
+ *  - the status page: its own list (`/api/v1/endpoints/statuses`) with a row
+ *    of the stack's group (`STATUS_GROUP`);
+ *  - any of them, or the website: a first page (`/`) that names Ownpace, in a
+ *    header or in its text.
+ *
+ * The HTTP questions (`SERVICE_QUESTIONS`) are asked plainly, and over TLS
+ * too where the port finished a TLS handshake. Nothing of an answer is
+ * printed or kept: a finding says which service answered, and by which
+ * question. A question that could not be asked FAILS, as it always did: a
+ * port nobody could ask is a port nobody knows. Any other answer is a note.
+ * The machine's own address (`EXPOSURE_PROBE_HOST`), and an address only the
+ * OTA names resolve to, are asked nothing: there every answer still fails. An
+ * address the OTA names share with a production name is a production name's.
+ *
+ * WHAT THAT CANNOT SEE. A service that answers none of these questions. Of
+ * what either stack publishes, that is the mail catcher and the demo's two
+ * servers, which are the OTA stack's and hold test data; a forward to one of
+ * them is a note here. And a recognised answer need not be ours: a PostgreSQL
+ * or a build stamp that somebody else serves on one of these ports fails the
+ * probe too, and is then somebody's to look at on the machine
+ * (docs/managed-bring-up.md).
+ *
+ * THE JOB DASHBOARD. Of this repository's services, the one a forward from
+ * the front could reach and that is not public otherwise is the OTA stack's
  * Trigger.dev dashboard, through its TLS front (`trigger-tls`,
  * `deploy/compose/trigger-tls.Caddyfile`, with `TRIGGER_TLS_BIND`). That
  * front presents a certificate from Caddy's own local CA (`tls internal`),
- * for whatever address or name `TRIGGER_TLS_HOST` gives it. So the probe also
- * sends each listed port a TLS hello with no server name, as a browser does
- * to an address, and FAILS on a certificate whose issuer is Caddy's local CA
- * (`CADDY_LOCAL_CA`), and on a hello it could not send. The issuer is read
- * and never printed; a certificate from any other issuer, and a port that
- * finishes no TLS handshake, are notes. The hello names no server, so it
- * meets the dashboard behind a service that relays the port as it is; a
- * service that routes by a server name answers only the name it was given,
- * which the probe does not know, and NetBird's dashboard is where such a
- * service shows. Only PostgreSQL and Caddy's local CA trip the wires:
- * anything else answering on a listed port is a note, which is why a port
- * goes on the list only after the machine has shown that nothing arrives
- * (docs/managed-bring-up.md).
+ * for whatever address or name `TRIGGER_TLS_HOST` gives it. So the probe
+ * sends each port that answers on the front a TLS hello with no server name,
+ * as a browser does to an address, and FAILS on a certificate whose issuer is
+ * Caddy's local CA (`CADDY_LOCAL_CA`), and on a hello it could not send. The
+ * issuer is read and never printed; a certificate from any other issuer, and
+ * a port that finishes no TLS handshake, are notes. The hello names no
+ * server, so it meets the dashboard behind a service that relays the port as
+ * it is; a service that routes by a server name answers only the name it was
+ * given, which the probe does not know, and NetBird's dashboard is where such
+ * a service shows.
  *
  * ITS LOG NEVER NAMES AN ADDRESS. The run's log is public. Every address, and
  * the secret, is masked with `::add-mask::` before anything else is printed,
@@ -141,9 +164,8 @@
  * and is named by its host, never its query. Any other status, and no answer
  * at all, fails as the discovery document's does: a page nobody could ask is
  * not known to be closed, and so does NetBird's own page, whatever its
- * status. No setting makes a finding here a note, as
- * `EXPOSURE_PROBE_FRONT_PORTS` does for a port the front holds by itself
- * (above): the page is the sign-in service's, and only its 404 refuses.
+ * status. No setting makes a finding here a note: the page is the sign-in
+ * service's, and only its 404 refuses.
  *
  * WHAT A TESTER'S BROWSER GETS FROM THE APP (workplan 0158 T4). The app's
  * nginx states a policy and four headers on every page (0158 T1), and before
@@ -162,7 +184,7 @@
  * Not yet: the forged `X-Forwarded-For` request (0132 T3 (d)), which needs
  * live standing.
  *
- * Usage:  EXPOSURE_PROBE_LIVE_PORTS='4123 4126' [EXPOSURE_PROBE_FRONT_PORTS=5432] node scripts/exposure-probe.mjs
+ * Usage:  EXPOSURE_PROBE_LIVE_PORTS='4123 4126' node scripts/exposure-probe.mjs
  * Exit: 0 pass; 1 a finding; 2 the configuration, or the port list, is wrong.
  */
 
@@ -170,10 +192,11 @@ import { promises as dns } from 'node:dns';
 import { Buffer } from 'node:buffer';
 import { execFile } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import { get as httpGet } from 'node:http';
-import { get as httpsGet } from 'node:https';
+import { get as httpGet, request as httpRequest } from 'node:http';
+import { get as httpsGet, request as httpsRequest } from 'node:https';
 import { connect as netConnect, isIP } from 'node:net';
 import { dirname, resolve as resolvePath } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 import { connect as tlsConnect } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { APP_TEMPLATE, expectedAppHeaders, headerFindings } from './app-headers.mjs';
@@ -237,6 +260,93 @@ export function fromCaddyLocalCa(issuer) {
   return issuer.some((name) => name.startsWith(CADDY_LOCAL_CA));
 }
 
+/** The OTA stack's issuer: the other sign-in service a forward from the front could reach. */
+export const OTA_ISSUER = 'https://id.ota.ownpace.eu';
+
+/** How much of an answer's body is read: enough for each question below, and no more. */
+export const ANSWER_BYTES = 65536;
+
+/**
+ * The group the stack's status page gives its own rows
+ * (`deploy/compose/gatus/config.yaml`, and the smoke reads the same list by
+ * it); `scripts/a-probe-that-knows-its-own-services.unit.test.ts` holds the
+ * two together.
+ */
+export const STATUS_GROUP = 'Ownpace';
+
+function parsed(body) {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A build stamp, as the web app's `version.json` and the API's `/api/version`
+ * give one: an object whose `version` is a text and whose `commit` is a commit
+ * id in full.
+ */
+export function isBuildStamp(body) {
+  const stamp = parsed(body);
+  return (
+    typeof stamp === 'object' &&
+    stamp !== null &&
+    !Array.isArray(stamp) &&
+    typeof stamp.version === 'string' &&
+    typeof stamp.commit === 'string' &&
+    COMMIT.test(stamp.commit)
+  );
+}
+
+/** Whether a discovery document names `issuer` as its own. */
+export function namesIssuer(body, issuer) {
+  const document = parsed(body);
+  return typeof document === 'object' && document !== null && document.issuer === issuer;
+}
+
+/** Whether this is the status page's own list: rows, one of them in the stack's group. */
+export function isOurStatusList(body) {
+  const rows = parsed(body);
+  return Array.isArray(rows) && rows.some((row) => typeof row === 'object' && row !== null && row.group === STATUS_GROUP);
+}
+
+/** Whether an answer names the product, in a header or in its text. */
+export function namesOwnpace(answer) {
+  return /ownpace/i.test(`${answer.headers.map(([name, value]) => `${name}: ${value}`).join('\n')}\n${answer.body}`);
+}
+
+/**
+ * What a port that answers on the front is asked in HTTP, and which of live's
+ * own services an answer is. `host` is the name the request asks by: an
+ * issuer's own, by which a sign-in service picks the instance it answers
+ * for, or null for the address itself. `whose` is what a finding says, and
+ * all it says.
+ */
+export const SERVICE_QUESTIONS = [
+  { path: '/version.json', host: null, ours: (a) => isBuildStamp(a.body), whose: 'the app (a build stamp at /version.json)' },
+  { path: '/api/version', host: null, ours: (a) => isBuildStamp(a.body), whose: 'the API (a build stamp at /api/version)' },
+  {
+    path: '/.well-known/openid-configuration',
+    host: new URL(ISSUER).host,
+    ours: (a) => namesIssuer(a.body, ISSUER),
+    whose: "the sign-in service (live's issuer answers there)",
+  },
+  {
+    path: '/.well-known/openid-configuration',
+    host: new URL(OTA_ISSUER).host,
+    ours: (a) => namesIssuer(a.body, OTA_ISSUER),
+    whose: "the OTA stack's sign-in service (its issuer answers there)",
+  },
+  {
+    path: '/api/v1/endpoints/statuses',
+    host: null,
+    ours: (a) => isOurStatusList(a.body),
+    whose: 'the status page (its own list answers there)',
+  },
+  { path: '/', host: null, ours: namesOwnpace, whose: 'a page that names Ownpace' },
+];
+
 /** How the machine's own address is named in the log: by the secret that holds it. */
 const HOST_LABEL = "the machine's own address (EXPOSURE_PROBE_HOST)";
 
@@ -264,22 +374,6 @@ export function probeConfig(env, derivedPorts) {
         else errors.push(`EXPOSURE_PROBE_LIVE_PORTS, entry ${i + 1}, is not one port number (1 to 65535).`);
       });
   }
-  const frontPorts = [];
-  (env.EXPOSURE_PROBE_FRONT_PORTS ?? '')
-    .trim()
-    .split(/[\s,]+/)
-    .filter(Boolean)
-    .forEach((token, i) => {
-      const port = /^\d+$/.test(token) ? Number(token) : NaN;
-      if (!(port >= 1 && port <= 65535)) {
-        errors.push(`EXPOSURE_PROBE_FRONT_PORTS, entry ${i + 1}, is not one port number (1 to 65535).`);
-      } else if (port === TLS_PORT) {
-        errors.push(
-          `EXPOSURE_PROBE_FRONT_PORTS names ${TLS_PORT}, which is not a port the front holds by itself: ` +
-            'it is the one port the production names must answer on, over TLS, and it is asked that way.',
-        );
-      } else frontPorts.push(port);
-    });
   const otaMode = (env.EXPOSURE_PROBE_OTA_NAMES ?? '').trim() || 'report';
   if (!OTA_MODES.includes(otaMode)) {
     errors.push(`EXPOSURE_PROBE_OTA_NAMES must be one of ${OTA_MODES.join(', ')}.`);
@@ -289,12 +383,12 @@ export function probeConfig(env, derivedPorts) {
     errors.push(`EXPOSURE_PROBE_SITE_NAME must be one of ${SITE_MODES.join(', ')}.`);
   }
   if (errors.length) return { errors };
-  // A listed port is tried everywhere too: what the list says is checked, not taken on trust.
-  const ports = [...new Set([...derivedPorts, ...livePorts, ...frontPorts])].sort((a, b) => a - b);
+  const ports = [...new Set([...derivedPorts, ...livePorts])].sort((a, b) => a - b);
   return {
     config: {
       ports,
-      frontPorts: [...new Set(frontPorts)].sort((a, b) => a - b),
+      // Read until 2026-12-25, and not since: whether it is still set, never what it holds.
+      frontListSet: (env.EXPOSURE_PROBE_FRONT_PORTS ?? '').trim() !== '',
       host: (env.EXPOSURE_PROBE_HOST ?? '').trim(),
       otaMode,
       siteMode,
@@ -536,9 +630,8 @@ export async function runProbe(config, io) {
   // ---- Nothing else answers -------------------------------------------------
   const tries = targets.flatMap((t) => config.ports.map((port) => ({ ...t, port })));
   const answers = await inPool(tries, 32, ({ address, port }) => io.connect(address, port));
-  // Where a port the front holds by itself may answer: an address a
-  // production name resolves to, and never the machine's own.
-  const frontPorts = new Set(config.frontPorts ?? []);
+  // Where a port that answers is asked what it is: an address a production
+  // name resolves to, and never the machine's own.
   const machine = new Set(hostAddresses);
   const productionFront = new Set(
     PRODUCTION_NAMES.flatMap((n) => resolved.get(n).addresses).filter((a) => !machine.has(a)),
@@ -548,7 +641,7 @@ export async function runProbe(config, io) {
   let open = 0;
   tries.forEach(({ address, label, port }, i) => {
     const answer = answers[i];
-    if (answer === 'open' && frontPorts.has(port) && productionFront.has(address)) {
+    if (answer === 'open' && productionFront.has(address)) {
       held.push({ address, label, port });
     } else if (answer === 'open') {
       open++;
@@ -563,20 +656,36 @@ export async function runProbe(config, io) {
     const which = ports.length === config.ports.length ? `any of the ${ports.length} ports` : `ports ${ports.join(' ')}`;
     note(`${label}: not tried from this runner (${why}), on ${which}; nothing is known about it`);
   }
-  // ---- The front's own ports: answering is the front's; PostgreSQL and the dashboard are not ----
+  if (config.frontListSet) {
+    note(
+      'EXPOSURE_PROBE_FRONT_PORTS is set, and has not been read since 2026-12-25: a port that answers on the ' +
+        'front is asked what it is, listed or not. The variable can be deleted',
+    );
+  }
+  // ---- A port that answers on the front: asked what it is -------------------
   const spoke = await inPool(held, 8, ({ address, port }) => io.postgres(address, port));
   const hello = await inPool(held, 8, ({ address, port }) => io.certificate(address, port));
+  // In HTTP: plainly, and over TLS where the hello finished a handshake.
+  const asks = held.flatMap((h, of) =>
+    [false, ...(hello[of]?.kind === 'tls' ? [true] : [])].flatMap((tls) =>
+      SERVICE_QUESTIONS.map((question) => ({ ...h, of, tls, question })),
+    ),
+  );
+  const said = await inPool(asks, 8, ({ address, port, tls, question }) =>
+    io.http(address, port, { tls, host: question.host, path: question.path }),
+  );
+  let notOurs = 0;
   held.forEach(({ label, port }, i) => {
     const answer = spoke[i];
     const tls = hello[i];
+    const inHttp = asks.flatMap((ask, n) => (ask.of === i ? [{ ...ask, answer: said[n] }] : []));
+    const ours = inHttp.find(({ question, answer: a }) => a?.kind === 'http' && question.ours(a));
+    const unasked = inHttp.find(({ answer: a }) => !['http', 'no-http'].includes(a?.kind));
     if (answer?.kind === 'postgres') {
       open++;
-      fail(
-        `${label}: port ${port} answers as PostgreSQL. EXPOSURE_PROBE_FRONT_PORTS lists it as one the front ` +
-          'answers by itself, and a database answering there is not the front',
-      );
+      fail(`${label}: port ${port} answers as PostgreSQL: a database, reached from the internet`);
     } else if (!['other', 'silent', 'closed'].includes(answer?.kind)) {
-      // Fail closed: a port the tripwire could not ask is a port nobody knows.
+      // Fail closed: a port that could not be asked is a port nobody knows.
       open++;
       fail(
         `${label}: port ${port} answers, and could not be asked in PostgreSQL's protocol ` +
@@ -586,8 +695,7 @@ export async function runProbe(config, io) {
       open++;
       fail(
         `${label}: port ${port} presents a certificate from Caddy's own local CA, as the Trigger.dev dashboard's ` +
-          'TLS front does. EXPOSURE_PROBE_FRONT_PORTS lists it as one the front answers by itself, and the ' +
-          'dashboard answering there is not the front',
+          'TLS front does: the job dashboard, reached from the internet',
       );
     } else if (!['tls', 'not-tls'].includes(tls?.kind)) {
       // Fail closed, as for PostgreSQL's: a hello that could not be sent asked nothing.
@@ -596,7 +704,21 @@ export async function runProbe(config, io) {
         `${label}: port ${port} answers, and could not be asked over TLS ` +
           `(${tls?.untried ?? 'no reason'}), so it is counted`,
       );
+    } else if (ours) {
+      open++;
+      fail(
+        `${label}: port ${port} answers as ${ours.question.whose}, asked ${ours.tls ? 'over TLS' : 'in plain HTTP'}: ` +
+          "one of live's own services, reached from the internet",
+      );
+    } else if (unasked) {
+      // Fail closed, as for the two above: a question that was never put asked nothing.
+      open++;
+      fail(
+        `${label}: port ${port} answers, and could not be asked in HTTP ` +
+          `(${unasked.answer?.untried ?? 'no reason'}), so it is counted`,
+      );
     } else {
+      notOurs++;
       const words =
         answer.kind === 'other'
           ? `answered ${answer.bytes} byte(s) that are not PostgreSQL's`
@@ -605,32 +727,19 @@ export async function runProbe(config, io) {
             : 'closed the connection';
       const overTls =
         tls.kind === 'tls' ? "presented a certificate from an issuer that is not Caddy's local CA" : 'finished no TLS handshake';
+      const inWords = inHttp.some(({ answer: a }) => a.kind === 'http')
+        ? "answered, and as none of live's own services"
+        : 'gave no HTTP answer';
       note(
-        `${label}: port ${port} answers, the front's own (EXPOSURE_PROBE_FRONT_PORTS); asked in PostgreSQL's ` +
-          `protocol it ${words}, and over TLS it ${overTls}, so not counted`,
+        `${label}: port ${port} answers, and not as one of live's own services: asked in PostgreSQL's ` +
+          `protocol it ${words}, over TLS it ${overTls}, and in HTTP it ${inWords}; so not counted`,
       );
     }
   });
-  // A listed port that stopped answering: said, from the answers that came
-  // back only. An address this runner could not try says nothing about it.
-  for (const port of frontPorts) {
-    if (held.some((h) => h.port === port)) continue;
-    const onFront = tries.flatMap((t, i) => (t.port === port && productionFront.has(t.address) ? [answers[i]] : []));
-    const answered = onFront.filter((a) => typeof a === 'string').length;
-    if (!answered) continue;
-    if (answered === onFront.length) {
-      note(`port ${port} is in EXPOSURE_PROBE_FRONT_PORTS, and no address of the production names answers on it now: the entry can go`);
-    } else {
-      note(
-        `port ${port} is in EXPOSURE_PROBE_FRONT_PORTS, and no address of the production names this runner could try ` +
-          `answers on it now (${onFront.length - answered} not tried)`,
-      );
-    }
-  }
   if (!open) {
     pass(
-      held.length
-        ? `no tried port answers on ${targets.length} address(es), beside ${held.length} the front answers by itself`
+      notOurs
+        ? `no tried port answers on ${targets.length} address(es), beside ${notOurs} on the front that answer as none of live's own services`
         : `no tried port answers on ${targets.length} address(es)`,
     );
   }
@@ -874,6 +983,84 @@ export function realNetwork({ connectMs = 5000, tlsMs = 10000, fetchMs = 15000, 
           finish(!tcp || CANNOT_TRY.has(code) ? { untried: code } : { kind: 'not-tls' });
         });
       });
+    },
+
+    /**
+     * One HTTP request to an address and port, and what came back: `http`
+     * with its status, its headers and at most `ANSWER_BYTES` of its body, for
+     * the caller to look at and drop; `no-http` when the port took the
+     * connection and gave no HTTP answer (other bytes, nothing within the
+     * timeout, a TLS handshake that did not finish); `untried` when no
+     * connection formed, so nothing was asked. An answer whose body is long,
+     * or never ends, is an HTTP answer all the same: it is given as soon as
+     * enough of it has come, or at the timeout with what came. A connection that does not
+     * form is tried once more first: the port answered a moment ago, and one
+     * refusal is not "nobody could ask". Over TLS no certificate is verified
+     * and no server name is sent: the question is what answers, not whether
+     * to trust it. No redirect is followed, and nothing is printed.
+     */
+    async http(address, port, { tls, host, path }) {
+      const literal = isIP(address) === 6 ? `[${address}]` : address;
+      const once = () =>
+        new Promise((done) => {
+          let formed = false;
+          let settled = false;
+          // Set once the answer's headers have arrived: what there is of it so far.
+          let soFar = null;
+          const request = (tls ? httpsRequest : httpRequest)(
+            {
+              host: address,
+              port,
+              path,
+              method: 'GET',
+              agent: false,
+              timeout: fetchMs,
+              headers: { Host: host ?? `${literal}:${port}`, Accept: '*/*', Connection: 'close' },
+              ...(tls ? { rejectUnauthorized: false } : {}),
+            },
+            (response) => {
+              const chunks = [];
+              let bytes = 0;
+              const answer = (soFar = () =>
+                finish({
+                  kind: 'http',
+                  status: response.statusCode ?? 0,
+                  headers: Array.from({ length: response.rawHeaders.length / 2 }, (_, i) => [
+                    response.rawHeaders[2 * i],
+                    response.rawHeaders[2 * i + 1],
+                  ]),
+                  body: Buffer.concat(chunks).toString('utf8'),
+                }));
+              response.on('data', (chunk) => {
+                if (bytes < ANSWER_BYTES) chunks.push(chunk.subarray(0, ANSWER_BYTES - bytes));
+                bytes += chunk.length;
+                if (bytes >= ANSWER_BYTES) answer();
+              });
+              // Its headers arrived, so it is an HTTP answer, with what came of its body.
+              response.on('end', answer);
+              response.on('error', answer);
+              response.on('aborted', answer);
+            },
+          );
+          const finish = (answer) => {
+            if (settled) return;
+            settled = true;
+            request.destroy();
+            done(answer);
+          };
+          request.on('socket', (socket) => socket.once('connect', () => (formed = true)));
+          request.on('timeout', () => (soFar ? soFar() : finish(formed ? { kind: 'no-http' } : { untried: 'timeout' })));
+          request.on('error', (e) => {
+            if (soFar) return void soFar();
+            const code = e?.code ?? 'error';
+            finish(!formed || CANNOT_TRY.has(code) ? { untried: code } : { kind: 'no-http' });
+          });
+          request.end();
+        });
+      const first = await once();
+      if (!('untried' in first)) return first;
+      await pause(250);
+      return once();
     },
 
     tls(name) {

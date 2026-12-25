@@ -878,10 +878,12 @@ What they teach, for any test against a database or a clock:
   answers on the production names, over TLS, with live's issuer, and each of `app.`, `id.`,
   `status.` and `www.ownpace.eu` answers a visitor's first page itself, not a sign-in page in
   front of it, and live's form that founds an organisation, `/ui/login/register/org` at
-  `id.ownpace.eu`, answers 404. A port the front answers by itself, listed in the repository
-  variable `EXPOSURE_PROBE_FRONT_PORTS`, is a note behind two tripwires: PostgreSQL's handshake,
-  and a TLS hello with no server name, which fails on a certificate from Caddy's own local CA,
-  the one the Trigger.dev dashboard's TLS front presented until alpha.18. Its log names names and ports, never an address.
+  `id.ownpace.eu`, answers 404. A port that answers on the front is asked what it is (since
+  2026-12-25), and fails when the answer is one of live's own services: PostgreSQL, a certificate
+  from Caddy's own local CA (the one the Trigger.dev dashboard's TLS front presented until
+  alpha.18), a build stamp as the app and the API give one, the sign-in service's own issuer,
+  the status page's own list, or a page that names Ownpace; any other answer is a note, since the
+  front is a shared proxy that holds ports for others. Its log names names and ports, never an address.
 - `idp-pin-watch.yml` — weekly (Mondays 06:23 UTC) and on dispatch, on a GitHub-hosted runner:
   every pin Dependabot cannot see, each against its upstream. The
   identity provider's pin in `managed.yml` against upstream's newest release of the same major;

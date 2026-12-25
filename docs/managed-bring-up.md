@@ -360,14 +360,17 @@ live. And it reads the headers of `https://app.ownpace.eu/` as a tester's
 browser gets them, and fails unless the policy, HSTS, the three beside them and
 the page's `Cache-Control` (since 2026-12-23, workplan 0145)
 arrive once each as the app's template states them at the commit live's own
-`/version.json` names. A port the front answers by itself, which never reaches
-the machine, goes in the optional repository variable
-`EXPOSURE_PROBE_FRONT_PORTS`, and only after a capture on the machine during a
-probe run has shown that nothing arrives. On a production name's address such a
-port answering is then a note, unless it answers as PostgreSQL, or presents a
-certificate from Caddy's own local CA (as the Trigger.dev dashboard's TLS front
-did, until alpha.18), and either fails; on the machine's own
-address, and on an address only the OTA names resolve to, it fails.
+`/version.json` names. A port that answers on a production name's address is
+asked what it is (since 2026-12-25), and fails the probe when the answer is one
+of live's own services: PostgreSQL, the job dashboard's TLS front (a
+certificate from Caddy's own local CA, which the Trigger.dev dashboard's front
+presented until alpha.18), the app or the API (a build stamp), the sign-in
+service (its own issuer), the status page (its own list), or a page that names
+Ownpace. Any other answer is a note: the front is NetBird's shared proxy, and
+holds ports for others that never reach the machine. Until then each of those
+went in a repository variable, `EXPOSURE_PROBE_FRONT_PORTS`, which is no longer
+read. On the machine's own address, and on an address only the OTA names
+resolve to, every answer still fails.
 
 **The OTA site is recreated by hand, and only by hand.** No workflow runs
 `www.yml`, and the bring-up does not start the site (*The public site*, below).
@@ -4318,11 +4321,18 @@ it says which and logs nothing; fix it and run it again with `--resume`.
    policy or HSTS missing, sent twice or changed on the way names the header,
    never what arrived; `curl -sI https://app.ownpace.eu/` from your own
    machine shows what arrived.
-   If a port answers on the production names' addresses that nothing of yours
-   publishes, find out first whether the front sends it anywhere. In NetBird's
-   dashboard, look for a TCP, TLS or UDP service whose public port is that
-   port: such a service relays to any host and port, so it is an exposure
-   whatever the capture says. Then, on the machine, capture every new
+   A port that answers on the production names' addresses is asked what it
+   is, and fails the probe only when the answer is one of live's own
+   services: PostgreSQL, the job dashboard's TLS front, the app or the API,
+   the sign-in service, the status page, or a page that names Ownpace. The
+   finding says which, and how it was asked. Any other answer is a note, and
+   there is no list to keep: the front is NetBird's shared proxy and holds
+   ports for others (`gh variable delete EXPOSURE_PROBE_FRONT_PORTS`, which is
+   no longer read).
+   If one fails, find out first whether the front sends it anywhere. In
+   NetBird's dashboard, look for a TCP, TLS or UDP service whose public port
+   is that port: such a service relays to any host and port, so it is an
+   exposure whatever a capture says. Then, on the machine, capture every new
    connection that arrives over the mesh, to ANY port, while you dispatch the
    probe. The front reaches the machine only over the mesh (NetBird's
    interface is `wt0` by default), and the probe's tries on the machine's own
@@ -4330,17 +4340,10 @@ it says which and logs nothing; fix it and run it again with `--resume`.
    `sudo timeout 900 tcpdump -lni wt0 -q 'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn and not dst port <WEB_PORT> and not dst port <ZITADEL_PORT> and not dst port <STATUS_PORT> and not dst port <WWW_PORT>'`.
    A connection from the front at the probe's time, whatever the port, means
    the front forwards something, so close it; your own mesh devices' show up
-   too, from their own addresses. Nothing from the front: the front holds the
-   port itself, and
-   `gh variable set EXPOSURE_PROBE_FRONT_PORTS --body '<every listed port>'`
-   (the whole list in one value, since it replaces the old one) makes it a note,
-   behind two tripwires: PostgreSQL's handshake, and a TLS hello with no
-   server name, which fails on a certificate from Caddy's own local CA, the
-   one the Trigger.dev dashboard's TLS front presented until alpha.18. They know only those
-   two: anything else that answers on a listed port is a note, which is why
-   the capture comes first. And the hello names no server, so a service that
-   routes by a name it was given (a TLS service) answers it nothing, which is
-   why NetBird's dashboard comes before both.
+   too, from their own addresses. Nothing from the front, on a finding that
+   says PostgreSQL or a build stamp: somebody else's service answers there as
+   one of yours would, which the probe cannot tell apart. Write it down in
+   workplan 0132; the question it was asked then needs to be a sharper one.
 6. **Live's logs name the visitor** (privacy §4.5).
    From outside the NetBird network, send one request to the app and one to
    the site, each with a forged header, `192.0.2.1` being a documentation

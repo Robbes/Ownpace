@@ -44,9 +44,11 @@ import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
-import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpServer, type IncomingMessage } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { aCertificateFor } from '../packages/shared/src/__testing__/a-certificate-for-a-test.ts';
 import { APP_TEMPLATE, expectedAppHeaders } from './app-headers.mjs';
 import {
   APP_PAGE,
@@ -58,12 +60,21 @@ import {
   PRODUCTION_NAMES,
   SITE_NAME,
   SSL_REQUEST,
+  ANSWER_BYTES,
+  OTA_ISSUER,
+  SERVICE_QUESTIONS,
+  STATUS_GROUP,
   fromCaddyLocalCa,
+  isBuildStamp,
+  isOurStatusList,
+  namesIssuer,
+  namesOwnpace,
   probeConfig,
   realNetwork,
   runProbe,
   type CertificateAnswer,
   type HeadersAnswer,
+  type HttpAnswer,
   type PageAnswer,
   type PostgresAnswer,
   type ProbeIo,
@@ -104,6 +115,11 @@ interface Fake {
   postgres?: Record<string, PostgresAnswer>;
   /** What a TLS hello with no server name meets, by `address#port`; no handshake otherwise. */
   certificates?: Record<string, CertificateAnswer>;
+  /**
+   * What an HTTP request meets, by `address#port http|https name|- path`, or by
+   * `address#port` for every question put to that port; no HTTP answer otherwise.
+   */
+  http?: Record<string, HttpAnswer>;
   /** What a page answers, by URL; otherwise 404 for the form that founds an organisation, 200 for the rest. */
   pages?: Record<string, PageAnswer>;
   /** What live's version.json names (default: LIVE_COMMIT). */
@@ -134,6 +150,7 @@ function fakeIo(fake: Fake): {
   tlsAsked: string[];
   pgAsked: string[];
   certAsked: string[];
+  httpAsked: string[];
   pagesAsked: string[];
   templatesAsked: string[];
 } {
@@ -142,6 +159,7 @@ function fakeIo(fake: Fake): {
   const tlsAsked: string[] = [];
   const pgAsked: string[] = [];
   const certAsked: string[] = [];
+  const httpAsked: string[] = [];
   const pagesAsked: string[] = [];
   const templatesAsked: string[] = [];
   const io: ProbeIo = {
@@ -162,6 +180,11 @@ function fakeIo(fake: Fake): {
     certificate: async (address, port) => {
       certAsked.push(`${address}#${port}`);
       return fake.certificates?.[`${address}#${port}`] ?? { kind: 'not-tls' };
+    },
+    http: async (address, port, { tls, host, path }) => {
+      const asked = `${address}#${port} ${tls ? 'https' : 'http'} ${host ?? '-'} ${path}`;
+      httpAsked.push(asked);
+      return fake.http?.[asked] ?? fake.http?.[`${address}#${port}`] ?? { kind: 'no-http' };
     },
     tls: async (name) => {
       tlsAsked.push(name);
@@ -187,7 +210,7 @@ function fakeIo(fake: Fake): {
     headers: async () => fake.appPage ?? { status: 200, headers: stated() },
     print: (line) => lines.push(line),
   };
-  return { io, lines, tried, tlsAsked, pgAsked, certAsked, pagesAsked, templatesAsked };
+  return { io, lines, tried, tlsAsked, pgAsked, certAsked, httpAsked, pagesAsked, templatesAsked };
 }
 
 const CONFIG: ProbeConfig = { ports: [3001, 3123, 5432], host: MACHINE, otaMode: 'report', siteMode: 'report' };
@@ -228,8 +251,8 @@ describe('the probe from outside', () => {
     expect(lines[0]!.startsWith('::add-mask::')).toBe(true);
   });
 
-  it('fails a port that answers on a name\'s address, naming the names and the port', async () => {
-    const { io, lines } = fakeIo({ open: [[FRONT, 5432]] });
+  it('fails a port that answers on a name\'s address as one of live\'s own services, naming the names and the port', async () => {
+    const { io, lines } = fakeIo({ open: [[FRONT, 5432]], postgres: { [`${FRONT}#5432`]: { kind: 'postgres' } } });
     expect(await runProbe(CONFIG, io)).toBe(1);
     const finding = lines.filter((l) => l.includes('5432') && /answers/.test(l));
     expect(finding).toHaveLength(1);
@@ -384,7 +407,7 @@ describe('the form that founds an organisation (0135 T1)', () => {
 
   it('is a finding whatever the dispatch says: no list, mode or front port makes the form a note', async () => {
     const configs: ProbeConfig[] = [
-      { ...CONFIG, frontPorts: [5432] },
+      { ...CONFIG, frontListSet: true },
       ...(['report', 'internet', 'mesh-only'] as const).map((otaMode) => ({ ...CONFIG, otaMode })),
       { ...CONFIG, siteMode: 'required' },
       { ...CONFIG, host: '' },
@@ -671,49 +694,176 @@ describe('the OTA names, on the mesh only from the owner\'s step (open question 
 });
 
 /**
- * PORTS THE FRONT ANSWERS BY ITSELF (the owner, 2026-10-29). 5432 answered on
- * both of live's front IPv4 addresses, and a capture on the machine across a
- * probe run saw nothing arrive. `EXPOSURE_PROBE_FRONT_PORTS` lists such ports:
- * on a production name's address only, such a port answering is a note, and
- * the tripwire behind it, PostgreSQL's SSLRequest, fails on a PostgreSQL
- * answer. Everywhere else every answer still fails.
- *
- * THE DASHBOARD'S CERTIFICATE (the owner, 2026-11-21). Five more ports were
- * listed that day; of this repository's services, the one a forward from the
- * front could reach and that is not public otherwise is the Trigger.dev
- * dashboard's TLS front, published on the mesh address with
- * `TRIGGER_TLS_BIND`. A second tripwire sends each listed port a TLS
- * hello with no server name and fails on a certificate from Caddy's own local
- * CA, which that front presents, and on a hello it could not send. The
- * issuer is read and never printed.
+ * A PORT THAT ANSWERS ON THE FRONT IS ASKED WHAT IT IS (the owner, 2026-12-25:
+ * *"Yes, ask the port"*). The front is NetBird's shared proxy, and holds ports
+ * open for others: 5432 since 2026-10-29, five more since 2026-11-21, more on
+ * 2026-12-24, each shown by a capture on the machine to carry nothing to it.
+ * The owner listed each in `EXPOSURE_PROBE_FRONT_PORTS`, and an unlisted one
+ * failed: five red runs in a day, for ports that were the front's own. The
+ * list is gone. On a production name's address, and only there, a port that
+ * answers is asked, and fails when the answer is one of live's own services:
+ * PostgreSQL, the job dashboard's TLS front (a certificate from Caddy's own
+ * local CA), the app or the API (a build stamp), the sign-in service (its
+ * issuer), the status page (its own list), or a page that names Ownpace. A
+ * question that could not be put fails too. Everything else is a note.
+ * Everywhere else every answer still fails, and nothing is asked.
  */
-describe('ports the front answers by itself (EXPOSURE_PROBE_FRONT_PORTS)', () => {
-  const HELD: ProbeConfig = { ...CONFIG, frontPorts: [5432] };
+describe('a port that answers on the front is asked what it is', () => {
   /** What the dashboard's front presents: main's own Caddy build and Caddyfile, read on 2026-11-21. */
   const DASHBOARD: CertificateAnswer = { kind: 'tls', issuer: [`${CADDY_LOCAL_CA} - ECC Intermediate`] };
+  const answered = (body: string, headers: Array<[string, string]> = [['Content-Type', 'application/json']], status = 200): HttpAnswer => ({
+    kind: 'http',
+    status,
+    headers,
+    body,
+  });
+  const STAMP = JSON.stringify({ version: '0.2.0-alpha.47', commit: LIVE_COMMIT });
+  /** One question of the list, as the stand-in network files it. */
+  const at = (address: string, port: number, scheme: 'http' | 'https', path: string, host = '-') =>
+    `${address}#${port} ${scheme} ${host} ${path}`;
 
-  it('a listed port answering on the production names\' addresses is a note, after it does not answer as PostgreSQL or present the dashboard\'s certificate', async () => {
-    const { io, lines, pgAsked, certAsked } = fakeIo({
+  it('a port that answers as none of live\'s own services is a note, on whichever port, with no list', async () => {
+    const { io, lines, pgAsked, certAsked, httpAsked } = fakeIo({
       open: [
         [FRONT, 5432],
         [FRONT_2, 5432],
+        [FRONT, 3001],
       ],
       postgres: { [`${FRONT}#5432`]: { kind: 'other', bytes: 7 } },
     });
-    expect(await runProbe(HELD, io)).toBe(0);
-    expect(pgAsked.sort()).toEqual([`${FRONT}#5432`, `${FRONT_2}#5432`].sort());
-    expect(certAsked.sort()).toEqual([`${FRONT}#5432`, `${FRONT_2}#5432`].sort());
+    expect(await runProbe(CONFIG, io)).toBe(0);
+    const asked = [`${FRONT}#3001`, `${FRONT}#5432`, `${FRONT_2}#5432`];
+    expect(pgAsked.sort()).toEqual(asked);
+    expect(certAsked.sort()).toEqual(asked);
+    // Every question, plainly; none over TLS, where no handshake finished.
+    expect(httpAsked).toHaveLength(asked.length * SERVICE_QUESTIONS.length);
+    expect(httpAsked.every((a) => a.includes(' http '))).toBe(true);
     expect(lines.filter((l) => l.startsWith('FAIL'))).toEqual([]);
-    const held = lines.filter((l) => l.startsWith('note') && l.includes("port 5432 answers, the front's own"));
-    expect(held).toHaveLength(2);
-    expect(held.join('\n')).toContain("answered 7 byte(s) that are not PostgreSQL's");
-    expect(held.join('\n')).toContain('said nothing');
-    for (const l of held) expect(l).toMatch(/, and over TLS it finished no TLS handshake, so not counted$/);
-    expect(lines).toContain('pass  no tried port answers on 5 address(es), beside 2 the front answers by itself');
+    const notes = lines.filter((l) => l.startsWith('note') && l.includes("answers, and not as one of live's own services"));
+    expect(notes).toHaveLength(3);
+    expect(notes.join('\n')).toContain("answered 7 byte(s) that are not PostgreSQL's");
+    expect(notes.join('\n')).toContain('said nothing');
+    for (const l of notes) expect(l).toMatch(/over TLS it finished no TLS handshake, and in HTTP it gave no HTTP answer; so not counted$/);
+    expect(lines).toContain("pass  no tried port answers on 5 address(es), beside 3 on the front that answer as none of live's own services");
     expectNoAddress(lines);
   });
 
-  it('FAILS when a listed port presents a certificate from Caddy\'s own local CA: the dashboard\'s front, reached there', async () => {
+  it('puts each question once, by the address itself or by an issuer\'s own name, and over TLS only where a handshake finished', async () => {
+    const { io, httpAsked } = fakeIo({
+      open: [
+        [FRONT, 5432],
+        [FRONT_2, 3001],
+      ],
+      certificates: { [`${FRONT_2}#3001`]: { kind: 'tls', issuer: ['Some Other Issuer R11'] } },
+    });
+    expect(await runProbe(CONFIG, io)).toBe(0);
+    const questions = (address: string, port: number, scheme: 'http' | 'https') => [
+      at(address, port, scheme, '/version.json'),
+      at(address, port, scheme, '/api/version'),
+      at(address, port, scheme, '/.well-known/openid-configuration', 'id.ownpace.eu'),
+      at(address, port, scheme, '/.well-known/openid-configuration', 'id.ota.ownpace.eu'),
+      at(address, port, scheme, '/api/v1/endpoints/statuses'),
+      at(address, port, scheme, '/'),
+    ];
+    expect([...httpAsked].sort()).toEqual(
+      [...questions(FRONT, 5432, 'http'), ...questions(FRONT_2, 3001, 'http'), ...questions(FRONT_2, 3001, 'https')].sort(),
+    );
+  });
+
+  it.each([
+    ['the app', '/version.json', '-', STAMP, 'the app (a build stamp at /version.json)'],
+    ['the API', '/api/version', '-', STAMP, 'the API (a build stamp at /api/version)'],
+    [
+      'the sign-in service',
+      '/.well-known/openid-configuration',
+      'id.ownpace.eu',
+      JSON.stringify({ issuer: 'https://id.ownpace.eu' }),
+      "the sign-in service (live's issuer answers there)",
+    ],
+    [
+      'the OTA stack\'s sign-in service',
+      '/.well-known/openid-configuration',
+      'id.ota.ownpace.eu',
+      JSON.stringify({ issuer: 'https://id.ota.ownpace.eu' }),
+      "the OTA stack's sign-in service (its issuer answers there)",
+    ],
+    [
+      'the status page',
+      '/api/v1/endpoints/statuses',
+      '-',
+      JSON.stringify([{ name: 'App', group: 'Ownpace', key: 'ownpace_app', results: [] }]),
+      'the status page (its own list answers there)',
+    ],
+    ['a page that names Ownpace', '/', '-', '<!doctype html><title>Ownpace</title>', 'a page that names Ownpace'],
+  ])('FAILS when it answers as %s, and prints nothing of the answer', async (_what, path, host, body, whose) => {
+    for (const scheme of ['http', 'https'] as const) {
+      const { io, lines } = fakeIo({
+        open: [[FRONT, 3001]],
+        certificates: scheme === 'https' ? { [`${FRONT}#3001`]: { kind: 'tls', issuer: ['Some Other Issuer R11'] } } : {},
+        http: { [at(FRONT, 3001, scheme, path, host)]: answered(body) },
+      });
+      expect(await runProbe(CONFIG, io)).toBe(1);
+      const fails = lines.filter((l) => l.startsWith('FAIL'));
+      expect(fails).toHaveLength(1);
+      expect(fails[0]).toMatch(
+        new RegExp(
+          `^FAIL  app\\.ownpace\\.eu, .*\\(IPv4\\): port 3001 answers as ${whose.replace(/[()./]/g, '\\$&')}, asked ` +
+            `${scheme === 'https' ? 'over TLS' : 'in plain HTTP'}: one of live's own services, reached from the internet$`,
+        ),
+      );
+      expect(lines.some((l) => l.startsWith('pass  no tried port'))).toBe(false);
+      expect(lines.join('\n')).not.toContain(LIVE_COMMIT);
+      expect(lines.join('\n')).not.toContain('<title>');
+      expectNoAddress(lines);
+    }
+  });
+
+  it('an answer that is none of those is a note: another\'s stamp-less JSON, another issuer, another status page, a page of somebody else', async () => {
+    const { io, lines } = fakeIo({
+      open: [[FRONT, 3001]],
+      http: {
+        [at(FRONT, 3001, 'http', '/version.json')]: answered(JSON.stringify({ version: '1.2.3' })),
+        [at(FRONT, 3001, 'http', '/api/version')]: answered('not found', [['Content-Type', 'text/plain']], 404),
+        [at(FRONT, 3001, 'http', '/.well-known/openid-configuration', 'id.ownpace.eu')]: answered(
+          JSON.stringify({ issuer: 'https://login.example.org' }),
+        ),
+        [at(FRONT, 3001, 'http', '/api/v1/endpoints/statuses')]: answered(JSON.stringify([{ name: 'Shop', group: 'Somebody else' }])),
+        [at(FRONT, 3001, 'http', '/')]: answered('<!doctype html><title>Welcome</title>'),
+      },
+    });
+    expect(await runProbe(CONFIG, io)).toBe(0);
+    const note = lines.find((l) => l.startsWith('note') && l.includes('port 3001 answers'));
+    expect(note).toMatch(/and in HTTP it answered, and as none of live's own services; so not counted$/);
+    expect(lines.join('\n')).not.toContain('login.example.org');
+    expect(lines.join('\n')).not.toContain('Welcome');
+  });
+
+  it('FAILS when a question could not be put in HTTP: a port nobody could ask is a port nobody knows', async () => {
+    const { io, lines } = fakeIo({
+      open: [[FRONT, 3001]],
+      http: { [at(FRONT, 3001, 'http', '/api/version')]: { untried: 'ECONNREFUSED' } },
+    });
+    expect(await runProbe(CONFIG, io)).toBe(1);
+    expect(lines.find((l) => l.startsWith('FAIL'))).toMatch(
+      /^FAIL {2}app\.ownpace\.eu, .*\(IPv4\): port 3001 answers, and could not be asked in HTTP \(ECONNREFUSED\), so it is counted$/,
+    );
+  });
+
+  it('one of live\'s own answering is the finding, whatever else on that port could not be asked in HTTP', async () => {
+    const { io, lines } = fakeIo({
+      open: [[FRONT, 3001]],
+      http: {
+        [at(FRONT, 3001, 'http', '/api/version')]: { untried: 'ECONNRESET' },
+        [at(FRONT, 3001, 'http', '/version.json')]: answered(STAMP),
+      },
+    });
+    expect(await runProbe(CONFIG, io)).toBe(1);
+    const fails = lines.filter((l) => l.startsWith('FAIL'));
+    expect(fails).toHaveLength(1);
+    expect(fails[0]).toContain('port 3001 answers as the app (a build stamp at /version.json)');
+  });
+
+  it('FAILS when a port presents a certificate from Caddy\'s own local CA: the job dashboard, reached there', async () => {
     const { io, lines } = fakeIo({
       open: [
         [FRONT, 5432],
@@ -721,16 +871,15 @@ describe('ports the front answers by itself (EXPOSURE_PROBE_FRONT_PORTS)', () =>
       ],
       certificates: { [`${FRONT_2}#5432`]: DASHBOARD },
     });
-    expect(await runProbe(HELD, io)).toBe(1);
+    expect(await runProbe(CONFIG, io)).toBe(1);
     const fails = lines.filter((l) => l.startsWith('FAIL'));
     expect(fails).toHaveLength(1);
     expect(fails[0]).toBe(
       "FAIL  app.ownpace.eu (IPv4): port 5432 presents a certificate from Caddy's own local CA, as the Trigger.dev " +
-        "dashboard's TLS front does. EXPOSURE_PROBE_FRONT_PORTS lists it as one the front answers by itself, and the " +
-        'dashboard answering there is not the front',
+        "dashboard's TLS front does: the job dashboard, reached from the internet",
     );
     expect(lines.some((l) => l.startsWith('pass  no tried port'))).toBe(false);
-    expect(lines.filter((l) => l.startsWith('note') && l.includes("the front's own"))).toHaveLength(1);
+    expect(lines.filter((l) => l.startsWith('note') && l.includes("not as one of live's own services"))).toHaveLength(1);
     expectNoAddress(lines);
   });
 
@@ -739,7 +888,7 @@ describe('ports the front answers by itself (EXPOSURE_PROBE_FRONT_PORTS)', () =>
       open: [[FRONT, 5432]],
       certificates: { [`${FRONT}#5432`]: { kind: 'tls', issuer: ['A Proxy CA', `${CADDY_LOCAL_CA} - 2026 ECC Root`] } },
     });
-    expect(await runProbe(HELD, io)).toBe(1);
+    expect(await runProbe(CONFIG, io)).toBe(1);
     expect(lines.find((l) => l.startsWith('FAIL'))).toMatch(/port 5432 presents a certificate from Caddy's own local CA/);
   });
 
@@ -748,9 +897,9 @@ describe('ports the front answers by itself (EXPOSURE_PROBE_FRONT_PORTS)', () =>
       open: [[FRONT, 5432]],
       certificates: { [`${FRONT}#5432`]: { kind: 'tls', issuer: ['Some Other Issuer R11'] } },
     });
-    expect(await runProbe(HELD, io)).toBe(0);
-    const held = lines.find((l) => l.startsWith('note') && l.includes("the front's own"));
-    expect(held).toMatch(/over TLS it presented a certificate from an issuer that is not Caddy's local CA, so not counted$/);
+    expect(await runProbe(CONFIG, io)).toBe(0);
+    const note = lines.find((l) => l.startsWith('note') && l.includes("not as one of live's own services"));
+    expect(note).toMatch(/over TLS it presented a certificate from an issuer that is not Caddy's local CA, and in HTTP it gave no HTTP answer; so not counted$/);
     expect(lines.join('\n')).not.toContain('R11');
     expectNoAddress(lines);
   });
@@ -761,122 +910,144 @@ describe('ports the front answers by itself (EXPOSURE_PROBE_FRONT_PORTS)', () =>
         open: [[FRONT, 5432]],
         certificates: { [`${FRONT}#5432`]: { untried } },
       });
-      expect(await runProbe(HELD, io)).toBe(1);
+      expect(await runProbe(CONFIG, io)).toBe(1);
       expect(lines.find((l) => l.startsWith('FAIL'))).toMatch(
         new RegExp(`^FAIL  app\\.ownpace\\.eu, .*\\(IPv4\\): port 5432 answers, and could not be asked over TLS \\(${untried}\\), so it is counted$`),
       );
     }
   });
 
-  it('a PostgreSQL answer is the one finding, whatever the hello met', async () => {
+  it('a PostgreSQL answer is the one finding, whatever the hello and the HTTP questions met', async () => {
     const { io, lines } = fakeIo({
       open: [[FRONT, 5432]],
       postgres: { [`${FRONT}#5432`]: { kind: 'postgres' } },
       certificates: { [`${FRONT}#5432`]: DASHBOARD },
+      http: { [`${FRONT}#5432`]: answered(STAMP) },
     });
-    expect(await runProbe(HELD, io)).toBe(1);
+    expect(await runProbe(CONFIG, io)).toBe(1);
     const fails = lines.filter((l) => l.startsWith('FAIL'));
     expect(fails).toHaveLength(1);
-    expect(fails[0]).toMatch(/port 5432 answers as PostgreSQL/);
-  });
-
-  it('asks no hello on the machine\'s own address, or on one only the OTA names resolve to: there the answer already fails', async () => {
-    const machine = fakeIo({ open: [[MACHINE, 5432]], certificates: { [`${MACHINE}#5432`]: DASHBOARD } });
-    expect(await runProbe(HELD, machine.io)).toBe(1);
-    expect(machine.certAsked).toEqual([]);
-    const ota = fakeIo({ open: [[OTA_FRONT, 5432]] });
-    expect(await runProbe(HELD, ota.io)).toBe(1);
-    expect(ota.certAsked).toEqual([]);
-  });
-
-  it('FAILS when the listed port answers as PostgreSQL: a database there is not the front', async () => {
-    const { io, lines } = fakeIo({
-      open: [[FRONT, 5432]],
-      postgres: { [`${FRONT}#5432`]: { kind: 'postgres' } },
-    });
-    expect(await runProbe(HELD, io)).toBe(1);
-    expect(lines.find((l) => l.startsWith('FAIL'))).toMatch(/port 5432 answers as PostgreSQL/);
+    expect(fails[0]).toMatch(/port 5432 answers as PostgreSQL: a database, reached from the internet$/);
     expect(lines.some((l) => l.startsWith('pass  no tried port'))).toBe(false);
     expectNoAddress(lines);
   });
 
-  it('FAILS when the tripwire could not ask: a port nobody could ask is a port nobody knows', async () => {
-    const { io, lines } = fakeIo({
-      open: [[FRONT, 5432]],
-      postgres: { [`${FRONT}#5432`]: { untried: 'EPERM' } },
-    });
-    expect(await runProbe(HELD, io)).toBe(1);
-    expect(lines.find((l) => l.startsWith('FAIL'))).toMatch(/could not be asked in PostgreSQL's protocol \(EPERM\)/);
+  it('FAILS when PostgreSQL\'s question could not be put, a timeout included', async () => {
+    for (const untried of ['EPERM', 'timeout']) {
+      const { io, lines } = fakeIo({
+        open: [[FRONT, 5432]],
+        postgres: { [`${FRONT}#5432`]: { untried } },
+      });
+      expect(await runProbe(CONFIG, io)).toBe(1);
+      expect(lines.find((l) => l.startsWith('FAIL'))).toMatch(new RegExp(`could not be asked in PostgreSQL's protocol \\(${untried}\\)`));
+    }
   });
 
-  it('still FAILS on the machine\'s own address, and asks it nothing', async () => {
-    const { io, lines, pgAsked } = fakeIo({ open: [[MACHINE, 5432]] });
-    expect(await runProbe(HELD, io)).toBe(1);
-    expect(lines).toContain("FAIL  the machine's own address (EXPOSURE_PROBE_HOST) (IPv4): port 5432 answers");
-    expect(pgAsked).toEqual([]);
+  it('asks nothing on the machine\'s own address, or on one only the OTA names resolve to: there every answer still fails', async () => {
+    const machine = fakeIo({ open: [[MACHINE, 5432]], certificates: { [`${MACHINE}#5432`]: DASHBOARD } });
+    expect(await runProbe(CONFIG, machine.io)).toBe(1);
+    expect(machine.lines).toContain("FAIL  the machine's own address (EXPOSURE_PROBE_HOST) (IPv4): port 5432 answers");
+    expect([machine.pgAsked, machine.certAsked, machine.httpAsked]).toEqual([[], [], []]);
+    const ota = fakeIo({ open: [[OTA_FRONT, 5432]] });
+    expect(await runProbe(CONFIG, ota.io)).toBe(1);
+    expect(ota.lines.find((l) => l.startsWith('FAIL'))).toMatch(/app\.ota\.ownpace\.eu.*port 5432 answers$/);
+    expect([ota.pgAsked, ota.certAsked, ota.httpAsked]).toEqual([[], [], []]);
   });
 
-  it('still FAILS on a production name\'s address that is the machine\'s own too', async () => {
-    const { io, lines, pgAsked } = fakeIo({ open: [[FRONT, 5432]] });
-    expect(await runProbe({ ...HELD, host: FRONT }, io)).toBe(1);
+  it('still FAILS on a production name\'s address that is the machine\'s own too, and asks it nothing', async () => {
+    const { io, lines, pgAsked, httpAsked } = fakeIo({ open: [[FRONT, 5432]] });
+    expect(await runProbe({ ...CONFIG, host: FRONT }, io)).toBe(1);
     expect(lines.filter((l) => l.startsWith('FAIL') && l.includes('port 5432 answers')).length).toBeGreaterThan(0);
-    expect(pgAsked).toEqual([]);
+    expect([pgAsked, httpAsked]).toEqual([[], []]);
   });
 
-  it('still FAILS on an address only the OTA names resolve to', async () => {
-    const { io, lines } = fakeIo({ open: [[OTA_FRONT, 5432]] });
-    expect(await runProbe(HELD, io)).toBe(1);
-    expect(lines.find((l) => l.startsWith('FAIL'))).toMatch(/app\.ota\.ownpace\.eu.*port 5432 answers$/);
+  it('the list of the front\'s own ports is no longer read: set, it is said once that it can be deleted, and it changes nothing', async () => {
+    const quiet = fakeIo({ open: [[FRONT, 3001]] });
+    expect(await runProbe(CONFIG, quiet.io)).toBe(0);
+    expect(quiet.lines.some((l) => l.includes('EXPOSURE_PROBE_FRONT_PORTS'))).toBe(false);
+
+    const set = fakeIo({ open: [[FRONT, 3001]] });
+    expect(await runProbe({ ...CONFIG, frontListSet: true }, set.io)).toBe(0);
+    expect(set.lines.filter((l) => l.includes('EXPOSURE_PROBE_FRONT_PORTS'))).toEqual([
+      'note  EXPOSURE_PROBE_FRONT_PORTS is set, and has not been read since 2026-12-25: a port that answers on the ' +
+        'front is asked what it is, listed or not. The variable can be deleted',
+    ]);
+    expect(set.lines.filter((l) => !l.includes('EXPOSURE_PROBE_FRONT_PORTS'))).toEqual(quiet.lines);
+
+    const database = fakeIo({ open: [[FRONT, 5432]], postgres: { [`${FRONT}#5432`]: { kind: 'postgres' } } });
+    expect(await runProbe({ ...CONFIG, frontListSet: true }, database.io)).toBe(1);
   });
 
-  it('still FAILS on a port the variable does not list, on the front too', async () => {
-    const { io, lines } = fakeIo({ open: [[FRONT, 3001]] });
-    expect(await runProbe(HELD, io)).toBe(1);
-    expect(lines.find((l) => l.startsWith('FAIL'))).toMatch(/port 3001 answers$/);
-  });
-
-  it('a front address this runner could not try says nothing about the list: no "the entry can go"', async () => {
-    const { io, lines } = fakeIo({
-      resolved: { ...ALL_RESOLVED, 'app.ownpace.eu': [FRONT, V6], 'id.ownpace.eu': [FRONT], 'status.ownpace.eu': [FRONT] },
-      untried: [V6],
-    });
-    expect(await runProbe(HELD, io)).toBe(0);
-    expect(lines.some((l) => l.includes('the entry can go'))).toBe(false);
-    expect(lines).toContain(
-      'note  port 5432 is in EXPOSURE_PROBE_FRONT_PORTS, and no address of the production names this runner could try answers on it now (1 not tried)',
-    );
-    expectNoAddress(lines);
-  });
-
-  it('every front address untried: nothing said about the list at all', async () => {
-    const { io, lines } = fakeIo({ untried: [FRONT, FRONT_2] });
-    await runProbe(HELD, io);
-    expect(lines.some((l) => l.includes('is in EXPOSURE_PROBE_FRONT_PORTS'))).toBe(false);
-  });
-
-  it('a tripwire whose own connection timed out FAILS, like any it could not ask', async () => {
-    const { io, lines } = fakeIo({
-      open: [[FRONT, 5432]],
-      postgres: { [`${FRONT}#5432`]: { untried: 'timeout' } },
-    });
-    expect(await runProbe(HELD, io)).toBe(1);
-    expect(lines.find((l) => l.startsWith('FAIL'))).toMatch(/could not be asked in PostgreSQL's protocol \(timeout\)/);
-  });
-
-  it('says a listed port that no longer answers, so the list can shrink', async () => {
-    const { io, lines } = fakeIo({});
-    expect(await runProbe(HELD, io)).toBe(0);
-    expect(lines).toContain(
-      'note  port 5432 is in EXPOSURE_PROBE_FRONT_PORTS, and no address of the production names answers on it now: the entry can go',
-    );
+  it('with nothing answering, nothing is asked and the pass line says so plainly', async () => {
+    const { io, lines, pgAsked, certAsked, httpAsked } = fakeIo({});
+    expect(await runProbe(CONFIG, io)).toBe(0);
+    expect([pgAsked, certAsked, httpAsked]).toEqual([[], [], []]);
     expect(lines).toContain('pass  no tried port answers on 5 address(es)');
   });
+});
 
-  it('without the variable, the front\'s 5432 fails as it always did', async () => {
-    const { io, lines, pgAsked } = fakeIo({ open: [[FRONT, 5432]] });
-    expect(await runProbe(CONFIG, io)).toBe(1);
-    expect(lines.find((l) => l.startsWith('FAIL'))).toMatch(/port 5432 answers$/);
-    expect(pgAsked).toEqual([]);
+/**
+ * WHAT AN ANSWER SAYS IT IS. Each of these reads only what one of live's own
+ * services answers; `a-probe-that-knows-its-own-services.unit.test.ts` holds
+ * them to the product's own code and files.
+ */
+describe('which of live\'s own services an answer is', () => {
+  const http = (body: string, headers: Array<[string, string]> = []) => ({ kind: 'http' as const, status: 200, headers, body });
+
+  it('a build stamp is a version and a commit id in full, and nothing less', () => {
+    expect(isBuildStamp(JSON.stringify({ version: '0.2.0-alpha.47', commit: LIVE_COMMIT }))).toBe(true);
+    expect(isBuildStamp(`${JSON.stringify({ version: '0.2.0-alpha.47', commit: LIVE_COMMIT })}\n`)).toBe(true);
+    for (const not of [
+      { version: '0.2.0-alpha.47' },
+      { commit: LIVE_COMMIT },
+      { version: '0.2.0-alpha.47', commit: 'unknown' },
+      { version: '0.2.0-alpha.47', commit: LIVE_COMMIT.slice(0, 7) },
+      { version: 47, commit: LIVE_COMMIT },
+      [{ version: '0.2.0-alpha.47', commit: LIVE_COMMIT }],
+      null,
+    ]) {
+      expect(isBuildStamp(JSON.stringify(not)), JSON.stringify(not)).toBe(false);
+    }
+    expect(isBuildStamp('<!doctype html>')).toBe(false);
+    expect(isBuildStamp('')).toBe(false);
+  });
+
+  it('an issuer is named by the document itself, exactly', () => {
+    expect(namesIssuer(JSON.stringify({ issuer: 'https://id.ownpace.eu', jwks_uri: 'x' }), 'https://id.ownpace.eu')).toBe(true);
+    expect(namesIssuer(JSON.stringify({ issuer: 'https://id.ownpace.eu/' }), 'https://id.ownpace.eu')).toBe(false);
+    expect(namesIssuer(JSON.stringify({ issuer: OTA_ISSUER }), 'https://id.ownpace.eu')).toBe(false);
+    expect(namesIssuer(JSON.stringify({ issuer: OTA_ISSUER }), OTA_ISSUER)).toBe(true);
+    expect(namesIssuer('https://id.ownpace.eu', 'https://id.ownpace.eu')).toBe(false);
+    expect(namesIssuer('null', 'https://id.ownpace.eu')).toBe(false);
+    expect(OTA_ISSUER).toBe('https://id.ota.ownpace.eu');
+  });
+
+  it('the status page\'s list is rows, one of them in the stack\'s group', () => {
+    expect(STATUS_GROUP).toBe('Ownpace');
+    expect(isOurStatusList(JSON.stringify([{ name: 'Elsewhere', group: 'Other' }, { name: 'App', group: 'Ownpace' }]))).toBe(true);
+    expect(isOurStatusList(JSON.stringify([{ name: 'Ownpace', group: 'Other' }]))).toBe(false);
+    expect(isOurStatusList(JSON.stringify([]))).toBe(false);
+    expect(isOurStatusList(JSON.stringify({ group: 'Ownpace' }))).toBe(false);
+    expect(isOurStatusList(JSON.stringify([null, 'Ownpace']))).toBe(false);
+    expect(isOurStatusList('Ownpace')).toBe(false);
+  });
+
+  it('a page names Ownpace in its text or in a header, in any case', () => {
+    expect(namesOwnpace(http('<title>Ownpace</title>'))).toBe(true);
+    expect(namesOwnpace(http('', [['Content-Security-Policy', "connect-src 'self' https://id.ownpace.eu"]]))).toBe(true);
+    expect(namesOwnpace(http('<title>Welcome</title>', [['Server', 'nginx']]))).toBe(false);
+  });
+
+  it('asks six questions, each with what a finding says and nothing of an answer in it', () => {
+    expect(SERVICE_QUESTIONS.map((q) => `${q.host ?? '-'} ${q.path}`)).toEqual([
+      '- /version.json',
+      '- /api/version',
+      'id.ownpace.eu /.well-known/openid-configuration',
+      'id.ota.ownpace.eu /.well-known/openid-configuration',
+      '- /api/v1/endpoints/statuses',
+      '- /',
+    ]);
+    expect(ANSWER_BYTES).toBe(65536);
   });
 });
 
@@ -934,24 +1105,17 @@ describe('the configuration the workflow hands it', () => {
     expect(probeConfig({ EXPOSURE_PROBE_LIVE_PORTS: '4123', EXPOSURE_PROBE_SITE_NAME: 'required' }, derived).config?.siteMode).toBe('required');
   });
 
-  it('reads the ports the front answers by itself, and tries them everywhere too', () => {
+  it('no longer reads the list of the front\'s own ports: whether it is set, never what it holds', () => {
     const r = probeConfig({ EXPOSURE_PROBE_LIVE_PORTS: '4123', EXPOSURE_PROBE_FRONT_PORTS: '5432, 6000 5432' }, derived);
     expect(r.errors).toEqual([]);
-    expect(r.config?.frontPorts).toEqual([5432, 6000]);
-    expect(r.config?.ports).toEqual([3001, 3123, 4123, 5432, 6000]);
-    expect(probeConfig({ EXPOSURE_PROBE_LIVE_PORTS: '4123' }, derived).config?.frontPorts).toEqual([]);
-  });
-
-  it.each(['54x2', '0', '70000', '5432-5433'])('refuses a front port that is not one port number: %s', (v) => {
-    const r = probeConfig({ EXPOSURE_PROBE_LIVE_PORTS: '4123', EXPOSURE_PROBE_FRONT_PORTS: v }, derived);
-    expect(r.config).toBeUndefined();
-    expect(r.errors.join('\n')).toContain('EXPOSURE_PROBE_FRONT_PORTS');
-  });
-
-  it('refuses 443 as a port the front holds: it is the one the names must answer on, over TLS', () => {
-    const r = probeConfig({ EXPOSURE_PROBE_LIVE_PORTS: '4123', EXPOSURE_PROBE_FRONT_PORTS: '443' }, derived);
-    expect(r.config).toBeUndefined();
-    expect(r.errors.join('\n')).toMatch(/EXPOSURE_PROBE_FRONT_PORTS names 443/);
+    expect(r.config?.frontListSet).toBe(true);
+    // Its ports are not added to those tried: a port is tried because a stack publishes it.
+    expect(r.config?.ports).toEqual([3001, 3123, 4123, 5432]);
+    // And what it holds is not read, so nothing in it can stop a run.
+    expect(probeConfig({ EXPOSURE_PROBE_LIVE_PORTS: '4123', EXPOSURE_PROBE_FRONT_PORTS: 'not a port, 443' }, derived).errors).toEqual([]);
+    for (const unset of [{}, { EXPOSURE_PROBE_FRONT_PORTS: '' }, { EXPOSURE_PROBE_FRONT_PORTS: '  ' }]) {
+      expect(probeConfig({ EXPOSURE_PROBE_LIVE_PORTS: '4123', ...unset }, derived).config?.frontListSet).toBe(false);
+    }
   });
 
   it('never repeats the secret in a refusal', () => {
@@ -1045,6 +1209,129 @@ describe('the real network, against a port on this machine', () => {
     await new Promise<void>((done) => server!.close(() => done()));
     server = undefined;
     expect(await realNetwork({ tlsMs: 2000 }).certificate('127.0.0.1', port)).toEqual({ untried: 'ECONNREFUSED' });
+  });
+
+  // ---- one question in HTTP (2026-12-25) ----
+
+  /** An HTTP server on loopback, plain or over TLS with a certificate made for this run, that records what it was asked. */
+  async function web(answer: (req: IncomingMessage) => { status?: number; headers?: Array<[string, string]>; body?: string }, tls = false) {
+    const asked: Array<{ method?: string; url?: string; host?: string }> = [];
+    const handler = (req: IncomingMessage, res: import('node:http').ServerResponse) => {
+      asked.push({ method: req.method, url: req.url, host: req.headers.host });
+      const { status = 200, headers = [], body = '' } = answer(req);
+      res.writeHead(status, headers.flat());
+      res.end(body);
+    };
+    const made = tls ? createHttpsServer(aCertificateFor(['localhost']), handler) : createHttpServer(handler);
+    server = made as unknown as Server;
+    await new Promise<void>((done) => made.listen(0, '127.0.0.1', done));
+    const address = made.address();
+    return { port: typeof address === 'object' && address ? address.port : 0, asked };
+  }
+
+  it('asks one page, by the address itself or by the name it is given, and hands back the status, the headers as they arrived and the body', async () => {
+    const { port, asked } = await web(() => ({
+      headers: [
+        ['Content-Type', 'application/json'],
+        ['Set-Cookie', 'a=1'],
+        ['Set-Cookie', 'b=2'],
+      ],
+      body: '{"version":"0.2.0-alpha.47","commit":"0123456789abcdef0123456789abcdef01234567"}',
+    }));
+    const net = realNetwork({ fetchMs: 2000 });
+    const answer = await net.http('127.0.0.1', port, { tls: false, host: null, path: '/api/version' });
+    expect(answer).toMatchObject({ kind: 'http', status: 200 });
+    if (!('kind' in answer) || answer.kind !== 'http') throw new Error('no HTTP answer');
+    expect(isBuildStamp(answer.body)).toBe(true);
+    expect(answer.headers.filter(([name]) => name.toLowerCase() === 'set-cookie').map(([, v]) => v)).toEqual(['a=1', 'b=2']);
+    await net.http('127.0.0.1', port, { tls: false, host: 'id.ownpace.eu', path: '/.well-known/openid-configuration' });
+    expect(asked).toEqual([
+      { method: 'GET', url: '/api/version', host: `127.0.0.1:${port}` },
+      { method: 'GET', url: '/.well-known/openid-configuration', host: 'id.ownpace.eu' },
+    ]);
+  });
+
+  it('follows no redirect, and reads no more of a body than it needs', async () => {
+    const { port, asked } = await web((req) =>
+      req.url === '/' ? { status: 302, headers: [['Location', '/elsewhere']] } : { body: 'x'.repeat(4 * ANSWER_BYTES) },
+    );
+    const net = realNetwork({ fetchMs: 2000 });
+    expect(await net.http('127.0.0.1', port, { tls: false, host: null, path: '/' })).toMatchObject({ kind: 'http', status: 302, body: '' });
+    expect(asked).toHaveLength(1);
+    const long = await net.http('127.0.0.1', port, { tls: false, host: null, path: '/long' });
+    expect('kind' in long && long.kind === 'http' ? long.body.length : -1).toBe(ANSWER_BYTES);
+  });
+
+  it('an answer whose body never ends is an HTTP answer all the same: given once enough has come, or at the timeout with what came', async () => {
+    // Headers, a body, and then nothing more: the connection stays open.
+    const endless = (body: string) => {
+      const made = createHttpServer((_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.write(body);
+      });
+      server = made as unknown as Server;
+      return new Promise<number>((done) =>
+        made.listen(0, '127.0.0.1', () => {
+          const address = made.address();
+          done(typeof address === 'object' && address ? address.port : 0);
+        }),
+      );
+    };
+    const long = await endless('x'.repeat(2 * ANSWER_BYTES));
+    const started = Date.now();
+    const enough = await realNetwork({ fetchMs: 8000 }).http('127.0.0.1', long, { tls: false, host: null, path: '/' });
+    expect('kind' in enough && enough.kind === 'http' ? enough.body.length : -1).toBe(ANSWER_BYTES);
+    // Not waited for: the timeout is eight seconds away.
+    expect(Date.now() - started).toBeLessThan(4000);
+    (server as unknown as { closeAllConnections(): void }).closeAllConnections();
+    await new Promise<void>((done) => server!.close(() => done()));
+
+    const short = await endless('<title>Ownpace</title>');
+    const atTheTimeout = await realNetwork({ fetchMs: 500 }).http('127.0.0.1', short, { tls: false, host: null, path: '/' });
+    expect(atTheTimeout).toMatchObject({ kind: 'http', status: 200, body: '<title>Ownpace</title>' });
+    (server as unknown as { closeAllConnections(): void }).closeAllConnections();
+  });
+
+  it('asks over TLS without a server name and without holding the certificate to anything', async () => {
+    const { port, asked } = await web(() => ({ body: '<title>Ownpace</title>' }), true);
+    const net = realNetwork({ fetchMs: 3000 });
+    const answer = await net.http('127.0.0.1', port, { tls: true, host: null, path: '/' });
+    expect(answer).toMatchObject({ kind: 'http', status: 200, body: '<title>Ownpace</title>' });
+    expect(asked).toEqual([{ method: 'GET', url: '/', host: `127.0.0.1:${port}` }]);
+    // Asked plainly, a port that speaks TLS gives no HTTP answer.
+    expect(await net.http('127.0.0.1', port, { tls: false, host: null, path: '/' })).toEqual({ kind: 'no-http' });
+  });
+
+  it('a port that answers what is not HTTP, says nothing, or speaks no TLS gave no HTTP answer', async () => {
+    const postgres = await serve(() => Buffer.from('N'), 'end');
+    expect(await realNetwork({ fetchMs: 2000 }).http('127.0.0.1', postgres.port, { tls: false, host: null, path: '/' })).toEqual({ kind: 'no-http' });
+    await new Promise<void>((done) => server!.close(() => done()));
+    const silent = await serve(() => null);
+    expect(await realNetwork({ fetchMs: 400 }).http('127.0.0.1', silent.port, { tls: false, host: null, path: '/' })).toEqual({ kind: 'no-http' });
+    await new Promise<void>((done) => server!.close(() => done()));
+    const plain = await web(() => ({ body: 'plain' }));
+    expect(await realNetwork({ fetchMs: 2000 }).http('127.0.0.1', plain.port, { tls: true, host: null, path: '/' })).toEqual({ kind: 'no-http' });
+  });
+
+  it('a connection that never formed is untried, never an answer: nothing was asked', async () => {
+    const { port } = await web(() => ({}));
+    await new Promise<void>((done) => server!.close(() => done()));
+    server = undefined;
+    for (const tls of [false, true]) {
+      expect(await realNetwork({ fetchMs: 2000 }).http('127.0.0.1', port, { tls, host: null, path: '/' })).toEqual({ untried: 'ECONNREFUSED' });
+    }
+  });
+
+  it('tries once more before it says so: the port answered a moment ago, and one refusal is not "nobody could ask"', async () => {
+    const first = await web(() => ({}));
+    await new Promise<void>((done) => server!.close(() => done()));
+    server = undefined;
+    const pending = realNetwork({ fetchMs: 2000 }).http('127.0.0.1', first.port, { tls: false, host: null, path: '/again' });
+    // Back within the pause between the two tries, on the same port.
+    const back = createHttpServer((_req, res) => res.end('back'));
+    server = back as unknown as Server;
+    await new Promise<void>((done) => back.listen(first.port, '127.0.0.1', done));
+    expect(await pending).toMatchObject({ kind: 'http', status: 200, body: 'back' });
   });
 });
 
