@@ -34,8 +34,10 @@ which of the ways: *"Member to admin"*.
   (every state of a member and of a viewer, links that end and links that stand in both tables of
   links, a person a viewer had said they were, a second organisation), and applied twice
   (`two-roles.unit.test.ts`); the code's own schema is held to the column there. Thirty-three
-  deliberate breaks, of the migration and of the code, were each noticed. The suites that seeded
-  one of the two roles now seed what the column takes.
+  deliberate breaks, of the migration and of the code, were each noticed. On PostgreSQL, with the
+  migration applied as a deploy applies it, the door refuses an invitation as either and the
+  column refuses a row of either, and a row without a role (`members.integration.test.ts`). The
+  suites that seeded one of the two roles now seed what the column takes.
 
 **2026-12-24, night: the links a removed member made end with their membership, for alpha.46.**
 Found by the sweep of 2026-12-23 (0006 §AH): a link asks nobody who made it, so one made by

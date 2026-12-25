@@ -984,4 +984,44 @@ describe('Members Route Isolation', () => {
       expect(await logged(org.tenantId)).toEqual([]);
     });
   });
+
+  /**
+   * Two roles, on PostgreSQL itself (managed migration 0078; the owner,
+   * 2026-12-25: *"Member to admin"*). What the migration does to the rows it
+   * finds is `two-roles.unit.test.ts`'s; this is what the door and the column
+   * say from then on, with the migration applied as a deploy applies it.
+   */
+  describe('two roles, and no other (0137 T7)', () => {
+    it.each(['member', 'viewer'])('nobody is invited as %s: 400, and no row', async (role) => {
+      const email = `as-${role}-0078@example.com`;
+      const response = await request
+        .post(`/api/tenants/${API_TENANT_A}/members`)
+        .set('Authorization', `Bearer ${TOKEN_TENANT_A}`)
+        .send({ email, role });
+      expect(response.status).toBe(400);
+      const { rows } = await superuserPool.query('SELECT 1 FROM tenant_member WHERE email = $1', [email]);
+      expect(rows).toEqual([]);
+    });
+
+    it('the column takes an owner and an admin, no other role, and no row without one', async () => {
+      const write = (role: string | null) =>
+        superuserPool
+          .query(
+            role === null
+              ? `INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, 'user-0078-none', 'none-0078@example.com')`
+              : `INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, 'user-0078-${role}', '${role}-0078@example.com', '${role}')`,
+            [API_TENANT_A],
+          )
+          .then(
+            () => 'written',
+            (e: { code?: string }) => e.code,
+          );
+      expect(await write('member')).toBe('23514');
+      expect(await write('viewer')).toBe('23514');
+      // NOT NULL, and no default: `member` was it.
+      expect(await write(null)).toBe('23502');
+      expect(await write('admin')).toBe('written');
+      expect(await write('owner')).toBe('written');
+    });
+  });
 });
