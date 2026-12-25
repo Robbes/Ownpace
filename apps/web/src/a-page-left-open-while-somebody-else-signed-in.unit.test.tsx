@@ -96,7 +96,10 @@ async function refused(error = 'somebody_else_signed_in', status = 409): Promise
     throw new AxiosError('refused', undefined, config, null, response);
   };
   await act(async () => {
-    await apiClient.get('/anything', { adapter, headers: new AxiosHeaders() }).catch(() => undefined);
+    // The refusal still reaches whoever asked: it is this one, and nothing else.
+    await expect(apiClient.get('/anything', { adapter, headers: new AxiosHeaders() })).rejects.toMatchObject({
+      response: { status, data: { error } },
+    });
   });
 }
 

@@ -444,7 +444,8 @@ describe('a mail that did not go', () => {
   it('is owed by its row until it went, and by no row that had nothing new to say', async () => {
     const first = await pass(ANNA_GMAIL, 'job-1', [], SIGNED_OUT);
     expect(await owed(first), 'as its pass closed it').toBe(true);
-    await sayItNeedsYou(driver, TENANT, ANNA_GMAIL, first, { send: () => Promise.reject(new Error('hung up')) }).catch(() => undefined);
+    // A send that fails is the caller's to log: it is told which.
+    await expect(sayItNeedsYou(driver, TENANT, ANNA_GMAIL, first, { send: () => Promise.reject(new Error('hung up')) })).rejects.toThrow('hung up');
     expect(await owed(first), 'the mail server refused it').toBe(true);
     await sayItNeedsYou(driver, TENANT, ANNA_GMAIL, first, {});
     expect(await owed(first), 'there was no channel').toBe(true);

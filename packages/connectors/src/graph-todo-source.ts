@@ -3,6 +3,7 @@
 import { graphFailure } from './graph-refusal.ts';
 import type { CalendarSource, CalendarFolder, RawCalendarEvent, SyncCursor } from '@openmig/shared';
 import type { ThrottleLimiter, TokenProvider } from '@openmig/shared';
+import { textBodyOf } from '@openmig/shared';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
 import { linkOnOrigin } from './graph-link.ts';
@@ -508,7 +509,8 @@ function createDefaultHttpClient(): HttpClient {
       const response = await flooredFetch(options.url, {
         method: options.method,
         headers: options.headers,
-        body: typeof options.body === 'string' ? options.body : undefined,
+        // Text, or none. Anything else is refused and nothing is sent (`textBodyOf`).
+        body: textBodyOf(options, 'The Microsoft To Do source'),
       });
       const body = await response.text();
       const headers: Record<string, string> = {};

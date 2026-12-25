@@ -8,6 +8,7 @@ import type {
   ThrottleLimiter,
   TokenProvider,
 } from '@openmig/shared';
+import { textBodyOf } from '@openmig/shared';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { driveRefusalBody, googleRefusalReason } from './drive-refusal.ts';
 import { asksToSlowDown, isGoogleRateLimit, rateLimitWaitMs } from './rate-limit-once.ts';
@@ -406,7 +407,8 @@ function createDefaultHttpClient(): HttpClient {
       const response = await flooredFetch(options.url, {
         method: options.method,
         headers: options.headers,
-        body: typeof options.body === 'string' ? options.body : undefined,
+        // Text, or none. Anything else is refused and nothing is sent (`textBodyOf`).
+        body: textBodyOf(options, 'The Google Tasks source'),
       });
       const body = await response.text();
       const headers: Record<string, string> = {};

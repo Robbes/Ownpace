@@ -45,6 +45,7 @@ import type {
   SpecialUse,
 } from '@openmig/shared';
 import { inTheLog, specialUseFromName, log } from '@openmig/shared';
+import { textBodyOf } from '@openmig/shared';
 import type { GraphMailFolder, GraphMessage, GraphPage } from './graph-mail-source.types.ts';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
@@ -517,7 +518,8 @@ function createDefaultHttpClient(): HttpClient {
       const response = await flooredFetch(options.url, {
         method: options.method,
         headers: options.headers,
-        body: typeof options.body === 'string' ? options.body : undefined,
+        // Text, or none. Anything else is refused and nothing is sent (`textBodyOf`).
+        body: textBodyOf(options, 'The Microsoft mail source'),
       });
 
       const bytes = new Uint8Array(await response.arrayBuffer());

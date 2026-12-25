@@ -2781,6 +2781,7 @@ reading a file drops off its entry by itself.
 
 ### `packages/connectors/src/caldav-source.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-refusal-that-pastes-its-envelope](../scripts/a-refusal-that-pastes-its-envelope.unit.test.ts) — A FIX WRITTEN ONCE AND APPLIED TO ONE OF THIRTEEN SITES.
 
@@ -2790,6 +2791,7 @@ reading a file drops off its entry by itself.
 
 ### `packages/connectors/src/carddav-source.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-refusal-that-pastes-its-envelope](../scripts/a-refusal-that-pastes-its-envelope.unit.test.ts) — A FIX WRITTEN ONCE AND APPLIED TO ONE OF THIRTEEN SITES.
 - [an-addressbook-query-without-a-filter](../scripts/an-addressbook-query-without-a-filter.unit.test.ts) — THREE REPORT BODIES, THREE DIFFERENT WAYS OF BEING WRONG.
@@ -2847,6 +2849,7 @@ reading a file drops off its entry by itself.
 
 ### `packages/connectors/src/google-tasks-source.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 
 ### `packages/connectors/src/google-token-provider.ts`
@@ -2860,11 +2863,13 @@ reading a file drops off its entry by itself.
 
 ### `packages/connectors/src/graph-calendar-source.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [an-item-the-listing-dropped-in-silence](../scripts/an-item-the-listing-dropped-in-silence.unit.test.ts) — AN ITEM THE LISTING DROPPED, AND NOTHING ANYWHERE COUNTED IT.
 
 ### `packages/connectors/src/graph-contacts-source.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [an-item-the-listing-dropped-in-silence](../scripts/an-item-the-listing-dropped-in-silence.unit.test.ts) — AN ITEM THE LISTING DROPPED, AND NOTHING ANYWHERE COUNTED IT.
 
@@ -2874,6 +2879,7 @@ reading a file drops off its entry by itself.
 
 ### `packages/connectors/src/graph-drive-source.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-hash-that-was-never-sha256](../scripts/a-hash-that-was-never-sha256.unit.test.ts) — `FileItem.contentHash` WAS DECLARED SHA-256 AND HOLDS FOUR OTHER ALGORITHMS (found 2026-09-09).
 - [an-item-the-listing-dropped-in-silence](../scripts/an-item-the-listing-dropped-in-silence.unit.test.ts) — AN ITEM THE LISTING DROPPED, AND NOTHING ANYWHERE COUNTED IT.
@@ -2885,10 +2891,12 @@ reading a file drops off its entry by itself.
 
 ### `packages/connectors/src/graph-mail-source.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 
 ### `packages/connectors/src/graph-todo-source.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 
 ### `packages/connectors/src/http-rate-limit.ts`
@@ -2954,6 +2962,7 @@ reading a file drops off its entry by itself.
 
 ### `packages/connectors/src/webdav-source.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-refusal-that-pastes-its-envelope](../scripts/a-refusal-that-pastes-its-envelope.unit.test.ts) — A FIX WRITTEN ONCE AND APPLIED TO ONE OF THIRTEEN SITES.
 - [the-decode-that-was-waiting-in-the-next-connector](../scripts/the-decode-that-was-waiting-in-the-next-connector.unit.test.ts) — The same UTF-8 round trip, sitting in a second connector for three weeks.
@@ -3035,11 +3044,13 @@ reading a file drops off its entry by itself.
 
 ### `packages/engines/src/caldav-target-writer.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-warning-the-check-keeps](../scripts/a-warning-the-check-keeps.unit.test.ts) — A WARNING THAT PROMISED A CHECK MAIL NEVER HAD (workplan 0144 T4, 0149 T6).
 
 ### `packages/engines/src/carddav-target-writer.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-warning-the-check-keeps](../scripts/a-warning-the-check-keeps.unit.test.ts) — A WARNING THAT PROMISED A CHECK MAIL NEVER HAD (workplan 0144 T4, 0149 T6).
 - [an-addressbook-query-without-a-filter](../scripts/an-addressbook-query-without-a-filter.unit.test.ts) — THREE REPORT BODIES, THREE DIFFERENT WAYS OF BEING WRONG.
@@ -3050,6 +3061,7 @@ reading a file drops off its entry by itself.
 
 ### `packages/engines/src/webdav-target-writer.ts`
 
+- [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts) — EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-warning-the-check-keeps](../scripts/a-warning-the-check-keeps.unit.test.ts) — A WARNING THAT PROMISED A CHECK MAIL NEVER HAD (workplan 0144 T4, 0149 T6).
 
@@ -4624,6 +4636,25 @@ Reads:
 - `packages/ledger/src/migrate.ts`
 - `scripts/nginx-on-this-machine.ts`
 - `vitest.global-setup.ts`
+
+### [a-body-a-client-cannot-send](../scripts/a-body-a-client-cannot-send.unit.test.ts)
+
+EVERY CLIENT THAT SENDS TEXT ASKS ONE RULE WHAT TO DO WITH A BODY THAT IS NOT TEXT (2026-12-25; workplan 0006 §AK).
+
+Reads:
+
+- `packages/connectors/src/caldav-source.ts`
+- `packages/connectors/src/carddav-source.ts`
+- `packages/connectors/src/google-tasks-source.ts`
+- `packages/connectors/src/graph-calendar-source.ts`
+- `packages/connectors/src/graph-contacts-source.ts`
+- `packages/connectors/src/graph-drive-source.ts`
+- `packages/connectors/src/graph-mail-source.ts`
+- `packages/connectors/src/graph-todo-source.ts`
+- `packages/connectors/src/webdav-source.ts`
+- `packages/engines/src/caldav-target-writer.ts`
+- `packages/engines/src/carddav-target-writer.ts`
+- `packages/engines/src/webdav-target-writer.ts`
 
 ### [a-box-the-api-would-refuse](../scripts/a-box-the-api-would-refuse.unit.test.ts)
 

@@ -64,7 +64,7 @@ import Report from './pages/Report.tsx';
 import Finish from './pages/Finish.tsx';
 import Confirm from './pages/Confirm.tsx';
 import { isSelfHost } from './services/edition.ts';
-import { fetchMeSignedIn } from './services/session.ts';
+import { fetchMeSignedIn, letGoOfARequestThatFailed } from './services/session.ts';
 import { EnglishOnly, useT } from './i18n/index.tsx';
 import NotFound from './pages/NotFound.tsx';
 
@@ -157,7 +157,8 @@ const InvitationFirst: React.FC<{ children: React.ReactNode }> = ({ children }) 
         belongsNow(me);
         setInvited((me.invitations ?? []).length > 0);
       })
-      .catch(() => undefined);
+      // A read that fails changes nothing on the page. Anything else is ours, and is thrown.
+      .catch(letGoOfARequestThatFailed);
   }, [nowhere, belongsNow]);
   return nowhere && invited ? <Navigate to="/invitations" replace /> : <>{children}</>;
 };
