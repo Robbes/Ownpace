@@ -4,6 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.48] - 2026-12-25
+
+What the day brought after alpha.47's commit was frozen. A pass with nothing new no longer warns
+that a listing may be failing (0162): seen on live, in the first test migration from a real
+Microsoft account. An organisation's name is held to the shape of a name, where it is typed and
+before a mail carries it (0093). No migration of the ledger and no managed one, and no job schema
+version (49), pg-boss version or identity provider version moved since alpha.47. A deploy of this
+release over alpha.47 is reversible; **over alpha.46 it is one-way**, by alpha.47's two managed
+migrations.
+
 ### Changed
 
 - **An organisation's name is a name** (0093). The name of an organisation goes into the invitation
