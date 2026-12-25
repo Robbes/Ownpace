@@ -35,7 +35,7 @@ which of the ways: *"Member to admin"*.
 - **Tested.** The migration on PGlite, applied to a database as it could stand the day before
   (every state of a member and of a viewer, links that end and links that stand in both tables of
   links, a person a viewer had said they were, a second organisation), and applied twice
-  (`two-roles.unit.test.ts`); the code's own schema is held to the column there. Thirty-three
+  (`two-roles.unit.test.ts`); the code's own schema is held to the column there. Thirty-four
   deliberate breaks, of the migration and of the code, were each noticed. On PostgreSQL, with the
   migration applied as a deploy applies it, the door refuses an invitation as either and the
   column refuses a row of either, and a row without a role (`members.integration.test.ts`). The
