@@ -2,7 +2,13 @@
 
 > **In one line:** Live's deploy ran from a sheet of some 37 pasted blocks whose expected output was written out by hand; `deploy-check.sh before`, `after` and `afternoon` work out every expectation from the tag, deploys.log, the copy's note and the stack, and print one short line per check, `ok` or `STOP`.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25, records: the second deploy with it, of alpha.45, and `after` said ok to all 21 checks
+(T6).** The two stops of the first deploy (below) were the script's own, and alpha.45 carries their
+fix. The same evening, 2026-12-24 at 21:05 UTC, live took alpha.45 with `before` from the tag's copy
+through a pipe, and `after` had nothing to stop on. `afternoon` is due after the daily duties of
+2026-12-25.
 
 **2026-12-24: the first deploy with it, and two stops that were its own (T6).** Live went from
 alpha.37 to alpha.44, with `before` from the tag's copy through a pipe (§6). `after` said `ok` to 19
@@ -104,7 +110,7 @@ from a pipe (§6), and T7, what that first real run shows.
 | T3 `afternoon <tag>` and `hold` | ✅ Built 2026-12-22 | S. The first daily duties since the deploy, the hold lifted, the runner on, the copy kept and why or deleted and by whom, the queues; the hold and the drain. |
 | T4 The guard | ✅ Written 2026-12-22 | S. `scripts/a-deploy-that-checks-itself.unit.test.ts`, 54 cases since 2026-12-23. |
 | T5 The docs | ✅ Written 2026-12-22 | S. docs/managed-bring-up.md, *A deploy, step by step*; the runbook's Upgrade; docs/release.md §5; the changelog. |
-| T6 The first deploy with it | 🔨 `before` and `after` on 2026-12-24; `afternoon` on 2026-12-25 | S. From alpha.37, whose checkout has no copy of the script: `before` from the tag's copy, through a pipe (§6). |
+| T6 The first deploy with it | 🔨 `before` and `after` on 2026-12-24, twice: with two stops of its own at alpha.44's deploy, and all 21 ok at alpha.45's; `afternoon` on 2026-12-25 | S. From alpha.37, whose checkout has no copy of the script: `before` from the tag's copy, through a pipe (§6). |
 | T7 What the first real run shows | ⏳ The owner's run | S. A check a stub answered and live answers otherwise is fixed in the script, with a case. |
 
 ## 1. Why

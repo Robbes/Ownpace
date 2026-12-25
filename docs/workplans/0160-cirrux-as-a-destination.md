@@ -2,7 +2,14 @@
 
 > **In one line:** Cirrux, a Dutch workspace hosted in Frankfurt, as a place to migrate into: mail, calendars, contacts and tasks over the IMAP and DAV servers it publishes, and files into its Drive through its own OAuth API, a sign-in a person adds to the account.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25, records: live has its own Cirrux client, and a Drive was connected on it.** One client
+for each deployment (ADR-0052, decision 6): the test stack has had its own since 2026-11-24, and
+live had none, so on live no screen offered *Connect Cirrux Drive* and a Cirrux account's files were
+a measured no. The owner met that on 2026-12-24, asked Cirrux for a client for live's callback, and
+set its ID in live's `.env` the same evening; the deploy of alpha.45 recreated the API and the
+worker with it. *Connect Cirrux Drive* then worked on live. Nothing was changed in the code for it.
 
 **2026-12-23: how long a refresh waits, who finishes a sign-in, and a full pool.** Merged in #2495
 (`d9cb0c05`); nothing of it has run against Cirrux yet.

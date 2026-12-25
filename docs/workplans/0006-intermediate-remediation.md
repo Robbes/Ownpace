@@ -1824,10 +1824,15 @@ in #2501.
    before the service admits anybody whom neither the owner nor a code let in, and 0138, `SECURITY.md`
    and the documents that name the trigger say so.
 2. Twelve migrations for one organisation: a family of five can need more (0143 T2).
+   **Answered 2026-12-24:** twelve stays, as what Free runs at the same time; the number follows the
+   plan. To build: the cap at creating follows the organisation's plan, or the room an operator gave
+   it, where it is one number for every organisation today.
 3. A second lock at the network layer: a plan for it, or one lock accepted in writing (0136 T4 is
-   moot).
+   moot). **Answered 2026-12-24:** it comes when live moves to a server of its own, with the network
+   segmented there (0134 T5).
 4. What a member may do, and the acts for owners alone (0137, open questions 2 and 3): the role
-   gates wait for them.
+   gates wait for them. **Answered 2026-12-24:** owner and admin stay, and `member` and `viewer` go
+   for good: somebody who only watches gets a progress link. To build.
 5. ADR-0032 says that Ownpace mails nobody outside the organisation; the announcement of shares
    carried by hand does (0104 T3).
 6. The amendment for the deployment's own Microsoft registration, and for Google's *Testing* during

@@ -2,7 +2,18 @@
 
 > **In one line:** Making the alpha's no-backups decision true on `ownpace-live`: `BACKUP_RETENTION_DAYS` equal to the days a pre-deploy copy is kept, so the erasure sentence says so, alpha-conditions wording, a runbook note on a lost machine, an off-machine `.env` copy, and a design for drilled database backups.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25, records: the copy of 19 December was ended by hand, and the second lock goes with the
+move.**
+- The copy taken before alpha.33, on 2026-12-19, reached its last day on the evening alpha.44 was
+  to be deployed, and a take refuses on that day. The owner ended it by hand before the deploy
+  (*"delete it"*, 2026-12-24), the way docs/security-fix-fast-path.md describes for a fix that
+  cannot wait, and the deploy took a fresh one, which the box checks deleted once that update was
+  proven (0132).
+- The second lock at the network layer, which the sweep of 2026-12-23 asked about (0006 §AH,
+  question 3), is decided: it comes when live moves to a server of its own, with the network
+  segmented there (the owner, 2026-12-24). T5 carries it with the move.
 
 **2026-12-24: what was withdrawn stays withdrawn after the way back.** The file that
 `copy-before-update.sh since` writes did again what was erased, closed, reopened or deleted after
