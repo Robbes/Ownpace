@@ -82,7 +82,7 @@ export async function clean(owner: Pool, tenant: string): Promise<void> {
 
 export async function setUp(owner: Pool, org: Organisation): Promise<void> {
   await owner.query(`INSERT INTO tenant (id, name) VALUES ($1, 'Grant links against real servers')`, [org.tenant]);
-  await owner.query('INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, $2, $3)', [
+  await owner.query(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, $2, $3, 'admin')`, [
     org.tenant,
     'owner-t8',
     'owner@example.invalid',

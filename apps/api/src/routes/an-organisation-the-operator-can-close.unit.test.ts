@@ -172,7 +172,7 @@ beforeAll(async () => {
     await q(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status, joined_at)
        VALUES ($1, 'sub-owner', 'owner@used.test', 'owner', 'active', now()),
-              ($1, 'sub-gone', 'gone@used.test', 'member', 'removed', now())`,
+              ($1, 'sub-gone', 'gone@used.test', 'admin', 'removed', now())`,
       [USED],
     );
     // UNUSED: the owner invitation a granted request makes, never claimed.

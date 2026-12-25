@@ -135,7 +135,6 @@ beforeAll(async () => {
     `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES
        ($1,'u-owner','owner@example.org','owner','active'),
        ($1,'u-admin','admin@example.org','admin','active'),
-       ($1,'u-member','member@example.org','member','active'),
        ($1,'u-gone','gone@example.org','owner','removed')`,
     [TENANT],
   );

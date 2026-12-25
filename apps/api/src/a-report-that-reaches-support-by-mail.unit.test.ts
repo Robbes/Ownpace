@@ -703,7 +703,7 @@ describe("a link's report, on a service with mail and no Zammad", () => {
     await runMigrations({ driver, logger: () => {} });
     await runManagedMigrations({ driver, logger: () => {} });
     await sql('INSERT INTO tenant (id, name) VALUES ($1, $2)', [LINK_TENANT, 'Acme Legal']);
-    await sql('INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, $2, $3)', [
+    await sql(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, $2, $3, 'admin')`, [
       LINK_TENANT,
       'pat',
       'owner@example.org',

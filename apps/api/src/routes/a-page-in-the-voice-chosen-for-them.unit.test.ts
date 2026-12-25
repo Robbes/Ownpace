@@ -137,7 +137,7 @@ beforeAll(async () => {
     TENANT,
   ]);
   await q(
-    `INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, 'pat', 'owner@example.org'), ($1, 'sam', 'sam@example.org')`,
+    `INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, 'pat', 'owner@example.org', 'admin'), ($1, 'sam', 'sam@example.org', 'admin')`,
     [TENANT],
   );
   await q(

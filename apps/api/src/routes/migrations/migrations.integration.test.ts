@@ -97,8 +97,8 @@ describe('Migrations Routes - Tenant Isolation', () => {
       MIG_TENANT_B, 'Migration Tenant B', 'active',
     ]);
     // Membership gate (0020 T1): the minted tokens must belong to their tenants.
-    await seedMembership(superuserPool, MIG_TENANT_A, `user-${MIG_TENANT_A}`, 'member');
-    await seedMembership(superuserPool, MIG_TENANT_B, `user-${MIG_TENANT_B}`, 'member');
+    await seedMembership(superuserPool, MIG_TENANT_A, `user-${MIG_TENANT_A}`, 'admin');
+    await seedMembership(superuserPool, MIG_TENANT_B, `user-${MIG_TENANT_B}`, 'admin');
 
     // Create source connections for each tenant
     const connA = '5a1b0000-e29b-41d4-a716-446655443301';

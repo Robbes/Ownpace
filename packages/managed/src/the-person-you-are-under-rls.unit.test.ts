@@ -91,7 +91,7 @@ beforeAll(async () => {
     [THEIRS, DIRK, 'active'],
   ]) {
     await owner(
-      `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES ($1, $2, $3, 'member', $4)`,
+      `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES ($1, $2, $3, 'admin', $4)`,
       [tenant, subject, `${subject}@example.com`, status],
     );
   }

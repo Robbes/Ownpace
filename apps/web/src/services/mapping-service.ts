@@ -52,7 +52,8 @@ export const TenantUpdateSchema = z.object({
   slug: z.string(),
 });
 
-export const MemberRoleSchema = z.enum(['owner', 'admin', 'member', 'viewer']);
+// Two roles, and no other, since managed migration 0078 (the owner, 2026-12-25).
+export const MemberRoleSchema = z.enum(['owner', 'admin']);
 // `declined` since managed migration 0008 (an invitation answered No). It was
 // missing here, so one declined invitation made the whole member list fail to
 // read: "Could not read the member list" for everybody (0156 T3).

@@ -253,7 +253,7 @@ describe('a member removed on the Team page is recorded', () => {
     );
     await rows(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status, origin, invited_at)
-       VALUES ($1, 'pending:5f620000-e29b-41d4-a716-446655441804', 'invitee@acme.test', 'member', 'invited', 'requested', now())`,
+       VALUES ($1, 'pending:5f620000-e29b-41d4-a716-446655441804', 'invitee@acme.test', 'admin', 'invited', 'requested', now())`,
       [TENANT],
     );
     // Another organisation's removal is not this one's to note.
@@ -286,7 +286,7 @@ describe('a member removed on the Team page is recorded', () => {
     const PLACEHOLDER = 'pending:5f620000-e29b-41d4-a716-446655441803';
     const [row] = await rows(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status, origin, invited_at)
-       VALUES ($1, $2, 'invitee@acme.test', 'member', 'invited', 'requested', now()) RETURNING id`,
+       VALUES ($1, $2, 'invitee@acme.test', 'admin', 'invited', 'requested', now()) RETURNING id`,
       [TENANT, PLACEHOLDER],
     );
     const invitationId = row!.id as string;
@@ -307,7 +307,7 @@ describe('a member removed on the Team page is recorded', () => {
     expect(await rows('SELECT 1 FROM tenant_member WHERE id = $1', [invitationId])).toEqual([]);
     const recorded = await removals();
     expect(recorded.map((r) => r.detail)).toEqual([
-      { memberId: invitationId, userId: PLACEHOLDER, role: 'member', status: 'invited', via: 'the Team page' },
+      { memberId: invitationId, userId: PLACEHOLDER, role: 'admin', status: 'invited', via: 'the Team page' },
     ]);
   });
 

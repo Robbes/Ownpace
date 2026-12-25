@@ -634,15 +634,15 @@ describe('a code lets its person in, under row security (0177 §5, D6)', () => {
     expect(await redeemGift(driver, code, { email: ' ANNA@example.com', locale: 'en' })).toEqual({ kind: 'alreadyIn' });
     // An invitation waiting for its person is access too: signing in takes it up.
     await owner(
-      `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES ($1, 'pending:fenna', 'fenna@example.com', 'member', 'invited')`,
+      `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES ($1, 'pending:fenna', 'fenna@example.com', 'admin', 'invited')`,
       [THEIRS],
     );
     expect(await redeemGift(driver, code, { email: 'fenna@example.com', locale: 'en' })).toEqual({ kind: 'alreadyIn' });
     // A removed member and a declined invitation are not.
     await owner(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status)
-       VALUES ($1, 'subject-gone', 'gone@example.com', 'member', 'removed'),
-              ($1, 'pending:no', 'no@example.com', 'member', 'declined')`,
+       VALUES ($1, 'subject-gone', 'gone@example.com', 'admin', 'removed'),
+              ($1, 'pending:no', 'no@example.com', 'admin', 'declined')`,
       [THEIRS],
     );
     expect((await owner('SELECT redeemed_at FROM gift WHERE id = $1', [id]))[0]!.redeemed_at).toBeNull();

@@ -212,7 +212,6 @@ beforeAll(async () => {
     for (const [who, role, status] of [
       ['owner', 'owner', 'active'],
       ['admin', 'admin', 'active'],
-      ['member', 'member', 'active'],
       ['left', 'owner', 'removed'],
       ['asked', 'admin', 'invited'],
     ]) {

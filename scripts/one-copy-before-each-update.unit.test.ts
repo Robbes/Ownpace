@@ -1715,7 +1715,7 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
               '[{"kind": "imap", "outcome": "not_applicable"}]'::jsonb, ARRAY['2026-0003']::text[]);
     INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES
       ('${T.trimmed}', '100001', 'anna@example.test', 'owner', 'active'),
-      ('${T.trimmed}', '100002', 'bob@example.test', 'viewer', 'active'),
+      ('${T.trimmed}', '100002', 'bob@example.test', 'admin', 'active'),
       ('${T.erased}', '100003', 'carol@example.test', 'owner', 'active'),
       ('${T.kept}', '100004', 'dave@example.test', 'owner', 'active');
     INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status, secret_ref) VALUES

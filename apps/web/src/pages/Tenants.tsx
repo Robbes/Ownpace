@@ -14,13 +14,13 @@
  * self-removal) and their refusals render VERBATIM — the client only
  * pre-empts what it can know for certain: an admin's role select
  * offers no owner option, an admin gets no role select and no remove button on
- * an owner's row (0137 T3 (c)), your own row offers no remove button, and a
- * member/viewer sees a read-only list. Everything else is the server's call.
+ * an owner's row (0137 T3 (c)), and your own row offers no remove button.
+ * Everything else is the server's call.
  *
- * Owner and admin are the only roles on offer (workplan 0137 T7). Until every
- * write route names its roles (0137 T2), `member` and `viewer` promise less
- * than they allow, so the server refuses to grant them and this screen offers
- * neither. A row that already holds one still shows it, and can be moved up.
+ * Owner and admin are the only roles there are (workplan 0137 T7; managed
+ * migration 0078). `member` and `viewer` promised less than they allowed, and
+ * are gone: a member became an admin, and somebody who should only watch is
+ * given a progress link.
  *
  * Inviting creates the membership row and mails the invited person where to
  * sign in, and with which address (workplan 0156 T3; until 2026-10-03 the form
@@ -67,16 +67,12 @@ import { sentenceForThePerson } from '../services/refusal-words.ts';
 import { AddressChanges } from '../components/AddressChanges.tsx';
 import CloseOrganisation from '../components/CloseOrganisation.tsx';
 
-/** The roles this screen grants (0137 T7): the API refuses the other two. */
+/** The two roles there are (0137 T7), in the order a row's choice lists them. */
 const ROLES: ReadonlyArray<Member['role']> = ['owner', 'admin'];
-
-/** A row's choices: the roles on offer, and its own role if that is not one of them, shown but not choosable. */
-const rowRoles = (held: Member['role']): ReadonlyArray<Member['role']> =>
-  ROLES.includes(held) ? ROLES : [...ROLES, held];
 
 /** For the self-demotion gate only: is the chosen role LOWER than the held
  *  one? (Access breadth, matching the server's own guard ordering.) */
-const ROLE_RANK: Record<Member['role'], number> = { owner: 3, admin: 2, member: 1, viewer: 0 };
+const ROLE_RANK: Record<Member['role'], number> = { owner: 1, admin: 0 };
 
 const STATUS_STYLE: Record<Member['status'], string> = {
   active: 'bg-green-50 text-green-700',
@@ -661,15 +657,13 @@ const Tenants: React.FC = () => {
                             }
                             className="px-2 py-1 border border-gray-300 rounded text-gray-900 bg-white"
                           >
-                            {rowRoles(member.role).map((role) => (
+                            {ROLES.map((role) => (
                               <option
                                 key={role}
                                 value={role}
                                 // Granting owner is owner-only (the server's
                                 // guard) — an admin's select says so up front.
-                                // A role below admin is shown as the row's
-                                // own and cannot be chosen (0137 T7).
-                                disabled={(role === 'owner' && !isOwner) || !ROLES.includes(role)}
+                                disabled={role === 'owner' && !isOwner}
                               >
                                 {t(`role.${role}` as StringKey)}
                               </option>

@@ -1834,7 +1834,10 @@ in #2501.
    segmented there (0134 T5).
 4. What a member may do, and the acts for owners alone (0137, open questions 2 and 3): the role
    gates wait for them. **Answered 2026-12-24:** owner and admin stay, and `member` and `viewer` go
-   for good: somebody who only watches gets a progress link. To build.
+   for good: somebody who only watches gets a progress link. **Built for alpha.47, as the owner
+   chose on 2026-12-25 (*"Member to admin"*):** managed migration 0078 makes every member an admin,
+   removes every viewer's row and ends the links that viewer made, says each in the organisation's
+   own record, and holds the column to the two roles (0137's Status).
 5. ADR-0032 says that Ownpace mails nobody outside the organisation; the announcement of shares
    carried by hand does (0104 T3). **Answered 2026-12-24:** the rule is amended to say what is so,
    with the limits the code holds: at a person's press, once for each data type, and at most fifty

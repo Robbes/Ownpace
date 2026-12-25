@@ -64,7 +64,7 @@ beforeEach(async () => {
     await conn.query(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES
          ($1,$3,'alice@example.test','owner','active'),
-         ($2,$3,'alice@example.test','viewer','active'),
+         ($2,$3,'alice@example.test','admin','active'),
          ($1,$4,'bob@example.test','admin','active')`,
       [TENANT_A, TENANT_B, ALICE, BOB],
     );
@@ -129,8 +129,8 @@ describe('a subject-scoped read on a connection that has served a tenant', () =>
     const result = await memberships(ALICE);
     expect(result.rows).toHaveLength(2);
     expect(result.rows.map((r) => (r as { role: string }).role).sort()).toEqual([
+      'admin',
       'owner',
-      'viewer',
     ]);
   });
 

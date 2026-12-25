@@ -82,7 +82,7 @@ beforeAll(async () => {
   await runManagedMigrations({ driver, logger: () => {} });
 
   await q('INSERT INTO tenant (id, name) VALUES ($1,$2)', [TENANT, 'Acme Legal']);
-  await q('INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1,$2,$3)', [TENANT, 'pat', 'owner@example.org']);
+  await q(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1,$2,$3, 'admin')`, [TENANT, 'pat', 'owner@example.org']);
   for (const [id, role, kind, config, secret] of [
     // Saved for Anna by her address alone (0174 §8.2).
     [ICLOUD, 'source', 'apple', { user: 'anna@icloud.com' }, null],

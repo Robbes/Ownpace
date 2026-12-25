@@ -26,7 +26,7 @@ export async function seedMembership(
   pool: Pool,
   tenantId: string,
   userId: string,
-  role: 'owner' | 'admin' | 'member' | 'viewer' = 'owner'
+  role: 'owner' | 'admin' = 'owner'
 ): Promise<void> {
   await pool.query(
     `INSERT INTO tenant_member (tenant_id, user_id, email, role, status)

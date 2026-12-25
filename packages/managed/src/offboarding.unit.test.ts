@@ -700,8 +700,8 @@ describe('purging a tenant', () => {
   it("erases its people's gift allowances, counts them on the receipt, and keeps a person's who is a member elsewhere", async () => {
     await conn.query(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status)
-       VALUES ($1, 'sub-both', 'both@example.test', 'member', 'active'),
-              ($2, 'sub-both', 'both@example.test', 'member', 'active')`,
+       VALUES ($1, 'sub-both', 'both@example.test', 'admin', 'active'),
+              ($2, 'sub-both', 'both@example.test', 'admin', 'active')`,
       [LEAVING, STAYING],
     );
     await conn.query(

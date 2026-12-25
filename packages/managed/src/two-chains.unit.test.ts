@@ -36,7 +36,7 @@ import {
   type LedgerConnection,
 } from '@openmig/ledger';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -306,22 +306,39 @@ describe('one ledger for two chains breaks the downgrade guard', () => {
     // The mutation, run as a test rather than left as a comment: apply the
     // managed chain into the SHARED chain's bookkeeping table.
     //
-    // It throws on the MANAGED call, because `0001_the_managed_service.sql`
-    // sorts below the shared chain's `0027_...` already recorded there. Rename
-    // that file `0100_` and this passes while the APPLIANCE starts refusing
-    // instead — same defect, different victim. Neither is acceptable, and the
+    // Which call throws is decided by which chain's newest file sorts last,
+    // and by nothing else. While the shared chain's did, the MANAGED call
+    // threw: the table held a version this (managed) folder does not have.
+    // Since managed migration 0078 the managed chain's sorts last, so the
+    // managed call is taken, all of it, and the APPLIANCE refuses from then
+    // on: the same defect, a different victim. Neither is acceptable, and the
     // fix for both is that the versions of two chains are never compared.
+    const newestOf = (dir: string): string =>
+      readdirSync(dir)
+        .filter((f) => f.endsWith('.sql'))
+        .sort()
+        .at(-1)!;
+    const sharedDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'ledger', 'migrations');
+    const managedIsAhead = newestOf(managedMigrationsDir()) > newestOf(sharedDir);
     const made = await createPgliteDb({});
     try {
       await runMigrations({ driver: made.driver, logger: () => {} });
 
-      await expect(
-        runMigrations({
-          driver: made.driver,
-          migrationsDir: managedMigrationsDir(),
-          logger: () => {},
-        }),
-      ).rejects.toThrow(/newer than this build understands/);
+      const intoTheSharedBooks = runMigrations({
+        driver: made.driver,
+        migrationsDir: managedMigrationsDir(),
+        logger: () => {},
+      });
+      if (managedIsAhead) {
+        // Taken: every managed file is "new" to the shared chain's table.
+        expect((await intoTheSharedBooks).applied.length).toBeGreaterThan(70);
+        // And the appliance, which ships the shared chain alone, is refused.
+        await expect(runMigrations({ driver: made.driver, logger: () => {} })).rejects.toThrow(
+          /newer than this build understands/,
+        );
+      } else {
+        await expect(intoTheSharedBooks).rejects.toThrow(/newer than this build understands/);
+      }
     } finally {
       await made.driver.end();
     }

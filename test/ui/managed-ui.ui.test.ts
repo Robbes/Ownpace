@@ -1314,7 +1314,7 @@ describe('a guide opens without a session (0152)', () => {
 const INVITATION = {
   tenantId: 'a0000000-0000-4000-8000-0000000000a9',
   name: 'Kwekerij Van der Heijden',
-  role: 'member',
+  role: 'admin',
   invitedAt: new Date(Date.now() - 3_600_000).toISOString(),
 };
 
@@ -2213,7 +2213,7 @@ function asOperator(): () => void {
   FIXTURES['GET /api/me'] = {
     userId: 'op-smoke',
     email: 'operator@demo.openmigrate.test',
-    role: 'member',
+    // No role: the API names one only beside a current organisation (`routes/me.ts`).
     // The two facts that make this person an operator and not a customer.
     tenants: [],
     operator: true,

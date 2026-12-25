@@ -166,7 +166,7 @@ beforeAll(async () => {
   await runMigrations({ driver, logger: () => {} });
   await runManagedMigrations({ driver, logger: () => {} });
   await sql('INSERT INTO tenant (id, name) VALUES ($1, $2)', [TENANT, 'Acme Legal']);
-  await sql('INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1,$2,$3)', [TENANT, 'pat', 'owner@example.org']);
+  await sql(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1,$2,$3, 'admin')`, [TENANT, 'pat', 'owner@example.org']);
   await sql(`INSERT INTO person (id, tenant_id, display_name) VALUES ($1,$2,'Anna'), ($3,$2,'Bob')`, [ANNA, TENANT, BOB]);
 }, 120_000);
 

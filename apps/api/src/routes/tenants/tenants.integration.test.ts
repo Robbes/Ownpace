@@ -90,9 +90,9 @@ describe('API Tenant Isolation', () => {
 
     // Membership gate (0020 T1): every minted token needs its row, and the
     // ROW's role — not the token's claim — is what the API enforces.
-    await seedMembership(superuserPool, API_TENANT_A, `user-member-${API_TENANT_A}`, 'member');
+    await seedMembership(superuserPool, API_TENANT_A, `user-member-${API_TENANT_A}`, 'admin');
     await seedMembership(superuserPool, API_TENANT_A, `user-admin-${API_TENANT_A}`, 'admin');
-    await seedMembership(superuserPool, API_TENANT_B, `user-member-${API_TENANT_B}`, 'member');
+    await seedMembership(superuserPool, API_TENANT_B, `user-member-${API_TENANT_B}`, 'admin');
 
     // Create connections for each tenant
     await superuserPool.query(`
@@ -219,17 +219,10 @@ describe('API Tenant Isolation', () => {
       expect(check.rows.length).toBe(1); // Tenant A still exists
     });
 
-    it('should forbid a non-admin member from updating the tenant', async () => {
-      const response = await request
-        .put(`/api/tenants/${API_TENANT_A}`)
-        .set('Authorization', `Bearer ${TOKEN_TENANT_A}`) // role: member
-        .send({ name: 'Member Should Not Rename' });
+    // "A non-admin member may not rename it" stood here until managed migration
+    // 0078: no row can hold a role below admin, so everybody in an organisation
+    // may. What a role that is neither would meet is `requireRole`'s own test.
 
-      expect(response.status).toBe(403);
-
-      const check = await superuserPool.query('SELECT name FROM tenant WHERE id = $1', [API_TENANT_A]);
-      expect(check.rows[0].name).not.toBe('Member Should Not Rename');
-    });
   });
 
   /**
@@ -288,14 +281,6 @@ describe('API Tenant Isolation', () => {
       expect(response.status).toBe(400);
     });
 
-    it('forbids a member from changing it', async () => {
-      const response = await request
-        .put(`/api/tenants/${API_TENANT_A}/notifications`)
-        .set('Authorization', `Bearer ${TOKEN_TENANT_A}`) // role: member
-        .send({ digest: 'daily', locale: 'en' });
-
-      expect(response.status).toBe(403);
-    });
   });
 
   describe('POST /api/tenants', () => {

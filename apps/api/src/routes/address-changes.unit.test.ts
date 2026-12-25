@@ -275,9 +275,13 @@ describe('who may write (0168 §4.4; the review, finding 1)', () => {
   beforeAll(async () => {
     await owner(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status)
-       VALUES ($1, $2, 'kid-of-01@example.org', 'member', 'active'), ($1, $3, 'viewer-of-01@example.org', 'viewer', 'active')`,
+       VALUES ($1, $2, 'kid-of-01@example.org', 'admin', 'active'), ($1, $3, 'viewer-of-01@example.org', 'admin', 'active')`,
       [OURS, KID_MEMBER, VIEWER],
     );
+    // Their rows hold a role the column takes (two since managed migration
+    // 0078). What each case below signs them in as is the role `as` hands the
+    // route: `member` and `viewer` stand for a role that is neither owner nor
+    // admin, which no row can hold any more and the route still refuses.
     // The kid is a member, and ‹name› is their own person (managed 0061).
     await owner(`UPDATE person SET user_id = $1 WHERE id = $2`, [KID_MEMBER, KID]);
     await owner(`INSERT INTO person (id, tenant_id, display_name) VALUES ($1, $2, '‹mum›')`, [MUM, OURS]);

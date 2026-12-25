@@ -69,7 +69,7 @@ beforeAll(async () => {
   await runManagedMigrations({ driver, logger: () => {} });
   await owner('INSERT INTO tenant (id, name) VALUES ($1, $2), ($3, $4)', [OURS, 'Ours', THEIRS, 'Theirs']);
   await owner(
-    `INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1,'pat','pat@example.org'), ($2,'sam','sam@example.org')`,
+    `INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1,'pat','pat@example.org', 'admin'), ($2,'sam','sam@example.org', 'admin')`,
     [OURS, THEIRS],
   );
   await owner(`INSERT INTO person (id, tenant_id, display_name) VALUES ($1,$3,'Anna'), ($2,$4,'Carl')`, [

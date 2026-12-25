@@ -168,7 +168,7 @@ beforeAll(async () => {
   try {
     const q = (sql: string, p: unknown[] = []) => conn.query(sql, p);
     await q('INSERT INTO tenant (id, name) VALUES ($1,$2)', [TENANT, 'Acme Legal']);
-    await q(`INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1,$2,$3)`, [
+    await q(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1,$2,$3, 'admin')`, [
       TENANT,
       'pat',
       'owner@example.org',
