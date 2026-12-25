@@ -4,26 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
-### Changed
-
-- **The deploy check names the copy a deploy would keep** (0187). While an update is not proven,
-  the next deploy keeps the copy taken before it and takes none of its own. `deploy-check.sh
-  before` said that the copy is kept, and not which one: live's deploy of alpha.46 kept the copy
-  taken before alpha.45, the evening before. Its `copy take` line now names the copy by the time it
-  was taken and its age, and for a one-way deploy its `dry run` line says that this copy is the way
-  back. A rollback from it loses what was done since that copy was taken, not since the deploy.
-  Neither line stops a deploy. The deploy's own sentences named only the copy it takes; they name
-  the one it keeps as well.
-
 ## [0.2.0-alpha.48] - 2026-12-25
 
 What the day brought after alpha.47's commit was frozen. A pass with nothing new no longer warns
 that a listing may be failing (0162): seen on live, in the first test migration from a real
 Microsoft account. An organisation's name is held to the shape of a name, where it is typed and
-before a mail carries it (0093). No migration of the ledger and no managed one, and no job schema
-version (49), pg-boss version or identity provider version moved since alpha.47. A deploy of this
-release over alpha.47 is reversible; **over alpha.46 it is one-way**, by alpha.47's two managed
-migrations.
+before a mail carries it (0093). The deploy check names the copy a deploy would keep, and says when
+that copy is a one-way deploy's way back (0187). No migration of the ledger and no managed one, and
+no job schema version (49), pg-boss version or identity provider version moved since alpha.47. A
+deploy of this release over alpha.47 is reversible; **over alpha.46 it is one-way**, by alpha.47's
+two managed migrations.
 
 ### Changed
 
@@ -35,6 +25,14 @@ migrations.
   The invitation mail reads the name again before it carries it, and leaves out one that would be
   refused today: a name stored before this, or an organisation that nobody named, which is called
   after its owner's address. Nothing stored is changed, and the mail still says who invited.
+- **The deploy check names the copy a deploy would keep** (0187). While an update is not proven,
+  the next deploy keeps the copy taken before it and takes none of its own. `deploy-check.sh
+  before` said that the copy is kept, and not which one: live's deploy of alpha.46 kept the copy
+  taken before alpha.45, the evening before. Its `copy take` line now names the copy by the time it
+  was taken and its age, and for a one-way deploy its `dry run` line says that this copy is the way
+  back. A rollback from it loses what was done since that copy was taken, not since the deploy.
+  Neither line stops a deploy. The deploy's own sentences named only the copy it takes; they name
+  the one it keeps as well.
 
 ### Fixed
 
