@@ -4,6 +4,16 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, later: where the list of test users is, written down (T0).** Docs only. The owner
+asked twice in one day where a tester's Google address is entered. The runbook now says it (*A
+tester's Google account: Google's list of test users*): the project of live's client, then
+**Google Auth platform**, **Audience**, and under **Test users**, **Add users** and **Save**, the
+labels as Google's page *Configure OAuth* spells them, read 2026-12-25. `google-workspace-setup.md`
+names the same place by Google's present name for it. T0 stays the owner's, per tester. Not read
+from Google's own page yet, and said so there: the hundred, and whether an address taken off the
+list frees a place: the page that says it (`support.google.com`) could still not be read on
+2026-12-25.
+
 **2026-12-25: the two records say what runs (T4, and T1's update).** The owner decided on 2026-12-24
 that both records follow the product for as long as the Alpha lasts, and read the words on
 2026-12-25: *"Yes to all three"*, these two with ADR-0032's.
