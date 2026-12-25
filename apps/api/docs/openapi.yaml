@@ -668,6 +668,14 @@ paths:
         honest: from the asker's side all of those genuinely are *"we have it,
         a person will read it"*.
 
+        `organisation` becomes the organisation's name when the request is
+        granted, and its invitation mails carry it, so it is held to a shape
+        (2026-12-25): no web address, no e-mail address, no line break, at most
+        80 characters. One that fails is a `400` `organisation_name_refused`
+        with the one sentence in both languages (`message`, `messageNl`), and
+        nothing is written. That answer is about what was typed in the form,
+        never about the address.
+
         It holds no credentials and nothing about a mailbox. `tier` is
         indicative only — a tier is DERIVED from what actually runs, never
         picked.
@@ -753,6 +761,10 @@ paths:
         the three facts are one fact: a tenant nobody asked for, or a request
         pointing at an organisation that does not exist, are both worse than a
         failure.
+
+        `organisationName`, when the operator types one, is held to the shape
+        every typed name is (2026-12-25): a `400` `organisation_name_refused`
+        where it fails, and nothing is decided.
 
         The owner row is an **invitation, not a member**. The person has not
         signed in yet and there is no way to know their subject before they do;
@@ -1266,6 +1278,13 @@ paths:
     put:
       tags: [Tenants]
       summary: Update a tenant's name or settings
+      description: |
+        Renames the organisation. The invitation mail carries the name to any
+        address an owner or admin names, so it is held to a shape (2026-12-25):
+        no web address, no e-mail address, no line break, at most 80
+        characters, with the spaces around it removed. A name that fails is a
+        `400` `organisation_name_refused` with the sentence in both languages,
+        and the name stays as it was.
       requestBody:
         required: true
         content:

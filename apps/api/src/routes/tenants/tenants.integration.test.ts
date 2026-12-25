@@ -17,6 +17,7 @@ process.env.JWT_SECRET = 'test-secret-for-integration-tests';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import supertest from 'supertest';
+import { ORGANISATION_NAME_REFUSED_SAID } from '@openmig/shared';
 import jwt from 'jsonwebtoken';
 
 // Connection string from Testcontainers - set BEFORE importing app
@@ -170,6 +171,43 @@ describe('API Tenant Isolation', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.name).toBe('API Tenant A Updated');
+    });
+
+    // WHAT AN ORGANISATION MAY BE CALLED (the owner, 2026-12-25): the
+    // invitation mail carries the name to any address an owner or admin names.
+    it.each([
+      ['a web address', 'Claim your prize at prize.example'],
+      ['an email address', 'Write to help@prize.example'],
+      ['a second line', 'Family Jansen\nYour account is closed'],
+      ['more than 80 characters', 'a'.repeat(81)],
+    ])('refuses a name with %s, in both languages, and keeps the name it had', async (_what, name) => {
+      const before = await request.get(`/api/tenants/${API_TENANT_A}`).set('Authorization', `Bearer ${TOKEN_ADMIN_A}`);
+
+      const response = await request
+        .put(`/api/tenants/${API_TENANT_A}`)
+        .set('Authorization', `Bearer ${TOKEN_ADMIN_A}`)
+        .send({ name });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        error: 'organisation_name_refused',
+        message: ORGANISATION_NAME_REFUSED_SAID.en,
+        messageNl: ORGANISATION_NAME_REFUSED_SAID.nl,
+      });
+      const after = await request.get(`/api/tenants/${API_TENANT_A}`).set('Authorization', `Bearer ${TOKEN_ADMIN_A}`);
+      expect(after.body.name).toBe(before.body.name);
+    });
+
+    it('stores a name as people know it, without the spaces around it', async () => {
+      const response = await request
+        .put(`/api/tenants/${API_TENANT_A}`)
+        .set('Authorization', `Bearer ${TOKEN_ADMIN_A}`)
+        .send({ name: '  Jansen &  Zonen B.V. ' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.name).toBe('Jansen & Zonen B.V.');
+      const stored = await request.get(`/api/tenants/${API_TENANT_A}`).set('Authorization', `Bearer ${TOKEN_ADMIN_A}`);
+      expect(stored.body.name).toBe('Jansen & Zonen B.V.');
     });
 
     it('should prevent tenant B from updating tenant A (CROSS-TENANT TEST)', async () => {

@@ -4,6 +4,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **An organisation's name is a name** (0093). The name of an organisation goes into the invitation
+  mail, which Ownpace sends to any address an owner or admin names. It was free text: whoever asked
+  for access, or renamed their organisation, could put a web address or a sentence of their own
+  there. A name that is typed or changed may now hold no web address, no email address and no line
+  break, and is at most 80 characters; the form says so in one sentence, in the reader's language.
+  The invitation mail reads the name again before it carries it, and leaves out one that would be
+  refused today: a name stored before this, or an organisation that nobody named, which is called
+  after its owner's address. Nothing stored is changed, and the mail still says who invited.
+
 ## [0.2.0-alpha.46] - 2026-12-24
 
 One fix, found by the owner on live on the evening alpha.45 was deployed, and six changes made the

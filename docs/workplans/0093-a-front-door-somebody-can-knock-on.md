@@ -2,7 +2,29 @@
 
 > **In one line:** Invite-only onboarding: the `access_request` table and public `POST /api/access-requests` with its rate limit, the RequestAccess and AccessRequests screens, Zitadel OIDC sign-in with PKCE, `GET /api/me`, and grant and invitation claim under RLS.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: what an organisation may be called, for alpha.47.** The sweep of 2026-12-23 noted it
+(0006 §AH): the organisation's name is free text, and the invitation mail (0156 T3) carries it to
+any address an owner or admin names, from Ownpace's own sender. The owner, asked on 2026-12-25
+whether to hold the name to a shape: *"Yes, and check it in mail too"*.
+- **Where it is typed.** The request form's `organisation`, the name an operator types at a grant,
+  and an owner's rename (`PUT /api/tenants/:id`) go through `organisationNameFrom`
+  (`packages/shared/src/organisation-name.ts`): no web address, no e-mail address, no line break and
+  no character nobody sees, at most 80 characters. A name that fails is answered with one sentence
+  in both languages (`organisation_name_refused`), and nothing is written. Both forms already show a
+  server's sentence in the reader's language, so no screen changed.
+- **Where it is carried out.** The invitation mail reads the name again
+  (`organisationNameForMail`) and leaves its line out where the name would be refused today. That
+  covers a name stored before the rule, and the names no door asks about: an organisation that
+  nobody named is called after its owner's address, and the door for a recommendation's code asks
+  for the person's own name. The mail still says who invited and where to sign in.
+- **What it does not do.** It does not tell a real company's name from one somebody borrows: the
+  shape keeps an address and a second sentence out, not a claim. Mails to an organisation's own
+  people show its name as it is.
+- **Tested.** The shape by 44 cases, of names as people write them and of what it keeps out; the
+  three doors against PostgreSQL, each with what is stored afterwards; the mail in both languages.
+  Eleven breaks, each failing a case.
 
 **2026-12-23, later: the page for an account in no organisation is one to come back to (T7), for
 alpha.42.** Somebody told there that they are in no organisation yet reloads the page to see whether
