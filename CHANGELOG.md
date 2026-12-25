@@ -33,6 +33,12 @@ identity provider version moved since alpha.45.
   five rows on a phone, a form began a screen below the row whose choice made it. Each form now stands
   under the first row that asks for its account, and every later row that asks for the same one says
   that it goes to the account added above.
+- **The readiness address runs its checks once a second, however many ask** (0178 T6). `/api/ready`
+  and `/api/ready/scheduler` need no sign-in, and the request limit passes them, so that a status page
+  is never refused. Each request ran its own checks: a query, and at the first address a request to
+  the identity provider too. Whoever asked often so had the API ask both just as often. The checks
+  now run at most once a second and one at a time, and everybody who asks in that second gets the
+  same answer.
 
 ### Fixed
 

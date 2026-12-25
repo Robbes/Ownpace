@@ -2,7 +2,19 @@
 
 > **In one line:** Whether this repository needs more static analysis (SAST) and a test of the running app (DAST): each class of fault against what catches it today, the tools weighed, and four guards, CodeQL and Schemathesis advised, each with its first step, its proof and what blocks.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: the one address without a limit costs one check a second (T6), for alpha.46.** The
+limit of 2026-11-27 passes `/api/ready`, so that a status page is never told to come back later, and
+`/api/ready/scheduler` with it. The sweep of 2026-12-23 (0006 §AH) noted what that left: each
+request there ran its own checks, a query and a request to the identity provider, for anybody and
+without a count. `keptForAMoment` (`routes/ready.ts`) runs them once for everybody who asks while
+they run and in the second after: at most one check at a time, and at most one a second. The
+second counts from when the answer came, an answer is not kept across a clock that was set back,
+and a check that threw is asked again. An answer can so be up to a second old. The status page asks
+once a minute, and a deploy once, at its end, so each still gets a check of its own. Tested on a
+clock the test moves, and through the two addresses as the API mounts them, asked by fifty at the
+same moment: one query, and one request to the identity provider. Ten breaks, each failing a case.
 
 **2026-12-24: CodeQL leaves the tests out (T6).** The owner's yes. The tests type bad input,
 stand-in servers and shell lines on purpose, and none of them ships, so an alert there was read and
