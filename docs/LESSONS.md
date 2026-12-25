@@ -158,6 +158,7 @@ reading a file drops off its entry by itself.
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
 - [an-iphone-check-that-skipped-itself](../scripts/an-iphone-check-that-skipped-itself.unit.test.ts) — AN IPHONE CHECK THAT SKIPPED ITSELF: the UI suite opens two pages as an iPhone where WebKit is installed and skips them where it is not, so a run that lost WebKit would pass with no iPhone opened (workplan 0145 T8 (c)).
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
+- [free-ports](../scripts/free-ports.unit.test.ts) — PORTS FOR A RUN THAT NOTHING ELSE WILL TAKE (E2E (self-hosted), 2026-12-25).
 - [two-nights-read-from-the-record](../scripts/two-nights-read-from-the-record.unit.test.ts) — TWO NIGHTS READ FROM THE RECORD: the nights a release tag waits for were counted by a person reading two `gh run list` commands, and on 2026-10-06 the alpha was tagged on one green night of two (workplan 0141 T14).
 
 ### `.github/workflows/exposure-probe.yml`
@@ -8457,6 +8458,14 @@ Reads:
 - `site/legal/privacy.md`
 - `site/legal/privacy.nl.md`
 - `site/legal/terms.nl.md`
+
+### [free-ports](../scripts/free-ports.unit.test.ts)
+
+PORTS FOR A RUN THAT NOTHING ELSE WILL TAKE (E2E (self-hosted), 2026-12-25).
+
+Reads:
+
+- `.github/workflows/e2e.yml`
 
 ### [gate-coverage](../scripts/gate-coverage.unit.test.ts)
 

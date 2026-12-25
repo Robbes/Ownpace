@@ -2,7 +2,20 @@
 
 > **In one line:** A read of the three E2E workflows and the managed UI smoke as they stand on `main` at `4283d37`: what a person does with Ownpace that no gate tries end to end, in what order to add it, and what each costs on the one self-hosted runner.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: the self-hosted run picks its ports where nothing hands one out by itself, for
+alpha.46.** E2E (self-hosted) #816 was red on its first attempt, on alpha.46's commit, before any
+test: the appliance could not listen, `EADDRINUSE` on its own port, inside its own container. The run
+picked each port by binding port 0 and reading back what the kernel chose, a number from the range
+every outgoing connection gets its port from. The appliance listens on that number inside its
+container too (`compose.yml` publishes `PORT:PORT`), and it has connections of its own open before it
+listens. When one of them had been handed that number, the listen failed. Once in a few thousand
+runs; this was the first seen, and the second attempt was green.
+`scripts/free-ports.mjs` picks from below that range, where the kernel hands out nothing by itself on
+the machine or in a container, and tries each number before it gives it out; `e2e.yml` runs it.
+Tested with the range a machine may be set to, against a real socket, and by reading the workflow's
+own step. Seven breaks, each failing a case.
 
 **2026-12-24: the older features too, back to the day this plan was written (T11, G15).** The gates
 were first read at `4283d37`, on 2026-11-27. From there to alpha.41 are 228 commits, and 152 of them
