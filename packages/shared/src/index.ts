@@ -187,4 +187,5 @@ export * from './address-change-table.ts';
 // (workplan 0188 T1, ADR-0056).
 export * from './list-headers.ts';
 export * from './correspondents.ts';
+export * from './header-line-reader.ts';
 export * from './tls-floor-hosts.ts';

@@ -38,6 +38,18 @@ export interface GraphMessage {
   readonly '@removed'?: { readonly reason: string };
 }
 
+/**
+ * A message as the reading of header lines selects it (workplan 0188 T2):
+ * its id, when it arrived, and its header lines. Graph answers EVERY header
+ * line of the message when asked for any (`internetMessageHeaders` cannot be
+ * narrowed), so the source cuts them to the names asked for at once.
+ */
+export interface GraphMessageHeaders {
+  readonly id: string;
+  readonly receivedDateTime?: string;
+  readonly internetMessageHeaders?: ReadonlyArray<{ readonly name?: string; readonly value?: string }>;
+}
+
 /** One page of a Graph collection response. */
 export interface GraphPage<T> {
   readonly value: ReadonlyArray<T>;

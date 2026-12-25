@@ -31,6 +31,8 @@
 
 import { CREDENTIAL_STORE_NL, CredentialRefusalError, missingAccountAddress, shownFields } from '@openmig/shared';
 import type { ListOptions, MailFolder, MailItem, RawMessage, SourceConnector, SyncCursor, TokenProvider } from '@openmig/shared';
+import { readsHeaderLines } from '@openmig/shared';
+import type { HeaderLineReadOptions, HeaderLineReader, HeaderLineReading, MessageRead } from '@openmig/shared';
 import { GoogleTokenProvider, type ImapByteMeter } from '@openmig/connectors';
 import { buildImapSourceFrom } from './mail-source-factory.ts';
 import type { GoogleCredentialNaming, GoogleCredentialsAsFound } from './drive-source-factory.ts';
@@ -206,7 +208,7 @@ export function countArrivedBefore(items: ReadonlyArray<MailItem>, before: Date,
  * Exported for unit tests: the delegation and the filter are the behaviour
  * worth pinning, and they need no IMAP server to prove.
  */
-export class GmailFolderView implements SourceConnector {
+export class GmailFolderView implements SourceConnector, HeaderLineReader {
   /** A message under two labels is in two places, not moved (`SourceConnector.severalPlacesAtOnce`). */
   readonly severalPlacesAtOnce = true as const;
   private readonly inner: SourceConnector;
@@ -293,6 +295,39 @@ export class GmailFolderView implements SourceConnector {
       ? await this.inner.listSince(allMail, undefined, { since })
       : await this.inner.listSince(allMail);
     return countArrivedBefore(items, options.before, since);
+  }
+
+  /**
+   * Header lines alone, through the VIEW (workplan 0188 T2): Archive is read
+   * from All Mail's own folder, as `listSince` reads it. A wrapper that did
+   * not hand this on would open a folder named Archive that Gmail does not
+   * have, or make the list of who writes silently absent for every Gmail
+   * mailbox (`a-wrapper-that-forgot-the-header-lines.unit.test.ts`).
+   */
+  async readHeaderLines(folder: MailFolder, options: HeaderLineReadOptions): Promise<HeaderLineReading> {
+    const inner = this.headerLines();
+    if (!folder.catchAll) return inner.readHeaderLines(folder, options);
+    const allMail = await this.allMailFolder();
+    if (!allMail) {
+      // Never an empty reading (hard rule 9), as for the listing above.
+      throw new Error(
+        "Gmail's All Mail is no longer listed over IMAP, so the mail archived without a label " +
+          'cannot be read. Show All Mail in IMAP in Gmail\'s settings (Labels).',
+      );
+    }
+    return inner.readHeaderLines(allMail, options);
+  }
+
+  /** A reference names the real folder it was read from, so it goes to the inner source as it is. */
+  readHeaderLinesOf(ref: string, names: ReadonlyArray<string>): Promise<MessageRead | null> {
+    return this.headerLines().readHeaderLinesOf(ref, names);
+  }
+
+  private headerLines(): HeaderLineReader {
+    if (!readsHeaderLines(this.inner)) {
+      throw new Error('This mail source cannot read header lines alone.');
+    }
+    return this.inner;
   }
 
   /**
