@@ -6,11 +6,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [0.2.0-alpha.46] - 2026-12-24
 
-One fix, found by the owner on live on the evening alpha.45 was deployed: a test migration from a
-Microsoft account copies its marked mail (0162). Its listing of a mailbox read no subject, which is
-what a test picks mail by, so *Email* said *none found to copy* whatever the mailbox held. No
-migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
-identity provider version moved since alpha.45.
+One fix, found by the owner on live on the evening alpha.45 was deployed, and four changes made the
+night after. A test migration from a Microsoft account copies its marked mail (0162): its listing of
+a mailbox read no subject, which is what a test picks mail by, so *Email* said *none found to copy*
+whatever the mailbox held. An organisation of one's own that holds nothing gives way when its only
+member joins another (0099), and the links a removed member made end with their membership (0137):
+both are decisions of the owner's of 2026-12-24. In *Start a migration* a new account's form stands
+under the row that asks for it (0145), and the readiness address runs its checks once a second,
+however many ask (0178). No migration of the ledger and no managed one, and no job schema version
+(49), pg-boss version or identity provider version moved since alpha.45.
 
 ### Changed
 

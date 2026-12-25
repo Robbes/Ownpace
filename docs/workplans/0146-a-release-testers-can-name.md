@@ -2,7 +2,20 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: alpha.46 carries four more changes, and C is the last commit of their batch (T2).**
+The fold (below) was C, with every run green on it, when the owner asked for more to go into the
+release before its tag (*"Continue with other work that could go into the alpha 46, we have some
+time."*, 2026-12-24). One batch, each change a commit of its own, each with its entry inside the
+section `0.2.0-alpha.46` while `[Unreleased]` stays empty: an organisation of one's own that holds
+nothing gives way at *Join* (0099), the links a removed member made end with their membership
+(0137), in *Start a migration* a new account's form stands under the row that asks for it (0145),
+and the readiness address runs its checks once a second (0178); with them the records of live's two
+deploys of 2026-12-24 (0132). The section keeps its date and its waiver. No migration and no pin
+moved, so a deploy of it over alpha.45 stays reversible. C is the last commit of that batch, and it
+owes the runs the fold had: the fold's own commit (`b36f41ad`) is no longer the one to tag. `main`
+is frozen from the new C to the tag.
 
 **2026-12-24, late: alpha.46 folded (T2), its nights waived in the owner's standing words (T4).**
 alpha.45 was tagged and published that day at 20:46 UTC, at C (`9e4e1aad`, the last commit of
