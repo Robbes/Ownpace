@@ -2,8 +2,8 @@
 
 - **Status:** **Accepted 2026-08-26** by the owner, as proposed, adding that the Drive assessment
   is intended **later** and that the client registered 2026-08-20 is the **test (OTA) client**,
-  with production getting its own client before real customers exist; amended eight times (latest
-  2026-11-19, by ADR-0052); consolidated 2026-10-03 (ADR-0051)
+  with production getting its own client before real customers exist; amended nine times (latest
+  2026-12-25: Testing while the Alpha lasts); consolidated 2026-10-03 (ADR-0051)
 - **Date:** 2026-08-20; accepted 2026-08-26; consolidated 2026-10-03
 - **Deciders:** owner
 - **Relates to:** [ADR-0003](./0003-two-editions-one-core.md) (two editions, one core),
@@ -40,9 +40,9 @@
   (`a-ceiling-the-screen-could-not-see.unit.test.ts`).
 - **Owning a client never widens a grant**; the consent page shows the scopes as scopes, not only
   as a paraphrase (`Grant.unit.test.tsx`, *Decision* 4).
-- **Never "External + Testing" for a real migration.** Google expires refresh tokens after
-  **seven days** in that publishing status, which reads as a random `invalid_grant` weeks in;
-  setup steers to Internal or Production, and the refusal names that cause first
+- **Never "External + Testing" for a real migration**, except **the managed service's own client
+  while the Alpha lasts** (owner, 2026-11-15), testers listed by hand. Refresh tokens there last
+  **seven days**; setup steers to Internal or Production, and the refusal names that first
   (`google-token-provider.unit.test.ts`).
 - **The client is registered exactly** (*Registering the client*): callback
   `/api/migrations/google/callback`, never `/webhooks/…`; no JavaScript origin; a client per
@@ -342,6 +342,15 @@ cutover — the "sell a copy" model ADR-0014 defines this product against.
   and a connection never brings its own, so there is no pair to win: one client per deployment,
   registered by Cirrux by hand, `CIRRUX_OAUTH_CLIENT_ID` for the API and the worker. Record:
   ADR-0052, decision 6.
+- **2026-12-25** — **Amended**: *Never "External + Testing" for a real migration* has one
+  exception, the managed service's own client while the Alpha lasts, with each tester's Google
+  account listed by hand. The owner decided it on 2026-11-15 for the first testers (workplan 0140
+  T1, after its first measurement on the test stack), and the rule went on forbidding it; the
+  sweep of 2026-12-23 named the gap (workplan 0006 §AH, question 6), and the owner read these
+  words on 2026-12-25 (*"Yes to all three"*). What it costs is Google's own: a refresh token
+  minted in that status lasts seven days, so a tester reconnects a Google account about once a
+  week, and somebody connected by a link gives access again, until the client is published.
+  Nothing in the code changed. Record: *Operative rules*, the bullet itself; workplan 0140, T1.
 
 The full record, word for word as it read before this consolidation:
 [history/0041-who-owns-the-oauth-client.md](./history/0041-who-owns-the-oauth-client.md).

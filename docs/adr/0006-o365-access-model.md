@@ -9,7 +9,7 @@
      the narrative below stays append-only. Assembled into OPERATIVE.md by
      scripts/adr-operative.mjs (drift-guarded by scripts/adr-operative.unit.test.ts). -->
 
-- **Each customer registers their own single-tenant Entra app** and consents in their own tenant — the central multi-tenant app is retired (2026-08-09). The credential never leaves customer custody; deleting the registration is their kill switch.
+- **A customer's own registration stays theirs**: single-tenant, consented in their own tenant, the only route to application permissions, and theirs to delete. **A managed deployment may also carry one of its own**, for somebody who signs in themselves: delegated, read-only (0114). Unverified during the Alpha only: publisher verification (0140 T5) comes before the service admits anybody else.
 - Application permissions + **Application Access Policy** for org tenants; delegated for individuals.
 - Mail: **IMAP+OAuth2 primary**, Graph fallback via a self-verifying probe (`MailSourceWithGraphFallback`) — probe the alternative, never parse Microsoft's error prose.
 
@@ -49,6 +49,30 @@
 > than by paperwork.
 > (IMAP+OAuth2 mail, Graph cal/contacts/files), and DavMail was never used
 > (ADR-0012 avoided it).
+
+> **Update 2026-12-25 (workplan 0140 T4; owner decision of 2026-12-24, the
+> words read 2026-12-25: *"Yes to all three"*): a managed deployment may
+> also carry one registration of its own.** Workplan 0114 (2026-09-03 to
+> 2026-09-06) brought one back for the delegated `microsoft` account kind:
+> `MICROSOFT_OAUTH_CLIENT_ID`, `_SECRET` and an optional `_TENANT`,
+> registered for other organisations and for personal accounts, with
+> delegated, read-only scopes, one for each data type that is ticked. No
+> record said so, and the operative rule still called the central app
+> retired. What the update of 2026-08-09 retired is the central app as the
+> only model. A customer's own registration is unchanged: it stays the route
+> to application permissions (a shared mailbox, a whole organisation), the
+> credential stays in their custody there, and deleting it is their kill
+> switch. Beside it, the deployment's own serves somebody who signs in
+> themselves and consents for themselves; its client secret is the
+> deployment's, and the refresh token sits in the service's encrypted store,
+> as Google's does (ADR-0041). The reasoning that made publisher verification
+> moot on 2026-08-09 does not hold for this registration: people in other
+> organisations consent to it, and an organisation's consent policy may ask
+> for a verified publisher. It is unverified while the Alpha lasts, so an
+> organisation's administrator may have to approve it, and the page says so
+> before *Connect with Microsoft* (0140 T6 (b)). Publisher verification
+> (0140 T5) comes before the service admits anybody beyond the Alpha.
+> Nothing in the code changed with this update.
 
 ## Context
 We read from many O365 tenants (org/SMB and individuals), including shared mailboxes, while minimizing privilege and onboarding friction.

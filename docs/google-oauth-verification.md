@@ -169,7 +169,7 @@ a lookup, the behaviour is the claim.
 | Limited Use requirement | What Ownpace does | Enforced by |
 |---|---|---|
 | Use only to provide or improve user-facing features | Data is read from the source and written to the target the user chose, and its progress is shown. There is no other consumer | The connectors have no other caller; `no-managed-leakage` walks the appliance's import graph |
-| No transfer except to provide the feature, or by law | The only destination is the user's own chosen target | ADR-0032/0035: *"Ownpace never emails third parties, ever"* |
+| No transfer except to provide the feature, or by law | The only destination is the user's own chosen target. At a person's own press, the people a share already names are told where it is now: their own items, and nothing else | ADR-0032 (as amended 2026-12-25): outside the organisation Ownpace mails only that announcement, at that person's press; ADR-0035 |
 | No advertising use | There is no advertising, no profiling and no analytics tracker | Nothing in the repository does this |
 | No human reading, except consent / security / legal / aggregated | Logs are written to exclude credentials, folder names and subjects; support sees metadata | Privacy policy §6; log redaction |
 | No AI/ML training on user data | Stated in the privacy policy §6, and nothing does it | — |
@@ -321,6 +321,12 @@ shares the cookie jar and the `state`-signing context, so a bug in test reaches 
 sessions; separate clients also mean a leaked test secret is not a production incident.
 
 ### ⚠️ Testing vs Production — this decides whether migrations survive
+
+*2026-12-25: what was decided.* The owner chose Testing for the first testers on 2026-11-15, for
+the managed service's own client and for as long as the Alpha lasts, with each tester's Google
+account listed by hand (workplan 0140 T1). ADR-0041 names that as the one exception to its rule
+since 2026-12-25. What follows is the comparison that decision was made on, and it holds for
+every other client.
 
 The client is currently **External + Testing** with test users added in advance. That publishing
 status is the one that carries the seven-day trap: **Google expires refresh tokens after seven

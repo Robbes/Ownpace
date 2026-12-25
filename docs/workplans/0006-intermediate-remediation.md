@@ -1838,10 +1838,12 @@ in #2501.
 5. ADR-0032 says that Ownpace mails nobody outside the organisation; the announcement of shares
    carried by hand does (0104 T3). **Answered 2026-12-24:** the rule is amended to say what is so,
    with the limits the code holds: at a person's press, once for each data type, and at most fifty
-   such mails a day for one organisation. The words wait for the owner's read.
+   such mails a day for one organisation. The owner read the words on 2026-12-25 (*"Yes to all
+   three"*), and ADR-0032 is amended.
 6. The amendment for the deployment's own Microsoft registration, and for Google's *Testing* during
    the alpha, which the owner decided and two ADRs still forbid (0140 T4). **Answered 2026-12-24:**
-   both are amended, for as long as the alpha lasts. The words wait for the owner's read.
+   both are amended, for as long as the alpha lasts. The owner read the words on 2026-12-25
+   (*"Yes to all three"*): ADR-0006 and ADR-0041 say it, and 0140 T4 is done.
 7. Whether ten wrong sign-in codes in a row lock an account, as ten wrong passwords do, and the
    privacy policy then says so (0135 T4b).
 8. Two sentences for the legal texts: the mail that invites somebody opens the app with their

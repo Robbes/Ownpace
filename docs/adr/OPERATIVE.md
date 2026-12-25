@@ -38,7 +38,7 @@ live in [README.md](./README.md), the register.
 
 ## [ADR-0006: O365 access model](./0006-o365-access-model.md)
 
-- **Each customer registers their own single-tenant Entra app** and consents in their own tenant — the central multi-tenant app is retired (2026-08-09). The credential never leaves customer custody; deleting the registration is their kill switch.
+- **A customer's own registration stays theirs**: single-tenant, consented in their own tenant, the only route to application permissions, and theirs to delete. **A managed deployment may also carry one of its own**, for somebody who signs in themselves: delegated, read-only (0114). Unverified during the Alpha only: publisher verification (0140 T5) comes before the service admits anybody else.
 - Application permissions + **Application Access Policy** for org tenants; delegated for individuals.
 - Mail: **IMAP+OAuth2 primary**, Graph fallback via a self-verifying probe (`MailSourceWithGraphFallback`) — probe the alternative, never parse Microsoft's error prose.
 
@@ -267,7 +267,8 @@ live in [README.md](./README.md), the register.
 
 - Grants are **rows** (`share_grant`) with verbatim source evidence, less what opens a share without its owner (a link's token, address or password hash), rewritten by each rescan (0006 §AD); applying a share is a **per-grant owner decision** (apply/skip/edit) — never a pass side-effect; bulk is a loop over the same gated per-row apply.
 - **Nextcloud is the only apply-capable target**: files and folders over OCS, one person's read or write access to a calendar over CalDAV, settled only once the calendar's own list has them. A share that is there already stays as it is. Every other row stays manual and says why. Link shares are **never auto-recreated**.
-- The **target's own messaging notifies the grantee** — Ownpace never emails third parties, ever. Apply is refused until the share's **own data type** is at or past its cutover (`cutover`, `done` or `continuous`; 0128 T5, slice 6); the shares carried by hand are announced once per data type, at its own cutover.
+- The **target's own messaging notifies the grantee** of a share Ownpace applies. Apply is refused until the share's **own data type** is at or past its cutover (`cutover`, `done` or `continuous`; 0128 T5, slice 6).
+- **Ownpace mails somebody outside the organisation only to announce shares a person carried by hand** (0104 T3): at that person's press, once per data type at its own cutover, each grantee their own items, again only on purpose and at most once a day, and never more than fifty such mails a day for one organisation.
 - Grantee addresses are proposed by the machine and **confirmed by a person**; attribution names the decider.
 
 ## [ADR-0033: Whole-tenant Google migration — domain-wide delegation, opt-in and stated](./0033-domain-wide-delegation.md)
@@ -444,9 +445,9 @@ live in [README.md](./README.md), the register.
   (`a-ceiling-the-screen-could-not-see.unit.test.ts`).
 - **Owning a client never widens a grant**; the consent page shows the scopes as scopes, not only
   as a paraphrase (`Grant.unit.test.tsx`, *Decision* 4).
-- **Never "External + Testing" for a real migration.** Google expires refresh tokens after
-  **seven days** in that publishing status, which reads as a random `invalid_grant` weeks in;
-  setup steers to Internal or Production, and the refusal names that cause first
+- **Never "External + Testing" for a real migration**, except **the managed service's own client
+  while the Alpha lasts** (owner, 2026-11-15), testers listed by hand. Refresh tokens there last
+  **seven days**; setup steers to Internal or Production, and the refusal names that first
   (`google-token-provider.unit.test.ts`).
 - **The client is registered exactly** (*Registering the client*): callback
   `/api/migrations/google/callback`, never `/webhooks/…`; no JavaScript origin; a client per

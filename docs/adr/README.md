@@ -37,7 +37,7 @@ first.
 | [0003](./0003-two-editions-one-core.md) | Two editions from one core (self-host + managed) | Accepted |
 | [0004](./0004-orchestration-triggerdev-and-inprocess.md) | Orchestration via Trigger.dev (managed) + in-process scheduler (self-host) | Accepted — managed half superseded by 0054 (accepted 2026-11-22, in force since workplan 0167 T7; Trigger.dev removed from managed in alpha.18, 0167 T9); the in-process scheduler for self-host stands |
 | [0005](./0005-idempotency-ledger-nondestructive.md) | Idempotency via a ledger; non-destructive by default | Accepted |
-| [0006](./0006-o365-access-model.md) | O365 access model | Accepted — amended twice; multi-tenant app retired 2026-08-09 |
+| [0006](./0006-o365-access-model.md) | O365 access model | Accepted — amended three times; the central multi-tenant app retired as the only model 2026-08-09, a managed deployment's own registration recorded 2026-12-25 |
 | [0007](./0007-reuse-engines-graph-extractor.md) | Reuse proven engines + a Graph rich extractor; no commercial SharePoint tools | Accepted 2026-06-20 — both halves since moved; only "no commercial SharePoint tools" survives |
 | [0008](./0008-pluggable-target-provisioner.md) | Pluggable TargetProvisioner (manual + API) | **Retracted 2026-08-02** (never built) |
 | [0009](./0009-repo-strategy-public-monorepo.md) | Public Apache-2.0 monorepo; ops/secrets private | Accepted — amended by 0039: no-open-core reaffirmed and CLOSED; the "private ops/IaC" clause corrected |
