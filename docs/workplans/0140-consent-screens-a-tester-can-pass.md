@@ -2,7 +2,24 @@
 
 > **In one line:** Provider consent for testers on `ownpace-live`: its Google OAuth client, test users, Testing or Production, a Microsoft registration ADR and publisher verification, read-only Dropbox scope, Box and Apple as experimental, the sign-in buttons.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: the two records say what runs (T4, and T1's update).** The owner decided on 2026-12-24
+that both records follow the product for as long as the Alpha lasts, and read the words on
+2026-12-25: *"Yes to all three"*, these two with ADR-0032's.
+- **ADR-0006** (T4). Its operative rule called the central Microsoft app retired, and since 0114 the
+  managed service carries a registration of its own. The rule now says both: a customer's own
+  registration stays theirs and stays the route to application permissions, and a managed
+  deployment may also carry one of its own, for somebody who signs in themselves, delegated and
+  read-only. It is unverified during the Alpha only: publisher verification (T5) comes before the
+  service admits anybody beyond it. §4.2 proposed a new record that ADR-0006 would point at; the
+  owner approved the amendment in the record itself, with a dated update under it.
+- **ADR-0041** (T1). *Never "External + Testing" for a real migration* names its one exception,
+  the managed service's own client while the Alpha lasts, with testers listed by hand, as decided
+  on 2026-11-15. `docs/google-oauth-verification.md` says so above its comparison.
+- `docs/architecture/solution-architecture.md` §25 no longer says that there is no multi-tenant app
+  to verify.
+Nothing in the code changed. T5, the verification itself, stays the owner's.
 
 **2026-12-23, later: a Reconnect stores what it was given only when it is this account's
 (T2 (b)).** The entry below stores a consent as it lands, whoever signed in for it. The account that
@@ -458,7 +475,7 @@ tester does not wait on them), T3's optional in-app detection, and T8's rewordin
 | T1 Testing or Production for the production Google client | ✅ **Decided 2026-11-15** (the owner): Testing for the first testers, *"Google stays in Testing for the first testers: yes"*, after T1's first measurement on the OTA stack the same day (Status, 2026-11-15) — *was:* ⏳ **Owner** (D1 chose Testing) | §3. Measure first, on the OTA stack's history; then confirm Testing knowing it costs a weekly reconnect, or publish to Production unverified with the sensitive scopes only. Recommendation stated. The choice also decides T11's project: leaving Testing means a project of its own. |
 | T2 What a Google tester is told, and a reconnect the page can find | ✅ **(b), the reconnect, done** in #1195, merged 2026-09-26. 📋 **(b) Decided 2026-09-25 (owner)**; (a) ✅ in the tester guide: steps 1 to 3 since #1460, merged 2026-10-04 (`db67747f`; 0144 T1, the Dutch read by the owner 2026-10-17): the Google addresses first, Google's warning, and *Reconnect* after about seven days (`site/pages/nl/alpha-handleiding.md`:67, :112, :119); step 4, a family member's new link, under *When Google asks again*, and its check made: a person's link asks again for an account whose connection stopped (0153 T5 (b), 2026-10-03; corrected 2026-12-23; *was:* step 4 not written and its check not made; (a) **Proposed** (D1)) | §3. The steps for the tester, and the word on the failure line matching a button that exists. (a), the steps, is the owner's to give. |
 | T3 An "open it in Safari or Chrome" line before Google's screen | ✅ **(a), the line, done** in #1195, merged 2026-09-26. 📋 **(a) Decided 2026-09-25 (owner)**; the optional detection **Proposed** | §3. Google is reported to refuse consent inside an embedded browser (outside knowledge, §1); nothing on the page says what to do. The owner's check from WhatsApp and a mail app is open. |
-| T4 An ADR for the deployment's Microsoft registration | 📋 **Proposed**, recommended now (D2) | §4. ADR-0006's operative rule says the multi-tenant app is retired; the code carries a deployment registration whose authority defaults to `common`. |
+| T4 An ADR for the deployment's Microsoft registration | ✅ **Done 2026-12-25**, as an amendment to ADR-0006 itself, on the owner's decision of 2026-12-24 and read of the words (Status) — *was:* 📋 **Proposed**, recommended now (D2) | §4. ADR-0006's operative rule says the multi-tenant app is retired; the code carries a deployment registration whose authority defaults to `common`. |
 | T5 Microsoft publisher verification | ⏳ **Owner** (Partner Center), recommended to start now (D2) | §4. It has a lead time, and an organisation's consent policy may depend on it. |
 | T6 One foreign organisation and one personal account, before the first Microsoft tester | ✅ **(b), the sentence, done** in #1195, merged 2026-09-26. 📋 **(b) Decided 2026-09-25 (owner)**; (a) **Proposed** (D2) | §3. Plus the sentence a tester reads before *Connect with Microsoft*. (a), the two consents, is not done. |
 | T7 Dropbox: the app's limits read in the console, and a consent that asks only to read | ✅ **(b), the read-only consent, done** in #1194, merged 2026-09-26. 📋 **(b) Decided 2026-09-25 (owner)**; (a) **Proposed** (D3), the owner's | §3. The limit must be read in the Dropbox App Console, for the app live uses. The code change reverses a pinned test on purpose. |

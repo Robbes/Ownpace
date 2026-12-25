@@ -2,8 +2,9 @@
 
 - **Status:** Accepted (owner decision, 2026-08-16 — "yes, accepted") — first slice built
   the same day, the folder press 2026-09-19; **amended** 2026-09-26 (each share at its own data
-  type's cutover), 2026-12-20 (the evidence kept) and 2026-12-24 (a calendar, over CalDAV, at a
-  Nextcloud). Dated history: the Amendment log at the end.
+  type's cutover), 2026-12-20 (the evidence kept), 2026-12-24 (a calendar, over CalDAV, at a
+  Nextcloud) and 2026-12-25 (the one mail to people outside the organisation). Dated history: the
+  Amendment log at the end.
 - **Date:** 2026-08-16
 - **Deciders:** owner
 - **Relates to:** workplan 0029 (the permission inventory — §14.2's read half; this is the
@@ -20,7 +21,8 @@
 
 - Grants are **rows** (`share_grant`) with verbatim source evidence, less what opens a share without its owner (a link's token, address or password hash), rewritten by each rescan (0006 §AD); applying a share is a **per-grant owner decision** (apply/skip/edit) — never a pass side-effect; bulk is a loop over the same gated per-row apply.
 - **Nextcloud is the only apply-capable target**: files and folders over OCS, one person's read or write access to a calendar over CalDAV, settled only once the calendar's own list has them. A share that is there already stays as it is. Every other row stays manual and says why. Link shares are **never auto-recreated**.
-- The **target's own messaging notifies the grantee** — Ownpace never emails third parties, ever. Apply is refused until the share's **own data type** is at or past its cutover (`cutover`, `done` or `continuous`; 0128 T5, slice 6); the shares carried by hand are announced once per data type, at its own cutover.
+- The **target's own messaging notifies the grantee** of a share Ownpace applies. Apply is refused until the share's **own data type** is at or past its cutover (`cutover`, `done` or `continuous`; 0128 T5, slice 6).
+- **Ownpace mails somebody outside the organisation only to announce shares a person carried by hand** (0104 T3): at that person's press, once per data type at its own cutover, each grantee their own items, again only on purpose and at most once a day, and never more than fifty such mails a day for one organisation.
 - Grantee addresses are proposed by the machine and **confirmed by a person**; attribution names the decider.
 
 ## Context
@@ -333,6 +335,30 @@ a target), and any automated re-pointing of the SOURCE's shares (the source is n
 written, rule 2 — the old links die when the source is retired, which is the cutover
 announcement's job to say).
 
+## Amendment, 2026-12-25: the one mail to people outside the organisation (workplan 0104 T3)
+
+The operative rule said that Ownpace never emails third parties, ever. The product has mailed the
+people whom shares carried by hand name since 2026-08-26, when workplan 0104 T3 built the
+announcement: at a person's press, one digest for each of them, of their own items. The rule and
+the code disagreed for four months, and the sweep of 2026-12-23 named it (workplan 0006 §AH,
+question 5). The owner decided on 2026-12-24 that the record follows the product, with the limits
+the code holds, and read these words on 2026-12-25: *"Yes to all three"*, this record with
+ADR-0006 and ADR-0041.
+
+What the rule says now, and what holds each part of it:
+
+- **Only this mail.** A share Ownpace applies is told to its grantee by the target's own
+  messaging, as before. No pass mails anybody outside the organisation.
+- **At a person's press**, never by itself: `POST …/sharing/announce`, on both editions.
+- **Once for each data type, at its own cutover** (the amendment of 2026-09-26). A second mail
+  about the same data type goes out only on purpose (`confirmResend`), and at most once a day.
+- **Each grantee their own items**, one digest each, and nobody else's.
+- **At most fifty such mails a day for one organisation**, over all its migrations, taken whole or
+  not at all: a press that would pass the number sends nothing (`announcement-mails.ts`,
+  2026-12-23).
+
+Nothing in the code changed with this amendment.
+
 ## Amendment log
 
 - **2026-08-16** — Accepted; first slice built the same day, with the owner's own addition:
@@ -372,3 +398,7 @@ announcement's job to say).
   person, stays a person's step. And a confirmed change of address is used by every press, where
   only the folder press used it (workplan 0171 T7). Record: *Amendment, 2026-12-24: a calendar, over
   CalDAV, at a Nextcloud (workplan 0171 T7)*.
+- **2026-12-25** — **Amended**: the rule that Ownpace never mails third parties now names the one
+  mail it does send, the announcement of shares a person carried by hand, with the limits the code
+  holds (the owner, 2026-12-24; the words read 2026-12-25). Nothing in the code changed. Record:
+  *Amendment, 2026-12-25: the one mail to people outside the organisation (workplan 0104 T3)*.

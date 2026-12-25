@@ -2,7 +2,14 @@
 
 > **In one line:** Announcing shares at cutover: `createNextcloudShare` with share-by-mail fallback, one-press `sharing/apply-all` of held share grants so the target platform mails, a Mailpit arrival gate, and a fallback digest via `sharing/announce`.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: ADR-0032 says what T3 does.** Its operative rule said that Ownpace never emails third
+parties, and T3's announcement has mailed the people a share names since 2026-08-26. The record is
+amended: outside the organisation Ownpace mails only this announcement, at a person's press, once
+for each data type at its own cutover, each grantee their own items, again only on purpose and at
+most once a day, and at most fifty a day for one organisation. The owner decided it on 2026-12-24
+and read the words on 2026-12-25 (*"Yes to all three"*). Nothing in the code changed.
 
 | Task | Status | Evidence |
 |---|---|---|
