@@ -38,6 +38,7 @@
 
 import type { DiscoveryDomain } from './discovery.ts';
 import type { FirstCopyCount } from './first-copy.ts';
+import { organisationNameForMail } from './organisation-name.ts';
 import { registrationLink } from './registration-link.ts';
 
 /** The two languages the UI speaks; the same pair, deliberately. */
@@ -2083,10 +2084,14 @@ export function renderEvent(
     case 'access_declined':
       lines.push(b.declinedAsked, '', b.declinedKept, '', b.declinedOpenSource, '', b.declinedReply);
       break;
-    case 'member_invited':
+    case 'member_invited': {
       // The steps of `access_granted`, with who asked first and what we keep
-      // last (0156 T3).
-      lines.push(`${b.grantedOrganisation}: ${event.organisation}`, '');
+      // last (0156 T3). This mail goes to an address an owner or admin chose,
+      // which may be anybody's: the organisation's name is read again before
+      // it is carried there, and left out where it would be refused today
+      // (`organisation-name.ts`, 2026-12-25). The mail still says who invited.
+      const named = organisationNameForMail(event.organisation);
+      if (named !== null) lines.push(`${b.grantedOrganisation}: ${named}`, '');
       lines.push(
         event.invitedBy ? `${b.invitedIntro} ${b.invitedFrom} ${event.invitedBy}` : b.invitedIntro,
         '',
@@ -2107,6 +2112,7 @@ export function renderEvent(
       }
       lines.push('', `${b.invitedPrivacy} ${event.privacyPolicy}`);
       break;
+    }
     case 'first_copy_complete': {
       const number = new Intl.NumberFormat(locale === 'nl' ? 'nl-NL' : 'en-GB');
       const counted = (n: number, words: { readonly one: string; readonly many: string }): string[] =>

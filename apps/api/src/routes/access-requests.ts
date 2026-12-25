@@ -53,7 +53,7 @@ import { giveBackDeclinedGift, settingsInLanguage } from '@openmig/managed';
 import { authenticateSubject, getDbPool } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { log, messagePair, type Bilingual } from '@openmig/shared';
+import { log, messagePair, organisationNameFrom, type Bilingual } from '@openmig/shared';
 import {
   accessGrantedEvent,
   appUrl,
@@ -205,6 +205,19 @@ router.post('/', async (req: Request, res: Response) => {
       return;
     }
     const body = parsed.data;
+
+    // WHAT THEIR ORGANISATION MAY BE CALLED (2026-12-25): the name they type
+    // here becomes the organisation's when the request is granted, and its
+    // invitation mails carry it. Part of the validation, so before the trap,
+    // and answered with the one sentence, which the form shows as it is.
+    if (body.organisation !== undefined && body.organisation !== '') {
+      const named = organisationNameFrom(body.organisation);
+      if (!named.ok) {
+        writeRefusal(res, 400, { error: named.code, ...messagePair(named.said) });
+        return;
+      }
+      body.organisation = named.name;
+    }
 
     // THE TRAP, after the limit and the validation, so it changes neither: a
     // trapped request spends the caller's bucket like any other, and the answer
@@ -541,6 +554,16 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
     if (!parsed.success) {
       refuseInvalid(res, 'invalid_body', parsed.error.issues);
       return;
+    }
+    // The name the operator types is held to the shape every typed name is
+    // (2026-12-25). What they told us themselves was held when they asked.
+    if (parsed.data.organisationName !== undefined) {
+      const named = organisationNameFrom(parsed.data.organisationName);
+      if (!named.ok) {
+        writeRefusal(res, 400, { error: named.code, ...messagePair(named.said) });
+        return;
+      }
+      parsed.data.organisationName = named.name;
     }
 
     // Minted here, not by the database: the tenant policies key on

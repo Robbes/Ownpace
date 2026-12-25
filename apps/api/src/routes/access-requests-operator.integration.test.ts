@@ -30,6 +30,7 @@ process.env.WEB_URL = 'https://app.integration.test';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { Pool } from 'pg';
 import supertest from 'supertest';
+import { ORGANISATION_NAME_REFUSED_SAID } from '@openmig/shared';
 import jwt from 'jsonwebtoken';
 
 const PG = process.env.TEST_DATABASE_URL;
@@ -218,6 +219,30 @@ describe('the operator half of /api/access-requests', () => {
       tenant_id: res.body.tenantId,
       decided_by: OPERATOR,
     });
+  });
+
+  it('refuses a name the operator types that cannot be one, and decides nothing', async () => {
+    const asked = await knock();
+
+    const res = await request
+      .post(`/api/access-requests/${asked.id}/grant`)
+      .set('Authorization', `Bearer ${token(OPERATOR)}`)
+      .send({ organisationName: 'De Vries, see devries.example' });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: 'organisation_name_refused',
+      message: ORGANISATION_NAME_REFUSED_SAID.en,
+      messageNl: ORGANISATION_NAME_REFUSED_SAID.nl,
+    });
+    // Still open, and no organisation was made for it.
+    const { rows: settled } = await pool.query<{ state: string; tenant_id: string | null }>(
+      `SELECT state, tenant_id FROM access_request WHERE id = $1`,
+      [asked.id],
+    );
+    expect(settled).toEqual([{ state: 'open', tenant_id: null }]);
+    const { rows: made } = await pool.query(`SELECT 1 FROM tenant WHERE name LIKE 'De Vries, see%'`);
+    expect(made).toHaveLength(0);
   });
 
   it('still grants when WEB_URL is missing, and says nobody was told', async () => {

@@ -1887,7 +1887,9 @@ came that their address has access already (0177), and the page of known limits 
 **Built on 2026-12-25, for alpha.46:** the links a removed member made end with their membership
 (0137), and the readiness address, which the request limit passes, runs its checks once a second,
 however many ask (0178 T6). **And for alpha.47:** a sign-out ends its token at the API, on a list
-the verification asks (0158's Status; ADR-0042, *Decision* 7).
+the verification asks (0158's Status; ADR-0042, *Decision* 7). **And for alpha.48:** an
+organisation's own name is held to a shape where it is typed, and read again before the invitation
+mail carries it (0093's Status).
 
 **After the alpha:** the export of the migration records as a command and a button (0155), accepting
 new conditions at the end, backups off the machine and the move to another host (0134 T5), a

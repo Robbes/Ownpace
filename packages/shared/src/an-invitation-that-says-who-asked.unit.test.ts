@@ -55,6 +55,28 @@ describe('the invitation mail', () => {
     }
   });
 
+  // READ AGAIN BEFORE IT IS CARRIED TO ANYBODY'S ADDRESS (the owner,
+  // 2026-12-25: *"Yes, and check it in mail too"*). An owner or admin chooses
+  // whom this mail goes to, and whoever named the organisation chose its name.
+  const NOT_CARRIED: ReadonlyArray<readonly [what: string, name: string]> = [
+    ['a web address', 'Claim your prize at prize.example'],
+    ['an email address in a sentence', 'Write to help@prize.example today'],
+    ['a second line', 'Familie Jansen\nUw account is gesloten'],
+    ['its owner’s address, the name of an organisation nobody named', 'rob@example.test'],
+  ];
+  it.each(LOCALES.flatMap((locale) => NOT_CARRIED.map(([what, name]) => [locale, what, name] as const)))('in %s, leaves out a name that holds %s, and still says who asked and where', (locale, _what, name) => {
+    const { body } = renderEvent({ ...INVITED, organisation: name, invitedBy: 'anna@example.test' }, locale);
+    const label = locale === 'en' ? 'Organisation' : 'Organisatie';
+    for (const line of name.split('\n')) expect(body).not.toContain(line);
+    expect(body.split('\n').filter((line) => line.startsWith(`${label}:`))).toEqual([]);
+    for (const part of ['anna@example.test', INVITED.appUrl, INVITED.email]) expect(body).toContain(part);
+  });
+
+  it.each(LOCALES)('carries a name that passes on a line of its own, as it did, in %s', (locale) => {
+    const lines = renderEvent(INVITED, locale).body.split('\n');
+    expect(lines).toContain(`${locale === 'en' ? 'Organisation' : 'Organisatie'}: Familie Jansen`);
+  });
+
   it.each(LOCALES)('links the sign-in page with their address filled in, in the mail’s language, and says why, in %s', (locale) => {
     const lines = renderEvent(INVITED, locale).body.split('\n');
     const link = `${INVITED.appUrl}/login?locale=${locale}#register=test%40ownpace.test`;

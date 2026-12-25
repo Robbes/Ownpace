@@ -26,7 +26,7 @@ import {
   OrganisationNotReopenable,
   readOrganisationHold,
 } from '@openmig/managed';
-import { erasureScopeText } from '@openmig/shared';
+import { erasureScopeText, messagePair, organisationNameFrom } from '@openmig/shared';
 import { eq } from 'drizzle-orm';
 import { cancelRun } from '../../job-runner.ts';
 import * as schema from '@openmig/ledger/schema-pg';
@@ -80,6 +80,12 @@ router.use('/:tenantId/members', membersRoutes);
  * belongs with 0131's open question 6 and 0137. Values already stored stay
  * inert, because nothing reads them. Every other key in `settings` has its own
  * door (`/contact`, `/notifications`), and zod dropped the rest anyway.
+ *
+ * The SHAPE of the name is `organisationNameFrom`'s to judge, not zod's
+ * (2026-12-25): the invitation mail carries the name to any address an owner
+ * or admin names, so it may hold no web address, no e-mail address and no
+ * second line, and the refusal is one sentence a person can act on. The cap
+ * here only keeps an absurd body out of that check.
  */
 const UpdateTenantSchema = z.object({
   name: z.string().min(1).max(255).optional(),
@@ -222,6 +228,13 @@ router.put(
         return;
       }
 
+      // The name as it may be stored, or the sentence that says why not.
+      const named = body.name === undefined ? undefined : organisationNameFrom(body.name);
+      if (named !== undefined && !named.ok) {
+        writeRefusal(res, 400, { error: named.code, ...messagePair(named.said) });
+        return;
+      }
+
       const tenantId = req.tenantId;
       const pool = getSharedPool();
 
@@ -232,8 +245,8 @@ router.put(
           .from(schema.tenant)
           .where(eq(schema.tenant.id, tenantId));
         const updateData: Partial<typeof schema.tenant.$inferInsert> = {};
-        if (body.name) {
-          updateData.name = body.name;
+        if (named !== undefined) {
+          updateData.name = named.name;
         }
         // Nothing to write is an answer, not an UPDATE with an empty SET.
         if (Object.keys(updateData).length === 0) return existing;
