@@ -15,11 +15,11 @@ export interface HttpRequestOptions {
    * A stream is the one body type not every client here can send.
    *
    * The WebDAV client honours it (that is what lets a file larger than the
-   * runner's memory be uploaded at all — see `FileBody`); the CalDAV and
-   * CardDAV clients send XML and refuse anything they cannot, rather than
-   * dropping it. That refusal is the change: `body: typeof x === 'string' ? x
-   * : undefined` was already there, and would have turned an unsendable body
-   * into a request with NO body — a PUT that empties a file and reports 204.
+   * runner's memory be uploaded at all — see `FileBody`). Every client that
+   * sends text, XML or JSON, refuses a body that is not text rather than
+   * dropping it (`textBodyOf`, `@openmig/shared`): `body: typeof x ===
+   * 'string' ? x : undefined` would turn it into a request with NO body, a PUT
+   * that empties what it was meant to write and reports 204.
    */
   body?: string | Buffer | Uint8Array | ReadableStream<Uint8Array>;
   /**
@@ -31,16 +31,6 @@ export interface HttpRequestOptions {
    * removes.
    */
   stream?: boolean;
-}
-
-/**
- * Whether a body is one a text-only client can send.
- *
- * Used by the DAV clients that speak XML, so that a body they cannot carry is
- * a refusal with a sentence rather than a request that quietly goes out empty.
- */
-export function isSendableAsText(body: HttpRequestOptions['body']): body is string | undefined {
-  return body === undefined || typeof body === 'string';
 }
 
 /** HTTP response from DAV requests. */

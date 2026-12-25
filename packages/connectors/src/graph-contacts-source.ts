@@ -32,6 +32,7 @@ import { graphItemVersion } from './graph-item-version.ts';
 import { rateLimitWaitMs } from './rate-limit-once.ts';
 import type { ThrottleLimiter } from '@openmig/shared';
 import { inTheLog, log, aboutThese } from '@openmig/shared';
+import { textBodyOf } from '@openmig/shared';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The tick and the delegated scope this face needs — named in a refusal's way forward (0114 T6). */
@@ -1094,7 +1095,8 @@ function createDefaultHttpClient(): HttpClient {
       const response = await flooredFetch(options.url, {
         method: options.method,
         headers: options.headers,
-        body: typeof options.body === 'string' ? options.body : undefined,
+        // Text, or none. Anything else is refused and nothing is sent (`textBodyOf`).
+        body: textBodyOf(options, 'The Microsoft contacts source'),
       });
 
       const bytes = new Uint8Array(await response.arrayBuffer());

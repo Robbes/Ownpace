@@ -51,6 +51,7 @@ import { NOT_THIS_PLACE, isNamed, discoverHomeSet, type CollectionAt } from './d
 import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
 import { aboutThese, log } from '@openmig/shared';
+import { textBodyOf } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 
 /**
@@ -1021,7 +1022,8 @@ export interface HttpClient {
 export interface HttpRequestOptions {
   method: string;
   url: string;
-  body?: string | Buffer;
+  /** Text: XML, or the item as it is written. Anything else is refused (`textBodyOf`). */
+  body?: string;
   headers?: Record<string, string>;
 }
 
@@ -1040,7 +1042,8 @@ function createDefaultHttpClient(): HttpClient {
       const response = await tenantFetch(options.url, {
         method: options.method,
         headers: options.headers,
-        body: typeof options.body === 'string' ? options.body : undefined,
+        // Text, or none. Anything else is refused and nothing is sent (`textBodyOf`).
+        body: textBodyOf(options, 'The CardDAV target'),
       });
 
       const body = await response.text();

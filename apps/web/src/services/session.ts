@@ -109,8 +109,19 @@ export async function endSession(): Promise<void> {
   try {
     await signInClient.post('/session/end', {});
   } catch (err) {
-    if (!axios.isAxiosError(err)) throw err;
+    letGoOfARequestThatFailed(err);
   }
+}
+
+/**
+ * What a page does with what went wrong in a read or a call it can do without:
+ * a request that failed is let go, and anything else is a fault of ours, and
+ * is thrown. Never `.catch(() => undefined)`, which lets go of both: an
+ * outside, read-only check named that form here twice (workplan 0006 §AI and
+ * §AK).
+ */
+export function letGoOfARequestThatFailed(err: unknown): void {
+  if (!axios.isAxiosError(err)) throw err;
 }
 
 /**

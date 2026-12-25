@@ -27,6 +27,7 @@ import { splitByWindow } from './file-window.ts';
 import { RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
 import type { HttpClient as _HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { fileVersion, log, STREAM_FILES_LARGER_THAN_BYTES } from '@openmig/shared';
+import { textBodyOf } from '@openmig/shared';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The tick and the delegated scope this face needs — named in a refusal's way forward (0114 T6). */
@@ -992,7 +993,8 @@ export class GraphDriveSource implements FileSource {
             'Authorization': `Bearer ${token.accessToken}`,
             ...options.headers,
           },
-          body: typeof options.body === 'string' ? options.body : undefined,
+          // Text, or none. Anything else is refused and nothing is sent (`textBodyOf`).
+          body: textBodyOf(options, 'The Microsoft files source'),
         });
 
         // Handle 429/503 responses with Retry-After

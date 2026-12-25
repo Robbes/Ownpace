@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-24: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39, AG read with its fixes for alpha.39, AH built for alpha.42, AI read with its fix for alpha.43, AJ fixed for alpha.43; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-25: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39, AG read with its fixes for alpha.39, AH built for alpha.42, AI read with its fix for alpha.43, AJ fixed for alpha.43, AK read with its fixes for alpha.48; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -40,6 +40,7 @@
 | AG — Twenty-nine findings of an outside, read-only check on 2026-12-22 at 17:53, on `d4aee5be`: RSK-11 (7), IMG-1 (1), SBOM-1 (2), RSK-02 (3), MIG-1 (2), CQ-15 (3), RSK-07 (1), QUAL-4 (10, measured) | ✅ Read 2026-12-22 (§AG): seven true and fixed for alpha.39 in one pull request (an env check's whitespace, a refused pair printed, Zitadel's masterkey on its command line, the demo Nextcloud's known admin password, a doubled status code, an unused optional sign-in, a DNS wait that read only SPF); two true and left for alpha.40 (the sign-in token in the browser's storage, 0158 T2; Microsoft's rotated refresh token, built for alpha.40 on 2026-12-22, ADR-0052 amended on the owner's *"A, B: yes."*), both fixed in it (#2469, #2465; §AG, 2026-12-23); the rest on purpose or not right | read, owner advised; ADR-0052's amendment decided |
 | AH — A sweep of what the alpha still needed, on 2026-12-23, at `974caed5`: 35 things to fix or build at once, 26 for during the alpha, 21 gaps in CI, 22 records out of date and 14 questions for the owner | ✅ Built 2026-12-23, for alpha.42 (§AH), in #2481 to #2501: the 35 but for what waits for the owner's word, and most of the 26. The records are corrected | asked for, 2026-12-23; what waits for the owner is listed in §AH |
 | AI — Eight places under ERR-1 (errors caught and dropped), listed by an outside, read-only check on 2026-12-24 at 01:00, on `b36dd013` | ✅ Read 2026-12-24 (§AI): one true and fixed for alpha.43 (the appliance's *Attention* page could leave out a finished migration), three on purpose and narrowed to one named failure, four where nothing is dropped | read, owner told |
+| AK — Thirty-five places and a count on a page of an outside, read-only check on 2026-12-25 at 15:22, on `c5ff1a4d`: CODE-3 (19 copied places, measured), ERR-1 (15), JS-10 (1), SBOM-1 (96 packages, none named) | ✅ Read 2026-12-25 (§AK): one copy had drifted and is fixed for alpha.48 (ten small HTTP clients, eight of which sent a body that is not text as no body at all: one rule refuses it now); one catch that let go of anything narrowed to a request that failed, and two tests that did the same; the other thirty places as they should be; JS-10 as in §S; SBOM-1 names no package | read, owner told |
 | AJ — The API ended with a database connection it lost, and did not end when it was asked to: two faults found on 2026-12-24 | ✅ Fixed 2026-12-24, for alpha.43 (§AJ): a lost connection is one log line in every process, held by a guard over every pool; at SIGTERM the API takes no new request, answers those that run within five seconds, closes what it holds and exits 0 | none needed |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
@@ -1972,6 +1973,109 @@ and what it would add to the tests above is Docker's own part.
 and ended with code 0. Express 5 hands the callback of `listen` the error as well, and ours took
 every call for a start that had worked. It says now which port it could not open, and ends with 1
 (`apps/api/src/index.ts`, in the same test, where a second API is given the first one's port).
+
+---
+
+## AK — Thirty-five places and a count on one page, read one by one (an outside, read-only check, 2026-12-25)
+
+**Evidence.** The check of §AI read `main` at `c5ff1a4d` on 2026-12-25 at 15:22, and the owner
+pasted its page that evening, for alpha.48. It listed CODE-3 (code that is a copy of code elsewhere;
+measured, no pass or fail) with nineteen places; ERR-1 (an error caught and dropped, or a call
+nobody waits for) with fifteen, three in product code and twelve in tests; JS-10 (a redirect to an
+address from input) with one; and SBOM-1 (its list of packages against ours) with a count of 96 and
+no package named. Each place was read there and on `main` at `212e9101`, where every line quoted
+stood: one of them further down, at line 1821 of `scripts/a-deploy-that-checks-itself.unit.test.ts`.
+
+**CODE-3, read for what copied code costs.** The number asks for nothing. What a copy costs is a
+change made in one place and not in its twin. So each place was paired with the code it is a copy
+of, by the same lines with comments apart, over the sources of `apps/`, `packages/` and `scripts/`;
+and each function that stands in more than one file was compared, body against body, across every
+file that defines one.
+
+**One had drifted, and is fixed for alpha.48.** `createDefaultHttpClient`, the small HTTP client a
+source or a writer makes for itself when it is given none, stood in ten files with six different
+bodies; the check named one of them (`packages/connectors/src/caldav-source.ts:1848`). The CalDAV
+and the CardDAV source refused a body they cannot send. Seven others kept the line that refusal had
+replaced, `body: typeof options.body === 'string' ? options.body : undefined`, and so did the
+Microsoft files source, in a method of its own. With that line a body that is not text goes out as
+no body at all: a PUT that blanks what it was meant to write, answered 204, with nothing anywhere
+saying why. The CalDAV and the CardDAV writer were among the seven, and their own type allowed a
+`Buffer`. Nothing hands any of these clients bytes today, so nothing was lost; the day something
+did, nothing would have said so.
+
+- The rule is one function, `textBodyOf` (`packages/shared/src/a-body-a-client-cannot-send.ts`):
+  text goes as it is, and anything else is refused, in a sentence that names the client, the method
+  and the host, and never the path, which can hold somebody's address. The ten clients ask it, each
+  under a name of its own, and the two writers' type says text.
+- Shown by the rule's own cases; by a request of its own to each of the ten clients, which sends the
+  text it is handed and, handed bytes, a `Buffer` or a stream, refuses and sends nothing
+  (`a-body-a-client-cannot-send.unit.test.ts` in `packages/shared`, `packages/connectors` and
+  `packages/engines`, the last with a line the type check fails on once a writer's request takes
+  bytes again); and by a reading of the sources, which refuses a client that takes its request from
+  its options and is on neither of two lists, the ten that send text and the two WebDAV clients that
+  carry files, and refuses the dropped form anywhere
+  (`scripts/a-body-a-client-cannot-send.unit.test.ts`). Twenty-two breaks, each failing a case.
+- The ten small clients stay ten. They differ in which fetch they use and in what they hand back,
+  text, bytes or a stream, and one client for all of them is a change for after the alpha.
+
+The nineteen places, each with what it is a copy of:
+
+| Place (line on `c5ff1a4d`) | A copy of | Read |
+|---|---|---|
+| `packages/connectors/src/caldav-source.ts:1848` | The small HTTP client, in ten files; `carddav-source.ts:1277` is the nearest | **Drifted, and fixed** (above) |
+| `packages/connectors/src/caldav-source.ts:476` | `carddav-source.ts:285`, the request that lists the collections | The same in both: one per protocol |
+| `packages/connectors/src/caldav-source.ts:1157` | `carddav-source.ts:544`, `extractHrefProperty` | The same body in both |
+| `packages/connectors/src/caldav-source.ts:1673` | `carddav-source.ts:1099`, the reading of a cursor | Differs where it should: each has its own prefix for a token, and CardDAV still reads one from before |
+| `packages/connectors/src/graph-calendar-source.ts:199` | `graph-todo-source.ts:73`, the fields and the constructor | The same in both |
+| `packages/connectors/src/graph-calendar-source.ts:380` | `graph-todo-source.ts:147`, `makeRequest` | The same body in both |
+| `packages/connectors/src/jmap-contact-target.ts:269` | `jmap-file-target.ts:304`, how the writer connects on its first use | The same in both |
+| `packages/connectors/src/jmap-contact-target.ts:384` | `jmap-file-target.ts:457` and `jmap-target.ts:368`, `apiRequest` | Differs where it should: each names the capabilities it uses |
+| `packages/connectors/src/jmap-contact-target.ts:887` | The removal, as each writer that removes has it | Its own steps inside the port's frame; no twin of four lines |
+| `packages/connectors/src/box-token-provider.ts:76` | `dropbox-token-provider.ts:68`, a token kept and renewed | `getToken` is the same body in four providers |
+| `packages/connectors/src/box-file-source.ts:163` | `google-drive-source.ts:557`, a path made of its folder's | The same in both |
+| `packages/engines/src/caldav-target-writer.ts:630` | `carddav-target-writer.ts:315`, the row written for an item that was adopted | The same in both: one per protocol |
+| `packages/engines/src/caldav-target-writer.ts:1096` | `carddav-target-writer.ts:692`, the end of a listing | The same in both |
+| `packages/engines/src/caldav-target-writer.ts:1385` | The PUT of `carddav-target-writer.ts` (`:894`) | The same precondition, explained once here and pointed to from there |
+| `packages/engines/src/caldav-target-writer.ts:1601` | `escapeXml`, in four files | The same body in all four |
+| `packages/engines/src/caldav-target-writer.ts:1634` | `carddav-target-writer.ts:1001`, `buildUrl` | The same body in both |
+| `packages/core/src/apply-deletion.ts:364` | `apply-deletion.ts:490`, the gates before a removal | On purpose, and said there: the prediction repeats the job's gates, and `apply-deletion-evaluate.unit.test.ts` runs both and fails on a difference |
+| `apps/web/src/pages/PersonGrant.tsx:387` | `PersonGrantOnePage.tsx:138`, how a place and an account are named | On purpose: the same sentences as steps and on one page (0176 D15), held together by `everything-a-link-says-on-one-page` |
+| `scripts/drive-export-stability.ts:214` | `scripts/drive-share-inheritance.ts:109` | Two measuring tools somebody runs by hand; nothing the product runs |
+
+**ERR-1, fifteen places.** One let go of more than it meant to, two tests did the same, and in
+twelve nothing is dropped. Four of the twelve are §AI's own, at another line.
+
+| Site (line on `c5ff1a4d`) | What it is | Read | What changed |
+|---|---|---|---|
+| `apps/web/src/AppRoutes.tsx:160` | `.catch(() => undefined)` behind the first question of the signed-in tree: where somebody in no organisation belongs | Expected for a request that fails: the page stays as it is. But the form lets go of a fault of our own too, as three places did in §AI | §AI's rule is one function now, `letGoOfARequestThatFailed` (`services/session.ts`), which `endSession` and this page ask: a request that failed is let go, and anything else is thrown. Shown by `services/a-request-that-failed-is-let-go.unit.test.ts` and a case in `an-invitation-whichever-page-opens-first.unit.test.tsx`; four breaks, each failing a case |
+| `apps/web/src/a-page-left-open-while-somebody-else-signed-in.unit.test.tsx:99` | A test's helper lets go of the refusal it asked the API for | The refusal is what the helper is for; anything else that went wrong went with it | It says which refusal it is, by the status and the error it asked for |
+| `apps/worker/src/jobs/a-connection-that-ended-is-told-once.unit.test.ts:447` | A test lets go of a send that fails | The same | It says that the send's own error comes back |
+| `apps/web/src/services/whose-page.unit.test.ts:60`, `:62` | A test lets go of whatever a client makes of a made-up answer | On purpose: the case asks which page a request names, and one of its three clients refuses the made-up answer's shape. Tried without the catch, the case fails on that, which is not what it asks | Nothing |
+| `apps/api/src/job-runner.ts:202` | `.then(...)` without a `.catch` | As in §AI, then at line 216: an argument to `forAPage`, which catches it, logs it and answers without it | Nothing |
+| `packages/core/src/confirmation-run.ts:421` | `next.catch(() => undefined)` | As in §AI, then at line 420: the same promise is waited for on the next lines | Nothing |
+| `apps/api/src/routes/gifts.unit.test.ts:57` | `.then(...)` without a `.catch` | As in §AI: `Promise.race` around it is awaited | Nothing |
+| `scripts/a-deploy-that-checks-itself.unit.test.ts:1639` | A call whose answer is not used | As in §AI, then at line 1599: the helper writes a file and answers nothing, and no promise | Nothing |
+| `apps/api/src/routes/an-address-put-right.integration.test.ts:328` | `.then((r) => r)` | Nothing dropped: it starts the request at once, which the case needs, and hands the promise to the case, which awaits it | Nothing |
+| `apps/api/src/routes/migrations/a-calendar-shared-again-at-nextcloud.integration.test.ts:163`, `:172` | `.then(({ status }) => status)` | Nothing dropped: two helpers that answer a status, each awaited where it is called | Nothing |
+| `apps/api/src/the-api-as-the-service-starts-it.integration.test.ts:119` | `once(child, 'close').then(...)`, kept as `ended` | Nothing dropped: whoever ends the process awaits it, within a time | Nothing |
+| `packages/core/src/a-removal-that-was-not-written-down.unit.test.ts:150` | `running.catch(() => undefined)` | Nothing dropped: the same promise is handed back and awaited; the catch is for the moment in which the timers run | Nothing |
+| `test/ui/managed-ui.ui.test.ts:6185` | `.catch(() => null)` on the wait for an answer | Nothing dropped: the next line fails on an answer that did not come, with the button that was pressed | Nothing |
+
+**JS-10, `apps/web/src/pages/Grant.tsx:217`: as in §S.** It is §S's place, at line 498 then:
+`globalThis.location.assign(consent)`. `consent` is not the address the API answered but what
+`consentToFollow(provider, url)` made of it: the address as parsed, `https:`, on exactly the one
+host `CONSENT_HOSTS` names for that provider, or nothing, and then the page opens nothing and says
+so. That is the check's own advice, a fixed list of allowed destinations.
+`a-grant-button-that-goes-only-to-google.unit.test.tsx` holds both of the page's buttons to it, and
+`an-address-followed-on-the-apis-word.unit.test.tsx` each refusal. Nothing changed.
+
+**SBOM-1: as in §T and §AG.** The check counts 96 packages in its reading of the code that are not
+in our list, and names none, so none was read. alpha.47's release carries the lockfile's list
+(`bom.json`) and one list for each image on each platform, eight of them. It is read package by
+package once the check names them.
+
+Nothing was suppressed, and no comment was added for the check's sake. The owner was given the list
+with a mark for each line on 2026-12-25.
 
 ---
 

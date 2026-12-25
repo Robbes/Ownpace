@@ -23,7 +23,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { edition } = vi.hoisted(() => ({ edition: { selfhost: false } }));
+const { edition, thrown } = vi.hoisted(() => ({ edition: { selfhost: false }, thrown: [] as unknown[] }));
+// What the page's first question does with what went wrong is one rule
+// (`letGoOfARequestThatFailed`). What that rule throws would be a rejection
+// nobody handles, which ends a test run: it is kept here to be read.
+vi.mock('./services/session.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./services/session.ts')>();
+  return {
+    ...actual,
+    letGoOfARequestThatFailed: (err: unknown) => {
+      try {
+        actual.letGoOfARequestThatFailed(err);
+      } catch (ours) {
+        thrown.push(ours);
+      }
+    },
+  };
+});
 vi.mock('./services/edition.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./services/edition.ts')>();
   return { ...actual, isSelfHost: () => edition.selfhost };
@@ -77,6 +93,7 @@ const open = (path: string) =>
 
 beforeEach(() => {
   edition.selfhost = false;
+  thrown.length = 0;
   asked = 0;
   me = { status: 200, data: { ...NOWHERE, invitations: [INVITATION] } };
   apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -135,6 +152,22 @@ describe('nobody else is led away', () => {
     open('/tenants');
     await waitFor(() => expect(asked).toBe(1));
     await settle();
+    expect(screen.getByText('screen:tenants')).toBeInTheDocument();
+    expect(thrown, 'a request that failed is let go').toEqual([]);
+  });
+
+  it('but a fault of ours in that read is not let go with it (an outside check, 2026-12-25)', async () => {
+    // Not a request that failed: something of ours that threw while asking.
+    const ours = new TypeError('a fault of ours');
+    const answers = apiClient.defaults.adapter as (config: InternalAxiosRequestConfig) => Promise<never>;
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url !== '/me') return answers(config);
+      asked += 1;
+      throw ours;
+    };
+    signIn(0);
+    open('/tenants');
+    await waitFor(() => expect(thrown).toEqual([ours]));
     expect(screen.getByText('screen:tenants')).toBeInTheDocument();
   });
 

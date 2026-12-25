@@ -4,6 +4,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **A body a client cannot send is refused, and never dropped** (0006). The connectors' small HTTP
+  clients send text: XML to a CalDAV or CardDAV server, JSON to Google's and Microsoft's APIs.
+  Eight of the ten held a line that sends a body only when it is text, and sends the request
+  without one otherwise: a write that empties what it was meant to change, and reports success.
+  The writers for calendars and contacts were among them. Nothing handed any of them a body that
+  is not text, so nothing was lost. They now ask one rule, which refuses such a body in a sentence
+  and sends nothing, and a reading of the sources refuses a client made without it. An outside,
+  read-only check that counts copied code named the copies.
+- **The first question of a signed-in page lets go of a request that failed, and of nothing else**
+  (0006). Asking where somebody in no organisation belongs, the app let go of anything that went
+  wrong, a fault of its own included. The rule that the sign-out behind a failed sign-in follows
+  is one function now, and both ask it.
+
 ## [0.2.0-alpha.48] - 2026-12-25
 
 What the day brought after alpha.47's commit was frozen. A pass with nothing new no longer warns

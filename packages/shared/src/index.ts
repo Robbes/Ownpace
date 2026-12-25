@@ -51,6 +51,7 @@ export * from './stage.ts';
 export * from './progress.ts';
 // What a pass that scanned no item found, for its line in the run log.
 export * from './a-pass-that-scanned-nothing.ts';
+export * from './a-body-a-client-cannot-send.ts';
 export * from './time-before-start.ts';
 export * from './time-while-copying.ts';
 export * from './first-copy.ts';
