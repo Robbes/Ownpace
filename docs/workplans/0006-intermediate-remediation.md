@@ -1848,15 +1848,23 @@ in #2501.
    both are amended, for as long as the alpha lasts. The owner read the words on 2026-12-25
    (*"Yes to all three"*): ADR-0006 and ADR-0041 say it, and 0140 T4 is done.
 7. Whether ten wrong sign-in codes in a row lock an account, as ten wrong passwords do, and the
-   privacy policy then says so (0135 T4b).
+   privacy policy then says so (0135 T4b). **Answered 2026-12-24, *"yes to all"*: yes.** Built the
+   same day, for alpha.43: ten wrong codes lock a sign-in account, and the privacy policy says so
+   in §4.4, §5 and §9 (0135's Status).
 8. Two sentences for the legal texts: the mail that invites somebody opens the app with their
    address filled in, as the mail that lets somebody in does (privacy §4.5), and an owner can close
-   their organisation in the app (Alpha §10, terms §11).
+   their organisation in the app (Alpha §10, terms §11). **Answered 2026-12-24, *"yes to all"*:
+   yes to both.** In the texts since that day, for alpha.43, and they stay 1.0: §4.5 names the
+   mail that invites beside the one that grants access, and the Alpha conditions §10 and the terms
+   §11 say that an owner can close their organisation on the Team page (0139's Status).
 9. Whether code scanning leaves this repository's own tests out (0178 T6), and whether zizmor is a
-   required check (0163 T13).
+   required check (0163 T13). **The first, answered 2026-12-24: yes.** CodeQL leaves the tests out
+   since that day (0178's Status). Whether zizmor is a required check is still the owner's to say.
 10. Four small steps: `Schemathesis` in the ruleset on `main` (0178 T8), `CLOCK_WATCH_ENTRA_EXPIRES`
     (0142), one run of the outside probe with the next deploy (0132 T3), and the test with two events
-    on Infomaniak, whose guests are copied since the owner's decision of 2026-11-20 (0161 T2).
+    on Infomaniak, whose guests are copied since the owner's decision of 2026-11-20 (0161 T2). **The
+    probe ran after each of live's deploys of 2026-12-24 and 2026-12-25, and ended green** (0132's
+    Status). The other three are open.
 11. Somebody who is let in, and invited into another organisation before their first sign-in, has
     one of their own when they read the invitation, and an account has one: *Join* refuses them.
     Does the empty one give way (0177)? **Answered 2026-12-24:** *"let their empty organisation give
