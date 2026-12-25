@@ -4,6 +4,37 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, later: the outside probe asks a port what it is (T3 (c)), for alpha.47.** The owner,
+asked on 2026-12-25 whether to change it: *"Yes, ask the port"*.
+- **What was so.** A port that answered on the front's address failed the probe unless the owner had
+  listed it in a repository variable (`EXPOSURE_PROBE_FRONT_PORTS`), after a capture on the machine
+  had shown that nothing arrived. The front is NetBird's shared proxy and holds ports for others, so
+  the list grew by hand: one port on 2026-10-29, five on 2026-11-21, more on 2026-12-24, which cost
+  five red runs in one day for ports that were the front's own.
+- **What is so now.** On an address a production name resolves to, and only there, a tried port that
+  answers is asked what it is, and fails when the answer is one of live's own services: PostgreSQL
+  (its SSLRequest), the job dashboard's TLS front (a certificate from Caddy's own local CA), the app
+  and the API (a build stamp at `/version.json` and at `/api/version`), the sign-in service (the
+  discovery document, asked by the issuer's own name, live's and the OTA stack's), the status page
+  (its own list, with a row of the stack's group), or a first page that names Ownpace. The HTTP
+  questions are asked plainly, and over TLS where the port finished a handshake. A question that
+  could not be put fails, as before. Any other answer is a note. The variable is no longer read;
+  set, the probe says once that it can be deleted, which is the owner's step.
+- **Unchanged.** The machine's own address, and an address only the OTA names resolve to, are asked
+  nothing: there every answer fails. The ports tried are those either stack publishes and live's
+  own; the list of the front's ports added none that either publishes.
+- **What it cannot see**, said in the script's header: a service that answers none of these
+  questions (the mail catcher and the demo's two servers, which are the OTA stack's), and whose a
+  recognised answer is: somebody else's PostgreSQL, or build stamp, on one of these ports fails the
+  probe too, and is then looked at on the machine (`docs/managed-bring-up.md`, step 5).
+- **Each question is held to the product** (`scripts/a-probe-that-knows-its-own-services.unit.test.ts`):
+  the API's own build identity, the file the web build writes, the app's own first page, the group
+  the status page's configuration gives its rows and the smoke reads by, and the issuers' names. The
+  HTTP question itself runs against servers on loopback, plain and over TLS with a certificate made
+  for the run.
+- **Not dispatched yet.** The probe runs on the owner's *go*; its first run with this rule is the
+  one after the next deploy of live.
+
 **2026-12-25, records: live runs alpha.45, after alpha.44 the evening before (T6).** Docs only; times
 are UTC. The entry of 2026-12-24 below planned alpha.43 for the evening of 2026-12-25. The owner
 skipped it as well and took alpha.44 the evening it was tagged (*"We indeed skip deployment of 43,

@@ -8,6 +8,11 @@
 # It passes when 443 on each production name answers over TLS, the discovery
 # document at id.ownpace.eu names https://id.ownpace.eu as its issuer (so the
 # production names reach live, not the OTA stack), and nothing else answers.
+# A port that does answer on the front's address is asked what it is, and
+# fails when the answer is one of live's own services: PostgreSQL, the job
+# dashboard, the app, the API, the sign-in service or the status page. The
+# front is NetBird's shared proxy and holds ports for others; until 2026-12-25
+# the owner listed each of those in a variable, and an unlisted one failed.
 # www.ownpace.eu, the site live serves from its tag once its .env switches it
 # on (workplan 0139 T10), is tried only on live's front: an address of its
 # that no production name and not the secret below resolves to is never
@@ -42,17 +47,6 @@
 #                                       live serves the site, separated by spaces or
 #                                       commas. Port numbers, not secrets. The
 #                                       probe will not run without them.
-#   variable EXPOSURE_PROBE_FRONT_PORTS optional: ports the front in front of
-#                                       live answers by itself (PostgreSQL's,
-#                                       since 2026-10-29; five more that
-#                                       NetBird's shared proxy holds for
-#                                       others, since 2026-11-21).
-#                                       On a production name's address only, such
-#                                       a port answering is a note, unless it
-#                                       answers as PostgreSQL or presents a
-#                                       certificate from Caddy's own local CA,
-#                                       the Trigger.dev dashboard's, which fail.
-#                                       Unset: every answer fails.
 #   secret   EXPOSURE_PROBE_HOST        optional: the machine's own public
 #                                       address (or a name for it). Masked, and
 #                                       never printed.
@@ -131,6 +125,8 @@ jobs:
       - name: Try every port from outside
         env:
           EXPOSURE_PROBE_LIVE_PORTS: ${{ vars.EXPOSURE_PROBE_LIVE_PORTS }}
+          # Not read since 2026-12-25, and handed on only so that the probe can say
+          # once that it is still set and can be deleted.
           EXPOSURE_PROBE_FRONT_PORTS: ${{ vars.EXPOSURE_PROBE_FRONT_PORTS }}
           EXPOSURE_PROBE_HOST: ${{ secrets.EXPOSURE_PROBE_HOST }}
           EXPOSURE_PROBE_OTA_NAMES: ${{ inputs.ota_names }}
