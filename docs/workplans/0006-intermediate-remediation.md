@@ -1834,9 +1834,12 @@ in #2501.
    gates wait for them. **Answered 2026-12-24:** owner and admin stay, and `member` and `viewer` go
    for good: somebody who only watches gets a progress link. To build.
 5. ADR-0032 says that Ownpace mails nobody outside the organisation; the announcement of shares
-   carried by hand does (0104 T3).
+   carried by hand does (0104 T3). **Answered 2026-12-24:** the rule is amended to say what is so,
+   with the limits the code holds: at a person's press, once for each data type, and at most fifty
+   such mails a day for one organisation. The words wait for the owner's read.
 6. The amendment for the deployment's own Microsoft registration, and for Google's *Testing* during
-   the alpha, which the owner decided and two ADRs still forbid (0140 T4).
+   the alpha, which the owner decided and two ADRs still forbid (0140 T4). **Answered 2026-12-24:**
+   both are amended, for as long as the alpha lasts. The words wait for the owner's read.
 7. Whether ten wrong sign-in codes in a row lock an account, as ten wrong passwords do, and the
    privacy policy then says so (0135 T4b).
 8. Two sentences for the legal texts: the mail that invites somebody opens the app with their
@@ -1873,6 +1876,10 @@ day after, for alpha.43: an answer from a provider's window that names the press
 (e)), a tab that notices that somebody else signed in in another one (0099), a hold for one
 organisation (0143 T2d), the code page, which told somebody whose organisation was closed before they
 came that their address has access already (0177), and the page of known limits (0144 T2).
+
+**Built on 2026-12-25, for alpha.46:** the links a removed member made end with their membership
+(0137), and the readiness address, which the request limit passes, runs its checks once a second,
+however many ask (0178 T6).
 
 **After the alpha:** the export of the migration records as a command and a button (0155), accepting
 new conditions at the end, backups off the machine and the move to another host (0134 T5), a
