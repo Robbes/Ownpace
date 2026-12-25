@@ -2,7 +2,15 @@
 
 > **In one line:** The stored credentials' version byte made a dispatcher, a second format written under a key it names, and the key rotated on live and the OTA stack with every row proven moved before the old key goes (ADR-0037 decision 4; 0185 T4; alpha.32).
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25, records: the deploy T8 waited for is proven, and the rotation has no day yet.** T8 was
+moved to after live's next deploy (the entry of 2026-12-23 below), then planned for 2026-12-25 and
+of alpha.40 or alpha.41. Live left alpha.37 a day earlier, for alpha.44, and took alpha.45 that
+evening and alpha.46 on 2026-12-25. alpha.46 was proven that afternoon, and the copy before it is
+gone (0132's Status), so no deploy's copy stands in the way of `begin`, which takes one of its own.
+The day is the owner's to name. If another deploy comes first, the rotation waits until that one is
+proven, as it did for this one: `begin` refuses a copy that is older than its own start.
 
 **2026-12-23, later: `begin` takes a copy of its own or none, and `check` asks something that
 lasts.** Both are in `rotate-secret-key.sh`, and both matter to T8.
