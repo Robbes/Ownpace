@@ -4,6 +4,26 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, evening: alpha.48 folded (T2), its nights waived in the owner's standing words
+(T4).** alpha.47 was tagged and published that afternoon at 14:13 UTC, at C (`9c5ddeb3`, the fold,
+the last commit of #2528), by Release run 51797300295, with all four images signed. `[Unreleased]`
+is folded into `0.2.0-alpha.48`, dated 2026-12-25, and `package.json`, the API description's
+`info.version` and `scripts/release-line.json` name it. The owner asked for it the same afternoon
+(*"Continue work on alpha 48. I waive nights."*). It carries what the day brought after alpha.47's
+commit was frozen: a pass with nothing new no longer warns that a listing may be failing (#2529,
+0162), found on live in the owner's test migration from a Microsoft account; an organisation's
+name held to the shape of a name (#2524, 0093), whose sentence the owner read that afternoon
+(*"Name rule: yes."*); a test of the deploy check that failed for a day whenever a date in its
+output read 30 (#2530, 0187); and the runbook's section on Google's list of test users (#2531,
+0140). No migration of the ledger and no managed one, and no job schema version (49), pg-boss
+version or identity provider version moved since alpha.47, so a deploy of it over alpha.47 is
+reversible; over alpha.46 it is one-way, by alpha.47's two managed migrations. The nights are
+waived in the owner's standing words of 2026-12-21, *"For what it matters, ik waive all nights for
+alpha releases."*: `v0.2.0-alpha.48` joins `WAIVER_VERSIONS`; both list guards name it,
+`v0.2.0-alpha.49` is now the version a waiver is refused for, and `docs/release.md` lists it. A
+waiver waives the wait, not the proof, so C owes one green run of E2E (managed) and one of E2E
+(self-hosted). C is the fold itself, and `main` is frozen from it to the tag.
+
 **2026-12-25, afternoon: alpha.47 folded (T2), its nights waived in the owner's standing words
 (T4).** alpha.46 was tagged and published that morning at 08:18 UTC, at C (`18aa5fff`, the last
 commit of #2522), by Release run 51752400746, with all four images signed. `[Unreleased]` is folded
