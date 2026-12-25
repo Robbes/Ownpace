@@ -4,6 +4,18 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, later: alpha.48 folded a second time (T2), with the deploy check's note.** The first
+fold (`a6018d9a`, the last commit of #2532) had every run a release needs green on it by 16:06 UTC:
+CI, the images and their scan, the Windows payload, E2E (managed) run 760 and E2E (self-hosted) run
+822. It was not tagged: asked what to do with it, the owner kept the release open (*"Keep 48 open,
+add more"*). One change joined it. `deploy-check.sh before` names the copy a deploy would keep, by
+the time it was taken and its age, and says of a one-way deploy that this copy is its way back
+(#2533, 0187): a note that stops nothing, as the owner chose (*"Yes, as a note"*). Its changelog
+entry moved from `[Unreleased]` into `0.2.0-alpha.48`'s section, which keeps its date, and the
+section's paragraph names it. Nothing else of the fold changed: the version, the waiver and both
+list guards named alpha.48 already. C is this commit now, the runs are owed again on it, and `main`
+is frozen from it to the tag.
+
 **2026-12-25, evening: alpha.48 folded (T2), its nights waived in the owner's standing words
 (T4).** alpha.47 was tagged and published that afternoon at 14:13 UTC, at C (`9c5ddeb3`, the fold,
 the last commit of #2528), by Release run 51797300295, with all four images signed. `[Unreleased]`
