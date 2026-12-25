@@ -97,6 +97,79 @@ describe('what the rule keeps out of a mail of ours', () => {
   });
 });
 
+describe('a name that is too long is refused before anything reads it (2026-12-25)', () => {
+  // Two of the rule's expressions take time that grows with the square of
+  // what they read. The length stood as the second of six conditions, which
+  // kept them from a long name only for as long as nobody moved it.
+  /** The rule's verdict on `name`, with how long each text was that an expression read, and how often the characters were counted. */
+  const judged = (name: string): { verdict: ReturnType<typeof organisationNameFrom>; read: number[]; counted: number } => {
+    const read: number[] = [];
+    let counted = 0;
+    const test = RegExp.prototype.test;
+    const characters = String.prototype[Symbol.iterator];
+    RegExp.prototype.test = function (this: RegExp, text: string): boolean {
+      read.push(String(text).length);
+      return test.call(this, text);
+    };
+    String.prototype[Symbol.iterator] = function (this: string) {
+      counted += 1;
+      return characters.call(this);
+    };
+    try {
+      return { verdict: organisationNameFrom(name), read, counted };
+    } finally {
+      RegExp.prototype.test = test;
+      String.prototype[Symbol.iterator] = characters;
+    }
+  };
+  const LIMIT = ORGANISATION_NAME_MAX_LENGTH;
+  /** A letter that takes two code units. */
+  const WIDE = '\u{1D49C}';
+
+  it('a name of the limit is read by the expressions, each of them reading that much and no more', () => {
+    const { verdict, read, counted } = judged('é'.repeat(LIMIT));
+    expect(verdict.ok).toBe(true);
+    expect(counted).toBe(1);
+    expect(read.length).toBeGreaterThan(0);
+    expect(new Set(read)).toEqual(new Set([LIMIT]));
+  });
+
+  it('one character more is refused, and no expression read it', () => {
+    const { verdict, read, counted } = judged('é'.repeat(LIMIT + 1));
+    expect(verdict.ok).toBe(false);
+    expect(read).toEqual([]);
+    expect(counted).toBe(1);
+  });
+
+  it('the worst a mail address expression can be handed is refused unread, and uncounted where its code units say enough', () => {
+    for (const each of [500, 500_000]) {
+      const { verdict, read, counted } = judged(`${'a'.repeat(each)}@${'a'.repeat(each)}`);
+      expect(verdict.ok, String(each)).toBe(false);
+      expect(read, String(each)).toEqual([]);
+      expect(counted, String(each)).toBe(0);
+    }
+  });
+
+  it('counts characters as a person does: the limit in letters of two code units passes, and one more does not', () => {
+    const wide = WIDE.repeat(LIMIT);
+    expect(wide).toHaveLength(2 * LIMIT);
+    const fits = judged(wide);
+    expect(fits.verdict).toEqual({ ok: true, name: wide });
+    expect(fits.counted).toBe(1);
+    expect(new Set(fits.read)).toEqual(new Set([2 * LIMIT]));
+    const more = judged(wide + WIDE);
+    expect(more.verdict.ok).toBe(false);
+    expect(more.read).toEqual([]);
+  });
+
+  it('twice the limit in plain letters is counted, and refused for its characters', () => {
+    const { verdict, read, counted } = judged('a'.repeat(2 * LIMIT));
+    expect(verdict.ok).toBe(false);
+    expect(read).toEqual([]);
+    expect(counted).toBe(1);
+  });
+});
+
 describe('read again where a mail would carry it', () => {
   it('gives a stored name that passes, as it would be stored today', () => {
     expect(organisationNameForMail('Family Jansen')).toBe('Family Jansen');

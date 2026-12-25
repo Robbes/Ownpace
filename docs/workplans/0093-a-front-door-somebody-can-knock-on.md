@@ -4,6 +4,16 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, late: a name that is too long is refused before anything reads it.** Two of the rule's
+expressions take time that grows with the square of what they read: the one for a mail address took
+half a second on 32,000 characters. The rule had its length as the second of six conditions, so no
+expression read a long name, and two million characters of the worst case were refused in 17 ms; but
+only for as long as nobody moved that condition, and nothing tested the order. It is a statement of
+its own now, before the expressions: by code units first, since a character is two at most and twice
+the limit refuses without counting, then by characters as a person counts them. Five cases watch
+what each expression read and whether the characters were counted; six breaks, each failing a case.
+Nothing a name may be has changed.
+
 **2026-12-25: what an organisation may be called, for alpha.48.** The sweep of 2026-12-23 noted it
 (0006 §AH): the organisation's name is free text, and the invitation mail (0156 T3) carries it to
 any address an owner or admin names, from Ownpace's own sender. The owner, asked on 2026-12-25

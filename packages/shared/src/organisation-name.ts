@@ -36,6 +36,18 @@
  *
  * The member's own name, which a person's page shows, has a stricter shape of
  * its own (`sender.ts`): a person's name has no digit, and a company's may.
+ *
+ * ## Nothing reads a name that is too long (2026-12-25)
+ *
+ * Two of the expressions below take time that grows with the square of what
+ * they read: the one for a mail address took half a second on 32,000
+ * characters. A name is typed by anybody, at the door that asks for access
+ * too. So a name that is too long is refused first, in a statement of its
+ * own, and no expression reads more than the limit allows: two million
+ * characters are refused in milliseconds. It stood as the second of six
+ * conditions before, which held only for as long as nobody moved it. A
+ * character can be two code units, so a name of more than twice the limit in
+ * code units is refused without being counted.
  */
 
 import type { Bilingual } from './link-holder-refusals.ts';
@@ -83,18 +95,24 @@ export type OrganisationNameVerdict =
  */
 export function organisationNameFrom(input: string): OrganisationNameVerdict {
   const typed = input.trim().replace(/ {2,}/g, ' ');
+  // Too long, before any expression reads it: by its code units alone, or by
+  // its characters where those are worth counting (the header's last part).
+  if (typed.length > 2 * ORGANISATION_NAME_MAX_LENGTH || [...typed].length > ORGANISATION_NAME_MAX_LENGTH) {
+    return refused();
+  }
   if (
     typed === '' ||
-    [...typed].length > ORGANISATION_NAME_MAX_LENGTH ||
     NOBODY_SEES.test(typed) ||
     A_WEB_ADDRESS.test(typed) ||
     A_MAIL_ADDRESS.test(typed) ||
     !A_LETTER_OR_DIGIT.test(typed)
   ) {
-    return { ok: false, code: ORGANISATION_NAME_REFUSED, said: ORGANISATION_NAME_REFUSED_SAID };
+    return refused();
   }
   return { ok: true, name: typed };
 }
+
+const refused = (): OrganisationNameVerdict => ({ ok: false, code: ORGANISATION_NAME_REFUSED, said: ORGANISATION_NAME_REFUSED_SAID });
 
 /**
  * The name as a mail may carry it to somebody outside the organisation, or
