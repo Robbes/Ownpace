@@ -35,6 +35,18 @@ asked on 2026-12-25 whether to change it: *"Yes, ask the port"*.
 - **Not dispatched yet.** The probe runs on the owner's *go*; its first run with this rule is the
   one after the next deploy of live.
 
+**2026-12-25, later, records: alpha.46 is proven (T6).** Docs only; times are UTC.
+- **`afternoon` said ok to all its checks**, after the daily duties passed at 13:17: the deploy took
+  at 08:23, the hold was lifted since, the runner was on again with this tag's list, and the copy
+  was still kept, for want of a pass since the deploy.
+- **A pass that started after the deploy succeeded at 13:26**: the owner's test migration from a
+  Microsoft account, which copied both of its marked mails (0162's Status). The box checks then
+  deleted the copy and mailed *Update proven*.
+- **The copy was the one taken before alpha.45**, on 2026-12-24 at 21:03. alpha.45 was replaced
+  before it was proven, so alpha.46's deploy kept its copy and took no second one
+  (`copy-before-update.sh`, *a copy is here already*). Live holds no copy until alpha.47's deploy
+  takes one, right before its migrations.
+
 **2026-12-25, records: live runs alpha.46 (T6).** Docs only; times are UTC.
 - **alpha.46 took on 2026-12-25**, after its release was published at 08:18 (run 51752400746) and
   before 08:34, reversible over alpha.45: no migration and no pin moved. The deploy's own checks
