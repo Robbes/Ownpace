@@ -2,7 +2,28 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25, records: live runs alpha.45, after alpha.44 the evening before (T6).** Docs only; times
+are UTC. The entry of 2026-12-24 below planned alpha.43 for the evening of 2026-12-25. The owner
+skipped it as well and took alpha.44 the evening it was tagged (*"We indeed skip deployment of 43,
+and go with 44"*, 2026-12-24).
+- **alpha.44 took on 2026-12-24 at 18:00**, one-way over alpha.37, past alpha.38 to alpha.43. The
+  copy of 19 December was on its last day, on which no take goes through, so the owner ended it by
+  hand first (docs/security-fix-fast-path.md, *The copy's last day*), and the deploy took a fresh
+  one. `deploy-check.sh` said `before` and `after` for the first time (0187).
+- **The outside probe was red five times before it was green** (run 51647918299). More ports answered
+  on the front's address than the probe's list knew. They are the shared front's own and none of
+  live's: the owner looked at each on the front's dashboard and by a capture on the machine, and
+  listed them. Two of the five were red because a value was saved in the other variable's box. The
+  secret that named a host of its own for the probe was deleted on purpose: it held an address the
+  probe's runner cannot reach. The hold was lifted at 19:02.
+- **The update was proven the same evening**: a pass that started after the lift succeeded, and the
+  box checks deleted the copy and mailed *Update proven*.
+- **alpha.45 took at 21:05**, reversible over alpha.44: no migration and no pin moved. `after` said
+  ok to all 21 checks, the probe was green on that commit (run 51669103276), and the hold was lifted.
+- **Live has a Cirrux client of its own** since that deploy (0160): files can go to Cirrux Drive
+  from live.
 
 **2026-12-24: live takes alpha.43 from 2026-12-25 at 18:12, and skips alpha.38 to alpha.42 (T6).**
 Docs only; times are UTC. alpha.43 was tagged this afternoon (0146). The entry of 2026-12-23 below
