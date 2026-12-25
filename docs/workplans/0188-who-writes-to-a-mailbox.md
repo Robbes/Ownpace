@@ -1,0 +1,710 @@
+# Workplan 0188 — Who writes to a mailbox, and how to stop or move each sender
+
+> **In one line:** A list of who writes to a mailbox (*Abonnementen/diensten*), read from header lines of the source mailbox after a yes per mailbox, with what the person can do at each sender to unsubscribe or change the address, and nothing sent: a guide, the list, the watch, and the proposed ADR-0056.
+
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: the plan and the proposed ADR-0056, written on the owner's word of that day.** The
+owner decided the eleven points of §10 and asked for the work to go on through the night without
+questions: *"Let it work autonomously thought-out the night."* So every question that was open is
+answered here with a recommendation and recorded in §11 as an **assumption that waits for the
+owner's yes**. Nothing in this plan is on for anybody: the feature sits behind the deployment
+switch `OWNPACE_WHO_WRITES`, off by default in both editions (§8.7), and on managed it may be
+turned on only after the privacy texts of §5.3 are approved by the owner and merged.
+
+Branch: `claude/who-writes-to-a-mailbox`, from `main` at `284ba95`. The owner, later that
+evening: *"open a pull request when the list is built, use the CI wisely"*. So the branch is
+pushed often while no pull request is open (a push to it starts no CI), the pull request is
+opened once step 1 is whole and green here, and from then on pushes are few and batched.
+
+| Task | State | Note |
+|---|---|---|
+| T0 the guide with no scan | 📋 planned | `docs/guides/en/new-address.md`, `docs/guides/nl/new-address.md` |
+| T1 the written rules, as pure functions | 📋 planned | `packages/shared`: header lines, senders, kinds, how often |
+| T2 the read of header lines | 📋 planned | IMAP and Graph, fields only, the source still only reads |
+| T3 the tables | 📋 planned | shared chain, forced row security, purge, the 90 days |
+| T4 the scan | 📋 planned | one engine, the worker's job and the appliance's scheduler |
+| T5 the contract and the doors | 📋 planned | both editions, refusals with a code, who sees names |
+| T6 the screens | 📋 planned | the yes with its notice, the list, a sender, EN and NL |
+| T7 the words outside the app | ⏳ waits for the owner | §5.3's drafts; the Dutch waits for the owner's check |
+| T8 tested where it runs | 📋 planned | a real database, seeded mail, the browser; what needs a container is named |
+| T9 Support's counts | 📋 planned | counts only, never a name |
+| T10 the watch (step 2) | 📋 planned | only after T0 to T9 are whole and green |
+| T11 step 3 and the one-click request | 🅿️ parked | the owner's next word (§10 D1, D5) |
+
+**What could not be verified on 2026-12-25, said plainly:**
+
+- **The three RFCs were not re-read while this plan was written.** `rfc-editor.org` did not answer
+  from the session that wrote it. What the parser takes from RFC 2369, RFC 2919 and RFC 8058 is
+  written out in §2.2 so that it can be held against the texts; until somebody has done that, it
+  stands as read before this plan, in part from a search engine's extract.
+- **The subscription pages of Gmail, Outlook.com and Yahoo Mail were not read.** Their help pages
+  did not answer or were not found. So the list of such pages ships **empty** (§6.3), and no page
+  is named from memory.
+- **No real mailbox was read.** Graph's `internetMessageHeaders` on a listing, and what each
+  provider writes in `Authentication-Results`, are taken from seeded fixtures and fakes only.
+
+## 1. The situations
+
+### 1.1 What the product says today, and what it leaves to the person
+
+Ownpace moves a person's mail. Since workplan 0168 (ADR-0055) it also corrects the person's own
+address in the family's contacts and calendars. For everybody outside the family it has words
+only:
+
+- the site's *How it works* says to tell people the new address (`site/pages/en/how-it-works.md`);
+- Finish step 4 says to turn on forwarding at the old provider, and an automatic reply
+  (`finish.step4.body`, `finish.step4.autoreply`, `apps/web/src/i18n/strings/finish.ts`).
+
+The shops, banks, newsletters and clubs that hold the old address are left to the person. Nobody
+knows that list by heart. So the old account stays open, for years, because something might still
+arrive there. That is the opposite of what the person came for.
+
+### 1.2 Two kinds of mailbox
+
+| The mailbox | What the person needs | What a sender can be |
+|---|---|---|
+| Its address **changes**: an address that cannot be taken along (0168 §1.1), with a confirmed row in `address_change` | Tell each sender the new address, or stop it | **moved or stopped** |
+| Its address **stays**: an own domain whose delivery moves at the cutover | Nothing has to be told. A tidy-up is still welcome: fewer newsletters arrive at the new place | **stopped** only |
+
+The screen says which of the two it is (§6.2). The rule is one fact: is there a confirmed row in
+`address_change` whose old address is this mailbox's address (`addressKey`,
+`packages/shared/src/address-forms.ts`).
+
+### 1.3 The steps (decided, §10 D1)
+
+| Step | What | In this plan |
+|---|---|---|
+| 0 | A guide with no scan: *Your address changes: who to tell, and how* | T0 |
+| 1 | The list | T1 to T9 |
+| 2 | The watch on who writes again | T10 |
+| 3 | Links to the settings pages of common services, a drafted request the person sends themselves, a line *quiet for 60 days* | parked (T11) |
+
+## 2. What the list claims, and the written rules
+
+### 2.1 What it claims and what it does not
+
+The list claims two things: **newsletters and marketing**, and **accounts and services that
+wrote**. It claims nothing about what a person pays for: a paid membership that never mails is not
+on it, and a free newsletter is. It is not a list of contacts either: **a person who simply wrote
+is not kept** (§2.4).
+
+It reads header lines only, never a message's text, and it sorts by the written rules below. No
+language model reads anything (§10 D6).
+
+### 2.2 The header lines, and what each is read for
+
+Read for every message, and nothing else of it:
+
+| Header line | Read for |
+|---|---|
+| `From` | the sender's address: its domain, and the name shown beside it |
+| `Date` | the day, only where the server gives no arrival time |
+| `List-Id` | a list's own name for itself: the first grouping key |
+| `List-Unsubscribe` | whether the message offers a way to unsubscribe, and which kinds |
+| `List-Unsubscribe-Post` | whether it says `List-Unsubscribe=One-Click` (shown as a fact; nothing is sent, D5) |
+| `Precedence` | `bulk` or `list`: a sign of a list |
+| `Auto-Submitted` | `auto-generated` or `auto-notified`: a sign of a machine |
+| `Feedback-ID` | a sign of a bulk sender |
+| `Authentication-Results` | whether the old provider confirmed the sender (§2.5) |
+
+The owner's outline also named `Sender`, `Reply-To`, `To`, `Delivered-To` and `d=` and `h=` of
+`DKIM-Signature`. **They are not read in this version**, because no rule below uses them, and a
+line nobody uses is a line nobody should fetch. The list of names is one constant
+(`HEADER_LINES_READ`); the one-click request (T11) would add `DKIM-Signature`, and a line *they
+write to ‹address›* would add `To` and `Delivered-To`.
+
+What the parser takes from the RFCs, to be held against their texts (see the Status block):
+
+- **`List-Unsubscribe` (RFC 2369).** A comma-separated list of URIs, each in angle brackets; what
+  stands outside the brackets is comment and is ignored. A client takes them in order. The parser
+  keeps `https:` and `mailto:` and **refuses every other scheme**, `http:` among them.
+- **`List-Id` (RFC 2919).** An optional phrase, then the identifier in angle brackets: labels
+  joined by dots, at most 255 characters. The key is the identifier in lower case; the phrase is
+  only a name to show.
+- **`List-Unsubscribe-Post` (RFC 8058).** The value `List-Unsubscribe=One-Click`, beside an
+  `https:` URI in `List-Unsubscribe`, says the sender accepts a POST. This plan reads it as a
+  fact about the sender and **sends nothing**.
+
+A link is kept to these limits before it is shown, and none is ever stored: `https:` only, a host
+that is a name (no address literal), no user or password in it, at most 2,000 characters. A
+`mailto:` keeps its address, and of its parameters only `subject` and `body`, cut to 200 and 500
+characters with control characters removed.
+
+### 2.3 Which messages are read
+
+- **Every folder but four roles**: Junk, Trash, Sent and Drafts, and any folder inside Junk or
+  Trash (`insideOf`). Junk is left out because a filter put the mail there, and nothing may be
+  offered for it; Trash and Sent are not looked at; a draft is the person's own.
+- **Gmail's All Mail alone**, where the source is Gmail: it holds every message once, Spam and
+  Trash aside (`GmailFolderView`, `catchAll`), so no message is counted once per label.
+- **Never a message the mailbox sent itself**: a `From` that is the mailbox's own address is
+  skipped. All Mail holds sent mail too, and a folder with no role may.
+- **Twelve months back** from the first scan (§11 A4). A later scan reads only what arrived since.
+- **In a test organisation, only marked mail** (ADR-0053): the marker is looked for in the
+  Subject, which is read for that test alone and never kept.
+
+Whether a message was opened is not used.
+
+### 2.4 Sorting a message, and grouping into senders
+
+Each message is one of three things, by these rules in this order:
+
+1. **A list's**: it has a `List-Unsubscribe` with a usable URI, or a well-formed `List-Id`, or
+   `Precedence: bulk` or `list`.
+2. **A machine's**: `Auto-Submitted` is `auto-generated` or `auto-notified`, or it has a
+   `Feedback-ID`, or the local part of `From` is a no-reply name (`noreply`, `no-reply`,
+   `donotreply`, `do-not-reply` and their forms with a dot or underscore, or `notification`,
+   `notifications`).
+3. **Nobody's for this list**: everything else. **It is not counted and no row is kept.** A
+   friend, a colleague, a person at a club writing by hand: none of them becomes a row. An
+   automatic reply (`Auto-Submitted: auto-replied`) and a bounce are answers to the person's own
+   mail and fall here too.
+
+Messages are grouped into senders by one key:
+
+| Key | When | Group on screen |
+|---|---|---|
+| `list:‹list-id›` | a well-formed `List-Id` | *Newsletters and marketing* |
+| `bulk:‹organisation's domain›` | a list's message with no `List-Id` | *Newsletters and marketing* |
+| `auto:‹organisation's domain›` | a machine's message | *Accounts and services*, or *Not sure* |
+
+So a shop that sends a newsletter and order confirmations is two rows: one that can be stopped,
+and one that is the account. An `auto:` row is **not sure** while only the address's name says it
+is a machine, and becomes *Accounts and services* once a header line says so.
+
+**The organisation's domain** is worked out by a written rule, with no list fetched from anywhere
+(§11 A6): the last two labels of the `From` domain, or the last three where the top level is a
+country's two letters and the label before it is one of a short written set (`co`, `com`, `org`,
+`net`, `ac`, `gov`, `edu` and a few more: `SECOND_LEVEL_NAMES`). An address literal or a single
+label gives no domain and no row.
+
+For each sender the list works out, from what it counted: the first and last day, how many
+messages, and **how often**: about daily, weekly, monthly, or less often, from the average gap,
+once there are at least three.
+
+### 2.5 A sender the old provider confirmed
+
+A name in `From` is whatever the sender typed. So the list always shows the **domain** beside the
+name, and it offers a way to unsubscribe only for a message the old provider itself confirmed:
+the **topmost** `Authentication-Results` line (the receiving server writes its own above any that
+came with the message) says `dkim=pass` or `dmarc=pass` for a domain of the same organisation as
+`From`. Each row counts how many of its messages were confirmed.
+
+Nothing is offered for mail in Junk (it is not read at all), or for a sender the old provider did
+not confirm: the page says so, and says that the person can still open the message themselves.
+
+**A stated limit:** a server that writes no such line confirms nobody, so a mailbox there gets the
+list and no links. And where a server writes none, a line that came with the message would be the
+topmost. Since nothing is sent and every link is shown with its full host, the plan accepts that;
+tightening it (only the mailbox's own server's name) is noted for the first tester's mailbox that
+shows it.
+
+## 3. What it does to Ownpace's guarantees
+
+- **The source is still only read** (arch doc §20). The new read is a FETCH of header fields on a
+  mailbox opened with EXAMINE, and a GET at Graph. `scripts/a-source-that-only-reads.unit.test.ts`
+  keeps holding, unchanged.
+- **Nothing is sent** (ADR-0043's posture, §10 D5). No request leaves Ownpace for any address or
+  link found in a message. The person opens a link, or sends a mail from their own mail program.
+  So the host rule of `packages/shared/src/reachable-host.ts` is not involved in this version; it
+  becomes the centre of it if the one-click request is ever built (T11).
+- **A scan converges** (hard rule 1). A folder's counts and its cursor are written in one
+  transaction, so a message is counted once however often a scan is started. Where a server gives
+  a folder a new numbering (IMAP's UIDVALIDITY), nothing says which messages were counted, so the
+  whole list is counted again from zero in that scan, and the rows and what the person marked
+  stay.
+- **A scan that did not finish says how far it came** (hard rule 9): folders read of folders
+  found, messages read, and why it stopped, as a category. An empty list is shown as *nothing
+  found* only after a scan that finished.
+- **The scan is never a side effect of a pass.** A person starts it. It runs after the first copy
+  of mail is in, so that it never competes with the copy for the provider's patience.
+- **No sender's name goes into a log, a job's record, a mail or the audit log.** A job carries ids
+  only (ADR-0004); the audit log names a row by its id.
+
+## 4. Who sees the list (decided, §10 D4)
+
+For now the list is only for **the person who is signed in, for their own mailboxes**.
+
+- **On managed**, a mailbox is *yours* when its migration is with the person you said you are
+  (`person_migration`, `person.user_id`; ADR-0050's *This is me*). Not a mailbox of somebody else
+  in the family, also not one the owner connected for them, and not an owner's or admin's view of
+  everybody. A migration that is with nobody is nobody's: the page says to say first which person
+  you are.
+- **Not on a link's page.** A grant link's page and a progress link's page show nothing of it and
+  have no door to it.
+- **The rule is code with its own test** (`whose-mailbox.ts`), as
+  `apps/api/src/routes/migrations/whose-data.ts` is, and every door asks it.
+- **Support sees counts, never a name** (T9): how many lists an organisation has and how many
+  senders they hold.
+- **Households only.** During the Alpha only private individuals take part (privacy policy §3).
+  Before organisations are admitted, this rule is decided again: an employer's admin must not get
+  a list of what an employee subscribed to.
+- **The appliance** has no sign-in (§7, §11 A1).
+
+## 5. Privacy and legal
+
+### 5.1 What is read, what is kept, for how long
+
+| | |
+|---|---|
+| **Read** | the header lines of §2.2, for the messages of §2.3, from the source mailbox |
+| **Never read for this** | a message's text, its attachments, its subject (but for the marker of a test organisation, ADR-0053) |
+| **Kept** | one row per sender (§8.3): name, domain, the list's identifier, kind, first and last day, counts, which kinds of unsubscribe its last message offers, and where that last message is; one row per thing the person marked; per mailbox, the yes and how far the scan came |
+| **Not kept** | any unsubscribe link (read again from the one message when the person opens a sender); any row for a person who simply wrote |
+| **Until** | the person deletes the list, which takes back the yes; at most 90 days after the mailbox's mail migration finished; with the migration when it is deleted; with the organisation's data when it is erased (`PURGED_TABLES`) |
+
+**At Microsoft, a stated fact:** Graph hands over all of a message's header lines when asked for
+any (`internetMessageHeaders` cannot be narrowed). The connector keeps the lines of §2.2 and drops
+the rest at once, in memory; nothing else of them reaches the list's code.
+
+### 5.2 The yes (decided, §10 D8)
+
+A separate, explicit yes per mailbox comes before the first scan. The screen that asks it carries
+the notice itself (§6.1), so the yes is given to words the person has in front of them, and the
+row records which version of those words it was (`notice`). Taking the yes back deletes the list:
+it is one press, *Delete this list*, and one statement in the database, since every row hangs on
+the row that holds the yes.
+
+### 5.3 The texts, drafted, waiting for the owner's approval (T7, §10 D9)
+
+**The published words are not changed on this branch.** `site/legal/privacy.md` and
+`site/legal/privacy.nl.md` are pinned word for word
+(`scripts/a-version-the-tester-accepted.unit.test.ts`), and only the owner's recorded decision
+moves that pin. So the drafts stand here, in both languages, for the owner to approve or change;
+then they go into the two files with the pin, by the owner's word. **The Dutch waits for the
+owner's check.** No new acceptance step is planned: by the owner's word nobody has accepted the
+present version yet.
+
+**English, `site/legal/privacy.md`:**
+
+- **§2, a new last paragraph.** *"If you ask for it, Ownpace also shows you who still writes to a
+  mailbox you are leaving, so that you can unsubscribe or give them your new address (§4.7)."*
+- **A new §4.7, *The list of who writes to a mailbox*.**
+  *"Only if you say yes, for each mailbox. The app asks you on a screen that says what follows
+  here. Without your yes, nothing is read for this.*
+
+  *What we read: from each message in that mailbox, outside Junk, Trash, Sent and Drafts, the
+  header lines that say who sent it, when, and how to unsubscribe (From, Date, List-Id,
+  List-Unsubscribe, List-Unsubscribe-Post, Precedence, Auto-Submitted, Feedback-ID and
+  Authentication-Results). We do not read a message's subject, text or attachments for this, and
+  we do not use whether you opened it. Microsoft hands over all header lines of a message when
+  asked for any; we keep the ones named here and drop the rest at once.*
+
+  *What we keep: one line for each sender that looks like a newsletter, a shop, a service or an
+  account: its name and domain, the list's own identifier if it has one, the days of its first and
+  last message, how many there were, whether your old provider confirmed the sender, which ways to
+  unsubscribe its last message offers, and where that last message is. We keep no line for a
+  person who simply wrote to you. We keep no unsubscribe link: when you open a sender, we read it
+  again from that one message. We also keep what you marked for a sender (stopped, moved, kept),
+  your yes, and how far the reading came.*
+
+  *What we do with it: we show it to you, and only to you, signed in, for your own mailbox. Nobody
+  else in your organisation sees it, and no link's page shows it. Our support sees how many lists
+  and senders there are, never a name. Fixed rules sort the senders; no AI model reads them. We
+  send nothing: you unsubscribe, or change your address, yourself.*
+
+  *How long: until you delete the list, which also takes back your yes, and at most 90 days after
+  that mailbox's mail migration has finished (§9)."*
+- **§4.6, one item.** *"Senders in the list of who writes to a mailbox (§4.7): mostly
+  organisations. Where a sender is one person's own business, the line holds that person's name
+  and domain."*
+- **§5, one row.** What: *"The list of who writes to a mailbox (§4.7)"*. Purpose: *"Showing you
+  who still holds your old address, so that you can unsubscribe or change it"*. Basis: *"Your
+  consent (Art. 6(1)(a)), given for each mailbox, and taken back by deleting the list"*.
+- **§6, one item.** *"If you say yes to the list of who writes to a Google mailbox (§4.7), we use
+  the header lines of its messages to show you that list. It is a feature you asked for and see.
+  The list is made from Google user data, so every commitment above holds for it: no transfer, no
+  advertising, no human reading, no AI training."*
+- **§9, one row.** *"The list of who writes to a mailbox (§4.7)"*: *"Until you delete it; at most
+  90 days after that mailbox's mail migration has finished"*.
+- **§10, one sentence.** *"You take back your yes for a list (§4.7) by deleting the list, at any
+  time."*
+
+**Dutch, `site/legal/privacy.nl.md` (waits for the owner's check):**
+
+- **§2.** *"Als u erom vraagt, laat Ownpace u ook zien wie er nog schrijft naar een mailbox die u
+  verlaat, zodat u zich kunt afmelden of uw nieuwe adres kunt doorgeven (§4.7)."*
+- **§4.7, *De lijst van wie er naar een mailbox schrijft*.**
+  *"Alleen als u ja zegt, per mailbox. De app vraagt het op een scherm waarop staat wat hier
+  volgt. Zonder uw ja wordt hiervoor niets gelezen.*
+
+  *Wat we lezen: van elk bericht in die mailbox, buiten Ongewenst, Prullenbak, Verzonden en
+  Concepten, de kopregels die zeggen wie het stuurde, wanneer, en hoe u zich afmeldt (From, Date,
+  List-Id, List-Unsubscribe, List-Unsubscribe-Post, Precedence, Auto-Submitted, Feedback-ID en
+  Authentication-Results). Het onderwerp, de tekst en de bijlagen van een bericht lezen we
+  hiervoor niet, en we gebruiken niet of u het hebt geopend. Microsoft geeft alle kopregels van
+  een bericht zodra er één wordt gevraagd; we houden de hier genoemde en laten de rest meteen
+  vallen.*
+
+  *Wat we bewaren: één regel per afzender die eruitziet als een nieuwsbrief, een winkel, een
+  dienst of een account: de naam en het domein, de eigen aanduiding van de lijst als die er is,
+  de dag van het eerste en het laatste bericht, hoeveel het er waren, of uw oude provider de
+  afzender bevestigde, welke manieren van afmelden het laatste bericht biedt, en waar dat laatste
+  bericht staat. We bewaren geen regel voor iemand die u gewoon schreef. We bewaren geen
+  afmeldlink: als u een afzender opent, lezen we die opnieuw uit dat ene bericht. We bewaren ook
+  wat u bij een afzender hebt aangegeven (gestopt, aangepast, houden), uw ja, en hoe ver het lezen
+  kwam.*
+
+  *Wat we ermee doen: we laten het u zien, en alleen u, ingelogd, voor uw eigen mailbox. Niemand
+  anders in uw organisatie ziet het, en geen pagina van een link toont het. Onze support ziet
+  hoeveel lijsten en afzenders er zijn, nooit een naam. Vaste regels sorteren de afzenders; geen
+  AI-model leest ze. We versturen niets: afmelden, of uw adres wijzigen, doet u zelf.*
+
+  *Hoe lang: tot u de lijst verwijdert, waarmee u ook uw ja intrekt, en uiterlijk 90 dagen nadat
+  de mailmigratie van die mailbox is afgerond (§9)."*
+- **§4.6.** *"Afzenders in de lijst van wie er naar een mailbox schrijft (§4.7): meestal
+  organisaties. Is een afzender de eigen zaak van één persoon, dan staat de naam en het domein van
+  die persoon in de regel."*
+- **§5.** Wat: *"De lijst van wie er naar een mailbox schrijft (§4.7)"*. Doel: *"U laten zien wie
+  uw oude adres nog heeft, zodat u zich kunt afmelden of het kunt wijzigen"*. Grondslag: *"Uw
+  toestemming (art. 6 lid 1 onder a), per mailbox gegeven, en ingetrokken door de lijst te
+  verwijderen"*.
+- **§6.** *"Als u ja zegt tegen de lijst van wie er naar een Google-mailbox schrijft (§4.7),
+  gebruiken we de kopregels van de berichten om u die lijst te laten zien. Het is een functie waar
+  u om vroeg en die u ziet. De lijst is gemaakt van Google-gebruikersgegevens, dus elke toezegging
+  hierboven geldt ook daarvoor: geen overdracht, geen reclame, geen mens die meeleest, geen
+  AI-training."*
+- **§9.** *"De lijst van wie er naar een mailbox schrijft (§4.7)"*: *"Tot u de lijst verwijdert;
+  uiterlijk 90 dagen nadat de mailmigratie van die mailbox is afgerond"*.
+- **§10.** *"Uw ja voor een lijst (§4.7) trekt u in door de lijst te verwijderen, op elk
+  moment."*
+
+**`docs/google-oauth-verification.md`** gets, marked as proposed: in §3, beside
+`https://mail.google.com/`, that the same scope also serves the list, for header lines only, after
+a yes per mailbox; in §4, in the row on use, that the list is a user-facing feature and is data
+derived from Google user data, held to the same four rows.
+
+### 5.4 What the providers' terms ask, with source and date
+
+- **Google API Services User Data Policy**
+  (`https://developers.google.com/terms/api-services-user-data-policy`, read 2026-12-25; the page
+  says *"Last updated February 15, 2024"*). A changed use needs notice and consent first: *"you
+  must notify users and prompt them to consent to an updated privacy policy"* … *"before you make
+  use of Google user data in a new way or for a different purpose than originally disclosed."*
+  And under Limited Use: *"These requirements apply to the raw data obtained from the scopes and
+  data aggregated, anonymized, or derived from them."* So the list is Google user data in full,
+  the policy's words come first, and the yes of §5.2 is asked on top of them.
+- **Microsoft APIs Terms of Use**
+  (`https://learn.microsoft.com/en-us/legal/microsoft-apis/terms-of-use`, read 2026-12-25; the
+  page says *"Last Updated: October 2025"*). Section 3(c): *"Unless you have use permissions
+  expressly and specifically granted by Customers"*, *"you may not use Microsoft email protocols
+  and APIs for any purpose other than"* syncing and backing up mail, calendar events and
+  contacts. Section 5: *"obtain all necessary consents before processing data and obtain
+  additional consent if the processing changes"*. The yes of §5.2 is written to be that express
+  and specific permission: it names the mailbox, what is read and what for. **Whether it is
+  enough is a reading the owner, or the lawyer, makes** (§11 A8).
+
+So on managed the feature is on for Google and Microsoft accounts only once the texts say it
+(§10 D9), and the switch stays off until then (§8.7).
+
+## 6. The screens
+
+One page per mailbox, *Abonnementen/diensten* in Dutch; the English name is the owner's
+(§11 A2). It is reached from the person's own page and from Finish step 4, and only where the
+mailbox is yours and the switch is on. The word also names a customer's plan, so the billing pages
+keep to *plan* and this page never says *plan*.
+
+### 6.1 The yes, with its notice
+
+Before anything is read, the page shows the notice and two buttons. Nothing is ticked beforehand,
+and *Not now* leaves nothing behind.
+
+| | English | Dutch (waits for the owner's check) |
+|---|---|---|
+| Title | Who still writes to ‹address›? | Wie schrijft er nog naar ‹adres›? |
+| What is read | To make this list, Ownpace reads ‹address› once more: who sent each message, when, and its unsubscribe lines. Not the subject, and not the message itself. | Om deze lijst te maken leest Ownpace ‹adres› nog een keer: wie elk bericht stuurde, wanneer, en de afmeldregels. Niet het onderwerp, en niet het bericht zelf. |
+| What is kept | It keeps one line per sender: newsletters, shops, services and accounts. Not people who simply wrote to you. | Het bewaart één regel per afzender: nieuwsbrieven, winkels, diensten en accounts. Geen mensen die u gewoon schreven. |
+| Who sees it | Only you see the list. | Alleen u ziet de lijst. |
+| Deleting | You can delete the list at any time. That also takes back this yes. | U kunt de lijst altijd verwijderen. Daarmee trekt u ook dit ja in. |
+| Nothing is sent | Ownpace sends nothing. You unsubscribe or change your address yourself; the list shows how. | Ownpace verstuurt niets. Afmelden of uw adres wijzigen doet u zelf; de lijst laat zien hoe. |
+| How long | The list is deleted at the latest 90 days after this mailbox's mail migration has finished. | De lijst wordt uiterlijk 90 dagen na het afronden van de mailmigratie van deze mailbox verwijderd. |
+| Buttons | **Yes, make the list** · Not now | **Ja, maak de lijst** · Nu niet |
+
+### 6.2 The list
+
+- **Which of the two it is**, at the top: *Your address changes to ‹new›: tell each sender, or
+  stop it.* or *Your address stays the same: there is nothing to tell. You can stop what you no
+  longer want.*
+- **How far the reading came**: reading (folders read of folders found), finished on ‹day›, or
+  stopped at ‹n› of ‹m› folders with the reason as a category and *Go on*. Nothing found is said
+  only after a reading that finished.
+- **Three groups**: *Newsletters and marketing*, *Accounts and services*, *Not sure*. Each row:
+  the name **with its domain**, the last day, how many, how often, and what the person marked.
+- ***Look again*** starts a scan of what arrived since; ***Delete this list*** deletes it and
+  takes back the yes, after one confirmation.
+
+### 6.3 One sender
+
+Opening a sender reads its last message's header lines again from the mailbox, and explains what
+the person can do, with **nothing sent**:
+
+- **a link the person opens themselves**, shown with its full host, only `https:`;
+- **a mail from the person's own mail program**: a `mailto:` draft to the address the sender gave;
+- ***Open their mail of ‹day›*** in the old mailbox: every such mail has its own link at the
+  bottom, and that is the way when the header lines offer none;
+- **for moving** (only where the address changes): *first give them your new address, at their
+  site or by answering them; when their mail arrives at the new address, stop the old one*;
+- **the old provider's own subscriptions page**, where it has one. This list
+  (`PROVIDER_SUBSCRIPTION_PAGES`) is **empty** in this version: no such page could be read on
+  2026-12-25, and an entry is never written from memory (the discipline of `NOT_TAKEN_ALONG`).
+
+Nothing is offered for a sender the old provider did not confirm (§2.5); the page says why. Then
+the person marks what they did: *I stopped this*, *I gave them my new address*, *I keep this as it
+is*, or clears the mark. *I gave them my new address* is offered only where the address changes.
+
+### 6.4 Where the page is not
+
+Not on a grant or progress link's page, not on an owner's view of somebody else's migration, not
+in any mail Ownpace sends, not in the digest.
+
+## 7. The self-host appliance
+
+The engine and the tables are shared, so the appliance gets the list with the same rules (hard
+rule 5, ADR-0003). It applies the shared chain on Postgres and on PGlite. What differs:
+
+- **Nobody signs in.** A person typing on the appliance's page is its owner (0168 §7). The
+  recommendation (§11 A1) is that the list is there for every mailbox set up on it, each behind
+  its own yes, recorded as given by `operator`.
+- **The switch is its owner's**: `OWNPACE_WHO_WRITES=true` in its `.env`, off by default like
+  managed's (§8.7).
+- **The scan runs through its own scheduler** (`Scheduler.runOnce`, under an id of its own so
+  that it never joins a pass), started by the same press.
+- **No plan and no pace**: one scan at a time per mailbox is its only limit.
+- **The 90 days** are kept by the appliance's nightly clean-up, beside its log retention.
+
+## 8. The technical design
+
+### 8.1 Names in code
+
+*Subscription* already means a customer's plan, and `packages/shared/src/sender.ts` already means
+the person who sends a link. So in code a sender on this list is a **correspondent**: the tables
+`correspondent_list`, `correspondent` and `correspondent_action`, `/correspondents` on the wire,
+`Correspondents.tsx` on screen. The privacy policy already uses the word for the people who write
+to a mailbox.
+
+### 8.2 The read on the sources (T2)
+
+One more method on the two mail sources, off the port and asked for by name, as `measureMailbox`
+is: `readHeaderLines(folder, { names, since, cursor, limit })`, answering header lines as
+`{ name, value }` pairs, an arrival time and an opaque reference per message, a next cursor and
+whether there is more.
+
+- **IMAP** (`packages/connectors/src/imapflow-source.ts`): the mailbox is opened read-only
+  (EXAMINE), a UID search bounds the window, and the fetch asks
+  `BODY.PEEK[HEADER.FIELDS (…)]`, which `imapflow` sends for `headers: [names]`. The cursor is
+  `UIDVALIDITY:last UID read`, in a form of its own, never a pass's cursor.
+- **Graph** (`packages/connectors/src/graph-mail-source.ts`): a GET of the folder's messages with
+  `$select=id,receivedDateTime,internetMessageHeaders`, oldest first, through the throttle
+  limiter that already honours `Retry-After`. The connector keeps the asked names and drops the
+  rest.
+- **The wrappers forward it**, each by its own rule: the Graph fallback to whichever source is
+  active, Gmail's folder view with All Mail's real folder, and the test marker's wrapper filtered
+  by Subject. A wrapper that forgot would make the feature silently absent, so a test pins each.
+- One message's lines can be read again by its reference (`readHeaderLinesOf`), for §6.3.
+
+### 8.3 The tables (T3)
+
+Three, in the shared chain under forced row security, in `PURGED_TABLES`. The owner's outline
+named two; the code showed that the yes and the scan's state need a row before any sender has one,
+so they have a table of their own, and everything else hangs on it.
+
+| Table | One row per | Holds |
+|---|---|---|
+| `correspondent_list` | mailbox (migration) | the yes (who, when, which notice), the period's start, the scan's state and how far it came, a cursor per folder |
+| `correspondent` | sender and mailbox | the key of §2.4, kind, name, domain, list id, counts, first and last day, what the last message offers (kinds, never a link), where the last message is |
+| `correspondent_action` | thing the person did | which sender, what (`stopped`, `moved`, `kept`, `cleared`), who, when |
+
+Deleting the `correspondent_list` row deletes the rest (`ON DELETE CASCADE`), and deleting the
+migration deletes that row. A managed migration grants the system role what the purge and the
+nightly clean-up need, and adds Support's view of counts (T9).
+
+### 8.4 The scan (T4)
+
+One engine (`packages/orchestration`), run by the worker's job `run-correspondent-scan` on
+managed and by the appliance's scheduler. Modelled on discovery
+(`apps/worker/src/jobs/run-discovery.ts`): ids only in its payload (ADR-0004), the application
+role under row security, one run at a time per mailbox.
+
+It refuses, each with its own code: no yes; the switch off; the first copy of mail not in yet; a
+scan already running; on managed, a closed or held organisation, and on Free a second scan within
+the pace of a pass (once a day outside the Alpha; `packages/managed/src/pace.ts`). It reads folder
+by folder in batches, writes each batch's counts and cursor in one transaction, stops taking work
+ten minutes before the job's hour ends, and records how far it came.
+
+### 8.5 The contract and the doors (T5)
+
+One contract for both editions (ADR-0026), in `packages/shared/src/correspondent-list.ts` and
+`apps/api/docs/openapi.yaml`; managed under `/api/correspondents`, the appliance under
+`/correspondents`. Every refusal carries a stable code and its sentence in English and Dutch
+(workplan 0182).
+
+| Door | Does |
+|---|---|
+| `GET /correspondents` | whether the feature is on here, and which mailboxes are yours |
+| `GET /correspondents/{mappingId}` | the yes, the scan's state, whether the address changes, the senders |
+| `PUT /correspondents/{mappingId}/consent` | records the yes, naming the notice it was given to |
+| `POST /correspondents/{mappingId}/scan` | starts a scan |
+| `GET /correspondents/{mappingId}/senders/{correspondentId}` | reads the last message's lines again and says what can be done |
+| `POST /correspondents/{mappingId}/senders/{correspondentId}/actions` | records what the person did |
+| `DELETE /correspondents/{mappingId}` | deletes the list and takes back the yes |
+
+A sender is named in a path by its row's id, never by its name or domain, so no name reaches a
+request log.
+
+### 8.6 The screens (T6)
+
+`apps/web/src/pages/Correspondents.tsx`, its service and its strings (`correspondents.*`, English
+and Dutch with key parity), a line on `Person.tsx` and a link in Finish step 4. A link is drawn
+from parsed parts only, never from a header's raw text; it opens in a new tab with no referrer.
+
+### 8.7 The switch
+
+`OWNPACE_WHO_WRITES`, read by one function (`whoWritesAvailability`). Only exactly `true` is on.
+Off, every door answers `not_enabled`, the first door says so to the web app, which then shows no
+entry, and the job refuses. **To turn it on, on managed:** only after §5.3's texts are approved
+by the owner and merged; then set `OWNPACE_WHO_WRITES=true` in the stack's `.env` for the `api`
+and the `worker` (`deploy/compose/managed.yml` hands it to both) and bring the stack up again.
+**On the appliance:** the same line in its `.env`.
+
+## 9. The plan
+
+Each task lands alone, with its proof. Nothing is on for anybody until the switch is set.
+
+- **T0 — the guide.** *Your address changes: who to tell, and how*, in English and Dutch, served
+  at `/docs/new-address`. No scan, no claim about any one service. Proof: the guides' own tests
+  (outline, ids in both languages, links, words).
+- **T1 — the written rules.** `packages/shared`: reading the header lines, the unsubscribe URIs,
+  the organisation's domain, the sorting, the grouping, how often. Proof: unit tests on every
+  rule of §2, and property tests (no scheme but `https` and `mailto` ever comes out; grouping
+  does not depend on the order of the messages; counting in two halves equals counting at once).
+- **T2 — the read.** §8.2. Proof: the sources' unit tests on fakes (the query asks header fields
+  only; the mailbox is opened read-only; Graph's other lines are dropped), a test per wrapper,
+  and `a-source-that-only-reads` unchanged and passing.
+- **T3 — the tables.** §8.3, the store, the purge, the 90 days. Proof: on a real database, a row
+  invisible to another organisation, the cascade from the yes, the purge guards, the clean-up
+  deleting only lists whose mail finished more than 90 days ago.
+- **T4 — the scan.** §8.4. Proof: the engine on a fake source and a real database (a second scan
+  changes nothing; a new numbering recounts; a stop says how far), the job's refusals, the job
+  counted where jobs are counted.
+- **T5 — the doors.** §8.5. Proof: the OpenAPI guards, every refusal in both languages, the rule
+  of who sees names with its own test, the appliance answering the same shapes.
+- **T6 — the screens.** §6. Proof: the page's unit tests, the copy guards, the UI smoke in both
+  editions.
+- **T7 — the words outside the app.** §5.3: the owner approves; the Dutch waits for the owner's
+  check.
+- **T8 — tested where it runs** (`docs/testing.md`). A real database for T3 to T5; mail seeded
+  with these header lines against the Stalwart fixture; the appliance's end-to-end test; a
+  section of the managed gate. What needs a container runtime is named in the Status block with
+  what ran in its place.
+- **T9 — Support's counts.** A view of counts, read by Support's page, every read logged.
+- **T10 — the watch (step 2).** *Wrote again* read from the listing a pass already makes, with no
+  new read. Only when T0 to T9 are whole and their gates green.
+- **T11 — parked.** Step 3, and the one-click request.
+
+**Order.** T0 stands alone. Then T1, T2, T3, T4, T5, T6. T8 runs with each. T7 is the owner's at
+any time, and is the gate for the switch on managed. T9 after T3.
+
+**If the one-click request is ever built** (not in this plan): only the POST of RFC 8058, at a
+person's press (ADR-0043), for a signature the old provider confirmed that covers both header
+lines, never for mail in Junk, under the host rule of `packages/shared/src/reachable-host.ts` in
+both editions (it is off on the appliance today, and here the link comes from a stranger's mail),
+with no cookie, no redirect followed and the answer's text thrown away. One press for many would
+follow ADR-0024's pattern.
+
+**Not in this plan:** sending anything to anyone; reading a message's text; a language model;
+anything about what a person pays for; a list for somebody else's mailbox; organisations.
+
+## 10. The owner's decisions of 2026-12-25
+
+These are decided. Each is restated with the product's reason, and none is reopened here.
+
+- **D1 — Built in steps, during the Alpha.** (0) the guide with no scan; (1) the list; (2) the
+  watch on who writes again; (3) later, links to the settings pages of common services, a drafted
+  request the person sends themselves, and a line *quiet for 60 days*. *Why:* the guide helps
+  every tester from the first day and needs no consent; each later step is only worth building on
+  what testers do with the one before.
+- **D2 — For every mailbox that is added, read from the source mailbox.** A destination that is
+  added as a source is read like any source. Where the address changes (a confirmed row in
+  `address_change`) a sender can be moved or stopped; where it stays, only stopped; the screen
+  says which. *Why:* the old mailbox is where the senders still write, and a mailbox that keeps
+  its address still gains from a tidy-up before the move.
+- **D3 — Both editions together, in every plan.** The code is shared and sits outside
+  `packages/managed`; Free has it, with no price of its own. *Why:* closing the old account is
+  the point of the product for everybody, and a self-hoster's mailbox has the same senders.
+- **D4 — Only the person signed in, for their own mailboxes.** Not for somebody else's mailbox,
+  also not one the owner connected for them, and not on a grant or progress link's page. Support
+  sees counts, never a name. Households only. *Why:* who writes to somebody says what they read,
+  buy and belong to; that is theirs alone, in a family too.
+- **D5 — The first version sends nothing.** It explains, for each sender, what the person can do.
+  The one-click request of RFC 8058 is not built until testers ask for it. *Why:* a request sent
+  by Ownpace to a link from a stranger's mail is a new kind of risk, and explaining already ends
+  most of the work.
+- **D6 — What it claims, and how.** Newsletters and marketing, and accounts and services that
+  wrote; nothing about what a person pays for. Header lines only, never a message's text. Written
+  rules, no language model. *Why:* every row can be explained by a line the person can look up,
+  and nothing private is read to make it.
+- **D7 — One row per sender and no links**, until the person deletes the list, and at most 90
+  days after the mail migration finished. *Why:* a link can be a key to somebody's account at a
+  sender, so it is read when needed and never kept; and the list has no use once the move is
+  long over.
+- **D8 — A separate, explicit yes per mailbox before the first scan.** Taking it back deletes the
+  list. *Why:* it is a use of the mailbox beyond copying it, and the providers' terms ask for
+  that yes (§5.4).
+- **D9 — The privacy texts are altered so that the feature can run**, in this repository, where
+  they live: both privacy texts, the screen that asks the yes (which carries the notice itself),
+  and `docs/google-oauth-verification.md`. The owner approves the words; the Dutch waits for the
+  owner's check; no new acceptance step, since by the owner's word nobody has accepted the
+  present version yet. On managed the feature is on for Google and Microsoft accounts once the
+  texts say it. *Why:* Google's policy asks for the words before the use (§5.4).
+- **D10 — Step 3's directory of settings pages is our own and small**: at most 50 services that
+  Dutch households use, each entry with its source and the date it was read, held to the
+  discipline of `NOT_TAKEN_ALONG` (`packages/shared/src/address-forms.ts`). *Why:* a wrong link
+  under Ownpace's name sends somebody to the wrong place; a short list can be kept true.
+- **D11 — The name.** Dutch: *Abonnementen/diensten*. The English is the owner's to choose;
+  *Subscriptions/services* is a proposal. The word also names a customer's plan, so the billing
+  pages keep to *plan*.
+
+## 11. Assumptions that wait for the owner's yes
+
+Answered on 2026-12-25 without the owner, as asked, each with a recommendation. Each is built so
+that changing it is one place in the code.
+
+- **A1 — The appliance has no sign-in: is the list there for every mailbox set up on it?**
+  **Assumed: yes**, each behind its own yes, behind the switch. *Why:* whoever types on its page
+  is its owner (0168 §7). *Caution:* an appliance that an admin runs for many people has no flag
+  that says so; there the switch is that admin's decision, and the yes screen says the list is
+  for one's own mailbox. *To change:* `whoWritesAvailability`.
+- **A2 — The English name.** **Assumed: *Subscriptions/services*,** the owner's own proposal. *To
+  change:* two strings (`correspondents.title`, the Dutch untouched).
+- **A3 — The list hangs on the mail migration, not on the connected account.** *Why:* the 90
+  days, the first copy, the person and the purge are all facts of a migration, and the appliance
+  has no account rows. *Cost:* two migrations that read one mailbox have two lists. *To change:*
+  the key of `correspondent_list`.
+- **A4 — The period looked at is twelve months** back from the first scan. *Why:* a yearly
+  renewal mail falls inside it; older mail mostly names senders who stopped by themselves. *To
+  change:* `MONTHS_LOOKED_BACK`.
+- **A5 — The words of the yes screen** are §6.1's, in both languages. **The Dutch waits for the
+  owner's check.**
+- **A6 — The organisation's domain is worked out by a written rule**, not by the Public Suffix
+  List. *Why:* that list would be a new dependency to keep current, for a grouping that only has
+  to be good enough to recognise a shop. *Cost:* under a suffix the rule does not know, two
+  organisations could fall into one row. **Recommended: keep the rule** until a tester's list
+  shows a wrong group; then take the list as a dependency.
+- **A7 — A third table** for the yes and the scan's state (§8.3), where the outline named two.
+- **A8 — The yes is the express permission Microsoft's terms ask for**, and the legal basis is
+  consent (§5.3, §5.4). **Recommended: put both to the lawyer with the policy's next pass**; the
+  switch is off until the owner says the texts are right.
+- **A9 — The switch is off by default on the appliance too.** *Why:* one code path, and a feature
+  no tester has used should not appear by itself. **Recommended:** turn the appliance's default on
+  in the release after the first testers have used the list. *To change:* `whoWritesAvailability`.
+- **A10 — Header lines the outline named and this version does not read** (§2.2): `Sender`,
+  `Reply-To`, `To`, `Delivered-To`, `DKIM-Signature`. **Recommended: leave them out** until a rule
+  needs them.
+- **A11 — One press, *Delete this list*, both deletes the list and takes back the yes.** *Why:*
+  one thing to understand; a list wanted again is one yes away.
+- **A12 — On Free a scan follows the pace of a pass** (0157): once a day outside the Alpha, and
+  the Alpha's pace during it.
+- **A13 — *Finished*, for the 90 days, is the day the mail data type ended** (`path_lifecycle`,
+  `done`, `ended_at`). A migration kept copying (the continuous lane) has not finished, so its
+  list stays until it is deleted.
