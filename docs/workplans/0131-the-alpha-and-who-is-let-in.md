@@ -2,7 +2,11 @@
 
 > **In one line:** Umbrella for the managed alpha: its decisions (free, invite-only, Dutch, no backups), an alpha note on pages and grant mail, experimental labels on `SOURCE_CARDS`, Billing wording, end-of-alpha fate, go/no-go list for 0132 to 0150 and 0152 to 0154.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: the Dutch of alpha.42 to alpha.46 stands (records).** Docs only. The sentences those
+five releases added or changed in Dutch were put to the owner on 2026-12-25, who answered: *"They
+stand"*. None of them waits for a read, and one changes when the owner says so.
 
 **2026-12-24: the *Experimental* tag's fold links the page of known limitations (T2 (b)).** Built
 with that page (0144 T2), for alpha.43; merged in #2506. The link is the fold's last line, in the
