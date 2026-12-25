@@ -1569,14 +1569,25 @@ describe('after: what the deploy left that is not what the tag says', () => {
       const s = stage('after');
       const edit = (id: string, change: (env: string) => string) =>
         writeFileSync(join(s.stub, 'env', id), change(readFileSync(join(s.stub, 'env', id), 'utf8')));
-      edit(IDS.api, (e) => `${e}BACKUP_RETENTION_DAYS=30\n`);
+      // A number of days that nothing else this prints can read as. It was 30
+      // until 2026-12-25, when the copy's line said *gone by 2026-12-30* and
+      // this case failed on every run for a day; it had failed for a minute
+      // of every hour before, whenever a clock time in the output read :30.
+      // What is asked is that the VALUE is not printed, so the value is one no
+      // date, clock time or count is.
+      const DAYS_SET_BY_HAND = '4321';
+      edit(IDS.api, (e) => `${e}BACKUP_RETENTION_DAYS=${DAYS_SET_BY_HAND}\n`);
       edit(IDS.worker, (e) => e.replace('OWNPACE_STAGE=alpha', 'OWNPACE_STAGE=alhpa'));
       const r = run(s, ['-v', 'after', NEXT.tag]);
       expect(lineOf(r, 'settings')).toBe('STOP settings: not as published: OWNPACE_STAGE (worker), BACKUP_RETENTION_DAYS (api)');
       expectStops(r, 'settings');
       // -v says why, in settings-check.sh's own words and without the values.
       expect(r.out.replace(/\n {5}/g, '')).toContain('not a word the code knows');
-      expect(r.out).not.toMatch(/alhpa|\b30\b/);
+      expect(r.out).not.toMatch(new RegExp(`alhpa|\\b${DAYS_SET_BY_HAND}\\b`));
+      // And the output does carry dates and clock times, which is why the
+      // value above may not be a number one of them can be.
+      expect(r.out).toMatch(/gone by \d{4}-\d\d-\d\d/);
+      expect(r.out).toMatch(/took at \d\d:\d\d UTC/);
 
       const t = stage('after');
       rmSync(join(t.stub, 'ps', 'worker'));
