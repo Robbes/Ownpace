@@ -69,8 +69,6 @@ const TOKEN_TENANT_B = createTestToken(API_TENANT_B, 'admin');
 // Role-guard tokens (0039 T1). The role the API enforces is the MEMBERSHIP
 // row's, not the claim — see seed-membership.ts — so each token's sub gets
 // its own seeded row below.
-const TOKEN_VIEWER_A = createTestToken(API_TENANT_A, 'viewer', 'user-viewer-billing');
-const TOKEN_MEMBER_A = createTestToken(API_TENANT_A, 'member', 'user-member-billing');
 const TOKEN_ADMIN_A = createTestToken(API_TENANT_A, 'admin', 'user-admin-billing');
 
 describe('Billing Route Isolation', () => {
@@ -96,8 +94,6 @@ describe('Billing Route Isolation', () => {
     await seedMembership(superuserPool, API_TENANT_A, `user-${API_TENANT_A}`, 'admin');
     await seedMembership(superuserPool, API_TENANT_B, `user-${API_TENANT_B}`, 'admin');
     // Role-guard rows (0039 T1) — cascade-delete with the tenant.
-    await seedMembership(superuserPool, API_TENANT_A, 'user-viewer-billing', 'viewer');
-    await seedMembership(superuserPool, API_TENANT_A, 'user-member-billing', 'member');
     await seedMembership(superuserPool, API_TENANT_A, 'user-admin-billing', 'admin');
 
     request = supertest(app);
@@ -403,69 +399,24 @@ describe('Billing Route Isolation', () => {
     // mirroring the Tenants routes; on 2026-08-10 the owner overturned the
     // recorded member-visible line for READS too -- billing is owner/admin
     // in both directions now.
-
-    it('refuses a viewer everywhere money moves', async () => {
-      const attempts = [
-        [
-          'post',
-          `/api/billing/invoices/${randomUUID()}/pay`,
-          { redirectUrl: 'https://example.test/billing' },
-        ],
-        ['patch', `/api/billing/payment-methods/${randomUUID()}/default`, {}],
-      ] as const;
-      for (const [method, path, body] of attempts) {
-        const response = await (request as any)[method](path)
-          .set('Authorization', `Bearer ${TOKEN_VIEWER_A}`)
-          .send(body);
-        expect(response.status, `${method} ${path}`).toBe(403);
-      }
-    });
-
-    it('refuses a plain member too -- money writes are owner/admin only', async () => {
-      // The default, since the add route is retired (0006 §AD).
-      const response = await request
-        .patch(`/api/billing/payment-methods/${randomUUID()}/default`)
-        .set('Authorization', `Bearer ${TOKEN_MEMBER_A}`)
-        .send({});
-      expect(response.status).toBe(403);
-    });
+    //
+    // Three cases stood here that a viewer and a member are refused, on every
+    // write and every read. Since managed migration 0078 no row can hold
+    // either role, so nobody in an organisation is refused here; the guard
+    // stays on the routes, and what a role that is neither would meet is
+    // `requireRole`'s own test.
 
     it('an admin passes the guard, and meets what is behind it', async () => {
-      // The GUARD is what this test is about: an admin gets past it, where a
-      // viewer and a member above do not. Until 0111 slice 4a this asked the
+      // An admin gets past the guard. Until 0111 slice 4a this asked the
       // retired generate route, which answered 409 behind the guard; the route
       // is gone. Paying an invoice that does not exist answers 404 behind the
       // guard, before Mollie is asked anything, so passage reads as 404, not
-      // 403. A lookup evaluated BEFORE the role guard would tell a viewer
-      // whether an invoice exists.
+      // 403.
       const response = await request
         .post(`/api/billing/invoices/${randomUUID()}/pay`)
         .set('Authorization', `Bearer ${TOKEN_ADMIN_A}`)
         .send({});
       expect(response.status).toBe(404);
-    });
-
-    it('reads are owner/admin too: viewers and members get 403 on every billing read (owner decision 2026-08-10)', async () => {
-      const reads = [
-        '/api/billing/usage',
-        '/api/billing/usage/history',
-        '/api/billing/invoices',
-        '/api/billing/payment-methods',
-      ] as const;
-      for (const lesserToken of [TOKEN_VIEWER_A, TOKEN_MEMBER_A]) {
-        for (const path of reads) {
-          const response = await request
-            .get(path)
-            .set('Authorization', `Bearer ${lesserToken}`);
-          expect(response.status, path).toBe(403);
-        }
-      }
-
-      // An admin still reads everything the guard fences.
-      const usage = await request
-        .get('/api/billing/usage')
-        .set('Authorization', `Bearer ${TOKEN_ADMIN_A}`);
-      expect(usage.status).toBe(200);
     });
   });
 

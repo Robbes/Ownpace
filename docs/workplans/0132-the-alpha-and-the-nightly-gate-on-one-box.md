@@ -35,6 +35,16 @@ asked on 2026-12-25 whether to change it: *"Yes, ask the port"*.
 - **Not dispatched yet.** The probe runs on the owner's *go*; its first run with this rule is the
   one after the next deploy of live.
 
+**2026-12-25, records: live runs alpha.46 (T6).** Docs only; times are UTC.
+- **alpha.46 took on 2026-12-25**, after its release was published at 08:18 (run 51752400746) and
+  before 08:34, reversible over alpha.45: no migration and no pin moved. The deploy's own checks
+  answered.
+- **The outside probe was green at the first run** (run 51756107154, at 08:35), with the list of
+  the front's ports as it stood since 2026-12-24. The hold's last lift reads 08:34.
+- **Open:** `afternoon` for alpha.46, due after the daily duties of 2026-12-25 (0187 T6), and what
+  the owner's test migration from a Microsoft account reads on live (0162), which no lane can.
+- **The next deploy is one-way**: alpha.47 carries two managed migrations (0146's Status).
+
 **2026-12-25, records: live runs alpha.45, after alpha.44 the evening before (T6).** Docs only; times
 are UTC. The entry of 2026-12-24 below planned alpha.43 for the evening of 2026-12-25. The owner
 skipped it as well and took alpha.44 the evening it was tagged (*"We indeed skip deployment of 43,

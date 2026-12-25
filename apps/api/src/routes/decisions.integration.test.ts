@@ -74,12 +74,15 @@ describe('Decision Queue Routes', () => {
     );
 
     // The membership gate (0020 T1): every token's (tenantId, sub) must exist.
-    for (const [tenant, role] of [
-      [DEC_TENANT_A, 'member'],
-      [DEC_TENANT_A, 'owner'],
-      [DEC_TENANT_B, 'owner'],
+    // Each token's subject, by the name its token gives it, and the role its
+    // row holds: an admin where the token says member, which no row can hold
+    // since managed migration 0078.
+    for (const [tenant, named, role] of [
+      [DEC_TENANT_A, 'member', 'admin'],
+      [DEC_TENANT_A, 'owner', 'owner'],
+      [DEC_TENANT_B, 'owner', 'owner'],
     ] as const) {
-      await seedMembership(superuserPool, tenant, `user-${role}-${tenant}`, role);
+      await seedMembership(superuserPool, tenant, `user-${named}-${tenant}`, role);
     }
 
     // Seed decisions directly (raising is detector-side; no route creates them).
@@ -138,13 +141,10 @@ describe('Decision Queue Routes', () => {
   });
 
   describe('POST /api/decisions/:id/resolve', () => {
-    it('refuses a plain member — answering is owner/admin', async () => {
-      const response = await request
-        .post(`/api/decisions/${pendingId}/resolve`)
-        .set('Authorization', `Bearer ${TOKEN_MEMBER_A}`)
-        .send({ resolution: { action: 'create_mapping' } });
-      expect(response.status).toBe(403);
-    });
+    // "Refuses a plain member" stood here until managed migration 0078: no
+    // row can hold a role below admin, so there is nobody in an organisation
+    // whom answering is refused. What a role that is neither would meet is
+    // `requireRole`'s own test.
 
     it('refuses to answer another tenant decision (RLS)', async () => {
       const response = await request

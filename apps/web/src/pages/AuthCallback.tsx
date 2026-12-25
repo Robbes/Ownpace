@@ -104,7 +104,8 @@ const AuthCallback: React.FC = () => {
             id: me.userId,
             email,
             name: email.split('@')[0],
-            role: me.role ?? 'member',
+            // No organisation, so no role: nobody who may manage one.
+            role: me.role ?? '',
           },
           me.tenantId ?? '',
           me.operator === true,

@@ -105,7 +105,7 @@ const MEMBERS = [
     tenantId: 'acme',
     userId: 'user-b',
     email: 'collega@acme.nl',
-    role: 'member',
+    role: 'admin',
     status: 'invited',
     invitedAt: '2026-08-01T09:00:00.000Z',
     joinedAt: null,
@@ -357,6 +357,9 @@ describe('removing', () => {
 });
 
 describe('the read-only roles', () => {
+  // No row can hold a role below admin since managed migration 0078, and
+  // `viewer` was one: it stands here for a role that is neither owner nor
+  // admin, which this page still gives no control.
   it('gives a viewer the list without any controls', async () => {
     auth.user = { id: 'user-v', email: 'kijker@acme.nl', name: 'V', role: 'viewer' };
     renderScreen();
@@ -371,7 +374,7 @@ describe('the read-only roles', () => {
     // changing it is not yours to do.)
     expect(screen.queryByRole('combobox', { name: /^Role / })).not.toBeInTheDocument();
     // The role still shows, as text.
-    expect(screen.getByText('Member')).toBeInTheDocument();
+    expect(screen.getByText('Admin')).toBeInTheDocument();
   });
 });
 

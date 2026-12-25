@@ -245,8 +245,8 @@ export interface ServerFacts {
 /** The most of a browser's `User-Agent` a report carries, in characters. */
 export const MAX_BROWSER_LINE = 300;
 
-/** The roles a member can have (`tenant_member.role`). */
-const ROLES: readonly string[] = ['owner', 'admin', 'member', 'viewer'];
+/** The roles a member can have (`tenant_member.role`; two since managed migration 0078). */
+const ROLES: readonly string[] = ['owner', 'admin'];
 
 /**
  * EVERY LABEL A REPORT'S FACT LINE CAN START WITH. The guard holds every line

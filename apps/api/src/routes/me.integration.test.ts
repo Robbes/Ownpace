@@ -80,9 +80,9 @@ describe('GET /api/me', () => {
        ON CONFLICT (id) DO NOTHING`,
       [TENANT_ONE, TENANT_TWO],
     );
-    await seedMembership(pool, TENANT_ONE, SOLO, 'member');
+    await seedMembership(pool, TENANT_ONE, SOLO, 'admin');
     await seedMembership(pool, TENANT_ONE, BOTH, 'owner');
-    await seedMembership(pool, TENANT_TWO, BOTH, 'viewer');
+    await seedMembership(pool, TENANT_TWO, BOTH, 'admin');
   });
 
   afterAll(async () => {
@@ -101,9 +101,9 @@ describe('GET /api/me', () => {
       userId: SOLO,
       email: `${SOLO}@integration.test`,
       tenantId: TENANT_ONE,
-      role: 'member',
+      role: 'admin',
     });
-    expect(res.body.tenants).toEqual([{ tenantId: TENANT_ONE, role: 'member' }]);
+    expect(res.body.tenants).toEqual([{ tenantId: TENANT_ONE, role: 'admin' }]);
   });
 
   it('takes the role from the DATABASE, not from the token that claims one', async () => {
@@ -113,7 +113,7 @@ describe('GET /api/me', () => {
       .set('Authorization', `Bearer ${token(SOLO, { role: 'owner' })}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.role).toBe('member');
+    expect(res.body.role).toBe('admin');
   });
 
   it('does not GUESS between two organisations, and does not refuse either', async () => {
@@ -127,7 +127,7 @@ describe('GET /api/me', () => {
     expect(res.body.tenants).toEqual(
       expect.arrayContaining([
         { tenantId: TENANT_ONE, role: 'owner' },
-        { tenantId: TENANT_TWO, role: 'viewer' },
+        { tenantId: TENANT_TWO, role: 'admin' },
       ]),
     );
     expect(res.body.tenantId).toBeUndefined();
@@ -142,7 +142,7 @@ describe('GET /api/me', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.tenantId).toBe(TENANT_TWO);
-    expect(res.body.role).toBe('viewer');
+    expect(res.body.role).toBe('admin');
     expect(res.body.tenants).toHaveLength(2);
   });
 
@@ -158,7 +158,7 @@ describe('GET /api/me', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.tenantId).toBe(TENANT_TWO);
-    expect(res.body.role).toBe('viewer');
+    expect(res.body.role).toBe('admin');
     expect(res.body.tenants).toHaveLength(2);
   });
 
@@ -250,7 +250,7 @@ describe('GET /api/me — the label follows a verified address change', () => {
       [TENANT],
     );
     await seedMembership(pool, TENANT, MOVER, 'owner');
-    await seedMembership(pool, TENANT, NEIGHBOUR, 'member');
+    await seedMembership(pool, TENANT, NEIGHBOUR, 'admin');
   });
 
   afterAll(async () => {
@@ -296,7 +296,7 @@ describe('GET /api/me — the label follows a verified address change', () => {
      */
     await pool.query(
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status, invited_at)
-       VALUES ($1, $2, $3, 'member', 'invited', now())
+       VALUES ($1, $2, $3, 'admin', 'invited', now())
        ON CONFLICT (tenant_id, user_id) DO NOTHING`,
       [TENANT, 'pending:me-invitee', 'someone-else@integration.test'],
     );

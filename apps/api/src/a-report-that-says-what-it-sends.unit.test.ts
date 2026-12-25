@@ -396,7 +396,7 @@ describe('a fixed list of field names, so a whole row cannot slip through', () =
 
 describe('what support needs, from the records', () => {
   it('names the migration on the page: its state, the grant, the grant link, and each data type', async () => {
-    const res = await preview(app(), ON_OUR_MIGRATION, { 'x-test-role': 'member' });
+    const res = await preview(app(), ON_OUR_MIGRATION, { 'x-test-role': 'admin' });
     expect(res.status, res.text).toBe(200);
     expect(res.body.lines).toEqual([
       `Page: /mappings/${MAPPING}/failures`,
@@ -404,7 +404,7 @@ describe('what support needs, from the records', () => {
       'Category: auth_expired',
       `Organisation: ${TENANT}`,
       expect.stringMatching(/^Build: v/),
-      'Role: member',
+      'Role: admin',
       'Organisation status: active',
       `Migration: ${MAPPING}, active`,
       'Grant: given',
@@ -543,9 +543,15 @@ describe('what support needs, from the records', () => {
     // carry a tab and a C1 control character, which a mail client may show
     // as a break.
     const long = `${BROWSER}\t\u0085X-Injected: yes ${'x'.repeat(2000)}`;
-    const res = await preview(app(), { page: '/', role: 'owner' }, { 'x-test-role': 'viewer', 'User-Agent': long });
+    const res = await preview(app(), { page: '/', role: 'owner' }, { 'x-test-role': 'admin', 'User-Agent': long });
     const browser = (res.body.lines as string[]).find((l) => l.startsWith('Browser: '))!;
-    expect(res.body.lines).toContain('Role: viewer');
+    expect(res.body.lines).toContain('Role: admin');
+    // A role that is none of the two (member and viewer were, until managed
+    // migration 0078) is not repeated: the line says it is not known.
+    for (const none of ['member', 'viewer', 'superuser']) {
+      const other = await preview(app(), { page: '/' }, { 'x-test-role': none });
+      expect(other.body.lines).toContain('Role: not known');
+    }
     expect(browser).not.toMatch(/[\p{Cc}\u2028\u2029]/u);
     expect(browser.length).toBeLessThanOrEqual('Browser: '.length + MAX_BROWSER_LINE);
     expect(browser.startsWith(`Browser: ${BROWSER} X-Injected: yes`)).toBe(true);

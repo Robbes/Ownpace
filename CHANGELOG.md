@@ -6,13 +6,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
-- **The outside probe asks a port what it is** (0132). The probe that looks at live from the
-  internet failed whenever a port answered on the front's address that was not on a list the owner
-  kept by hand. The front is a shared proxy, which holds ports for others that never reach the
-  machine, so each new one cost a red run and a look. A port that answers there is now asked what
-  it is, and fails the probe when the answer is one of live's own services: the database, the job
-  dashboard, the app, the API, the sign-in service or the status page. Any other answer is a note,
-  and the list is gone.
 - **An organisation's name is a name** (0093). The name of an organisation goes into the invitation
   mail, which Ownpace sends to any address an owner or admin names. It was free text: whoever asked
   for access, or renamed their organisation, could put a web address or a sentence of their own
@@ -21,6 +14,35 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   The invitation mail reads the name again before it carries it, and leaves out one that would be
   refused today: a name stored before this, or an organisation that nobody named, which is called
   after its owner's address. Nothing stored is changed, and the mail still says who invited.
+
+## [0.2.0-alpha.47] - 2026-12-25
+
+What the owner decided on 2026-12-25, built the same day. An organisation's people hold one of two
+roles, owner or admin: a member became an admin, and a viewer's access ended (0137). Signing out
+ends the sign-in at the API too (0158). The outside probe asks a port on the front what it is,
+where it read a list kept by hand (0132). Three decision records say what the product does
+(ADR-0006, ADR-0032, ADR-0041). **A deploy of this release over alpha.46 is one-way:** it carries
+two managed migrations, 0077 and 0078. No migration of the ledger, and no job schema version (49),
+pg-boss version or identity provider version moved since alpha.46.
+
+### Changed
+
+- **The outside probe asks a port what it is** (0132). The probe that looks at live from the
+  internet failed whenever a port answered on the front's address that was not on a list the owner
+  kept by hand. The front is a shared proxy, which holds ports for others that never reach the
+  machine, so each new one cost a red run and a look. A port that answers there is now asked what
+  it is, and fails the probe when the answer is one of live's own services: the database, the job
+  dashboard, the app, the API, the sign-in service or the status page. Any other answer is a note,
+  and the list is gone.
+- **Two roles: owner and admin** (0137). An organisation's people could hold four roles, and the
+  Team page has offered only owner and admin since September: a member could do what an admin does
+  on nearly every screen, and a viewer, called read-only, could change things. Both are gone. A
+  member is now an admin. A viewer has no access to the organisation any more, and the links that
+  person made have ended; give somebody who should only watch a progress link, which shows a
+  migration and can change nothing. A viewer's sign-in account goes as a removed member's does:
+  seven days later, unless they are a member elsewhere or an invitation or a request for access
+  waits for their address (privacy statement, section 9). Each change is in the organisation's own
+  record. The deploy that takes this is one-way.
 
 ### Security
 

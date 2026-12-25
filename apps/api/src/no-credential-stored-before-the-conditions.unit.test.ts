@@ -246,7 +246,7 @@ beforeAll(async () => {
 
   nextcloudSecret = sealed(DAV);
   await sql('INSERT INTO tenant (id, name) VALUES ($1, $2)', [TENANT, 'Accepting thuis']);
-  await sql(`INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, $2, 'tester@example.invalid')`, [
+  await sql(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, $2, 'tester@example.invalid', 'admin')`, [
     TENANT,
     TESTER,
   ]);
@@ -484,7 +484,7 @@ describe('with the switch on, before anything is accepted', () => {
   });
 
   it('another member’s acceptance is not this person’s', async () => {
-    await sql(`INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, 'colleague', 'c@example.invalid')`, [
+    await sql(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, 'colleague', 'c@example.invalid', 'admin')`, [
       TENANT,
     ]);
     await withTenant(driver, TENANT, (db) => recordAcceptance(db, TENANT, 'colleague', LEGAL_VERSIONS, 'en'));
@@ -515,7 +515,7 @@ describe('with the switch on while a text is still a draft, nobody is asked', ()
   beforeAll(async () => {
     process.env.OWNPACE_STAGE = 'alpha';
     // Somebody new, who has accepted nothing: were anybody asked, they would be.
-    await sql(`INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, 'newcomer', 'n@example.invalid')`, [
+    await sql(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, 'newcomer', 'n@example.invalid', 'admin')`, [
       TENANT,
     ]);
     texts.drafts.privacy = true;

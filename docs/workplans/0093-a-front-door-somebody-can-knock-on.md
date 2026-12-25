@@ -4,7 +4,7 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
-**2026-12-25: what an organisation may be called, for alpha.47.** The sweep of 2026-12-23 noted it
+**2026-12-25: what an organisation may be called, for alpha.48.** The sweep of 2026-12-23 noted it
 (0006 §AH): the organisation's name is free text, and the invitation mail (0156 T3) carries it to
 any address an owner or admin names, from Ownpace's own sender. The owner, asked on 2026-12-25
 whether to hold the name to a shape: *"Yes, and check it in mail too"*.

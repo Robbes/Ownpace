@@ -87,7 +87,6 @@ describe("a year's credit running out, told once", () => {
         `INSERT INTO tenant_member (tenant_id, user_id, email, role, status) VALUES
            ($1, 'u-owner', 'owner@example.invalid', 'owner', 'active'),
            ($1, 'u-admin', 'admin@example.invalid', 'admin', 'active'),
-           ($1, 'u-member', 'member@example.invalid', 'member', 'active'),
            ($1, 'u-gone', 'gone@example.invalid', 'owner', 'removed')`,
         [tenantId],
       );

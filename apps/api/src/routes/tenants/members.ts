@@ -157,15 +157,17 @@ function getSharedPool() {
 }
 
 /**
- * OWNER OR ADMIN, AND NOTHING BELOW, until every write names its roles
- * (workplan 0137 T7; the owner chose it on 2026-09-28, T0 option (b)).
+ * OWNER OR ADMIN, AND NO OTHER (workplan 0137 T7; the owner chose it on
+ * 2026-09-28, T0 option (b), and on 2026-12-25 what became of the rest).
  *
- * `member` and `viewer` still exist in the database, and rows that hold one
- * still read and list. What stops is granting one: the Team page called a
- * viewer read-only, and 36 write routes check only that the caller belongs to
- * the organisation, so a viewer could delete a migration or repoint its target
- * (0137 §1, §4). A role whose name promises less than it allows is not offered.
- * T2's PR, which gates those routes, widens these two schemas again.
+ * `member` and `viewer` were roles too. The Team page called a viewer
+ * read-only, and 36 write routes check only that the caller belongs to the
+ * organisation, so a viewer could delete a migration or repoint its target
+ * (0137 §1, §4). A role whose name promises less than it allows was no longer
+ * offered from 2026-09-28, and since managed migration 0078 the database
+ * holds neither: a member became an admin, and a viewer's row was removed
+ * (the owner, 2026-12-25: *"Member to admin"*). Somebody who should only
+ * watch is given a progress link.
  *
  * The refusal is a code the Team page says in the reader's language, with the
  * English beside it for everything else, as `too_many_tests` does.

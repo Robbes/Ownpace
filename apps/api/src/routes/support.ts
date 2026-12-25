@@ -408,9 +408,7 @@ router.get(
                WHERE tenant_id = ${tenantId}::uuid
                ORDER BY CASE role
                           WHEN 'owner'  THEN 0
-                          WHEN 'admin'  THEN 1
-                          WHEN 'member' THEN 2
-                          ELSE 3
+                          ELSE 1
                         END, email`,
         );
 

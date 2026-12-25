@@ -269,7 +269,9 @@ export const tenantMember = pgTable(
     tenantId: uuid('tenant_id').notNull().references(() => tenant.id, { onDelete: 'cascade' }),
     userId: text('user_id').notNull(),
     email: text('email').notNull(),
-    role: text('role', { enum: ['owner', 'admin', 'member', 'viewer'] }).notNull().default('member'),
+    // Owner or admin, and no other, with no default: every row that is written
+    // says which (managed migration 0078; until then also member and viewer).
+    role: text('role', { enum: ['owner', 'admin'] }).notNull(),
     status: text('status', { enum: ['active', 'invited', 'declined', 'suspended', 'removed'] })
       .notNull()
       .default('active'),

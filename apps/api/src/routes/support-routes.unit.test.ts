@@ -143,7 +143,7 @@ beforeAll(async () => {
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status, joined_at)
        VALUES ($1,'sub-jan','jan@alpha.test','owner','active',now()),
               ($2,'sub-ana','ana@beta.test','admin','active',now()),
-              ($1,'sub-gone','gone@alpha.test','member','removed',now())`,
+              ($1,'sub-gone','gone@alpha.test','admin','removed',now())`,
       [TENANT_A, TENANT_B],
     );
     await q(
@@ -845,7 +845,7 @@ describe('finding a person, and recording that it happened', () => {
       `INSERT INTO tenant_member (tenant_id, user_id, email, role, status, joined_at)
        VALUES ($1,'sub-jan','jan@alpha.test','owner','active',now()),
               ($2,'sub-ana','ana@beta.test','admin','active',now()),
-              ($1,'sub-gone','gone@alpha.test','member','removed',now())`,
+              ($1,'sub-gone','gone@alpha.test','admin','removed',now())`,
       [TENANT_A, TENANT_B],
     );
     // The log is cleared by the outer beforeEach, but the insert above runs

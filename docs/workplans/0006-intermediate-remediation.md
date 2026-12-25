@@ -1834,7 +1834,10 @@ in #2501.
    segmented there (0134 T5).
 4. What a member may do, and the acts for owners alone (0137, open questions 2 and 3): the role
    gates wait for them. **Answered 2026-12-24:** owner and admin stay, and `member` and `viewer` go
-   for good: somebody who only watches gets a progress link. To build.
+   for good: somebody who only watches gets a progress link. **Built for alpha.47, as the owner
+   chose on 2026-12-25 (*"Member to admin"*):** managed migration 0078 makes every member an admin,
+   removes every viewer's row and ends the links that viewer made, says each in the organisation's
+   own record, and holds the column to the two roles (0137's Status).
 5. ADR-0032 says that Ownpace mails nobody outside the organisation; the announcement of shares
    carried by hand does (0104 T3). **Answered 2026-12-24:** the rule is amended to say what is so,
    with the limits the code holds: at a person's press, once for each data type, and at most fifty
@@ -1883,10 +1886,10 @@ came that their address has access already (0177), and the page of known limits 
 
 **Built on 2026-12-25, for alpha.46:** the links a removed member made end with their membership
 (0137), and the readiness address, which the request limit passes, runs its checks once a second,
-however many ask (0178 T6). **And for alpha.47:** an organisation's own name is held to a shape
-where it is typed, and read again before the invitation mail carries it (0093's Status); and a
-sign-out ends its token at the API, on a list the verification asks (0158's Status; ADR-0042,
-*Decision* 7).
+however many ask (0178 T6). **And for alpha.47:** a sign-out ends its token at the API, on a list
+the verification asks (0158's Status; ADR-0042, *Decision* 7). **And for alpha.48:** an
+organisation's own name is held to a shape where it is typed, and read again before the invitation
+mail carries it (0093's Status).
 
 **After the alpha:** the export of the migration records as a command and a button (0155), accepting
 new conditions at the end, backups off the machine and the move to another host (0134 T5), a

@@ -562,8 +562,7 @@ describe('what the page says', () => {
 
   it.each([
     ['owner', 'als eigenaar'],
-    ['member', 'als lid'],
-    ['viewer', 'als kijker'],
+    ['admin', 'als beheerder'],
   ] as const)('says %s in Dutch', async (role, said) => {
     signedIn(0);
     fetchMeMock.mockResolvedValue(me({ invitations: [{ ...INVITATION, role }] }));

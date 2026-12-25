@@ -175,7 +175,7 @@ beforeAll(async () => {
     [TENANT],
   );
   await q(
-    `INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, 'pat', 'pat@example.org'), ($1, 'sam', 'sam@example.org')`,
+    `INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, 'pat', 'pat@example.org', 'admin'), ($1, 'sam', 'sam@example.org', 'admin')`,
     [TENANT],
   );
   // The organisation's Nextcloud, with its own password; and Anna's own
@@ -236,7 +236,7 @@ beforeEach(async () => {
   as('pat');
   await q('DELETE FROM person_link');
   await q(`UPDATE mailbox_mapping SET source_secret_ref = NULL, grant_withdrawn_at = NULL, status = 'paused'`);
-  await q(`INSERT INTO tenant_member (tenant_id, user_id, email) VALUES ($1, 'pat', 'pat@example.org') ON CONFLICT DO NOTHING`, [TENANT]);
+  await q(`INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, 'pat', 'pat@example.org', 'admin') ON CONFLICT DO NOTHING`, [TENANT]);
   await setSender('pat', 'Pat de Vries', '+31 6 1234 5678');
   await setSender('sam', 'Sam', null);
 });

@@ -31,7 +31,7 @@ openapi: 3.1.0
 
 info:
   title: Ownpace — managed API
-  version: 0.2.0-alpha.46
+  version: 0.2.0-alpha.47
   summary: Migrate mail, calendar, contacts and files off US cloud, on your own schedule.
   description: |
     The multi-tenant managed edition. Every request is scoped to one tenant by
@@ -1755,11 +1755,10 @@ paths:
         count and the change are one transaction with the owner rows locked,
         so two owners demoting each other at once cannot both succeed.
 
-        During the alpha the new role is `owner` or `admin` (workplan 0137
+        The new role is `owner` or `admin`, the two there are (workplan 0137
         T7); any other role sent as a string answers `400` with
         `error: owner_or_admin_only`, and a body with no role answers
-        `invalid_body`. A row that already holds `member` or `viewer`
-        keeps it until it is changed.
+        `invalid_body`.
       requestBody:
         required: true
         content:
@@ -10773,9 +10772,10 @@ components:
         read or done. The header is optional, and grants nothing.
 
         The token's subject must be a MEMBER of the tenant it names — an
-        arbitrary subject with a valid signature is refused. Roles (`owner`,
-        `admin`, `member`, `viewer`) gate the routes marked owner/admin above,
-        for reads as well as writes on billing.
+        arbitrary subject with a valid signature is refused. The role
+        (`owner` or `admin`) gates the routes marked owner above, and a route
+        marked owner/admin is every member's since managed migration 0078,
+        when the two roles below admin went.
 
   parameters:
     TenantId:
@@ -11174,7 +11174,7 @@ components:
           type: string
           description: The identity provider's subject.
         email: { type: string, format: email }
-        role: { type: string, enum: [owner, admin, member, viewer] }
+        role: { type: string, enum: [owner, admin] }
         status: { type: string, enum: [active, invited, suspended, removed] }
         joined_at: { type: string, format: date-time, nullable: true }
     SupportLogEntry:
@@ -11220,7 +11220,7 @@ components:
             who cannot already sign in to that provider. Never an Ownpace id
             and never derived from the address.
         email: { type: string, format: email }
-        role: { type: string, enum: [owner, admin, member, viewer] }
+        role: { type: string, enum: [owner, admin] }
         status: { type: string, enum: [active, invited, suspended, removed] }
         invited_at: { type: string, format: date-time, nullable: true }
         joined_at: { type: string, format: date-time, nullable: true }
@@ -12807,7 +12807,7 @@ components:
 
     Role:
       type: string
-      enum: [owner, admin, member, viewer]
+      enum: [owner, admin]
 
     Domain:
       type: string
