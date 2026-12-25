@@ -38,6 +38,16 @@
 -- store as whatever it missed does: by the operator's download, which reads
 -- them back from the table (managed migration 0026).
 --
+-- ## A viewer's sign-in account
+--
+-- The record of a removal is also what the strays duty reads
+-- (`idp-strays.sh`, by `detail.userId`): an account whose removal is recorded
+-- was let in, and is kept seven days from the removal, unless it is a member
+-- elsewhere or an invitation or a request waits for its address (privacy
+-- statement, section 9). Without the record it would be weighed as an account
+-- nobody ever let in, by the day it was made. So a viewer's account meets what
+-- a removed member's meets, from the moment this runs.
+--
 -- ## Nothing here asks which organisation
 --
 -- This runs as the database's owner, past row security, as every data change

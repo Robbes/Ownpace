@@ -18,7 +18,9 @@ which of the ways: *"Member to admin"*.
   `member.removed`, with how many links ended), for every row that granted something or could. The
   column takes the two roles and no other, and has no default: every writer names the role it gives.
   Somebody who should only watch a migration is given a progress link, which shows it and can change
-  nothing.
+  nothing. A viewer's sign-in account meets what a removed member's meets: the strays duty reads the
+  record of the removal and keeps the account seven days from it (0135 T8; privacy statement,
+  section 9).
 - **What that settles.** T1, T2, T5 and T6 are not needed: there is no role below admin left to
   gate, to hide a button from, or to refuse. `requireRole('owner', 'admin')` stays on the routes
   that carry it, as the place a third role would be named. The routes that only an owner may use

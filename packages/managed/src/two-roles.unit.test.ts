@@ -17,6 +17,8 @@
  *   links; and the organisation's own record says so, with how many links,
  *   for each one that granted something;
  * - a person a viewer had said they were is nobody's any more, and stays;
+ * - the strays duty's own statement finds each removed viewer, so their
+ *   sign-in account is kept the seven days a removed member's is;
  * - owners and admins are as they were, and so is every other organisation's
  *   link and everybody else's;
  * - the column takes the two roles and no other, and a row written without a
@@ -26,9 +28,10 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { createPgliteDb, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
@@ -39,6 +42,8 @@ import {
   runManagedMigrations,
 } from './migrate-managed.ts';
 import { tenantMember } from './schema-managed.ts';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 // UUID family 0078a2f0-…, unused elsewhere in the repo.
 const FAMILY = '0078a2f0-e29b-41d4-a716-44665544';
@@ -337,6 +342,24 @@ describe('a viewer loses access', () => {
     // No links, no number: the field is absent, as the Team page's record has it.
     expect(Object.keys(removed.find((r) => r.detail.memberId === ids.get('a viewer invited'))!.detail)).not.toContain('linksEnded');
     expect(removed.find((r) => r.detail.memberId === ids.get('the office’s viewer'))!.tenant_id).toBe(OFFICE);
+  });
+});
+
+describe('a viewer’s sign-in account', () => {
+  it('is found by the strays duty’s own statement, with when: it is kept the seven days a removed member’s is', async () => {
+    // The statement as the script sends it. An account it does not find is
+    // weighed as one nobody let in, by the day it was made (privacy, §9).
+    const script = readFileSync(join(REPO, 'deploy', 'compose', 'idp-strays.sh'), 'utf8');
+    const statement = /^db "\$\{WORK\}\/removed" "([^"]+)"$/m.exec(script)?.[1];
+    expect(statement, 'idp-strays.sh reads no record of removals').toBeDefined();
+    const found = (await q<Record<string, unknown>>(statement!)).map((r) => Object.values(r));
+    expect(found.map(([who]) => who).sort()).toEqual(
+      ['a viewer', 'a viewer invited', 'a viewer suspended', 'the office’s viewer'].map((n) => subject(n as Name)).sort(),
+    );
+    for (const [who, at] of found) {
+      expect(Number.isInteger(Number(at)), `${String(who)}: not whole seconds`).toBe(true);
+      expect(Math.abs(Number(at) - Date.now() / 1000), String(who)).toBeLessThan(600);
+    }
   });
 });
 

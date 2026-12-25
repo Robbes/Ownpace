@@ -18,8 +18,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   on nearly every screen, and a viewer, called read-only, could change things. Both are gone. A
   member is now an admin. A viewer has no access to the organisation any more, and the links that
   person made have ended; give somebody who should only watch a progress link, which shows a
-  migration and can change nothing. Each change is in the organisation's own record. The deploy that
-  takes this is one-way.
+  migration and can change nothing. A viewer's sign-in account goes as a removed member's does:
+  seven days later, unless they are a member elsewhere or an invitation or a request for access
+  waits for their address (privacy statement, section 9). Each change is in the organisation's own
+  record. The deploy that takes this is one-way.
 
 ### Security
 
