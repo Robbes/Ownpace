@@ -2,7 +2,36 @@
 
 > **In one line:** Testing on live with a real account: an organisation the operator marks as a test copies only the items whose title carries its marker, such as `[Ownpace-test]`, filtered where the source is first listed, and its migrations can never be finished or switched over.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-25 (update this block at the end of every session)
+
+**2026-12-25: the first test migration from a real Microsoft account on live, and a warning it
+showed that was not one.**
+- **The fix of alpha.46 holds on a real account.** No lane reads a Microsoft account, so the
+  owner's test migration on live was the first proof: after alpha.46's deploy its next pass read
+  the mail folders from the beginning once and copied both marked mails (*Email 2 of ~2*).
+- **What that pass also said, in red:** *contact: 0 created, 0 updated, 0 skipped — 1
+  collection(s) listed and NOT ONE ITEM scanned in any of them … either the listing inside them is
+  failing or they are genuinely empty.* Neither was so. The contacts had been copied the day
+  before; Microsoft answers a read of an address book with what changed since the link it gave
+  last time, and nothing had.
+- **Why.** The line was written for a data type that gets nothing out of any collection
+  (2026-09-12: five calendars that answered nothing), and it asked two numbers: collections
+  listed, items scanned. A pass with nothing new has the same two. So it warned on every quiet
+  pass of every source that answers what changed, for every data type, in both runners.
+- **What changed.** The pass says what it found, by each collection it read
+  (`a-pass-that-scanned-nothing.ts`): *nothing anywhere*, when every one was read from the
+  beginning and gave nothing, which is the warning as before, and on every pass, since such a read
+  keeps no cursor; or *nothing changed*, when every one was read since a cursor and gave nothing
+  at all, and no mail changed its flags, which is said without a warning: *nothing new or changed
+  in N collection(s) since the last pass.* Anything between says its counts and no more: an empty
+  calendar beside one that is followed, a read that a test migration's marker set aside whole, a
+  removal that was reported. A pass that stopped says neither.
+- **Tested.** The rule and its words; the pass itself, with a ledger and a cursor store, for
+  each case, and for mail, whose result is reshaped on the way; both runners, for each of the five
+  data types; and, at a real Nextcloud, a second pass over a calendar that was copied
+  (`a-shared-calendar-left-to-its-owner.integration.test.ts`). The screen's own amber line for
+  calendars found and nothing read (2026-11-24) is as it was: it asks whether anything was ever
+  copied, which this log line did not.
 
 **2026-12-24: a test migration from a Microsoft account copies its marked mail, for alpha.46.**
 - **What was wrong.** The owner sent a mail with the marker in its subject from a Microsoft account,

@@ -68,6 +68,7 @@ import { mailSourceSideCount, withTheSourceSideCount, type OpenedWithCount, type
 import { discoverDomains, type DomainDiscoveryTask, type DomainDiscoveryOutcome } from './discovery.ts';
 import { log, metrics as registry, MAX_ITEM_ATTEMPTS, leftOutInTheLog, loggableWords, type PassMetrics } from '@openmig/shared';
 import { domainFailedEvent, recordAppEvent } from '@openmig/shared';
+import { scannedNothingSaid, type ScannedNothing } from '@openmig/shared';
 import {
   DISCOVERY_DOMAINS,
   DOMAIN_CONFIG_KEY,
@@ -155,6 +156,8 @@ export interface DomainSyncResult {
    * calls out rather than printing the same zeros an empty source produces.
    */
   collectionsListed?: number;
+  /** What a pass that scanned no item found (`DomainSyncResult.scannedNothing`), for its line below. */
+  scannedNothing?: ScannedNothing;
   scanned: number;
   created: number;
   skipped: number;
@@ -694,7 +697,7 @@ export async function runAllDomains(
           // the same `runDomainSync`, so it reports one; this was the only
           // branch that dropped it, and the appliance's run log printed what
           // this object held.
-          outcome = { domain, collectionsListed: result.collectionsListed, scanned: result.scanned, created: result.created, updated: result.updated, skipped: result.skipped, adopted: result.adopted ?? 0, moved: result.moved ?? 0, failed: 0 };
+          outcome = { domain, collectionsListed: result.collectionsListed, ...(result.scannedNothing ? { scannedNothing: result.scannedNothing } : {}), scanned: result.scanned, created: result.created, updated: result.updated, skipped: result.skipped, adopted: result.adopted ?? 0, moved: result.moved ?? 0, failed: 0 };
           // Said out loud, every pass. Quietly not copying someone's Deleted
           // Items is the same class of failure as quietly copying it, and this
           // is the only place the choice becomes visible during a run.
@@ -738,6 +741,7 @@ export async function runAllDomains(
           outcome = {
             domain,
             collectionsListed: result.collectionsListed,
+            ...(result.scannedNothing ? { scannedNothing: result.scannedNothing } : {}),
             scanned: result.scanned,
             created: result.created,
             skipped: result.skipped,
@@ -775,6 +779,7 @@ export async function runAllDomains(
           outcome = {
             domain,
             collectionsListed: result.collectionsListed,
+            ...(result.scannedNothing ? { scannedNothing: result.scannedNothing } : {}),
             scanned: result.scanned,
             created: result.created,
             skipped: result.skipped,
@@ -824,6 +829,7 @@ export async function runAllDomains(
           outcome = {
             domain,
             collectionsListed: result.collectionsListed,
+            ...(result.scannedNothing ? { scannedNothing: result.scannedNothing } : {}),
             scanned: result.scanned,
             created: result.created,
             skipped: result.skipped,
@@ -868,6 +874,7 @@ export async function runAllDomains(
           outcome = {
             domain,
             collectionsListed: result.collectionsListed,
+            ...(result.scannedNothing ? { scannedNothing: result.scannedNothing } : {}),
             scanned: result.scanned,
             created: result.created,
             skipped: result.skipped,
@@ -1008,6 +1015,7 @@ export async function runAllDomains(
       // runner says "paused": a line that calls a stopped data type complete is
       // the untruth the status row above was kept from telling.
       const stopped = haltPause !== undefined || budgetPause !== undefined;
+      const foundNothing = scannedNothingSaid(outcome.scannedNothing);
       log.info(
         `[Worker] ${domain} sync ${stopped ? 'stopped' : 'complete'}: scanned=${outcome.scanned}, created=${outcome.created}, ` +
           `updated=${outcome.updated ?? 0}, adopted=${outcome.adopted}, skipped=${outcome.skipped}` +
@@ -1016,11 +1024,11 @@ export async function runAllDomains(
           // five calendars none of whose items could be listed — which is the
           // silence a wedged calendar domain lived in for days (2026-09-11).
           // Not for a pass that stopped before its first item: it did not find
-          // nothing, it did not look.
-          (!stopped && (outcome.collectionsListed ?? 0) > 0 && outcome.scanned === 0
-            ? ` — ${outcome.collectionsListed} collection(s) listed and NOT ONE ITEM scanned in ` +
-              `any of them; an empty source lists no collections, so this is not that`
-            : ''),
+          // nothing, it did not look. And not as that for a pass that read
+          // since its cursors and found nothing new. The pass says which it
+          // was, and says neither when it stopped
+          // (`a-pass-that-scanned-nothing.ts`, 2026-12-25).
+          (foundNothing ? ` — ${foundNothing.words}` : ''),
       );
       // Only when there is something to say. These are items the source
       // changed and we deliberately did NOT change on the target, which is a

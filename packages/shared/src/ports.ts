@@ -14,6 +14,7 @@ import type { CalendarFolder, RawCalendarEvent } from './calendar.ts';
 import type { ContactFolder, RawContact } from './contact.ts';
 import type { FileFolder, FileItem, RawFileItem } from './file.ts';
 import type { PassWindow } from './recent-window.ts';
+import type { ScannedNothing } from './a-pass-that-scanned-nothing.ts';
 
 /** Opaque, source-defined cursor for incremental listing (e.g. UIDVALIDITY+UIDNEXT). */
 export interface SyncCursor {
@@ -2988,6 +2989,8 @@ export interface ReconcileResult {
    * task domain slipped past twice.
    */
   readonly collectionsListed: number;
+  /** What a pass that scanned no item found (`DomainSyncResult.scannedNothing`, whose value this passes through). */
+  readonly scannedNothing?: ScannedNothing;
   readonly scanned: number;
   readonly created: number;
   /**

@@ -69,16 +69,34 @@ const stand = vi.hoisted(() => {
     needsYouAsked: [] as Array<{ runId: string; status: unknown; failed: unknown; notTold: unknown }>,
     /** The mail fails. */
     needsYouFails: false,
+    /**
+     * The data types whose pass lists one collection and scans no item, each
+     * with what the pass found (`scannedNothing`), or null where it found
+     * neither.
+     */
+    quiet: {} as Record<string, unknown>,
   };
   /** A scripted pass for one data type: noted, then failing as told, or finishing two items. */
   const pass =
     (domain: string) =>
-    async (deps: { deadline?: number }): Promise<Record<string, number>> => {
+    async (deps: { deadline?: number }): Promise<Record<string, unknown>> => {
       s.calls.push({ domain, deadline: deps.deadline, at: Date.now() });
       const failure = s.failing[domain];
       if (failure) {
         await s.onFail?.();
         throw failure();
+      }
+      if (domain in s.quiet) {
+        const found = s.quiet[domain];
+        return {
+          collectionsListed: 1,
+          scanned: 0,
+          created: 0,
+          updated: 0,
+          adopted: 0,
+          skipped: 0,
+          ...(found ? { scannedNothing: found } : {}),
+        };
       }
       return { collectionsListed: 1, scanned: 2, created: 2, updated: 0, adopted: 0, skipped: 0 };
     };
@@ -289,6 +307,7 @@ beforeEach(async () => {
   stand.s.firstCopyAsked = 0;
   stand.s.needsYouAsked = [];
   stand.s.needsYouFails = false;
+  stand.s.quiet = {};
   events.length = 0;
   setAppEventSink({ record: async (event) => void events.push(event) });
   // No data ceiling to read: the alpha's stage, as the tests of the first copy set it.
@@ -301,6 +320,69 @@ beforeEach(async () => {
 afterEach(() => {
   setAppEventSink(undefined);
   vi.unstubAllEnvs();
+});
+
+/**
+ * A DATA TYPE WHOSE PASS SCANNED NOTHING SAYS WHAT THAT WAS (live, 2026-12-25).
+ *
+ * Its line in the run log warned, for any pass that listed a collection and
+ * scanned no item, that the listing inside it may be failing: every pass in
+ * which nothing was new, for a source that answers what changed. The pass now
+ * says which it was (`a-pass-that-scanned-nothing.ts`), and what is held here
+ * is that this runner writes it, at the level it has, for each data type it
+ * runs: mail's result is reshaped by hand on the way.
+ */
+describe('a data type whose pass scanned nothing', () => {
+  const EVERY_TYPE = ['contact', 'calendar', 'task', 'email', 'file'];
+  const each = (found: unknown) => Object.fromEntries(EVERY_TYPE.map((domain) => [domain, found]));
+  const COUNTS = '0 created, 0 updated, 0 skipped';
+
+  it('says that nothing changed, where the pass read since its cursors, and warns of nothing', async () => {
+    stand.s.quiet = each({ found: 'nothing-changed', collections: 1 });
+
+    expect(await aPass()).toBeNull();
+
+    const run = await theRun();
+    expect(run.status).toBe('succeeded');
+    for (const domain of EVERY_TYPE) {
+      expect(run.events, domain).toContainEqual({
+        level: 'info',
+        message: `${domain}: ${COUNTS} — nothing new or changed in 1 collection(s) since the last pass.`,
+      });
+    }
+    expect(run.events.filter((e) => e.level === 'warn')).toEqual([]);
+  });
+
+  it('warns where the pass got nothing out of any collection, in the sentence the run log has carried', async () => {
+    stand.s.quiet = each({ found: 'nothing-anywhere', collections: 1 });
+
+    expect(await aPass()).toBeNull();
+
+    const run = await theRun();
+    for (const domain of EVERY_TYPE) {
+      expect(run.events, domain).toContainEqual({
+        level: 'warn',
+        message:
+          `${domain}: ${COUNTS} — 1 collection(s) listed and NOT ONE ITEM scanned in any of them. ` +
+          'A source with nothing in it lists no collections, so this is not that: either the listing inside ' +
+          'them is failing or they are genuinely empty.',
+      });
+    }
+  });
+
+  it('says its counts and no more where the pass found neither: a collection listed and no item scanned is no warning by itself', async () => {
+    // An empty calendar beside one that is followed, or a read that a test
+    // migration's marker set aside whole. Until 2026-12-25 this warned.
+    stand.s.quiet = each(null);
+
+    expect(await aPass()).toBeNull();
+
+    const run = await theRun();
+    for (const domain of EVERY_TYPE) {
+      expect(run.events, domain).toContainEqual({ level: 'info', message: `${domain}: ${COUNTS}` });
+    }
+    expect(run.events.filter((e) => e.level === 'warn')).toEqual([]);
+  });
 });
 
 describe('a pass whose calendar fails', () => {
