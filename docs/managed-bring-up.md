@@ -5454,7 +5454,10 @@ tag and a waiver in `deploys.log`, once (docs/release.md §5). From
    worker's size, the app through the front, the stored credentials and the
    keys, and last the deploy's own dry run. On a kept copy's last day its
    `daily duties` and `copy take` lines say that it is that day, and from when
-   one run of the duties ends it. Run it early too: every line but
+   one run of the duties ends it. When the take would keep a copy, because the
+   update before this one is not proven yet, the `copy take` line names that
+   copy by the time it was taken and its age, and a one-way deploy's `dry run`
+   line says that this copy is its way back. Run it early too: every line but
    the runner's, the hold's and the dry run's says where live stands. When the
    dry run's line says it would build images, `./deploy/compose/deploy-live.sh
    <tag>` run before the hold builds them outside it and stops at *no hold is

@@ -4,6 +4,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **The deploy check names the copy a deploy would keep** (0187). While an update is not proven,
+  the next deploy keeps the copy taken before it and takes none of its own. `deploy-check.sh
+  before` said that the copy is kept, and not which one: live's deploy of alpha.46 kept the copy
+  taken before alpha.45, the evening before. Its `copy take` line now names the copy by the time it
+  was taken and its age, and for a one-way deploy its `dry run` line says that this copy is the way
+  back. A rollback from it loses what was done since that copy was taken, not since the deploy.
+  Neither line stops a deploy. The deploy's own sentences named only the copy it takes; they name
+  the one it keeps as well.
+
 ## [0.2.0-alpha.48] - 2026-12-25
 
 What the day brought after alpha.47's commit was frozen. A pass with nothing new no longer warns

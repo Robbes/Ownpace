@@ -1485,6 +1485,177 @@ describe('before: what stops a deploy before anything moves', () => {
   );
 });
 
+describe('before: a copy the deploy would keep is named with its time and its age, and stops nothing (2026-12-25)', () => {
+  // Live's deploy of alpha.46 kept the copy taken before alpha.45, whose update
+  // was not proven yet, and took none of its own. `before` had said `keeps the
+  // copy, its update not proven yet`, and of the deploy `one-way` or
+  // `reversible`: not when that copy was taken, and not that a one-way deploy's
+  // way back would be that older copy. A rollback from it loses what was done
+  // since the copy, not since the deploy.
+  const NOTE = (s: Stage): string => join(s.persist, 'copy-before-update', 'copy-before-update.txt');
+  /** The time the copy's note names, as the script says a time on `day`: with its date when that is another day. */
+  const takenSaid = (s: Stage, day: string): string => {
+    const taken = /^taken=(\S+)$/m.exec(readFileSync(NOTE(s), 'utf8'))![1]!;
+    const hm = `${taken.slice(11, 16)} UTC`;
+    return taken.slice(0, 10) === day ? hm : `${taken.slice(0, 10)} ${hm}`;
+  };
+  /**
+   * A stage whose one copy was taken `ago`. Older than the running release's
+   * deploy, it is the copy taken before that one; younger, the copy this
+   * deploy's own take made in a run that stopped before its line. Each agrees
+   * with deploys.log, and neither update is proven.
+   */
+  const withCopy = (ago: number): Stage => {
+    const s = stage('before');
+    rmSync(join(s.persist, 'copy-before-update'), { recursive: true });
+    if (ago > AT.running) plantCopy(s, { ago });
+    else plantCopy(s, { before: NEXT.tag, from: `${RUNNING.tag} (${commitOf(RUNNING)})`, ago });
+    return s;
+  };
+  /** `before`, and the two days the run may have been on: one, unless midnight passed in it. */
+  const before = (s: Stage): { r: Run; days: string[] } => {
+    const first = today();
+    const r = run(s, ['before', NEXT.tag]);
+    return { r, days: [...new Set([first, today()])] };
+  };
+  const dryRun = (s: Stage, lines: string[]): void => writeFileSync(join(s.stub, 'deploy-live.dry.out'), [...lines, ''].join('\n'));
+  const VERDICT = (v: string) => `[deploy-live] dry run: a deploy of ${NEXT.tag} now would be ${v}.`;
+  const BUILDS = `[deploy-live]   ${NEXT.postgres}: not here; the deploy would build it from deploy/compose/postgres/Dockerfile at ${NEXT.tag}, before anything moves`;
+
+  it(
+    'which copy, and how old: in minutes in its first hour, in hours in its first two days, in days after; and all of it passes',
+    () => {
+      for (const [ago, old] of [
+        [10 * MIN, '10 min'],
+        [59 * MIN, '59 min'],
+        [60 * MIN, '1 h'],
+        [19 * HOUR, '19 h'],
+        [47 * HOUR + 59 * MIN, '47 h'],
+        [48 * HOUR, '2 days'],
+        [4 * DAY, '4 days'],
+      ] as const) {
+        const s = withCopy(ago);
+        const { r, days } = before(s);
+        expect(stopsOf(r), `${old}: ${r.out}`).toEqual([]);
+        expect(r.status, old).toBe(0);
+        expect(
+          days.map((d) => `ok   copy take: keeps the copy of ${takenSaid(s, d)} (${old} old): its update not proven`),
+          `${old}: ${r.out}`,
+        ).toContain(lineOf(r, 'copy take'));
+        // The deploy is one-way: that copy, not one of right before it, is its way back.
+        expect(lineOf(r, 'dry run'), old).toBe(`ok   dry run: passes; one-way, and its way back is the copy it keeps (${old} old)`);
+      }
+    },
+    7 * CASE_MS,
+  );
+
+  it(
+    'a copy of another day is named with its date, and one of today with its time alone',
+    () => {
+      // Two days old is never today. Ten minutes old is today, but for the first ten minutes of a day.
+      const old = withCopy(AT.copyTaken);
+      const said = /^taken=(\d{4}-\d\d-\d\d)T(\d\d:\d\d):\d\dZ$/m.exec(readFileSync(NOTE(old), 'utf8'))!;
+      expect(lineOf(before(old).r, 'copy take')).toBe(
+        `ok   copy take: keeps the copy of ${said[1]} ${said[2]} UTC (2 days old): its update not proven`,
+      );
+      const young = withCopy(10 * MIN);
+      const { r, days } = before(young);
+      const at = /^taken=(\d{4}-\d\d-\d\d)T(\d\d:\d\d):\d\dZ$/m.exec(readFileSync(NOTE(young), 'utf8'))!;
+      if (days.length === 1 && days[0] === at[1]) {
+        expect(lineOf(r, 'copy take')).toBe(`ok   copy take: keeps the copy of ${at[2]} UTC (10 min old): its update not proven`);
+      } else {
+        expect(lineOf(r, 'copy take')).toMatch(/^ok {3}copy take: keeps the copy of (\d{4}-\d\d-\d\d )?\d\d:\d\d UTC \(10 min old\): its update not proven$/);
+      }
+    },
+    2 * CASE_MS,
+  );
+
+  it(
+    'a reversible deploy keeps the same copy, and its dry-run line names no way back: the release before it is one',
+    () => {
+      const s = withCopy(19 * HOUR);
+      dryRun(s, [VERDICT('reversible')]);
+      const { r } = before(s);
+      expect(stopsOf(r), r.out).toEqual([]);
+      expect(lineOf(r, 'copy take')).toMatch(/^ok {3}copy take: keeps the copy of .* UTC \(19 h old\): its update not proven$/);
+      expect(lineOf(r, 'dry run')).toBe('ok   dry run: passes; a deploy now would be reversible');
+    },
+    CASE_MS,
+  );
+
+  it(
+    'with no copy here the deploy takes one of its own, and a one-way deploy is said as before',
+    () => {
+      const s = stage('before');
+      rmSync(join(s.persist, 'copy-before-update'), { recursive: true });
+      const { r } = before(s);
+      expect(stopsOf(r), r.out).toEqual([]);
+      expect(lineOf(r, 'copy')).toBe('ok   copy: none here; the deploy takes one');
+      expect(lineOf(r, 'copy take')).toBe('ok   copy take: takes one, right before the checkout');
+      expect(lineOf(r, 'dry run')).toBe('ok   dry run: passes; a deploy now would be one-way');
+    },
+    CASE_MS,
+  );
+
+  it(
+    'images to build first: said as before, and with the way back when the deploy is one-way and keeps a copy',
+    () => {
+      const kept = withCopy(19 * HOUR);
+      dryRun(kept, [BUILDS, VERDICT('one-way')]);
+      expect(lineOf(before(kept).r, 'dry run')).toBe('ok   dry run: passes, one-way; it would build 1 image(s) first; way back: the kept copy');
+      const reversible = withCopy(19 * HOUR);
+      dryRun(reversible, [BUILDS, VERDICT('reversible')]);
+      expect(lineOf(before(reversible).r, 'dry run')).toBe('ok   dry run: passes, reversible; it would build 1 image(s) first');
+      const none = stage('before');
+      rmSync(join(none.persist, 'copy-before-update'), { recursive: true });
+      dryRun(none, [BUILDS, VERDICT('one-way')]);
+      expect(lineOf(before(none).r, 'dry run')).toBe('ok   dry run: passes, one-way; it would build 1 image(s) first');
+    },
+    3 * CASE_MS,
+  );
+
+  it(
+    'a copy past its limit is deleted first and a new one taken: no older copy is the way back',
+    () => {
+      const s = withCopy(6 * DAY - HOUR + 2 * MIN);
+      const { r } = before(s);
+      expect(lineOf(r, 'copy take')).toBe('ok   copy take: deletes one past day 6, then takes one');
+      expect(lineOf(r, 'dry run')).toBe('ok   dry run: passes; a deploy now would be one-way');
+    },
+    CASE_MS,
+  );
+
+  it(
+    'a copy whose note cannot be read stops on the copy, and the take is said without a time it does not have',
+    () => {
+      const s = withCopy(19 * HOUR);
+      writeFileSync(NOTE(s), readFileSync(NOTE(s), 'utf8').replace(/^taken_epoch=\d+$/m, 'taken_epoch=soon'));
+      const { r } = before(s);
+      expect(lineOf(r, 'copy')).toMatch(/^STOP copy: its note's taken=, taken_epoch= or before= is not readable$/);
+      expect(lineOf(r, 'copy take')).toBe('ok   copy take: keeps the copy, its update not proven yet');
+      expect(lineOf(r, 'dry run')).toBe('ok   dry run: passes; a deploy now would be one-way');
+    },
+    CASE_MS,
+  );
+
+  it(
+    'the take is asked once, as a dry run, and nothing is written for it',
+    () => {
+      const s = withCopy(19 * HOUR);
+      const dir = join(s.persist, 'copy-before-update');
+      const was = readdirSync(dir).sort();
+      const note = readFileSync(NOTE(s), 'utf8');
+      before(s);
+      expect(readdirSync(dir).sort()).toEqual(was);
+      expect(readFileSync(NOTE(s), 'utf8')).toBe(note);
+      // The script holds the take's dry run in one place, which both lines read.
+      const script = readFileSync(join(COMPOSE_DIR, SCRIPT), 'utf8');
+      expect(script.match(/copy-before-update\.sh" take --dry-run/g)).toHaveLength(1);
+    },
+    CASE_MS,
+  );
+});
+
 describe('after: what the deploy left that is not what the tag says', () => {
   it(
     'a migration the tag adds that is not applied, or applied while no hold was on',

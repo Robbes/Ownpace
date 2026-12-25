@@ -4,6 +4,21 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, later still: `before` names the copy a deploy would keep, and a one-way deploy's way
+back.** Live's deploy of alpha.46 kept the copy taken before alpha.45, whose update was not proven
+yet, and took none of its own: the rule (0139). `before` had said so in eight words, *keeps the
+copy, its update not proven yet*, without the time that copy was taken; and of the deploy that it
+would be one-way, without saying that its way back would then be the older copy. The `copy take`
+line now names the copy by the time it was taken and its age (*keeps the copy of 2026-12-24 21:03
+UTC (11 h old): its update not proven*), and a one-way deploy's `dry run` line says that this copy
+is its way back. A rollback from it loses what was done since that copy, not since the deploy.
+Neither line stops a deploy: asked whether `before` should say it, the owner answered *"Yes, as a
+note"* (2026-12-25). For a copy of right before the deploy instead, the update before it is proven
+first, and its copy deleted. `deploy-live.sh` said *the copy this script takes*, which is not the
+copy when one is kept; its two sentences name both now. The take's dry run is asked once, where the
+check asked it and read one sentence of it. Eight new cases run the check with the take's own
+script, and the deploy's own test reads its two sentences; twenty-three breaks, each failing a case.
+
 **2026-12-25, later, records: `afternoon` ran for the first time, and T6 is done.** For alpha.46,
 after the daily duties of 2026-12-25 passed at 13:17 UTC, it said ok to all nine of its checks,
 with the copy still kept for want of a pass since the deploy. A pass succeeded minutes later, and

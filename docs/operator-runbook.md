@@ -786,7 +786,11 @@ would not follow one (mount a larger disk at that path if you need the room).
   refused since, in one sentence: there is no task runner's database to copy.) The
   note `copy-before-update.txt` names when it was taken, the tag it was taken before, the
   release that ran (`from=`) and every file. A copy whose update is not proven yet is kept
-  instead of a second one: it is of what ran before. It refuses while the daily duties' timer
+  instead of a second one: it is of what ran before. `deploy-check.sh before` names that copy by
+  the time it was taken and its age, and says of a one-way deploy that this copy is its way back:
+  a rollback from it loses what was done since the copy was taken, not since the deploy. For a
+  copy of right before the deploy instead, prove the update before it and delete its copy first
+  (the next point). It refuses while the daily duties' timer
   (`ownpace-box-duties.timer`) is not active, since nothing would delete what it took. On a kept
   copy's last day, the 24 hours before the daily duties may delete it, it refuses every update, so
   that no update is left without a copy: prove the previous update and delete its copy, or roll
