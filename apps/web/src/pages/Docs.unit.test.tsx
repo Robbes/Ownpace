@@ -882,11 +882,29 @@ describe('every served guide keeps its shape (0148 T6 (a) and (b))', () => {
    * (`{#gmail}`) sits under `connect`.
    *
    * A guide about every migration rather than one provider has no account to
-   * connect, and keeps an outline of its own: `start`, how a migration copies
-   * (workplan 0170 §7.4), whose sections the wizard and a migration's page
-   * link by their ids.
+   * connect, and keeps an outline of its own, pinned here under its slug:
+   * `start`, how a migration copies (workplan 0170 §7.4), whose sections the
+   * wizard and a migration's page link by their ids; and `new-address`, who
+   * to tell when an address changes and how (workplan 0188 T0), which names
+   * no provider at all. A `Map`, so no slug is an object's own property.
    */
-  const ABOUT_EVERY_MIGRATION: ReadonlySet<string> = new Set(['start']);
+  const ABOUT_EVERY_MIGRATION: ReadonlyMap<string, readonly string[]> = new Map([
+    [
+      'start',
+      [
+        'last-90-days-first',
+        'last-90-days-only',
+        'copy-everything',
+        'shared-calendars',
+        'calendars-you-share',
+        'self-hosted',
+      ],
+    ],
+    [
+      'new-address',
+      ['who-this-is-for', 'before-you-start', 'make-the-list', 'tell-them', 'what-still-arrives', 'when-to-close'],
+    ],
+  ]);
   const PROVIDER_GUIDES = SERVED.filter((key) => !ABOUT_EVERY_MIGRATION.has(key.split('/')[1]!));
   it.each(PROVIDER_GUIDES)('%s: the outline, in order, with its ids', (key) => {
     const ids = linesOutsideFences(SOURCES[key]!)
@@ -899,19 +917,21 @@ describe('every served guide keeps its shape (0148 T6 (a) and (b))', () => {
     );
   });
 
-  const ABOUT_EVERY_MIGRATION_KEYS = [...ABOUT_EVERY_MIGRATION].flatMap((slug) => LOCALES.map((l) => `${l}/${slug}`));
-  it.each(ABOUT_EVERY_MIGRATION_KEYS)('%s: the sections the screens link to, in order', (key) => {
+  it('pins an outline for start and for new-address, and each is a guide this build serves', () => {
+    // Guards the cases below: a slug here that names no guide is a pinned
+    // outline nothing is held to.
+    expect([...ABOUT_EVERY_MIGRATION.keys()]).toEqual(['start', 'new-address']);
+    for (const slug of ABOUT_EVERY_MIGRATION.keys()) expect(GUIDE_SLUGS.has(slug), slug).toBe(true);
+  });
+
+  const ABOUT_EVERY_MIGRATION_KEYS = [...ABOUT_EVERY_MIGRATION.keys()].flatMap((slug) =>
+    LOCALES.map((l) => `${l}/${slug}`),
+  );
+  it.each(ABOUT_EVERY_MIGRATION_KEYS)('%s: its own sections, the ones a screen can link to, in order', (key) => {
     const ids = linesOutsideFences(SOURCES[key]!)
       .map((line) => /^## .*\{#([\w-]+)\}\s*$/.exec(line)?.[1])
       .filter((id): id is string => id !== undefined);
-    expect(ids, key).toEqual([
-      'last-90-days-first',
-      'last-90-days-only',
-      'copy-everything',
-      'shared-calendars',
-      'calendars-you-share',
-      'self-hosted',
-    ]);
+    expect(ids, key).toEqual(ABOUT_EVERY_MIGRATION.get(key.split('/')[1]!));
   });
 
   /**
