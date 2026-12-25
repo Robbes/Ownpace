@@ -22,7 +22,9 @@
  *  - it fails on each fault it exists to catch, one server per fault: an
  *    attribute missing, a cookie not passed on, another site's change let in or
  *    refused and made all the same, a proxy that drops whose page asks (0099),
- *    the app's own change refused, a sign-out that leaves the browser signed in;
+ *    the app's own change refused, a sign-out that leaves the browser signed in,
+ *    a sign-out that leaves its token a sign-in, and one that ends a sign-in
+ *    nobody signed out of (workplan 0158, 2026-12-25);
  *  - the token and the cookie are never printed, and never on a command line
  *    of the section's own requests;
  *  - the person it adds is taken back, an earlier run's first.
@@ -89,21 +91,35 @@ const express = required('express') as (() => App) & { json(): Handler };
 const jwt = required('jsonwebtoken') as { sign(claims: object, secret: string, options: object): string };
 
 const saved = { ...process.env };
+/** The list of ended sign-ins the API asks: what a sign-out writes, and what every verified token is asked about. */
+interface EndedSignIns {
+  wasEnded(token: string): Promise<boolean>;
+  end(token: string, tokenEndsAt: Date | null): Promise<void>;
+}
 let sessionRoutes: unknown;
 let signedIn: Handler;
+let listIs: (list: EndedSignIns | null) => void;
+let listInMemory: () => EndedSignIns;
 beforeAll(async () => {
   delete process.env.JWT_ISSUER;
   process.env.JWT_SECRET = SECRET;
   process.env.WEB_URL = 'https://app.example.test';
   sessionRoutes = (await import('../apps/api/src/routes/session.ts')).default;
-  signedIn = (await import('../apps/api/src/middleware/auth.ts')).authenticateSubject as unknown as Handler;
+  const gate = await import('../apps/api/src/middleware/auth.ts');
+  signedIn = gate.authenticateSubject as unknown as Handler;
+  listIs = gate.__setEndedSignInsForTests;
+  // No database here: the list is the one in memory, which names a sign-in as the database's does.
+  listInMemory = (await import('../apps/api/src/__tests__/ended-sign-ins-in-memory.ts')).endedSignInsInMemory;
 });
 afterAll(() => {
+  listIs(null);
   process.env = saved;
 });
 
+let signIns = 0;
+/** A sign-in of its own each time: two for one person are two tokens. */
 const tokenFor = (sub: string) =>
-  jwt.sign({ sub, email: `${sub}@example.test` }, SECRET, { algorithm: 'HS256', expiresIn: 3600 });
+  jwt.sign({ sub, email: `${sub}@example.test`, jti: `sign-in-${++signIns}` }, SECRET, { algorithm: 'HS256', expiresIn: 3600 });
 
 /** What is wrong with a stack, if anything: a step in front of the routes, or a route's own fault. */
 interface Fault {
@@ -112,8 +128,12 @@ interface Fault {
   readonly leftover?: number;
   /** Answer a change with 201 and keep nothing. */
   readonly forgets?: boolean;
-  /** The token the smoke holds, where it is not the demo owner's. */
+  /** The token the section signs in and out with, where it is not a sign-in of the demo owner. */
   readonly token?: string;
+  /** The demo owner's other sign-in, where it is not one of its own. */
+  readonly other?: string;
+  /** The list of ended sign-ins, where it is not one that works. */
+  readonly list?: (working: EndedSignIns) => EndedSignIns;
 }
 
 /** Rewrites every `Set-Cookie` the routes answer with. */
@@ -144,8 +164,11 @@ async function run(fault: Fault = {}): Promise<{
   sql: string[];
   left: string[];
   token: string;
+  other: string;
   fail: boolean;
 }> {
+  const working = listInMemory();
+  listIs(fault.list ? fault.list(working) : working);
   const people = Array.from({ length: fault.leftover ?? 0 }, (_, i) => ({ id: `earlier-${i + 1}`, displayName: NAME }));
   const asked: string[] = [];
   const app = express();
@@ -181,7 +204,9 @@ async function run(fault: Fault = {}): Promise<{
   });
   const web = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const dir = mkdtempSync(join(tmpdir(), 'smoke-cookie-'));
+  // The section's own sign-in, which it signs out of, and the one every other section asks with.
   const token = fault.token ?? tokenFor(SUBJECT);
+  const other = fault.other ?? tokenFor(SUBJECT);
   try {
     const program = [
       'set -uo pipefail',
@@ -190,7 +215,8 @@ async function run(fault: Fault = {}): Promise<{
       'FAIL_REASONS=""',
       `API="${web}"`,
       `WEB="${web}"`,
-      `APPLY_TOKEN="${token}"`,
+      `APPLY_TOKEN="${other}"`,
+      `CK_TOKEN="${token}"`,
       `APPLY_TENANT="${TENANT}"`,
       `APPLY_SUBJECT="${SUBJECT}"`,
       `ARGV="${join(dir, 'argv')}"`,
@@ -230,7 +256,7 @@ async function run(fault: Fault = {}): Promise<{
       child.on('close', () => done(said));
     });
     const lines = (file: string) => readFileSync(join(dir, file), 'utf8').split('\n').filter(Boolean);
-    return { out, asked, argv: lines('argv'), sql: lines('sql'), left: people.map((p) => p.id), token, fail: !out.includes('fail=0') };
+    return { out, asked, argv: lines('argv'), sql: lines('sql'), left: people.map((p) => p.id), token, other, fail: !out.includes('fail=0') };
   } finally {
     server.closeAllConnections();
     await new Promise<void>((done) => server.close(() => done()));
@@ -255,6 +281,8 @@ describe('the gate signs in by the cookie, as a browser does (0158 T2; 0179 T9)'
       'a change from a page somebody else opened is refused (HTTP 409 somebody_else_signed_in), and nothing was written',
       "the same change from the app's own page is let through, and made",
       'signing out cleared the cookie, and the next read is nobody (HTTP 401 not_signed_in)',
+      'the token that was signed out is refused when it is shown again, on the cookie and on a header (HTTP 401 signed_out)',
+      "and the same person's other sign-in, which nobody signed out of, goes on",
     ]) {
       expect(out).toContain(said);
     }
@@ -271,9 +299,14 @@ describe('the gate signs in by the cookie, as a browser does (0158 T2; 0179 T9)'
       `POST /api/people by the cookie from same-origin, a page of ${SUBJECT}`,
       'GET /api/session/end by the cookie from same-origin',
       'GET /api/me by nothing from same-origin',
+      // The signed-out token, shown again on the cookie the browser dropped.
+      'GET /api/me by the cookie from same-origin',
     ]);
-    // The header only takes the person back.
+    // The header shows the signed-out token once more, asks with the other
+    // sign-in, and takes the person back.
     expect(asked.filter((a) => a.includes('by the header'))).toEqual([
+      'GET /api/me by the header from nowhere said',
+      'GET /api/me by the header from nowhere said',
       'DELETE /api/people/person-1 by the header from nowhere said',
     ]);
   });
@@ -290,9 +323,11 @@ describe('the gate signs in by the cookie, as a browser does (0158 T2; 0179 T9)'
       await run({ front: cookieAs(() => null, (req) => req.path.endsWith('/end')) }),
       await run({ front: siteDropped((req) => req.path === '/api/people') }),
     ];
-    for (const { out, argv, token } of runs) {
-      expect(out).not.toContain(token);
-      expect(out).not.toContain(token.split('.')[2]);
+    for (const { out, argv, token, other } of runs) {
+      for (const held of [token, other]) {
+        expect(out).not.toContain(held);
+        expect(out).not.toContain(held.split('.')[2]);
+      }
       const own = argv.filter((a) => !a.includes('Authorization: Bearer'));
       expect(own.length).toBeGreaterThan(3); // vacuity: its requests were written down
       expect(own.join('\n')).not.toContain(token.split('.')[2]);
@@ -328,11 +363,48 @@ describe('the gate signs in by the cookie, as a browser does (0158 T2; 0179 T9)'
     expect(unsaid.out).toContain('handing the token over answered HTTP 403 cross_site, and the browser holds no cookie');
   });
 
-  it('fails when the sign-in above gave no token, and hands nothing over', async () => {
-    const { out, asked, fail } = await run({ token: 'no token was given' });
+  it('fails when the sign-in above gave no token, or no second one, and hands nothing over', async () => {
+    for (const none of [{ token: 'no token was given' }, { other: 'no token was given' }]) {
+      const { out, asked, fail } = await run(none);
+      expect(fail).toBe(true);
+      expect(out).toContain("the sign-in above gave no token, or no second one of this section's own, so there is none to hand over");
+      expect(asked).toEqual([]);
+    }
+  });
+
+  it('fails, and signs nobody out, when its own sign-in is the one every other section asks with', async () => {
+    const one = tokenFor(SUBJECT);
+    const { out, asked, fail } = await run({ token: one, other: one });
     expect(fail).toBe(true);
-    expect(out).toContain('the sign-in above gave no token, so there is none to hand over');
+    expect(out).toContain("the second sign-in gave the first one's token again");
     expect(asked).toEqual([]);
+  });
+
+  it('fails when a sign-out leaves its token a sign-in', async () => {
+    // A list that writes nothing: the sign-out clears the cookie, and the token goes on.
+    const { out, fail } = await run({ list: (working) => ({ wasEnded: working.wasEnded, end: async () => {} }) });
+    expect(fail).toBe(true);
+    expect(out).toContain('signing out cleared the cookie, and the next read is nobody (HTTP 401 not_signed_in)');
+    expect(out).toContain('the signed-out token, shown again, answered HTTP 200 on the cookie and HTTP 200  on a header');
+    expect(out).toContain('a token is still a sign-in after its person signed out');
+  });
+
+  it('fails when a sign-out ends a sign-in that nobody signed out of', async () => {
+    // A list that, once anything is written, says every token was ended.
+    let any = false;
+    const { out, fail } = await run({
+      list: (working) => ({
+        wasEnded: async (token) => any || working.wasEnded(token),
+        end: async (token, ends) => {
+          any = true;
+          await working.end(token, ends);
+        },
+      }),
+    });
+    expect(fail).toBe(true);
+    expect(out).toContain('the token that was signed out is refused when it is shown again');
+    expect(out).toContain("the same person's other sign-in answered HTTP 401 after the sign-out");
+    expect(out).toContain('signing out ended a sign-in that nobody signed out of');
   });
 
   it('fails when the cookie does not reach the API, as behind a proxy that drops it', async () => {
@@ -407,7 +479,18 @@ describe('the gate signs in by the cookie, as a browser does (0158 T2; 0179 T9)'
     const kept = await run({ front: cookieAs(() => null, (req) => req.path.endsWith('/end')) });
     expect(kept.fail).toBe(true);
     expect(kept.out).toContain('signing out answered HTTP 303, and the browser still holds its cookie');
-    expect(kept.out).toContain('the read after it answered HTTP 200');
+    // Since 2026-12-25 the cookie it kept holds a token the sign-out ended.
+    expect(kept.out).toContain('the read after it answered HTTP 401 signed_out: the browser kept its cookie, and the token in it is ended');
+    expect(kept.out).not.toContain('a browser that signed out is still signed in');
+
+    // A browser that keeps its cookie, on a stack whose sign-out ends nothing: still signed in.
+    const still = await run({
+      front: cookieAs(() => null, (req) => req.path.endsWith('/end')),
+      list: (working) => ({ wasEnded: working.wasEnded, end: async () => {} }),
+    });
+    expect(still.fail).toBe(true);
+    expect(still.out).toContain('the read after it answered HTTP 200');
+    expect(still.out).toContain('a browser that signed out is still signed in');
 
     const other = await run({
       front: cookieAs((v) => v.replace('ownpace-session', 'ownpace-other'), (req) => req.path.endsWith('/end')),

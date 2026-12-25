@@ -90,7 +90,9 @@ const { storePersonPassword } = await import('./person-grant-ending.ts');
 const { default: migrationRoutes } = await import('./index.ts');
 const { default: connectionRoutes } = await import('../connections.ts');
 const { default: peopleRoutes } = await import('../people.ts');
-const { __setMembershipLookupForTests } = await import('../../middleware/auth.ts');
+const { __setMembershipLookupForTests, __setEndedSignInsForTests } = await import('../../middleware/auth.ts');
+// No database in this file: the list of ended sign-ins every verified token is asked about is the one in memory.
+__setEndedSignInsForTests((await import('../../__tests__/ended-sign-ins-in-memory.ts')).endedSignInsInMemory());
 
 const app = express();
 app.use(express.json());

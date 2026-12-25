@@ -840,7 +840,13 @@ idp_api() { # idp_api <method> <path> [json] — body on stdout, "" and rc 1 on 
   esac
 }
 
-# sign_in_as <email> <password> — prints "<subject> <id token>", or nothing.
+# sign_in_as <email> <password> [again] — prints "<subject> <id token>", or nothing.
+#
+# WITH `again`, SOMEBODY WHO EXISTS SIGNS IN ONCE MORE: no person is created,
+# and the subject printed is `-`. A second sign-in is a second token, and the
+# section that signs out needs one of its own: a sign-out ends its token at the
+# API (workplan 0158, 2026-12-25), and the first is the one every other section
+# asks with.
 #
 # The ID token, not the access token: Zitadel puts user info claims in the ID
 # token only, and the API requires `email` (ADR-0042). Its audience is
@@ -851,11 +857,15 @@ sign_in_as() {
   local email="$1" password="$2"
   local uid verifier challenge loc ar sess sid stok cb code tok idt
 
-  uid="$(idp_api POST /v2/users/human "$(jq -nc --arg e "$email" --arg p "$password" \
-    '{username:$e, profile:{givenName:"Smoke",familyName:"Person"},
-      email:{email:$e,isVerified:true}, password:{password:$p,changeRequired:false}}')" \
-    | jq -r '.userId // empty')"
-  [ -n "$uid" ] || { echo "could not create $email at the provider" >&2; return 1; }
+  if [ "${3:-}" = again ]; then
+    uid="-"
+  else
+    uid="$(idp_api POST /v2/users/human "$(jq -nc --arg e "$email" --arg p "$password" \
+      '{username:$e, profile:{givenName:"Smoke",familyName:"Person"},
+        email:{email:$e,isVerified:true}, password:{password:$p,changeRequired:false}}')" \
+      | jq -r '.userId // empty')"
+    [ -n "$uid" ] || { echo "could not create $email at the provider" >&2; return 1; }
+  fi
   # NO append to IDP_USERS here. This function runs inside a command
   # substitution, and an array append made in that subshell dies with it —
   # the caller appends the subject it reads back, in the parent shell.
@@ -1892,6 +1902,10 @@ else
   OP_EMAIL="smoke-operator-$$@smoke.local"
   read -r VERIFY_SUBJECT VERIFY_TOKEN <<<"$(sign_in_as "smoke-verify-$$@smoke.local" "$IDP_PW")" || true
   read -r APPLY_SUBJECT APPLY_TOKEN   <<<"$(sign_in_as "smoke-apply-$$@smoke.local" "$IDP_PW")" || true
+  # THE DEMO OWNER, SIGNED IN A SECOND TIME, for the section that signs out
+  # (*signing in by the cookie*). A sign-out ends its token at the API, and the
+  # token above is the one every other section asks with.
+  read -r _ CK_TOKEN                  <<<"$(sign_in_as "smoke-apply-$$@smoke.local" "$IDP_PW" again)" || true
   read -r INV_SUB INV_TOKEN           <<<"$(sign_in_as "$INV_EMAIL" "$IDP_PW")" || true
   # THE FOURTH PERSON, and the only one who is nobody's member. Created here
   # rather than beside the assertion that uses them, a thousand lines below, so
@@ -1969,7 +1983,8 @@ fi
 # from then on the browser sends a cookie no script can read. `http` above goes
 # on sending `Authorization: Bearer`, which the API reads first, so a stack on
 # which nobody could sign in with a browser passed this gate. This does what
-# the browser does, with the demo owner's token:
+# the browser does, with a sign-in of the demo owner that is this section's
+# own (`CK_TOKEN`), because it ends with a sign-out:
 #
 #  1. hands the token over, and reads the cookie it is answered: `__Host-`,
 #     HttpOnly, Secure, SameSite=Lax, on `/`, with no Domain;
@@ -1978,7 +1993,11 @@ fi
 #     says where a request comes from (`Sec-Fetch-Site`) and once as one that
 #     names only its `Origin`. Both are refused, and nobody is added;
 #  4. adds the same person from the app's own page, which is let through;
-#  5. signs out, as the browser does, and asks again: nobody is signed in.
+#  5. signs out, as the browser does, and asks again: nobody is signed in;
+#  6. shows the token again, as somebody who kept a copy of it would, on the
+#     cookie and on a header: the sign-out ended it at the API, and both are
+#     refused by its own code. The demo owner's other sign-in, which nobody
+#     signed out of, goes on (workplan 0158, 2026-12-25).
 #
 # THROUGH THE WEB'S ADDRESS, since that is where a browser asks: the web
 # container's nginx has to pass the cookie and those two headers on.
@@ -2062,14 +2081,18 @@ ck_take_back() {
   return 0
 }
 
-if ! looks_like_a_jwt "${APPLY_TOKEN:-}"; then
-  echo "the sign-in above gave no token, so there is none to hand over"
+if ! looks_like_a_jwt "${APPLY_TOKEN:-}" || ! looks_like_a_jwt "${CK_TOKEN:-}"; then
+  echo "the sign-in above gave no token, or no second one of this section's own, so there is none to hand over"
   fail_at "signing in by the cookie was not tried: there was no token to hand over"
+elif [ "$CK_TOKEN" = "$APPLY_TOKEN" ]; then
+  # Signing out would end the token every later section asks with.
+  echo "the second sign-in gave the first one's token again"
+  fail_at "signing in by the cookie was not tried: this section has no sign-in of its own to sign out of"
 elif ! ck_take_back; then
   fail_at "an earlier run's person, added with the cookie, could not be taken back"
 else
   # 1. THE TOKEN, ONCE.
-  ck_ask POST /api/session "$CK_OWN" "{\"token\":\"${APPLY_TOKEN}\"}"
+  ck_ask POST /api/session "$CK_OWN" "{\"token\":\"${CK_TOKEN}\"}"
   if [ "$CK_CODE" != "204" ] || [ -z "$CK_HELD" ]; then
     if [ -n "$CK_HELD" ]; then ck_kept="a cookie"; else ck_kept="no cookie"; fi
     echo "handing the token over answered $(ck_said), and the browser holds ${ck_kept}"
@@ -2138,6 +2161,7 @@ if [ -n "$CK_HELD" ]; then
 
   # 6. SIGNING OUT, a page the browser goes to. Its address is not followed:
   # it leads to the issuer, which has the token's own session to end.
+  ck_was="$CK_HELD"
   ck_ask GET /api/session/end "$CK_OWN"
   ck_without="$(ck_lacks)"
   if [ "$CK_CODE" != "303" ] || [ -n "$CK_HELD" ]; then
@@ -2153,9 +2177,37 @@ if [ -n "$CK_HELD" ]; then
   ck_ask GET /api/me "$CK_OWN"
   if [ "$(ck_said)" = "HTTP 401 not_signed_in" ]; then
     echo "signing out cleared the cookie, and the next read is nobody ($(ck_said))"
+  elif [ -n "$CK_HELD" ] && [ "$(ck_said)" = "HTTP 401 signed_out" ]; then
+    # The cookie the browser kept, which failed this section just above, holds
+    # a token the sign-out ended at the API: nobody is signed in with it.
+    echo "the read after it answered $(ck_said): the browser kept its cookie, and the token in it is ended"
   else
     echo "the read after it answered $(ck_said)"
     fail_at "a browser that signed out is still signed in"
+  fi
+
+  # 7. THE TOKEN ITSELF, SHOWN AGAIN. The browser dropped its cookie; somebody
+  # who kept a copy of the token did not. The sign-out ended it at the API, so
+  # it is refused on the cookie and on a header alike, by its own code.
+  CK_HELD="$ck_was"
+  ck_ask GET /api/me "$CK_OWN"
+  CK_HELD=""
+  read -r ck_code ck_rest <<<"$(http GET "$WEB/api/me" "$CK_TOKEN")"
+  ck_why="$(jq -r '.error? | strings' <<<"$ck_rest" 2>/dev/null || true)"
+  if [ "$(ck_said)" = "HTTP 401 signed_out" ] && [ "${ck_code} ${ck_why}" = "401 signed_out" ]; then
+    echo "the token that was signed out is refused when it is shown again, on the cookie and on a header (HTTP 401 signed_out)"
+  else
+    echo "the signed-out token, shown again, answered $(ck_said) on the cookie and HTTP ${ck_code:-?} ${ck_why} on a header"
+    fail_at "a token is still a sign-in after its person signed out"
+  fi
+  # AND NO OTHER SIGN-IN ENDED WITH IT: the demo owner's first token, which
+  # nobody signed out of and every later section asks with.
+  read -r ck_code _ <<<"$(http GET "$WEB/api/me" "$APPLY_TOKEN")"
+  if [ "$ck_code" = "200" ]; then
+    echo "and the same person's other sign-in, which nobody signed out of, goes on"
+  else
+    echo "the same person's other sign-in answered HTTP ${ck_code:-?} after the sign-out"
+    fail_at "signing out ended a sign-in that nobody signed out of"
   fi
 fi
 CK_HELD=""

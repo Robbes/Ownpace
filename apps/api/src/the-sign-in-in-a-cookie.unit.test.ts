@@ -18,15 +18,18 @@
  *   with a header it cannot set;
  * - `POST /api/session` sets the cookie only for a token the API verifies,
  *   and only for a request from this app's own pages;
- * - `POST /api/session/end` builds the issuer's end-session address for the
+ * - `GET /api/session/end` builds the issuer's end-session address for the
  *   token the cookie held, so the issuer's session ends too, and answers none
- *   rather than failing where it cannot.
+ *   rather than failing where it cannot. That the sign-out also ENDS THE
+ *   TOKEN at this API, and when the token rides in that address, is held with
+ *   an issuer's real keys in `a-sign-out-that-ends-the-token.unit.test.ts`.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import { log } from '@openmig/shared';
 import { apiRateLimit } from './api-rate-limit.ts';
 import {
   SESSION_COOKIE,
@@ -51,9 +54,13 @@ afterAll(() => {
 const tokenFor = (sub: string, expiresIn = 3600) =>
   jwt.sign({ sub, email: `${sub}@example.test` }, SECRET, { algorithm: 'HS256', expiresIn });
 
-const { authenticate, authenticateSubject, __setMembershipLookupForTests, __setMembershipsLookupForTests } = await import(
-  './middleware/auth.ts'
-);
+const { authenticate, authenticateSubject, __setMembershipLookupForTests, __setMembershipsLookupForTests, __setEndedSignInsForTests } =
+  await import('./middleware/auth.ts');
+// No database in this file: the list of ended sign-ins every verified token is asked about is one
+// in memory, and a new one for each case. `tokenFor` gives the same token twice within a second, so
+// a case that signs out would end the sign-in of the case after it.
+const { endedSignInsInMemory } = await import('./__tests__/ended-sign-ins-in-memory.ts');
+beforeEach(() => __setEndedSignInsForTests(endedSignInsInMemory()));
 const { default: sessionRoutes, __resetEndSessionCacheForTests } = await import('./routes/session.ts');
 
 /** The API's one request limit, mounted first on `/api` as `index.ts` does, and never reached by these requests. */
@@ -207,7 +214,11 @@ describe('the sign-out', () => {
   beforeEach(() => {
     __resetEndSessionCacheForTests();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     delete process.env.JWT_ISSUER;
+    // The issuer of these cases publishes no keys, so no token of theirs can
+    // be verified, and a sign-out says so in the log each time.
+    vi.spyOn(log, 'error').mockImplementation(() => {});
   });
 
   it('expires the cookie and goes to the sign-in page when there is no issuer', async () => {
@@ -219,7 +230,7 @@ describe('the sign-out', () => {
     expect(res.text ?? '').toBe('');
   });
 
-  it('goes to the issuer’s end-session address for the token the cookie held', async () => {
+  it('goes to the issuer’s end-session address for the client the cookie’s token names, without a token it could not verify', async () => {
     process.env.JWT_ISSUER = issuer;
     vi.stubGlobal('fetch', discovery({ issuer, end_session_endpoint: `${issuer}/oidc/v1/end_session` }));
     const token = jwt.sign({ sub: 'pat', email: 'pat@example.test', azp: 'web-client', aud: ['web-client', 'project'] }, 'any', {
@@ -230,11 +241,13 @@ describe('the sign-out', () => {
     expired(res);
     const url = new URL(String(res.headers.location));
     expect(`${url.origin}${url.pathname}`).toBe(`${issuer}/oidc/v1/end_session`);
-    expect(url.searchParams.get('id_token_hint')).toBe(token);
+    // This issuer publishes no keys here, so the token cannot be verified and
+    // may still be a sign-in: it stays out of the address (2026-12-25).
+    expect(url.searchParams.has('id_token_hint')).toBe(false);
+    expect(String(res.headers.location)).not.toContain(token);
     expect(url.searchParams.get('post_logout_redirect_uri')).toBe('https://app.example.test/login');
     expect(url.searchParams.get('client_id')).toBe('web-client');
-    // The token travels in the Location of an answer to a navigation, and in
-    // no body a script could read.
+    // And nothing rides in a body a script could read.
     expect(res.text ?? '').toBe('');
   });
 

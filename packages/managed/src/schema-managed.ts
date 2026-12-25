@@ -735,6 +735,26 @@ export const syncTickBeat = pgTable('sync_tick_beat', {
     beatAt: timestamp('beat_at', { withTimezone: true }).notNull(),
 });
 
+/**
+ * Sign-ins ended by signing out (workplan 0158, managed migration 0077): the
+ * SHA-256 of the token's signed part, and when the token would have ended by
+ * itself. The token verification asks it on every request
+ * (`ended-sign-ins.ts`). No organisation owns a row and none holds personal
+ * data; who may ask, write and remove is the migration's, said where the table
+ * is created.
+ */
+export const endedSignIn = pgTable(
+  'ended_sign_in',
+  {
+    /** SHA-256 of `header.claims` as signed, in hexadecimal. */
+    tokenSha256: text('token_sha256').primaryKey(),
+    endedAt: timestamp('ended_at', { withTimezone: true }).notNull().defaultNow(),
+    /** When the token itself ends; from then the row may be removed. */
+    tokenEndsAt: timestamp('token_ends_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('ix_ended_sign_in_token_ends_at').on(table.tokenEndsAt)],
+);
+
 // ========================= The person a migration is for =========================
 
 /**

@@ -14,6 +14,7 @@ import { jwtVerify, createRemoteJWKSet, decodeJwt, errors as joseErrors } from '
 import type { AuthenticatedRequest, MappingLinkRequest, PersonLinkRequest } from '../types/api.ts';
 import { Pool } from 'pg';
 import { eq, and, asc, inArray, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import {
   withTenant as ledgerWithTenant,
   withSubject as ledgerWithSubject,
@@ -25,7 +26,7 @@ import {
   resilientPool,
 } from '@openmig/ledger';
 import { platformOperator, tenantMember } from '@openmig/managed/schema-managed';
-import { isPersonLinkToken, verifyPersonLink } from '@openmig/managed';
+import { endSignIn, isPersonLinkToken, signInWasEnded, verifyPersonLink } from '@openmig/managed';
 import {
   INVITATION_UNANSWERED,
   LINK_CHECK_UNAVAILABLE,
@@ -126,6 +127,19 @@ const INVALID_TOKEN = {
   error: 'invalid_token',
   message: 'Invalid token',
   messageNl: 'Het token is ongeldig',
+} as const;
+
+/**
+ * A token whose sign-in was ended by signing out (`SignInEndedError`). Its own
+ * code: to a program this is neither a token past its time nor one that was
+ * never good, and an operator reading a log of refusals can tell a copy of a
+ * signed-out token being tried from a clock or a key. The web does with it
+ * what it does with every 401: it asks the person to sign in.
+ */
+const SIGNED_OUT = {
+  error: 'signed_out',
+  message: 'This sign-in was ended by signing out. Please sign in again.',
+  messageNl: 'Deze aanmelding is beëindigd door af te melden. Meld u opnieuw aan.',
 } as const;
 
 /**
@@ -1286,14 +1300,14 @@ export async function verifyToken(token: string): Promise<JwtPayload> {
   const mode = selectAuthMode(process.env.JWT_ISSUER, process.env.JWT_SECRET);
 
   if (mode === 'managed') {
-    return await verifyManagedToken(token);
+    return await notSignedOut(token, await verifyManagedToken(token));
   }
 
   if (mode === 'local') {
     // Pin the algorithm — never let the token's own header pick the algorithm.
     const payload = jwt.verify(token, process.env.JWT_SECRET!, { algorithms: ['HS256'] }) as JwtPayload;
     assertRequiredClaims(payload);
-    return payload;
+    return await notSignedOut(token, payload);
   }
 
   // Dev mode: no verifier configured. Only under NODE_ENV `development` or
@@ -1308,6 +1322,108 @@ export async function verifyToken(token: string): Promise<JwtPayload> {
   }
   assertRequiredClaims(decoded);
   return decoded;
+}
+
+// ================= A sign-in that was ended (workplan 0158) =================
+
+/**
+ * SIGNING OUT ENDS THE TOKEN HERE, NOT ONLY THE COOKIE (the sweep of
+ * 2026-12-23; managed migration 0077).
+ *
+ * Every check above is the token's own: who signed it, for whom, until when.
+ * None knows that its person signed out, so a signed-out token went on being a
+ * sign-in until its own time ran out, for anybody who held a copy. The list is
+ * what knows: the sign-out writes the token's digest on it
+ * (`endTheSignInOf`, called by the session routes), and `verifyToken` asks it
+ * for every token that has passed the checks above, whichever way the token
+ * came, header or cookie, and at the hand-over that would make a new cookie of
+ * it. A token that fails those checks is never looked up: a flood of made-up
+ * tokens costs the database nothing.
+ *
+ * Not in dev mode, which reads a token without verifying it and has no
+ * database wired (`authenticate`): there is nothing to protect there, and
+ * nothing to ask.
+ */
+export interface EndedSignIns {
+  /** Whether the sign-in this token is was ended. */
+  wasEnded(token: string): Promise<boolean>;
+  /** Write that it was. `tokenEndsAt` is the token's own end, null when it names none. */
+  end(token: string, tokenEndsAt: Date | null): Promise<void>;
+}
+
+/** The list in the database, asked as the request path's own role. */
+const endedSignInsInTheDatabase: EndedSignIns = {
+  wasEnded: (token) => signInWasEnded(drizzle(getAuthPool()) as unknown as PgDatabase, token),
+  end: (token, tokenEndsAt) => endSignIn(drizzle(getAuthPool()) as unknown as PgDatabase, token, tokenEndsAt),
+};
+
+let endedSignIns: EndedSignIns = endedSignInsInTheDatabase;
+
+/** TEST SEAM ONLY, as `__setMembershipLookupForTests`: a list that needs no database. */
+export function __setEndedSignInsForTests(list: EndedSignIns | null): void {
+  endedSignIns = list ?? endedSignInsInTheDatabase;
+}
+
+/** The sign-in this token is was ended by signing out. */
+export class SignInEndedError extends Error {
+  constructor() {
+    super('The sign-in this token is was ended by signing out');
+    this.name = 'SignInEndedError';
+  }
+}
+
+/** The payload of a token that verified, unless its sign-in was ended. */
+async function notSignedOut(token: string, payload: JwtPayload): Promise<JwtPayload> {
+  if (await endedSignIns.wasEnded(token)) throw new SignInEndedError();
+  return payload;
+}
+
+/** A verification that failed because the token is past its own time, whichever verifier said so. */
+export function pastItsOwnTime(error: unknown): boolean {
+  return (
+    error instanceof jwt.TokenExpiredError || (error instanceof Error && error.cause instanceof joseErrors.JWTExpired)
+  );
+}
+
+/**
+ * End the sign-in a token is, for the sign-out. The answer is whether the
+ * token is worth nothing at this API from now on:
+ *
+ * - `true` when it verified and its end is now written, when it was ended
+ *   before, and when it is past its own time, which the verification refuses
+ *   by itself;
+ * - `false` when that cannot be said: the token could not be verified for
+ *   another reason (the issuer's keys not reachable, our own configuration),
+ *   or the list could not be written. The token may then still be a sign-in,
+ *   and the caller must treat it as one.
+ *
+ * It never throws: a sign-out is never blocked by this leg. What went wrong
+ * is logged, as an error, because a sign-out that ended nothing here is
+ * something an operator must hear of. In dev mode there is no list, and the
+ * answer is `true`: such a token was never verified to begin with.
+ */
+export async function endTheSignInOf(token: string): Promise<boolean> {
+  if (selectAuthMode(process.env.JWT_ISSUER, process.env.JWT_SECRET) === 'dev') return true;
+  let payload: JwtPayload;
+  try {
+    payload = await verifyToken(token);
+  } catch (error) {
+    if (error instanceof SignInEndedError || pastItsOwnTime(error)) return true;
+    log.error(
+      `[auth] a sign-out could not verify its token, so its sign-in is not ended at this API: ${loggableWords(error)}`,
+    );
+    return false;
+  }
+  try {
+    const exp = (payload as { exp?: unknown }).exp;
+    await endedSignIns.end(token, typeof exp === 'number' ? new Date(exp * 1000) : null);
+    return true;
+  } catch (error) {
+    log.error(
+      `[auth] a sign-out could not be written, so its token stays a sign-in until its own time ends: ${loggableWords(error)}`,
+    );
+    return false;
+  }
 }
 
 /**
@@ -1486,6 +1602,10 @@ export function respondToAuthError(res: Response, error: unknown): void {
   if (error instanceof AuthNotConfiguredError) {
     // Our configuration, said as the setting that fixes it (workplan 0182 T3).
     configurationFault(res, 'auth_not_configured', error.message);
+  } else if (error instanceof SignInEndedError) {
+    // Logged with nothing of the token: the code says all there is to say.
+    log.warn('[auth] refused a token whose sign-in was ended by signing out (signed_out)');
+    writeRefusal(res, 401, SIGNED_OUT);
   } else if (error instanceof jwt.TokenExpiredError) {
     // Must be checked BEFORE JsonWebTokenError — TokenExpiredError extends it.
     writeRefusal(res, 401, TOKEN_EXPIRED);

@@ -804,7 +804,13 @@ describe('the take-back list is filled where it can survive: the parent shell', 
     // Every variable the read lines assign a subject into is in the capture
     // list — extracted from the reads themselves, so a fourth sign-in added
     // without extending the capture fails here.
-    const subjects = [...smoke.matchAll(/read -r ([A-Z_]+) [A-Z_]+ +<<<"\$\(sign_in_as/g)].map((m) => m[1]);
+    const reads = [...smoke.matchAll(/read -r ([A-Z_]+) [A-Z_]+ +<<<"\$\(sign_in_as ([^\n]*)\)"/g)];
+    // A second sign-in of somebody who exists (`again`, for the section that
+    // signs out) creates nobody: it reads no subject, and there is none to
+    // take back.
+    const again = reads.filter((m) => / again$/.test(m[2]!));
+    expect(again.map((m) => m[1])).toEqual(['_']);
+    const subjects = reads.filter((m) => !/ again$/.test(m[2]!)).map((m) => m[1]);
     expect(subjects.length).toBe(4);
     for (const v of subjects) {
       expect(capture?.[1], `${v} is read but never captured into IDP_USERS`).toContain(`"\${${v}:-}"`);
