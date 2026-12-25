@@ -336,6 +336,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // Whether the window is in, for a pass that read one (workplan 0170 §3.3).
     ...(result.windowComplete !== undefined ? { windowComplete: result.windowComplete } : {}),
     collectionsListed: result.collectionsListed,
+    ...(result.scannedNothing ? { scannedNothing: result.scannedNothing } : {}),
     scanned: result.scanned,
     created: result.created,
     firstCopyBytes: result.firstCopyBytes,
