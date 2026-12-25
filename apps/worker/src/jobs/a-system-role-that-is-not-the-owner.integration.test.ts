@@ -241,6 +241,11 @@ const EXPECTED: Record<string, readonly string[]> = {
   // The addresses that change and whose they are (workplan 0168 T2, managed 0063): only the purge.
   address_change: PURGED_ONLY(),
   address_change_person: PURGED_ONLY(),
+  // The lists of who writes to a mailbox (workplan 0188 T3, managed 0079): the purge, and for the
+  // list itself the migration it belongs to, which the 90 days' clean-up joins on.
+  correspondent_list: PURGED_ONLY('mapping_id,tenant_id'),
+  correspondent: PURGED_ONLY(),
+  correspondent_action: PURGED_ONLY(),
   apply_receipt: PURGED_ONLY(),
   setup_step: PURGED_ONLY(),
   backup_target: PURGED_ONLY(),

@@ -188,4 +188,5 @@ export * from './address-change-table.ts';
 export * from './list-headers.ts';
 export * from './correspondents.ts';
 export * from './header-line-reader.ts';
+export * from './correspondent-list.ts';
 export * from './tls-floor-hosts.ts';

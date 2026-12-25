@@ -2473,6 +2473,7 @@ because its text is somebody else's, or ours:
 | `run_event`, `migration_status`, `migration_discovery`, `verification_run`, `apply_receipt`, `cutover`, `cutover_state` | What a migration keeps beside its items: a line of its log, an error, a note |
 | `collection_mapping`, `scope_selection`, `cursor`, `sync_checkpoint`, `verification` | The name of a folder, a calendar or an address book |
 | `platform_operator`, `platform_pause`, `organisation_hold`, `gift_rule`, `ceiling_override`, `grant_link_allowance`, `test_organisation`, `money_given_back` | An operator's own id, or a note of ours on an organisation |
+| `correspondent_list`, `correspondent`, `correspondent_action` | The list of who writes to a mailbox (workplan 0188): the id of who said yes or marked a sender, a folder's name, and a sender's name and domain. The mailbox's own person reads and deletes the list on its page |
 
 Tell them how many rows and of what kind. Do not send the text itself, and do
 not say whose migration it is in: that is somebody else's data (GDPR Art. 15(4)),

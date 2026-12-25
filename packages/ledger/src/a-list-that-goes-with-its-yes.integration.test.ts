@@ -1,0 +1,430 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * A LIST OF WHO WRITES THAT GOES WITH ITS YES (ADR-0056; workplan 0188 T3,
+ * T8; migration 0078).
+ *
+ * The three tables of the list, asked of a real Postgres as `app_user`, the
+ * way the doors and the scan reach them:
+ *
+ *  - nothing can be written for a mailbox while there is no yes, and another
+ *    organisation never sees a list, a sender or a mark, nor can it write
+ *    into this one's;
+ *  - a part's counts and its cursor are one transaction: a part that fails
+ *    leaves neither, so a message is counted once however often a scan
+ *    starts;
+ *  - a new numbering counts the list again from zero, and what the person
+ *    marked is kept through it;
+ *  - taking the yes back is one statement that leaves nothing, and deleting
+ *    the migration takes the list with it;
+ *  - the 90 days: only a list whose mailbox's mail migration finished more
+ *    than 90 days ago is deleted;
+ *  - what is recorded of a write names ids only, never a sender.
+ *
+ * Requires Postgres with both migration chains: `pnpm test:integration`, or
+ * `./scripts/local-pg.sh up` and a config without the global setup.
+ *
+ * UUID family: 01880003-e29b-41d4-a716-4466554400xx. Senders are invented, at
+ * `example` domains.
+ */
+
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { Pool } from 'pg';
+import { sql } from 'drizzle-orm';
+import { tallyMessages, type MessageRead, type SenderTally, type TenantId, type MappingId } from '@openmig/shared';
+import { createPgDb, withTenant } from './db.ts';
+import * as schemaPg from './schema-pg.ts';
+import {
+  CORRESPONDENT_LIST_KEPT_DAYS,
+  beginScan,
+  deleteCorrespondentList,
+  endScan,
+  giveConsent,
+  markScanQueued,
+  pruneCorrespondentLists,
+  readConsentedMappings,
+  readCorrespondent,
+  readCorrespondentList,
+  readCorrespondents,
+  recordCorrespondentAction,
+  recordCorrespondentEvent,
+  recountFromZero,
+  writeScanPart,
+} from './correspondent-store.ts';
+
+const TEST_DB_URL = process.env.TEST_DATABASE_URL;
+if (!TEST_DB_URL) {
+  throw new Error('TEST_DATABASE_URL is not set. Run: pnpm test:integration');
+}
+
+const A = '01880003-e29b-41d4-a716-446655440001' as TenantId;
+const B = '01880003-e29b-41d4-a716-446655440002' as TenantId;
+const MAPPING_A = '01880003-e29b-41d4-a716-446655440011' as MappingId;
+const MAPPING_A2 = '01880003-e29b-41d4-a716-446655440013' as MappingId;
+const MAPPING_B = '01880003-e29b-41d4-a716-446655440012' as MappingId;
+const BY = 'subject-of-the-person';
+const NOTICE = '2026-12-25';
+
+function appUserUrl(url: string): string {
+  const u = new URL(url);
+  u.username = 'app_user';
+  u.password = 'app_password';
+  return u.toString();
+}
+
+const day = (n: number): string => new Date(Date.parse('2026-01-01T09:00:00Z') + n * 86_400_000).toISOString();
+
+function mail(ref: string, at: number, lines: Record<string, string>): MessageRead {
+  return { ref, receivedAt: day(at), lines: Object.entries(lines).map(([name, value]) => ({ name, value })) };
+}
+
+const SHOP = (ref: string, at: number): MessageRead =>
+  mail(ref, at, {
+    From: 'The Shop <news@shop.example>',
+    'List-Id': '<news.shop.example>',
+    'List-Unsubscribe': '<https://shop.example/u/1>',
+    'Authentication-Results': 'mx.old.example; dkim=pass header.d=shop.example',
+  });
+const BANK = (ref: string, at: number): MessageRead =>
+  mail(ref, at, { From: 'Bank <service@bank.example>', 'Auto-Submitted': 'auto-generated' });
+const FRIEND = (ref: string, at: number): MessageRead => mail(ref, at, { From: 'Jan <jan@family.example>' });
+
+const tallies = (messages: MessageRead[]): SenderTally[] => [...tallyMessages(messages).values()];
+
+describe('the list of who writes to a mailbox, on a real database', () => {
+  let db: ReturnType<typeof createPgDb>;
+  let appPool: Pool;
+
+  /** One source connection per organisation, and a mailbox of its own for each migration. */
+  async function seedTenant(tenantId: TenantId, mappings: MappingId[], suffix: string): Promise<void> {
+    const connId = `01880003-e29b-41d4-a716-4466554401${suffix}`;
+    await db.insert(schemaPg.tenant).values({ id: tenantId, name: `T-${suffix}`, status: 'active', settings: {} }).onConflictDoNothing();
+    await db
+      .insert(schemaPg.connection)
+      .values({ id: connId, tenantId, role: 'source', kind: 'imap', displayName: 'src', config: {}, status: 'connected' })
+      .onConflictDoNothing();
+    for (const id of mappings) {
+      // The migration's own last two digits name its mailboxes.
+      const own = id.slice(-2);
+      const srcMb = `01880003-e29b-41d4-a716-4466554402${own}`;
+      const tgtMb = `01880003-e29b-41d4-a716-4466554403${own}`;
+      for (const mailboxId of [srcMb, tgtMb]) {
+        await db
+          .insert(schemaPg.mailbox)
+          .values({ id: mailboxId, tenantId, connectionId: connId, externalId: mailboxId, kind: 'user', status: 'active' })
+          .onConflictDoNothing();
+      }
+      await db
+        .insert(schemaPg.mailboxMapping)
+        .values({ id, tenantId, sourceMailboxId: srcMb, targetMailboxId: tgtMb, mode: 'mirror', status: 'active' });
+    }
+  }
+
+  beforeAll(async () => {
+    db = createPgDb(TEST_DB_URL);
+    appPool = new Pool({ connectionString: appUserUrl(TEST_DB_URL) });
+    await seedTenant(A, [MAPPING_A, MAPPING_A2], '01');
+    await seedTenant(B, [MAPPING_B], '02');
+  });
+
+  afterAll(async () => {
+    await db.delete(schemaPg.tenant).where(sql`id IN (${A}::uuid, ${B}::uuid)`);
+    await appPool.end();
+    await db.close();
+  });
+
+  beforeEach(async () => {
+    await db.execute(sql`DELETE FROM correspondent_list WHERE tenant_id IN (${A}::uuid, ${B}::uuid)`);
+    await db.execute(sql`DELETE FROM path_lifecycle WHERE tenant_id IN (${A}::uuid, ${B}::uuid)`);
+    await db.execute(sql`DELETE FROM audit_log WHERE tenant_id IN (${A}::uuid, ${B}::uuid)`);
+  });
+
+  const asA = <T>(fn: Parameters<typeof withTenant<T>>[2]) => withTenant(appPool, A, fn);
+  const asB = <T>(fn: Parameters<typeof withTenant<T>>[2]) => withTenant(appPool, B, fn);
+  const yes = () => asA((d) => giveConsent(d, A, MAPPING_A, { by: BY, notice: NOTICE }));
+  const part = (folder: string, cursor: string, messages: MessageRead[], folderDone = false, at = '2026-12-25T23:00:00Z') =>
+    asA((d) =>
+      writeScanPart(d, A, MAPPING_A, {
+        folder,
+        cursor,
+        tallies: tallies(messages),
+        messagesRead: messages.length,
+        folderDone,
+        now: new Date(at),
+      }),
+    );
+
+  it('writes nothing for a mailbox while there is no yes', async () => {
+    expect(await asA((d) => readCorrespondentList(d, A, MAPPING_A))).toBeNull();
+    // The scan's own write refuses, and writes nothing.
+    expect(await part('INBOX', 'headers:1:5', [SHOP('m1', 1)])).toBe(false);
+    expect(await asA((d) => readCorrespondents(d, A, MAPPING_A))).toEqual([]);
+    // And the database refuses a sender with no list under it, whoever writes it.
+    await expect(
+      asA((d) =>
+        d.execute(sql`
+          INSERT INTO correspondent (tenant_id, mapping_id, sender_key, kind, domain, messages, confirmed_messages,
+                                     first_seen_at, last_seen_at, last_ref)
+          VALUES (${A}::uuid, ${MAPPING_A}::uuid, 'list:news.shop.example', 'list', 'shop.example', 1, 0, now(), now(), 'm1')`),
+      ),
+    ).rejects.toThrow();
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, new Date()))).toBe('no_list');
+  });
+
+  it('records the yes once, and the same yes again moves neither its day nor its notice', async () => {
+    const first = await yes();
+    expect(first.given).toBe(true);
+    expect(first.list).toMatchObject({ mappingId: MAPPING_A, consentedBy: BY, notice: NOTICE, scanState: 'never', folderCursors: {} });
+    const again = await asA((d) => giveConsent(d, A, MAPPING_A, { by: 'somebody-else', notice: 'another-notice' }));
+    expect(again.given).toBe(false);
+    expect(again.list.consentedBy).toBe(BY);
+    expect(again.list.notice).toBe(NOTICE);
+    expect(again.list.consentedAt.getTime()).toBe(first.list.consentedAt.getTime());
+    expect(await asA((d) => readConsentedMappings(d, A))).toEqual([MAPPING_A]);
+  });
+
+  it('another organisation never sees a list, a sender or a mark, and cannot write into this one', async () => {
+    await yes();
+    await part('INBOX', 'headers:1:5', [SHOP('m1', 1)]);
+    const [shop] = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    await asA((d) => recordCorrespondentAction(d, A, MAPPING_A, shop!.id, { action: 'stopped', by: BY }));
+
+    expect(await asB((d) => readCorrespondentList(d, A, MAPPING_A))).toBeNull();
+    expect(await asB((d) => readCorrespondents(d, A, MAPPING_A))).toEqual([]);
+    expect(await asB((d) => readCorrespondent(d, A, MAPPING_A, shop!.id))).toBeNull();
+    for (const table of ['correspondent_list', 'correspondent', 'correspondent_action']) {
+      const bare = await asB(async (d) => (await d.execute(sql.raw(`SELECT * FROM ${table}`))).rows);
+      expect(bare, table).toEqual([]);
+    }
+    // B cannot say yes for A's mailbox, mark A's sender, or delete A's list.
+    await expect(asB((d) => giveConsent(d, A, MAPPING_A2, { by: 'b', notice: NOTICE }))).rejects.toThrow();
+    expect(await asB((d) => recordCorrespondentAction(d, A, MAPPING_A, shop!.id, { action: 'kept', by: 'b' }))).toBeNull();
+    expect(await asB((d) => deleteCorrespondentList(d, A, MAPPING_A))).toEqual({ deleted: false, senders: 0 });
+    expect((await asA((d) => readCorrespondent(d, A, MAPPING_A, shop!.id)))?.mark).toBe('stopped');
+  });
+
+  it('adds a part up, keeps no trace of a person who simply wrote, and moves the folder’s cursor with it', async () => {
+    await yes();
+    expect(await part('INBOX', 'headers:1:3', [SHOP('m1', 1), FRIEND('m2', 2), BANK('m3', 3)])).toBe(true);
+    expect(await part('INBOX', 'headers:1:6', [SHOP('m4', 10), FRIEND('m5', 11), SHOP('m6', 20)], true)).toBe(true);
+
+    const senders = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    expect(senders.map((s) => s.senderKey)).toEqual(['list:news.shop.example', 'auto:bank.example']);
+    expect(senders[0]).toMatchObject({
+      kind: 'list',
+      displayName: 'The Shop',
+      domain: 'shop.example',
+      listId: 'news.shop.example',
+      messages: 3,
+      confirmedMessages: 3,
+      lastRef: 'm6',
+      offers: { link: true, mail: false, oneClick: false },
+      lastConfirmed: true,
+      mark: null,
+    });
+    expect(senders[0]!.firstSeenAt?.toISOString()).toBe(day(1));
+    expect(senders[0]!.lastSeenAt?.toISOString()).toBe(day(20));
+    expect(senders[1]).toMatchObject({ kind: 'automated', messages: 1, lastConfirmed: false });
+    // Nothing anywhere names the friend.
+    const everything = await db.execute(sql`SELECT c::text AS row FROM correspondent c WHERE tenant_id = ${A}::uuid`);
+    expect(JSON.stringify(everything.rows)).not.toMatch(/family\.example|Jan/);
+
+    const list = await asA((d) => readCorrespondentList(d, A, MAPPING_A));
+    expect(list).toMatchObject({ folderCursors: { INBOX: 'headers:1:6' }, messagesRead: 6, foldersRead: 1 });
+  });
+
+  it('writes a part’s counts and its cursor together or not at all', async () => {
+    await yes();
+    await part('INBOX', 'headers:1:3', [SHOP('m1', 1)]);
+    await expect(
+      asA(async (d) => {
+        await writeScanPart(d, A, MAPPING_A, {
+          folder: 'INBOX',
+          cursor: 'headers:1:9',
+          tallies: tallies([SHOP('m7', 30), BANK('m8', 31)]),
+          messagesRead: 2,
+          folderDone: true,
+          now: new Date(),
+        });
+        throw new Error('the connection went');
+      }),
+    ).rejects.toThrow('the connection went');
+
+    const list = await asA((d) => readCorrespondentList(d, A, MAPPING_A));
+    expect(list).toMatchObject({ folderCursors: { INBOX: 'headers:1:3' }, messagesRead: 1, foldersRead: 0 });
+    const senders = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    expect(senders.map((s) => [s.senderKey, s.messages])).toEqual([['list:news.shop.example', 1]]);
+  });
+
+  it('marks a sender, the newest mark being its state, and the same mark again writing nothing', async () => {
+    await yes();
+    await part('INBOX', 'headers:1:3', [SHOP('m1', 1)]);
+    const [shop] = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    const mark = (action: 'stopped' | 'moved' | 'kept' | 'cleared') =>
+      asA((d) => recordCorrespondentAction(d, A, MAPPING_A, shop!.id, { action, by: BY }));
+
+    expect(await mark('cleared')).toMatchObject({ changed: false, sender: { mark: null } });
+    expect(await mark('stopped')).toMatchObject({ changed: true, sender: { mark: 'stopped' } });
+    expect(await mark('stopped')).toMatchObject({ changed: false });
+    expect(await mark('moved')).toMatchObject({ changed: true, sender: { mark: 'moved' } });
+    expect(await mark('cleared')).toMatchObject({ changed: true, sender: { mark: null, markedAt: null } });
+    const rows = await db.execute(sql`SELECT action FROM correspondent_action WHERE tenant_id = ${A}::uuid ORDER BY acted_at, id`);
+    expect(rows.rows.map((r) => r.action)).toEqual(['stopped', 'moved', 'cleared']);
+    // A sender of another mailbox's list is not this one's.
+    expect(await asA((d) => recordCorrespondentAction(d, A, MAPPING_A2, shop!.id, { action: 'kept', by: BY }))).toBeNull();
+  });
+
+  it('counts the list again from zero, and keeps what the person marked through it', async () => {
+    await yes();
+    await part('INBOX', 'headers:1:3', [SHOP('m1', 1), BANK('m2', 2)]);
+    const before = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    const shop = before.find((s) => s.senderKey === 'list:news.shop.example')!;
+    await asA((d) => recordCorrespondentAction(d, A, MAPPING_A, shop.id, { action: 'stopped', by: BY }));
+
+    await asA((d) => recountFromZero(d, A, MAPPING_A, new Date()));
+    const zeroed = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    // The bank, which nobody marked, is gone; the shop is kept, with nothing counted.
+    expect(zeroed).toHaveLength(1);
+    expect(zeroed[0]).toMatchObject({ id: shop.id, messages: 0, firstSeenAt: null, lastSeenAt: null, lastRef: null, mark: 'stopped' });
+    expect(await asA((d) => readCorrespondentList(d, A, MAPPING_A))).toMatchObject({ folderCursors: {}, messagesRead: 0 });
+
+    // The new count finds the shop again, under the folder's new numbering.
+    await part('INBOX', 'headers:2:1', [SHOP('n1', 40)], true);
+    await asA((d) => endScan(d, A, MAPPING_A, { state: 'finished', now: new Date() }));
+    const [again] = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    expect(again).toMatchObject({ id: shop.id, messages: 1, lastRef: 'n1', mark: 'stopped' });
+  });
+
+  it('a finished count deletes what it did not find and nobody marked, and a stopped one deletes nothing', async () => {
+    await yes();
+    await part('INBOX', 'headers:1:3', [SHOP('m1', 1), BANK('m2', 2)]);
+    const all = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    const bank = all.find((s) => s.senderKey === 'auto:bank.example')!;
+    await asA((d) => recordCorrespondentAction(d, A, MAPPING_A, bank.id, { action: 'kept', by: BY }));
+    await asA((d) => recountFromZero(d, A, MAPPING_A, new Date()));
+    await part('INBOX', 'headers:2:1', [SHOP('n1', 40)]);
+
+    await asA((d) => endScan(d, A, MAPPING_A, { state: 'stopped', because: 'time', now: new Date('2026-12-25T23:50:00Z') }));
+    let list = await asA((d) => readCorrespondentList(d, A, MAPPING_A));
+    expect(list).toMatchObject({ scanState: 'stopped', stoppedBecause: 'time' });
+    expect((await asA((d) => readCorrespondents(d, A, MAPPING_A))).map((s) => s.senderKey).sort()).toEqual([
+      'auto:bank.example',
+      'list:news.shop.example',
+    ]);
+
+    await asA((d) => endScan(d, A, MAPPING_A, { state: 'finished', now: new Date('2026-12-26T00:10:00Z') }));
+    list = await asA((d) => readCorrespondentList(d, A, MAPPING_A));
+    expect(list).toMatchObject({ scanState: 'finished', stoppedBecause: null });
+    // The bank was not found again, and it stays, because the person marked it.
+    expect((await asA((d) => readCorrespondents(d, A, MAPPING_A))).map((s) => [s.senderKey, s.messages]).sort()).toEqual([
+      ['auto:bank.example', 0],
+      ['list:news.shop.example', 1],
+    ]);
+  });
+
+  it('starts one scan at a time, and lets a scan whose run died be started again', async () => {
+    await yes();
+    const now = new Date('2026-12-25T23:00:00Z');
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, now))).toBe('queued');
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, new Date(now.getTime() + 60_000)))).toBe('under_way');
+    const began = await asA((d) => beginScan(d, A, MAPPING_A, { now, periodFrom: new Date('2025-12-25T23:00:00Z'), foldersTotal: 4 }));
+    expect(began).toMatchObject({ scanState: 'reading', foldersTotal: 4, foldersRead: 0 });
+    expect(began!.periodFrom?.toISOString()).toBe('2025-12-25T23:00:00.000Z');
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, new Date(now.getTime() + 30 * 60_000)))).toBe('under_way');
+    // Untouched for longer than a run can live: its run died, and a new one may start.
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, new Date(now.getTime() + 80 * 60_000)))).toBe('queued');
+    // The period is the first scan's, whatever a later one says.
+    const later = await asA((d) => beginScan(d, A, MAPPING_A, { now, periodFrom: new Date('2026-06-01T00:00:00Z'), foldersTotal: 5 }));
+    expect(later!.periodFrom?.toISOString()).toBe('2025-12-25T23:00:00.000Z');
+  });
+
+  it('takes the yes back in one statement that leaves nothing', async () => {
+    await yes();
+    await part('INBOX', 'headers:1:3', [SHOP('m1', 1), BANK('m2', 2)]);
+    const [first] = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    await asA((d) => recordCorrespondentAction(d, A, MAPPING_A, first!.id, { action: 'stopped', by: BY }));
+
+    expect(await asA((d) => deleteCorrespondentList(d, A, MAPPING_A))).toEqual({ deleted: true, senders: 2 });
+    for (const table of ['correspondent_list', 'correspondent', 'correspondent_action']) {
+      const left = await db.execute(sql.raw(`SELECT count(*)::int AS n FROM ${table} WHERE tenant_id = '${A}'`));
+      expect(left.rows[0]?.n, table).toBe(0);
+    }
+    expect(await asA((d) => deleteCorrespondentList(d, A, MAPPING_A))).toEqual({ deleted: false, senders: 0 });
+    // Nothing is read again until a new yes.
+    expect(await part('INBOX', 'headers:1:9', [SHOP('m9', 50)])).toBe(false);
+  });
+
+  it('goes with its migration when that is deleted', async () => {
+    await asA((d) => giveConsent(d, A, MAPPING_A2, { by: BY, notice: NOTICE }));
+    await asA((d) =>
+      writeScanPart(d, A, MAPPING_A2, { folder: 'INBOX', cursor: 'c', tallies: tallies([SHOP('m1', 1)]), messagesRead: 1, folderDone: true, now: new Date() }),
+    );
+    await db.execute(sql`DELETE FROM mailbox_mapping WHERE id = ${MAPPING_A2}::uuid`);
+    const left = await db.execute(sql`SELECT count(*)::int AS n FROM correspondent WHERE tenant_id = ${A}::uuid`);
+    expect(left.rows[0]?.n).toBe(0);
+    await seedTenant(A, [MAPPING_A2], '01');
+  });
+
+  describe('the 90 days', () => {
+    const NOW = new Date('2026-12-25T03:17:00Z');
+    const ago = (days: number): string => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+    const path = (mappingId: string, tenantId: string, domain: string, state: string, endedAt: string | null) =>
+      db.execute(sql`
+        INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, ended_at)
+        VALUES (${tenantId}::uuid, ${mappingId}::uuid, ${domain}, ${state}, ${endedAt}::timestamptz)`);
+
+    it('deletes a list only when its mailbox’s mail migration finished more than 90 days ago', async () => {
+      expect(CORRESPONDENT_LIST_KEPT_DAYS).toBe(90);
+      await yes();
+      await part('INBOX', 'c', [SHOP('m1', 1)]);
+      await asA((d) => giveConsent(d, A, MAPPING_A2, { by: BY, notice: NOTICE }));
+      await asB((d) => giveConsent(d, B, MAPPING_B, { by: 'b', notice: NOTICE }));
+
+      // A's first mailbox finished 91 days ago; its second 89 days ago; B's mail is kept copying,
+      // and only its calendar ended long ago.
+      await path(MAPPING_A, A, 'email', 'done', ago(91));
+      await path(MAPPING_A2, A, 'email', 'done', ago(89));
+      await path(MAPPING_B, B, 'email', 'continuous', null);
+      await path(MAPPING_B, B, 'calendar', 'done', ago(400));
+
+      const pruned = await pruneCorrespondentLists(db, NOW);
+      expect(pruned.deleted).toBe(1);
+      expect(pruned.cutoff.toISOString()).toBe(ago(90));
+      expect(await asA((d) => readCorrespondentList(d, A, MAPPING_A))).toBeNull();
+      expect(await asA((d) => readCorrespondents(d, A, MAPPING_A))).toEqual([]);
+      expect(await asA((d) => readCorrespondentList(d, A, MAPPING_A2))).not.toBeNull();
+      expect(await asB((d) => readCorrespondentList(d, B, MAPPING_B))).not.toBeNull();
+      // A second night finds nothing more.
+      expect((await pruneCorrespondentLists(db, NOW)).deleted).toBe(0);
+    });
+
+    it('keeps the list of a mailbox whose mail was cut over and not ended', async () => {
+      await yes();
+      await path(MAPPING_A, A, 'email', 'cutover', ago(200));
+      expect((await pruneCorrespondentLists(db, NOW)).deleted).toBe(0);
+    });
+  });
+
+  it('records who did what by ids only, never by a sender’s name', async () => {
+    await yes();
+    await part('INBOX', 'c', [SHOP('m1', 1)]);
+    const [shop] = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    await asA(async (d) => {
+      await recordCorrespondentEvent(d, A, MAPPING_A, BY, { what: 'consent', notice: NOTICE });
+      await recordCorrespondentEvent(d, A, MAPPING_A, BY, { what: 'scan' });
+      await recordCorrespondentEvent(d, A, MAPPING_A, BY, { what: 'marked', correspondentId: shop!.id, action: 'stopped' });
+      await recordCorrespondentEvent(d, A, MAPPING_A, BY, { what: 'deleted', senders: 1 });
+    });
+    const logged = await db.execute(sql`SELECT action, entity, detail FROM audit_log WHERE tenant_id = ${A}::uuid ORDER BY at, action`);
+    expect(logged.rows.map((r) => r.action).sort()).toEqual([
+      'correspondent.marked',
+      'correspondent_list.consented',
+      'correspondent_list.deleted',
+      'correspondent_list.scan_started',
+    ]);
+    const text = JSON.stringify(logged.rows);
+    expect(text).not.toMatch(/shop\.example|The Shop|news\.shop/);
+    expect(text).toContain(MAPPING_A);
+    expect(text).toContain(shop!.id);
+  });
+});

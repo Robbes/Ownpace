@@ -134,6 +134,13 @@ export const PURGED_TABLES = [
   // 0071): other people's addresses, which is exactly what an erasure erases
   // (0168 §5). The tenant key would cascade; named so the receipt counts it.
   'address_change',
+  // The lists of who writes to a mailbox (ADR-0056, ledger 0078): what a
+  // person marked for a sender, then the senders, then the list with its yes,
+  // each before what it references, and all before `mailbox_mapping`. Every
+  // key would cascade; named so the receipt counts them.
+  'correspondent_action',
+  'correspondent',
+  'correspondent_list',
   // The gifts made from this organisation (workplan 0172, managed 0065): who
   // gave a place, and a fingerprint of its code. The request a gift became is
   // the recipient's, not this organisation's, and stays. The tenant key would

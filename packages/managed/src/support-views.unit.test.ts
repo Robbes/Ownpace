@@ -110,6 +110,7 @@ const SUPPORT_VIEWS = [
   'support_audit_export',
   'support_money_to_give_back',
   'support_tenant_address_changes',
+  'support_tenant_correspondents',
   // Managed 0073: the site's visits a day, and the service's own counts.
   'support_site_visits',
   'support_numbers',
