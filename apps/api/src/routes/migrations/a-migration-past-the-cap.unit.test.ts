@@ -15,7 +15,11 @@
  * - the number is the deployment's: `MAX_MIGRATIONS_PER_ORGANISATION` moves it,
  *   and a value it cannot read is refused, never replaced by the default;
  * - an owner's `PUT /api/tenants/:id` with `settings.maxMappings` leaves
- *   `settings` without it.
+ *   `settings` without it;
+ * - one organisation's number is the room an operator gave it, where that is
+ *   more than the deployment's and while it stands, and never the plan it
+ *   picked (the owner, 2026-12-25: *"A"*); `GET /api/limits` says that same
+ *   number to that organisation.
  *
  * The plan names this guard as an integration test. The routes are proved
  * here, on PGlite like the other route guards. The lock, which needs two
@@ -39,6 +43,7 @@ import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { MANAGED_TIERS, runManagedMigrations } from '@openmig/managed';
 import {
+  capWithRoom,
   DEFAULT_MAX_MIGRATIONS_PER_ORGANISATION,
   maxMigrationsPerOrganisationFromEnv,
   pastTheCap,
@@ -68,11 +73,13 @@ vi.mock('../../middleware/auth.ts', async (importOriginal) => {
 
 const { default: migrationRoutes } = await import('./index.ts');
 const { default: tenantRoutes } = await import('../tenants/index.ts');
+const { default: limitRoutes } = await import('../limits.ts');
 
 const app = express();
 app.use(express.json());
 app.use('/api/migrations', migrationRoutes);
 app.use('/api/tenants', tenantRoutes);
+app.use('/api/limits', limitRoutes);
 
 /** One statement outside any route, as the owner: the witness no route can fake. */
 async function q<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
@@ -147,6 +154,8 @@ afterAll(async () => {
 beforeEach(async () => {
   delete process.env.MAX_MIGRATIONS_PER_ORGANISATION;
   await q('DELETE FROM mailbox_mapping');
+  await q('DELETE FROM ceiling_override');
+  await q('DELETE FROM data_allowance');
 });
 
 afterEach(() => {
@@ -197,6 +206,96 @@ describe('creating a migration', () => {
   it('does not count another organisation’s', async () => {
     await existing(OTHER, OTHER_BOX, Array<string>(12).fill('active'));
     expect((await create()).status).toBe(201);
+  });
+});
+
+/**
+ * ONE ORGANISATION'S NUMBER (the owner, 2026-12-24 and 2026-12-25). The room
+ * is the row `operator.sh ceilings` writes, planted here as the owner, which
+ * no request can do: `app_user` may read the table and nothing else.
+ */
+describe('the room an operator gave one organisation', () => {
+  /** The operator's room, as the command writes it: migrations at the same time, data, and its last moment. */
+  const room = (tenantId: string, paths: number, until: 'NULL' | 'yesterday' | 'tomorrow' = 'NULL') =>
+    q(
+      `INSERT INTO ceiling_override (tenant_id, paths, data_gb, until, set_by)
+       VALUES ($1, $2, 150, ${
+         until === 'NULL' ? 'NULL' : until === 'yesterday' ? "now() - interval '1 day'" : "now() + interval '1 day'"
+       }, 'operator.sh test')`,
+      [tenantId, paths],
+    );
+  const saidBeforeStart = async (): Promise<number> => (await request(app).get('/api/limits')).body.unfinishedMigrations;
+
+  it('raises the cap to its number: the thirteenth and the fourteenth are made, and the fifteenth is refused by it', async () => {
+    await existing(TENANT, BOX, Array<string>(12).fill('active'));
+    expect((await create()).status, 'without room the thirteenth is refused').toBe(409);
+    expect(await saidBeforeStart()).toBe(12);
+
+    await room(TENANT, 14, 'tomorrow');
+    expect(await saidBeforeStart(), 'the page says the number this organisation is held to').toBe(14);
+    expect((await create()).status).toBe(201);
+    expect((await create()).status).toBe(201);
+    const res = await create();
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ error: 'migration_cap', unfinished: 14, cap: 14 });
+    expect(res.body.message).toBe(pastTheCap(14, 14));
+    expect(res.body.messageNl).toBe(pastTheCapSaid(14, 14).nl);
+    expect(await count('mailbox_mapping')).toBe(14);
+  });
+
+  it('is no room once its day has passed', async () => {
+    await existing(TENANT, BOX, Array<string>(12).fill('active'));
+    await room(TENANT, 40, 'yesterday');
+    expect(await saidBeforeStart()).toBe(12);
+    const res = await create();
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ unfinished: 12, cap: 12 });
+  });
+
+  it('lowers nothing: room under the deployment’s number leaves that number', async () => {
+    await existing(TENANT, BOX, Array<string>(11).fill('active'));
+    await room(TENANT, 5);
+    expect(await saidBeforeStart()).toBe(12);
+    expect((await create()).status, 'the twelfth').toBe(201);
+    expect((await create()).body).toMatchObject({ unfinished: 12, cap: 12 });
+  });
+
+  it('is its own organisation’s: another one’s room raises nothing here', async () => {
+    await existing(TENANT, BOX, Array<string>(12).fill('active'));
+    await room(OTHER, 40);
+    expect(await saidBeforeStart()).toBe(12);
+    expect((await create()).body).toMatchObject({ error: 'migration_cap', unfinished: 12, cap: 12 });
+  });
+
+  it('is the only thing that raises it: the plan an organisation picked does not (the owner, 2026-12-25: “A”)', async () => {
+    // Large, said yes to on every axis there is. During the Alpha that costs nothing.
+    for (const axis of ['data', 'paths', 'pick']) {
+      await q(
+        `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by, axis)
+         VALUES ($1, 'tier', 'large', 6000, 0, 'pat', $2)`,
+        [TENANT, axis],
+      );
+    }
+    await existing(TENANT, BOX, Array<string>(12).fill('active'));
+    expect(await saidBeforeStart()).toBe(12);
+    expect((await create()).body).toMatchObject({ error: 'migration_cap', unfinished: 12, cap: 12 });
+  });
+
+  it('leaves a deployment’s own higher number standing', async () => {
+    process.env.MAX_MIGRATIONS_PER_ORGANISATION = '16';
+    await existing(TENANT, BOX, Array<string>(15).fill('active'));
+    await room(TENANT, 14);
+    expect(await saidBeforeStart()).toBe(16);
+    expect((await create()).status, 'the sixteenth').toBe(201);
+    expect((await create()).body).toMatchObject({ unfinished: 16, cap: 16 });
+  });
+
+  it('is the higher of the two numbers, and the deployment’s where there is no room', () => {
+    expect(capWithRoom(12, null)).toBe(12);
+    expect(capWithRoom(12, { paths: 40 })).toBe(40);
+    expect(capWithRoom(12, { paths: 12 })).toBe(12);
+    expect(capWithRoom(12, { paths: 5 })).toBe(12);
+    expect(capWithRoom(30, { paths: 14 })).toBe(30);
   });
 });
 

@@ -2867,16 +2867,20 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
 
     // The deployment's cap on unfinished migrations (0143 T2a), read per
     // request like every other deployment setting here. A value it cannot read
-    // is a fault with a reference, not a silent default.
-    const cap = maxMigrationsPerOrganisationFromEnv(process.env.MAX_MIGRATIONS_PER_ORGANISATION);
+    // is a fault with a reference, not a silent default. An operator's room
+    // for this organisation raises it: `holdTheCap` reads it in the
+    // transaction below.
+    const deploymentCap = maxMigrationsPerOrganisationFromEnv(process.env.MAX_MIGRATIONS_PER_ORGANISATION);
 
     // Persist the full chain in one tenant-scoped transaction (RLS-enforced):
     // source + target connection (with ENCRYPTED credentials), a mailbox per
     // connection, the mailbox_mapping, and one scope_selection row per domain.
     const created = await withTenantDb(tenantId, getSharedPool(), async (db) => {
-      // Before anything is written: at most `cap` unfinished migrations per
-      // organisation, one create at a time (`migration-cap.ts`).
-      await holdTheCap(db, tenantId, cap);
+      // Before anything is written: at most as many unfinished migrations as
+      // this organisation may have, one create at a time (`migration-cap.ts`):
+      // the deployment's number, or the room an operator gave it when that is
+      // more.
+      await holdTheCap(db, tenantId, deploymentCap);
 
       // A TEST ORGANISATION'S MIGRATION CARRIES ITS MARKER (workplan 0162 T1,
       // the owner's §2 (b) and (c)): copied onto the migration's own row

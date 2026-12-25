@@ -10,17 +10,25 @@
 // would be the last one allowed. The routes themselves are proved in
 // `a-migration-past-the-cap.unit.test.ts`.
 //
+// AND THE ROOM AN OPERATOR GAVE (the owner, 2026-12-25: "A"), which raises one
+// organisation's cap. The operator's own command writes it, over the owner's
+// connection, and the create door reads it as `app_user` under row security:
+// its own organisation's, never another's, and never written by a request.
+//
 // UUID Family: 0143cb91-7e2f-4d3a-9c4b-5f6a7b8c9dxx
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
+import { sql } from 'drizzle-orm';
 import { withTenant, mailboxMapping } from '@openmig/ledger';
-import { holdTheCap, PastTheCap } from './migration-cap.ts';
+import { capOfOrganisation, holdTheCap, PastTheCap } from './migration-cap.ts';
+import { parseCeilingsCommand, runCeilingsCommand, type CeilingsCommand } from '../../scripts/operator-ceilings.ts';
 
 const PG = process.env.TEST_DATABASE_URL;
 if (!PG) throw new Error('TEST_DATABASE_URL is not set. Run: pnpm test:integration');
 
 const TENANT = '0143cb91-7e2f-4d3a-9c4b-5f6a7b8c9d01';
+const OTHER = '0143cb91-7e2f-4d3a-9c4b-5f6a7b8c9d02';
 const CONN = '0143cb91-7e2f-4d3a-9c4b-5f6a7b8c9d11';
 const BOX = '0143cb91-7e2f-4d3a-9c4b-5f6a7b8c9d21';
 
@@ -30,13 +38,17 @@ async function clean(): Promise<void> {
   await pool.query('DELETE FROM mailbox_mapping WHERE tenant_id = $1', [TENANT]);
   await pool.query('DELETE FROM mailbox WHERE tenant_id = $1', [TENANT]);
   await pool.query('DELETE FROM connection WHERE tenant_id = $1', [TENANT]);
-  await pool.query('DELETE FROM tenant WHERE id = $1', [TENANT]);
+  // The room and its audit rows go with their organisation.
+  await pool.query('DELETE FROM tenant WHERE id IN ($1, $2)', [TENANT, OTHER]);
 }
 
 beforeAll(async () => {
   pool = new Pool({ connectionString: PG, max: 4 });
   await clean();
-  await pool.query(`INSERT INTO tenant (id, name) VALUES ($1, 'One create at a time BV')`, [TENANT]);
+  await pool.query(`INSERT INTO tenant (id, name) VALUES ($1, 'One create at a time BV'), ($2, 'No room given BV')`, [
+    TENANT,
+    OTHER,
+  ]);
   await pool.query(
     `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status)
      VALUES ($1, $2, 'source', 'imap', 'i', '{}'::jsonb, 'connected')`,
@@ -102,5 +114,72 @@ describe('two creates at once, for an organisation that may have one unfinished 
       [TENANT],
     );
     expect(rows).toEqual([{ n: 1 }]);
+  });
+});
+
+describe('the room an operator gave one organisation (the owner, 2026-12-25: “A”)', () => {
+  let asTheApp: Pool;
+
+  beforeAll(async () => {
+    // The role the API's requests run as: row security holds it to one organisation.
+    const url = new URL(PG);
+    url.username = 'app_user';
+    url.password = 'app_password';
+    asTheApp = new Pool({ connectionString: url.toString(), max: 2 });
+    await pool.query('DELETE FROM mailbox_mapping WHERE tenant_id = $1', [TENANT]);
+    // `operator.sh ceilings <organisation> 3 150GB`, by the command's own code.
+    const command = parseCeilingsCommand([TENANT, '3', '150GB']);
+    expect(command).toMatchObject({ kind: 'set', paths: 3 });
+    await runCeilingsCommand(pool, command as CeilingsCommand, 'operator.sh test');
+  });
+
+  afterAll(async () => {
+    await asTheApp.end();
+  });
+
+  const capAsTheApp = (tenantId: string, deployment: number) =>
+    withTenant(asTheApp, tenantId, (db) => capOfOrganisation(db, tenantId, deployment));
+
+  it('is read under row security, for its own organisation and for no other', async () => {
+    expect(await capAsTheApp(TENANT, 1)).toBe(3);
+    expect(await capAsTheApp(OTHER, 1)).toBe(1);
+    // Asked for the one with room from inside the other: its row is not there to read.
+    expect(await withTenant(asTheApp, OTHER, (db) => capOfOrganisation(db, TENANT, 1))).toBe(1);
+    // And never less than the deployment's own number.
+    expect(await capAsTheApp(TENANT, 12)).toBe(12);
+  });
+
+  it('is not a request’s to write: the app’s role may read the room and nothing else', async () => {
+    const refused = await withTenant(asTheApp, TENANT, (db) =>
+      db.execute(sql`UPDATE ceiling_override SET paths = 1000 WHERE tenant_id = ${TENANT}::uuid`),
+    ).then(
+      () => null,
+      (error: unknown) => error as { cause?: { code?: string } },
+    );
+    // 42501 is PostgreSQL's insufficient_privilege.
+    expect(refused?.cause?.code).toBe('42501');
+    expect(await capAsTheApp(TENANT, 1)).toBe(3);
+  });
+
+  it('lets the create door make as many as the room says, and refuses the next by that number', async () => {
+    const createOne = () =>
+      withTenant(asTheApp, TENANT, async (db) => {
+        // The deployment's number is one; the room is read by the hold itself.
+        await holdTheCap(db, TENANT, 1);
+        await db.insert(mailboxMapping).values({ tenantId: TENANT, sourceMailboxId: BOX, status: 'paused' });
+      });
+    await createOne();
+    await createOne();
+    await createOne();
+    const refused = await createOne().then(
+      () => 'created' as const,
+      (error: unknown) => error,
+    );
+    expect(refused).toBeInstanceOf(PastTheCap);
+    expect(refused).toMatchObject({ unfinished: 3, cap: 3 });
+
+    // The room is taken back (`operator.sh ceilings <organisation> --tier`): the deployment's number again.
+    await runCeilingsCommand(pool, parseCeilingsCommand([TENANT, '--tier']) as CeilingsCommand, 'operator.sh test');
+    expect(await capAsTheApp(TENANT, 1)).toBe(1);
   });
 });

@@ -13,7 +13,10 @@
  * setting; a setting that is no number is a fault with a reference, never the
  * default said as if it held; and the answer is for somebody signed in.
  *
- * NO DATABASE: the numbers are the deployment's, not the organisation's.
+ * NO DATABASE: here nobody has an organisation, and the numbers are the
+ * deployment's. One of the three is an organisation's own where an operator
+ * gave it room (2026-12-25): that is held where the create door is, on a
+ * database, in `migrations/a-migration-past-the-cap.unit.test.ts`.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';

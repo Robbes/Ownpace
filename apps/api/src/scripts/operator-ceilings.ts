@@ -16,7 +16,11 @@
  * moved (`15TB`, `800GB`; decimal, 1 TB = 1000 GB), through the day `--until`
  * names or until it is cleared. The third clears it, and the plan's ceilings
  * stand again. The room never lowers a ceiling: each one is the higher of the
- * plan's and the room's (`ceiling-override.ts`).
+ * plan's and the room's (`ceiling-override.ts`). While it stands, the room's
+ * migrations are also how many the organisation may have that are not
+ * finished, where that is more than the deployment's number
+ * (`MAX_MIGRATIONS_PER_ORGANISATION`, `migration-cap.ts`): it is how one
+ * organisation is given more during the Alpha, and the command says so.
  *
  * A script and not a route, for the reason `operator.ts` gives and
  * `operator-links.ts` follows: the request path may read `ceiling_override`
@@ -198,6 +202,14 @@ export async function runCeilingsCommand(
   });
 }
 
+/**
+ * What the room also does, said wherever the command prints a standing room
+ * (2026-12-25): the create door reads it (`capOfOrganisation`).
+ */
+export const ROOM_ALSO_RAISES_THE_CAP = (paths: number): string =>
+  `While it stands, the organisation may also have ${paths} migrations that are not finished, ` +
+  'where that is more than this deployment’s number (MAX_MIGRATIONS_PER_ORGANISATION).';
+
 /** A data ceiling in the table's words: `15 TB`, `1.5 TB`, `800 GB`. */
 const size = (gb: number): string => (gb >= GB_PER_TB ? `${gb / GB_PER_TB} TB` : `${gb} GB`);
 
@@ -212,6 +224,7 @@ export function describeCeilings(s: CeilingsStanding, now: Date = new Date()): s
   if (allowance.room) {
     const until = allowance.room.until ? `through ${lastDayOf(allowance.room.until)}, UTC` : 'until cleared';
     lines.push(`Room set past it, ${until}: ${allowance.room.paths} at the same time and ${size(allowance.room.dataGb)}.`);
+    lines.push(ROOM_ALSO_RAISES_THE_CAP(allowance.room.paths));
   }
   lines.push(
     `Applies now: ${allowance.paths} migrations at the same time and ${size(allowance.ceilingGb)} of data, the higher of the plan's and the room's.`,

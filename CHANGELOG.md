@@ -43,6 +43,12 @@ however many ask (0178). No migration of the ledger and no managed one, and no j
   the identity provider too. Whoever asked often so had the API ask both just as often. The checks
   now run at most once a second and one at a time, and everybody who asks in that second gets the
   same answer.
+- **One organisation can be given room for more migrations** (0143 T2). An organisation may have 12
+  migrations that are not finished, one number for everybody, and a family of five can need more.
+  The only way to give one organisation more was to raise the number for all and start the API
+  again. The room an operator gives one organisation (`operator.sh ceilings`) now raises that
+  organisation's number while it stands, and *Review and start* says the number it is held to. The
+  plan an organisation picked raises nothing: during the Alpha a pick costs nothing.
 
 ### Fixed
 
