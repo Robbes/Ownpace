@@ -19,7 +19,9 @@
  *  1. The count: the account's own events alone are its total, and the shared
  *     calendar is listed with its owner and how much is in it.
  *  2. The pass copies the account's own and not the shared one, and the run log
- *     says how many calendars it left, not which.
+ *     says how many calendars it left, not which. A further pass, with nothing
+ *     new at this server, warns of no listing that may be failing (2026-12-25:
+ *     a pass since its cursors that finds nothing new said so of every one).
  *  3. Chosen, by the path the count gave: the stored count includes it without
  *     counting again, and the next pass copies it.
  *  4. No longer chosen: what is new in it stays behind, its copy at the new
@@ -294,6 +296,27 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       ]);
       // How many, and never which or whose.
       expect(JSON.stringify(said)).not.toMatch(new RegExp(`choir|${COLLEAGUE.user}|${COLLEAGUE.name}`, 'i'));
+    }, 120_000);
+
+    it('a further pass, with nothing new, says of no calendar that its listing may be failing', async () => {
+      // The pass above kept a cursor for the calendar it copied. Asked since
+      // that cursor, this server answers with nothing, which is what a read
+      // since a cursor is for. The run log warned all the same, for any pass
+      // that listed a calendar and scanned no item (2026-12-25).
+      await pass();
+
+      const lines = await query<{ level: string; message: string }>(
+        `SELECT e.level, e.message FROM run_event e JOIN run r ON r.id = e.run_id
+          WHERE r.mapping_id = $1 AND e.message ~ '^calendar: [0-9]+ created'
+            AND r.started_at = (SELECT max(started_at) FROM run WHERE mapping_id = $1)`,
+        [MAPPING],
+      );
+      // One line of counts, with nothing copied: nothing was new.
+      expect(lines).toHaveLength(1);
+      expect(lines[0]!.message).toMatch(/^calendar: 0 created, 0 updated, \d+ skipped/);
+      expect(lines[0]!.level).toBe('info');
+      expect(lines[0]!.message).not.toMatch(/NOT ONE ITEM|failing/);
+      expect(await eventsOf(NEW)).toEqual(['my-own-meeting']);
     }, 120_000);
 
     it('chosen, by the path the count gave: the stored count has it, and the next pass copies it', async () => {

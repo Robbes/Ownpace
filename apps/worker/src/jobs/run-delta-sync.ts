@@ -54,6 +54,7 @@ import type { DeltaSyncOutput, DomainOutcome } from './final-sync.ts';
 import { buildDepsFromMapping, buildDomainDepsFromMapping, readRecentOnly } from '@openmig/orchestration/build-deps-from-mapping';
 import { planWindow, runWithWindow, type WindowedResult } from '@openmig/orchestration/recent-window-pass';
 import type { CursorStore, PassWindow } from '@openmig/shared';
+import { scannedNothingSaid, type ScannedNothing } from '@openmig/shared';
 import { enabledDomains, describeAbsentDomains } from '@openmig/orchestration/enabled-domains';
 import {
   withTenant,
@@ -763,6 +764,8 @@ export const runDeltaSyncRun = leavesAReference(
           // had carried the owner's edits across.
           let result: {
             collectionsListed: number;
+            /** What a pass that scanned no item found, for its line below. */
+            scannedNothing?: ScannedNothing;
             scanned: number;
             created: number;
             updated: number;
@@ -822,6 +825,7 @@ export const runDeltaSyncRun = leavesAReference(
                 // result by hand, and every field left out of this literal is
                 // a fact the summary below cannot state.
                 collectionsListed: pass.collectionsListed,
+                ...(pass.scannedNothing ? { scannedNothing: pass.scannedNothing } : {}),
                 scanned: pass.scanned,
                 created: pass.created,
                 // The two this literal left out, directly under the comment
@@ -1291,13 +1295,21 @@ export const runDeltaSyncRun = leavesAReference(
           // stops above, and most plainly one it was told to make): it did not
           // find nothing, it did not look, and a WARN saying the listing may be
           // failing would send somebody after a defect that is not there.
-          const foundNothingIn =
-            !pause && result.collectionsListed > 0 && result.scanned === 0 ? result.collectionsListed : 0;
-          const line = foundNothingIn
-            ? `${domain}: ${passCounts(result)} — ` +
-              `${foundNothingIn} collection(s) listed and NOT ONE ITEM scanned in any of them. ` +
-              `A source with nothing in it lists no collections, so this is not that: either ` +
-              `the listing inside them is failing or they are genuinely empty.`
+          //
+          // AND A PASS THAT READ SINCE ITS CURSORS AND FOUND NOTHING NEW IS
+          // NOT THAT (live 2026-12-25). The rule asked two numbers, the
+          // collections listed and the items scanned, so every quiet pass of
+          // a source that answers what changed said in red that its listing
+          // was failing: a Microsoft account's contacts, the day after they
+          // were copied. The pass says which it was
+          // (`a-pass-that-scanned-nothing.ts`); the warning is for a data type
+          // that got nothing out of any collection, each read from the
+          // beginning. A pass that stopped says neither, and that is the
+          // pass's own rule too: it did not find nothing, it did not look.
+          const foundNothing = scannedNothingSaid(result.scannedNothing);
+          const foundNothingIn = foundNothing?.level === 'warn';
+          const line = foundNothing
+            ? `${domain}: ${passCounts(result)} — ${foundNothing.words}`
             : `${domain}: ${passCounts(result)}`;
           log.info(
             `${domain} sync ${pause ? 'paused' : unread.length > 0 ? `ended with ${unread.length} collection(s) unread` : 'completed'}: ${passCounts(result)}`,

@@ -39,6 +39,7 @@ import {
   type UnreadableItem,
 } from '@openmig/shared';
 import { log, isLevelEnabled, type DiscardedListing, type PassMetrics } from '@openmig/shared';
+import { scannedNothing, type ScannedNothing } from '@openmig/shared';
 import { faultOnOurSide, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
 import { aboutThese, inTheLog, namesOf, loggableWords, withoutNames } from '@openmig/shared';
 import { classifyFailure, isAboutOneFolder, type FailureCategory, type FailureSide, type UnreadCollection } from '@openmig/shared';
@@ -1180,6 +1181,15 @@ export interface DomainSyncResult {
    * number and every layer above read both as an honest nothing.
    */
   readonly collectionsListed: number;
+  /**
+   * What a pass that scanned no item found, where that says more than its
+   * counts do (`a-pass-that-scanned-nothing.ts`): nothing in any collection it
+   * read, each from the beginning, or nothing new since the cursors it kept.
+   * Two numbers cannot tell those apart, and the second is every quiet pass
+   * of a source that answers what changed. Absent for a pass that scanned an
+   * item, that stopped, or whose collections were not all one or the other.
+   */
+  readonly scannedNothing?: ScannedNothing;
   readonly scanned: number;
   readonly created: number;
   /** Not created because OUR LEDGER already had the item. */
@@ -1824,6 +1834,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const loggedAs = new Map<string, string>();
   let listedOne = false;
   /**
+   * Of the collections whose contents this pass listed: how many, and how many
+   * of them gave nothing at all, read from the beginning (`firstReadSawNothing`)
+   * or since a cursor an earlier pass kept. What `scannedNothing` is read
+   * from, for a pass that scanned no item.
+   */
+  let collectionsRead = 0;
+  let sawNothingAtFirstRead = 0;
+  let sawNothingSinceACursor = 0;
+  /**
    * THE COLLECTIONS THIS PASS DID NOT FINISH: never opened, or stopped inside.
    *
    * The fifth place a pause has to be respected, after the four `paused()`
@@ -2457,6 +2476,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     }
     failedInARow.source = 0;
     listedOne = true;
+    collectionsRead += 1;
     const { nextCursor, removed, listedElsewhere } = listing;
     // A WINDOW SETS ASIDE WHAT IS OLDER THAN IT, as a marker sets aside what
     // does not carry it (workplan 0170 §3.2 1). A source may ignore `since`;
@@ -3729,13 +3749,17 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
      * incremental case — nothing changed — and must go on advancing, or every
      * pass after the first would re-list the whole account for ever.
      */
-    const firstReadSawNothing =
-      prev === undefined &&
+    const sawNothing =
       items.length === 0 &&
       (removed?.length ?? 0) === 0 &&
       (listedElsewhere ?? 0) === 0 &&
       (unmarked?.length ?? 0) === 0 &&
       (listing.unreadable ?? 0) === 0;
+    const firstReadSawNothing = prev === undefined && sawNothing;
+    // Counted for the pass's line in the run log (`scannedNothing`): the same
+    // nothing, and which of the two reads gave it.
+    if (firstReadSawNothing) sawNothingAtFirstRead += 1;
+    else if (sawNothing) sawNothingSinceACursor += 1;
     // A PAUSED folder keeps its cursor too, for the same reason a retrying
     // one does: advancing it would retire the items the pause left
     // unprocessed, and the next pass — the one the pause promises — would
@@ -4245,6 +4269,16 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     );
   }
 
+  // What a pass that scanned no item found, for its line in the run log.
+  const foundNothing = scannedNothing({
+    scanned,
+    collectionsRead,
+    sawNothingAtFirstRead,
+    sawNothingSinceACursor,
+    keywordsChanged: keywordsUpdated + keywordsLeft,
+    stopped: paused(),
+  });
+
   return {
     // Whether the window is in: the pass was not paused, past its deadline or
     // told to stop (workplan 0170 §3.3). Not whether it reached every
@@ -4252,6 +4286,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // older items of all the others from ever being copied.
     ...(window ? { windowComplete: !paused() } : {}),
     collectionsListed: folders.length,
+    ...(foundNothing ? { scannedNothing: foundNothing } : {}),
     scanned,
     created,
     skipped,

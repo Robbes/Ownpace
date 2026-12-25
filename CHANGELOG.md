@@ -4,6 +4,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **A pass with nothing new no longer warns that a listing may be failing** (0162). The technical
+  log of a pass warned, for any data type that listed a folder, a calendar or an address book and
+  read no item from it, that *the listing inside them is failing or they are genuinely empty*. That
+  is the sentence for a data type that gets nothing out of any of them. It was also said of every
+  pass in which nothing was new, for an account that answers what changed since last time: seen on
+  live in a test migration from a Microsoft account, the day after its contacts were copied. Such a
+  pass now says *nothing new or changed since the last pass*, and warns of nothing. The warning
+  stays for a data type that has never read an item from anywhere.
+
 ## [0.2.0-alpha.47] - 2026-12-25
 
 What the owner decided on 2026-12-25, built the same day. An organisation's people hold one of two
