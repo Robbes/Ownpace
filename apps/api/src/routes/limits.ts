@@ -15,6 +15,13 @@
  *
  * Signed in, unlike the scope manifest: these are not the product's promises
  * but how this machine is held, and nobody needs them before an account.
+ *
+ * ONE OF THE THREE IS THE ORGANISATION'S OWN (2026-12-25). An operator can
+ * give one organisation room for more unfinished migrations than the
+ * deployment's number (`capOfOrganisation`, `migration-cap.ts`), and the page
+ * says the number the create door holds this organisation to: the same
+ * function, read in the organisation's own transaction. Somebody signed in
+ * without an organisation is told the deployment's.
  */
 
 import { Router } from 'express';
@@ -23,18 +30,28 @@ import type { ServiceLimits } from '@openmig/shared';
 import { largestFileBytesFromEnv } from '@openmig/orchestration/largest-file-setting';
 import { DEFAULT_MAX_PASSES_PER_ORGANISATION, passCapFromEnv } from '@openmig/orchestration/pass-caps';
 import { idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
-import { authenticate } from '../middleware/auth.ts';
+import { authenticate, getDbPool, withTenantDb } from '../middleware/auth.ts';
 import { serverFault } from '../server-fault.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
-import { maxMigrationsPerOrganisationFromEnv } from './migrations/migration-cap.ts';
+import { capOfOrganisation, maxMigrationsPerOrganisationFromEnv } from './migrations/migration-cap.ts';
 
 const router = idsThatAreNoUuid(Router());
 
-router.get('/', authenticate, (_req: AuthenticatedRequest, res: Response) => {
+let _dbPool: ReturnType<typeof getDbPool> | null = null;
+function getSharedPool() {
+  if (!_dbPool) _dbPool = getDbPool();
+  return _dbPool;
+}
+
+router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const deploymentCap = maxMigrationsPerOrganisationFromEnv(process.env.MAX_MIGRATIONS_PER_ORGANISATION);
+    const { tenantId } = req;
     const limits: ServiceLimits = {
       largestFileBytes: largestFileBytesFromEnv(process.env.LARGEST_FILE_MB),
-      unfinishedMigrations: maxMigrationsPerOrganisationFromEnv(process.env.MAX_MIGRATIONS_PER_ORGANISATION),
+      unfinishedMigrations: tenantId
+        ? await withTenantDb(tenantId, getSharedPool(), (db) => capOfOrganisation(db, tenantId, deploymentCap))
+        : deploymentCap,
       copiedAtOnce: passCapFromEnv(
         'MAX_PASSES_PER_ORGANISATION',
         process.env.MAX_PASSES_PER_ORGANISATION,

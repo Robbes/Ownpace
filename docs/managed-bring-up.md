@@ -1514,8 +1514,14 @@ what the organisation agreed to, and a band bought on its plan still adds on top
 It raises the path ceiling, the question at Start, the data ceiling and the
 grant-link limit while it stands; a number set with `operator.sh links` still
 replaces the grant-link limit. One set through a day stops by itself. During the
-Alpha neither ceiling holds, so the room changes nothing a customer sees until
-the Alpha ends. It lives in `ceiling_override` (managed migration 0069), which
+Alpha neither ceiling holds, so there the room does one thing a customer sees:
+it is how many migrations the organisation may have that are not finished,
+where that is more than this deployment's number
+(`MAX_MIGRATIONS_PER_ORGANISATION`, 12 unless set). That is how one organisation
+is given more than twelve, a family of five for instance, without raising the
+number for everybody: `./deploy/compose/operator.sh ceilings <tenant-id> 30 150GB`.
+The plan an organisation picked raises nothing there (the owner, 2026-12-25):
+during the Alpha a pick costs nothing. It lives in `ceiling_override` (managed migration 0069), which
 the request path can read and never write. Setting and clearing each write an
 audit row, `ceilings.override_set` or `ceilings.override_cleared`, in the same
 transaction. Managed 0069 set one row itself, at 50 and 15 TB with no day, for

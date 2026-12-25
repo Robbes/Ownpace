@@ -1826,7 +1826,9 @@ in #2501.
 2. Twelve migrations for one organisation: a family of five can need more (0143 T2).
    **Answered 2026-12-24:** twelve stays, as what Free runs at the same time; the number follows the
    plan. To build: the cap at creating follows the organisation's plan, or the room an operator gave
-   it, where it is one number for every organisation today.
+   it, where it is one number for every organisation today. **Built for alpha.46, as the owner
+   chose on 2026-12-25 (*"A"*):** the room an operator gives one organisation raises its number, and
+   a plan that was picked does not, for as long as a pick costs nothing (0143's Status).
 3. A second lock at the network layer: a plan for it, or one lock accepted in writing (0136 T4 is
    moot). **Answered 2026-12-24:** it comes when live moves to a server of its own, with the network
    segmented there (0134 T5).

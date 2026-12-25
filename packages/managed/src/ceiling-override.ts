@@ -19,16 +19,21 @@
  * While it stands, each ceiling is the higher of the plan's and the
  * override's: the room never lowers what the organisation agreed to or paid
  * for. Bands bought (a top-up) sit on top of the higher data ceiling, as they
- * sit on top of the plan's (`allowanceOf`). Three readers take it:
+ * sit on top of the plan's (`allowanceOf`). Four readers take it:
  *
  *  - the path ceiling (`path-ceiling.ts`): a start that takes slots is
  *    refused only past the room;
  *  - the data ceiling (`data-ceiling.ts`): new first copies wait only past it;
  *  - the grant-link limit (`grant-link-allowance.ts`): an organisation may hold
- *    as many live grant links as it may run migrations at the same time.
+ *    as many live grant links as it may run migrations at the same time;
+ *  - the cap on unfinished migrations (`capOfOrganisation` in the API's
+ *    `migration-cap.ts`, 2026-12-25): an organisation may have as many as the
+ *    room's migrations at the same time, where that is more than the
+ *    deployment's number. The room alone, never the plan (the owner, *"A"*).
  *
  * During the Alpha the path and data ceilings hold nothing (`holdsAtCeiling`),
- * so there the room shows on the Billing page and in the grant-link limit.
+ * so there the room shows on the Billing page, in the grant-link limit and in
+ * how many migrations the organisation may make.
  *
  * ## Who writes it
  *

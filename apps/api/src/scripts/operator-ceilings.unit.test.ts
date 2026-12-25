@@ -120,6 +120,8 @@ describe('what it prints', () => {
     expect(lines).toEqual([
       'Example Works BV: on Large, 120 migrations at the same time and 6 TB of data.',
       'Room set past it, through 2026-12-31, UTC: 150 at the same time and 15 TB.',
+      // What the room also does since 2026-12-25: the create door reads it.
+      'While it stands, the organisation may also have 150 migrations that are not finished, where that is more than this deployment’s number (MAX_MIGRATIONS_PER_ORGANISATION).',
       "Applies now: 150 migrations at the same time and 15 TB of data, the higher of the plan's and the room's.",
       'Set by operator.sh ops@host on 2026-11-30: quoted past Large',
     ]);
@@ -136,6 +138,8 @@ describe('what it prints', () => {
       NOW,
     );
     expect(lines.at(-1)).toBe('It has ended; the plan’s ceilings apply.');
+    // A room that ended raises no cap, so nothing says that it does.
+    expect(lines.join('\n')).not.toContain('may also have');
   });
 });
 

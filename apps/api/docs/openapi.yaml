@@ -8271,10 +8271,11 @@ paths:
       description: |
         The numbers *Review and start* and the check step of *Start a migration*
         say before a migration starts (2026-12-23). The deployment's own, the
-        same for every organisation and every tier, and each read through the
-        code that enforces it: a listed file larger than `largestFileBytes`
-        (`LARGEST_FILE_MB`) is refused before a byte is read, a create past
-        `unfinishedMigrations` (`MAX_MIGRATIONS_PER_ORGANISATION`) is refused,
+        same for every tier, and each read through the code that enforces it:
+        a listed file larger than `largestFileBytes` (`LARGEST_FILE_MB`) is
+        refused before a byte is read, a create past `unfinishedMigrations` is
+        refused (`MAX_MIGRATIONS_PER_ORGANISATION`, or the room an operator
+        gave the organisation that asks, when that is more and still stands),
         and the sync tick starts a due migration only while fewer than
         `copiedAtOnce` (`MAX_PASSES_PER_ORGANISATION`) of its organisation are
         being copied. A pass somebody starts by hand is not held back by the
@@ -8289,7 +8290,7 @@ paths:
                 required: [largestFileBytes, unfinishedMigrations, copiedAtOnce]
                 properties:
                   largestFileBytes: { type: integer, minimum: 1, description: The largest file a pass copies. }
-                  unfinishedMigrations: { type: integer, minimum: 1, description: The migrations one organisation may have that are not finished. }
+                  unfinishedMigrations: { type: integer, minimum: 1, description: The migrations the organisation that asks may have that are not finished. }
                   copiedAtOnce: { type: integer, minimum: 1, description: The migrations of one organisation copied at the same time. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { description: '`limits_failed`: a setting that is no number; the reference finds it in the log.' }
