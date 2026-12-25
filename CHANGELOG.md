@@ -4,6 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **The outside probe asks a port what it is** (0132). The probe that looks at live from the
+  internet failed whenever a port answered on the front's address that was not on a list the owner
+  kept by hand. The front is a shared proxy, which holds ports for others that never reach the
+  machine, so each new one cost a red run and a look. A port that answers there is now asked what
+  it is, and fails the probe when the answer is one of live's own services: the database, the job
+  dashboard, the app, the API, the sign-in service or the status page. Any other answer is a note,
+  and the list is gone.
+
 ## [0.2.0-alpha.46] - 2026-12-24
 
 One fix, found by the owner on live on the evening alpha.45 was deployed, and six changes made the
