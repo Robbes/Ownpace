@@ -4,6 +4,25 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, records: live runs alpha.48 (T6), one-way from alpha.46.** Read from what the owner
+pasted and said; times are UTC.
+- **alpha.48 took on 2026-12-25 at 23:44**, half an hour after its release was published (Release
+  run 51858683934, at 23:14). It is one-way over alpha.46, by the two managed migrations alpha.47
+  brought (0077 and 0078) and alpha.48 carries: alpha.47 was released that afternoon and never ran
+  on live. The deploy took a copy of its own first, since alpha.46 was proven that afternoon and its
+  copy was gone (the entry of that day, below).
+- **`after` said ok to twenty of its twenty-one checks at once**: the deploy and its line in the
+  log, the copy, the api and the worker on the tag's commit, both migration chains at the tag's last
+  file with the two new ones applied under the hold, and no refusal over the schema. The
+  twenty-first, the visits, wants ten minutes after a deploy and was asked sooner; asked again, it
+  passed (the owner: *"All ok, runner on, hold lifted"*).
+- **The outside probe was green at its first run with the rule that asks a port what it is** (run
+  51866259092, at 23:47; T3 (c), the entry below). It stopped on nothing. It notes that
+  `EXPOSURE_PROBE_FRONT_PORTS` is still set and no longer read; deleting the variable is the owner's
+  step.
+- **Open.** `afternoon`, after the daily duties of 2026-12-26. The copy taken before alpha.48 goes
+  once a pass proves the update, or after day 6.
+
 **2026-12-25, later: the outside probe asks a port what it is (T3 (c)), for alpha.47.** The owner,
 asked on 2026-12-25 whether to change it: *"Yes, ask the port"*.
 - **What was so.** A port that answered on the front's address failed the probe unless the owner had

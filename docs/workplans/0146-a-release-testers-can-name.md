@@ -4,6 +4,13 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, records: alpha.48 is tagged and published (T2).** At 23:14 UTC, at C (`284ba95d`, the
+third fold, #2536), by Release run 51858683934. Its preflight (run 51857910374) waited 38 minutes
+for C's own CI run: on `main` one CI run follows another, so C's two longest jobs started only when
+the run of the commit before it had ended. All four images are signed, and the Release's own
+verification passed. Live took it half an hour later (0132's Status). `main` is open again; the
+first change after the tag is #2537.
+
 **2026-12-25, late: alpha.48 folded a third time (T2), with what an outside check's page led to.** The
 second fold (`212e9101`, the last commit of #2534) had every run a release needs green on it by
 17:56 UTC on 2026-12-25: CI, the images and their scan, the Windows payload, E2E (managed) run 761
