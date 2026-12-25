@@ -1069,6 +1069,35 @@ suspended members, are not read. It reads only, over the owner connection, and w
 Write Dutch first, then English. If live is lost, the command cannot run, and the support mailbox
 is the list (*If the machine is lost during the alpha*, below).
 
+## A tester's Google account: Google's list of test users
+
+Live's Google client is in *Testing* for as long as the Alpha lasts (workplan 0140), and Google
+then lets only the accounts on the project's list of test users give consent. A tester's own
+Google account, and each Google account they connect for somebody else, goes on that list before
+they connect it (0140 T0). One that is not on it is stopped on Google's own screen, before
+Ownpace learns who it is: the tester sees Google's refusal and nothing of ours.
+
+Where, in Google's console, with the labels as Google's page *Configure OAuth* spells them (read
+2026-12-25):
+
+1. Sign in to the Google Cloud console as the account that owns live's Google project, and choose
+   that project in the bar at the top. It is the project whose **Clients** page lists the client ID
+   live's `.env` names (`GOOGLE_OAUTH_CLIENT_ID`).
+2. In the console's menu: **Google Auth platform**, then **Audience**. The user type there is
+   *External*, and the publishing status *Testing*.
+3. Under **Test users**, press **Add users**, enter the address, and press **Save**.
+
+The older guides here call the place *APIs & Services → OAuth consent screen*. Google's page
+calls it the Google Auth platform, and *Audience* is the page of it that holds the user type and
+the test users.
+
+The list is the project's, and every client in the project shares it. Keep the note of which
+address you entered for whom (0140 T0): an erasure takes them off again (*Their Google
+addresses*, under *Access, and the part only they can do*, below). While the client is in
+*Testing*, a consent ends after seven days (0140, read from Google on 2026-11-08). The list is
+held to a hundred addresses; that number, and whether an address taken off frees a place, are not
+read from Google's own page yet (`docs/google-oauth-verification.md`, §4b).
+
 ## The support mailbox: what goes after 6 months
 
 Privacy §9 says when mail in `support@ownpace.eu` is deleted. Nothing does that

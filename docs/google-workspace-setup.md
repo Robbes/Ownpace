@@ -86,7 +86,8 @@ person, no admin needed.
 
 ## 2. The consent screen
 
-**APIs & Services → OAuth consent screen.**
+**APIs & Services → OAuth consent screen.** Google's own page calls this place the *Google Auth
+platform* (read 2026-12-25): its **Audience** page holds the user type and the test users.
 
 You made this choice at the top of this guide. To restate it in the console's own words:
 
