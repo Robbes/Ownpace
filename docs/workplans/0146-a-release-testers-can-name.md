@@ -4,6 +4,19 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, late: alpha.48 folded a third time (T2), with what an outside check's page led to.** The
+second fold (`212e9101`, the last commit of #2534) had every run a release needs green on it by
+17:56 UTC on 2026-12-25: CI, the images and their scan, the Windows payload, E2E (managed) run 761
+and E2E (self-hosted) run 823. It was not tagged: that evening the owner pasted a page of an
+outside, read-only check for this release (*"Additional for this alpha, from out side"*). Each of
+its thirty-five places was read (0006 §AK), and one pull request joined the release (#2535): a
+body that one of the small HTTP clients cannot send is refused, where eight of ten would have sent
+the request without it, and the first question of a signed-in page lets go of a request that failed
+and of nothing else. Its two changelog entries moved from `[Unreleased]` into `0.2.0-alpha.48`'s
+section, under *Fixed*; the section keeps its date, and its paragraph names the first. Nothing else
+of the fold changed. C is this commit now, the runs are owed again on it, and `main` is frozen from
+it to the tag.
+
 **2026-12-25, later: alpha.48 folded a second time (T2), with the deploy check's note.** The first
 fold (`a6018d9a`, the last commit of #2532) had every run a release needs green on it by 16:06 UTC:
 CI, the images and their scan, the Windows payload, E2E (managed) run 760 and E2E (self-hosted) run
