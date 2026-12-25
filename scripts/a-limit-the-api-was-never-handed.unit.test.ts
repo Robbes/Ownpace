@@ -70,6 +70,22 @@ function saidLimitNames(): string[] {
   return [...new Set([...source.matchAll(/\bprocess\.env\.([A-Z][A-Z0-9_]*)\b/g)].map((m) => m[1]!))];
 }
 
+/**
+ * The name the password test on a person's link reads for its limit
+ * (`passwordLimiter`, 2026-12-25). Its own header names it as what a
+ * deployment sets, and `managed.yml` handed it to nobody: the failure this
+ * file is named after, a third time.
+ */
+function passwordTestLimitNames(): string[] {
+  const source = read('apps/api/src/routes/grant-password.ts');
+  const start = source.indexOf('export function passwordLimiter');
+  expect(start, 'passwordLimiter moved or was renamed').toBeGreaterThan(-1);
+  const rest = source.slice(start + 1);
+  const next = rest.search(/\nexport (function|const|interface|type) /);
+  const body = next === -1 ? rest : rest.slice(0, next);
+  return [...new Set([...body.matchAll(/\benv\.([A-Z][A-Z0-9_]*)\b/g)].map((m) => m[1]!))];
+}
+
 function environmentOf(service: 'api' | 'worker'): Record<string, unknown> {
   const doc = parseYaml(read('deploy/compose/managed.yml')) as {
     services: Record<string, { environment?: Record<string, unknown> }>;
@@ -80,7 +96,13 @@ function environmentOf(service: 'api' | 'worker'): Record<string, unknown> {
 }
 
 describe('the access-request limit can be set on a managed stack', () => {
-  const names = [trustProxyName(), ...knockLimitNames(), ...apiRateLimitNames(), ...saidLimitNames()];
+  const names = [
+    trustProxyName(),
+    ...knockLimitNames(),
+    ...apiRateLimitNames(),
+    ...saidLimitNames(),
+    ...passwordTestLimitNames(),
+  ];
   const passed = environmentOf('api');
   const example = read('deploy/compose/managed.env.example');
 
@@ -90,6 +112,7 @@ describe('the access-request limit can be set on a managed stack', () => {
     expect(names).toContain('API_MAX_REQUESTS_PER_MINUTE');
     expect(names).toContain('LARGEST_FILE_MB');
     expect(names).toContain('MAX_PASSES_PER_ORGANISATION');
+    expect(names).toContain('GRANT_PASSWORD_TESTS_PER_HOUR');
   });
 
   it.each(['LARGEST_FILE_MB', 'MAX_PASSES_PER_ORGANISATION'])('the worker, which holds %s, and the page say one number', (name) => {

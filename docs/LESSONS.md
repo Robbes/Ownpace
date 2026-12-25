@@ -492,6 +492,10 @@ reading a file drops off its entry by itself.
 - [a-target-secret-a-door-built-by-hand](../scripts/a-target-secret-a-door-built-by-hand.unit.test.ts) — A TARGET SECRET A DOOR BUILT BY HAND (workplan 0161 T1).
 - [a-target-vocabulary-typed-out-in-nine-places](../scripts/a-target-vocabulary-typed-out-in-nine-places.unit.test.ts) — THE TARGET VOCABULARY IS ONE LIST, TYPED OUT IN NINE PLACES.
 
+### `apps/api/src/routes/grant-password.ts`
+
+- [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
+
 ### `apps/api/src/routes/grant.ts`
 
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
@@ -5918,6 +5922,7 @@ Reads:
 - `apps/api/src/api-rate-limit.ts`
 - `apps/api/src/index.ts`
 - `apps/api/src/knock-limit.ts`
+- `apps/api/src/routes/grant-password.ts`
 - `apps/api/src/routes/limits.ts`
 - `deploy/compose/managed.env.example`
 - `deploy/compose/managed.yml`

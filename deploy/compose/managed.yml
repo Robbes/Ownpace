@@ -1346,6 +1346,11 @@ services:
       # 2, NetBird and the web's nginx (managed.env.example; workplan 0132 T3 (d)).
       TRUST_PROXY: ${TRUST_PROXY:-}
       ACCESS_REQUEST_MAX_PER_HOUR: ${ACCESS_REQUEST_MAX_PER_HOUR:-}
+      # How many tries an hour the password test on a person's link takes from
+      # one address (apps/api/src/routes/grant-password.ts), under the same
+      # TRUST_PROXY. Empty is 30. The api read it and this file never handed
+      # it over, so setting it did nothing (2026-12-25; the same guard).
+      GRANT_PASSWORD_TESTS_PER_HOUR: ${GRANT_PASSWORD_TESTS_PER_HOUR:-}
       # The whole API's request limit, per address under the same TRUST_PROXY
       # (apps/api/src/api-rate-limit.ts; workplan 0178 T6). Empty is 1200 a minute.
       API_MAX_REQUESTS_PER_MINUTE: ${API_MAX_REQUESTS_PER_MINUTE:-}
