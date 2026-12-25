@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **A name that is too long is refused before anything reads it** (0093). Two of the expressions
+  that hold an organisation's name to its shape take time that grows with the square of what they
+  read. The limit of 80 characters already stood before them, as one condition among six. It is a
+  statement of its own now, and tests watch that no expression reads a name over the limit. Nothing
+  a name may be has changed.
+
 ## [0.2.0-alpha.48] - 2026-12-25
 
 What the day brought after alpha.47's commit was frozen. A pass with nothing new no longer warns
