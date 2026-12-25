@@ -4,6 +4,18 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, later: three more for alpha.46, and C moves once more (T2).** The owner, the same
+night: *"You have more time in this night to fit more in this alpha. I waive nights and waiting. I
+will tag in the morning"*. A second batch, each change a commit of its own, with its entry inside
+the section where it is one a reader of the changelog meets: the room an operator gives one
+organisation raises its cap on unfinished migrations, as the owner chose that night (*"A"*, 0143);
+the limit on password tests on a person's link is handed to the API, so setting it changes it
+(0174); and the self-hosted end-to-end run picks its ports where nothing hands one out by itself
+(0179), after its first attempt on the batch before was red before any test. No migration and no
+pin moved, so a deploy over alpha.45 stays reversible. C is the last commit of this batch, and it
+owes the runs again. `79c61c2d`, the last commit of the batch before (below), had every run green
+and is no longer the one to tag. `main` is frozen from the new C to the tag.
+
 **2026-12-25: alpha.46 carries four more changes, and C is the last commit of their batch (T2).**
 The fold (below) was C, with every run green on it, when the owner asked for more to go into the
 release before its tag (*"Continue with other work that could go into the alpha 46, we have some
