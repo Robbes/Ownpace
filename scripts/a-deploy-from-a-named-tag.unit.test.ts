@@ -3066,6 +3066,9 @@ describe('a dry run refuses what the deploy refuses, says one-way or reversible,
     ],
   ];
 
+  const WAY_BACK =
+    "The copy this script takes right before its checkout, or the one it keeps while the update before this one is not proven (copy-before-update.sh says which, below), is the only other, until that copy's day 6.";
+
   it.each(VERDICTS)(
     '%s: the dry run says %s, and the deploy after it logs the same',
     (_label, verdict, release, names) => {
@@ -3076,10 +3079,21 @@ describe('a dry run refuses what the deploy refuses, says one-way or reversible,
       expect(dry.out).toContain(`dry run: a deploy of ${NEXT.tag} now would be ${verdict}.`);
       expect(dry.out).not.toMatch(verdict === 'one-way' ? /\breversible\b/ : /one-way/);
       expect(dry.out).toMatch(names);
+      // The copy that is the way back is the one the deploy takes, or the one
+      // it keeps while the update before this one is not proven (2026-12-25:
+      // live's deploy of alpha.46 kept the copy taken before alpha.45). Said
+      // before the take is asked, which says which, and after it in a dry run.
+      const TAKE = 'the copy before the update: copy-before-update.sh take';
       if (verdict === 'one-way') {
-        expect(dry.out).toMatch(/the way back is forward, or the copy the deploy takes right before its checkout/);
+        expect(dry.out).toContain(
+          "the way back is forward, or the copy the deploy takes right before its checkout, or keeps while the update before this one is not proven (above), until that copy's day 6",
+        );
+        expect(dry.out).toContain(WAY_BACK);
+        expect(dry.out.indexOf(WAY_BACK)).toBeLessThan(dry.out.indexOf(TAKE));
+        expect(dry.out.indexOf(TAKE)).toBeLessThan(dry.out.indexOf('the way back is forward, or the copy the deploy takes'));
       } else {
         expect(dry.out).not.toMatch(/the way back is forward/);
+        expect(dry.out).not.toContain('is the only other');
       }
       expect(dry.out).toMatch(STOPPED);
       expectMovedNothing(s, was, dry.out);
@@ -3087,6 +3101,12 @@ describe('a dry run refuses what the deploy refuses, says one-way or reversible,
       // The deploy it stood in for comes to the same verdict.
       const r = run(s, [NEXT.tag]);
       expect(r.status, r.out).toBe(0);
+      if (verdict === 'one-way') {
+        expect(r.out).toContain(WAY_BACK);
+        expect(r.out.indexOf(WAY_BACK)).toBeLessThan(r.out.indexOf(TAKE));
+      } else {
+        expect(r.out).not.toContain('is the only other');
+      }
       expect(deployLines(s)).toHaveLength(1);
       expect(deployLines(s)[0]!.split('\t')[4]).toBe(verdict);
     },

@@ -382,8 +382,9 @@
 # Whether the log can be appended to it asks of what is there,
 # the file or the nearest directory that exists, and makes neither. Run it
 # with the hold on and the drain done: when it says one-way, the copy the
-# deploy takes is the only way back that is not forward. A refusal exits 1,
-# as in the deploy.
+# deploy takes, or the one it keeps while the update before this one is not
+# proven, is the only way back that is not forward. A refusal exits 1, as in
+# the deploy.
 #
 # WHAT IT PRINTS. Never a value from the .env: a refusal names the key. The
 # checks name the path they asked and the key the origin came from, never the
@@ -985,7 +986,7 @@ main() {
     echo
     say "dry run: a deploy of ${tag} now would be ${verdict}."
     if [ "$verdict" = one-way ]; then
-      say "dry run: after it, the way back is forward, or the copy the deploy takes right before its checkout, until day 6 (copy-before-update.sh; the operator runbook's The copy before an update). Run this again without --dry-run to deploy it."
+      say "dry run: after it, the way back is forward, or the copy the deploy takes right before its checkout, or keeps while the update before this one is not proven (above), until that copy's day 6 (copy-before-update.sh; the operator runbook's The copy before an update). Run this again without --dry-run to deploy it."
     else
       say "dry run: run this again without --dry-run to deploy it."
     fi
@@ -1483,7 +1484,7 @@ compare_releases() {
     say "one-way: after ${tag}, deploying a tag this stack ran before is no way back."
     printf '    %s\n' "${over[@]}"
     say "  The API refuses an older build against a migrated schema, the Trigger.dev and identity-provider planes migrate their own schemas one way (workplan 0146 T5), and ClickHouse writes parts its older release cannot read (0119 §3 item 9)."
-    say "  The way back, if this tag misbehaves, is forward: a fix, a new tag, this script. The copy this script takes right before its checkout (copy-before-update.sh) is the only other, until day 6."
+    say "  The way back, if this tag misbehaves, is forward: a fix, a new tag, this script. The copy this script takes right before its checkout, or the one it keeps while the update before this one is not proven (copy-before-update.sh says which, below), is the only other, until that copy's day 6."
     if grep -q '^  moves the ClickHouse pin ' <<<"$(printf '%s\n' "${over[@]}")"; then
       say "  That copy holds no ClickHouse volume, and this tag moves the ClickHouse pin: copy the volume by hand before this deploy, as the docs/managed-bring-up.md of a release that still carried ClickHouse (alpha.17 or before; Moving ClickHouse, on live) says, or the way back starts the older ClickHouse on parts it cannot read."
     fi

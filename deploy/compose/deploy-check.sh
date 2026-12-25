@@ -71,6 +71,17 @@
 #                    and not yet, or none open and when it was last lifted.
 #                    Starting and lifting it stay yours, in the app.
 #
+# A COPY THE DEPLOY KEEPS (2026-12-25). While the update before this one is
+# not proven, the take keeps the copy that is here and takes no other
+# (copy-before-update.sh): it is the copy of what ran before. `before` says
+# which one that is and how old it is, and, when the deploy is one-way, that
+# this copy is its way back: a rollback from it loses what was done since that
+# copy was taken, not since this deploy. Neither line stops the deploy. For a
+# copy of right before this deploy instead, prove the update before it first
+# (lift the hold and let a pass succeed), and delete that copy
+# (copy-before-update.sh delete), which live's box checks also do an hour
+# after the lift.
+#
 # A KEPT COPY'S LAST DAY. From 5 days less an hour after the copy was taken
 # until 6 days less an hour, no update is deployed: the take refuses, and the
 # daily run in that day fails on `copies` to say so (copy-before-update.sh).
@@ -674,6 +685,18 @@ copy_line() {
 copy_past_limit() {
   date -u -d "@$((COPY_EPOCH + COPY_EXPIRE_AFTER + 60))" '+%F %H:%M UTC'
 }
+# copy_age — how old the copy is: in minutes in its first hour, in hours in
+# its first two days, in days after.
+copy_age() {
+  local s=$(($(now_epoch) - COPY_EPOCH))
+  if [ "$s" -lt 3600 ]; then
+    printf '%s min' $((s / 60))
+  elif [ "$s" -lt 172800 ]; then
+    printf '%s h' $((s / 3600))
+  else
+    printf '%s days' $((s / 86400))
+  fi
+}
 
 # ------------------------------------------------------- the box checks' --
 
@@ -1061,9 +1084,21 @@ copy_reason() {
   printf 'proven; the box checks delete it an hour after the lift'
 }
 
+# The take, asked once and as a dry run (phase_before): what it said, and how
+# it ended. `copy take` reads all of it, and `dry run` whether the take keeps
+# the copy that is here.
+TAKE_OUT=''
+TAKE_RC=0
+ask_take() {
+  TAKE_RC=0
+  TAKE_OUT="$("${SCRIPT_DIR}/copy-before-update.sh" take --dry-run "$TAG" 2>&1)" || TAKE_RC=$?
+}
+# take_keeps — the take would keep the copy that is here and take no other:
+# the update it was taken before is not proven yet.
+take_keeps() { grep -qF 'so it is kept, and no second copy is taken' <<<"$TAKE_OUT"; }
+
 check_copy_take() {
-  local out rc=0 reason
-  out="$("${SCRIPT_DIR}/copy-before-update.sh" take --dry-run "$TAG" 2>&1)" || rc=$?
+  local out="$TAKE_OUT" rc="$TAKE_RC" reason
   DETAIL="$out"
   if [ "$rc" -ne 0 ]; then
     reason="$(sed -n 's/^\[copy-before-update\] refused: //p' <<<"$out" | awk 'NR == 1')"
@@ -1081,7 +1116,12 @@ check_copy_take() {
     esac
   fi
   if grep -qF 'the rollback' <<<"$out"; then pass "keeps the copy for the rollback's deploy"; fi
-  if grep -qF 'so it is kept, and no second copy is taken' <<<"$out"; then pass "keeps the copy, its update not proven yet"; fi
+  if take_keeps; then
+    # Which one, and how old: a rollback from it loses what was done since
+    # that copy was taken, not since this deploy.
+    [ -n "$COPY_EPOCH" ] || pass "keeps the copy, its update not proven yet"
+    pass "keeps the copy of $(hm "$COPY_TAKEN") ($(copy_age) old): its update not proven"
+  fi
   if grep -qF 'a take would take the copy before' <<<"$out"; then
     if grep -qF 'a take would delete first' <<<"$out"; then pass "deletes one past day 6, then takes one"; fi
     pass "takes one, right before the checkout"
@@ -1583,6 +1623,7 @@ phase_before() {
   load_log
   load_tag fetch
   load_copy
+  ask_take
   fields "$TOOK_LINE" || L_TIME=''
   db_read before "SELECT * FROM (${SQL_HOLD}
 UNION ALL SELECT 'hold_since_took', (SELECT CASE WHEN count(*) = 0 THEN '-' WHEN min(started_at) <= $(sql_time "$L_TIME") THEN 'before' ELSE 'after' END FROM platform_pause WHERE ended_at IS NULL)${SQL_CHAINS}) AS answer;"
@@ -1626,6 +1667,12 @@ check_dry_run() {
   fi
   verdict="$(sed -n "s/^\[deploy-live\] dry run: a deploy of .* now would be \(one-way\|reversible\)\.$/\1/p" <<<"$out" | awk 'NR == 1')"
   [ -n "$verdict" ] || fail "it said neither one-way nor reversible; -v"
+  # A one-way deploy over an update that is not proven yet takes no copy: the
+  # one the take keeps is its way back, and that one is older than this deploy.
+  if [ "$verdict" = one-way ] && [ -n "$COPY_EPOCH" ] && take_keeps; then
+    [ "$build" -eq 0 ] || pass "passes, one-way; it would build ${build} image(s) first; way back: the kept copy"
+    pass "passes; one-way, and its way back is the copy it keeps ($(copy_age) old)"
+  fi
   [ "$build" -eq 0 ] || pass "passes, ${verdict}; it would build ${build} image(s) first"
   pass "passes; a deploy now would be ${verdict}"
 }
