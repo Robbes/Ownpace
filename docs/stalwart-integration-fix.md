@@ -594,8 +594,10 @@ what actually resolves the problem vs. what merely works around it:
    `deploy/selfhost/setup-stalwart.sh`'s JMAP/IMAPS ports (`STALWART_JMAP_PORT`/
    `STALWART_IMAPS_PORT` env overrides), and `e2e.yml`'s selfhost-appliance port (`SELFHOST_PORT`)
    are all overridable precisely so a shared box doesn't collide on 5433/18080/1993/8081.
-   `e2e.yml`'s "Pick free host ports" step is the reference implementation: bind to port 0, read
-   back the OS-assigned free port, close, use that. Do the same in the agent rather than
+   `e2e.yml`'s "Pick free host ports" step is the reference implementation: it runs
+   `scripts/free-ports.mjs`, which picks from below the range the kernel hands out by itself and
+   tries each number first (until 2026-12-25 it bound port 0 and read back the kernel's choice,
+   a number one of the appliance's own connections could be handed too). Do the same in the agent rather than
    hardcoding a port — or, better, use item 0 and skip host ports for this purpose entirely.
    **Rule (workplan 0132 T3):** `setup-stalwart.sh` publishes both ports on
    `STALWART_BIND`, `127.0.0.1` unless set, because its accounts and passwords are in this

@@ -300,41 +300,21 @@ jobs:
           docker volume rm openmig-dev-stalwart-config 2>/dev/null || true # PRE-RENAME SWEEP
           docker rm -f openmig-dev-nextcloud 2>/dev/null || true         # PRE-RENAME SWEEP
 
-      # Pick genuinely free host ports for everything this workflow publishes
-      # (Stalwart JMAP/IMAPS, the selfhost appliance), instead of assuming
-      # fixed numbers are available. Each freePort() call binds to port 0 (the
-      # OS hands back an unused ephemeral port), reads it back, then closes —
-      # the same trick Testcontainers uses, which is why the Testcontainers-driven
-      # integration-tests job never hits this class of collision.
+      # Pick ports for everything this workflow publishes (Stalwart JMAP/IMAPS,
+      # Nextcloud, the appliance and the upgrade gate's appliance), instead of
+      # assuming fixed numbers are free. scripts/free-ports.mjs takes them from
+      # BELOW the range the kernel hands out by itself, and tries each before
+      # it gives it out. Until 2026-12-25 each was asked of the kernel, by
+      # binding port 0: a number from the very range every outgoing connection
+      # gets its own port from. The appliance listens on its number inside its
+      # container too, and when one of its own connections had been handed that
+      # number, it could not listen: run #816's first attempt, red before any
+      # test.
       - name: Pick free host ports
         run: |
-          node <<'NODE'
-            const net = require("node:net");
-            const fs = require("node:fs");
-            function freePort() {
-              return new Promise((resolve, reject) => {
-                const srv = net.createServer();
-                srv.on("error", reject);
-                srv.listen(0, "127.0.0.1", () => {
-                  const { port } = srv.address();
-                  srv.close(() => resolve(port));
-                });
-              });
-            }
-            (async () => {
-              const [jmap, imaps, selfhost, nextcloud, upgrade] = await Promise.all([freePort(), freePort(), freePort(), freePort(), freePort()]);
-              const lines = [
-                `STALWART_JMAP_PORT=${jmap}`,
-                `STALWART_IMAPS_PORT=${imaps}`,
-                `SELFHOST_PORT=${selfhost}`,
-                `DEV_NEXTCLOUD_PORT=${nextcloud}`,
-                // The upgrade gate's appliance (0179 T5), beside the one above.
-                `SELFHOST_UPGRADE_PORT=${upgrade}`,
-              ];
-              fs.appendFileSync(process.env.GITHUB_ENV, lines.join("\n") + "\n");
-              console.log("Picked free ports:\n" + lines.join("\n"));
-            })().catch((err) => { console.error(err); process.exit(1); });
-          NODE
+          picked="$(node scripts/free-ports.mjs STALWART_JMAP_PORT STALWART_IMAPS_PORT SELFHOST_PORT DEV_NEXTCLOUD_PORT SELFHOST_UPGRADE_PORT)"
+          printf '%s\n' "$picked" >> "$GITHUB_ENV"
+          printf 'Picked free ports:\n%s\n' "$picked"
 
       - name: Start Stalwart (source + target)
         env:
