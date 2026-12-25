@@ -86,8 +86,8 @@ export interface CorrespondentScanDeps {
   /** The mailbox's mail source, as a pass would build it. */
   readonly source: SourceConnector;
   readonly store: CorrespondentScanStore;
-  /** The mailbox's own address: a message it sent itself is skipped. */
-  readonly ownAddress?: string;
+  /** The mailbox's own address, or each of them: a message it sent itself is skipped. */
+  readonly ownAddress?: string | ReadonlyArray<string>;
   /** The scan takes no new part at or after this time. */
   readonly deadline: Date;
   /** Has access to the source ended (a grant taken back, an organisation closed)? Asked before every part. */

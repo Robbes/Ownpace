@@ -267,11 +267,12 @@ function runBodyOf(code: string): string {
 describe('every task', () => {
   const tasks = taskFiles();
 
-  it('is found, all seventeen of them', () => {
+  it('is found, all eighteen of them', () => {
     // The fifteenth, managed-cadence-email.ts: the morning's slower cadences (0157 T7).
     // The sixteenth, managed-month-invoices.ts: each month invoiced in advance (0111, slice 4).
     // The seventeenth, managed-invoice-push.ts: each draft numbered by Moneybird (0111, slice 5).
-    expect(tasks.map((t) => t.file).sort()).toHaveLength(17);
+    // The eighteenth, run-correspondent-scan.ts: the list of who writes to a mailbox (0188 T4).
+    expect(tasks.map((t) => t.file).sort()).toHaveLength(18);
   });
 
   it.each(tasks.map((t) => [t.file, t.code] as const))('%s runs inside leavesAReference, under its own id', (_file, code) => {

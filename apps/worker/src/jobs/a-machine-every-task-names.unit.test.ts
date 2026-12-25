@@ -38,7 +38,7 @@ describe('the machine every task runs on', () => {
   });
 
   it('caps every queue of the pg-boss runner at the heap the machine gives a run (workplan 0167 T6)', () => {
-    expect(JOB_CATALOG).toHaveLength(17);
+    expect(JOB_CATALOG).toHaveLength(18);
     expect(JOB_CATALOG.filter((queue) => queue.maxOldSpaceMb !== ITS_HEAP_MB).map((queue) => queue.name)).toEqual([]);
   });
 });

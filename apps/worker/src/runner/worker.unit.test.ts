@@ -476,7 +476,7 @@ describe('every queue has exactly one entry, and every entry is a queue’s', ()
 });
 
 describe('every entry loads under Node itself, no transpiler', () => {
-  it('each of the seventeen, its job module and all it imports, loads and exits when not forked by the worker', async () => {
+  it('each of the eighteen, its job module and all it imports, loads and exits when not forked by the worker', async () => {
     // serveRuns arms itself only in a process runInChild forked, so loaded by hand each entry
     // loads its job (which opens its pools lazily, on these unreachable URLs) and exits 0.
     const env = {

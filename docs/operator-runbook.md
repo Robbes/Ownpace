@@ -6,7 +6,7 @@ as distinct from a self-host owner running the single-tenant appliance (see
 [`deploy/compose/managed.yml`](../deploy/compose/managed.yml).
 
 > **Scope.** The managed half describes the real bring-up, verified live: the full compose
-> stack, the scripted bring-up, and `smoke-managed.sh` as the acceptance test. The seventeen
+> stack, the scripted bring-up, and `smoke-managed.sh` as the acceptance test. The eighteen
 > background jobs (sync, verify, apply, discovery, the `managed-sync-tick` schedule that starts
 > the syncs, and the rest) run on pg-boss, in the `worker` service, on the ledger's own Postgres
 > (ADR-0054, workplan 0167). alpha.18 removed the self-hosted Trigger.dev plane that alpha.16 and
@@ -356,7 +356,7 @@ no dashboard; these take the place of the one Trigger.dev had:
 ./deploy/compose/operator.sh jobs run <task> '<json>' [--despite-hold]
 ```
 
-- **`jobs`** lists the seventeen queues, named by the task ids they had on Trigger.dev, with the runs
+- **`jobs`** lists the eighteen queues, named by the task ids they had on Trigger.dev, with the runs
   queued, active and failed (the failed that pg-boss still keeps, 7 days by default), and for a
   pass, a count or a confirmation the migration each active run holds. The counts are the
   worker's, refreshed every 15 s. A queue *not made yet* means the worker has not started on

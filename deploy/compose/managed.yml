@@ -4,7 +4,7 @@
 #
 # This stack includes:
 # - PostgreSQL (ledger database) behind PgBouncer
-# - The job worker (`worker`): the seventeen jobs on pg-boss, in the schema
+# - The job worker (`worker`): the eighteen jobs on pg-boss, in the schema
 #   `pgboss` that the role `ownpace_jobs` owns
 # - Zitadel (the identity provider, ADR-0042)
 # - Ownpace API
@@ -1254,6 +1254,11 @@ services:
       # report reads it; empty keeps the drive section a stated blind spot.
       # managed.env.example carries the full note.
       GRAPH_FILES_READ_CONSENTED: ${GRAPH_FILES_READ_CONSENTED:-}
+      # The list of who writes to a mailbox (workplan 0188, ADR-0056): off
+      # unless exactly `true`. Set it only after the privacy texts that say
+      # it are approved and merged. The worker reads it too, below: one half
+      # switched on alone starts scans that the other refuses.
+      OWNPACE_WHO_WRITES: ${OWNPACE_WHO_WRITES:-}
       # The deployment's OWN Google OAuth client (ADR-0041, owner decision
       # 2026-09-01 — option B): configured once here, so nobody types a client
       # secret into a wizard and rotating it is one edit rather than one per
@@ -1527,6 +1532,9 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-}
       OWNPACE_REACHABLE_HOSTS: ${OWNPACE_REACHABLE_HOSTS:-}
       OWNPACE_STAGE: ${OWNPACE_STAGE:-}
+      # The list of who writes to a mailbox (0188): the scan's job asks it again
+      # before it reads, as the API asked before it queued.
+      OWNPACE_WHO_WRITES: ${OWNPACE_WHO_WRITES:-}
       OWNPACE_BILLING_FROM: ${OWNPACE_BILLING_FROM:-}
       MONEYBIRD_API_TOKEN: ${MONEYBIRD_API_TOKEN:-}
       MONEYBIRD_ADMINISTRATION_ID: ${MONEYBIRD_ADMINISTRATION_ID:-}

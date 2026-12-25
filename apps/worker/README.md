@@ -2,7 +2,7 @@
 
 This package **is a running service** in the managed edition: the compose
 service `worker` (`deploy/compose/managed.yml`, built from `Dockerfile` here on
-the API's two images) runs the seventeen jobs in `src/jobs/` on pg-boss, on the
+the API's two images) runs the eighteen jobs in `src/jobs/` on pg-boss, on the
 ledger's own Postgres (ADR-0054, workplan 0167). From workplan 0022 until
 alpha.16 the same jobs ran as self-hosted Trigger.dev tasks, with no worker
 container; alpha.16 and alpha.17 kept that plane installed and stopped as the
@@ -25,6 +25,7 @@ way back, and alpha.18 removed it, with this package's task definitions,
 | `run-verification` | API `POST .../verify/start` | The §20 gate as a job; drives `verification_run` to a terminal report the API serves at `GET .../verify/report`. |
 | `run-apply-deletion` | API apply → receipt | Re-runs ALL apply gates in the job, performs the one destructive removal, lands the `apply_receipt` terminal state (`applied`/`refused`/`failed`). |
 | `run-cutover` | manual | Cutover **preparation** only: final delta + §20 gate, landing in `READY_FOR_CUTOVER` and stopping there — approving and executing are explicit `--yes` CLI actions it never performs. Converges: a second run on `READY_FOR_CUTOVER` or `FAILED` records the way back to `PREPARING` and prepares again; a cutover under way, a closed ledger or a test migration (workplan 0162 T3, never switched over) is refused with nothing written (not marked `FAILED`, not retried); a gate FAIL is recorded once and not retried. |
+| `run-correspondent-scan` | API `POST /api/correspondents/{mappingId}/scan`, a person's press | Reads the header lines of one source mailbox, and nothing else of its messages, into the list of who writes that its person said yes to (workplan 0188, ADR-0056). One at a time per mailbox (`serializeBy: correspondents:<mappingId>`), never started by a pass, off unless `OWNPACE_WHO_WRITES=true`. It stops taking work at 50 minutes and says on the list's row how far it came. |
 | `run-rollback` | manual | Marks `ROLLED_BACK`, reactivates the mapping. DNS is NOT restored and users are NOT notified — see `docs/rollback-mechanisms.md`. |
 
 Job payloads carry **ids only** — never content, never credentials (SAD §17).
@@ -61,7 +62,7 @@ Job payloads carry **ids only** — never content, never credentials (SAD §17).
 
 ## The jobs on pg-boss (`src/runner/`, workplan 0167 T6)
 
-The seventeen jobs, worked by a process of this package's own (ADR-0054). The
+The eighteen jobs, worked by a process of this package's own (ADR-0054). The
 switch `OWNPACE_JOB_RUNNER` keeps its reader: unset, empty or `pg-boss` runs,
 and `trigger`, from an old `.env`, is refused in one sentence that says
 Trigger.dev was removed in alpha.18. **The service that runs the jobs**: the bring-up builds its image with the api's and

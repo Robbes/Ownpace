@@ -1581,12 +1581,12 @@ sleep() { :; }
     expect(r.reasons).toContain("the catalog's queues could not be read");
   });
 
-  it("reads the real catalog's seventeen queues once it is there, and refuses while it is not", () => {
+  it("reads the real catalog's eighteen queues once it is there, and refuses while it is not", () => {
     const real = join(REPO_ROOT, 'packages/scheduler/src/pg-boss/catalog.ts');
     const r = smokeRun(['catalog_queues'], `catalog_queues '${real}' && echo "rc=0" || echo "rc=$?"`);
     if (existsSync(real)) {
       const names = r.out.split('\n').filter((l) => /^[a-z]/.test(l) && !l.startsWith('rc='));
-      expect(names).toHaveLength(17);
+      expect(names).toHaveLength(18);
       expect(names).toContain('managed-sync-tick');
       expect(names).toContain('run-delta-sync');
     } else {

@@ -4,7 +4,7 @@
  * THE MANAGED EDITION'S JOBS, AS THE RUNNER DECLARES THEM (ADR-0054; workplan
  * 0167 T6).
  *
- * Seventeen queues, one for each task under `apps/worker/src/jobs`, named by
+ * Eighteen queues, one for each task under `apps/worker/src/jobs`, named by
  * the task's id, as its Trigger.dev task was until alpha.18: nine schedules and
  * eight jobs somebody asks for. Each entry says how its runs
  * are admitted, retried, timed, kept alive, capped and worked.
@@ -162,6 +162,8 @@ export const JOB_CATALOG = [
   { ...ASKED_FOR, name: 'run-apply-relocation', policy: 'standard' },
   { ...ASKED_FOR, name: 'run-cutover', policy: 'standard', maxDurationSeconds: CUTOVER_MAX_DURATION_SECONDS },
   { ...ASKED_FOR, name: 'run-rollback', policy: 'standard' },
+  // The scan that makes the list of who writes to a mailbox (workplan 0188 T4): one per mailbox.
+  { ...ASKED_FOR, name: 'run-correspondent-scan', policy: 'singleton', serializedBy: 'correspondents:<mappingId>' },
 ] as const satisfies readonly JobCatalogEntry[];
 
 /** A queue's name: its task's id, as on Trigger.dev until alpha.18. */

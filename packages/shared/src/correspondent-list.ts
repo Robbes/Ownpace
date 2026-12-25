@@ -62,9 +62,10 @@ export type ScanState = (typeof SCAN_STATES)[number];
 /**
  * Why a scan that did not finish stopped, as a category and never a
  * provider's words: its time ran out, the source refused, access to the
- * source ended, the source cannot be read for this, or a fault of ours.
+ * source ended, the source cannot be read for this, the list is switched off
+ * where the reading runs, or a fault of ours.
  */
-export const SCAN_STOPPED_BECAUSE = ['time', 'source_refused', 'access_ended', 'source_cannot', 'failed'] as const;
+export const SCAN_STOPPED_BECAUSE = ['time', 'source_refused', 'access_ended', 'source_cannot', 'switched_off', 'failed'] as const;
 export type ScanStoppedBecause = (typeof SCAN_STOPPED_BECAUSE)[number];
 
 /** Messages one reading of a folder asks for at most; each part is written with its cursor. */
@@ -383,6 +384,54 @@ export function listIsYours(who: {
   if (!who.signedIn) return true;
   if (who.viewer === undefined || who.viewer === null || who.viewer === '') return false;
   return who.personIsMember === who.viewer;
+}
+
+// ---------------------------------------------------------------------------
+// The mailbox a list is for
+// ---------------------------------------------------------------------------
+
+/**
+ * What each edition says of the mailbox a list is for, from its own records:
+ * the managed API from the migration's rows, the appliance from its
+ * configuration. The rules below read only this.
+ */
+export interface CorrespondentMailboxFacts {
+  readonly mappingId: string;
+  /** The mailbox's address as a person knows it, or the migration's name where it has none. */
+  readonly shown: string;
+  /** Every address of the account, as matching keys (`addressKey`): what it sent itself is skipped. */
+  readonly ownKeys: ReadonlyArray<string>;
+  /** The kind of the source it is read from (`connection.kind`). */
+  readonly sourceKind: string;
+  /** Does the migration copy mail at all? */
+  readonly copiesMail: boolean;
+  /** Is the first copy of mail in? The scan waits for it (0188 §8.4). */
+  readonly firstCopyOfMailIn: boolean;
+}
+
+/**
+ * May a scan of this mailbox start, as far as the mailbox goes? The scan
+ * never competes with the first copy for the provider's patience, so it
+ * waits until that copy is in.
+ */
+export function scanMayStart(mailbox: Pick<CorrespondentMailboxFacts, 'copiesMail' | 'firstCopyOfMailIn'>): CorrespondentRefusal | null {
+  if (!mailbox.copiesMail) return noMailHere();
+  if (!mailbox.firstCopyOfMailIn) return firstCopyNotDone();
+  return null;
+}
+
+/**
+ * Does the mailbox's address change? It does when a CONFIRMED row of the
+ * organisation's address changes has one of the mailbox's own addresses for
+ * its old address (ADR-0055). Then a sender can be moved or stopped; else
+ * only stopped (0188 §1.2).
+ */
+export function addressOfMailbox(
+  ownKeys: ReadonlyArray<string>,
+  confirmed: ReadonlyArray<{ readonly oldKey: string; readonly newAddress: string }>,
+): CorrespondentAddress {
+  const row = confirmed.find((change) => ownKeys.includes(change.oldKey));
+  return row === undefined ? { changes: false } : { changes: true, newAddress: row.newAddress };
 }
 
 // ---------------------------------------------------------------------------

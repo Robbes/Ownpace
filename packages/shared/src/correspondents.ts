@@ -181,7 +181,8 @@ function arrivalOf(message: MessageRead): number | null {
 /**
  * What the written rules make of one message (0188 §2.4), or null when it is
  * nobody's for the list: no sign of a list or a machine, sent by the mailbox
- * itself (`ownAddress`), without a time, or without a domain to name it by.
+ * itself (`own`: its address, or each of its addresses), without a time, or
+ * without a domain to name it by.
  *
  * 1. A list's: a `List-Unsubscribe` with a usable URI, a well-formed
  *    `List-Id`, or `Precedence: bulk` or `list`.
@@ -189,10 +190,13 @@ function arrivalOf(message: MessageRead): number | null {
  *    `Feedback-ID`, or a no-reply name before the `@`.
  * 3. Nobody's: everything else.
  */
-export function factsOfMessage(message: MessageRead, ownAddress?: string): MessageFacts | null {
+export function factsOfMessage(message: MessageRead, own?: string | ReadonlyArray<string>): MessageFacts | null {
   const { lines } = message;
   const from = fromLineOf(firstLine(lines, 'From'));
-  if (from !== null && ownAddress !== undefined && addressKey(from.address) === addressKey(ownAddress)) return null;
+  if (from !== null && own !== undefined) {
+    const sender = addressKey(from.address);
+    if ((typeof own === 'string' ? [own] : own).some((address) => addressKey(address) === sender)) return null;
+  }
 
   const at = arrivalOf(message);
   if (at === null) return null;
@@ -320,10 +324,13 @@ export function mergeTallies(a: SenderTally, b: SenderTally): SenderTally {
  * The tally of a batch of messages, by sender key. A message the rules make
  * nothing of leaves no trace in it.
  */
-export function tallyMessages(messages: Iterable<MessageRead>, ownAddress?: string): Map<string, SenderTally> {
+export function tallyMessages(
+  messages: Iterable<MessageRead>,
+  own?: string | ReadonlyArray<string>,
+): Map<string, SenderTally> {
   const tallies = new Map<string, SenderTally>();
   for (const message of messages) {
-    const facts = factsOfMessage(message, ownAddress);
+    const facts = factsOfMessage(message, own);
     if (facts === null) continue;
     const one = tallyOfOne(facts);
     const so = tallies.get(one.key);

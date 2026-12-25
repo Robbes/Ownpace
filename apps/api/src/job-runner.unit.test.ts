@@ -190,7 +190,7 @@ describe('the enqueue on pg-boss', () => {
     expect(boss.made[0]!.opts).toEqual({ connectionString: JOBS_URL, schema: JOBS_SCHEMA, maxConnections: 2 });
     expect(JOBS_SCHEMA).toBe('pgboss');
     expect(boss.made[0]!.queues.map((q) => q.name)).toContain('run-discovery');
-    expect(boss.made[0]!.queues).toHaveLength(17);
+    expect(boss.made[0]!.queues).toHaveLength(18);
   });
 
   it('a queue the worker never made fails the enqueue, in the producer’s words', async () => {

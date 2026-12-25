@@ -288,6 +288,8 @@ const PER_TENANT: readonly string[] = Object.freeze([
   'apps/worker/src/jobs/run-apply-relocation.ts',
   'apps/worker/src/jobs/run-cutover.ts',
   'apps/worker/src/jobs/run-rollback.ts',
+  // The scan that makes the list of who writes to a mailbox (workplan 0188 T4).
+  'apps/worker/src/jobs/run-correspondent-scan.ts',
 ]);
 
 /**
