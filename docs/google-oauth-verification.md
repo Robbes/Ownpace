@@ -182,6 +182,43 @@ real question better than a promise:
 2. **The source is never modified.** Hard rule 2: nothing is deleted at the source, ever. A
    read-only migration tool is an unusually easy thing to assess.
 
+### 4a. Proposed, not in force: the list of who writes to a mailbox
+
+⏳ **WAITS FOR THE OWNER.** [ADR-0056](./adr/0056-who-writes-to-a-mailbox.md) is *Proposed* and
+[workplan 0188](./workplans/0188-who-writes-to-a-mailbox.md) builds it behind a deployment
+switch (`OWNPACE_WHO_WRITES`) that is **off**. Nothing below is true of the running service, and
+nothing below goes into the submission, until the owner has accepted the ADR, approved the words
+of the privacy policy that say it (drafted in workplan 0188 §5.3), and those words are published.
+Until then the table in §4 above is the whole truth.
+
+What would change, so that the submission can be amended in the same pull request that turns it
+on for Google accounts:
+
+| | Today | With the list on |
+|---|---|---|
+| Scopes | as §3 | **the same**: no new scope. The list reads the mailbox over the IMAP sign-in the migration already has (`https://mail.google.com/`) |
+| What is read | every message, to copy it | **also**, once more and only after that person's own separate yes: nine header lines of each message of the last twelve months (`From`, `Date`, `List-Id`, `List-Unsubscribe`, `List-Unsubscribe-Post`, `Precedence`, `Auto-Submitted`, `Feedback-ID`, `Authentication-Results`). Never the subject, never the text |
+| What is kept | the migration's ledger | one row per sender that is a list or a machine (a name, a domain, counts, two dates). No link, no message, and no row for a person who simply wrote |
+| Who sees it | the organisation's members, per their role | only the person whose mailbox it is. The operator sees two counts |
+| Where it goes | the user's chosen target | nowhere: nothing is sent, to the sender or to anybody |
+| How long | per the privacy policy | until that person deletes it, and at most 90 days after the mailbox's mail migration finished |
+
+How that reads against Limited Use, **to be checked against the live text before it is relied
+on** (the policy was re-read on 2026-12-25; the sentences quoted are in workplan 0188 §5.4):
+
+- *Use only to provide or improve user-facing features*: the list is a feature that person asks
+  for, about their own mailbox, shown only to them. It is a second feature beside the copy, so
+  the submission must name it; it cannot ride on "the mail being migrated".
+- *No transfer*: nothing leaves. The unsubscribe link is opened by the person, in their own
+  browser, and Ownpace requests nothing from it.
+- *No advertising, no human reading, no training*: unchanged, and the rules that sort a message
+  are written rules in the repository (`packages/shared/src/correspondents.ts`), with no
+  language model anywhere on the path.
+
+**Not verified here:** whether Google's reviewers treat a derived list of senders as within the
+purpose the consent screen states. That is a question for the submission itself, and a reason
+the list stays off for Google accounts until the owner has decided how to put it.
+
 ## 4b. The client's own configuration
 
 The owner registered a client on 2026-08-20, and **decided its role on 2026-08-26 when

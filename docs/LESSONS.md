@@ -496,6 +496,10 @@ reading a file drops off its entry by itself.
 - [a-target-secret-a-door-built-by-hand](../scripts/a-target-secret-a-door-built-by-hand.unit.test.ts) — A TARGET SECRET A DOOR BUILT BY HAND (workplan 0161 T1).
 - [a-target-vocabulary-typed-out-in-nine-places](../scripts/a-target-vocabulary-typed-out-in-nine-places.unit.test.ts) — THE TARGET VOCABULARY IS ONE LIST, TYPED OUT IN NINE PLACES.
 
+### `apps/api/src/routes/correspondents.ts`
+
+- [a-list-switched-on-in-one-half-only](../scripts/a-list-switched-on-in-one-half-only.unit.test.ts) — A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056).
+
 ### `apps/api/src/routes/grant-password.ts`
 
 - [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
@@ -803,6 +807,10 @@ reading a file drops off its entry by itself.
 - [a-mapping-the-appliance-never-saw](../scripts/a-mapping-the-appliance-never-saw.unit.test.ts) — A MAPPING THE APPLIANCE NEVER SAW (workplan 0010, Status of 2026-12-19; found on 2026-12-18, item 12 of the list the owner answered on 2026-12-19).
 - [a-test-marker-only-a-create-writes](../scripts/a-test-marker-only-a-create-writes.unit.test.ts) — A TEST MARKER ONLY A CREATE WRITES: a migration's marker is written when it is made and never again, which 0070's trigger guarantees, and this guard warns of any update that names it before the merge (workplan 0162 T1, §3; the owner's §2…
 
+### `apps/selfhost/src/correspondents.ts`
+
+- [a-list-switched-on-in-one-half-only](../scripts/a-list-switched-on-in-one-half-only.unit.test.ts) — A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056).
+
 ### `apps/selfhost/src/forget-me.ts`
 
 - [a-zip-no-windows-had-started](../scripts/a-zip-no-windows-had-started.unit.test.ts) — A ZIP NO WINDOWS HAD STARTED: every release tag attached a Windows zip that no Windows machine had run, because the only Windows check was a person's, by hand, and it was owed (workplan 0119, Status 2026-11-02).
@@ -816,6 +824,7 @@ reading a file drops off its entry by itself.
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
 - [a-lane-one-edition-runs-and-the-other-does-not](../scripts/a-lane-one-edition-runs-and-the-other-does-not.unit.test.ts) — A LANE ONE EDITION RUNS AND THE OTHER DOES NOT (workplan 0117 T1 slice 2; owner decisions D6 and D4).
+- [a-list-kept-past-its-ninety-days](../scripts/a-list-kept-past-its-ninety-days.unit.test.ts) — A LIST OF WHO WRITES KEPT PAST ITS NINETY DAYS (workplan 0188 §10 D7; ADR-0056).
 - [a-pause-a-dispatcher-called-a-finish](../scripts/a-pause-a-dispatcher-called-a-finish.unit.test.ts) — Both dispatchers must tell a stop from a finish, and neither may bill a negative hour for it.
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 - [a-sixth-state-added-to-only-one-list](../scripts/a-sixth-state-added-to-only-one-list.unit.test.ts) — A LANE THAT RUNS IN ONE VOCABULARY AND HAS ENDED IN THE OTHER (workplan 0117 T1; owner decisions D6 and D4).
@@ -1255,6 +1264,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/worker/src/jobs/managed-retention.ts`
 
+- [a-list-kept-past-its-ninety-days](../scripts/a-list-kept-past-its-ninety-days.unit.test.ts) — A LIST OF WHO WRITES KEPT PAST ITS NINETY DAYS (workplan 0188 §10 D7; ADR-0056).
 - [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 
@@ -1292,6 +1302,11 @@ reading a file drops off its entry by itself.
 
 ### `apps/worker/src/jobs/run-context.ts`
 
+- [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
+
+### `apps/worker/src/jobs/run-correspondent-scan.ts`
+
+- [a-list-switched-on-in-one-half-only](../scripts/a-list-switched-on-in-one-half-only.unit.test.ts) — A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056).
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 
 ### `apps/worker/src/jobs/run-cutover.ts`
@@ -1711,6 +1726,7 @@ reading a file drops off its entry by itself.
 - [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
 - [a-helpdesk-the-api-was-never-handed](../scripts/a-helpdesk-the-api-was-never-handed.unit.test.ts) — A HELPDESK THE API WAS NEVER HANDED.
 - [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
+- [a-list-switched-on-in-one-half-only](../scripts/a-list-switched-on-in-one-half-only.unit.test.ts) — A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056).
 - [a-password-the-repository-knows](../scripts/a-password-the-repository-knows.unit.test.ts) — A PASSWORD THE REPOSITORY KNOWS (workplan 0132 T2).
 - [a-plane-removed](../scripts/a-plane-removed.unit.test.ts) — A PLANE REMOVED, AND WHAT IT LEFT REMOVED BY NAME (workplan 0167 T9; ADR-0054).
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
@@ -1778,6 +1794,7 @@ reading a file drops off its entry by itself.
 - [a-knob-the-tasks-can-never-see](../scripts/a-knob-the-tasks-can-never-see.unit.test.ts) — A VARIABLE A JOB READS AND NOBODY HANDS IT.
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
 - [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
+- [a-list-switched-on-in-one-half-only](../scripts/a-list-switched-on-in-one-half-only.unit.test.ts) — A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056).
 - [a-month-of-container-output](../scripts/a-month-of-container-output.unit.test.ts) — A MONTH OF CONTAINER OUTPUT (workplan 0129 T3; the owner's decision, D2: application and container logs are kept for a month).
 - [a-name-looked-up-outside-its-network](../scripts/a-name-looked-up-outside-its-network.unit.test.ts) — A NAME LOOKED UP OUTSIDE ITS NETWORK (workplan 0006 §AA; an outside question of 2026-12-06, and the owner's yes for alpha.31 the same day).
 - [a-network-the-tenant-cannot-see](../scripts/a-network-the-tenant-cannot-see.unit.test.ts) — A NETWORK THE TENANT CANNOT SEE (workplan 0136 T4's guard, built for its first bullet, the socket proxy, on 2026-11-02): until then every container of the stack, every task run included, could ask the Docker API to start a container.
@@ -2382,6 +2399,7 @@ reading a file drops off its entry by itself.
 ### `deploy/selfhost/selfhost.env.example`
 
 - [a-country-both-builds-know-about](../scripts/a-country-both-builds-know-about.unit.test.ts) — A COUNTRY BOTH BUILDS KNOW ABOUT (workplan 0176 D16 (a), §22.5; the owner, 2026-11-26: *"P16: a"*).
+- [a-list-switched-on-in-one-half-only](../scripts/a-list-switched-on-in-one-half-only.unit.test.ts) — A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056).
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
 
@@ -3097,6 +3115,10 @@ reading a file drops off its entry by itself.
 
 - [a-test-marker-only-a-create-writes](../scripts/a-test-marker-only-a-create-writes.unit.test.ts) — A TEST MARKER ONLY A CREATE WRITES: a migration's marker is written when it is made and never again, which 0070's trigger guarantees, and this guard warns of any update that names it before the merge (workplan 0162 T1, §3; the owner's §2…
 
+### `packages/ledger/src/a-list-that-goes-with-its-yes.integration.test.ts`
+
+- [a-list-kept-past-its-ninety-days](../scripts/a-list-kept-past-its-ninety-days.unit.test.ts) — A LIST OF WHO WRITES KEPT PAST ITS NINETY DAYS (workplan 0188 §10 D7; ADR-0056).
+
 ### `packages/ledger/src/cutover-grace.ts`
 
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
@@ -3732,6 +3754,10 @@ reading a file drops off its entry by itself.
 ### `scripts/a-jobs-role-that-owns-only-its-queue.integration.test.ts`
 
 - [a-drop-that-cut-a-connection-on-its-way-out](../scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts) — A DROP THAT CUT A CONNECTION ON ITS WAY OUT: an integration test dropped the database it made `WITH (FORCE)`, or ran `pg_terminate_backend` over it first, after ending its own pools, and every test passed while the run failed (`docs/test…
+
+### `scripts/a-knob-the-tasks-can-never-see.unit.test.ts`
+
+- [a-list-switched-on-in-one-half-only](../scripts/a-list-switched-on-in-one-half-only.unit.test.ts) — A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056).
 
 ### `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts`
 
@@ -5992,6 +6018,16 @@ Reads:
 
 - `deploy/compose/smoke-managed.sh`
 
+### [a-list-kept-past-its-ninety-days](../scripts/a-list-kept-past-its-ninety-days.unit.test.ts)
+
+A LIST OF WHO WRITES KEPT PAST ITS NINETY DAYS (workplan 0188 §10 D7; ADR-0056).
+
+Reads:
+
+- `apps/selfhost/src/index.ts`
+- `apps/worker/src/jobs/managed-retention.ts`
+- `packages/ledger/src/a-list-that-goes-with-its-yes.integration.test.ts`
+
 ### [a-list-somebody-deletes-on-the-strength-of](../scripts/a-list-somebody-deletes-on-the-strength-of.unit.test.ts)
 
 A LIST SOMEBODY DELETES ON THE STRENGTH OF (workplan 0117 T2, D7 branch (a)).
@@ -6004,6 +6040,20 @@ Reads:
 - `packages/shared/src/confirmed-list.ts`
 - `packages/shared/src/fingerprint-scheme.ts`
 - `packages/shared/src/ports.ts`
+
+### [a-list-switched-on-in-one-half-only](../scripts/a-list-switched-on-in-one-half-only.unit.test.ts)
+
+A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056).
+
+Reads:
+
+- `apps/api/src/routes/correspondents.ts`
+- `apps/selfhost/src/correspondents.ts`
+- `apps/worker/src/jobs/run-correspondent-scan.ts`
+- `deploy/compose/managed.env.example`
+- `deploy/compose/managed.yml`
+- `deploy/selfhost/selfhost.env.example`
+- `scripts/a-knob-the-tasks-can-never-see.unit.test.ts`
 
 ### [a-listing-that-counted-closing-tags](../scripts/a-listing-that-counted-closing-tags.unit.test.ts)
 
@@ -6357,6 +6407,7 @@ Reads:
 - `apps/worker/src/jobs/run-apply-relocation.ts`
 - `apps/worker/src/jobs/run-confirmation.ts`
 - `apps/worker/src/jobs/run-context.ts`
+- `apps/worker/src/jobs/run-correspondent-scan.ts`
 - `apps/worker/src/jobs/run-cutover.ts`
 - `apps/worker/src/jobs/run-delta-sync.ts`
 - `apps/worker/src/jobs/run-discovery.ts`

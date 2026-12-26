@@ -1277,6 +1277,14 @@ A migration touches people who never signed up with us. This is what we hold abo
   keeps about each item. Their name or address can appear there in a subject, as a contact's
   name or in an error text, and a distribution list keeps its members' addresses.
 
+<!-- PROPOSED, NOT IN FORCE, WAITS FOR THE OWNER (workplan 0188 §5.3, T7; ADR-0056, proposed).
+     A new §4.7 about the list of who writes to a mailbox, and lines in §2, §4.6, §5, §6, §9 and
+     §10, are drafted in docs/workplans/0188-who-writes-to-a-mailbox.md §5.3, in English and in
+     Dutch. None of it is in this text, and the list is switched off (OWNPACE_WHO_WRITES), until
+     the owner has approved the words and they are put here together with the pin that holds this
+     text (scripts/a-version-the-tester-accepted.unit.test.ts). The Dutch waits for the owner's
+     check. -->
+
 ## 5. Why we hold it, in GDPR terms
 
 | What | Purpose | Lawful basis |
