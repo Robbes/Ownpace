@@ -43,7 +43,10 @@ both states of the switch; on the machine no job of a push has more than one leg
 first run on `main` in this shape**, of the change's own commit (run 51874178302), took 7m55s from
 its first job to `ci-complete`, after 1m51s of waiting for the run before it: the unit shards 3m42s
 to 5m56s, the integration shards 5m40s to 7m33s, and `ui-tests` 7m34s. The preflight's own check
-passes on that run's job list. Open: the first release that reads such a run.
+passes on that run's job list. **The run of alpha.49's first fold** (51879129877) took 8m14s from
+its merge to `ci-complete`, with nothing to wait for; the run of alpha.48's commit took 47m52s.
+The preflight's checks, read on that fold without writing anything, pass `ci-green` on it. Open:
+the first Release that reads such a run.
 
 **2026-12-24, later: the spot of `unknown-value-with-script-tag` is reworded (§4.3).** The rule took
 the language of the page for a value in its script. The owner dismissed it on 2026-11-21, and it
