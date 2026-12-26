@@ -26,7 +26,7 @@ request was open (which starts no CI); one pull request is opened now that step 
 | T5 the contract and the doors | ✅ built | seven doors in both editions, described in `openapi.yaml` |
 | T6 the screens | ✅ built | `/mappings/{id}/who-writes`, English and Dutch; the way in on a person's page and Finish step 4 |
 | T7 the words outside the app | ⏳ waits for the owner | §5.3's drafts; a pointer in both privacy texts (as a comment: the published words are unchanged and their pin holds); `docs/google-oauth-verification.md` §4a. The Dutch waits for the owner's check |
-| T8 tested where it runs | 🟡 partly | on PostgreSQL, in the browser, on the real appliance: run. On Stalwart, and the managed gate's section: written, **not run here**. An appliance E2E scenario: **not written** |
+| T8 tested where it runs | 🟡 partly | on PostgreSQL, in the browser, on the real appliance: run here. On Stalwart: run by CI on pull request #2544 (below). The managed gate's section: written, run against stand-ins only. An appliance E2E scenario: **not written** |
 | T9 Support's counts | ✅ built | two counts on the operator's page of an organisation, never a name |
 | T10 the watch (step 2) | 📋 not started | by the brief: only after step 1 is whole and green |
 | T11 step 3 and the one-click request | 🅿️ parked | the owner's next word (§10 D1, D5) |
@@ -74,7 +74,13 @@ container runtime). Each line is a run of 2026-12-26, UTC:
 
 - **`pnpm test:integration` as CI runs it** (Testcontainers). In its place: the tests that need
   only a database, on a local PostgreSQL 16. `a-list-made-from-a-real-mailbox.integration.test.ts`
-  needs Stalwart and **has never run**: its first run is CI's.
+  needs Stalwart, and its first run was CI's, on pull request #2544 at `566f849`: against a real
+  mail server the read in parts, the refused cursor, the rows and the second scan passed as
+  written. Its fifth case failed, on both architectures, by the test's own doing: it still passed
+  the source's kind where §2.5's rule now takes the mailbox's stamp, and seeded too little mail for
+  a mailbox to have one. The test is corrected (twenty stamped messages, and the stamp read from
+  the list's own counts); nothing in the code changed for it. Every other check of that run was
+  green.
 - **E2E (managed)**. The smoke's new section ran against stand-ins
   (`scripts/a-list-the-gate-found-switched-on.unit.test.ts`), never against a stack.
 - **E2E (self-hosted)**. No scenario was written: it needs the switch set in that stack and mail

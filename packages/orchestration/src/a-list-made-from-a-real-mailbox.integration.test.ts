@@ -11,7 +11,9 @@
  *
  * Seeded into the old mailbox, by a mail client of the test's own: two mails
  * of one list, one mail of an account, one mail of a person who simply wrote,
- * one mail of a list from before the period, and one mail in Junk. Then:
+ * one mail of a list from before the period, one mail in Junk, and twenty of
+ * a mailbox's everyday mail, each with the line a provider stamps on all the
+ * mail it takes in. Then:
  *
  *  1. the folder is read in parts, each message once, with the lines asked for
  *     and no other, a folded line whole, and nothing from before the period;
@@ -19,8 +21,9 @@
  *  3. the scan leaves one row for the list and one for the account, none for
  *     the person, none for Junk, none from before the period, and no link;
  *  4. a second scan counts nothing twice;
- *  5. a sender opened is read again from its last message, and offers what
- *     that message's own lines offer; once that message is deleted, nothing.
+ *  5. the list knows which server stamps this mailbox's mail, and a sender
+ *     opened is read again from its last message and offers what that
+ *     message's own lines offer; once that message is deleted, nothing.
  *
  * NOT RUN where there is no container runtime: it needs Stalwart and
  * PostgreSQL from `pnpm test:integration`.
@@ -35,6 +38,7 @@ import {
   HEADER_LINES_READ,
   foldersToRead,
   periodStart,
+  stampOf,
   waysOf,
   type MailFolder,
   type MappingId,
@@ -100,6 +104,15 @@ if (!IMAP_HOST) {
     'Authentication-Results: mx.old.example; dkim=pass header.d=bank.example',
   ];
   const JAN = ['From: Jan <jan@family.example>', 'To: source@dev.local', 'Subject: Sunday', 'Message-ID: <jan-1@who-writes.dev.local>'];
+  /** A mailbox's everyday mail: a person's, stamped by the old provider as all the mail it takes in is. */
+  const EVERYDAY_COUNT = 20;
+  const EVERYDAY = (n: number): string[] => [
+    'From: Els <els@family.example>',
+    'To: source@dev.local',
+    `Subject: Sunday ${n}`,
+    `Message-ID: <everyday-${n}@who-writes.dev.local>`,
+    'Authentication-Results: mx.old.example; dkim=pass header.d=family.example',
+  ];
   const LONG_AGO = [
     'From: An Old List <news@longago.example>',
     'To: source@dev.local',
@@ -154,6 +167,7 @@ if (!IMAP_HOST) {
         await client.append(inbox.path, raw(SHOP(2)), [], daysAgo(10));
         await client.append(inbox.path, raw(JAN), [], daysAgo(5));
         await client.append(inbox.path, raw(LONG_AGO), [], daysAgo(500));
+        for (let n = 0; n < EVERYDAY_COUNT; n += 1) await client.append(inbox.path, raw(EVERYDAY(n)), [], daysAgo(40 + n));
         if (junk) await client.append(junk.path, raw(SPAM), [], daysAgo(3));
       });
 
@@ -191,21 +205,21 @@ if (!IMAP_HOST) {
         const part = await source.readHeaderLines(inbox, {
           names: HEADER_LINES_READ,
           since: periodStart(NOW),
-          limit: 2,
+          limit: 10,
           ...(cursor !== undefined ? { cursor } : {}),
         });
         expect(part.cursorRefused).toBeUndefined();
-        expect(part.messages.length).toBeLessThanOrEqual(2);
+        expect(part.messages.length).toBeLessThanOrEqual(10);
         read.push(...part.messages);
         cursor = part.nextCursor;
         parts += 1;
         if (!part.more) break;
         expect(parts, 'the reading never ended').toBeLessThan(10);
       }
-      // Four within the period, and the one of 500 days ago is not among them.
-      expect(read).toHaveLength(4);
-      expect(new Set(read.map((m) => m.ref)).size).toBe(4);
-      expect(parts).toBeGreaterThanOrEqual(2);
+      // Four and the everyday mail within the period, and the one of 500 days ago is not among them.
+      expect(read).toHaveLength(4 + EVERYDAY_COUNT);
+      expect(new Set(read.map((m) => m.ref)).size).toBe(4 + EVERYDAY_COUNT);
+      expect(parts).toBeGreaterThanOrEqual(3);
       const asked = new Set(HEADER_LINES_READ.map((name) => name.toLowerCase()));
       for (const message of read) {
         for (const line of message.lines) expect(asked, `a line nobody asked for: ${line.name}`).toContain(line.name.toLowerCase());
@@ -221,7 +235,7 @@ if (!IMAP_HOST) {
       expect(unsubscribe).toContain('mailto:leave@shop.example');
 
       // Read to its end, the same cursor has nothing more to give.
-      const again = await source.readHeaderLines(inbox, { names: HEADER_LINES_READ, since: periodStart(NOW), limit: 2, cursor: cursor! });
+      const again = await source.readHeaderLines(inbox, { names: HEADER_LINES_READ, since: periodStart(NOW), limit: 10, cursor: cursor! });
       expect(again.messages).toEqual([]);
       expect(again.more).toBe(false);
     });
@@ -276,9 +290,19 @@ if (!IMAP_HOST) {
     it('reads a sender again from its last message, and nothing once that message is gone', async () => {
       const shop = (await senders()).find((s) => s.senderKey === 'list:news.shop.example')!;
       expect(shop.lastRef).not.toBeNull();
+      // Which server stamps this mailbox's mail, from the counts the scan kept:
+      // the one on 23 of the 24 messages read. Only its line confirms a sender.
+      const list = (await withTenant(appPool, T, (d) => readCorrespondentList(d, T, MAPPING)))!;
+      expect(list.messagesRead).toBe(4 + EVERYDAY_COUNT);
+      expect(list.stampCounts).toEqual({ 'mx.old.example': 3 + EVERYDAY_COUNT });
+      const stamp = stampOf(list.stampCounts, list.messagesRead);
+      expect(stamp).toBe('mx.old.example');
+
       const message = await source.readHeaderLinesOf(shop.lastRef!, HEADER_LINES_READ);
       expect(message).not.toBeNull();
-      const { ways, withheld } = waysOf(message, shop, 'imap');
+      const { ways, withheld } = waysOf(message, shop, stamp, 'imap');
+      // And without a server that stamps the mailbox's mail, the same line confirms nothing.
+      expect(waysOf(message, shop, null, 'imap')).toEqual({ ways: [], withheld: 'not_confirmed' });
       expect(withheld).toBeNull();
       expect(ways).toEqual([
         { kind: 'link', url: 'https://shop.example/u/2', host: 'shop.example' },
@@ -299,7 +323,7 @@ if (!IMAP_HOST) {
       });
       const gone = await source.readHeaderLinesOf(shop.lastRef!, HEADER_LINES_READ);
       expect(gone).toBeNull();
-      expect(waysOf(gone, shop, 'imap')).toEqual({ ways: [], withheld: 'message_gone' });
+      expect(waysOf(gone, shop, stamp, 'imap')).toEqual({ ways: [], withheld: 'message_gone' });
     });
   });
 }
