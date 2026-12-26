@@ -1188,6 +1188,12 @@ export const correspondent = pgTable(
       .notNull()
       .references(() => tenant.id, { onDelete: 'cascade' }),
     anchorId: uuid('anchor_id').notNull(),
+    /**
+     * Not read and not written since ledger 0079: a sender is on its list by
+     * `anchorId`. The column stays, empty for every sender found since, until
+     * a later migration drops it (ADR-0017: expand, then contract).
+     */
+    legacyMappingId: uuid('mapping_id'),
     senderKey: text('sender_key').notNull(),
     kind: text('kind', { enum: ['list', 'automated', 'unsure'] }).notNull(),
     displayName: text('display_name'),

@@ -1215,14 +1215,21 @@ are the same; nothing is sent, and no link is stored.
 
 ### 12.3 The database
 
-Ledger **0079** gives a list a key of its own: `anchor_id` (the old `mapping_id`, renamed, in
-`correspondent_list` and `correspondent`). The list's row says what the key is the id of:
-`mapping_id` (a migration) or `connection_id` (an account), exactly one, by a CHECK; each with
-its own ON DELETE CASCADE. The senders' key to their list is ON UPDATE CASCADE, so that a list
-that moves into a migration takes them along in one statement. No row is lost: every existing
-list keeps its key and gets its `mapping_id`. Managed **0080** names the columns the system
-role's nightly clean-up reads. **A deploy over a build without them is one-way**, as every
-migration of the chain is.
+Ledger **0079** gives a list a key of its own: `anchor_id`, a new column in `correspondent_list`
+and in `correspondent`, filled from `mapping_id` for every row there is. The list's row says
+what the key is the id of: `mapping_id` (a migration) or `connection_id` (an account), exactly
+one, by a CHECK; each with its own ON DELETE CASCADE. The senders' key to their list is ON
+UPDATE CASCADE, so that a list that moves into a migration takes them along in one statement. No
+row is lost: every existing list keeps its key (`a-list-made-before-0079`). Managed **0080**
+names the columns the system role's nightly clean-up reads. **A deploy over a build without them
+is one-way**, as every migration of the chain is.
+
+**It only adds** (ADR-0017: expand, then contract). Its first form renamed `mapping_id` to
+`anchor_id`, and the pull request's lint of both chains refused it, rightly: a rename is a drop
+to a build that still reads the old name. So nothing is renamed or dropped. In `correspondent`
+the old `mapping_id` is **not read and not written any more**, and stays, empty for every sender
+found since. **Open, the owner's:** a later migration of its own that drops that column, once no
+build that reads it can run, as ledger 0076 dropped one.
 
 ### 12.4 The doors, the job and the pages
 

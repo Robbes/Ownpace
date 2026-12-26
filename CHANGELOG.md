@@ -7,8 +7,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 Who writes to a mailbox (0188), after the owner's first reading on the OTA stack, where its switch
 is on. It is still off wherever nobody set `OWNPACE_WHO_WRITES=true`.
 
-One migration of the ledger (0079: a list's key gets a name of its own, and a list can hang on an
-account) and one managed (0080: what the system role's nightly clean-up reads of it). **A deploy
+One migration of the ledger (0079: a list gets a key of its own, in a new column beside the old
+one, and a list can hang on an account; nothing is renamed or dropped) and one managed (0080: what the system role's nightly clean-up reads of it). **A deploy
 over a build without them is one-way.** The job `run-correspondent-scan` takes a payload that
 names a migration or an account.
 

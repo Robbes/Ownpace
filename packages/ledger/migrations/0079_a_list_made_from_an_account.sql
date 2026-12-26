@@ -10,9 +10,10 @@
 --
 -- ## What a list hangs on
 --
--- `anchor_id` is the key, as `mapping_id` was until now (the column is
--- renamed, in `correspondent_list` and in `correspondent`). It is the id of
--- ONE of two rows, and the list's row says which:
+-- `anchor_id` is the key from here on, as `mapping_id` was until now. It is a
+-- NEW column, in `correspondent_list` and in `correspondent`, filled from
+-- `mapping_id` for every row there is. It is the id of ONE of two rows, and
+-- the list's row says which:
 --
 --   - `mapping_id`: a migration (`mailbox_mapping`). Every list made before
 --     this migration, and every list of the self-host appliance, which has no
@@ -32,26 +33,61 @@
 -- their key to the list is ON UPDATE CASCADE from here on. What the person
 -- marked hangs on the sender's own id, which does not move.
 --
--- Nothing is deleted and no row is lost: the rename keeps every value, and
--- the one UPDATE copies each existing key into `mapping_id`, which is what
--- it was. Run by the owner of the tables, as every migration is, so row
--- security does not hide a row from it (`migrate.ts`).
+-- ## Only adding (ADR-0017: expand, then contract)
+--
+-- No column is renamed and none is dropped: a rename is a drop to a build
+-- that still reads the old name, and the lint of both chains refuses one.
+-- So `anchor_id` is added beside `mapping_id` and filled from it, and the
+-- keys move onto it:
+--
+--   - in `correspondent_list`, `mapping_id` stays what it was, the migration
+--     a list is of, and may now be empty (a list made from an account);
+--   - in `correspondent`, `mapping_id` is NOT READ AND NOT WRITTEN any more:
+--     a sender is on its list by `anchor_id`. The column stays, empty for
+--     every sender found from here on, until a later migration of its own
+--     drops it once no build that reads it can run.
+--
+-- Nothing is deleted and no row is lost: the two UPDATEs copy each existing
+-- key, which is what `anchor_id` is for a migration's list. Run by the owner
+-- of the tables, as every migration is, so row security does not hide a row
+-- from them (`migrate.ts`). Three tables that hold a row per mailbox and per
+-- sender of a feature behind a switch: small, and rewritten in a moment.
 --
 -- The system role's grants for the nightly clean-up are the managed chain's
 -- (managed 0080).
 
-ALTER TABLE public.correspondent_list RENAME COLUMN mapping_id TO anchor_id;
-ALTER TABLE public.correspondent RENAME COLUMN mapping_id TO anchor_id;
-
-ALTER TABLE public.correspondent_list DROP CONSTRAINT correspondent_list_mapping_id_fkey;
-ALTER TABLE public.correspondent_list ADD COLUMN mapping_id uuid;
+-- The list's own key, and the account a list can be made from.
+ALTER TABLE public.correspondent_list ADD COLUMN anchor_id uuid;
 ALTER TABLE public.correspondent_list ADD COLUMN connection_id uuid;
+UPDATE public.correspondent_list SET anchor_id = mapping_id;
 
-UPDATE public.correspondent_list SET mapping_id = anchor_id;
+ALTER TABLE public.correspondent ADD COLUMN anchor_id uuid;
+UPDATE public.correspondent SET anchor_id = mapping_id;
 
+-- The keys move from `mapping_id` onto `anchor_id`: the senders' key to their
+-- list first, since it stands on the list's primary key.
+ALTER TABLE public.correspondent DROP CONSTRAINT correspondent_list_fkey;
+ALTER TABLE public.correspondent DROP CONSTRAINT correspondent_sender_key_key;
+ALTER TABLE public.correspondent_list DROP CONSTRAINT correspondent_list_pkey;
+
+ALTER TABLE public.correspondent_list ALTER COLUMN anchor_id SET NOT NULL;
 ALTER TABLE public.correspondent_list
-  ADD CONSTRAINT correspondent_list_mapping_id_fkey FOREIGN KEY (mapping_id)
-    REFERENCES public.mailbox_mapping(id) ON DELETE CASCADE;
+  ADD CONSTRAINT correspondent_list_pkey PRIMARY KEY (tenant_id, anchor_id);
+-- A list made from an account is of no migration.
+ALTER TABLE public.correspondent_list ALTER COLUMN mapping_id DROP NOT NULL;
+
+ALTER TABLE public.correspondent ALTER COLUMN anchor_id SET NOT NULL;
+-- Not written any more (above).
+ALTER TABLE public.correspondent ALTER COLUMN mapping_id DROP NOT NULL;
+ALTER TABLE public.correspondent
+  ADD CONSTRAINT correspondent_sender_key_key UNIQUE (tenant_id, anchor_id, sender_key);
+-- The senders follow a list that moves into a migration.
+ALTER TABLE public.correspondent
+  ADD CONSTRAINT correspondent_list_fkey FOREIGN KEY (tenant_id, anchor_id)
+    REFERENCES public.correspondent_list(tenant_id, anchor_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+-- A list made from an account goes with the account, as a migration's goes
+-- with its migration (`correspondent_list_mapping_id_fkey`, which stays).
 ALTER TABLE public.correspondent_list
   ADD CONSTRAINT correspondent_list_connection_id_fkey FOREIGN KEY (connection_id)
     REFERENCES public.connection(id) ON DELETE CASCADE;
@@ -60,12 +96,6 @@ ALTER TABLE public.correspondent_list
   ADD CONSTRAINT correspondent_list_anchor_check
     CHECK ((((mapping_id IS NULL) <> (connection_id IS NULL))
       AND (anchor_id = COALESCE(mapping_id, connection_id))));
-
--- The senders follow a list that moves into a migration.
-ALTER TABLE public.correspondent DROP CONSTRAINT correspondent_list_fkey;
-ALTER TABLE public.correspondent
-  ADD CONSTRAINT correspondent_list_fkey FOREIGN KEY (tenant_id, anchor_id)
-    REFERENCES public.correspondent_list(tenant_id, anchor_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 -- An account's lists are found by the account (the first door, the clean-up).
 CREATE INDEX correspondent_list_connection_idx
@@ -81,3 +111,5 @@ COMMENT ON COLUMN public.correspondent_list.connection_id IS
   'The account this list was made from while it was in no migration of mail, or NULL for a migration''s list. Deleting the account deletes the list. Emptied when the list moves into a migration of that account.';
 COMMENT ON COLUMN public.correspondent.anchor_id IS
   'The list this sender is on, by the list''s own key (correspondent_list.anchor_id). It follows a list that moves into a migration.';
+COMMENT ON COLUMN public.correspondent.mapping_id IS
+  'Not read and not written since ledger 0079: a sender is on its list by anchor_id. Empty for every sender found since; kept until a later migration drops it (ADR-0017: expand, then contract).';
