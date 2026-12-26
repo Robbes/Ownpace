@@ -207,6 +207,29 @@ export interface CredentialField {
 }
 
 /**
+ * WHERE AN ACCOUNT'S SERVER IS: the settings *Replace credentials* leaves as
+ * they are (2026-12-26).
+ *
+ * A rotation replaces a sign-in, and whose account it is where that was
+ * wrong. It does not move an account to another server: every migration on it
+ * is rooted there, and a rotation that re-pointed them would do so without a
+ * word (`connections.ts`, the rotation door, which keeps the stored settings).
+ * Yet that door demanded these of every caller and then stored none of them,
+ * and the panel showed them as boxes: somebody could type another server, see
+ * the check pass against the old one, and believe the account had moved.
+ *
+ * One list for both sides, so they cannot disagree: the door neither asks for
+ * these nor reads them, and the panel shows them as what the account has, not
+ * as boxes. Another server is another account.
+ */
+export const SERVER_SETTING_KEYS: ReadonlyArray<string> = ['host', 'port', 'url'];
+
+/** Whether a field says where the account's server is ({@link SERVER_SETTING_KEYS}). */
+export function isServerSetting(key: string): boolean {
+  return SERVER_SETTING_KEYS.includes(key);
+}
+
+/**
  * The fields a form asks, given the answers so far: every field, less those
  * whose {@link CredentialField.askedWhen} is not met. Order is kept.
  */

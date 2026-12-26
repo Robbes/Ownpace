@@ -59,6 +59,7 @@ import {
   ARCHIVE_PROVIDERS,
   DISCOVERY_DOMAINS,
   credentialFieldsFor,
+  isServerSetting,
   halfGoogleClientPairProblem,
   halfDropboxClientPairProblem,
   halfMailLogin,
@@ -1486,15 +1487,25 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     // By wizard type, not by kind — the descriptor is keyed the wizard's way.
     const type = wizardTypeForConnectionKind(row.kind);
     const fields = credentialFieldsFor(row.role, type);
-    const missing = parsed.data.values
-      ? fields.filter((f) => f.required && !parsed.data.values[f.key]?.trim()).map((f) => f.key)
-      : [];
+    // WHERE THE ACCOUNT'S SERVER IS, THIS DOOR LEAVES AS IT IS (the config is
+    // left alone, below), so it neither asks for it nor reads it (2026-12-26,
+    // `SERVER_SETTING_KEYS`). It demanded every required box, the server's
+    // address among them, and stored none of that: renewing a password meant
+    // typing an address again for nothing, and another server typed there
+    // was checked against the old one and called replaced. Whatever a caller
+    // still sends of them is dropped here, before anything is shaped: a port
+    // nobody uses is not refused for not being a number.
+    const values = Object.fromEntries(
+      Object.entries(parsed.data.values ?? {}).filter(([key]) => !isServerSetting(key)),
+    );
+    const missing = fields
+      .filter((f) => f.required && !isServerSetting(f.key) && !values[f.key]?.trim())
+      .map((f) => f.key);
     if (missing.length > 0) {
       const refused = missingFieldsRefusal(missing);
       return void writeRefusal(res, 400, { error: refused.error, message: refused.message }, { fields: refused.fields });
     }
 
-    const values = parsed.data.values;
     const shaped = {
       ...values,
       ...(values.port ? { port: Number(values.port) } : {}),
