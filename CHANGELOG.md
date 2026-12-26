@@ -5,7 +5,27 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 ## [Unreleased]
 
 Who writes to a mailbox (0188), after the owner's first reading on the OTA stack, where its switch
-is on. It is still off wherever nobody set `OWNPACE_WHO_WRITES=true`. No migration.
+is on. It is still off wherever nobody set `OWNPACE_WHO_WRITES=true`.
+
+One migration of the ledger (0079: a list's key gets a name of its own, and a list can hang on an
+account) and one managed (0080: what the system role's nightly clean-up reads of it). **A deploy
+over a build without them is one-way.** The job `run-correspondent-scan` takes a payload that
+names a migration or an account.
+
+### Added
+
+- **A list of who writes can be made from an account, before it is in any migration** (0188 §12;
+  **off** unless `OWNPACE_WHO_WRITES_ACCOUNTS=true` beside the list's own switch; managed only).
+  On the *Accounts* page, the row of an account mail is copied from gets *Who still writes to
+  this mailbox?*, and the list is made as a migration's is: after a yes, from header lines only,
+  with nothing sent. An account is with no person, so its yes also says that the mailbox is your
+  own, and only the member who said it sees the list: not an owner or an admin. It is deleted at
+  the latest 90 days after that yes, or with the account. When the account is later put into a
+  migration of yours, the list goes along into it, with what you marked. Not offered for a
+  destination, an account with no mailbox, one that waits for its own person to connect it, or
+  in a test organisation. **The privacy policy does not say this yet**, which is why it has a
+  switch of its own: the words that would say it, and the change to ADR-0056, wait for the
+  owner.
 
 ### Changed
 

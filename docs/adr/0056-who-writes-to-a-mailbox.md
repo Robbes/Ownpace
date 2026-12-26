@@ -1,6 +1,6 @@
 # ADR-0056: Who writes to a mailbox is read from header lines, after a yes, and nothing is sent
 
-- **Status:** **Accepted 2026-12-26** by the owner (*"accept ADR-0056"*), as workplan 0188 proposed it, built behind the switch `OWNPACE_WHO_WRITES`, which is off by default in both editions; accepting it turns nothing on. **An amendment of 2026-12-26 is drafted and waits for the owner** (a reading no longer waits for the first copy of mail): the Amendment log.
+- **Status:** **Accepted 2026-12-26** by the owner (*"accept ADR-0056"*), as workplan 0188 proposed it, built behind the switch `OWNPACE_WHO_WRITES`, which is off by default in both editions; accepting it turns nothing on. **Two amendments of 2026-12-26 are drafted and wait for the owner** (no wait for the first copy of mail; a list made from an account): the Amendment log.
 - **Date:** 2026-12-25
 - **Deciders:** owner
 - **Relates to:** [ADR-0003](./0003-two-editions-one-core.md) (one core, two editions),
@@ -138,10 +138,10 @@ This ADR records what they make of the product:
   sender. Read when needed, it is never at rest with us.
 - **A list for the whole family, shown to the owner.** Declined: it would show one person what
   another reads and buys.
-- **A list hung on the connected account instead of the migration.** Not chosen for now: the 90
-  days, the person and the purge are all facts of a migration, and the appliance has no account
-  rows. Workplan 0188 §11 A3 keeps it open for the owner, who asked for it on 2026-12-26; what
-  it would take is said there.
+- **A list hung on the connected account instead of the migration.** Not chosen when this was
+  accepted: the 90 days, the person and the purge are all facts of a migration, and the appliance
+  has no account rows. The owner asked for it the same day; what was built in answer, behind a
+  switch of its own, is in the Amendment log and in workplan 0188 §12.
 
 ## Amendment log
 
@@ -160,3 +160,22 @@ This ADR records what they make of the product:
   The rule *kept until deleted, at most 90 days after the mail migration finished* stood, and the
   doors did not hold it: a yes given later made a list that was kept until the next nightly
   clean-up. The yes and the scan now refuse it (workplan 0188 §11 A22).
+- **2026-12-26, drafted and not yet accepted: a list can be made from an account that is in no
+  migration.** The owner, on first using the list: *"I want to use this new features after a
+  mailbox was added as an account. So, even before it was added within a migration."* Built on a
+  branch, on managed, behind a second switch that is off by default
+  (`OWNPACE_WHO_WRITES_ACCOUNTS`), so that the rules above stay true of everything that is on.
+  **Where that switch is set, two of the operative rules read differently for an account's list,
+  and they are the owner's to accept before it is set anywhere** (workplan 0188 §12):
+  - *whose it is.* An account in no migration is with no person. Its list is the member's whose
+    yes it carries, and that yes says the mailbox is their own: the member's word, where a
+    migration's list rests on which person the member said they are. No owner's view either way.
+  - *how long it is kept.* At most 90 days from the yes, since there is no mail migration to
+    count from. Once the account is read by a migration of that member, the list is that
+    migration's, with its senders and what was marked, and is kept by that migration's 90 days.
+
+  Everything else holds as written: a yes per mailbox first, to a notice of its own; header lines
+  only; no link stored; nothing sent; no name in a log. A list hangs on a migration or on an
+  account by a key of its own (ledger 0079), and the appliance, which has no account apart from
+  its migrations, is unchanged. Not offered in a test organisation: a marker is a migration's
+  (ADR-0053).
