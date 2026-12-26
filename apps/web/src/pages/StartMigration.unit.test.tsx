@@ -2159,6 +2159,23 @@ describe('where the copies land (0153 open question 5, item 4)', () => {
     );
   });
 
+  it('fills in a folder its own door takes where a login holds a backslash', async () => {
+    // A mail server of one's own often asks for `DOMAIN\name`. The create door
+    // refuses a backslash in a folder, in English and two screens on, and the
+    // box may never have been looked at (2026-12-26).
+    listMock.mockResolvedValue([
+      SAVED[0]!,
+      account({ id: 'c-mail', knownValues: { username: 'KANTOOR\\anna' } }),
+      SAVED[2]!,
+    ]);
+    const user = userEvent.setup();
+    renderAt();
+    await twoMailboxesIntoOne(user);
+
+    const folders = screen.getAllByLabelText('Folder').map((f) => (f as HTMLInputElement).value);
+    expect(folders.sort()).toEqual(['KANTOOR-anna', 'anna@gmail.com']);
+  });
+
   it('sends no folder where nothing else goes to the same place, and keeps the fold closed', async () => {
     listMock.mockResolvedValue([SAVED[1]!, SAVED[2]!]);
     const user = userEvent.setup();
