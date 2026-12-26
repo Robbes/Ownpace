@@ -64,6 +64,14 @@ const { attentionFetch } = vi.hoisted(() => ({
 }));
 vi.mock('../services/operating-service', () => ({ fetchAttention: attentionFetch }));
 
+// Whether *Subscriptions/services* is offered here (workplan 0188 §6.5):
+// switched off by default, as every deployment starts, so every test that is
+// not about that entry renders the menu as it was.
+const { whoWritesFetch } = vi.hoisted(() => ({
+  whoWritesFetch: vi.fn((): Promise<unknown> => Promise.resolve({ enabled: false, mailboxes: [] })),
+}));
+vi.mock('../services/correspondent-service', () => ({ fetchWhoWritesOverview: whoWritesFetch }));
+
 import Layout from './Layout.tsx';
 
 /**
@@ -97,7 +105,12 @@ beforeEach(() => {
   authState.tenantCount = 1;
   attentionFetch.mockReset();
   attentionFetch.mockImplementation(() => new Promise<never>(() => {}));
+  whoWritesFetch.mockReset();
+  whoWritesFetch.mockImplementation(() => Promise.resolve({ enabled: false, mailboxes: [] }));
 });
+
+/** The overview's answer where the list is on and one mailbox is the reader's. */
+const ONE_MAILBOX = { enabled: true, mailboxes: [{ mappingId: 'm-1', mailbox: 'jan@old.example', consented: false }] };
 
 /** A migration's line of `GET /api/attention` with nothing waiting. */
 const quiet = (mappingId: string, over: Record<string, unknown> = {}) => ({
@@ -238,6 +251,26 @@ describe('the header on per-mapping routes (T3)', () => {
     expect(mappingsEntry.className).toContain('bg-blue-50');
   });
 
+  // Who still writes to a mailbox (0188 §6): it read as the migration's own
+  // page until 2026-12-26, so the bar named no screen and led nowhere up.
+  it('names Subscriptions/services under a migration, and leads up to the migration', () => {
+    renderLayout('/mappings/acme-mail/who-writes');
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.textContent).toBe('Subscriptions/services — Migration');
+    expect(within(heading).getByRole('link', { name: 'Migration' })).toHaveAttribute('href', '/mappings/acme-mail');
+    expect(within(screen.getByRole('navigation')).getByRole('link', { name: /Migrations/ }).className).toContain('bg-blue-50');
+  });
+
+  // Beside the screen's name in one line, colour alone does not tell the
+  // migration's name apart as a link (WCAG 1.4.1). axe found it in the
+  // browser suite the first time a screen under a migration was read there.
+  it('underlines the migration’s name in the bar always, not only under the pointer', () => {
+    renderLayout('/mappings/acme-mail/deletions');
+    const name = within(screen.getByRole('heading', { level: 1 })).getByRole('link', { name: 'Migration' });
+    expect(name.className.split(/\s+/)).toContain('underline');
+    expect(name.className).not.toContain('hover:underline');
+  });
+
   it('managed: calls a migration by its NAME, not its id', async () => {
     // What the owner saw on 2026-09-22: `ff591fee-9e2a…-37de2233cb7b` at the
     // top of every screen of a migration they had named "Goog2NC".
@@ -367,6 +400,18 @@ describe('the header on per-mapping routes (T3)', () => {
     expect(within(banner).queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
+  // The menu's page for the list of who writes draws its own h1 on both
+  // editions (0188 §6.5), and the bar names it for whoever typed its address
+  // where the entry is not offered: never a bare *Ownpace*.
+  it.each([false, true])('names Subscriptions/services, not as a second h1, where its entry is not offered (appliance: %s)', (selfhost) => {
+    editionFlag.selfhost = selfhost;
+    renderLayout('/who-writes');
+    const banner = screen.getByRole('banner');
+    expect(banner.textContent).toContain('Subscriptions/services');
+    expect(within(banner).queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('navigation')).queryByRole('link', { name: 'Subscriptions/services' })).not.toBeInTheDocument();
+  });
+
   it('stays the h1 on the appliance’s queues, which draw none', () => {
     editionFlag.selfhost = true;
     renderLayout('/moves');
@@ -461,6 +506,16 @@ describe('somebody who is in no organisation (the operator)', () => {
   const MEMBERS = ['Migrations', 'Needs you', 'Accounts', 'Help', 'Team'] as const;
   const HIDDEN = [...MEMBERS, 'Setup checklist'] as const;
 
+  // The overview is an organisation's: asked by somebody in none, it would
+  // answer `not_a_member`, which reads as a dead session and signs them out.
+  it('is never asked whether Subscriptions/services is offered', async () => {
+    asOperatorWithNoOrganisation();
+    renderLayout('/access-requests');
+    await screen.findByText('page-body');
+    expect(whoWritesFetch).not.toHaveBeenCalled();
+    expect(linkNames()).not.toContain('Subscriptions/services');
+  });
+
   it.each(KEPT)('still offers %s — it works without an organisation', (label) => {
     // The queue they came for, the support surface, and the guides — which
     // call no API at all, so they work for anybody signed in.
@@ -537,6 +592,40 @@ describe('the appliance’s menu opens its one person’s page first (0153 T8)',
   });
 });
 
+describe('the appliance’s menu offers Subscriptions/services after Finish (0188 §6.5)', () => {
+  const linkNames = () =>
+    within(screen.getByRole('navigation'))
+      .getAllByRole('link')
+      .map((a) => a.textContent?.trim() ?? '');
+
+  it('once the appliance names a mailbox: after Finish, before the log', async () => {
+    editionFlag.selfhost = true;
+    whoWritesFetch.mockResolvedValue(ONE_MAILBOX);
+    renderLayout('/people/implicit');
+    const entry = await within(screen.getByRole('navigation')).findByRole('link', { name: 'Subscriptions/services' });
+    expect(entry).toHaveAttribute('href', '/who-writes');
+    const names = linkNames();
+    expect(names.indexOf('Subscriptions/services')).toBe(names.indexOf('Finish') + 1);
+    expect(names.indexOf('Log')).toBe(names.indexOf('Subscriptions/services') + 1);
+  });
+
+  it('lights it on a mailbox’s own list, as the flat entries are lit under a migration', async () => {
+    editionFlag.selfhost = true;
+    whoWritesFetch.mockResolvedValue(ONE_MAILBOX);
+    renderLayout('/mappings/acme-mail/who-writes');
+    const entry = await within(screen.getByRole('navigation')).findByRole('link', { name: 'Subscriptions/services' });
+    expect(entry.className).toContain('bg-blue-50');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Subscriptions/services — acme-mail');
+  });
+
+  it('not while the list is switched off, which is how an appliance starts', async () => {
+    editionFlag.selfhost = true;
+    renderLayout('/people/implicit');
+    await vi.waitFor(() => expect(whoWritesFetch).toHaveBeenCalled());
+    expect(linkNames()).not.toContain('Subscriptions/services');
+  });
+});
+
 /**
  * THE MENU A MEMBER READS (0153 T3 (c), T6 (b); the owner's D7, 2026-09-28):
  * Migrations, Needs you, Accounts, Help, Team, and Billing for an owner or an
@@ -554,6 +643,54 @@ describe("a member's menu", () => {
     renderLayout('/mappings');
     // Recommend someone (workplans 0172, 0177): every member may recommend one person.
     expect(linkNames()).toEqual(['Migrations', 'Needs you', 'Accounts', 'Help', 'Team', 'Recommend someone', 'Billing']);
+  });
+
+  /**
+   * SUBSCRIPTIONS/SERVICES (workplan 0188 §6.5), after the accounts it is
+   * read from. Only once the server names a mailbox: the list is switched on
+   * here, and one that copies mail is the member's own. Otherwise the menu is
+   * the one above, exactly: an entry that led to a page with nothing to offer
+   * would be a dead end, and switched off is how every deployment starts.
+   */
+  it('offers Subscriptions/services after Accounts once the server names a mailbox of the member’s', async () => {
+    authState.user = { name: 'Anna', email: 'anna@example.org', role: 'owner' };
+    whoWritesFetch.mockResolvedValue(ONE_MAILBOX);
+    renderLayout('/mappings');
+    const entry = await within(screen.getByRole('navigation')).findByRole('link', { name: 'Subscriptions/services' });
+    expect(entry).toHaveAttribute('href', '/who-writes');
+    expect(linkNames()).toEqual([
+      'Migrations',
+      'Needs you',
+      'Accounts',
+      'Subscriptions/services',
+      'Help',
+      'Team',
+      'Recommend someone',
+      'Billing',
+    ]);
+  });
+
+  it('lights Subscriptions/services on its own page, and names the page so', async () => {
+    whoWritesFetch.mockResolvedValue(ONE_MAILBOX);
+    renderLayout('/who-writes');
+    const entry = await within(screen.getByRole('navigation')).findByRole('link', { name: 'Subscriptions/services' });
+    expect(entry.className).toContain('bg-blue-50');
+    expect(screen.getByRole('banner').textContent).toContain('Subscriptions/services');
+  });
+
+  it.each([
+    ['the list is switched off here', () => Promise.resolve({ enabled: false, mailboxes: [] })],
+    ['no mailbox here is the member’s own', () => Promise.resolve({ enabled: true, mailboxes: [] })],
+    ['the question could not be asked', () => Promise.reject(new Error('network'))],
+  ])('does not offer Subscriptions/services where %s', async (_why, answer) => {
+    authState.user = { name: 'Anna', email: 'anna@example.org', role: 'owner' };
+    whoWritesFetch.mockImplementation(answer);
+    renderLayout('/mappings');
+    await vi.waitFor(() => expect(whoWritesFetch).toHaveBeenCalled());
+    // Asked, answered, and the menu is what it was.
+    await vi.waitFor(() =>
+      expect(linkNames()).toEqual(['Migrations', 'Needs you', 'Accounts', 'Help', 'Team', 'Recommend someone', 'Billing']),
+    );
   });
 
   it('draws Recommend someone with the handshake the card carries, not a gift box (0177, the owner’s Q3)', () => {

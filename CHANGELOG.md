@@ -29,6 +29,10 @@ and a counted view for the operator), and an eighteenth background job, `run-cor
   list: not an owner or an admin, not a person's link page, and the operator sees two counts. It is
   deleted at the latest 90 days after that mailbox's mail migration has finished. Both editions,
   every plan; on the appliance its owner sets the switch in `.env`.
+  The menu names it, *Subscriptions/services*, only once there is a mailbox of yours to make a
+  list for, and its page lists your mailboxes; a migration's own page and a person's page lead to
+  it too. A large mailbox is read in parts of fifty minutes, one after the other by itself. While
+  the service is paused for an update, the reading waits and goes on afterwards.
 
 ## [0.2.0-alpha.49] - 2026-12-26
 

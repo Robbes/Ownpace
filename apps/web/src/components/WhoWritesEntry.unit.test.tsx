@@ -16,11 +16,11 @@ import { fetchWhoWritesOverview } from '../services/correspondent-service.ts';
 
 vi.mock('../services/correspondent-service', () => ({ fetchWhoWritesOverview: vi.fn() }));
 
-const renderWith = (mappingIds: string[], as?: 'card' | 'lines') =>
+const renderWith = (mappingIds: string[], as?: 'card' | 'lines', level?: 2 | 3) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <WhoWritesEntry mappingIds={mappingIds} as={as} />
+        <WhoWritesEntry mappingIds={mappingIds} as={as} level={level} />
         <p>the page around it</p>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -41,6 +41,16 @@ describe('the entry', () => {
     expect(whoWritesPath('m 1')).toBe('/mappings/m%201/who-writes');
     // The other mailbox is the reader's too, and not among these migrations.
     expect(screen.queryByText(/jan2@old\.example/)).not.toBeInTheDocument();
+  });
+
+  // A person's page has `h2` sections; a migration's own page has `h3`.
+  it.each([
+    [undefined, 2],
+    [3 as const, 3],
+  ])('is a card whose heading is of the level of the page around it (%s)', async (level, expected) => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE] });
+    renderWith(['m 1'], 'card', level);
+    expect(await screen.findByRole('heading', { name: 'Subscriptions/services', level: expected })).toBeInTheDocument();
   });
 
   it('is lines inside a step on Finish, with no heading of its own', async () => {

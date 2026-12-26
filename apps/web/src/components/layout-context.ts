@@ -25,9 +25,18 @@ export type MappingScreen =
   | 'sharing'
   | 'confirmed'
   | 'report'
-  | 'confirm';
+  | 'confirm'
+  // Who still writes to a mailbox (workplan 0188 §6): its bar named no
+  // screen and Back skipped the migration until it stood here (2026-12-26).
+  | 'who-writes';
 
-const MAPPING_SCREENS: readonly MappingScreen[] = [
+/**
+ * Every screen under a hub. A route `mappings/:mappingId/<segment>` that is
+ * not in this list reads as the hub itself, which is what the comment above
+ * is about: `a-screen-the-bar-does-not-know.unit.test.ts` holds this list to
+ * the routes.
+ */
+export const MAPPING_SCREENS: readonly MappingScreen[] = [
   'deletions',
   'moves',
   'failures',
@@ -37,6 +46,7 @@ const MAPPING_SCREENS: readonly MappingScreen[] = [
   'confirmed',
   'report',
   'confirm',
+  'who-writes',
 ];
 
 export interface MappingRouteContext {

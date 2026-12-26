@@ -87,6 +87,7 @@ vi.mock('./pages/Moves', () => ({ default: () => <div>screen:moves</div> }));
 vi.mock('./pages/Failures', () => ({ default: () => <div>screen:failures</div> }));
 vi.mock('./pages/Sharing', () => ({ default: () => <div>screen:sharing</div> }));
 vi.mock('./pages/WhoWrites', () => ({ default: () => <div>screen:who-writes</div> }));
+vi.mock('./pages/WhoWritesOverview', () => ({ default: () => <div>screen:who-writes-overview</div> }));
 vi.mock('./pages/Setup', () => ({ default: () => <div>screen:setup</div> }));
 vi.mock('./pages/Connections', () => ({ default: () => <div>screen:connections</div> }));
 vi.mock('./pages/Docs', () => ({ default: () => <div>screen:docs</div> }));
@@ -299,6 +300,15 @@ describe('per-mapping routes stay shared — real in both editions', () => {
       renderAt('/mappings/acme/who-writes');
 
       expect(await screen.findByText('screen:who-writes')).toBeInTheDocument();
+    });
+
+    // The menu's page for it (0188 §6.5): one mount in both editions, as
+    // Needs you is. Its own read says where the list is switched off.
+    it(`/who-writes mounts the mailboxes a list can be made for on ${name}`, async () => {
+      editionFlag.selfhost = selfhost;
+      renderAt('/who-writes');
+
+      expect(await screen.findByText('screen:who-writes-overview')).toBeInTheDocument();
     });
   }
 });

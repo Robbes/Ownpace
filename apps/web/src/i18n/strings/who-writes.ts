@@ -13,10 +13,14 @@
  * which notice that was (`CORRESPONDENT_NOTICE`). A change of what they say
  * is a new notice, and its date moves with it.
  *
- * WAITING FOR THE OWNER (0188 §10 D9, D11; §11 A2). The page's English name
- * is a proposal. The Dutch is a draft in the dictionary's register (*u*,
- * `GLOSSARY.md`: *aanbieder*, *mailbox*, *mail*, no form of the retired word
- * for a move) and waits for the owner's check.
+ * THE OWNER'S WORDS SINCE 2026-12-26 (0188 §10 D11; §11 A2, A5): the page's
+ * English name, *Subscriptions/services*, and the Dutch throughout, which is
+ * in the dictionary's register (*u*, `GLOSSARY.md`: *aanbieder*, *mailbox*,
+ * *mail*, no form of the retired word for a move). A sentence added after
+ * that day is a draft again until the owner has read it. DRAFTS, added on
+ * 2026-12-26 with the menu's page and the scan that goes on by itself: the
+ * five `whoWrites.overview.*` and `whoWrites.stopped.held` and
+ * `.interrupted`, in both languages.
  *
  * The page never says *plan*: that word is the billing pages' (D11).
  */
@@ -27,6 +31,15 @@ export const en = {
   'whoWrites.heading': 'Who still writes to {address}?',
   'whoWrites.entry.text': 'See who still writes to your old address, and stop it or give them your new one.',
   'whoWrites.loadFailed': 'The list could not be read.',
+
+  // The menu's page: each mailbox a list can be made for (0188 §6.5).
+  'whoWrites.overview.off': 'This list is not turned on here.',
+  'whoWrites.overview.none': 'There is no mailbox of yours here whose mail Ownpace copies.',
+  // What the server says of a mailbox is whether a yes was given, so that is what is said: a
+  // yes is not yet a list (the first copy may not be in, a reading may not have finished).
+  'whoWrites.overview.yes': 'You said yes',
+  'whoWrites.overview.noYes': 'No list yet',
+  'whoWrites.overview.all': 'All your mailboxes',
 
   // The yes, with its notice (0188 §6.1). Nothing is read before it.
   'whoWrites.yes.read':
@@ -66,6 +79,9 @@ export const en = {
   'whoWrites.stopped.access_ended': 'Ownpace no longer has access to this mailbox.',
   'whoWrites.stopped.source_cannot': 'this kind of mailbox cannot be read this way.',
   'whoWrites.stopped.switched_off': 'the list was turned off here.',
+  // Seen only where the next part could not be put back by itself.
+  'whoWrites.stopped.held': 'Ownpace is paused at the moment. Go on later.',
+  'whoWrites.stopped.interrupted': 'the reading was interrupted. Nothing is lost: go on where it stopped.',
   'whoWrites.stopped.failed': 'something went wrong. Try again later.',
   'whoWrites.empty':
     'Nothing found: no newsletter, shop, service or account wrote to this mailbox in the last 12 months.',
@@ -125,6 +141,12 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.entry.text': 'Bekijk wie er nog naar uw oude adres schrijft, en stop het of geef uw nieuwe adres door.',
   'whoWrites.loadFailed': 'De lijst kon niet worden gelezen.',
 
+  'whoWrites.overview.off': 'Deze lijst staat hier niet aan.',
+  'whoWrites.overview.none': 'Er is hier geen mailbox van u waarvan Ownpace de mail migreert.',
+  'whoWrites.overview.yes': 'U zei ja',
+  'whoWrites.overview.noYes': 'Nog geen lijst',
+  'whoWrites.overview.all': 'Al uw mailboxen',
+
   'whoWrites.yes.read':
     'Om deze lijst te maken leest Ownpace {address} nog een keer: wie elk bericht stuurde, wanneer, en de afmeldregels. Niet het onderwerp, en niet het bericht zelf.',
   'whoWrites.yes.kept':
@@ -158,6 +180,8 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.stopped.access_ended': 'Ownpace heeft geen toegang meer tot deze mailbox.',
   'whoWrites.stopped.source_cannot': 'dit soort mailbox kan niet op deze manier worden gelezen.',
   'whoWrites.stopped.switched_off': 'de lijst is hier uitgezet.',
+  'whoWrites.stopped.held': 'Ownpace is op dit moment gepauzeerd. Ga later verder.',
+  'whoWrites.stopped.interrupted': 'het lezen werd onderbroken. Er is niets verloren: ga verder waar het stopte.',
   'whoWrites.stopped.failed': 'er ging iets mis. Probeer het later opnieuw.',
   'whoWrites.empty':
     'Niets gevonden: geen nieuwsbrief, winkel, dienst of account schreef de afgelopen 12 maanden naar deze mailbox.',

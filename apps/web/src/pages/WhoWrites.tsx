@@ -7,7 +7,9 @@
  * THE YES, WITH ITS NOTICE (§6.1). Until a yes was given the page shows what
  * will be read, what is kept, who sees it, how it is deleted, that nothing is
  * sent and how long it stays, and two buttons. Nothing is ticked beforehand
- * and *Not now* leaves nothing behind: it only goes back. The yes names the
+ * and *Not now* leaves nothing behind: it goes up to the migration's own
+ * page, as the bar's arrow does, and never back in history, which for a link
+ * opened from a mail is out of the product. The yes names the
  * notice the server handed this page, so a page left open across a change of
  * the notice is refused and reads the new one.
  *
@@ -28,10 +30,11 @@
  */
 
 import React from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useFormatters, useT, type StringKey } from '../i18n/index.tsx';
+import { GuideLink } from '../components/GuideLink.tsx';
 import { serverMessage } from '../services/api.ts';
 import { isSelfHost } from '../services/edition.ts';
 import {
@@ -68,6 +71,8 @@ const STOPPED: Readonly<Record<string, StringKey>> = {
   access_ended: 'whoWrites.stopped.access_ended',
   source_cannot: 'whoWrites.stopped.source_cannot',
   switched_off: 'whoWrites.stopped.switched_off',
+  held: 'whoWrites.stopped.held',
+  interrupted: 'whoWrites.stopped.interrupted',
   failed: 'whoWrites.stopped.failed',
 };
 
@@ -116,6 +121,7 @@ const TheYes: React.FC<{ list: WhoWritesList; onYes: () => Promise<void>; failed
 }) => {
   const t = useT();
   const navigate = useNavigate();
+  const up = `/mappings/${encodeURIComponent(list.mappingId)}`;
   return (
     <section aria-labelledby="who-writes-heading" className="mt-4 rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
       <ul className="list-disc space-y-2 pl-5 text-sm text-gray-800">
@@ -130,7 +136,7 @@ const TheYes: React.FC<{ list: WhoWritesList; onYes: () => Promise<void>; failed
         <button type="button" className={PRIMARY} disabled={busy} onClick={() => void onYes()}>
           {t('whoWrites.yes.button')}
         </button>
-        <button type="button" className={BUTTON} disabled={busy} onClick={() => navigate(-1)}>
+        <button type="button" className={BUTTON} disabled={busy} onClick={() => navigate(up)}>
           {t('whoWrites.yes.notNow')}
         </button>
       </div>
@@ -416,7 +422,10 @@ const WhoWrites: React.FC = () => {
       return false;
     } finally {
       setBusy(false);
-      await refresh();
+      // A yes given or taken back changes what the overview says of this
+      // mailbox (the menu's page, a person's page), so those are asked again
+      // too: every key under `who-writes`, this page's own among them.
+      await (at === 'scan' ? refresh() : queryClient.invalidateQueries({ queryKey: ['who-writes'] }));
     }
   };
   const scan = (): Promise<boolean> => press('scan', () => startWhoWritesScan(mappingId));
@@ -442,7 +451,12 @@ const WhoWrites: React.FC = () => {
         {t('whoWrites.heading', { address: data?.mailbox ?? '…' })}
       </h2>
 
-      {isLoading && <Loader2 className="mt-6 h-5 w-5 animate-spin text-gray-400" aria-hidden="true" />}
+      {isLoading && (
+        <p role="status" className="mt-6">
+          <Loader2 className="h-5 w-5 animate-spin text-gray-400" aria-hidden="true" />
+          <span className="sr-only">{t('common.loading')}</span>
+        </p>
+      )}
       {error != null && <Said what={t('whoWrites.loadFailed')} error={error} />}
 
       {data && data.consent === null && <TheYes list={data} onYes={yes} failed={failedAt('yes')} busy={busy} />}
@@ -477,6 +491,20 @@ const WhoWrites: React.FC = () => {
           })}
           <DeleteTheList onDelete={remove} failed={failedAt('delete')} busy={busy} />
         </>
+      )}
+
+      {/* The way by hand, and what no mailbox shows (passwords, the bank,
+          letters): the guide this page is the tool for (0188 T0). And every
+          mailbox of the reader's, on the menu's page. Only once this
+          mailbox's answer is in: a page that was refused (the list is not
+          turned on here, the mailbox is somebody else's) offers nothing. */}
+      {data && (
+        <div className="mt-6 border-t border-gray-200 pt-4 text-sm">
+          <GuideLink handle="new-address#tell-them" className="block text-blue-700 hover:underline" />
+          <Link to="/who-writes" className="mt-2 block text-blue-700 hover:underline">
+            {t('whoWrites.overview.all')}
+          </Link>
+        </div>
       )}
     </div>
   );

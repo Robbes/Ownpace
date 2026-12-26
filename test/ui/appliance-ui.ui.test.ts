@@ -65,6 +65,8 @@ const SCREENS = [
   // The list of who writes (workplan 0188): off on a fresh appliance, so the
   // page mounts and says so. Its doors are apps/selfhost's own test's.
   `/ui/mappings/${MAPPING}/who-writes`,
+  // The menu's page for it (0188 §6.5): it says that the list is not turned on here.
+  '/ui/who-writes',
   '/ui/decisions',
   '/ui/people/implicit', // the appliance's one person: IMPLICIT_PERSON_ID in packages/shared/src/people.ts
   '/ui/deletions',

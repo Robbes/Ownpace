@@ -22,9 +22,9 @@ request was open (which starts no CI); one pull request is opened now that step 
 | T1 the written rules, as pure functions | ✅ built | `packages/shared`: `list-headers.ts`, `correspondents.ts`, `correspondent-list.ts` |
 | T2 the read of header lines | ✅ built | IMAP and Graph, the nine names only; the source still only reads |
 | T3 the tables | ✅ built | ledger 0078 (three tables, forced row security), managed 0079 (grants, the counted view), `PURGED_TABLES`, the 90 days in both nightly clean-ups |
-| T4 the scan | ✅ built | one engine; the worker's eighteenth job, and the appliance's scheduler |
+| T4 the scan | ✅ built | one engine; the worker's eighteenth job, and the appliance's scheduler. Since the fit review: read in parts by itself, held by an operator's hold, and tried again only where that can help (§8.4) |
 | T5 the contract and the doors | ✅ built | seven doors in both editions, described in `openapi.yaml` |
-| T6 the screens | ✅ built | `/mappings/{id}/who-writes`, English and Dutch; the way in on a person's page and Finish step 4 |
+| T6 the screens | ✅ built | `/mappings/{id}/who-writes` and, since the fit review, the menu's entry and its page `/who-writes` (§6.5), English and Dutch; the way in on a person's page, a migration's page and Finish step 4 |
 | T7 the words outside the app | ⏳ waits for the owner | §5.3's drafts; a pointer in both privacy texts (as a comment: the published words are unchanged and their pin holds); `docs/google-oauth-verification.md` §4a. The Dutch waits for the owner's check |
 | T8 tested where it runs | 🟡 partly | on PostgreSQL, in the browser, on the real appliance: run here. On Stalwart: run by CI on pull request #2544 (below). The managed gate's section: written, run against stand-ins only. An appliance E2E scenario: **not written** |
 | T9 Support's counts | ✅ built | two counts on the operator's page of an organisation, never a name |
@@ -48,39 +48,93 @@ things. All are fixed or said:
   members say; a discussion list is one row per poster's organisation; a message moved between two
   readings is counted twice until the next count from zero.
 
+**The fit review of 2026-12-26, on the owner's word, and what was done.** The owner, having read
+the morning note: *"3: ok / 4: ok / 5: leave it alone"* (the page's English name; the Dutch; the
+billing page's *abonnement* stays), and then: *"First do a review in how this fits the
+architecture and stack of the other parts of Ownpace. I recall that is on node 26 and a higher
+Postgress that also ussess the database segmentation features? Check deeply and make it along
+like a part of Ownpace product, menu and workers."* Three readers, each given one side of the
+product and no part in writing the code, compared the feature with its neighbours.
+
+*The owner's question, answered from the repository:*
+
+- **Node 26, yes.** `package.json` asks for Node 26 or newer, every image is built on Node
+  26.15.0, and the code runs as TypeScript with no build step. The feature's files follow that:
+  erasable syntax only, and imports that name their `.ts` file.
+- **PostgreSQL 18.7 on the servers, and PGlite (PostgreSQL 19) inside the appliance.** The feature
+  uses nothing that needs a version: plain tables, `jsonb`, `gen_random_uuid()`.
+- **The "segmentation" is row security, not partitions.** Each organisation's rows are separated by
+  forced row-level security on the organisation's id, under two database roles: `app_user` for
+  everything an organisation asks, which sees one organisation at a time, and `ownpace_system`
+  for the few jobs that cross organisations. Neither migration chain partitions a table (only the
+  job runner's own queue tables are partitioned, by pg-boss). The feature's three tables are under
+  that same row security, in the same two chains, with the same grants.
+
+*The database: three things were not as their neighbours are, all fixed in the two migrations
+(neither is on `main` yet, so they were edited in place):* a mark's foreign key named its sender's
+id alone, where every child table names id and organisation; the application's role could change
+and delete a mark, which is history; and the marks had no index on the organisation (§8.3).
+
+*The workers: the scan was a job by itself, and is now one among the others* (§8.4 has the table).
+It stopped after fifty minutes and waited for a press, read on through an operator's hold, was
+tried three times for answers that do not change, recorded a refused sign-in as our own fault,
+could read under a yes nobody had pressed for, was shown as dead while it only waited its turn,
+and on the appliance said *Reading* for 75 minutes after a restart. Each is fixed with its test.
+Four things are known and left: §8.4, *Known, and left as it is*.
+
+*The product: it was a page with two links to it, and is now in the menu* (§6.5): a menu entry on
+both editions, its own page, the bar's name and its way up, the entry on a migration's page, the
+guide and the page linked to each other, a loading state a screen reader hears, and both pages in
+the accessibility walk.
+
+*New words the owner has not read* (drafts again, by §10 D11's rule): the five sentences of the
+menu's page and the two new reasons a reading stopped (*paused*, *interrupted*), in both
+languages (`who-writes.ts`); and one sentence for the guide, which is not in the guide yet (§6.5).
+
+*What a second reader found in that work, before it was pushed, and what was done.* Given the
+change and the rules above, and no part in writing it: **a refused sign-in was still not said as
+one** on the real sources (Graph's first request, an IMAP login, both transports of a Microsoft
+mailbox, a token the provider will not renew threw nothing the first rule knew), so the scan now
+files a failure as a pass does (§8.4); **the menu's page said *List made* of a mailbox that only
+had a yes**, and says what it knows; **a retry that met a hold gave the reading up**, **a part
+whose next one could not be put back was never picked up**, and **a fault before the first read
+left the row waiting for nobody**, each fixed by the order the job now asks in; **on the appliance
+a press made while an earlier scan read was never read**; **a reading in parts went on after its
+mailbox was given to another person**, and every part asks again now; **the page drew links where
+it had been refused**, and **the guide named a page that is switched off**, both taken out; and
+**two of this plan's own tests had been made looser than they were**, and are exact again. Each
+has its test.
+
 **The gates, as run on the machine that wrote this** (Node 22, where the repository asks for 26; no
-container runtime). Each line is a run of 2026-12-26, UTC:
+container runtime). Each line is a run of 2026-12-26, UTC, after the fit review and the second
+reader's findings were in:
 
 - `pnpm lint`: exit 0. `pnpm typecheck`: no error.
-- `pnpm test` (unit and unit-browser): 31,302 tests in 1,823 files; 31,252 passed, 48 skipped,
-  2 failed. One of the two was a guard of this plan's own, on the delete door as the review left
-  it, which found one more read to route through the list's person and passes since. The other
-  does not pass on this machine and has nothing to do with this branch:
-  `every-release-is-a-starting-point` needs every release tag, and this clone has 6.
-- `pnpm test:ui` (the built app in Chromium, and the real appliance): 199 passed, 3 skipped (WebKit
-  is not installed here), twice before the review's fixes. Among them the new page on a phone in
-  Dutch, and the page on the appliance. Run again after the fixes: 198 passed and one appliance
-  screen that this branch does not touch, `/ui/report`, answered 404, while the guards under
-  `scripts/` ran beside it on the same machine, and some of those rebuild the appliance's bundle.
-  The appliance's file run again alone: 24 of 24.
+- `pnpm test` (unit and unit-browser): 31,449 tests in 1,826 files; 31,409 passed, 40 skipped,
+  none failed.
+- `pnpm test:ui` (the built app in Chromium, and the real appliance), run alone: 202 passed, 3 skipped
+  (WebKit is not installed here).
+  Among them the two pages on a phone in Dutch, the menu's entry, both pages on the appliance, and
+  both pages read by axe at a desktop's width and a phone's. axe's first reading of a screen under
+  a migration found one thing, in the bar every such screen shares: the migration's name was a
+  link told apart from the text beside it by its colour alone. It is underlined now.
 - On PostgreSQL 16 from `./scripts/local-pg.sh`, as `app_user` and as the system role, with a
-  throwaway vitest config that points at it: `a-list-that-goes-with-its-yes` (17),
-  `a-scan-started-twice-counts-once` (4), `a-system-role-that-is-not-the-owner` (48, with the 90
-  days deleted as the system role): 69 passed.
+  throwaway vitest config that points at it: `a-list-that-goes-with-its-yes` (24),
+  `a-scan-started-twice-counts-once` (4), `a-system-role-that-is-not-the-owner` (48): 76 passed.
 - `./scripts/check-fixture-uuid-collisions.sh`: no collision. The generated indexes
   (`workplan-index`, `adr-operative`, `lessons`) are current.
+- **CI on pull request #2544, before the fit review** (at `767d61d`): every check green, the
+  integration tests on both architectures among them, with the test against a real mail server.
 
 **What could not run here, and what ran in its place:**
 
 - **`pnpm test:integration` as CI runs it** (Testcontainers). In its place: the tests that need
   only a database, on a local PostgreSQL 16. `a-list-made-from-a-real-mailbox.integration.test.ts`
-  needs Stalwart, and its first run was CI's, on pull request #2544 at `566f849`: against a real
-  mail server the read in parts, the refused cursor, the rows and the second scan passed as
-  written. Its fifth case failed, on both architectures, by the test's own doing: it still passed
-  the source's kind where §2.5's rule now takes the mailbox's stamp, and seeded too little mail for
-  a mailbox to have one. The test is corrected (twenty stamped messages, and the stamp read from
-  the list's own counts); nothing in the code changed for it. Every other check of that run was
-  green.
+  needs Stalwart, so only CI runs it. Its first run was on pull request #2544 at `566f849`, where
+  its fifth case failed by the test's own doing (it had not followed §2.5's rule of the mailbox's
+  stamp); corrected, it passed on both architectures at `767d61d`. Since then its scan is given
+  the press a reading now needs (`markScanQueued`), **which this machine cannot run: CI's next
+  run is its first.**
 - **E2E (managed)**. The smoke's new section ran against stand-ins
   (`scripts/a-list-the-gate-found-switched-on.unit.test.ts`), never against a stack.
 - **E2E (self-hosted)**. No scenario was written: it needs the switch set in that stack and mail
@@ -103,10 +157,11 @@ container runtime). Each line is a run of 2026-12-26, UTC:
 - **Whether Google's reviewers take a derived list of senders as within the stated purpose**
   (`docs/google-oauth-verification.md` §4a).
 
-**What waits for the owner** (the morning note has each with a recommendation): accepting ADR-0056;
-the words of §5.3 and of the yes screen (§6.1), in both languages; the page's English name; the
-seventeen assumptions of §11; and that the Dutch billing page says *abonnement* where §10 D11 keeps
-the billing pages to *plan* (`billing.subtitle`).
+**What waits for the owner:** accepting ADR-0056; the words of the privacy texts (§5.3), in both
+languages; the new sentences of the fit review (above); where the menu's entry stands (§11 A19);
+and the twenty assumptions of §11. **Answered on 2026-12-26:** the page's English name and the
+Dutch of the page as it then stood (*ok*), and the Dutch billing page's *abonnement*, which stays
+(*"leave it alone"*).
 
 ## 1. The situations
 
@@ -497,17 +552,18 @@ So on managed the feature is on for Google and Microsoft accounts only once the 
 
 ## 6. The screens
 
-One page per mailbox, *Abonnementen/diensten* in Dutch; the English name is the owner's
-(§11 A2). It is reached from the person's own page and from Finish step 4, and only where the
-mailbox is yours and the switch is on. The word also names a customer's plan, so the billing pages
-keep to *plan* and this page never says *plan*.
+One page per mailbox, *Abonnementen/diensten* in Dutch and *Subscriptions/services* in English
+(§10 D11; the owner, 2026-12-26). It is reached from the menu (§6.5), from the person's own page,
+from a migration's own page and from Finish step 4, and only where the mailbox is yours and the
+switch is on. The word also names a customer's plan, so the billing pages keep to *plan* and this
+page never says *plan*.
 
 ### 6.1 The yes, with its notice
 
 Before anything is read, the page shows the notice and two buttons. Nothing is ticked beforehand,
 and *Not now* leaves nothing behind.
 
-| | English | Dutch (waits for the owner's check) |
+| | English | Dutch (the owner's since 2026-12-26) |
 |---|---|---|
 | Title | Who still writes to ‹address›? | Wie schrijft er nog naar ‹adres›? |
 | What is read | To make this list, Ownpace reads ‹address› once more: who sent each message, when, and its unsubscribe lines. Not the subject, and not the message itself. | Om deze lijst te maken leest Ownpace ‹adres› nog een keer: wie elk bericht stuurde, wanneer, en de afmeldregels. Niet het onderwerp, en niet het bericht zelf. |
@@ -555,6 +611,46 @@ is*, or clears the mark. *I gave them my new address* is offered only where the 
 Not on a grant or progress link's page, not on an owner's view of somebody else's migration, not
 in any mail Ownpace sends, not in the digest.
 
+### 6.5 Its place in the product: the menu, its page, and the bar (2026-12-26)
+
+The owner asked for the list to be *"like a part of Ownpace product, menu and workers"*. Read
+beside the other screens, it was a page one could only reach from two links, and the bar above it
+named no screen. Now:
+
+- **A menu entry, *Subscriptions/services* / *Abonnementen/diensten*.** For a member after
+  *Accounts* and before *Help*: the accounts are what it is read from. On the appliance after
+  *Finish* and before *Log*: it is for after the switch. **It is drawn only once the server names a
+  mailbox** (`GET /correspondents`: the switch is on, and a mailbox that copies mail is the
+  member's own; on the appliance, any it is set up with), as *Report a problem* is offered only
+  where a report can reach somebody. So with the switch off, which is how every deployment
+  starts, both menus are exactly what they were. An operator in no organisation is never asked.
+  **The member's menu is the owner's (workplan 0153, D7): where this entry stands is the owner's to
+  move.**
+- **Its page, `/who-writes`, the same on both editions.** Each mailbox the server offers, whether
+  a yes was given for it (which is what the server says of a mailbox there, and not yet that a
+  list was read), and the way to that mailbox's own page. It holds no sender and no count, so it
+  reads nothing that needs a yes. Three answers that are not a list are each said as what they
+  are: the list is not turned on here; it is, and no mailbox here is yours; the read failed. Where
+  the list is not turned on, somebody who typed the address reads that one sentence and nothing
+  else of it.
+- **A mailbox's list is a screen under its migration**, as Sharing and the report are: the bar
+  names it (*Subscriptions/services — {migration}*), the arrow goes up to the migration, and
+  *Not now* goes there too, never back in history. `MAPPING_SCREENS` did not know the route; a
+  guard now holds that list to the routes
+  (`apps/web/src/components/a-screen-the-bar-does-not-know.unit.test.ts`).
+- **On a migration's own page**, after its steps, the same entry as on a person's page.
+- **The page links its guide**, *Guide: Your address changes* (`new-address#tell-them`), since
+  passwords, the bank and letters on paper are in no mailbox. **The guide does not name the page
+  yet.** It is served by every deployment, with the switch off too, and step 0 is a guide with no
+  scan (§10 D1). A sentence for it is ready for the day the switch is turned on, with the privacy
+  texts: *"Does your Ownpace show the page Subscriptions/services? Then it can make the first part
+  of this list for you: who wrote to the old mailbox in the last year. The other three places stay
+  yours to look in."* / *"Toont uw Ownpace de pagina Abonnementen/diensten? Dan kan die het eerste
+  deel van deze lijst voor u maken: wie het afgelopen jaar naar de oude mailbox schreef. Op de
+  andere drie plekken kijkt u zelf."* (under *Make your list*; the owner's to approve).
+- **A screen reader is told that the page is loading**, and both pages are read by axe in the
+  browser suite, at a desktop's width and a phone's.
+
 ## 7. The self-host appliance
 
 The engine and the tables are shared, so the appliance gets the list with the same rules (hard
@@ -566,7 +662,11 @@ rule 5, ADR-0003). It applies the shared chain on Postgres and on PGlite. What d
 - **The switch is its owner's**: `OWNPACE_WHO_WRITES=true` in its `.env`, off by default like
   managed's (§8.7).
 - **The scan runs through its own scheduler** (`Scheduler.runOnce`, under an id of its own so
-  that it never joins a pass), started by the same press.
+  that it never joins a pass), started by the same press. A mailbox larger than one part reads on
+  in the next turn of the same task, as a read-back does there (at most thirty parts a press). A
+  scan that a restart cut short is said to be interrupted when the appliance next starts, beside
+  the run rows an earlier start left open, and can be gone on with at once.
+- **No operator's hold**: the appliance has none, so its scan asks after none.
 - **No plan and no pace**: one scan at a time per mailbox is its only limit.
 - **The 90 days** are kept by the appliance's nightly clean-up, beside its log retention.
 
@@ -616,6 +716,16 @@ Deleting the `correspondent_list` row deletes the rest (`ON DELETE CASCADE`), an
 migration deletes that row. A managed migration grants the system role what the purge and the
 nightly clean-up need, and adds Support's view of counts (T9).
 
+**As every other table of an organisation is made** (the fit review, 2026-12-26). Within a
+feature's own tables a child's foreign key names its parent's id *and* its organisation, because
+a foreign key is checked past row security; a mark's key named the sender's id alone, and now
+names both. (The list's key to its migration names the migration's id alone, as each of the
+twenty-two other keys to a migration in the chain does.) A mark is history, so
+the application's role may add one and may neither change nor delete one (a list's deletion takes
+them by the cascade). And each table has its index on the organisation, which the purge and the
+row policies read by. Neither chain uses partitions, so these tables have none; the separation
+between organisations is row security under two roles, as everywhere (`docs/rls-guide.md`).
+
 ### 8.4 The scan (T4)
 
 One engine (`packages/orchestration`), run by the worker's job `run-correspondent-scan` on
@@ -628,6 +738,50 @@ scan already running; on managed, a closed or held organisation, and on Free a s
 the pace of a pass (once a day outside the Alpha; `packages/managed/src/pace.ts`). It reads folder
 by folder in batches, writes each batch's counts and cursor in one transaction, stops taking work
 ten minutes before the job's hour ends, and records how far it came.
+
+**A job among the others** (the fit review, 2026-12-26). The managed job follows what the other
+jobs that read an account for minutes do:
+
+| Rule | As which job | What the scan does |
+|---|---|---|
+| Fifty minutes of work in the queue's hour | a pass (`PASS_SOFT_DEADLINE_MS`) | the same constant, in both editions |
+| A large account is read in parts, with no press between them | a read-back (`run-confirmation`) | when its time is up it marks the row as waiting and puts its own next part on its lane (`correspondents:<mappingId>`), once a job however many attempts ask |
+| Nothing reads under an operator's hold | a read-back | it asks before it reads anything and before every part (at most each half minute); under a hold it reads nothing, keeps the row waiting, and asks again in five minutes |
+| No read begins after a close, or after a grant is taken back | discovery, verification, a read-back (`accessEndedNow`) | asked before every part; the row says *access ended*, and nothing is put back |
+| What the door asked is asked again | a pass, which re-asks its migration's state | that the mailbox is still its yes's person's and its mail still copied, before it reads and before every part: a reading in parts goes on for hours, and a migration can be given to another person meanwhile |
+| A failure is filed as a pass's is | `classifyFailure`, `isOurDatabaseFailing` | a fault of our own database is ours, by what threw it and never by its words; a refused sign-in (a credential the connection lacks, a login the server refused, a 401 or 403, a token the provider will not renew) is *access that is not there*; another refusal, a limit or a ceiling is the provider's refusal |
+| An answer that will not change is not tried again | a pass's deliberate stop (`RunNotRetried`) | a source that cannot be read this way, and access that is not there, fail the run once |
+| Everything else is tried again | every job | a provider's other refusals and our own faults: the queue's next attempt first opens again the row its earlier attempt stopped, and reads on from the folders' cursors. A fault before anything was read is said on the row too |
+| A failed run leaves a reference and a category, no words | every job (`leavesAReference`) | unchanged |
+
+A reading begins only on a row a press marked: a job left on the queue while its list was deleted
+and a yes given again reads nothing under that new yes. A scan ended from outside the engine (the
+switch off at the worker, a source that could not be built) ends only a scan that is open, so a
+list that finished keeps saying so. The pace on Free counts readings that came to their end, so
+one that stopped short can be gone on with at once. A scan that waits is believed for four hours
+and one that reads for seventy-five minutes, because the queue hands out one scan at a time
+across every organisation. The appliance has no queue to wait in, so there a task leaves no scan
+open behind it: a press made while an earlier scan still reads is read by that same task, and
+whatever is still open when the task ends is said to be interrupted.
+
+**Known, and left as it is:**
+
+- **One scan at a time across every organisation**, as each job that somebody asks for. A second
+  organisation's scan waits for the first one's part, fifty minutes at most. Enough for the Alpha;
+  a concurrency of its own is one line in the catalog when testers wait.
+- **A scan uses one of the worker's run slots** (`MAX_PASSES_IN_FLIGHT` + 2) while it reads, as a
+  read-back does.
+- **The daily download meter does not count a scan.** The meter counts the messages a pass
+  downloads and, by its own rule, not what it lists: listings and envelopes are small against a
+  message, and the ceiling carries headroom for them (`imapflow-source.ts`, workplan 0090 T3). A
+  scan reads nine header lines a message and no message, so it is a listing by that rule, and it
+  runs only after the first copy is in. On Graph its requests go through the organisation's
+  request budget, as a pass's do; IMAP has no request budget for a pass either. Not measured on a
+  real mailbox (§11 A18).
+- **A scan whose worker is killed for good** (the job's three attempts spent while it read) stays
+  *reading* until it is seventy-five minutes untouched, then reads as stopped. The row holds no
+  job id to ask the queue by; a read-back's row does. Worth adding with the watch (T10), which
+  needs the same.
 
 **What keeps a message counted once.** A folder under a new numbering, a cursor of another
 transport, and a folder whose reading was kept and that is gone (renamed or deleted) each make the
@@ -659,9 +813,11 @@ request log.
 
 ### 8.6 The screens (T6)
 
-`apps/web/src/pages/Correspondents.tsx`, its service and its strings (`correspondents.*`, English
-and Dutch with key parity), a line on `Person.tsx` and a link in Finish step 4. A link is drawn
-from parsed parts only, never from a header's raw text; it opens in a new tab with no referrer.
+`apps/web/src/pages/WhoWrites.tsx` (a mailbox's list) and `WhoWritesOverview.tsx` (the menu's
+page, §6.5), their service (`correspondent-service.ts`) and their strings (`whoWrites.*`, English
+and Dutch with key parity), the entry on `Person.tsx` and `MappingDetail.tsx`, a link in Finish
+step 4, and the menu's entry in `Layout.tsx`. A link is drawn from parsed parts only, never from a
+header's raw text; it opens in a new tab with no referrer.
 
 ### 8.7 The switch
 
@@ -766,9 +922,10 @@ These are decided. Each is restated with the product's reason, and none is reope
   Dutch households use, each entry with its source and the date it was read, held to the
   discipline of `NOT_TAKEN_ALONG` (`packages/shared/src/address-forms.ts`). *Why:* a wrong link
   under Ownpace's name sends somebody to the wrong place; a short list can be kept true.
-- **D11 — The name.** Dutch: *Abonnementen/diensten*. The English is the owner's to choose;
-  *Subscriptions/services* is a proposal. The word also names a customer's plan, so the billing
-  pages keep to *plan*.
+- **D11 — The name.** Dutch: *Abonnementen/diensten*. The English is *Subscriptions/services*
+  (the owner, 2026-12-26: *"3: ok"*). The word also names a customer's plan, so the billing
+  pages keep to *plan*. The Dutch billing page's own *abonnement* (`billing.subtitle`) stays as
+  it is (the owner, 2026-12-26: *"5: leave it alone"*).
 
 ## 11. Assumptions that wait for the owner's yes
 
@@ -780,8 +937,8 @@ that changing it is one place in the code.
   is its owner (0168 §7). *Caution:* an appliance that an admin runs for many people has no flag
   that says so; there the switch is that admin's decision, and the yes screen says the list is
   for one's own mailbox. *To change:* `whoWritesAvailability`.
-- **A2 — The English name.** **Assumed: *Subscriptions/services*,** the owner's own proposal. *To
-  change:* two strings (`correspondents.title`, the Dutch untouched).
+- **A2 — The English name.** ~~Assumed~~ **Decided: *Subscriptions/services*** (the owner,
+  2026-12-26: *"3: ok"*). It is `whoWrites.name`.
 - **A3 — The list hangs on the mail migration, not on the connected account.** *Why:* the 90
   days, the first copy, the person and the purge are all facts of a migration, and the appliance
   has no account rows. *Cost:* two migrations that read one mailbox have two lists. *To change:*
@@ -789,8 +946,10 @@ that changing it is one place in the code.
 - **A4 — The period looked at is twelve months** back from the first scan. *Why:* a yearly
   renewal mail falls inside it; older mail mostly names senders who stopped by themselves. *To
   change:* `MONTHS_LOOKED_BACK`.
-- **A5 — The words of the yes screen** are §6.1's, in both languages. **The Dutch waits for the
-  owner's check.**
+- **A5 — The words of the yes screen** are §6.1's, in both languages. **The Dutch of the page is
+  the owner's since 2026-12-26** (*"4: ok"*, to *The Dutch, throughout*). The words of the privacy
+  texts (§5.3), in either language, still wait for the owner's approval: that question was asked
+  beside it and is not answered yet.
 - **A6 — The organisation's domain is worked out by a written rule**, not by the Public Suffix
   List. *Why:* that list would be a new dependency to keep current, for a grouping that only has
   to be good enough to recognise a shop. *Cost:* under a suffix the rule does not know, two
@@ -829,3 +988,14 @@ that changing it is one place in the code.
   mail. *Why:* there, a sender's own line would confirm itself. **Recommended:** leave it.
 - **A17 — A message moved between two readings is counted twice** until the list is next counted
   from zero (§8.4). **Recommended:** leave it; the count is a help to choose, not a record.
+- **A18 — A scan is not counted against a provider's daily download ceiling** (§8.4), as a pass's
+  listings are not. *Why:* it reads nine header lines a message and no message. **Recommended:**
+  leave it for the Alpha, and measure one large Gmail mailbox before organisations are admitted.
+  *To change:* spend the bytes of each part on the meter in `ImapFlowSource.readHeaderLines`.
+- **A19 — The menu's entry stands after *Accounts* for a member, and after *Finish* on the
+  appliance** (§6.5), and only where there is a mailbox to offer. The member's menu is the owner's
+  (workplan 0153, D7). *To change:* its two lines in `Layout.tsx`, and the order its tests pin.
+- **A20 — A reading goes on by itself, in parts, with no press** (§8.4): up to as many parts as
+  the mailbox needs on managed, and thirty a press on the appliance. On Free the pace counts
+  readings that came to their end. *Why:* a read-back works so, and half a list with a door shut
+  for a day helped nobody. *To change:* `requeueStoppedScan` and the door's pace.

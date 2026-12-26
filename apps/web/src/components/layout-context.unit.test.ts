@@ -46,7 +46,7 @@ describe('mappingRouteContext', () => {
 
   // Sharing, Confirmed, Report and Review parsed as the hub: the bar named no
   // screen, and Back skipped the migration to the list (the UX sweep, 2026-10).
-  it.each(['sharing', 'confirmed', 'report', 'confirm'] as const)(
+  it.each(['sharing', 'confirmed', 'report', 'confirm', 'who-writes'] as const)(
     'names the %s screen under a migration',
     (screen) => {
       expect(mappingRouteContext(`/mappings/x/${screen}`)).toEqual({ mappingId: 'x', screen });
@@ -73,7 +73,7 @@ describe('activeNavHref', () => {
   });
 
   it('managed: Sharing, Confirmed, Report and Review still light Migrations', () => {
-    for (const screen of ['sharing', 'confirmed', 'report', 'confirm']) {
+    for (const screen of ['sharing', 'confirmed', 'report', 'confirm', 'who-writes']) {
       expect(activeNavHref(`/mappings/x/${screen}`, MANAGED_HREFS)).toBe('/mappings');
     }
   });
@@ -109,7 +109,7 @@ describe('upHref — the header\'s back arrow goes UP a level', () => {
     expect(upHref({ mappingId: 'acme-mail', screen: 'failures' })).toBe('/mappings/acme-mail');
   });
 
-  it.each(['sharing', 'confirmed', 'report', 'confirm'])(
+  it.each(['sharing', 'confirmed', 'report', 'confirm', 'who-writes'])(
     'from %s, up to the migration, not past it to the list',
     (screen) => {
       const ctx = mappingRouteContext(`/mappings/x/${screen}`);

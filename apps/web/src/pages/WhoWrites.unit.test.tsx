@@ -114,6 +114,16 @@ const refusal = (status: number, error: string, message: string, messageNl: stri
   });
 
 const BACK = 'the page before';
+const HUB = "the migration's own page";
+/**
+ * THE LINKS THAT LEAD OUT OF THE APP. The list holds no link (0188 §6.2): a
+ * sender's link is the server's, shown only once that sender is opened, and
+ * it is always an address outside the app (`https:`, `mailto:`). So every
+ * link on the page but the page's own two, by their exact addresses: to the
+ * guide and to every mailbox, which their own case below holds.
+ */
+const THE_PAGES_OWN = ['/docs/new-address#tell-them', '/who-writes'];
+const linksOut = () => screen.queryAllByRole('link').filter((a) => !THE_PAGES_OWN.includes(a.getAttribute('href') ?? ''));
 function renderPage() {
   const user = userEvent.setup();
   render(
@@ -122,6 +132,7 @@ function renderPage() {
         <MemoryRouter initialEntries={['/before', `/mappings/${MAPPING}/who-writes`]} initialIndex={1}>
           <Routes>
             <Route path="/before" element={<p>{BACK}</p>} />
+            <Route path="/mappings/:mappingId" element={<p>{HUB}</p>} />
             <Route path="/mappings/:mappingId/who-writes" element={<WhoWrites />} />
           </Routes>
         </MemoryRouter>
@@ -181,10 +192,13 @@ describe('before the yes', () => {
     );
   });
 
-  it('writes nothing on Not now, and goes back', async () => {
+  // Up to the migration's own page, as the bar's arrow goes: never back in
+  // history, which for a link opened from a mail is out of the product.
+  it("writes nothing on Not now, and goes up to the migration's page, not back in history", async () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Not now' }));
-    expect(await screen.findByText(BACK)).toBeInTheDocument();
+    expect(await screen.findByText(HUB)).toBeInTheDocument();
+    expect(screen.queryByText(BACK)).not.toBeInTheDocument();
     expect(service.giveWhoWritesConsent).not.toHaveBeenCalled();
     expect(service.startWhoWritesScan).not.toHaveBeenCalled();
   });
@@ -218,8 +232,40 @@ describe('the list', () => {
     expect(within(accounts).getByText('last on November 1, 2026 · 1 message')).toBeInTheDocument();
     // A sender with no name is its domain, and never a name alone.
     expect(within(screen.getByRole('region', { name: 'Not sure' })).getByText('club.example')).toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    for (const group of ['Newsletters and marketing', 'Accounts and services', 'Not sure']) {
+      expect(within(screen.getByRole('region', { name: group })).queryByRole('link')).not.toBeInTheDocument();
+    }
+    expect(linksOut()).toEqual([]);
     expect(service.fetchSender).not.toHaveBeenCalled();
+  });
+
+  // The page's own two links, both to pages of the app: the guide for the way
+  // by hand, in a new tab as every guide link, and every mailbox of the reader's.
+  it('links the guide it is the tool for, and the page of every mailbox', async () => {
+    renderPage();
+    await screen.findByRole('region', { name: 'Newsletters and marketing' });
+    const links = screen.getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/docs/new-address#tell-them', '/who-writes']);
+    expect(links[0]).toHaveAttribute('target', '_blank');
+    expect(links[1]).toHaveTextContent('All your mailboxes');
+  });
+
+  it('says to a screen reader that it is loading', async () => {
+    service.fetchWhoWrites.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    expect(await screen.findByRole('status')).toHaveTextContent('Loading…');
+    // And offers nothing yet.
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  // Switched off here, or somebody else's mailbox: the refusal is said, and the page offers nothing.
+  it('offers no link at all on a page that was refused', async () => {
+    service.fetchWhoWrites.mockRejectedValue(
+      refusal(404, 'not_enabled', 'This list is not turned on here.', 'Deze lijst staat hier niet aan.'),
+    );
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent('The list could not be read. This list is not turned on here.');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('says that the address stays, or what it changes to', async () => {
@@ -260,6 +306,18 @@ describe('the list', () => {
     expect(await screen.findByText('Stopped at 2 of 3 folders: Ownpace no longer has access to this mailbox.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Go on' })).toBeInTheDocument();
     expect(screen.queryByText(/^Nothing found/)).not.toBeInTheDocument();
+  });
+
+  // The two stops of 2026-12-26: an operator's hold, where the next part
+  // could not be put back by itself, and a reading a restart cut short.
+  it.each([
+    ['held', 'Ownpace is paused at the moment. Go on later.'],
+    ['interrupted', 'the reading was interrupted. Nothing is lost: go on where it stopped.'],
+  ])('says a reading stopped as %s in its own words', async (stoppedBecause, words) => {
+    service.fetchWhoWrites.mockResolvedValue(list({ scan: scan({ state: 'stopped', foldersRead: 1, stoppedBecause }), senders: [] }));
+    renderPage();
+    expect(await screen.findByText(`Stopped at 1 of 3 folders: ${words}`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go on' })).toBeInTheDocument();
   });
 
   it('says a category it does not know as a failure, never as nothing', async () => {
@@ -330,7 +388,9 @@ describe('one sender, opened', () => {
         'No link is shown: your old provider did not confirm that this mail really came from club.example. Do not use a link in such a mail; go to their site yourself.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    // No link anywhere on the page but the page's own two, and none in the list.
+    expect(linksOut()).toEqual([]);
+    expect(within(screen.getByRole('region', { name: 'Not sure' })).queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('says so when the mail offers nothing Ownpace can read', async () => {
@@ -347,7 +407,8 @@ describe('one sender, opened', () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Not read: The old mailbox could not be read just now.');
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(linksOut()).toEqual([]);
+    expect(within(screen.getByRole('region', { name: 'Newsletters and marketing' })).queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('marks what the person did, and offers the new address only where the address changes', async () => {
