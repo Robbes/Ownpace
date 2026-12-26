@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.50] - 2026-12-26
+
+A small release, made the morning alpha.49 went live. That morning's fault was one of a kind, a
+screen that fills in what nobody typed and whose own door refuses it, so every form was read
+against its door and three more of the kind are mended: renaming an organisation nobody named
+(0093), replacing a Nextcloud destination's password (0078), and a folder named after a login with
+a backslash (0153). The release's end-to-end run now lets somebody in who asked with an address
+alone (0179). No migration of the ledger and no managed one, and no job schema version (49),
+pg-boss version or identity provider version moved since alpha.49. A deploy of this release over
+alpha.49 or alpha.48 is reversible; **over alpha.46 it is one-way**, by alpha.47's two managed
+migrations.
+
 ### Fixed
 
 - **An organisation nobody named can be given a name** (0093). Somebody let in on an address alone,

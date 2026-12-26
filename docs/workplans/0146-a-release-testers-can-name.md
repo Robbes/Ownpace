@@ -4,6 +4,26 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, midday: alpha.50 folded (T2), its nights waived in the owner's standing words (T4).**
+alpha.49 was tagged and published on 2026-12-26 at 09:32 UTC and went live at 09:38 (0132's
+Status). `[Unreleased]` is folded into `0.2.0-alpha.50`, dated 2026-12-26, and `package.json`, the
+API description's `info.version` and `scripts/release-line.json` name it. The owner asked for it
+right after that deploy (*"continue work on the next alpha. Reason what should go in"*). The
+reasoning is in 0093's Status: the fault that kept an operator from letting people in that morning
+was one of a kind, a screen that fills in what nobody typed and whose own door refuses it, so every
+form was read against its door. It carries one change (#2549): renaming an organisation nobody
+named (0093), a Nextcloud destination's address at *Replace credentials* (0078), a folder named
+after a login with a backslash (0153), and the managed gate's grant of somebody who asked with an
+address alone (0179). No migration of the ledger and no managed one, and no job schema version
+(49), pg-boss version or identity provider version moved since alpha.49, so a deploy of it over
+alpha.49 or alpha.48 is reversible; over alpha.46 it is one-way, by alpha.47's two managed
+migrations. The nights are waived in the owner's standing words of 2026-12-21, *"For what it
+matters, ik waive all nights for alpha releases."*: `v0.2.0-alpha.50` joins `WAIVER_VERSIONS`;
+both list guards name it, `v0.2.0-alpha.51` is now the version a waiver is refused for, and
+`docs/release.md` lists it. A waiver waives the wait, not the proof, so C owes one green run of
+E2E (managed) and one of E2E (self-hosted). C is the fold itself: a change that merges after it
+makes a new fold.
+
 **2026-12-26, records: alpha.49 is tagged and published (T2).** At 09:32 UTC, at C (`23ca8417`,
 the third fold, #2547), by Release run 51928222147, which took under eight minutes with the
 owner's approval in it. Its preflight
