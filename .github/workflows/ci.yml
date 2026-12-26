@@ -63,8 +63,9 @@
 # of this file and of security-scan.yml runs on the self-hosted runner again,
 # as before 2026-11-08. Every `runs-on` and runner matrix below that a push
 # reaches reads it, and so do the two matrices that split a suite over
-# several runners, which give the machine one leg (the unit tests' comment);
-# nothing else does.
+# several runners, which give the machine one leg (the unit tests' comment),
+# and the concurrency group, which gives it one build at a time (above
+# `concurrency:`); nothing else does.
 # `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts` holds both states.
 #
 # Two jobs do not move because they never ran there: `commit-convention` runs
@@ -194,12 +195,28 @@ on:
 # pull request and `refs/heads/main` on a push — so this changes only the push
 # path. Held by `a-run-that-was-cancelled-and-called-green.unit.test.ts`.
 #
+# EVERY MERGE HAS A RUN OF ITS OWN while a push runs on GitHub's runners
+# (2026-12-26). One build at a time was the machine's limit: one box, which
+# also serves production. On GitHub's runners nothing has to wait. So a push
+# that the switch in the header has not sent back to the machine takes a group
+# that names its commit. No merge waits for the build of the one before it,
+# and none is cancelled while it waits: each of the four merges above would
+# have completed, and the per-commit record is whole. A release gains most. On
+# 2026-12-25 the commit alpha.48 was cut on waited 18 minutes for the build of
+# the commit before it, and a merge after it in those minutes would have taken
+# its place in the one pending slot, and left it no run for Release's
+# preflight to read. Turned back to the machine, every push to a ref is in one
+# group again, and what was measured above holds as it did. A pull request
+# keeps one group for all its commits: that is what lets a new commit cancel
+# the run of the one before. Both are held by
+# `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts`.
+#
 # A DISPATCH HAS A GROUP OF ITS OWN (2026-11-08). Dispatched on main, its ref is
 # the push's, and in the push's group it could take the one pending slot and
 # cancel the push run waiting there: that commit would then have no push run
 # for Release's preflight to read.
 concurrency:
-  group: ci-${{ github.event_name == 'workflow_dispatch' && 'dispatch-' || '' }}${{ github.ref }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && 'dispatch-' || '' }}${{ github.ref }}${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED != 'true' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # READ-ONLY FOR EVERY JOB (workplan 0119, 2026-11-19). Until then this file

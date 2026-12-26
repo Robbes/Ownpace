@@ -50,6 +50,14 @@
  *  8. Turned back to the machine, no job of a push runs there in more than one leg. A matrix
  *     multiplies work on the one box that also serves production: four copies of the unit tests
  *     there are what killed its workers in September (ci.yml, above the unit tests' worker cap).
+ *  9. While the switch is on, every push to main has a concurrency group of its own, named after
+ *     its commit (2026-12-26). In one group GitHub runs one build and keeps one waiting, and a
+ *     newer arrival takes the waiting one's place: of four merges in ninety-one seconds, two were
+ *     never built (ci.yml, above `concurrency:`), and the commit a release is cut on waited 18
+ *     minutes for the build before it. Turned back, every push to a ref shares one group: the
+ *     machine runs one build at a time. A pull request's commits share one group whatever the
+ *     switch says, or a new commit could not cancel the run of the one before; and no dispatch
+ *     is in a push's group, where it could take a waiting push run's place.
  *
  * ## How a job is read
  *
@@ -112,14 +120,15 @@ interface Workflow {
   readonly text: string;
   readonly on: Readonly<Record<string, unknown>>;
   readonly jobs: Readonly<Record<string, Job>>;
+  readonly concurrency?: { readonly group?: unknown };
 }
 
 function parseWorkflow(file: string, text: string): Workflow {
-  const doc = parseYaml(text) as { on?: unknown; jobs?: Record<string, Job> } | null;
+  const doc = parseYaml(text) as { on?: unknown; jobs?: Record<string, Job>; concurrency?: { group?: unknown } } | null;
   const on = doc?.on;
   const triggers: Record<string, unknown> =
     typeof on === 'string' ? { [on]: null } : Array.isArray(on) ? Object.fromEntries(on.map((e: string) => [e, null])) : ((on as Record<string, unknown> | undefined) ?? {});
-  return { file, text, on: triggers, jobs: doc?.jobs ?? {} };
+  return { file, text, on: triggers, jobs: doc?.jobs ?? {}, concurrency: doc?.concurrency };
 }
 
 function readWorkflows(): ReadonlyArray<Workflow> {
@@ -396,6 +405,8 @@ interface Scenario {
   readonly ref: string;
   readonly inputs: Readonly<Record<string, unknown>>;
   readonly switchValue: string | null;
+  /** The commit the run is of. Left out, `github.sha` is a value nothing is known of. */
+  readonly sha?: string;
 }
 
 function contextFor(s: Scenario, matrix: Context['matrix'] = {}): Context {
@@ -409,6 +420,7 @@ function contextFor(s: Scenario, matrix: Context['matrix'] = {}): Context {
   };
   if (s.event === 'pull_request') Object.assign(github, { base_ref: 'main', head_ref: 'a-branch' });
   else Object.assign(github, { base_ref: '', head_ref: '' });
+  if (s.sha !== undefined) github.sha = s.sha;
   return { github, vars: { [SWITCH]: s.switchValue }, inputs: s.event === 'workflow_dispatch' ? s.inputs : {}, matrix };
 }
 
@@ -758,6 +770,54 @@ function theMachineRunsEachJobOnce(ws: ReadonlyArray<Workflow>): string[] {
   return [...new Set(problems)];
 }
 
+/** Two commits, as `github.sha` names them. */
+const FIRST = '1111111111111111111111111111111111111111';
+const SECOND = '2222222222222222222222222222222222222222';
+
+/** 9. While the switch is on every push to main has a group of its own; on the machine, and on a pull request, one is shared. */
+function everyMergeHasARunOfItsOwn(ws: ReadonlyArray<Workflow>): string[] {
+  const w = ws.find((x) => x.file === 'ci.yml');
+  if (!w) return [];
+  /** The one group a run is in, or why that cannot be told. */
+  const groupOf = (s: Scenario): string => {
+    const values = evaluate(w.concurrency?.group, contextFor(s));
+    const [only] = values;
+    if (values.length !== 1 || typeof only !== 'string' || only === '') {
+      throw new Error(`for ${describeScenario(s)}, commit ${(s.sha ?? '?').slice(0, 7)}, the concurrency group is not one name this guard can tell`);
+    }
+    return only;
+  };
+  const problems: string[] = [];
+  const run = (event: string, ref: string, sha: string, switchValue: string | null): Scenario => ({ event, ref, inputs: {}, switchValue, sha });
+  try {
+    for (const state of [...ON, OFF]) {
+      const on = state !== OFF;
+      const push = [FIRST, SECOND].map((sha) => groupOf(run('push', 'refs/heads/main', sha, state.value)));
+      if (on && push[0] === push[1]) {
+        problems.push(`ci.yml: two pushes to main share the concurrency group \`${push[0]}\` while ${state.label}: the second waits for the first, and a third takes its place`);
+      }
+      if (!on && push[0] !== push[1]) {
+        problems.push(`ci.yml: two pushes to main have the groups \`${push[0]}\` and \`${push[1]}\` while ${state.label}: the machine would run both at once`);
+      }
+      const pull = [FIRST, SECOND].map((sha) => groupOf(run('pull_request', 'refs/pull/1/merge', sha, state.value)));
+      if (pull[0] !== pull[1]) {
+        problems.push(`ci.yml: two commits of one pull request have the groups \`${pull[0]}\` and \`${pull[1]}\` while ${state.label}: the new one cannot cancel the run of the one before`);
+      }
+      const other = groupOf(run('pull_request', 'refs/pull/2/merge', FIRST, state.value));
+      if (other === pull[0]) problems.push(`ci.yml: two pull requests share the group \`${other}\` while ${state.label}: a push to one cancels the other's run`);
+      // A dispatch on main at a commit a push run is of: in that run's group it could take a waiting run's place.
+      const dispatch = [FIRST, SECOND].map((sha) => groupOf(run('workflow_dispatch', 'refs/heads/main', sha, state.value)));
+      for (const group of dispatch) {
+        if (push.includes(group) || pull.includes(group)) problems.push(`ci.yml: a dispatch on main is in the group \`${group}\` of another event's run while ${state.label}`);
+      }
+      if (pull.some((group) => push.includes(group))) problems.push(`ci.yml: a pull request and a push to main share a group while ${state.label}`);
+    }
+  } catch (e) {
+    problems.push(`ci.yml: ${(e as Error).message}`);
+  }
+  return problems;
+}
+
 const ALL = (ws: ReadonlyArray<Workflow>) => [
   ...pushStaysOffTheMachine(ws),
   ...theSwitchTurnsThemBack(ws),
@@ -767,6 +827,7 @@ const ALL = (ws: ReadonlyArray<Workflow>) => [
   ...theHeadersNameTheSwitch(ws),
   ...aPushRunsWhatReleaseReads(ws),
   ...theMachineRunsEachJobOnce(ws),
+  ...everyMergeHasARunOfItsOwn(ws),
 ];
 
 // ── The real files ───────────────────────────────────────────────────────────
@@ -835,6 +896,19 @@ describe('a merge does not run beside the socket while the alpha lasts', () => {
 
   it('turned back to the machine, no job of a push runs there in more than one leg', () => {
     expect(theMachineRunsEachJobOnce(REAL)).toEqual([]);
+  });
+
+  it('while the switch is on every merge has a run of its own; on the machine, and for a pull request’s commits, one group is shared', () => {
+    expect(everyMergeHasARunOfItsOwn(REAL)).toEqual([]);
+    // The groups themselves, as the real file gives them: what the property compares.
+    const group = (event: string, ref: string, sha: string, switchValue: string | null) =>
+      evaluate(file('ci.yml').concurrency?.group, contextFor({ event, ref, inputs: {}, switchValue, sha }));
+    expect(group('push', 'refs/heads/main', FIRST, null)).toEqual([`ci-refs/heads/main-${FIRST}`]);
+    expect(group('push', 'refs/heads/main', SECOND, 'false')).toEqual([`ci-refs/heads/main-${SECOND}`]);
+    expect(group('push', 'refs/heads/main', FIRST, 'true')).toEqual(['ci-refs/heads/main']);
+    expect(group('push', 'refs/tags/v0.0.0', FIRST, null)).toEqual([`ci-refs/tags/v0.0.0-${FIRST}`]);
+    expect(group('pull_request', 'refs/pull/1/merge', FIRST, null)).toEqual(['ci-refs/pull/1/merge']);
+    expect(group('workflow_dispatch', 'refs/heads/main', FIRST, null)).toEqual(['ci-dispatch-refs/heads/main']);
   });
 
   it('reads the real push path as it is meant: each suite in its shards on arm64, once on the machine, Release’s names included', () => {
@@ -970,6 +1044,41 @@ describe('each failure is one this guard reports (mutations of the real files)',
     expect(aPushRunsWhatReleaseReads(REAL, old)).toEqual([
       `Release's preflight takes integration-tests (${PUSH_RUNNER}), which no push to main runs in either state of ${SWITCH}`,
     ]);
+  });
+
+  const GROUP = /group: ci-[^\n]*\n/;
+  const group = (to: string) => mutated('ci.yml', (text) => text.replace(GROUP, `group: ${to}\n`));
+
+  it('one group for every push to main, as it was until 2026-12-26', () => {
+    const before = group("ci-${{ github.event_name == 'workflow_dispatch' && 'dispatch-' || '' }}${{ github.ref }}");
+    expect(everyMergeHasARunOfItsOwn(before)).toEqual(
+      ON.map((state) => `ci.yml: two pushes to main share the concurrency group \`ci-refs/heads/main\` while ${state.label}: the second waits for the first, and a third takes its place`),
+    );
+  });
+
+  it('a group of its own for every commit, on the machine and on a pull request too', () => {
+    const found = everyMergeHasARunOfItsOwn(group('ci-${{ github.ref }}-${{ github.sha }}'));
+    expect(found).toContain(`ci.yml: two pushes to main have the groups \`ci-refs/heads/main-${FIRST}\` and \`ci-refs/heads/main-${SECOND}\` while ${OFF.label}: the machine would run both at once`);
+    expect(found).toContain(
+      `ci.yml: two commits of one pull request have the groups \`ci-refs/pull/1/merge-${FIRST}\` and \`ci-refs/pull/1/merge-${SECOND}\` while ${SWITCH} unset: the new one cannot cancel the run of the one before`,
+    );
+    expect(found.some((line) => line.startsWith('ci.yml: a dispatch on main is in the group')), 'a dispatch at a pushed commit is in that push’s group').toBe(true);
+  });
+
+  it('a group that names the commit and not the ref, the event or the pull request', () => {
+    const found = everyMergeHasARunOfItsOwn(group("ci-${{ github.event_name == 'push' && github.sha || 'other' }}"));
+    expect(found).toContain(`ci.yml: two pull requests share the group \`ci-other\` while ${SWITCH} unset: a push to one cancels the other's run`);
+    expect(found).toContain(`ci.yml: two pushes to main have the groups \`ci-${FIRST}\` and \`ci-${SECOND}\` while ${OFF.label}: the machine would run both at once`);
+  });
+
+  it('a group this guard cannot tell: the switch misspelt, another name read, or none at all', () => {
+    const real = String(file('ci.yml').concurrency?.group);
+    expect(real).toContain(`vars.${SWITCH} != 'true'`);
+    for (const to of [real.replace(`vars.${SWITCH}`, 'vars.CI_PUSH_SELF_HOSTED'), 'ci-${{ github.ref }}-${{ github.run_id }}', "''"]) {
+      const found = everyMergeHasARunOfItsOwn(group(to));
+      expect(found, to).toHaveLength(1);
+      expect(found[0], to).toMatch(/^ci\.yml: for a push to refs\/heads\/main, commit 1111111, the concurrency group is not one name this guard can tell$/);
+    }
   });
 
   it('a suite in shards on the machine, where the switch should have left one leg', () => {
