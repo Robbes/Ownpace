@@ -78,6 +78,7 @@ import PermissionsHandover from '../components/finish/PermissionsHandover.tsx';
 import CompletionReportDownload from '../components/CompletionReportDownload.tsx';
 import EachDataTypeEnds from '../components/finish/EachDataTypeEnds.tsx';
 import DeliveryMoves from '../components/finish/DeliveryMoves.tsx';
+import { WhoWritesEntry } from '../components/WhoWritesEntry.tsx';
 import type { StringKey } from '../i18n/index.tsx';
 import { serverMessage } from '../services/api.ts';
 import { isSelfHost } from '../services/edition.ts';
@@ -702,6 +703,9 @@ const Finish: React.FC = () => {
                 {mailWaits && (
                 <Step n={4} title={t('finish.step4.title')} done={deliveryMoved[id]}>
                   <DeliveryMoves mappingId={id} />
+                  {/* Who still writes to the old address (0188 §6): only where
+                      the mailbox is the reader's own and the list is on. */}
+                  <WhoWritesEntry mappingIds={[id]} as="lines" />
                   <p className="mt-1 text-amber-800">
                     <b>{t('finish.step4.warn.pre')}</b>
                     {t('finish.step4.warn.post')}

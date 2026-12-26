@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
  * EVERY REQUEST OF A SIGNED-IN PAGE SAYS WHOSE PAGE IT IS (workplan 0099,
- * 2026-12-24), by the three clients the pages read with, and each passes on the
+ * 2026-12-24), by the four clients the pages read with, and each passes on the
  * API's refusal of somebody else's page. The calls that start, read and end a
  * sign-in say nothing: they are about whoever signs in. Nor does a link's.
  *
@@ -32,6 +32,7 @@ axios.defaults.adapter = adapter;
 const { default: apiClient, signInClient } = await import('./api.ts');
 const { fetchAttention } = await import('./operating-service.ts');
 const { fetchAddressChanges } = await import('./address-change-service.ts');
+const { fetchWhoWritesOverview } = await import('./correspondent-service.ts');
 const { linkClient } = await import('./link-client.ts');
 
 const MARIEKE = { id: 'sub-marieke', email: 'marieke@example.org', name: 'marieke', role: 'owner' };
@@ -42,6 +43,7 @@ const SIGNED_IN: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
   ['api.ts', () => apiClient.get('/anything')],
   ['operating-service.ts', () => fetchAttention()],
   ['address-change-service.ts', () => fetchAddressChanges()],
+  ['correspondent-service.ts', () => fetchWhoWritesOverview()],
 ];
 
 beforeEach(() => {

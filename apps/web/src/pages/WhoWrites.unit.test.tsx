@@ -1,0 +1,413 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+/**
+ * WHO STILL WRITES TO A MAILBOX, THE PAGE (ADR-0056, proposed; workplan 0188 §6, T6).
+ *
+ * - Before the yes the page shows the notice and two buttons, and asks the
+ *   server for nothing but the list's own state. The yes names the notice the
+ *   server handed the page, and starts the reading it was given for. *Not
+ *   now* writes nothing.
+ * - The list says which of the two it is, how far the reading came, and its
+ *   senders in three groups, each by its name WITH its domain. It holds no
+ *   link.
+ * - A sender opened is read again at the press; a link is the server's, shown
+ *   with its host and opened by the person; none is shown for a sender the
+ *   old provider did not confirm, and the page says why.
+ * - *I gave them my new address* is offered only where the address changes.
+ * - *Delete this list* asks once.
+ * - A failed read is said as one, with the server's sentence, never as an
+ *   empty list. A reading that stopped says why, by category.
+ * - A Dutch reader reads Dutch, and the appliance says who sees the list there.
+ *
+ * Senders are invented.
+ */
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AxiosError, AxiosHeaders } from 'axios';
+import { LocaleProvider } from '../i18n/index.tsx';
+import WhoWrites from './WhoWrites.tsx';
+import type { Sender, SenderDetail, WhoWritesList, WhoWritesScan } from '../services/correspondent-service.ts';
+
+const { service, isSelfHostMock } = vi.hoisted(() => ({
+  service: {
+    fetchWhoWrites: vi.fn(),
+    giveWhoWritesConsent: vi.fn(),
+    startWhoWritesScan: vi.fn(),
+    fetchSender: vi.fn(),
+    markSender: vi.fn(),
+    deleteWhoWrites: vi.fn(),
+    fetchWhoWritesOverview: vi.fn(),
+  },
+  isSelfHostMock: vi.fn(() => false),
+}));
+vi.mock('../services/correspondent-service', () => service);
+vi.mock('../services/edition', () => ({ isSelfHost: isSelfHostMock }));
+
+const MAPPING = 'm-jan';
+const NOTICE = '2026-12-25';
+
+const scan = (over: Partial<WhoWritesScan> = {}): WhoWritesScan => ({
+  state: 'finished',
+  startedAt: '2026-12-01T12:00:00.000Z',
+  endedAt: '2026-12-01T12:01:00.000Z',
+  foldersTotal: 3,
+  foldersRead: 3,
+  messagesRead: 1234,
+  stoppedBecause: null,
+  periodFrom: '2025-12-01T12:00:00.000Z',
+  ...over,
+});
+
+const sender = (over: Partial<Sender>): Sender => ({
+  id: 's-shop',
+  kind: 'list',
+  name: 'The Shop',
+  domain: 'shop.example',
+  messages: 12,
+  firstSeenAt: '2026-01-05T10:00:00.000Z',
+  lastSeenAt: '2026-11-01T10:00:00.000Z',
+  howOften: 'monthly',
+  offers: { link: true, mail: true, oneClick: true },
+  confirmed: true,
+  mark: null,
+  markedAt: null,
+  ...over,
+});
+
+const SHOP = sender({});
+const BANK = sender({ id: 's-bank', kind: 'automated', name: 'Bank', domain: 'bank.example', messages: 1, howOften: 'few' });
+const CLUB = sender({ id: 's-club', kind: 'unsure', name: null, domain: 'club.example', confirmed: false, howOften: null });
+
+const list = (over: Partial<WhoWritesList> = {}): WhoWritesList => ({
+  mappingId: MAPPING,
+  mailbox: 'jan@old.example',
+  notice: NOTICE,
+  consent: { at: '2026-12-01T12:00:00.000Z', notice: NOTICE },
+  scan: scan(),
+  address: { changes: false },
+  senders: [SHOP, BANK, CLUB],
+  ...over,
+});
+const BEFORE_THE_YES = list({ consent: null, scan: null, senders: [] });
+
+const detail = (over: Partial<SenderDetail> = {}): SenderDetail => ({
+  sender: SHOP,
+  ways: [
+    { kind: 'link', url: 'https://shop.example/u/4', host: 'shop.example' },
+    { kind: 'mail', href: 'mailto:leave@shop.example?subject=unsubscribe', address: 'leave@shop.example', subject: 'unsubscribe' },
+  ],
+  withheld: null,
+  address: { changes: false },
+  ...over,
+});
+
+/** A refusal as either edition answers it. */
+const refusal = (status: number, error: string, message: string, messageNl: string): AxiosError =>
+  new AxiosError('refused', undefined, undefined, null, {
+    status,
+    statusText: '',
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+    data: { error, message, messageNl },
+  });
+
+const BACK = 'the page before';
+function renderPage() {
+  const user = userEvent.setup();
+  render(
+    <LocaleProvider>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/before', `/mappings/${MAPPING}/who-writes`]} initialIndex={1}>
+          <Routes>
+            <Route path="/before" element={<p>{BACK}</p>} />
+            <Route path="/mappings/:mappingId/who-writes" element={<WhoWrites />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </LocaleProvider>,
+  );
+  return user;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  isSelfHostMock.mockReturnValue(false);
+  service.fetchWhoWrites.mockResolvedValue(list());
+  service.fetchSender.mockResolvedValue(detail());
+  service.markSender.mockResolvedValue(SHOP);
+  service.startWhoWritesScan.mockResolvedValue(scan({ state: 'queued' }));
+  service.giveWhoWritesConsent.mockResolvedValue(list({ scan: null, senders: [] }));
+  service.deleteWhoWrites.mockResolvedValue(BEFORE_THE_YES);
+});
+afterEach(() => {
+  window.localStorage.removeItem('ownpace.locale');
+});
+
+describe('before the yes', () => {
+  beforeEach(() => service.fetchWhoWrites.mockResolvedValue(BEFORE_THE_YES));
+
+  it('shows the notice and two buttons, and has asked for nothing else', async () => {
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Who still writes to jan@old.example?' })).toBeInTheDocument();
+    expect(screen.getByText('Subscriptions/services')).toBeInTheDocument();
+    for (const said of [
+      'To make this list, Ownpace reads jan@old.example once more: who sent each message, when, and its unsubscribe lines. Not the subject, and not the message itself.',
+      'It keeps one line per sender: newsletters, shops, services and accounts. Not people who simply wrote to you.',
+      'Only you see the list.',
+      'You can delete the list at any time. That also takes back this yes.',
+      'Ownpace sends nothing. You unsubscribe or change your address yourself; the list shows how.',
+      "The list is deleted at the latest 90 days after this mailbox's mail migration has finished.",
+    ]) {
+      expect(screen.getByText(said)).toBeInTheDocument();
+    }
+    expect(screen.getByRole('button', { name: 'Yes, make the list' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument();
+    // Nothing is ticked beforehand: there is nothing to tick.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete this list' })).not.toBeInTheDocument();
+    expect(service.startWhoWritesScan).not.toHaveBeenCalled();
+    expect(service.fetchSender).not.toHaveBeenCalled();
+  });
+
+  it('gives the yes for the notice it was shown, and starts the reading it was given for', async () => {
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Yes, make the list' }));
+    await waitFor(() => expect(service.startWhoWritesScan).toHaveBeenCalledWith(MAPPING));
+    expect(service.giveWhoWritesConsent).toHaveBeenCalledWith(MAPPING, NOTICE);
+    expect(service.giveWhoWritesConsent.mock.invocationCallOrder[0]!).toBeLessThan(
+      service.startWhoWritesScan.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('writes nothing on Not now, and goes back', async () => {
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
+    expect(await screen.findByText(BACK)).toBeInTheDocument();
+    expect(service.giveWhoWritesConsent).not.toHaveBeenCalled();
+    expect(service.startWhoWritesScan).not.toHaveBeenCalled();
+  });
+
+  it('says the server’s sentence when the yes is refused, and starts no reading', async () => {
+    service.giveWhoWritesConsent.mockRejectedValue(
+      refusal(409, 'wrong_notice', 'The notice has changed. Read it again.', 'De tekst is gewijzigd. Lees hem opnieuw.'),
+    );
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Yes, make the list' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved: The notice has changed. Read it again.');
+    expect(service.startWhoWritesScan).not.toHaveBeenCalled();
+  });
+
+  it('says who sees the list on the appliance, where nobody signs in', async () => {
+    isSelfHostMock.mockReturnValue(true);
+    renderPage();
+    expect(await screen.findByText('Whoever can open the pages of this appliance sees the list.')).toBeInTheDocument();
+    expect(screen.queryByText('Only you see the list.')).not.toBeInTheDocument();
+  });
+});
+
+describe('the list', () => {
+  it('names each sender with its domain, in three groups, and holds no link', async () => {
+    renderPage();
+    const newsletters = await screen.findByRole('region', { name: 'Newsletters and marketing' });
+    expect(within(newsletters).getByText('The Shop (shop.example)')).toBeInTheDocument();
+    expect(within(newsletters).getByText('last on November 1, 2026 · 12 messages · about monthly')).toBeInTheDocument();
+    const accounts = screen.getByRole('region', { name: 'Accounts and services' });
+    expect(within(accounts).getByText('Bank (bank.example)')).toBeInTheDocument();
+    expect(within(accounts).getByText('last on November 1, 2026 · 1 message')).toBeInTheDocument();
+    // A sender with no name is its domain, and never a name alone.
+    expect(within(screen.getByRole('region', { name: 'Not sure' })).getByText('club.example')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(service.fetchSender).not.toHaveBeenCalled();
+  });
+
+  it('says that the address stays, or what it changes to', async () => {
+    renderPage();
+    expect(
+      await screen.findByText('Your address stays the same: there is nothing to tell. You can stop what you no longer want.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says what the address changes to', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ address: { changes: true, newAddress: 'jan@new.example' } }));
+    renderPage();
+    expect(await screen.findByText('Your address changes to jan@new.example: tell each sender, or stop it.')).toBeInTheDocument();
+  });
+
+  it('says when it was read, and offers to look again', async () => {
+    const user = renderPage();
+    expect(await screen.findByText(/^Read on .*: 1,234 messages since December 1, 2025\.$/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Look again' }));
+    expect(service.startWhoWritesScan).toHaveBeenCalledWith(MAPPING);
+  });
+
+  it('says how far a reading under way came, and offers no second one', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ scan: scan({ state: 'reading', foldersRead: 1, endedAt: null }), senders: [SHOP] }));
+    renderPage();
+    expect(await screen.findByText('Reading: 1 of 3 folders, 1,234 messages so far.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Look again' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Go on' })).not.toBeInTheDocument();
+    // Nothing found is said only after a reading that finished.
+    expect(screen.queryByText(/^Nothing found/)).not.toBeInTheDocument();
+  });
+
+  it('says why a reading stopped, by its category, and offers to go on', async () => {
+    service.fetchWhoWrites.mockResolvedValue(
+      list({ scan: scan({ state: 'stopped', foldersRead: 2, stoppedBecause: 'access_ended' }), senders: [] }),
+    );
+    renderPage();
+    expect(await screen.findByText('Stopped at 2 of 3 folders: Ownpace no longer has access to this mailbox.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go on' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Nothing found/)).not.toBeInTheDocument();
+  });
+
+  it('says a category it does not know as a failure, never as nothing', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ scan: scan({ state: 'stopped', stoppedBecause: 'a_new_one' }), senders: [] }));
+    renderPage();
+    expect(await screen.findByText('Stopped at 3 of 3 folders: something went wrong. Try again later.')).toBeInTheDocument();
+  });
+
+  it('says that nothing was found only after a reading that finished', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ senders: [] }));
+    renderPage();
+    expect(
+      await screen.findByText('Nothing found: no newsletter, shop, service or account wrote to this mailbox in the last 12 months.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says the server’s sentence when a reading cannot start yet, and keeps the list', async () => {
+    service.startWhoWritesScan.mockRejectedValue(
+      refusal(409, 'first_copy_not_done', 'The first copy of this mailbox is still being made.', 'De eerste kopie wordt nog gemaakt.'),
+    );
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Look again' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not started: The first copy of this mailbox is still being made.');
+    expect(screen.getByText('The Shop (shop.example)')).toBeInTheDocument();
+  });
+});
+
+describe('a read that failed', () => {
+  it('is said as one, with the server’s sentence, and never as an empty list', async () => {
+    service.fetchWhoWrites.mockRejectedValue(
+      refusal(403, 'not_your_mailbox', 'This list is only for the person whose mailbox it is.', 'Deze lijst is alleen voor wie de mailbox heeft.'),
+    );
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The list could not be read. This list is only for the person whose mailbox it is.',
+    );
+    expect(screen.queryByText(/^Nothing found/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Yes, make the list' })).not.toBeInTheDocument();
+  });
+});
+
+describe('one sender, opened', () => {
+  it('is read again at the press, and shows what its own mail offers, opened by the person', async () => {
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    expect(service.fetchSender).toHaveBeenCalledWith(MAPPING, 's-shop');
+    expect(await screen.findByText('Ownpace sends nothing. You do this yourself:')).toBeInTheDocument();
+    const page = screen.getByRole('link', { name: 'Open their unsubscribe page at shop.example' });
+    expect(page).toHaveAttribute('href', 'https://shop.example/u/4');
+    expect(page).toHaveAttribute('target', '_blank');
+    expect(page.getAttribute('rel')).toContain('noopener');
+    expect(page.getAttribute('rel')).toContain('noreferrer');
+    expect(screen.getByRole('link', { name: 'Write to leave@shop.example from your own mail program' })).toHaveAttribute(
+      'href',
+      'mailto:leave@shop.example?subject=unsubscribe',
+    );
+    expect(
+      screen.getByText('Or open their mail of November 1, 2026 in your old mailbox: a mail like this has its own link at the bottom.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no link for a sender the old provider did not confirm, and says why', async () => {
+    service.fetchSender.mockResolvedValue(detail({ sender: CLUB, ways: [], withheld: 'not_confirmed' }));
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'What can I do about club.example?' }));
+    expect(
+      await screen.findByText(
+        'No link is shown: your old provider did not confirm that this mail really came from club.example. Do not use a link in such a mail; go to their site yourself.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('says so when the mail offers nothing Ownpace can read', async () => {
+    service.fetchSender.mockResolvedValue(detail({ sender: BANK, ways: [] }));
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'What can I do about Bank (bank.example)?' }));
+    expect(await screen.findByText('Their mail offers no unsubscribe link that Ownpace can read.')).toBeInTheDocument();
+  });
+
+  it('says the server’s sentence when the old mailbox cannot be read now', async () => {
+    service.fetchSender.mockRejectedValue(
+      refusal(409, 'mailbox_not_readable', 'The old mailbox could not be read just now.', 'De oude mailbox kon nu niet worden gelezen.'),
+    );
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not read: The old mailbox could not be read just now.');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('marks what the person did, and offers the new address only where the address changes', async () => {
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    await screen.findByText('Ownpace sends nothing. You do this yourself:');
+    expect(screen.queryByRole('button', { name: 'I gave them my new address' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear my mark' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'I stopped this' }));
+    expect(service.markSender).toHaveBeenCalledWith(MAPPING, 's-shop', 'stopped');
+  });
+
+  it('offers the new address where the address changes, with how to keep a sender', async () => {
+    const changes = { changes: true, newAddress: 'jan@new.example' } as const;
+    service.fetchWhoWrites.mockResolvedValue(list({ address: changes, senders: [sender({ mark: 'stopped', markedAt: '2026-12-02T10:00:00.000Z' })] }));
+    service.fetchSender.mockResolvedValue(detail({ address: changes }));
+    const user = renderPage();
+    expect(await screen.findByText('Stopped')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    expect(
+      await screen.findByText(
+        'Want to keep this? First give them your new address, jan@new.example, at their site or by answering them. When their mail arrives at the new address, stop the old one.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'I gave them my new address' }));
+    expect(service.markSender).toHaveBeenCalledWith(MAPPING, 's-shop', 'moved');
+    // A mark can be taken off.
+    expect(screen.getByRole('button', { name: 'Clear my mark' })).toBeInTheDocument();
+  });
+});
+
+describe('deleting the list', () => {
+  it('asks once, and deletes only on the yes', async () => {
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Delete this list' }));
+    expect(service.deleteWhoWrites).not.toHaveBeenCalled();
+    expect(screen.getByText('Delete the list and take back your yes?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'No, keep it' }));
+    expect(service.deleteWhoWrites).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Delete this list' }));
+    service.fetchWhoWrites.mockResolvedValue(BEFORE_THE_YES);
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    expect(service.deleteWhoWrites).toHaveBeenCalledWith(MAPPING);
+    // The page is the yes again: the list and the yes are gone together.
+    expect(await screen.findByRole('button', { name: 'Yes, make the list' })).toBeInTheDocument();
+  });
+});
+
+describe('a Dutch reader', () => {
+  it('reads the page in Dutch, the server’s refusal included', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    service.startWhoWritesScan.mockRejectedValue(
+      refusal(409, 'first_copy_not_done', 'The first copy of this mailbox is still being made.', 'De eerste kopie wordt nog gemaakt.'),
+    );
+    const user = renderPage();
+    expect(await screen.findByRole('heading', { name: 'Wie schrijft er nog naar jan@old.example?' })).toBeInTheDocument();
+    expect(screen.getByText('Abonnementen/diensten')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Nieuwsbrieven en marketing' })).toBeInTheDocument();
+    expect(screen.getByText('laatst op 1 november 2026 · 12 berichten · ongeveer maandelijks')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Kijk opnieuw' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Niet gestart: De eerste kopie wordt nog gemaakt.');
+  });
+});

@@ -86,6 +86,7 @@ vi.mock('./pages/Deletions', () => ({ default: () => <div>screen:deletions</div>
 vi.mock('./pages/Moves', () => ({ default: () => <div>screen:moves</div> }));
 vi.mock('./pages/Failures', () => ({ default: () => <div>screen:failures</div> }));
 vi.mock('./pages/Sharing', () => ({ default: () => <div>screen:sharing</div> }));
+vi.mock('./pages/WhoWrites', () => ({ default: () => <div>screen:who-writes</div> }));
 vi.mock('./pages/Setup', () => ({ default: () => <div>screen:setup</div> }));
 vi.mock('./pages/Connections', () => ({ default: () => <div>screen:connections</div> }));
 vi.mock('./pages/Docs', () => ({ default: () => <div>screen:docs</div> }));
@@ -288,6 +289,16 @@ describe('per-mapping routes stay shared — real in both editions', () => {
       renderAt('/mappings/acme/confirmed');
 
       expect(await screen.findByText('screen:confirmed')).toBeInTheDocument();
+    });
+
+    // Who still writes to a mailbox (workplan 0188 T6). Shared: both editions
+    // answer `/correspondents` in one shape, and each refuses it by itself
+    // where the list is switched off.
+    it(`/mappings/acme/who-writes mounts the list of who writes on ${name}`, async () => {
+      editionFlag.selfhost = selfhost;
+      renderAt('/mappings/acme/who-writes');
+
+      expect(await screen.findByText('screen:who-writes')).toBeInTheDocument();
     });
   }
 });

@@ -85,6 +85,7 @@ import { PersonGrantLinkSection, PersonViewLinkSection, isGoogleKind } from '../
 import { personLinkApi, type AwaitingGrant, type WaitingAccount } from '../services/grant-link-service.ts';
 import { isSelfHost } from '../services/edition.ts';
 import { AddressChanges } from '../components/AddressChanges.tsx';
+import { WhoWritesEntry } from '../components/WhoWritesEntry.tsx';
 import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
 import type { Locale } from '../i18n/strings.ts';
 
@@ -534,6 +535,11 @@ const Person: React.FC = () => {
         canWrite
         headingId="addresses"
       />
+
+      {/* Who still writes to their old mailbox (0188 §6): drawn only for a
+          mailbox the server says is the reader's own, so on a colleague's
+          page, and where the list is switched off, nothing is here. */}
+      <WhoWritesEntry mappingIds={migrations.map((m) => m.id)} />
 
       {/* For them (the drawing's "For Anna"): one grant link for all of their
           Google accounts, made, copied and revoked here (ADR-0035, amended

@@ -74,6 +74,7 @@ vi.mock('./pages/Deletions', () => ({ default: () => <div>screen:deletions</div>
 vi.mock('./pages/Moves', () => ({ default: () => <div>screen:moves</div> }));
 vi.mock('./pages/Failures', () => ({ default: () => <div>screen:failures</div> }));
 vi.mock('./pages/Sharing', () => ({ default: () => <div>screen:sharing</div> }));
+vi.mock('./pages/WhoWrites', () => ({ default: () => <div>screen:who-writes</div> }));
 vi.mock('./pages/Verify', () => ({ default: () => <div>screen:verify</div> }));
 vi.mock('./pages/Confirmed', () => ({ default: () => <div>screen:confirmed</div> }));
 vi.mock('./pages/Report', () => ({ default: () => <div>screen:report</div> }));
@@ -126,13 +127,15 @@ describe('the routes under one migration', () => {
         'mappings/:mappingId/moves',
         'mappings/:mappingId/failures',
         'mappings/:mappingId/sharing',
+        'mappings/:mappingId/who-writes',
         'mappings/:mappingId/verify',
         'mappings/:mappingId/confirmed',
         'mappings/:mappingId/report',
         'mappings/:mappingId/finish',
       ]),
     );
-    expect(MIGRATION_ROUTES).toHaveLength(10);
+    // Eleven since the list of who writes to a mailbox (workplan 0188 T6).
+    expect(MIGRATION_ROUTES).toHaveLength(11);
   });
 });
 
