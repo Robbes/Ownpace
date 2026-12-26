@@ -10230,6 +10230,19 @@ paths:
                     properties:
                       rows: { type: integer, minimum: 0 }
                       confirmed: { type: integer, minimum: 0 }
+                  correspondents:
+                    type: object
+                    description: |
+                      The organisation's lists of who writes to a mailbox
+                      (ADR-0056, proposed), counted: how many lists, and how
+                      many senders on them. Never a sender's name or domain
+                      (workplan 0188 D4): the view behind it has no column
+                      for one. Read in the same transaction, and recorded by
+                      the same support read.
+                    required: [lists, senders]
+                    properties:
+                      lists: { type: integer, minimum: 0 }
+                      senders: { type: integer, minimum: 0 }
         '400':
           description: The id in the path is not a uuid.
         '401': { $ref: '#/components/responses/Unauthorized' }

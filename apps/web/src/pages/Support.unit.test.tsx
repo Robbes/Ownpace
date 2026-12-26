@@ -398,6 +398,25 @@ describe('one organisation', () => {
     expect(counts.closest('section')!.textContent).not.toMatch(/@/);
   });
 
+  it('counts their lists of who writes and the senders on them, and names no sender (workplan 0188 D4)', async () => {
+    tenantMock.mockResolvedValue({ ...DETAIL, correspondents: { lists: 2, senders: 31 } });
+    const first = mount(<SupportTenantDetail />, `/support/tenants/${TENANT.tenant_id}`, '/support/tenants/:tenantId');
+    const counts = await screen.findByText(/^2 list\(s\) with 31 sender\(s\) in all\./);
+    expect(counts.closest('section')).toHaveTextContent(OPERATOR_STRINGS['support.correspondents']);
+    first.unmount();
+
+    tenantMock.mockResolvedValue({ ...DETAIL, correspondents: { lists: 0, senders: 0 } });
+    const second = mount(<SupportTenantDetail />, `/support/tenants/${TENANT.tenant_id}`, '/support/tenants/:tenantId');
+    expect(await screen.findByText(OPERATOR_STRINGS['support.correspondents.none'])).toBeInTheDocument();
+    second.unmount();
+
+    // An API older than this screen sends no counts, and nothing is drawn of them.
+    tenantMock.mockResolvedValue(DETAIL);
+    mount(<SupportTenantDetail />, `/support/tenants/${TENANT.tenant_id}`, '/support/tenants/:tenantId');
+    await screen.findByText('Alpha mail');
+    expect(screen.queryByText(OPERATOR_STRINGS['support.correspondents'])).not.toBeInTheDocument();
+  });
+
   it('says an organisation with no address change has none, and draws nothing from an API that sends no counts', async () => {
     tenantMock.mockResolvedValue({ ...DETAIL, addressChanges: { rows: 0, confirmed: 0 } });
     const first = mount(<SupportTenantDetail />, `/support/tenants/${TENANT.tenant_id}`, '/support/tenants/:tenantId');

@@ -196,6 +196,12 @@ export interface SupportTenantDetail {
    * address column. Absent from an API older than this screen.
    */
   readonly addressChanges?: { readonly rows: number; readonly confirmed: number };
+  /**
+   * The organisation's lists of who writes to a mailbox, COUNTED (workplan
+   * 0188 D4): how many lists and how many senders. Never a sender's name.
+   * Absent from an API older than this screen.
+   */
+  readonly correspondents?: { readonly lists: number; readonly senders: number };
 }
 
 export interface SupportMigrationDetail {

@@ -1133,7 +1133,7 @@ export const SupportTenantDetail: React.FC = () => {
     );
   }
 
-  const { tenant, connections, migrations, invoices, usage, members, addressChanges } = query.data;
+  const { tenant, connections, migrations, invoices, usage, members, addressChanges, correspondents } = query.data;
 
   return (
     <div>
@@ -1248,6 +1248,16 @@ export const SupportTenantDetail: React.FC = () => {
         <Section title={t('support.addressChanges')} empty={t('support.addressChanges.none')} rows={addressChanges.rows}>
           <p className="px-3 py-2 text-sm text-gray-700" data-address-change-counts>
             {t('support.addressChanges.counts', { rows: addressChanges.rows, confirmed: addressChanges.confirmed })}
+          </p>
+        </Section>
+      )}
+
+      {/* Their lists of who writes to a mailbox, counted and never named
+          (workplan 0188 D4): only the person whose mailbox it is sees who. */}
+      {correspondents && (
+        <Section title={t('support.correspondents')} empty={t('support.correspondents.none')} rows={correspondents.lists}>
+          <p className="px-3 py-2 text-sm text-gray-700" data-correspondent-counts>
+            {t('support.correspondents.counts', { lists: correspondents.lists, senders: correspondents.senders })}
           </p>
         </Section>
       )}
