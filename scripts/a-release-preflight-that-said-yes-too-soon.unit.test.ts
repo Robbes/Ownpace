@@ -417,6 +417,9 @@ describe('CI and the scan on main ran the commit, and ran the suite', () => {
   it('and with neither way whole, speaks of the one the run has most legs of', () => {
     const mostly = but(hosted, 'unit-tests (4)', () => jobs.filter((j) => j.name === 'unit-tests (all)').map((j) => ({ ...j, conclusion: 'failure' })));
     expect(ciGreen(run, mostly, C).sentence).toBe('CI run #4694 on main is green, and unit-tests (4) did not run: the merge before the nights must be one that runs the suite');
+    // As many legs of the one as of the other: the first of the two is spoken of, the shards.
+    const even = [...jobs.filter((j) => !j.name.startsWith('unit-tests')), ...hosted.filter((j) => j.name === 'unit-tests (1)'), ...jobs.filter((j) => j.name === 'unit-tests (all)').map((j) => ({ ...j, conclusion: 'failure' }))];
+    expect(ciGreen(run, even, C).sentence).toContain(`is green, and ${UNIT.slice(1).map((leg) => `${leg} did not run`).join('; ')}: the merge`);
     const none = jobs.filter((j) => !j.name.startsWith('unit-tests'));
     expect(ciGreen(run, none, C).sentence).toBe(
       'CI run #4694 on main is green, and unit-tests (1) to unit-tests (8) or unit-tests (all) did not run: the merge before the nights must be one that runs the suite',
