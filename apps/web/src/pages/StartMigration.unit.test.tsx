@@ -3187,6 +3187,82 @@ describe('Your new address (workplan 0168 §6.2)', () => {
       expect(startMock).toHaveBeenCalledWith('m-cal');
     });
 
+    it('puts it back where it ended before the first Start, however many Starts went no further', async () => {
+      const table = server([EARLIER], { 'child@gmail.com': 'Refused.' }, true);
+      const user = userEvent.setup();
+      await toStep(user);
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await user.click(screen.getByRole('button', { name: 'Add an address change' }));
+      await user.type(screen.getByLabelText('Old address'), 'child@gmail.com');
+      await user.type(screen.getByLabelText('New address'), 'child@example.org');
+      await toCheckFromStep(user);
+      await pressStart(user);
+      await screen.findByText(/Nothing was started/);
+      // A second Start that goes no further either: the row is where this flow moved it.
+      await pressStart(user);
+      await vi.waitFor(() => expect(addMock.mock.calls.filter(([c]) => c.oldAddress === 'child@gmail.com')).toHaveLength(2));
+      expect(moved(table)).toEqual([
+        ['old@provider.example', 'first@example.org', 'confirmed'],
+        ['name@gmail.com', 'first@example.org', 'confirmed'],
+      ]);
+
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      await screen.findByRole('heading', { level: 2, name: 'Your new address' });
+      await user.click(screen.getByRole('radio', { name: 'No, keep it as it is' }));
+      await user.click(screen.getByRole('button', { name: 'Remove child@gmail.com' }));
+      await toCheckFromStep(user);
+      await pressStart(user);
+      // Where it ended before this flow touched it, not where the last Start left it.
+      expect(moved(table)).toEqual([['old@provider.example', 'name@gmail.com', 'confirmed']]);
+      expect(startMock).toHaveBeenCalledWith('m-cal');
+    });
+
+    it('confirms a row that waited and was ticked as it moves, in one change', async () => {
+      peopleMock.mockResolvedValue({ people: [{ ...ANNA, id: 'p-me', you: true }], unassigned: [] });
+      const waiting = {
+        ...EARLIER,
+        state: 'proposed' as const,
+        confirmedBy: null,
+        confirmedAt: null,
+        person: { id: 'p-me', displayName: 'Anna Jansen' },
+      };
+      const table = server([waiting], {}, true);
+      accounts('name@gmail.com');
+      const user = userEvent.setup();
+      renderAt();
+      expect(await screen.findByRole('radio', { name: 'Anna Jansen' })).toBeChecked();
+      await user.click(next());
+      await user.click(screen.getByRole('checkbox', { name: /^Google/ }));
+      await user.click(next());
+      await screen.findByRole('heading', { level: 2, name: 'What moves?' });
+      const google = screen.getByRole('group', { name: 'From Google' });
+      for (const type of ['Email', 'Contacts', 'Files', 'Tasks Experimental']) {
+        await user.click(within(google).getByRole('checkbox', { name: type }));
+      }
+      await onTo(user, 'Connect your accounts');
+      await screen.findByRole('radio', { name: /Old calendar/ });
+      await onTo(user, 'Where does it go?');
+      await vi.waitFor(() => expect(setUp()).toBeEnabled());
+      await user.click(setUp());
+      await screen.findByRole('heading', { level: 2, name: 'Your new address' });
+      await user.click(screen.getByRole('checkbox', { name: 'Confirm old@provider.example → name@gmail.com when I press Start' }));
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await toCheckFromStep(user);
+      // One line for it, as what it becomes: the tick and the move are one change.
+      expect(screen.getAllByText(/^old@provider\.example/)).toHaveLength(1);
+      expect(
+        screen.getByText('old@provider.example becomes first@example.org in contacts, calendars, tasks and shares'),
+      ).toBeInTheDocument();
+      await pressStart(user);
+      expect(updateMock.mock.calls.filter(([key]) => key === 'old@provider.example')).toEqual([
+        ['old@provider.example', { newAddress: 'first@example.org', state: 'confirmed' }],
+      ]);
+      expect(moved(table)).toEqual([
+        ['old@provider.example', 'first@example.org', 'confirmed'],
+        ['name@gmail.com', 'first@example.org', 'confirmed'],
+      ]);
+    });
+
     it('does not write the new change when the earlier one could not be moved on, and says which', async () => {
       const table = server([EARLIER], {}, true);
       const user = userEvent.setup();

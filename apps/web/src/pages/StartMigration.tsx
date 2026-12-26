@@ -707,8 +707,10 @@ const StartMigration: React.FC = () => {
    * beside *B becomes C* is refused. They are written before their asked
    * address, each to the same new one, and stay confirmed where they were and
    * whoever presses Start may confirm them: their own row, or one that is
-   * nobody's. Otherwise the table sends them back to waiting, as it does for
-   * any row whose new address changes.
+   * nobody's. One that waited and was ticked for confirming here (N12) is
+   * confirmed as it moves: the tick was the person's word for that address,
+   * and one change says both. Otherwise the table sends them back to waiting,
+   * as it does for any row whose new address changes.
    *
    * A row this flow moved at a Start that went no further no longer ends at
    * the asked address, so the table no longer names it: it is kept in view
@@ -726,7 +728,8 @@ const StartMigration: React.FC = () => {
           key: row.oldKey,
           old: row.oldAddress,
           new: next,
-          confirm: row.state === 'confirmed' && mayConfirm(row),
+          confirm:
+            (row.state === 'confirmed' || (confirmable(row) && confirmExisting[row.oldKey] === true)) && mayConfirm(row),
           kind: 'follows',
           for: forKey,
           row,
