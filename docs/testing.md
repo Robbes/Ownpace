@@ -1310,8 +1310,13 @@ and starts its own containers, or installs, before its first test.
 
 **How long a push to `main` takes, and a release waits for it (read on 2026-12-25 and 26).** A
 release is cut on a commit whose own CI run on `main` is green, and its preflight waits for that
-run (`docs/release.md`). Runs on `main` go one after another, each to its end: none is cancelled
-for a newer one, because the run of a commit is what proves it.
+run (`docs/release.md`). No run on `main` is cancelled for a newer one, because the run of a
+commit is what proves it. Until 2026-12-26 they also went one after another: all pushes to `main`
+shared one concurrency group, in which GitHub runs one build and keeps one waiting, and a newer
+merge takes the waiting one's place. Since that day every merge has a group of its own while
+pushes run on GitHub's runners, so its run starts at once and no other can take its place
+(`ci.yml`, above `concurrency:`). On the self-hosted runner, one box, they share the one group as
+before.
 
 | What was read | What it took |
 |---|---|
@@ -1329,8 +1334,9 @@ Release's preflight takes a commit when every one of them ran and passed. A push
 sends back to the machine has one leg of each again, which the preflight takes as well.
 `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts` holds ci.yml's two lists of shards and
 the preflight's to each other, in both states of the switch, and holds that no job of a push has
-more than one leg on the machine. What it costs is in the paragraph above: after `detect-changes`
-a push starts 14 jobs at once where it started 5, of the 20 that run at one time.
+more than one leg on the machine, and that every merge has a group of its own. What it costs is
+in the paragraph above: after `detect-changes` a push starts 14 jobs at once where it started 5, of
+the 20 that run at one time, and two merges close together now start theirs side by side.
 
 **The second Nextcloud major.** The integration tier, the dev stack and the demo run Nextcloud
 35, and the leg runs 34, which a customer who has not upgraded still runs.

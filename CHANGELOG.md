@@ -6,6 +6,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **Every merge to `main` gets a CI run of its own** (0163 T16). Merges shared one queue: a run
+  waited for the one before it, and a third merge took the waiting run's place, so that commit was
+  never built. The commit alpha.48 was cut on waited 18 minutes that way. While CI's push jobs run
+  on GitHub's runners, each merge now starts its run at once, and none can take another's place. On
+  the self-hosted runner they share the one queue as before. CI only: nothing deployed changes.
+
 - **A merge to `main` has its checks in under a third of the time, and a release waits that much
   less** (0163 T15). A merge ran the unit tests as one job of 29 minutes, and runs on `main` follow
   one another, so the release of alpha.48 waited 38 minutes for its commit's run. A merge now runs

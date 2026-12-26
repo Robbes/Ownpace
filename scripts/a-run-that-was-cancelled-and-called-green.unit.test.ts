@@ -19,7 +19,11 @@
  * than the first version of this file implied, and ci.yml's concurrency
  * comment carries the measurement — GitHub cancels the run in its one pending
  * slot whatever this flag says, so of several rapid merges the oldest and the
- * newest complete and the middle ones do not.
+ * newest complete and the middle ones do not. Since 2026-12-26 that is so for
+ * pushes on the self-hosted runner only. While they run on GitHub's runners,
+ * every push to `main` has a concurrency group of its own, so none waits and
+ * none is cancelled while it waits: property 9 of
+ * `a-merge-that-ran-beside-the-socket.unit.test.ts` holds the groups.
  *
  * On a PULL REQUEST a new commit makes the running build obsolete — the older
  * commit is not what will merge, and nobody will ever ask what it said.
