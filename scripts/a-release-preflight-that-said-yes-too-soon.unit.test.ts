@@ -138,7 +138,9 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import {
   MODES,
+  INTEGRATION_SHARDS,
   REQUIRED_CI_JOBS,
+  UNIT_SHARDS,
   validateInputs,
   dispatchedFromMain,
   previousTag,
@@ -330,45 +332,138 @@ describe('CI and the scan on main ran the commit, and ran the suite', () => {
   const jobs = fixture<{ jobs: Array<{ name: string; status: string; conclusion: string | null }> }>('ci-jobs-39866562875.json').jobs;
   const run = { id: 39866562875, run_number: 4694, event: 'push', status: 'completed', conclusion: 'success', head_sha: C, head_branch: 'main' };
 
-  it('names the jobs it requires', () => {
-    expect(REQUIRED_CI_JOBS).toEqual([
-      'lint',
-      'unit-tests (all)',
-      'ui-tests',
-      ['integration-tests (ubuntu-24.04-arm)', 'integration-tests (self-hosted)'],
-      'ci-complete',
-    ]);
+  const UNIT = Array.from({ length: 8 }, (_, i) => `unit-tests (${i + 1})`);
+  const ARM = [1, 2, 3].map((n) => `integration-tests (ubuntu-24.04-arm, ${n})`);
+
+  it('names the jobs it requires, and the two ways a push runs each suite', () => {
+    expect(REQUIRED_CI_JOBS).toEqual(['lint', [UNIT, 'unit-tests (all)'], 'ui-tests', [ARM, 'integration-tests (self-hosted)'], 'ci-complete']);
+    expect([UNIT_SHARDS, INTEGRATION_SHARDS]).toEqual([UNIT.length, ARM.length]);
   });
 
-  it('passes run 4694 on 721c6ea8, where every one of them ran', () => {
-    expect(ciGreen(run, jobs, C).kind).toBe('pass');
+  it('passes run 4694 on 721c6ea8, where every one of them ran: each suite once, on the machine', () => {
+    const once = ciGreen(run, jobs, C);
+    expect(once.kind).toBe('pass');
+    expect(once.sentence).toBe('CI run #4694 on main: lint, unit-tests (all), ui-tests, integration-tests (self-hosted), ci-complete ran and passed on C');
   });
 
-  // A push runs its one integration leg on GitHub's arm64 runner while ci.yml's switch keeps the push
-  // jobs off the machine (workplan 0132, open question 1, 2026-11-08), and the leg is named after it.
-  const onRunner = (runner: string) =>
-    jobs.map((j) => (j.name === 'integration-tests (self-hosted)' ? { ...j, name: `integration-tests (${runner})` } : j));
+  // On GitHub's arm64 runner, where a push runs while ci.yml's switch keeps the push jobs off the
+  // machine (workplan 0132, open question 1, 2026-11-08), each suite is split as a pull request's is
+  // (2026-12-26): the run's own jobs, with the two that ran once each replaced by their legs.
+  type Ran = (typeof jobs)[number];
+  const split = (legs: Record<string, string[]>): Ran[] => jobs.flatMap((j) => (legs[j.name] ? legs[j.name]!.map((name) => ({ ...j, name })) : [j]));
+  const hosted = split({ 'unit-tests (all)': UNIT, 'integration-tests (self-hosted)': ARM });
+  const but = (those: Ran[], name: string, change: (job: Ran) => Ran[]): Ran[] => {
+    expect(those.filter((j) => j.name === name), name).toHaveLength(1);
+    return those.flatMap((j) => (j.name === name ? change(j) : [j]));
+  };
 
-  it('passes a push run whose integration leg ran on GitHub’s arm64 runner, and names the leg it read', () => {
-    const hosted = ciGreen(run, onRunner('ubuntu-24.04-arm'), C);
-    expect(hosted.kind).toBe('pass');
-    expect(hosted.sentence).toMatch(/lint, unit-tests \(all\), ui-tests, integration-tests \(ubuntu-24\.04-arm\), ci-complete ran and passed/);
-  });
-
-  it('refuses a run whose only integration leg is amd64: that is not the push’s arm64 leg', () => {
-    expect(ciGreen(run, onRunner('ubuntu-24.04'), C).sentence).toMatch(
-      /integration-tests \(ubuntu-24\.04-arm\) or integration-tests \(self-hosted\) did not run/,
+  it('passes a push run on GitHub’s runner, each suite in its legs, and names the first and the last of each', () => {
+    const shards = ciGreen(run, hosted, C);
+    expect(shards.kind).toBe('pass');
+    expect(shards.sentence).toBe(
+      'CI run #4694 on main: lint, unit-tests (1) to unit-tests (8), ui-tests, ' +
+        'integration-tests (ubuntu-24.04-arm, 1) to integration-tests (ubuntu-24.04-arm, 3), ci-complete ran and passed on C',
     );
   });
 
-  it('refuses a hosted arm64 leg that failed, by its own name', () => {
-    const failed = onRunner('ubuntu-24.04-arm').map((j) => (j.name === 'integration-tests (ubuntu-24.04-arm)' ? { ...j, conclusion: 'failure' } : j));
-    expect(ciGreen(run, failed, C).sentence).toMatch(/integration-tests \(ubuntu-24\.04-arm\) ended failure/);
+  it.each([...UNIT, ...ARM])('refuses that run without %s: seven shards of eight are a suite that did not run', (leg) => {
+    const without = ciGreen(run, but(hosted, leg, () => []), C);
+    expect(without.kind).toBe('refuse');
+    expect(without.sentence).toBe(`CI run #4694 on main is green, and ${leg} did not run: the merge before the nights must be one that runs the suite`);
+  });
+
+  it.each([
+    ['failed', 'failure', 'ended failure'],
+    ['was cancelled', 'cancelled', 'ended cancelled'],
+    ['was skipped', 'skipped', 'was skipped'],
+  ])('refuses a leg that %s, by its own name, and every one that did', (_how, conclusion, said) => {
+    for (const leg of ['unit-tests (5)', 'integration-tests (ubuntu-24.04-arm, 2)']) {
+      expect(ciGreen(run, but(hosted, leg, (j) => [{ ...j, conclusion }]), C).sentence).toBe(
+        `CI run #4694 on main is green, and ${leg} ${said}: the merge before the nights must be one that runs the suite`,
+      );
+    }
+    const two = but(but(hosted, 'unit-tests (2)', (j) => [{ ...j, conclusion }]), 'unit-tests (7)', () => []);
+    expect(ciGreen(run, two, C).sentence).toContain(`unit-tests (2) ${said}; unit-tests (7) did not run`);
+  });
+
+  it('refuses a run whose only integration legs are amd64: those are a pull request’s, not the push’s on arm64', () => {
+    const amd64 = split({ 'unit-tests (all)': UNIT, 'integration-tests (self-hosted)': [1, 2, 3].map((n) => `integration-tests (ubuntu-24.04, ${n})`) });
+    expect(ciGreen(run, amd64, C).sentence).toContain(
+      'integration-tests (ubuntu-24.04-arm, 1) to integration-tests (ubuntu-24.04-arm, 3) or integration-tests (self-hosted) did not run',
+    );
+  });
+
+  it('refuses the one arm64 leg a push ran until 2026-12-26, which no push runs any more', () => {
+    const before = split({ 'integration-tests (self-hosted)': ['integration-tests (ubuntu-24.04-arm)'] });
+    expect(ciGreen(run, before, C).kind).toBe('refuse');
+  });
+
+  it('takes a suite that ran whole one way, whatever else of the other way is there', () => {
+    // No run has both. A whole way that passed is the suite run; legs of the other change nothing.
+    const both = [...jobs, ...hosted.filter((j) => j.name === 'unit-tests (3)')];
+    expect(ciGreen(run, both, C).sentence).toContain('lint, unit-tests (all), ui-tests');
+    const stray = [...hosted, ...jobs.filter((j) => j.name === 'unit-tests (all)').map((j) => ({ ...j, conclusion: 'failure' }))];
+    expect(ciGreen(run, stray, C).sentence).toContain('unit-tests (1) to unit-tests (8)');
+  });
+
+  it('reads the leg that did not pass, should a name be listed twice, whichever comes first', () => {
+    const again = (conclusion: string) => hosted.filter((j) => j.name === 'unit-tests (3)').map((j) => ({ ...j, conclusion }));
+    for (const twice of [[...hosted, ...again('failure')], [...again('failure'), ...but(hosted, 'unit-tests (3)', () => []), ...again('success')]]) {
+      expect(twice.filter((j) => j.name === 'unit-tests (3)').map((j) => j.conclusion).sort()).toEqual(['failure', 'success']);
+      expect(ciGreen(run, twice, C).sentence).toBe('CI run #4694 on main is green, and unit-tests (3) ended failure: the merge before the nights must be one that runs the suite');
+    }
+  });
+
+  it('and with neither way whole, speaks of the one the run has most legs of', () => {
+    const mostly = but(hosted, 'unit-tests (4)', () => jobs.filter((j) => j.name === 'unit-tests (all)').map((j) => ({ ...j, conclusion: 'failure' })));
+    expect(ciGreen(run, mostly, C).sentence).toBe('CI run #4694 on main is green, and unit-tests (4) did not run: the merge before the nights must be one that runs the suite');
+    // As many legs of the one as of the other: the first of the two is spoken of, the shards.
+    const even = [...jobs.filter((j) => !j.name.startsWith('unit-tests')), ...hosted.filter((j) => j.name === 'unit-tests (1)'), ...jobs.filter((j) => j.name === 'unit-tests (all)').map((j) => ({ ...j, conclusion: 'failure' }))];
+    expect(ciGreen(run, even, C).sentence).toContain(`is green, and ${UNIT.slice(1).map((leg) => `${leg} did not run`).join('; ')}: the merge`);
+    const none = jobs.filter((j) => !j.name.startsWith('unit-tests'));
+    expect(ciGreen(run, none, C).sentence).toBe(
+      'CI run #4694 on main is green, and unit-tests (1) to unit-tests (8) or unit-tests (all) did not run: the merge before the nights must be one that runs the suite',
+    );
+  });
+
+  it('a run that still goes is refused at once for a leg that already failed, and waited for otherwise', () => {
+    const going = { ...run, status: 'in_progress', conclusion: null };
+    const unended = hosted.map((j) => (j.name === 'ci-complete' ? { ...j, status: 'queued', conclusion: null } : j));
+    expect(ciGreen(going, unended, C).running).toEqual({ name: 'CI run #4694 on main', status: 'in_progress' });
+    const failed = ciGreen(going, but(unended, 'integration-tests (ubuntu-24.04-arm, 3)', (j) => [{ ...j, conclusion: 'failure' }]), C);
+    expect(failed.running).toBeUndefined();
+    expect(failed.sentence).toBe('CI run #4694 on main is in_progress, and integration-tests (ubuntu-24.04-arm, 3) ended failure already');
   });
 
   it('refuses a green run that skipped the unit tests: a docs-only merge reports success over a tree nothing tested', () => {
     const skipped = jobs.map((j) => (j.name === 'unit-tests (all)' ? { ...j, conclusion: 'skipped' } : j));
     expect(ciGreen(run, skipped, C).sentence).toMatch(/unit-tests \(all\) was skipped/);
+  });
+
+  it('refuses a merge of workplans alone as GitHub lists it: green, its suites skipped under names no leg has', () => {
+    // The jobs of CI run #7679 on main (2026-12-26), a merge of four workplans. A job with a matrix
+    // that is skipped has no legs, and GitHub lists it once, under its name as the workflow spells it.
+    const listed: Array<[string, string]> = [
+      ['detect-changes', 'success'],
+      ['docs-hygiene', 'success'],
+      ['deploy-files', 'success'],
+      ['fixture-uuid-check', 'success'],
+      ['gitleaks', 'skipped'],
+      ['commit-convention', 'skipped'],
+      ['lint', 'skipped'],
+      ['migration-lint (${{ matrix.runner }})', 'skipped'],
+      ["integration-tests (${{ (((matrix.shard == 'all') && matrix.runner) || format('{0}, {1}', matrix.runner, matrix.shard)) }})", 'skipped'],
+      ['unit-tests (${{ matrix.shard }})', 'skipped'],
+      ['ui-tests', 'skipped'],
+      ['ci-complete', 'success'],
+    ];
+    const docsOnly = ciGreen({ ...run, run_number: 7679 }, listed.map(([name, conclusion]) => ({ name, status: 'completed', conclusion })), C);
+    expect(docsOnly.kind).toBe('refuse');
+    expect(docsOnly.sentence).toBe(
+      'CI run #7679 on main is green, and lint was skipped; unit-tests (1) to unit-tests (8) or unit-tests (all) did not run; ui-tests was skipped; ' +
+        'integration-tests (ubuntu-24.04-arm, 1) to integration-tests (ubuntu-24.04-arm, 3) or integration-tests (self-hosted) did not run: ' +
+        'the merge before the nights must be one that runs the suite',
+    );
   });
 
   it('refuses a cancelled run, a running one, none, and one on another commit', () => {
@@ -1915,7 +2010,8 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
 describe('the wait for C’s own runs (the owner, 2026-12-23: "Release preflight waiting for C’s checks: yes")', () => {
   const V3 = 'v0.2.0-alpha.3';
   const TODAY = new Date().toISOString().slice(0, 10);
-  const CI = REQUIRED_CI_JOBS.map((r) => [r].flat()[0]!);
+  // Each required job as a push on GitHub's runner runs it: the first of its ways, every leg of it.
+  const CI = REQUIRED_CI_JOBS.flatMap((r) => [[r].flat()[0]!].flat());
   /** When a run ends, in minutes of the wait's own clock, and how: one that ended before the wait began ends at 0. */
   type Plan = { ends: number; conclusion?: string; jobs?: Array<{ name: string; ends: number; conclusion: string }> } | null;
   type Plans = { ci: Plan; scan: Plan; imageScan: Plan; windows: Plan; managed: Plan; selfhost: Plan; pglite: Plan };

@@ -553,11 +553,12 @@ What they teach, for any test against a database or a clock:
   On a pull request two suites are split over hosted runners: `unit-tests` over eight (`vitest
   --shard=N/8`; four until that day), and `integration-tests` over three for each of its two
   architectures, each runner with containers of its own, and the files dealt over the three by the
-  seconds they take (`vitest.shards.ts`; *How long a pull request waits*, below). On a push each is
-  one run, on arm64 like every push job (GitHub's `ubuntu-24.04-arm` during the alpha, the
-  self-hosted runner otherwise; see Runners below), under the names a release reads.
-  `scripts/a-shard-nobody-ran.unit.test.ts` runs the steps and holds that a split suite is run
-  whole;
+  seconds they take (`vitest.shards.ts`; *How long a pull request waits*, below). A push runs on
+  arm64 like every push job. On GitHub's `ubuntu-24.04-arm`, where it runs during the alpha, it has
+  the same eight and the same three since 2026-12-26, and a release reads every one of those legs
+  (*How long a push to `main` takes*, below). On the self-hosted runner each suite is one run (see
+  Runners below). `scripts/a-shard-nobody-ran.unit.test.ts` runs the steps and holds that a split
+  suite is run whole;
   **`detect-changes`** says whether the change needs the tests at all: every file git tracks does,
   but the workplans (since 2026-12-23; until then a list of paths that had missed twelve files
   unit tests read). `scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts` holds the filter to
@@ -1306,6 +1307,30 @@ created while 20 others ran waited 47 s in the median and up to 105; on an idle 
 With the suites over 14 runners it can be minutes: on a pull request pushed that evening while
 others and `main` ran too, eight of the 14 waited about three to five. A runner more also pulls
 and starts its own containers, or installs, before its first test.
+
+**How long a push to `main` takes, and a release waits for it (read on 2026-12-25 and 26).** A
+release is cut on a commit whose own CI run on `main` is green, and its preflight waits for that
+run (`docs/release.md`). Runs on `main` go one after another, each to its end: none is cancelled
+for a newer one, because the run of a commit is what proves it.
+
+| What was read | What it took |
+|---|---|
+| The run of alpha.48's commit, from its merge to `ci-complete` | 47m52s |
+| Of that, waiting for the run of the commit before it to end | 18m36s |
+| Its three longest jobs: `unit-tests (all)`, `integration-tests (ubuntu-24.04-arm)`, `ui-tests` | 28m53s, 16m24s and 7m50s |
+| The same path with each suite in its shards: a dispatch on the branch that split them (run 51871309280) | 8m12s |
+| Its eight unit shards, its three integration shards, and `ui-tests` | 3m32s to 5m38s, 4m56s to 5m24s, and 7m39s |
+
+Until 2026-12-26 a push ran each suite as one leg. The one leg was for the self-hosted runner, one
+box that also serves production, where several copies of a suite at once had workers killed. A
+push has run on GitHub's arm64 runner since 2026-11-08, and there the one leg only cost time. A
+push now runs the eight unit shards and the three arm64 integration shards of a pull request, and
+Release's preflight takes a commit when every one of them ran and passed. A push that the switch
+sends back to the machine has one leg of each again, which the preflight takes as well.
+`scripts/a-merge-that-ran-beside-the-socket.unit.test.ts` holds ci.yml's two lists of shards and
+the preflight's to each other, in both states of the switch, and holds that no job of a push has
+more than one leg on the machine. What it costs is in the paragraph above: after `detect-changes`
+a push starts 14 jobs at once where it started 5, of the 20 that run at one time.
 
 **The second Nextcloud major.** The integration tier, the dev stack and the demo run Nextcloud
 35, and the leg runs 34, which a customer who has not upgraded still runs.

@@ -98,14 +98,39 @@ import { ACCEPT_FILE, GATE_ARTIFACT, GATE_FILE, judgeGate, readAccepted, readGat
 
 export const MODES = ['preflight', 'rehearse', 'rehearse-tag', 'release', 'verify'];
 /**
- * The jobs C's push run of CI must have run and passed, each by its name, or by any of the names in
- * a list. A push runs the integration tests once, on arm64, and that leg is named after its runner:
- * `integration-tests (ubuntu-24.04-arm)` while ci.yml's push jobs run on GitHub's hosted runner
- * during the alpha (workplan 0132, open question 1, 2026-11-08), `integration-tests (self-hosted)`
- * once the repository variable `CI_PUSH_ON_SELF_HOSTED` turns them back. Either is that leg; a pull
- * request's amd64 leg, `integration-tests (ubuntu-24.04)`, is not.
+ * How many legs a push's unit tests and its arm64 integration tests run in on GitHub's runner:
+ * the two matrices of ci.yml, which `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts`
+ * holds these to.
  */
-export const REQUIRED_CI_JOBS = ['lint', 'unit-tests (all)', 'ui-tests', ['integration-tests (ubuntu-24.04-arm)', 'integration-tests (self-hosted)'], 'ci-complete'];
+export const UNIT_SHARDS = 8;
+export const INTEGRATION_SHARDS = 3;
+const legs = (count, name) => Array.from({ length: count }, (_, i) => name(i + 1));
+
+/**
+ * The jobs C's push run of CI must have run and passed. An entry is a job's name, or a list of the
+ * ways a push can have run that suite, of which the run took one. A way is a name, or the names of
+ * the legs it was split over, and then EVERY leg must have run and passed: seven green shards of
+ * eight are a suite that did not run.
+ *
+ * A push runs each suite one of two ways (ci.yml's header). On GitHub's hosted arm64 runner, where
+ * it runs during the alpha (workplan 0132, open question 1, 2026-11-08), it is split as a pull
+ * request's is since 2026-12-26: `unit-tests (1)` to `(8)`, and `integration-tests
+ * (ubuntu-24.04-arm, 1)` to `(3)`. Once the repository variable `CI_PUSH_ON_SELF_HOSTED` turns the
+ * push jobs back to the one machine that also serves production, each is one leg again:
+ * `unit-tests (all)` and `integration-tests (self-hosted)`. A pull request's amd64 legs,
+ * `integration-tests (ubuntu-24.04, 1)`, are neither.
+ */
+export const REQUIRED_CI_JOBS = [
+  'lint',
+  [legs(UNIT_SHARDS, (n) => `unit-tests (${n})`), 'unit-tests (all)'],
+  'ui-tests',
+  [legs(INTEGRATION_SHARDS, (n) => `integration-tests (ubuntu-24.04-arm, ${n})`), 'integration-tests (self-hosted)'],
+  'ci-complete',
+];
+/** The ways an entry can be met, each as the names of its legs. */
+const waysOf = (required) => (Array.isArray(required) ? required : [required]).map((way) => [way].flat());
+/** A way in a sentence: its one name, or its first leg to its last. */
+const sayWay = (way) => (way.length === 1 ? way[0] : `${way[0]} to ${way.at(-1)}`);
 export const EXPECTED_CHECKS = {
   full: [
     'inputs',
@@ -271,7 +296,7 @@ export function ciGreen(run, jobs, commit) {
   const name = `CI run #${run.run_number} on main`;
   if (run.head_sha !== commit) return refuse('ci-green', `${name} ran ${short(run.head_sha)}, not C ${short(commit)}`);
   if (run.status !== 'completed') {
-    const required = REQUIRED_CI_JOBS.flat();
+    const required = REQUIRED_CI_JOBS.flatMap(waysOf).flat();
     const failed = (jobs ?? []).filter((j) => required.includes(j.name) && j.conclusion && j.conclusion !== 'success');
     if (failed.length === 0) return stillRunning('ci-green', name, run.status);
     return refuse('ci-green', `${name} is ${run.status}, and ${failed.map((j) => `${j.name} ${endedHow(j)}`).join('; ')} already`);
@@ -279,13 +304,28 @@ export function ciGreen(run, jobs, commit) {
   if (run.conclusion !== 'success') return refuse('ci-green', `${name} ended ${run.conclusion}`);
   const problems = [];
   const ran = [];
+  // One job to a name is what `filter=latest` answers. Should a name come twice, the one that did not pass is read.
+  const byName = new Map();
+  for (const job of jobs ?? []) if ((byName.get(job.name)?.conclusion ?? 'success') === 'success') byName.set(job.name, job);
+  const present = (way) => way.filter((leg) => byName.has(leg)).length;
   for (const required of REQUIRED_CI_JOBS) {
-    const names = [required].flat();
-    const found = (jobs ?? []).find((j) => names.includes(j.name));
-    const job = found?.name ?? names.join(' or ');
-    if (!found) problems.push(`${job} did not run`);
-    else if (found.conclusion !== 'success') problems.push(`${job} ${endedHow(found)}`);
-    else ran.push(job);
+    const ways = waysOf(required);
+    const whole = ways.find((way) => way.every((leg) => byName.get(leg)?.conclusion === 'success'));
+    if (whole) {
+      ran.push(sayWay(whole));
+      continue;
+    }
+    // Otherwise the way this run took is the one it has most legs of: a way it has no leg of was not tried.
+    const took = ways.reduce((best, way) => (present(way) > present(best) ? way : best));
+    if (present(took) === 0) {
+      problems.push(`${ways.map(sayWay).join(' or ')} did not run`);
+      continue;
+    }
+    for (const leg of took) {
+      const job = byName.get(leg);
+      if (!job) problems.push(`${leg} did not run`);
+      else if (job.conclusion !== 'success') problems.push(`${leg} ${endedHow(job)}`);
+    }
   }
   return problems.length === 0
     ? pass('ci-green', `${name}: ${ran.join(', ')} ran and passed on C`)
