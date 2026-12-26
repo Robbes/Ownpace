@@ -3366,6 +3366,59 @@ accept_conditions() { # accept_conditions <label> <token> — accept what the AP
 accept_conditions "verify owner" "$VERIFY_TOKEN"
 accept_conditions "apply owner" "$APPLY_TOKEN"
 
+note "the list of who writes to a mailbox, as this stack is set (0188)"
+# THE LIST OF WHO WRITES TO A MAILBOX IS OFF UNLESS THE STACK SAYS SO (workplan
+# 0188 §8.7; ADR-0056, proposed). It may run on managed only once the privacy
+# texts say it, so what a stack does by default is the thing to ask of the
+# stack that runs: the API as it was started, behind its own sign-in.
+#
+# The API was started with `OWNPACE_WHO_WRITES` or without it (`api_env`, read
+# from Docker). Without it, or with anything but exactly `true`: the first door
+# says the list is off and names no mailbox, the yes is refused `not_enabled`
+# for the demo's own migration, and the demo organisation has no list. With
+# `true`, an operator turned it on for this stack: the first door must agree,
+# and nothing is pressed, because this gate never reads a mailbox for a list.
+who_writes_as_set() { # who_writes_as_set <label> <token> <tenant> <mapping>
+  local label="$1" tok="$2" tenant="$3" mapping="$4" set r code body lists
+  set="$(api_env OWNPACE_WHO_WRITES 2>/dev/null || true)"
+  r="$(http GET "$API/api/correspondents" "$tok")"
+  code="${r%% *}"; body="${r#* }"
+  if [ "$code" != "200" ]; then
+    echo "$label: GET /api/correspondents answered HTTP $code, and should say whether the list is on: ${body:0:200}"
+    fail_at "the list of who writes: its first door did not answer"
+    return
+  fi
+  if [ "$set" = "true" ]; then
+    if [ "$(jq -r '.enabled' <<<"$body" 2>/dev/null)" = "true" ]; then
+      echo "$label: the list of who writes is ON here, as this stack's OWNPACE_WHO_WRITES sets it. Nothing is pressed."
+    else
+      echo "$label: this stack sets OWNPACE_WHO_WRITES=true and the API says the list is off: ${body:0:200}"
+      fail_at "the list of who writes: set on, and the API says off"
+    fi
+    return
+  fi
+  if [ "$(jq -c '[.enabled, .mailboxes]' <<<"$body" 2>/dev/null)" != '[false,[]]' ]; then
+    echo "$label: OWNPACE_WHO_WRITES is not set to true on this stack, and the API does not say the list is off: ${body:0:200}"
+    fail_at "the list of who writes: on without the switch"
+    return
+  fi
+  r="$(http PUT "$API/api/correspondents/$mapping/consent" "$tok" '{"notice":"2026-12-25"}')"
+  code="${r%% *}"; body="${r#* }"
+  if [ "$code" != "409" ] || [ "$(jq -r '.error' <<<"$body" 2>/dev/null)" != "not_enabled" ]; then
+    echo "$label: a yes for the list was not refused as not_enabled while the list is off: HTTP $code ${body:0:200}"
+    fail_at "the list of who writes: a yes taken while off"
+    return
+  fi
+  lists="$(q "SELECT count(*) FROM correspondent_list WHERE tenant_id = '${tenant}'")"
+  if [ "$lists" != "0" ]; then
+    echo "$label: the list is off and the demo organisation has ${lists:-no answer for how many} list(s) of who writes."
+    fail_at "the list of who writes: a list while off"
+    return
+  fi
+  echo "$label: the list of who writes is off, its yes is refused (not_enabled), and nothing is kept."
+}
+who_writes_as_set "apply owner" "$APPLY_TOKEN" "$APPLY_TENANT" "$APPLY_MAPPING"
+
 # A HOLD ON THE DEMO'S OWN ORGANISATION, left by a run that died between the two
 # halves of "THE SAME HOLD, ON ONE ORGANISATION" below: open, it refuses every
 # sync this run is about to press. Only the demo's, because only the demo's is

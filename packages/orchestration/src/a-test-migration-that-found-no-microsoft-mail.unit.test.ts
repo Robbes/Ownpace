@@ -274,6 +274,9 @@ const WHERE_ITS_SUBJECTS_ARE_PROVEN: Readonly<Record<string, string>> = {
   GmailFolderView: 'hands on what it was asked: gmail-source-factory.unit.test.ts, the listing with `since`',
   MarkedOnlyMail: 'the marker itself, which asks: above',
   MemorySource: 'a store for tests, which lists what a test gave it',
+  SeededMailbox:
+    'a mailbox in memory for the tests of the list of who writes (0188), which lists no mail at all; a test ' +
+    "migration's marker on that list is MarkedOnlyMail's: a-wrapper-that-forgot-the-header-lines.unit.test.ts",
 };
 
 const PACKAGES = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
