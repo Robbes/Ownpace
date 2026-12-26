@@ -1133,10 +1133,14 @@ export const addressChange = pgTable(
 
 /**
  * The list of who writes to one mailbox, and the person's yes to it (ADR-0056;
- * workplan 0188 §8.3; migration 0078). One row per migration. No header line
- * is read for the list while there is no row; deleting it takes the yes back
- * and deletes the senders and what was marked for them (ON DELETE CASCADE).
- * It also says how far the reading came, and where each folder's ended.
+ * workplan 0188 §8.3, §12; migrations 0078 and 0079). One row per mailbox: a
+ * migration's (`mappingId`) or, on managed, an account's that is in no
+ * migration of mail (`connectionId`). Exactly one of the two is set and
+ * `anchorId`, the key, is that one (the CHECK is the migration's). No header
+ * line is read for the list while there is no row; deleting it takes the yes
+ * back and deletes the senders and what was marked for them (ON DELETE
+ * CASCADE). It also says how far the reading came, and where each folder's
+ * ended.
  */
 export const correspondentList = pgTable(
   'correspondent_list',
@@ -1144,9 +1148,9 @@ export const correspondentList = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenant.id, { onDelete: 'cascade' }),
-    mappingId: uuid('mapping_id')
-      .notNull()
-      .references(() => mailboxMapping.id, { onDelete: 'cascade' }),
+    anchorId: uuid('anchor_id').notNull(),
+    mappingId: uuid('mapping_id').references(() => mailboxMapping.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id').references(() => connection.id, { onDelete: 'cascade' }),
     consentedBy: text('consented_by').notNull(),
     consentedAt: timestamp('consented_at', { withTimezone: true }).notNull().defaultNow(),
     notice: text('notice').notNull(),
@@ -1164,7 +1168,10 @@ export const correspondentList = pgTable(
     folderCursors: jsonb('folder_cursors').notNull().default({}),
     stampCounts: jsonb('stamp_counts').notNull().default({}),
   },
-  (t) => [primaryKey({ columns: [t.tenantId, t.mappingId] })],
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.anchorId] }),
+    index('correspondent_list_connection_idx').on(t.connectionId).where(sql`connection_id IS NOT NULL`),
+  ],
 );
 
 /**
@@ -1180,7 +1187,7 @@ export const correspondent = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenant.id, { onDelete: 'cascade' }),
-    mappingId: uuid('mapping_id').notNull(),
+    anchorId: uuid('anchor_id').notNull(),
     senderKey: text('sender_key').notNull(),
     kind: text('kind', { enum: ['list', 'automated', 'unsure'] }).notNull(),
     displayName: text('display_name'),
@@ -1198,7 +1205,7 @@ export const correspondent = pgTable(
     lastConfirmed: boolean('last_confirmed').notNull().default(false),
   },
   (t) => [
-    uniqueIndex('correspondent_sender_key_key').on(t.tenantId, t.mappingId, t.senderKey),
+    uniqueIndex('correspondent_sender_key_key').on(t.tenantId, t.anchorId, t.senderKey),
     // What a mark's key names: a sender and its organisation.
     uniqueIndex('correspondent_id_tenant_key').on(t.id, t.tenantId),
   ],

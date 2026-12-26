@@ -441,7 +441,7 @@ describe('only the person signed in, for their own mailbox', () => {
       const res = await yes();
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(res.body.senders).toEqual([]);
-      expect(await owner('SELECT consented_by FROM correspondent_list WHERE mapping_id = $1', [JANS])).toEqual([{ consented_by: ELS }]);
+      expect(await owner('SELECT consented_by FROM correspondent_list WHERE anchor_id = $1', [JANS])).toEqual([{ consented_by: ELS }]);
       expect(await countOf('correspondent')).toBe(0);
     });
 
@@ -651,7 +651,7 @@ describe('the scan, started by a person', () => {
       await yes(FREE_BOX);
       expect((await request(app).post(`/api/correspondents/${FREE_BOX}/scan`)).status).toBe(202);
       await owner(
-        `UPDATE correspondent_list SET scan_state = 'stopped', stopped_because = $3, scan_ended_at = now() WHERE tenant_id = $1 AND mapping_id = $2`,
+        `UPDATE correspondent_list SET scan_state = 'stopped', stopped_because = $3, scan_ended_at = now() WHERE tenant_id = $1 AND anchor_id = $2`,
         [FREE, FREE_BOX, because],
       );
       expect((await request(app).post(`/api/correspondents/${FREE_BOX}/scan`)).status).toBe(202);

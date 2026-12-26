@@ -107,7 +107,7 @@ export async function seedTheScanDoor(
      ON CONFLICT (tenant_id, mapping_id, domain) DO UPDATE SET completed_at = now()`,
     [f.tenant, f.active],
   );
-  await run(`INSERT INTO correspondent_list (tenant_id, mapping_id, consented_by, notice) VALUES ($1, $2, $3, '2026-12-25')`, [
+  await run(`INSERT INTO correspondent_list (tenant_id, anchor_id, mapping_id, consented_by, notice) VALUES ($1, $2, $2, $3, '2026-12-25')`, [
     f.tenant,
     f.active,
     THE_MEMBER,
@@ -203,7 +203,7 @@ export function enqueueDoors(f: EnqueueFixture): readonly Door[] {
       accepted: 202,
       task: 'run-correspondent-scan',
       wrote: async () =>
-        (await f.count(`SELECT count(*) AS n FROM correspondent_list WHERE mapping_id = $1 AND scan_state <> 'never'`, [f.active])) +
+        (await f.count(`SELECT count(*) AS n FROM correspondent_list WHERE anchor_id = $1 AND scan_state <> 'never'`, [f.active])) +
         (await auditRows()),
       // A press that went through leaves a scan under way, and the next press
       // would be told so: the row as it was before any scan.

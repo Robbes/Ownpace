@@ -39,7 +39,7 @@ import {
   endScanLeftOpen,
   giveConsent,
   markScanQueued,
-  readConsentedMappings,
+  readConsentedAnchors,
   readCorrespondent,
   readCorrespondentList,
   readCorrespondents,
@@ -211,7 +211,7 @@ export async function handleCorrespondents(
     for (const m of ctx.mappings()) {
       const row = await withTenant(ctx.driver, m.config.tenantId, async (db) => ({
         mailbox: await mailboxOf(db, m),
-        consented: (await readConsentedMappings(db, m.config.tenantId)).includes(m.mailboxMappingId),
+        consented: (await readConsentedAnchors(db, m.config.tenantId)).includes(m.mailboxMappingId),
       }));
       if (!row.mailbox.copiesMail) continue;
       mailboxes.push({

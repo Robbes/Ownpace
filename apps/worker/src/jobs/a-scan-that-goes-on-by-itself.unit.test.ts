@@ -156,7 +156,7 @@ const row = async (): Promise<Row | undefined> =>
   (
     await query<Row>(
       `SELECT scan_state, stopped_because, folders_read, messages_read, folder_cursors, scan_started_at, scan_touched_at
-         FROM correspondent_list WHERE tenant_id = $1 AND mapping_id = $2`,
+         FROM correspondent_list WHERE tenant_id = $1 AND anchor_id = $2`,
       [TENANT, MAPPING],
     )
   )[0];

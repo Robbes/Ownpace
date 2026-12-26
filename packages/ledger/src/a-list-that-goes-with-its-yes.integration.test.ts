@@ -43,13 +43,14 @@ import {
   CORRESPONDENT_LIST_KEPT_DAYS,
   beginScan,
   deleteCorrespondentList,
+  moveAccountListIntoMigration,
   endScan,
   endScanLeftOpen,
   giveConsent,
   markScanQueued,
   pruneCorrespondentLists,
   readMailMigrationEnd,
-  readConsentedMappings,
+  readConsentedAnchors,
   readCorrespondent,
   readCorrespondentList,
   readCorrespondents,
@@ -71,6 +72,9 @@ const B = '01880003-e29b-41d4-a716-446655440002' as TenantId;
 const MAPPING_A = '01880003-e29b-41d4-a716-446655440011' as MappingId;
 const MAPPING_A2 = '01880003-e29b-41d4-a716-446655440013' as MappingId;
 const MAPPING_B = '01880003-e29b-41d4-a716-446655440012' as MappingId;
+/** An account of each organisation that is in no migration: what a list can hang on since migration 0079. */
+const ACCOUNT_A = '01880003-e29b-41d4-a716-446655440151';
+const ACCOUNT_B = '01880003-e29b-41d4-a716-446655440152';
 const BY = 'subject-of-the-person';
 const NOTICE = '2026-12-25';
 
@@ -101,6 +105,7 @@ const FRIEND = (ref: string, at: number): MessageRead => mail(ref, at, { From: '
 const tallies = (messages: MessageRead[]): SenderTally[] => [...tallyMessages(messages).values()];
 
 const FOREIGN_KEY_VIOLATION = '23503';
+const CHECK_VIOLATION = '23514';
 const INSUFFICIENT_PRIVILEGE = '42501';
 
 /** How the database answered: its own code, and the constraint it names, from under the query wrapper. */
@@ -151,7 +156,21 @@ describe('the list of who writes to a mailbox, on a real database', () => {
     appPool = new Pool({ connectionString: appUserUrl(TEST_DB_URL) });
     await seedTenant(A, [MAPPING_A, MAPPING_A2], '01');
     await seedTenant(B, [MAPPING_B], '02');
+    await seedAccounts();
   });
+
+  /** An account of each organisation that no migration reads. */
+  async function seedAccounts(): Promise<void> {
+    for (const [id, tenantId] of [
+      [ACCOUNT_A, A],
+      [ACCOUNT_B, B],
+    ] as const) {
+      await db
+        .insert(schemaPg.connection)
+        .values({ id, tenantId, role: 'source', kind: 'imap', displayName: 'an account', config: {}, status: 'connected' })
+        .onConflictDoNothing();
+    }
+  }
 
   afterAll(async () => {
     await db.delete(schemaPg.tenant).where(sql`id IN (${A}::uuid, ${B}::uuid)`);
@@ -189,7 +208,7 @@ describe('the list of who writes to a mailbox, on a real database', () => {
     await expect(
       asA((d) =>
         d.execute(sql`
-          INSERT INTO correspondent (tenant_id, mapping_id, sender_key, kind, domain, messages, confirmed_messages,
+          INSERT INTO correspondent (tenant_id, anchor_id, sender_key, kind, domain, messages, confirmed_messages,
                                      first_seen_at, last_seen_at, last_ref)
           VALUES (${A}::uuid, ${MAPPING_A}::uuid, 'list:news.shop.example', 'list', 'shop.example', 1, 0, now(), now(), 'm1')`),
       ),
@@ -200,13 +219,13 @@ describe('the list of who writes to a mailbox, on a real database', () => {
   it('records the yes once, and the same yes again moves neither its day nor its notice', async () => {
     const first = await yes();
     expect(first.given).toBe(true);
-    expect(first.list).toMatchObject({ mappingId: MAPPING_A, consentedBy: BY, notice: NOTICE, scanState: 'never', folderCursors: {} });
+    expect(first.list).toMatchObject({ anchorId: MAPPING_A, of: 'migration', consentedBy: BY, notice: NOTICE, scanState: 'never', folderCursors: {} });
     const again = await asA((d) => giveConsent(d, A, MAPPING_A, { by: 'somebody-else', notice: 'another-notice' }));
     expect(again.given).toBe(false);
     expect(again.list.consentedBy).toBe(BY);
     expect(again.list.notice).toBe(NOTICE);
     expect(again.list.consentedAt.getTime()).toBe(first.list.consentedAt.getTime());
-    expect(await asA((d) => readConsentedMappings(d, A))).toEqual([MAPPING_A]);
+    expect(await asA((d) => readConsentedAnchors(d, A))).toEqual([MAPPING_A]);
   });
 
   it('another organisation never sees a list, a sender or a mark, and cannot write into this one', async () => {
@@ -704,6 +723,171 @@ describe('the list of who writes to a mailbox, on a real database', () => {
       await yes();
       await path(MAPPING_A, A, 'email', 'cutover', ago(200));
       expect((await pruneCorrespondentLists(db, NOW)).deleted).toBe(0);
+    });
+  });
+
+  /**
+   * A LIST MADE FROM AN ACCOUNT (migration 0079; workplan 0188 §12). The
+   * owner: *"I want to use this new features after a mailbox was added as an
+   * account. So, even before it was added within a migration."* A list's key
+   * is the id of what it hangs on: a migration, or an account that is in no
+   * migration. The row says which, the database holds that it is exactly one,
+   * and a list moves from its account into the migration that account is put
+   * into, with everything the person did.
+   */
+  describe('a list made from an account', () => {
+    const yesFor = (by = BY) => asA((d) => giveConsent(d, A, ACCOUNT_A, { by, notice: NOTICE }, 'account'));
+    const partOf = (anchor: string, messages: MessageRead[]) =>
+      asA((d) =>
+        writeScanPart(d, A, anchor, {
+          folder: 'INBOX',
+          cursor: 'headers:1:5',
+          tallies: tallies(messages),
+          messagesRead: messages.length,
+          folderDone: false,
+          now: new Date('2026-12-26T23:00:00Z'),
+        }),
+      );
+    const rowOf = async (anchor: string) =>
+      (
+        await db.execute(
+          sql`SELECT anchor_id, mapping_id, connection_id, consented_by FROM correspondent_list WHERE tenant_id = ${A}::uuid AND anchor_id = ${anchor}::uuid`,
+        )
+      ).rows[0];
+
+    it('hangs on the account, is read and written by the account’s id, and goes with the account', async () => {
+      const first = await yesFor();
+      expect(first.given).toBe(true);
+      expect(first.list).toMatchObject({ anchorId: ACCOUNT_A, of: 'account', consentedBy: BY, scanState: 'never' });
+      expect(await rowOf(ACCOUNT_A)).toEqual({ anchor_id: ACCOUNT_A, mapping_id: null, connection_id: ACCOUNT_A, consented_by: BY });
+      // A migration's list still hangs on its migration.
+      await yes();
+      expect(await rowOf(MAPPING_A)).toEqual({ anchor_id: MAPPING_A, mapping_id: MAPPING_A, connection_id: null, consented_by: BY });
+      expect((await asA((d) => readCorrespondentList(d, A, MAPPING_A)))?.of).toBe('migration');
+
+      expect(await partOf(ACCOUNT_A, [SHOP('m1', 1), BANK('m2', 2), FRIEND('m3', 3)])).toBe(true);
+      const senders = await asA((d) => readCorrespondents(d, A, ACCOUNT_A));
+      expect(senders.map((sender) => sender.domain).sort()).toEqual(['bank.example', 'shop.example']);
+      expect(await asA((d) => readConsentedAnchors(d, A, BY))).toEqual([ACCOUNT_A, MAPPING_A]);
+      // The other mailbox's list has none of it.
+      expect(await asA((d) => readCorrespondents(d, A, MAPPING_A))).toEqual([]);
+
+      // Deleting the account deletes its list and its senders, and nothing of the migration's.
+      await db.delete(schemaPg.connection).where(sql`id = ${ACCOUNT_A}::uuid`);
+      expect(await asA((d) => readCorrespondentList(d, A, ACCOUNT_A))).toBeNull();
+      expect((await db.execute(sql`SELECT count(*)::int AS n FROM correspondent WHERE tenant_id = ${A}::uuid`)).rows[0]?.n).toBe(0);
+      expect(await asA((d) => readCorrespondentList(d, A, MAPPING_A))).not.toBeNull();
+      await seedAccounts();
+    });
+
+    it('is another organisation’s to neither read nor write, and hangs on no account of theirs', async () => {
+      await yesFor();
+      await partOf(ACCOUNT_A, [SHOP('m1', 1)]);
+      expect(await asB((d) => readCorrespondentList(d, A, ACCOUNT_A))).toBeNull();
+      expect(await asB((d) => readCorrespondents(d, A, ACCOUNT_A))).toEqual([]);
+      // Their own yes for our account is refused by row security, whichever organisation it names.
+      expect(await answerTo(asB((d) => giveConsent(d, A, ACCOUNT_A, { by: 'b', notice: NOTICE }, 'account')))).toMatchObject({
+        code: INSUFFICIENT_PRIVILEGE,
+      });
+      // And a list of theirs cannot hang on an account that is not there for them.
+      expect(await answerTo(asB((d) => giveConsent(d, B, MAPPING_A, { by: 'b', notice: NOTICE }, 'account')))).toMatchObject({
+        code: FOREIGN_KEY_VIOLATION,
+        constraint: 'correspondent_list_connection_id_fkey',
+      });
+    });
+
+    it('the database refuses a list that hangs on both, on neither, or under a key that is not what it hangs on', async () => {
+      const insert = (anchor: string, mapping: string | null, connection: string | null) =>
+        answerTo(
+          db.execute(sql`
+            INSERT INTO correspondent_list (tenant_id, anchor_id, mapping_id, connection_id, consented_by, notice)
+            VALUES (${A}::uuid, ${anchor}::uuid, ${mapping}::uuid, ${connection}::uuid, ${BY}, ${NOTICE})`),
+        );
+      const refused = { code: CHECK_VIOLATION, constraint: 'correspondent_list_anchor_check' };
+      expect(await insert(MAPPING_A, MAPPING_A, ACCOUNT_A)).toEqual(refused);
+      expect(await insert(MAPPING_A, null, null)).toEqual(refused);
+      expect(await insert(MAPPING_A, MAPPING_A2, null)).toEqual(refused);
+      expect(await insert(MAPPING_A, null, ACCOUNT_A)).toEqual(refused);
+      expect(await insert(ACCOUNT_A, null, ACCOUNT_A)).toBe('taken');
+      expect(await insert(MAPPING_A, MAPPING_A, null)).toBe('taken');
+    });
+
+    it('moves into the migration its account is put into, with its senders and what was marked', async () => {
+      const made = await yesFor();
+      await partOf(ACCOUNT_A, [SHOP('m1', 1), BANK('m2', 2)]);
+      const [bank, shop] = (await asA((d) => readCorrespondents(d, A, ACCOUNT_A))).sort((a, b) => a.domain.localeCompare(b.domain));
+      await asA((d) => recordCorrespondentAction(d, A, ACCOUNT_A, shop!.id, { action: 'stopped', by: BY }));
+
+      expect(await asA((d) => moveAccountListIntoMigration(d, A, { connectionId: ACCOUNT_A, mappingId: MAPPING_A2, by: BY }))).toBe(true);
+
+      // One row, the migration's now: nothing is left on the account.
+      expect(await asA((d) => readCorrespondentList(d, A, ACCOUNT_A))).toBeNull();
+      expect(await asA((d) => readCorrespondents(d, A, ACCOUNT_A))).toEqual([]);
+      expect(await rowOf(MAPPING_A2)).toEqual({ anchor_id: MAPPING_A2, mapping_id: MAPPING_A2, connection_id: null, consented_by: BY });
+      const list = await asA((d) => readCorrespondentList(d, A, MAPPING_A2));
+      expect(list).toMatchObject({ of: 'migration', messagesRead: 2, folderCursors: { INBOX: 'headers:1:5' } });
+      // The yes is the same yes: its day did not move.
+      expect(list!.consentedAt.getTime()).toBe(made.list.consentedAt.getTime());
+      // The same senders, by the same ids, and the mark with them.
+      const moved = (await asA((d) => readCorrespondents(d, A, MAPPING_A2))).sort((a, b) => a.domain.localeCompare(b.domain));
+      expect(moved.map((sender) => [sender.id, sender.mark])).toEqual([
+        [bank!.id, null],
+        [shop!.id, 'stopped'],
+      ]);
+      // And it goes with the migration from here on, as every migration's list does.
+      await db.delete(schemaPg.mailboxMapping).where(sql`id = ${MAPPING_A2}::uuid`);
+      expect(await asA((d) => readCorrespondentList(d, A, MAPPING_A2))).toBeNull();
+      expect((await db.execute(sql`SELECT count(*)::int AS n FROM correspondent WHERE tenant_id = ${A}::uuid`)).rows[0]?.n).toBe(0);
+      await seedTenant(A, [MAPPING_A2], '01');
+    });
+
+    it('does not move somebody else’s list, one that is being read, or onto a migration that has its own', async () => {
+      const move = (by: string, mappingId: string = MAPPING_A2) =>
+        asA((d) => moveAccountListIntoMigration(d, A, { connectionId: ACCOUNT_A, mappingId, by }));
+      await yesFor();
+      // Somebody else's: it stays where it is.
+      expect(await move('somebody-else')).toBe(false);
+      // Being read: a part writes by the account's key, and must go on finding its row.
+      expect(await asA((d) => markScanQueued(d, A, ACCOUNT_A, new Date()))).toBe('queued');
+      expect(await move(BY)).toBe(false);
+      expect(await partOf(ACCOUNT_A, [SHOP('m1', 1)])).toBe(true);
+      // The migration has a list of its own: neither is overwritten.
+      await asA((d) => endScanLeftOpen(d, A, ACCOUNT_A, new Date()));
+      await yes();
+      expect(await move(BY, MAPPING_A)).toBe(false);
+      expect((await asA((d) => readCorrespondentList(d, A, ACCOUNT_A)))?.of).toBe('account');
+      expect(await asA((d) => readCorrespondents(d, A, MAPPING_A))).toEqual([]);
+      // No list on the account: nothing to move.
+      await asA((d) => deleteCorrespondentList(d, A, ACCOUNT_A));
+      expect(await move(BY)).toBe(false);
+    });
+
+    it('is deleted 90 days after its yes, whatever any migration came to', async () => {
+      const NOW = new Date('2026-12-25T03:17:00Z');
+      const ago = (days: number): string => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+      const yesOn = (anchor: string, at: string) =>
+        db.execute(sql`UPDATE correspondent_list SET consented_at = ${at}::timestamptz WHERE anchor_id = ${anchor}::uuid`);
+      await yesFor();
+      await asB((d) => giveConsent(d, B, ACCOUNT_B, { by: 'b', notice: NOTICE }, 'account'));
+      // A migration's list of the same age is not an account's: its 90 days have not begun.
+      await yes();
+      await yesOn(ACCOUNT_A, ago(91));
+      await yesOn(ACCOUNT_B, ago(89));
+      await yesOn(MAPPING_A, ago(400));
+
+      const pruned = await pruneCorrespondentLists(db, NOW);
+      expect(pruned.deleted).toBe(1);
+      expect(await asA((d) => readCorrespondentList(d, A, ACCOUNT_A))).toBeNull();
+      expect(await asB((d) => readCorrespondentList(d, B, ACCOUNT_B))).not.toBeNull();
+      expect(await asA((d) => readCorrespondentList(d, A, MAPPING_A))).not.toBeNull();
+      expect((await pruneCorrespondentLists(db, NOW)).deleted).toBe(0);
+    });
+
+    it('is named in the audit log by its account’s id, never as a migration', async () => {
+      await yesFor();
+      await asA((d) => recordCorrespondentEvent(d, A, ACCOUNT_A, BY, { what: 'consent', notice: NOTICE }, 'account'));
+      const [logged] = (await db.execute(sql`SELECT detail FROM audit_log WHERE tenant_id = ${A}::uuid`)).rows;
+      expect(logged?.detail).toEqual({ connectionId: ACCOUNT_A, notice: NOTICE });
     });
   });
 

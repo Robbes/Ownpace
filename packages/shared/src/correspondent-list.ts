@@ -145,8 +145,16 @@ export function isCorrespondentAction(value: unknown): value is CorrespondentAct
 // ---------------------------------------------------------------------------
 
 /** One mailbox's list as its row holds it. */
+/**
+ * What a list hangs on (ledger migration 0079; workplan 0188 §12): a
+ * migration, or an account that is in no migration of mail.
+ */
+export type CorrespondentListOf = 'migration' | 'account';
+
 export interface StoredCorrespondentList {
-  readonly mappingId: string;
+  /** The list's key: the id of its migration, or of its account (`of`). */
+  readonly anchorId: string;
+  readonly of: CorrespondentListOf;
   readonly consentedBy: string;
   readonly consentedAt: Date;
   readonly notice: string;

@@ -37,8 +37,21 @@
  * marked.
  *
  * NO NAME IN THE AUDIT LOG. `recordCorrespondentEvent` names a sender by its
- * row's id and a mailbox by its migration's id. The audit log outlives the
- * list, and a sender's name must go with the list.
+ * row's id and a mailbox by its migration's or its account's id. The audit
+ * log outlives the list, and a sender's name must go with the list.
+ *
+ * ## What a list hangs on (migration 0079; workplan 0188 §12)
+ *
+ * Every function here names a list by its ANCHOR: the id of the migration it
+ * is of, or, for a list made from an account that is in no migration of mail,
+ * the id of that account (`connection`). The row says which (`mapping_id` or
+ * `connection_id`, exactly one), and each keeps its own ON DELETE CASCADE.
+ * Only three functions know the difference: `giveConsent`, which writes the
+ * row; `moveAccountListIntoMigration`, which turns an account's list into its
+ * migration's; and `pruneCorrespondentLists`, whose 90 days are counted from
+ * a mail migration's end for the one and from the yes for the other. The
+ * appliance has no account apart from its migrations, and only ever passes a
+ * migration's id.
  */
 
 import { sql } from 'drizzle-orm';
@@ -49,6 +62,7 @@ import {
   scanUnderWay,
   type CorrespondentAction,
   type CorrespondentKind,
+  type CorrespondentListOf,
   type CorrespondentMark,
   type ScanState,
   type ScanStoppedBecause,
@@ -91,7 +105,8 @@ function countsOf(value: unknown): Record<string, number> {
 
 function storedList(row: Row): StoredCorrespondentList {
   return {
-    mappingId: String(row.mapping_id),
+    anchorId: String(row.anchor_id),
+    of: row.connection_id === null || row.connection_id === undefined ? 'migration' : 'account',
     consentedBy: String(row.consented_by),
     consentedAt: dateOf(row.consented_at) ?? new Date(0),
     notice: String(row.notice),
@@ -135,7 +150,7 @@ function storedCorrespondent(row: Row): StoredCorrespondent {
   };
 }
 
-const LIST_COLUMNS = sql`mapping_id, consented_by, consented_at, notice, period_from, scan_state, scan_started_at,
+const LIST_COLUMNS = sql`anchor_id, mapping_id, connection_id, consented_by, consented_at, notice, period_from, scan_state, scan_started_at,
   scan_touched_at, scan_ended_at, folders_total, folders_read, messages_read, stopped_because, folder_cursors,
   stamp_counts`;
 
@@ -147,28 +162,29 @@ const LIST_COLUMNS = sql`mapping_id, consented_by, consented_at, notice, period_
 export async function readCorrespondentList(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
 ): Promise<StoredCorrespondentList | null> {
   const [row] = rowsOf(
     await db.execute(sql`
       SELECT ${LIST_COLUMNS} FROM correspondent_list
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid`),
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid`),
   );
   return row === undefined ? null : storedList(row);
 }
 
 /**
- * The migrations of an organisation that a yes was given for: every one, or
- * with `by` only those whose yes that one person gave. A list is its yes's
- * person's (0188 §4): a door that names a list to somebody asks with `by`.
+ * The mailboxes of an organisation that a yes was given for, by their lists'
+ * anchors (a migration's id, or an account's): every one, or with `by` only
+ * those whose yes that one person gave. A list is its yes's person's (0188
+ * §4): a door that names a list to somebody asks with `by`.
  */
-export async function readConsentedMappings(db: PgDatabase, tenantId: string, by?: string): Promise<string[]> {
+export async function readConsentedAnchors(db: PgDatabase, tenantId: string, by?: string): Promise<string[]> {
   return rowsOf(
     await db.execute(sql`
-      SELECT mapping_id FROM correspondent_list
+      SELECT anchor_id FROM correspondent_list
        WHERE tenant_id = ${tenantId}::uuid AND (${by ?? null}::text IS NULL OR consented_by = ${by ?? null}::text)
        ORDER BY consented_at`),
-  ).map((row) => String(row.mapping_id));
+  ).map((row) => String(row.anchor_id));
 }
 
 /**
@@ -197,22 +213,30 @@ const MARKED = sql`COALESCE((
  * Record the yes. The same yes again writes nothing and answers the row as it
  * stands (`given: false`): it does not move the day the yes was given, nor
  * the notice it was given to.
+ *
+ * `of` says what `anchorId` is the id of: a migration, as every list was
+ * until migration 0079 and every list of the appliance is, or an account
+ * that is in no migration of mail. The row hangs on that one, and goes when
+ * it is deleted.
  */
 export async function giveConsent(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   yes: { readonly by: string; readonly notice: string },
+  of: CorrespondentListOf = 'migration',
 ): Promise<{ readonly list: StoredCorrespondentList; readonly given: boolean }> {
   const [inserted] = rowsOf(
     await db.execute(sql`
-      INSERT INTO correspondent_list (tenant_id, mapping_id, consented_by, notice)
-      VALUES (${tenantId}::uuid, ${mappingId}::uuid, ${yes.by}, ${yes.notice})
-      ON CONFLICT (tenant_id, mapping_id) DO NOTHING
+      INSERT INTO correspondent_list (tenant_id, anchor_id, mapping_id, connection_id, consented_by, notice)
+      VALUES (${tenantId}::uuid, ${anchorId}::uuid,
+              ${of === 'migration' ? anchorId : null}::uuid, ${of === 'account' ? anchorId : null}::uuid,
+              ${yes.by}, ${yes.notice})
+      ON CONFLICT (tenant_id, anchor_id) DO NOTHING
       RETURNING ${LIST_COLUMNS}`),
   );
   if (inserted !== undefined) return { list: storedList(inserted), given: true };
-  const list = await readCorrespondentList(db, tenantId, mappingId);
+  const list = await readCorrespondentList(db, tenantId, anchorId);
   if (list === null) throw new Error('correspondent_list: a yes was neither written nor found');
   return { list, given: false };
 }
@@ -225,20 +249,60 @@ export async function giveConsent(
 export async function deleteCorrespondentList(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
 ): Promise<{ readonly deleted: boolean; readonly senders: number }> {
   const [counted] = rowsOf(
     await db.execute(sql`
       SELECT count(*)::int AS n FROM correspondent
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid`),
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid`),
   );
   const gone = rowsOf(
     await db.execute(sql`
       DELETE FROM correspondent_list
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
-      RETURNING mapping_id`),
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid
+      RETURNING anchor_id`),
   );
   return { deleted: gone.length > 0, senders: gone.length > 0 ? Number(counted?.n ?? 0) : 0 };
+}
+
+/**
+ * AN ACCOUNT'S LIST BECOMES ITS MIGRATION'S (workplan 0188 §12). A list made
+ * from an account, while it was in no migration of mail, moves into the
+ * migration that account is put into: the same row, with its senders and
+ * what was marked for them, so that nothing the person did is asked again.
+ * From then on it is a migration's list like any other: deleted with the
+ * migration, and kept by the migration's 90 days.
+ *
+ * One statement on the list's row; the senders' key follows by the
+ * database's own cascade (migration 0079). It moves only:
+ *
+ *  - a list whose yes `by` gave. Somebody else's stays where it is, and is
+ *    never this person's to read;
+ *  - where the migration has no list of its own yet;
+ *  - while no reading of it is under way: a part that is being read writes
+ *    by the account's key, and would find no row.
+ *
+ * Answers whether a list moved.
+ */
+export async function moveAccountListIntoMigration(
+  db: PgDatabase,
+  tenantId: string,
+  move: { readonly connectionId: string; readonly mappingId: string; readonly by: string },
+): Promise<boolean> {
+  const moved = rowsOf(
+    await db.execute(sql`
+      UPDATE correspondent_list l
+         SET anchor_id = ${move.mappingId}::uuid, mapping_id = ${move.mappingId}::uuid, connection_id = NULL
+       WHERE l.tenant_id = ${tenantId}::uuid AND l.anchor_id = ${move.connectionId}::uuid
+         AND l.connection_id = ${move.connectionId}::uuid
+         AND l.consented_by = ${move.by}
+         AND l.scan_state NOT IN ('queued', 'reading')
+         AND NOT EXISTS (
+           SELECT 1 FROM correspondent_list m
+            WHERE m.tenant_id = l.tenant_id AND m.anchor_id = ${move.mappingId}::uuid)
+      RETURNING l.anchor_id`),
+  );
+  return moved.length > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -253,13 +317,13 @@ export async function deleteCorrespondentList(
 export async function markScanQueued(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   now: Date,
 ): Promise<'queued' | 'under_way' | 'no_list'> {
   const [row] = rowsOf(
     await db.execute(sql`
       SELECT scan_state, scan_touched_at FROM correspondent_list
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid
          FOR UPDATE`),
   );
   if (row === undefined) return 'no_list';
@@ -269,7 +333,7 @@ export async function markScanQueued(
        SET scan_state = 'queued', scan_started_at = ${now.toISOString()}::timestamptz,
            scan_touched_at = ${now.toISOString()}::timestamptz, scan_ended_at = NULL,
            stopped_because = NULL, folders_total = NULL, folders_read = 0
-     WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid`);
+     WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid`);
   return 'queued';
 }
 
@@ -285,7 +349,7 @@ export async function markScanQueued(
 export async function beginScan(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   scan: { readonly now: Date; readonly periodFrom: Date; readonly foldersTotal: number },
 ): Promise<StoredCorrespondentList | null> {
   const [row] = rowsOf(
@@ -296,7 +360,7 @@ export async function beginScan(
              scan_ended_at = NULL, stopped_because = NULL,
              period_from = COALESCE(period_from, ${scan.periodFrom.toISOString()}::timestamptz),
              folders_total = ${scan.foldersTotal}, folders_read = 0
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid
          AND scan_state IN ('queued', 'reading')
       RETURNING ${LIST_COLUMNS}`),
   );
@@ -311,14 +375,14 @@ export async function beginScan(
  * False when there is no such row: then nothing waits, and nothing is put
  * back on a queue for it.
  */
-export async function waitUnderAHold(db: PgDatabase, tenantId: string, mappingId: string, now: Date): Promise<boolean> {
+export async function waitUnderAHold(db: PgDatabase, tenantId: string, anchorId: string, now: Date): Promise<boolean> {
   const waiting = rowsOf(
     await db.execute(sql`
       UPDATE correspondent_list
          SET scan_state = 'queued', scan_touched_at = ${now.toISOString()}::timestamptz
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid
          AND scan_state IN ('queued', 'reading')
-      RETURNING mapping_id`),
+      RETURNING anchor_id`),
   );
   return waiting.length > 0;
 }
@@ -336,7 +400,7 @@ export async function waitUnderAHold(db: PgDatabase, tenantId: string, mappingId
 export async function requeueStoppedScan(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   now: Date,
   from: ReadonlyArray<ScanStoppedBecause>,
 ): Promise<boolean> {
@@ -346,10 +410,10 @@ export async function requeueStoppedScan(
       UPDATE correspondent_list
          SET scan_state = 'queued', scan_touched_at = ${now.toISOString()}::timestamptz,
              scan_ended_at = NULL, stopped_because = NULL
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid
          AND scan_state = 'stopped'
          AND stopped_because IN (${sql.join(from.map((because) => sql`${because}`), sql`, `)})
-      RETURNING mapping_id`),
+      RETURNING anchor_id`),
   );
   return waiting.length > 0;
 }
@@ -374,7 +438,7 @@ export async function requeueStoppedScan(
 export async function endScanLeftOpen(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   now: Date,
   because: ScanStoppedBecause = 'interrupted',
 ): Promise<boolean> {
@@ -384,9 +448,9 @@ export async function endScanLeftOpen(
          SET scan_state = 'stopped', stopped_because = ${because},
              scan_ended_at = ${now.toISOString()}::timestamptz,
              scan_touched_at = ${now.toISOString()}::timestamptz
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid
          AND scan_state IN ('queued', 'reading')
-      RETURNING mapping_id`),
+      RETURNING anchor_id`),
   );
   return ended.length > 0;
 }
@@ -400,31 +464,31 @@ export async function endScanLeftOpen(
 export async function recountFromZero(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   now: Date,
   yes?: Date,
 ): Promise<boolean> {
   const [list] = rowsOf(
     await db.execute(sql`
-      SELECT mapping_id FROM correspondent_list
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid AND ${underTheSameYes(yes)}
+      SELECT anchor_id FROM correspondent_list
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid AND ${underTheSameYes(yes)}
          FOR UPDATE`),
   );
   if (list === undefined) return false;
   await db.execute(sql`
     DELETE FROM correspondent c
-     WHERE c.tenant_id = ${tenantId}::uuid AND c.mapping_id = ${mappingId}::uuid
+     WHERE c.tenant_id = ${tenantId}::uuid AND c.anchor_id = ${anchorId}::uuid
        AND NOT ${MARKED}`);
   await db.execute(sql`
     UPDATE correspondent
        SET messages = 0, confirmed_messages = 0, first_seen_at = NULL, last_seen_at = NULL, last_ref = NULL,
            offers_link = false, offers_mail = false, offers_one_click = false, last_confirmed = false
-     WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid`);
+     WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid`);
   await db.execute(sql`
     UPDATE correspondent_list
        SET folder_cursors = '{}'::jsonb, stamp_counts = '{}'::jsonb, messages_read = 0, folders_read = 0,
            scan_touched_at = ${now.toISOString()}::timestamptz
-     WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid`);
+     WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid`);
   return true;
 }
 
@@ -473,14 +537,14 @@ export interface ScanPart {
 export async function writeScanPart(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   part: ScanPart,
   yes?: Date,
 ): Promise<boolean> {
   const [list] = rowsOf(
     await db.execute(sql`
-      SELECT mapping_id, stamp_counts FROM correspondent_list
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid AND ${underTheSameYes(yes)}
+      SELECT anchor_id, stamp_counts FROM correspondent_list
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid AND ${underTheSameYes(yes)}
          FOR UPDATE`),
   );
   if (list === undefined) return false;
@@ -490,7 +554,7 @@ export async function writeScanPart(
     const [existing] = rowsOf(
       await db.execute(sql`
         SELECT c.*, NULL::text AS mark, NULL::timestamptz AS marked_at FROM correspondent c
-         WHERE c.tenant_id = ${tenantId}::uuid AND c.mapping_id = ${mappingId}::uuid AND c.sender_key = ${tally.key}
+         WHERE c.tenant_id = ${tenantId}::uuid AND c.anchor_id = ${anchorId}::uuid AND c.sender_key = ${tally.key}
            FOR UPDATE`),
     );
     const so = existing === undefined ? null : tallyOfRow(storedCorrespondent(existing));
@@ -498,15 +562,15 @@ export async function writeScanPart(
     const at = (ms: number): string => new Date(ms).toISOString();
     await db.execute(sql`
       INSERT INTO correspondent (
-        tenant_id, mapping_id, sender_key, kind, display_name, name_at, domain, list_id, messages,
+        tenant_id, anchor_id, sender_key, kind, display_name, name_at, domain, list_id, messages,
         confirmed_messages, first_seen_at, last_seen_at, last_ref, offers_link, offers_mail,
         offers_one_click, last_confirmed)
       VALUES (
-        ${tenantId}::uuid, ${mappingId}::uuid, ${sum.key}, ${sum.kind}, ${sum.name ?? null},
+        ${tenantId}::uuid, ${anchorId}::uuid, ${sum.key}, ${sum.kind}, ${sum.name ?? null},
         ${sum.nameAt === undefined ? null : at(sum.nameAt)}::timestamptz, ${sum.domain}, ${sum.listId ?? null},
         ${sum.messages}, ${sum.confirmedMessages}, ${at(sum.firstAt)}::timestamptz, ${at(sum.lastAt)}::timestamptz,
         ${sum.lastRef}, ${sum.lastOffers.link}, ${sum.lastOffers.mail}, ${sum.lastOffers.oneClick}, ${sum.lastConfirmed})
-      ON CONFLICT (tenant_id, mapping_id, sender_key) DO UPDATE
+      ON CONFLICT (tenant_id, anchor_id, sender_key) DO UPDATE
          SET kind = EXCLUDED.kind, display_name = EXCLUDED.display_name, name_at = EXCLUDED.name_at,
              domain = EXCLUDED.domain, list_id = EXCLUDED.list_id, messages = EXCLUDED.messages,
              confirmed_messages = EXCLUDED.confirmed_messages, first_seen_at = EXCLUDED.first_seen_at,
@@ -522,7 +586,7 @@ export async function writeScanPart(
            messages_read = messages_read + ${part.messagesRead},
            folders_read = folders_read + ${part.folderDone ? 1 : 0},
            scan_touched_at = ${part.now.toISOString()}::timestamptz
-     WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid`);
+     WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid`);
   return true;
 }
 
@@ -534,7 +598,7 @@ export async function writeScanPart(
 export async function endScan(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   end:
     | { readonly state: 'finished'; readonly now: Date }
     | { readonly state: 'stopped'; readonly because: ScanStoppedBecause; readonly now: Date },
@@ -547,15 +611,15 @@ export async function endScan(
          SET scan_state = ${end.state}, stopped_because = ${because},
              scan_ended_at = ${end.now.toISOString()}::timestamptz,
              scan_touched_at = ${end.now.toISOString()}::timestamptz
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid AND ${underTheSameYes(yes)}
-      RETURNING mapping_id`),
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid AND ${underTheSameYes(yes)}
+      RETURNING anchor_id`),
   );
   // The yes was taken back, or is another one now: this scan ends nothing.
   if (ended.length === 0) return false;
   if (end.state !== 'finished') return true;
   await db.execute(sql`
     DELETE FROM correspondent c
-     WHERE c.tenant_id = ${tenantId}::uuid AND c.mapping_id = ${mappingId}::uuid AND c.messages = 0
+     WHERE c.tenant_id = ${tenantId}::uuid AND c.anchor_id = ${anchorId}::uuid AND c.messages = 0
        AND NOT ${MARKED}`);
   return true;
 }
@@ -574,11 +638,11 @@ const WITH_MARK = sql`
        LIMIT 1) AS newest ON true`;
 
 /** A mailbox's senders, the one that wrote last first. */
-export async function readCorrespondents(db: PgDatabase, tenantId: string, mappingId: string): Promise<StoredCorrespondent[]> {
+export async function readCorrespondents(db: PgDatabase, tenantId: string, anchorId: string): Promise<StoredCorrespondent[]> {
   return rowsOf(
     await db.execute(sql`
       ${WITH_MARK}
-       WHERE c.tenant_id = ${tenantId}::uuid AND c.mapping_id = ${mappingId}::uuid
+       WHERE c.tenant_id = ${tenantId}::uuid AND c.anchor_id = ${anchorId}::uuid
        ORDER BY c.last_seen_at DESC NULLS LAST, c.sender_key`),
   ).map(storedCorrespondent);
 }
@@ -587,13 +651,13 @@ export async function readCorrespondents(db: PgDatabase, tenantId: string, mappi
 export async function readCorrespondent(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   correspondentId: string,
 ): Promise<StoredCorrespondent | null> {
   const [row] = rowsOf(
     await db.execute(sql`
       ${WITH_MARK}
-       WHERE c.tenant_id = ${tenantId}::uuid AND c.mapping_id = ${mappingId}::uuid AND c.id = ${correspondentId}::uuid`),
+       WHERE c.tenant_id = ${tenantId}::uuid AND c.anchor_id = ${anchorId}::uuid AND c.id = ${correspondentId}::uuid`),
   );
   return row === undefined ? null : storedCorrespondent(row);
 }
@@ -606,25 +670,25 @@ export async function readCorrespondent(
 export async function recordCorrespondentAction(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   correspondentId: string,
   did: { readonly action: CorrespondentAction; readonly by: string },
 ): Promise<{ readonly sender: StoredCorrespondent; readonly changed: boolean } | null> {
   const [locked] = rowsOf(
     await db.execute(sql`
       SELECT id FROM correspondent
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid AND id = ${correspondentId}::uuid
+       WHERE tenant_id = ${tenantId}::uuid AND anchor_id = ${anchorId}::uuid AND id = ${correspondentId}::uuid
          FOR UPDATE`),
   );
   if (locked === undefined) return null;
-  const before = await readCorrespondent(db, tenantId, mappingId, correspondentId);
+  const before = await readCorrespondent(db, tenantId, anchorId, correspondentId);
   if (before === null) return null;
   const same = did.action === 'cleared' ? before.mark === null : before.mark === did.action;
   if (same) return { sender: before, changed: false };
   await db.execute(sql`
     INSERT INTO correspondent_action (tenant_id, correspondent_id, action, acted_by)
     VALUES (${tenantId}::uuid, ${correspondentId}::uuid, ${did.action}, ${did.by})`);
-  const after = await readCorrespondent(db, tenantId, mappingId, correspondentId);
+  const after = await readCorrespondent(db, tenantId, anchorId, correspondentId);
   if (after === null) throw new Error('correspondent: a sender went while it was being marked');
   return { sender: after, changed: true };
 }
@@ -657,10 +721,15 @@ export async function readMailMigrationEnd(db: PgDatabase, tenantId: string, map
 }
 
 /**
- * Delete every list whose mailbox's mail migration finished more than
- * `CORRESPONDENT_LIST_KEPT_DAYS` days ago: its mail data type is `done`
- * (`path_lifecycle`) and ended before the cutoff. A migration kept copying
- * has not finished, so its list stays (0188 §11 A13).
+ * Delete every list whose 90 days are over (`CORRESPONDENT_LIST_KEPT_DAYS`):
+ *
+ *  - a MIGRATION'S list, when its mailbox's mail migration finished before
+ *    the cutoff: its mail data type is `done` (`path_lifecycle`) and has its
+ *    end. A migration kept copying has not finished, so its list stays
+ *    (0188 §11 A13);
+ *  - an ACCOUNT'S list, when its yes was given before the cutoff (0188 §12).
+ *    An account in no migration has no end to count from, so the day of the
+ *    yes is the day its keeping begins.
  *
  * Across organisations, so it runs where the nightly retention runs: as the
  * system role on managed, and on the appliance's own handle. It names no
@@ -671,16 +740,23 @@ export async function pruneCorrespondentLists(
   now: Date,
 ): Promise<{ readonly deleted: number; readonly cutoff: Date }> {
   const cutoff = new Date(now.getTime() - CORRESPONDENT_LIST_KEPT_DAYS * 24 * 60 * 60 * 1000);
-  const gone = rowsOf(
+  const ofMigrations = rowsOf(
     await db.execute(sql`
       DELETE FROM correspondent_list l
        USING path_lifecycle p
        WHERE p.mapping_id = l.mapping_id AND p.tenant_id = l.tenant_id
          AND p.domain = 'email' AND p.state = 'done'
          AND p.ended_at IS NOT NULL AND p.ended_at < ${cutoff.toISOString()}::timestamptz
-      RETURNING l.mapping_id`),
+      RETURNING l.anchor_id`),
   );
-  return { deleted: gone.length, cutoff };
+  const ofAccounts = rowsOf(
+    await db.execute(sql`
+      DELETE FROM correspondent_list l
+       WHERE l.connection_id IS NOT NULL
+         AND l.consented_at < ${cutoff.toISOString()}::timestamptz
+      RETURNING l.anchor_id`),
+  );
+  return { deleted: ofMigrations.length + ofAccounts.length, cutoff };
 }
 
 // ---------------------------------------------------------------------------
@@ -710,22 +786,24 @@ export function correspondentAuditAction(event: CorrespondentEvent): string {
 
 /**
  * Record who did what to a list, in the write's own transaction. A mailbox
- * is named by its migration's id and a sender by its row's id: `audit_log` is
- * never pruned, and a sender's name must go when the list goes.
+ * is named by its migration's id, or by its account's where the list was made
+ * from an account, and a sender by its row's id: `audit_log` is never pruned,
+ * and a sender's name must go when the list goes.
  */
 export async function recordCorrespondentEvent(
   db: PgDatabase,
   tenantId: string,
-  mappingId: string,
+  anchorId: string,
   actor: string,
   event: CorrespondentEvent,
+  of: CorrespondentListOf = 'migration',
 ): Promise<void> {
   await new PgLedger(db).recordAuditEvent(tenantId as TenantId, {
     actor,
     action: correspondentAuditAction(event),
     entity: 'correspondent_list',
     detail: {
-      mappingId,
+      ...(of === 'migration' ? { mappingId: anchorId } : { connectionId: anchorId }),
       ...(event.what === 'consent' ? { notice: event.notice } : {}),
       ...(event.what === 'deleted' ? { senders: event.senders } : {}),
       ...(event.what === 'marked' ? { correspondentId: event.correspondentId, mark: event.action } : {}),

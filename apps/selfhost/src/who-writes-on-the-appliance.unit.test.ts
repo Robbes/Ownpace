@@ -364,8 +364,11 @@ describe('the yes, and the scan it allows', () => {
     shapedAs('CorrespondentListView', res.body);
     // The day of a yes is the database's own, as every row's is.
     expect(res.body.consent).toEqual({ at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), notice: CORRESPONDENT_NOTICE });
-    const rows = await owner('SELECT mapping_id, consented_by, notice FROM correspondent_list');
-    expect(rows).toEqual([{ mapping_id: JANS_ROW, consented_by: 'operator', notice: CORRESPONDENT_NOTICE }]);
+    // On the appliance a list hangs on its migration, never on an account (0188 §12).
+    const rows = await owner('SELECT anchor_id, mapping_id, connection_id, consented_by, notice FROM correspondent_list');
+    expect(rows).toEqual([
+      { anchor_id: JANS_ROW, mapping_id: JANS_ROW, connection_id: null, consented_by: 'operator', notice: CORRESPONDENT_NOTICE },
+    ]);
     expect(opened).toEqual([]);
   });
 

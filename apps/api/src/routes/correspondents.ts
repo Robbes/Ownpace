@@ -49,7 +49,7 @@ import {
   endScan,
   giveConsent,
   markScanQueued,
-  readConsentedMappings,
+  readConsentedAnchors,
   readCorrespondent,
   readCorrespondentList,
   readCorrespondents,
@@ -231,7 +231,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
     }
     const overview = await withTenantDb(tenantId, pool(), async (db): Promise<CorrespondentOverview> => {
       // A yes this member gave: somebody else's on the same mailbox is not theirs to see.
-      const consented = new Set(await readConsentedMappings(db, tenantId, req.userId ?? ''));
+      const consented = new Set(await readConsentedAnchors(db, tenantId, req.userId ?? ''));
       const mailboxes = [];
       for (const mappingId of await migrationsOfMember(db, tenantId, req.userId)) {
         const mailbox = await readCorrespondentMailbox(db, tenantId, mappingId);
