@@ -111,9 +111,10 @@ reader's findings were in:
 
 - `pnpm lint`: exit 0. `pnpm typecheck`: no error.
 - `pnpm test` (unit and unit-browser): 31,449 tests in 1,826 files; 31,409 passed, 40 skipped,
-  none failed.
-- `pnpm test:ui` (the built app in Chromium, and the real appliance), run alone: 202 passed, 3 skipped
-  (WebKit is not installed here).
+  none failed. After `main` was merged in, the guards under `scripts/` and the files `main` had
+  touched again: 9,829 passed.
+- `pnpm test:ui` (the built app in Chromium, and the real appliance), run alone, with `main` at
+  `1599eed` merged in: 203 passed, 3 skipped (WebKit is not installed here).
   Among them the two pages on a phone in Dutch, the menu's entry, both pages on the appliance, and
   both pages read by axe at a desktop's width and a phone's. axe's first reading of a screen under
   a migration found one thing, in the bar every such screen shares: the migration's name was a
