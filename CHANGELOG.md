@@ -5,8 +5,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 ## [Unreleased]
 
 Who writes to a mailbox (0188), built behind a switch that is **off**: nothing below is on for
-anybody until `OWNPACE_WHO_WRITES=true` is set, and on managed that waits for the privacy texts
-(drafted in workplan 0188 §5.3, for the owner to approve). ADR-0056 is accepted (2026-12-26).
+anybody until `OWNPACE_WHO_WRITES=true` is set on a stack. The privacy policy says what the list
+reads and keeps (§4.7, both languages, approved by the owner on 2026-12-26), and ADR-0056 is
+accepted (2026-12-26).
 One migration of the ledger (0078, three tables) and one managed (0079, grants for the system role
 and a counted view for the operator), and an eighteenth background job, `run-correspondent-scan`.
 
@@ -33,6 +34,15 @@ and a counted view for the operator), and an eighteenth background job, `run-cor
   list for, and its page lists your mailboxes; a migration's own page and a person's page lead to
   it too. A large mailbox is read in parts of fifty minutes, one after the other by itself. While
   the service is paused for an update, the reading waits and goes on afterwards.
+
+### Changed
+
+- **The privacy policy says what the list of who writes to a mailbox reads and keeps** (0188;
+  still version 1.0, by the owner's decision, with no new acceptance step). A new §4.7: only after
+  your yes for that mailbox; nine header lines of each message and never its subject or text; one
+  line per sender and no link; shown only to you; nothing sent; deleted when you delete it and at
+  the latest 90 days after that mailbox's mail migration finished. §2, §4.6, §5, §6, §9 and §10
+  each gain its line. English and Dutch.
 
 ## [0.2.0-alpha.50] - 2026-12-26
 

@@ -53,7 +53,9 @@ describe('the switch', () => {
   it('is in the managed env example, unset, with the words that say when it may be set', () => {
     const example = read('deploy/compose/managed.env.example');
     expect(example).toMatch(new RegExp(`^${WHO_WRITES_SWITCH}=$`, 'm'));
-    expect(example).toMatch(/Do not set it before the privacy policy says/);
+    // Since 2026-12-26 the policy says it (§4.7), so the words say where it may be set: only where that policy is published.
+    expect(example).toMatch(/The privacy policy says what the list reads and keeps since 2026-12-26/);
+    expect(example).toMatch(/Set it only on a stack whose published policy has that section/);
   });
 
   it('is offered to an appliance’s owner commented out, so that it is off until they choose', () => {

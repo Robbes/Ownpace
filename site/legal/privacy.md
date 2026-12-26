@@ -7,6 +7,23 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-26, in both languages, for the list of who writes to a
+  mailbox (workplan 0188, ADR-0056). The owner decided on 2026-12-25 that the privacy texts are
+  altered so that the feature can run, with no new acceptance step, since nobody has accepted the
+  present version yet (0188 §10 D9), and on 2026-12-26 read the words drafted in 0188 §5.3 and
+  answered: "Privacy words are fine". So §2 says in one paragraph that Ownpace shows, if asked,
+  who still writes to a mailbox; a new §4.7 says what is read (nine header lines, never a
+  subject or a text), what is kept (one line per sender, no link, no line for a person who simply
+  wrote), who sees it (only that person), that nothing is sent, and for how long; §4.6 names the
+  senders; §5 has its row, on consent per mailbox; §6 says every Google commitment holds for the
+  list; §9 has its row (until deleted, at most 90 days after the mailbox's mail migration
+  finished); and §10 says how the yes is taken back. Why now: Google's policy asks for the words
+  before the use, and the list is switched off (OWNPACE_WHO_WRITES) wherever nobody set it. Not
+  put to the lawyer yet: whether the yes per mailbox is the express permission Microsoft's terms
+  ask for, and consent as the basis (0188 §11 A8). §6's first bullet still says "only" of the
+  migration; the new bullet beside it says the list. The Last updated line moved to 2026-12-26, in
+  both languages; ACCEPTED_WORDS re-pins both files under 1.0.
+
   Still 1.0, edited in place on 2026-12-23, in both languages, on the owner's word that day
   (workplan 0158 T2). Asked to read §5's new paragraph and whether the number moves, the owner
   answered: "1: yes" and "2: no, keep 1.0". So §5's paragraph after the table says that the app
@@ -860,7 +877,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-26
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -899,6 +916,9 @@ duplicate anything.
 **We are not a storage service.** Your messages and files pass through Ownpace to be written to
 the target you chose. We do not store them: each one only passes through while it is being
 copied, and we keep no copy of it. What we do keep about each item is the record in §4.2.
+
+If you ask for it, Ownpace also shows you who still writes to a mailbox you are leaving, so that
+you can unsubscribe or give them your new address (§4.7).
 
 ## 3. Our role, which depends on who you are
 
@@ -1272,18 +1292,41 @@ A migration touches people who never signed up with us. This is what we hold abo
   is never changed. Who added, confirmed, sent back or deleted each change, and when, stays in the
   audit log under a reference that is not the address, also after you delete the change, until
   your data is erased.
+- **Senders in the list of who writes to a mailbox** (§4.7): mostly organisations. Where a
+  sender is one person's own business, the line holds that person's name and domain.
 - **People who report a link** they were sent: see §4.5.
 - **Correspondents, and everyone else in your mail, contacts and calendars**: only what §4.2
   keeps about each item. Their name or address can appear there in a subject, as a contact's
   name or in an error text, and a distribution list keeps its members' addresses.
 
-<!-- PROPOSED, NOT IN FORCE, WAITS FOR THE OWNER (workplan 0188 §5.3, T7; ADR-0056).
-     A new §4.7 about the list of who writes to a mailbox, and lines in §2, §4.6, §5, §6, §9 and
-     §10, are drafted in docs/workplans/0188-who-writes-to-a-mailbox.md §5.3, in English and in
-     Dutch. None of it is in this text, and the list is switched off (OWNPACE_WHO_WRITES), until
-     the owner has approved the words and they are put here together with the pin that holds this
-     text (scripts/a-version-the-tester-accepted.unit.test.ts). The Dutch waits for the owner's
-     check. -->
+### 4.7 The list of who writes to a mailbox
+
+Only if you say yes, for each mailbox. The app asks you on a screen that says what follows here.
+Without your yes, nothing is read for this.
+
+What we read: from each message in that mailbox, outside Junk, Trash, Sent and Drafts, the header
+lines that say who sent it, when, and how to unsubscribe (From, Date, List-Id, List-Unsubscribe,
+List-Unsubscribe-Post, Precedence, Auto-Submitted, Feedback-ID and Authentication-Results). We do
+not read a message's subject, text or attachments for this, and we do not use whether you opened
+it. Microsoft hands over all header lines of a message when asked for any; we keep the ones named
+here and drop the rest at once.
+
+What we keep: one line for each sender that looks like a newsletter, a shop, a service or an
+account: its name and domain, the list's own identifier if it has one, the days of its first and
+last message, how many there were, whether your old provider confirmed the sender, which ways to
+unsubscribe its last message offers, and where that last message is. We keep no line for a person
+who simply wrote to you. We keep no unsubscribe link: when you open a sender, we read it again
+from that one message. We also keep what you marked for a sender (stopped, moved, kept), your yes,
+how far the reading came, and, as counts, which mail server checked the messages that were read
+(the name of your old provider's server, never a sender).
+
+What we do with it: we show it to you, and only to you, signed in, for your own mailbox. Nobody
+else in your organisation sees it, and no link's page shows it. Our support sees how many lists
+and senders there are, never a name. Fixed rules sort the senders; no AI model reads them. We send
+nothing: you unsubscribe, or change your address, yourself.
+
+How long: until you delete the list, which also takes back your yes, and at most 90 days after
+that mailbox's mail migration has finished (§9).
 
 ## 5. Why we hold it, in GDPR terms
 
@@ -1296,6 +1339,7 @@ A migration touches people who never signed up with us. This is what we hold abo
 | The record of failed attempts, and the lock on your sign-in account after 10 wrong passwords or codes in a row (§4.4) | Protecting your sign-in account from use by someone else | Legitimate interests (Art. 6(1)(f)) — yours as much as ours |
 | Your Google address on Google's list of test users (Alpha) | Letting Google allow the connection you ask for | Contract (Art. 6(1)(b)) |
 | Other people's data (§4.6): in what you migrate, a family member's access and address, the people you invite, and the mail to people you shared items with | Carrying out the migration you asked for, letting in the people you invite, and telling people, at your request, where their shared items went | Legitimate interests (Art. 6(1)(f)): yours, in moving your household's mail and files, and ours, in doing it; the limits in §4 and §9 protect theirs |
+| The list of who writes to a mailbox (§4.7) | Showing you who still holds your old address, so that you can unsubscribe or change it | Your consent (Art. 6(1)(a)), given for each mailbox, and taken back by deleting the list |
 | The audit log of who did what in your organisation, and when | Showing you, and us, what was done in your organisation and by whom | Legitimate interests (Art. 6(1)(f)) |
 | The copy made right before an update | Undoing a failed update, so that your data stays intact | Legitimate interests (Art. 6(1)(f)) |
 | Server logs, for the app and this website | Keeping the service secure and working, and counting visits in totals | Legitimate interests (Art. 6(1)(f)) |
@@ -1336,6 +1380,10 @@ including the **Limited Use** requirements. Concretely, and in our own words:
   security or to comply with the law, and aggregated figures that identify nobody.
 - We do not use Google user data to train any machine-learning or AI model, general or
   otherwise.
+- If you say yes to the list of who writes to a Google mailbox (§4.7), we use the header lines of
+  its messages to show you that list. It is a feature you asked for and see. The list is made
+  from Google user data, so every commitment above holds for it: no transfer, no advertising, no
+  human reading, no AI training.
 
 **Ownpace offers Google as a source only**: there is no Google target to choose.
 
@@ -1601,6 +1649,7 @@ target. We show you the target before anything is written.
 | The count when you review your migration (§4.3) | With the migration it was made for: until you delete that migration, or your data is erased. |
 | What belongs to your organisation rather than to one migration: its members and invitations, the distribution lists a migration found, and the audit log of who did what, and when | Until your data is erased, also after you delete the migration that found them. |
 | The addresses that change, for you and the people moving with you: whose each is, and who added, confirmed and applied each change (§4.6) | Until you delete that change, or your data is erased. Deleting a person does not delete it. |
+| The list of who writes to a mailbox (§4.7) | Until you delete it; at most 90 days after that mailbox's mail migration has finished. |
 | Which versions of the Alpha conditions, the terms and this policy each member accepted, in which language, and when (§4.4) | Until your data is erased, also after that member has left your organisation, so that it stays on record who agreed to what. |
 | The people you migrate for: each one's name, and an email address if you gave one (§4.6) | Until you delete that person, or your data is erased. Deleting a migration does not delete the person. |
 | The count of wrong tries on a grant link, per account, without the password (§4.6) | Until the link is deleted with its person, or your data is erased. |
@@ -1641,6 +1690,8 @@ not make you explain why. We may ask you to confirm that a request is yours, for
 writing from the address your account uses. These rights hold against us wherever §3 makes us
 controller — and the people in a migrated mailbox, and anyone else §4.6 names, who never held
 an account, can write to the same address.
+
+You take back your yes for a list (§4.7) by deleting the list, at any time.
 
 **Your right to object.** Where we rely on legitimate interests (§5) — our logs, the record of
 failed attempts (§4.4), the audit log, the record of what we viewed on your account, the copy made

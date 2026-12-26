@@ -694,7 +694,9 @@ describe('both locales are complete', () => {
       expect(seen(page.html), `${page.file} says "talk to us"`).not.toMatch(/talk to us/i);
       expect(seen(page.html).match(/€\d+\.\d+/g) ?? [], `${page.file} writes a price the English way`).toEqual([]);
       expect(seen(page.html).match(/\d\.\d+ ?[GT]B\b/g) ?? [], `${page.file} writes a size the English way`).toEqual([]);
-      expect(seen(page.html).match(/\bpost\b/gi) ?? [], `${page.file} says "post" for e-mail`).toEqual([]);
+      // But the name of a header line, which the privacy policy must give as it is (§4.7, RFC 8058): no word for mail.
+      const prose = seen(page.html).replaceAll('List-Unsubscribe-Post', '');
+      expect(prose.match(/\bpost\b/gi) ?? [], `${page.file} says "post" for e-mail`).toEqual([]);
     }
     const prijzen = dutch.find((p) => p.file === 'nl/prijzen.html')!.html;
     expect(prijzen).toContain('<a href="mailto:support@ownpace.eu">Neem contact met ons op</a>');
