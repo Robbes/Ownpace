@@ -2,7 +2,18 @@
 
 > **In one line:** A read of the three E2E workflows and the managed UI smoke as they stand on `main` at `4283d37`: what a person does with Ownpace that no gate tries end to end, in what order to add it, and what each costs on the one self-hosted runner.
 
-## Status — 2026-12-25 (update this block at the end of every session)
+## Status — 2026-12-26 (update this block at the end of every session)
+
+**2026-12-26: the managed gate lets somebody in who asked with an address alone.** Every grant the
+gate pressed typed a name for the organisation, and so did the route's tests. On 2026-12-26 an
+operator could let nobody in whose request held an address alone (0093's Status): the card sent
+that address back as a typed name, and the name rule of the day before refuses an address. The
+gate now presses it three ways, as deployed. Another address typed as the name is refused, and
+leaves the request open with nothing made. No name, as the card sends it, is granted, and the
+organisation is called after the address. And the asker's own address sent back, as a card of the
+release before sends it, is granted the same way. The take-back sweeps the organisations called
+after an address too, and counts them (`gate-net-zero`, eight cases more). Its first run is the one
+on the change's own branch, named in the pull request.
 
 **2026-12-25: the self-hosted run picks its ports where nothing hands one out by itself, for
 alpha.46.** E2E (self-hosted) #816 was red on its first attempt, on alpha.46's commit, before any

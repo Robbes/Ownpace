@@ -237,6 +237,88 @@ describe('and the organisation it grants itself, in the order the schema allows'
     expect(block).toContain('GRANT_ORG="Smoke Grant ${SMOKE_MAIL_RUN}"');
     expect(block, 'an unanchored tenant delete').not.toMatch(/DELETE FROM tenant(?! WHERE name LIKE 'Smoke Grant )/);
   });
+
+  it('sweeps the organisations called after an address too, both times, and counts them', () => {
+    // Letting in somebody who asked with an address alone makes an organisation
+    // called after that address (2026-12-26), which `Smoke Grant %` does not
+    // find. A sweep without the second prefix leaves two organisations a night,
+    // and a count without it calls that balanced.
+    const block = opBlock();
+    const both = "WHERE name LIKE 'Smoke Grant %' OR name LIKE 'smoke-grant-%@smoke.local'";
+    expect(block.split(`DELETE FROM tenant ${both}"`), 'the stale sweep and the take-back').toHaveLength(3);
+    expect(block).toContain(`(SELECT count(*) FROM tenant ${both})`);
+  });
+});
+
+describe('and somebody who asked with an address alone, the grant an operator presses most', () => {
+  /**
+   * On 2026-12-26 an operator could let nobody in who had asked with an address
+   * alone. The card of the release before sent that address back as if it were
+   * typed, and the name rule of the day before refuses an address. The route's
+   * tests typed names, and this gate's grant typed one too: nothing anywhere
+   * pressed the button the way most cards are pressed.
+   *
+   * The gate presses it now, three ways. This holds the three, and their order.
+   */
+  const alone = (): string => {
+    const at = smoke.indexOf('# ---------- AND SOMEBODY WHO ASKED WITH AN ADDRESS ALONE');
+    const end = smoke.indexOf('# TAKE IT BACK. Requests first, then tenants', at);
+    expect(at, 'the block is gone').toBeGreaterThan(-1);
+    expect(end, 'the take-back no longer follows the block').toBeGreaterThan(at);
+    return smoke.slice(at, end);
+  };
+
+  it('knocks with an address and nothing else', () => {
+    const block = alone();
+    expect(block).toContain('for knock in "$BARE_EMAIL" "$BACK_EMAIL"; do');
+    expect(block).toContain(`-d "$(jq -nc --arg e "$knock" '{email:$e, locale:"en"}')"`);
+  });
+
+  it('lets in a card nobody typed in: no name is sent at all', () => {
+    expect(alone()).toContain(`let_in_unnamed 'no name' "$bare_id" "$BARE_EMAIL" '{}'`);
+  });
+
+  it('lets in what a card of the release before sends: the asker’s own address as the name', () => {
+    expect(alone()).toMatch(
+      /let_in_unnamed 'their own address sent back' "\$back_id" "\$BACK_EMAIL" \\\n\s+"\$\(jq -nc --arg n "\$BACK_EMAIL" '\{organisationName:\$n\}'\)"/,
+    );
+  });
+
+  it('asks the database what the organisation is called, and wants the address', () => {
+    // The reply says 201 either way. What the organisation is called is the
+    // thing its owner and every invitation of theirs will read.
+    const block = alone();
+    expect(block).toContain(`called="$(q "SELECT name FROM tenant WHERE id::text = '\${made}'"`);
+    expect(block).toContain('if [ "$code" = "201" ] && [ -n "$made" ] && [ "$called" = "$email" ]; then');
+  });
+
+  it('refuses another address as the name first, on the request it then grants', () => {
+    const block = alone();
+    const refused = block.indexOf(`"$(jq -nc --arg n "$OTHER_EMAIL" '{organisationName:$n}')"`);
+    const granted = block.indexOf("let_in_unnamed 'no name'");
+    expect(refused, 'the refusal is gone').toBeGreaterThan(-1);
+    expect(refused, 'the refusal comes after the grant, so it is asked of a settled request').toBeLessThan(granted);
+    expect(block.slice(0, refused)).toMatch(/http POST "\$API\/api\/access-requests\/\$\{bare_id\}\/grant" "\$OP_TOKEN" \\\n\s+$/);
+    // Refused, by its name, with the request still open and nothing made.
+    expect(block).toContain(
+      'if [ "$code" = "400" ] && [ "$refusal" = "organisation_name_refused" ] && [ "$still" = "1/0" ]; then',
+    );
+    expect(block).toContain("(SELECT count(*) FROM access_request WHERE id = '${bare_id}' AND state = 'open')");
+    expect(block).toContain("(SELECT count(*) FROM tenant WHERE name = '${OTHER_EMAIL}')");
+  });
+
+  it('gives all three a name the take-back sweeps, the one that must never exist too', () => {
+    const block = alone();
+    for (const name of ['BARE', 'BACK', 'OTHER']) {
+      expect(block).toContain(`${name}_EMAIL="smoke-grant-${name.toLowerCase()}-\${SMOKE_MAIL_RUN}@smoke.local"`);
+    }
+  });
+
+  it('fails the run on each of them', () => {
+    // Two knocks that did not land, the refusal, and the grant: a line that
+    // prints what went wrong and does not fail is read by nobody.
+    expect(alone().match(/\bfail_at\b/g)).toHaveLength(3);
+  });
 });
 
 describe('and the refusals it files, which no grant deletes for it', () => {

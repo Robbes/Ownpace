@@ -25,6 +25,7 @@ import {
   nextcloudDavUrl,
   offers,
   offersOneFolder,
+  folderNamedAfter,
   sharesItsDestination,
   type PlannedMigration,
   type Route,
@@ -412,5 +413,48 @@ describe('where a migration’s files start (0153 open question 5, item 4)', () 
     expect(folderValue('dropbox', 'https://www.dropbox.com/home/Holiday%202019')).toBe('/Holiday 2019');
     // The whole Dropbox is not one folder.
     expect(folderValue('dropbox', '/')).toBe('');
+  });
+});
+
+describe('a folder named after a login, as the create door takes one', () => {
+  it('is the login itself where the door takes it', () => {
+    for (const login of ['anna@example.nl', 'anna', 'Anna Jansen', 'anna.jansen']) {
+      expect(folderNamedAfter(login)).toBe(login);
+    }
+  });
+
+  it('joins what a backslash separates, and keeps both parts: two domains’ anna are two accounts', () => {
+    expect(folderNamedAfter('KANTOOR\\anna')).toBe('KANTOOR-anna');
+    expect(folderNamedAfter('A\\anna')).not.toBe(folderNamedAfter('B\\anna'));
+  });
+
+  it('is one folder, not a path, where a login holds a slash', () => {
+    expect(folderNamedAfter('kantoor/anna')).toBe('kantoor-anna');
+    expect(folderNamedAfter('/anna/')).toBe('anna');
+  });
+
+  it('leaves out the parts the door refuses: an empty one, a dot and two dots', () => {
+    expect(folderNamedAfter('kantoor\\\\anna')).toBe('kantoor-anna');
+    expect(folderNamedAfter('..\\anna')).toBe('anna');
+    expect(folderNamedAfter('./anna')).toBe('anna');
+    expect(folderNamedAfter('kantoor\\ \\anna')).toBe('kantoor-anna');
+  });
+
+  it('is empty where nothing is left, so the page falls back to the provider’s word', () => {
+    for (const login of ['', '\\', '/', '..', './..']) {
+      expect(folderNamedAfter(login)).toBe('');
+    }
+  });
+
+  it('never makes what the door refuses, whatever the login', async () => {
+    // The door's own rule, not a copy of it: `parseTargetFolderPrefix` is what
+    // the create route and the appliance's file both call.
+    const { parseTargetFolderPrefix } = await import('@openmig/shared');
+    for (const login of ['KANTOOR\\anna', 'a/b\\c', '..\\..\\anna', 'anna@example.nl', '\\\\server\\anna', ' . / .. ']) {
+      const folder = folderNamedAfter(login);
+      expect(() => parseTargetFolderPrefix(folder), login).not.toThrow();
+      // And it comes back as it went: the door trims and changes nothing else.
+      expect(parseTargetFolderPrefix(folder) ?? '', login).toBe(folder);
+    }
   });
 });

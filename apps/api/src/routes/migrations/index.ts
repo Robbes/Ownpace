@@ -775,6 +775,19 @@ function refuseUnreadableKey(
  * App key — the field that prompted this — still has to be retyped. That is
  * the cost of the chosen boundary, not an oversight.
  */
+/**
+ * A stored address, unless it carries a name or a password before an `@`
+ * (`https://anna:secret@cloud.example/…`), or is no address at all. Nothing
+ * refuses such an address when it is typed, and what stands before the `@` is
+ * a secret in a box that is not one: it stays in the row, and the box stays
+ * empty, as every box of that panel was before 0078.
+ */
+function addressWithoutASignIn(url: string | undefined): string | undefined {
+  if (url === undefined || !URL.canParse(url)) return undefined;
+  const { username, password } = new URL(url);
+  return username === '' && password === '' ? url : undefined;
+}
+
 export function knownConnectionValues(
   role: 'source' | 'target',
   type: string,
@@ -796,6 +809,12 @@ export function knownConnectionValues(
     rootFolderId: str(cfg.rootFolderId),
     rootPath: str(cfg.rootPath),
     userId: str(cfg.userId),
+    // THE ADDRESS A DAV ACCOUNT IS ROOTED AT, where it was typed as one
+    // (2026-12-26). A Nextcloud destination asks for it and for no host, and
+    // *Replace credentials* demands every required box: without this, renewing
+    // an app password meant typing the address again, to a door that does not
+    // store it. Never an address that carries a sign-in of its own.
+    url: addressWithoutASignIn(str(cfg.url)),
     // WHICH STORE an export archive's row is in (0148 T9 review). The wizard
     // reusing the row starts its choice from this, so the screen shows the
     // store the pass will read rather than this edition's default — which on

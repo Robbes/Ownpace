@@ -175,6 +175,30 @@ describe('PUT /api/connections/:id/credentials records who replaced the account'
     expect(JSON.stringify(recorded[0]!.detail)).not.toMatch(/@|password|example|Anna/);
   });
 
+  it('takes what the account list says of a Nextcloud destination, sent back with a new password', async () => {
+    // What the panel does when it opens (`Connections.tsx`): it starts from
+    // what the row knows and what it is saved as, and somebody types the one
+    // thing that changed. Until 2026-12-26 the list left the address out, the
+    // one box this kind requires, and the answer was "To continue, fill in:
+    // DAV base URL": for an address the account has, to a door that does not
+    // store it.
+    const page = await request.get('/api/connections').set('Authorization', `Bearer ${token(TENANT)}`);
+    const shown = (
+      page.body.connections as Array<{
+        id: string;
+        knownValues?: Record<string, string>;
+        savedAs?: Record<string, string>;
+      }>
+    ).find((c) => c.id === TARGET);
+    expect(shown?.knownValues, JSON.stringify(shown)).toMatchObject({ url: NEW.url });
+
+    const res = await replace({ ...shown!.knownValues, ...shown!.savedAs, password: NEW.password });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.rotated).toBe(true);
+    // The new password, under the account it had.
+    expect(await storedAccount()).toMatchObject({ username: OLD.username, password: NEW.password });
+  });
+
   it("a source's replacement is recorded as a source: the side is the connection's own", async () => {
     await pool.query(
       `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, secret_ref, status)

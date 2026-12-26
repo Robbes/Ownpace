@@ -406,6 +406,28 @@ export function sharesItsDestination(m: PlannedMigration, planned: ReadonlyArray
 }
 
 /**
+ * A FOLDER NAMED AFTER A LOGIN, AS THE CREATE DOOR TAKES ONE (2026-12-26).
+ *
+ * The folder a migration gets of its own is filled in with the account it
+ * comes from. A login can hold a backslash (`KANTOOR\anna`, as a mail server
+ * of one's own often asks), and the door refuses a backslash in a folder, an
+ * empty part, `.` and `..` (`parseTargetFolderPrefix`): so the page filled in
+ * a folder its own door refused, in English, two screens later.
+ *
+ * Each part of the login that the door would read as a boundary or refuse is
+ * joined with a dash. Joined and not dropped: `A\anna` and `B\anna` are two
+ * accounts, and the folder is there to keep two apart. Empty where nothing is
+ * left, so the caller falls back to the provider's own word.
+ */
+export function folderNamedAfter(login: string): string {
+  return login
+    .split(/[\\/]/)
+    .map((part) => part.trim())
+    .filter((part) => part !== '' && part !== '.' && part !== '..')
+    .join('-');
+}
+
+/**
  * WHERE A MIGRATION'S FILES START (0153 open question 5, item 4; the owner,
  * 2026-10-04: *"go with the recommendations"*). Under *Files* on *What
  * moves?*, *All of …* or *Only one folder*; the folder itself is asked once

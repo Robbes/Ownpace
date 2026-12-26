@@ -2,7 +2,17 @@
 
 > **In one line:** The Migrations page lists people: one flow (who, from where, what, to where) takes a person from one or more old accounts to a new home and creates their migrations underneath, and protocols, kinds and ids stay off screen until needed. Four faults the audit found go first.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-26 (update this block at the end of every session)
+
+**2026-12-26: the folder a migration gets of its own is one the create door takes (open question
+5, item 4).** The box is filled in with the login the account is saved under. A login can hold a
+backslash (`KANTOOR\anna`, as a mail server of one's own often asks), the create door refuses a
+backslash in a folder, and the refusal came at *Set up*, in English, two screens after a box
+nobody may have looked at. The page now joins what a backslash or a slash separates with a dash
+(`folderNamedAfter`) and keeps both parts: two domains' `anna` are two accounts, and the folder is
+there to keep two apart. Its test asks the door's own rule (`parseTargetFolderPrefix`), not a copy
+of it. What somebody types in the box is sent as typed, as before. Found by reading every form
+against its door (0093's Status).
 
 **2026-12-23: a stored grant starts the next pass at once, a grant during a hold is not lost, and
 *Needs you* counts a migration that stopped (T5 (b), T3 (c)).**
