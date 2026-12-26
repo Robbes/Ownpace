@@ -4,12 +4,26 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
-Who writes to a mailbox (0188), built behind a switch that is **off**: nothing below is on for
-anybody until `OWNPACE_WHO_WRITES=true` is set on a stack. The privacy policy says what the list
-reads and keeps (§4.7, both languages, approved by the owner on 2026-12-26), and ADR-0056 is
-accepted (2026-12-26).
+## [0.2.0-alpha.50] - 2026-12-26
+
+Made the day alpha.49 went live, and folded a second time the same afternoon. The fault of that
+morning was one of a kind, a screen that fills in what nobody typed and whose own door refuses it,
+so every form was read against its door and four more of the kind are mended: renaming an
+organisation nobody named (0093), a second move at *Your new address* (0168), replacing a
+destination's password without its server's address, on a panel that shows that address and no
+longer asks for it (0078), and a folder named after a login with a backslash (0153). The release's
+end-to-end run now lets somebody in who asked with an address alone (0179).
+
+It also carries who writes to a mailbox (0188), built behind a switch that is **off**: nothing of
+it is on for anybody until `OWNPACE_WHO_WRITES=true` is set on a stack. The privacy policy says
+what the list reads and keeps (§4.7, both languages, approved by the owner on 2026-12-26), and
+ADR-0056 is accepted (2026-12-26).
+
 One migration of the ledger (0078, three tables) and one managed (0079, grants for the system role
 and a counted view for the operator), and an eighteenth background job, `run-correspondent-scan`.
+No job schema version (49), pg-boss version or identity provider version moved since alpha.49.
+**A deploy of this release over alpha.49 is one-way**, by those two migrations: the way back is the
+copy the deploy takes before it.
 
 ### Added
 
@@ -46,36 +60,6 @@ and a counted view for the operator), and an eighteenth background job, `run-cor
 
 ### Fixed
 
-- **A second move takes the earlier address change with it** (0168). Somebody who went from an
-  older address to this one, and now leaves this one too, has a row *older becomes this* in the
-  organisation's address changes. *Your new address* proposed *this becomes new* beside it, which
-  the table refuses as a chain, and nothing started. The step now says before the answer that the
-  earlier address gets the new one too, and Start writes that first. It stays confirmed where it
-  was and whoever presses Start may confirm it; otherwise it waits for its person, and the check
-  says so. Somebody going back to an address they once left is still refused, in the table's
-  words.
-
-- ***Replace credentials* shows where the server is, and no longer asks for it** (0078). The
-  panel showed a server's address, host and port as boxes, filled in and open to typing, and its
-  door stored none of them: a rotation replaces a sign-in, not where the migrations on an account
-  are rooted. Another server typed there was checked against the old one and called replaced. The
-  three are shown as text now, with one sentence that the server stays and that another server is
-  another account, and the door neither asks for them nor reads them.
-
-## [0.2.0-alpha.50] - 2026-12-26
-
-A small release, made the morning alpha.49 went live. That morning's fault was one of a kind, a
-screen that fills in what nobody typed and whose own door refuses it, so every form was read
-against its door and three more of the kind are mended: renaming an organisation nobody named
-(0093), replacing a Nextcloud destination's password (0078), and a folder named after a login with
-a backslash (0153). The release's end-to-end run now lets somebody in who asked with an address
-alone (0179). No migration of the ledger and no managed one, and no job schema version (49),
-pg-boss version or identity provider version moved since alpha.49. A deploy of this release over
-alpha.49 or alpha.48 is reversible; **over alpha.46 it is one-way**, by alpha.47's two managed
-migrations.
-
-### Fixed
-
 - **An organisation nobody named can be given a name** (0093). Somebody let in on an address alone,
   or by a code, has an organisation called after that address until they name it. *Rename* started
   its box with the stored name, and the rename door refuses an address: saved unchanged, or with a
@@ -94,6 +78,21 @@ migrations.
   two migrations send the same kind of data to one destination, each gets a folder named after its
   account. A login such as `KANTOOR\anna` gave a folder the create door refuses, in English, two
   screens later. The parts are joined with a dash now: `KANTOOR-anna`.
+- **A second move takes the earlier address change with it** (0168). Somebody who went from an
+  older address to this one, and now leaves this one too, has a row *older becomes this* in the
+  organisation's address changes. *Your new address* proposed *this becomes new* beside it, which
+  the table refuses as a chain, and nothing started. The step now says before the answer that the
+  earlier address gets the new one too, and Start writes that first. It stays confirmed where it
+  was and whoever presses Start may confirm it; otherwise it waits for its person, and the check
+  says so. Somebody going back to an address they once left is still refused, in the table's
+  words.
+
+- ***Replace credentials* shows where the server is, and no longer asks for it** (0078). The
+  panel showed a server's address, host and port as boxes, filled in and open to typing, and its
+  door stored none of them: a rotation replaces a sign-in, not where the migrations on an account
+  are rooted. Another server typed there was checked against the old one and called replaced. The
+  three are shown as text now, with one sentence that the server stays and that another server is
+  another account, and the door neither asks for them nor reads them.
 
 ## [0.2.0-alpha.49] - 2026-12-26
 
