@@ -5248,7 +5248,7 @@ if [ -n "${STACK_ISSUER:-}" ]; then
     # A STALE SET FIRST, for the window where a run died mid-block. Same
     # backstop and same order as the take-back below.
     q "DELETE FROM access_request WHERE email LIKE 'smoke-grant-%@smoke.local'" >/dev/null 2>&1 || true
-    q "DELETE FROM tenant WHERE name LIKE 'Smoke Grant %'" >/dev/null 2>&1 || true
+    q "DELETE FROM tenant WHERE name LIKE 'Smoke Grant %' OR name LIKE 'smoke-grant-%@smoke.local'" >/dev/null 2>&1 || true
 
     # Knock, unauthenticated, exactly as the public form does.
     gk="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "${API}/api/access-requests" \
@@ -5522,11 +5522,83 @@ if [ -n "${STACK_ISSUER:-}" ]; then
       fi
     fi
 
-    # TAKE IT BACK. Requests first, then tenants — see the header above.
+    # ---------- AND SOMEBODY WHO ASKED WITH AN ADDRESS ALONE ----------
+    #
+    # Every grant above typed a name for the organisation. Most people who ask
+    # give an address and nothing else, and then the operator's card sends no
+    # name at all: the organisation is called after what they wrote, until its
+    # owner names it.
+    #
+    # ON 2026-12-26 THAT WAS CLOSED ON LIVE FOR A NIGHT. The card of the release
+    # before put the asker's address in the name box itself and sent it back as
+    # if somebody had typed it, and the name rule of the day before refuses an
+    # address: the operator could let nobody in who had asked that way. The
+    # route's tests typed names, and so did this gate.
+    #
+    # So the door is asked three ways, as it is deployed:
+    #   1. ANOTHER ADDRESS TYPED AS THE NAME is refused, and writes nothing. It
+    #      comes first and on the request the next step grants, so the refusal
+    #      is seen to leave that request open.
+    #   2. NO NAME, as the card sends it now: granted, and called after the
+    #      address.
+    #   3. THE ASKER'S OWN ADDRESS SENT BACK, as a card of the release before
+    #      still open in a browser sends it: granted the same way.
+    #
+    # All three names begin with the prefix the take-back below sweeps, the one
+    # that must never exist included.
+    BARE_EMAIL="smoke-grant-bare-${SMOKE_MAIL_RUN}@smoke.local"
+    BACK_EMAIL="smoke-grant-back-${SMOKE_MAIL_RUN}@smoke.local"
+    OTHER_EMAIL="smoke-grant-other-${SMOKE_MAIL_RUN}@smoke.local"
+    for knock in "$BARE_EMAIL" "$BACK_EMAIL"; do
+      curl -sS -o /dev/null -X POST "${API}/api/access-requests" -H 'Content-Type: application/json' \
+        -d "$(jq -nc --arg e "$knock" '{email:$e, locale:"en"}')" || true
+    done
+    bare_id="$(q "SELECT id FROM access_request WHERE email = '${BARE_EMAIL}' AND state = 'open'" 2>/dev/null | awk 'NR==1')"
+    back_id="$(q "SELECT id FROM access_request WHERE email = '${BACK_EMAIL}' AND state = 'open'" 2>/dev/null | awk 'NR==1')"
+    if [ -z "$bare_id" ] || [ -z "$back_id" ]; then
+      echo "two knocks with an address alone are not both in the queue: '${bare_id}' and '${back_id}'"; fail_at
+    else
+      r="$(http POST "$API/api/access-requests/${bare_id}/grant" "$OP_TOKEN" \
+        "$(jq -nc --arg n "$OTHER_EMAIL" '{organisationName:$n}')")"
+      code="${r%% *}"; body="${r#* }"
+      refusal="$(jq -r '.error // empty' <<<"$body" 2>/dev/null || true)"
+      still="$(q "SELECT (SELECT count(*) FROM access_request WHERE id = '${bare_id}' AND state = 'open')
+               ||'/'|| (SELECT count(*) FROM tenant WHERE name = '${OTHER_EMAIL}')" 2>/dev/null || echo '?')"
+      if [ "$code" = "400" ] && [ "$refusal" = "organisation_name_refused" ] && [ "$still" = "1/0" ]; then
+        echo "another address typed as the organisation's name is refused, and the request stays open: HTTP 400, ${refusal}"
+      else
+        echo "another address typed as the name: HTTP ${code}, error='${refusal}', request open/organisation made = ${still}"
+        echo "    Expected 400, organisation_name_refused and 1/0. An invitation carries the"
+        echo "    organisation's name to any address its owner types, so an address is no name."
+        fail_at
+      fi
+
+      let_in_unnamed() { # let_in_unnamed <what was sent> <request id> <the asker's address> <the body>
+        local sent="$1" id="$2" email="$3" made called
+        r="$(http POST "$API/api/access-requests/${id}/grant" "$OP_TOKEN" "$4")"
+        code="${r%% *}"; body="${r#* }"
+        made="$(jq -r '.tenantId // empty' <<<"$body" 2>/dev/null || true)"
+        called="$(q "SELECT name FROM tenant WHERE id::text = '${made}'" 2>/dev/null | awk 'NR==1')"
+        if [ "$code" = "201" ] && [ -n "$made" ] && [ "$called" = "$email" ]; then
+          echo "somebody who asked with an address alone is let in (${sent}), and their organisation is called after the address"
+        else
+          echo "letting in somebody who asked with an address alone (${sent}): HTTP ${code}, organisation called '${called}' — ${body:0:240}"
+          echo "    Expected 201 and an organisation called '${email}'. This is the card nobody"
+          echo "    typed in, and the grant an operator presses most."
+          fail_at
+        fi
+      }
+      let_in_unnamed 'no name' "$bare_id" "$BARE_EMAIL" '{}'
+      let_in_unnamed 'their own address sent back' "$back_id" "$BACK_EMAIL" \
+        "$(jq -nc --arg n "$BACK_EMAIL" '{organisationName:$n}')"
+    fi
+
+    # TAKE IT BACK. Requests first, then tenants — see the header above. The
+    # second pattern is for the organisations called after an address.
     q "DELETE FROM access_request WHERE email LIKE 'smoke-grant-%@smoke.local'" >/dev/null 2>&1 || true
-    q "DELETE FROM tenant WHERE name LIKE 'Smoke Grant %'" >/dev/null 2>&1 || true
+    q "DELETE FROM tenant WHERE name LIKE 'Smoke Grant %' OR name LIKE 'smoke-grant-%@smoke.local'" >/dev/null 2>&1 || true
     g_left="$(q "SELECT (SELECT count(*) FROM access_request WHERE email LIKE 'smoke-grant-%@smoke.local')
-              ||'/'|| (SELECT count(*) FROM tenant WHERE name LIKE 'Smoke Grant %')" 2>/dev/null || echo '?')"
+              ||'/'|| (SELECT count(*) FROM tenant WHERE name LIKE 'Smoke Grant %' OR name LIKE 'smoke-grant-%@smoke.local')" 2>/dev/null || echo '?')"
     if [ "$g_left" = "0/0" ]; then
       echo "the gate's organisation was taken back: requests/tenants left = ${g_left}"
     else
