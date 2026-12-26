@@ -330,7 +330,7 @@ router.post('/:mappingId/scan', authenticate, async (req: AuthenticatedRequest, 
     const by = req.userId ?? '';
 
     // What may refuse the press, and then the mark, in one transaction: whose
-    // mailbox it is, the yes, the first copy, on Free the pace, and that no
+    // mailbox it is, the yes, the list's 90 days, on Free the pace, and that no
     // scan is under way. The row is read FOR UPDATE by the mark, so a second
     // press at once finds the first one's.
     const before = await withTenantDb(tenantId, pool(), async (db) => {

@@ -310,14 +310,14 @@ describe('switched on', () => {
       enabled: true,
       mailboxes: [
         { mappingId: JANS, mailbox: 'jan@old.example', consented: false, cannotStart: null },
-        // Its first copy is still being made: said here, before anybody opens its page.
-        { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: 'first_copy_not_done' },
+        // Its first copy is still being made, and a list can be made for it all the same.
+        { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null },
       ],
     });
     await yes();
     expect((await ask('GET', '/correspondents')).body.mailboxes).toEqual([
       { mappingId: JANS, mailbox: 'jan@old.example', consented: true, cannotStart: null },
-      { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: 'first_copy_not_done' },
+      { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null },
     ]);
   });
 
@@ -392,22 +392,20 @@ describe('the yes, and the scan it allows', () => {
     expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
   });
 
-  it('waits for the first copy of the mail', async () => {
+  // It does not wait for the first copy of the mail, as on managed (the
+  // owner, 2026-12-26: *"Maybe one likes to cleanup first?"*). Until then
+  // this door refused `first_copy_not_done`. A mailbox whose mail is still
+  // being copied is read like any other, and its list is made.
+  it('reads a mailbox whose first copy of mail is still being made, and makes its list', async () => {
     mailboxes.set(COPYING_ROW, jansMailbox());
+    expect((await ask('GET', `/correspondents/${COPYING}`)).body).toMatchObject({ consent: null, cannotStart: null });
     expect((await yes(COPYING)).status).toBe(200);
-    refused(await ask('POST', `/correspondents/${COPYING}/scan`), 409, 'first_copy_not_done');
-    expect(scheduled).toEqual([]);
-  });
-
-  // Said BEFORE a press, as the managed API says it: the page asks no yes
-  // and offers no start that this door would only refuse.
-  it('says beforehand that a reading waits for the first copy, before a yes and after one', async () => {
-    expect((await ask('GET', `/correspondents/${COPYING}`)).body).toMatchObject({ consent: null, cannotStart: 'first_copy_not_done' });
-    expect((await yes(COPYING)).status).toBe(200);
-    const after = (await ask('GET', `/correspondents/${COPYING}`)).body;
-    expect(after.consent).not.toBeNull();
-    expect(after.cannotStart).toBe('first_copy_not_done');
-    expect((await ask('GET', `/correspondents/${JANS}`)).body.cannotStart).toBeNull();
+    expect((await ask('POST', `/correspondents/${COPYING}/scan`)).status).toBe(202);
+    expect(scheduled.map((job) => job.jobId)).toEqual([scanJobId(COPYING)]);
+    await runScheduled();
+    const list = (await ask('GET', `/correspondents/${COPYING}`)).body;
+    expect(list.scan).toMatchObject({ state: 'finished' });
+    expect(list.senders.length).toBeGreaterThan(0);
   });
 
   // No list is made once its 90 days are over, as on managed: the clean-up

@@ -25,11 +25,10 @@
  * DRAFTS SINCE THE OWNER'S FIRST READING ON THE OTA STACK (2026-12-26),
  * waiting for the owner: `whoWrites.address.notConfirmed`, which replaces a
  * sentence that told a mailbox leaving its provider that its address stays;
- * `whoWrites.scan.waitsFirstCopy` and `whoWrites.scan.termOver`, which are
- * the doors' own refusals (`firstCopyNotDone`, `termOver`), said before
- * anything is pressed; `whoWrites.entry.when`, which says when a list can
- * be made (the owner: *"That should be made more clear"*); and the two
- * states beside a mailbox, `whoWrites.overview.waits` and `.termOver`.
+ * `whoWrites.scan.termOver`, which is the doors' own refusal (`termOver`),
+ * said before anything is pressed; `whoWrites.entry.when`, which says when a
+ * list can be made (the owner: *"That should be made more clear"*); and the
+ * state beside a mailbox whose 90 days are over, `whoWrites.overview.termOver`.
  *
  * The page never says *plan*: that word is the billing pages' (D11).
  */
@@ -39,21 +38,21 @@ export const en = {
   'whoWrites.name': 'Subscriptions/services',
   'whoWrites.heading': 'Who still writes to {address}?',
   'whoWrites.entry.text': 'See who still writes to your old address, and stop it or give them your new one.',
-  // When: after the first copy, and afterwards too. Nothing is kept for it while a migration
-  // runs: the old mailbox is read once more, so it must still be there to read.
+  // When: from the moment a mailbox is in a migration, before or while its mail is copied, and
+  // afterwards too. Nothing is kept for it while a migration runs: the old mailbox is read
+  // once more, so it must still be there to read.
   'whoWrites.entry.when':
-    "You can do this once the first copy of a mailbox's mail is in, and afterwards too: up to 90 days after its mail migration has finished, while the old mailbox can still be read.",
+    'You can do this as soon as a mailbox is in a migration here: before or while its mail is copied, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read.',
   'whoWrites.loadFailed': 'The list could not be read.',
 
   // The menu's page: each mailbox a list can be made for (0188 §6.5).
   'whoWrites.overview.off': 'This list is not turned on here.',
   'whoWrites.overview.none': 'There is no mailbox of yours here whose mail Ownpace copies.',
   // What the server says of a mailbox is whether a yes was given, so that is what is said: a
-  // yes is not yet a list (the first copy may not be in, a reading may not have finished).
+  // yes is not yet a list (a reading may not have started, or not have finished).
   'whoWrites.overview.yes': 'You said yes',
   'whoWrites.overview.noYes': 'No list yet',
   // Why no reading of a mailbox can start now, beside it.
-  'whoWrites.overview.waits': 'Waits for the first copy',
   'whoWrites.overview.termOver': 'Finished more than 90 days ago',
   'whoWrites.overview.all': 'All your mailboxes',
 
@@ -80,10 +79,7 @@ export const en = {
     'No new address is confirmed for this mailbox, so the list shows only how to stop a sender. Does your address change? Confirm the new address first, under Addresses on your own page. The list then also shows how to give it to each sender.',
 
   // How far the reading came.
-  // The scan door's own refusal (`firstCopyNotDone`), said before anything is pressed.
-  'whoWrites.scan.waitsFirstCopy':
-    'The list can be made once the first copy of this mailbox is in. It is still being copied.',
-  // The doors' own refusal once a list's 90 days are over (`termOver`).
+  // The doors' own refusal once a list's 90 days are over (`termOver`), said before anything is pressed.
   'whoWrites.scan.termOver':
     "This mailbox's mail migration finished more than 90 days ago, so a list can no longer be made for it.",
   'whoWrites.scan.never': 'Nothing has been read yet.',
@@ -163,14 +159,13 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.heading': 'Wie schrijft er nog naar {address}?',
   'whoWrites.entry.text': 'Bekijk wie er nog naar uw oude adres schrijft, en stop het of geef uw nieuwe adres door.',
   'whoWrites.entry.when':
-    'Dat kan zodra de eerste kopie van de mail van een mailbox binnen is, en ook daarna nog: tot 90 dagen nadat de mailmigratie van die mailbox is afgerond, zolang de oude mailbox nog te lezen is.',
+    'Dat kan zodra een mailbox hier in een migratie staat: voordat of terwijl de mail wordt gekopieerd, en ook daarna nog, tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn.',
   'whoWrites.loadFailed': 'De lijst kon niet worden gelezen.',
 
   'whoWrites.overview.off': 'Deze lijst staat hier niet aan.',
   'whoWrites.overview.none': 'Er is hier geen mailbox van u waarvan Ownpace de mail migreert.',
   'whoWrites.overview.yes': 'U zei ja',
   'whoWrites.overview.noYes': 'Nog geen lijst',
-  'whoWrites.overview.waits': 'Wacht op de eerste kopie',
   'whoWrites.overview.termOver': 'Meer dan 90 dagen geleden afgerond',
   'whoWrites.overview.all': 'Al uw mailboxen',
 
@@ -192,8 +187,6 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.address.notConfirmed':
     'Voor deze mailbox is geen nieuw adres bevestigd. De lijst laat daarom alleen zien hoe u een afzender stopt. Verandert uw adres? Bevestig dan eerst het nieuwe adres, onder Adressen op uw eigen pagina. Daarna laat de lijst ook zien hoe u het aan elke afzender doorgeeft.',
 
-  'whoWrites.scan.waitsFirstCopy':
-    'De lijst kan worden gemaakt zodra de eerste kopie van deze mailbox binnen is. Die wordt nog gemaakt.',
   'whoWrites.scan.termOver':
     'De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er geen lijst meer voor worden gemaakt.',
   'whoWrites.scan.never': 'Er is nog niets gelezen.',

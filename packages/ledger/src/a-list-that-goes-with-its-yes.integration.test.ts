@@ -48,6 +48,7 @@ import {
   giveConsent,
   markScanQueued,
   pruneCorrespondentLists,
+  readMailMigrationEnd,
   readConsentedMappings,
   readCorrespondent,
   readCorrespondentList,
@@ -677,6 +678,16 @@ describe('the list of who writes to a mailbox, on a real database', () => {
       await path(MAPPING_A2, A, 'email', 'done', ago(89));
       await path(MAPPING_B, B, 'email', 'continuous', null);
       await path(MAPPING_B, B, 'calendar', 'done', ago(400));
+
+      // The day the doors count the 90 days from (`listTermOver`) is the day
+      // this clean-up counts from: the end of the MAIL data type, once it is
+      // done. Not a calendar's end, not a mail migration that is kept
+      // copying, and never another organisation's row.
+      expect((await asA((d) => readMailMigrationEnd(d, A, MAPPING_A)))?.toISOString()).toBe(ago(91));
+      expect((await asA((d) => readMailMigrationEnd(d, A, MAPPING_A2)))?.toISOString()).toBe(ago(89));
+      expect(await asB((d) => readMailMigrationEnd(d, B, MAPPING_B))).toBeNull();
+      expect(await asB((d) => readMailMigrationEnd(d, B, MAPPING_A))).toBeNull();
+      expect(await asB((d) => readMailMigrationEnd(d, A, MAPPING_A))).toBeNull();
 
       const pruned = await pruneCorrespondentLists(db, NOW);
       expect(pruned.deleted).toBe(1);

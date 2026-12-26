@@ -28,21 +28,33 @@ decided: §13 of the policy promises notice of material changes; §6's first lin
 (§11 A8). **Merged to `main` on 2026-12-26** (#2551, `0f854b4`), by the owner's word that day:
 *"merge 2551"*.
 
-**2026-12-26: the owner's first reading on the OTA stack, and two things it showed.** The owner
-opened the list of a mailbox that is leaving its provider, said yes, and sent a screenshot. The
-page was right that the reading could not start (the first copy of that mailbox's mail was still
-being made, §8.4), and wrong in two ways, both put right on the branch, **not merged, and with two
-sentences that wait for the owner** (§6.1, §6.2):
+**2026-12-26: the owner's first reading on the OTA stack, and what it changed.** The owner opened
+the list of a mailbox that is leaving its provider, said yes, sent a screenshot, and asked three
+things. All of it is on the branch, **not merged**; the new sentences wait for the owner, and so
+does the one change to what ADR-0056 says (its Amendment log):
 
-- **It said *Your address stays the same*.** No confirmed row of the address changes names that
-  mailbox, and the page read that as the news that the address stays. It is not: a mailbox that
-  leaves its provider has no such row either, until its new address is confirmed. The page now
-  says what is known, that no new address is confirmed, and where one is confirmed (§1.2, §6.2).
-  The refusal of *I gave them my new address* says the same.
-- **It asked a yes for a reading that could not start, and then said *Not started* as if
-  something had failed.** The list's answer now says beforehand that the first copy is still being
-  made (`cannotStart`, §8.5). While it is, the page asks no yes; a yes already given keeps
-  its list, and the start button gives way to the sentence that says what it waits for (§6.1).
+- **The page said *Your address stays the same*.** No confirmed row of the address changes named
+  that mailbox, and the page read that as the news that the address stays. It is not: a mailbox
+  that leaves its provider has no such row either, until its new address is confirmed. The page
+  now says what is known, that no new address is confirmed, and where one is confirmed (§1.2,
+  §6.2). The refusal of *I gave them my new address* says the same.
+- **A reading no longer waits for the first copy of the mailbox's mail.** The page asked a yes,
+  and the reading it was given for was refused as *Not started*, because that copy was still
+  being made. The owner: *"Why can it not read it before a migration?? Maybe one likes to
+  cleanup first?"* The wait was this plan's own caution (§3, §8.4), not a decision of the
+  owner's, and tidying up before or while the mail is copied is what the list is for. So the
+  wait is gone, in both editions (§8.4; §11 A21).
+- **Where the list is offered, a sentence says when it can be made** (the owner: *"That should be
+  made more clear"*): as soon as a mailbox is in a migration, before or while its mail is copied,
+  and afterwards too, up to 90 days after its mail migration finished (§6.5).
+- **No list is made once its 90 days are over.** Found while answering *"It can then do that in
+  retrospect?"*: a yes given on day 100 made a list that was kept past its term until the nightly
+  clean-up deleted it, which is not what §5.1 and the privacy policy's §4.7 say. The yes and the
+  scan now refuse `term_over`, and the list's answer says it beforehand (`cannotStart`, §8.5), so
+  the page asks no yes and says why in the place of its buttons (§6.1; §11 A22).
+- **Asked and not built: a list for an account that is in no migration** (the owner: *"Why is an
+  added account not enough?"*). §11 A3 says why the list hangs on the migration, and what it
+  would take to change.
 
 Seen on the same screenshot and left as it is: the page's small line with its name, above the
 heading, repeats what the bar says since the fit review.
@@ -409,8 +421,10 @@ reopens this.
 - **A scan that did not finish says how far it came** (hard rule 9): folders read of folders
   found, messages read, and why it stopped, as a category. An empty list is shown as *nothing
   found* only after a scan that finished.
-- **The scan is never a side effect of a pass.** A person starts it. It runs after the first copy
-  of mail is in, so that it never competes with the copy for the provider's patience.
+- **The scan is never a side effect of a pass.** A person starts it. Until 2026-12-26 it also
+  waited for the first copy of mail, so that it never competed with that copy for the provider's
+  patience; it no longer does (§8.4, §11 A21). A reading asks nine header lines a message and no
+  message, in parts, and a provider that refuses ends that part, to be gone on with later.
 - **No sender's name goes into a log, a job's record, a mail or the audit log.** A job carries ids
   only (ADR-0004); the audit log names a row by its id.
 
@@ -619,14 +633,14 @@ page never says *plan*.
 Before anything is read, the page shows the notice and two buttons. Nothing is ticked beforehand,
 and *Not now* leaves nothing behind.
 
-**Nothing is asked that cannot be done yet** (2026-12-26). A reading waits for the first copy of
-the mailbox's mail (§8.4). While that copy is still being made, the page shows the notice and, in
-the place of the two buttons, what it waits for: *The list can be made once the first copy of
-this mailbox is in. It is still being copied.* / *De lijst kan worden gemaakt zodra de eerste
-kopie van deze mailbox binnen is. Die wordt nog gemaakt.* These are the scan door's own words of
-refusal, said beforehand and not as a refusal. A yes that was already given stands: its list
-shows the same sentence where the start button was. **A draft that waits for the owner** in this
-place.
+**Nothing is asked that cannot be done** (2026-12-26). No list is made once its 90 days are over
+(§5.1). Where they are, the page shows the notice and, in the place of the two buttons, why:
+*This mailbox's mail migration finished more than 90 days ago, so a list can no longer be made
+for it.* / *De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er
+geen lijst meer voor worden gemaakt.* These are the doors' own words of refusal (`term_over`),
+said beforehand and not as a refusal. A list that is still there in its last hours keeps what it
+shows, and the same sentence stands where its start button was. **A draft that waits for the
+owner.** The page does not wait for the first copy of the mailbox's mail (§8.4).
 
 | | English | Dutch (the owner's since 2026-12-26) |
 |---|---|---|
@@ -704,6 +718,18 @@ named no screen. Now:
   are: the list is not turned on here; it is, and no mailbox here is yours; the read failed. Where
   the list is not turned on, somebody who typed the address reads that one sentence and nothing
   else of it.
+- **When a list can be made is said where it is offered** (2026-12-26; the owner: *"That should be
+  made more clear"*): under the heading of that page, and on the entry on a person's page, a
+  migration's page and Finish, after the sentence that says what it is for. **A draft that waits
+  for the owner:** *You can do this as soon as a mailbox is in a migration here: before or while
+  its mail is copied, and afterwards too, up to 90 days after its mail migration has finished.
+  The old mailbox must still be there to read.* / *Dat kan zodra een mailbox hier in een migratie
+  staat: voordat of terwijl de mail wordt gekopieerd, en ook daarna nog, tot 90 dagen nadat de
+  mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn.*
+  Nothing is kept for the list while a migration runs: the old mailbox is read once more for
+  it, after the yes, which is why it can be made afterwards and why the mailbox must still be
+  there. Beside a mailbox whose 90 days are over the page says so (*Finished more than 90 days
+  ago* / *Meer dan 90 dagen geleden afgerond*) in the yes's place.
 - **A mailbox's list is a screen under its migration**, as Sharing and the report are: the bar
   names it (*Subscriptions/services — {migration}*), the arrow goes up to the migration, and
   *Not now* goes there too, never back in history. `MAPPING_SCREENS` did not know the route; a
@@ -804,8 +830,8 @@ managed and by the appliance's scheduler. Modelled on discovery
 (`apps/worker/src/jobs/run-discovery.ts`): ids only in its payload (ADR-0004), the application
 role under row security, one run at a time per mailbox.
 
-It refuses, each with its own code: no yes; the switch off; the first copy of mail not in yet; a
-scan already running; on managed, a closed or held organisation, and on Free a second scan within
+It refuses, each with its own code: no yes; the switch off; the list's 90 days over (`term_over`,
+which the yes refuses too); a scan already running; on managed, a closed or held organisation, and on Free a second scan within
 the pace of a pass (once a day outside the Alpha; `packages/managed/src/pace.ts`). It reads folder
 by folder in batches, writes each batch's counts and cursor in one transaction, stops taking work
 ten minutes before the job's hour ends, and records how far it came.
@@ -845,8 +871,9 @@ whatever is still open when the task ends is said to be interrupted.
 - **The daily download meter does not count a scan.** The meter counts the messages a pass
   downloads and, by its own rule, not what it lists: listings and envelopes are small against a
   message, and the ceiling carries headroom for them (`imapflow-source.ts`, workplan 0090 T3). A
-  scan reads nine header lines a message and no message, so it is a listing by that rule, and it
-  runs only after the first copy is in. On Graph its requests go through the organisation's
+  scan reads nine header lines a message and no message, so it is a listing by that rule. Since
+  2026-12-26 it may run while the first copy is still being made (§11 A21), which makes the
+  measurement A18 asks for worth more. On Graph its requests go through the organisation's
   request budget, as a pass's do; IMAP has no request budget for a pass either. Not measured on a
   real mailbox (§11 A18).
 - **A scan whose worker is killed for good** (the job's three attempts spent while it read) stays
@@ -873,7 +900,7 @@ One contract for both editions (ADR-0026), in `packages/shared/src/correspondent
 |---|---|
 | `GET /correspondents` | whether the feature is on here, and which mailboxes are yours |
 | `GET /correspondents/{mappingId}` | the yes, the scan's state, why no reading can start now, if so (`cannotStart`), whether a new address is confirmed, the senders |
-| `PUT /correspondents/{mappingId}/consent` | records the yes, naming the notice it was given to |
+| `PUT /correspondents/{mappingId}/consent` | records the yes, naming the notice it was given to; refuses `term_over` once the list's 90 days are over |
 | `POST /correspondents/{mappingId}/scan` | starts a scan |
 | `GET /correspondents/{mappingId}/senders/{correspondentId}` | reads the last message's lines again and says what can be done |
 | `POST /correspondents/{mappingId}/senders/{correspondentId}/actions` | records what the person did |
@@ -1015,9 +1042,19 @@ that changing it is one place in the code.
 - **A2 — The English name.** ~~Assumed~~ **Decided: *Subscriptions/services*** (the owner,
   2026-12-26: *"3: ok"*). It is `whoWrites.name`.
 - **A3 — The list hangs on the mail migration, not on the connected account.** *Why:* the 90
-  days, the first copy, the person and the purge are all facts of a migration, and the appliance
-  has no account rows. *Cost:* two migrations that read one mailbox have two lists. *To change:*
-  the key of `correspondent_list`.
+  days, the person and the purge are all facts of a migration, and the appliance has no account
+  rows. *Cost:* two migrations that read one mailbox have two lists. *To change:* the key of
+  `correspondent_list`. **Asked by the owner on 2026-12-26** (*"But why does it need adding to a
+  migration? Why is an added account not enough?"*) **and not decided.** What an account alone
+  does not say: **whose mailbox it is** (one account can hold many people's mailboxes, and §4's
+  rule is *only the person whose mailbox it is*; today only a migration says that a mailbox is
+  a person's), and **when the keeping ends** (the 90 days are counted from the mail migration's
+  end). So a list for an account in no migration needs a rule for whose it is (for example: a
+  personal account, for the member who added it), another end of its term, tables keyed by the
+  account's mailbox in a new migration of the chain, new words in the privacy policy's §4.7,
+  and an amendment of ADR-0056. **Recommended:** not in the Alpha. Since A21 a list can be
+  made from the moment a migration is started, and unsubscribing changes nothing in what is
+  copied.
 - **A4 — The period looked at is twelve months** back from the first scan. *Why:* a yearly
   renewal mail falls inside it; older mail mostly names senders who stopped by themselves. *To
   change:* `MONTHS_LOOKED_BACK`.
@@ -1076,3 +1113,19 @@ that changing it is one place in the code.
   the mailbox needs on managed, and thirty a press on the appliance. On Free the pace counts
   readings that came to their end. *Why:* a read-back works so, and half a list with a door shut
   for a day helped nobody. *To change:* `requeueStoppedScan` and the door's pace.
+- **A21 — A reading does not wait for the first copy of the mailbox's mail** (§8.4; 2026-12-26).
+  Until that day it did, by this plan's own caution, and ADR-0056 said so under its consequences.
+  The owner, on meeting the wait: *"Why can it not read it before a migration?? Maybe one likes
+  to cleanup first?"* *Why:* tidying up before or while the mail is copied is what the list is
+  for. *What it costs:* the reading and the first copy ask the same old provider at the same
+  time. A reading is light (nine header lines a message, in parts), a provider that refuses ends
+  that part as *your old provider refused*, and a pass tries again by its own rules; none of this
+  is measured on a real mailbox (A18). **Recommended:** as built. *To change back:*
+  `whyNoReadingNow` in `packages/shared/src/correspondent-list.ts`, and a fact for it in both
+  editions' reading of a mailbox. **It amends ADR-0056, so it is the owner's to accept.**
+- **A22 — No list is made once its 90 days are over** (§5.1, §6.1; 2026-12-26). The yes and the
+  scan refuse `term_over` when the mailbox's mail migration finished more than 90 days ago, by
+  the very condition the nightly clean-up deletes by (`readMailMigrationEnd`,
+  `pruneCorrespondentLists`). *Why:* §10 D7 and the privacy policy's §4.7 say *at the latest 90
+  days after*; a yes on day 100 made a list that outlived that until the next night. *To change:*
+  `listTermOver`.

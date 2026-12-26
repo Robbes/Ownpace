@@ -4886,7 +4886,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       },
     };
     Object.assign(FIXTURES, added, {
-      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false }] },
+      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false, cannotStart: null }] },
     });
     const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
     try {
@@ -4935,58 +4935,66 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
 
   /**
    * THE OWNER'S FIRST READING ON THE OTA STACK (2026-12-26), on a phone, in
-   * Dutch: a yes was asked while the first copy of the mailbox was still
-   * being made, the reading it was given for was refused as *Niet gestart*,
-   * and a mailbox leaving its provider was told that its address stays the
-   * same. Now the page says beforehand what a reading waits for and asks no
-   * yes; a yes that was given keeps its list, with the same sentence where
-   * the start was; and with no new address confirmed the page says that, and
-   * where one is confirmed.
+   * Dutch. A mailbox leaving its provider was told that its address stays
+   * the same; and a yes was asked while the first copy of the mailbox was
+   * still being made, and the reading it was given for was refused as *Niet
+   * gestart*. Now: with no new address confirmed the page says that, and
+   * where one is confirmed; a reading waits for no first copy; and the one
+   * thing that still stops a list, its 90 days being over, is said
+   * beforehand in the place of the buttons, on the list's page and beside
+   * the mailbox on the menu's page.
    */
-  it('asks no yes while the first copy is being made, and never says that the address stays', async () => {
-    const WAITS = 'De lijst kan worden gemaakt zodra de eerste kopie van deze mailbox binnen is. Die wordt nog gemaakt.';
+  it('never says that the address stays, and says beforehand when a list can no longer be made', async () => {
+    const OVER = 'De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er geen lijst meer voor worden gemaakt.';
     const before = FIXTURES['GET /api/correspondents'];
-    const added: Record<string, unknown> = { [`GET ${at}`]: { ...view(false), cannotStart: 'first_copy_not_done' } };
+    const never = { ...scan, state: 'never', startedAt: null, endedAt: null, foldersTotal: null, foldersRead: 0, messagesRead: 0, periodFrom: null };
+    const added: Record<string, unknown> = {
+      // A yes given, nothing read yet, and no new address confirmed.
+      [`GET ${at}`]: { ...view(true), scan: never, address: { changes: false }, senders: [] },
+    };
     Object.assign(FIXTURES, added, {
-      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false }] },
+      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: true, cannotStart: null }] },
     });
     const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
     try {
-      // Before a yes: the notice to read, what it waits for, and no button to press.
       const l = await open(`/mappings/${MAPPING}/who-writes`, { locale: 'nl', phone: true });
-      await l.page.getByText(WAITS).waitFor({ timeout: 15_000 });
-      expect(await l.text()).toContain('Alleen u ziet de lijst.');
-      expect(await l.page.getByRole('button', { name: 'Ja, maak de lijst' }).count()).toBe(0);
-      expect(await l.page.getByRole('button', { name: 'Nu niet' }).count()).toBe(0);
-      expect(await l.page.getByRole('alert').count(), 'what it waits for was said as a refusal').toBe(0);
-      await expectItFitsAPhone(l.page, 'the notice of who writes, while the first copy is being made');
-      expect(l.errors, 'the waiting notice raised errors in the browser').toEqual([]);
-      await l.page.close();
-
-      // After a yes given earlier, with no new address confirmed.
-      FIXTURES[`GET ${at}`] = {
-        ...view(true),
-        scan: { ...scan, state: 'never', startedAt: null, endedAt: null, foldersTotal: null, foldersRead: 0, messagesRead: 0, periodFrom: null },
-        cannotStart: 'first_copy_not_done',
-        address: { changes: false },
-        senders: [],
-      };
-      const m = await open(`/mappings/${MAPPING}/who-writes`, { locale: 'nl', phone: true });
-      await m.page.getByText(WAITS).waitFor({ timeout: 15_000 });
-      const said = await m.text();
+      await l.page.getByRole('button', { name: 'Begin met lezen' }).waitFor({ timeout: 15_000 });
+      const said = await l.text();
       expect(said).toContain('Er is nog niets gelezen.');
       expect(said).toContain('Voor deze mailbox is geen nieuw adres bevestigd.');
       expect(said).toContain('onder Adressen op uw eigen pagina');
       expect(said).not.toContain('blijft hetzelfde');
-      expect(await m.page.getByRole('button', { name: 'Begin met lezen' }).count()).toBe(0);
-      expect(await m.page.getByRole('button', { name: 'Verwijder deze lijst' }).count()).toBe(1);
-      expect(await m.page.getByRole('alert').count(), 'what it waits for was said as a refusal').toBe(0);
-      await expectItFitsAPhone(m.page, 'a yes of who writes that waits for the first copy');
+      expect(said).not.toContain('eerste kopie');
+      await expectItFitsAPhone(l.page, 'a list of who writes with no new address confirmed');
+      expect(l.errors, 'the list with no new address raised errors in the browser').toEqual([]);
+      await l.page.close();
 
-      expect(apiBodies.slice(bodiesBefore), 'something was written while the first copy was being made').toEqual([]);
-      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
-      expect(m.errors, 'the waiting list raised errors in the browser').toEqual([]);
+      // Its 90 days are over, before a yes: the notice to read, why, and no button to press.
+      FIXTURES[`GET ${at}`] = { ...view(false), cannotStart: 'term_over' };
+      FIXTURES['GET /api/correspondents'] = {
+        enabled: true,
+        mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false, cannotStart: 'term_over' }],
+      };
+      const m = await open(`/mappings/${MAPPING}/who-writes`, { locale: 'nl', phone: true });
+      await m.page.getByText(OVER).waitFor({ timeout: 15_000 });
+      expect(await m.text()).toContain('Alleen u ziet de lijst.');
+      expect(await m.page.getByRole('button', { name: 'Ja, maak de lijst' }).count()).toBe(0);
+      expect(await m.page.getByRole('button', { name: 'Nu niet' }).count()).toBe(0);
+      expect(await m.page.getByRole('alert').count(), 'why no list can be made was said as a refusal').toBe(0);
+      await expectItFitsAPhone(m.page, 'the notice of who writes, once the 90 days are over');
+      expect(m.errors, 'the notice past its 90 days raised errors in the browser').toEqual([]);
       await m.page.close();
+
+      // And on the menu's page: when a list can be made, and that this mailbox's days are over.
+      const o = await open('/who-writes', { locale: 'nl', phone: true });
+      await o.page.getByText('Meer dan 90 dagen geleden afgerond').waitFor({ timeout: 15_000 });
+      expect(await o.text()).toContain('Dat kan zodra een mailbox hier in een migratie staat: voordat of terwijl de mail wordt gekopieerd');
+      await expectItFitsAPhone(o.page, 'the mailboxes of who writes, one past its 90 days');
+      expect(o.errors, 'the menu’s page past the 90 days raised errors in the browser').toEqual([]);
+      await o.page.close();
+
+      expect(apiBodies.slice(bodiesBefore), 'something was written by only looking').toEqual([]);
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
       FIXTURES['GET /api/correspondents'] = before;
@@ -5004,7 +5012,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
     const before = FIXTURES['GET /api/correspondents'];
     const added: Record<string, unknown> = { [`GET ${at}`]: view(true) };
     Object.assign(FIXTURES, added, {
-      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: true }] },
+      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: true, cannotStart: null }] },
     });
     const missesBefore = apiMisses.length;
     try {
@@ -6206,7 +6214,7 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
       title: 'Subscriptions/services, and one mailbox’s list',
       path: '/who-writes',
       fixtures: () => ({
-        'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: true }] },
+        'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: true, cannotStart: null }] },
         [`GET ${WHO_WRITES.at}`]: WHO_WRITES.view(true),
         [`GET ${WHO_WRITES.at}/senders/${WHO_WRITES.SHOP.id}`]: {
           sender: WHO_WRITES.SHOP,

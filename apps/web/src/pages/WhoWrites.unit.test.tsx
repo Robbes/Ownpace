@@ -92,8 +92,8 @@ const list = (over: Partial<WhoWritesList> = {}): WhoWritesList => ({
   ...over,
 });
 const BEFORE_THE_YES = list({ consent: null, scan: null, senders: [] });
-/** What the scan door answers while the first copy is being made, and the page says beforehand. */
-const WAITS = 'The list can be made once the first copy of this mailbox is in. It is still being copied.';
+/** What the doors answer once a list's 90 days are over, and the page says beforehand. */
+const TERM_OVER = "This mailbox's mail migration finished more than 90 days ago, so a list can no longer be made for it.";
 
 const detail = (over: Partial<SenderDetail> = {}): SenderDetail => ({
   sender: SHOP,
@@ -224,13 +224,24 @@ describe('before the yes', () => {
   });
 
   // The owner's first reading on the OTA stack (2026-12-26): a yes was asked
-  // and given, and the reading it was given for was then refused, because the
-  // first copy of the mailbox was still being made. Nothing is asked that
-  // cannot be done yet: the notice is there to read, and no yes.
-  it('asks no yes while the first copy of the mailbox is still being made, and says what it waits for', async () => {
-    service.fetchWhoWrites.mockResolvedValue(list({ consent: null, scan: null, senders: [], cannotStart: 'first_copy_not_done' }));
+  // and given, and the reading it was given for was then refused, because it
+  // still waited for the first copy of the mailbox's mail. It no longer
+  // waits (the owner: *"Maybe one likes to cleanup first?"*), so a mailbox
+  // whose mail is still being copied is asked its yes like any other, and
+  // nothing on the page speaks of a first copy.
+  it('asks the yes of a mailbox whose mail is still being copied, like any other', async () => {
     renderPage();
-    expect(await screen.findByText(WAITS)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Yes, make the list' })).toBeInTheDocument();
+    expect(screen.queryByText(/first copy/)).not.toBeInTheDocument();
+  });
+
+  // A list is deleted at the latest 90 days after its mailbox's mail
+  // migration finished, so none is made after that day. Nothing is asked
+  // that cannot be done: the notice is there to read, and no yes.
+  it('asks no yes once the 90 days after the mail migration are over, and says so', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ consent: null, scan: null, senders: [], cannotStart: 'term_over' }));
+    renderPage();
+    expect(await screen.findByText(TERM_OVER)).toBeInTheDocument();
     expect(screen.getByText('Only you see the list.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Yes, make the list' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Not now' })).not.toBeInTheDocument();
@@ -361,61 +372,43 @@ describe('the list', () => {
     ).toBeInTheDocument();
   });
 
-  // A yes that was given stands while the first copy is made (a copy that
-  // began again, a yes from before the page asked none): the start gives
-  // way to what it waits for, and the list and its delete stay.
-  it('offers no start while the first copy is still being made, and says what it waits for', async () => {
-    service.fetchWhoWrites.mockResolvedValue(list({ scan: scan({ state: 'never' }), senders: [], cannotStart: 'first_copy_not_done' }));
+  // A list in its last hours, before the nightly clean-up deletes it: it is
+  // still there to read and to delete, and reads no more. The start gives
+  // way to why, said as a fact of the page and not as a refusal.
+  it('offers no new reading of a list whose 90 days are over, and still shows and deletes it', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ cannotStart: 'term_over' }));
     renderPage();
-    expect(await screen.findByText(WAITS)).toBeInTheDocument();
-    expect(screen.getByText('Nothing has been read yet.')).toBeInTheDocument();
+    expect(await screen.findByText(TERM_OVER)).toBeInTheDocument();
     for (const name of ['Start reading', 'Go on', 'Look again']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('The Shop (shop.example)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete this list' })).toBeInTheDocument();
     expect(service.startWhoWritesScan).not.toHaveBeenCalled();
   });
 
-  // A list is deleted at the latest 90 days after its mailbox's mail
-  // migration finished, so none is made after that day: no yes is asked, and
-  // a list that is still there for its last hours offers no new reading.
-  it('asks no yes once the 90 days after the mail migration are over, and says so', async () => {
-    service.fetchWhoWrites.mockResolvedValue(list({ consent: null, scan: null, senders: [], cannotStart: 'term_over' }));
-    renderPage();
-    expect(
-      await screen.findByText("This mailbox's mail migration finished more than 90 days ago, so a list can no longer be made for it."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Yes, make the list' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(service.giveWhoWritesConsent).not.toHaveBeenCalled();
-  });
-
-  it('offers no new reading of a list whose 90 days are over, and still shows and deletes it', async () => {
-    service.fetchWhoWrites.mockResolvedValue(list({ cannotStart: 'term_over' }));
-    renderPage();
-    expect(
-      await screen.findByText("This mailbox's mail migration finished more than 90 days ago, so a list can no longer be made for it."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Look again' })).not.toBeInTheDocument();
-    expect(screen.getByText('The Shop (shop.example)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete this list' })).toBeInTheDocument();
-  });
-
-  it('offers the start again once the first copy is in', async () => {
+  it('offers the start of a list that was never read, inside its 90 days', async () => {
     service.fetchWhoWrites.mockResolvedValue(list({ scan: scan({ state: 'never' }), senders: [] }));
     renderPage();
     expect(await screen.findByRole('button', { name: 'Start reading' })).toBeInTheDocument();
-    expect(screen.queryByText(WAITS)).not.toBeInTheDocument();
+    expect(screen.queryByText(TERM_OVER)).not.toBeInTheDocument();
   });
 
   it('says the server’s sentence when a reading cannot start yet, and keeps the list', async () => {
     service.startWhoWritesScan.mockRejectedValue(
-      refusal(409, 'first_copy_not_done', 'The first copy of this mailbox is still being made.', 'De eerste kopie wordt nog gemaakt.'),
+      refusal(
+        409,
+        'scan_pace',
+        'On Free this mailbox is read for the list once a day at most. You can look again later.',
+        'Met Gratis wordt deze mailbox hooguit één keer per dag voor de lijst gelezen. U kunt later opnieuw kijken.',
+      ),
     );
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Look again' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not started: The first copy of this mailbox is still being made.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Not started: On Free this mailbox is read for the list once a day at most. You can look again later.',
+    );
     expect(screen.getByText('The Shop (shop.example)')).toBeInTheDocument();
   });
 });
@@ -536,7 +529,12 @@ describe('a Dutch reader', () => {
   it('reads the page in Dutch, the server’s refusal included', async () => {
     window.localStorage.setItem('ownpace.locale', 'nl');
     service.startWhoWritesScan.mockRejectedValue(
-      refusal(409, 'first_copy_not_done', 'The first copy of this mailbox is still being made.', 'De eerste kopie wordt nog gemaakt.'),
+      refusal(
+        409,
+        'scan_pace',
+        'On Free this mailbox is read for the list once a day at most. You can look again later.',
+        'Met Gratis wordt deze mailbox hooguit één keer per dag voor de lijst gelezen. U kunt later opnieuw kijken.',
+      ),
     );
     const user = renderPage();
     expect(await screen.findByRole('heading', { name: 'Wie schrijft er nog naar jan@old.example?' })).toBeInTheDocument();
@@ -544,12 +542,14 @@ describe('a Dutch reader', () => {
     expect(screen.getByRole('region', { name: 'Nieuwsbrieven en marketing' })).toBeInTheDocument();
     expect(screen.getByText('laatst op 1 november 2026 · 12 berichten · ongeveer maandelijks')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Kijk opnieuw' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Niet gestart: De eerste kopie wordt nog gemaakt.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Niet gestart: Met Gratis wordt deze mailbox hooguit één keer per dag voor de lijst gelezen. U kunt later opnieuw kijken.',
+    );
   });
 
-  it('reads in Dutch that no new address is confirmed, and what the reading waits for', async () => {
+  it('reads in Dutch that no new address is confirmed, and that the 90 days are over', async () => {
     window.localStorage.setItem('ownpace.locale', 'nl');
-    service.fetchWhoWrites.mockResolvedValue(list({ scan: scan({ state: 'never' }), senders: [], cannotStart: 'first_copy_not_done' }));
+    service.fetchWhoWrites.mockResolvedValue(list({ scan: scan({ state: 'never' }), senders: [], cannotStart: 'term_over' }));
     renderPage();
     expect(
       await screen.findByText(
@@ -557,7 +557,9 @@ describe('a Dutch reader', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('De lijst kan worden gemaakt zodra de eerste kopie van deze mailbox binnen is. Die wordt nog gemaakt.'),
+      screen.getByText(
+        'De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er geen lijst meer voor worden gemaakt.',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/blijft hetzelfde/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Begin met lezen' })).not.toBeInTheDocument();

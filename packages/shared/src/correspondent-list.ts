@@ -262,9 +262,9 @@ export interface CorrespondentListView {
   readonly scan: CorrespondentScan | null;
   /**
    * Why no reading of this mailbox can start now (`whyNoReadingNow`), or null
-   * where one can: the first copy of its mail is still being made, or the
-   * list's 90 days are over. The page says it BEFORE anything is pressed: it
-   * asks no yes and offers no start that would only be refused.
+   * where one can: the list's 90 days are over. The page says it BEFORE
+   * anything is pressed: it asks no yes and offers no start that would only
+   * be refused.
    */
   readonly cannotStart: CannotStart | null;
   readonly address: CorrespondentAddress;
@@ -462,8 +462,6 @@ export interface CorrespondentMailboxFacts {
   readonly sourceKind: string;
   /** Does the migration copy mail at all? */
   readonly copiesMail: boolean;
-  /** Is the first copy of mail in? The scan waits for it (0188 §8.4). */
-  readonly firstCopyOfMailIn: boolean;
   /**
    * When the mailbox's mail migration finished (its mail data type is `done`),
    * or null while it has not. A list is deleted 90 days after this, so none
@@ -489,39 +487,39 @@ export function listTermOver(mailbox: Pick<CorrespondentMailboxFacts, 'mailMigra
 }
 
 /** Why no reading of a mailbox can start now: a code a page says in its own words. */
-export type CannotStart = typeof FIRST_COPY_NOT_DONE | typeof TERM_OVER;
+export type CannotStart = typeof TERM_OVER;
 
 /**
  * WHY NO READING CAN START NOW, as far as the mailbox goes, or null where
  * one can. The list's own answer carries it, so that a page says it BEFORE
  * anything is pressed, and the doors refuse by the same rule (`scanMayStart`,
- * and the yes for `term_over`). The term first: a mailbox whose 90 days are
- * over is not waiting for anything.
+ * and the yes for `term_over`).
+ *
+ * IT DOES NOT WAIT FOR THE FIRST COPY OF THE MAILBOX'S MAIL. Until
+ * 2026-12-26 it did, so that a reading never competed with that copy for the
+ * old provider's patience. The owner's first reading on the OTA stack met
+ * that wait, and asked: *"Why can it not read it before a migration?? Maybe
+ * one likes to cleanup first?"* Somebody who tidies up before or while their
+ * mail is copied is the very person the list is for, and what the wait
+ * guarded is guarded otherwise: a reading asks nine header lines a message
+ * and no message, in parts, and a provider that refuses ends that part as
+ * `source_refused`, to be gone on with later.
  */
-export function whyNoReadingNow(
-  mailbox: Pick<CorrespondentMailboxFacts, 'firstCopyOfMailIn' | 'mailMigrationEndedAt'>,
-  now: Date,
-): CannotStart | null {
-  if (listTermOver(mailbox, now)) return TERM_OVER;
-  if (!mailbox.firstCopyOfMailIn) return FIRST_COPY_NOT_DONE;
-  return null;
+export function whyNoReadingNow(mailbox: Pick<CorrespondentMailboxFacts, 'mailMigrationEndedAt'>, now: Date): CannotStart | null {
+  return listTermOver(mailbox, now) ? TERM_OVER : null;
 }
 
 /**
- * May a scan of this mailbox start, as far as the mailbox goes? The scan
- * never competes with the first copy for the provider's patience, so it
- * waits until that copy is in; and none starts once the list's 90 days are
- * over.
+ * May a scan of this mailbox start, as far as the mailbox goes? Not where
+ * the migration copies no mail, and not once the list's 90 days are over.
+ * Whether its first copy of mail is in is not asked (`whyNoReadingNow`).
  */
 export function scanMayStart(
-  mailbox: Pick<CorrespondentMailboxFacts, 'copiesMail' | 'firstCopyOfMailIn' | 'mailMigrationEndedAt'>,
+  mailbox: Pick<CorrespondentMailboxFacts, 'copiesMail' | 'mailMigrationEndedAt'>,
   now: Date,
 ): CorrespondentRefusal | null {
   if (!mailbox.copiesMail) return noMailHere();
-  const why = whyNoReadingNow(mailbox, now);
-  if (why === TERM_OVER) return termOver();
-  if (why === FIRST_COPY_NOT_DONE) return firstCopyNotDone();
-  return null;
+  return whyNoReadingNow(mailbox, now) === TERM_OVER ? termOver() : null;
 }
 
 /**
@@ -548,7 +546,6 @@ export const MAILBOX_NOT_FOUND = 'mailbox_not_found';
 export const NO_MAIL_HERE = 'no_mail_here';
 export const NO_YES = 'no_yes';
 export const WRONG_NOTICE = 'wrong_notice';
-export const FIRST_COPY_NOT_DONE = 'first_copy_not_done';
 export const TERM_OVER = 'term_over';
 export const ALREADY_SCANNING = 'already_scanning';
 export const SCAN_PACE = 'scan_pace';
@@ -633,14 +630,6 @@ export function wrongNotice(): CorrespondentRefusal {
   return refusal(WRONG_NOTICE, {
     en: 'The words on this page have changed since it was opened. Reload the page, read them again, and then say yes.',
     nl: 'De tekst op deze pagina is veranderd sinds u haar opende. Laad de pagina opnieuw, lees de tekst nog eens, en zeg dan ja.',
-  });
-}
-
-/** The scan waits for the first copy of mail, so that it never competes with it. */
-export function firstCopyNotDone(): CorrespondentRefusal {
-  return refusal(FIRST_COPY_NOT_DONE, {
-    en: 'The list can be made once the first copy of this mailbox is in. It is still being copied.',
-    nl: 'De lijst kan worden gemaakt zodra de eerste kopie van deze mailbox binnen is. Die wordt nog gemaakt.',
   });
 }
 

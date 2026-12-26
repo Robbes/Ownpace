@@ -8636,6 +8636,8 @@ paths:
             `no_mail_here`: the migration copies no mail.
             `wrong_notice`: the notice named is not the one the screen
             carries now; read it again and say yes there.
+            `term_over`: the mailbox's mail migration finished more than 90
+            days ago, so no list is made for it any more and no yes is taken.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
@@ -8654,8 +8656,10 @@ paths:
         Trash, Sent and Drafts, twelve months back from the first reading;
         a later one reads only what arrived since.
 
-        One reading per mailbox at a time. It waits for the first copy of the
-        mailbox, so that it never competes with that copy. On Free it follows
+        One reading per mailbox at a time. It does not wait for the first
+        copy of the mailbox's mail: a list can be made before, while and
+        after that mail is copied. None is started once the list's 90 days
+        are over (`term_over`). On Free it follows
         the pace of a pass: once a day outside the Alpha, counted from a
         reading that came to its end. One that stopped short may be gone on
         with at once.
@@ -8698,8 +8702,7 @@ paths:
             was closed. These are asked first, as at every door that starts
             work. Then, as `CorrespondentRefusal`: `not_enabled`;
             `no_mail_here`; `no_yes`: no yes is on record for this mailbox;
-            `first_copy_not_done`: the first copy of the mailbox is not in
-            yet; `term_over`: the mailbox's mail migration finished more than
+            `term_over`: the mailbox's mail migration finished more than
             90 days ago; `scan_pace` (with `nextScanAt`): on Free, the next reading
             may start then; `already_scanning`: one is under way. Either way
             nothing was enqueued or read.
@@ -11954,15 +11957,15 @@ components:
               cannotStart: { $ref: '#/components/schemas/CorrespondentCannotStart' }
     CorrespondentCannotStart:
       type: [string, 'null']
-      enum: [first_copy_not_done, term_over, null]
+      enum: [term_over, null]
       description: |
         Why no reading of the mailbox can start now, or null where one can.
         Said beforehand, so that a page asks no yes and offers no start that
-        would only be refused. `first_copy_not_done`: the first copy of the
-        mailbox's mail is still being made. `term_over`: the mailbox's mail
-        migration finished more than 90 days ago, the day a list is deleted
-        at the latest, so none is made any more. The doors refuse by the
-        same rule.
+        would only be refused. `term_over`: the mailbox's mail migration
+        finished more than 90 days ago, the day a list is deleted at the
+        latest, so none is made any more. The doors refuse by the same
+        rule. Whether the first copy of the mailbox's mail is in is not
+        asked: a list can be made before, while and after it is copied.
     CorrespondentScan:
       type: object
       description: How far the reading of a mailbox came. A reading whose run died is said as `stopped`, never as `reading` for ever.
@@ -12111,7 +12114,6 @@ components:
             - no_mail_here
             - no_yes
             - wrong_notice
-            - first_copy_not_done
             - term_over
             - already_scanning
             - scan_pace

@@ -13,14 +13,14 @@
  * notice the server handed this page, so a page left open across a change of
  * the notice is refused and reads the new one.
  *
- * NOTHING IS ASKED THAT CANNOT BE DONE. A reading waits for the first copy
- * of the mailbox's mail, and none is made once the list's 90 days are over;
- * the server says beforehand which of the two holds (`cannotStart`). While
- * one does, the page asks no yes: it shows the notice and says why, in the
- * place of the two buttons. A yes that was already given stands, and its
- * start button gives way to the same sentence. The owner's first reading on
- * the OTA stack (2026-12-26) was a yes, and then a refusal that looked like
- * a fault.
+ * NOTHING IS ASKED THAT CANNOT BE DONE. No list is made once its 90 days
+ * are over, and the server says so beforehand (`cannotStart`). Then the page
+ * asks no yes: it shows the notice and says why, in the place of the two
+ * buttons. A list that is still there keeps what it shows, and its start
+ * button gives way to the same sentence. The owner's first reading on the
+ * OTA stack (2026-12-26) was a yes, and then a refusal that looked like a
+ * fault: the reading then still waited for the first copy of the mailbox's
+ * mail, which it no longer does.
  *
  * THE LIST (§6.2). Which of the two it is (a new address is confirmed, or
  * none is), how far the reading came, and the senders in three groups. Where
@@ -109,7 +109,6 @@ const MARK: Readonly<Record<string, StringKey>> = {
 
 /** Why no reading can start now, in the page's words: the doors' own refusals, said beforehand. */
 const CANNOT_START: Readonly<Record<NonNullable<WhoWritesCannotStart>, StringKey>> = {
-  first_copy_not_done: 'whoWrites.scan.waitsFirstCopy',
   term_over: 'whoWrites.scan.termOver',
 };
 
@@ -180,8 +179,8 @@ const WhichOfTheTwo: React.FC<{ address: WhoWritesAddress }> = ({ address }) => 
 
 /**
  * How far the reading came, and the button that starts the next one. Where
- * none can start (the first copy is still being made, the list's 90 days are
- * over), why is said in the button's place: a press would only be refused.
+ * none can start (the list's 90 days are over), why is said in the button's
+ * place: a press would only be refused.
  */
 const TheReading: React.FC<{
   scan: WhoWritesScan | null;
@@ -458,11 +457,10 @@ const WhoWrites: React.FC = () => {
     }
   };
   const scan = (): Promise<boolean> => press('scan', () => startWhoWritesScan(mappingId));
-  // The yes, and then the reading it was given for. No yes is asked while
+  // The yes, and then the reading it was given for. No yes is asked where
   // no reading can start, so the reading starts with it. A start the server
-  // refuses all the same (the copy began again since the page was read, the
-  // pace on Free) is said under the list, and the yes stands: it can be
-  // started later, or deleted.
+  // refuses all the same (the pace on Free, a hold) is said under the list,
+  // and the yes stands: it can be started later, or deleted.
   const yes = async (): Promise<void> => {
     if (data === undefined || data.cannotStart !== null) return;
     if (await press('yes', () => giveWhoWritesConsent(mappingId, data.notice))) await scan();

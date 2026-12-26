@@ -9,10 +9,9 @@
  * configured with. For each: whether a yes was given, which is what the
  * server says of a mailbox here and not yet that a list was read, and the way
  * to its page (`WhoWrites`), where the yes is asked and the list is. Where no
- * reading of a mailbox can start now (its first copy is still being made, or
- * its 90 days are over), that is said beside it in the yes's place; and under
- * the heading, when a list can be made at all (the owner, 2026-12-26: *"That
- * should be made more clear"*).
+ * list can be made for a mailbox any more (its 90 days are over), that is
+ * said beside it in the yes's place; and under the heading, when a list can
+ * be made at all (the owner, 2026-12-26: *"That should be made more clear"*).
  *
  * It holds no sender and no count: those are on a mailbox's own page, behind
  * its own yes. So this page reads nothing that needs one.
@@ -81,16 +80,14 @@ const WhoWritesOverviewPage: React.FC = () => {
               <Link className="min-w-0 break-words text-sm font-medium text-blue-700 underline" to={whoWritesPath(mailbox.mappingId)}>
                 {t('whoWrites.heading', { address: mailbox.mailbox })}
               </Link>
-              {/* Why no reading can start now comes first: beside it a yes changes nothing. */}
+              {/* Why no list can be made any more comes first: beside it a yes changes nothing. */}
               <span className="text-xs text-gray-600">
                 {t(
                   mailbox.cannotStart === 'term_over'
                     ? 'whoWrites.overview.termOver'
-                    : mailbox.cannotStart === 'first_copy_not_done'
-                      ? 'whoWrites.overview.waits'
-                      : mailbox.consented
-                        ? 'whoWrites.overview.yes'
-                        : 'whoWrites.overview.noYes',
+                    : mailbox.consented
+                      ? 'whoWrites.overview.yes'
+                      : 'whoWrites.overview.noYes',
                 )}
               </span>
             </li>

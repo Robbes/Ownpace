@@ -358,8 +358,8 @@ describe('only the person signed in, for their own mailbox', () => {
       enabled: true,
       mailboxes: [
         { mappingId: JANS, mailbox: 'jan@old.example', consented: false, cannotStart: null },
-        // Its first copy is still being made: said here, before anybody opens its page.
-        { mappingId: JANS_COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: 'first_copy_not_done' },
+        // Its first copy is still being made, and a list can be made for it all the same.
+        { mappingId: JANS_COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null },
       ],
     });
     as(ELS, OURS, 'admin');
@@ -536,28 +536,27 @@ describe('the scan, started by a person', () => {
     expect(enqueued).toHaveLength(1);
   });
 
-  it('waits for the first copy of the mailbox', async () => {
+  /**
+   * IT DOES NOT WAIT FOR THE FIRST COPY OF THE MAILBOX'S MAIL. Until
+   * 2026-12-26 this door refused `first_copy_not_done` while that copy was
+   * being made, so that a reading never competed with it. The owner's first
+   * reading on the OTA stack met that refusal, and asked: *"Why can it not
+   * read it before a migration?? Maybe one likes to cleanup first?"* So a
+   * mailbox whose mail is still being copied is read like any other: the
+   * list's answer names nothing it waits for, the yes is taken, and the
+   * press starts the reading.
+   */
+  it('starts a reading of a mailbox whose first copy of mail is still being made', async () => {
     mailboxes.set(JANS_COPYING, jansMailbox());
-    await yes(JANS_COPYING);
-    refused(await request(app).post(`/api/correspondents/${JANS_COPYING}/scan`), 409, 'first_copy_not_done');
-    expect(enqueued).toEqual([]);
-  });
-
-  // Said BEFORE a press, so that the page asks no yes and offers no start
-  // that this door would only refuse (the owner's first reading on the OTA
-  // stack, 2026-12-26: a yes given, then *Not started*). The list's own
-  // answer and the scan door's refusal read the one fact.
-  it('says beforehand that a reading waits for the first copy, before a yes and after one', async () => {
     const before = await request(app).get(`/api/correspondents/${JANS_COPYING}`);
     shapedAs('CorrespondentListView', before.body);
-    expect(before.body).toMatchObject({ consent: null, cannotStart: 'first_copy_not_done' });
+    expect(before.body).toMatchObject({ consent: null, cannotStart: null });
     await yes(JANS_COPYING);
-    const after = await request(app).get(`/api/correspondents/${JANS_COPYING}`);
-    shapedAs('CorrespondentListView', after.body);
-    expect(after.body.consent).not.toBeNull();
-    expect(after.body.cannotStart).toBe('first_copy_not_done');
-    // And not of a mailbox whose first copy is in: there the press starts.
-    expect((await request(app).get(`/api/correspondents/${JANS}`)).body.cannotStart).toBeNull();
+    const res = await request(app).post(`/api/correspondents/${JANS_COPYING}/scan`);
+    expect(res.status, JSON.stringify(res.body)).toBe(202);
+    expect(res.body.scan).toMatchObject({ state: 'queued' });
+    expect(enqueued).toHaveLength(1);
+    expect(enqueued[0]!.payload).toEqual({ tenantId: OURS, mappingId: JANS_COPYING });
   });
 
   /**

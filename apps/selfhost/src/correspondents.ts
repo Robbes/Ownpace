@@ -150,7 +150,6 @@ async function mailboxOf(db: PgDatabase, m: LoadedMapping): Promise<Corresponden
     ownKeys,
     sourceKind: typeof source.type === 'string' ? source.type : 'unknown',
     copiesMail: mail !== undefined,
-    firstCopyOfMailIn: mail?.completed === true,
     mailMigrationEndedAt: await readMailMigrationEnd(db, m.config.tenantId, m.mailboxMappingId),
   };
 }

@@ -6,7 +6,7 @@
  *
  * The managed edition's reading of `CorrespondentMailboxFacts`
  * (`@openmig/shared`): which mailbox a migration reads, by which addresses
- * the account goes, whether its first copy of mail is in, and when its mail
+ * the account goes, whether it copies mail at all, and when its mail
  * migration finished (the day a list's 90 days are counted from). The doors and
  * the scan's job both ask it, so they cannot come to differ on whose mail is
  * skipped or on whether a scan may start. The appliance says the same facts
@@ -73,7 +73,6 @@ export async function readCorrespondentMailbox(
     ownKeys,
     sourceKind: row.kind ?? 'unknown',
     copiesMail: mail !== undefined,
-    firstCopyOfMailIn: mail?.completed === true,
     mailMigrationEndedAt: await readMailMigrationEnd(db, tenantId, mappingId),
   };
 }
