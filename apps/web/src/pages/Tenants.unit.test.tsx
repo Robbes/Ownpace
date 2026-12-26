@@ -85,7 +85,8 @@ vi.mock('../stores/auth-store', () => ({
   useAuthStore: () => auth,
 }));
 
-import Tenants from './Tenants.tsx';
+import Tenants, { couldBeTypedAsAName } from './Tenants.tsx';
+import { ORGANISATION_NAME_REFUSED_SAID } from '@openmig/shared';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
 
@@ -646,5 +647,144 @@ describe('a refused invitation, in the reader’s language', () => {
     await invite(locale);
 
     expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+});
+
+/**
+ * Renaming the organisation, and an organisation nobody named (2026-12-26).
+ *
+ * An organisation nobody named is called after what its first person wrote,
+ * in the end their address, and the rename door refuses an address. The box
+ * used to start with the stored name whatever it was, so for such an
+ * organisation it started with what its own door refuses: the fault that kept
+ * the operator's card from letting anybody in that morning, one screen on.
+ * Nothing tested renaming at all.
+ *
+ * What is held: the box starts from a name that could be typed today and
+ * empty from one that could not, the rule is said under the box before the
+ * door can say it, and whoever can rename such an organisation is told once
+ * why a name is worth giving.
+ */
+describe('renaming the organisation', () => {
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+  const calledAfterAnAddress = 'anna@voorbeeld.nl';
+  const called = (name: string) =>
+    tenantGet.mockResolvedValue({ id: 'acme', name, slug: 'acme-bv', createdAt: '2026-07-01T10:00:00.000Z' });
+  const rename = () => userEvent.click(screen.getByRole('button', { name: 'Rename' }));
+  const box = () => screen.getByRole('textbox', { name: 'Organisation' });
+  const save = () => screen.getByRole('button', { name: 'Save name' });
+
+  it('starts from the name it has, says the rule before the door can, and sends what is typed', async () => {
+    tenantUpdate.mockResolvedValue({ id: 'acme', name: 'Acme' });
+    renderScreen();
+    await screen.findByText('Acme BV');
+    await rename();
+
+    expect(box()).toHaveValue('Acme BV');
+    expect(box()).toHaveAccessibleDescription(STRINGS.en['tenants.org.renameHint']);
+    expect(box()).toHaveAttribute('maxlength', '80');
+    await userEvent.clear(box());
+    await userEvent.type(box(), '  Acme  ');
+    await userEvent.click(save());
+
+    expect(tenantUpdate).toHaveBeenCalledWith('acme', { name: 'Acme' });
+  });
+
+  it.each([
+    ['its first person’s address, as an organisation nobody named is', calledAfterAnAddress],
+    ['a web address', 'jansen.nl'],
+    ['longer than a name may be', 'F'.repeat(81)],
+  ])('starts empty when it is called %s, which its own door refuses', async (_what, stored) => {
+    called(stored);
+    tenantUpdate.mockResolvedValue({ id: 'acme', name: 'Familie Jansen' });
+    renderScreen();
+    await screen.findByText(stored);
+    await rename();
+
+    // Not the stored name: sent back unchanged, or with one letter changed,
+    // it is refused. And nothing can be saved until a name is typed.
+    expect(box()).toHaveValue('');
+    expect(save()).toBeDisabled();
+    await userEvent.type(box(), 'Familie Jansen');
+    await userEvent.click(save());
+
+    expect(tenantUpdate).toHaveBeenCalledWith('acme', { name: 'Familie Jansen' });
+  });
+
+  it('tells whoever can rename it that invitations leave such a name out, with the rule behind the fold', async () => {
+    called(calledAfterAnAddress);
+    renderScreen();
+
+    expect(await screen.findByText(STRINGS.en['tenants.org.notAName'])).toBeVisible();
+    // The sentence every door answers, and not a second wording of the rule.
+    expect(screen.getByText(ORGANISATION_NAME_REFUSED_SAID.en)).not.toBeVisible();
+  });
+
+  it('says both in Dutch to a Dutch reader', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    called(calledAfterAnAddress);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={qc}>
+          <Tenants />
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+
+    expect(await screen.findByText(STRINGS.nl['tenants.org.notAName'])).toBeVisible();
+    expect(screen.getByText(ORGANISATION_NAME_REFUSED_SAID.nl)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: STRINGS.nl['tenants.org.rename'] }));
+    expect(screen.getByRole('textbox', { name: STRINGS.nl['tenants.org.heading'] })).toHaveAccessibleDescription(
+      STRINGS.nl['tenants.org.renameHint'],
+    );
+  });
+
+  it('says nothing of the kind about a name that is one', async () => {
+    renderScreen();
+    await screen.findByText('Acme BV');
+
+    expect(screen.queryByText(STRINGS.en['tenants.org.notAName'])).not.toBeInTheDocument();
+  });
+
+  it('nor to somebody who cannot rename it', async () => {
+    auth.user = { id: 'user-v', email: 'kijker@acme.nl', name: 'V', role: 'viewer' };
+    called(calledAfterAnAddress);
+    renderScreen();
+    await screen.findByText(calledAfterAnAddress);
+
+    expect(screen.queryByText(STRINGS.en['tenants.org.notAName'])).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument();
+  });
+
+  it('shows the door’s own sentence when it refuses, and keeps what was typed', async () => {
+    tenantUpdate.mockRejectedValue({
+      response: {
+        status: 400,
+        data: {
+          error: 'organisation_name_refused',
+          message: ORGANISATION_NAME_REFUSED_SAID.en,
+          messageNl: ORGANISATION_NAME_REFUSED_SAID.nl,
+        },
+      },
+    });
+    renderScreen();
+    await screen.findByText('Acme BV');
+    await rename();
+    await userEvent.clear(box());
+    await userEvent.type(box(), 'jansen.nl');
+    await userEvent.click(save());
+
+    expect(await screen.findByText(ORGANISATION_NAME_REFUSED_SAID.en)).toBeVisible();
+    expect(box()).toHaveValue('jansen.nl');
+  });
+
+  it('reads a stored name with the rule its door has, not with one of its own', () => {
+    expect(couldBeTypedAsAName('Familie Jansen')).toBe(true);
+    expect(couldBeTypedAsAName('Acme BV')).toBe(true);
+    for (const stored of [calledAfterAnAddress, 'jansen.nl', 'www.jansen', 'F'.repeat(81), 'two\nlines', '   ']) {
+      expect(couldBeTypedAsAName(stored), stored).toBe(false);
+    }
   });
 });

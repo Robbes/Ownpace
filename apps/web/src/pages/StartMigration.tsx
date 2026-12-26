@@ -115,6 +115,7 @@ import {
   folderValue,
   foldersListable,
   offersOneFolder,
+  folderNamedAfter,
   sharesItsDestination,
   type ConnectionNeed,
   type MicrosoftMailThrough,
@@ -859,10 +860,12 @@ const StartMigration: React.FC = () => {
    * WHERE A MIGRATION'S COPIES LAND (0153 open question 5, item 4): what was
    * typed, else a folder named after the account it comes from where another
    * migration sends the same data types to the same destination, else none,
-   * so the copies merge into the destination's own folders, as before.
+   * so the copies merge into the destination's own folders, as before. Named
+   * as the create door takes a folder (`folderNamedAfter`), since nobody may
+   * have looked at the box.
    */
   const prefixOf = (m: PlannedMigration): string =>
-    prefixes[pairKey(m)] ?? (sharesItsDestination(m, planned) ? m.sourceUsername || fromWord(m) : '');
+    prefixes[pairKey(m)] ?? (sharesItsDestination(m, planned) ? folderNamedAfter(m.sourceUsername) || fromWord(m) : '');
   const prefixFor = (m: PlannedMigration) => {
     const folder = prefixOf(m).trim();
     return folder === '' ? {} : { targetFolderPrefix: folder };

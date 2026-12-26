@@ -246,6 +246,11 @@ export const en = {
   'tenants.org.phone.none': 'None given.',
   'tenants.org.readError': "Could not read the organisation's details.",
   'tenants.org.rename': 'Rename',
+  // One sentence under the box, said before the door can refuse (2026-12-26).
+  'tenants.org.renameHint': 'Write the name as people know it, not an email or web address.',
+  // Under a name its own door would refuse today, to who can rename it: an
+  // organisation nobody named is called after its first person's address.
+  'tenants.org.notAName': 'Your invitations leave this name out: give your organisation the name people know.',
   'tenants.org.renameSave': 'Save name',
   'tenants.org.renameCancel': 'Cancel',
   'tenants.members.heading': 'Members',
@@ -516,6 +521,8 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.org.readError':
     'De gegevens van de organisatie konden niet worden gelezen.',
   'tenants.org.rename': 'Naam wijzigen',
+  'tenants.org.renameHint': 'Schrijf de naam zoals mensen die kennen, geen e-mailadres of webadres.',
+  'tenants.org.notAName': 'Uw uitnodigingen laten deze naam weg: geef uw organisatie de naam die mensen kennen.',
   'tenants.org.renameSave': 'Naam opslaan',
   'tenants.org.renameCancel': 'Annuleren',
   'tenants.members.heading': 'Leden',

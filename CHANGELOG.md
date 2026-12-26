@@ -4,6 +4,27 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **An organisation nobody named can be given a name** (0093). Somebody let in on an address alone,
+  or by a code, has an organisation called after that address until they name it. *Rename* started
+  its box with the stored name, and the rename door refuses an address: saved unchanged, or with a
+  word added, it was refused. For such a name the box now starts empty, the rule stands under the
+  box, and the Team page says once to whoever can rename it that their invitations leave the name
+  out. Nothing stored changes.
+
+- **Replacing a Nextcloud destination's password no longer asks for its address again** (0078).
+  *Replace credentials* starts from what the account already has, and the address of a Nextcloud
+  destination was not among it: the one box that kind requires stayed empty, and the answer was
+  *"To continue, fill in: DAV base URL"*. The address is filled in now, for every kind that has
+  the box. An address that carries a name or a password before an `@` is never sent back to a
+  screen: that box stays empty, as before.
+
+- **A folder named after a login with a backslash is no longer refused at *Set up*** (0153). Where
+  two migrations send the same kind of data to one destination, each gets a folder named after its
+  account. A login such as `KANTOOR\anna` gave a folder the create door refuses, in English, two
+  screens later. The parts are joined with a dash now: `KANTOOR-anna`.
+
 ## [0.2.0-alpha.49] - 2026-12-26
 
 A small release, made the night alpha.48 went live, and folded once more the morning after for a
