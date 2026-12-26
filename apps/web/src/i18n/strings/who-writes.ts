@@ -33,6 +33,8 @@
  * A LIST MADE FROM AN ACCOUNT (0188 §12), drafts that wait for the owner: the
  * link on the Accounts page (`whoWrites.account.entry`), the sentence that
  * says when where accounts are offered (`whoWrites.entry.when.accounts`), and
+ * what an account's list says of a new address (`whoWrites.address.notConfirmed.account`:
+ * there is no page with Addresses for a mailbox in no migration), and
  * the three of an account's yes. Those three are a notice of their own
  * (`CORRESPONDENT_ACCOUNT_NOTICE`): `whoWrites.yes.yours`, which is where the
  * member says the mailbox is theirs, `whoWrites.yes.howLong.account` and
@@ -97,6 +99,10 @@ export const en = {
   'whoWrites.address.changes': 'Your address changes to {new}: tell each sender, or stop it.',
   'whoWrites.address.notConfirmed':
     'No new address is confirmed for this mailbox, so the list shows only how to stop a sender. Does your address change? Confirm the new address first, under Addresses on your own page. The list then also shows how to give it to each sender.',
+  // An account in no migration has no page of a person's with Addresses on it: a new address
+  // is confirmed in a migration, and the list moves into it (0188 §12.2).
+  'whoWrites.address.notConfirmed.account':
+    'This mailbox is in no migration yet, so no new address is known for it and the list shows only how to stop a sender. Once the mailbox is in a migration and its new address is confirmed there, the list goes along and also shows how to give it to each sender.',
 
   // How far the reading came.
   // The doors' own refusal once a list's 90 days are over (`termOver`), said before anything is pressed.
@@ -213,6 +219,8 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.address.changes': 'Uw adres wordt {new}: geef het door aan elke afzender, of stop de mail.',
   'whoWrites.address.notConfirmed':
     'Voor deze mailbox is geen nieuw adres bevestigd. De lijst laat daarom alleen zien hoe u een afzender stopt. Verandert uw adres? Bevestig dan eerst het nieuwe adres, onder Adressen op uw eigen pagina. Daarna laat de lijst ook zien hoe u het aan elke afzender doorgeeft.',
+  'whoWrites.address.notConfirmed.account':
+    'Deze mailbox staat nog in geen migratie. Er is daarom geen nieuw adres bekend, en de lijst laat alleen zien hoe u een afzender stopt. Staat de mailbox later in een migratie en is daar het nieuwe adres bevestigd, dan gaat de lijst mee en laat die ook zien hoe u het aan elke afzender doorgeeft.',
 
   'whoWrites.scan.termOver':
     'De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er geen lijst meer voor worden gemaakt.',

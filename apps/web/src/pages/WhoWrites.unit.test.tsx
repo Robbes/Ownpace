@@ -602,6 +602,14 @@ describe('a list made from an account', () => {
   it('shows its senders, opens one and marks it through the account’s doors, and deletes it there', async () => {
     service.fetchWhoWrites.mockResolvedValue(ofAnAccount());
     const user = renderAccountPage();
+    // No new address can be confirmed for a mailbox in no migration: the list says so, and
+    // sends nobody to a page of Addresses that this mailbox does not have.
+    expect(
+      await screen.findByText(
+        'This mailbox is in no migration yet, so no new address is known for it and the list shows only how to stop a sender. Once the mailbox is in a migration and its new address is confirmed there, the list goes along and also shows how to give it to each sender.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/under Addresses on your own page/)).not.toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
     await waitFor(() => expect(service.fetchSender).toHaveBeenCalledWith({ accountId: ACCOUNT }, 's-shop'));
     await user.click(await screen.findByRole('button', { name: 'I stopped this' }));

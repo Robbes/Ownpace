@@ -1261,6 +1261,16 @@ mailbox bij Accounts is toegevoegd, ook voordat die in een migratie staat, en oo
 tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel
 te lezen zijn.*
 
+Above an account's list, where a migration's list says where a new address is confirmed: *This
+mailbox is in no migration yet, so no new address is known for it and the list shows only how to
+stop a sender. Once the mailbox is in a migration and its new address is confirmed there, the
+list goes along and also shows how to give it to each sender.* / *Deze mailbox staat nog in geen
+migratie. Er is daarom geen nieuw adres bekend, en de lijst laat alleen zien hoe u een afzender
+stopt. Staat de mailbox later in een migratie en is daar het nieuwe adres bevestigd, dan gaat de
+lijst mee en laat die ook zien hoe u het aan elke afzender doorgeeft.* An account in no
+migration has no page of a person's with *Addresses* on it, so the migration's sentence would
+send the reader nowhere.
+
 **The privacy policy, proposed and not in force.** §4.7 says the list is made for a mailbox *you
 migrate*, and is kept at most 90 days after that mailbox's mail migration finished. For an
 account in no migration it would need one more paragraph, in both languages:
@@ -1295,6 +1305,10 @@ read.
   nobody else's, whatever their role; ids only in the payload; the move.
 - **The job** (`a-scan-that-goes-on-by-itself`): read from the account's own row, its next part,
   its switch, and nothing read once the account is no longer one.
+- **The sweeps of every door that starts work** press the account's scan door too, as the tenth
+  (`__tests__/doors-that-start-work.ts`): held under an operator hold, refused for a closed
+  organisation, and an enqueue that failed answered with a reference and none of the queue's
+  words.
 - **The pages**: unit tests, and in a browser on a phone in Dutch, from the *Accounts* page to
   the list.
 

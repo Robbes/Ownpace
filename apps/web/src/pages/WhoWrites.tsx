@@ -184,12 +184,19 @@ const TheYes: React.FC<{ list: WhoWritesList; onYes: () => Promise<void>; failed
   );
 };
 
-/** Which of the two it is (§1.2): a new address is confirmed, or none is. Never that the address stays. */
-const WhichOfTheTwo: React.FC<{ address: WhoWritesAddress }> = ({ address }) => {
+/**
+ * Which of the two it is (§1.2): a new address is confirmed, or none is. Never
+ * that the address stays. An account in no migration has nowhere to confirm
+ * one yet, and its list says that and not where a migration's person does it
+ * (§12).
+ */
+const WhichOfTheTwo: React.FC<{ address: WhoWritesAddress; ofAccount: boolean }> = ({ address, ofAccount }) => {
   const t = useT();
   return (
     <p className="mt-3 text-sm text-gray-800">
-      {address.changes ? t('whoWrites.address.changes', { new: address.newAddress }) : t('whoWrites.address.notConfirmed')}
+      {address.changes
+        ? t('whoWrites.address.changes', { new: address.newAddress })
+        : t(ofAccount ? 'whoWrites.address.notConfirmed.account' : 'whoWrites.address.notConfirmed')}
     </p>
   );
 };
@@ -536,7 +543,7 @@ const WhoWrites: React.FC = () => {
 
       {data && data.consent !== null && (
         <>
-          <WhichOfTheTwo address={data.address} />
+          <WhichOfTheTwo address={data.address} ofAccount={data.of === 'account'} />
           <TheReading
             scan={data.scan}
             cannotStart={data.cannotStart}

@@ -472,7 +472,7 @@ beforeAll(async () => {
      VALUES ($1,$3,$4,'active'), ($2,$3,$4,'paused')`,
     [ACTIVE, DRAFT, TENANT, BOX],
   );
-  // The ninth door's rows (workplan 0188 T5): the scan for the list of who writes.
+  // The ninth and tenth doors' rows (workplan 0188 T5 and §12): the scan for the list of who writes.
   await seedTheScanDoor(sql, { tenant: TENANT, active: ACTIVE });
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why
   // this is not vitest's default 10s.

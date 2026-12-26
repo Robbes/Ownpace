@@ -14,7 +14,7 @@
  *
  * What is here:
  *
- *  - `enqueueDoors`, the nine doors that enqueue a task on a person's press,
+ *  - `enqueueDoors`, the ten doors that enqueue a task on a person's press,
  *    each with the rows it would write before it enqueues;
  *  - the sweep's reading of the source: every shipped file, and its code
  *    without comments;

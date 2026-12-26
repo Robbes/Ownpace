@@ -5125,7 +5125,25 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       address: { changes: false },
     });
     const before = FIXTURES['GET /api/correspondents'];
+    const accountsBefore = FIXTURES['GET /api/connections'];
+    const OTHER = 'c0000000-0000-4000-8000-000000000002';
+    const account = (id: string, role: 'source' | 'target', displayName: string, username: string) => ({
+      id,
+      role,
+      kind: 'imap',
+      displayName,
+      status: 'connected',
+      createdAt: new Date(Date.now() - 60_000).toISOString(),
+      usedByMigrations: 0,
+      knownValues: { host: 'imap.oud.example', port: '993', username },
+    });
     const added: Record<string, unknown> = {
+      // Two accounts on the page; the server names one of them.
+      'GET /api/connections': {
+        connections: [account(ACCOUNT, 'source', 'Anna oud', 'anna@oud.example'), account(OTHER, 'target', 'Anna nieuw', 'anna@nieuw.example')],
+      },
+      // What the Accounts page asks beside its accounts.
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
       [`GET ${of}`]: accountView(false),
       [`PUT ${of}/consent`]: new FromBody(() => {
         FIXTURES[`GET ${of}`] = accountView(true);
@@ -5143,6 +5161,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       // One link, on the row of the account the server named, and on no other row.
       const entry = page.getByRole('link', { name: 'Wie schrijft er nog naar deze mailbox?' });
       await entry.waitFor({ timeout: 15_000 });
+      expect(await page.getByText('Anna nieuw').count(), 'the other account is not on the page').toBeGreaterThan(0);
       expect(await entry.count()).toBe(1);
       expect(await entry.getAttribute('href')).toBe(`/who-writes/accounts/${ACCOUNT}`);
       await expectItFitsAPhone(page, 'the Accounts page with the way to a list of who writes');
@@ -5165,7 +5184,9 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
         { key: `POST ${of}/scan`, body: null },
       ]);
       const list = await l.text();
-      expect(list).toContain('Voor deze mailbox is geen nieuw adres bevestigd.');
+      // No page with Addresses for a mailbox in no migration: the list says where a new address comes from.
+      expect(list).toContain('Deze mailbox staat nog in geen migratie. Er is daarom geen nieuw adres bekend');
+      expect(list).not.toContain('onder Adressen op uw eigen pagina');
       expect(list).toContain('De Winkel (winkel.example)');
       expect(await page.locator('main a[href^="http"], main a[href^="mailto:"]').count()).toBe(0);
       await expectItFitsAPhone(page, 'a list of who writes made from an account');
@@ -5176,6 +5197,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
       FIXTURES['GET /api/correspondents'] = before;
+      if (accountsBefore !== undefined) FIXTURES['GET /api/connections'] = accountsBefore;
     }
   });
 
