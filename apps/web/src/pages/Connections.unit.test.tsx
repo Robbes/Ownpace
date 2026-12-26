@@ -16,7 +16,7 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { AxiosError, AxiosHeaders } from 'axios';
-import { credentialFieldsFor, wizardTypeForConnectionKind } from '@openmig/shared';
+import { credentialFieldsFor, isServerSetting, wizardTypeForConnectionKind } from '@openmig/shared';
 import type { ConnectionSummary } from '../services/mapping-service.ts';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
@@ -621,9 +621,11 @@ describe('replacing credentials', () => {
     fireEvent.click(await screen.findByText(panelLabel(kind, role)));
 
     // Exactly the server's own rule, read from the same descriptor the route
-    // reads — not a list copied into this test to agree by hand.
+    // reads — not a list copied into this test to agree by hand. Where the
+    // account's server is, the door neither asks for nor reads since
+    // 2026-12-26 (`isServerSetting`, the list both sides share).
     const required = credentialFieldsFor(role, wizardTypeForConnectionKind(kind)).filter(
-      (f) => f.required,
+      (f) => f.required && !isServerSetting(f.key),
     );
     expect(required.length, `${kind} declares no required fields`).toBeGreaterThan(0);
     for (const field of required) {
@@ -771,10 +773,10 @@ describe('replacing credentials', () => {
   });
 
   it('starts from what the connection already knows (0078)', async () => {
-    // Rotating an expired secret meant retyping the server address and the
-    // account that had not changed. Only NON-SECRET config values arrive —
-    // the encrypted record is never opened — so the secrets stay blank, which
-    // is the half this test also pins.
+    // Rotating an expired secret meant retyping the account that had not
+    // changed. Only NON-SECRET config values arrive — the encrypted record is
+    // never opened — so the secrets stay blank, which is the half this test
+    // also pins.
     list.mockResolvedValue([
       conn({
         kind: 'jmap',
@@ -786,12 +788,90 @@ describe('replacing credentials', () => {
 
     fireEvent.click(await screen.findByText('Replace credentials'));
 
-    expect(screen.getByDisplayValue('stalwart.acme.example')).toBeTruthy();
-    expect(screen.getByDisplayValue('443')).toBeTruthy();
     expect(screen.getByDisplayValue('anna@acme.net')).toBeTruthy();
     // The password is what you came to change, and nothing pretends to know it.
     const password = document.querySelector('input[type="password"]') as HTMLInputElement;
     expect(password.value, 'a secret must never be prefilled').toBe('');
+  });
+
+  /**
+   * WHERE THE ACCOUNT'S SERVER IS (2026-12-26). The door stores none of it: a
+   * rotation replaces a sign-in, not where the migrations on the account are
+   * rooted. The panel showed it as boxes all the same, filled in and open to
+   * typing, so somebody could type another server, see the check pass against
+   * the old one, and believe the account had moved.
+   */
+  describe('where the account’s server is', () => {
+    const SAVED = { username: 'anna@acme.net' };
+    const jmap = () =>
+      conn({
+        kind: 'jmap',
+        role: 'target',
+        knownValues: { host: 'stalwart.acme.example', port: '443', ...SAVED },
+        savedAs: SAVED,
+      });
+    const nextcloud = () =>
+      conn({
+        kind: 'nextcloud',
+        role: 'target',
+        knownValues: { url: 'https://cloud.acme.example/remote.php/dav' },
+        savedAs: SAVED,
+      });
+
+    it('is shown as what the account has, not as a box to type in', async () => {
+      list.mockResolvedValue([jmap()]);
+      renderPage();
+      fireEvent.click(await screen.findByText('Replace credentials'));
+
+      expect(screen.getByText('stalwart.acme.example')).toBeVisible();
+      expect(screen.getByText('443')).toBeVisible();
+      expect(screen.queryByDisplayValue('stalwart.acme.example'), 'the host is a box').toBeNull();
+      expect(screen.queryByDisplayValue('443'), 'the port is a box').toBeNull();
+    });
+
+    it('says that the server stays, and how another one is used', async () => {
+      list.mockResolvedValue([jmap()]);
+      renderPage();
+      fireEvent.click(await screen.findByText('Replace credentials'));
+
+      expect(screen.getByText(STRINGS.en['connections.rotate.server'])).toBeVisible();
+      expect(screen.getByText(STRINGS.en['connections.rotate.server.why'])).toBeInTheDocument();
+    });
+
+    it('is not sent: the press carries the sign-in and whose account it is', async () => {
+      list.mockResolvedValue([jmap()]);
+      rotate.mockResolvedValue({ ok: true, rotated: true });
+      renderPage();
+      fireEvent.click(await screen.findByText('Replace credentials'));
+      const password = document.querySelector('input[type="password"]') as HTMLInputElement;
+      fireEvent.change(password, { target: { value: 'a-new-password' } });
+      fireEvent.click(screen.getByText('Check and replace'));
+
+      await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
+      expect(rotate.mock.calls[0]![1]).toEqual({ username: 'anna@acme.net', password: 'a-new-password' });
+    });
+
+    it('shows a Nextcloud destination its address, the one setting that kind has', async () => {
+      list.mockResolvedValue([nextcloud()]);
+      renderPage();
+      fireEvent.click(await screen.findByText('Replace credentials'));
+
+      expect(screen.getByText('https://cloud.acme.example/remote.php/dav')).toBeVisible();
+      expect(screen.queryByDisplayValue('https://cloud.acme.example/remote.php/dav')).toBeNull();
+      expect(screen.getByDisplayValue('anna@acme.net')).toBeTruthy();
+    });
+
+    it('says nothing of a server for an account that has none to show', async () => {
+      // A Dropbox account has no server of its own, and an address that
+      // carries a sign-in is never handed to a screen (`knownConnectionValues`).
+      list.mockResolvedValue([conn({ kind: 'nextcloud', role: 'target', knownValues: {}, savedAs: SAVED })]);
+      renderPage();
+      fireEvent.click(await screen.findByText('Replace credentials'));
+
+      expect(screen.queryByText(STRINGS.en['connections.rotate.server'])).toBeNull();
+      // And no box for it either: the door does not ask.
+      expect(screen.queryByText(STRINGS.en['account.targetDavUrl'])).toBeNull();
+    });
   });
 
   it('shows the same example the wizard does (0077)', async () => {

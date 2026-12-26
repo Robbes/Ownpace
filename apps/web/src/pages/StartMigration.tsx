@@ -75,6 +75,8 @@ import {
 import {
   AddressStep,
   addressProposals,
+  movesOnTo,
+  type AskedAddress,
   type AddressAnswer,
   type AddressFailure,
   type OtherChange,
@@ -188,8 +190,16 @@ export interface Who {
  */
 interface WrittenHere {
   readonly old: string;
-  /** `asked` and `other` were added here; `existing` was the table's, confirmed here. */
-  readonly kind: 'asked' | 'other' | 'existing';
+  /**
+   * `asked` and `other` were added here; `existing` was the table's, confirmed
+   * here; `follows` was the table's too, and moved on here with the asked
+   * address it ended at (a second move, 2026-12-26).
+   */
+  readonly kind: 'asked' | 'other' | 'existing' | 'follows';
+  /** For `follows`: the asked address it ended at, by key. */
+  readonly for?: string;
+  /** For `follows`: where it ended before, and whether this flow may put it back confirmed. */
+  readonly was?: { readonly newAddress: string; readonly confirm: boolean };
 }
 
 /** One change Start writes for the address step. */
@@ -199,9 +209,11 @@ interface PlannedChange {
   readonly new: string;
   /** Written confirmed by whoever presses Start; otherwise waiting for a confirmation. */
   readonly confirm: boolean;
-  readonly kind: 'asked' | 'other' | 'existing';
-  /** The table's own row, for a change of kind `existing`. */
+  readonly kind: 'asked' | 'other' | 'existing' | 'follows';
+  /** The table's own row, for a change of kind `existing`, and of kind `follows` where the table still holds it so. */
   readonly row?: AddressChange;
+  /** For `follows`: the asked address this row ended at, by key. */
+  readonly for?: string;
 }
 
 /**
@@ -689,16 +701,67 @@ const StartMigration: React.FC = () => {
   /** A row of the table this flow may confirm (N12): one that waits, or one it confirmed itself. */
   const confirmable = (r: AddressChange): boolean =>
     confirmsOwn && (r.state === 'proposed' || writtenHere[r.oldKey]?.kind === 'existing');
+  /**
+   * A SECOND MOVE (2026-12-26). The rows of the table that end at an asked
+   * address move on with it: the table takes no chain, and *A becomes B*
+   * beside *B becomes C* is refused. They are written before their asked
+   * address, each to the same new one, and stay confirmed where they were and
+   * whoever presses Start may confirm them: their own row, or one that is
+   * nobody's. One that waited and was ticked for confirming here (N12) is
+   * confirmed as it moves: the tick was the person's word for that address,
+   * and one change says both. Otherwise the table sends them back to waiting,
+   * as it does for any row whose new address changes.
+   *
+   * A row this flow moved at a Start that went no further no longer ends at
+   * the asked address, so the table no longer names it: it is kept in view
+   * from what was written (`writtenHere`), or a second Start would take the
+   * answer for withdrawn and put it back.
+   */
+  const movedOnWith = (p: AskedAddress, next: string): PlannedChange[] => {
+    const forKey = addressKey(p.old);
+    const mayConfirm = (row: AddressChange | undefined) =>
+      confirmsOwn && (row === undefined || row.person === null || row.person.id === who.personId);
+    const now = (p.follows ?? [])
+      .filter((row) => movesOnTo(row, next))
+      .map(
+        (row): PlannedChange => ({
+          key: row.oldKey,
+          old: row.oldAddress,
+          new: next,
+          confirm:
+            (row.state === 'confirmed' || (confirmable(row) && confirmExisting[row.oldKey] === true)) && mayConfirm(row),
+          kind: 'follows',
+          for: forKey,
+          row,
+        }),
+      );
+    const before = Object.entries(writtenHere)
+      .filter(([key, w]) => w.kind === 'follows' && w.for === forKey && !now.some((c) => c.key === key))
+      .map(
+        ([key, w]): PlannedChange => ({
+          key,
+          old: w.old,
+          new: next,
+          confirm: w.was?.confirm === true,
+          kind: 'follows',
+          for: forKey,
+        }),
+      );
+    return [...now, ...before];
+  };
+  /** Each question answered with an address, and before it the rows that move on with it. */
+  const askedChanges: ReadonlyArray<PlannedChange> = proposals.asked.flatMap((p): PlannedChange[] => {
+    const a = answers[addressKey(p.old)];
+    if (a === undefined || a.choice === 'no') return [];
+    const next = a.choice === 'yes' ? proposals.newAddress : a.typed.trim();
+    return next === undefined || next === ''
+      ? []
+      : [...movedOnWith(p, next), { key: addressKey(p.old), old: p.old, new: next, confirm: confirmsOwn, kind: 'asked' }];
+  });
+  const movedOn = new Set(askedChanges.filter((c) => c.kind === 'follows').map((c) => c.key));
   /** What Start writes: each question answered with an address, each *Others* row, and each row of the table ticked. */
   const plannedChanges: ReadonlyArray<PlannedChange> = [
-    ...proposals.asked.flatMap((p): PlannedChange[] => {
-      const a = answers[addressKey(p.old)];
-      if (a === undefined || a.choice === 'no') return [];
-      const next = a.choice === 'yes' ? proposals.newAddress : a.typed.trim();
-      return next === undefined || next === ''
-        ? []
-        : [{ key: addressKey(p.old), old: p.old, new: next, confirm: confirmsOwn, kind: 'asked' }];
-    }),
+    ...askedChanges,
     ...others
       .filter((o) => o.old.trim() !== '' || o.new.trim() !== '')
       .map((o): PlannedChange => ({
@@ -709,7 +772,8 @@ const StartMigration: React.FC = () => {
         kind: 'other',
       })),
     ...proposals.existing
-      .filter((r) => confirmable(r) && confirmExisting[r.oldKey] === true)
+      // A row that moves on is written as that, and its tick says nothing more.
+      .filter((r) => confirmable(r) && confirmExisting[r.oldKey] === true && !movedOn.has(r.oldKey))
       .map((r): PlannedChange => ({
         key: r.oldKey,
         old: r.oldAddress,
@@ -728,7 +792,8 @@ const StartMigration: React.FC = () => {
    */
   const addressLines: ReadonlyArray<AddressCheckLine> = [
     ...proposals.existing
-      .filter((r) => !(confirmable(r) && confirmExisting[r.oldKey] === true))
+      // A row that moves on is said once, as what it becomes, below.
+      .filter((r) => !(confirmable(r) && confirmExisting[r.oldKey] === true) && !movedOn.has(r.oldKey))
       .map((r): AddressCheckLine => {
         const waits = r.state === 'proposed' || writtenHere[r.oldKey]?.kind === 'existing';
         if (!waits) return { key: r.oldKey, old: r.oldAddress, new: r.newAddress, said: 'becomes' };
@@ -742,8 +807,10 @@ const StartMigration: React.FC = () => {
           ? { key: c.key, old: c.old, new: c.new, said: 'becomes' }
           : { key: c.key, old: c.old, new: c.new, said: 'becomesFor', person: personName };
       }
-      return c.kind === 'asked' && personName !== ''
-        ? { key: c.key, old: c.old, new: c.new, said: 'waitsFor', person: personName }
+      // A row that moved on and is not confirmed with it waits for its own person.
+      const whose = c.kind === 'follows' ? (c.row?.person?.displayName ?? '') : c.kind === 'asked' ? personName : '';
+      return whose !== ''
+        ? { key: c.key, old: c.old, new: c.new, said: 'waitsFor', person: whose }
         : { key: c.key, old: c.old, new: c.new, said: 'waits' };
     }),
   ];
@@ -764,9 +831,12 @@ const StartMigration: React.FC = () => {
     const written: Record<string, WrittenHere> = { ...writtenHere };
     const personId = made.personId ?? who.personId ?? undefined;
     const planned = new Set(plannedChanges.map((c) => c.key));
+    // An asked address whose rows could not be moved on is not written: the
+    // table would refuse it for the chain, and say so a second time.
+    const notMovedOn = new Set<string>();
     try {
       for (const [key, w] of Object.entries(writtenHere)) {
-        if (planned.has(key)) continue;
+        if (planned.has(key) || w.kind === 'follows') continue;
         try {
           if (w.kind === 'existing') {
             // Confirmed here at a Start that went no further, and untick since.
@@ -780,10 +850,38 @@ const StartMigration: React.FC = () => {
           failures.push({ old: w.old, why: serverMessage(error) });
         }
       }
+      // And only then is a row that moved on put back where it ended: the
+      // address it ended at must be rid of its own change first, or the table
+      // refuses the way back as a chain.
+      for (const [key, w] of Object.entries(writtenHere)) {
+        if (planned.has(key) || w.kind !== 'follows' || w.was === undefined) continue;
+        try {
+          await updateAddressChange(key, {
+            newAddress: w.was.newAddress,
+            ...(w.was.confirm ? { state: 'confirmed' as const } : {}),
+          });
+          delete written[key];
+        } catch (error) {
+          failures.push({ old: w.old, why: serverMessage(error) });
+        }
+      }
       for (const c of plannedChanges) {
+        if (c.kind === 'asked' && notMovedOn.has(c.key)) continue;
         try {
           const before = written[c.key];
-          if (c.kind === 'existing') {
+          if (c.kind === 'follows') {
+            await updateAddressChange(c.key, { newAddress: c.new, ...(c.confirm ? { state: 'confirmed' as const } : {}) });
+            // Where it ended before this flow touched it, kept from the first time.
+            written[c.key] =
+              before?.kind === 'follows'
+                ? before
+                : {
+                    old: c.old,
+                    kind: 'follows',
+                    ...(c.for === undefined ? {} : { for: c.for }),
+                    was: { newAddress: c.row?.newAddress ?? c.new, confirm: c.confirm },
+                  };
+          } else if (c.kind === 'existing') {
             await updateAddressChange(c.key, {
               state: 'confirmed',
               ...(c.row?.person === null && personId !== undefined ? { personId } : {}),
@@ -801,6 +899,7 @@ const StartMigration: React.FC = () => {
             written[c.key] = { old: c.old, kind: c.kind };
           }
         } catch (error) {
+          if (c.kind === 'follows' && c.for !== undefined) notMovedOn.add(c.for);
           failures.push({ old: c.old, why: serverMessage(error) });
         }
       }

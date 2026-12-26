@@ -199,6 +199,53 @@ describe('PUT /api/connections/:id/credentials records who replaced the account'
     expect(await storedAccount()).toMatchObject({ username: OLD.username, password: NEW.password });
   });
 
+  it('asks for no server address, and checks the new sign-in against the server the account has', async () => {
+    // A rotation replaces a sign-in, not where the migrations on the account
+    // are rooted. Until 2026-12-26 this door demanded the server's address all
+    // the same ("Still needed: url") and stored none of it, so another address
+    // typed there was checked against the old server and called replaced.
+    const { probeTargetConnection } = await import('@openmig/orchestration/probe-connection');
+    const asked = vi.mocked(probeTargetConnection);
+    asked.mockClear();
+
+    const enough = await replace({ username: OLD.username, password: NEW.password });
+    expect(enough.status, JSON.stringify(enough.body)).toBe(200);
+    expect(enough.body.rotated).toBe(true);
+
+    // What an older page still sends is dropped before anything is shaped: a
+    // port nobody uses is not refused for not being a number.
+    const elsewhere = await replace({
+      url: 'https://elsewhere.example.invalid/remote.php/dav',
+      host: 'elsewhere.example.invalid',
+      port: 'not a number',
+      username: OLD.username,
+      password: 'another-new-password',
+    });
+    expect(elsewhere.status, JSON.stringify(elsewhere.body)).toBe(200);
+    expect(elsewhere.body.rotated).toBe(true);
+
+    expect(asked).toHaveBeenCalledTimes(2);
+    for (const [, checkedAt] of asked.mock.calls) {
+      expect(checkedAt).toMatchObject({ url: NEW.url });
+      expect(JSON.stringify(checkedAt)).not.toContain('elsewhere');
+    }
+    const row = await pool.query(`SELECT config FROM connection WHERE id = $1`, [TARGET]);
+    expect(row.rows[0].config).toMatchObject({ url: NEW.url });
+    expect(JSON.stringify(row.rows[0].config)).not.toContain('elsewhere');
+    expect(await storedAccount()).toMatchObject({ username: OLD.username, password: 'another-new-password' });
+  });
+
+  it('still asks for what it stores: a password, and whose account it is', async () => {
+    const noPassword = await replace({ username: OLD.username });
+    expect(noPassword.status, JSON.stringify(noPassword.body)).toBe(400);
+    expect(noPassword.body).toMatchObject({ error: 'missing_fields', fields: ['password'] });
+
+    const nobody = await replace({ password: NEW.password });
+    expect(nobody.status, JSON.stringify(nobody.body)).toBe(400);
+    expect(nobody.body).toMatchObject({ error: 'missing_fields', fields: ['username'] });
+    expect(await storedAccount()).toMatchObject(OLD);
+  });
+
   it("a source's replacement is recorded as a source: the side is the connection's own", async () => {
     await pool.query(
       `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, secret_ref, status)

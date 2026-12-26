@@ -2,7 +2,34 @@
 
 > **In one line:** A declared table of address changes (old to new), shared by every migration of one family or team, applied to contacts' `EMAIL`, calendar `ORGANIZER`/`ATTENDEE` and share grantees, never to mail bytes or free text. The plan covers its step in *Start a migration* and the proposed ADR-0055.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-26 (update this block at the end of every session)
+
+**2026-12-26: a second move takes the earlier address change with it.** Somebody who went from an
+older address to this one, and now leaves this one too, has a row *older becomes this* in the
+table. The table takes no chain (`chainedBack`), so *this becomes new* beside it was refused when
+Start wrote it, with a sentence that says to change the first row instead: the step proposed what
+its own door refuses. Found by reading every form against its door (0093's Status), and built at
+the owner's word the same day.
+- **Said before the answer.** The step knows the rows that end at an address being left
+  (`follows`), and says under the question that they get the new address too: *"… each old
+  address goes straight to its new one"*, the table's own words. The question is described by it.
+  No answer is chosen for the person (§6.1), and Next writes nothing (S5).
+- **Written first.** Start moves those rows on, each to the same new address, and then writes the
+  new change; the other order is the chain the table refuses. A row stays confirmed where it was
+  confirmed and whoever presses Start may confirm it (§4.4, D6): the person's own row, or one
+  that is nobody's. Any other goes back to waiting, as the table sends every row whose new
+  address changes, and *Check, then start* says for whom it waits.
+- **Put back when the answer is withdrawn** after a Start that went no further: the flow's own
+  row away first, then the earlier one back where it ended, since the other order is a chain too
+  (B1: nothing is deleted that this flow did not add). A row that could not be moved on is said,
+  and the address it ends at is not written into a second refusal.
+- **Not moved: somebody going back to an address they left.** That row would say an address
+  becomes itself. The table's refusal stands there, and what it says is no way out for that
+  person: open, in 0093's Status.
+- **Held by** six cases on the step and nine on the flow, whose table refuses as the server does
+  (`checkAddressChange`, the rule every door asks), and one in the browser suite on a phone, in
+  Dutch, with a long address in the sentence. Both editions: the step writes through the doors
+  the table already has.
 
 **2026-12-24: a change of address that waits for a choice says so (for alpha.44, merged in #2511).**
 Of a data type whose grace period ended while nobody chose, the report, *Check*, the confirmed list

@@ -4,6 +4,24 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, afternoon: *Replace credentials* shows where the server is, and no longer asks for
+it.** A rotation replaces a sign-in, and whose account it is where that was wrong; it does not
+move an account to another server, because every migration on it is rooted there. The door, 0065
+T2's, keeps the stored settings for that reason (`connections.ts`). It demanded the server's
+address, host and port of every caller all the same and stored none of them, and the panel showed
+them as boxes,
+filled in and open to typing: somebody could type another server, see the check pass against the
+old one, and believe the account had moved. One list now says which settings these are
+(`SERVER_SETTING_KEYS`: `host`, `port`, `url`), shared by both sides. The door neither asks for
+them nor reads them, and drops what a caller still sends of them before anything is shaped, so a
+port nobody uses is not refused for not being a number. The panel shows them as what the account
+has, with one sentence, *"The server stays as it is: here you replace the sign-in only."*, and
+behind the fold that another server is another account; it sends none of them. T1's decision
+stands: what is shown comes from `config` alone. Held against PostgreSQL (the check is made
+against the server the account has, and a different address sent is not stored), by five cases
+on the page, and in the browser suite on a phone in both languages. The owner asked for it the
+same day (0093's Status).
+
 **2026-12-26: the address a DAV account is rooted at is known too.** A Nextcloud destination asks
 for its address and for no host, and that box is required. *Replace credentials* refuses an empty
 required box, and `knownConnectionValues` had no `url`: so renewing an app password meant typing
