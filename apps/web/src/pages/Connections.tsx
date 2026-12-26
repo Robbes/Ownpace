@@ -29,6 +29,7 @@ import {
   type CredentialField,
   type DiscoveryDomain,
   type FailureCategory,
+  isServerSetting,
 } from '@openmig/shared';
 import { connectionKindName } from '../components/ProviderTile.tsx';
 import { FrontDoorChooser } from '../components/FrontDoorChooser.tsx';
@@ -232,9 +233,22 @@ const Row: React.FC<{
   // Infomaniak's mailbox address is neither required nor secret, and a new
   // mail password sent without it is half a login, which every door refuses.
   // And a Microsoft app's own directory, which is optional (2026-12-24).
+  //
+  // WHERE THE ACCOUNT'S SERVER IS HAS NO BOX HERE (2026-12-26,
+  // `SERVER_SETTING_KEYS`). The door stores none of it, by its own rule: a
+  // rotation replaces a sign-in, not where the migrations on the account are
+  // rooted. As boxes they let somebody type another server, see the check
+  // pass against the old one, and believe the account had moved. They are
+  // shown as what the account has, with a line that says so, and not sent.
   const rotatableFields = allFields.filter(
-    (f) => f.required || f.secret || f.pairedWith || f.loginPairedWith || f.key === 'tenantId',
+    (f) =>
+      !isServerSetting(f.key) &&
+      (f.required || f.secret || f.pairedWith || f.loginPairedWith || f.key === 'tenantId'),
   );
+  const serverSettings = allFields.flatMap((f) => {
+    const value = isServerSetting(f.key) ? connection.knownValues?.[f.key] : undefined;
+    return value === undefined ? [] : [{ field: f, value }];
+  });
   const refusalText = useRefusalText(allFields);
   // AND THE WAY TO OBTAIN ONE (owner, 2026-09-08). A refresh token is the
   // credential most likely to need replacing — it is the one a provider
@@ -647,7 +661,11 @@ const Row: React.FC<{
                   // settings, and what the account is saved as (2026-12-24),
                   // which a DAV account keeps beside its password. So the
                   // secrets are still, correctly, blank.
-                  if (!open) setNewValues({ ...(connection.knownValues ?? {}), ...(connection.savedAs ?? {}) });
+                  // Never where its server is: that is shown, not sent.
+                  if (!open) {
+                    const known = Object.entries(connection.knownValues ?? {}).filter(([key]) => !isServerSetting(key));
+                    setNewValues({ ...Object.fromEntries(known), ...(connection.savedAs ?? {}) });
+                  }
                   return !open;
                 });
               }}
@@ -681,6 +699,19 @@ const Row: React.FC<{
       {rotating && (
         <div className="mt-3 border-t border-gray-200 pt-3">
           <Hint className="" text={t('connections.rotate.hint')} why={t('connections.rotate.why')} />
+          {serverSettings.length > 0 && (
+            <div className="mt-2 text-sm">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                {serverSettings.map(({ field, value }) => (
+                  <React.Fragment key={field.key}>
+                    <dt className="text-gray-600">{t(field.labelKey as StringKey)}</dt>
+                    <dd className="text-gray-900 break-all">{value}</dd>
+                  </React.Fragment>
+                ))}
+              </dl>
+              <Hint text={t('connections.rotate.server')} why={t('connections.rotate.server.why')} />
+            </div>
+          )}
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             {fieldsInView.map((field) => fieldBox(field))}
             {ownClientFields.length > 0 && (

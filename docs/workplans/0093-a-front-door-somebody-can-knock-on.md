@@ -4,6 +4,19 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, afternoon: the two points left open that morning are built.** The owner asked for
+them the same day (*"Add what you found but not build in the alpha."*).
+- **A second move** is built in the step itself (0168's Status): the rows that end at an address
+  being left move on with it, said before the answer and written first.
+- **The *Replace credentials* panel** no longer shows a server's address, host and port as boxes,
+  and its door no longer asks for them (0078's Status).
+- **Still open: somebody going back to an address they once left.** The table then holds *A
+  becomes B* and the step proposes *B becomes A*. Moving the earlier row on would say that A
+  becomes A, and taking a row away is not the step's to do: it never deletes a row it did not
+  add. The table refuses the proposal with *"A is changing too, to B. Use B as the new address"*,
+  which is no way out for this person. The way out is to remove the earlier row on the Team page,
+  and nothing says so yet.
+
 **2026-12-26, later: every form read for the fault of that morning, and three more of its kind
 mended.** The card's fault was one of a kind: a screen filled in what nobody typed, and its own
 door refused it. So each form of the app was read against the door it sends to, for a box that

@@ -18,6 +18,7 @@ import {
   DISCOVERY_DOMAINS,
   SCOPE_MANIFEST,
   addressKey,
+  checkAddressChange,
   lifecycleCounts,
   sourceFaceIsExperimental,
   type Person,
@@ -2346,12 +2347,21 @@ describe('Your new address (workplan 0168 §6.2)', () => {
    * a row deleted by a second Next went unseen. `refuse` names old addresses
    * the server refuses to add, with its words.
    */
-  function server(initial: Row[] = [], refuse: Record<string, string> = {}) {
+  function server(initial: Row[] = [], refuse: Record<string, string> = {}, rules = false) {
     const state = { rows: [...initial] };
+    // WITH THE TABLE'S OWN RULE, where a case asks for it: `checkAddressChange`
+    // is what the ledger asks before every write, so a chain this stand-in
+    // would have taken is refused as the server refuses it, in its words. A
+    // stand-in with a rule of its own answers what its writer believes.
+    const held = (candidate: { oldAddress: string; newAddress: string }, replacing?: string) => {
+      const checked = rules ? checkAddressChange(state.rows as never, candidate, replacing) : { ok: true as const };
+      if (!checked.ok) throw refusal(checked.refusal.message, checked.refusal.messageNl);
+    };
     tableMock.mockImplementation(async () => ({ rows: [...state.rows], door: 'api' as const, file: null }));
     addMock.mockImplementation(async (input) => {
       const why = refuse[input.oldAddress];
       if (why !== undefined) throw refusal(why, `NL: ${why}`);
+      held(input);
       const key = addressKey(input.oldAddress);
       const there = state.rows.find((r) => r.oldKey === key);
       if (there) return there;
@@ -2377,6 +2387,7 @@ describe('Your new address (workplan 0168 §6.2)', () => {
       if (i < 0) throw new Error(`no row ${key}`);
       const was = state.rows[i]!;
       const readdressed = input.newAddress !== undefined && input.newAddress !== was.newAddress;
+      if (readdressed) held({ oldAddress: was.oldAddress, newAddress: input.newAddress! }, key);
       const next = input.state ?? (readdressed ? 'proposed' : was.state);
       const row: Row = {
         ...was,
@@ -2955,5 +2966,340 @@ describe('Your new address (workplan 0168 §6.2)', () => {
     expect(addMock).not.toHaveBeenCalled();
     expect(deleteMock).not.toHaveBeenCalled();
     expect(table.rows.map((r) => r.state)).toEqual(['confirmed']);
+  });
+
+  /**
+   * A SECOND MOVE (2026-12-26). Somebody who went from an older address to
+   * Gmail, and now leaves Gmail, has a row *older becomes Gmail* in the table.
+   * The table takes no chain, so *Gmail becomes new* beside it was refused at
+   * Start, with a sentence that says to change the first row instead: the
+   * step proposed what its own door refuses. It moves that row on itself now,
+   * says so before the answer, and puts it back when the answer is withdrawn.
+   *
+   * The table here refuses as the server does (`checkAddressChange`), so a
+   * write in the wrong order fails these cases as it would fail a person.
+   */
+  describe('a second move: a row of the table ends at the address being left', () => {
+    const EARLIER: Row = {
+      ...ROW,
+      oldAddress: 'old@provider.example',
+      oldKey: 'old@provider.example',
+      newAddress: 'name@gmail.com',
+    };
+    const SAID =
+      'old@provider.example now becomes name@gmail.com. If name@gmail.com gets a new address, old@provider.example gets it too: each old address goes straight to its new one.';
+    const moved = (table: { rows: Row[] }) => table.rows.map((r) => [r.oldKey, r.newAddress, r.state]);
+
+    async function toStep(user: ReturnType<typeof userEvent.setup>) {
+      accounts('name@gmail.com');
+      renderAt();
+      await toWhere(user);
+      await user.click(setUp());
+      await screen.findByRole('heading', { level: 2, name: 'Your new address' });
+    }
+
+    it('says before the answer that the earlier change moves on, writes it first, and then the new one', async () => {
+      const table = server([EARLIER], {}, true);
+      const user = userEvent.setup();
+      await toStep(user);
+      expect(screen.getByText(SAID)).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Use first@example.org in place of name@gmail.com?' })).toHaveAccessibleDescription(
+        SAID,
+      );
+
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await toCheckFromStep(user);
+      expect(
+        screen.getByText(
+          'old@provider.example becomes first@example.org in contacts, calendars, tasks and shares, confirmed by you for Anna Jansen',
+        ),
+      ).toBeInTheDocument();
+      // Next writes nothing, here as anywhere.
+      expect(updateMock).not.toHaveBeenCalled();
+      expect(moved(table)).toEqual([['old@provider.example', 'name@gmail.com', 'confirmed']]);
+
+      await pressStart(user);
+      // It was confirmed and is nobody's row, so whoever presses Start keeps it confirmed.
+      expect(updateMock).toHaveBeenCalledWith('old@provider.example', { newAddress: 'first@example.org', state: 'confirmed' });
+      expect(addMock).toHaveBeenCalledWith({
+        oldAddress: 'name@gmail.com',
+        newAddress: 'first@example.org',
+        confirm: true,
+        personId: 'p-new',
+      });
+      // First the row that ends there, or the table refuses the new one as a chain.
+      expect(updateMock.mock.invocationCallOrder[0]!).toBeLessThan(addMock.mock.invocationCallOrder[0]!);
+      expect(moved(table)).toEqual([
+        ['old@provider.example', 'first@example.org', 'confirmed'],
+        ['name@gmail.com', 'first@example.org', 'confirmed'],
+      ]);
+      expect(screen.queryByText(/Not saved/)).not.toBeInTheDocument();
+      expect(startMock).toHaveBeenCalledWith('m-cal');
+    });
+
+    it('moves it on to another address typed, too', async () => {
+      const table = server([EARLIER], {}, true);
+      const user = userEvent.setup();
+      await toStep(user);
+      await user.click(screen.getByRole('radio', { name: 'Another address…' }));
+      await user.type(screen.getByLabelText('New address'), 'name@example.org');
+      // Still said while the address was being typed, and for the one typed.
+      expect(screen.getByText(SAID)).toBeInTheDocument();
+      await toCheckFromStep(user);
+      await pressStart(user);
+      expect(moved(table)).toEqual([
+        ['old@provider.example', 'name@example.org', 'confirmed'],
+        ['name@gmail.com', 'name@example.org', 'confirmed'],
+      ]);
+    });
+
+    it('says it once on the check screen where the row is the person’s own, which the step lists as already there', async () => {
+      peopleMock.mockResolvedValue({ people: [{ ...ANNA, id: 'p-me', you: true }], unassigned: [] });
+      const table = server([{ ...EARLIER, person: { id: 'p-me', displayName: 'Anna Jansen' } }], {}, true);
+      accounts('name@gmail.com');
+      const user = userEvent.setup();
+      renderAt();
+      expect(await screen.findByRole('radio', { name: 'Anna Jansen' })).toBeChecked();
+      await user.click(next());
+      await user.click(screen.getByRole('checkbox', { name: /^Google/ }));
+      await user.click(next());
+      await screen.findByRole('heading', { level: 2, name: 'What moves?' });
+      const google = screen.getByRole('group', { name: 'From Google' });
+      for (const type of ['Email', 'Contacts', 'Files', 'Tasks Experimental']) {
+        await user.click(within(google).getByRole('checkbox', { name: type }));
+      }
+      await onTo(user, 'Connect your accounts');
+      await screen.findByRole('radio', { name: /Old calendar/ });
+      await onTo(user, 'Where does it go?');
+      await vi.waitFor(() => expect(setUp()).toBeEnabled());
+      await user.click(setUp());
+      await screen.findByRole('heading', { level: 2, name: 'Your new address' });
+      expect(screen.getByText('Already in your organisation’s address changes')).toBeInTheDocument();
+      expect(screen.getByText(SAID)).toBeInTheDocument();
+
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await toCheckFromStep(user);
+      // As what it becomes, and not beside it as what it was.
+      expect(screen.getAllByText(/^old@provider\.example/)).toHaveLength(1);
+      expect(
+        screen.getByText('old@provider.example becomes first@example.org in contacts, calendars, tasks and shares'),
+      ).toBeInTheDocument();
+      await pressStart(user);
+      expect(moved(table)).toEqual([
+        ['old@provider.example', 'first@example.org', 'confirmed'],
+        ['name@gmail.com', 'first@example.org', 'confirmed'],
+      ]);
+    });
+
+    it.each([
+      {
+        what: 'one that waits stays waiting',
+        row: { ...EARLIER, state: 'proposed' as const, confirmedBy: null, confirmedAt: null },
+        line: 'old@provider.example → first@example.org waits for a confirmation, and changes nothing until then',
+      },
+      {
+        what: 'one of somebody else goes back to waiting for them, and is not confirmed here',
+        row: { ...EARLIER, person: { id: 'p-other', displayName: 'Ben Jansen' } },
+        line: 'old@provider.example → first@example.org waits for Ben Jansen to confirm it, and changes nothing until then',
+      },
+    ])('$what', async ({ row, line }) => {
+      const table = server([row], {}, true);
+      const user = userEvent.setup();
+      await toStep(user);
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await toCheckFromStep(user);
+      expect(screen.getByText(line)).toBeInTheDocument();
+      await pressStart(user);
+      // No confirmation sent: the table sends a row whose address changes back to waiting.
+      expect(updateMock).toHaveBeenCalledWith('old@provider.example', { newAddress: 'first@example.org' });
+      expect(moved(table)).toEqual([
+        ['old@provider.example', 'first@example.org', 'proposed'],
+        ['name@gmail.com', 'first@example.org', 'confirmed'],
+      ]);
+    });
+
+    it('keeps the moved row where it is at a second Start, while the answer stands', async () => {
+      const table = server([EARLIER], { 'child@gmail.com': 'Refused.' }, true);
+      const user = userEvent.setup();
+      await toStep(user);
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await user.click(screen.getByRole('button', { name: 'Add an address change' }));
+      await user.type(screen.getByLabelText('Old address'), 'child@gmail.com');
+      await user.type(screen.getByLabelText('New address'), 'child@example.org');
+      await toCheckFromStep(user);
+      await pressStart(user);
+      await screen.findByText(/Nothing was started/);
+      expect(moved(table)).toEqual([
+        ['old@provider.example', 'first@example.org', 'confirmed'],
+        ['name@gmail.com', 'first@example.org', 'confirmed'],
+      ]);
+
+      // The table no longer says that the row ended at the address being left:
+      // what this flow wrote does, or the second Start would put it back.
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      await screen.findByRole('heading', { level: 2, name: 'Your new address' });
+      await vi.waitFor(() => expect(tableMock.mock.calls.length).toBeGreaterThan(1));
+      expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Remove child@gmail.com' }));
+      await toCheckFromStep(user);
+      expect(
+        screen.getByText(
+          'old@provider.example becomes first@example.org in contacts, calendars, tasks and shares, confirmed by you for Anna Jansen',
+        ),
+      ).toBeInTheDocument();
+      await pressStart(user);
+      expect(updateMock).not.toHaveBeenCalledWith('old@provider.example', expect.objectContaining({ newAddress: 'name@gmail.com' }));
+      expect(addMock.mock.calls.filter(([c]) => c.oldAddress === 'name@gmail.com')).toHaveLength(1);
+      expect(deleteMock).not.toHaveBeenCalled();
+      expect(moved(table)).toEqual([
+        ['old@provider.example', 'first@example.org', 'confirmed'],
+        ['name@gmail.com', 'first@example.org', 'confirmed'],
+      ]);
+      expect(startMock).toHaveBeenCalledWith('m-cal');
+    });
+
+    it('takes its own row away first and then puts the earlier one back, when the answer becomes No', async () => {
+      const table = server([EARLIER], { 'child@gmail.com': 'Refused.' }, true);
+      const user = userEvent.setup();
+      await toStep(user);
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await user.click(screen.getByRole('button', { name: 'Add an address change' }));
+      await user.type(screen.getByLabelText('Old address'), 'child@gmail.com');
+      await user.type(screen.getByLabelText('New address'), 'child@example.org');
+      await toCheckFromStep(user);
+      await pressStart(user);
+      await screen.findByText(/Nothing was started/);
+
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      await screen.findByRole('heading', { level: 2, name: 'Your new address' });
+      await user.click(screen.getByRole('radio', { name: 'No, keep it as it is' }));
+      await user.click(screen.getByRole('button', { name: 'Remove child@gmail.com' }));
+      await toCheckFromStep(user);
+      updateMock.mockClear();
+      await pressStart(user);
+      expect(deleteMock).toHaveBeenCalledWith('name@gmail.com');
+      // Confirmed again, as it was: this flow had kept it so.
+      expect(updateMock).toHaveBeenCalledWith('old@provider.example', { newAddress: 'name@gmail.com', state: 'confirmed' });
+      // The other way round the table refuses the way back as a chain.
+      expect(deleteMock.mock.invocationCallOrder[0]!).toBeLessThan(updateMock.mock.invocationCallOrder[0]!);
+      expect(moved(table)).toEqual([['old@provider.example', 'name@gmail.com', 'confirmed']]);
+      expect(screen.queryByText(/Not saved/)).not.toBeInTheDocument();
+      expect(startMock).toHaveBeenCalledWith('m-cal');
+    });
+
+    it('puts it back where it ended before the first Start, however many Starts went no further', async () => {
+      const table = server([EARLIER], { 'child@gmail.com': 'Refused.' }, true);
+      const user = userEvent.setup();
+      await toStep(user);
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await user.click(screen.getByRole('button', { name: 'Add an address change' }));
+      await user.type(screen.getByLabelText('Old address'), 'child@gmail.com');
+      await user.type(screen.getByLabelText('New address'), 'child@example.org');
+      await toCheckFromStep(user);
+      await pressStart(user);
+      await screen.findByText(/Nothing was started/);
+      // A second Start that goes no further either: the row is where this flow moved it.
+      await pressStart(user);
+      await vi.waitFor(() => expect(addMock.mock.calls.filter(([c]) => c.oldAddress === 'child@gmail.com')).toHaveLength(2));
+      expect(moved(table)).toEqual([
+        ['old@provider.example', 'first@example.org', 'confirmed'],
+        ['name@gmail.com', 'first@example.org', 'confirmed'],
+      ]);
+
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      await screen.findByRole('heading', { level: 2, name: 'Your new address' });
+      await user.click(screen.getByRole('radio', { name: 'No, keep it as it is' }));
+      await user.click(screen.getByRole('button', { name: 'Remove child@gmail.com' }));
+      await toCheckFromStep(user);
+      await pressStart(user);
+      // Where it ended before this flow touched it, not where the last Start left it.
+      expect(moved(table)).toEqual([['old@provider.example', 'name@gmail.com', 'confirmed']]);
+      expect(startMock).toHaveBeenCalledWith('m-cal');
+    });
+
+    it('confirms a row that waited and was ticked as it moves, in one change', async () => {
+      peopleMock.mockResolvedValue({ people: [{ ...ANNA, id: 'p-me', you: true }], unassigned: [] });
+      const waiting = {
+        ...EARLIER,
+        state: 'proposed' as const,
+        confirmedBy: null,
+        confirmedAt: null,
+        person: { id: 'p-me', displayName: 'Anna Jansen' },
+      };
+      const table = server([waiting], {}, true);
+      accounts('name@gmail.com');
+      const user = userEvent.setup();
+      renderAt();
+      expect(await screen.findByRole('radio', { name: 'Anna Jansen' })).toBeChecked();
+      await user.click(next());
+      await user.click(screen.getByRole('checkbox', { name: /^Google/ }));
+      await user.click(next());
+      await screen.findByRole('heading', { level: 2, name: 'What moves?' });
+      const google = screen.getByRole('group', { name: 'From Google' });
+      for (const type of ['Email', 'Contacts', 'Files', 'Tasks Experimental']) {
+        await user.click(within(google).getByRole('checkbox', { name: type }));
+      }
+      await onTo(user, 'Connect your accounts');
+      await screen.findByRole('radio', { name: /Old calendar/ });
+      await onTo(user, 'Where does it go?');
+      await vi.waitFor(() => expect(setUp()).toBeEnabled());
+      await user.click(setUp());
+      await screen.findByRole('heading', { level: 2, name: 'Your new address' });
+      await user.click(screen.getByRole('checkbox', { name: 'Confirm old@provider.example → name@gmail.com when I press Start' }));
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await toCheckFromStep(user);
+      // One line for it, as what it becomes: the tick and the move are one change.
+      expect(screen.getAllByText(/^old@provider\.example/)).toHaveLength(1);
+      expect(
+        screen.getByText('old@provider.example becomes first@example.org in contacts, calendars, tasks and shares'),
+      ).toBeInTheDocument();
+      await pressStart(user);
+      expect(updateMock.mock.calls.filter(([key]) => key === 'old@provider.example')).toEqual([
+        ['old@provider.example', { newAddress: 'first@example.org', state: 'confirmed' }],
+      ]);
+      expect(moved(table)).toEqual([
+        ['old@provider.example', 'first@example.org', 'confirmed'],
+        ['name@gmail.com', 'first@example.org', 'confirmed'],
+      ]);
+    });
+
+    it('does not write the new change when the earlier one could not be moved on, and says which', async () => {
+      const table = server([EARLIER], {}, true);
+      const user = userEvent.setup();
+      await toStep(user);
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await toCheckFromStep(user);
+      updateMock.mockImplementationOnce(async () => {
+        throw refusal('Not this one.', 'Deze niet.');
+      });
+      await pressStart(user);
+      const alert = await screen.findByText((_, el) => el?.hasAttribute('data-address-failures') === true);
+      expect(within(alert).getByText(/^Not saved: old@provider\.example\./).closest('p')).toHaveTextContent(
+        'Not saved: old@provider.example. Not this one.',
+      );
+      // Not said a second time by the table, as a chain, for the address it ends at.
+      expect(within(alert).queryByText(/^Not saved: name@gmail\.com\./)).not.toBeInTheDocument();
+      expect(addMock).not.toHaveBeenCalled();
+      expect(moved(table)).toEqual([['old@provider.example', 'name@gmail.com', 'confirmed']]);
+      expect(startMock).not.toHaveBeenCalled();
+    });
+
+    it('moves nothing on to its own old address, somebody going back: the table says what it holds', async () => {
+      const table = server([{ ...EARLIER, oldAddress: 'first@example.org', oldKey: 'first@example.org' }], {}, true);
+      const user = userEvent.setup();
+      await toStep(user);
+      // That row would say an address becomes itself; taking it away is not this step's to do.
+      expect(screen.queryByText(/gets it too/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole('radio', { name: 'Yes' }));
+      await toCheckFromStep(user);
+      await pressStart(user);
+      const alert = await screen.findByText((_, el) => el?.hasAttribute('data-address-failures') === true);
+      expect(within(alert).getByText(/^Not saved: name@gmail\.com\./).closest('p')).toHaveTextContent(
+        'Not saved: name@gmail.com. first@example.org is changing too, to name@gmail.com. Use name@gmail.com as the new address.',
+      );
+      expect(updateMock).not.toHaveBeenCalled();
+      expect(moved(table)).toEqual([['first@example.org', 'name@gmail.com', 'confirmed']]);
+      expect(startMock).not.toHaveBeenCalled();
+    });
   });
 });

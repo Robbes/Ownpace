@@ -443,6 +443,11 @@ export const en = {
   'connections.rotate.why':
     'If the check fails, nothing changes and your migrations keep whatever was working.',
   'connections.rotate.save': 'Check and replace',
+  // Under what the account has of its server, which this panel shows and does
+  // not ask for: the door stores none of it (2026-12-26).
+  'connections.rotate.server': 'The server stays as it is: here you replace the sign-in only.',
+  'connections.rotate.server.why':
+    'Every migration on this account reads or writes there. To use another server, add it as a new account.',
   // Another address, or another tenant, than the account is saved with, typed
   // in its *Reconnect* panel (2026-12-24, workplan 0108 T8 (e)): under the box
   // while it is typed, and once it is stored. Only a provider that is signed in
@@ -1136,6 +1141,9 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.rotate.why':
     'Mislukt de controle, dan verandert er niets en blijft behouden wat werkte.',
   'connections.rotate.save': 'Controleren en vervangen',
+  'connections.rotate.server': 'De server blijft zoals die is: hier vervangt u alleen de inloggegevens.',
+  'connections.rotate.server.why':
+    'Elke migratie op dit account leest of schrijft daar. Wilt u een andere server gebruiken, voeg die dan toe als nieuw account.',
   'connections.address.becomes':
     'Dit account is opgeslagen als {from}. U wijzigt dat in {to}. Dat kan zolang er nog niets is gemigreerd.',
   'connections.address.becomes.signIn':

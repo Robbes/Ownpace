@@ -26,6 +26,11 @@ export const en = {
   // (the owner, 2026-11-23, decision (b)); the hint is the owner's words.
   'start.address.otherDomain': '{new} is on another domain than {old}.',
   'start.address.otherDomain.hint': 'Choose No if {new} is only temporary, until your own domain moves.',
+  // A second move (2026-12-26): a row of the table ends at the address being
+  // left. The table takes no chain, so that row moves on with it, and the
+  // question says so before it is answered. The last words are the table's own.
+  'start.address.follows':
+    '{from} now becomes {old}. If {old} gets a new address, {from} gets it too: each old address goes straight to its new one.',
   'start.address.use': 'Use {new} in place of {old}?',
   // Where the new account's login is not an address, nothing is proposed (N11).
   'start.address.which': 'Which address takes the place of {old}?',
@@ -180,6 +185,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Uw nieuwe account meldt zich aan als {login}, en dat is geen adres. Typ het adres waar uw nieuwe mail van komt.',
   'start.address.otherDomain': '{new} staat op een ander domein dan {old}.',
   'start.address.otherDomain.hint': 'Kies Nee als {new} maar tijdelijk is, tot uw eigen domein meekomt.',
+  'start.address.follows':
+    '{from} wordt nu {old}. Krijgt {old} een nieuw adres, dan krijgt {from} dat ook: elk oud adres gaat meteen naar het nieuwe.',
   'start.address.use': '{new} gebruiken in plaats van {old}?',
   'start.address.which': 'Welk adres komt in de plaats van {old}?',
   'start.address.yes': 'Ja',
