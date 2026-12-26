@@ -34,6 +34,7 @@ import * as organisation from './strings/organisation.ts';
 import * as addresses from './strings/addresses.ts';
 import * as gifts from './strings/gifts.ts';
 import * as onePage from './strings/one-page.ts';
+import * as whoWrites from './strings/who-writes.ts';
 
 /**
  * The dictionary, composed from its areas in `strings/`. A key belongs to one
@@ -59,6 +60,7 @@ const en = {
   ...addresses.en,
   ...gifts.en,
   ...onePage.en,
+  ...whoWrites.en,
 } as const;
 
 const nl: Record<keyof typeof en, string> = {
@@ -80,6 +82,7 @@ const nl: Record<keyof typeof en, string> = {
   ...addresses.nl,
   ...gifts.nl,
   ...onePage.nl,
+  ...whoWrites.nl,
 };
 
 export type Locale = 'en' | 'nl';

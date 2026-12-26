@@ -4,6 +4,36 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+Who writes to a mailbox (0188), built behind a switch that is **off**: nothing below is on for
+anybody until `OWNPACE_WHO_WRITES=true` is set, and on managed that waits for the privacy texts
+(drafted in workplan 0188 §5.3, for the owner to approve). ADR-0056 is accepted (2026-12-26).
+One migration of the ledger (0078, three tables) and one managed (0079, grants for the system role
+and a counted view for the operator), and an eighteenth background job, `run-correspondent-scan`.
+
+### Added
+
+- **A guide: your address changes, who to tell and how** (0188). `docs/guides/en/new-address.md`
+  and its Dutch, served at `/docs/new-address`: how to make the list of who writes to you by hand,
+  what to tell them, what still arrives at the old address, and when to close it. It needs nothing
+  that is switched off.
+- **Who still writes to a mailbox** (0188; ADR-0056; off by default). For a mailbox you
+  are leaving, a page lists the newsletters, shops, services and accounts that wrote to it in the
+  last twelve months, and helps you unsubscribe or give them your new address. Before anything is
+  read the page says what will be read and kept, and asks for a yes for that mailbox; deleting the
+  list takes the yes back. The mailbox is read once more for this, header lines only: who sent a
+  message, when, and its unsubscribe lines, never its subject or its text. Written rules sort the
+  senders, and no language model is involved. A person who simply wrote to you is not on the list.
+  The list holds no link: when you open a sender, its last message is read again and the page shows
+  the link that message itself offers, which you open yourself, and none for a sender your old
+  provider did not confirm. Ownpace sends nothing. Only the person whose mailbox it is sees the
+  list: not an owner or an admin, not a person's link page, and the operator sees two counts. It is
+  deleted at the latest 90 days after that mailbox's mail migration has finished. Both editions,
+  every plan; on the appliance its owner sets the switch in `.env`.
+  The menu names it, *Subscriptions/services*, only once there is a mailbox of yours to make a
+  list for, and its page lists your mailboxes; a migration's own page and a person's page lead to
+  it too. A large mailbox is read in parts of fifty minutes, one after the other by itself. While
+  the service is paused for an update, the reading waits and goes on afterwards.
+
 ## [0.2.0-alpha.50] - 2026-12-26
 
 A small release, made the morning alpha.49 went live. That morning's fault was one of a kind, a

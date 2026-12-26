@@ -613,7 +613,7 @@ describe('the membership 403, and who it is really about', () => {
     globalThis as unknown as { location: { href: string; pathname?: string; replace: ReturnType<typeof vi.fn> } };
 
   /**
-   * The three clients the pages of the app read with. A page that asks through
+   * The four clients the pages of the app read with. A page that asks through
    * one alone would leave somebody on its refusal: *Decisions* and a person's
    * report did.
    */
@@ -621,6 +621,7 @@ describe('the membership 403, and who it is really about', () => {
     'api.ts': () => apiClient.get('/anything'),
     'operating-service.ts': async () => (await import('./operating-service.ts')).fetchAttention(),
     'address-change-service.ts': async () => (await import('./address-change-service.ts')).fetchAddressChanges(),
+    'correspondent-service.ts': async () => (await import('./correspondent-service.ts')).fetchWhoWritesOverview(),
   };
   /** What `client` does with the refusal. The two without a name take their wire from axios when they are made. */
   const refusedBy = async (client: string) => {

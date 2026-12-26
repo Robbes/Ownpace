@@ -35,6 +35,8 @@
 
 import type { ListOptions, SourceConnector, MailFolder, MailItem, RawMessage, SyncCursor } from '@openmig/shared';
 import { log, statedFailureCategoryOf } from '@openmig/shared';
+import { readsHeaderLines } from '@openmig/shared';
+import type { HeaderLineReadOptions, HeaderLineReader, HeaderLineReading, MessageRead } from '@openmig/shared';
 
 /**
  * Authentication-class IMAP failures, incl. the shapes O365 answers for a
@@ -65,7 +67,7 @@ export function isImapAuthFailure(error: unknown): boolean {
   );
 }
 
-export class MailSourceWithGraphFallback implements SourceConnector {
+export class MailSourceWithGraphFallback implements SourceConnector, HeaderLineReader {
   private active: SourceConnector;
   private fellBack = false;
 
@@ -135,6 +137,40 @@ export class MailSourceWithGraphFallback implements SourceConnector {
     options?: ListOptions,
   ): ReturnType<SourceConnector['listSince']> {
     return this.active.listSince(folder, cursor, options);
+  }
+
+  /**
+   * Header lines alone (workplan 0188 T2), from whichever transport is
+   * active. Each transport's cursors and references are its own form, and
+   * each refuses the other's: a cursor IMAP wrote is `cursorRefused` at Graph,
+   * so a switch between two scans counts the list again and never twice.
+   */
+  readHeaderLines(folder: MailFolder, options: HeaderLineReadOptions): Promise<HeaderLineReading> {
+    return this.headerLines().readHeaderLines(folder, options);
+  }
+
+  /**
+   * One message again, by its reference. A reference says which transport
+   * wrote it, and the door that opens one sender never lists the folders, so
+   * this source has not found out there that IMAP is refused: a reference of
+   * Graph's is asked of Graph, whichever transport is active. Asked of IMAP it
+   * would be answered as a message that is gone, for every sender of a
+   * mailbox whose IMAP is switched off.
+   */
+  readHeaderLinesOf(ref: string, names: ReadonlyArray<string>): Promise<MessageRead | null> {
+    if (ref.startsWith('graph:') && !this.fellBack) {
+      const graph = this.buildGraph();
+      if (!readsHeaderLines(graph)) throw new Error('mail: this source cannot read header lines alone');
+      return graph.readHeaderLinesOf(ref, names);
+    }
+    return this.headerLines().readHeaderLinesOf(ref, names);
+  }
+
+  private headerLines(): HeaderLineReader {
+    if (!readsHeaderLines(this.active)) {
+      throw new Error('mail: this source cannot read header lines alone');
+    }
+    return this.active;
   }
 
   fetch(item: MailItem): Promise<RawMessage> {

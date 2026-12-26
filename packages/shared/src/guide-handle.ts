@@ -31,6 +31,8 @@ export const SERVED_GUIDES = [
   'infomaniak',
   'jmap',
   'microsoft',
+  // An address that changes: who to tell, and how, with no scan (workplan 0188 T0).
+  'new-address',
   'nextcloud',
   'soverin',
   // How every migration copies, whatever it reads from (workplan 0170 §7.4).

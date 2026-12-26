@@ -57,6 +57,8 @@ import PublicDocs from './pages/PublicDocs.tsx';
 import ReportProblem from './pages/ReportProblem.tsx';
 import Setup from './pages/Setup.tsx';
 import Sharing from './pages/Sharing.tsx';
+import WhoWrites from './pages/WhoWrites.tsx';
+import WhoWritesOverview from './pages/WhoWritesOverview.tsx';
 import Failures from './pages/Failures.tsx';
 import Verify from './pages/Verify.tsx';
 import Confirmed from './pages/Confirmed.tsx';
@@ -506,6 +508,14 @@ const AppRoutes: React.FC = () => {
         {/* The sharing checklist (ADR-0032): per-mapping in BOTH editions —
             the queue's rows live in the ledger either way. */}
         <Route path="mappings/:mappingId/sharing" element={<Sharing />} />
+        {/* Who still writes to a mailbox (ADR-0056; workplan 0188):
+            per-mapping in both editions, and the server refuses it where the
+            list is switched off or the mailbox is somebody else's. */}
+        <Route path="mappings/:mappingId/who-writes" element={<WhoWrites />} />
+        {/* The menu's page for it: the mailboxes a list can be made for, one
+            mount in both editions (0188 §6.5). It reads the overview alone,
+            which answers `enabled: false` where the list is switched off. */}
+        <Route path="who-writes" element={<WhoWritesOverview />} />
         {/* The platform-side prerequisites, per provider (workplan 0061). */}
         {/* Without a provider the page ASKS which one (workplan 0068); the
             nav used to link straight to Box for everybody. */}

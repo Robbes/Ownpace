@@ -14,7 +14,7 @@ import {
   AlertTriangle,
   ClipboardCheck,
   ListChecks,
-  Flag, Plug, BookOpen, DoorOpen, LifeBuoy, Link2, ArrowLeft, MessageSquareWarning, ScrollText, Mail, Accessibility, Gift, Handshake } from 'lucide-react';
+  Flag, Plug, BookOpen, DoorOpen, LifeBuoy, Link2, ArrowLeft, MessageSquareWarning, ScrollText, Mail, Mails, Accessibility, Gift, Handshake } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { IMPLICIT_PERSON_ID } from '@openmig/shared';
@@ -31,6 +31,7 @@ import NextStepLink from './NextStepLink.tsx';
 import SiteMark from './SiteMark.tsx';
 import { fetchReportingAvailable } from '../services/problem-report-service.ts';
 import { fetchAttention } from '../services/operating-service.ts';
+import { fetchWhoWritesOverview } from '../services/correspondent-service.ts';
 import { needsYouTotal } from '../services/needs-you.ts';
 import OrganisationClosedBanner from './OrganisationClosedBanner.tsx';
 import OrganisationHeldBanner from './OrganisationHeldBanner.tsx';
@@ -59,6 +60,7 @@ const SCREEN_TITLE_KEY: Record<MappingScreen, StringKey> = {
   confirmed: 'hub.confirmed.name',
   report: 'migrationReport.title',
   confirm: 'nav.review',
+  'who-writes': 'whoWrites.name',
 };
 
 /**
@@ -89,11 +91,12 @@ const OWN_H1_PREFIXES = [
 /**
  * The pages that draw their own `<h1>` on both editions: a person's page (the
  * appliance's one person), Decisions, Accounts and the log, which only the
- * appliance has here (managed's is under Support). On the appliance the bar
+ * appliance has here (managed's is under Support), and the mailboxes a list
+ * of who writes can be made for (workplan 0188 §6.5). On the appliance the bar
  * kept its `<h1>` beside theirs while they stood in the managed list above, or
  * in neither (the UX sweep's follow-up, workplan 0159 §6 item 1).
  */
-const BOTH_EDITIONS_OWN_H1_PREFIXES = ['/people', '/decisions', '/connections', '/log'] as const;
+const BOTH_EDITIONS_OWN_H1_PREFIXES = ['/people', '/decisions', '/connections', '/log', '/who-writes'] as const;
 
 /** Whether `path` is `prefix` or under it. */
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
@@ -262,6 +265,27 @@ const Layout: React.FC = () => {
   const member = !selfHost && inOrganisation;
 
   /**
+   * WHETHER *SUBSCRIPTIONS/SERVICES* IS OFFERED TO THIS PERSON HERE (workplan
+   * 0188 §6.5). The entry is drawn only once the server names a mailbox: the
+   * list is switched on in this deployment, and at least one mailbox that
+   * copies mail is this person's own (on the appliance, any it is configured
+   * with). So with the switch off, which is how every deployment starts, the
+   * menu is what it was. The same read, under the same key, as the page it
+   * leads to and the links on a person's page, as *Report a problem* asks
+   * before it is offered. A read that failed draws no entry: an offer, not a
+   * state, and the page itself says a failure as one for whoever types its
+   * address.
+   */
+  const whoWrites = useQuery({
+    queryKey: ['who-writes'],
+    queryFn: fetchWhoWritesOverview,
+    enabled: selfHost || (signedIn && member),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+  const offersWhoWrites = whoWrites.data?.enabled === true && whoWrites.data.mailboxes.length > 0;
+
+  /**
    * THE COUNT BESIDE *NEEDS YOU* (0153 T3 (c)): what the Migrations cards count,
    * added up, and the organisation's own decisions (`needsYouTotal`). The same
    * read, under the same key, as Migrations and the page itself, so the three
@@ -314,6 +338,10 @@ const Layout: React.FC = () => {
           // operator's source of truth — a UI editing them would either lie
           // (the file wins on restart) or rewrite a file somebody owns.
           { name: t('nav.connections'), href: '/connections', icon: Plug },
+          // Who still writes to an old mailbox (workplan 0188 §6.5): after the
+          // accounts it is read from, and only where there is one to offer.
+          // An addition to the owner's menu of 0153 D7, for the owner to place.
+          ...(offersWhoWrites ? [{ name: t('whoWrites.name'), href: '/who-writes', icon: Mails }] : []),
           { name: t('nav.help'), href: '/setup', icon: BookOpen, also: ['/docs'] },
           { name: t('nav.tenants'), href: '/tenants', icon: Building2 },
         ]
@@ -345,6 +373,8 @@ const Layout: React.FC = () => {
           { name: t('nav.failures'), href: '/failures', icon: AlertTriangle },
           { name: t('nav.check'), href: '/verify', icon: ListChecks },
           { name: t('nav.finish'), href: '/finish', icon: Flag },
+          // After the switch: who still writes to the old mailbox (0188 §6.5).
+          ...(offersWhoWrites ? [{ name: t('whoWrites.name'), href: '/who-writes', icon: Mails }] : []),
           // The owner's log (0129 D5): what went wrong and what was done.
           { name: t('nav.log'), href: '/log', icon: ScrollText },
         ]
@@ -424,8 +454,13 @@ const Layout: React.FC = () => {
           [n.href, ...(n.also ?? [])].some((href) => location.pathname.startsWith(href)),
         )?.name ||
         // Report a problem is not a menu entry (it sits by Sign out), so no
-        // entry names it.
-        (location.pathname === '/report' ? t('nav.reportProblem') : 'Ownpace');
+        // entry names it. Nor does one name *Subscriptions/services* for
+        // somebody who typed its address where the entry is not offered.
+        (location.pathname === '/report'
+          ? t('nav.reportProblem')
+          : under(location.pathname, '/who-writes')
+            ? t('whoWrites.name')
+            : 'Ownpace');
   // The tab used to say *Ownpace - Sovereign Data Migration*, in English, on
   // every screen. `index.html` keeps that title for the moment before the app
   // has loaded. Leaving the frame (not found, an invitation, the sign-in's
@@ -656,9 +691,14 @@ const Layout: React.FC = () => {
                       {screenTitle && <>{screenTitle} — </>}
                       {ctx.screen ? (
                         // On a screen UNDER the hub the name leads back to it.
+                        // Underlined always: beside the screen's name in one
+                        // line, its colour alone does not tell it apart as a
+                        // link (WCAG 1.4.1; axe's `link-in-text-block`, found
+                        // when a screen under a migration first joined the
+                        // walk, 2026-12-26).
                         <Link
                           to={`/mappings/${encodeURIComponent(ctx.mappingId)}`}
-                          className={`${showingId ? 'font-mono text-base sm:text-lg ' : ''}text-blue-700 hover:underline`}
+                          className={`${showingId ? 'font-mono text-base sm:text-lg ' : ''}text-blue-700 underline`}
                           title={ctx.mappingId}
                         >
                           {migrationName}

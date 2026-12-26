@@ -25,7 +25,7 @@ import { createServer, type Server, type ServerResponse, type IncomingMessage } 
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
-import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readCalendarsAtTarget, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
+import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, pruneCorrespondentLists, endScanLeftOpen, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readCalendarsAtTarget, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
 // Import the in-process scheduler by its own subpath, so self-host never loads
 // managed code — hard rule 5. The managed runner, pg-boss's, has a subpath of
 // its own; the package index re-exported the Trigger.dev client until alpha.18.
@@ -117,6 +117,7 @@ import { anchorRecentOnly } from './recent-only-anchor.ts';
 import { BodyTooLarge, readJson, readJsonOrNone, unlessTooLarge } from './request-body.ts';
 import { clearServingRolePassword } from './serving-role-password.ts';
 import { addressTableAtStart, handleAddressChanges, readAddressDoor, seedAddressChanges } from './address-changes.ts';
+import { handleCorrespondents } from './correspondents.ts';
 import { buildStatusReport, type MappingStatusInput } from './status.ts';
 import { startTransition, finishTransition, updateTransition } from './lifecycle.ts';
 import { serveUi, UI_MOUNT } from './static-ui.ts';
@@ -137,7 +138,7 @@ import {
 } from '@openmig/orchestration/confirmed-list-read';
 import { readEverythingBack } from '@openmig/orchestration/run-confirmation-pass';
 import { writeWithBackpressure } from '@openmig/orchestration/write-with-backpressure';
-import { buildCalendarSourceFromConfig, calendarTargetEndpointFromConfig } from '@openmig/orchestration/build-deps';
+import { buildCalendarSourceFromConfig, buildDeps, calendarTargetEndpointFromConfig } from '@openmig/orchestration/build-deps';
 import { calendarTargetOf, shareCalendarRow } from '@openmig/orchestration/calendar-share';
 import {
   CALENDAR_SHARING_IS_PER_MIGRATION,
@@ -1434,6 +1435,26 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           `${err instanceof Error ? err.message : String(err)}`,
       );
     }
+    // THE SCAN FOR THE LIST OF WHO WRITES THAT AN EARLIER PROCESS LEFT OPEN
+    // (workplan 0188): ended on its row for the same reason. Left open, the
+    // page said Reading for seventy-five minutes after a restart, and refused
+    // a new press for as long.
+    try {
+      const interrupted = await withTenant(persistenceBackend.driver, m.config.tenantId, (tdb) =>
+        endScanLeftOpen(tdb, m.config.tenantId, m.mailboxMappingId, new Date()),
+      );
+      if (interrupted) {
+        log.warn(
+          `[selfhost] ${m.config.mappingId}: a scan for the list of who writes was still going when the appliance ` +
+            'last stopped; its row says so, and the next one goes on where it stopped',
+        );
+      }
+    } catch (err) {
+      log.warn(
+        `[selfhost] ${m.config.mappingId}: could not end the scan an earlier start left open: ` +
+          `${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
     // The tenant's table becomes that table once its row exists, and before
     // any of its passes is scheduled (0168 §7).
     if (!addressTablesSeeded.has(m.config.tenantId)) {
@@ -1691,6 +1712,13 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             `[retention] deleted ${runs.deleted} runs older than ` +
               `${runs.cutoff.toISOString()}${runs.moreRemaining ? '; more still eligible, the next pass continues' : ''}`,
           );
+        }
+
+        // The lists of who writes to a mailbox (workplan 0188 §10 D7): gone 90
+        // days after the mailbox's mail migration finished.
+        const lists = await pruneCorrespondentLists(db, now);
+        if (lists.deleted > 0) {
+          log.info(`[retention] deleted ${lists.deleted} list(s) of who writes, whose mail migration finished before ${lists.cutoff.toISOString()}`);
         }
 
         // The application's own errors and warnings (0129 T3): one month, the
@@ -2083,6 +2111,26 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           driver: persistenceBackend.driver,
           door: addressDoor,
           tenantIds: () => [...new Set(mappings.map((m) => m.config.tenantId as string))],
+          sendJson,
+          readJson,
+          drain,
+        })
+      ) {
+        return;
+      }
+      // The list of who writes to a mailbox (ADR-0056; workplan 0188
+      // T5): the same shapes as `/api/correspondents`, for every mailbox set up
+      // here, off unless `OWNPACE_WHO_WRITES=true`. Its scan runs on this
+      // appliance's scheduler under an id of its own, never a pass's.
+      if (
+        await handleCorrespondents(req, res, {
+          driver: persistenceBackend.driver,
+          mappings: () => mappings,
+          openSource: async (m) => {
+            const deps = await buildDeps({ ...m.config, mappingId: m.mailboxMappingId }, ledgerOptions);
+            return { source: deps.source, close: () => deps.close() };
+          },
+          runOnce: (jobId, task) => scheduler.runOnce(jobId, task),
           sendJson,
           readJson,
           drain,

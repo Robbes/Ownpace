@@ -46,6 +46,7 @@ import {
   pruneRunEvents,
   pruneRuns,
   pruneAppEvents,
+  pruneCorrespondentLists,
   retentionDaysFromEnv,
   runRetentionDaysFromEnv,
   appEventSinkOn, auditExportOn,
@@ -169,6 +170,14 @@ export const managedRetentionRun = leavesAReference(
       `[retention] deleted ${declined.deleted} access request(s) declined before ${declined.cutoff.toISOString()}.`,
     );
 
+    // A list of who writes to a mailbox, 90 days after that mailbox's mail
+    // migration finished (workplan 0188 §10 D7, the owner's number). A count
+    // only: the rows are the names of who writes to somebody.
+    const lists = await pruneCorrespondentLists(db, now);
+    log.info(
+      `[retention] deleted ${lists.deleted} list(s) of who writes, whose mail migration finished before ${lists.cutoff.toISOString()}.`,
+    );
+
     return {
       deleted: result.deleted,
       moreRemaining: result.moreRemaining || runsMoreRemaining || events.moreRemaining,
@@ -177,6 +186,7 @@ export const managedRetentionRun = leavesAReference(
       runDays,
       appEventsDeleted: events.deleted,
       declinedRequestsDeleted: declined.deleted,
+      correspondentListsDeleted: lists.deleted,
     };
   },
 );

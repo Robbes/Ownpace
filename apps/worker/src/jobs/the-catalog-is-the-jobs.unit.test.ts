@@ -10,7 +10,7 @@
  * alpha.18 removed Trigger.dev (T9), so the catalog is the one declaration
  * left, and what this holds now is:
  *
- * 1. the seventeen queues and the seventeen entries the worker forks
+ * 1. the eighteen queues and the eighteen entries the worker forks
  *    (`apps/worker/src/runner/runs/<name>.ts`), one for one, each entry
  *    serving its own job's run, which is wrapped in `leavesAReference` under
  *    the queue's name;
@@ -65,7 +65,7 @@ const CRONS: Readonly<Record<string, string>> = {
   'managed-retention': '17 3 * * *',
 };
 
-/** The eight asked for, and how each is admitted. */
+/** The nine asked for, and how each is admitted. */
 const ON_DEMAND: Readonly<Record<string, string>> = {
   'run-delta-sync': 'singleton <mappingId>',
   'run-discovery': 'singleton <mappingId>',
@@ -75,14 +75,16 @@ const ON_DEMAND: Readonly<Record<string, string>> = {
   'run-apply-relocation': 'standard',
   'run-cutover': 'standard',
   'run-rollback': 'standard',
+  // The scan that makes the list of who writes to a mailbox (workplan 0188 T4): one per mailbox.
+  'run-correspondent-scan': 'singleton correspondents:<mappingId>',
 };
 
 const camel = (name: string): string => name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 
-describe('the seventeen queues, and the entry the worker forks for each', () => {
+describe('the eighteen queues, and the entry the worker forks for each', () => {
   const runs = readdirSync(RUNS).filter((file) => file.endsWith('.ts')).map((file) => file.replace(/\.ts$/, ''));
 
-  it('has the nine schedules and the eight asked for, and nothing else', () => {
+  it('has the nine schedules and the nine asked for, and nothing else', () => {
     expect(JOB_CATALOG.map((queue) => queue.name).sort()).toEqual([...Object.keys(CRONS), ...Object.keys(ON_DEMAND)].sort());
     for (const queue of JOB_CATALOG) expect(queue.kind, queue.name).toBe(queue.name in CRONS ? 'schedule' : 'on-demand');
   });
@@ -179,7 +181,7 @@ describe('the catalog is data', () => {
   it('is exported from the runner’s subpath, and each entry is what the runner’s start takes', () => {
     // Checked by the compiler: an entry the runner could not declare fails the typecheck here.
     const specs: readonly QueueSpec[] = JOB_CATALOG;
-    expect(specs).toHaveLength(17);
+    expect(specs).toHaveLength(18);
     expect(read('packages/scheduler/src/pg-boss/index.ts')).toContain("export * from './catalog.ts';");
   });
 });

@@ -11,7 +11,7 @@
  *    made (`createSchema: false`, `useListenNotify: false`, both the runner's
  *    own), migrating it inside, supervising every 15 s. The runner refuses a
  *    schema at any pg-boss version but the one it was proved on.
- * 2. **Declare the seventeen queues** from the catalog, as it gives them.
+ * 2. **Declare the eighteen queues** from the catalog, as it gives them.
  * 3. **Work each queue** with its concurrency: one at a time, the pass
  *    `MAX_PASSES_IN_FLIGHT` and one more; and never more than
  *    `MAX_PASSES_IN_FLIGHT` + 2 runs at once across every queue
@@ -81,6 +81,7 @@ export const RUN_ENTRIES: Readonly<Record<JobName, URL>> = {
   'run-apply-relocation': new URL('./runs/run-apply-relocation.ts', import.meta.url),
   'run-cutover': new URL('./runs/run-cutover.ts', import.meta.url),
   'run-rollback': new URL('./runs/run-rollback.ts', import.meta.url),
+  'run-correspondent-scan': new URL('./runs/run-correspondent-scan.ts', import.meta.url),
 };
 
 /** Where the healthcheck asks, inside the worker's own container only. */

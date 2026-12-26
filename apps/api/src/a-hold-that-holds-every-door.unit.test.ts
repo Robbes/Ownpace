@@ -70,6 +70,7 @@ import {
   M,
   code,
   enqueueDoors,
+  seedTheScanDoor,
   sourceFiles as shippedFiles,
   specChecker,
   type Door,
@@ -117,6 +118,8 @@ function enqueueCalls(): Map<string, number> {
  * (`__tests__/doors-that-start-work.ts`).
  */
 const DOORS_BY_FILE: Readonly<Record<string, number>> = {
+  // The scan for the list of who writes to a mailbox (workplan 0188 T5).
+  'routes/correspondents.ts': 1,
   'routes/migrations/index.ts': 3,
   'routes/migrations/sync-now.ts': 1,
   'routes/migrations/operating-routes.ts': 4,
@@ -388,10 +391,12 @@ vi.mock('@openmig/managed', async (importOriginal) => {
 });
 
 const { default: migrationRoutes } = await import('./routes/migrations/index.ts');
+const { default: correspondentRoutes } = await import('./routes/correspondents.ts');
 
 const app = express();
 app.use(express.json());
 app.use('/api/migrations', migrationRoutes);
+app.use('/api/correspondents', correspondentRoutes);
 
 async function count(sqlText: string, params: unknown[]): Promise<number> {
   const conn = await driver.acquire();
@@ -413,7 +418,7 @@ async function sql(text: string, params: unknown[] = []): Promise<void> {
 }
 
 /** The eight doors, over this file's rows (`__tests__/doors-that-start-work.ts`). */
-const DOORS: readonly Door[] = enqueueDoors({ active: ACTIVE, draft: DRAFT, hash: HASH, tenant: TENANT, count });
+const DOORS: readonly Door[] = enqueueDoors({ active: ACTIVE, draft: DRAFT, hash: HASH, tenant: TENANT, count, run: sql });
 
 async function openHold(message: string | null): Promise<void> {
   await sql(`INSERT INTO platform_pause (message, started_by) VALUES ($1, 'operator-sub')`, [message]);
@@ -465,6 +470,8 @@ beforeAll(async () => {
      VALUES ($1,$3,$4,'active'), ($2,$3,$4,'paused')`,
     [ACTIVE, DRAFT, TENANT, BOX],
   );
+  // The ninth door's rows (workplan 0188 T5): the scan for the list of who writes.
+  await seedTheScanDoor(sql, { tenant: TENANT, active: ACTIVE });
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why
   // this is not vitest's default 10s.
 }, 120_000);

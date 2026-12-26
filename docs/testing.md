@@ -1416,6 +1416,26 @@ each entry is a candidate for a workplan, not a promise.
   restore is the exception: every night's E2E (managed) does one, and what is
   done again after it runs on a real PostgreSQL
   (`what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts`).
+- **The list of who writes to a mailbox, on the stacks that run** (workplan 0188;
+  ADR-0056; off by default). Its tables, its scan and the system
+  role's clean-up run on PostgreSQL as `app_user`
+  (`a-list-that-goes-with-its-yes`, `a-scan-started-twice-counts-once`,
+  `a-system-role-that-is-not-the-owner`), its read of header lines on Stalwart
+  (`a-list-made-from-a-real-mailbox.integration.test.ts`), its page in the
+  browser (`test/ui/`, its two pages read by axe among them), and its doors on
+  the real appliance on PGlite (`who-writes-on-the-appliance.unit.test.ts`).
+  The worker's job runs its own code over a real ledger on PGlite, with the
+  mailbox, the clock and the runner stood in
+  (`a-scan-that-goes-on-by-itself.unit.test.ts`): its next part, an operator's
+  hold, what is tried again, and no read after a close. **Not yet asked of the stacks
+  themselves:** the scan's job taken off the real queue by the worker, which
+  is a section of `smoke-managed.sh` nobody has written, and the appliance's
+  scan across a restart, which is a `selfhost-*.e2e.test.ts` nobody has
+  written. Both need the switch set in their stack and mail with list headers
+  seeded where other gates count messages. **What only an account at the
+  provider can show:** Microsoft's `internetMessageHeaders` on a listing, and
+  what Gmail and Outlook.com write in `Authentication-Results`, are answered
+  by fakes.
 - **A web page with no test of its own**: `NotFound`. `AppRoutes.unit.test.tsx`
   holds that an unknown address leads to it. Every other page is rendered by a
   unit test or by the browser suite.

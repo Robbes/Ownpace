@@ -36,6 +36,7 @@ import tenantRoutes from './routes/tenants/index.ts';
 import mappingRoutes from './routes/migrations/index.ts';
 import peopleRoutes from './routes/people.ts';
 import addressChangeRoutes from './routes/address-changes.ts';
+import correspondentRoutes from './routes/correspondents.ts';
 import grantRoutes from './routes/grant.ts';
 import viewRoutes from './routes/view.ts';
 import decisionRoutes from './routes/decisions.ts';
@@ -301,6 +302,8 @@ app.use('/api/people', peopleRoutes);
  * The appliance answers `/address-changes` in the same shapes.
  */
 app.use('/api/address-changes', addressChangeRoutes);
+// The list of who writes to a mailbox (workplan 0188 T5; ADR-0056): off unless OWNPACE_WHO_WRITES=true.
+app.use('/api/correspondents', correspondentRoutes);
 /**
  * The migrator's own surface (workplan 0108 T4, ADR-0035).
  *

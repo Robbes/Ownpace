@@ -1,0 +1,82 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+/**
+ * THE WAY TO *WHO STILL WRITES TO A MAILBOX* (workplan 0188 §6, §6.4).
+ *
+ * Drawn only for a mailbox the server names: so nothing where the list is
+ * switched off, nothing for a migration that is not the reader's or copies no
+ * mail, and nothing when the question could not be asked. Never a link to a
+ * page that would refuse whoever follows it.
+ */
+import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { WhoWritesEntry, whoWritesPath } from './WhoWritesEntry.tsx';
+import { fetchWhoWritesOverview } from '../services/correspondent-service.ts';
+
+vi.mock('../services/correspondent-service', () => ({ fetchWhoWritesOverview: vi.fn() }));
+
+const renderWith = (mappingIds: string[], as?: 'card' | 'lines', level?: 2 | 3) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <WhoWritesEntry mappingIds={mappingIds} as={as} level={level} />
+        <p>the page around it</p>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+const MINE = { mappingId: 'm 1', mailbox: 'jan@old.example', consented: false };
+
+beforeEach(() => vi.resetAllMocks());
+
+describe('the entry', () => {
+  it('links each of the reader’s own mailboxes among these migrations to its page', async () => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE, { ...MINE, mappingId: 'm-2', mailbox: 'jan2@old.example' }] });
+    renderWith(['m 1', 'm-3']);
+    expect(await screen.findByRole('heading', { name: 'Subscriptions/services' })).toBeInTheDocument();
+    expect(screen.getByText('See who still writes to your old address, and stop it or give them your new one.')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Who still writes to jan@old.example?' });
+    expect(link).toHaveAttribute('href', '/mappings/m%201/who-writes');
+    expect(whoWritesPath('m 1')).toBe('/mappings/m%201/who-writes');
+    // The other mailbox is the reader's too, and not among these migrations.
+    expect(screen.queryByText(/jan2@old\.example/)).not.toBeInTheDocument();
+  });
+
+  // A person's page has `h2` sections; a migration's own page has `h3`.
+  it.each([
+    [undefined, 2],
+    [3 as const, 3],
+  ])('is a card whose heading is of the level of the page around it (%s)', async (level, expected) => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE] });
+    renderWith(['m 1'], 'card', level);
+    expect(await screen.findByRole('heading', { name: 'Subscriptions/services', level: expected })).toBeInTheDocument();
+  });
+
+  it('is lines inside a step on Finish, with no heading of its own', async () => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE] });
+    renderWith(['m 1'], 'lines');
+    expect(await screen.findByRole('link', { name: 'Who still writes to jan@old.example?' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the list is switched off here', { enabled: false, mailboxes: [] }],
+    ['none of these migrations is a mailbox of the reader’s own', { enabled: true, mailboxes: [{ ...MINE, mappingId: 'somebody-elses' }] }],
+  ])('draws nothing where %s', async (_why, overview) => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue(overview);
+    renderWith(['m 1']);
+    await screen.findByText('the page around it');
+    await vi.waitFor(() => expect(fetchWhoWritesOverview).toHaveBeenCalled());
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText('Subscriptions/services')).not.toBeInTheDocument();
+  });
+
+  it('draws nothing when the question could not be asked, and says nothing false', async () => {
+    vi.mocked(fetchWhoWritesOverview).mockRejectedValue(new Error('network'));
+    renderWith(['m 1']);
+    await vi.waitFor(() => expect(fetchWhoWritesOverview).toHaveBeenCalled());
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByText('the page around it')).toBeInTheDocument();
+  });
+});

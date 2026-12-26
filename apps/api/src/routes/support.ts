@@ -421,6 +421,15 @@ router.get(
                WHERE tenant_id = ${tenantId}::uuid`,
         );
 
+        // Their lists of who writes to a mailbox, COUNTED (workplan 0188 §10
+        // D4): how many lists and how many senders. The view has no column
+        // for a sender's name or domain, so this read cannot serve one.
+        const correspondents = await db.execute(
+          sql`SELECT list_count, sender_count
+                FROM public.support_tenant_correspondents
+               WHERE tenant_id = ${tenantId}::uuid`,
+        );
+
         // Recorded only once the tenant was actually found and served: a 404 is
         // not a read of anybody's data, and logging one would put organisations
         // in the record that the operator never saw.
@@ -434,6 +443,7 @@ router.get(
           members: (members.rows as Row[]).map(asSaid),
           usage: usageForScreen(usage.rows[0] as Row | undefined),
           addressChanges: addressChangeCounts(addressChanges.rows[0] as Row | undefined),
+          correspondents: correspondentCounts(correspondents.rows[0] as Row | undefined),
         };
       });
 
@@ -455,6 +465,16 @@ router.get(
  */
 function addressChangeCounts(row: Row | undefined): { rows: number; confirmed: number } {
   return { rows: Number(row?.row_count ?? 0), confirmed: Number(row?.confirmed_count ?? 0) };
+}
+
+/**
+ * The organisation's lists of who writes to a mailbox, as two counts (workplan
+ * 0188 §10 D4): how many lists, and how many senders on them. Never a name:
+ * `support_tenant_correspondents` has no column for one. A missing row is said
+ * as none, as the address changes are.
+ */
+function correspondentCounts(row: Row | undefined): { lists: number; senders: number } {
+  return { lists: Number(row?.list_count ?? 0), senders: Number(row?.sender_count ?? 0) };
 }
 
 /**

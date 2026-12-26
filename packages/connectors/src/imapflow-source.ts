@@ -73,6 +73,8 @@ import { allowanceUnderWay } from '@openmig/shared/what-an-answer-may-take';
 import { tlsBelowTheFloor, tlsFloorFor } from '@openmig/shared';
 import type { ListOptions, SourceConnector, SyncCursor, TokenProvider } from '@openmig/shared';
 import type { MailFolder, MailItem, RawMessage, SpecialUse } from '@openmig/shared';
+import { headerLinesOf, onlyTheLinesRead } from '@openmig/shared';
+import type { HeaderLineReadOptions, HeaderLineReader, HeaderLineReading, MessageRead } from '@openmig/shared';
 import {
   encodeImapCursor,
   encodeKeywordCursor,
@@ -131,7 +133,7 @@ export interface MailboxMeasure {
  * The guard is `scripts/a-source-that-only-reads.unit.test.ts`, which also
  * reads every other source for a method that writes.
  */
-export class ImapFlowSource implements SourceConnector {
+export class ImapFlowSource implements SourceConnector, HeaderLineReader {
   private readonly config: ImapSourceConfigWithTokenProvider;
   private readonly tokenProvider?: TokenProvider;
 
@@ -663,6 +665,131 @@ export class ImapFlowSource implements SourceConnector {
   }
 
   // ---------------------------------------------------------------------
+  // Header lines alone (workplan 0188 T2, ADR-0056)
+  // ---------------------------------------------------------------------
+
+  /**
+   * The header lines of a folder's messages, by name, and nothing else of
+   * them: the one read the list of who writes to a mailbox makes
+   * (`HeaderLineReader`, `@openmig/shared`).
+   *
+   * The fetch asks `BODY.PEEK[HEADER.FIELDS (…)]`, which is what imapflow
+   * sends for `headers: [names]`, on a mailbox opened with EXAMINE like every
+   * other here. No message's text crosses the wire, and no `\Seen` is set.
+   *
+   * In parts: a UID search bounds what is left (`since`, and above the last
+   * UID read), and at most `limit` of the lowest are fetched. The cursor is
+   * `headers:{uidValidity}:{last UID read}`, a form of its own and never a
+   * pass's. A cursor under another UIDVALIDITY reads nothing and answers
+   * `cursorRefused`: the server renumbered the folder, and nothing says which
+   * messages an earlier reading counted.
+   *
+   * A search the server refuses is never read as an empty folder (hard rule
+   * 9): the folder's UIDs and dates are listed instead, and the window kept
+   * by each message's date, as `fetchWindow` does.
+   *
+   * The download meter is not spent, as for a listing: these are header
+   * lines, small against a body, and the meter's ceiling carries headroom for
+   * them (`fetchInternal`).
+   */
+  async readHeaderLines(folder: MailFolder, options: HeaderLineReadOptions): Promise<HeaderLineReading> {
+    return this.withConnection(async (client) => {
+      const lock = await client.getMailboxLock(folder.path, { readOnly: true });
+      try {
+        const box = client.mailbox;
+        if (!box || typeof box === 'boolean') {
+          throw new Error('No mailbox opened');
+        }
+        const uidValidity = Number(box.uidValidity);
+        const after = readHeaderCursor(options.cursor);
+        // A cursor that is not this source's own (another transport wrote it)
+        // is refused like one under another numbering: read as none, it would
+        // count the folder a second time.
+        if (options.cursor !== undefined && (after === undefined || after.uidValidity !== uidValidity)) {
+          return { messages: [], nextCursor: '', more: false, cursorRefused: true };
+        }
+        const lastUid = after?.lastUid ?? 0;
+        const nothingMore = { messages: [], nextCursor: headerCursor(uidValidity, lastUid), more: false };
+        if (box.exists === 0) return nothingMore;
+
+        const from = options.since === undefined ? undefined : searchSinceFor(options.since);
+        const found = await client.search(
+          { uid: `${lastUid + 1}:*`, ...(from !== undefined ? { since: from } : {}) },
+          { uid: true },
+        );
+        let left: number[];
+        if (Array.isArray(found)) {
+          left = found;
+        } else {
+          log.warn(
+            `[imap] the server refused a UID search in folder ${inTheLog(folder.path)}; ` +
+              "listing the folder's UIDs and keeping the window by each message's date",
+          );
+          const all = await client.fetchAll(`${lastUid + 1}:*`, { uid: true, internalDate: true }, { uid: true });
+          left = all.filter((msg) => from === undefined || withinWindow(msg.internalDate, from)).map((msg) => msg.uid);
+        }
+        // `n:*` answers the last message even when its UID is below n (RFC 3501 §6.4.8).
+        const uids = left.filter((uid) => uid > lastUid).sort((a, b) => a - b);
+        const part = uids.slice(0, Math.max(1, options.limit));
+        if (part.length === 0) return nothingMore;
+
+        const fetched = await client.fetchAll(
+          packUids(part),
+          { uid: true, internalDate: true, headers: [...options.names] },
+          { uid: true },
+        );
+        const messages: MessageRead[] = fetched
+          .filter((msg) => msg.uid > lastUid)
+          .sort((a, b) => a.uid - b.uid)
+          .map((msg) => headerLinesRead(msg, options.names, headerRef(uidValidity, msg.uid, folder.path)));
+        return {
+          messages,
+          nextCursor: headerCursor(uidValidity, part[part.length - 1]!),
+          more: uids.length > part.length,
+        };
+      } finally {
+        lock.release();
+      }
+    });
+  }
+
+  /**
+   * One message's header lines again, by the reference `readHeaderLines` gave
+   * it. Null when the message is no longer there: its folder was renumbered,
+   * or the message was moved or deleted. A folder that is gone is null too,
+   * and any other refusal is the server's and travels as one.
+   */
+  async readHeaderLinesOf(ref: string, names: ReadonlyArray<string>): Promise<MessageRead | null> {
+    const where = readHeaderRef(ref);
+    if (where === undefined) return null;
+    return this.withConnection(async (client) => {
+      let lock: Awaited<ReturnType<ImapFlow['getMailboxLock']>>;
+      try {
+        lock = await client.getMailboxLock(where.path, { readOnly: true });
+      } catch (error) {
+        if (isNoSuchMailbox(error)) return null;
+        throw error;
+      }
+      try {
+        const box = client.mailbox;
+        if (!box || typeof box === 'boolean') {
+          throw new Error('No mailbox opened');
+        }
+        if (Number(box.uidValidity) !== where.uidValidity || box.exists === 0) return null;
+        const msg = await client.fetchOne(
+          String(where.uid),
+          { uid: true, internalDate: true, headers: [...names] },
+          { uid: true },
+        );
+        if (!msg || msg.uid !== where.uid) return null;
+        return headerLinesRead(msg, names, ref);
+      } finally {
+        lock.release();
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------
   // Connection lifecycle + token refresh
   // ---------------------------------------------------------------------
 
@@ -784,6 +911,65 @@ function readCursor(cursor: SyncCursor, since: Date | undefined): { uidValidity:
   if (!window) return decodeImapCursor(cursor);
   if (since === undefined || since.getTime() < Number(window[1])) return undefined;
   return decodeImapCursor({ value: window[2]! });
+}
+
+/** Where a reading of header lines ended: `headers:{uidValidity}:{last UID read}`. Never a pass's cursor. */
+function headerCursor(uidValidity: number, lastUid: number): string {
+  return `headers:${uidValidity}:${lastUid}`;
+}
+
+/** The cursor of an earlier reading of header lines, or undefined for none or one that is not ours. */
+function readHeaderCursor(cursor: string | undefined): { uidValidity: number; lastUid: number } | undefined {
+  const m = cursor === undefined ? null : /^headers:(\d+):(\d+)$/.exec(cursor);
+  return m === null ? undefined : { uidValidity: Number(m[1]), lastUid: Number(m[2]) };
+}
+
+/** A message a reading of header lines can find again: `imap:{uidValidity}:{uid}:{folder path}`. */
+function headerRef(uidValidity: number, uid: number, path: string): string {
+  return `imap:${uidValidity}:${uid}:${path}`;
+}
+
+function readHeaderRef(ref: string): { uidValidity: number; uid: number; path: string } | undefined {
+  const m = /^imap:(\d+):(\d+):([\s\S]+)$/.exec(ref);
+  return m === null ? undefined : { uidValidity: Number(m[1]), uid: Number(m[2]), path: m[3]! };
+}
+
+/**
+ * A fetched message's header lines, cut to the names asked for. The server
+ * answers the block of those fields; the cut holds a server that answered
+ * more. Decoded as UTF-8 where it is that, else byte for byte, so a name a
+ * sender wrote without encoding it is still read.
+ */
+function headerLinesRead(
+  msg: { internalDate?: Date | string; headers?: Buffer },
+  names: ReadonlyArray<string>,
+  ref: string,
+): MessageRead {
+  const bytes = msg.headers ?? Buffer.alloc(0);
+  let block: string;
+  try {
+    block = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    block = bytes.toString('latin1');
+  }
+  const at =
+    msg.internalDate instanceof Date
+      ? msg.internalDate
+      : typeof msg.internalDate === 'string'
+        ? new Date(msg.internalDate)
+        : undefined;
+  return {
+    lines: onlyTheLinesRead(headerLinesOf(block), names),
+    ...(at !== undefined && !isNaN(at.getTime()) ? { receivedAt: at.toISOString() } : {}),
+    ref,
+  };
+}
+
+/** Did the server say the mailbox is not there (`NO [NONEXISTENT]`, or its plain NO to an EXAMINE)? */
+function isNoSuchMailbox(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as { serverResponseCode?: unknown }).serverResponseCode;
+  return code === 'NONEXISTENT' || (error as { mailboxMissing?: unknown }).mailboxMissing === true;
 }
 
 /**

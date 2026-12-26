@@ -15,7 +15,7 @@
  * repository enqueues one (docs/rollback-mechanisms.md). Trigger.dev's
  * dashboard did this until alpha.18, which removed it (0167 T9):
  *
- * - `jobs`: per queue, the catalog's seventeen, the runs queued, active and
+ * - `jobs`: per queue, the catalog's eighteen, the runs queued, active and
  *   failed, and the keys of the active singleton runs (a migration's id).
  *   One read of pg-boss's queue table (`overview`), whose counters the
  *   worker's monitor refreshes every 15 s; no job row is read.

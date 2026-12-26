@@ -27,6 +27,7 @@ import {
   integer,
   uniqueIndex,
   unique,
+  foreignKey,
   index,
   doublePrecision,
   primaryKey,
@@ -1128,6 +1129,108 @@ export const addressChange = pgTable(
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.oldKey] })],
+);
+
+/**
+ * The list of who writes to one mailbox, and the person's yes to it (ADR-0056;
+ * workplan 0188 §8.3; migration 0078). One row per migration. No header line
+ * is read for the list while there is no row; deleting it takes the yes back
+ * and deletes the senders and what was marked for them (ON DELETE CASCADE).
+ * It also says how far the reading came, and where each folder's ended.
+ */
+export const correspondentList = pgTable(
+  'correspondent_list',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    mappingId: uuid('mapping_id')
+      .notNull()
+      .references(() => mailboxMapping.id, { onDelete: 'cascade' }),
+    consentedBy: text('consented_by').notNull(),
+    consentedAt: timestamp('consented_at', { withTimezone: true }).notNull().defaultNow(),
+    notice: text('notice').notNull(),
+    periodFrom: timestamp('period_from', { withTimezone: true }),
+    scanState: text('scan_state', { enum: ['never', 'queued', 'reading', 'finished', 'stopped'] })
+      .notNull()
+      .default('never'),
+    scanStartedAt: timestamp('scan_started_at', { withTimezone: true }),
+    scanTouchedAt: timestamp('scan_touched_at', { withTimezone: true }),
+    scanEndedAt: timestamp('scan_ended_at', { withTimezone: true }),
+    foldersTotal: integer('folders_total'),
+    foldersRead: integer('folders_read').notNull().default(0),
+    messagesRead: bigint('messages_read', { mode: 'number' }).notNull().default(0),
+    stoppedBecause: text('stopped_because'),
+    folderCursors: jsonb('folder_cursors').notNull().default({}),
+    stampCounts: jsonb('stamp_counts').notNull().default({}),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.mappingId] })],
+);
+
+/**
+ * One sender that writes to a mailbox: a list or a machine, never a person who
+ * simply wrote (ADR-0056; workplan 0188 §2.4; migration 0078). Counts and
+ * days, a name and the organisation's domain, and of its newest message where
+ * it is and which KINDS of unsubscribe it offers. Never a link.
+ */
+export const correspondent = pgTable(
+  'correspondent',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    mappingId: uuid('mapping_id').notNull(),
+    senderKey: text('sender_key').notNull(),
+    kind: text('kind', { enum: ['list', 'automated', 'unsure'] }).notNull(),
+    displayName: text('display_name'),
+    nameAt: timestamp('name_at', { withTimezone: true }),
+    domain: text('domain').notNull(),
+    listId: text('list_id'),
+    messages: integer('messages').notNull().default(0),
+    confirmedMessages: integer('confirmed_messages').notNull().default(0),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    lastRef: text('last_ref'),
+    offersLink: boolean('offers_link').notNull().default(false),
+    offersMail: boolean('offers_mail').notNull().default(false),
+    offersOneClick: boolean('offers_one_click').notNull().default(false),
+    lastConfirmed: boolean('last_confirmed').notNull().default(false),
+  },
+  (t) => [
+    uniqueIndex('correspondent_sender_key_key').on(t.tenantId, t.mappingId, t.senderKey),
+    // What a mark's key names: a sender and its organisation.
+    uniqueIndex('correspondent_id_tenant_key').on(t.id, t.tenantId),
+  ],
+);
+
+/**
+ * One thing the person did about a sender: `stopped`, `moved`, `kept`, or
+ * `cleared` to take a mark off (ADR-0056; workplan 0188 §6.3; migration 0078).
+ * The person's own word; nothing is sent. A sender's state is its newest row.
+ */
+export const correspondentAction = pgTable(
+  'correspondent_action',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    correspondentId: uuid('correspondent_id').notNull(),
+    action: text('action', { enum: ['stopped', 'moved', 'kept', 'cleared'] }).notNull(),
+    actedBy: text('acted_by').notNull(),
+    actedAt: timestamp('acted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('correspondent_action_newest_idx').on(t.correspondentId, t.actedAt, t.id),
+    index('correspondent_action_tenant_idx').on(t.tenantId),
+    // The sender and its organisation, so a row cannot name another organisation's sender.
+    foreignKey({
+      columns: [t.correspondentId, t.tenantId],
+      foreignColumns: [correspondent.id, correspondent.tenantId],
+      name: 'correspondent_action_correspondent_fkey',
+    }).onDelete('cascade'),
+  ],
 );
 
 export const cutover = pgTable(

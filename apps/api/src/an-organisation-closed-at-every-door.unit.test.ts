@@ -81,6 +81,7 @@ import {
   M,
   code,
   enqueueDoors,
+  seedTheScanDoor,
   sourceFiles,
   specChecker,
   type Door,
@@ -187,6 +188,7 @@ vi.mock('@openmig/orchestration/account-qualification', async (importOriginal) =
 });
 
 const { default: migrationRoutes } = await import('./routes/migrations/index.ts');
+const { default: correspondentRoutes } = await import('./routes/correspondents.ts');
 const { default: connectionRoutes } = await import('./routes/connections.ts');
 const { default: permissionRoutes } = await import('./routes/permissions.ts');
 const { default: grantRoutes } = await import('./routes/grant.ts');
@@ -196,6 +198,7 @@ const { storeGrantedToken } = await import('./routes/migrations/grant-ending.ts'
 const app = express();
 app.use(express.json());
 app.use('/api/migrations', migrationRoutes);
+app.use('/api/correspondents', correspondentRoutes);
 app.use('/api/connections', connectionRoutes);
 app.use('/api/permissions', permissionRoutes);
 app.use('/api/grant', grantRoutes);
@@ -246,7 +249,7 @@ const DAV = { url: 'https://cloud.example.test/remote.php/dav/', username: 'u', 
 type WriteDoor = Door & { readonly openPress?: false };
 
 /** The eight doors that enqueue, as the hold's guard presses them. */
-const ENQUEUE_DOORS: readonly Door[] = enqueueDoors({ active: ACTIVE, draft: DRAFT, hash: HASH, tenant: TENANT, count });
+const ENQUEUE_DOORS: readonly Door[] = enqueueDoors({ active: ACTIVE, draft: DRAFT, hash: HASH, tenant: TENANT, count, run: sql });
 
 /**
  * Every other door that starts, re-arms or uses the stored access, the owner's
@@ -574,6 +577,8 @@ beforeAll(async () => {
        ($1, $3, 'calendar', 'cutover', now(), NULL)`,
     [TENANT, RUNNING, KEPT],
   );
+  // The ninth enqueueing door's rows (workplan 0188 T5): the scan for the list of who writes.
+  await seedTheScanDoor(sql, { tenant: TENANT, active: ACTIVE });
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why
   // this is not vitest's default 10s.
 }, 120_000);
@@ -613,6 +618,10 @@ const THE_ENQUEUE = 'enqueue-unless-held.ts';
  * stored-access sweep below, and each door's row in the tables above.
  */
 const CHECKS_BY_FILE: Readonly<Record<string, number>> = {
+  // Opening a sender on the list of who writes reads its last message again
+  // from the mailbox, with the stored access (workplan 0188 T5). The scan's
+  // own door asks through the one enqueue.
+  'routes/correspondents.ts': 1,
   'routes/migrations/index.ts': 6,
   // *Sync now*'s own check, moved with its gates into `pressSyncNow`, which the
   // route and the machine's press for live's pass check both call (0132 T9).

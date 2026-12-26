@@ -14,7 +14,7 @@
  * ## The producer
  *
  * One per API process, `PgBossProducer` from the runner (#2040), declared with
- * the catalog's seventeen queues and connected on `JOBS_DATABASE_URL`, the role
+ * the catalog's eighteen queues and connected on `JOBS_DATABASE_URL`, the role
  * `ownpace_jobs` through PgBouncer, never the owner's URL. It is imported
  * dynamically, on the first enqueue, cancel or read of who waits, so a module
  * that only reads the switch loads no pg-boss (`a-runner-the-api-does-not-load`).

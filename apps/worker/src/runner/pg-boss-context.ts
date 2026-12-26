@@ -14,8 +14,8 @@
  * pg-boss).
  *
  * THE PRODUCER IS OPENED WHEN A RUN FIRST ASKS, AND CLOSED WHEN IT ENDS. Most
- * runs never ask (only the sync tick, the purge, a cutover and a read-back
- * that goes on in a next part do), so they open no connection to the jobs
+ * runs never ask (only the sync tick, the purge, a cutover, and a read-back or
+ * a scan for the list that goes on in a next part do), so they open no connection to the jobs
  * schema at all. A run that asks opens one producer for its whole run, on
  * `JOBS_DATABASE_URL`, and its entry closes it once the run has settled
  * (`./serve-job.ts`).

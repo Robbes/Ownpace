@@ -183,4 +183,10 @@ export * from './address-changes.ts';
 
 // The table of address changes, as both editions serve it (workplan 0168 T2).
 export * from './address-change-table.ts';
+// Who writes to a mailbox: the header lines read, and the written rules that sort and group
+// (workplan 0188 T1, ADR-0056).
+export * from './list-headers.ts';
+export * from './correspondents.ts';
+export * from './header-line-reader.ts';
+export * from './correspondent-list.ts';
 export * from './tls-floor-hosts.ts';

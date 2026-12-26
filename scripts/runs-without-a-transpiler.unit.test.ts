@@ -151,8 +151,8 @@ describe('the runtime needs no transpiler', () => {
         else if (!existsSync(resolve(dirname(file), spec))) offenders.push(`${file.slice(ROOT.length + 1)} -> '${spec}' (no such file)`);
       }
     }
-    // The seventeen entries, and the integration test's stand-ins and main.ts besides.
-    expect(urls.filter((u) => u.startsWith('./runs/')).length).toBe(17);
+    // The eighteen entries, and the integration test's stand-ins and main.ts besides.
+    expect(urls.filter((u) => u.startsWith('./runs/')).length).toBe(18);
     expect(offenders, 'The worker forks these paths as they are written').toEqual([]);
   });
 

@@ -7,7 +7,7 @@
  * process, its runs forked from their entries, as production forks them. What
  * this holds, one `describe` each:
  *
- *  1. it starts on the jobs' own role and schema, declares the seventeen
+ *  1. it starts on the jobs' own role and schema, declares the eighteen
  *     queues and the nine schedules, each sent `{}`, answers `/health`, and
  *     stops; `main.ts` stops on SIGTERM and exits 0;
  *  2. the sync tick's schedule fires on the minute, in its own process as the
@@ -401,7 +401,7 @@ afterAll(async () => {
 }, 120_000);
 
 describe('the worker starts on the jobs role, declares the catalog, answers its health, and stops', () => {
-  it('declares the seventeen queues and the nine schedules, each sent {} in UTC, and is healthy until it stops', async () => {
+  it('declares the eighteen queues and the nine schedules, each sent {} in UTC, and is healthy until it stops', async () => {
     // At live's cap on passes in flight, 7: the pass's queue worked eight at a time beside the sixteen others.
     const worker = await startWorker({ catalog: JOB_CATALOG, passesInFlight: 7 });
     try {

@@ -46,7 +46,9 @@ import type {
 } from '@openmig/shared';
 import { inTheLog, specialUseFromName, log } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
-import type { GraphMailFolder, GraphMessage, GraphPage } from './graph-mail-source.types.ts';
+import type { GraphMailFolder, GraphMessage, GraphMessageHeaders, GraphPage } from './graph-mail-source.types.ts';
+import { MailReadRefused, onlyTheLinesRead } from '@openmig/shared';
+import type { HeaderLine, HeaderLineReadOptions, HeaderLineReader, HeaderLineReading, MessageRead } from '@openmig/shared';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
 import { linkOnOrigin } from './graph-link.ts';
@@ -111,7 +113,7 @@ function linkIn(cursor: SyncCursor): { readonly link: string; readonly titled: b
   return undefined;
 }
 
-export class GraphMailSource implements SourceConnector {
+export class GraphMailSource implements SourceConnector, HeaderLineReader {
   private readonly tokenProvider: TokenProvider;
   private readonly httpClient: HttpClient;
   private readonly baseUrl: string;
@@ -176,7 +178,11 @@ export class GraphMailSource implements SourceConnector {
       });
       if (res.status === 404) continue; // that well-known folder does not exist here
       if (res.status !== 200) {
-        throw new Error(graphFailure(`Graph mail: resolving well-known folder "${wellKnown}" failed`, res, MAIL_FACE));
+        // With its status beside the line, as the listing below: this is the first read a scan makes.
+        throw new MailReadRefused(
+          graphFailure(`Graph mail: resolving well-known folder "${wellKnown}" failed`, res, MAIL_FACE),
+          res.status,
+        );
       }
       const folder = JSON.parse(res.body) as GraphMailFolder;
       roleById.set(folder.id, role);
@@ -210,7 +216,7 @@ export class GraphMailSource implements SourceConnector {
           headers: { Accept: 'application/json' },
         });
         if (res.status !== 200) {
-          throw new Error(graphFailure('Graph mail: listing folders failed', res, MAIL_FACE));
+          throw new MailReadRefused(graphFailure('Graph mail: listing folders failed', res, MAIL_FACE), res.status);
         }
         const page = JSON.parse(res.body) as GraphPage<GraphMailFolder>;
         for (const f of page.value) {
@@ -435,6 +441,103 @@ export class GraphMailSource implements SourceConnector {
     return { item, rfc822: res.bodyBytes };
   }
 
+  /**
+   * The header lines of a folder's messages, by name, and nothing else of
+   * them: the one read the list of who writes to a mailbox makes
+   * (`HeaderLineReader`, workplan 0188 T2, ADR-0056).
+   *
+   * A GET of the folder's messages, oldest first, selecting the id, the
+   * arrival time and `internetMessageHeaders`. Graph gives that property only
+   * when it is selected, and then gives EVERY header line of the message: it
+   * cannot be narrowed. So each message's lines are cut to the names asked
+   * for here, before anything else sees them, and the rest is dropped.
+   *
+   * In parts: the cursor is the arrival time of the last message read and the
+   * ids read at that very time, `graph-headers:{time}|{ids}`. The next
+   * reading asks from that time on and passes over those ids, so two
+   * messages that arrived in one second are each read once. A form of its
+   * own: never a delta link, whose selected fields are fixed and which a pass
+   * owns. A cursor that is not of this form reads nothing and answers
+   * `cursorRefused`.
+   *
+   * Through `request`, so every page takes a slot of the shared budget and a
+   * 429 waits as Graph asks (hard rule 4).
+   */
+  async readHeaderLines(folder: MailFolder, options: HeaderLineReadOptions): Promise<HeaderLineReading> {
+    const after = readHeaderCursor(options.cursor);
+    if (options.cursor !== undefined && after === undefined) {
+      return { messages: [], nextCursor: '', more: false, cursorRefused: true };
+    }
+    const folderId = await this.resolveFolderId(folder.path);
+    const limit = Math.max(1, options.limit);
+    const from = after?.at ?? (options.since === undefined ? undefined : toTheSecond(options.since));
+    const query = [
+      `$select=${HEADERS_SELECT}`,
+      `$orderby=${encodeURIComponent('receivedDateTime asc')}`,
+      `$top=${Math.min(limit, HEADERS_PAGE)}`,
+      ...(from !== undefined ? [`$filter=${encodeURIComponent(`receivedDateTime ge ${from}`)}`] : []),
+    ];
+    const what = `Graph mail: reading the header lines of "${folder.path}"`;
+
+    const messages: MessageRead[] = [];
+    let lastAt = after?.at;
+    let idsAtLast = new Set(after?.ids ?? []);
+    let more = false;
+    let next: string | undefined = `${this.scope}/mailFolders/${folderId}/messages?${query.join('&')}`;
+    while (next !== undefined && !more) {
+      const res = await this.request({
+        // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+        url: linkOnOrigin(next, this.baseUrl, what),
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      });
+      if (res.status !== 200) {
+        throw new MailReadRefused(graphFailure(`${what} failed`, res, MAIL_FACE), res.status);
+      }
+      const page = JSON.parse(res.body) as GraphPage<GraphMessageHeaders>;
+      for (const m of page.value) {
+        if (after !== undefined && m.receivedDateTime === after.at && after.ids.includes(m.id)) continue;
+        if (messages.length >= limit) {
+          more = true;
+          break;
+        }
+        messages.push(headerLinesRead(m, options.names));
+        if (m.receivedDateTime !== undefined) {
+          if (m.receivedDateTime !== lastAt) {
+            lastAt = m.receivedDateTime;
+            idsAtLast = new Set();
+          }
+          idsAtLast.add(m.id);
+        }
+      }
+      next = page['@odata.nextLink'];
+    }
+    return { messages, nextCursor: headerCursor(lastAt ?? from, [...idsAtLast]), more };
+  }
+
+  /**
+   * One message's header lines again, by the reference `readHeaderLines` gave
+   * it. Null when Graph no longer has the message under that id (404): it was
+   * moved or deleted. Any other answer is Graph's refusal and travels as one.
+   */
+  async readHeaderLinesOf(ref: string, names: ReadonlyArray<string>): Promise<MessageRead | null> {
+    if (!ref.startsWith(HEADER_REF_PREFIX) || ref.length === HEADER_REF_PREFIX.length) return null;
+    const id = ref.slice(HEADER_REF_PREFIX.length);
+    const res = await this.request({
+      url: `${this.scope}/messages/${encodeURIComponent(id)}?$select=${HEADERS_SELECT}`,
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    if (res.status === 404) return null;
+    if (res.status !== 200) {
+      throw new MailReadRefused(
+        graphFailure('Graph mail: reading the header lines of one message failed', res, MAIL_FACE),
+        res.status,
+      );
+    }
+    return headerLinesRead(JSON.parse(res.body) as GraphMessageHeaders, names);
+  }
+
   private async resolveFolderId(path: string): Promise<string> {
     let id = this.folderIds.get(path);
     if (!id) {
@@ -480,6 +583,47 @@ export class GraphMailSource implements SourceConnector {
       (response) => response.headers['retry-after'] ?? response.headers['Retry-After'],
     );
   }
+}
+
+/** What a reading of header lines selects: the id, the arrival time, and the lines (0188 T2). */
+const HEADERS_SELECT = 'id,receivedDateTime,internetMessageHeaders';
+/** Messages a page of such a reading asks for at most: each carries all its header lines. */
+const HEADERS_PAGE = 100;
+const HEADER_CURSOR_PREFIX = 'graph-headers:';
+const HEADER_REF_PREFIX = 'graph:';
+
+/** A time as Graph writes `receivedDateTime`: to the second, in UTC. */
+function toTheSecond(at: Date): string {
+  return at.toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+/** Where a reading of header lines ended: the last arrival time read, and the ids read at that time. */
+function headerCursor(at: string | undefined, ids: ReadonlyArray<string>): string {
+  return `${HEADER_CURSOR_PREFIX}${at ?? ''}|${ids.join(',')}`;
+}
+
+/** The cursor of an earlier reading of header lines, or undefined for none or one that is not of this form. */
+function readHeaderCursor(cursor: string | undefined): { at: string | undefined; ids: ReadonlyArray<string> } | undefined {
+  if (cursor === undefined || !cursor.startsWith(HEADER_CURSOR_PREFIX)) return undefined;
+  const bar = cursor.indexOf('|', HEADER_CURSOR_PREFIX.length);
+  if (bar === -1) return undefined;
+  const at = cursor.slice(HEADER_CURSOR_PREFIX.length, bar);
+  if (at !== '' && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(at)) return undefined;
+  const ids = cursor.slice(bar + 1);
+  return { at: at === '' ? undefined : at, ids: ids === '' ? [] : ids.split(',') };
+}
+
+/** A listed message's header lines, cut to the names asked for: everything else Graph sent ends here. */
+function headerLinesRead(m: GraphMessageHeaders, names: ReadonlyArray<string>): MessageRead {
+  const all: HeaderLine[] = [];
+  for (const line of m.internetMessageHeaders ?? []) {
+    if (typeof line.name === 'string' && typeof line.value === 'string') all.push({ name: line.name, value: line.value });
+  }
+  return {
+    lines: onlyTheLinesRead(all, names),
+    ...(typeof m.receivedDateTime === 'string' ? { receivedAt: m.receivedDateTime } : {}),
+    ref: `${HEADER_REF_PREFIX}${m.id}`,
+  };
 }
 
 function hostnameOf(baseUrl: string): string {

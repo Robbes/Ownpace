@@ -54,6 +54,7 @@ import StateChip from '../components/StateChip.tsx';
 import { CopyEverything } from '../components/CopyEverything.tsx';
 import { connectionKindName } from '../components/ProviderTile.tsx';
 import { CutoverSteps } from '../components/CutoverSteps.tsx';
+import { WhoWritesEntry } from '../components/WhoWritesEntry.tsx';
 import { TimeBeforeStartLine } from '../components/TimeBeforeStartLine.tsx';
 import { TimeWhileCopyingLine } from '../components/TimeWhileCopyingLine.tsx';
 import { PaceLine } from '../components/PaceLine.tsx';
@@ -636,6 +637,13 @@ const MappingDetail: React.FC = () => {
           }}
         />
       </section>
+
+      {/* Who still writes to this migration's old mailbox (0188 §6): after
+          the steps, since it is for after the switch. Drawn only for a
+          mailbox the server says is the reader's own, where the list is on. */}
+      <div className="mt-6">
+        <WhoWritesEntry mappingIds={[id]} level={3} />
+      </div>
 
       {/* WHAT HAPPENS TO THIS MIGRATION'S GOOGLE DOCS (0125 T3).
           The remedy on every `policy_refused` item says to set an export

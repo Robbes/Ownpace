@@ -62,3 +62,4 @@ export * from './a-cutover-of-one-data-type.ts';
 export * from './an-ending-per-data-type.ts';
 export * from './failing-until-somebody-acts.ts';
 export * from './address-change-store.ts';
+export * from './correspondent-store.ts';

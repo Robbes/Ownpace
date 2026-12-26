@@ -237,6 +237,11 @@ export const OPERATOR_STRINGS = {
   'support.addressChanges.none': 'No address changes.',
   'support.addressChanges.counts':
     '{rows} address change(s), {confirmed} of them confirmed. Their own screen says which addresses; here you see only the counts.',
+  // Their lists of who writes to a mailbox, counted and never named (workplan 0188 D4).
+  'support.correspondents': 'Who writes to their mailboxes',
+  'support.correspondents.none': 'No list of who writes.',
+  'support.correspondents.counts':
+    '{lists} list(s) with {senders} sender(s) in all. Only the person whose mailbox it is sees who; here you see only the counts.',
   'support.waiting.none': 'Nothing is waiting on them.',
   'support.waiting.some':
     'Waiting on them: {count} decision(s). Their own screen says which; here you see only the count.',

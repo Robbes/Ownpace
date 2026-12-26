@@ -361,6 +361,7 @@ describe('jobs run and the hold', () => {
       ['run-delta-sync', MAPPING],
       ['run-discovery', MAPPING],
       ['run-confirmation', `confirm:${MAPPING}`],
+      ['run-correspondent-scan', `correspondents:${MAPPING}`],
     ] as const) {
       const { jobs, asked } = fakeJobs();
       await runJobsCommand(parsed(['run', task, JSON.stringify({ tenantId: TENANT, mappingId: MAPPING })]), deps(jobs));
@@ -411,7 +412,7 @@ describe('what is printed', () => {
     const { jobs } = fakeJobs({ overview: async () => found });
     const report = await runJobsCommand({ kind: 'overview' }, deps(jobs));
     expect(report.exitCode).toBe(0);
-    expect(report.lines).toHaveLength(1 + 17 + 2);
+    expect(report.lines).toHaveLength(1 + 18 + 2);
     expect(report.lines[0]).toMatch(/^queue +queued +active +failed +active keys$/);
     expect(report.lines.find((l) => l.startsWith('run-delta-sync '))).toMatch(
       new RegExp(`^run-delta-sync +2 +1 +3  ${MAPPING}$`),
@@ -420,7 +421,7 @@ describe('what is printed', () => {
     expect(report.lines.find((l) => l.startsWith('managed-digest '))).toMatch(/^managed-digest +0 +1 +0 {2}-$/);
     expect(report.lines.find((l) => l.startsWith('run-rollback '))).toMatch(/^run-rollback +not made yet$/);
     expect(report.lines.at(-1)).toBe(
-      '14 queue(s) not made yet: the worker makes every queue when it starts, so it has not started on this schema.',
+      '15 queue(s) not made yet: the worker makes every queue when it starts, so it has not started on this schema.',
     );
   });
 
@@ -479,7 +480,7 @@ describe('what is printed', () => {
       },
     });
     const report = await runJobsCommand(parsed(['failures', '--limit', '2']), deps(jobs));
-    expect(asked).toHaveLength(17);
+    expect(asked).toHaveLength(18);
     expect(asked.every(([, limit]) => limit === 2)).toBe(true);
     expect(report.lines).toEqual([
       'The 2 most recent failed run(s) on any queue, newest first (at most 2):',

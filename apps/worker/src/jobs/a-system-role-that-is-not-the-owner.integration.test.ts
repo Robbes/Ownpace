@@ -152,6 +152,12 @@ const A_OLD_EVENT = `${P}45`;
 const C_REQUEST = `${P}46`;
 const C_PERSON = `${P}37`;
 const C_LINK = `${P}38`;
+// Two migrations that are finished, each with a list of who writes (0188):
+// their own, so that the tick's fixtures above are not touched.
+const A_DONE_BOX = `${P}51`;
+const A_DONE_MAPPING = `${P}52`;
+const B_DONE_BOX = `${P}53`;
+const B_DONE_MAPPING = `${P}54`;
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const readRepo = (rel: string): string => readFileSync(join(REPO_ROOT, rel), 'utf8');
@@ -241,6 +247,11 @@ const EXPECTED: Record<string, readonly string[]> = {
   // The addresses that change and whose they are (workplan 0168 T2, managed 0063): only the purge.
   address_change: PURGED_ONLY(),
   address_change_person: PURGED_ONLY(),
+  // The lists of who writes to a mailbox (workplan 0188 T3, managed 0079): the purge, and for the
+  // list itself the migration it belongs to, which the 90 days' clean-up joins on.
+  correspondent_list: PURGED_ONLY('mapping_id,tenant_id'),
+  correspondent: PURGED_ONLY(),
+  correspondent_action: PURGED_ONLY(),
   apply_receipt: PURGED_ONLY(),
   setup_step: PURGED_ONLY(),
   backup_target: PURGED_ONLY(),
@@ -896,6 +907,34 @@ describe('retention runs as the system role', () => {
       INSERT INTO app_event (id, at, level, tenant_id, event, reference) VALUES
         (${A_OLD_EVENT}, now() - interval '40 days', 'warn', ${A}, 'task.an_old_warning', '0138f0e2')
       ON CONFLICT (id) DO NOTHING`);
+    // A list of who writes to a mailbox goes 90 days after that mailbox's mail
+    // migration finished (workplan 0188 §10 D7): A's finished 100 days ago,
+    // B's ten.
+    await owner.execute(sql`
+      INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES
+        (${A_DONE_BOX}, ${A}, ${A_SOURCE}, 'user', 'a.done@system-role.example.invalid'),
+        (${B_DONE_BOX}, ${B}, ${B_SOURCE}, 'user', 'b.done@system-role.example.invalid')
+      ON CONFLICT (id) DO NOTHING`);
+    await owner.execute(sql`
+      INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, name, status) VALUES
+        (${A_DONE_MAPPING}, ${A}, ${A_DONE_BOX}, 'A finished long ago', 'done'),
+        (${B_DONE_MAPPING}, ${B}, ${B_DONE_BOX}, 'B finished lately', 'done')
+      ON CONFLICT (id) DO NOTHING`);
+    await owner.execute(sql`
+      INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, ended_at) VALUES
+        (${A}, ${A_DONE_MAPPING}, 'email', 'done', now() - interval '100 days'),
+        (${B}, ${B_DONE_MAPPING}, 'email', 'done', now() - interval '10 days')
+      ON CONFLICT (mapping_id, domain) DO UPDATE SET state = EXCLUDED.state, ended_at = EXCLUDED.ended_at`);
+    await owner.execute(sql`
+      INSERT INTO correspondent_list (tenant_id, mapping_id, consented_by, notice) VALUES
+        (${A}, ${A_DONE_MAPPING}, 'system:probe', '2026-12-25'),
+        (${B}, ${B_DONE_MAPPING}, 'system:probe', '2026-12-25')
+      ON CONFLICT (tenant_id, mapping_id) DO NOTHING`);
+    await owner.execute(sql`
+      INSERT INTO correspondent (tenant_id, mapping_id, sender_key, kind, domain) VALUES
+        (${A}, ${A_DONE_MAPPING}, 'list:news.shop.example', 'list', 'shop.example'),
+        (${B}, ${B_DONE_MAPPING}, 'list:news.shop.example', 'list', 'shop.example')
+      ON CONFLICT DO NOTHING`);
   });
 
   it('prunes each thing to its window, and each organisation only as far as its last issued invoice', async () => {
@@ -907,6 +946,19 @@ describe('retention runs as the system role', () => {
     expect(lines.map((l) => l.message)).toEqual(['a new line']);
     expect(await ownerRows(sql`SELECT 1 FROM access_request WHERE id = ${A_DECLINED}`)).toEqual([]);
     expect(await ownerRows(sql`SELECT 1 FROM app_event WHERE id = ${A_OLD_EVENT}`)).toEqual([]);
+  });
+
+  it('deletes a list of who writes 90 days after its mail migration finished, its senders with it, and keeps a newer one', async () => {
+    // The run above did it: a second night finds nothing more.
+    const lists = await ownerRows<{ tenant_id: string }>(
+      sql`SELECT tenant_id FROM correspondent_list WHERE mapping_id IN (${A_DONE_MAPPING}, ${B_DONE_MAPPING})`,
+    );
+    expect(lists.map((l) => l.tenant_id)).toEqual([B]);
+    const senders = await ownerRows<{ tenant_id: string }>(
+      sql`SELECT tenant_id FROM correspondent WHERE mapping_id IN (${A_DONE_MAPPING}, ${B_DONE_MAPPING})`,
+    );
+    expect(senders.map((c) => c.tenant_id)).toEqual([B]);
+    expect((await retentionRun({}, {})).correspondentListsDeleted).toBe(0);
   });
 });
 

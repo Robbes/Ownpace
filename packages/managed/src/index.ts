@@ -84,6 +84,8 @@ export * from './grant-link-allowance.ts';
 export * from './ceiling-override.ts';
 export * from './people.ts';
 export * from './address-change-person.ts';
+// Whose mailbox a list of who writes is, and the Free pace of its scan (workplan 0188 T5).
+export * from './correspondent-person.ts';
 export * from './person-link-store.ts';
 export * from './links-a-removed-member-made.ts';
 // Sign-ins ended by signing out, which the token verification asks (workplan 0158, managed migration 0077).

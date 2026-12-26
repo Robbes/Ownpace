@@ -100,7 +100,12 @@ import type {
   SyncCursor,
   TrashListing,
   UnreadableItem,
+  HeaderLineReadOptions,
+  HeaderLineReader,
+  HeaderLineReading,
+  MessageRead,
 } from '@openmig/shared';
+import { decodeEncodedWords, firstLine, onlyTheLinesRead, readsHeaderLines } from '@openmig/shared';
 
 // ---------------------------------------------------------------------------
 // The rule
@@ -341,11 +346,46 @@ export class MarkedOnlyMail implements SourceConnector {
    */
   readonly severalPlacesAtOnce?: true;
 
+  /**
+   * Header lines alone (workplan 0188 T2), only of marked mail: the list of
+   * who writes to a mailbox reads what a test copies and no more (ADR-0053).
+   * The marker is looked for in the Subject, which is asked for beside the
+   * names the caller wants, read for that test alone, and taken off again
+   * before the lines are handed on. Present only where the inner source
+   * reads header lines, so `readsHeaderLines` says the truth of the pair.
+   */
+  declare readonly readHeaderLines?: HeaderLineReader['readHeaderLines'];
+  declare readonly readHeaderLinesOf?: HeaderLineReader['readHeaderLinesOf'];
+
   constructor(inner: SourceConnector, marker: string) {
     this.inner = inner;
     this.marker = assertUsableMarker(marker);
     forwardWhereOffered(this, inner, MAIL_MEASURES);
     if (inner.severalPlacesAtOnce) this.severalPlacesAtOnce = true;
+    if (readsHeaderLines(inner)) {
+      const marked = (message: MessageRead, names: ReadonlyArray<string>): MessageRead | null =>
+        carriesMarker(decodeEncodedWords(firstLine(message.lines, 'Subject')), this.marker)
+          ? { ...message, lines: onlyTheLinesRead(message.lines, names) }
+          : null;
+      const withSubject = (names: ReadonlyArray<string>): string[] => [...names, 'Subject'];
+      Object.defineProperty(this, 'readHeaderLines', {
+        enumerable: true,
+        value: async (folder: MailFolder, options: HeaderLineReadOptions): Promise<HeaderLineReading> => {
+          const read = await inner.readHeaderLines(folder, { ...options, names: withSubject(options.names) });
+          return {
+            ...read,
+            messages: read.messages.flatMap((message) => marked(message, options.names) ?? []),
+          };
+        },
+      });
+      Object.defineProperty(this, 'readHeaderLinesOf', {
+        enumerable: true,
+        value: async (ref: string, names: ReadonlyArray<string>): Promise<MessageRead | null> => {
+          const message = await inner.readHeaderLinesOf(ref, withSubject(names));
+          return message === null ? null : marked(message, names);
+        },
+      });
+    }
   }
 
   listFolders(): Promise<ReadonlyArray<MailFolder>> {
