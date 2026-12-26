@@ -1,4 +1,4 @@
--- WHO WRITES TO A MAILBOX (ADR-0056, proposed 2026-12-25; workplan 0188 T3,
+-- WHO WRITES TO A MAILBOX (ADR-0056, accepted 2026-12-26; workplan 0188 T3,
 -- §8.3).
 --
 -- A person leaving an address has to tell every shop, bank, newsletter and

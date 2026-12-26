@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * Who writes to a mailbox (ADR-0056, proposed; workplan 0188 §6): the yes
+ * Who writes to a mailbox (ADR-0056; workplan 0188 §6): the yes
  * with its notice, the list, one sender opened, and the entry to the page on
  * a person's own page and on Finish's step 4.
  *
@@ -16,11 +16,11 @@
  * THE OWNER'S WORDS SINCE 2026-12-26 (0188 §10 D11; §11 A2, A5): the page's
  * English name, *Subscriptions/services*, and the Dutch throughout, which is
  * in the dictionary's register (*u*, `GLOSSARY.md`: *aanbieder*, *mailbox*,
- * *mail*, no form of the retired word for a move). A sentence added after
- * that day is a draft again until the owner has read it. DRAFTS, added on
- * 2026-12-26 with the menu's page and the scan that goes on by itself: the
- * five `whoWrites.overview.*` and `whoWrites.stopped.held` and
- * `.interrupted`, in both languages.
+ * *mail*, no form of the retired word for a move). And the seven added that
+ * day with the menu's page and the scan that goes on by itself, in both
+ * languages (the owner: *"sentences ok"*): the five `whoWrites.overview.*`,
+ * `whoWrites.stopped.held` and `.interrupted`. A sentence added after this is
+ * a draft again until the owner has read it.
  *
  * The page never says *plan*: that word is the billing pages' (D11).
  */

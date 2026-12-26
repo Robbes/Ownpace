@@ -508,7 +508,7 @@ const AppRoutes: React.FC = () => {
         {/* The sharing checklist (ADR-0032): per-mapping in BOTH editions —
             the queue's rows live in the ledger either way. */}
         <Route path="mappings/:mappingId/sharing" element={<Sharing />} />
-        {/* Who still writes to a mailbox (ADR-0056, proposed; workplan 0188):
+        {/* Who still writes to a mailbox (ADR-0056; workplan 0188):
             per-mapping in both editions, and the server refuses it where the
             list is switched off or the mailbox is somebody else's. */}
         <Route path="mappings/:mappingId/who-writes" element={<WhoWrites />} />

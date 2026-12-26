@@ -1,8 +1,8 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * THE DOORS OF THE LIST OF WHO WRITES TO A MAILBOX, PRESSED (ADR-0056,
- * proposed; workplan 0188 §8.5, T5).
+ * THE DOORS OF THE LIST OF WHO WRITES TO A MAILBOX, PRESSED (ADR-0056;
+ * workplan 0188 §8.5, T5).
  *
  * The managed API's `/api/correspondents` over an in-process Postgres with
  * both migration chains, as `app_user`, with a seeded mailbox in memory where

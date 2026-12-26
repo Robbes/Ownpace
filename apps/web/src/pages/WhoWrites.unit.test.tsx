@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * WHO STILL WRITES TO A MAILBOX, THE PAGE (ADR-0056, proposed; workplan 0188 §6, T6).
+ * WHO STILL WRITES TO A MAILBOX, THE PAGE (ADR-0056; workplan 0188 §6, T6).
  *
  * - Before the yes the page shows the notice and two buttons, and asks the
  *   server for nothing but the list's own state. The yes names the notice the

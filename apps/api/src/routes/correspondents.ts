@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * THE LIST OF WHO WRITES TO A MAILBOX, ON MANAGED (ADR-0056, proposed;
+ * THE LIST OF WHO WRITES TO A MAILBOX, ON MANAGED (ADR-0056;
  * workplan 0188 §8.5, T5).
  *
  * `/api/correspondents`: the yes for one mailbox, the scan a person starts,

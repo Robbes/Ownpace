@@ -2118,7 +2118,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       ) {
         return;
       }
-      // The list of who writes to a mailbox (ADR-0056, proposed; workplan 0188
+      // The list of who writes to a mailbox (ADR-0056; workplan 0188
       // T5): the same shapes as `/api/correspondents`, for every mailbox set up
       // here, off unless `OWNPACE_WHO_WRITES=true`. Its scan runs on this
       // appliance's scheduler under an id of its own, never a pass's.

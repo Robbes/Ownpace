@@ -1,5 +1,5 @@
 -- WHO WRITES TO A MAILBOX, FOR THE SYSTEM ROLE AND FOR SUPPORT (ADR-0056,
--- proposed 2026-12-25; workplan 0188 T3, T9).
+-- accepted 2026-12-26; workplan 0188 T3, T9).
 --
 -- The three tables are the shared chain's (ledger 0078). What only the
 -- managed edition has of them is here: the system role's grants, and

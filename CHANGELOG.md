@@ -6,7 +6,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 Who writes to a mailbox (0188), built behind a switch that is **off**: nothing below is on for
 anybody until `OWNPACE_WHO_WRITES=true` is set, and on managed that waits for the privacy texts
-(drafted in workplan 0188 §5.3, for the owner to approve) and for ADR-0056, which is *Proposed*.
+(drafted in workplan 0188 §5.3, for the owner to approve). ADR-0056 is accepted (2026-12-26).
 One migration of the ledger (0078, three tables) and one managed (0079, grants for the system role
 and a counted view for the operator), and an eighteenth background job, `run-correspondent-scan`.
 
@@ -16,7 +16,7 @@ and a counted view for the operator), and an eighteenth background job, `run-cor
   and its Dutch, served at `/docs/new-address`: how to make the list of who writes to you by hand,
   what to tell them, what still arrives at the old address, and when to close it. It needs nothing
   that is switched off.
-- **Who still writes to a mailbox** (0188; ADR-0056, proposed; off by default). For a mailbox you
+- **Who still writes to a mailbox** (0188; ADR-0056; off by default). For a mailbox you
   are leaving, a page lists the newsletters, shops, services and accounts that wrote to it in the
   last twelve months, and helps you unsubscribe or give them your new address. Before anything is
   read the page says what will be read and kept, and asks for a yes for that mailbox; deleting the

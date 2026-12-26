@@ -1417,7 +1417,7 @@ each entry is a candidate for a workplan, not a promise.
   done again after it runs on a real PostgreSQL
   (`what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts`).
 - **The list of who writes to a mailbox, on the stacks that run** (workplan 0188;
-  ADR-0056, proposed; off by default). Its tables, its scan and the system
+  ADR-0056; off by default). Its tables, its scan and the system
   role's clean-up run on PostgreSQL as `app_user`
   (`a-list-that-goes-with-its-yes`, `a-scan-started-twice-counts-once`,
   `a-system-role-that-is-not-the-owner`), its read of header lines on Stalwart

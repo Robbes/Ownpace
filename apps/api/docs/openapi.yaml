@@ -142,8 +142,8 @@ tags:
       `/address-changes` in the same shapes.
   - name: Who writes
     description: |
-      The list of who writes to a mailbox (*Abonnementen/diensten*; ADR-0056,
-      proposed; workplan 0188): read from header lines of the source mailbox
+      The list of who writes to a mailbox (*Abonnementen/diensten*; ADR-0056;
+      workplan 0188): read from header lines of the source mailbox
       after a yes per mailbox, with what the person can do at each sender to
       unsubscribe or to change the address. Nothing is sent. Off unless the
       deployment sets `OWNPACE_WHO_WRITES=true`. The appliance answers
@@ -8466,7 +8466,7 @@ paths:
       tags: [Who writes]
       summary: Whether the list of who writes is on here, and your own mailboxes
       description: |
-        The first door the app asks (ADR-0056, proposed; workplan 0188 §8.5).
+        The first door the app asks (ADR-0056; workplan 0188 §8.5).
         `enabled` is false while the deployment has not set
         `OWNPACE_WHO_WRITES=true`; the app then shows no entry to the list.
 
@@ -10248,7 +10248,7 @@ paths:
                     type: object
                     description: |
                       The organisation's lists of who writes to a mailbox
-                      (ADR-0056, proposed), counted: how many lists, and how
+                      (ADR-0056), counted: how many lists, and how
                       many senders on them. Never a sender's name or domain
                       (workplan 0188 D4): the view behind it has no column
                       for one. Read in the same transaction, and recorded by

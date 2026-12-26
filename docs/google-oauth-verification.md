@@ -184,11 +184,11 @@ real question better than a promise:
 
 ### 4a. Proposed, not in force: the list of who writes to a mailbox
 
-⏳ **WAITS FOR THE OWNER.** [ADR-0056](./adr/0056-who-writes-to-a-mailbox.md) is *Proposed* and
-[workplan 0188](./workplans/0188-who-writes-to-a-mailbox.md) builds it behind a deployment
-switch (`OWNPACE_WHO_WRITES`) that is **off**. Nothing below is true of the running service, and
-nothing below goes into the submission, until the owner has accepted the ADR, approved the words
-of the privacy policy that say it (drafted in workplan 0188 §5.3), and those words are published.
+⏳ **WAITS FOR THE OWNER.** [ADR-0056](./adr/0056-who-writes-to-a-mailbox.md) is accepted
+(2026-12-26), and [workplan 0188](./workplans/0188-who-writes-to-a-mailbox.md) builds it behind a
+deployment switch (`OWNPACE_WHO_WRITES`) that is **off**. Nothing below is true of the running
+service, and nothing below goes into the submission, until the owner has approved the words of
+the privacy policy that say it (drafted in workplan 0188 §5.3), and those words are published.
 Until then the table in §4 above is the whole truth.
 
 What would change, so that the submission can be amended in the same pull request that turns it

@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * WHO STILL WRITES TO A MAILBOX (ADR-0056, proposed; workplan 0188 §6).
+ * WHO STILL WRITES TO A MAILBOX (ADR-0056; workplan 0188 §6).
  *
  * One page per mailbox, the same on both editions. Three things in turn:
  *

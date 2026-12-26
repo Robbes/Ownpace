@@ -830,9 +830,9 @@ live in [README.md](./README.md), the register.
 
 ## [ADR-0056: Who writes to a mailbox is read from header lines, after a yes, and nothing is sent](./0056-who-writes-to-a-mailbox.md)
 
-- **Proposed, not in force** (workplan 0188): everything below is behind `OWNPACE_WHO_WRITES`,
-  off by default (`whoWritesAvailability`). On managed it is turned on only after the privacy
-  texts that say it are approved by the owner and merged.
+- **Behind a switch, off by default** (workplan 0188): `OWNPACE_WHO_WRITES`
+  (`whoWritesAvailability`). On managed it is turned on only after the privacy texts that say it
+  are approved by the owner and merged.
 - **A yes per mailbox comes first.** No header line is read for the list before a person said
   yes on a screen that carries the notice; the row records which notice. Deleting the list takes
   the yes back, and everything hangs on that row (`correspondent_list`, `ON DELETE CASCADE`).

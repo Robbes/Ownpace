@@ -4856,7 +4856,7 @@ const WHO_WRITES = (() => {
 
 /**
  * WHO STILL WRITES TO A MAILBOX, ON A PHONE, IN DUTCH (workplan 0188 T6, T8;
- * ADR-0056, proposed). The unit tests hold what the page says in each state.
+ * ADR-0056). The unit tests hold what the page says in each state.
  * What only a browser shows is somebody doing it on a phone: the notice read
  * before anything else, the yes, the list in its groups with no link in it,
  * one sender opened with the link its own mail offered, and the way in from

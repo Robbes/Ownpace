@@ -3368,7 +3368,7 @@ accept_conditions "apply owner" "$APPLY_TOKEN"
 
 note "the list of who writes to a mailbox, as this stack is set (0188)"
 # THE LIST OF WHO WRITES TO A MAILBOX IS OFF UNLESS THE STACK SAYS SO (workplan
-# 0188 §8.7; ADR-0056, proposed). It may run on managed only once the privacy
+# 0188 §8.7; ADR-0056). It may run on managed only once the privacy
 # texts say it, so what a stack does by default is the thing to ask of the
 # stack that runs: the API as it was started, behind its own sign-in.
 #

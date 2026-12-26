@@ -1,6 +1,6 @@
 # ADR-0056: Who writes to a mailbox is read from header lines, after a yes, and nothing is sent
 
-- **Status:** **Proposed 2026-12-25** (workplan 0188). Accepting it is the owner's. Until then it binds only the code behind the switch `OWNPACE_WHO_WRITES`, which is off by default in both editions.
+- **Status:** **Accepted 2026-12-26** by the owner (*"accept ADR-0056"*), as workplan 0188 proposed it on 2026-12-25, with the product as built behind the switch `OWNPACE_WHO_WRITES`, which is off by default in both editions. Accepting it turns nothing on: on managed the switch waits for the privacy texts that say it (workplan 0188 §5.3).
 - **Date:** 2026-12-25
 - **Deciders:** owner
 - **Relates to:** [ADR-0003](./0003-two-editions-one-core.md) (one core, two editions),
@@ -15,9 +15,9 @@
 
 ## Operative rules
 
-- **Proposed, not in force** (workplan 0188): everything below is behind `OWNPACE_WHO_WRITES`,
-  off by default (`whoWritesAvailability`). On managed it is turned on only after the privacy
-  texts that say it are approved by the owner and merged.
+- **Behind a switch, off by default** (workplan 0188): `OWNPACE_WHO_WRITES`
+  (`whoWritesAvailability`). On managed it is turned on only after the privacy texts that say it
+  are approved by the owner and merged.
 - **A yes per mailbox comes first.** No header line is read for the list before a person said
   yes on a screen that carries the notice; the row records which notice. Deleting the list takes
   the yes back, and everything hangs on that row (`correspondent_list`, `ON DELETE CASCADE`).

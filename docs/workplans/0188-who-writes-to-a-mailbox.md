@@ -1,6 +1,6 @@
 # Workplan 0188 — Who writes to a mailbox, and how to stop or move each sender
 
-> **In one line:** A list of who writes to a mailbox (*Abonnementen/diensten*), read from header lines of the source mailbox after a yes per mailbox, with what the person can do at each sender to unsubscribe or change the address, and nothing sent: a guide, the list, the watch, and the proposed ADR-0056.
+> **In one line:** A list of who writes to a mailbox (*Abonnementen/diensten*), read from header lines of the source mailbox after a yes per mailbox, with what the person can do at each sender to unsubscribe or change the address, and nothing sent: a guide, the list, the watch, and ADR-0056.
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
@@ -9,8 +9,9 @@ that is off.** Written through the night of 2026-12-25 on the owner's word of th
 work autonomously thought-out the night."* Every question that was open is answered with a
 recommendation and recorded in §11 as an **assumption that waits for the owner's yes**. **Nothing
 in this plan is on for anybody:** the list sits behind `OWNPACE_WHO_WRITES`, off by default in both
-editions (§8.7), and on managed it may be turned on only after ADR-0056 is accepted and the privacy
-texts of §5.3 are approved by the owner and published.
+editions (§8.7), and on managed it may be turned on only after the privacy texts of §5.3 are
+approved by the owner and published. **ADR-0056 is accepted** (the owner, 2026-12-26: *"accept
+ADR-0056"*), which turns nothing on.
 
 Branch: `claude/who-writes-to-a-mailbox`, from `main` at `284ba95`. The owner, that evening: *"open
 a pull request when the list is built, use the CI wisely"*. The branch was pushed while no pull
@@ -87,9 +88,10 @@ both editions, its own page, the bar's name and its way up, the entry on a migra
 guide and the page linked to each other, a loading state a screen reader hears, and both pages in
 the accessibility walk.
 
-*New words the owner has not read* (drafts again, by §10 D11's rule): the five sentences of the
-menu's page and the two new reasons a reading stopped (*paused*, *interrupted*), in both
-languages (`who-writes.ts`); and one sentence for the guide, which is not in the guide yet (§6.5).
+*The new words of that work are the owner's* (2026-12-26: *"sentences ok"*, to the seven as they
+were listed, in both languages): the five sentences of the menu's page and the two new reasons a
+reading stopped (*paused*, *interrupted*), in `who-writes.ts`. *Not read yet:* one sentence for
+the guide, which is not in the guide (§6.5), and the privacy words (§5.3).
 
 *What a second reader found in that work, before it was pushed, and what was done.* Given the
 change and the rules above, and no part in writing it: **a refused sign-in was still not said as
@@ -161,11 +163,13 @@ reader's findings were in:
 - **Whether Google's reviewers take a derived list of senders as within the stated purpose**
   (`docs/google-oauth-verification.md` §4a).
 
-**What waits for the owner:** accepting ADR-0056; the words of the privacy texts (§5.3), in both
-languages; the new sentences of the fit review (above); and the assumptions of §11 that are not
-marked decided. **Answered on 2026-12-26:** the page's English name and the Dutch of the page as
-it then stood (*ok*); the Dutch billing page's *abonnement*, which stays (*"leave it alone"*); and
-where the menu's entry stands (*"keep the menu entry where it is"*).
+**What waits for the owner:** the words of the privacy texts (§5.3), in both languages, which is
+all the switch on managed still waits for; the guide's one sentence for that day (§6.5); merging;
+and the assumptions of §11 that are not marked decided. **Answered on 2026-12-26:** the page's
+English name and the Dutch of the page as it then stood (*ok*); the Dutch billing page's
+*abonnement*, which stays (*"leave it alone"*); where the menu's entry stands (*"keep the menu
+entry where it is"*); the seven new sentences (*"sentences ok"*); and ADR-0056 (*"accept
+ADR-0056"*).
 
 ## 1. The situations
 

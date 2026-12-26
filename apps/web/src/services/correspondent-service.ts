@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * Client for the list of who writes to a mailbox (ADR-0056, proposed;
+ * Client for the list of who writes to a mailbox (ADR-0056;
  * workplan 0188 §8.5, T6).
  *
  * Both editions answer `/correspondents` in one shape (`@openmig/shared`,

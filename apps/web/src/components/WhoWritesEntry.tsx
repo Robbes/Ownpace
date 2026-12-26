@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * THE WAY TO *WHO STILL WRITES TO A MAILBOX* (ADR-0056, proposed; workplan
+ * THE WAY TO *WHO STILL WRITES TO A MAILBOX* (ADR-0056; workplan
  * 0188 §6, §6.4).
  *
  * On a person's own page, on a migration's own page and under Finish's step

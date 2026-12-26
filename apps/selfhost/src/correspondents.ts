@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * THE LIST OF WHO WRITES TO A MAILBOX, ON THE APPLIANCE (ADR-0056, proposed;
+ * THE LIST OF WHO WRITES TO A MAILBOX, ON THE APPLIANCE (ADR-0056;
  * workplan 0188 §7, T4, T5).
  *
  * `/correspondents`: the same doors and the same shapes as the managed

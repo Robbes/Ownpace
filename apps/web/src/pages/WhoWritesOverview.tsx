@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * SUBSCRIPTIONS/SERVICES: THE MAILBOXES A LIST CAN BE MADE FOR (ADR-0056,
- * proposed; workplan 0188 §6.5).
+ * SUBSCRIPTIONS/SERVICES: THE MAILBOXES A LIST CAN BE MADE FOR (ADR-0056;
+ * workplan 0188 §6.5).
  *
  * The page behind the menu's entry, the same on both editions. It names each
  * mailbox the server offers (`GET /correspondents`): on managed the signed-in

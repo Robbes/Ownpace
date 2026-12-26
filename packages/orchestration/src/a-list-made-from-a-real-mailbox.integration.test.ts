@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * A LIST MADE FROM A REAL MAILBOX (ADR-0056, proposed; workplan 0188 T2, T4, T8).
+ * A LIST MADE FROM A REAL MAILBOX (ADR-0056; workplan 0188 T2, T4, T8).
  *
  * The unit tests hold the read of header lines to a stand-in for the mail
  * library, and the scan to a mailbox in memory. This holds both to Stalwart
