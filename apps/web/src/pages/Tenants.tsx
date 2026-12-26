@@ -57,7 +57,13 @@ import {
 } from '../services/mapping-service.ts';
 // The SAME readers the API, the digest task and the grant page use, so what
 // this screen shows and what they act on cannot be two different answers.
-import { readTenantNotificationPrefs, readTenantContactPhone } from '@openmig/shared';
+import {
+  ORGANISATION_NAME_MAX_LENGTH,
+  ORGANISATION_NAME_REFUSED_SAID,
+  organisationNameFrom,
+  readTenantNotificationPrefs,
+  readTenantContactPhone,
+} from '@openmig/shared';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useLocale, useFormatters } from '../i18n/index.tsx';
 import { Hint } from '../components/Hint.tsx';
@@ -119,6 +125,23 @@ const SENDER_REFUSALS: Readonly<Record<string, StringKey>> = {
 function errorText(err: unknown, fallback: string, locale: string): string {
   return sentenceForThePerson((err as { response?: { data?: unknown } })?.response?.data, locale) ?? fallback;
 }
+
+/**
+ * WHETHER WHAT AN ORGANISATION IS CALLED COULD BE TYPED AS ITS NAME TODAY.
+ *
+ * An organisation nobody named is called after what its first person wrote,
+ * in the end their address (the operator's grant and the code door both fall
+ * back to it), and one named before 2026-12-25 may hold what the rule of that
+ * day refuses. Nothing stored is rewritten, so this page meets such a name.
+ *
+ * It must not put it in the box. On 2026-12-26 the operator's card did, sent
+ * it back as if it were typed, and could let nobody in: a box that starts
+ * with what its own door refuses fails for whoever changes one letter of it,
+ * or none. So *Rename* starts empty here, and the page says once why a name
+ * is worth giving: the invitations leave this one out
+ * (`organisationNameForMail`).
+ */
+export const couldBeTypedAsAName = (stored: string): boolean => organisationNameFrom(stored).ok;
 
 const Tenants: React.FC = () => {
   const { t, locale } = useLocale();
@@ -400,6 +423,8 @@ const Tenants: React.FC = () => {
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               aria-label={t('tenants.org.heading')}
+              aria-describedby="org-name-hint"
+              maxLength={ORGANISATION_NAME_MAX_LENGTH}
               className="px-3 py-2 border border-gray-300 rounded-lg text-gray-900"
             />
             <button
@@ -415,27 +440,40 @@ const Tenants: React.FC = () => {
             >
               {t('tenants.org.renameCancel')}
             </button>
+            <Hint id="org-name-hint" className="w-full" text={t('tenants.org.renameHint')} />
             {renameError && <p className="w-full text-sm text-amber-700">{renameError}</p>}
           </div>
         ) : (
-          <div className="flex items-center gap-3">
-            <Building2 className="w-5 h-5 text-blue-600" />
-            <span className="text-gray-900 font-medium">
-              {tenant?.name ?? t('common.loading')}
-            </span>
-            {canManage && tenant && (
-              <button
-                onClick={() => {
-                  setNameDraft(tenant.name);
-                  setRenaming(true);
-                }}
-                className="flex items-center gap-1 px-2 py-1 text-sm text-gray-600 hover:bg-gray-100 rounded"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                {t('tenants.org.rename')}
-              </button>
+          <>
+            <div className="flex items-center gap-3">
+              <Building2 className="w-5 h-5 text-blue-600" />
+              <span className="text-gray-900 font-medium">
+                {tenant?.name ?? t('common.loading')}
+              </span>
+              {canManage && tenant && (
+                <button
+                  onClick={() => {
+                    setNameDraft(couldBeTypedAsAName(tenant.name) ? tenant.name : '');
+                    setRenaming(true);
+                  }}
+                  className="flex items-center gap-1 px-2 py-1 text-sm text-gray-600 hover:bg-gray-100 rounded"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  {t('tenants.org.rename')}
+                </button>
+              )}
+            </div>
+            {/* To whoever can rename it, and with the rule itself behind the
+                fold: the sentence every door answers, in the reader's language. */}
+            {canManage && tenant && !couldBeTypedAsAName(tenant.name) && (
+              <Hint
+                className="mt-2"
+                tone="note"
+                text={t('tenants.org.notAName')}
+                why={ORGANISATION_NAME_REFUSED_SAID[locale]}
+              />
             )}
-          </div>
+          </>
         )}
 
         {/* The organisation's phone number (workplan 0108 T8a): optional, and

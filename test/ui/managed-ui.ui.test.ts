@@ -5370,6 +5370,74 @@ describe('an operator lets in somebody who asked with an address alone, on a pho
 });
 
 /**
+ * AN ORGANISATION NOBODY NAMED, AS ITS OWNER MEETS IT ON A PHONE, IN DUTCH
+ * (2026-12-26). Somebody let in on an address alone has an organisation called
+ * after that address, and the rename door refuses an address. The box used to
+ * start with the stored name, so it started with what its own door refuses:
+ * the fault of the operator's card that morning, one screen on. The unit tests
+ * hold the rule. What only a browser shows is the page of such an organisation
+ * drawn on a phone, an address where a short name was expected, and the whole
+ * way from the note to the new name on the page.
+ */
+describe('an owner names an organisation called after their address, on a phone (0093)', () => {
+  it('says its invitations leave that name out, starts the box empty, and sends the name that is typed', async () => {
+    // A long one: an address has no place to break, and a name had.
+    const ADDRESS = 'hendrik-jan.van.der.heijden@familie-van-der-heijden.example.org';
+    const TENANT_READ = `GET /api/tenants/${TENANT}`;
+    const RENAME = `PUT /api/tenants/${TENANT}`;
+    const called = (name: string) => ({
+      id: TENANT,
+      name,
+      slug: 'acme-families',
+      createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+    });
+    const added: Record<string, unknown> = {
+      [TENANT_READ]: called(ADDRESS),
+      // What was sent is kept (`apiBodies`), and the page reads the name again.
+      [RENAME]: new FromBody((body) => {
+        FIXTURES[TENANT_READ] = called((body as { name: string }).name);
+        return FIXTURES[TENANT_READ];
+      }),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open('/tenants', { locale: 'nl', phone: true });
+      const page = l.page;
+      const note = page.getByText('Uw uitnodigingen laten deze naam weg: geef uw organisatie de naam die mensen kennen.', {
+        exact: true,
+      }); // tenants.org.notAName
+      await note.waitFor({ timeout: 15_000 });
+      await expectItFitsAPhone(page, 'the Team page of an organisation called after an address');
+
+      await page.getByRole('button', { name: 'Naam wijzigen', exact: true }).click();
+      const box = page.getByRole('textbox', { name: 'Organisatie', exact: true });
+      await box.waitFor({ timeout: 10_000 });
+      expect(await box.inputValue(), 'the box starts with a name its own door refuses').toBe('');
+      // tenants.org.renameHint: the rule, before the door can say it.
+      await page.getByText('Schrijf de naam zoals mensen die kennen, geen e-mailadres of webadres.', { exact: true }).waitFor();
+      const save = page.getByRole('button', { name: 'Naam opslaan', exact: true });
+      expect(await save.isDisabled(), 'an empty name can be saved').toBe(true);
+      await expectItFitsAPhone(page, 'the Team page with the rename box open');
+
+      await box.fill('Familie Jansen');
+      await save.click();
+      await page.getByText('Familie Jansen', { exact: true }).first().waitFor({ timeout: 15_000 });
+      await note.waitFor({ state: 'detached', timeout: 10_000 });
+      expect(apiBodies.slice(bodiesBefore), 'the press sent something else than the name that was typed').toEqual([
+        { key: RENAME, body: { name: 'Familie Jansen' } },
+      ]);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'naming an organisation called after an address, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
  * SUPPORT'S FIRST SCREEN (workplans 0183 and 0184, and the owner's buttons of
  * 2026-12-06), as an operator opens it on a phone, in an app that is in
  * Dutch, and on a desktop: its own words and dates are English for every
