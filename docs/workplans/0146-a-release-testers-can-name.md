@@ -4,6 +4,20 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, later still: alpha.49 folded a second time (T2), with two sentences put right.** The
+first fold (`6207a0b2`, the last commit of #2543) had every run a release needs green on it by
+02:00 UTC, 18 minutes after its merge, where the three folds of alpha.48 took 37 to 51: CI, the
+images and their scan, the Windows payload, E2E (managed) run 763 and E2E (self-hosted) run 825.
+Its CI run was the first of a fold in shards: 8m14s from the merge to `ci-complete`, and the
+preflight's checks, read without writing anything, pass `ci-green` on it.
+It was not tagged: nobody had seen it yet, and a reading of its changelog section found a sentence
+in the wrong tense. Runs on `main` followed one another until the change listed above it, and the
+entry said they still do. `docs/testing.md` said of a push that its jobs run once, where each
+suite now runs in shards, and its table gains what was read on `main` that night. Nothing else of
+the fold changed: the version, the waiver and both list guards named alpha.49 already, and the
+section keeps its date and its paragraph. C is this commit now, and the runs are owed again on it.
+A change that merges after it makes a new fold.
+
 **2026-12-26, later: alpha.49 folded (T2), its nights waived in the owner's standing words (T4).**
 alpha.48 was tagged and published on 2026-12-25 at 23:14 UTC and went live at 23:44 (0132's
 Status). `[Unreleased]` is folded into `0.2.0-alpha.49`, dated 2026-12-26, and `package.json`, the

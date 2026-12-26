@@ -23,11 +23,11 @@ one-way**, by alpha.47's two managed migrations.
   the self-hosted runner they share the one queue as before. CI only: nothing deployed changes.
 
 - **A merge to `main` has its checks in under a third of the time, and a release waits that much
-  less** (0163 T15). A merge ran the unit tests as one job of 29 minutes, and runs on `main` follow
-  one another, so the release of alpha.48 waited 38 minutes for its commit's run. A merge now runs
-  the unit tests over eight runners and the integration tests over three, as a pull request does,
-  and a release is cut only when every one of them ran and passed. The same path took 8m12s on
-  the branch that made the change. CI only: nothing deployed changes.
+  less** (0163 T15). A merge ran the unit tests as one job of 29 minutes, and runs on `main`
+  followed one another, so the release of alpha.48 waited 38 minutes for its commit's run. A merge
+  now runs the unit tests over eight runners and the integration tests over three, as a pull
+  request does, and a release is cut only when every one of them ran and passed. The same path
+  took 8m12s on the branch that made the change. CI only: nothing deployed changes.
 
 - **A name that is too long is refused before anything reads it** (0093). Two of the expressions
   that hold an organisation's name to its shape take time that grows with the square of what they
