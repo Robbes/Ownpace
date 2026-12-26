@@ -357,16 +357,17 @@ describe('only the person signed in, for their own mailbox', () => {
     expect(res.body).toEqual({
       enabled: true,
       mailboxes: [
-        { mappingId: JANS, mailbox: 'jan@old.example', consented: false, cannotStart: null },
+        // Each with the account its mail is read from: the Accounts page leads from that row to this list.
+        { mappingId: JANS, mailbox: 'jan@old.example', consented: false, cannotStart: null, accountId: CONN },
         // Its first copy is still being made, and a list can be made for it all the same.
-        { mappingId: JANS_COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null },
+        { mappingId: JANS_COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null, accountId: CONN },
       ],
       // A list from an account has a switch of its own, which is off (0188 §12).
       accounts: [],
     });
     as(ELS, OURS, 'admin');
     expect((await request(app).get('/api/correspondents')).body.mailboxes).toEqual([
-      { mappingId: ELSS, mailbox: 'els@old.example', consented: false, cannotStart: null },
+      { mappingId: ELSS, mailbox: 'els@old.example', consented: false, cannotStart: null, accountId: CONN },
     ]);
   });
 
@@ -425,6 +426,7 @@ describe('only the person signed in, for their own mailbox', () => {
         mailbox: 'jan@old.example',
         consented: false,
         cannotStart: null,
+        accountId: CONN,
       });
       refused(await request(app).post(`/api/correspondents/${JANS}/scan`), 409, 'no_yes');
       refused(await request(app).get(`/api/correspondents/${JANS}/senders/${jans[0]!.id}`), 409, 'no_yes');
@@ -590,7 +592,13 @@ describe('the scan, started by a person', () => {
       expect(view.body).toMatchObject({ consent: null, cannotStart: 'term_over' });
       const overview = await request(app).get('/api/correspondents');
       shapedAs('CorrespondentOverview', overview.body);
-      expect(overview.body.mailboxes).toContainEqual({ mappingId: JANS, mailbox: 'jan@old.example', consented: false, cannotStart: 'term_over' });
+      expect(overview.body.mailboxes).toContainEqual({
+        mappingId: JANS,
+        mailbox: 'jan@old.example',
+        consented: false,
+        cannotStart: 'term_over',
+        accountId: CONN,
+      });
 
       refused(await request(app).put(`/api/correspondents/${JANS}/consent`).send({ notice: CORRESPONDENT_NOTICE }), 409, 'term_over');
       expect((await request(app).get(`/api/correspondents/${JANS}`)).body.consent).toBeNull();

@@ -54,7 +54,15 @@ export type WhoWritesCannotStart = z.infer<typeof CannotStartSchema>;
 const OverviewSchema = z.object({
   enabled: z.boolean(),
   mailboxes: z.array(
-    z.object({ mappingId: z.string(), mailbox: z.string(), consented: z.boolean(), cannotStart: CannotStartSchema }),
+    z.object({
+      mappingId: z.string(),
+      mailbox: z.string(),
+      consented: z.boolean(),
+      cannotStart: CannotStartSchema,
+      // The account the mailbox's mail is read from: the Accounts page leads from that
+      // account's row to this list (0188 §12.4). A server that names none sends null or nothing.
+      accountId: z.string().nullable().default(null),
+    }),
   ),
   /**
    * The accounts a list can be made from before they are in any migration

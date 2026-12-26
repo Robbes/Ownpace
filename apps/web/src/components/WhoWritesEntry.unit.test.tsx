@@ -26,7 +26,7 @@ const renderWith = (mappingIds: string[], as?: 'card' | 'lines', level?: 2 | 3) 
     </QueryClientProvider>,
   );
 
-const MINE = { mappingId: 'm 1', mailbox: 'jan@old.example', consented: false, cannotStart: null };
+const MINE = { mappingId: 'm 1', mailbox: 'jan@old.example', consented: false, cannotStart: null, accountId: null };
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -118,9 +118,43 @@ describe('the link on the Accounts page', () => {
     expect(screen.getByText(/added last week/)).toHaveTextContent('added last week · Who still writes to this mailbox?');
   });
 
+  // The owner: *"Why not include mailboxes that also are already in a migration?"* Such a
+  // mailbox has its list already, under its migration: the row leads there, to the one list.
+  it('leads from an account that is in a migration of the reader’s own to that migration’s list', async () => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({
+      enabled: true,
+      mailboxes: [{ ...MINE, accountId: 'a 1' }, { ...MINE, mappingId: 'm-2', accountId: 'a-other' }],
+      accounts: [],
+    });
+    onARow('a 1');
+    const link = await screen.findByRole('link', { name: 'Who still writes to this mailbox?' });
+    expect(link).toHaveAttribute('href', '/mappings/m%201/who-writes');
+    expect(screen.getByText(/added last week/)).toHaveTextContent('added last week · Who still writes to this mailbox?');
+  });
+
+  it('leads to the page that names each, where several of the reader’s migrations read the one account', async () => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({
+      enabled: true,
+      mailboxes: [{ ...MINE, accountId: 'a 1' }, { ...MINE, mappingId: 'm-2', accountId: 'a 1' }],
+      accounts: [],
+    });
+    onARow('a 1');
+    expect(await screen.findByRole('link', { name: 'Who still writes to this mailbox?' })).toHaveAttribute('href', '/who-writes');
+  });
+
+  it('never offers a second list for a mailbox that has its migration’s: the migration’s wins', async () => {
+    // What a server would not send, and what the page would do with it: one link, to the migration's list.
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ ...OFFERED, mailboxes: [{ ...MINE, accountId: 'a 1' }] });
+    onARow('a 1');
+    const links = await screen.findAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', '/mappings/m%201/who-writes');
+  });
+
   it.each([
     ['another account of the organisation', OFFERED, 'a-2'],
     ['a list from an account is not turned on here', { enabled: true, mailboxes: [MINE], accounts: [] }, 'a 1'],
+    ['an account a colleague’s mailbox is read from, and none of the reader’s', { enabled: true, mailboxes: [{ ...MINE, accountId: 'a-mine' }], accounts: [] }, 'a 1'],
     ['the list is switched off here', { enabled: false, mailboxes: [], accounts: [] }, 'a 1'],
   ])('draws nothing, and no separator, for %s', async (_why, overview, accountId) => {
     vi.mocked(fetchWhoWritesOverview).mockResolvedValue(overview);

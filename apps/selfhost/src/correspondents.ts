@@ -222,6 +222,8 @@ export async function handleCorrespondents(
         mailbox: row.mailbox.shown,
         consented: row.consented,
         cannotStart: whyNoReadingNow(row.mailbox, now()),
+        // The appliance has no page of accounts to lead here from (0188 §12.5).
+        accountId: null,
       });
     }
     ctx.sendJson(res, 200, { enabled: true, mailboxes, accounts: [] } satisfies CorrespondentOverview);

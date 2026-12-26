@@ -5127,6 +5127,8 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
     const before = FIXTURES['GET /api/correspondents'];
     const accountsBefore = FIXTURES['GET /api/connections'];
     const OTHER = 'c0000000-0000-4000-8000-000000000002';
+    /** An account a migration of the reader's own reads already: its list is that migration's. */
+    const IN_A_MIGRATION = 'c0000000-0000-4000-8000-000000000003';
     const account = (id: string, role: 'source' | 'target', displayName: string, username: string) => ({
       id,
       role,
@@ -5138,9 +5140,14 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       knownValues: { host: 'imap.oud.example', port: '993', username },
     });
     const added: Record<string, unknown> = {
-      // Two accounts on the page; the server names one of them.
+      // Three accounts on the page: one in no migration that the server names, one a
+      // migration of the reader's reads, and a destination.
       'GET /api/connections': {
-        connections: [account(ACCOUNT, 'source', 'Anna oud', 'anna@oud.example'), account(OTHER, 'target', 'Anna nieuw', 'anna@nieuw.example')],
+        connections: [
+          account(ACCOUNT, 'source', 'Anna oud', 'anna@oud.example'),
+          { ...account(IN_A_MIGRATION, 'source', 'Jan oud', 'jan@oud.example'), usedByMigrations: 1 },
+          account(OTHER, 'target', 'Anna nieuw', 'anna@nieuw.example'),
+        ],
       },
       // What the Accounts page asks beside its accounts.
       'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
@@ -5152,18 +5159,25 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       [`POST ${of}/scan`]: new FromBody(() => ({ started: true, scan })),
     };
     Object.assign(FIXTURES, added, {
-      'GET /api/correspondents': { enabled: true, mailboxes: [], accounts: [{ accountId: ACCOUNT, mailbox: 'anna@oud.example', consented: false }] },
+      'GET /api/correspondents': {
+        enabled: true,
+        mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false, cannotStart: null, accountId: IN_A_MIGRATION }],
+        accounts: [{ accountId: ACCOUNT, mailbox: 'anna@oud.example', consented: false }],
+      },
     });
     const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
     try {
       const l = await open('/connections', { locale: 'nl', phone: true });
       const { page } = l;
-      // One link, on the row of the account the server named, and on no other row.
-      const entry = page.getByRole('link', { name: 'Wie schrijft er nog naar deze mailbox?' });
+      // A link on the row of each account the reader can make a list for, and on no other row.
+      const entry = page.locator(`[data-who-writes-account="${ACCOUNT}"]`);
       await entry.waitFor({ timeout: 15_000 });
-      expect(await page.getByText('Anna nieuw').count(), 'the other account is not on the page').toBeGreaterThan(0);
-      expect(await entry.count()).toBe(1);
+      expect(await page.getByText('Anna nieuw').count(), 'the destination is not on the page').toBeGreaterThan(0);
+      expect(await page.getByRole('link', { name: 'Wie schrijft er nog naar deze mailbox?' }).count()).toBe(2);
       expect(await entry.getAttribute('href')).toBe(`/who-writes/accounts/${ACCOUNT}`);
+      // The owner: *"Why not include mailboxes that also are already in a migration?"* Its
+      // list is its migration's, and its row leads to that one: never a second list.
+      expect(await page.locator(`[data-who-writes-account="${IN_A_MIGRATION}"]`).getAttribute('href')).toBe(`/mappings/${MAPPING}/who-writes`);
       await expectItFitsAPhone(page, 'the Accounts page with the way to a list of who writes');
 
       await entry.click();

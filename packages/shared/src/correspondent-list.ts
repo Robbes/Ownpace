@@ -241,6 +241,13 @@ export interface CorrespondentMailbox {
   readonly consented: boolean;
   /** Why no reading of it can start now (`whyNoReadingNow`), or null where one can. */
   readonly cannotStart: CannotStart | null;
+  /**
+   * The account this mailbox's mail is read from, where the edition has a
+   * page of accounts: that page leads from the account's row to this list
+   * (0188 §12.4). Null on the appliance, which has no such page, and for a
+   * mailbox whose row names no account.
+   */
+  readonly accountId: string | null;
 }
 
 /** How far the reading came, as a person is shown it. */

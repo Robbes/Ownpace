@@ -112,7 +112,7 @@ beforeEach(() => {
 /** The overview's answer where the list is on and one mailbox is the reader's. */
 const ONE_MAILBOX = {
   enabled: true,
-  mailboxes: [{ mappingId: 'm-1', mailbox: 'jan@old.example', consented: false, cannotStart: null }],
+  mailboxes: [{ mappingId: 'm-1', mailbox: 'jan@old.example', consented: false, cannotStart: null, accountId: null }],
   accounts: [],
 };
 /** And where the only thing on offer is an account that is in no migration yet (workplan 0188 §12). */

@@ -26,6 +26,10 @@ names a migration or an account.
   in a test organisation. **The privacy policy does not say this yet**, which is why it has a
   switch of its own: the words that would say it, and the change to ADR-0056, wait for the
   owner.
+- **On *Accounts*, a mailbox that is in a migration of yours leads to its list too** (0188 §12.4;
+  wherever the list is on). The same link, *Who still writes to this mailbox?*, on the account's
+  row, to the list that mailbox already has under its migration: one list a mailbox, never two.
+  Only the mailbox's own person sees it.
 
 ### Changed
 

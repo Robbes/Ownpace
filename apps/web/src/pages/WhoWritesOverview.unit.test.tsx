@@ -38,8 +38,8 @@ describe('the menu’s page', () => {
     vi.mocked(fetchWhoWritesOverview).mockResolvedValue({
       enabled: true,
       mailboxes: [
-        { mappingId: 'm 1', mailbox: 'jan@old.example', consented: true, cannotStart: null },
-        { mappingId: 'm-2', mailbox: 'jan2@old.example', consented: false, cannotStart: null },
+        { mappingId: 'm 1', mailbox: 'jan@old.example', consented: true, cannotStart: null, accountId: null },
+        { mappingId: 'm-2', mailbox: 'jan2@old.example', consented: false, cannotStart: null, accountId: null },
       ],
       accounts: [],
     });
@@ -77,9 +77,9 @@ describe('the menu’s page', () => {
     vi.mocked(fetchWhoWritesOverview).mockResolvedValue({
       enabled: true,
       mailboxes: [
-        { mappingId: 'm-1', mailbox: 'jan@old.example', consented: true, cannotStart: 'term_over' },
-        { mappingId: 'm-2', mailbox: 'jan2@old.example', consented: false, cannotStart: 'term_over' },
-        { mappingId: 'm-3', mailbox: 'jan3@old.example', consented: false, cannotStart: null },
+        { mappingId: 'm-1', mailbox: 'jan@old.example', consented: true, cannotStart: 'term_over', accountId: null },
+        { mappingId: 'm-2', mailbox: 'jan2@old.example', consented: false, cannotStart: 'term_over', accountId: null },
+        { mappingId: 'm-3', mailbox: 'jan3@old.example', consented: false, cannotStart: null, accountId: null },
       ],
       accounts: [],
     });
@@ -99,7 +99,7 @@ describe('the menu’s page', () => {
   it('names the accounts a list can be made from before a migration, where the server offers them', async () => {
     vi.mocked(fetchWhoWritesOverview).mockResolvedValue({
       enabled: true,
-      mailboxes: [{ mappingId: 'm-1', mailbox: 'jan@old.example', consented: true, cannotStart: null }],
+      mailboxes: [{ mappingId: 'm-1', mailbox: 'jan@old.example', consented: true, cannotStart: null, accountId: null }],
       accounts: [
         { accountId: 'a 1', mailbox: 'jan2@old.example', consented: false },
         { accountId: 'a-2', mailbox: 'jan3@old.example', consented: true },
@@ -172,9 +172,9 @@ describe('the menu’s page', () => {
     vi.mocked(fetchWhoWritesOverview).mockResolvedValue({
       enabled: true,
       mailboxes: [
-        { mappingId: 'm-1', mailbox: 'jan@old.example', consented: false, cannotStart: null },
-        { mappingId: 'm-2', mailbox: 'jan2@old.example', consented: true, cannotStart: null },
-        { mappingId: 'm-3', mailbox: 'jan3@old.example', consented: false, cannotStart: 'term_over' },
+        { mappingId: 'm-1', mailbox: 'jan@old.example', consented: false, cannotStart: null, accountId: null },
+        { mappingId: 'm-2', mailbox: 'jan2@old.example', consented: true, cannotStart: null, accountId: null },
+        { mappingId: 'm-3', mailbox: 'jan3@old.example', consented: false, cannotStart: 'term_over', accountId: null },
       ],
       accounts: [],
     });

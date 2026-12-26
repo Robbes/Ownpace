@@ -309,17 +309,17 @@ describe('switched on', () => {
     expect(before.body).toEqual({
       enabled: true,
       mailboxes: [
-        { mappingId: JANS, mailbox: 'jan@old.example', consented: false, cannotStart: null },
+        { mappingId: JANS, mailbox: 'jan@old.example', consented: false, cannotStart: null, accountId: null },
         // Its first copy is still being made, and a list can be made for it all the same.
-        { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null },
+        { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null, accountId: null },
       ],
       // The appliance has no account apart from its migrations (0188 §12).
       accounts: [],
     });
     await yes();
     expect((await ask('GET', '/correspondents')).body.mailboxes).toEqual([
-      { mappingId: JANS, mailbox: 'jan@old.example', consented: true, cannotStart: null },
-      { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null },
+      { mappingId: JANS, mailbox: 'jan@old.example', consented: true, cannotStart: null, accountId: null },
+      { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null, accountId: null },
     ]);
   });
 
@@ -403,7 +403,7 @@ describe('the yes, and the scan it allows', () => {
   // being copied is read like any other, and its list is made.
   it('reads a mailbox whose first copy of mail is still being made, and makes its list', async () => {
     mailboxes.set(COPYING_ROW, jansMailbox());
-    expect((await ask('GET', `/correspondents/${COPYING}`)).body).toMatchObject({ consent: null, cannotStart: null });
+    expect((await ask('GET', `/correspondents/${COPYING}`)).body).toMatchObject({ consent: null, cannotStart: null, accountId: null });
     expect((await yes(COPYING)).status).toBe(200);
     expect((await ask('POST', `/correspondents/${COPYING}/scan`)).status).toBe(202);
     expect(scheduled.map((job) => job.jobId)).toEqual([scanJobId(COPYING)]);
@@ -427,12 +427,14 @@ describe('the yes, and the scan it allows', () => {
     it('takes no yes once they are over, says so beforehand, and writes nothing', async () => {
       await mailFinished(91);
       try {
-        expect((await ask('GET', `/correspondents/${JANS}`)).body).toMatchObject({ consent: null, cannotStart: 'term_over' });
+        expect((await ask('GET', `/correspondents/${JANS}`)).body).toMatchObject({ consent: null, cannotStart: 'term_over', accountId: null });
         expect((await ask('GET', '/correspondents')).body.mailboxes).toContainEqual({
           mappingId: JANS,
           mailbox: 'jan@old.example',
           consented: false,
           cannotStart: 'term_over',
+          // The appliance has no page of accounts to lead here from.
+          accountId: null,
         });
         refused(await yes(), 409, 'term_over');
         expect((await ask('GET', `/correspondents/${JANS}`)).body.consent).toBeNull();
@@ -451,7 +453,7 @@ describe('the yes, and the scan it allows', () => {
         clock = new Date(NOW.getTime() + 3 * DAY);
         refused(await ask('POST', `/correspondents/${JANS}/scan`), 409, 'term_over');
         expect(scheduled).toEqual([]);
-        expect((await ask('GET', `/correspondents/${JANS}`)).body).toMatchObject({ cannotStart: 'term_over' });
+        expect((await ask('GET', `/correspondents/${JANS}`)).body).toMatchObject({ cannotStart: 'term_over', accountId: null });
         expect((await ask('DELETE', `/correspondents/${JANS}`)).status).toBe(200);
       } finally {
         await owner('DELETE FROM path_lifecycle');

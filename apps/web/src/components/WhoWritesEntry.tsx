@@ -38,14 +38,28 @@ export function whoWritesAccountPath(accountId: string): string {
   return `/who-writes/accounts/${encodeURIComponent(accountId)}`;
 }
 
+/** The menu's page, which names every mailbox the reader can make a list for. */
+const WHO_WRITES_PATH = '/who-writes';
+
 /**
  * THE WAY TO AN ACCOUNT'S LIST, ON THE ACCOUNTS PAGE (0188 §12). The owner:
  * *"having the option to start the read on a mailbox added through Accounts
- * tab"*. Drawn on an account's row only when the server names that account
- * among those a list can be made from (`accounts` of `GET /correspondents`):
- * a list from an account is turned on here, the account is one mail is copied
- * from, in no migration of mail, and its list is the reader's or nobody's
- * yet. On every other row, and wherever this is off, it draws nothing. An
+ * tab"*, and of a mailbox that is in a migration already: *"Why not include
+ * mailboxes that also are already in a migration?"* So the link stands on
+ * the row of every account the reader can make a list for, and leads to the
+ * one list that mailbox has:
+ *
+ *  - an account the server names among those a list can be made from
+ *    (`accounts` of `GET /correspondents`): a list from an account is turned
+ *    on here, the account is one mail is copied from, in no migration of
+ *    mail, and its list is the reader's or nobody's yet. To the account's
+ *    own list;
+ *  - an account one of the reader's own mailboxes is read from (`accountId`
+ *    of `mailboxes`): to that migration's list, which is where a list of a
+ *    mailbox in a migration is. Where several of the reader's migrations
+ *    read the one account, to the menu's page, which names each.
+ *
+ * On every other row, and wherever the list is off, it draws nothing. An
  * offer, not a state: a read that fails draws nothing either.
  */
 export const WhoWritesAccountLink: React.FC<{
@@ -61,17 +75,26 @@ export const WhoWritesAccountLink: React.FC<{
     staleTime: 60_000,
   });
   if (!data?.enabled) return null;
-  const account = data.accounts.find((offered) => offered.accountId === accountId);
-  if (account === undefined) return null;
+  const to = whereItsListIs(data, accountId);
+  if (to === null) return null;
   return (
     <>
       {before}
-      <Link data-who-writes-account={accountId} className="text-blue-700 underline" to={whoWritesAccountPath(accountId)}>
+      <Link data-who-writes-account={accountId} className="text-blue-700 underline" to={to}>
         {t('whoWrites.account.entry')}
       </Link>
     </>
   );
 };
+
+/** Where the list of an account's mailbox is for this reader, or null where there is none to offer. */
+function whereItsListIs(overview: WhoWritesOverview, accountId: string): string | null {
+  // In a migration of the reader's own: the list is that migration's, never a second one.
+  const inMigrations = overview.mailboxes.filter((mailbox) => mailbox.accountId === accountId);
+  if (inMigrations.length === 1) return whoWritesPath(inMigrations[0]!.mappingId);
+  if (inMigrations.length > 1) return WHO_WRITES_PATH;
+  return overview.accounts.some((offered) => offered.accountId === accountId) ? whoWritesAccountPath(accountId) : null;
+}
 
 export const WhoWritesEntry: React.FC<{
   /** The migrations this place is about: a person's, or the one being finished. */

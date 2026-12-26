@@ -338,7 +338,20 @@ describe('which accounts a list can be made from', () => {
     ]);
     // Not the destination, the drive, the one that waits for its person, the one in a
     // migration (named under its migration instead), or another organisation's.
-    expect(res.body.mailboxes).toEqual([{ mappingId: JANS, mailbox: 'jan2@old.example', consented: false, cannotStart: null }]);
+    // The one in a migration is named with its account, so that the Accounts page leads
+    // from that account's row to the migration's list: one list a mailbox, never two.
+    expect(res.body.mailboxes).toEqual([
+      { mappingId: JANS, mailbox: 'jan2@old.example', consented: false, cannotStart: null, accountId: IN_A_MIGRATION },
+    ]);
+  });
+
+  it('a colleague is told nothing of an account that a migration of somebody else’s reads, whatever their role', async () => {
+    as(ELS, OURS, 'admin');
+    const hers = (await request(app).get('/api/correspondents')).body;
+    // Neither a list of her own to make from it, nor the way to Jan's.
+    expect(hers.accounts.map((a: { accountId: string }) => a.accountId)).not.toContain(IN_A_MIGRATION);
+    expect(hers.mailboxes.map((m: { accountId: string | null }) => m.accountId)).not.toContain(IN_A_MIGRATION);
+    expect(JSON.stringify(hers)).not.toContain(JANS);
   });
 
   it.each([
@@ -575,7 +588,13 @@ describe('it goes along into the migration its account is put into', () => {
     await aList(MOVING, 'jan3@old.example');
     await putIntoAMigration(MOVING, JANS_NEW, 'jan3@old.example', `${P}41`);
     const overview = (await request(app).get('/api/correspondents')).body;
-    expect(overview.mailboxes).toContainEqual({ mappingId: JANS_NEW, mailbox: 'jan3@old.example', consented: true, cannotStart: null });
+    expect(overview.mailboxes).toContainEqual({
+      mappingId: JANS_NEW,
+      mailbox: 'jan3@old.example',
+      consented: true,
+      cannotStart: null,
+      accountId: MOVING,
+    });
     expect(overview.accounts.map((a: { accountId: string }) => a.accountId)).not.toContain(MOVING);
   });
 

@@ -1167,6 +1167,13 @@ that changing it is one place in the code.
   because no such account exists here** (§12.2): on managed an account is one mailbox
   (`routes/migrations`, *one mailbox per connection*). If that ever changes, an account's list
   must not follow it without a rule for whose each mailbox is.
+- **A28 — On *Accounts*, a mailbox that is in a migration already has the link too, and it leads
+  to that migration's list** (§12.4). The owner, told that the link stood only on an account in
+  no migration: *"Why not include mailboxes that also are already in a migration?"* There was no
+  reason but that its list is reached from elsewhere. **One list a mailbox, never two**: no
+  second list is made from the account. Only the mailbox's own person sees the link (§4), so an
+  owner or admin who is not that person sees none on that row. It needs the list's own switch
+  only, because it is a way to a page that exists, and reads and keeps nothing more.
 
 ## 12. A list made from an account (2026-12-26)
 
@@ -1231,14 +1238,20 @@ migration of the chain is.
 - *Accounts* shows *Who still writes to this mailbox?* on the row of an account the server
   names. The list's page stands under the menu's page (`/who-writes/accounts/‹id›`), with its own
   first heading; the menu's page lists such accounts with the migrations' mailboxes.
+- **And on the row of an account that one of the reader's own migrations reads** (A28): the
+  first door names, with each of the reader's mailboxes, the account its mail is read from
+  (`accountId`), and the row leads to that migration's list. Where several of the reader's
+  migrations read the one account, to the menu's page, which names each. This is on wherever the
+  list is (`OWNPACE_WHO_WRITES`); it does not wait for the second switch.
 
 ### 12.5 The second switch
 
 `OWNPACE_WHO_WRITES_ACCOUNTS`, in the stack's `.env`, read by the api and the worker
 (`whoWritesFromAccountsAvailability`). On only when it is exactly `true` **and**
 `OWNPACE_WHO_WRITES` is. Off: the first door names no account, the *Accounts* page shows no
-link, and every door of an account's list refuses `accounts_not_enabled`; a yes can still be
-taken back. **To turn it on:** set both in the stack's `.env` and bring the api and the worker
+link for an account in no migration, and every door of an account's list refuses
+`accounts_not_enabled`; a yes can still be taken back. (The link on the row of a mailbox that is
+in a migration is the list's own, and stays: A28.) **To turn it on:** set both in the stack's `.env` and bring the api and the worker
 up again. On the OTA stack that is the owner's to do when they want to try it; **on live only
 after the privacy policy says it** (§12.6), which is the reason it is a switch of its own. Not
 on the appliance (A26).
@@ -1310,7 +1323,8 @@ read.
   organisation, and an enqueue that failed answered with a reference and none of the queue's
   words.
 - **The pages**: unit tests, and in a browser on a phone in Dutch, from the *Accounts* page to
-  the list.
+  the list; and that the row of a mailbox in a migration leads to that migration's list, with no
+  link on a destination's row or on a colleague's mailbox (A28).
 
 **Not tested, said plainly:** against a real mailbox of any provider. `buildMailSourceForAccount`
 is put together from the parts a pass's builder uses, and no test here opens a mailbox with it:

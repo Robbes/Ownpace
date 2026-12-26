@@ -245,6 +245,8 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
           mailbox: mailbox.shown,
           consented: consented.has(mappingId),
           cannotStart: whyNoReadingNow(mailbox, new Date()),
+          // So that the Accounts page leads from this account's row to this list (0188 §12.4).
+          accountId: await accountOfMigration(db, tenantId, mappingId),
         });
       }
       // And the accounts a list can be made from before they are in any migration.

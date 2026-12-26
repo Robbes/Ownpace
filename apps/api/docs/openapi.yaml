@@ -12277,12 +12277,20 @@ components:
           type: array
           items:
             type: object
-            required: [mappingId, mailbox, consented, cannotStart]
+            required: [mappingId, mailbox, consented, cannotStart, accountId]
             properties:
               mappingId: { type: string, format: uuid }
               mailbox: { type: string, description: The mailbox's address, or the migration's name where it has none. }
               consented: { type: boolean, description: Whether a yes was given for this mailbox. }
               cannotStart: { $ref: '#/components/schemas/CorrespondentCannotStart' }
+              accountId:
+                type: [string, 'null']
+                format: uuid
+                description: |
+                  The account this mailbox's mail is read from, so that a page
+                  of accounts can lead from the account's row to this list.
+                  Null on the appliance, and for a mailbox whose row names no
+                  account.
         accounts:
           type: array
           description: |
