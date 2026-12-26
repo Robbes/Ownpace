@@ -1756,9 +1756,12 @@ describe('after: what the deploy left that is not what the tag says', () => {
       expect(r.out.replace(/\n {5}/g, '')).toContain('not a word the code knows');
       expect(r.out).not.toMatch(new RegExp(`alhpa|\\b${DAYS_SET_BY_HAND}\\b`));
       // And the output does carry dates and clock times, which is why the
-      // value above may not be a number one of them can be.
+      // value above may not be a number one of them can be. The deploy took
+      // twenty minutes ago. In the first twenty minutes of a day that was
+      // yesterday, and its time has its date before it: until 2026-12-26 this
+      // asked for the time alone, and failed in those minutes of every day.
       expect(r.out).toMatch(/gone by \d{4}-\d\d-\d\d/);
-      expect(r.out).toMatch(/took at \d\d:\d\d UTC/);
+      expect(r.out).toMatch(/took at (\d{4}-\d\d-\d\d )?\d\d:\d\d UTC/);
 
       const t = stage('after');
       rmSync(join(t.stub, 'ps', 'worker'));
