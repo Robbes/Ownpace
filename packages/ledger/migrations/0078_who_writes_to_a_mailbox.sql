@@ -105,6 +105,8 @@ CREATE TABLE public.correspondent (
     offers_one_click boolean DEFAULT false NOT NULL,
     last_confirmed boolean DEFAULT false NOT NULL,
     CONSTRAINT correspondent_pkey PRIMARY KEY (id),
+    -- What a mark's key names: a sender AND its organisation (below).
+    CONSTRAINT correspondent_id_tenant_key UNIQUE (id, tenant_id),
     CONSTRAINT correspondent_sender_key_key UNIQUE (tenant_id, mapping_id, sender_key),
     CONSTRAINT correspondent_kind_check
       CHECK ((kind = ANY (ARRAY['list'::text, 'automated'::text, 'unsure'::text]))),
@@ -136,14 +138,22 @@ CREATE TABLE public.correspondent_action (
     CONSTRAINT correspondent_action_action_check
       CHECK ((action = ANY (ARRAY['stopped'::text, 'moved'::text, 'kept'::text, 'cleared'::text]))),
     CONSTRAINT correspondent_action_acted_by_check CHECK ((char_length(acted_by) BETWEEN 1 AND 200)),
-    CONSTRAINT correspondent_action_correspondent_id_fkey FOREIGN KEY (correspondent_id)
-      REFERENCES public.correspondent(id) ON DELETE CASCADE,
+    -- The sender AND its organisation: a foreign key is checked past row
+    -- security, so a key on the id alone would let a row of one organisation
+    -- name a sender of another.
+    CONSTRAINT correspondent_action_correspondent_fkey FOREIGN KEY (correspondent_id, tenant_id)
+      REFERENCES public.correspondent(id, tenant_id) ON DELETE CASCADE,
     CONSTRAINT correspondent_action_tenant_id_fkey FOREIGN KEY (tenant_id)
       REFERENCES public.tenant(id) ON DELETE CASCADE
 );
 
 CREATE INDEX correspondent_action_newest_idx
   ON public.correspondent_action USING btree (correspondent_id, acted_at DESC, id DESC);
+
+-- Its other keys do not begin with the organisation, and the purge of a closed
+-- one deletes by it.
+CREATE INDEX correspondent_action_tenant_idx
+  ON public.correspondent_action USING btree (tenant_id);
 
 ALTER TABLE public.correspondent_list ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ONLY public.correspondent_list FORCE ROW LEVEL SECURITY;
@@ -169,7 +179,13 @@ CREATE POLICY tenant_isolation_delete ON public.correspondent_action FOR DELETE 
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.correspondent_list TO app_user;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.correspondent TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.correspondent_action TO app_user;
+-- What a person did is written once and never changed: a mark taken off is a
+-- row of its own (`cleared`). The rows go with their sender, by the cascade,
+-- or with a closed organisation, by the system role. So the request path may
+-- add and read, and no more. A REVOKE, because the baseline's default
+-- privileges grant all four on every new table.
+GRANT SELECT, INSERT ON TABLE public.correspondent_action TO app_user;
+REVOKE UPDATE, DELETE ON TABLE public.correspondent_action FROM app_user;
 
 COMMENT ON TABLE public.correspondent_list IS
   'The list of who writes to one mailbox, and the person''s yes to it (ADR-0056; workplan 0188 §8.3). One row per migration. No header line is read for the list while there is no row; deleting the row takes the yes back and deletes the senders and what was marked for them.';

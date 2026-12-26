@@ -45,7 +45,7 @@ import {
   type MessageRead,
   type TenantId,
 } from '@openmig/shared';
-import { createPgDb, giveConsent, readCorrespondentList, readCorrespondents, withTenant } from '@openmig/ledger';
+import { createPgDb, giveConsent, markScanQueued, readCorrespondentList, readCorrespondents, withTenant } from '@openmig/ledger';
 import * as schemaPg from '@openmig/ledger';
 import { ImapFlowSource } from '../../connectors/src/imapflow-source.ts';
 import { purgeAllMailboxes, withImapTestClient, type ImapTestClientConfig } from '../../testing/src/imap-test-client.ts';
@@ -151,8 +151,12 @@ if (!IMAP_HOST) {
     let inbox: MailFolder;
     let junk: MailFolder | undefined;
 
-    const scan = () =>
-      scanCorrespondents({ source, store, deadline: new Date(Date.now() + 10 * 60_000), ownAddress: OLD.user });
+    // A press, as the door marks it, and then the scan: a reading begins
+    // only on a row a press marked (`beginScan`).
+    const scan = async () => {
+      await withTenant(appPool, T, (d) => markScanQueued(d, T, MAPPING, new Date()));
+      return scanCorrespondents({ source, store, deadline: new Date(Date.now() + 10 * 60_000), ownAddress: OLD.user });
+    };
     const senders = () => withTenant(appPool, T, (d) => readCorrespondents(d, T, MAPPING));
 
     beforeAll(async () => {

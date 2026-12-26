@@ -19,7 +19,12 @@
  *    the migration takes the list with it;
  *  - the 90 days: only a list whose mailbox's mail migration finished more
  *    than 90 days ago is deleted;
- *  - what is recorded of a write names ids only, never a sender.
+ *  - what is recorded of a write names ids only, never a sender;
+ *  - a reading begins only on a row a press marked, goes on by itself only
+ *    from the stops that say so, and one a restart cut short is said to be
+ *    interrupted (the workers' fit review, 2026-12-26);
+ *  - a mark names a sender of its own organisation and no other, by a
+ *    foreign key on both, and is only ever added (the database's fit review).
  *
  * Requires Postgres with both migration chains: `pnpm test:integration`, or
  * `./scripts/local-pg.sh up` and a config without the global setup.
@@ -39,6 +44,7 @@ import {
   beginScan,
   deleteCorrespondentList,
   endScan,
+  endScanLeftOpen,
   giveConsent,
   markScanQueued,
   pruneCorrespondentLists,
@@ -49,6 +55,8 @@ import {
   recordCorrespondentAction,
   recordCorrespondentEvent,
   recountFromZero,
+  requeueStoppedScan,
+  waitUnderAHold,
   writeScanPart,
 } from './correspondent-store.ts';
 
@@ -90,6 +98,23 @@ const BANK = (ref: string, at: number): MessageRead =>
 const FRIEND = (ref: string, at: number): MessageRead => mail(ref, at, { From: 'Jan <jan@family.example>' });
 
 const tallies = (messages: MessageRead[]): SenderTally[] => [...tallyMessages(messages).values()];
+
+const FOREIGN_KEY_VIOLATION = '23503';
+const INSUFFICIENT_PRIVILEGE = '42501';
+
+/** How the database answered: its own code, and the constraint it names, from under the query wrapper. */
+async function answerTo(work: Promise<unknown>): Promise<{ code: string; constraint?: string } | 'taken'> {
+  try {
+    await work;
+    return 'taken';
+  } catch (thrown) {
+    for (let error: unknown = thrown; typeof error === 'object' && error !== null; error = (error as { cause?: unknown }).cause) {
+      const { code, constraint } = error as { code?: unknown; constraint?: unknown };
+      if (typeof code === 'string') return { code, ...(typeof constraint === 'string' ? { constraint } : {}) };
+    }
+    return { code: 'no code' };
+  }
+}
 
 describe('the list of who writes to a mailbox, on a real database', () => {
   let db: ReturnType<typeof createPgDb>;
@@ -398,6 +423,210 @@ describe('the list of who writes to a mailbox, on a real database', () => {
     // The period is the first scan's, whatever a later one says.
     const later = await asA((d) => beginScan(d, A, MAPPING_A, { now, periodFrom: new Date('2026-06-01T00:00:00Z'), foldersTotal: 5 }));
     expect(later!.periodFrom?.toISOString()).toBe('2025-12-25T23:00:00.000Z');
+  });
+
+  /**
+   * A READING BEGINS ONLY ON A ROW A PRESS MARKED. A job can wait on its
+   * queue while the list it was pressed for is deleted and a yes is given
+   * again; it then found a row, and read a mailbox under a yes nobody had
+   * pressed a scan for. `queued` is the press's mark, and `reading` is a run
+   * that was cut short and is tried again.
+   */
+  it('begins a reading only where a scan was asked for', async () => {
+    await yes();
+    const now = new Date('2026-12-25T23:00:00Z');
+    const begin = () => asA((d) => beginScan(d, A, MAPPING_A, { now, periodFrom: new Date('2025-12-25T23:00:00Z'), foldersTotal: 2 }));
+    const state = async () => (await asA((d) => readCorrespondentList(d, A, MAPPING_A)))!.scanState;
+
+    // A yes alone: nobody pressed.
+    expect(await begin()).toBeNull();
+    expect(await state()).toBe('never');
+
+    await asA((d) => markScanQueued(d, A, MAPPING_A, now));
+    expect(await begin()).toMatchObject({ scanState: 'reading' });
+    // Cut short and tried again: the same reading.
+    expect(await begin()).toMatchObject({ scanState: 'reading' });
+
+    for (const end of [
+      { state: 'finished', now } as const,
+      { state: 'stopped', because: 'failed', now } as const,
+      { state: 'stopped', because: 'time', now } as const,
+    ]) {
+      await asA((d) => endScan(d, A, MAPPING_A, end));
+      expect(await begin(), end.state).toBeNull();
+      expect(await state()).toBe(end.state);
+    }
+  });
+
+  // The queue hands out one scan at a time across every organisation, and one
+  // may read for fifty minutes: a scan with two before it waited past the 75
+  // minutes a reading is believed for, was shown as stopped, and could be
+  // pressed again while its job was still on the queue.
+  it('believes a scan that waits for four hours, and one that reads for 75 minutes', async () => {
+    await yes();
+    const at = (minutes: number) => new Date(Date.parse('2026-12-25T23:00:00Z') + minutes * 60_000);
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, at(0)))).toBe('queued');
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, at(80)))).toBe('under_way');
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, at(239)))).toBe('under_way');
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, at(240)))).toBe('queued');
+
+    await asA((d) => beginScan(d, A, MAPPING_A, { now: at(240), periodFrom: at(0), foldersTotal: 1 }));
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, at(240 + 74)))).toBe('under_way');
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, at(240 + 75)))).toBe('queued');
+  });
+
+  it('keeps a scan that waits under an operator’s hold waiting, however long the hold', async () => {
+    const at = (minutes: number) => new Date(Date.parse('2026-12-25T23:00:00Z') + minutes * 60_000);
+    // No list, or a list nobody pressed a scan for: nothing waits.
+    expect(await asA((d) => waitUnderAHold(d, A, MAPPING_A, at(0)))).toBe(false);
+    await yes();
+    expect(await asA((d) => waitUnderAHold(d, A, MAPPING_A, at(0)))).toBe(false);
+
+    await asA((d) => markScanQueued(d, A, MAPPING_A, at(0)));
+    // Asked again every five minutes for five hours: past what a wait is believed for.
+    for (let minutes = 5; minutes <= 300; minutes += 5) {
+      expect(await asA((d) => waitUnderAHold(d, A, MAPPING_A, at(minutes)))).toBe(true);
+    }
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, at(301)))).toBe('under_way');
+    const waiting = (await asA((d) => readCorrespondentList(d, A, MAPPING_A)))!;
+    expect(waiting).toMatchObject({ scanState: 'queued', stoppedBecause: null });
+    // The press's own moment is not moved by the waiting.
+    expect(waiting.scanStartedAt).toEqual(at(0));
+
+    // A run that was reading when it was cut short, and found a hold at its next attempt: it waits too.
+    await asA((d) => beginScan(d, A, MAPPING_A, { now: at(301), periodFrom: at(0), foldersTotal: 1 }));
+    expect(await asA((d) => waitUnderAHold(d, A, MAPPING_A, at(302)))).toBe(true);
+    expect((await asA((d) => readCorrespondentList(d, A, MAPPING_A)))!.scanState).toBe('queued');
+    // Another organisation's handle touches nothing here.
+    expect(await asB((d) => waitUnderAHold(d, A, MAPPING_A, at(303)))).toBe(false);
+
+    await asA((d) => endScan(d, A, MAPPING_A, { state: 'finished', now: at(304) }));
+    expect(await asA((d) => waitUnderAHold(d, A, MAPPING_A, at(305)))).toBe(false);
+  });
+
+  it('goes on by itself only from the stops it is told, with its cursors and the press’s moment kept', async () => {
+    await yes();
+    const pressedAt = new Date('2026-12-25T23:00:00Z');
+    const later = new Date('2026-12-25T23:50:00Z');
+    await asA((d) => markScanQueued(d, A, MAPPING_A, pressedAt));
+    await asA((d) => beginScan(d, A, MAPPING_A, { now: pressedAt, periodFrom: new Date('2025-12-25T23:00:00Z'), foldersTotal: 2 }));
+    await part('INBOX', 'headers:1:3', [SHOP('m1', 1)], true);
+    const again = (from: Parameters<typeof requeueStoppedScan>[4]) => asA((d) => requeueStoppedScan(d, A, MAPPING_A, later, from));
+
+    // Still reading: nothing to go on from.
+    expect(await again(['time', 'held'])).toBe(false);
+
+    await asA((d) => endScan(d, A, MAPPING_A, { state: 'stopped', because: 'time', now: later }));
+    // Not from a stop it was not told, and never from none.
+    expect(await again(['failed'])).toBe(false);
+    expect(await again([])).toBe(false);
+    expect(await asB((d) => requeueStoppedScan(d, A, MAPPING_A, later, ['time']))).toBe(false);
+    expect((await asA((d) => readCorrespondentList(d, A, MAPPING_A)))!.scanState).toBe('stopped');
+
+    expect(await again(['time', 'held'])).toBe(true);
+    const waiting = (await asA((d) => readCorrespondentList(d, A, MAPPING_A)))!;
+    expect(waiting).toMatchObject({
+      scanState: 'queued',
+      stoppedBecause: null,
+      scanEndedAt: null,
+      folderCursors: { INBOX: 'headers:1:3' },
+      messagesRead: 1,
+    });
+    // The same reading: the pace on Free counts it from the press, once.
+    expect(waiting.scanStartedAt).toEqual(pressedAt);
+    // Once: it waits now, and is no stop any more.
+    expect(await again(['time', 'held'])).toBe(false);
+
+    // A stop that is an answer, or a finished reading, is never gone on with.
+    for (const end of [
+      { state: 'stopped', because: 'access_ended', now: later } as const,
+      { state: 'stopped', because: 'source_cannot', now: later } as const,
+      { state: 'finished', now: later } as const,
+    ]) {
+      await asA((d) => endScan(d, A, MAPPING_A, end));
+      expect(await again(['time', 'held', 'source_refused', 'failed'])).toBe(false);
+    }
+  });
+
+  // An appliance is one process: after a restart nothing of the scheduler
+  // that held a scan is left, and nothing else would end its row.
+  it('says a scan that a restart cut short was interrupted, and leaves every other row alone', async () => {
+    const at = new Date('2026-12-25T23:00:00Z');
+    const restart = new Date('2026-12-25T23:10:00Z');
+    await yes();
+    await asA((d) => giveConsent(d, A, MAPPING_A2, { by: BY, notice: NOTICE }));
+    await asB((d) => giveConsent(d, B, MAPPING_B, { by: 'b', notice: NOTICE }));
+    // One reading, one finished, and another organisation's waiting.
+    await asA((d) => markScanQueued(d, A, MAPPING_A, at));
+    await asA((d) => beginScan(d, A, MAPPING_A, { now: at, periodFrom: at, foldersTotal: 2 }));
+    await part('INBOX', 'headers:1:3', [SHOP('m1', 1)], true);
+    await asA((d) => markScanQueued(d, A, MAPPING_A2, at));
+    await asA((d) => endScan(d, A, MAPPING_A2, { state: 'finished', now: at }));
+    await asB((d) => markScanQueued(d, B, MAPPING_B, at));
+
+    expect(await asA((d) => endScanLeftOpen(d, A, MAPPING_A, restart))).toBe(true);
+    const interrupted = (await asA((d) => readCorrespondentList(d, A, MAPPING_A)))!;
+    expect(interrupted).toMatchObject({
+      scanState: 'stopped',
+      stoppedBecause: 'interrupted',
+      folderCursors: { INBOX: 'headers:1:3' },
+      messagesRead: 1,
+    });
+    expect(interrupted.scanEndedAt).toEqual(restart);
+    // It may be pressed again at once, and goes on from its cursor.
+    expect(await asA((d) => markScanQueued(d, A, MAPPING_A, restart))).toBe('queued');
+
+    // A finished one is not open; and nobody ends another organisation's.
+    expect(await asA((d) => endScanLeftOpen(d, A, MAPPING_A2, restart))).toBe(false);
+    expect((await asA((d) => readCorrespondentList(d, A, MAPPING_A2)))!.scanState).toBe('finished');
+    expect(await asA((d) => endScanLeftOpen(d, B, MAPPING_B, restart))).toBe(false);
+    expect((await asB((d) => readCorrespondentList(d, B, MAPPING_B)))!.scanState).toBe('queued');
+    // A waiting one is open too.
+    expect(await asB((d) => endScanLeftOpen(d, B, MAPPING_B, restart))).toBe(true);
+    expect(await asB((d) => readCorrespondentList(d, B, MAPPING_B))).toMatchObject({ scanState: 'stopped', stoppedBecause: 'interrupted' });
+  });
+
+  /**
+   * A MARK IS ITS SENDER'S ORGANISATION'S, BY THE DATABASE (the database's fit
+   * review, 2026-12-26). A foreign key is checked past row security. On the
+   * sender's id alone it let a row of one organisation name a sender of
+   * another, which every other child table here refuses by a key on both.
+   * And a mark is history: the application's role adds one, and can neither
+   * change nor delete one by itself (a list's deletion takes them, by the
+   * cascade).
+   */
+  it('refuses a mark that names another organisation’s sender, whoever writes it', async () => {
+    await yes();
+    await part('INBOX', 'headers:1:3', [SHOP('m1', 1)]);
+    const [shop] = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    // As the owner of the tables, past row security: the key alone refuses.
+    expect(
+      await answerTo(
+        db.execute(sql`
+          INSERT INTO correspondent_action (tenant_id, correspondent_id, action, acted_by)
+          VALUES (${B}::uuid, ${shop!.id}::uuid, 'kept', 'somebody-of-b')`),
+      ),
+    ).toEqual({ code: FOREIGN_KEY_VIOLATION, constraint: 'correspondent_action_correspondent_fkey' });
+    const marks = await db.execute(sql`SELECT count(*)::int AS n FROM correspondent_action WHERE correspondent_id = ${shop!.id}::uuid`);
+    expect(marks.rows[0]?.n).toBe(0);
+  });
+
+  it('lets the application’s role add a mark, and neither change nor delete one', async () => {
+    await yes();
+    await part('INBOX', 'headers:1:3', [SHOP('m1', 1)]);
+    const [shop] = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    await asA((d) => recordCorrespondentAction(d, A, MAPPING_A, shop!.id, { action: 'stopped', by: BY }));
+    expect(
+      await answerTo(asA((d) => d.execute(sql`UPDATE correspondent_action SET action = 'kept' WHERE tenant_id = ${A}::uuid`))),
+    ).toEqual({ code: INSUFFICIENT_PRIVILEGE });
+    expect(await answerTo(asA((d) => d.execute(sql`DELETE FROM correspondent_action WHERE tenant_id = ${A}::uuid`)))).toEqual({
+      code: INSUFFICIENT_PRIVILEGE,
+    });
+    // The mark stands, and goes with its list.
+    expect((await asA((d) => readCorrespondent(d, A, MAPPING_A, shop!.id)))?.mark).toBe('stopped');
+    expect(await asA((d) => deleteCorrespondentList(d, A, MAPPING_A))).toEqual({ deleted: true, senders: 1 });
+    const left = await db.execute(sql`SELECT count(*)::int AS n FROM correspondent_action WHERE tenant_id = ${A}::uuid`);
+    expect(left.rows[0]?.n).toBe(0);
   });
 
   it('takes the yes back in one statement that leaves nothing', async () => {

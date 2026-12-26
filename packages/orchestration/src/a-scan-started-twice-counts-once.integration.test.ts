@@ -30,6 +30,7 @@ import {
   createPgDb,
   deleteCorrespondentList,
   giveConsent,
+  markScanQueued,
   readCorrespondentList,
   readCorrespondents,
   recordCorrespondentAction,
@@ -108,8 +109,13 @@ describe('the scan over the ledger, on a real database', () => {
     await withTenant(appPool, T, (d) => giveConsent(d, T, MAPPING, { by: BY, notice: '2026-12-25' }));
   });
 
-  const scan = (source: SeededMailbox, more: { now?: () => Date } = {}) =>
-    scanCorrespondents({ source, store, deadline: DEADLINE, now: more.now ?? (() => NOW), ownAddress: 'me@old.example' });
+  // A press, as the door marks it, and then the scan: a reading begins only
+  // on a row a press marked (`beginScan`). A scan still marked as reading,
+  // as a run that died leaves it, is left as it is and read on.
+  const scan = async (source: SeededMailbox, more: { now?: () => Date } = {}) => {
+    await withTenant(appPool, T, (d) => markScanQueued(d, T, MAPPING, NOW));
+    return scanCorrespondents({ source, store, deadline: DEADLINE, now: more.now ?? (() => NOW), ownAddress: 'me@old.example' });
+  };
   const counts = async (): Promise<Record<string, number>> =>
     Object.fromEntries(
       (await withTenant(appPool, T, (d) => readCorrespondents(d, T, MAPPING))).map((s) => [s.senderKey, s.messages]).sort(),

@@ -47,7 +47,7 @@ import type {
 import { inTheLog, specialUseFromName, log } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
 import type { GraphMailFolder, GraphMessage, GraphMessageHeaders, GraphPage } from './graph-mail-source.types.ts';
-import { onlyTheLinesRead } from '@openmig/shared';
+import { MailReadRefused, onlyTheLinesRead } from '@openmig/shared';
 import type { HeaderLine, HeaderLineReadOptions, HeaderLineReader, HeaderLineReading, MessageRead } from '@openmig/shared';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
@@ -178,7 +178,11 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
       });
       if (res.status === 404) continue; // that well-known folder does not exist here
       if (res.status !== 200) {
-        throw new Error(graphFailure(`Graph mail: resolving well-known folder "${wellKnown}" failed`, res, MAIL_FACE));
+        // With its status beside the line, as the listing below: this is the first read a scan makes.
+        throw new MailReadRefused(
+          graphFailure(`Graph mail: resolving well-known folder "${wellKnown}" failed`, res, MAIL_FACE),
+          res.status,
+        );
       }
       const folder = JSON.parse(res.body) as GraphMailFolder;
       roleById.set(folder.id, role);
@@ -212,7 +216,7 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
           headers: { Accept: 'application/json' },
         });
         if (res.status !== 200) {
-          throw new Error(graphFailure('Graph mail: listing folders failed', res, MAIL_FACE));
+          throw new MailReadRefused(graphFailure('Graph mail: listing folders failed', res, MAIL_FACE), res.status);
         }
         const page = JSON.parse(res.body) as GraphPage<GraphMailFolder>;
         for (const f of page.value) {
@@ -488,7 +492,7 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
         headers: { Accept: 'application/json' },
       });
       if (res.status !== 200) {
-        throw new Error(graphFailure(`${what} failed`, res, MAIL_FACE));
+        throw new MailReadRefused(graphFailure(`${what} failed`, res, MAIL_FACE), res.status);
       }
       const page = JSON.parse(res.body) as GraphPage<GraphMessageHeaders>;
       for (const m of page.value) {
@@ -526,7 +530,10 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
     });
     if (res.status === 404) return null;
     if (res.status !== 200) {
-      throw new Error(graphFailure('Graph mail: reading the header lines of one message failed', res, MAIL_FACE));
+      throw new MailReadRefused(
+        graphFailure('Graph mail: reading the header lines of one message failed', res, MAIL_FACE),
+        res.status,
+      );
     }
     return headerLinesRead(JSON.parse(res.body) as GraphMessageHeaders, names);
   }

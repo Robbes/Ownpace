@@ -36,6 +36,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   PgLedger,
   deleteCorrespondentList,
+  endScanLeftOpen,
   giveConsent,
   markScanQueued,
   readConsentedMappings,
@@ -45,6 +46,7 @@ import {
   readFirstCopyFacts,
   recordCorrespondentAction,
   recordCorrespondentEvent,
+  requeueStoppedScan,
   withTenant,
   type LedgerDriver,
   type PgDatabase,
@@ -55,6 +57,7 @@ import {
   CORRESPONDENT_NOTICE,
   CORRESPONDENT_OPERATOR,
   HEADER_LINES_READ,
+  PASS_SOFT_DEADLINE_MS,
   addressOfMailbox,
   alreadyScanning,
   correspondentRefusalStatus,
@@ -93,8 +96,14 @@ import {
 import type { LoadedMapping } from './config-dir.ts';
 import { writeRefusal } from './write-refusal.ts';
 
-/** How long a scan takes work on the appliance: fifty minutes, as on managed. */
-export const SCAN_TAKES_WORK_FOR_MS = 50 * 60_000;
+/**
+ * How many parts one press reads at most on the appliance, each fifty
+ * minutes of work (`PASS_SOFT_DEADLINE_MS`, as a pass and as on managed): a
+ * day and more of reading. A bound, so that a clock or a source that
+ * misbehaves cannot keep a task going for ever; the row then says its time
+ * was up, and *Go on* reads from where it stopped.
+ */
+export const SCAN_PARTS_A_PRESS = 30;
 
 export interface CorrespondentRouteContext {
   /** The appliance's driver, which drops to `app_user` inside `withTenant`. */
@@ -294,18 +303,45 @@ export async function handleCorrespondents(
     // On the appliance's own scheduler, under an id of its own, and not
     // awaited: the press answers at once and the list's row says how far the
     // reading came. Every way out of the engine ends the scan on that row.
+    //
+    // ONE TASK A MAILBOX, AND IT LEAVES NO ROW OPEN BEHIND IT. The scheduler
+    // runs one task under an id: a press made while a task is still in
+    // flight joins it, and its own task is never run. That is a person who
+    // deletes the list while it is read, says yes again and presses: the
+    // row of the new yes waits, and the task in flight ends for the old one.
+    // So the task goes round again for a row that waits when a turn ends,
+    // and when it ends for good it ends whatever scan is still open on the
+    // row, since nothing else will.
     const task = async (): Promise<void> => {
       let opened: { source: SourceConnector; close: () => Promise<void> } | undefined;
       try {
         opened = await ctx.openSource(m);
-        const outcome = await scanCorrespondents({
-          source: opened.source,
-          store: ledgerScanStore(ctx.driver, tenantId, mappingId),
-          ownAddress: before.mailbox.ownKeys,
-          deadline: new Date(startedAt.getTime() + SCAN_TAKES_WORK_FOR_MS),
-          ...(ctx.now ? { now: ctx.now } : {}),
-        });
-        log.info('[who-writes] a scan ended', { mappingId: m.config.mappingId, ended: outcome.ended });
+        // One reading of a large mailbox is as many parts as it needs. On
+        // managed the next part is a job on its queue; here it is the next
+        // turn of this loop, as a read-back's is. Each part says on the row
+        // how far it came, so a restart in between loses nothing.
+        for (let part = 1; part <= SCAN_PARTS_A_PRESS; part += 1) {
+          const outcome = await scanCorrespondents({
+            source: opened.source,
+            // Its own store each turn: a turn reads under the yes it began under.
+            store: ledgerScanStore(ctx.driver, tenantId, mappingId),
+            ownAddress: before.mailbox.ownKeys,
+            deadline: new Date(now().getTime() + PASS_SOFT_DEADLINE_MS),
+            ...(ctx.now ? { now: ctx.now } : {}),
+          });
+          log.info('[who-writes] a scan ended', { mappingId: m.config.mappingId, ended: outcome.ended, part });
+          // The last turn a press gets: the row keeps what the engine said (its time was up).
+          if (part === SCAN_PARTS_A_PRESS) break;
+          const waits = await withTenant(ctx.driver, tenantId, async (db) => {
+            // Its time was up: the same reading goes on in the next turn.
+            if (outcome.ended === 'stopped' && outcome.because === 'time') {
+              return requeueStoppedScan(db, tenantId, mappingId, now(), ['time']);
+            }
+            // A press that joined this task while it read: its row waits.
+            return (await readCorrespondentList(db, tenantId, mappingId))?.scanState === 'queued';
+          });
+          if (!waits) break;
+        }
       } catch (error) {
         // The engine recorded why on the row where it had begun. A source that
         // could not be opened never reached it, so the row is ended here.
@@ -322,6 +358,12 @@ export async function handleCorrespondents(
         });
       } finally {
         await opened?.close();
+        // Bookkeeping, like the row itself: never worth an unhandled rejection.
+        await withTenant(ctx.driver, tenantId, (db) => endScanLeftOpen(db, tenantId, mappingId, now()))
+          .then((left) => {
+            if (left) log.warn('[who-writes] a scan was still open when its task ended, and is said to be interrupted', { mappingId: m.config.mappingId });
+          })
+          .catch(() => undefined);
       }
     };
     void ctx.runOnce(scanJobId(m.config.mappingId), task);

@@ -372,8 +372,10 @@ no dashboard; these take the place of the one Trigger.dev had:
 - **`jobs run`** queues one run by hand, in place of Trigger.dev's Test runs: `run-rollback` (see
   [rollback-mechanisms.md](./rollback-mechanisms.md#managed-pg-boss)), or a schedule's run now,
   with `'{}'`, which is all a schedule takes: `jobs run managed-digest '{}'`. A schedule that already
-  has a run waiting queues no other. A pass, a count or a confirmation needs the migration's
-  `mappingId`, which is its key. The payload is checked only for that: a job's schema lives in
+  has a run waiting queues no other. A pass, a count, a confirmation or a scan for the list of who
+  writes needs the migration's `mappingId`, which is its key. (A scan queued by hand reads only
+  where a person pressed for one: it begins on a list marked as waiting, and on no other.) The
+  payload is checked only for that: a job's schema lives in
   its own module, which opens its pools when it is loaded, so the run's own schema refuses the
   rest and the run fails once, not retried, and shows in `jobs failures`. **While a hold is
   open it starts nothing**, as every door of the API starts nothing: the one on everybody, or the
@@ -3656,6 +3658,17 @@ steps for a tester's report. The items below are causes it points to.
   time, which `deploy-live.sh` and `deploy-check.sh` do not wait for: it stays in the queue, and the
   worker after the deploy takes it, so the read-back goes on within five minutes or so of the hold's
   end. Its page says that a read-back was cut off only once no part of it waits or runs.
+- **A list of who writes says *Waiting to start* or *Reading* for a long time** (workplan 0188; only
+  where `OWNPACE_WHO_WRITES=true`): expected on a large mailbox, and while another organisation's
+  scan runs. A scan reads in parts of 50 minutes, each a `run-correspondent-scan` job; the next one
+  is put on the queue by the one before it, on the mailbox's own lane
+  (`correspondents:<mappingId>`). One part runs at a time on the whole stack, and it takes one of
+  the two places the worker has beside its passes, as a read-back does. Under a hold, of the
+  platform or of one organisation, a scan reads nothing and puts itself back every five minutes,
+  which a deploy does not wait for. Its page says a scan stopped only once it waited four hours
+  untouched, or read for 75 minutes untouched. A scan that stopped on access that is not there, or
+  on a kind of mailbox that cannot be read this way, failed once on purpose and is not tried
+  again: its event in the log has the category, and the person's page says which.
 - **"fail-closed" errors with no tenant context:** expected when a query runs without
   `app.current_tenant` set — that's RLS doing its job, not a bug. The request path must go through
   `withTenantDb`/`withTenant`.

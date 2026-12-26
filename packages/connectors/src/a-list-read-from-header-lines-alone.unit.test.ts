@@ -14,7 +14,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailFolder, TokenProvider } from '@openmig/shared';
-import { HEADER_LINES_READ, readsHeaderLines } from '@openmig/shared';
+import { HEADER_LINES_READ, MailReadRefused, readsHeaderLines } from '@openmig/shared';
 import type { HttpClient, HttpResponse } from './dav-http.types.ts';
 import { GraphMailSource } from './graph-mail-source.ts';
 
@@ -478,6 +478,48 @@ describe('Graph: header lines alone', () => {
     };
     const source = new GraphMailSource(tokenProvider(), 'tenant-1', undefined, { httpClient: client });
     await expect(source.readHeaderLines(GRAPH_INBOX, { names: NAMES, limit: 100 })).rejects.toThrow(/reading the header lines of "Inbox" failed/);
+  });
+
+  // The scan says on its row why it stopped, by the class of what was thrown
+  // and never by its words (`stoppedBecauseOf`). Graph's other failures are
+  // plain errors, so the reads a scan makes carry the status beside the line.
+  it('carries Graph’s status beside the line, for each read a scan makes', async () => {
+    // `first`: Graph refuses the very first request, as it does for a sign-in
+    // it will not take. Otherwise its well-known folders are simply not there
+    // (404), so that the listing and the reads after it are what is refused.
+    const refusing = (status: number, first: boolean): GraphMailSource =>
+      new GraphMailSource(tokenProvider(), 'tenant-1', undefined, {
+        httpClient: {
+          async request(options) {
+            const path = new URL(options.url).pathname;
+            if (!first && /\/mailFolders\/[a-z]+$/.test(path)) return json(404, {});
+            return json(status, { error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } });
+          },
+        },
+      });
+    for (const [status, first] of [
+      [401, true],
+      [401, false],
+      [403, true],
+      [403, false],
+      [500, false],
+    ] as const) {
+      const source = refusing(status, first);
+      for (const read of [
+        () => source.listFolders(),
+        () => source.readHeaderLines(GRAPH_INBOX, { names: NAMES, limit: 100 }),
+        () => source.readHeaderLinesOf('graph:m-1', NAMES),
+      ]) {
+        const thrown = await read().then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+        expect(thrown).toBeInstanceOf(MailReadRefused);
+        expect((thrown as MailReadRefused).status).toBe(status);
+        // The line is the one it always was: nothing that reads it changed.
+        expect((thrown as Error).message).toMatch(new RegExp(`failed: ${status} - `));
+      }
+    }
   });
 
   describe('one message again, by its reference', () => {

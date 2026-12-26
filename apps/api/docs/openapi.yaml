@@ -8656,11 +8656,16 @@ paths:
 
         One reading per mailbox at a time. It waits for the first copy of the
         mailbox, so that it never competes with that copy. On Free it follows
-        the pace of a pass: once a day outside the Alpha.
+        the pace of a pass: once a day outside the Alpha, counted from a
+        reading that came to its end. One that stopped short may be gone on
+        with at once.
 
-        A reading that does not finish says how far it came, on the list
-        (`scan`): folders read of folders found, messages read, and why it
-        stopped, as a category.
+        A reading of a large mailbox is as many parts as it needs, each fifty
+        minutes of work at most, and goes on from one part to the next by
+        itself. Under an operator's hold it reads nothing and waits. A reading
+        that does not finish says how far it came, on the list (`scan`):
+        folders read of folders found, messages read, and why it stopped, as
+        a category.
       responses:
         '202':
           description: Started.
@@ -11958,8 +11963,11 @@ components:
         messagesRead: { type: integer }
         stoppedBecause:
           type: [string, 'null']
-          description: A category, never a provider's words.
-          enum: [time, source_refused, access_ended, source_cannot, switched_off, failed, null]
+          description: >-
+            A category, never a provider's words. `time` and `held` (an operator's hold) are seen only where the
+            next part could not be put back by itself: a reading goes on in parts without a press. `interrupted` is
+            a reading that a restart of the appliance cut short.
+          enum: [time, source_refused, access_ended, source_cannot, switched_off, held, interrupted, failed, null]
         periodFrom: { type: [string, 'null'], format: date-time, description: The start of the period looked at, twelve months before the first reading. }
     CorrespondentAddress:
       description: Whether the mailbox's address changes (a confirmed row of the address changes). Then a sender can be moved or stopped; else only stopped.

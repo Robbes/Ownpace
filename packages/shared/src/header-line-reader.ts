@@ -72,6 +72,24 @@ export interface HeaderLineReader {
   readHeaderLinesOf(ref: string, names: ReadonlyArray<string>): Promise<MessageRead | null>;
 }
 
+/**
+ * A MAIL SOURCE'S REFUSAL OF A READ, WITH ITS STATUS BESIDE ITS LINE. A scan
+ * says on its row why it stopped, and decides that by the class of what was
+ * thrown, never by its words (`stoppedBecauseOf`). Most sources throw a
+ * `RemoteRefusal`. Graph's mail source throws plain errors, so the reads a
+ * scan makes of it (its folders, and header lines) throw this: the same line
+ * as before, and the HTTP status the provider answered with.
+ */
+export class MailReadRefused extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'MailReadRefused';
+    this.status = status;
+  }
+}
+
 /** The two methods, by name: what a wrapper must hand on. */
 export const HEADER_LINE_READS = ['readHeaderLines', 'readHeaderLinesOf'] as const;
 

@@ -557,6 +557,31 @@ describe('the scan, started by a person', () => {
     expect((await request(app).post(`/api/correspondents/${FREE_BOX}/scan`)).status).toBe(202);
   });
 
+  /**
+   * THE PACE COUNTS READINGS THAT CAME TO THEIR END (the workers' fit review,
+   * 2026-12-26). It was counted from every press, so a reading that stopped
+   * short on Free (its time, a hold, a refusal, a fault of ours) left half a
+   * list and a door that refused *Go on* for a day.
+   */
+  it.each(['time', 'held', 'interrupted', 'source_refused', 'access_ended', 'failed'])(
+    'on Free outside the Alpha, a reading that stopped short (%s) may be gone on with at once',
+    async (because) => {
+      as('sub-free', FREE, 'owner');
+      process.env.OWNPACE_STAGE = 'beta';
+      await yes(FREE_BOX);
+      expect((await request(app).post(`/api/correspondents/${FREE_BOX}/scan`)).status).toBe(202);
+      await owner(
+        `UPDATE correspondent_list SET scan_state = 'stopped', stopped_because = $3, scan_ended_at = now() WHERE tenant_id = $1 AND mapping_id = $2`,
+        [FREE, FREE_BOX, because],
+      );
+      expect((await request(app).post(`/api/correspondents/${FREE_BOX}/scan`)).status).toBe(202);
+      expect(enqueued).toHaveLength(2);
+      // Read to its end, the pace holds again.
+      await runTheQueuedScan(FREE, FREE_BOX);
+      refused(await request(app).post(`/api/correspondents/${FREE_BOX}/scan`), 409, 'scan_pace');
+    },
+  );
+
   it('whose enqueue failed leaves no scan under way on the row', async () => {
     await yes();
     const { PgBossProducer } = (await import('@openmig/scheduler/pg-boss')) as unknown as {

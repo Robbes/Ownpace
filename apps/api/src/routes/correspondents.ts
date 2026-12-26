@@ -328,7 +328,13 @@ router.post('/:mappingId/scan', authenticate, async (req: AuthenticatedRequest, 
       if (list === null) return { refusal: noYes() };
       const waits = scanMayStart(mine.mailbox);
       if (waits !== null) return { refusal: waits };
-      const next = await nextScanByPace(db, tenantId, list.scanStartedAt, now, process.env.OWNPACE_STAGE);
+      // The pace counts readings that came to their end. One that stopped
+      // short (its time, a hold, a refusal, a fault) may be gone on with at
+      // once: on Free the next whole reading is a day after this one began.
+      const next =
+        list.scanState === 'finished'
+          ? await nextScanByPace(db, tenantId, list.scanStartedAt, now, process.env.OWNPACE_STAGE)
+          : null;
       if (next !== null) return { refusal: scanPace(next) };
       const marked = await markScanQueued(db, tenantId, mappingId, now);
       if (marked === 'no_list') return { refusal: noYes() };

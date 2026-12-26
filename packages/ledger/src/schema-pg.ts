@@ -27,6 +27,7 @@ import {
   integer,
   uniqueIndex,
   unique,
+  foreignKey,
   index,
   doublePrecision,
   primaryKey,
@@ -1196,7 +1197,11 @@ export const correspondent = pgTable(
     offersOneClick: boolean('offers_one_click').notNull().default(false),
     lastConfirmed: boolean('last_confirmed').notNull().default(false),
   },
-  (t) => [uniqueIndex('correspondent_sender_key_key').on(t.tenantId, t.mappingId, t.senderKey)],
+  (t) => [
+    uniqueIndex('correspondent_sender_key_key').on(t.tenantId, t.mappingId, t.senderKey),
+    // What a mark's key names: a sender and its organisation.
+    uniqueIndex('correspondent_id_tenant_key').on(t.id, t.tenantId),
+  ],
 );
 
 /**
@@ -1211,14 +1216,21 @@ export const correspondentAction = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenant.id, { onDelete: 'cascade' }),
-    correspondentId: uuid('correspondent_id')
-      .notNull()
-      .references(() => correspondent.id, { onDelete: 'cascade' }),
+    correspondentId: uuid('correspondent_id').notNull(),
     action: text('action', { enum: ['stopped', 'moved', 'kept', 'cleared'] }).notNull(),
     actedBy: text('acted_by').notNull(),
     actedAt: timestamp('acted_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('correspondent_action_newest_idx').on(t.correspondentId, t.actedAt, t.id)],
+  (t) => [
+    index('correspondent_action_newest_idx').on(t.correspondentId, t.actedAt, t.id),
+    index('correspondent_action_tenant_idx').on(t.tenantId),
+    // The sender and its organisation, so a row cannot name another organisation's sender.
+    foreignKey({
+      columns: [t.correspondentId, t.tenantId],
+      foreignColumns: [correspondent.id, correspondent.tenantId],
+      name: 'correspondent_action_correspondent_fkey',
+    }).onDelete('cascade'),
+  ],
 );
 
 export const cutover = pgTable(

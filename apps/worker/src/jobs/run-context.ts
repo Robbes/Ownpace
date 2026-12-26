@@ -7,7 +7,7 @@
  * its catalog), worked by the `worker` service. Each job exports its run,
  * wrapped in `leavesAReference`, which is handed a {@link RunContext}, and what
  * a run asks of its runner goes through the context's {@link JobRunnerPort}.
- * Five jobs ask anything:
+ * Six jobs ask anything:
  *
  * - the sync tick enqueues passes, one at a time per migration, and asks after
  *   the runs whose rows are open (`cut-off-runs.ts`);
@@ -16,7 +16,8 @@
  *   it;
  * - a pass writes the runner's own id for itself on its run row, as
  *   `orchestrator_ref`;
- * - so does a part of a read-back, and it enqueues the next one.
+ * - so does a part of a read-back, and it enqueues the next one;
+ * - a scan for the list of who writes enqueues its own next part.
  *
  * The port's one implementation is the pg-boss runner's
  * (`apps/worker/src/runner/pg-boss-context.ts`). Until alpha.18 a second one,
@@ -30,6 +31,7 @@
 import type { OrchestratorVerdict } from '@openmig/shared';
 import type { DeltaSyncOutput } from './final-sync.ts';
 import type { ConfirmationJobPayload } from './run-confirmation.ts';
+import type { CorrespondentScanJobPayload } from './run-correspondent-scan.ts';
 import type { DeltaSyncJobPayload } from './run-delta-sync.ts';
 
 /** What a run is handed besides its payload. */
@@ -60,10 +62,15 @@ export interface PassOptions {
   readonly idempotency?: { readonly key: string; readonly ttlSeconds: number };
 }
 
-/** What a run may put on a queue, by the queue: a pass, or the next part of a read-back (2026-12-23). */
+/**
+ * What a run may put on a queue, by the queue: a pass, the next part of a
+ * read-back (2026-12-23), or the next part of the scan for the list of who
+ * writes (workplan 0188, 2026-12-26).
+ */
 export interface Enqueueable {
   readonly 'run-delta-sync': DeltaSyncJobPayload;
   readonly 'run-confirmation': ConfirmationJobPayload;
+  readonly 'run-correspondent-scan': CorrespondentScanJobPayload;
 }
 
 /** How a run ended: what it returned, or what it failed with once its own attempts were spent. */

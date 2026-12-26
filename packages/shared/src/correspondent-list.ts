@@ -62,27 +62,53 @@ export type ScanState = (typeof SCAN_STATES)[number];
 /**
  * Why a scan that did not finish stopped, as a category and never a
  * provider's words: its time ran out, the source refused, access to the
- * source ended, the source cannot be read for this, the list is switched off
- * where the reading runs, or a fault of ours.
+ * source ended (a sign-in refused, a grant taken back, an organisation
+ * closed, or a mailbox that is no longer its yes's person's or whose mail is
+ * no longer copied), the source cannot be read for this, the list is switched off
+ * where the reading runs, an operator's hold is open (`held`: it goes on by
+ * itself when the hold ends), the run that read was cut short (`interrupted`:
+ * the appliance was started again), or a fault of ours.
  */
-export const SCAN_STOPPED_BECAUSE = ['time', 'source_refused', 'access_ended', 'source_cannot', 'switched_off', 'failed'] as const;
+export const SCAN_STOPPED_BECAUSE = [
+  'time',
+  'source_refused',
+  'access_ended',
+  'source_cannot',
+  'switched_off',
+  'held',
+  'interrupted',
+  'failed',
+] as const;
 export type ScanStoppedBecause = (typeof SCAN_STOPPED_BECAUSE)[number];
 
 /** Messages one reading of a folder asks for at most; each part is written with its cursor. */
 export const SCAN_PART = 500;
 
 /**
- * A scan that last wrote this long ago is not under way any more, whatever
- * its row says: its job has an hour and stops taking work ten minutes before
- * (0188 §8.4), so a row untouched for longer belongs to a run that died.
+ * A scan that is READING and last wrote this long ago is not under way any
+ * more, whatever its row says: its job has an hour and stops taking work ten
+ * minutes before (0188 §8.4), so a row untouched for longer belongs to a run
+ * that died.
  */
 export const SCAN_STALE_AFTER_MINUTES = 75;
 
-/** Is a scan under way now? Queued or reading, and touched within `SCAN_STALE_AFTER_MINUTES`. */
+/**
+ * A scan that WAITS is believed for longer. The queue hands out one scan at a
+ * time across every organisation (as each on-demand queue does), and one may
+ * read for fifty minutes, so a scan with two before it waits past the limit
+ * above while nothing is wrong. Four hours: room for four parts of other
+ * mailboxes ahead of it, each an hour of its queue at most. A starting point,
+ * chosen and not measured; a scan that waits under an operator's hold touches
+ * its row each time it asks again, so a long hold does not use this up.
+ */
+export const SCAN_QUEUED_STALE_AFTER_MINUTES = 240;
+
+/** Is a scan under way now? Reading, or waiting, and touched within the limit of that state. */
 export function scanUnderWay(state: ScanState, touchedAt: Date | null, now: Date): boolean {
   if (state !== 'queued' && state !== 'reading') return false;
   if (touchedAt === null) return false;
-  return now.getTime() - touchedAt.getTime() < SCAN_STALE_AFTER_MINUTES * 60_000;
+  const believedFor = state === 'queued' ? SCAN_QUEUED_STALE_AFTER_MINUTES : SCAN_STALE_AFTER_MINUTES;
+  return now.getTime() - touchedAt.getTime() < believedFor * 60_000;
 }
 
 /**

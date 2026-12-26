@@ -12,10 +12,13 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  CredentialRefusalError,
   HEADER_LINES_READ,
+  MailReadRefused,
   RemoteRefusal,
   namesItIsAbout,
   SCAN_PART,
+  SCAN_STOPPED_BECAUSE,
   mergeTallies,
   type MailFolder,
   type ScanStoppedBecause,
@@ -26,6 +29,7 @@ import {
 import {
   SourceCannotReadHeaderLines,
   scanCorrespondents,
+  stopIsAnAnswer,
   stoppedBecauseOf,
   type CorrespondentScanStore,
 } from './correspondent-scan.ts';
@@ -332,5 +336,143 @@ describe('the scan', () => {
     expect(stoppedBecauseOf(new SourceCannotReadHeaderLines())).toBe('source_cannot');
     expect(stoppedBecauseOf(new RemoteRefusal('no', { protocol: 'imap', status: undefined, providerWords: undefined }))).toBe('source_refused');
     expect(stoppedBecauseOf(new Error('anything else'))).toBe('failed');
+  });
+
+  /**
+   * A REFUSED SIGN-IN IS ACCESS THAT IS NOT THERE (the workers' fit review,
+   * 2026-12-26). It was recorded as a fault of ours, or as a refusal that may
+   * pass, so the page said *something went wrong, try again later* about a
+   * mailbox Ownpace has no access to, and the queue signed in three times.
+   * Each real way a sign-in is refused, as its source throws it:
+   */
+  it.each([
+    [
+      'a credential the connection does not hold',
+      new CredentialRefusalError({ code: 'no_refresh_token', en: 'no token', nl: 'geen token', fields: ['refreshToken'] }),
+    ],
+    // imapflow marks a tagged NO to LOGIN; the source wraps it as a refusal with no status.
+    [
+      'an IMAP sign-in the server refused',
+      new RemoteRefusal('imap: could not sign in', { protocol: 'imap' }, { cause: Object.assign(new Error('Command failed'), { authenticationFailed: true }) }),
+    ],
+    // Microsoft 365: IMAP refused and the Graph fallback refused too, as one plain error.
+    [
+      'a sign-in refused on both transports of a mailbox',
+      new Error('mail: IMAP authentication failed AND the Graph fallback probe failed. IMAP: … | Graph: …', {
+        cause: new MailReadRefused('Graph mail: resolving well-known folder "inbox" failed: 401 - …', 401),
+      }),
+    ],
+    // A grant taken back at the provider: its token endpoint's own answer (RFC 6749 §5.2).
+    ['a token the provider will not renew', new Error('Google refused to renew the access: 400 {"error":"invalid_grant"}')],
+    ['Graph answering a read with 401', new MailReadRefused('Graph mail: listing folders failed: 401 - …', 401)],
+    ['Graph answering a read with 403', new MailReadRefused('Graph mail: reading the header lines of "Inbox" failed: 403 - …', 403)],
+    ['a JMAP server answering 401', new RemoteRefusal('no', { protocol: 'jmap', status: 401 })],
+  ])('names %s as access that is not there', (_what, thrown) => {
+    expect(stoppedBecauseOf(thrown)).toBe('access_ended');
+    expect(stopIsAnAnswer(stoppedBecauseOf(thrown))).toBe(true);
+  });
+
+  it.each([
+    ['Graph answering 503', new MailReadRefused('Graph mail: reading the header lines of "Inbox" failed: 503 - …', 503)],
+    ['Graph answering 429', new MailReadRefused('Graph mail: listing folders failed: 429 - …', 429)],
+    ['the limiter giving up on a provider that keeps saying slow down', new Error('Rate limited after 5 retries. Status: 429')],
+    ['a JMAP server answering 500', new RemoteRefusal('no', { protocol: 'jmap', status: 500 })],
+    ['an IMAP server saying NO to a search', new RemoteRefusal('NO [UNAVAILABLE]', { protocol: 'imap' })],
+  ])('names %s as a refusal of the provider’s, which a later try may not get', (_what, thrown) => {
+    expect(stoppedBecauseOf(thrown)).toBe('source_refused');
+    expect(stopIsAnAnswer(stoppedBecauseOf(thrown))).toBe(false);
+  });
+
+  // Our own database refusing our own role speaks a login's words (workplan
+  // 0182 T10). Read by them it would be *no access to this mailbox*, said to
+  // the person, and never tried again. It is told by what threw it.
+  it.each([
+    [
+      'our database refusing our role',
+      Object.assign(new Error('password authentication failed for user "app_user"'), { code: '28P01', severity: 'FATAL' }),
+    ],
+    [
+      'a query of ours our database did not take',
+      new Error('Failed query: UPDATE correspondent_list …', {
+        cause: Object.assign(new Error('permission denied for table correspondent_list'), { code: '42501', severity: 'ERROR' }),
+      }),
+    ],
+  ])('names %s as a fault of ours, whatever its words say, and tries it again', (_what, thrown) => {
+    expect(stoppedBecauseOf(thrown)).toBe('failed');
+    expect(stopIsAnAnswer('failed')).toBe(false);
+  });
+
+  it('names what nothing recognises as a fault of ours', () => {
+    expect(stoppedBecauseOf(new Error('connect ECONNRESET'))).toBe('failed');
+    expect(stoppedBecauseOf(new TypeError("Cannot read properties of undefined (reading 'path')"))).toBe('failed');
+    expect(stoppedBecauseOf('a string somebody threw')).toBe('failed');
+  });
+
+  it('says which stops another try does not change', () => {
+    expect(SCAN_STOPPED_BECAUSE.filter(stopIsAnAnswer)).toEqual(['access_ended', 'source_cannot', 'switched_off']);
+  });
+
+  it('records a Graph sign-in refused while it lists the folders as access ended, and throws it on', async () => {
+    const source = mailbox();
+    source.listFolders = async () => {
+      throw new MailReadRefused('Graph mail: listing folders failed: 401 - …', 401);
+    };
+    const store = new MemoryStore();
+    await expect(scan(source, store)).rejects.toThrow(MailReadRefused);
+    expect(store.ended).toEqual([{ state: 'stopped', because: 'access_ended' }]);
+  });
+});
+
+/**
+ * AN OPERATOR'S HOLD, ASKED BEFORE EVERY PART (the workers' fit review,
+ * 2026-12-26). The door refuses a press under a hold, but a scan reads for
+ * up to fifty minutes, and a hold opened meanwhile stopped nothing: the one
+ * job on managed that read a provider through a hold. The engine asks whoever
+ * runs it, as it asks whether access ended, and stops as `held` with its
+ * cursors kept. An edition without holds (the appliance) gives no such hook.
+ */
+describe('an operator’s hold while a scan reads', () => {
+  it('stops before the next part, says so on the row, and keeps what it read', async () => {
+    const source = mailbox();
+    const store = new MemoryStore();
+    let asked = 0;
+    // Open from the second question on: INBOX is read, Receipts is not.
+    const outcome = await scan(source, store, { held: async () => (asked += 1) > 1 });
+    expect(outcome).toMatchObject({ ended: 'stopped', because: 'held', foldersRead: 1, messagesRead: 3 });
+    expect(store.list).toMatchObject({ scanState: 'stopped', stoppedBecause: 'held', foldersRead: 1 });
+    expect(source.readings.map((r) => r.folder)).toEqual(['INBOX']);
+    expect(Object.keys(store.list!.folderCursors)).toEqual(['INBOX']);
+    expect(store.counts()).toEqual({ 'list:news.shop.example': 2 });
+
+    // The hold is lifted: the next part reads on, and counts nothing twice.
+    store.list = { ...store.list!, scanState: 'queued', stoppedBecause: null };
+    expect(await scan(source, store, { held: async () => false })).toMatchObject({ ended: 'finished' });
+    expect(store.counts()).toEqual({ 'auto:bank.example': 2, 'list:news.shop.example': 2 });
+  });
+
+  it('reads nothing at all under a hold that is open from the start', async () => {
+    const source = mailbox();
+    const store = new MemoryStore();
+    expect(await scan(source, store, { held: async () => true })).toMatchObject({ ended: 'stopped', because: 'held', messagesRead: 0 });
+    expect(source.readings).toEqual([]);
+  });
+
+  it('access that ended is said first: a closed organisation is not a hold', async () => {
+    const store = new MemoryStore();
+    const outcome = await scan(mailbox(), store, { accessEnded: async () => true, held: async () => true });
+    expect(outcome).toMatchObject({ ended: 'stopped', because: 'access_ended' });
+  });
+
+  it('fails as a fault, and reads no further, when the hold could not be asked after', async () => {
+    const store = new MemoryStore();
+    await expect(
+      scan(mailbox(), store, {
+        held: async () => {
+          throw new Error('the database is away');
+        },
+      }),
+    ).rejects.toThrow('the database is away');
+    // Never "no hold" (hard rule 9): nothing was read, and the row says a fault.
+    expect(store.ended).toEqual([{ state: 'stopped', because: 'failed' }]);
   });
 });

@@ -138,6 +138,15 @@ const NARROWER_ON_PURPOSE: Record<string, { privileges: string[]; why: string }>
       'and DELETE are revoked (ledger 0077; 0006 §AF, question 11), so a session cannot change ' +
       'or remove what the log says it did.',
   },
+  correspondent_action: {
+    privileges: ['INSERT', 'SELECT'],
+    why:
+      'What a person said they did about a sender on the list of who writes (ledger 0078; ' +
+      'workplan 0188 §6.3): written once and never changed, a mark taken off being a row of ' +
+      'its own. The rows go with their sender, by the cascade, or with a closed organisation, ' +
+      'by the system role, so the request path adds and reads and no more. UPDATE and DELETE ' +
+      'are revoked where the table is made.',
+  },
   deployment_key: {
     privileges: [],
     why:

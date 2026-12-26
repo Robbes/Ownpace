@@ -36,8 +36,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { pgliteDriver, runMigrations, type LedgerDriver } from '@openmig/ledger';
-import { CORRESPONDENT_NOTICE, type MailFolder, type MappingConfig } from '@openmig/shared';
+import { endScanLeftOpen, pgliteDriver, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
+import { CORRESPONDENT_NOTICE, PASS_SOFT_DEADLINE_MS, type MailFolder, type MappingConfig } from '@openmig/shared';
 import {
   SeededMailbox,
   accountMail,
@@ -47,7 +47,7 @@ import {
   seeded,
 } from '@openmig/orchestration/__testing__/who-writes-fakes';
 import type { LoadedMapping } from './config-dir.ts';
-import { handleCorrespondents, scanJobId, type CorrespondentRouteContext } from './correspondents.ts';
+import { SCAN_PARTS_A_PRESS, handleCorrespondents, scanJobId, type CorrespondentRouteContext } from './correspondents.ts';
 import { start, type SelfhostHandle } from './index.ts';
 import { readJson } from './request-body.ts';
 
@@ -68,6 +68,8 @@ let driver: LedgerDriver;
 let server: Server;
 let base = '';
 let env: Record<string, string | undefined> = {};
+/** The appliance's clock, which a test moves on by hand. */
+let clock = NOW;
 /** The old mailbox, by stored row: what the doors and the scan read. */
 const mailboxes = new Map<string, SeededMailbox>();
 const opened: string[] = [];
@@ -116,7 +118,7 @@ const ctx: CorrespondentRouteContext = {
   get env() {
     return env;
   },
-  now: () => NOW,
+  now: () => clock,
 };
 
 async function owner(statement: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {
@@ -246,6 +248,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   env = { OWNPACE_WHO_WRITES: 'true' };
+  clock = NOW;
   scheduled.length = 0;
   opened.length = 0;
   mailboxes.clear();
@@ -410,6 +413,183 @@ describe('the yes, and the scan it allows', () => {
     expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
     await runScheduled();
     expect((await ask('GET', `/correspondents/${JANS}`)).body.scan.state).toBe('finished');
+  });
+});
+
+/**
+ * A MAILBOX LARGER THAN ONE PART READS (the workers' fit review, 2026-12-26).
+ * A part takes work for fifty minutes, as a pass and as on managed. There the
+ * next part is a job on its queue; here it is the next turn of the same task,
+ * as a read-back's is. Until then a scan on the appliance stopped after fifty
+ * minutes and waited for a press.
+ */
+describe('a mailbox larger than one part reads', () => {
+  /** Two folders that are read: what is left for a second part is a folder of its own. */
+  const twoFolders = (): SeededMailbox =>
+    new SeededMailbox([INBOX, { path: 'Receipts', specialUse: 'normal' }, JUNK])
+      .put('INBOX', newsletter(1, '2026-10-01T10:00:00Z'), personalMail(2, '2026-10-02T10:00:00Z'), newsletter(3, '2026-11-01T10:00:00Z'))
+      .put('Receipts', accountMail(1, '2026-10-03T10:00:00Z'), accountMail(2, '2026-11-03T10:00:00Z'));
+
+  /** The clock moves past a part's fifty minutes as these readings are answered. */
+  function outOfTimeAfter(readings: (nth: number) => boolean): SeededMailbox {
+    const source = twoFolders();
+    const read = source.readHeaderLines.bind(source);
+    source.readHeaderLines = async (folder, options) => {
+      const answer = await read(folder, options);
+      if (readings(source.readings.length)) clock = new Date(clock.getTime() + PASS_SOFT_DEADLINE_MS);
+      return answer;
+    };
+    mailboxes.set(JANS_ROW, source);
+    return source;
+  }
+
+  it('goes on by itself in the same task, from where the part before stopped, and counts nothing twice', async () => {
+    mailboxes.set(JANS_ROW, twoFolders());
+    await aList();
+    const read = (await ask('GET', `/correspondents/${JANS}`)).body;
+    await ask('DELETE', `/correspondents/${JANS}`);
+    opened.length = 0;
+
+    // The same mailbox, with its time up once the first reading was answered.
+    const source = outOfTimeAfter((nth) => nth === 1);
+    await aList();
+    const again = (await ask('GET', `/correspondents/${JANS}`)).body;
+    expect(again.scan).toMatchObject({ state: 'finished', stoppedBecause: null, messagesRead: read.scan.messagesRead });
+    expect(again.senders.map((s: Record<string, unknown>) => [s.domain, s.messages])).toEqual(
+      read.senders.map((s: Record<string, unknown>) => [s.domain, s.messages]),
+    );
+    // Two parts: the second asked the first folder again from its cursor, and then read the other.
+    expect(source.readings.map((r) => [r.folder, r.cursor !== undefined])).toEqual([
+      ['INBOX', false],
+      ['INBOX', true],
+      ['Receipts', false],
+    ]);
+    // One press, one task, one mailbox opened.
+    expect(opened).toEqual([JANS_ROW]);
+  });
+
+  it('is bounded: a clock that is always past the time ends the task, and the row says how far it came', async () => {
+    const source = outOfTimeAfter(() => true);
+    await aList();
+    const scan = (await ask('GET', `/correspondents/${JANS}`)).body.scan;
+    expect(scan).toMatchObject({ state: 'stopped', stoppedBecause: 'time' });
+    // One reading a part, and no part beyond the bound.
+    expect(source.readings).toHaveLength(SCAN_PARTS_A_PRESS);
+    // It can be pressed to go on.
+    mailboxes.set(JANS_ROW, twoFolders());
+    clock = new Date(clock.getTime() + 60_000);
+    expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
+    await runScheduled();
+    expect((await ask('GET', `/correspondents/${JANS}`)).body.scan.state).toBe('finished');
+  });
+});
+
+/**
+ * A PRESS THAT JOINED A TASK IN FLIGHT (the second review, 2026-12-26). The
+ * scheduler runs one task under an id, so a press made while a scan reads
+ * joins it and its own task is never run. Somebody deletes the list while it
+ * is read, says yes again and presses: the new yes's row waited, the task in
+ * flight ended for the old yes, and nobody read. The page said *Waiting to
+ * start* and refused a press, for as long as a waiting scan is believed.
+ */
+describe('a press made while an earlier scan still reads', () => {
+  it('is read by the task in flight, under the new yes, once that task has ended for the old one', async () => {
+    const source = new SeededMailbox([INBOX, { path: 'Receipts', specialUse: 'normal' }, JUNK])
+      .put('INBOX', newsletter(1, '2026-10-01T10:00:00Z'), newsletter(2, '2026-11-01T10:00:00Z'))
+      .put('Receipts', accountMail(1, '2026-10-03T10:00:00Z'));
+    mailboxes.set(JANS_ROW, source);
+    const read = source.readHeaderLines.bind(source);
+    let pressedAgain = false;
+    source.readHeaderLines = async (folder, options) => {
+      const answer = await read(folder, options);
+      if (!pressedAgain) {
+        pressedAgain = true;
+        // While the first folder is read: the list is deleted, a new yes given, and a scan pressed.
+        expect((await ask('DELETE', `/correspondents/${JANS}`)).status).toBe(200);
+        expect((await yes()).status).toBe(200);
+        expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
+      }
+      return answer;
+    };
+    expect((await yes()).status).toBe(200);
+    expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
+    // The scheduler runs the first press's task and joins the second to it: the second's own is never run.
+    const [first] = scheduled.splice(0);
+    await first!.task();
+
+    const list = (await ask('GET', `/correspondents/${JANS}`)).body;
+    expect(list.scan).toMatchObject({ state: 'finished', stoppedBecause: null, messagesRead: 3 });
+    // Counted once, under the new yes: what the old one's turn had read went with its list.
+    expect(list.senders.map((s: Record<string, unknown>) => [s.domain, s.messages]).sort()).toEqual([
+      ['bank.example', 1],
+      ['shop.example', 2],
+    ]);
+  });
+
+  it('leaves no scan open when its task ends, whatever ended it', async () => {
+    // A task that ends on a fault while a second press waits on the row of a new yes.
+    const source = jansMailbox();
+    mailboxes.set(JANS_ROW, source);
+    const read = source.readHeaderLines.bind(source);
+    source.readHeaderLines = async (folder, options) => {
+      await read(folder, options);
+      expect((await ask('DELETE', `/correspondents/${JANS}`)).status).toBe(200);
+      expect((await yes()).status).toBe(200);
+      expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
+      throw new Error('connect ECONNRESET');
+    };
+    expect((await yes()).status).toBe(200);
+    expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
+    const [first] = scheduled.splice(0);
+    await first!.task();
+
+    const scan = (await ask('GET', `/correspondents/${JANS}`)).body.scan;
+    expect(scan).toMatchObject({ state: 'stopped', stoppedBecause: 'interrupted' });
+    // So it can be pressed at once, and is read.
+    mailboxes.set(JANS_ROW, jansMailbox());
+    scheduled.length = 0;
+    expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
+    await runScheduled();
+    expect((await ask('GET', `/correspondents/${JANS}`)).body.scan.state).toBe('finished');
+  });
+});
+
+/**
+ * AFTER A RESTART (the workers' fit review, 2026-12-26). The appliance is one
+ * process: the scheduler that held a scan is gone with it, and nothing ends
+ * the row. It said *Reading* for 75 minutes and refused a press for as long.
+ * At its start the appliance ends such a row as interrupted
+ * (`endScanLeftOpen`, beside the run rows an earlier start left open).
+ */
+describe('a scan a restart cut short', () => {
+  it('is said to be interrupted at the next start, and can be gone on with at once', async () => {
+    await yes();
+    expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
+    // The process ends here: what the scheduler held is never run.
+    scheduled.length = 0;
+    refused(await ask('POST', `/correspondents/${JANS}/scan`), 409, 'already_scanning');
+
+    // What the appliance does for each migration as it starts.
+    expect(await withTenant(driver, TENANT, (db) => endScanLeftOpen(db, TENANT, JANS_ROW, clock))).toBe(true);
+    const scan = (await ask('GET', `/correspondents/${JANS}`)).body.scan;
+    expect(scan).toMatchObject({ state: 'stopped', stoppedBecause: 'interrupted' });
+    shapedAs('CorrespondentScan', scan);
+
+    expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
+    await runScheduled();
+    expect((await ask('GET', `/correspondents/${JANS}`)).body.scan.state).toBe('finished');
+  });
+
+  it('is what the appliance does as it starts, for every migration, before it schedules anything', () => {
+    const start = readFileSync(join(import.meta.dirname, 'index.ts'), 'utf8');
+    const ends = start.indexOf('endScanLeftOpen(tdb, m.config.tenantId, m.mailboxMappingId');
+    expect(ends, 'the appliance ends the scans an earlier process left open').toBeGreaterThan(-1);
+    // In the loop over the migrations it is configured with, where the run rows left open are closed.
+    const loop = start.lastIndexOf('for (const m of mappings)', ends);
+    const closesRuns = start.indexOf('closeCutOff', loop);
+    expect(loop).toBeGreaterThan(-1);
+    expect(closesRuns).toBeGreaterThan(loop);
+    expect(closesRuns).toBeLessThan(ends);
   });
 });
 

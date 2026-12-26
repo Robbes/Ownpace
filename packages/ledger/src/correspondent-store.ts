@@ -275,7 +275,11 @@ export async function markScanQueued(
 /**
  * The scan begins reading: its state, how many folders it found, and the
  * period's start, which only the first scan sets. Answers the list as it now
- * stands, or null when the yes was taken back meanwhile.
+ * stands, or null when there is nothing to read for: the yes was taken back
+ * meanwhile, or NO SCAN WAS ASKED FOR. A reading begins only on a row a press
+ * marked (`queued`), or one a run was reading when it was cut short and tried
+ * again (`reading`). So a job left on the queue from before a list was deleted
+ * reads nothing under the next yes, which nobody pressed a scan for.
  */
 export async function beginScan(
   db: PgDatabase,
@@ -292,9 +296,98 @@ export async function beginScan(
              period_from = COALESCE(period_from, ${scan.periodFrom.toISOString()}::timestamptz),
              folders_total = ${scan.foldersTotal}, folders_read = 0
        WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
+         AND scan_state IN ('queued', 'reading')
       RETURNING ${LIST_COLUMNS}`),
   );
   return row === undefined ? null : storedList(row);
+}
+
+/**
+ * A scan found an operator's hold open before it read anything: its row says
+ * it waits, and is touched, so that a wait asked again every few minutes is
+ * not taken for a run that died (`SCAN_QUEUED_STALE_AFTER_MINUTES`). Only a
+ * row a scan was asked for (`queued`), or one a cut-short run was reading.
+ * False when there is no such row: then nothing waits, and nothing is put
+ * back on a queue for it.
+ */
+export async function waitUnderAHold(db: PgDatabase, tenantId: string, mappingId: string, now: Date): Promise<boolean> {
+  const waiting = rowsOf(
+    await db.execute(sql`
+      UPDATE correspondent_list
+         SET scan_state = 'queued', scan_touched_at = ${now.toISOString()}::timestamptz
+       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
+         AND scan_state IN ('queued', 'reading')
+      RETURNING mapping_id`),
+  );
+  return waiting.length > 0;
+}
+
+/**
+ * A scan goes on by itself: stopped for one of the reasons in `from`, it is
+ * marked as waiting again for the next part of the same reading, which nobody
+ * needs to press for. Its time was up or an operator's hold was open (the
+ * next part); a refusal or a fault that the same job's next attempt tries
+ * again. Only from exactly such a stop, so a scan that ended any other way is
+ * not started behind anybody's back, and `scan_started_at` stays the press's:
+ * the door's pace counts readings, not parts. False when the row is not such
+ * a stop (any more).
+ */
+export async function requeueStoppedScan(
+  db: PgDatabase,
+  tenantId: string,
+  mappingId: string,
+  now: Date,
+  from: ReadonlyArray<ScanStoppedBecause>,
+): Promise<boolean> {
+  if (from.length === 0) return false;
+  const waiting = rowsOf(
+    await db.execute(sql`
+      UPDATE correspondent_list
+         SET scan_state = 'queued', scan_touched_at = ${now.toISOString()}::timestamptz,
+             scan_ended_at = NULL, stopped_because = NULL
+       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
+         AND scan_state = 'stopped'
+         AND stopped_because IN (${sql.join(from.map((because) => sql`${because}`), sql`, `)})
+      RETURNING mapping_id`),
+  );
+  return waiting.length > 0;
+}
+
+/**
+ * End a scan that is OPEN, and no other: one that waits or that a run was
+ * reading. For whoever ends a scan from outside the engine, which knows
+ * nothing of the row's state: a list that finished, or that a person never
+ * pressed a scan for, is left exactly as it is.
+ *
+ * - An appliance at its start says `interrupted`: the scheduler that held the
+ *   scan is gone with the process, and nothing else will end it. In the
+ *   organisation's own context, as the run rows an earlier start left open
+ *   are closed.
+ * - The managed job says why it reads nothing: the list is switched off
+ *   there, the mailbox is no longer its yes's person's, its source could not
+ *   be built, or a fault before it began.
+ *
+ * Cursors stay, so *Go on* reads from where it stopped. False when no scan
+ * was open.
+ */
+export async function endScanLeftOpen(
+  db: PgDatabase,
+  tenantId: string,
+  mappingId: string,
+  now: Date,
+  because: ScanStoppedBecause = 'interrupted',
+): Promise<boolean> {
+  const ended = rowsOf(
+    await db.execute(sql`
+      UPDATE correspondent_list
+         SET scan_state = 'stopped', stopped_because = ${because},
+             scan_ended_at = ${now.toISOString()}::timestamptz,
+             scan_touched_at = ${now.toISOString()}::timestamptz
+       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
+         AND scan_state IN ('queued', 'reading')
+      RETURNING mapping_id`),
+  );
+  return ended.length > 0;
 }
 
 /**

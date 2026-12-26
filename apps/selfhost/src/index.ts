@@ -25,7 +25,7 @@ import { createServer, type Server, type ServerResponse, type IncomingMessage } 
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
-import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, pruneCorrespondentLists, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readCalendarsAtTarget, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
+import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, pruneCorrespondentLists, endScanLeftOpen, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readCalendarsAtTarget, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
 // Import the in-process scheduler by its own subpath, so self-host never loads
 // managed code — hard rule 5. The managed runner, pg-boss's, has a subpath of
 // its own; the package index re-exported the Trigger.dev client until alpha.18.
@@ -1432,6 +1432,26 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
     } catch (err) {
       log.warn(
         `[selfhost] ${m.config.mappingId}: could not close the runs an earlier start left open: ` +
+          `${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    // THE SCAN FOR THE LIST OF WHO WRITES THAT AN EARLIER PROCESS LEFT OPEN
+    // (workplan 0188): ended on its row for the same reason. Left open, the
+    // page said Reading for seventy-five minutes after a restart, and refused
+    // a new press for as long.
+    try {
+      const interrupted = await withTenant(persistenceBackend.driver, m.config.tenantId, (tdb) =>
+        endScanLeftOpen(tdb, m.config.tenantId, m.mailboxMappingId, new Date()),
+      );
+      if (interrupted) {
+        log.warn(
+          `[selfhost] ${m.config.mappingId}: a scan for the list of who writes was still going when the appliance ` +
+            'last stopped; its row says so, and the next one goes on where it stopped',
+        );
+      }
+    } catch (err) {
+      log.warn(
+        `[selfhost] ${m.config.mappingId}: could not end the scan an earlier start left open: ` +
           `${err instanceof Error ? err.message : String(err)}`,
       );
     }

@@ -1418,8 +1418,12 @@ each entry is a candidate for a workplan, not a promise.
   (`a-list-that-goes-with-its-yes`, `a-scan-started-twice-counts-once`,
   `a-system-role-that-is-not-the-owner`), its read of header lines on Stalwart
   (`a-list-made-from-a-real-mailbox.integration.test.ts`), its page in the
-  browser (`test/ui/`), and its doors on the real appliance on PGlite
-  (`who-writes-on-the-appliance.unit.test.ts`). **Not yet asked of the stacks
+  browser (`test/ui/`, its two pages read by axe among them), and its doors on
+  the real appliance on PGlite (`who-writes-on-the-appliance.unit.test.ts`).
+  The worker's job runs its own code over a real ledger on PGlite, with the
+  mailbox, the clock and the runner stood in
+  (`a-scan-that-goes-on-by-itself.unit.test.ts`): its next part, an operator's
+  hold, what is tried again, and no read after a close. **Not yet asked of the stacks
   themselves:** the scan's job taken off the real queue by the worker, which
   is a section of `smoke-managed.sh` nobody has written, and the appliance's
   scan across a restart, which is a `selfhost-*.e2e.test.ts` nobody has

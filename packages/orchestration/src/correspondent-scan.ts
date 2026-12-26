@@ -50,10 +50,15 @@ import {
 } from '@openmig/ledger';
 import {
   HEADER_LINES_READ,
+  MailReadRefused,
   RemoteRefusal,
   SCAN_PART,
+  classifyFailure,
   foldersToRead,
+  isCredentialRefusal,
+  isOurDatabaseFailing,
   log,
+  loginWasRefused,
   periodStart,
   readsHeaderLines,
   tallyMessages,
@@ -64,6 +69,7 @@ import {
   type StoredCorrespondentList,
   askingAbout,
   stampsOf,
+  statedFailureCategoryOf,
 } from '@openmig/shared';
 
 /** What the scan writes, each call one transaction of the caller's. */
@@ -97,6 +103,13 @@ export interface CorrespondentScanDeps {
   readonly deadline: Date;
   /** Has access to the source ended (a grant taken back, an organisation closed)? Asked before every part. */
   readonly accessEnded?: () => Promise<boolean>;
+  /**
+   * Is an operator's hold open, on the organisation or on everything? Asked
+   * before every part, where an edition has holds (the managed one). The scan
+   * then stops as `held`, with its cursors kept, and whoever runs it puts the
+   * next part back for later.
+   */
+  readonly held?: () => Promise<boolean>;
   readonly now?: () => Date;
 }
 
@@ -115,11 +128,50 @@ export class SourceCannotReadHeaderLines extends Error {
   }
 }
 
-/** Why a scan that threw stopped: the source's refusal, or a fault of ours. */
+/**
+ * Why a scan that threw stopped. Read in this order:
+ *
+ * 1. **A source of a kind that cannot be read this way** (`source_cannot`).
+ * 2. **A fault of our own database** is ours (`failed`), told by what threw it
+ *    and never by its words: a database refusing our own role speaks a
+ *    login's words (`isOurDatabaseFailing`, workplan 0182 T10).
+ * 3. **Access that is not there** (`access_ended`), told by what was thrown
+ *    where that says it: a credential the connection does not hold (the
+ *    factories' refusal), a sign-in the server refused (`loginWasRefused`,
+ *    on the error or under it), or a read answered with 401 or 403.
+ * 4. **Everything else as a pass's failure at its source is filed**: by the
+ *    product's one classifier (`classifyFailure`), which a token endpoint's
+ *    `invalid_grant` and a sign-in refused on both of a mailbox's transports
+ *    reach only through their words. What it calls an expired credential is
+ *    access that is not there; a refusal, a limit or a ceiling is the
+ *    provider's refusal (`source_refused`), which a later try may not get.
+ * 5. What is left is a fault of ours (`failed`).
+ *
+ * Trying again gets the same answer for 1 and 3 until a person does
+ * something (`stopIsAnAnswer`).
+ */
 export function stoppedBecauseOf(error: unknown): ScanStoppedBecause {
   if (error instanceof SourceCannotReadHeaderLines) return 'source_cannot';
-  if (error instanceof RemoteRefusal) return 'source_refused';
+  const stated = statedFailureCategoryOf(error);
+  if (stated === undefined && !isCredentialRefusal(error) && isOurDatabaseFailing(error)) return 'failed';
+  if (isCredentialRefusal(error) || loginWasRefused(error)) return 'access_ended';
+  const refused = error instanceof RemoteRefusal || error instanceof MailReadRefused ? error : undefined;
+  if (refused?.status === 401 || refused?.status === 403) return 'access_ended';
+  const category = classifyFailure(error instanceof Error ? error.message : String(error), 'source', stated);
+  if (category === 'auth_expired') return 'access_ended';
+  if (refused !== undefined || category === 'source_refused' || category === 'rate_limited' || category === 'quota_exceeded') {
+    return 'source_refused';
+  }
   return 'failed';
+}
+
+/**
+ * The stops another try does not change: the same press gets the same answer
+ * until a person does something (connects the account again, or uses another
+ * kind of source). Whoever runs a scan does not try these again.
+ */
+export function stopIsAnAnswer(because: ScanStoppedBecause): boolean {
+  return because === 'source_cannot' || because === 'access_ended' || because === 'switched_off';
 }
 
 /**
@@ -160,6 +212,9 @@ export async function scanCorrespondents(deps: CorrespondentScanDeps): Promise<C
         }
         if (deps.accessEnded !== undefined && (await deps.accessEnded())) {
           return await stop(store, 'access_ended', now(), foldersRead, messagesRead);
+        }
+        if (deps.held !== undefined && (await deps.held())) {
+          return await stop(store, 'held', now(), foldersRead, messagesRead);
         }
         const cursor = cursors[folder.path];
         // What a server says when it refuses may name the folder: the error
