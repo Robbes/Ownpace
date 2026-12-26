@@ -13,7 +13,11 @@ import type { AcceptEntry, GateDocument } from './image-scan.mjs';
 export type { Alert, Line } from './release-github.mjs';
 
 export declare const MODES: string[];
-export declare const REQUIRED_CI_JOBS: string[];
+/** How many legs a push's unit tests and its arm64 integration tests run in on GitHub's runner. */
+export declare const UNIT_SHARDS: number;
+export declare const INTEGRATION_SHARDS: number;
+/** An entry is a job's name, or the ways a push can have run that suite: a name, or the names of all its legs. */
+export declare const REQUIRED_CI_JOBS: ReadonlyArray<string | ReadonlyArray<string | ReadonlyArray<string>>>;
 export declare const EXPECTED_CHECKS: { full: string[]; verify: string[] };
 /** The resolve step's checks: a refusal of one ends a rehearsal at the preflight. */
 export declare const RESOLVE_CHECKS: string[];
