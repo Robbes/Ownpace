@@ -1,6 +1,6 @@
 # ADR-0056: Who writes to a mailbox is read from header lines, after a yes, and nothing is sent
 
-- **Status:** **Accepted 2026-12-26** by the owner (*"accept ADR-0056"*), as workplan 0188 proposed it on 2026-12-25, with the product as built behind the switch `OWNPACE_WHO_WRITES`, which is off by default in both editions. Accepting it turns nothing on: on managed the switch waits for the privacy texts that say it (workplan 0188 §5.3). **An amendment of 2026-12-26 is drafted and waits for the owner** (a reading does not wait for the first copy of mail; Amendment log).
+- **Status:** **Accepted 2026-12-26** by the owner (*"accept ADR-0056"*), as workplan 0188 proposed it, built behind the switch `OWNPACE_WHO_WRITES`, which is off by default in both editions; accepting it turns nothing on. **An amendment of 2026-12-26 is drafted and waits for the owner** (a reading no longer waits for the first copy of mail): the Amendment log.
 - **Date:** 2026-12-25
 - **Deciders:** owner
 - **Relates to:** [ADR-0003](./0003-two-editions-one-core.md) (one core, two editions),

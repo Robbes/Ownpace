@@ -1052,9 +1052,26 @@ that changing it is one place in the code.
   end). So a list for an account in no migration needs a rule for whose it is (for example: a
   personal account, for the member who added it), another end of its term, tables keyed by the
   account's mailbox in a new migration of the chain, new words in the privacy policy's §4.7,
-  and an amendment of ADR-0056. **Recommended:** not in the Alpha. Since A21 a list can be
-  made from the moment a migration is started, and unsubscribing changes nothing in what is
-  copied.
+  and an amendment of ADR-0056. Since A21 a list can be made from the moment a migration is
+  started, and unsubscribing changes nothing in what is copied.
+  **The owner came back to it the same day**: *"When i add accounts, we know what it carries,
+  like email, right? So, why not be able to scan the mail after having added it as account?
+  Like having the option to start the read on a mailbox added through Accounts tab."* That is
+  right as far as the reading goes: an added account's mailbox is known, and a reading needs
+  nothing a migration has. **Proposed to the owner, and not decided or built:**
+  - *where:* an entry on **Accounts**, for a source account that carries mail and holds one
+    mailbox. An account with many people's mailboxes (Google Workspace, Microsoft 365 for an
+    organisation) keeps needing a migration per person;
+  - *whose:* the signed-in member who says **this account is mine**, on the trust *This is me*
+    has on a migration today (A14). Who added an account is not who it belongs to: in a
+    household the owner often adds everybody's, and §4 keeps the senders from the owner;
+  - *how long:* at most 90 days after the list was made, and from the day that mailbox is in a
+    migration, §10 D7's rule as it stands;
+  - *what it takes:* the three tables keyed by the account's mailbox (a new migration of the
+    chain; 0078 is frozen), the doors and both pages addressed by it, one more sentence in the
+    privacy policy's §4.7 in both languages, an amendment of ADR-0056, and a decision on the
+    appliance, whose accounts exist only inside its migrations' configuration.
+  A step of its own, of about the size T3, T5 and T6 were together.
 - **A4 — The period looked at is twelve months** back from the first scan. *Why:* a yearly
   renewal mail falls inside it; older mail mostly names senders who stopped by themselves. *To
   change:* `MONTHS_LOOKED_BACK`.
@@ -1120,7 +1137,9 @@ that changing it is one place in the code.
   for. *What it costs:* the reading and the first copy ask the same old provider at the same
   time. A reading is light (nine header lines a message, in parts), a provider that refuses ends
   that part as *your old provider refused*, and a pass tries again by its own rules; none of this
-  is measured on a real mailbox (A18). **Recommended:** as built. *To change back:*
+  is measured on a real mailbox (A18). The notice's first sentence still says that the mailbox is
+  read *once more* (§6.1), which is loose for a list made before anything was copied; it is left
+  as it is, because other words there are another notice. **Recommended:** as built. *To change back:*
   `whyNoReadingNow` in `packages/shared/src/correspondent-list.ts`, and a fact for it in both
   editions' reading of a mailbox. **It amends ADR-0056, so it is the owner's to accept.**
 - **A22 — No list is made once its 90 days are over** (§5.1, §6.1; 2026-12-26). The yes and the
