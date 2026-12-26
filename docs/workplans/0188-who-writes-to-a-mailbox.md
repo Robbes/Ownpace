@@ -2,47 +2,105 @@
 
 > **In one line:** A list of who writes to a mailbox (*Abonnementen/diensten*), read from header lines of the source mailbox after a yes per mailbox, with what the person can do at each sender to unsubscribe or change the address, and nothing sent: a guide, the list, the watch, and the proposed ADR-0056.
 
-## Status — 2026-12-25 (update this block at the end of every session)
+## Status — 2026-12-26 (update this block at the end of every session)
 
-**2026-12-25: the plan and the proposed ADR-0056, written on the owner's word of that day.** The
-owner decided the eleven points of §10 and asked for the work to go on through the night without
-questions: *"Let it work autonomously thought-out the night."* So every question that was open is
-answered here with a recommendation and recorded in §11 as an **assumption that waits for the
-owner's yes**. Nothing in this plan is on for anybody: the feature sits behind the deployment
-switch `OWNPACE_WHO_WRITES`, off by default in both editions (§8.7), and on managed it may be
-turned on only after the privacy texts of §5.3 are approved by the owner and merged.
+**2026-12-26: step 0 (the guide) and step 1 (the list) are built, in both editions, behind a switch
+that is off.** Written through the night of 2026-12-25 on the owner's word of that day: *"Let it
+work autonomously thought-out the night."* Every question that was open is answered with a
+recommendation and recorded in §11 as an **assumption that waits for the owner's yes**. **Nothing
+in this plan is on for anybody:** the list sits behind `OWNPACE_WHO_WRITES`, off by default in both
+editions (§8.7), and on managed it may be turned on only after ADR-0056 is accepted and the privacy
+texts of §5.3 are approved by the owner and published.
 
-Branch: `claude/who-writes-to-a-mailbox`, from `main` at `284ba95`. The owner, later that
-evening: *"open a pull request when the list is built, use the CI wisely"*. So the branch is
-pushed often while no pull request is open (a push to it starts no CI), the pull request is
-opened once step 1 is whole and green here, and from then on pushes are few and batched.
+Branch: `claude/who-writes-to-a-mailbox`, from `main` at `284ba95`. The owner, that evening: *"open
+a pull request when the list is built, use the CI wisely"*. The branch was pushed while no pull
+request was open (which starts no CI); one pull request is opened now that step 1 is green here.
 
 | Task | State | Note |
 |---|---|---|
-| T0 the guide with no scan | 📋 planned | `docs/guides/en/new-address.md`, `docs/guides/nl/new-address.md` |
-| T1 the written rules, as pure functions | 📋 planned | `packages/shared`: header lines, senders, kinds, how often |
-| T2 the read of header lines | 📋 planned | IMAP and Graph, fields only, the source still only reads |
-| T3 the tables | 📋 planned | shared chain, forced row security, purge, the 90 days |
-| T4 the scan | 📋 planned | one engine, the worker's job and the appliance's scheduler |
-| T5 the contract and the doors | 📋 planned | both editions, refusals with a code, who sees names |
-| T6 the screens | 📋 planned | the yes with its notice, the list, a sender, EN and NL |
-| T7 the words outside the app | ⏳ waits for the owner | §5.3's drafts; the Dutch waits for the owner's check |
-| T8 tested where it runs | 📋 planned | a real database, seeded mail, the browser; what needs a container is named |
-| T9 Support's counts | 📋 planned | counts only, never a name |
-| T10 the watch (step 2) | 📋 planned | only after T0 to T9 are whole and green |
+| T0 the guide with no scan | ✅ built | `docs/guides/en/new-address.md` and its Dutch, served at `/docs/new-address` |
+| T1 the written rules, as pure functions | ✅ built | `packages/shared`: `list-headers.ts`, `correspondents.ts`, `correspondent-list.ts` |
+| T2 the read of header lines | ✅ built | IMAP and Graph, the nine names only; the source still only reads |
+| T3 the tables | ✅ built | ledger 0078 (three tables, forced row security), managed 0079 (grants, the counted view), `PURGED_TABLES`, the 90 days in both nightly clean-ups |
+| T4 the scan | ✅ built | one engine; the worker's eighteenth job, and the appliance's scheduler |
+| T5 the contract and the doors | ✅ built | seven doors in both editions, described in `openapi.yaml` |
+| T6 the screens | ✅ built | `/mappings/{id}/who-writes`, English and Dutch; the way in on a person's page and Finish step 4 |
+| T7 the words outside the app | ⏳ waits for the owner | §5.3's drafts; a pointer in both privacy texts (as a comment: the published words are unchanged and their pin holds); `docs/google-oauth-verification.md` §4a. The Dutch waits for the owner's check |
+| T8 tested where it runs | 🟡 partly | on PostgreSQL, in the browser, on the real appliance: run. On Stalwart, and the managed gate's section: written, **not run here**. An appliance E2E scenario: **not written** |
+| T9 Support's counts | ✅ built | two counts on the operator's page of an organisation, never a name |
+| T10 the watch (step 2) | 📋 not started | by the brief: only after step 1 is whole and green |
 | T11 step 3 and the one-click request | 🅿️ parked | the owner's next word (§10 D1, D5) |
 
-**What could not be verified on 2026-12-25, said plainly:**
+**What an independent review of the branch found, and what was done (2026-12-26).** Before the pull
+request a second reader, given the plan's guarantees and no part in writing the code, found nine
+things. All are fixed or said:
 
-- **The three RFCs were not re-read while this plan was written.** `rfc-editor.org` did not answer
-  from the session that wrote it. What the parser takes from RFC 2369, RFC 2919 and RFC 8058 is
-  written out in §2.2 so that it can be held against the texts; until somebody has done that, it
-  stands as read before this plan, in part from a search engine's extract.
-- **The subscription pages of Gmail, Outlook.com and Yahoo Mail were not read.** Their help pages
-  did not answer or were not found. So the list of such pages ships **empty** (§6.3), and no page
-  is named from memory.
-- **No real mailbox was read.** Graph's `internetMessageHeaders` on a listing, and what each
-  provider writes in `Authentication-Results`, are taken from seeded fixtures and fakes only.
+- **A list could be opened by the mailbox's next person** after a person was unlinked or a
+  migration given to another. Fixed: a list is read only for the member whose yes it carries (§4).
+- **The old provider's confirmation could be forged** by a quoted address in its own line, and at a
+  provider that writes no such line by a sender's own. Fixed: §2.5 as it now stands.
+- **A list's row could be taken over** by mail borrowing its identifier. Fixed: §2.4's key.
+- **A sender could not be opened after the fallback to Graph**; **a scan could write into a list of
+  a later yes**; **a folder's name could reach the worker's log**; **a yes could not be taken back**
+  with the switch off again; **a renamed folder was counted twice**; a mark taken off kept an empty
+  row; a `+` in a mailto became a space. Each fixed, each with its test.
+- **Said, not fixed** (§11 A14 to A17): whose mailbox it is rests on what the organisation's
+  members say; a discussion list is one row per poster's organisation; a message moved between two
+  readings is counted twice until the next count from zero.
+
+**The gates, as run on the machine that wrote this** (Node 22, where the repository asks for 26; no
+container runtime). Each line is a run of 2026-12-26, UTC:
+
+- `pnpm lint`: exit 0. `pnpm typecheck`: no error.
+- `pnpm test` (unit and unit-browser): 31,302 tests in 1,823 files; 31,252 passed, 48 skipped,
+  2 failed. One of the two was a guard of this plan's own, on the delete door as the review left
+  it, which found one more read to route through the list's person and passes since. The other
+  does not pass on this machine and has nothing to do with this branch:
+  `every-release-is-a-starting-point` needs every release tag, and this clone has 6.
+- `pnpm test:ui` (the built app in Chromium, and the real appliance): 199 passed, 3 skipped (WebKit
+  is not installed here), twice before the review's fixes. Among them the new page on a phone in
+  Dutch, and the page on the appliance. Run again after the fixes: 198 passed and one appliance
+  screen that this branch does not touch, `/ui/report`, answered 404, while the guards under
+  `scripts/` ran beside it on the same machine, and some of those rebuild the appliance's bundle.
+  The appliance's file run again alone: 24 of 24.
+- On PostgreSQL 16 from `./scripts/local-pg.sh`, as `app_user` and as the system role, with a
+  throwaway vitest config that points at it: `a-list-that-goes-with-its-yes` (17),
+  `a-scan-started-twice-counts-once` (4), `a-system-role-that-is-not-the-owner` (48, with the 90
+  days deleted as the system role): 69 passed.
+- `./scripts/check-fixture-uuid-collisions.sh`: no collision. The generated indexes
+  (`workplan-index`, `adr-operative`, `lessons`) are current.
+
+**What could not run here, and what ran in its place:**
+
+- **`pnpm test:integration` as CI runs it** (Testcontainers). In its place: the tests that need
+  only a database, on a local PostgreSQL 16. `a-list-made-from-a-real-mailbox.integration.test.ts`
+  needs Stalwart and **has never run**: its first run is CI's.
+- **E2E (managed)**. The smoke's new section ran against stand-ins
+  (`scripts/a-list-the-gate-found-switched-on.unit.test.ts`), never against a stack.
+- **E2E (self-hosted)**. No scenario was written: it needs the switch set in that stack and mail
+  with list headers seeded where other gates count messages, which is not safe to write blind. In
+  its place: the real appliance started on PGlite (`who-writes-on-the-appliance.unit.test.ts`) and
+  opened in Chromium.
+- **Atlas's migration lint**, and anything on Node 26.
+
+**What could not be verified, said plainly:**
+
+- **The three RFCs were not re-read.** `rfc-editor.org` did not answer from this session. What the
+  parser takes from RFC 2369, RFC 2919 and RFC 8058 is written out in §2.2 so that it can be held
+  against the texts.
+- **The subscription pages of Gmail, Outlook.com and Yahoo Mail were not read.** So the list of
+  such pages ships **empty** (§6.3), and no page is named from memory.
+- **No real mailbox was read.** Graph's `internetMessageHeaders` on a listing, what each provider
+  writes in `Authentication-Results`, and that a provider writes its line above a sender's, are
+  taken from seeded fixtures and fakes only. §2.5's rule of the server that stamps most of a
+  mailbox's mail is there so that being wrong about a provider means no link, never a false one.
+- **Whether Google's reviewers take a derived list of senders as within the stated purpose**
+  (`docs/google-oauth-verification.md` §4a).
+
+**What waits for the owner** (the morning note has each with a recommendation): accepting ADR-0056;
+the words of §5.3 and of the yes screen (§6.1), in both languages; the page's English name; the
+seventeen assumptions of §11; and that the Dutch billing page says *abonnement* where §10 D11 keeps
+the billing pages to *plan* (`billing.subtitle`).
 
 ## 1. The situations
 

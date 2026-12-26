@@ -355,7 +355,7 @@ router.post('/:mappingId/scan', authenticate, async (req: AuthenticatedRequest, 
       throw error;
     }
     const started = await withTenantDb(tenantId, pool(), async (db): Promise<CorrespondentScanStarted | null> => {
-      const list = await readCorrespondentList(db, tenantId, mappingId);
+      const list = await yourList(db, tenantId, mappingId, req.userId);
       const scan = list === null ? null : scanViewOf(list, new Date());
       return scan === null ? null : { started: true, scan };
     });
