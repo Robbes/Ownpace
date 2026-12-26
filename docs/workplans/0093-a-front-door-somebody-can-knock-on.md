@@ -4,6 +4,35 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, later: every form read for the fault of that morning, and three more of its kind
+mended.** The card's fault was one of a kind: a screen filled in what nobody typed, and its own
+door refused it. So each form of the app was read against the door it sends to, for a box that
+starts with something stored, computed or copied. Four more were found.
+- **Renaming an organisation nobody named.** Such an organisation is called after what its first
+  person wrote, in the end their address (this door's grant, and the code door), and the rename
+  door refuses an address. *Rename* started its box with the stored name, so with what its own door
+  refuses. For such a name the box now starts empty, the rule stands under the box before the door
+  can say it, and whoever can rename the organisation reads once that its invitations leave the
+  name out, with the door's own sentence behind the fold. Nothing tested renaming on that page at
+  all. Ten cases do now, and the browser suite names such an organisation on a phone, in Dutch,
+  where the name is an address of 63 characters.
+- **Replacing a Nextcloud destination's password** asked for its address again (0078's Status),
+  and **a folder named after a login with a backslash** was refused at *Set up* (0153's Status).
+- **Open, not built: a second move.** Where somebody leaves an address that an earlier address
+  change already ends at, *Your new address* proposes a change the table refuses (`chainedBack`).
+  The refusal says what to change instead, in both languages. The page could offer that change
+  itself: two writes, and a question of its own.
+- **Open, seen on the way:** the *Replace credentials* panel shows a server's address, host and
+  port as boxes, and that door stores none of them: a rotation replaces a secret, not where a
+  migration is rooted (`connections.ts`). An address changed there is not stored, and nothing on
+  the panel says so.
+- **What this reading is.** Nearly forty other forms and presses were read once, each against its
+  door, and found sound; the list is in the pull request. That is a reading, not a proof: the four
+  above were read again and are held by tests. Not read: the presses on one item of a running
+  migration (deletions, moves, failures, verify, finish), the folder pickers, and the presses on a
+  person's own pages.
+- **The managed gate lets somebody in who asked with an address alone** (0179's Status).
+
 **2026-12-26, records: the fix for letting somebody in is on live.** alpha.49 took at 09:38 UTC
 (0132's Status), an hour and a half after the owner reported the fault. In between, the owner let
 somebody in by typing a name into the box (*"I let him in with changes organisation"*).

@@ -2,7 +2,18 @@
 
 > **In one line:** Prefilling the Connections page's credential-rotation form via `knownConnectionValues()` from `connection.config` only, never the encrypted record that holds Dropbox App keys and Google OAuth values, with a descriptor filter dropping any `secret` field.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-26 (update this block at the end of every session)
+
+**2026-12-26: the address a DAV account is rooted at is known too.** A Nextcloud destination asks
+for its address and for no host, and that box is required. *Replace credentials* refuses an empty
+required box, and `knownConnectionValues` had no `url`: so renewing an app password meant typing
+the address again (*"To continue, fill in: DAV base URL"*), to a door that does not store it. The
+list answers it now for every kind that has the box, from `config` alone, as T1 decided. **Never
+an address that carries a sign-in of its own** (`https://name:secret@…`): nothing refuses such an
+address when it is typed, and what stands before the `@` is a secret in a box that is not one. It
+stays in the row, and that box stays empty. Held by four unit cases, and by one against PostgreSQL
+that sends back what the list says with a new password and fails when the address is left out
+again. Found by reading every form against its door (0093's Status).
 
 **2026-12-24: one thing beside `knownValues`, what the account is saved as (0108 T8 (e); merged in
 #2514).** The panel is where a wrong address is put right now, so it says which one is saved, for a
