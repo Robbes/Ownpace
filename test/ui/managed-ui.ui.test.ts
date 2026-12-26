@@ -4154,6 +4154,105 @@ describe('Start a migration, from an address nobody can take along, on a phone (
 });
 
 /**
+ * A SECOND MOVE, ON A PHONE, IN DUTCH (workplan 0168; 2026-12-26). The table
+ * already holds a row that ends at the address being left: somebody who went
+ * from an older address to this one before. The table takes no chain, so the
+ * step moves that row on with the new address, and says so before the answer.
+ * The unit tests hold the writes and their order, against the table's own
+ * rule. What only a browser shows is the sentence drawn on a phone with two
+ * addresses in it, one of them long, and the check saying both lines once.
+ */
+describe('Start a migration, a second move, on a phone (0168)', () => {
+  it('says before the answer that the earlier change moves on, and the check says both', async () => {
+    const { added } = startFlowFixtures();
+    const at = new Date(Date.now() + 60_000).toISOString();
+    added['GET /api/connections'] = {
+      connections: [
+        { id: 'c0000000-0000-4000-8000-000000000001', role: 'source', kind: 'imap', displayName: 'Old mail', status: 'connected', createdAt: at, usedByMigrations: 0, knownValues: { host: 'imap.gmail.com', port: '993', username: 'name@gmail.com' } },
+        { id: 'c0000000-0000-4000-8000-000000000002', role: 'target', kind: 'soverin', displayName: 'New mail', status: 'connected', createdAt: at, usedByMigrations: 0, knownValues: { username: 'first@example.org' } },
+      ],
+    };
+    // What the organisation's table already holds: an older address that became
+    // the one Anna leaves now. A long one, since an address has nowhere to break.
+    const EARLIER = 'hendrik-jan.van.der.heijden@een-oudere-aanbieder.example';
+    // Every case has the table, empty: put back as it was, not taken away.
+    const tableBefore = FIXTURES['GET /api/address-changes'];
+    added['GET /api/address-changes'] = {
+      rows: [
+        {
+          oldAddress: EARLIER,
+          oldKey: EARLIER,
+          newAddress: 'name@gmail.com',
+          state: 'confirmed',
+          setBy: 'admin@example.org',
+          setByYou: false,
+          confirmedBy: 'admin@example.org',
+          confirmedByYou: false,
+          confirmedByThePerson: false,
+          createdAt: '2026-11-22T10:00:00.000Z',
+          confirmedAt: '2026-11-22T10:00:00.000Z',
+          person: null,
+        },
+      ],
+      door: 'api',
+      file: null,
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const page = l.page;
+      const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna' }).waitFor({ timeout: 15_000 });
+      await next('Volgende');
+      await page.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).check({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByText('name@gmail.com').first().waitFor({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Waar gaat het naartoe?' }).waitFor({ timeout: 10_000 });
+      await page.getByText('Stap 5 van 7').waitFor({ timeout: 10_000 });
+      await next('Klaarzetten');
+      await page.getByRole('heading', { level: 2, name: 'Uw nieuwe adres' }).waitFor({ timeout: 15_000 });
+      await page.getByText('Dat adres blijft bij Google en kan dus niet mee.', { exact: false }).waitFor();
+      // start.address.follows: said before the answer, in the table's own last words.
+      await page
+        .getByText(
+          `${EARLIER} wordt nu name@gmail.com. Krijgt name@gmail.com een nieuw adres, dan krijgt ${EARLIER} dat ook: elk oud adres gaat meteen naar het nieuwe.`,
+          { exact: true },
+        )
+        .waitFor({ timeout: 10_000 });
+      expect(await page.getByRole('radio', { checked: true }).count(), 'no answer is chosen for the person').toBe(0);
+      await expectItFitsAPhone(page, 'Start a migration, your new address, a second move');
+      await page.getByRole('radio', { name: 'Ja', exact: true }).check();
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Controleren, dan starten' }).waitFor({ timeout: 15_000 });
+      // Anna is not the one signed in, who confirms it for her (0168 D6).
+      await page
+        .getByText("name@gmail.com wordt first@example.org in contacten, agenda's, taken en deelrechten, bevestigd door u voor Anna")
+        .waitFor({ timeout: 10_000 });
+      // The row that moved on is nobody's and was confirmed, so it stays so, for her.
+      await page
+        .getByText(`${EARLIER} wordt first@example.org in contacten, agenda's, taken en deelrechten, bevestigd door u voor Anna`)
+        .waitFor({ timeout: 10_000 });
+      expect(await page.getByText(`${EARLIER} wordt name@gmail.com`, { exact: false }).count(), 'said as what it was, too').toBe(0);
+      await expectItFitsAPhone(page, 'Start a migration, check, a second move');
+      // Nothing is written before Start, here as anywhere.
+      expect(apiBodies.slice(bodiesBefore).filter((b) => b.key.includes('address-changes'))).toEqual([]);
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Start a migration, a second move, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES['GET /api/address-changes'] = tableBefore;
+    }
+  });
+});
+
+
+/**
  * A NEW LOGIN ON ANOTHER DOMAIN, ON A PHONE, IN DUTCH (workplan 0168; the
  * owner, 2026-11-23, decision (b)). An address at an own domain, leaving for
  * an account that signs in on another: the step asks by itself, says the new
@@ -6977,6 +7076,7 @@ describe('a saved account’s address, put right on a phone (0108 T8 (e))', () =
       password: /^Password|^App password/, // account.password
       connect: 'Connect with Google', // account.google.connect
       save: 'Check and replace', // connections.rotate.save
+      server: 'The server stays as it is: here you replace the sign-in only.', // connections.rotate.server
       becomes: `This account is saved as ${SAVED}. You are changing that to ${RIGHT}.`, // connections.address.becomes
       changed: `This account is now saved as ${RIGHT}.`, // connections.address.changed
       refused:
@@ -6991,6 +7091,7 @@ describe('a saved account’s address, put right on a phone (0108 T8 (e))', () =
       password: /^Wachtwoord|^App-wachtwoord/,
       connect: 'Verbinden met Google',
       save: 'Controleren en vervangen',
+      server: 'De server blijft zoals die is: hier vervangt u alleen de inloggegevens.',
       becomes: `Dit account is opgeslagen als ${SAVED}. U wijzigt dat in ${RIGHT}.`,
       changed: `Dit account is nu opgeslagen als ${RIGHT}.`,
       refused:
@@ -7014,6 +7115,14 @@ describe('a saved account’s address, put right on a phone (0108 T8 (e))', () =
       await row.getByRole('button', { name: w.replace }).click();
       const box = page.getByRole('textbox', { name: w.username });
       expect(await box.inputValue(), 'the login it is saved as was not there to put right').toBe(SAVED);
+      // WHERE ITS SERVER IS (2026-12-26): shown as what the account has, with
+      // one sentence, and in no box. That door stores none of it, so a box
+      // let somebody type another server and believe the account had moved.
+      await page.getByText('cloud.example.org', { exact: true }).waitFor({ timeout: 10_000 });
+      await page.getByText(w.server, { exact: true }).waitFor({ timeout: 10_000 });
+      for (const typed of await page.locator('input').all()) {
+        expect(['cloud.example.org', '443'], 'a setting of the server stands in a box').not.toContain(await typed.inputValue());
+      }
       expect(await page.getByText(w.becomes).count()).toBe(0);
       await box.fill(RIGHT);
       await page.getByText(w.becomes).waitFor({ timeout: 10_000 });
@@ -7035,7 +7144,8 @@ describe('a saved account’s address, put right on a phone (0108 T8 (e))', () =
       await page.getByRole('button', { name: w.save }).click();
       await page.getByText(w.changed).waitFor({ timeout: 10_000 });
       await page.getByRole('listitem').filter({ hasText: RIGHT }).first().waitFor({ timeout: 10_000 });
-      expect(sent().slice(before)).toEqual([expect.objectContaining({ username: RIGHT, password: 'the-new-password' })]);
+      // The sign-in and whose account it is, and nothing of the server.
+      expect(sent().slice(before)).toEqual([{ username: RIGHT, password: 'the-new-password' }]);
       await expectItFitsAPhone(page, `${locale}: the account under its right address`);
       await l.settled();
       expect(l.errors.filter((e) => !e.includes('status of 409')), 'the page raised errors in the browser').toEqual([]);
