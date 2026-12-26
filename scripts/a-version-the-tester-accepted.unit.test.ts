@@ -302,17 +302,18 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // PRIVACY RE-PINNED UNDER 1.0 on 2026-12-26, for the list of who writes to a mailbox (workplan
   // 0188, ADR-0056): a new §4.7, and lines in §2, §4.6, §5, §6, §9 and §10, in both languages, as
   // drafted in 0188 §5.3 and read by the owner (2026-12-26, verbatim: "Privacy words are fine").
-  // The number stays 1.0 with no new acceptance step, as the owner decided for this change on
-  // 2026-12-25 (0188 §10 D9: nobody has accepted the present version yet). Workplan 0188's Status
-  // has both days and these words; the Last updated line moved to 2026-12-26 in both files. Only
-  // the two privacy pins move.
+  // The number stays 1.0 with no new acceptance step: the owner decided so for this change on
+  // 2026-12-25 (0188 §10 D9: nobody has accepted the present version yet), and said it again on
+  // 2026-12-26, asked whether to open this pull request with the policy at 1.0 (verbatim: "yes,
+  // open the privacy PR, keep 1.0"). Workplan 0188's Status has the day and these words; the Last
+  // updated line moved to 2026-12-26 in both files. Only the two privacy pins move.
   'privacy.md@1.0': {
     words: 'c765c5274a1a2fb2d89755dddd6ea0067e254e4baa6cfe7d92410715442e945d',
-    kept: { by: 'the owner', on: '2026-12-25', where: 'docs/workplans/0188-who-writes-to-a-mailbox.md' },
+    kept: { by: 'the owner', on: '2026-12-26', where: 'docs/workplans/0188-who-writes-to-a-mailbox.md' },
   },
   'privacy.nl.md@1.0': {
     words: '80a2ccb19a362b191b618cbb4697cc8d99fa53dd7307d5e130490a827b4d2e0f',
-    kept: { by: 'the owner', on: '2026-12-25', where: 'docs/workplans/0188-who-writes-to-a-mailbox.md' },
+    kept: { by: 'the owner', on: '2026-12-26', where: 'docs/workplans/0188-who-writes-to-a-mailbox.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,

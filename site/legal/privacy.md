@@ -11,7 +11,8 @@
   mailbox (workplan 0188, ADR-0056). The owner decided on 2026-12-25 that the privacy texts are
   altered so that the feature can run, with no new acceptance step, since nobody has accepted the
   present version yet (0188 §10 D9), and on 2026-12-26 read the words drafted in 0188 §5.3 and
-  answered: "Privacy words are fine". So §2 says in one paragraph that Ownpace shows, if asked,
+  answered: "Privacy words are fine"; asked the same day whether the number stays, the owner
+  answered: "keep 1.0". So §2 says in one paragraph that Ownpace shows, if asked,
   who still writes to a mailbox; a new §4.7 says what is read (nine header lines, never a
   subject or a text), what is kept (one line per sender, no link, no line for a person who simply
   wrote), who sees it (only that person), that nothing is sent, and for how long; §4.6 names the

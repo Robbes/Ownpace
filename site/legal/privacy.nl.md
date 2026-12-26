@@ -7,8 +7,8 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
   Still 1.0, edited in place on 2026-12-26 (the owner, of the words drafted in workplan 0188
-  §5.3: "Privacy words are fine"; no new acceptance step, by the owner's decision of 2026-12-25,
-  0188 §10 D9): a new §4.7, *De lijst van wie er naar een mailbox schrijft*, and lines in §2,
+  §5.3: "Privacy words are fine", and of the number: "keep 1.0"; no new acceptance step, as
+  decided on 2026-12-25, 0188 §10 D9): a new §4.7, *De lijst van wie er naar een mailbox schrijft*, and lines in §2,
   §4.6, §5, §6, §9 and §10. Two words follow this text's own where the draft differed: *aanbieder*
   for *provider*, and *sub a* for *onder a*. privacy.md's briefing has what changed and why.
   Still 1.0, edited in place on 2026-12-23 (the owner, that day: "1: yes" and "2: no, keep 1.0";

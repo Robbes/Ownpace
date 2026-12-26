@@ -18,14 +18,19 @@ nothing on. **Merged to `main` on 2026-12-26** (#2544, `4b3ca37`), by the owner'
 privacy texts are altered so that the feature can run, with no new acceptance step, since nobody
 has accepted the present version yet (§10 D9), and on 2026-12-26 read §5.3's words and said:
 *"Privacy words are fine."* So both texts have the new §4.7 and its lines in §2, §4.6, §5, §6, §9
-and §10, the number stays 1.0, and the *Last updated* line reads 2026-12-26 in both. The words
-pinned for that decision of 2026-12-25, by the start of their digest: `privacy.md` c765c5274a1a,
-`privacy.nl.md` 80a2ccb19a36. Two Dutch words follow the published text's own where the draft
+and §10, and the *Last updated* line reads 2026-12-26 in both. The number stays 1.0: asked on
+2026-12-26 whether to open the pull request with the policy at 1.0, the owner said *"yes, open
+the privacy PR, keep 1.0"*. The words pinned on that word of 2026-12-26, by the start of their
+digest: `privacy.md` c765c5274a1a, `privacy.nl.md` 80a2ccb19a36. Two Dutch words follow the published text's own where the draft
 differed (*aanbieder* for *provider*, *sub a* for *onder a*). Said to the owner with it, and not
 decided: §13 of the policy promises notice of material changes; §6's first line still says
 *only* of the migration, beside the new line for the list; and the two questions for the lawyer
-(§11 A8). **This change waits on its own branch: no pull request is opened until the owner asks
-for one.**
+(§11 A8). **In a pull request of its own since 2026-12-26**, opened on the owner's word above.
+
+**The OTA stack has the switch set** (the owner, 2026-12-26: *"Ive upsert the var on ota"*). It
+takes effect when that stack is next brought up: by the nightly gate, from `main`, or by hand. So
+the list is on at OTA from the first build of `main` that has #2544, whether or not the privacy
+texts are merged by then; they are in `main` once their pull request merges.
 
 Branch: `claude/who-writes-to-a-mailbox`, from `main` at `284ba95`. The owner, that evening: *"open
 a pull request when the list is built, use the CI wisely"*. The branch was pushed while no pull
@@ -40,7 +45,7 @@ request was open (which starts no CI); one pull request is opened now that step 
 | T4 the scan | ✅ built | one engine; the worker's eighteenth job, and the appliance's scheduler. Since the fit review: read in parts by itself, held by an operator's hold, and tried again only where that can help (§8.4) |
 | T5 the contract and the doors | ✅ built | seven doors in both editions, described in `openapi.yaml` |
 | T6 the screens | ✅ built | `/mappings/{id}/who-writes` and, since the fit review, the menu's entry and its page `/who-writes` (§6.5), English and Dutch; the way in on a person's page, a migration's page and Finish step 4 |
-| T7 the words outside the app | ✅ written, on a branch | both privacy texts carry §5.3's words under 1.0 (the owner, 2026-12-26: *"Privacy words are fine"*), with their pin; `docs/google-oauth-verification.md` §3, §4 and §4a say it. Not merged: on the branch until the owner asks for a pull request |
+| T7 the words outside the app | ✅ written, in its own pull request | both privacy texts carry §5.3's words under 1.0 (the owner, 2026-12-26: *"Privacy words are fine"*, *"keep 1.0"*), with their pin; `docs/google-oauth-verification.md` §3, §4 and §4a say it |
 | T8 tested where it runs | 🟡 partly | on PostgreSQL, in the browser, on the real appliance: run here. On Stalwart: run by CI on pull request #2544 (below). The managed gate's section: written, run against stand-ins only. An appliance E2E scenario: **not written** |
 | T9 Support's counts | ✅ built | two counts on the operator's page of an organisation, never a name |
 | T10 the watch (step 2) | 📋 not started | by the brief: only after step 1 is whole and green |
@@ -177,10 +182,10 @@ reader's findings were in:
 - **Whether Google's reviewers take a derived list of senders as within the stated purpose**
   (`docs/google-oauth-verification.md` §4a).
 
-**What waits for the owner:** a pull request for the privacy texts, and merging it, which is all
-the switch on managed still waits for; whether the number stays 1.0, said once more in the owner's
-own words; the guide's one sentence for that day (§6.5); and the assumptions of §11 that are not
-marked decided. **Answered on 2026-12-26:** the page's
+**What waits for the owner:** merging the privacy texts' pull request, which is all the switch on
+live still waits for; the guide's one sentence for that day (§6.5); the three points said beside
+the texts (§13's notice, §6's first line, the lawyer's two questions); and the assumptions of §11
+that are not marked decided. **Answered on 2026-12-26:** the page's
 English name and the Dutch of the page as it then stood (*ok*); the Dutch billing page's
 *abonnement*, which stays (*"leave it alone"*); where the menu's entry stands (*"keep the menu
 entry where it is"*); the seven new sentences (*"sentences ok"*); ADR-0056 (*"accept
