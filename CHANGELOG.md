@@ -44,6 +44,24 @@ and a counted view for the operator), and an eighteenth background job, `run-cor
   the latest 90 days after that mailbox's mail migration finished. §2, §4.6, §5, §6, §9 and §10
   each gain its line. English and Dutch.
 
+### Fixed
+
+- **A second move takes the earlier address change with it** (0168). Somebody who went from an
+  older address to this one, and now leaves this one too, has a row *older becomes this* in the
+  organisation's address changes. *Your new address* proposed *this becomes new* beside it, which
+  the table refuses as a chain, and nothing started. The step now says before the answer that the
+  earlier address gets the new one too, and Start writes that first. It stays confirmed where it
+  was and whoever presses Start may confirm it; otherwise it waits for its person, and the check
+  says so. Somebody going back to an address they once left is still refused, in the table's
+  words.
+
+- ***Replace credentials* shows where the server is, and no longer asks for it** (0078). The
+  panel showed a server's address, host and port as boxes, filled in and open to typing, and its
+  door stored none of them: a rotation replaces a sign-in, not where the migrations on an account
+  are rooted. Another server typed there was checked against the old one and called replaced. The
+  three are shown as text now, with one sentence that the server stays and that another server is
+  another account, and the door neither asks for them nor reads them.
+
 ## [0.2.0-alpha.50] - 2026-12-26
 
 A small release, made the morning alpha.49 went live. That morning's fault was one of a kind, a
