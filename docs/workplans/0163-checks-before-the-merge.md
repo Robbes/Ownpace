@@ -16,7 +16,12 @@ the machine now takes a group named after its commit. On the machine every push 
 one group, as before. A pull request's commits share one, so that a new commit cancels the run of
 the one before, and a dispatch keeps its own. Guard: `a-merge-that-ran-beside-the-socket`,
 property 9, which works out the group for two commits in each state of the switch, with four
-mutations of the real file. Open: two merges close together on `main`, each with its run.
+mutations of the real file. **Read on `main` the same night:** the change merged at 01:16:07 UTC
+and the next one, #2542, at 01:18:36. The second's run (51876515077) started its first job at
+01:18:40 and ended at 01:19:56, while the first's (51876240334) went on until 01:25:36: in one
+group it would have waited those six minutes. In the first run the jobs after `detect-changes`
+waited 36 to 76 seconds for a runner, with a pull request's run beside it, which is what 20 jobs
+at one time cost (`docs/testing.md`).
 
 **2026-12-26: a push to `main` runs its two suites in shards, and a release reads every one (T15,
 new).** In #2540. On 2026-12-25 the preflight of alpha.48's release waited 38 minutes for its
