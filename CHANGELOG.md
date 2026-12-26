@@ -4,6 +4,31 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+Who writes to a mailbox (0188), after the owner's first reading on the OTA stack, where its switch
+is on. It is still off wherever nobody set `OWNPACE_WHO_WRITES=true`. No migration.
+
+### Changed
+
+- **A list of who writes can be made before and while a mailbox's mail is copied** (0188; an
+  amendment of ADR-0056 that waits for the owner). Until now a reading waited for the first copy
+  of the mailbox's mail, and was refused as *Not started* before that. It waits no longer:
+  somebody who wants to tidy up first can. Where the list is offered, a sentence now says when
+  it can be made: as soon as a mailbox is in a migration, and afterwards too, up to 90 days after
+  its mail migration has finished, while the old mailbox is still there to read. Both editions.
+
+### Fixed
+
+- **The list of who writes no longer says that an address stays the same** (0188; found by the
+  owner's first reading on the OTA stack, where the switch is on). A mailbox with no confirmed
+  new address was told *Your address stays the same*, also when it was leaving its provider and
+  its new address was only not confirmed yet. The page now says that no new address is
+  confirmed, and where to confirm one. Both editions.
+- **No list of who writes is made once its 90 days are over** (0188). A list is deleted at the
+  latest 90 days after its mailbox's mail migration finished, but a yes given after that day
+  still made one, which the nightly clean-up then deleted. The yes and the reading are now
+  refused (`term_over`), and the page says so beforehand in the place of its buttons. Both
+  editions; the list's answer and each mailbox of the first door gain `cannotStart`.
+
 ## [0.2.0-alpha.50] - 2026-12-26
 
 Made the day alpha.49 went live, and folded a second time the same afternoon. The fault of that
@@ -57,25 +82,6 @@ copy the deploy takes before it.
   line per sender and no link; shown only to you; nothing sent; deleted when you delete it and at
   the latest 90 days after that mailbox's mail migration finished. §2, §4.6, §5, §6, §9 and §10
   each gain its line. English and Dutch.
-- **A list of who writes can be made before and while a mailbox's mail is copied** (0188; an
-  amendment of ADR-0056 that waits for the owner). Until now a reading waited for the first copy
-  of the mailbox's mail, and was refused as *Not started* before that. It waits no longer:
-  somebody who wants to tidy up first can. Where the list is offered, a sentence now says when
-  it can be made: as soon as a mailbox is in a migration, and afterwards too, up to 90 days after
-  its mail migration has finished, while the old mailbox is still there to read. Both editions.
-
-### Fixed
-
-- **The list of who writes no longer says that an address stays the same** (0188; found by the
-  owner's first reading on the OTA stack, where the switch is on). A mailbox with no confirmed
-  new address was told *Your address stays the same*, also when it was leaving its provider and
-  its new address was only not confirmed yet. The page now says that no new address is
-  confirmed, and where to confirm one. Both editions.
-- **No list of who writes is made once its 90 days are over** (0188). A list is deleted at the
-  latest 90 days after its mailbox's mail migration finished, but a yes given after that day
-  still made one, which the nightly clean-up then deleted. The yes and the reading are now
-  refused (`term_over`), and the page says so beforehand in the place of its buttons. Both
-  editions; the list's answer and each mailbox of the first door gain `cannotStart`.
 
 ### Fixed
 
