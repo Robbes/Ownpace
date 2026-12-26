@@ -41,6 +41,28 @@ export interface AskedAddress {
    * No if ‹new› is only temporary, until your own domain moves*.
    */
   readonly why: 'list' | 'declared' | 'otherDomain';
+  /**
+   * THE ROWS THAT END AT THIS ADDRESS (2026-12-26), where the table holds
+   * any: a second move. Somebody who went from A to B and now leaves B has a
+   * row *A becomes B*, and the table takes no chain: a row *B becomes C*
+   * beside it is refused, with a sentence that says to change the first one
+   * instead. So a new address for B moves these rows on to it as well, which
+   * the question says before it is answered, and Start writes them first.
+   * Left out where there is none.
+   */
+  readonly follows?: ReadonlyArray<AddressChange>;
+}
+
+/**
+ * Whether a row that ends at an address being left moves on to that address's
+ * new one. Not to something that is no address, which the table refuses for
+ * the question itself; and not where the new address is the row's own old
+ * one, somebody moving back to an address they left: that row would say an
+ * address becomes itself, and taking it away is not this step's to do (it
+ * never deletes a row it did not add).
+ */
+export function movesOnTo(row: AddressChange, next: string | undefined): next is string {
+  return next !== undefined && isAddress(next) && addressKey(next) !== row.oldKey;
 }
 
 export interface AddressProposals {
@@ -124,11 +146,13 @@ export function addressProposals(input: {
     const key = addressKey(old);
     if (seen.has(key) || key === newKey || inTable.has(key)) continue;
     seen.add(key);
+    const ending = input.table.filter((r) => r.oldKey !== key && addressKey(r.newAddress) === key);
+    const follows = ending.length > 0 ? { follows: ending } : {};
     const leaving = cannotTakeAlong(old);
-    if (leaving !== null) asked.push({ old, provider: leaving.provider, why: 'list' });
-    else if (input.declared) asked.push({ old, provider: null, why: 'declared' });
+    if (leaving !== null) asked.push({ old, provider: leaving.provider, why: 'list', ...follows });
+    else if (input.declared) asked.push({ old, provider: null, why: 'declared', ...follows });
     else if (newAddress !== undefined && onAnotherDomain(old, newAddress)) {
-      asked.push({ old, provider: null, why: 'otherDomain' });
+      asked.push({ old, provider: null, why: 'otherDomain', ...follows });
     }
   }
   const sourceKeys = new Set(input.sources.filter(isAddress).map(addressKey));
@@ -182,6 +206,7 @@ const Question: React.FC<{
   const typedId = React.useId();
   const failureId = React.useId();
   const otherDomainId = React.useId();
+  const followsId = React.useId();
   const typed = answer?.typed ?? '';
   const choose = (choice: AddressAnswer['choice']) => onAnswer({ choice, typed });
   const proposed = newAddress !== undefined;
@@ -196,6 +221,15 @@ const Question: React.FC<{
           ? t('start.address.another')
           : t('start.address.this');
   const typedShown = !proposed || answer?.choice === 'another';
+  // The rows that move on with this address, said before the answer. Left
+  // unsaid only for a row whose own old address is the new one, which would
+  // not move (`movesOnTo`); while an address is still being typed, every one
+  // stays named.
+  const next = answer?.choice === 'another' || !proposed ? typed.trim() : newAddress;
+  const follows = (asked.follows ?? []).filter(
+    (row) => next === undefined || !isAddress(next) || addressKey(next) !== row.oldKey,
+  );
+  const describedBy = [otherDomain ? otherDomainId : '', follows.length > 0 ? followsId : ''].filter(Boolean).join(' ');
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-700">
@@ -210,7 +244,12 @@ const Question: React.FC<{
           {t('start.address.otherDomain.hint', { new: newAddress })}
         </p>
       )}
-      <fieldset {...(otherDomain ? { 'aria-describedby': otherDomainId } : {})}>
+      {follows.length > 0 && (
+        <p id={followsId} className="text-sm text-gray-700 break-words">
+          {follows.map((row) => t('start.address.follows', { from: row.oldAddress, old: asked.old })).join(' ')}
+        </p>
+      )}
+      <fieldset {...(describedBy === '' ? {} : { 'aria-describedby': describedBy })}>
         <legend className="text-base font-semibold text-gray-900">
           {proposed
             ? t('start.address.use', { new: newAddress, old: asked.old })
