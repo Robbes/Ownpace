@@ -49,6 +49,19 @@ import type { Bilingual } from './link-holder-refusals.ts';
 /** The version of the yes screen's notice (0188 §6.1). A change of its words is a new value. */
 export const CORRESPONDENT_NOTICE = '2026-12-25';
 
+/**
+ * The version of the notice a yes for AN ACCOUNT'S list is given to (0188
+ * §12). Other words than a migration's: it says that the yes is for the
+ * person's own mailbox, and that the list is kept 90 days from the yes. So it
+ * is another notice, and a yes names which of the two it read.
+ */
+export const CORRESPONDENT_ACCOUNT_NOTICE = '2026-12-26-account';
+
+/** The notice a yes for a list must name now, by what the list hangs on. */
+export function correspondentNoticeFor(of: CorrespondentListOf): string {
+  return of === 'account' ? CORRESPONDENT_ACCOUNT_NOTICE : CORRESPONDENT_NOTICE;
+}
+
 /** Who said yes, or marked a sender, on the appliance's own page: nobody signs in there. */
 export const CORRESPONDENT_OPERATOR = 'operator';
 
@@ -200,7 +213,23 @@ export interface StoredCorrespondent {
 /** `GET /correspondents`: is the feature on here, and which mailboxes are yours. */
 export interface CorrespondentOverview {
   readonly enabled: boolean;
+  /** The mailboxes of your own migrations. */
   readonly mailboxes: ReadonlyArray<CorrespondentMailbox>;
+  /**
+   * The accounts a list can be made from before they are in any migration
+   * (0188 §12): empty wherever that is not turned on, and always on the
+   * appliance, which has no account apart from its migrations.
+   */
+  readonly accounts: ReadonlyArray<CorrespondentAccount>;
+}
+
+/** One account, in no migration of mail, that a list can be made from. */
+export interface CorrespondentAccount {
+  readonly accountId: string;
+  /** The account's address, or its name where it has none. */
+  readonly mailbox: string;
+  /** Whether the one asking gave a yes for it. */
+  readonly consented: boolean;
 }
 
 /** One mailbox of yours that a list can be made for. */
@@ -261,9 +290,14 @@ export interface CorrespondentRow {
 
 /** `GET /correspondents/{mappingId}`. */
 export interface CorrespondentListView {
-  readonly mappingId: string;
+  /** What the list hangs on: a migration, or an account that is in no migration of mail (0188 §12). */
+  readonly of: CorrespondentListOf;
+  /** The migration, for a migration's list; null for an account's. */
+  readonly mappingId: string | null;
+  /** The account, for a list made from an account; null for a migration's. */
+  readonly accountId: string | null;
   readonly mailbox: string;
-  /** The notice a yes must name now (`CORRESPONDENT_NOTICE`). */
+  /** The notice a yes must name now (`correspondentNoticeFor`). */
   readonly notice: string;
   /** The yes, or null while none was given: then nothing below was read. */
   readonly consent: { readonly at: string; readonly notice: string } | null;
@@ -426,6 +460,21 @@ export function whoWritesAvailability(env: Readonly<Record<string, string | unde
   return env[WHO_WRITES_SWITCH] === 'true';
 }
 
+/** The second switch's name (0188 §12): a list made from an account. Off by default. */
+export const WHO_WRITES_ACCOUNTS_SWITCH = 'OWNPACE_WHO_WRITES_ACCOUNTS';
+
+/**
+ * May a list be made from an account that is in no migration, in this
+ * deployment? Only where the list itself is on AND this second switch is
+ * exactly `true`. A switch of its own, because the privacy policy does not
+ * say this yet: it names a mailbox's mail migration, and an account in no
+ * migration has none. So this is off wherever the first switch is on today,
+ * until somebody sets it (0188 §12).
+ */
+export function whoWritesFromAccountsAvailability(env: Readonly<Record<string, string | undefined>>): boolean {
+  return whoWritesAvailability(env) && env[WHO_WRITES_ACCOUNTS_SWITCH] === 'true';
+}
+
 // ---------------------------------------------------------------------------
 // Whose mailbox it is
 // ---------------------------------------------------------------------------
@@ -449,6 +498,77 @@ export function listIsYours(who: {
   if (!who.signedIn) return true;
   if (who.viewer === undefined || who.viewer === null || who.viewer === '') return false;
   return who.personIsMember === who.viewer;
+}
+
+/**
+ * WHO MAY MAKE, SEE AND USE A LIST MADE FROM AN ACCOUNT (0188 §12, §11 A23).
+ *
+ * An account in no migration is with no person, so the rule above has
+ * nothing to ask. What holds instead:
+ *
+ *  - only somebody SIGNED IN, as everywhere on managed;
+ *  - while there is no list, any member may give the yes, and the yes says
+ *    that the mailbox is their own: the notice an account's yes is given to
+ *    says so in its first line (`CORRESPONDENT_ACCOUNT_NOTICE`);
+ *  - once there is a list, it is its yes's member's and nobody else's. No
+ *    owner's or admin's view, and no second yes beside it.
+ *
+ * WHAT THIS RESTS ON, SAID PLAINLY: the member's own word that the mailbox is
+ * theirs. Who added an account is recorded nowhere, and in a household it is
+ * often the owner who adds everybody's. It is the trust a migration's list
+ * rests on too, where any member can say which person they are (0188 §4).
+ */
+export function accountListIsYours(who: {
+  /** The signed-in member's own id. */
+  readonly viewer?: string | null;
+  /** The member whose yes the account's list carries, or null while there is none. */
+  readonly listBy: string | null;
+}): boolean {
+  if (who.viewer === undefined || who.viewer === null || who.viewer === '') return false;
+  return who.listBy === null || who.listBy === who.viewer;
+}
+
+/**
+ * AN ACCOUNT, AS A LIST READS IT (0188 §12). What the managed API says of one
+ * `connection` row before a list is made from it; the rule below reads only
+ * this. The appliance has no such thing: its accounts are its migrations'.
+ */
+export interface CorrespondentAccountFacts {
+  readonly accountId: string;
+  /** The account's address as a person knows it, or its name where it has none. */
+  readonly shown: string;
+  /** Every address of the account, as matching keys (`addressKey`): what it sent itself is skipped. */
+  readonly ownKeys: ReadonlyArray<string>;
+  /** The kind of the account (`connection.kind`). */
+  readonly sourceKind: string;
+  /** Is it an account mail is copied FROM? A destination is never read for a list. */
+  readonly isSource: boolean;
+  /** Does an account of this kind carry mail at all? */
+  readonly carriesMail: boolean;
+  /**
+   * Does the account hold its own sign-in? One saved for a person to connect
+   * through their link does not: its sign-in is that person's, on their
+   * migrations, and so is its list.
+   */
+  readonly holdsItsSignIn: boolean;
+  /** Is this a test organisation? It reads only what is marked, and a marker is a migration's. */
+  readonly testOrganisation: boolean;
+  /** The migrations that copy mail from this account. With one, its list is that migration's. */
+  readonly mailMigrations: ReadonlyArray<string>;
+}
+
+/**
+ * May a list be made from this account, as far as the account goes? Null
+ * where it may. In this order, so that the sentence is about the first thing
+ * that is in the way.
+ */
+export function accountListMayBe(account: CorrespondentAccountFacts): CorrespondentRefusal | null {
+  if (!account.isSource) return notASourceAccount();
+  if (!account.carriesMail) return accountHasNoMail();
+  if (account.mailMigrations.length > 0) return inAMigration(account.mailMigrations[0]!);
+  if (!account.holdsItsSignIn) return accountNotConnected();
+  if (account.testOrganisation) return notInATestOrganisation();
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -561,6 +681,14 @@ export const SENDER_NOT_FOUND = 'sender_not_found';
 export const NOTHING_TO_MOVE = 'nothing_to_move';
 export const INVALID_CORRESPONDENT_REQUEST = 'invalid_request';
 export const MAILBOX_NOT_READABLE = 'mailbox_not_readable';
+export const ACCOUNTS_NOT_ENABLED = 'accounts_not_enabled';
+export const ACCOUNT_NOT_FOUND = 'account_not_found';
+export const LIST_IS_SOMEBODY_ELSES = 'list_is_somebody_elses';
+export const NOT_A_SOURCE_ACCOUNT = 'not_a_source_account';
+export const ACCOUNT_HAS_NO_MAIL = 'account_has_no_mail';
+export const ACCOUNT_NOT_CONNECTED = 'account_not_connected';
+export const IN_A_MIGRATION = 'in_a_migration';
+export const NOT_IN_A_TEST_ORGANISATION = 'not_in_a_test_organisation';
 
 /** A refusal as it is answered: `{error, message, messageNl}`, and what it names. */
 export interface CorrespondentRefusal {
@@ -569,14 +697,18 @@ export interface CorrespondentRefusal {
   readonly messageNl: string;
   /** For `scan_pace`: when the next scan may start. */
   readonly nextScanAt?: string;
+  /** For `in_a_migration`: the migration whose page the mailbox's list is on. */
+  readonly mappingId?: string;
 }
 
 /** The status a refusal is answered with. */
 export function correspondentRefusalStatus(refusal: CorrespondentRefusal): 400 | 403 | 404 | 409 {
   switch (refusal.error) {
     case NOT_YOUR_MAILBOX:
+    case LIST_IS_SOMEBODY_ELSES:
       return 403;
     case MAILBOX_NOT_FOUND:
+    case ACCOUNT_NOT_FOUND:
     case SENDER_NOT_FOUND:
       return 404;
     case INVALID_CORRESPONDENT_REQUEST:
@@ -614,6 +746,72 @@ export function mailboxNotFound(): CorrespondentRefusal {
   return refusal(MAILBOX_NOT_FOUND, {
     en: 'This migration was not found. It may have been deleted.',
     nl: 'Deze migratie is niet gevonden. Misschien is ze verwijderd.',
+  });
+}
+
+/** A list made from an account is not turned on in this deployment (the second switch, 0188 §12). */
+export function accountsNotEnabled(): CorrespondentRefusal {
+  return refusal(ACCOUNTS_NOT_ENABLED, {
+    en: 'Making this list from an account that is in no migration is not turned on here.',
+    nl: 'Deze lijst maken van een account dat in geen migratie staat, staat hier niet aan.',
+  });
+}
+
+export function accountNotFound(): CorrespondentRefusal {
+  return refusal(ACCOUNT_NOT_FOUND, {
+    en: 'This account was not found. It may have been deleted.',
+    nl: 'Dit account is niet gevonden. Misschien is het verwijderd.',
+  });
+}
+
+/** An account's list is its yes's member's, and nobody else's (`accountListIsYours`). */
+export function listIsSomebodyElses(): CorrespondentRefusal {
+  return refusal(LIST_IS_SOMEBODY_ELSES, {
+    en: 'Another member made the list for this mailbox, and only they can see it.',
+    nl: 'Een ander lid heeft de lijst voor deze mailbox gemaakt, en alleen dat lid kan haar zien.',
+  });
+}
+
+/** A destination is never read for a list. */
+export function notASourceAccount(): CorrespondentRefusal {
+  return refusal(NOT_A_SOURCE_ACCOUNT, {
+    en: 'This list is made from the mailbox you are leaving. This account is one you are going to.',
+    nl: 'Deze lijst wordt gemaakt van de mailbox die u verlaat. Dit account is er een waar u naartoe gaat.',
+  });
+}
+
+export function accountHasNoMail(): CorrespondentRefusal {
+  return refusal(ACCOUNT_HAS_NO_MAIL, {
+    en: 'This account has no mailbox, so there is nothing to make a list from.',
+    nl: 'Dit account heeft geen mailbox, dus er is niets om een lijst van te maken.',
+  });
+}
+
+/** An account saved for a person to connect: its sign-in, and its list, are that person's. */
+export function accountNotConnected(): CorrespondentRefusal {
+  return refusal(ACCOUNT_NOT_CONNECTED, {
+    en: 'This account is waiting to be connected by the person whose it is. Their list is made on the page of their migration.',
+    nl: 'Dit account wacht tot de persoon van wie het is het verbindt. De lijst wordt gemaakt op de pagina van de migratie van die persoon.',
+  });
+}
+
+/** The account is read by a migration of mail: its list is that migration's. */
+export function inAMigration(mappingId: string): CorrespondentRefusal {
+  return refusal(
+    IN_A_MIGRATION,
+    {
+      en: 'This mailbox is in a migration. Its list is on the page of that migration.',
+      nl: 'Deze mailbox staat in een migratie. De lijst staat op de pagina van die migratie.',
+    },
+    { mappingId },
+  );
+}
+
+/** A test organisation reads only what is marked, and a marker is a migration's (ADR-0053). */
+export function notInATestOrganisation(): CorrespondentRefusal {
+  return refusal(NOT_IN_A_TEST_ORGANISATION, {
+    en: 'A test organisation reads only what is marked for the test, so no list is made from an account here. Make it from a migration.',
+    nl: 'Een testorganisatie leest alleen wat voor de test is gemarkeerd. Daarom wordt hier geen lijst van een account gemaakt. Maak haar van een migratie.',
   });
 }
 

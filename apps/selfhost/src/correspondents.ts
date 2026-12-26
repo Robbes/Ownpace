@@ -167,7 +167,10 @@ async function listView(db: PgDatabase, m: LoadedMapping, mailbox: Correspondent
   const list = await readCorrespondentList(db, tenantId, m.mailboxMappingId);
   const senders = list === null ? [] : await readCorrespondents(db, tenantId, m.mailboxMappingId);
   return {
+    // On the appliance a list is always its migration's: it has no account apart from one (0188 §12).
+    of: 'migration',
     mappingId: m.config.mappingId,
+    accountId: null,
     mailbox: mailbox.shown,
     notice: CORRESPONDENT_NOTICE,
     consent: list === null ? null : { at: list.consentedAt.toISOString(), notice: list.notice },
@@ -204,7 +207,7 @@ export async function handleCorrespondents(
   if (rawId === undefined) {
     if (method !== 'GET') return false;
     if (!on) {
-      ctx.sendJson(res, 200, { enabled: false, mailboxes: [] } satisfies CorrespondentOverview);
+      ctx.sendJson(res, 200, { enabled: false, mailboxes: [], accounts: [] } satisfies CorrespondentOverview);
       return true;
     }
     const mailboxes = [];
@@ -221,7 +224,7 @@ export async function handleCorrespondents(
         cannotStart: whyNoReadingNow(row.mailbox, now()),
       });
     }
-    ctx.sendJson(res, 200, { enabled: true, mailboxes } satisfies CorrespondentOverview);
+    ctx.sendJson(res, 200, { enabled: true, mailboxes, accounts: [] } satisfies CorrespondentOverview);
     return true;
   }
 

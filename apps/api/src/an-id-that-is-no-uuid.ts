@@ -52,6 +52,8 @@ export const UUID_PATH_PARAMS = [
   'mappingId',
   // A sender on the list of who writes to a mailbox (workplan 0188 T5): named by its row's id, never by its name.
   'correspondentId',
+  // An account a list of who writes is made from, before it is in any migration (workplan 0188 §12).
+  'accountId',
   'tenantId',
   'memberId',
   'personId',

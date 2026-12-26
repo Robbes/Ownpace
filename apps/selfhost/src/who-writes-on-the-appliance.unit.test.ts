@@ -263,7 +263,7 @@ describe('switched off, which is how an appliance starts', () => {
     env = {};
     const res = await ask('GET', '/correspondents');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ enabled: false, mailboxes: [] });
+    expect(res.body).toEqual({ enabled: false, mailboxes: [], accounts: [] });
     shapedAs('CorrespondentOverview', res.body);
   });
 
@@ -313,6 +313,8 @@ describe('switched on', () => {
         // Its first copy is still being made, and a list can be made for it all the same.
         { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null },
       ],
+      // The appliance has no account apart from its migrations (0188 §12).
+      accounts: [],
     });
     await yes();
     expect((await ask('GET', '/correspondents')).body.mailboxes).toEqual([
@@ -823,11 +825,11 @@ describe('the appliance itself', () => {
     handle = await start({ persistence: 'pglite', pgliteDataDir: data, configDir: cfg, port: 0, host: '127.0.0.1' });
     const at = `http://127.0.0.1:${handle.port}`;
 
-    expect((await ask('GET', '/correspondents', undefined, at)).body).toEqual({ enabled: false, mailboxes: [] });
+    expect((await ask('GET', '/correspondents', undefined, at)).body).toEqual({ enabled: false, mailboxes: [], accounts: [] });
     refused(await ask('PUT', `/correspondents/${P}52/consent`, { notice: CORRESPONDENT_NOTICE }, at), 409, 'not_enabled');
 
     process.env.OWNPACE_WHO_WRITES = 'true';
-    expect((await ask('GET', '/correspondents', undefined, at)).body).toEqual({ enabled: true, mailboxes: [] });
+    expect((await ask('GET', '/correspondents', undefined, at)).body).toEqual({ enabled: true, mailboxes: [], accounts: [] });
     refused(await ask('GET', `/correspondents/${P}52`, undefined, at), 409, 'no_mail_here');
     refused(await ask('GET', `/correspondents/${P}77`, undefined, at), 404, 'mailbox_not_found');
   }, 120_000);

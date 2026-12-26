@@ -319,7 +319,7 @@ describe('switched off, as every deployment is until it says otherwise', () => {
   it('the first door says so, and names no mailbox', async () => {
     const res = await request(app).get('/api/correspondents');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ enabled: false, mailboxes: [] });
+    expect(res.body).toEqual({ enabled: false, mailboxes: [], accounts: [] });
     shapedAs('CorrespondentOverview', res.body);
   });
 
@@ -361,6 +361,8 @@ describe('only the person signed in, for their own mailbox', () => {
         // Its first copy is still being made, and a list can be made for it all the same.
         { mappingId: JANS_COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null },
       ],
+      // A list from an account has a switch of its own, which is off (0188 §12).
+      accounts: [],
     });
     as(ELS, OURS, 'admin');
     expect((await request(app).get('/api/correspondents')).body.mailboxes).toEqual([
@@ -475,7 +477,9 @@ describe('the yes comes first', () => {
     expect(res.status).toBe(200);
     shapedAs('CorrespondentListView', res.body);
     expect(res.body).toEqual({
+      of: 'migration',
       mappingId: JANS,
+      accountId: null,
       mailbox: 'jan@old.example',
       notice: CORRESPONDENT_NOTICE,
       consent: null,

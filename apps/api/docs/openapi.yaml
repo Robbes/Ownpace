@@ -8474,6 +8474,11 @@ paths:
         person the asker said they are (`person.user_id`, ADR-0050) and that
         copy mail. An owner or an admin gets no other member's mailbox here.
 
+        `accounts` are the accounts a list can be made from before they are in
+        any migration (workplan 0188 §12): empty unless the deployment also
+        set `OWNPACE_WHO_WRITES_ACCOUNTS=true`, and always empty on the
+        appliance. An account another member made a list for is not named.
+
         **The appliance answers `GET /correspondents` in the same shape.**
         Nobody signs in there, so every mailbox it is set up with is listed.
 
@@ -8824,6 +8829,317 @@ paths:
             `no_mail_here`: the migration copies no mail.
             `nothing_to_move`: no new address is confirmed for the mailbox,
             so there is none to give a sender.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+
+  /api/correspondents/accounts/{accountId}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Who writes]
+      summary: The list of who writes to an account's mailbox, before it is in any migration
+      description: |
+        A list made from an account (workplan 0188 §12; ADR-0056's amendment
+        log), in the shape of a migration's list with `of: account`. The
+        same six doors as `/api/correspondents/{mappingId}`, for an account
+        that is in no migration of mail. **Managed only**: the appliance has
+        no account apart from its migrations.
+
+        Every door here asks, in this order: that the list is turned on
+        (`OWNPACE_WHO_WRITES`); that a list from an account is
+        (`OWNPACE_WHO_WRITES_ACCOUNTS`, a switch of its own, off by default);
+        that a list may be made from this account (one mail is copied from,
+        that carries mail, holds its own sign-in, is in no migration of mail,
+        and is in no test organisation); and that its list is the asker's.
+
+        **Whose it is.** An account in no migration is with no person. While
+        it has no list, any signed-in member may ask; the yes says that the
+        mailbox is their own. Once it has a list, only the member whose yes
+        it carries: `list_is_somebody_elses` for anybody else, whatever
+        their role.
+
+        **In a migration of mail** an account has no list of its own:
+        `in_a_migration` names the migration whose list it is. A list its
+        member made here before moves into that migration, with its senders
+        and what was marked, the first time that migration's list is asked.
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentListView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`list_is_somebody_elses`: another member made the list for this account.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`account_not_found`: the organisation has no such account.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `not_enabled`: the list is not turned on in this deployment.
+            `accounts_not_enabled`: a list from an account is not turned on
+            here. And why no list is made from this account: `not_a_source_account`,
+            `account_has_no_mail`, `in_a_migration` (with `mappingId`: its
+            list is that migration's), `account_not_connected`,
+            `not_in_a_test_organisation`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+    delete:
+      tags: [Who writes]
+      summary: Delete an account's list, and take the yes back
+      description: |
+        As for a migration's list: the row that holds the yes is deleted, and
+        the senders and what was marked go with it. Answers the list as it
+        now is. Recorded in the audit log by the account's id.
+
+        **A yes can always be taken back**, by whoever gave it: this door is
+        not refused by either switch, nor because the account is in a
+        migration now or is no longer connected. Nobody else can delete it.
+      responses:
+        '200':
+          description: The list as it now is.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentListView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`list_is_somebody_elses`: another member made the list for this account.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`account_not_found`: the organisation has no such account.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+
+  /api/correspondents/accounts/{accountId}/consent:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    put:
+      tags: [Who writes]
+      summary: Say yes to the list for an account's mailbox, as your own
+      description: |
+        Records the yes, which for an account also says whose mailbox it is:
+        the notice an account's yes is given to says in its first line that
+        the mailbox is the member's own. So `notice` must name **the
+        account's notice**, the one `GET` answered; a migration's is refused
+        `wrong_notice`. The same yes again changes nothing.
+
+        The list is kept at most 90 days from this yes, and deleted with the
+        account. While another member's list exists the yes is refused
+        `list_is_somebody_elses`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [notice]
+              properties:
+                notice: { type: string, description: The notice the screen carried. }
+      responses:
+        '200':
+          description: The list, with the yes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentListView' }
+        '400':
+          description: '`invalid_request`: no notice was named.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`list_is_somebody_elses`: another member made the list for this account.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`account_not_found`: the organisation has no such account.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `not_enabled`: the list is not turned on in this deployment.
+            `accounts_not_enabled`: a list from an account is not turned on
+            here. And why no list is made from this account: `not_a_source_account`,
+            `account_has_no_mail`, `in_a_migration` (with `mappingId`: its
+            list is that migration's), `account_not_connected`,
+            `not_in_a_test_organisation`.
+            `wrong_notice`: the notice named is not the account's, as the
+            screen carries it now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+
+  /api/correspondents/accounts/{accountId}/scan:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Who writes]
+      summary: Start reading an account's mailbox for the list
+      description: |
+        As `POST /api/correspondents/{mappingId}/scan`: header lines only,
+        one reading per mailbox at a time, in parts that go on by themselves,
+        and on Free the pace of a pass. The mailbox is opened from the
+        account's own row; the job's payload carries the organisation's id
+        and the account's, and nothing else.
+      responses:
+        '202':
+          description: A reading was started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentScanStarted' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`list_is_somebody_elses`: another member made the list for this account.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`account_not_found`: the organisation has no such account.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `platform_held` or `organisation_held` (`PlatformHeld`),
+            `account_closed` (`AccountClosed`): asked first, as at every door
+            that starts work. Then, as `CorrespondentRefusal`: `not_enabled`;
+            `accounts_not_enabled`; why no list is made from this account
+            (as `GET`); `no_yes`; `scan_pace` (with `nextScanAt`);
+            `already_scanning`. Either way nothing was enqueued or read.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/PlatformHeld'
+                  - $ref: '#/components/schemas/AccountClosed'
+
+  /api/correspondents/accounts/{accountId}/senders/{correspondentId}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CorrespondentId'
+    get:
+      tags: [Who writes]
+      summary: One sender of an account's list, and what the person can do about it
+      description: |
+        As `GET /api/correspondents/{mappingId}/senders/{correspondentId}`:
+        the sender's last message is read again from the account's mailbox,
+        and nothing is stored or sent.
+      responses:
+        '200':
+          description: The sender, and what can be done.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`list_is_somebody_elses`: another member made the list for this account.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`account_not_found`, or `sender_not_found`.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `not_enabled`: the list is not turned on in this deployment.
+            `accounts_not_enabled`: a list from an account is not turned on
+            here. And why no list is made from this account: `not_a_source_account`,
+            `account_has_no_mail`, `in_a_migration` (with `mappingId`: its
+            list is that migration's), `account_not_connected`,
+            `not_in_a_test_organisation`.
+            `no_yes`. `mailbox_not_readable`: the account's mailbox could
+            not be read now. `account_closed` (`AccountClosed`).
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/AccountClosed'
+
+  /api/correspondents/accounts/{accountId}/senders/{correspondentId}/actions:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CorrespondentId'
+    post:
+      tags: [Who writes]
+      summary: Record what the person did about a sender of an account's list
+      description: |
+        As `POST /api/correspondents/{mappingId}/senders/{correspondentId}/actions`.
+        `moved` is refused where no new address is confirmed for the
+        account's mailbox (`nothing_to_move`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [stopped, moved, kept, cleared] }
+      responses:
+        '200':
+          description: The sender, with its mark.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRow' }
+        '400':
+          description: '`invalid_request`: not one of the four.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`list_is_somebody_elses`: another member made the list for this account.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`account_not_found`, or `sender_not_found`.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `not_enabled`: the list is not turned on in this deployment.
+            `accounts_not_enabled`: a list from an account is not turned on
+            here. And why no list is made from this account: `not_a_source_account`,
+            `account_has_no_mail`, `in_a_migration` (with `mappingId`: its
+            list is that migration's), `account_not_connected`,
+            `not_in_a_test_organisation`.
+            `no_yes`. `nothing_to_move`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
@@ -11184,6 +11500,12 @@ components:
       required: true
       description: The migration's id.
       schema: { type: string, format: uuid }
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      description: The account's id, as the Accounts page names it.
+      schema: { type: string, format: uuid }
     CorrespondentId:
       name: correspondentId
       in: path
@@ -11940,7 +12262,7 @@ components:
     CorrespondentOverview:
       type: object
       description: Whether the list of who writes is turned on here, and which mailboxes are the asker's own.
-      required: [enabled, mailboxes]
+      required: [enabled, mailboxes, accounts]
       properties:
         enabled:
           type: boolean
@@ -11955,6 +12277,19 @@ components:
               mailbox: { type: string, description: The mailbox's address, or the migration's name where it has none. }
               consented: { type: boolean, description: Whether a yes was given for this mailbox. }
               cannotStart: { $ref: '#/components/schemas/CorrespondentCannotStart' }
+        accounts:
+          type: array
+          description: |
+            The accounts, in no migration of mail, that a list can be made
+            from (`/api/correspondents/accounts/{accountId}`). Empty where
+            that is not turned on, and on the appliance.
+          items:
+            type: object
+            required: [accountId, mailbox, consented]
+            properties:
+              accountId: { type: string, format: uuid }
+              mailbox: { type: string, description: The account's address, or its name where it has none. }
+              consented: { type: boolean, description: Whether the asker gave a yes for it. }
     CorrespondentCannotStart:
       type: [string, 'null']
       enum: [term_over, null]
@@ -12034,9 +12369,14 @@ components:
     CorrespondentListView:
       type: object
       description: One mailbox's list. While `consent` is null nothing was read, and `scan` and `senders` are empty.
-      required: [mappingId, mailbox, notice, consent, scan, cannotStart, address, senders]
+      required: [of, mappingId, accountId, mailbox, notice, consent, scan, cannotStart, address, senders]
       properties:
-        mappingId: { type: string, format: uuid }
+        of:
+          type: string
+          enum: [migration, account]
+          description: What the list hangs on. An account's list has other words on its yes screen, and is kept 90 days from its yes.
+        mappingId: { type: [string, 'null'], format: uuid, description: The migration, for a migration's list. }
+        accountId: { type: [string, 'null'], format: uuid, description: The account, for a list made from an account. }
         mailbox: { type: string }
         notice: { type: string, description: The version of the notice a yes must name now. }
         consent:
@@ -12121,9 +12461,18 @@ components:
             - nothing_to_move
             - mailbox_not_readable
             - invalid_request
+            - accounts_not_enabled
+            - account_not_found
+            - list_is_somebody_elses
+            - not_a_source_account
+            - account_has_no_mail
+            - account_not_connected
+            - in_a_migration
+            - not_in_a_test_organisation
         message: { type: string }
         messageNl: { type: string }
         nextScanAt: { type: string, format: date-time, description: With `scan_pace`, when the next reading may start. }
+        mappingId: { type: string, format: uuid, description: With `in_a_migration`, the migration whose list the mailbox's is. }
     AddressChangeRefusal:
       type: object
       description: |
