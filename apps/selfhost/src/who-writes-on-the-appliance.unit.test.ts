@@ -309,14 +309,15 @@ describe('switched on', () => {
     expect(before.body).toEqual({
       enabled: true,
       mailboxes: [
-        { mappingId: JANS, mailbox: 'jan@old.example', consented: false },
-        { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false },
+        { mappingId: JANS, mailbox: 'jan@old.example', consented: false, cannotStart: null },
+        // Its first copy is still being made: said here, before anybody opens its page.
+        { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: 'first_copy_not_done' },
       ],
     });
     await yes();
     expect((await ask('GET', '/correspondents')).body.mailboxes).toEqual([
-      { mappingId: JANS, mailbox: 'jan@old.example', consented: true },
-      { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false },
+      { mappingId: JANS, mailbox: 'jan@old.example', consented: true, cannotStart: null },
+      { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: 'first_copy_not_done' },
     ]);
   });
 
@@ -396,6 +397,63 @@ describe('the yes, and the scan it allows', () => {
     expect((await yes(COPYING)).status).toBe(200);
     refused(await ask('POST', `/correspondents/${COPYING}/scan`), 409, 'first_copy_not_done');
     expect(scheduled).toEqual([]);
+  });
+
+  // Said BEFORE a press, as the managed API says it: the page asks no yes
+  // and offers no start that this door would only refuse.
+  it('says beforehand that a reading waits for the first copy, before a yes and after one', async () => {
+    expect((await ask('GET', `/correspondents/${COPYING}`)).body).toMatchObject({ consent: null, cannotStart: 'first_copy_not_done' });
+    expect((await yes(COPYING)).status).toBe(200);
+    const after = (await ask('GET', `/correspondents/${COPYING}`)).body;
+    expect(after.consent).not.toBeNull();
+    expect(after.cannotStart).toBe('first_copy_not_done');
+    expect((await ask('GET', `/correspondents/${JANS}`)).body.cannotStart).toBeNull();
+  });
+
+  // No list is made once its 90 days are over, as on managed: the clean-up
+  // would delete it the same night (0188 §10 D7). By the appliance's own clock.
+  describe('the 90 days after the mail migration finished', () => {
+    const DAY = 86_400_000;
+    const mailFinished = (daysAgo: number) =>
+      owner(`INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, ended_at) VALUES ($1,$2,'email','done',$3)`, [
+        TENANT,
+        JANS_ROW,
+        new Date(NOW.getTime() - daysAgo * DAY).toISOString(),
+      ]);
+
+    it('takes no yes once they are over, says so beforehand, and writes nothing', async () => {
+      await mailFinished(91);
+      try {
+        expect((await ask('GET', `/correspondents/${JANS}`)).body).toMatchObject({ consent: null, cannotStart: 'term_over' });
+        expect((await ask('GET', '/correspondents')).body.mailboxes).toContainEqual({
+          mappingId: JANS,
+          mailbox: 'jan@old.example',
+          consented: false,
+          cannotStart: 'term_over',
+        });
+        refused(await yes(), 409, 'term_over');
+        expect((await ask('GET', `/correspondents/${JANS}`)).body.consent).toBeNull();
+        expect(scheduled).toEqual([]);
+      } finally {
+        await owner('DELETE FROM path_lifecycle');
+      }
+    });
+
+    it('starts no new reading of a list in its last hours, and still takes one inside the term', async () => {
+      await mailFinished(89);
+      try {
+        expect((await ask('GET', `/correspondents/${JANS}`)).body.cannotStart).toBeNull();
+        expect((await yes()).status).toBe(200);
+        // Three days on, the term is over: the list is still there to read and delete, and reads no more.
+        clock = new Date(NOW.getTime() + 3 * DAY);
+        refused(await ask('POST', `/correspondents/${JANS}/scan`), 409, 'term_over');
+        expect(scheduled).toEqual([]);
+        expect((await ask('GET', `/correspondents/${JANS}`)).body).toMatchObject({ cannotStart: 'term_over' });
+        expect((await ask('DELETE', `/correspondents/${JANS}`)).status).toBe(200);
+      } finally {
+        await owner('DELETE FROM path_lifecycle');
+      }
+    });
   });
 
   it('ends on the row when the old mailbox could not be opened, and the press still answered', async () => {

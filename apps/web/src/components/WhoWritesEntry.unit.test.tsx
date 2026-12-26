@@ -26,7 +26,7 @@ const renderWith = (mappingIds: string[], as?: 'card' | 'lines', level?: 2 | 3) 
     </QueryClientProvider>,
   );
 
-const MINE = { mappingId: 'm 1', mailbox: 'jan@old.example', consented: false };
+const MINE = { mappingId: 'm 1', mailbox: 'jan@old.example', consented: false, cannotStart: null };
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -35,7 +35,14 @@ describe('the entry', () => {
     vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE, { ...MINE, mappingId: 'm-2', mailbox: 'jan2@old.example' }] });
     renderWith(['m 1', 'm-3']);
     expect(await screen.findByRole('heading', { name: 'Subscriptions/services' })).toBeInTheDocument();
-    expect(screen.getByText('See who still writes to your old address, and stop it or give them your new one.')).toBeInTheDocument();
+    // What it is for, and when it can be done: after the first copy, and afterwards
+    // too (the owner, 2026-12-26: *"That should be made more clear"*).
+    expect(
+      screen.getByText(
+        'See who still writes to your old address, and stop it or give them your new one. ' +
+          "You can do this once the first copy of a mailbox's mail is in, and afterwards too: up to 90 days after its mail migration has finished, while the old mailbox can still be read.",
+      ),
+    ).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'Who still writes to jan@old.example?' });
     expect(link).toHaveAttribute('href', '/mappings/m%201/who-writes');
     expect(whoWritesPath('m 1')).toBe('/mappings/m%201/who-writes');
@@ -58,6 +65,7 @@ describe('the entry', () => {
     renderWith(['m 1'], 'lines');
     expect(await screen.findByRole('link', { name: 'Who still writes to jan@old.example?' })).toBeInTheDocument();
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.getByText(/afterwards too: up to 90 days after its mail migration has finished/)).toBeInTheDocument();
   });
 
   it.each([

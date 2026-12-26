@@ -47,9 +47,18 @@ client.interceptors.response.use(
   },
 );
 
+/**
+ * Why no reading of a mailbox can start now, or null where one can: the first
+ * copy of its mail is still being made, or the list's 90 days are over.
+ */
+const CannotStartSchema = z.enum(['first_copy_not_done', 'term_over']).nullable();
+export type WhoWritesCannotStart = z.infer<typeof CannotStartSchema>;
+
 const OverviewSchema = z.object({
   enabled: z.boolean(),
-  mailboxes: z.array(z.object({ mappingId: z.string(), mailbox: z.string(), consented: z.boolean() })),
+  mailboxes: z.array(
+    z.object({ mappingId: z.string(), mailbox: z.string(), consented: z.boolean(), cannotStart: CannotStartSchema }),
+  ),
 });
 export type WhoWritesOverview = z.infer<typeof OverviewSchema>;
 
@@ -98,6 +107,7 @@ const ListSchema = z.object({
   notice: z.string(),
   consent: z.object({ at: z.string(), notice: z.string() }).nullable(),
   scan: ScanSchema.nullable(),
+  cannotStart: CannotStartSchema,
   address: AddressSchema,
   senders: z.array(SenderSchema),
 });

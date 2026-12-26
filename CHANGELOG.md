@@ -44,6 +44,18 @@ and a counted view for the operator), and an eighteenth background job, `run-cor
   the latest 90 days after that mailbox's mail migration finished. §2, §4.6, §5, §6, §9 and §10
   each gain its line. English and Dutch.
 
+### Fixed
+
+- **The list of who writes no longer says that an address stays the same, and asks no yes for a
+  reading that cannot start yet** (0188; found by the owner's first reading on the OTA stack,
+  where the switch is on). A mailbox with no confirmed new address was told *Your address stays
+  the same*, also when it was leaving its provider and its new address was only not confirmed
+  yet. The page now says that no new address is confirmed, and where to confirm one. And while
+  the first copy of a mailbox's mail is still being made, the page says so beforehand in the
+  place of its buttons: until now it asked the yes, and the reading it was given for was then
+  refused as *Not started*. A yes already given keeps its list. Both editions; the list's answer
+  and each mailbox of the first door gain `cannotStart`.
+
 ## [0.2.0-alpha.50] - 2026-12-26
 
 A small release, made the morning alpha.49 went live. That morning's fault was one of a kind, a

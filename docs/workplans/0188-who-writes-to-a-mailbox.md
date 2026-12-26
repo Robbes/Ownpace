@@ -25,7 +25,27 @@ digest: `privacy.md` c765c5274a1a, `privacy.nl.md` 80a2ccb19a36. Two Dutch words
 differed (*aanbieder* for *provider*, *sub a* for *onder a*). Said to the owner with it, and not
 decided: §13 of the policy promises notice of material changes; §6's first line still says
 *only* of the migration, beside the new line for the list; and the two questions for the lawyer
-(§11 A8). **In a pull request of its own since 2026-12-26**, opened on the owner's word above.
+(§11 A8). **Merged to `main` on 2026-12-26** (#2551, `0f854b4`), by the owner's word that day:
+*"merge 2551"*.
+
+**2026-12-26: the owner's first reading on the OTA stack, and two things it showed.** The owner
+opened the list of a mailbox that is leaving its provider, said yes, and sent a screenshot. The
+page was right that the reading could not start (the first copy of that mailbox's mail was still
+being made, §8.4), and wrong in two ways, both put right on the branch, **not merged, and with two
+sentences that wait for the owner** (§6.1, §6.2):
+
+- **It said *Your address stays the same*.** No confirmed row of the address changes names that
+  mailbox, and the page read that as the news that the address stays. It is not: a mailbox that
+  leaves its provider has no such row either, until its new address is confirmed. The page now
+  says what is known, that no new address is confirmed, and where one is confirmed (§1.2, §6.2).
+  The refusal of *I gave them my new address* says the same.
+- **It asked a yes for a reading that could not start, and then said *Not started* as if
+  something had failed.** The list's answer now says beforehand that the first copy is still being
+  made (`cannotStart`, §8.5). While it is, the page asks no yes; a yes already given keeps
+  its list, and the start button gives way to the sentence that says what it waits for (§6.1).
+
+Seen on the same screenshot and left as it is: the page's small line with its name, above the
+heading, repeats what the bar says since the fit review.
 
 **The OTA stack has the switch set** (the owner, 2026-12-26: *"Ive upsert the var on ota"*). It
 takes effect when that stack is next brought up: by the nightly gate, from `main`, or by hand. So
@@ -45,7 +65,7 @@ request was open (which starts no CI); one pull request is opened now that step 
 | T4 the scan | ✅ built | one engine; the worker's eighteenth job, and the appliance's scheduler. Since the fit review: read in parts by itself, held by an operator's hold, and tried again only where that can help (§8.4) |
 | T5 the contract and the doors | ✅ built | seven doors in both editions, described in `openapi.yaml` |
 | T6 the screens | ✅ built | `/mappings/{id}/who-writes` and, since the fit review, the menu's entry and its page `/who-writes` (§6.5), English and Dutch; the way in on a person's page, a migration's page and Finish step 4 |
-| T7 the words outside the app | ✅ written, in its own pull request | both privacy texts carry §5.3's words under 1.0 (the owner, 2026-12-26: *"Privacy words are fine"*, *"keep 1.0"*), with their pin; `docs/google-oauth-verification.md` §3, §4 and §4a say it |
+| T7 the words outside the app | ✅ merged (#2551) | both privacy texts carry §5.3's words under 1.0 (the owner, 2026-12-26: *"Privacy words are fine"*, *"keep 1.0"*), with their pin; `docs/google-oauth-verification.md` §3, §4 and §4a say it |
 | T8 tested where it runs | 🟡 partly | on PostgreSQL, in the browser, on the real appliance: run here. On Stalwart: run by CI on pull request #2544 (below). The managed gate's section: written, run against stand-ins only. An appliance E2E scenario: **not written** |
 | T9 Support's counts | ✅ built | two counts on the operator's page of an organisation, never a name |
 | T10 the watch (step 2) | 📋 not started | by the brief: only after step 1 is whole and green |
@@ -217,6 +237,15 @@ arrive there. That is the opposite of what the person came for.
 The screen says which of the two it is (§6.2). The rule is one fact: is there a confirmed row in
 `address_change` whose old address is this mailbox's address (`addressKey`,
 `packages/shared/src/address-forms.ts`).
+
+**No confirmed row is not the news that the address stays** (2026-12-26, the owner's first reading
+on the OTA stack). The fact has two values and the world has three: a new address is confirmed;
+the address stays; or the address changes and nobody has confirmed the new one yet, which is
+where every mailbox that leaves its provider starts. The last two look the same to the rule, so
+the screen says only what is known: *no new address is confirmed for this mailbox*, what the list
+shows meanwhile (how to stop a sender), and where a new address is confirmed (*Addresses*, on the
+person's own page). What a sender can be is as the table says: stopped only, until a row is
+confirmed.
 
 ### 1.3 The steps (decided, §10 D1)
 
@@ -590,6 +619,15 @@ page never says *plan*.
 Before anything is read, the page shows the notice and two buttons. Nothing is ticked beforehand,
 and *Not now* leaves nothing behind.
 
+**Nothing is asked that cannot be done yet** (2026-12-26). A reading waits for the first copy of
+the mailbox's mail (§8.4). While that copy is still being made, the page shows the notice and, in
+the place of the two buttons, what it waits for: *The list can be made once the first copy of
+this mailbox is in. It is still being copied.* / *De lijst kan worden gemaakt zodra de eerste
+kopie van deze mailbox binnen is. Die wordt nog gemaakt.* These are the scan door's own words of
+refusal, said beforehand and not as a refusal. A yes that was already given stands: its list
+shows the same sentence where the start button was. **A draft that waits for the owner** in this
+place.
+
 | | English | Dutch (the owner's since 2026-12-26) |
 |---|---|---|
 | Title | Who still writes to ‹address›? | Wie schrijft er nog naar ‹adres›? |
@@ -604,8 +642,14 @@ and *Not now* leaves nothing behind.
 ### 6.2 The list
 
 - **Which of the two it is**, at the top: *Your address changes to ‹new›: tell each sender, or
-  stop it.* or *Your address stays the same: there is nothing to tell. You can stop what you no
-  longer want.*
+  stop it.* or, where no new address is confirmed (§1.2), **a draft that waits for the owner**:
+  *No new address is confirmed for this mailbox, so the list shows only how to stop a sender.
+  Does your address change? Confirm the new address first, under Addresses on your own page. The
+  list then also shows how to give it to each sender.* / *Voor deze mailbox is geen nieuw adres
+  bevestigd. De lijst laat daarom alleen zien hoe u een afzender stopt. Verandert uw adres?
+  Bevestig dan eerst het nieuwe adres, onder Adressen op uw eigen pagina. Daarna laat de lijst ook
+  zien hoe u het aan elke afzender doorgeeft.* Until 2026-12-26 this place said that the address
+  stays the same, which the rule does not know.
 - **How far the reading came**: reading (folders read of folders found), finished on ‹day›, or
   stopped at ‹n› of ‹m› folders with the reason as a category and *Go on*. Nothing found is said
   only after a reading that finished.
@@ -828,7 +872,7 @@ One contract for both editions (ADR-0026), in `packages/shared/src/correspondent
 | Door | Does |
 |---|---|
 | `GET /correspondents` | whether the feature is on here, and which mailboxes are yours |
-| `GET /correspondents/{mappingId}` | the yes, the scan's state, whether the address changes, the senders |
+| `GET /correspondents/{mappingId}` | the yes, the scan's state, why no reading can start now, if so (`cannotStart`), whether a new address is confirmed, the senders |
 | `PUT /correspondents/{mappingId}/consent` | records the yes, naming the notice it was given to |
 | `POST /correspondents/{mappingId}/scan` | starts a scan |
 | `GET /correspondents/{mappingId}/senders/{correspondentId}` | reads the last message's lines again and says what can be done |

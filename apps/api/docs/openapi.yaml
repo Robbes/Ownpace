@@ -8699,7 +8699,8 @@ paths:
             work. Then, as `CorrespondentRefusal`: `not_enabled`;
             `no_mail_here`; `no_yes`: no yes is on record for this mailbox;
             `first_copy_not_done`: the first copy of the mailbox is not in
-            yet; `scan_pace` (with `nextScanAt`): on Free, the next reading
+            yet; `term_over`: the mailbox's mail migration finished more than
+            90 days ago; `scan_pace` (with `nextScanAt`): on Free, the next reading
             may start then; `already_scanning`: one is under way. Either way
             nothing was enqueued or read.
           content:
@@ -8773,7 +8774,7 @@ paths:
         The person's own word: `stopped` (I unsubscribed), `moved` (I gave
         them my new address), `kept` (I keep this as it is), or `cleared` to
         take the mark off. Nothing is sent or checked. `moved` is refused
-        where the mailbox's address stays the same (`nothing_to_move`).
+        where no new address is confirmed for the mailbox (`nothing_to_move`).
 
         The same mark again changes nothing. A sender's `mark` is its newest.
         Recorded in the audit log by the sender's id, never its name.
@@ -8818,8 +8819,8 @@ paths:
           description: |
             `not_enabled`: the list is not turned on in this deployment.
             `no_mail_here`: the migration copies no mail.
-            `nothing_to_move`: the address stays the same, so there is no new
-            address to give a sender.
+            `nothing_to_move`: no new address is confirmed for the mailbox,
+            so there is none to give a sender.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
@@ -11945,11 +11946,23 @@ components:
           type: array
           items:
             type: object
-            required: [mappingId, mailbox, consented]
+            required: [mappingId, mailbox, consented, cannotStart]
             properties:
               mappingId: { type: string, format: uuid }
               mailbox: { type: string, description: The mailbox's address, or the migration's name where it has none. }
               consented: { type: boolean, description: Whether a yes was given for this mailbox. }
+              cannotStart: { $ref: '#/components/schemas/CorrespondentCannotStart' }
+    CorrespondentCannotStart:
+      type: [string, 'null']
+      enum: [first_copy_not_done, term_over, null]
+      description: |
+        Why no reading of the mailbox can start now, or null where one can.
+        Said beforehand, so that a page asks no yes and offers no start that
+        would only be refused. `first_copy_not_done`: the first copy of the
+        mailbox's mail is still being made. `term_over`: the mailbox's mail
+        migration finished more than 90 days ago, the day a list is deleted
+        at the latest, so none is made any more. The doors refuse by the
+        same rule.
     CorrespondentScan:
       type: object
       description: How far the reading of a mailbox came. A reading whose run died is said as `stopped`, never as `reading` for ever.
@@ -11970,7 +11983,11 @@ components:
           enum: [time, source_refused, access_ended, source_cannot, switched_off, held, interrupted, failed, null]
         periodFrom: { type: [string, 'null'], format: date-time, description: The start of the period looked at, twelve months before the first reading. }
     CorrespondentAddress:
-      description: Whether the mailbox's address changes (a confirmed row of the address changes). Then a sender can be moved or stopped; else only stopped.
+      description: |
+        Whether a new address is confirmed for the mailbox (a confirmed row of
+        the address changes). Then a sender can be moved or stopped; else only
+        stopped. `changes: false` says that none is confirmed, and not that
+        the address stays the same.
       oneOf:
         - type: object
           required: [changes, newAddress]
@@ -12014,7 +12031,7 @@ components:
     CorrespondentListView:
       type: object
       description: One mailbox's list. While `consent` is null nothing was read, and `scan` and `senders` are empty.
-      required: [mappingId, mailbox, notice, consent, scan, address, senders]
+      required: [mappingId, mailbox, notice, consent, scan, cannotStart, address, senders]
       properties:
         mappingId: { type: string, format: uuid }
         mailbox: { type: string }
@@ -12031,6 +12048,7 @@ components:
           oneOf:
             - type: 'null'
             - $ref: '#/components/schemas/CorrespondentScan'
+        cannotStart: { $ref: '#/components/schemas/CorrespondentCannotStart' }
         address: { $ref: '#/components/schemas/CorrespondentAddress' }
         senders:
           type: array
@@ -12094,6 +12112,7 @@ components:
             - no_yes
             - wrong_notice
             - first_copy_not_done
+            - term_over
             - already_scanning
             - scan_pace
             - sender_not_found

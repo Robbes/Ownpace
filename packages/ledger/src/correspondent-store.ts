@@ -43,6 +43,7 @@
 
 import { sql } from 'drizzle-orm';
 import {
+  CORRESPONDENT_LIST_KEPT_DAYS,
   addStamps,
   mergeTallies,
   scanUnderWay,
@@ -632,8 +633,28 @@ export async function recordCorrespondentAction(
 // The 90 days
 // ---------------------------------------------------------------------------
 
-/** A list is deleted this many days after its mailbox's mail migration finished (0188 §10 D7). */
-export const CORRESPONDENT_LIST_KEPT_DAYS = 90;
+// `CORRESPONDENT_LIST_KEPT_DAYS` is `@openmig/shared`'s, where the doors' own
+// rule reads it too (`listTermOver`), and is passed on under this package's
+// name for whoever asked here.
+export { CORRESPONDENT_LIST_KEPT_DAYS };
+
+/**
+ * WHEN A MAILBOX'S MAIL MIGRATION FINISHED, or null while it has not: its
+ * mail data type is `done` (`path_lifecycle`) and has its end. The one fact
+ * the 90 days are counted from, read here for the doors (`listTermOver`: no
+ * list is made once they are over) by the very condition the clean-up below
+ * deletes by, so the two cannot come to differ on when the term began.
+ */
+export async function readMailMigrationEnd(db: PgDatabase, tenantId: string, mappingId: string): Promise<Date | null> {
+  const [row] = rowsOf(
+    await db.execute(sql`
+      SELECT p.ended_at AS ended_at
+        FROM path_lifecycle p
+       WHERE p.tenant_id = ${tenantId} AND p.mapping_id = ${mappingId}
+         AND p.domain = 'email' AND p.state = 'done' AND p.ended_at IS NOT NULL`),
+  );
+  return dateOf(row?.ended_at);
+}
 
 /**
  * Delete every list whose mailbox's mail migration finished more than

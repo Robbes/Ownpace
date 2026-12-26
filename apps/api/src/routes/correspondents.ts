@@ -81,6 +81,9 @@ import {
   noticeMissing,
   readsHeaderLines,
   scanMayStart,
+  termOver,
+  listTermOver,
+  whyNoReadingNow,
   scanPace,
   scanViewOf,
   senderNotFound,
@@ -200,6 +203,7 @@ async function listView(
     notice: CORRESPONDENT_NOTICE,
     consent: list === null ? null : { at: list.consentedAt.toISOString(), notice: list.notice },
     scan: list === null ? null : scanViewOf(list, now),
+    cannotStart: whyNoReadingNow(mailbox, now),
     address: await addressOf(db, tenantId, mailbox),
     senders: senders.map((sender) => correspondentRowOf(sender, stampedMailbox(list))),
   };
@@ -232,7 +236,12 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
       for (const mappingId of await migrationsOfMember(db, tenantId, req.userId)) {
         const mailbox = await readCorrespondentMailbox(db, tenantId, mappingId);
         if (mailbox === null || !mailbox.copiesMail) continue;
-        mailboxes.push({ mappingId, mailbox: mailbox.shown, consented: consented.has(mappingId) });
+        mailboxes.push({
+          mappingId,
+          mailbox: mailbox.shown,
+          consented: consented.has(mappingId),
+          cannotStart: whyNoReadingNow(mailbox, new Date()),
+        });
       }
       return { enabled: true, mailboxes };
     });
@@ -282,6 +291,9 @@ router.put('/:mappingId/consent', authenticate, async (req: AuthenticatedRequest
     const answer = await withTenantDb(tenantId, pool(), async (db) => {
       const mine = await yourMailbox(db, req, tenantId, mappingId);
       if ('refusal' in mine) return mine;
+      // No yes is taken for a list that could not be kept: its 90 days are
+      // over, and the clean-up would delete it the same night.
+      if (listTermOver(mine.mailbox, new Date())) return { refusal: termOver() };
       // A list an earlier person of this mailbox made goes before this yes
       // is written: it was theirs, and is never this member's to read.
       const earlier = await readCorrespondentList(db, tenantId, mappingId);
@@ -326,7 +338,7 @@ router.post('/:mappingId/scan', authenticate, async (req: AuthenticatedRequest, 
       if ('refusal' in mine) return mine;
       const list = await yourList(db, tenantId, mappingId, req.userId);
       if (list === null) return { refusal: noYes() };
-      const waits = scanMayStart(mine.mailbox);
+      const waits = scanMayStart(mine.mailbox, new Date());
       if (waits !== null) return { refusal: waits };
       // The pace counts readings that came to their end. One that stopped
       // short (its time, a hold, a refusal, a fault) may be gone on with at

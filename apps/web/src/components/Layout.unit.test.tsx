@@ -110,7 +110,7 @@ beforeEach(() => {
 });
 
 /** The overview's answer where the list is on and one mailbox is the reader's. */
-const ONE_MAILBOX = { enabled: true, mailboxes: [{ mappingId: 'm-1', mailbox: 'jan@old.example', consented: false }] };
+const ONE_MAILBOX = { enabled: true, mailboxes: [{ mappingId: 'm-1', mailbox: 'jan@old.example', consented: false, cannotStart: null }] };
 
 /** A migration's line of `GET /api/attention` with nothing waiting. */
 const quiet = (mappingId: string, over: Record<string, unknown> = {}) => ({

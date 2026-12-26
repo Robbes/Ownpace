@@ -202,6 +202,8 @@ export interface CorrespondentMailbox {
   readonly mailbox: string;
   /** Whether a yes was given for it. */
   readonly consented: boolean;
+  /** Why no reading of it can start now (`whyNoReadingNow`), or null where one can. */
+  readonly cannotStart: CannotStart | null;
 }
 
 /** How far the reading came, as a person is shown it. */
@@ -218,7 +220,14 @@ export interface CorrespondentScan {
   readonly periodFrom: string | null;
 }
 
-/** Whether the mailbox's address changes: then a sender can be moved or stopped, else only stopped (0188 §1.2). */
+/**
+ * Whether a new address is CONFIRMED for the mailbox: then a sender can be
+ * moved or stopped, else only stopped (0188 §1.2). `changes: false` says that
+ * no confirmed row names this mailbox, and nothing more: the address may stay,
+ * or it may change with nobody having confirmed the new one yet. No sentence
+ * built on it may say that the address stays (the owner's first reading on
+ * the OTA stack, 2026-12-26: a mailbox leaving its provider was told so).
+ */
 export type CorrespondentAddress =
   | { readonly changes: true; readonly newAddress: string }
   | { readonly changes: false };
@@ -251,6 +260,13 @@ export interface CorrespondentListView {
   /** The yes, or null while none was given: then nothing below was read. */
   readonly consent: { readonly at: string; readonly notice: string } | null;
   readonly scan: CorrespondentScan | null;
+  /**
+   * Why no reading of this mailbox can start now (`whyNoReadingNow`), or null
+   * where one can: the first copy of its mail is still being made, or the
+   * list's 90 days are over. The page says it BEFORE anything is pressed: it
+   * asks no yes and offers no start that would only be refused.
+   */
+  readonly cannotStart: CannotStart | null;
   readonly address: CorrespondentAddress;
   readonly senders: ReadonlyArray<CorrespondentRow>;
 }
@@ -448,24 +464,71 @@ export interface CorrespondentMailboxFacts {
   readonly copiesMail: boolean;
   /** Is the first copy of mail in? The scan waits for it (0188 §8.4). */
   readonly firstCopyOfMailIn: boolean;
+  /**
+   * When the mailbox's mail migration finished (its mail data type is `done`),
+   * or null while it has not. A list is deleted 90 days after this, so none
+   * is made once those days are over (`listTermOver`).
+   */
+  readonly mailMigrationEndedAt: Date | null;
+}
+
+/** A list is deleted this many days after its mailbox's mail migration finished (0188 §10 D7). */
+export const CORRESPONDENT_LIST_KEPT_DAYS = 90;
+
+/**
+ * ARE THE LIST'S 90 DAYS OVER? A list is deleted at the latest 90 days after
+ * its mailbox's mail migration finished (0188 §10 D7; the privacy policy's
+ * §4.7), by the nightly clean-up. So none is MADE after that day either: a
+ * yes given later would make a list that is kept past its term until the
+ * next night, and then gone under the person's hands. A migration that is
+ * kept copying has not finished, and its term has not begun.
+ */
+export function listTermOver(mailbox: Pick<CorrespondentMailboxFacts, 'mailMigrationEndedAt'>, now: Date): boolean {
+  const ended = mailbox.mailMigrationEndedAt;
+  return ended !== null && now.getTime() - ended.getTime() > CORRESPONDENT_LIST_KEPT_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/** Why no reading of a mailbox can start now: a code a page says in its own words. */
+export type CannotStart = typeof FIRST_COPY_NOT_DONE | typeof TERM_OVER;
+
+/**
+ * WHY NO READING CAN START NOW, as far as the mailbox goes, or null where
+ * one can. The list's own answer carries it, so that a page says it BEFORE
+ * anything is pressed, and the doors refuse by the same rule (`scanMayStart`,
+ * and the yes for `term_over`). The term first: a mailbox whose 90 days are
+ * over is not waiting for anything.
+ */
+export function whyNoReadingNow(
+  mailbox: Pick<CorrespondentMailboxFacts, 'firstCopyOfMailIn' | 'mailMigrationEndedAt'>,
+  now: Date,
+): CannotStart | null {
+  if (listTermOver(mailbox, now)) return TERM_OVER;
+  if (!mailbox.firstCopyOfMailIn) return FIRST_COPY_NOT_DONE;
+  return null;
 }
 
 /**
  * May a scan of this mailbox start, as far as the mailbox goes? The scan
  * never competes with the first copy for the provider's patience, so it
- * waits until that copy is in.
+ * waits until that copy is in; and none starts once the list's 90 days are
+ * over.
  */
-export function scanMayStart(mailbox: Pick<CorrespondentMailboxFacts, 'copiesMail' | 'firstCopyOfMailIn'>): CorrespondentRefusal | null {
+export function scanMayStart(
+  mailbox: Pick<CorrespondentMailboxFacts, 'copiesMail' | 'firstCopyOfMailIn' | 'mailMigrationEndedAt'>,
+  now: Date,
+): CorrespondentRefusal | null {
   if (!mailbox.copiesMail) return noMailHere();
-  if (!mailbox.firstCopyOfMailIn) return firstCopyNotDone();
+  const why = whyNoReadingNow(mailbox, now);
+  if (why === TERM_OVER) return termOver();
+  if (why === FIRST_COPY_NOT_DONE) return firstCopyNotDone();
   return null;
 }
 
 /**
- * Does the mailbox's address change? It does when a CONFIRMED row of the
- * organisation's address changes has one of the mailbox's own addresses for
- * its old address (ADR-0055). Then a sender can be moved or stopped; else
- * only stopped (0188 §1.2).
+ * Is a new address confirmed for the mailbox? It is when a CONFIRMED row of
+ * the organisation's address changes has one of the mailbox's own addresses
+ * for its old address (ADR-0055). Then a sender can be moved or stopped; else
+ * only stopped (0188 §1.2). No row says only that none is confirmed.
  */
 export function addressOfMailbox(
   ownKeys: ReadonlyArray<string>,
@@ -486,6 +549,7 @@ export const NO_MAIL_HERE = 'no_mail_here';
 export const NO_YES = 'no_yes';
 export const WRONG_NOTICE = 'wrong_notice';
 export const FIRST_COPY_NOT_DONE = 'first_copy_not_done';
+export const TERM_OVER = 'term_over';
 export const ALREADY_SCANNING = 'already_scanning';
 export const SCAN_PACE = 'scan_pace';
 export const SENDER_NOT_FOUND = 'sender_not_found';
@@ -580,6 +644,14 @@ export function firstCopyNotDone(): CorrespondentRefusal {
   });
 }
 
+/** The list's 90 days are over (`listTermOver`): none is made any more, and no yes is taken for one. */
+export function termOver(): CorrespondentRefusal {
+  return refusal(TERM_OVER, {
+    en: "This mailbox's mail migration finished more than 90 days ago, so a list can no longer be made for it.",
+    nl: 'De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er geen lijst meer voor worden gemaakt.',
+  });
+}
+
 export function alreadyScanning(): CorrespondentRefusal {
   return refusal(ALREADY_SCANNING, {
     en: 'This mailbox is being read for the list right now. Wait until that is done.',
@@ -606,11 +678,15 @@ export function senderNotFound(): CorrespondentRefusal {
   });
 }
 
-/** *I gave them my new address* where the address stays (0188 §1.2). */
+/**
+ * *I gave them my new address* where no new address is confirmed for the
+ * mailbox (0188 §1.2). It says what is known, that none is confirmed, and
+ * never that the address stays: that is not known from a row's absence.
+ */
 export function nothingToMove(): CorrespondentRefusal {
   return refusal(NOTHING_TO_MOVE, {
-    en: 'The address of this mailbox stays the same, so there is no new address to give a sender. You can mark it as stopped or kept.',
-    nl: 'Het adres van deze mailbox blijft hetzelfde, dus er is geen nieuw adres om aan een afzender door te geven. U kunt aangeven dat u bent gestopt of dat u het houdt.',
+    en: 'No new address is confirmed for this mailbox, so there is none to give a sender. You can mark it as stopped or kept.',
+    nl: 'Voor deze mailbox is geen nieuw adres bevestigd, dus er is geen om aan een afzender door te geven. U kunt aangeven dat u bent gestopt of dat u het houdt.',
   });
 }
 

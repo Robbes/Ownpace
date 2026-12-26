@@ -4842,6 +4842,7 @@ const WHO_WRITES = (() => {
     notice: NOTICE,
     consent: consented ? { at: '2026-12-01T12:00:00.000Z', notice: NOTICE } : null,
     scan: consented ? scan : null,
+    cannotStart: null,
     address: { changes: true, newAddress: 'jan@nieuw.example' },
     senders: consented
       ? [
@@ -4926,6 +4927,66 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expect(l.errors, 'the list of who writes raised errors in the browser').toEqual([]);
       await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES['GET /api/correspondents'] = before;
+    }
+  });
+
+  /**
+   * THE OWNER'S FIRST READING ON THE OTA STACK (2026-12-26), on a phone, in
+   * Dutch: a yes was asked while the first copy of the mailbox was still
+   * being made, the reading it was given for was refused as *Niet gestart*,
+   * and a mailbox leaving its provider was told that its address stays the
+   * same. Now the page says beforehand what a reading waits for and asks no
+   * yes; a yes that was given keeps its list, with the same sentence where
+   * the start was; and with no new address confirmed the page says that, and
+   * where one is confirmed.
+   */
+  it('asks no yes while the first copy is being made, and never says that the address stays', async () => {
+    const WAITS = 'De lijst kan worden gemaakt zodra de eerste kopie van deze mailbox binnen is. Die wordt nog gemaakt.';
+    const before = FIXTURES['GET /api/correspondents'];
+    const added: Record<string, unknown> = { [`GET ${at}`]: { ...view(false), cannotStart: 'first_copy_not_done' } };
+    Object.assign(FIXTURES, added, {
+      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false }] },
+    });
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      // Before a yes: the notice to read, what it waits for, and no button to press.
+      const l = await open(`/mappings/${MAPPING}/who-writes`, { locale: 'nl', phone: true });
+      await l.page.getByText(WAITS).waitFor({ timeout: 15_000 });
+      expect(await l.text()).toContain('Alleen u ziet de lijst.');
+      expect(await l.page.getByRole('button', { name: 'Ja, maak de lijst' }).count()).toBe(0);
+      expect(await l.page.getByRole('button', { name: 'Nu niet' }).count()).toBe(0);
+      expect(await l.page.getByRole('alert').count(), 'what it waits for was said as a refusal').toBe(0);
+      await expectItFitsAPhone(l.page, 'the notice of who writes, while the first copy is being made');
+      expect(l.errors, 'the waiting notice raised errors in the browser').toEqual([]);
+      await l.page.close();
+
+      // After a yes given earlier, with no new address confirmed.
+      FIXTURES[`GET ${at}`] = {
+        ...view(true),
+        scan: { ...scan, state: 'never', startedAt: null, endedAt: null, foldersTotal: null, foldersRead: 0, messagesRead: 0, periodFrom: null },
+        cannotStart: 'first_copy_not_done',
+        address: { changes: false },
+        senders: [],
+      };
+      const m = await open(`/mappings/${MAPPING}/who-writes`, { locale: 'nl', phone: true });
+      await m.page.getByText(WAITS).waitFor({ timeout: 15_000 });
+      const said = await m.text();
+      expect(said).toContain('Er is nog niets gelezen.');
+      expect(said).toContain('Voor deze mailbox is geen nieuw adres bevestigd.');
+      expect(said).toContain('onder Adressen op uw eigen pagina');
+      expect(said).not.toContain('blijft hetzelfde');
+      expect(await m.page.getByRole('button', { name: 'Begin met lezen' }).count()).toBe(0);
+      expect(await m.page.getByRole('button', { name: 'Verwijder deze lijst' }).count()).toBe(1);
+      expect(await m.page.getByRole('alert').count(), 'what it waits for was said as a refusal').toBe(0);
+      await expectItFitsAPhone(m.page, 'a yes of who writes that waits for the first copy');
+
+      expect(apiBodies.slice(bodiesBefore), 'something was written while the first copy was being made').toEqual([]);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expect(m.errors, 'the waiting list raised errors in the browser').toEqual([]);
+      await m.page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
       FIXTURES['GET /api/correspondents'] = before;

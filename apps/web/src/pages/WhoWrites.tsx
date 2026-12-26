@@ -13,10 +13,21 @@
  * notice the server handed this page, so a page left open across a change of
  * the notice is refused and reads the new one.
  *
- * THE LIST (§6.2). Which of the two it is (the address changes, or it stays),
- * how far the reading came, and the senders in three groups. A row is a name
- * WITH its domain, never a name alone: a name is whatever its sender wrote.
- * The list holds no link.
+ * NOTHING IS ASKED THAT CANNOT BE DONE. A reading waits for the first copy
+ * of the mailbox's mail, and none is made once the list's 90 days are over;
+ * the server says beforehand which of the two holds (`cannotStart`). While
+ * one does, the page asks no yes: it shows the notice and says why, in the
+ * place of the two buttons. A yes that was already given stands, and its
+ * start button gives way to the same sentence. The owner's first reading on
+ * the OTA stack (2026-12-26) was a yes, and then a refusal that looked like
+ * a fault.
+ *
+ * THE LIST (§6.2). Which of the two it is (a new address is confirmed, or
+ * none is), how far the reading came, and the senders in three groups. Where
+ * none is confirmed the page says so and where one is confirmed, and never
+ * that the address stays: no row is not that news. A row is a name WITH its
+ * domain, never a name alone: a name is whatever its sender wrote. The list
+ * holds no link.
  *
  * ONE SENDER, OPENED (§6.3). The press reads that sender's last message again
  * from the old mailbox and shows what its own lines offer: a link the person
@@ -49,6 +60,7 @@ import {
   type SenderDetail,
   type SenderWay,
   type WhoWritesAddress,
+  type WhoWritesCannotStart,
   type WhoWritesList,
   type WhoWritesScan,
 } from '../services/correspondent-service.ts';
@@ -95,6 +107,12 @@ const MARK: Readonly<Record<string, StringKey>> = {
   kept: 'whoWrites.mark.kept',
 };
 
+/** Why no reading can start now, in the page's words: the doors' own refusals, said beforehand. */
+const CANNOT_START: Readonly<Record<NonNullable<WhoWritesCannotStart>, StringKey>> = {
+  first_copy_not_done: 'whoWrites.scan.waitsFirstCopy',
+  term_over: 'whoWrites.scan.termOver',
+};
+
 const WITHHELD: Readonly<Record<string, StringKey>> = {
   not_confirmed: 'whoWrites.withheld.not_confirmed',
   message_gone: 'whoWrites.withheld.message_gone',
@@ -132,36 +150,46 @@ const TheYes: React.FC<{ list: WhoWritesList; onYes: () => Promise<void>; failed
         <li>{t('whoWrites.yes.sends')}</li>
         <li>{t('whoWrites.yes.howLong')}</li>
       </ul>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" className={PRIMARY} disabled={busy} onClick={() => void onYes()}>
-          {t('whoWrites.yes.button')}
-        </button>
-        <button type="button" className={BUTTON} disabled={busy} onClick={() => navigate(up)}>
-          {t('whoWrites.yes.notNow')}
-        </button>
-      </div>
+      {list.cannotStart !== null ? (
+        // No yes is asked for a reading that cannot start.
+        <p className="mt-4 text-sm text-gray-800">{t(CANNOT_START[list.cannotStart])}</p>
+      ) : (
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button type="button" className={PRIMARY} disabled={busy} onClick={() => void onYes()}>
+            {t('whoWrites.yes.button')}
+          </button>
+          <button type="button" className={BUTTON} disabled={busy} onClick={() => navigate(up)}>
+            {t('whoWrites.yes.notNow')}
+          </button>
+        </div>
+      )}
       {failed != null && <Said what={t('whoWrites.yes.failed')} error={failed} />}
     </section>
   );
 };
 
-/** Which of the two it is (§1.2). */
+/** Which of the two it is (§1.2): a new address is confirmed, or none is. Never that the address stays. */
 const WhichOfTheTwo: React.FC<{ address: WhoWritesAddress }> = ({ address }) => {
   const t = useT();
   return (
     <p className="mt-3 text-sm text-gray-800">
-      {address.changes ? t('whoWrites.address.changes', { new: address.newAddress }) : t('whoWrites.address.stays')}
+      {address.changes ? t('whoWrites.address.changes', { new: address.newAddress }) : t('whoWrites.address.notConfirmed')}
     </p>
   );
 };
 
-/** How far the reading came, and the button that starts the next one. */
+/**
+ * How far the reading came, and the button that starts the next one. Where
+ * none can start (the first copy is still being made, the list's 90 days are
+ * over), why is said in the button's place: a press would only be refused.
+ */
 const TheReading: React.FC<{
   scan: WhoWritesScan | null;
+  cannotStart: WhoWritesCannotStart;
   onScan: () => Promise<void>;
   refused: unknown;
   busy: boolean;
-}> = ({ scan, onScan, refused, busy }) => {
+}> = ({ scan, cannotStart, onScan, refused, busy }) => {
   const t = useT();
   const f = useFormatters();
   const state = scan?.state ?? 'never';
@@ -198,7 +226,8 @@ const TheReading: React.FC<{
         {reading && <Loader2 className="h-4 w-4 animate-spin text-gray-400" aria-hidden="true" />}
         <span>{line}</span>
       </p>
-      {!reading && (
+      {!reading && cannotStart !== null && <p className="mt-2 text-sm text-gray-800">{t(CANNOT_START[cannotStart])}</p>}
+      {!reading && cannotStart === null && (
         <button type="button" className={`${BUTTON} mt-2`} disabled={busy} onClick={() => void onScan()}>
           {t(state === 'never' ? 'whoWrites.scan.start' : state === 'stopped' ? 'whoWrites.scan.goOn' : 'whoWrites.scan.again')}
         </button>
@@ -429,11 +458,13 @@ const WhoWrites: React.FC = () => {
     }
   };
   const scan = (): Promise<boolean> => press('scan', () => startWhoWritesScan(mappingId));
-  // The yes, and then the reading it was given for. A reading that cannot
-  // start yet (the first copy is not in) is said under the list, and the yes
-  // stands: it can be started later, or deleted.
+  // The yes, and then the reading it was given for. No yes is asked while
+  // no reading can start, so the reading starts with it. A start the server
+  // refuses all the same (the copy began again since the page was read, the
+  // pace on Free) is said under the list, and the yes stands: it can be
+  // started later, or deleted.
   const yes = async (): Promise<void> => {
-    if (data === undefined) return;
+    if (data === undefined || data.cannotStart !== null) return;
     if (await press('yes', () => giveWhoWritesConsent(mappingId, data.notice))) await scan();
   };
   const remove = async (): Promise<void> => {
@@ -464,7 +495,13 @@ const WhoWrites: React.FC = () => {
       {data && data.consent !== null && (
         <>
           <WhichOfTheTwo address={data.address} />
-          <TheReading scan={data.scan} onScan={async () => void (await scan())} refused={failedAt('scan')} busy={busy} />
+          <TheReading
+            scan={data.scan}
+            cannotStart={data.cannotStart}
+            onScan={async () => void (await scan())}
+            refused={failedAt('scan')}
+            busy={busy}
+          />
           {finishedWithNothing && <p className="mt-4 text-sm text-gray-600">{t('whoWrites.empty')}</p>}
           {GROUPS.map(({ kind, title }) => {
             const rows = senders.filter((sender) => sender.kind === kind);

@@ -61,7 +61,9 @@ export const WhoWritesEntry: React.FC<{
   if (as === 'lines') {
     return (
       <div className="mt-2">
-        <p className="text-gray-800">{t('whoWrites.entry.text')}</p>
+        <p className="text-gray-800">
+          {t('whoWrites.entry.text')} {t('whoWrites.entry.when')}
+        </p>
         {links}
       </div>
     );
@@ -77,7 +79,9 @@ export const WhoWritesEntry: React.FC<{
           {t('whoWrites.name')}
         </h2>
       )}
-      <p className="mt-1 text-sm text-gray-600">{t('whoWrites.entry.text')}</p>
+      <p className="mt-1 text-sm text-gray-600">
+        {t('whoWrites.entry.text')} {t('whoWrites.entry.when')}
+      </p>
       {links}
     </section>
   );
