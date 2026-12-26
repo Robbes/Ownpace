@@ -3378,6 +3378,11 @@ note "the list of who writes to a mailbox, as this stack is set (0188)"
 # for the demo's own migration, and the demo organisation has no list. With
 # `true`, an operator turned it on for this stack: the first door must agree,
 # and nothing is pressed, because this gate never reads a mailbox for a list.
+#
+# The yes names the notice a yes is given to now (CORRESPONDENT_NOTICE in
+# packages/shared/src/correspondent-list.ts), so that what refuses it is the
+# switch and nothing else. scripts/a-list-the-gate-found-switched-on.unit.test.ts
+# holds the value here to that constant.
 who_writes_as_set() { # who_writes_as_set <label> <token> <tenant> <mapping>
   local label="$1" tok="$2" tenant="$3" mapping="$4" set r code body lists
   set="$(api_env OWNPACE_WHO_WRITES 2>/dev/null || true)"
@@ -3402,7 +3407,7 @@ who_writes_as_set() { # who_writes_as_set <label> <token> <tenant> <mapping>
     fail_at "the list of who writes: on without the switch"
     return
   fi
-  r="$(http PUT "$API/api/correspondents/$mapping/consent" "$tok" '{"notice":"2026-12-25"}')"
+  r="$(http PUT "$API/api/correspondents/$mapping/consent" "$tok" '{"notice":"2026-12-26b"}')"
   code="${r%% *}"; body="${r#* }"
   if [ "$code" != "409" ] || [ "$(jq -r '.error' <<<"$body" 2>/dev/null)" != "not_enabled" ]; then
     echo "$label: a yes for the list was not refused as not_enabled while the list is off: HTTP $code ${body:0:200}"

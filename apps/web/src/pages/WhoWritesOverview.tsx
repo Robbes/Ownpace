@@ -24,7 +24,8 @@
  *
  * THREE ANSWERS THAT ARE NOT A LIST, each said as what it is (hard rule 9):
  * the list is not switched on here; it is, and no mailbox here is the
- * reader's; the read failed. The menu's entry is drawn only when there is a
+ * reader's; the read failed, which is said in the shape the queues say a
+ * failure in (`WhoWritesNotRead`). The menu's entry is drawn only when there is a
  * mailbox to offer, so the first two are for somebody who typed the address
  * or kept a bookmark. Where the list is not turned on, the page says that
  * sentence and nothing else of it: no description, and no guide.
@@ -35,8 +36,8 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { GuideLink } from '../components/GuideLink.tsx';
 import { whoWritesAccountPath, whoWritesPath } from '../components/WhoWritesEntry.tsx';
+import { WhoWritesNotRead } from '../components/WhoWritesNotRead.tsx';
 import { useT } from '../i18n/index.tsx';
-import { serverMessage } from '../services/api.ts';
 import { fetchWhoWritesOverview, type WhoWritesOverview } from '../services/correspondent-service.ts';
 
 const WhoWritesOverviewPage: React.FC = () => {
@@ -58,9 +59,13 @@ const WhoWritesOverviewPage: React.FC = () => {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">{t('whoWrites.name')}</h1>
         {data?.enabled && (
-          <p className="mt-1 text-sm text-gray-600">
-            {t('whoWrites.entry.text')} {t(accounts.length > 0 ? 'whoWrites.entry.when.accounts' : 'whoWrites.entry.when')}
-          </p>
+          // What it is for, and then when: two things, so two short paragraphs.
+          <>
+            <p className="mt-1 text-sm text-gray-600">{t('whoWrites.entry.text')}</p>
+            <p className="mt-2 text-sm text-gray-600">
+              {t(accounts.length > 0 ? 'whoWrites.entry.when.accounts' : 'whoWrites.entry.when')}
+            </p>
+          </>
         )}
       </div>
 
@@ -70,11 +75,7 @@ const WhoWritesOverviewPage: React.FC = () => {
           <span className="sr-only">{t('common.loading')}</span>
         </div>
       )}
-      {error != null && (
-        <p role="alert" className="text-sm text-amber-800">
-          <span className="font-medium">{t('whoWrites.loadFailed')}</span> {serverMessage(error)}
-        </p>
-      )}
+      {error != null && <WhoWritesNotRead error={error} className="" />}
 
       {data && !data.enabled && <p className="text-sm text-gray-800">{t('whoWrites.overview.off')}</p>}
       {data?.enabled && mailboxes.length === 0 && accounts.length === 0 && (

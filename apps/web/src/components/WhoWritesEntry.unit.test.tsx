@@ -35,14 +35,15 @@ describe('the entry', () => {
     vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE, { ...MINE, mappingId: 'm-2', mailbox: 'jan2@old.example' }], accounts: [] });
     renderWith(['m 1', 'm-3']);
     expect(await screen.findByRole('heading', { name: 'Subscriptions/services' })).toBeInTheDocument();
-    // What it is for, and when it can be done: before, while and after the mail is
-    // copied (the owner, 2026-12-26: *"That should be made more clear"*).
-    expect(
-      screen.getByText(
-        'See who still writes to your old address, and stop it or give them your new one. ' +
-          'You can do this as soon as a mailbox is in a migration here: before or while its mail is copied, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read.',
-      ),
-    ).toBeInTheDocument();
+    // What it is for, and when it can be done: as soon as a mailbox is in a migration, also
+    // before its mail is copied (the owner, 2026-12-26: *"That should be made more clear"*).
+    // On the page, not under a fold: it is what the owner asked to be clear.
+    const said = screen.getByText(
+      'See who still writes to your old address, and stop it or give them your new one. ' +
+        'You can do this as soon as a mailbox is in a migration, also before its mail is copied, and until 90 days after its mail migration has finished. The old mailbox must still be there to read.',
+    );
+    expect(said).toBeVisible();
+    expect(said.closest('details')).toBeNull();
     const link = screen.getByRole('link', { name: 'Who still writes to jan@old.example?' });
     expect(link).toHaveAttribute('href', '/mappings/m%201/who-writes');
     expect(whoWritesPath('m 1')).toBe('/mappings/m%201/who-writes');
@@ -65,7 +66,7 @@ describe('the entry', () => {
     renderWith(['m 1'], 'lines');
     expect(await screen.findByRole('link', { name: 'Who still writes to jan@old.example?' })).toBeInTheDocument();
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
-    expect(screen.getByText(/before or while its mail is copied, and afterwards too, up to 90 days/)).toBeInTheDocument();
+    expect(screen.getByText(/also before its mail is copied, and until 90 days after its mail migration has finished/)).toBeInTheDocument();
   });
 
   it.each([

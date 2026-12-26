@@ -4,6 +4,58 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26: a review of the list's screens and words, on the owner's word after using it on the
+OTA stack** (§13): *"It works. But check if the UX can be better for this new feature, more
+fitting the overall UX of Ownpace. Also revisit the explaining texts: can the be more to the
+point?"* The pages were opened in Chromium beside the pages a person meets around them (a
+migration's page, a person's page, Accounts, the Sharing checklist, Check, the queues), on a phone
+and a desktop, in Dutch and English, and brought to their shapes. **In one pull request, not
+merged; its new sentences wait for the owner, and so do three small rules (§11 A29 to A31).**
+No database migration, no new switch, and no door's shape changed.
+
+- **The yes fits the first screen of a phone.** Its notice is five labelled lines in the order of
+  the privacy policy's §4.7, where it was six sentences in a list, and on managed the policy is
+  linked beside a migration's yes. **The words of a yes changed, so both notices have a new
+  value** (`2026-12-26b`, `2026-12-26b-account`; §6.1, §12.6). A list that exists keeps the
+  notice its yes was given to.
+- **The list is one to work down, as the Sharing checklist is.** A row is one press with a mark
+  before its name, where each row carried a button *What can I do?*; a count says how many
+  senders are settled; a mark closes its sender and is shown at once (§6.2, §6.3).
+- **Said in the shapes the queues use:** a read that failed is red and a refusal amber, a
+  reading that stopped short is amber, and no heading asks who writes to *…* while the mailbox
+  is not known. The small line with the page's name above the heading is gone: the bar says it.
+  An account's list has its way back to the menu's page above its heading.
+- **Shorter sentences** where a list can be made is said, and where no new address is confirmed
+  (§6.2, §6.5, §12.6). The servers' own refusals were read and left: each is one or two short
+  sentences already.
+- **Found and mended on the way:** a page left open across a change of the notice could say yes
+  under the new notice to the words of the old one, once it had asked the server again. The yes
+  now names the notice its own words are (§5.2, §11 A29), and a guard holds the words to the
+  value (`apps/web/src/i18n/a-yes-given-to-other-words.unit.test.ts`).
+
+*Run on the machine that wrote it* (Node 22, where the repository asks for 26; no container
+runtime), each on 2026-12-26, UTC:
+
+- `pnpm typecheck`: no error. `pnpm lint`: exit 0.
+- The web app's unit tests (`--project unit-browser`): 5,514 passed in 263 files. Among them the
+  three pages' own, 78 cases, and the guard on the words of a yes, which was shown to fail: with
+  one word of *who sees the list* changed and the notice left as it was, it named the new words
+  and asked for a new notice.
+- The tests that read the notice outside the web app (the contract's, both editions' doors, the
+  worker's job, the ledger's): 3,502 passed in 181 files.
+- The guards under `scripts/`: 9,650 passed and 44 skipped, in 387 files, among them the
+  gate's section on the list, run against stand-ins with the notice of the day.
+- `pnpm test:ui` (the built app in Chromium, and the real appliance), run alone: 208 passed, 3
+  skipped (WebKit is not installed here). Among them, on a phone in Dutch: the yes on the first
+  screen with its five lines and the policy's link, the yes named by the new notice, a row as
+  one press as wide as its card, a sender settled with one press, an account's yes with its way
+  back and no policy linked; and the yes with its notice read by axe, at a desktop's width and
+  a phone's, beside the two pages that already were.
+- `lessons`, `adr-operative` and `workplan-index`: current.
+
+*Not run here:* the integration tests (no door, table or job changed), and anything on Node 26.
+*Not tested by anything:* the list against a real mailbox, as before (§12.7).
+
 **2026-12-26: step 0 (the guide) and step 1 (the list) are built, in both editions, behind a switch
 that is off.** Written through the night of 2026-12-25 on the owner's word of that day: *"Let it
 work autonomously thought-out the night."* Every question that was open is answered with a
@@ -30,8 +82,9 @@ decided: §13 of the policy promises notice of material changes; §6's first lin
 
 **2026-12-26: the owner's first reading on the OTA stack, and what it changed.** The owner opened
 the list of a mailbox that is leaving its provider, said yes, sent a screenshot, and asked three
-things. All of it is on the branch, **not merged**; the new sentences wait for the owner, and so
-does the one change to what ADR-0056 says (its Amendment log):
+things. **Merged to `main` on 2026-12-26** (#2554, `70220c8`); the sentences of that day wait
+for the owner (those the review above reworded, as it left them), and so does the one change to
+what ADR-0056 says (its Amendment log):
 
 - **The page said *Your address stays the same*.** No confirmed row of the address changes named
   that mailbox, and the page read that as the news that the address stays. It is not: a mailbox
@@ -55,10 +108,11 @@ does the one change to what ADR-0056 says (its Amendment log):
 - **Asked, and then built behind a switch of its own: a list for an account that is in no
   migration** (the owner: *"Why is an added account not enough?"*, and then: *"I want to use this
   new features after a mailbox was added as an account. So, even before it was added within a
-  migration."*). §12 is that step, on a branch of its own on top of this one.
+  migration."*). §12 is that step, merged with the rest (#2554).
 
-Seen on the same screenshot and left as it is: the page's small line with its name, above the
-heading, repeats what the bar says since the fit review.
+Seen on the same screenshot and left then: the page's small line with its name, above the
+heading, repeated what the bar says since the fit review. The review of the screens took it out
+(§13).
 
 **The OTA stack has the switch set** (the owner, 2026-12-26: *"Ive upsert the var on ota"*). It
 takes effect when that stack is next brought up: by the nightly gate, from `main`, or by hand. So
@@ -82,7 +136,8 @@ request was open (which starts no CI); one pull request is opened now that step 
 | T8 tested where it runs | 🟡 partly | on PostgreSQL, in the browser, on the real appliance: run here. On Stalwart: run by CI on pull request #2544 (below). The managed gate's section: written, run against stand-ins only. An appliance E2E scenario: **not written** |
 | T9 Support's counts | ✅ built | two counts on the operator's page of an organisation, never a name |
 | T10 the watch (step 2) | 📋 not started | by the brief: only after step 1 is whole and green |
-| T12 a list made from an account (§12) | 🟡 built on its own branch, behind `OWNPACE_WHO_WRITES_ACCOUNTS`, off | managed only: ledger 0079 and managed 0080, six doors, the job, the Accounts page's link. Its privacy words and its change to ADR-0056 wait for the owner; never run against a real mailbox |
+| T12 a list made from an account (§12) | ✅ merged (#2554), behind `OWNPACE_WHO_WRITES_ACCOUNTS`, off by default | managed only: ledger 0079 and managed 0080, six doors, the job, the Accounts page's link. Its privacy words and its change to ADR-0056 wait for the owner; never run against a real mailbox by a test |
+| T13 the review of the screens and the words (§13) | 🟡 in a pull request, not merged | the yes as five labelled lines under new notices, the list as a checklist, the queues' shapes for a failure and a refusal, shorter sentences. Its words and A29 to A31 wait for the owner |
 | T11 step 3 and the one-click request | 🅿️ parked | the owner's next word (§10 D1, D5) |
 
 **What an independent review of the branch found, and what was done (2026-12-26).** Before the pull
@@ -489,6 +544,21 @@ row records which version of those words it was (`notice`). Taking the yes back 
 it is one press, *Delete this list*, and one statement in the database, since every row hangs on
 the row that holds the yes.
 
+**The yes names the notice its own words are** (2026-12-26, §11 A29). The words are the web
+app's and the value is the contract's (`CORRESPONDENT_NOTICE`, and for an account's list
+`CORRESPONDENT_ACCOUNT_NOTICE`). Until the review of the screens, the page sent back whichever
+value the server had last named. A page left open across a change of the notice, and asking the
+server again before the yes, then said yes under the new value to the old words. Now the page
+sends the value of the build it is, so such a yes is refused (`wrong_notice`: *The words on this
+page have changed since it was opened…*) and is given after a reload, to the new words. And the
+words are held to the value: `apps/web/src/i18n/a-yes-given-to-other-words.unit.test.ts` pins
+each yes, in both languages and as both editions say it, by a digest under its notice, and fails
+on words that changed under the same value. One more place writes the value out, because it is
+a shell script: the managed gate's smoke, whose yes on a stack with the list off is to be
+refused by the switch and by nothing else (§8.7). Its guard
+(`scripts/a-list-the-gate-found-switched-on.unit.test.ts`) holds what it writes to the
+contract's value, and was shown to fail on the value of before.
+
 ### 5.3 The texts, as the owner approved them on 2026-12-26 (T7, §10 D9)
 
 **In both privacy texts since 2026-12-26**, by the owner's word (*"Privacy words are fine"*), under
@@ -644,9 +714,38 @@ said beforehand and not as a refusal. A list that is still there in its last hou
 shows, and the same sentence stands where its start button was. **A draft that waits for the
 owner.** The page does not wait for the first copy of the mailbox's mail (§8.4).
 
-| | English | Dutch (the owner's since 2026-12-26) |
+**The notice since the review of 2026-12-26** (`2026-12-26b`; §13). Five lines, each a label and
+what it says, in the order of the privacy policy's §4.7, so that the short on the screen and the
+long in the policy are read side by side. On managed the policy is linked under the buttons
+(*The full text: Privacy policy* / *De volledige tekst: Privacyverklaring*), in the reader's
+language and in a new tab, as wherever a person hands Ownpace something (workplan 0139 T4); not
+on the appliance, whose owner that policy is not for. Nothing of the notice is under a fold. **A
+draft that waits for the owner**, in both languages:
+
+| | English | Dutch |
 |---|---|---|
 | Title | Who still writes to ‹address›? | Wie schrijft er nog naar ‹adres›? |
+| What is read | **What Ownpace reads:** who sent each message in ‹address›, when, and how to unsubscribe. Not the subject, and not the message itself. | **Wat Ownpace leest:** wie elk bericht in ‹adres› stuurde, wanneer, en hoe u zich afmeldt. Niet het onderwerp, en niet het bericht zelf. |
+| What is kept | **What it keeps:** one line per sender (newsletters, shops, services and accounts). Not people who simply wrote to you. | **Wat het bewaart:** één regel per afzender (nieuwsbrieven, winkels, diensten en accounts). Geen mensen die u gewoon schreven. |
+| Who sees it | **Who sees the list:** only you. | **Wie de lijst ziet:** alleen u. |
+| Nothing is sent | **What it sends:** nothing. You unsubscribe or change your address yourself; the list shows how. | **Wat het verstuurt:** niets. Afmelden of uw adres wijzigen doet u zelf; de lijst laat zien hoe. |
+| How long, and taking it back | **How long:** until you delete the list, which also takes back this yes; at the latest 90 days after this mailbox's mail migration has finished. | **Hoe lang:** tot u de lijst verwijdert, waarmee u ook dit ja intrekt; uiterlijk 90 dagen nadat de mailmigratie van deze mailbox is afgerond. |
+| Buttons | **Yes, make the list** · Not now | **Ja, maak de lijst** · Nu niet |
+
+On the appliance, where nobody signs in: *Who sees the list: whoever can open the pages of this
+appliance.* / *Wie de lijst ziet: wie de pagina's van deze appliance kan openen.*
+
+What it says is what the notice before it said, in fewer words: what is read and what is not,
+what is kept and what is not, who sees it, that nothing is sent, that the list can be deleted and
+that this takes the yes back, and the last day. Two things read otherwise. It no longer says that
+the mailbox is read *once more*, which was loose for a list made before anything was copied
+(§11 A21). And *its unsubscribe lines* is *how to unsubscribe*, the policy's own words.
+
+**The notice a list made before the review was given** (`2026-12-25`), kept here because a list
+that exists keeps the notice of its yes. Its Dutch was the owner's since 2026-12-26:
+
+| | English | Dutch |
+|---|---|---|
 | What is read | To make this list, Ownpace reads ‹address› once more: who sent each message, when, and its unsubscribe lines. Not the subject, and not the message itself. | Om deze lijst te maken leest Ownpace ‹adres› nog een keer: wie elk bericht stuurde, wanneer, en de afmeldregels. Niet het onderwerp, en niet het bericht zelf. |
 | What is kept | It keeps one line per sender: newsletters, shops, services and accounts. Not people who simply wrote to you. | Het bewaart één regel per afzender: nieuwsbrieven, winkels, diensten en accounts. Geen mensen die u gewoon schreven. |
 | Who sees it | Only you see the list. | Alleen u ziet de lijst. |
@@ -658,21 +757,32 @@ owner.** The page does not wait for the first copy of the mailbox's mail (§8.4)
 ### 6.2 The list
 
 - **Which of the two it is**, at the top: *Your address changes to ‹new›: tell each sender, or
-  stop it.* or, where no new address is confirmed (§1.2), **a draft that waits for the owner**:
+  stop it.* or, where no new address is confirmed (§1.2), **a draft that waits for the owner**
+  (shortened by the review of 2026-12-26; the sentence that the list *then also shows how to
+  give it to each sender* went, since the first sentence says that it does not yet):
   *No new address is confirmed for this mailbox, so the list shows only how to stop a sender.
-  Does your address change? Confirm the new address first, under Addresses on your own page. The
-  list then also shows how to give it to each sender.* / *Voor deze mailbox is geen nieuw adres
-  bevestigd. De lijst laat daarom alleen zien hoe u een afzender stopt. Verandert uw adres?
-  Bevestig dan eerst het nieuwe adres, onder Adressen op uw eigen pagina. Daarna laat de lijst ook
-  zien hoe u het aan elke afzender doorgeeft.* Until 2026-12-26 this place said that the address
-  stays the same, which the rule does not know.
+  Does your address change? Confirm the new one under Addresses on your own page.* / *Voor deze
+  mailbox is geen nieuw adres bevestigd, dus de lijst laat alleen zien hoe u een afzender stopt.
+  Verandert uw adres? Bevestig het nieuwe adres dan onder Adressen op uw eigen pagina.* Until
+  2026-12-26 this place said that the address stays the same, which the rule does not know.
 - **How far the reading came**: reading (folders read of folders found), finished on ‹day›, or
-  stopped at ‹n› of ‹m› folders with the reason as a category and *Go on*. Nothing found is said
+  stopped at ‹n› of ‹m› folders with the reason as a category and *Go on*. A reading that stopped
+  short is said in amber, as a refusal is: the list under it is not whole. Nothing found is said
   only after a reading that finished.
-- **Three groups**: *Newsletters and marketing*, *Accounts and services*, *Not sure*. Each row:
-  the name **with its domain**, the last day, how many, how often, and what the person marked.
+- **How many senders are settled**, of all: *‹n› / ‹m› settled* / *‹n› / ‹m› afgewerkt*, the
+  Sharing checklist's count and its word, and once, above the senders, what opening one is for:
+  *Open a sender to see what you can do, and to mark what you did.* / *Open een afzender om te
+  zien wat u kunt doen, en om aan te geven wat u hebt gedaan.* **Drafts that wait for the owner.**
+- **Three groups**: *Newsletters and marketing*, *Accounts and services*, *Not sure*, each with
+  how many it holds beside its name, as a queue's section has. Each row: a mark that says whether
+  it is settled (the Sharing checklist's two marks), the name **with its domain**, what the person
+  marked, the last day, how many and how often. A settled row is quieter.
+- **A row is one press** that opens its sender (§6.3), as wide as its card. Until the review each
+  row carried a button of its own, *What can I do?*, and was about 120 pixels high on a phone,
+  where it is about 75 now: sixty senders were nine screens, and are under six.
 - ***Look again*** starts a scan of what arrived since; ***Delete this list*** deletes it and
-  takes back the yes, after one confirmation.
+  takes back the yes, after one confirmation. It is in the red words that lead to a delete on
+  the Accounts page.
 
 ### 6.3 One sender
 
@@ -682,7 +792,9 @@ the person can do, with **nothing sent**:
 - **a link the person opens themselves**, shown with its full host, only `https:`;
 - **a mail from the person's own mail program**: a `mailto:` draft to the address the sender gave;
 - ***Open their mail of ‹day›*** in the old mailbox: every such mail has its own link at the
-  bottom, and that is the way when the header lines offer none;
+  bottom, and that is the way when the header lines offer none. Since the review of 2026-12-26
+  it is said only then: where the lines offer no page to open (an address to write to alone, or
+  nothing). Beside a page that can be opened it was one way too many;
 - **for moving** (only where the address changes): *first give them your new address, at their
   site or by answering them; when their mail arrives at the new address, stop the old one*;
 - **the old provider's own subscriptions page**, where it has one. This list
@@ -692,6 +804,12 @@ the person can do, with **nothing sent**:
 Nothing is offered for a sender the old provider did not confirm (§2.5); the page says why. Then
 the person marks what they did: *I stopped this*, *I gave them my new address*, *I keep this as it
 is*, or clears the mark. *I gave them my new address* is offered only where the address changes.
+
+**A mark settles its sender** (2026-12-26, §11 A31): the row closes on it, says the mark at once
+(the row the server answered the mark with, before the list is read again), and keeps focus on
+the row's own press, so that the next sender is the next press and a keyboard is not left on
+nothing. Taking a mark off settles nothing, and leaves the sender open for the mark that comes
+instead. A mark can be given while the old mailbox cannot be read: it needs no reading.
 
 ### 6.4 Where the page is not
 
@@ -722,19 +840,23 @@ named no screen. Now:
   else of it.
 - **When a list can be made is said where it is offered** (2026-12-26; the owner: *"That should be
   made more clear"*): under the heading of that page, and on the entry on a person's page, a
-  migration's page and Finish, after the sentence that says what it is for. **A draft that waits
-  for the owner:** *You can do this as soon as a mailbox is in a migration here: before or while
-  its mail is copied, and afterwards too, up to 90 days after its mail migration has finished.
-  The old mailbox must still be there to read.* / *Dat kan zodra een mailbox hier in een migratie
-  staat: voordat of terwijl de mail wordt gekopieerd, en ook daarna nog, tot 90 dagen nadat de
-  mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn.*
-  Nothing is kept for the list while a migration runs: the old mailbox is read once more for
-  it, after the yes, which is why it can be made afterwards and why the mailbox must still be
-  there. Beside a mailbox whose 90 days are over the page says so (*Finished more than 90 days
+  migration's page and Finish, after the sentence that says what it is for. On the page, and
+  under no fold: it is what the owner asked to be clear. **A draft that waits for the owner**,
+  shortened by the review of that day (§13): *You can do this as soon as a mailbox is in a
+  migration, also before its mail is copied, and until 90 days after its mail migration has
+  finished. The old mailbox must still be there to read.* / *Dat kan zodra een mailbox in een
+  migratie staat, ook voordat de mail is gekopieerd, en tot 90 dagen nadat de mailmigratie is
+  afgerond. De oude mailbox moet dan nog te lezen zijn.* On the menu's page it is a paragraph
+  of its own under the one that says what the list is for.
+  Nothing is kept for the list while a migration runs: the old mailbox is read for it after
+  the yes, which is why it can be made afterwards and why the mailbox must still be there. Beside a mailbox whose 90 days are over the page says so (*Finished more than 90 days
   ago* / *Meer dan 90 dagen geleden afgerond*) in the yes's place.
 - **A mailbox's list is a screen under its migration**, as Sharing and the report are: the bar
   names it (*Subscriptions/services — {migration}*), the arrow goes up to the migration, and
-  *Not now* goes there too, never back in history. `MAPPING_SCREENS` did not know the route; a
+  *Not now* goes there too, never back in history. So the page says its name nowhere a second
+  time, as no page under a migration does: the small line above its heading went with the
+  review of 2026-12-26. Nor does its heading ask who writes to a mailbox the page does not
+  know: until the answer is in, and where it is refused, there is no heading under the bar. `MAPPING_SCREENS` did not know the route; a
   guard now holds that list to the routes
   (`apps/web/src/components/a-screen-the-bar-does-not-know.unit.test.ts`).
 - **On a migration's own page**, after its steps, the same entry as on a person's page.
@@ -747,8 +869,11 @@ named no screen. Now:
   yours to look in."* / *"Toont uw Ownpace de pagina Abonnementen/diensten? Dan kan die het eerste
   deel van deze lijst voor u maken: wie het afgelopen jaar naar de oude mailbox schreef. Op de
   andere drie plekken kijkt u zelf."* (under *Make your list*; the owner's to approve).
-- **A screen reader is told that the page is loading**, and both pages are read by axe in the
-  browser suite, at a desktop's width and a phone's.
+- **A read that failed, and a read that was refused, are said in the shapes the queues say
+  them in** (`WhoWritesNotRead`): a failure red, a refusal amber, since the list being somebody
+  else's, or switched off here, is the product working.
+- **A screen reader is told that the page is loading**, and both pages, and the yes with its
+  notice, are read by axe in the browser suite, at a desktop's width and a phone's.
 
 ## 7. The self-host appliance
 
@@ -914,9 +1039,11 @@ request log.
 ### 8.6 The screens (T6)
 
 `apps/web/src/pages/WhoWrites.tsx` (a mailbox's list) and `WhoWritesOverview.tsx` (the menu's
-page, §6.5), their service (`correspondent-service.ts`) and their strings (`whoWrites.*`, English
-and Dutch with key parity), the entry on `Person.tsx` and `MappingDetail.tsx`, a link in Finish
-step 4, and the menu's entry in `Layout.tsx`. A link is drawn from parsed parts only, never from a
+page, §6.5), what both say of a read that failed or was refused
+(`components/WhoWritesNotRead.tsx`), their service (`correspondent-service.ts`) and their strings
+(`whoWrites.*`, English and Dutch with key parity; the yes's held to its notice by
+`i18n/a-yes-given-to-other-words.unit.test.ts`), the entry on `Person.tsx` and
+`MappingDetail.tsx`, a link in Finish step 4, and the menu's entry in `Layout.tsx`. A link is drawn from parsed parts only, never from a
 header's raw text; it opens in a new tab with no referrer.
 
 ### 8.7 The switch
@@ -1174,6 +1301,21 @@ that changing it is one place in the code.
   second list is made from the account. Only the mailbox's own person sees the link (§4), so an
   owner or admin who is not that person sees none on that row. It needs the list's own switch
   only, because it is a way to a page that exists, and reads and keeps nothing more.
+- **A29 — The yes names the notice its own words are** (§5.2; the review of 2026-12-26): the
+  value of the build that drew the page, not the value the server last named. *Why:* a page
+  left open across a change of the notice shows the old words, and must not say yes under the
+  new value. *What it costs:* in the seconds of an update in which a new page meets an old
+  server, a yes is refused as *the words have changed*, and given after a reload. *To change:*
+  `yes` in `apps/web/src/pages/WhoWrites.tsx`.
+- **A30 — The privacy policy is linked beside a migration's yes, on managed** (§6.1), and not
+  beside an account's yes, nor on the appliance. *Why:* the notice is the short of the policy's
+  §4.7, and wherever a person hands Ownpace something the policy is one press away (workplan
+  0139 T4). An account's yes names a term (90 days from the yes) that §4.7 does not say yet
+  (§12.6), and a link there would say that it does; the appliance's owner is not who that
+  policy is for. *To change:* `TheYes` in that page. **When the policy gets its paragraph for
+  an account's list, the link belongs beside that yes too.**
+- **A31 — A mark closes its sender** (§6.3), and taking a mark off does not. *Why:* the list is
+  one to work down, and the next sender is the next press. *To change:* `marked` in that page.
 
 ## 12. A list made from an account (2026-12-26)
 
@@ -1181,11 +1323,10 @@ The owner, on first using the list on the OTA stack: *"I want to use this new fe
 mailbox was added as an account. So, even before it was added within a migration."* Earlier that
 day: *"Like having the option to start the read on a mailbox added through Accounts tab."*
 
-**Built on a branch of its own** (`claude/who-writes-from-an-account`, on top of the branch with
-the day's other changes), **behind a second switch that is off by default**, on managed. Nothing
-of it is on anywhere, and merging it turns nothing on. What waits for the owner: the rules of
-§12.2 (A23 to A25), the words of §12.6, and the change to what ADR-0056 says (its Amendment
-log).
+**Merged to `main` on 2026-12-26** (#2554, `70220c8`), **behind a second switch that is off by
+default**, on managed. Merging it turned nothing on: it is on only where somebody set that
+switch (§12.5). What waits for the owner: the rules of §12.2 (A23
+to A25), the words of §12.6, and the change to what ADR-0056 says (its Amendment log).
 
 ### 12.1 What it is
 
@@ -1244,7 +1385,11 @@ build that reads it can run, as ledger 0076 dropped one.
   account is still one a list may be read from.
 - *Accounts* shows *Who still writes to this mailbox?* on the row of an account the server
   names. The list's page stands under the menu's page (`/who-writes/accounts/‹id›`), with its own
-  first heading; the menu's page lists such accounts with the migrations' mailboxes.
+  first heading; the menu's page lists such accounts with the migrations' mailboxes. No
+  migration's bar stands above that page, so since the review of 2026-12-26 the way back to the
+  menu's page is above its heading (*← Subscriptions/services* / *← Abonnementen/diensten*), as
+  a person's page has *← Migrations*; until the page knows the mailbox its heading is the
+  page's name; and its groups are headings of the second level.
 - **And on the row of an account that one of the reader's own migrations reads** (A28): the
   first door names, with each of the reader's mailboxes, the account its mail is read from
   (`accountId`), and the row leads to that migration's list. Where several of the reader's
@@ -1265,31 +1410,38 @@ on the appliance (A26).
 
 ### 12.6 The words that wait for the owner
 
-**The yes for an account**, with the five lines of §6.1 between its first and its last:
+**The yes for an account, since the review of 2026-12-26** (`2026-12-26b-account`): the member's
+own word first, as a line of its own, then the five labelled lines of §6.1 with an account's own
+term for the fifth. No policy is linked beside it (§11 A30). **Drafts that wait for the owner:**
 
 | | English | Dutch |
 |---|---|---|
 | First | Say yes only for your own mailbox. With your yes you say that ‹address› is yours. | Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat ‹adres› van u is. |
-| How long | The list is deleted at the latest 90 days after your yes. If this mailbox is in a migration by then, at the latest 90 days after its mail migration has finished. | De lijst wordt uiterlijk 90 dagen na uw ja verwijderd. Staat deze mailbox dan in een migratie, dan uiterlijk 90 dagen na het afronden van de mailmigratie. |
+| How long | **How long:** until you delete the list, which also takes back this yes; at the latest 90 days after your yes. If this mailbox is in a migration by then, at the latest 90 days after its mail migration has finished. | **Hoe lang:** tot u de lijst verwijdert, waarmee u ook dit ja intrekt; uiterlijk 90 dagen na uw ja. Staat deze mailbox dan in een migratie, dan uiterlijk 90 dagen nadat de mailmigratie is afgerond. |
 | Button | **Yes, this is my mailbox: make the list** | **Ja, dit is mijn mailbox: maak de lijst** |
 
-On *Accounts*: *Who still writes to this mailbox?* / *Wie schrijft er nog naar deze mailbox?*
-Under the menu's heading, where accounts are offered: *You can do this as soon as a mailbox is
-added under Accounts, before it is in any migration, and afterwards too, up to 90 days after its
-mail migration has finished. The old mailbox must still be there to read.* / *Dat kan zodra een
-mailbox bij Accounts is toegevoegd, ook voordat die in een migratie staat, en ook daarna nog,
-tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel
-te lezen zijn.*
+The first line and the button are as they were. The notice a list made from an account before
+the review was given (`2026-12-26-account`) had §6.1's six sentences of that day between its
+first line and this one: *The list is deleted at the latest 90 days after your yes. If this
+mailbox is in a migration by then, at the latest 90 days after its mail migration has finished.*
+/ *De lijst wordt uiterlijk 90 dagen na uw ja verwijderd. Staat deze mailbox dan in een migratie,
+dan uiterlijk 90 dagen na het afronden van de mailmigratie.*
 
-Above an account's list, where a migration's list says where a new address is confirmed: *This
-mailbox is in no migration yet, so no new address is known for it and the list shows only how to
-stop a sender. Once the mailbox is in a migration and its new address is confirmed there, the
-list goes along and also shows how to give it to each sender.* / *Deze mailbox staat nog in geen
-migratie. Er is daarom geen nieuw adres bekend, en de lijst laat alleen zien hoe u een afzender
-stopt. Staat de mailbox later in een migratie en is daar het nieuwe adres bevestigd, dan gaat de
-lijst mee en laat die ook zien hoe u het aan elke afzender doorgeeft.* An account in no
-migration has no page of a person's with *Addresses* on it, so the migration's sentence would
-send the reader nowhere.
+On *Accounts*: *Who still writes to this mailbox?* / *Wie schrijft er nog naar deze mailbox?*
+Under the menu's heading, where accounts are offered (shortened by the review): *You can do this
+as soon as a mailbox is added under Accounts, also before it is in a migration, and until 90
+days after its mail migration has finished. The old mailbox must still be there to read.* / *Dat
+kan zodra een mailbox bij Accounts is toegevoegd, ook voordat die in een migratie staat, en tot
+90 dagen nadat de mailmigratie is afgerond. De oude mailbox moet dan nog te lezen zijn.*
+
+Above an account's list, where a migration's list says where a new address is confirmed
+(shortened by the review): *This mailbox is in no migration yet, so the list shows only how to
+stop a sender. The list goes along into its migration; once a new address is confirmed there, it
+also shows how to give that to each sender.* / *Deze mailbox staat nog in geen migratie, dus de
+lijst laat alleen zien hoe u een afzender stopt. De lijst gaat mee naar de migratie; is daar een
+nieuw adres bevestigd, dan laat de lijst ook zien hoe u dat aan elke afzender doorgeeft.* An
+account in no migration has no page of a person's with *Addresses* on it, so the migration's
+sentence would send the reader nowhere.
 
 **The privacy policy, proposed and not in force.** §4.7 says the list is made for a mailbox *you
 migrate*, and is kept at most 90 days after that mailbox's mail migration finished. For an
@@ -1337,3 +1489,91 @@ read.
 is put together from the parts a pass's builder uses, and no test here opens a mailbox with it:
 the doors' and the job's tests stand a seeded mailbox in its place. The first real reading is
 the owner's on the OTA stack. And no end-to-end run of the managed gate presses anything of it.
+
+## 13. The review of the screens and the words (2026-12-26)
+
+The owner, after using the list on the OTA stack: *"It works. But check if the UX can be better
+for this new feature, more fitting the overall UX of Ownpace. Also revisit the explaining texts:
+can the be more to the point?"*
+
+### 13.1 How it was looked at
+
+Every state of the list's pages was opened in Chromium over the browser suite's fixtures and
+photographed, on a phone (390 pixels) and a desktop, in Dutch and English: the yes, the list, a
+sender opened (with ways, withheld, with none), a reading under way and one that stopped, no
+address confirmed, the 90 days over, a read that failed and one that was refused, the menu's
+page, an account's yes and list, and the entry on a person's page, a migration's page and
+*Accounts*. Beside them the pages a person meets around them: Migrations, a migration's page, a
+person's page, Accounts, Needs you, the Sharing checklist, Check, and the queues' shared parts
+(`components/queues/`). The pictures were taken from a scratch copy of the suite and are in no
+commit.
+
+### 13.2 What was found, and what was done
+
+| Found | The neighbours | Done |
+|---|---|---|
+| The yes was six sentences in a list (seven for an account), all of one weight; on a phone its button stood three quarters down the screen, and an account's lower still | Check: a heading, a line, the button | Five labelled lines in the policy's own order; the button stands a hundred pixels higher (§6.1) |
+| No way from the yes to the privacy policy | The request form, the Connect buttons and the report form each link it beside what they collect (0139 T4) | Linked beside a migration's yes on managed (§11 A30) |
+| Every row carried its own button, *What can I do?*; a row was about 120 pixels high on a phone | The Sharing checklist: a mark before the name, a count of what is settled, a folder that opens on one press with an arrow | A row is one press with that mark and arrow; *‹n› / ‹m› settled*; one line says what opening a sender is for (§6.2) |
+| A mark left the sender open, and showed only after the list was read again | A row of the Sharing checklist loses its buttons on its mark | A mark closes its sender and shows at once (§6.3, A31) |
+| A read that failed, and a refusal, were one amber sentence each | The queues: a failure red in a box with its mark, a refusal amber | `WhoWritesNotRead`, on both pages (§6.5) |
+| The heading asked *Who still writes to …?* while the page loaded, and under a refusal | No page names what it does not know | No heading until the mailbox is known; an account's page says the page's name (§6.5, §12.4) |
+| A small line with the page's name stood above the heading | No page under a migration repeats the bar | Gone |
+| A reading that stopped short read like one that finished | A refusal's amber | Amber, with its mark (§6.2) |
+| An account's list had no way back but a link at its foot | A person's page: *← Migrations* above its name | *← Subscriptions/services* above its heading (§12.4) |
+| *Delete this list* looked like *Look again* | *Delete* on Accounts: red words | Red words; its one confirmation is as it was |
+| Where a list can be made, and what a list says with no new address confirmed, ran to four sentences | A step of a migration: one or two lines | Shorter, and still on the page (§6.2, §6.5, §12.6) |
+| A page left open across a change of the notice could say yes under the new value to the old words | | The yes names the notice its words are, and a guard holds the words to the value (§5.2, A29) |
+
+**Read and left as it is:** the servers' own refusals (`packages/shared/src/correspondent-list.ts`),
+each one or two short sentences already; the three presses that mark a sender and the words on
+them, which answer *What did you do?* as a person would; the sentences inside an opened sender
+but for when the way through the mail itself is said (§6.3); *Look again*, *Go on*, and the
+confirmation before a delete; the menu's entry, which stays where it is (§10, A19); and the
+menu's page with one mailbox on it, which is one press more than going straight to that list
+but is where the rest is said.
+
+### 13.3 The sentences, as they were and as they are
+
+Each is a draft that waits for the owner, in both languages. The yes is in §6.1 and §12.6 line
+by line; the others:
+
+| Where | Was | Is |
+|---|---|---|
+| When a list can be made (EN) | You can do this as soon as a mailbox is in a migration here: before or while its mail is copied, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read. | You can do this as soon as a mailbox is in a migration, also before its mail is copied, and until 90 days after its mail migration has finished. The old mailbox must still be there to read. |
+| (NL) | Dat kan zodra een mailbox hier in een migratie staat: voordat of terwijl de mail wordt gekopieerd, en ook daarna nog, tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn. | Dat kan zodra een mailbox in een migratie staat, ook voordat de mail is gekopieerd, en tot 90 dagen nadat de mailmigratie is afgerond. De oude mailbox moet dan nog te lezen zijn. |
+| The same, where accounts are offered (EN) | You can do this as soon as a mailbox is added under Accounts, before it is in any migration, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read. | You can do this as soon as a mailbox is added under Accounts, also before it is in a migration, and until 90 days after its mail migration has finished. The old mailbox must still be there to read. |
+| (NL) | Dat kan zodra een mailbox bij Accounts is toegevoegd, ook voordat die in een migratie staat, en ook daarna nog, tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn. | Dat kan zodra een mailbox bij Accounts is toegevoegd, ook voordat die in een migratie staat, en tot 90 dagen nadat de mailmigratie is afgerond. De oude mailbox moet dan nog te lezen zijn. |
+| No new address confirmed (EN) | No new address is confirmed for this mailbox, so the list shows only how to stop a sender. Does your address change? Confirm the new address first, under Addresses on your own page. The list then also shows how to give it to each sender. | No new address is confirmed for this mailbox, so the list shows only how to stop a sender. Does your address change? Confirm the new one under Addresses on your own page. |
+| (NL) | Voor deze mailbox is geen nieuw adres bevestigd. De lijst laat daarom alleen zien hoe u een afzender stopt. Verandert uw adres? Bevestig dan eerst het nieuwe adres, onder Adressen op uw eigen pagina. Daarna laat de lijst ook zien hoe u het aan elke afzender doorgeeft. | Voor deze mailbox is geen nieuw adres bevestigd, dus de lijst laat alleen zien hoe u een afzender stopt. Verandert uw adres? Bevestig het nieuwe adres dan onder Adressen op uw eigen pagina. |
+| The same, above an account's list (EN) | This mailbox is in no migration yet, so no new address is known for it and the list shows only how to stop a sender. Once the mailbox is in a migration and its new address is confirmed there, the list goes along and also shows how to give it to each sender. | This mailbox is in no migration yet, so the list shows only how to stop a sender. The list goes along into its migration; once a new address is confirmed there, it also shows how to give that to each sender. |
+| (NL) | Deze mailbox staat nog in geen migratie. Er is daarom geen nieuw adres bekend, en de lijst laat alleen zien hoe u een afzender stopt. Staat de mailbox later in een migratie en is daar het nieuwe adres bevestigd, dan gaat de lijst mee en laat die ook zien hoe u het aan elke afzender doorgeeft. | Deze mailbox staat nog in geen migratie, dus de lijst laat alleen zien hoe u een afzender stopt. De lijst gaat mee naar de migratie; is daar een nieuw adres bevestigd, dan laat de lijst ook zien hoe u dat aan elke afzender doorgeeft. |
+| How many are settled (new) | | ‹n› / ‹m› settled · ‹n› / ‹m› afgewerkt |
+| What opening a sender is for (new, where each row said *What can I do?* / *Wat kan ik doen?*) | | Open a sender to see what you can do, and to mark what you did. · Open een afzender om te zien wat u kunt doen, en om aan te geven wat u hebt gedaan. |
+| Before the link to the policy (new) | | The full text: · De volledige tekst: |
+| The way back from an account's list (new) | | ← Subscriptions/services · ← Abonnementen/diensten |
+
+No longer said, with the button a row had: *What can I do?*, *What can I do about ‹name›?*,
+*Close* (*Wat kan ik doen?*, *Wat kan ik doen met ‹naam›?*, *Sluiten*).
+
+### 13.4 Proposed, and not built
+
+Each would be a step of its own, and none is needed for what is here:
+
+- **A link in the place of the words *under Addresses on your own page*.** The list's answer does
+  not say whose page that is. It would be one more field of that answer, which a server of
+  before would not send.
+- **Only what is left.** A press that hides the senders that are settled, for a list of a
+  hundred. A count and the marks are what is here.
+- **A shorter day on a row.** *1 nov 2026* where a row says *1 november 2026*, which is what
+  makes a row three lines on a phone. The day's form is the formatter's, for every page.
+
+### 13.5 What it is held by
+
+The pages' own tests, which say each state as the page now says it, and among them: the yes
+named by its own notice also when the server names a later one; a mark that closes its sender,
+shows at once and keeps focus; a refusal apart from a failure; and no heading for a mailbox the
+page does not know. The guard on the words of a yes. In the browser suite, on a phone in Dutch:
+the yes on the first screen with its five lines and the policy's link, a row as one press as
+wide as its card, and a sender settled with one press; and the yes with its notice read by axe
+beside the two pages that already were.

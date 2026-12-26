@@ -39,9 +39,38 @@ names a migration or an account.
   somebody who wants to tidy up first can. Where the list is offered, a sentence now says when
   it can be made: as soon as a mailbox is in a migration, and afterwards too, up to 90 days after
   its mail migration has finished, while the old mailbox is still there to read. Both editions.
+- **The list of who writes, after a review of its screens and its words** (0188 §13; the owner,
+  after using it on the OTA stack: *"check if the UX can be better for this new feature, more
+  fitting the overall UX of Ownpace. Also revisit the explaining texts: can the be more to the
+  point?"*). No migration, no new switch, and no door's shape changed. Both editions; what is
+  about an account's list is managed only.
+  - **The yes fits the first screen of a phone.** Its notice is five labelled lines, in the order
+    of the privacy policy's §4.7 (what is read, what is kept, who sees it, what is sent, how
+    long and how it is taken back), where it was six sentences in a list. On managed, the policy
+    is linked beside a migration's yes. **The words of a yes changed, so both notices have a new
+    value** (`2026-12-26b`, `2026-12-26b-account`): a list that exists keeps the notice its yes
+    was given to, and a yes given to the words of before is refused and asked again.
+  - **The list is one to work down, as the Sharing checklist is.** A row is one press that opens
+    its sender, with a mark before its name that says whether it is settled, where each row
+    carried a button of its own, *What can I do?*; a count says how many senders are settled;
+    a mark closes its sender and shows at once.
+  - **In the shapes the other pages use:** a read that failed is red and one that was refused
+    amber, as on the queues; a reading that stopped short is amber; the page's name is no
+    longer repeated above its heading, and no heading asks who writes to *…* while the mailbox
+    is not known; an account's list has the way back to *Subscriptions/services* above its
+    heading; *Delete this list* is in red words, as *Delete* on Accounts is.
+  - **Shorter sentences** for when a list can be made, and for a list with no new address
+    confirmed. The way through a sender's own mail is said only where its lines offer no page
+    to open. All of these words wait for the owner.
 
 ### Fixed
 
+- **A yes for the list of who writes names the notice its own words are** (0188 §5.2; found by
+  the review above). The page sent back whichever notice the server had last named, so a page
+  left open across a change of the notice, and asking the server again before the yes, said
+  yes under the new notice to the words of the old one. It now names the notice of the build
+  that drew it; such a yes is refused, and given after a reload. A guard holds the words of
+  each yes to the value of its notice, in both languages. Both editions.
 - **The list of who writes no longer says that an address stays the same** (0188; found by the
   owner's first reading on the OTA stack, where the switch is on). A mailbox with no confirmed
   new address was told *Your address stays the same*, also when it was leaving its provider and

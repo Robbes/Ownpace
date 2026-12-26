@@ -60,11 +60,12 @@ describe('the menu’s page', () => {
       '/mappings/m-2/who-writes',
     );
     expect(rows[1]).toHaveTextContent('No list yet');
-    // When a list can be made is said once, under the heading.
+    // What the list is for, and when one can be made, each said once under the heading: two
+    // things, so two paragraphs.
+    expect(screen.getByText('See who still writes to your old address, and stop it or give them your new one.')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'See who still writes to your old address, and stop it or give them your new one. ' +
-          'You can do this as soon as a mailbox is in a migration here: before or while its mail is copied, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read.',
+        'You can do this as soon as a mailbox is in a migration, also before its mail is copied, and until 90 days after its mail migration has finished. The old mailbox must still be there to read.',
       ),
     ).toBeInTheDocument();
     // The way by hand is one link away.
@@ -116,12 +117,14 @@ describe('the menu’s page', () => {
     expect(rows[1]).toHaveTextContent('No list yet');
     expect(within(rows[2]!).getByRole('link')).toHaveAttribute('href', '/who-writes/accounts/a-2');
     expect(rows[2]).toHaveTextContent('You said yes');
+    expect(screen.getByText('See who still writes to your old address, and stop it or give them your new one.')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'See who still writes to your old address, and stop it or give them your new one. ' +
-          'You can do this as soon as a mailbox is added under Accounts, before it is in any migration, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read.',
+        'You can do this as soon as a mailbox is added under Accounts, also before it is in a migration, and until 90 days after its mail migration has finished. The old mailbox must still be there to read.',
       ),
     ).toBeInTheDocument();
+    // A migration's sentence is not said beside it.
+    expect(screen.queryByText(/as soon as a mailbox is in a migration,/)).not.toBeInTheDocument();
   });
 
   it('names an account alone where the reader has no migration of their own', async () => {
@@ -156,7 +159,7 @@ describe('the menu’s page', () => {
   it('says a read that failed as a failure, never as no mailboxes', async () => {
     vi.mocked(fetchWhoWritesOverview).mockRejectedValue(new Error('network'));
     renderPage();
-    expect(await screen.findByRole('alert')).toHaveTextContent('The list could not be read.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The list could not be read. network');
     expect(screen.queryByText('There is no mailbox of yours here whose mail Ownpace copies.')).not.toBeInTheDocument();
     expect(screen.queryByText('This list is not turned on here.')).not.toBeInTheDocument();
   });
@@ -184,10 +187,10 @@ describe('the menu’s page', () => {
     expect(screen.getByText('Nog geen lijst')).toBeInTheDocument();
     expect(screen.getByText('U zei ja')).toBeInTheDocument();
     expect(screen.getByText('Meer dan 90 dagen geleden afgerond')).toBeInTheDocument();
+    expect(screen.getByText('Bekijk wie er nog naar uw oude adres schrijft, en stop het of geef uw nieuwe adres door.')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Bekijk wie er nog naar uw oude adres schrijft, en stop het of geef uw nieuwe adres door. ' +
-          'Dat kan zodra een mailbox hier in een migratie staat: voordat of terwijl de mail wordt gekopieerd, en ook daarna nog, tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn.',
+        'Dat kan zodra een mailbox in een migratie staat, ook voordat de mail is gekopieerd, en tot 90 dagen nadat de mailmigratie is afgerond. De oude mailbox moet dan nog te lezen zijn.',
       ),
     ).toBeInTheDocument();
   });
