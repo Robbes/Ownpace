@@ -81,7 +81,9 @@ const BANK = sender({ id: 's-bank', kind: 'automated', name: 'Bank', domain: 'ba
 const CLUB = sender({ id: 's-club', kind: 'unsure', name: null, domain: 'club.example', confirmed: false, howOften: null });
 
 const list = (over: Partial<WhoWritesList> = {}): WhoWritesList => ({
+  of: 'migration',
   mappingId: MAPPING,
+  accountId: null,
   mailbox: 'jan@old.example',
   notice: NOTICE,
   consent: { at: '2026-12-01T12:00:00.000Z', notice: NOTICE },
@@ -522,6 +524,128 @@ describe('deleting the list', () => {
     expect(service.deleteWhoWrites).toHaveBeenCalledWith(MAPPING);
     // The page is the yes again: the list and the yes are gone together.
     expect(await screen.findByRole('button', { name: 'Yes, make the list' })).toBeInTheDocument();
+  });
+});
+
+/**
+ * A LIST MADE FROM AN ACCOUNT (workplan 0188 §12). The owner: *"I want to use
+ * this new features after a mailbox was added as an account. So, even before
+ * it was added within a migration."* The same page, at an address of its own,
+ * asking the account's doors; what differs is what the yes says.
+ */
+describe('a list made from an account', () => {
+  const ACCOUNT = 'acc 1';
+  const ACCOUNT_NOTICE = '2026-12-26-account';
+  const ofAnAccount = (over: Partial<WhoWritesList> = {}): WhoWritesList =>
+    list({ of: 'account', mappingId: null, accountId: ACCOUNT, notice: ACCOUNT_NOTICE, ...over });
+  const BEFORE_ITS_YES = ofAnAccount({ consent: null, scan: null, senders: [] });
+  const BACK_TO_ACCOUNTS = 'the Accounts page';
+  const ITS_MIGRATIONS_LIST = 'the list on its migration’s page';
+  function renderAccountPage() {
+    const user = userEvent.setup();
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={['/before', `/who-writes/accounts/${encodeURIComponent(ACCOUNT)}`]} initialIndex={1}>
+            <Routes>
+              <Route path="/before" element={<p>{BACK}</p>} />
+              <Route path="/connections" element={<p>{BACK_TO_ACCOUNTS}</p>} />
+              <Route path="/mappings/:mappingId/who-writes" element={<p>{ITS_MIGRATIONS_LIST}</p>} />
+              <Route path="/who-writes/accounts/:accountId" element={<WhoWrites />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+    return user;
+  }
+  beforeEach(() => {
+    service.fetchWhoWrites.mockResolvedValue(BEFORE_ITS_YES);
+    service.giveWhoWritesConsent.mockResolvedValue(ofAnAccount({ scan: null, senders: [] }));
+  });
+
+  it('asks the account’s own doors, and its heading is the page’s first: no migration’s bar stands above it', async () => {
+    renderAccountPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Who still writes to jan@old.example?' })).toBeInTheDocument();
+    expect(service.fetchWhoWrites).toHaveBeenCalledWith({ accountId: ACCOUNT });
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+  });
+
+  it('says first that the yes is for the reader’s own mailbox, and that the list is kept 90 days from the yes', async () => {
+    renderAccountPage();
+    const lines = (await screen.findAllByRole('listitem')).map((line) => line.textContent);
+    expect(lines[0]).toBe('Say yes only for your own mailbox. With your yes you say that jan@old.example is yours.');
+    expect(lines).toContain(
+      'The list is deleted at the latest 90 days after your yes. If this mailbox is in a migration by then, at the latest 90 days after its mail migration has finished.',
+    );
+    // A migration's words about how long are not an account's.
+    expect(lines).not.toContain("The list is deleted at the latest 90 days after this mailbox's mail migration has finished.");
+    expect(screen.getByRole('button', { name: 'Yes, this is my mailbox: make the list' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Yes, make the list' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('gives the yes for the account’s notice, to the account’s door, and starts the reading there', async () => {
+    const user = renderAccountPage();
+    await user.click(await screen.findByRole('button', { name: 'Yes, this is my mailbox: make the list' }));
+    await waitFor(() => expect(service.startWhoWritesScan).toHaveBeenCalledWith({ accountId: ACCOUNT }));
+    expect(service.giveWhoWritesConsent).toHaveBeenCalledWith({ accountId: ACCOUNT }, ACCOUNT_NOTICE);
+  });
+
+  it('writes nothing on Not now, and goes back to Accounts', async () => {
+    const user = renderAccountPage();
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
+    expect(await screen.findByText(BACK_TO_ACCOUNTS)).toBeInTheDocument();
+    expect(service.giveWhoWritesConsent).not.toHaveBeenCalled();
+  });
+
+  it('shows its senders, opens one and marks it through the account’s doors, and deletes it there', async () => {
+    service.fetchWhoWrites.mockResolvedValue(ofAnAccount());
+    const user = renderAccountPage();
+    await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    await waitFor(() => expect(service.fetchSender).toHaveBeenCalledWith({ accountId: ACCOUNT }, 's-shop'));
+    await user.click(await screen.findByRole('button', { name: 'I stopped this' }));
+    expect(service.markSender).toHaveBeenCalledWith({ accountId: ACCOUNT }, 's-shop', 'stopped');
+    await user.click(screen.getByRole('button', { name: 'Delete this list' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    expect(service.deleteWhoWrites).toHaveBeenCalledWith({ accountId: ACCOUNT });
+  });
+
+  // The account was put into a migration since: its list is that migration's now.
+  it('goes to the migration’s list when the account is in a migration now', async () => {
+    const inAMigration = refusal(409, 'in_a_migration', 'This mailbox is in a migration.', 'Deze mailbox staat in een migratie.');
+    (inAMigration.response!.data as Record<string, unknown>).mappingId = MAPPING;
+    service.fetchWhoWrites.mockRejectedValue(inAMigration);
+    renderAccountPage();
+    expect(await screen.findByText(ITS_MIGRATIONS_LIST)).toBeInTheDocument();
+  });
+
+  it('says the server’s sentence where a list from an account is not turned on, and offers nothing', async () => {
+    service.fetchWhoWrites.mockRejectedValue(
+      refusal(
+        409,
+        'accounts_not_enabled',
+        'Making this list from an account that is in no migration is not turned on here.',
+        'Deze lijst maken van een account dat in geen migratie staat, staat hier niet aan.',
+      ),
+    );
+    renderAccountPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The list could not be read. Making this list from an account that is in no migration is not turned on here.',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('reads the account’s yes in Dutch', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    renderAccountPage();
+    const lines = (await screen.findAllByRole('listitem')).map((line) => line.textContent);
+    expect(lines[0]).toBe('Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat jan@old.example van u is.');
+    expect(lines).toContain(
+      'De lijst wordt uiterlijk 90 dagen na uw ja verwijderd. Staat deze mailbox dan in een migratie, dan uiterlijk 90 dagen na het afronden van de mailmigratie.',
+    );
+    expect(screen.getByRole('button', { name: 'Ja, dit is mijn mailbox: maak de lijst' })).toBeInTheDocument();
   });
 });
 

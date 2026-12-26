@@ -4936,7 +4936,9 @@ const WHO_WRITES = (() => {
     periodFrom: '2025-12-01T12:00:00.000Z',
   };
   const view = (consented: boolean) => ({
+    of: 'migration',
     mappingId: MAPPING,
+    accountId: null,
     mailbox: 'jan@oud.example',
     notice: NOTICE,
     consent: consented ? { at: '2026-12-01T12:00:00.000Z', notice: NOTICE } : null,
@@ -5094,6 +5096,83 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
 
       expect(apiBodies.slice(bodiesBefore), 'something was written by only looking').toEqual([]);
       expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES['GET /api/correspondents'] = before;
+    }
+  });
+
+  /**
+   * FROM THE ACCOUNTS PAGE, BEFORE ANY MIGRATION (workplan 0188 §12), on a
+   * phone, in Dutch. The owner: *"I want to use this new features after a
+   * mailbox was added as an account. So, even before it was added within a
+   * migration."* An account the server names has a link on its row; the page
+   * behind it has no migration's bar above it, says first that the yes is for
+   * the reader's own mailbox, and asks the account's own doors.
+   */
+  it('leads from an account on the Accounts page to its list, whose yes says the mailbox is the reader’s own', async () => {
+    const ACCOUNT = 'c0000000-0000-4000-8000-000000000001';
+    const ACCOUNT_NOTICE = '2026-12-26-account';
+    const of = `/api/correspondents/accounts/${ACCOUNT}`;
+    const accountView = (consented: boolean) => ({
+      ...view(consented),
+      of: 'account',
+      mappingId: null,
+      accountId: ACCOUNT,
+      mailbox: 'anna@oud.example',
+      notice: ACCOUNT_NOTICE,
+      consent: consented ? { at: '2026-12-26T12:00:00.000Z', notice: ACCOUNT_NOTICE } : null,
+      address: { changes: false },
+    });
+    const before = FIXTURES['GET /api/correspondents'];
+    const added: Record<string, unknown> = {
+      [`GET ${of}`]: accountView(false),
+      [`PUT ${of}/consent`]: new FromBody(() => {
+        FIXTURES[`GET ${of}`] = accountView(true);
+        return accountView(true);
+      }),
+      [`POST ${of}/scan`]: new FromBody(() => ({ started: true, scan })),
+    };
+    Object.assign(FIXTURES, added, {
+      'GET /api/correspondents': { enabled: true, mailboxes: [], accounts: [{ accountId: ACCOUNT, mailbox: 'anna@oud.example', consented: false }] },
+    });
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      // One link, on the row of the account the server named, and on no other row.
+      const entry = page.getByRole('link', { name: 'Wie schrijft er nog naar deze mailbox?' });
+      await entry.waitFor({ timeout: 15_000 });
+      expect(await entry.count()).toBe(1);
+      expect(await entry.getAttribute('href')).toBe(`/who-writes/accounts/${ACCOUNT}`);
+      await expectItFitsAPhone(page, 'the Accounts page with the way to a list of who writes');
+
+      await entry.click();
+      await page.getByRole('heading', { level: 1, name: 'Wie schrijft er nog naar anna@oud.example?' }).waitFor({ timeout: 15_000 });
+      expect(await page.locator('h1').count()).toBe(1);
+      const notice = await l.text();
+      expect(notice).toContain('Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat anna@oud.example van u is.');
+      expect(notice).toContain('De lijst wordt uiterlijk 90 dagen na uw ja verwijderd.');
+      expect(notice).toContain('Niet het onderwerp, en niet het bericht zelf.');
+      await expectItFitsAPhone(page, 'the yes for a list made from an account');
+      expect(apiBodies.slice(bodiesBefore), 'something was written before the yes').toEqual([]);
+
+      await page.getByRole('button', { name: 'Ja, dit is mijn mailbox: maak de lijst' }).click();
+      await page.getByRole('heading', { name: 'Nieuwsbrieven en marketing' }).waitFor({ timeout: 15_000 });
+      // The yes names the account's own notice, at the account's own doors.
+      expect(apiBodies.slice(bodiesBefore).map(({ key, body }) => ({ key, body }))).toEqual([
+        { key: `PUT ${of}/consent`, body: { notice: ACCOUNT_NOTICE } },
+        { key: `POST ${of}/scan`, body: null },
+      ]);
+      const list = await l.text();
+      expect(list).toContain('Voor deze mailbox is geen nieuw adres bevestigd.');
+      expect(list).toContain('De Winkel (winkel.example)');
+      expect(await page.locator('main a[href^="http"], main a[href^="mailto:"]').count()).toBe(0);
+      await expectItFitsAPhone(page, 'a list of who writes made from an account');
+
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+      expect(l.errors, 'the list made from an account raised errors in the browser').toEqual([]);
+      await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
       FIXTURES['GET /api/correspondents'] = before;

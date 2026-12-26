@@ -13,6 +13,12 @@
  * said beside it in the yes's place; and under the heading, when a list can
  * be made at all (the owner, 2026-12-26: *"That should be made more clear"*).
  *
+ * AND THE ACCOUNTS (0188 §12). Where the server offers them, the accounts
+ * that are in no migration yet stand in the same list, each leading to its
+ * own list's page, with whether the reader gave a yes for it. An account
+ * another member made a list for is not among them: the server does not name
+ * it.
+ *
  * It holds no sender and no count: those are on a mailbox's own page, behind
  * its own yes. So this page reads nothing that needs one.
  *
@@ -28,7 +34,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { GuideLink } from '../components/GuideLink.tsx';
-import { whoWritesPath } from '../components/WhoWritesEntry.tsx';
+import { whoWritesAccountPath, whoWritesPath } from '../components/WhoWritesEntry.tsx';
 import { useT } from '../i18n/index.tsx';
 import { serverMessage } from '../services/api.ts';
 import { fetchWhoWritesOverview, type WhoWritesOverview } from '../services/correspondent-service.ts';
@@ -43,6 +49,9 @@ const WhoWritesOverviewPage: React.FC = () => {
     staleTime: 60_000,
   });
   const mailboxes = data?.enabled ? data.mailboxes : [];
+  // The accounts in no migration yet that a list can be made from (0188 §12):
+  // named only where the server offers them.
+  const accounts = data?.enabled ? data.accounts : [];
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -50,7 +59,7 @@ const WhoWritesOverviewPage: React.FC = () => {
         <h1 className="text-2xl font-bold text-gray-900">{t('whoWrites.name')}</h1>
         {data?.enabled && (
           <p className="mt-1 text-sm text-gray-600">
-            {t('whoWrites.entry.text')} {t('whoWrites.entry.when')}
+            {t('whoWrites.entry.text')} {t(accounts.length > 0 ? 'whoWrites.entry.when.accounts' : 'whoWrites.entry.when')}
           </p>
         )}
       </div>
@@ -68,9 +77,11 @@ const WhoWritesOverviewPage: React.FC = () => {
       )}
 
       {data && !data.enabled && <p className="text-sm text-gray-800">{t('whoWrites.overview.off')}</p>}
-      {data?.enabled && mailboxes.length === 0 && <p className="text-sm text-gray-800">{t('whoWrites.overview.none')}</p>}
+      {data?.enabled && mailboxes.length === 0 && accounts.length === 0 && (
+        <p className="text-sm text-gray-800">{t('whoWrites.overview.none')}</p>
+      )}
 
-      {mailboxes.length > 0 && (
+      {mailboxes.length + accounts.length > 0 && (
         <ul className="space-y-2">
           {mailboxes.map((mailbox) => (
             <li
@@ -89,6 +100,23 @@ const WhoWritesOverviewPage: React.FC = () => {
                       ? 'whoWrites.overview.yes'
                       : 'whoWrites.overview.noYes',
                 )}
+              </span>
+            </li>
+          ))}
+          {accounts.map((account) => (
+            <li
+              key={account.accountId}
+              data-who-writes-account={account.accountId}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-4"
+            >
+              <Link
+                className="min-w-0 break-words text-sm font-medium text-blue-700 underline"
+                to={whoWritesAccountPath(account.accountId)}
+              >
+                {t('whoWrites.heading', { address: account.mailbox })}
+              </Link>
+              <span className="text-xs text-gray-600">
+                {t(account.consented ? 'whoWrites.overview.yes' : 'whoWrites.overview.noYes')}
               </span>
             </li>
           ))}

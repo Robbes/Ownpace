@@ -56,6 +56,12 @@ const OverviewSchema = z.object({
   mailboxes: z.array(
     z.object({ mappingId: z.string(), mailbox: z.string(), consented: z.boolean(), cannotStart: CannotStartSchema }),
   ),
+  /**
+   * The accounts a list can be made from before they are in any migration
+   * (workplan 0188 §12). Empty wherever that is not turned on, and on the
+   * appliance; a server that names none sends the empty list.
+   */
+  accounts: z.array(z.object({ accountId: z.string(), mailbox: z.string(), consented: z.boolean() })).default([]),
 });
 export type WhoWritesOverview = z.infer<typeof OverviewSchema>;
 
@@ -99,7 +105,10 @@ const SenderSchema = z.object({
 export type Sender = z.infer<typeof SenderSchema>;
 
 const ListSchema = z.object({
-  mappingId: z.string(),
+  /** What the list hangs on: a migration, or an account that is in no migration of mail (0188 §12). */
+  of: z.enum(['migration', 'account']),
+  mappingId: z.string().nullable(),
+  accountId: z.string().nullable(),
   mailbox: z.string(),
   notice: z.string(),
   consent: z.object({ at: z.string(), notice: z.string() }).nullable(),
@@ -125,7 +134,17 @@ const DetailSchema = z.object({
 });
 export type SenderDetail = z.infer<typeof DetailSchema>;
 
-const at = (mappingId: string): string => `/correspondents/${encodeURIComponent(mappingId)}`;
+/**
+ * WHICH LIST: a migration's, by the migration's id, or one made from an
+ * account that is in no migration, by the account's (workplan 0188 §12). The
+ * same six doors either way, under two addresses.
+ */
+export type WhoWritesAt = string | { readonly accountId: string };
+
+const at = (which: WhoWritesAt): string =>
+  typeof which === 'string'
+    ? `/correspondents/${encodeURIComponent(which)}`
+    : `/correspondents/accounts/${encodeURIComponent(which.accountId)}`;
 
 /** Is the list offered here, and for which of your mailboxes. */
 export async function fetchWhoWritesOverview(): Promise<WhoWritesOverview> {
@@ -133,33 +152,33 @@ export async function fetchWhoWritesOverview(): Promise<WhoWritesOverview> {
 }
 
 /** One mailbox's list: the yes, how far the reading came, and its senders. */
-export async function fetchWhoWrites(mappingId: string): Promise<WhoWritesList> {
-  return ListSchema.parse((await client.get(at(mappingId))).data);
+export async function fetchWhoWrites(which: WhoWritesAt): Promise<WhoWritesList> {
+  return ListSchema.parse((await client.get(at(which))).data);
 }
 
 /** The yes, for the notice the page showed. */
-export async function giveWhoWritesConsent(mappingId: string, notice: string): Promise<WhoWritesList> {
-  return ListSchema.parse((await client.put(`${at(mappingId)}/consent`, { notice })).data);
+export async function giveWhoWritesConsent(which: WhoWritesAt, notice: string): Promise<WhoWritesList> {
+  return ListSchema.parse((await client.put(`${at(which)}/consent`, { notice })).data);
 }
 
 /** Start the reading, or the next one. It answers at once; the list says how far it came. */
-export async function startWhoWritesScan(mappingId: string): Promise<WhoWritesScan> {
-  return z.object({ started: z.literal(true), scan: ScanSchema }).parse((await client.post(`${at(mappingId)}/scan`)).data).scan;
+export async function startWhoWritesScan(which: WhoWritesAt): Promise<WhoWritesScan> {
+  return z.object({ started: z.literal(true), scan: ScanSchema }).parse((await client.post(`${at(which)}/scan`)).data).scan;
 }
 
 /** One sender, read again from its last message: what its own lines offer. */
-export async function fetchSender(mappingId: string, senderId: string): Promise<SenderDetail> {
-  return DetailSchema.parse((await client.get(`${at(mappingId)}/senders/${encodeURIComponent(senderId)}`)).data);
+export async function fetchSender(which: WhoWritesAt, senderId: string): Promise<SenderDetail> {
+  return DetailSchema.parse((await client.get(`${at(which)}/senders/${encodeURIComponent(senderId)}`)).data);
 }
 
 /** Say what you did about a sender. */
-export async function markSender(mappingId: string, senderId: string, action: SenderAction): Promise<Sender> {
+export async function markSender(which: WhoWritesAt, senderId: string, action: SenderAction): Promise<Sender> {
   return SenderSchema.parse(
-    (await client.post(`${at(mappingId)}/senders/${encodeURIComponent(senderId)}/actions`, { action })).data,
+    (await client.post(`${at(which)}/senders/${encodeURIComponent(senderId)}/actions`, { action })).data,
   );
 }
 
 /** Delete the list, and take the yes back. */
-export async function deleteWhoWrites(mappingId: string): Promise<WhoWritesList> {
-  return ListSchema.parse((await client.delete(at(mappingId))).data);
+export async function deleteWhoWrites(which: WhoWritesAt): Promise<WhoWritesList> {
+  return ListSchema.parse((await client.delete(at(which))).data);
 }

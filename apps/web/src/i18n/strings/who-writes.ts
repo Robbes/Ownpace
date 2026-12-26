@@ -30,6 +30,15 @@
  * list can be made (the owner: *"That should be made more clear"*); and the
  * state beside a mailbox whose 90 days are over, `whoWrites.overview.termOver`.
  *
+ * A LIST MADE FROM AN ACCOUNT (0188 §12), drafts that wait for the owner: the
+ * link on the Accounts page (`whoWrites.account.entry`), the sentence that
+ * says when where accounts are offered (`whoWrites.entry.when.accounts`), and
+ * the three of an account's yes. Those three are a notice of their own
+ * (`CORRESPONDENT_ACCOUNT_NOTICE`): `whoWrites.yes.yours`, which is where the
+ * member says the mailbox is theirs, `whoWrites.yes.howLong.account` and
+ * `whoWrites.yes.button.account`, with the five lines of a migration's yes
+ * between them. A change of what they say is a new value of that notice.
+ *
  * The page never says *plan*: that word is the billing pages' (D11).
  */
 
@@ -43,6 +52,11 @@ export const en = {
   // once more, so it must still be there to read.
   'whoWrites.entry.when':
     'You can do this as soon as a mailbox is in a migration here: before or while its mail is copied, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read.',
+  // Where the server also offers accounts that are in no migration yet (0188 §12).
+  'whoWrites.entry.when.accounts':
+    'You can do this as soon as a mailbox is added under Accounts, before it is in any migration, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read.',
+  // The link on an account's row of the Accounts page.
+  'whoWrites.account.entry': 'Who still writes to this mailbox?',
   'whoWrites.loadFailed': 'The list could not be read.',
 
   // The menu's page: each mailbox a list can be made for (0188 §6.5).
@@ -69,6 +83,12 @@ export const en = {
   'whoWrites.yes.howLong':
     "The list is deleted at the latest 90 days after this mailbox's mail migration has finished.",
   'whoWrites.yes.button': 'Yes, make the list',
+  // An account's yes (0188 §12). An account is with no person, so the yes says whose mailbox
+  // it is, first; and its list is kept from the yes, since it has no migration to count from.
+  'whoWrites.yes.yours': 'Say yes only for your own mailbox. With your yes you say that {address} is yours.',
+  'whoWrites.yes.howLong.account':
+    'The list is deleted at the latest 90 days after your yes. If this mailbox is in a migration by then, at the latest 90 days after its mail migration has finished.',
+  'whoWrites.yes.button.account': 'Yes, this is my mailbox: make the list',
   'whoWrites.yes.notNow': 'Not now',
   'whoWrites.yes.failed': 'Not saved:',
 
@@ -160,6 +180,9 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.entry.text': 'Bekijk wie er nog naar uw oude adres schrijft, en stop het of geef uw nieuwe adres door.',
   'whoWrites.entry.when':
     'Dat kan zodra een mailbox hier in een migratie staat: voordat of terwijl de mail wordt gekopieerd, en ook daarna nog, tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn.',
+  'whoWrites.entry.when.accounts':
+    'Dat kan zodra een mailbox bij Accounts is toegevoegd, ook voordat die in een migratie staat, en ook daarna nog, tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn.',
+  'whoWrites.account.entry': 'Wie schrijft er nog naar deze mailbox?',
   'whoWrites.loadFailed': 'De lijst kon niet worden gelezen.',
 
   'whoWrites.overview.off': 'Deze lijst staat hier niet aan.',
@@ -180,6 +203,10 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.yes.howLong':
     'De lijst wordt uiterlijk 90 dagen na het afronden van de mailmigratie van deze mailbox verwijderd.',
   'whoWrites.yes.button': 'Ja, maak de lijst',
+  'whoWrites.yes.yours': 'Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat {address} van u is.',
+  'whoWrites.yes.howLong.account':
+    'De lijst wordt uiterlijk 90 dagen na uw ja verwijderd. Staat deze mailbox dan in een migratie, dan uiterlijk 90 dagen na het afronden van de mailmigratie.',
+  'whoWrites.yes.button.account': 'Ja, dit is mijn mailbox: maak de lijst',
   'whoWrites.yes.notNow': 'Nu niet',
   'whoWrites.yes.failed': 'Niet opgeslagen:',
 

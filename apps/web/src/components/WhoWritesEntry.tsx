@@ -29,6 +29,50 @@ export function whoWritesPath(mappingId: string): string {
   return `/mappings/${encodeURIComponent(mappingId)}/who-writes`;
 }
 
+/**
+ * Where the list made from an account is, in the app (workplan 0188 §12): an
+ * account in no migration has no migration's page to stand under, so its
+ * list stands under the menu's page.
+ */
+export function whoWritesAccountPath(accountId: string): string {
+  return `/who-writes/accounts/${encodeURIComponent(accountId)}`;
+}
+
+/**
+ * THE WAY TO AN ACCOUNT'S LIST, ON THE ACCOUNTS PAGE (0188 §12). The owner:
+ * *"having the option to start the read on a mailbox added through Accounts
+ * tab"*. Drawn on an account's row only when the server names that account
+ * among those a list can be made from (`accounts` of `GET /correspondents`):
+ * a list from an account is turned on here, the account is one mail is copied
+ * from, in no migration of mail, and its list is the reader's or nobody's
+ * yet. On every other row, and wherever this is off, it draws nothing. An
+ * offer, not a state: a read that fails draws nothing either.
+ */
+export const WhoWritesAccountLink: React.FC<{
+  accountId: string;
+  /** What stands before the link where it is drawn, and not where it is not: a separator on a line of facts. */
+  before?: React.ReactNode;
+}> = ({ accountId, before }) => {
+  const t = useT();
+  const { data } = useQuery<WhoWritesOverview>({
+    queryKey: ['who-writes'],
+    queryFn: fetchWhoWritesOverview,
+    retry: false,
+    staleTime: 60_000,
+  });
+  if (!data?.enabled) return null;
+  const account = data.accounts.find((offered) => offered.accountId === accountId);
+  if (account === undefined) return null;
+  return (
+    <>
+      {before}
+      <Link data-who-writes-account={accountId} className="text-blue-700 underline" to={whoWritesAccountPath(accountId)}>
+        {t('whoWrites.account.entry')}
+      </Link>
+    </>
+  );
+};
+
 export const WhoWritesEntry: React.FC<{
   /** The migrations this place is about: a person's, or the one being finished. */
   mappingIds: ReadonlyArray<string>;

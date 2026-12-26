@@ -41,6 +41,7 @@ describe('the menu’s page', () => {
         { mappingId: 'm 1', mailbox: 'jan@old.example', consented: true, cannotStart: null },
         { mappingId: 'm-2', mailbox: 'jan2@old.example', consented: false, cannotStart: null },
       ],
+      accounts: [],
     });
     renderPage();
     // One heading of the first level, the page's own (the bar's is a paragraph here).
@@ -80,6 +81,7 @@ describe('the menu’s page', () => {
         { mappingId: 'm-2', mailbox: 'jan2@old.example', consented: false, cannotStart: 'term_over' },
         { mappingId: 'm-3', mailbox: 'jan3@old.example', consented: false, cannotStart: null },
       ],
+      accounts: [],
     });
     renderPage();
     const rows = await screen.findAllByRole('listitem');
@@ -91,8 +93,50 @@ describe('the menu’s page', () => {
     expect(within(rows[0]!).getByRole('link')).toHaveAttribute('href', '/mappings/m-1/who-writes');
   });
 
+  // The accounts that are in no migration yet (workplan 0188 §12): in the same
+  // list, each leading to its own list's page, and the sentence under the
+  // heading says that a list can be made before any migration.
+  it('names the accounts a list can be made from before a migration, where the server offers them', async () => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({
+      enabled: true,
+      mailboxes: [{ mappingId: 'm-1', mailbox: 'jan@old.example', consented: true, cannotStart: null }],
+      accounts: [
+        { accountId: 'a 1', mailbox: 'jan2@old.example', consented: false },
+        { accountId: 'a-2', mailbox: 'jan3@old.example', consented: true },
+      ],
+    });
+    renderPage();
+    const rows = await screen.findAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]!).getByRole('link')).toHaveAttribute('href', '/mappings/m-1/who-writes');
+    expect(within(rows[1]!).getByRole('link', { name: 'Who still writes to jan2@old.example?' })).toHaveAttribute(
+      'href',
+      '/who-writes/accounts/a%201',
+    );
+    expect(rows[1]).toHaveTextContent('No list yet');
+    expect(within(rows[2]!).getByRole('link')).toHaveAttribute('href', '/who-writes/accounts/a-2');
+    expect(rows[2]).toHaveTextContent('You said yes');
+    expect(
+      screen.getByText(
+        'See who still writes to your old address, and stop it or give them your new one. ' +
+          'You can do this as soon as a mailbox is added under Accounts, before it is in any migration, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('names an account alone where the reader has no migration of their own', async () => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({
+      enabled: true,
+      mailboxes: [],
+      accounts: [{ accountId: 'a-1', mailbox: 'jan@old.example', consented: false }],
+    });
+    renderPage();
+    expect(await screen.findAllByRole('listitem')).toHaveLength(1);
+    expect(screen.queryByText('There is no mailbox of yours here whose mail Ownpace copies.')).not.toBeInTheDocument();
+  });
+
   it('says that the list is not turned on here, and names no mailbox', async () => {
-    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: false, mailboxes: [] });
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: false, mailboxes: [], accounts: [] });
     renderPage();
     expect(await screen.findByText('This list is not turned on here.')).toBeInTheDocument();
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
@@ -103,7 +147,7 @@ describe('the menu’s page', () => {
   });
 
   it('says that no mailbox here is the reader’s, which is not the same as switched off', async () => {
-    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [] });
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [], accounts: [] });
     renderPage();
     expect(await screen.findByText('There is no mailbox of yours here whose mail Ownpace copies.')).toBeInTheDocument();
     expect(screen.queryByText('This list is not turned on here.')).not.toBeInTheDocument();
@@ -132,6 +176,7 @@ describe('the menu’s page', () => {
         { mappingId: 'm-2', mailbox: 'jan2@old.example', consented: true, cannotStart: null },
         { mappingId: 'm-3', mailbox: 'jan3@old.example', consented: false, cannotStart: 'term_over' },
       ],
+      accounts: [],
     });
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: 'Abonnementen/diensten' })).toBeInTheDocument();

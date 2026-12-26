@@ -11,7 +11,7 @@ import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { WhoWritesEntry, whoWritesPath } from './WhoWritesEntry.tsx';
+import { WhoWritesAccountLink, WhoWritesEntry, whoWritesAccountPath, whoWritesPath } from './WhoWritesEntry.tsx';
 import { fetchWhoWritesOverview } from '../services/correspondent-service.ts';
 
 vi.mock('../services/correspondent-service', () => ({ fetchWhoWritesOverview: vi.fn() }));
@@ -32,7 +32,7 @@ beforeEach(() => vi.resetAllMocks());
 
 describe('the entry', () => {
   it('links each of the reader’s own mailboxes among these migrations to its page', async () => {
-    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE, { ...MINE, mappingId: 'm-2', mailbox: 'jan2@old.example' }] });
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE, { ...MINE, mappingId: 'm-2', mailbox: 'jan2@old.example' }], accounts: [] });
     renderWith(['m 1', 'm-3']);
     expect(await screen.findByRole('heading', { name: 'Subscriptions/services' })).toBeInTheDocument();
     // What it is for, and when it can be done: before, while and after the mail is
@@ -55,13 +55,13 @@ describe('the entry', () => {
     [undefined, 2],
     [3 as const, 3],
   ])('is a card whose heading is of the level of the page around it (%s)', async (level, expected) => {
-    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE] });
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE], accounts: [] });
     renderWith(['m 1'], 'card', level);
     expect(await screen.findByRole('heading', { name: 'Subscriptions/services', level: expected })).toBeInTheDocument();
   });
 
   it('is lines inside a step on Finish, with no heading of its own', async () => {
-    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE] });
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue({ enabled: true, mailboxes: [MINE], accounts: [] });
     renderWith(['m 1'], 'lines');
     expect(await screen.findByRole('link', { name: 'Who still writes to jan@old.example?' })).toBeInTheDocument();
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
@@ -69,8 +69,8 @@ describe('the entry', () => {
   });
 
   it.each([
-    ['the list is switched off here', { enabled: false, mailboxes: [] }],
-    ['none of these migrations is a mailbox of the reader’s own', { enabled: true, mailboxes: [{ ...MINE, mappingId: 'somebody-elses' }] }],
+    ['the list is switched off here', { enabled: false, mailboxes: [], accounts: [] }],
+    ['none of these migrations is a mailbox of the reader’s own', { enabled: true, mailboxes: [{ ...MINE, mappingId: 'somebody-elses' }], accounts: [] }],
   ])('draws nothing where %s', async (_why, overview) => {
     vi.mocked(fetchWhoWritesOverview).mockResolvedValue(overview);
     renderWith(['m 1']);
@@ -86,5 +86,54 @@ describe('the entry', () => {
     await vi.waitFor(() => expect(fetchWhoWritesOverview).toHaveBeenCalled());
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByText('the page around it')).toBeInTheDocument();
+  });
+});
+
+/**
+ * THE LINK ON AN ACCOUNT'S ROW (workplan 0188 §12). The owner: *"having the
+ * option to start the read on a mailbox added through Accounts tab"*. Drawn
+ * for an account the server names, and for no other row of the page.
+ */
+describe('the link on the Accounts page', () => {
+  const onARow = (accountId: string) =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <p>
+            added last week
+            <WhoWritesAccountLink accountId={accountId} before={<span> · </span>} />
+          </p>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  const OFFERED = { enabled: true, mailboxes: [], accounts: [{ accountId: 'a 1', mailbox: 'jan@old.example', consented: false }] };
+
+  it('leads from an account the server offers to that account’s own list', async () => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue(OFFERED);
+    onARow('a 1');
+    const link = await screen.findByRole('link', { name: 'Who still writes to this mailbox?' });
+    expect(link).toHaveAttribute('href', '/who-writes/accounts/a%201');
+    expect(whoWritesAccountPath('a 1')).toBe('/who-writes/accounts/a%201');
+    // With what stands before it on the row's line.
+    expect(screen.getByText(/added last week/)).toHaveTextContent('added last week · Who still writes to this mailbox?');
+  });
+
+  it.each([
+    ['another account of the organisation', OFFERED, 'a-2'],
+    ['a list from an account is not turned on here', { enabled: true, mailboxes: [MINE], accounts: [] }, 'a 1'],
+    ['the list is switched off here', { enabled: false, mailboxes: [], accounts: [] }, 'a 1'],
+  ])('draws nothing, and no separator, for %s', async (_why, overview, accountId) => {
+    vi.mocked(fetchWhoWritesOverview).mockResolvedValue(overview);
+    onARow(accountId);
+    await vi.waitFor(() => expect(fetchWhoWritesOverview).toHaveBeenCalled());
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByText(/added last week/).textContent).toBe('added last week');
+  });
+
+  it('draws nothing when the read fails: an offer, not a state', async () => {
+    vi.mocked(fetchWhoWritesOverview).mockRejectedValue(new Error('network'));
+    onARow('a 1');
+    await vi.waitFor(() => expect(fetchWhoWritesOverview).toHaveBeenCalled());
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });
