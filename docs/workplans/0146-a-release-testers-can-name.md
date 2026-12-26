@@ -4,6 +4,15 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, records: alpha.49 is tagged and published (T2).** At 09:32 UTC, at C (`23ca8417`,
+the third fold, #2547), by Release run 51928222147, which took under eight minutes with the
+owner's approval in it. Its preflight
+(run 51928065198) took under a minute and waited for nothing: every run a release needs had ended
+green on C 18 minutes after the fold merged, and the owner dispatched it five minutes later. It
+was the first preflight to read a CI run in shards, and it passed `ci-green` on it (0163's
+Status). All four images have their signature at the registry, and the tag names C. The first two
+folds (`6207a0b2`, `2318b634`) were not tagged. Live took it at 09:38 UTC (0132's Status).
+
 **2026-12-26, morning: alpha.49 folded a third time (T2), with a fix the owner met on live.** The
 second fold (`2318b634`, #2545) had every run a release needs green on it by 02:37 UTC, 17 minutes
 after its merge, and the night's scheduled E2E (self-hosted) run 827 was green on it as well. It

@@ -4,6 +4,10 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, records: the fix for letting somebody in is on live.** alpha.49 took at 09:38 UTC
+(0132's Status), an hour and a half after the owner reported the fault. In between, the owner let
+somebody in by typing a name into the box (*"I let him in with changes organisation"*).
+
 **2026-12-26: somebody who asked with an address alone can be let in again.** In #2546. The owner,
 that morning, on live with alpha.48: *"I have people that want in alpha but organization has
 mailadres. I can not let them in."* The card of a request filled its name box with `organisation`,
