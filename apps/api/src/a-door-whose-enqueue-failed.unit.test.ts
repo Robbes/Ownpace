@@ -142,6 +142,8 @@ const FAILED_STATUS: Readonly<Record<string, number>> = {
   [`${M}/confirm`]: 502,
   // The scan for the list of who writes (workplan 0188 T5): the row is ended as a fault of ours first.
   '/api/correspondents/{mappingId}/scan': 500,
+  // And the same scan for a list made from an account (0188 §12): the same row, ended the same way.
+  '/api/correspondents/accounts/{accountId}/scan': 500,
 };
 
 /** The five doors that catch a failed enqueue themselves, and where each says it. */
@@ -182,7 +184,7 @@ beforeAll(async () => {
      VALUES ($1,$5,$6,'active'), ($2,$5,$6,'paused'), ($3,$5,$6,'paused'), ($4,$5,$6,'paused')`,
     [ACTIVE, DRAFT_EVERY_DOOR, DRAFT_START, DRAFT_UNREACHABLE, TENANT, BOX],
   );
-  // The ninth door's rows (workplan 0188 T5): the scan for the list of who writes.
+  // The ninth and tenth doors' rows (workplan 0188 T5 and §12): the scan for the list of who writes.
   await seedTheScanDoor(async (text, params) => void (await rows(text, params)), { tenant: TENANT, active: ACTIVE });
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why
   // this is not vitest's default 10s.

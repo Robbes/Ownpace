@@ -99,15 +99,13 @@ import { openTaskPools } from './task-pools.ts';
  * Ids only (ADR-0004): the organisation, and what the list hangs on. Exactly
  * one of a migration and an account, never both and never neither.
  */
-export const CorrespondentScanJobSchema = z
-  .object({
-    tenantId: z.string().uuid(),
-    mappingId: z.string().uuid().optional(),
-    accountId: z.string().uuid().optional(),
-  })
-  .refine((job) => (job.mappingId === undefined) !== (job.accountId === undefined), {
-    message: 'a scan names a migration or an account, exactly one',
-  });
+export const CorrespondentScanJobSchema = z.object({
+  tenantId: z.string().uuid(),
+  mappingId: z.string().uuid().optional(),
+  accountId: z.string().uuid().optional(),
+}).refine((job) => (job.mappingId === undefined) !== (job.accountId === undefined), {
+  message: 'a scan names a migration or an account, exactly one',
+});
 
 export type CorrespondentScanJobPayload = z.infer<typeof CorrespondentScanJobSchema>;
 
@@ -124,8 +122,9 @@ const ONE_NEXT_PART_WITHIN_SECONDS = 24 * 60 * 60;
 const { tenant: pool } = openTaskPools();
 
 // One scan per mailbox at a time: the queue is `singleton`, serialised by the
-// key the API sets (`correspondents:<mappingId>`), and the row's own state
-// refuses a second press before that (`markScanQueued`).
+// key the API sets (`correspondents:` and the migration's or the account's
+// id), and the row's own state refuses a second press before that
+// (`markScanQueued`).
 
 /**
  * This task's run, as the pg-boss worker serves it (ADR-0054), with the
@@ -141,11 +140,13 @@ export const runCorrespondentScanRun = leavesAReference(
     const { tenantId } = typed;
     // What the list hangs on, and its key: a migration, or an account in no migration of mail.
     const of: CorrespondentListOf = typed.accountId !== undefined ? 'account' : 'migration';
-    const mappingId = typed.accountId ?? typed.mappingId;
-    if (mappingId === undefined || (typed.accountId !== undefined && typed.mappingId !== undefined)) {
+    const anchorId = typed.accountId ?? typed.mappingId;
+    if (anchorId === undefined || (typed.accountId !== undefined && typed.mappingId !== undefined)) {
       throw new RunNotRetried('a scan names a migration or an account, exactly one');
     }
-    const subject = subjectOf(of, tenantId, mappingId);
+    /** The job's own names for what it reads: its payload, and what a log line says of it. */
+    const named = of === 'account' ? { tenantId, accountId: anchorId } : { tenantId, mappingId: anchorId };
+    const subject = subjectOf(of, tenantId, anchorId);
     // From when the job began, which is what the queue's hour is counted from.
     const startedAt = Date.now();
 
@@ -153,10 +154,10 @@ export const runCorrespondentScanRun = leavesAReference(
     const nextPart = (startAfterSeconds?: number) =>
       context.runner.enqueue(
         'run-correspondent-scan',
-        of === 'account' ? { tenantId, accountId: mappingId } : { tenantId, mappingId },
+        named,
         {
-          serializeBy: `correspondents:${mappingId}`,
-          tags: [`tenant:${tenantId}`, `${of === 'account' ? 'account' : 'mapping'}:${mappingId}`],
+          serializeBy: `correspondents:${anchorId}`,
+          tags: [`tenant:${tenantId}`, `${of === 'account' ? 'account' : 'mapping'}:${anchorId}`],
           ...(startAfterSeconds !== undefined ? { startAfterSeconds } : {}),
           // One next part a job, however many of its attempts ask.
           ...(context.runId !== undefined
@@ -170,7 +171,7 @@ export const runCorrespondentScanRun = leavesAReference(
     // A list from an account has a switch of its own, which the worker asks as the door did.
     if (!(of === 'account' ? whoWritesFromAccountsAvailability(process.env) : whoWritesAvailability(process.env))) {
       await withTenant(pool, tenantId, (db) =>
-        endScanLeftOpen(db, tenantId, mappingId, new Date(), 'switched_off'),
+        endScanLeftOpen(db, tenantId, anchorId, new Date(), 'switched_off'),
       );
       throw new RunNotRetried('the list of who writes is not switched on for the worker');
     }
@@ -198,7 +199,7 @@ export const runCorrespondentScanRun = leavesAReference(
       // (its time, a hold) and could not put its next one back.
       if ((context.attempt ?? 1) > 1) {
         await withTenant(pool, tenantId, (db) =>
-          requeueStoppedScan(db, tenantId, mappingId, new Date(), ['source_refused', 'failed', 'time', 'held']),
+          requeueStoppedScan(db, tenantId, anchorId, new Date(), ['source_refused', 'failed', 'time', 'held']),
         );
       }
 
@@ -207,11 +208,10 @@ export const runCorrespondentScanRun = leavesAReference(
         // The row says the scan waits, and is kept from reading as a run
         // that died. No row that waits (the yes was taken back): nothing is
         // put back.
-        const waits = await withTenant(pool, tenantId, (db) => waitUnderAHold(db, tenantId, mappingId, new Date()));
+        const waits = await withTenant(pool, tenantId, (db) => waitUnderAHold(db, tenantId, anchorId, new Date()));
         if (waits) await nextPart(HELD_AGAIN_SECONDS);
         log.info('[who-writes] an operator hold is open, so a scan reads nothing', {
-          tenantId,
-          mappingId,
+          ...named,
           held,
           asksAgainInMinutes: waits ? HELD_AGAIN_SECONDS / 60 : null,
         });
@@ -219,18 +219,18 @@ export const runCorrespondentScanRun = leavesAReference(
       } else {
         // No yes, no reading: nothing is built and no source is opened.
         const { list, basis } = await withTenant(pool, tenantId, async (db) => {
-          const row = await readCorrespondentList(db, tenantId, mappingId);
+          const row = await readCorrespondentList(db, tenantId, anchorId);
           // A row of the other kind under this key is no list of this job's.
           const list = row !== null && row.of === of ? row : null;
           return { list, basis: list === null ? ('gone' as const) : await subject.basis(db, list.consentedBy) };
         });
         if (list === null || basis === 'gone') {
-          log.info('[who-writes] a scan found no yes on record and read nothing', { tenantId, mappingId });
+          log.info('[who-writes] a scan found no yes on record and read nothing', named);
           before = { go: false, answer: { ended: 'no_yes' } };
         } else if (list.scanState !== 'queued' && list.scanState !== 'reading') {
           // Nobody asked for a scan of this list: a job from before the list
           // was deleted and a yes given again, or one whose reading already ended.
-          log.info('[who-writes] a scan found no reading asked for and read nothing', { tenantId, mappingId });
+          log.info('[who-writes] a scan found no reading asked for and read nothing', named);
           before = { go: false, answer: { ended: 'not_asked_for' } };
         } else if (basis === null) {
           // The mailbox is not its yes's person's any more, or its mail is
@@ -238,11 +238,10 @@ export const runCorrespondentScanRun = leavesAReference(
           // be read from: what the door asked no longer holds, so nothing
           // more is read under that yes.
           await withTenant(pool, tenantId, (db) =>
-            endScanLeftOpen(db, tenantId, mappingId, new Date(), 'access_ended'),
+            endScanLeftOpen(db, tenantId, anchorId, new Date(), 'access_ended'),
           );
           log.info('[who-writes] a scan found its mailbox no longer its yes\'s person\'s, and read nothing', {
-            tenantId,
-            mappingId,
+            ...named,
           });
           before = { go: false, answer: { ended: 'stopped', because: 'access_ended', foldersRead: 0, messagesRead: 0 } };
         } else {
@@ -252,7 +251,7 @@ export const runCorrespondentScanRun = leavesAReference(
     } catch (error) {
       // Best effort: where our database is what failed, this fails too, and
       // the row keeps waiting for the next attempt.
-      await withTenant(pool, tenantId, (db) => endScanLeftOpen(db, tenantId, mappingId, new Date(), 'failed')).catch(
+      await withTenant(pool, tenantId, (db) => endScanLeftOpen(db, tenantId, anchorId, new Date(), 'failed')).catch(
         () => undefined,
       );
       throw error;
@@ -267,7 +266,7 @@ export const runCorrespondentScanRun = leavesAReference(
         return basis !== null && basis !== 'gone';
       });
 
-    log.info('[who-writes] a scan starts', { tenantId, mappingId, attempt: context.attempt ?? 1 });
+    log.info('[who-writes] a scan starts', { ...named, attempt: context.attempt ?? 1 });
     // A migration's mail source as a pass builds it: the marker of a test
     // organisation and Gmail's folder view are on it from there. An
     // account's, from its own row (`buildMailSourceForAccount`).
@@ -280,14 +279,14 @@ export const runCorrespondentScanRun = leavesAReference(
       // organisation, a credential refused): the row says a scan stopped and
       // why, and the run fails as what it was.
       const because = stoppedBecauseOf(error);
-      await withTenant(pool, tenantId, (db) => endScanLeftOpen(db, tenantId, mappingId, new Date(), because));
+      await withTenant(pool, tenantId, (db) => endScanLeftOpen(db, tenantId, anchorId, new Date(), because));
       throw notTriedAgainWhenAnAnswer(error);
     }
     try {
       let heldAskedAt = startedAt;
       const outcome = await scanCorrespondents({
         source: deps.source,
-        store: ledgerScanStore(pool, tenantId, mappingId),
+        store: ledgerScanStore(pool, tenantId, anchorId),
         ownAddress: ownKeys,
         deadline: new Date(startedAt + PASS_SOFT_DEADLINE_MS),
         accessEnded: async () => (await subject.accessEnded()) || !(await basisStands()),
@@ -301,11 +300,11 @@ export const runCorrespondentScanRun = leavesAReference(
       // goes on in a next part, and the row says it waits for it.
       if (outcome.ended === 'stopped' && (outcome.because === 'time' || outcome.because === 'held')) {
         const waits = await withTenant(pool, tenantId, (db) =>
-          requeueStoppedScan(db, tenantId, mappingId, new Date(), [outcome.because]),
+          requeueStoppedScan(db, tenantId, anchorId, new Date(), [outcome.because]),
         );
         if (waits) await nextPart(outcome.because === 'held' ? HELD_AGAIN_SECONDS : undefined);
       }
-      log.info('[who-writes] a scan ended', { tenantId, mappingId, ended: outcome.ended });
+      log.info('[who-writes] a scan ended', { ...named, ended: outcome.ended });
       return outcome;
     } catch (error) {
       // The engine said on the row why it stopped, before it threw.

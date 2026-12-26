@@ -622,6 +622,9 @@ const CHECKS_BY_FILE: Readonly<Record<string, number>> = {
   // from the mailbox, with the stored access (workplan 0188 T5). The scan's
   // own door asks through the one enqueue.
   'routes/correspondents.ts': 1,
+  // The same door of a list made from an account (0188 §12): its sender is
+  // read again from the account's own mailbox, with the stored access.
+  'routes/correspondents/accounts.ts': 1,
   'routes/migrations/index.ts': 6,
   // *Sync now*'s own check, moved with its gates into `pressSyncNow`, which the
   // route and the machine's press for live's pass check both call (0132 T9).

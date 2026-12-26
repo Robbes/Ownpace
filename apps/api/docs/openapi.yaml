@@ -8961,7 +8961,10 @@ paths:
           description: '`invalid_request`: no notice was named.'
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           description: '`list_is_somebody_elses`: another member made the list for this account.'
@@ -9116,7 +9119,10 @@ paths:
           description: '`invalid_request`: not one of the four.'
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           description: '`list_is_somebody_elses`: another member made the list for this account.'

@@ -120,6 +120,8 @@ function enqueueCalls(): Map<string, number> {
 const DOORS_BY_FILE: Readonly<Record<string, number>> = {
   // The scan for the list of who writes to a mailbox (workplan 0188 T5).
   'routes/correspondents.ts': 1,
+  // And the same scan for a list made from an account that is in no migration (0188 §12).
+  'routes/correspondents/accounts.ts': 1,
   'routes/migrations/index.ts': 3,
   'routes/migrations/sync-now.ts': 1,
   'routes/migrations/operating-routes.ts': 4,
