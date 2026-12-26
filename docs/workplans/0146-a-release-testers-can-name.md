@@ -4,6 +4,22 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, afternoon: alpha.50 folded a second time (T2), and its deploy is one-way now.** The
+first fold (`be7add76`, #2550) was not tagged. Two things merged after it. *Who writes to a
+mailbox* (0188; #2544 at 12:00 UTC and its privacy text #2551 at 13:22), built behind a switch
+that is off, with one migration of the ledger (0078), one managed (0079) and an eighteenth
+background job. And the two points that morning's reading had left open (#2552), which the owner
+asked for the same day (*"Add what you found but not build in the alpha. Can it still go in?"*): a
+second move at *Your new address* (0168), and the *Replace credentials* panel and its door (0078).
+`[Unreleased]` is folded into the section again and the paragraph above it is rewritten; the date
+stays 2026-12-26, and the version, the waiver and the list guards are as the first fold left them.
+No job schema version (49), pg-boss version or identity provider version moved since alpha.49.
+**By the two migrations a deploy of alpha.50 over alpha.49 is one-way: the way back is the copy
+the deploy takes.** 0188's part of the managed gate ran against a stack for the first time on
+`main` before this fold (E2E (managed) #769, green). C is this commit now, and it owes one green
+run of E2E (managed) and one of E2E (self-hosted) again. A change that merges after it makes a new
+fold.
+
 **2026-12-26, midday: alpha.50 folded (T2), its nights waived in the owner's standing words (T4).**
 alpha.49 was tagged and published on 2026-12-26 at 09:32 UTC and went live at 09:38 (0132's
 Status). `[Unreleased]` is folded into `0.2.0-alpha.50`, dated 2026-12-26, and `package.json`, the
