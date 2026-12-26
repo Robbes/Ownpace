@@ -2,7 +2,27 @@
 
 > **In one line:** Invite-only onboarding: the `access_request` table and public `POST /api/access-requests` with its rate limit, the RequestAccess and AccessRequests screens, Zitadel OIDC sign-in with PKCE, `GET /api/me`, and grant and invitation claim under RLS.
 
-## Status — 2026-12-25 (update this block at the end of every session)
+## Status — 2026-12-26 (update this block at the end of every session)
+
+**2026-12-26: somebody who asked with an address alone can be let in again.** In #2546. The owner,
+that morning, on live with alpha.48: *"I have people that want in alpha but organization has
+mailadres. I can not let them in."* The card of a request filled its name box with `organisation`,
+or else `name`, or else the asker's address, and sent whatever stood there back as the name. The
+rule of 2026-12-25 holds a name typed on that card to a shape an address has not, so *Grant access*
+answered `organisation_name_refused` for everybody who had asked with an address alone. The rule's
+own tests typed a name into the box, and none let in a request that held an address alone. Two
+changes. The box starts with what they told us only where that can be a name
+(`nameToStartWith`), and is empty otherwise, with in grey what the organisation is called when it
+stays empty and a line that says so. And the API judges the name once it has read the request: a
+name that is refused and stands in the request as it came (its organisation, its name or its
+address) was typed by nobody, and the organisation is named as with the box left empty. Any other
+address, their own in other letters or with a word beside it, is refused as before, and the
+request stays open. An organisation nobody named is still called after the asker's address, and
+such a name is still left out of the invitation mails. Proofs: on PostgreSQL, a request of an
+address alone let in with the box empty, with its own address sent back, and three words stored
+before the rule sent back; three addresses still refused and the same request then let in under a
+name. The card in a document, and in a browser on a phone: the box empty, the address in grey, and
+a press that sends no name. On alpha.48 the way round it is to empty the box or type a name.
 
 **2026-12-25, late: a name that is too long is refused before anything reads it.** Two of the rule's
 expressions take time that grows with the square of what they read: the one for a mail address took

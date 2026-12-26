@@ -43,6 +43,16 @@
  * at the door, with nobody named as having decided it. The server marks such
  * a request (`letInByRecommendation`), and it says so instead of *Decided
  * by*.
+ *
+ * **What the name box starts with** (2026-12-26). It held what the request
+ * says, their address when they gave nothing else, and sent that back as the
+ * name. Since 2026-12-25 a typed name is held to a shape an address has not
+ * (`organisationNameFrom`), so the owner could let nobody in who had asked
+ * with an address alone, and met it the morning after it went live. The box
+ * now starts with what they told us only where that can be a name, and is
+ * empty otherwise. An empty box sends no name: the server then calls the
+ * organisation after the request's own words, which is what stands in the
+ * box in grey, and the help says so.
  */
 
 import React, { useState } from 'react';
@@ -61,6 +71,7 @@ import { Hint } from '../components/Hint.tsx';
 import { CeilingLine } from '../components/CeilingLine.tsx';
 import { listAllGifts } from '../services/gifts.ts';
 import { serverMessage } from '../services/api.ts';
+import { organisationNameFrom } from '@openmig/shared';
 import type { OperatorKey } from '../i18n/operator-strings.ts';
 
 const TABS: ReadonlyArray<RequestState> = ['open', 'granted', 'declined'];
@@ -86,6 +97,24 @@ const MAIL_LINE = {
   skipped: 'accessQueue.mailSkipped',
 } as const satisfies Record<NotifiedOutcome, OperatorKey>;
 
+/**
+ * What the name box starts with: the organisation they named, or else their own name, where
+ * that can be an organisation's name. Never their address, and nothing that a typed name may
+ * not be: the box would send it back as typed, and it would be refused.
+ */
+export function nameToStartWith(request: Pick<AccessRequest, 'organisation' | 'name'>): string {
+  for (const said of [request.organisation, request.name]) {
+    if (!said) continue;
+    const named = organisationNameFrom(said);
+    if (named.ok) return named.name;
+  }
+  return '';
+}
+
+/** What the server calls an organisation nobody named on this card: the request's own words, as they came. */
+export const nameWhenLeftEmpty = (request: Pick<AccessRequest, 'organisation' | 'name' | 'email'>): string =>
+  request.organisation ?? request.name ?? request.email;
+
 /** A request a code let in at the door (0177 D6), as the server marks it: nobody decided it. */
 const letInAtTheDoor = (request: AccessRequest): boolean => request.letInByRecommendation === true;
 
@@ -97,8 +126,9 @@ const RequestCard: React.FC<{
   const t = useOperatorT();
   const { dateTime } = useFormatters();
   // Prefilled with what they told us, which is usually right and occasionally a
-  // typo somebody wants to fix before it becomes a customer's name.
-  const [name, setName] = useState(request.organisation ?? request.name ?? request.email);
+  // typo somebody wants to fix before it becomes a customer's name. Where they
+  // told us nothing that can be a name, empty (the header's last part).
+  const [name, setName] = useState(() => nameToStartWith(request));
   const [note, setNote] = useState('');
   // Ticked. Silence has to be chosen, not defaulted into — see the file header.
   const [tellThem, setTellThem] = useState(true);
@@ -192,9 +222,15 @@ const RequestCard: React.FC<{
               id={`org-${request.id}`}
               value={name}
               onChange={(e) => setName(e.target.value)}
+              placeholder={nameWhenLeftEmpty(request)}
+              aria-describedby={`org-help-${request.id}`}
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md sm:text-sm"
             />
-            <p className="mt-1 text-xs text-gray-500">{t('accessQueue.orgHelp')}</p>
+            <p id={`org-help-${request.id}`} className="mt-1 text-xs text-gray-500">
+              {name.trim() === ''
+                ? t('accessQueue.orgHelpEmpty', { name: nameWhenLeftEmpty(request) })
+                : t('accessQueue.orgHelp')}
+            </p>
           </div>
 
           <div>

@@ -245,6 +245,84 @@ describe('the operator half of /api/access-requests', () => {
     expect(made).toHaveLength(0);
   });
 
+  // SOMEBODY WHO ASKED WITH AN ADDRESS ALONE (2026-12-26). `knock` asks as the
+  // owner's testers did: an address and a note, no name and no organisation.
+  // The operator's card held that address in its name box and sent it back as
+  // the name, and from 2026-12-25 a typed name may not be an address: the
+  // owner could let none of them in, the morning after that went live.
+  const named = async (tenantId: string) =>
+    (await pool.query<{ name: string }>(`SELECT name FROM tenant WHERE id = $1`, [tenantId])).rows[0]?.name;
+  const stateOf = async (id: string) =>
+    (await pool.query<{ state: string; tenant_id: string | null }>(`SELECT state, tenant_id FROM access_request WHERE id = $1`, [id])).rows[0];
+  const grant = (id: string, body: Record<string, unknown>) =>
+    request.post(`/api/access-requests/${id}/grant`).set('Authorization', `Bearer ${token(OPERATOR)}`).send(body);
+
+  it('lets in somebody who asked with an address alone, the box left empty: called after their address', async () => {
+    const asked = await knock();
+    const res = await grant(asked.id, {});
+    expect(res.status).toBe(201);
+    provisioned.push(res.body.tenantId);
+    expect(res.body).toMatchObject({ name: ASKER_EMAIL, email: ASKER_EMAIL });
+    expect(await named(res.body.tenantId)).toBe(ASKER_EMAIL);
+    expect(await stateOf(asked.id)).toEqual({ state: 'granted', tenant_id: res.body.tenantId });
+  });
+
+  it('takes their own address, sent back as the name, as a box left empty: the card of before sent it', async () => {
+    const asked = await knock();
+    const res = await grant(asked.id, { organisationName: `  ${ASKER_EMAIL} ` });
+    expect(res.status).toBe(201);
+    provisioned.push(res.body.tenantId);
+    expect(res.body).toMatchObject({ name: ASKER_EMAIL, email: ASKER_EMAIL });
+    expect(await named(res.body.tenantId)).toBe(ASKER_EMAIL);
+    expect(await stateOf(asked.id)).toEqual({ state: 'granted', tenant_id: res.body.tenantId });
+  });
+
+  it.each([
+    ['another address', `${MARK}-somebody-else@example.test`],
+    ['their own address in other letters', ASKER_EMAIL.toUpperCase()],
+    ['their own address with a word beside it', `Familie ${ASKER_EMAIL}`],
+  ])('still refuses %s typed as the name, and decides nothing', async (_what, typed) => {
+    const asked = await knock();
+    const res = await grant(asked.id, { organisationName: typed });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: 'organisation_name_refused',
+      message: ORGANISATION_NAME_REFUSED_SAID.en,
+      messageNl: ORGANISATION_NAME_REFUSED_SAID.nl,
+    });
+    expect(await stateOf(asked.id)).toEqual({ state: 'open', tenant_id: null });
+    // And the same request is let in at once with a name that can be one, stored as the rule folds it.
+    const again = await grant(asked.id, { organisationName: 'Familie  de   Vries' });
+    expect(again.status).toBe(201);
+    provisioned.push(again.body.tenantId);
+    expect(again.body.name).toBe('Familie de Vries');
+    expect(await named(again.body.tenantId)).toBe('Familie de Vries');
+  });
+
+  it.each([
+    ['organisation', 'www.devries.example'],
+    ['organisation', `${MARK}-kantoor@example.test`],
+    ['name', 'devries.example'],
+  ])('takes a request’s own %s from before the rule, sent back as the name: %s', async (column, word) => {
+    // A request that was stored before 2026-12-25, when nothing held these words to a shape.
+    const asked = await knock();
+    await pool.query(`UPDATE access_request SET ${column === 'organisation' ? 'organisation' : 'name'} = $2 WHERE id = $1`, [asked.id, word]);
+    const res = await grant(asked.id, { organisationName: word });
+    expect(res.status).toBe(201);
+    provisioned.push(res.body.tenantId);
+    // Named as with the box left empty, which is that word: nothing stored is refused or rewritten.
+    expect(await named(res.body.tenantId)).toBe(word);
+  });
+
+  it('a name that can be one is taken as typed, whatever the request says itself', async () => {
+    const asked = await knock();
+    await pool.query(`UPDATE access_request SET organisation = 'www.devries.example', name = 'Jo de Vries' WHERE id = $1`, [asked.id]);
+    const res = await grant(asked.id, { organisationName: 'Jo de Vries' });
+    expect(res.status).toBe(201);
+    provisioned.push(res.body.tenantId);
+    expect(await named(res.body.tenantId)).toBe('Jo de Vries');
+  });
+
   it('still grants when WEB_URL is missing, and says nobody was told', async () => {
     // The first version of this threw, which turned a missing variable into a
     // 500 on a grant whose transaction had ALREADY COMMITTED: the organisation

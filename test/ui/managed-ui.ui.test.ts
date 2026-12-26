@@ -5292,6 +5292,84 @@ describe('an operator holds one organisation, on a phone (0143 T2d)', () => {
 });
 
 /**
+ * SOMEBODY WHO ASKED WITH AN ADDRESS ALONE, LET IN (workplan 0093, the owner,
+ * 2026-12-26: *"I can not let them in"*).
+ *
+ * The card of a request put what the request says into its name box, their
+ * address when they gave nothing else, and sent that back as the name. From
+ * 2026-12-25 a typed name may not be an address, so the press was refused for
+ * everybody who had asked with an address alone, and the owner met it on live
+ * the morning after. The unit tests hold the card's rule and the API's; what
+ * only a browser shows is that the box is empty with their address in grey,
+ * that its help fits a phone, and that the press sends no name and lets them
+ * in.
+ */
+describe('an operator lets in somebody who asked with an address alone, on a phone (0093)', () => {
+  const ASKED_ID = '0093a5c0-e29b-41d4-a716-446655440061';
+  const ADDRESS = 'alleen-een-adres@example.org';
+  const QUEUE = 'GET /api/access-requests';
+  const GRANT = `POST /api/access-requests/${ASKED_ID}/grant`;
+  const ASKED = {
+    id: ASKED_ID,
+    email: ADDRESS,
+    name: null,
+    organisation: null,
+    note: 'Twee postvakken, weg bij Google.',
+    tier: null,
+    locale: 'nl',
+    state: 'open',
+    tenantId: null,
+    decidedBy: null,
+    decidedAt: null,
+    decisionNote: null,
+    createdAt: '2026-12-26T07:30:00.000Z',
+    gift: null,
+  };
+  it('the name box is empty with their address in grey, and the press sends no name', async () => {
+    const restore = asOperator();
+    const wasQueue = FIXTURES[QUEUE];
+    const added: Record<string, unknown> = {
+      // What was sent is kept (`apiBodies`), and is what this case is about.
+      [GRANT]: new FromBody(() => {
+        FIXTURES[QUEUE] = { requests: [] };
+        return { tenantId: '0093a5c0-e29b-41d4-a716-446655440062', name: ADDRESS, email: ADDRESS, notified: 'sent' };
+      }),
+    };
+    Object.assign(FIXTURES, added);
+    FIXTURES[QUEUE] = { requests: [ASKED] };
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open('/access-requests', { phone: true });
+      const box = l.page.getByLabel('Organisation name', { exact: true });
+      await box.waitFor({ timeout: 15_000 });
+      expect(await box.inputValue(), 'the box holds something nobody typed').toBe('');
+      expect(await box.getAttribute('placeholder')).toBe(ADDRESS);
+      await l.page
+        .getByText(
+          `Left empty, this organisation is called ${ADDRESS}, as they wrote it, until its owner changes the name. ` +
+            'A name typed here cannot be an email or web address.',
+          { exact: true },
+        )
+        .waitFor();
+      await expectItFitsAPhone(l.page, 'the access queue with a request of an address alone');
+
+      await l.page.getByRole('button', { name: 'Grant access', exact: true }).click();
+      await l.page.getByText(`Granted. They become the owner the first time they sign in. We emailed ${ADDRESS}.`).waitFor({ timeout: 15_000 });
+      await l.page.getByText('Nobody is waiting.', { exact: true }).waitFor();
+      expect(apiBodies.slice(bodiesBefore), 'the press sent a name, which for this request is their address').toEqual([{ key: GRANT, body: {} }]);
+      expect(apiMisses.slice(missesBefore), 'the queue called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'letting in somebody who asked with an address alone, on a phone');
+      await l.page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES[QUEUE] = wasQueue;
+      restore();
+    }
+  });
+});
+
+/**
  * SUPPORT'S FIRST SCREEN (workplans 0183 and 0184, and the owner's buttons of
  * 2026-12-06), as an operator opens it on a phone, in an app that is in
  * Dutch, and on a desktop: its own words and dates are English for every

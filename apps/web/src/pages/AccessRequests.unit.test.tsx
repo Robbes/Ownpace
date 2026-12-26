@@ -32,7 +32,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import AccessRequests from './AccessRequests.tsx';
+import AccessRequests, { nameToStartWith, nameWhenLeftEmpty } from './AccessRequests.tsx';
 import {
   declineAccessRequest,
   grantAccessRequest,
@@ -206,6 +206,62 @@ describe('granting', () => {
     await waitFor(() =>
       expect(grantMock).toHaveBeenCalledWith('req-1', { organisationName: 'Familie de Vries' }),
     );
+  });
+
+  // SOMEBODY WHO ASKED WITH AN ADDRESS ALONE (2026-12-26): the box held their
+  // address and sent it back as the name, which a typed name may not be since
+  // 2026-12-25, so the owner could let none of them in.
+  const ADDRESS_ONLY: AccessRequest = { ...REQUEST, id: 'req-2', email: 'alone@example.test', name: null, organisation: null };
+
+  it('for somebody who asked with an address alone the box is empty, says what the organisation is then called, and sends no name', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue([ADDRESS_ONLY]);
+    grantMock.mockResolvedValue({ tenantId: 't-2', name: ADDRESS_ONLY.email, email: ADDRESS_ONLY.email, notified: 'sent' });
+    renderQueue();
+
+    const nameField = await screen.findByLabelText(/organisation name/i);
+    expect(nameField).toHaveValue('');
+    // In grey, what the server calls it when nobody names it: their address.
+    expect(nameField).toHaveAttribute('placeholder', 'alone@example.test');
+    expect(nameField).toHaveAccessibleDescription(
+      'Left empty, this organisation is called alone@example.test, as they wrote it, until its owner changes the name. ' +
+        'A name typed here cannot be an email or web address.',
+    );
+
+    await user.click(screen.getByRole('button', { name: /grant access/i }));
+    await waitFor(() => expect(grantMock).toHaveBeenCalledTimes(1));
+    // No `organisationName` at all: an address sent as one is what was refused.
+    expect(grantMock).toHaveBeenCalledWith('req-2', {});
+  });
+
+  it('a name typed into the empty box is sent, and the help says what a name cannot be', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue([ADDRESS_ONLY]);
+    renderQueue();
+
+    const nameField = await screen.findByLabelText(/organisation name/i);
+    await user.type(nameField, '  Familie Alleen ');
+    expect(nameField).toHaveAccessibleDescription('What this organisation will be called. It cannot be an email or web address.');
+    await user.click(screen.getByRole('button', { name: /grant access/i }));
+    await waitFor(() => expect(grantMock).toHaveBeenCalledWith('req-2', { organisationName: 'Familie Alleen' }));
+  });
+
+  it.each([
+    ['an organisation that can be a name', { organisation: 'De Vries', name: 'Jo de Vries' }, 'De Vries'],
+    ['an organisation that is an address, and a name', { organisation: 'kantoor@devries.example', name: 'Jo de Vries' }, 'Jo de Vries'],
+    ['an organisation that is a web address, and a name', { organisation: 'www.devries.example', name: 'Jo de Vries' }, 'Jo de Vries'],
+    ['a name alone', { organisation: null, name: 'Jo  de Vries ' }, 'Jo de Vries'],
+    ['a name that is an address', { organisation: null, name: 'jo@devries.example' }, ''],
+    ['an organisation of spaces', { organisation: '   ', name: null }, ''],
+    ['nothing but their address', { organisation: null, name: null }, ''],
+  ])('the box starts with what they told us where that can be a name: %s', (_what, told, starts) => {
+    expect(nameToStartWith(told)).toBe(starts);
+  });
+
+  it('what stands in grey is what the server falls back to: their words in their order, as they came', () => {
+    expect(nameWhenLeftEmpty({ organisation: 'www.devries.example', name: 'Jo de Vries', email: 'jo@example.test' })).toBe('www.devries.example');
+    expect(nameWhenLeftEmpty({ organisation: null, name: 'Jo de Vries', email: 'jo@example.test' })).toBe('Jo de Vries');
+    expect(nameWhenLeftEmpty({ organisation: null, name: null, email: 'jo@example.test' })).toBe('jo@example.test');
   });
 
   it("shows the server's own sentence when it refuses", async () => {
