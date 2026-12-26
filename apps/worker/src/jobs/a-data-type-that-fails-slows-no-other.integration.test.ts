@@ -81,7 +81,8 @@ let started: string[] = [];
 const runner: JobRunnerPort = {
   name: 'pg-boss',
   enqueue: async (_queue, payload) => {
-    if (payload.tenantId === TENANT) started.push(payload.mappingId);
+    // A scan for a list made from an account names no migration (0188 §12); a tick starts none.
+    if (payload.tenantId === TENANT && payload.mappingId !== undefined) started.push(payload.mappingId);
     return { runId: `${P}99` };
   },
   enqueueAndWait: () => Promise.reject(new Error('nothing waits for a pass')),

@@ -25,7 +25,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
-import { WHO_WRITES_SWITCH, whoWritesAvailability } from '@openmig/shared';
+import {
+  WHO_WRITES_ACCOUNTS_SWITCH,
+  WHO_WRITES_SWITCH,
+  whoWritesAvailability,
+  whoWritesFromAccountsAvailability,
+} from '@openmig/shared';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path: string): string => readFileSync(join(REPO_ROOT, path), 'utf8');
@@ -73,5 +78,55 @@ describe('the switch', () => {
       expect(read(file), file).toContain('whoWritesAvailability(process.env)');
       expect(read(file), `${file} reads the switch by its own name`).not.toContain(`process.env.${WHO_WRITES_SWITCH}`);
     }
+  });
+
+  /**
+   * THE SECOND SWITCH (workplan 0188 §12): a list made from an account that
+   * is in no migration yet. The privacy policy does not say that yet, so it
+   * is a switch of its own, off wherever the first is on today. The same
+   * holds for it: both halves read it, by one function, and the example says
+   * when it may be set.
+   */
+  describe('and a list made from an account has a switch of its own', () => {
+    it('is handed to the api and to the worker, each from the stack’s .env, empty by default', () => {
+      const services = (parseYaml(read('deploy/compose/managed.yml')) as {
+        services: Record<string, { environment?: Record<string, unknown> }>;
+      }).services;
+      for (const service of ['api', 'worker']) {
+        expect(
+          services[service]?.environment?.[WHO_WRITES_ACCOUNTS_SWITCH],
+          `the ${service} service is not handed ${WHO_WRITES_ACCOUNTS_SWITCH}`,
+        ).toBe(`\${${WHO_WRITES_ACCOUNTS_SWITCH}:-}`);
+      }
+    });
+
+    it('is in the managed env example, unset, with the words that say the policy does not say it yet', () => {
+      const example = read('deploy/compose/managed.env.example');
+      expect(example).toMatch(new RegExp(`^${WHO_WRITES_ACCOUNTS_SWITCH}=$`, 'm'));
+      expect(example).toMatch(/The privacy policy does not say this yet/);
+      expect(example).toMatch(/Leave it unset on every\n# stack whose published policy does not say it/);
+    });
+
+    it('is not offered to an appliance’s owner: an appliance has no account apart from its migrations', () => {
+      expect(read('deploy/selfhost/selfhost.env.example')).not.toContain(WHO_WRITES_ACCOUNTS_SWITCH);
+      expect(read('apps/selfhost/src/correspondents.ts')).not.toContain('whoWritesFromAccountsAvailability');
+    });
+
+    it('is on only with the list’s own switch, and only for exactly true', () => {
+      const on = (env: Record<string, string>) => whoWritesFromAccountsAvailability(env);
+      expect(on({ [WHO_WRITES_SWITCH]: 'true', [WHO_WRITES_ACCOUNTS_SWITCH]: 'true' })).toBe(true);
+      expect(on({ [WHO_WRITES_ACCOUNTS_SWITCH]: 'true' })).toBe(false);
+      expect(on({ [WHO_WRITES_SWITCH]: 'true' })).toBe(false);
+      for (const value of ['', 'TRUE', '1', 'yes', ' true']) {
+        expect(on({ [WHO_WRITES_SWITCH]: 'true', [WHO_WRITES_ACCOUNTS_SWITCH]: value }), value).toBe(false);
+      }
+    });
+
+    it('is asked through the one function by the scan’s job and the account’s doors, and by its own name nowhere', () => {
+      for (const file of ['apps/worker/src/jobs/run-correspondent-scan.ts', 'apps/api/src/routes/correspondents/accounts.ts']) {
+        expect(read(file), file).toContain('whoWritesFromAccountsAvailability(process.env)');
+        expect(read(file), `${file} reads the switch by its own name`).not.toContain(`process.env.${WHO_WRITES_ACCOUNTS_SWITCH}`);
+      }
+    });
   });
 });

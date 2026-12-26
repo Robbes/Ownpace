@@ -319,7 +319,7 @@ describe('switched off, as every deployment is until it says otherwise', () => {
   it('the first door says so, and names no mailbox', async () => {
     const res = await request(app).get('/api/correspondents');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ enabled: false, mailboxes: [] });
+    expect(res.body).toEqual({ enabled: false, mailboxes: [], accounts: [] });
     shapedAs('CorrespondentOverview', res.body);
   });
 
@@ -357,13 +357,17 @@ describe('only the person signed in, for their own mailbox', () => {
     expect(res.body).toEqual({
       enabled: true,
       mailboxes: [
-        { mappingId: JANS, mailbox: 'jan@old.example', consented: false },
-        { mappingId: JANS_COPYING, mailbox: 'jan2@old.example', consented: false },
+        // Each with the account its mail is read from: the Accounts page leads from that row to this list.
+        { mappingId: JANS, mailbox: 'jan@old.example', consented: false, cannotStart: null, accountId: CONN },
+        // Its first copy is still being made, and a list can be made for it all the same.
+        { mappingId: JANS_COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null, accountId: CONN },
       ],
+      // A list from an account has a switch of its own, which is off (0188 §12).
+      accounts: [],
     });
     as(ELS, OURS, 'admin');
     expect((await request(app).get('/api/correspondents')).body.mailboxes).toEqual([
-      { mappingId: ELSS, mailbox: 'els@old.example', consented: false },
+      { mappingId: ELSS, mailbox: 'els@old.example', consented: false, cannotStart: null, accountId: CONN },
     ]);
   });
 
@@ -421,6 +425,8 @@ describe('only the person signed in, for their own mailbox', () => {
         mappingId: JANS,
         mailbox: 'jan@old.example',
         consented: false,
+        cannotStart: null,
+        accountId: CONN,
       });
       refused(await request(app).post(`/api/correspondents/${JANS}/scan`), 409, 'no_yes');
       refused(await request(app).get(`/api/correspondents/${JANS}/senders/${jans[0]!.id}`), 409, 'no_yes');
@@ -439,7 +445,7 @@ describe('only the person signed in, for their own mailbox', () => {
       const res = await yes();
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(res.body.senders).toEqual([]);
-      expect(await owner('SELECT consented_by FROM correspondent_list WHERE mapping_id = $1', [JANS])).toEqual([{ consented_by: ELS }]);
+      expect(await owner('SELECT consented_by FROM correspondent_list WHERE anchor_id = $1', [JANS])).toEqual([{ consented_by: ELS }]);
       expect(await countOf('correspondent')).toBe(0);
     });
 
@@ -473,11 +479,14 @@ describe('the yes comes first', () => {
     expect(res.status).toBe(200);
     shapedAs('CorrespondentListView', res.body);
     expect(res.body).toEqual({
+      of: 'migration',
       mappingId: JANS,
+      accountId: null,
       mailbox: 'jan@old.example',
       notice: CORRESPONDENT_NOTICE,
       consent: null,
       scan: null,
+      cannotStart: null,
       address: { changes: false },
       senders: [],
     });
@@ -533,11 +542,94 @@ describe('the scan, started by a person', () => {
     expect(enqueued).toHaveLength(1);
   });
 
-  it('waits for the first copy of the mailbox', async () => {
+  /**
+   * IT DOES NOT WAIT FOR THE FIRST COPY OF THE MAILBOX'S MAIL. Until
+   * 2026-12-26 this door refused `first_copy_not_done` while that copy was
+   * being made, so that a reading never competed with it. The owner's first
+   * reading on the OTA stack met that refusal, and asked: *"Why can it not
+   * read it before a migration?? Maybe one likes to cleanup first?"* So a
+   * mailbox whose mail is still being copied is read like any other: the
+   * list's answer names nothing it waits for, the yes is taken, and the
+   * press starts the reading.
+   */
+  it('starts a reading of a mailbox whose first copy of mail is still being made', async () => {
     mailboxes.set(JANS_COPYING, jansMailbox());
+    const before = await request(app).get(`/api/correspondents/${JANS_COPYING}`);
+    shapedAs('CorrespondentListView', before.body);
+    expect(before.body).toMatchObject({ consent: null, cannotStart: null });
     await yes(JANS_COPYING);
-    refused(await request(app).post(`/api/correspondents/${JANS_COPYING}/scan`), 409, 'first_copy_not_done');
-    expect(enqueued).toEqual([]);
+    const res = await request(app).post(`/api/correspondents/${JANS_COPYING}/scan`);
+    expect(res.status, JSON.stringify(res.body)).toBe(202);
+    expect(res.body.scan).toMatchObject({ state: 'queued' });
+    expect(enqueued).toHaveLength(1);
+    expect(enqueued[0]!.payload).toEqual({ tenantId: OURS, mappingId: JANS_COPYING });
+  });
+
+  /**
+   * NO LIST IS MADE ONCE ITS 90 DAYS ARE OVER. A list is deleted at the
+   * latest 90 days after its mailbox's mail migration finished (0188 §10 D7;
+   * the privacy policy's §4.7), by the nightly clean-up. Until 2026-12-26
+   * the doors did not ask: a yes given on day 100 made a list that was kept
+   * past its term until the next night, and then gone under the person's
+   * hands. Now the answer says beforehand that the term is over, no yes is
+   * taken, and a list in its last hours starts no new reading.
+   */
+  describe('the 90 days after the mail migration finished', () => {
+    const DAY = 86_400_000;
+    const mailFinished = (mapping: string, daysAgo: number | null, state = 'done') =>
+      owner(`INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, ended_at) VALUES ($1,$2,'email',$3,$4)`, [
+        OURS,
+        mapping,
+        state,
+        daysAgo === null ? null : new Date(Date.now() - daysAgo * DAY).toISOString(),
+      ]);
+    afterEach(() => owner('DELETE FROM path_lifecycle'));
+
+    it('takes no yes once they are over, says so beforehand, and writes nothing', async () => {
+      await mailFinished(JANS, 91);
+      const view = await request(app).get(`/api/correspondents/${JANS}`);
+      shapedAs('CorrespondentListView', view.body);
+      expect(view.body).toMatchObject({ consent: null, cannotStart: 'term_over' });
+      const overview = await request(app).get('/api/correspondents');
+      shapedAs('CorrespondentOverview', overview.body);
+      expect(overview.body.mailboxes).toContainEqual({
+        mappingId: JANS,
+        mailbox: 'jan@old.example',
+        consented: false,
+        cannotStart: 'term_over',
+        accountId: CONN,
+      });
+
+      refused(await request(app).put(`/api/correspondents/${JANS}/consent`).send({ notice: CORRESPONDENT_NOTICE }), 409, 'term_over');
+      expect((await request(app).get(`/api/correspondents/${JANS}`)).body.consent).toBeNull();
+      expect((await owner('SELECT count(*)::int AS n FROM correspondent_list'))[0]?.n).toBe(0);
+      expect(enqueued).toEqual([]);
+    });
+
+    it('starts no new reading of a list in its last hours, which can still be read and deleted', async () => {
+      await yes();
+      await mailFinished(JANS, 91);
+      refused(await request(app).post(`/api/correspondents/${JANS}/scan`), 409, 'term_over');
+      expect(enqueued).toEqual([]);
+      const view = await request(app).get(`/api/correspondents/${JANS}`);
+      expect(view.body.consent).not.toBeNull();
+      expect(view.body.cannotStart).toBe('term_over');
+      expect((await request(app).delete(`/api/correspondents/${JANS}`)).status).toBe(200);
+    });
+
+    it('counts from the day the mail migration finished, and not before it has', async () => {
+      // 89 days ago: still inside the term.
+      await mailFinished(JANS, 89);
+      expect((await request(app).get(`/api/correspondents/${JANS}`)).body.cannotStart).toBeNull();
+      await yes();
+      expect((await request(app).post(`/api/correspondents/${JANS}/scan`)).status).toBe(202);
+      // A migration that is kept copying has not finished: its term has not begun.
+      await owner('DELETE FROM path_lifecycle');
+      await owner('DELETE FROM correspondent_list');
+      await mailFinished(JANS, null, 'continuous');
+      expect((await request(app).get(`/api/correspondents/${JANS}`)).body.cannotStart).toBeNull();
+      expect((await request(app).put(`/api/correspondents/${JANS}/consent`).send({ notice: CORRESPONDENT_NOTICE })).status).toBe(200);
+    });
   });
 
   it('on Free outside the Alpha, follows the pace of a pass: once a day', async () => {
@@ -571,7 +663,7 @@ describe('the scan, started by a person', () => {
       await yes(FREE_BOX);
       expect((await request(app).post(`/api/correspondents/${FREE_BOX}/scan`)).status).toBe(202);
       await owner(
-        `UPDATE correspondent_list SET scan_state = 'stopped', stopped_because = $3, scan_ended_at = now() WHERE tenant_id = $1 AND mapping_id = $2`,
+        `UPDATE correspondent_list SET scan_state = 'stopped', stopped_because = $3, scan_ended_at = now() WHERE tenant_id = $1 AND anchor_id = $2`,
         [FREE, FREE_BOX, because],
       );
       expect((await request(app).post(`/api/correspondents/${FREE_BOX}/scan`)).status).toBe(202);

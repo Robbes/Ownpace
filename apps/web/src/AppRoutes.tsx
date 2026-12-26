@@ -516,6 +516,10 @@ const AppRoutes: React.FC = () => {
             mount in both editions (0188 §6.5). It reads the overview alone,
             which answers `enabled: false` where the list is switched off. */}
         <Route path="who-writes" element={<WhoWritesOverview />} />
+        {/* A list made from an account that is in no migration (0188 §12):
+            the same page, under the menu's page, since there is no migration
+            to stand under. The server refuses it wherever it is not on. */}
+        <Route path="who-writes/accounts/:accountId" element={<WhoWrites />} />
         {/* The platform-side prerequisites, per provider (workplan 0061). */}
         {/* Without a provider the page ASKS which one (workplan 0068); the
             nav used to link straight to Box for everybody. */}

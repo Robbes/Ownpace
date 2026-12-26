@@ -1095,7 +1095,8 @@ describe("the tick's interlock across runners, its pg-boss half", () => {
       port: {
         name,
         enqueue: async (_queue, payload) => {
-          enqueued.push(payload.mappingId);
+          // A scan for a list made from an account names no migration (0188 §12); nothing here asks for one.
+          if (payload.mappingId !== undefined) enqueued.push(payload.mappingId);
           return { runId: randomUUID() };
         },
         enqueueAndWait: () => Promise.reject(new Error('the tick does not wait')),

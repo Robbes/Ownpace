@@ -1076,12 +1076,12 @@ describe("an organisation's address changes, counted and never named (workplan 0
 
 describe("an organisation's lists of who writes, counted and never named (workplan 0188 D4)", () => {
   it('serves how many lists and how many senders, no sender, recorded as the one read', async () => {
-    await rows(`INSERT INTO correspondent_list (tenant_id, mapping_id, consented_by, notice) VALUES ($1, $2, 'sub-somebody', '2026-12-25')`, [
+    await rows(`INSERT INTO correspondent_list (tenant_id, anchor_id, mapping_id, consented_by, notice) VALUES ($1, $2, $2, 'sub-somebody', '2026-12-25')`, [
       TENANT_A,
       MAPPING_A,
     ]);
     await rows(
-      `INSERT INTO correspondent (tenant_id, mapping_id, sender_key, kind, display_name, domain, list_id)
+      `INSERT INTO correspondent (tenant_id, anchor_id, sender_key, kind, display_name, domain, list_id)
        VALUES ($1, $2, 'list:news.shop.example', 'list', 'The Shop', 'shop.example', 'news.shop.example'),
               ($1, $2, 'auto:bank.example', 'automated', 'Bank', 'bank.example', NULL)`,
       [TENANT_A, MAPPING_A],

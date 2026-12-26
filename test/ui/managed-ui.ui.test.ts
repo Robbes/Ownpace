@@ -4936,11 +4936,14 @@ const WHO_WRITES = (() => {
     periodFrom: '2025-12-01T12:00:00.000Z',
   };
   const view = (consented: boolean) => ({
+    of: 'migration',
     mappingId: MAPPING,
+    accountId: null,
     mailbox: 'jan@oud.example',
     notice: NOTICE,
     consent: consented ? { at: '2026-12-01T12:00:00.000Z', notice: NOTICE } : null,
     scan: consented ? scan : null,
+    cannotStart: null,
     address: { changes: true, newAddress: 'jan@nieuw.example' },
     senders: consented
       ? [
@@ -4984,7 +4987,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       },
     };
     Object.assign(FIXTURES, added, {
-      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false }] },
+      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false, cannotStart: null }] },
     });
     const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
     try {
@@ -5032,6 +5035,187 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
   });
 
   /**
+   * THE OWNER'S FIRST READING ON THE OTA STACK (2026-12-26), on a phone, in
+   * Dutch. A mailbox leaving its provider was told that its address stays
+   * the same; and a yes was asked while the first copy of the mailbox was
+   * still being made, and the reading it was given for was refused as *Niet
+   * gestart*. Now: with no new address confirmed the page says that, and
+   * where one is confirmed; a reading waits for no first copy; and the one
+   * thing that still stops a list, its 90 days being over, is said
+   * beforehand in the place of the buttons, on the list's page and beside
+   * the mailbox on the menu's page.
+   */
+  it('never says that the address stays, and says beforehand when a list can no longer be made', async () => {
+    const OVER = 'De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er geen lijst meer voor worden gemaakt.';
+    const before = FIXTURES['GET /api/correspondents'];
+    const never = { ...scan, state: 'never', startedAt: null, endedAt: null, foldersTotal: null, foldersRead: 0, messagesRead: 0, periodFrom: null };
+    const added: Record<string, unknown> = {
+      // A yes given, nothing read yet, and no new address confirmed.
+      [`GET ${at}`]: { ...view(true), scan: never, address: { changes: false }, senders: [] },
+    };
+    Object.assign(FIXTURES, added, {
+      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: true, cannotStart: null }] },
+    });
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open(`/mappings/${MAPPING}/who-writes`, { locale: 'nl', phone: true });
+      await l.page.getByRole('button', { name: 'Begin met lezen' }).waitFor({ timeout: 15_000 });
+      const said = await l.text();
+      expect(said).toContain('Er is nog niets gelezen.');
+      expect(said).toContain('Voor deze mailbox is geen nieuw adres bevestigd.');
+      expect(said).toContain('onder Adressen op uw eigen pagina');
+      expect(said).not.toContain('blijft hetzelfde');
+      expect(said).not.toContain('eerste kopie');
+      await expectItFitsAPhone(l.page, 'a list of who writes with no new address confirmed');
+      expect(l.errors, 'the list with no new address raised errors in the browser').toEqual([]);
+      await l.page.close();
+
+      // Its 90 days are over, before a yes: the notice to read, why, and no button to press.
+      FIXTURES[`GET ${at}`] = { ...view(false), cannotStart: 'term_over' };
+      FIXTURES['GET /api/correspondents'] = {
+        enabled: true,
+        mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false, cannotStart: 'term_over' }],
+      };
+      const m = await open(`/mappings/${MAPPING}/who-writes`, { locale: 'nl', phone: true });
+      await m.page.getByText(OVER).waitFor({ timeout: 15_000 });
+      expect(await m.text()).toContain('Alleen u ziet de lijst.');
+      expect(await m.page.getByRole('button', { name: 'Ja, maak de lijst' }).count()).toBe(0);
+      expect(await m.page.getByRole('button', { name: 'Nu niet' }).count()).toBe(0);
+      expect(await m.page.getByRole('alert').count(), 'why no list can be made was said as a refusal').toBe(0);
+      await expectItFitsAPhone(m.page, 'the notice of who writes, once the 90 days are over');
+      expect(m.errors, 'the notice past its 90 days raised errors in the browser').toEqual([]);
+      await m.page.close();
+
+      // And on the menu's page: when a list can be made, and that this mailbox's days are over.
+      const o = await open('/who-writes', { locale: 'nl', phone: true });
+      await o.page.getByText('Meer dan 90 dagen geleden afgerond').waitFor({ timeout: 15_000 });
+      expect(await o.text()).toContain('Dat kan zodra een mailbox hier in een migratie staat: voordat of terwijl de mail wordt gekopieerd');
+      await expectItFitsAPhone(o.page, 'the mailboxes of who writes, one past its 90 days');
+      expect(o.errors, 'the menu’s page past the 90 days raised errors in the browser').toEqual([]);
+      await o.page.close();
+
+      expect(apiBodies.slice(bodiesBefore), 'something was written by only looking').toEqual([]);
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES['GET /api/correspondents'] = before;
+    }
+  });
+
+  /**
+   * FROM THE ACCOUNTS PAGE, BEFORE ANY MIGRATION (workplan 0188 §12), on a
+   * phone, in Dutch. The owner: *"I want to use this new features after a
+   * mailbox was added as an account. So, even before it was added within a
+   * migration."* An account the server names has a link on its row; the page
+   * behind it has no migration's bar above it, says first that the yes is for
+   * the reader's own mailbox, and asks the account's own doors.
+   */
+  it('leads from an account on the Accounts page to its list, whose yes says the mailbox is the reader’s own', async () => {
+    const ACCOUNT = 'c0000000-0000-4000-8000-000000000001';
+    const ACCOUNT_NOTICE = '2026-12-26-account';
+    const of = `/api/correspondents/accounts/${ACCOUNT}`;
+    const accountView = (consented: boolean) => ({
+      ...view(consented),
+      of: 'account',
+      mappingId: null,
+      accountId: ACCOUNT,
+      mailbox: 'anna@oud.example',
+      notice: ACCOUNT_NOTICE,
+      consent: consented ? { at: '2026-12-26T12:00:00.000Z', notice: ACCOUNT_NOTICE } : null,
+      address: { changes: false },
+    });
+    const before = FIXTURES['GET /api/correspondents'];
+    const accountsBefore = FIXTURES['GET /api/connections'];
+    const OTHER = 'c0000000-0000-4000-8000-000000000002';
+    /** An account a migration of the reader's own reads already: its list is that migration's. */
+    const IN_A_MIGRATION = 'c0000000-0000-4000-8000-000000000003';
+    const account = (id: string, role: 'source' | 'target', displayName: string, username: string) => ({
+      id,
+      role,
+      kind: 'imap',
+      displayName,
+      status: 'connected',
+      createdAt: new Date(Date.now() - 60_000).toISOString(),
+      usedByMigrations: 0,
+      knownValues: { host: 'imap.oud.example', port: '993', username },
+    });
+    const added: Record<string, unknown> = {
+      // Three accounts on the page: one in no migration that the server names, one a
+      // migration of the reader's reads, and a destination.
+      'GET /api/connections': {
+        connections: [
+          account(ACCOUNT, 'source', 'Anna oud', 'anna@oud.example'),
+          { ...account(IN_A_MIGRATION, 'source', 'Jan oud', 'jan@oud.example'), usedByMigrations: 1 },
+          account(OTHER, 'target', 'Anna nieuw', 'anna@nieuw.example'),
+        ],
+      },
+      // What the Accounts page asks beside its accounts.
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      [`GET ${of}`]: accountView(false),
+      [`PUT ${of}/consent`]: new FromBody(() => {
+        FIXTURES[`GET ${of}`] = accountView(true);
+        return accountView(true);
+      }),
+      [`POST ${of}/scan`]: new FromBody(() => ({ started: true, scan })),
+    };
+    Object.assign(FIXTURES, added, {
+      'GET /api/correspondents': {
+        enabled: true,
+        mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false, cannotStart: null, accountId: IN_A_MIGRATION }],
+        accounts: [{ accountId: ACCOUNT, mailbox: 'anna@oud.example', consented: false }],
+      },
+    });
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      // A link on the row of each account the reader can make a list for, and on no other row.
+      const entry = page.locator(`[data-who-writes-account="${ACCOUNT}"]`);
+      await entry.waitFor({ timeout: 15_000 });
+      expect(await page.getByText('Anna nieuw').count(), 'the destination is not on the page').toBeGreaterThan(0);
+      expect(await page.getByRole('link', { name: 'Wie schrijft er nog naar deze mailbox?' }).count()).toBe(2);
+      expect(await entry.getAttribute('href')).toBe(`/who-writes/accounts/${ACCOUNT}`);
+      // The owner: *"Why not include mailboxes that also are already in a migration?"* Its
+      // list is its migration's, and its row leads to that one: never a second list.
+      expect(await page.locator(`[data-who-writes-account="${IN_A_MIGRATION}"]`).getAttribute('href')).toBe(`/mappings/${MAPPING}/who-writes`);
+      await expectItFitsAPhone(page, 'the Accounts page with the way to a list of who writes');
+
+      await entry.click();
+      await page.getByRole('heading', { level: 1, name: 'Wie schrijft er nog naar anna@oud.example?' }).waitFor({ timeout: 15_000 });
+      expect(await page.locator('h1').count()).toBe(1);
+      const notice = await l.text();
+      expect(notice).toContain('Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat anna@oud.example van u is.');
+      expect(notice).toContain('De lijst wordt uiterlijk 90 dagen na uw ja verwijderd.');
+      expect(notice).toContain('Niet het onderwerp, en niet het bericht zelf.');
+      await expectItFitsAPhone(page, 'the yes for a list made from an account');
+      expect(apiBodies.slice(bodiesBefore), 'something was written before the yes').toEqual([]);
+
+      await page.getByRole('button', { name: 'Ja, dit is mijn mailbox: maak de lijst' }).click();
+      await page.getByRole('heading', { name: 'Nieuwsbrieven en marketing' }).waitFor({ timeout: 15_000 });
+      // The yes names the account's own notice, at the account's own doors.
+      expect(apiBodies.slice(bodiesBefore).map(({ key, body }) => ({ key, body }))).toEqual([
+        { key: `PUT ${of}/consent`, body: { notice: ACCOUNT_NOTICE } },
+        { key: `POST ${of}/scan`, body: null },
+      ]);
+      const list = await l.text();
+      // No page with Addresses for a mailbox in no migration: the list says where a new address comes from.
+      expect(list).toContain('Deze mailbox staat nog in geen migratie. Er is daarom geen nieuw adres bekend');
+      expect(list).not.toContain('onder Adressen op uw eigen pagina');
+      expect(list).toContain('De Winkel (winkel.example)');
+      expect(await page.locator('main a[href^="http"], main a[href^="mailto:"]').count()).toBe(0);
+      await expectItFitsAPhone(page, 'a list of who writes made from an account');
+
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+      expect(l.errors, 'the list made from an account raised errors in the browser').toEqual([]);
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES['GET /api/correspondents'] = before;
+      if (accountsBefore !== undefined) FIXTURES['GET /api/connections'] = accountsBefore;
+    }
+  });
+
+  /**
    * A PART OF THE PRODUCT (the fit review of 2026-12-26): the menu names it
    * once the server names a mailbox, its page lists the mailboxes, and a
    * mailbox's own page stands under its migration, so the bar names the
@@ -5042,7 +5226,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
     const before = FIXTURES['GET /api/correspondents'];
     const added: Record<string, unknown> = { [`GET ${at}`]: view(true) };
     Object.assign(FIXTURES, added, {
-      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: true }] },
+      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: true, cannotStart: null }] },
     });
     const missesBefore = apiMisses.length;
     try {
@@ -6244,7 +6428,7 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
       title: 'Subscriptions/services, and one mailbox’s list',
       path: '/who-writes',
       fixtures: () => ({
-        'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: true }] },
+        'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: true, cannotStart: null }] },
         [`GET ${WHO_WRITES.at}`]: WHO_WRITES.view(true),
         [`GET ${WHO_WRITES.at}/senders/${WHO_WRITES.SHOP.id}`]: {
           sender: WHO_WRITES.SHOP,

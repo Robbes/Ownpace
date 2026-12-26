@@ -1259,6 +1259,10 @@ services:
       # has §4.7, which says it (since 2026-12-26). The worker reads it too, below: one half
       # switched on alone starts scans that the other refuses.
       OWNPACE_WHO_WRITES: ${OWNPACE_WHO_WRITES:-}
+      # A list made from an account that is in no migration yet (0188 §12): a
+      # switch of its own beside the one above, off unless exactly `true`. The
+      # privacy policy does not say this yet; managed.env.example has the note.
+      OWNPACE_WHO_WRITES_ACCOUNTS: ${OWNPACE_WHO_WRITES_ACCOUNTS:-}
       # The deployment's OWN Google OAuth client (ADR-0041, owner decision
       # 2026-09-01 — option B): configured once here, so nobody types a client
       # secret into a wizard and rotating it is one edit rather than one per
@@ -1535,6 +1539,8 @@ services:
       # The list of who writes to a mailbox (0188): the scan's job asks it again
       # before it reads, as the API asked before it queued.
       OWNPACE_WHO_WRITES: ${OWNPACE_WHO_WRITES:-}
+      # And of an account's list, its own switch (0188 §12), asked again as well.
+      OWNPACE_WHO_WRITES_ACCOUNTS: ${OWNPACE_WHO_WRITES_ACCOUNTS:-}
       OWNPACE_BILLING_FROM: ${OWNPACE_BILLING_FROM:-}
       MONEYBIRD_API_TOKEN: ${MONEYBIRD_API_TOKEN:-}
       MONEYBIRD_ADMINISTRATION_ID: ${MONEYBIRD_ADMINISTRATION_ID:-}

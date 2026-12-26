@@ -51,7 +51,8 @@ class MemoryStore implements CorrespondentScanStore {
   constructor(consented = true) {
     this.list = consented
       ? {
-          mappingId: 'm',
+          anchorId: 'm',
+          of: 'migration',
           consentedBy: 'p',
           consentedAt: NOW,
           notice: 'n',

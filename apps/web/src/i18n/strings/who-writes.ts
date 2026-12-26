@@ -22,6 +22,25 @@
  * `whoWrites.stopped.held` and `.interrupted`. A sentence added after this is
  * a draft again until the owner has read it.
  *
+ * DRAFTS SINCE THE OWNER'S FIRST READING ON THE OTA STACK (2026-12-26),
+ * waiting for the owner: `whoWrites.address.notConfirmed`, which replaces a
+ * sentence that told a mailbox leaving its provider that its address stays;
+ * `whoWrites.scan.termOver`, which is the doors' own refusal (`termOver`),
+ * said before anything is pressed; `whoWrites.entry.when`, which says when a
+ * list can be made (the owner: *"That should be made more clear"*); and the
+ * state beside a mailbox whose 90 days are over, `whoWrites.overview.termOver`.
+ *
+ * A LIST MADE FROM AN ACCOUNT (0188 §12), drafts that wait for the owner: the
+ * link on the Accounts page (`whoWrites.account.entry`), the sentence that
+ * says when where accounts are offered (`whoWrites.entry.when.accounts`), and
+ * what an account's list says of a new address (`whoWrites.address.notConfirmed.account`:
+ * there is no page with Addresses for a mailbox in no migration), and
+ * the three of an account's yes. Those three are a notice of their own
+ * (`CORRESPONDENT_ACCOUNT_NOTICE`): `whoWrites.yes.yours`, which is where the
+ * member says the mailbox is theirs, `whoWrites.yes.howLong.account` and
+ * `whoWrites.yes.button.account`, with the five lines of a migration's yes
+ * between them. A change of what they say is a new value of that notice.
+ *
  * The page never says *plan*: that word is the billing pages' (D11).
  */
 
@@ -30,15 +49,27 @@ export const en = {
   'whoWrites.name': 'Subscriptions/services',
   'whoWrites.heading': 'Who still writes to {address}?',
   'whoWrites.entry.text': 'See who still writes to your old address, and stop it or give them your new one.',
+  // When: from the moment a mailbox is in a migration, before or while its mail is copied, and
+  // afterwards too. Nothing is kept for it while a migration runs: the old mailbox is read
+  // once more, so it must still be there to read.
+  'whoWrites.entry.when':
+    'You can do this as soon as a mailbox is in a migration here: before or while its mail is copied, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read.',
+  // Where the server also offers accounts that are in no migration yet (0188 §12).
+  'whoWrites.entry.when.accounts':
+    'You can do this as soon as a mailbox is added under Accounts, before it is in any migration, and afterwards too, up to 90 days after its mail migration has finished. The old mailbox must still be there to read.',
+  // The link on an account's row of the Accounts page.
+  'whoWrites.account.entry': 'Who still writes to this mailbox?',
   'whoWrites.loadFailed': 'The list could not be read.',
 
   // The menu's page: each mailbox a list can be made for (0188 §6.5).
   'whoWrites.overview.off': 'This list is not turned on here.',
   'whoWrites.overview.none': 'There is no mailbox of yours here whose mail Ownpace copies.',
   // What the server says of a mailbox is whether a yes was given, so that is what is said: a
-  // yes is not yet a list (the first copy may not be in, a reading may not have finished).
+  // yes is not yet a list (a reading may not have started, or not have finished).
   'whoWrites.overview.yes': 'You said yes',
   'whoWrites.overview.noYes': 'No list yet',
+  // Why no reading of a mailbox can start now, beside it.
+  'whoWrites.overview.termOver': 'Finished more than 90 days ago',
   'whoWrites.overview.all': 'All your mailboxes',
 
   // The yes, with its notice (0188 §6.1). Nothing is read before it.
@@ -54,15 +85,29 @@ export const en = {
   'whoWrites.yes.howLong':
     "The list is deleted at the latest 90 days after this mailbox's mail migration has finished.",
   'whoWrites.yes.button': 'Yes, make the list',
+  // An account's yes (0188 §12). An account is with no person, so the yes says whose mailbox
+  // it is, first; and its list is kept from the yes, since it has no migration to count from.
+  'whoWrites.yes.yours': 'Say yes only for your own mailbox. With your yes you say that {address} is yours.',
+  'whoWrites.yes.howLong.account':
+    'The list is deleted at the latest 90 days after your yes. If this mailbox is in a migration by then, at the latest 90 days after its mail migration has finished.',
+  'whoWrites.yes.button.account': 'Yes, this is my mailbox: make the list',
   'whoWrites.yes.notNow': 'Not now',
   'whoWrites.yes.failed': 'Not saved:',
 
-  // Which of the two it is (0188 §1.2).
+  // Which of the two it is (0188 §1.2). Without a confirmed new address the page says that
+  // none is confirmed, never that the address stays: that is not known from a row's absence.
   'whoWrites.address.changes': 'Your address changes to {new}: tell each sender, or stop it.',
-  'whoWrites.address.stays':
-    'Your address stays the same: there is nothing to tell. You can stop what you no longer want.',
+  'whoWrites.address.notConfirmed':
+    'No new address is confirmed for this mailbox, so the list shows only how to stop a sender. Does your address change? Confirm the new address first, under Addresses on your own page. The list then also shows how to give it to each sender.',
+  // An account in no migration has no page of a person's with Addresses on it: a new address
+  // is confirmed in a migration, and the list moves into it (0188 §12.2).
+  'whoWrites.address.notConfirmed.account':
+    'This mailbox is in no migration yet, so no new address is known for it and the list shows only how to stop a sender. Once the mailbox is in a migration and its new address is confirmed there, the list goes along and also shows how to give it to each sender.',
 
   // How far the reading came.
+  // The doors' own refusal once a list's 90 days are over (`termOver`), said before anything is pressed.
+  'whoWrites.scan.termOver':
+    "This mailbox's mail migration finished more than 90 days ago, so a list can no longer be made for it.",
   'whoWrites.scan.never': 'Nothing has been read yet.',
   'whoWrites.scan.queued': 'Waiting to start…',
   'whoWrites.scan.reading': 'Reading: {read} of {total} folders, {messages} messages so far.',
@@ -139,12 +184,18 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.name': 'Abonnementen/diensten',
   'whoWrites.heading': 'Wie schrijft er nog naar {address}?',
   'whoWrites.entry.text': 'Bekijk wie er nog naar uw oude adres schrijft, en stop het of geef uw nieuwe adres door.',
+  'whoWrites.entry.when':
+    'Dat kan zodra een mailbox hier in een migratie staat: voordat of terwijl de mail wordt gekopieerd, en ook daarna nog, tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn.',
+  'whoWrites.entry.when.accounts':
+    'Dat kan zodra een mailbox bij Accounts is toegevoegd, ook voordat die in een migratie staat, en ook daarna nog, tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn.',
+  'whoWrites.account.entry': 'Wie schrijft er nog naar deze mailbox?',
   'whoWrites.loadFailed': 'De lijst kon niet worden gelezen.',
 
   'whoWrites.overview.off': 'Deze lijst staat hier niet aan.',
   'whoWrites.overview.none': 'Er is hier geen mailbox van u waarvan Ownpace de mail migreert.',
   'whoWrites.overview.yes': 'U zei ja',
   'whoWrites.overview.noYes': 'Nog geen lijst',
+  'whoWrites.overview.termOver': 'Meer dan 90 dagen geleden afgerond',
   'whoWrites.overview.all': 'Al uw mailboxen',
 
   'whoWrites.yes.read':
@@ -158,13 +209,21 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.yes.howLong':
     'De lijst wordt uiterlijk 90 dagen na het afronden van de mailmigratie van deze mailbox verwijderd.',
   'whoWrites.yes.button': 'Ja, maak de lijst',
+  'whoWrites.yes.yours': 'Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat {address} van u is.',
+  'whoWrites.yes.howLong.account':
+    'De lijst wordt uiterlijk 90 dagen na uw ja verwijderd. Staat deze mailbox dan in een migratie, dan uiterlijk 90 dagen na het afronden van de mailmigratie.',
+  'whoWrites.yes.button.account': 'Ja, dit is mijn mailbox: maak de lijst',
   'whoWrites.yes.notNow': 'Nu niet',
   'whoWrites.yes.failed': 'Niet opgeslagen:',
 
   'whoWrites.address.changes': 'Uw adres wordt {new}: geef het door aan elke afzender, of stop de mail.',
-  'whoWrites.address.stays':
-    'Uw adres blijft hetzelfde: u hoeft niets door te geven. U kunt stoppen wat u niet meer wilt.',
+  'whoWrites.address.notConfirmed':
+    'Voor deze mailbox is geen nieuw adres bevestigd. De lijst laat daarom alleen zien hoe u een afzender stopt. Verandert uw adres? Bevestig dan eerst het nieuwe adres, onder Adressen op uw eigen pagina. Daarna laat de lijst ook zien hoe u het aan elke afzender doorgeeft.',
+  'whoWrites.address.notConfirmed.account':
+    'Deze mailbox staat nog in geen migratie. Er is daarom geen nieuw adres bekend, en de lijst laat alleen zien hoe u een afzender stopt. Staat de mailbox later in een migratie en is daar het nieuwe adres bevestigd, dan gaat de lijst mee en laat die ook zien hoe u het aan elke afzender doorgeeft.',
 
+  'whoWrites.scan.termOver':
+    'De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er geen lijst meer voor worden gemaakt.',
   'whoWrites.scan.never': 'Er is nog niets gelezen.',
   'whoWrites.scan.queued': 'Wacht op de start…',
   'whoWrites.scan.reading': 'Bezig met lezen: {read} van {total} mappen, tot nu toe {messages} berichten.',

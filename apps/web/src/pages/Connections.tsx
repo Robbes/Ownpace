@@ -52,6 +52,7 @@ import {
   tlsText,
 } from '../i18n/probe-text.ts';
 import { GuideLink } from '../components/GuideLink.tsx';
+import { WhoWritesAccountLink } from '../components/WhoWritesEntry.tsx';
 // The remedy sentence per failure category — the one map the migration page
 // and the operator's support screen read too, so all three say the same words.
 import { FAILURE_KEY } from '../i18n/failure-key.ts';
@@ -493,6 +494,9 @@ const Row: React.FC<{
             </span>
             <span aria-hidden="true"> · </span>
             <span>{t('connections.addedWhen', { when: relativeToNow(connection.createdAt) })}</span>
+            {/* The way to the list of who writes to this account's mailbox, before it is in
+                any migration (0188 §12). Drawn only for an account the server names. */}
+            <WhoWritesAccountLink accountId={connection.id} before={<span aria-hidden="true"> · </span>} />
             <span aria-hidden="true"> · </span>
             {/* The prerequisites for this provider, in case the answer is
                 "somebody has to re-authorise the app". On this line rather

@@ -49,6 +49,19 @@ import type { Bilingual } from './link-holder-refusals.ts';
 /** The version of the yes screen's notice (0188 §6.1). A change of its words is a new value. */
 export const CORRESPONDENT_NOTICE = '2026-12-25';
 
+/**
+ * The version of the notice a yes for AN ACCOUNT'S list is given to (0188
+ * §12). Other words than a migration's: it says that the yes is for the
+ * person's own mailbox, and that the list is kept 90 days from the yes. So it
+ * is another notice, and a yes names which of the two it read.
+ */
+export const CORRESPONDENT_ACCOUNT_NOTICE = '2026-12-26-account';
+
+/** The notice a yes for a list must name now, by what the list hangs on. */
+export function correspondentNoticeFor(of: CorrespondentListOf): string {
+  return of === 'account' ? CORRESPONDENT_ACCOUNT_NOTICE : CORRESPONDENT_NOTICE;
+}
+
 /** Who said yes, or marked a sender, on the appliance's own page: nobody signs in there. */
 export const CORRESPONDENT_OPERATOR = 'operator';
 
@@ -145,8 +158,16 @@ export function isCorrespondentAction(value: unknown): value is CorrespondentAct
 // ---------------------------------------------------------------------------
 
 /** One mailbox's list as its row holds it. */
+/**
+ * What a list hangs on (ledger migration 0079; workplan 0188 §12): a
+ * migration, or an account that is in no migration of mail.
+ */
+export type CorrespondentListOf = 'migration' | 'account';
+
 export interface StoredCorrespondentList {
-  readonly mappingId: string;
+  /** The list's key: the id of its migration, or of its account (`of`). */
+  readonly anchorId: string;
+  readonly of: CorrespondentListOf;
   readonly consentedBy: string;
   readonly consentedAt: Date;
   readonly notice: string;
@@ -192,7 +213,23 @@ export interface StoredCorrespondent {
 /** `GET /correspondents`: is the feature on here, and which mailboxes are yours. */
 export interface CorrespondentOverview {
   readonly enabled: boolean;
+  /** The mailboxes of your own migrations. */
   readonly mailboxes: ReadonlyArray<CorrespondentMailbox>;
+  /**
+   * The accounts a list can be made from before they are in any migration
+   * (0188 §12): empty wherever that is not turned on, and always on the
+   * appliance, which has no account apart from its migrations.
+   */
+  readonly accounts: ReadonlyArray<CorrespondentAccount>;
+}
+
+/** One account, in no migration of mail, that a list can be made from. */
+export interface CorrespondentAccount {
+  readonly accountId: string;
+  /** The account's address, or its name where it has none. */
+  readonly mailbox: string;
+  /** Whether the one asking gave a yes for it. */
+  readonly consented: boolean;
 }
 
 /** One mailbox of yours that a list can be made for. */
@@ -202,6 +239,15 @@ export interface CorrespondentMailbox {
   readonly mailbox: string;
   /** Whether a yes was given for it. */
   readonly consented: boolean;
+  /** Why no reading of it can start now (`whyNoReadingNow`), or null where one can. */
+  readonly cannotStart: CannotStart | null;
+  /**
+   * The account this mailbox's mail is read from, where the edition has a
+   * page of accounts: that page leads from the account's row to this list
+   * (0188 §12.4). Null on the appliance, which has no such page, and for a
+   * mailbox whose row names no account.
+   */
+  readonly accountId: string | null;
 }
 
 /** How far the reading came, as a person is shown it. */
@@ -218,7 +264,14 @@ export interface CorrespondentScan {
   readonly periodFrom: string | null;
 }
 
-/** Whether the mailbox's address changes: then a sender can be moved or stopped, else only stopped (0188 §1.2). */
+/**
+ * Whether a new address is CONFIRMED for the mailbox: then a sender can be
+ * moved or stopped, else only stopped (0188 §1.2). `changes: false` says that
+ * no confirmed row names this mailbox, and nothing more: the address may stay,
+ * or it may change with nobody having confirmed the new one yet. No sentence
+ * built on it may say that the address stays (the owner's first reading on
+ * the OTA stack, 2026-12-26: a mailbox leaving its provider was told so).
+ */
 export type CorrespondentAddress =
   | { readonly changes: true; readonly newAddress: string }
   | { readonly changes: false };
@@ -244,13 +297,25 @@ export interface CorrespondentRow {
 
 /** `GET /correspondents/{mappingId}`. */
 export interface CorrespondentListView {
-  readonly mappingId: string;
+  /** What the list hangs on: a migration, or an account that is in no migration of mail (0188 §12). */
+  readonly of: CorrespondentListOf;
+  /** The migration, for a migration's list; null for an account's. */
+  readonly mappingId: string | null;
+  /** The account, for a list made from an account; null for a migration's. */
+  readonly accountId: string | null;
   readonly mailbox: string;
-  /** The notice a yes must name now (`CORRESPONDENT_NOTICE`). */
+  /** The notice a yes must name now (`correspondentNoticeFor`). */
   readonly notice: string;
   /** The yes, or null while none was given: then nothing below was read. */
   readonly consent: { readonly at: string; readonly notice: string } | null;
   readonly scan: CorrespondentScan | null;
+  /**
+   * Why no reading of this mailbox can start now (`whyNoReadingNow`), or null
+   * where one can: the list's 90 days are over. The page says it BEFORE
+   * anything is pressed: it asks no yes and offers no start that would only
+   * be refused.
+   */
+  readonly cannotStart: CannotStart | null;
   readonly address: CorrespondentAddress;
   readonly senders: ReadonlyArray<CorrespondentRow>;
 }
@@ -402,6 +467,21 @@ export function whoWritesAvailability(env: Readonly<Record<string, string | unde
   return env[WHO_WRITES_SWITCH] === 'true';
 }
 
+/** The second switch's name (0188 §12): a list made from an account. Off by default. */
+export const WHO_WRITES_ACCOUNTS_SWITCH = 'OWNPACE_WHO_WRITES_ACCOUNTS';
+
+/**
+ * May a list be made from an account that is in no migration, in this
+ * deployment? Only where the list itself is on AND this second switch is
+ * exactly `true`. A switch of its own, because the privacy policy does not
+ * say this yet: it names a mailbox's mail migration, and an account in no
+ * migration has none. So this is off wherever the first switch is on today,
+ * until somebody sets it (0188 §12).
+ */
+export function whoWritesFromAccountsAvailability(env: Readonly<Record<string, string | undefined>>): boolean {
+  return whoWritesAvailability(env) && env[WHO_WRITES_ACCOUNTS_SWITCH] === 'true';
+}
+
 // ---------------------------------------------------------------------------
 // Whose mailbox it is
 // ---------------------------------------------------------------------------
@@ -427,6 +507,77 @@ export function listIsYours(who: {
   return who.personIsMember === who.viewer;
 }
 
+/**
+ * WHO MAY MAKE, SEE AND USE A LIST MADE FROM AN ACCOUNT (0188 §12, §11 A23).
+ *
+ * An account in no migration is with no person, so the rule above has
+ * nothing to ask. What holds instead:
+ *
+ *  - only somebody SIGNED IN, as everywhere on managed;
+ *  - while there is no list, any member may give the yes, and the yes says
+ *    that the mailbox is their own: the notice an account's yes is given to
+ *    says so in its first line (`CORRESPONDENT_ACCOUNT_NOTICE`);
+ *  - once there is a list, it is its yes's member's and nobody else's. No
+ *    owner's or admin's view, and no second yes beside it.
+ *
+ * WHAT THIS RESTS ON, SAID PLAINLY: the member's own word that the mailbox is
+ * theirs. Who added an account is recorded nowhere, and in a household it is
+ * often the owner who adds everybody's. It is the trust a migration's list
+ * rests on too, where any member can say which person they are (0188 §4).
+ */
+export function accountListIsYours(who: {
+  /** The signed-in member's own id. */
+  readonly viewer?: string | null;
+  /** The member whose yes the account's list carries, or null while there is none. */
+  readonly listBy: string | null;
+}): boolean {
+  if (who.viewer === undefined || who.viewer === null || who.viewer === '') return false;
+  return who.listBy === null || who.listBy === who.viewer;
+}
+
+/**
+ * AN ACCOUNT, AS A LIST READS IT (0188 §12). What the managed API says of one
+ * `connection` row before a list is made from it; the rule below reads only
+ * this. The appliance has no such thing: its accounts are its migrations'.
+ */
+export interface CorrespondentAccountFacts {
+  readonly accountId: string;
+  /** The account's address as a person knows it, or its name where it has none. */
+  readonly shown: string;
+  /** Every address of the account, as matching keys (`addressKey`): what it sent itself is skipped. */
+  readonly ownKeys: ReadonlyArray<string>;
+  /** The kind of the account (`connection.kind`). */
+  readonly sourceKind: string;
+  /** Is it an account mail is copied FROM? A destination is never read for a list. */
+  readonly isSource: boolean;
+  /** Does an account of this kind carry mail at all? */
+  readonly carriesMail: boolean;
+  /**
+   * Does the account hold its own sign-in? One saved for a person to connect
+   * through their link does not: its sign-in is that person's, on their
+   * migrations, and so is its list.
+   */
+  readonly holdsItsSignIn: boolean;
+  /** Is this a test organisation? It reads only what is marked, and a marker is a migration's. */
+  readonly testOrganisation: boolean;
+  /** The migrations that copy mail from this account. With one, its list is that migration's. */
+  readonly mailMigrations: ReadonlyArray<string>;
+}
+
+/**
+ * May a list be made from this account, as far as the account goes? Null
+ * where it may. In this order, so that the sentence is about the first thing
+ * that is in the way.
+ */
+export function accountListMayBe(account: CorrespondentAccountFacts): CorrespondentRefusal | null {
+  if (!account.isSource) return notASourceAccount();
+  if (!account.carriesMail) return accountHasNoMail();
+  if (account.mailMigrations.length > 0) return inAMigration(account.mailMigrations[0]!);
+  if (!account.holdsItsSignIn) return accountNotConnected();
+  if (account.testOrganisation) return notInATestOrganisation();
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // The mailbox a list is for
 // ---------------------------------------------------------------------------
@@ -446,26 +597,71 @@ export interface CorrespondentMailboxFacts {
   readonly sourceKind: string;
   /** Does the migration copy mail at all? */
   readonly copiesMail: boolean;
-  /** Is the first copy of mail in? The scan waits for it (0188 §8.4). */
-  readonly firstCopyOfMailIn: boolean;
+  /**
+   * When the mailbox's mail migration finished (its mail data type is `done`),
+   * or null while it has not. A list is deleted 90 days after this, so none
+   * is made once those days are over (`listTermOver`).
+   */
+  readonly mailMigrationEndedAt: Date | null;
 }
 
+/** A list is deleted this many days after its mailbox's mail migration finished (0188 §10 D7). */
+export const CORRESPONDENT_LIST_KEPT_DAYS = 90;
+
 /**
- * May a scan of this mailbox start, as far as the mailbox goes? The scan
- * never competes with the first copy for the provider's patience, so it
- * waits until that copy is in.
+ * ARE THE LIST'S 90 DAYS OVER? A list is deleted at the latest 90 days after
+ * its mailbox's mail migration finished (0188 §10 D7; the privacy policy's
+ * §4.7), by the nightly clean-up. So none is MADE after that day either: a
+ * yes given later would make a list that is kept past its term until the
+ * next night, and then gone under the person's hands. A migration that is
+ * kept copying has not finished, and its term has not begun.
  */
-export function scanMayStart(mailbox: Pick<CorrespondentMailboxFacts, 'copiesMail' | 'firstCopyOfMailIn'>): CorrespondentRefusal | null {
-  if (!mailbox.copiesMail) return noMailHere();
-  if (!mailbox.firstCopyOfMailIn) return firstCopyNotDone();
-  return null;
+export function listTermOver(mailbox: Pick<CorrespondentMailboxFacts, 'mailMigrationEndedAt'>, now: Date): boolean {
+  const ended = mailbox.mailMigrationEndedAt;
+  return ended !== null && now.getTime() - ended.getTime() > CORRESPONDENT_LIST_KEPT_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/** Why no reading of a mailbox can start now: a code a page says in its own words. */
+export type CannotStart = typeof TERM_OVER;
+
+/**
+ * WHY NO READING CAN START NOW, as far as the mailbox goes, or null where
+ * one can. The list's own answer carries it, so that a page says it BEFORE
+ * anything is pressed, and the doors refuse by the same rule (`scanMayStart`,
+ * and the yes for `term_over`).
+ *
+ * IT DOES NOT WAIT FOR THE FIRST COPY OF THE MAILBOX'S MAIL. Until
+ * 2026-12-26 it did, so that a reading never competed with that copy for the
+ * old provider's patience. The owner's first reading on the OTA stack met
+ * that wait, and asked: *"Why can it not read it before a migration?? Maybe
+ * one likes to cleanup first?"* Somebody who tidies up before or while their
+ * mail is copied is the very person the list is for, and what the wait
+ * guarded is guarded otherwise: a reading asks nine header lines a message
+ * and no message, in parts, and a provider that refuses ends that part as
+ * `source_refused`, to be gone on with later.
+ */
+export function whyNoReadingNow(mailbox: Pick<CorrespondentMailboxFacts, 'mailMigrationEndedAt'>, now: Date): CannotStart | null {
+  return listTermOver(mailbox, now) ? TERM_OVER : null;
 }
 
 /**
- * Does the mailbox's address change? It does when a CONFIRMED row of the
- * organisation's address changes has one of the mailbox's own addresses for
- * its old address (ADR-0055). Then a sender can be moved or stopped; else
- * only stopped (0188 §1.2).
+ * May a scan of this mailbox start, as far as the mailbox goes? Not where
+ * the migration copies no mail, and not once the list's 90 days are over.
+ * Whether its first copy of mail is in is not asked (`whyNoReadingNow`).
+ */
+export function scanMayStart(
+  mailbox: Pick<CorrespondentMailboxFacts, 'copiesMail' | 'mailMigrationEndedAt'>,
+  now: Date,
+): CorrespondentRefusal | null {
+  if (!mailbox.copiesMail) return noMailHere();
+  return whyNoReadingNow(mailbox, now) === TERM_OVER ? termOver() : null;
+}
+
+/**
+ * Is a new address confirmed for the mailbox? It is when a CONFIRMED row of
+ * the organisation's address changes has one of the mailbox's own addresses
+ * for its old address (ADR-0055). Then a sender can be moved or stopped; else
+ * only stopped (0188 §1.2). No row says only that none is confirmed.
  */
 export function addressOfMailbox(
   ownKeys: ReadonlyArray<string>,
@@ -485,13 +681,21 @@ export const MAILBOX_NOT_FOUND = 'mailbox_not_found';
 export const NO_MAIL_HERE = 'no_mail_here';
 export const NO_YES = 'no_yes';
 export const WRONG_NOTICE = 'wrong_notice';
-export const FIRST_COPY_NOT_DONE = 'first_copy_not_done';
+export const TERM_OVER = 'term_over';
 export const ALREADY_SCANNING = 'already_scanning';
 export const SCAN_PACE = 'scan_pace';
 export const SENDER_NOT_FOUND = 'sender_not_found';
 export const NOTHING_TO_MOVE = 'nothing_to_move';
 export const INVALID_CORRESPONDENT_REQUEST = 'invalid_request';
 export const MAILBOX_NOT_READABLE = 'mailbox_not_readable';
+export const ACCOUNTS_NOT_ENABLED = 'accounts_not_enabled';
+export const ACCOUNT_NOT_FOUND = 'account_not_found';
+export const LIST_IS_SOMEBODY_ELSES = 'list_is_somebody_elses';
+export const NOT_A_SOURCE_ACCOUNT = 'not_a_source_account';
+export const ACCOUNT_HAS_NO_MAIL = 'account_has_no_mail';
+export const ACCOUNT_NOT_CONNECTED = 'account_not_connected';
+export const IN_A_MIGRATION = 'in_a_migration';
+export const NOT_IN_A_TEST_ORGANISATION = 'not_in_a_test_organisation';
 
 /** A refusal as it is answered: `{error, message, messageNl}`, and what it names. */
 export interface CorrespondentRefusal {
@@ -500,14 +704,18 @@ export interface CorrespondentRefusal {
   readonly messageNl: string;
   /** For `scan_pace`: when the next scan may start. */
   readonly nextScanAt?: string;
+  /** For `in_a_migration`: the migration whose page the mailbox's list is on. */
+  readonly mappingId?: string;
 }
 
 /** The status a refusal is answered with. */
 export function correspondentRefusalStatus(refusal: CorrespondentRefusal): 400 | 403 | 404 | 409 {
   switch (refusal.error) {
     case NOT_YOUR_MAILBOX:
+    case LIST_IS_SOMEBODY_ELSES:
       return 403;
     case MAILBOX_NOT_FOUND:
+    case ACCOUNT_NOT_FOUND:
     case SENDER_NOT_FOUND:
       return 404;
     case INVALID_CORRESPONDENT_REQUEST:
@@ -548,6 +756,72 @@ export function mailboxNotFound(): CorrespondentRefusal {
   });
 }
 
+/** A list made from an account is not turned on in this deployment (the second switch, 0188 §12). */
+export function accountsNotEnabled(): CorrespondentRefusal {
+  return refusal(ACCOUNTS_NOT_ENABLED, {
+    en: 'Making this list from an account that is in no migration is not turned on here.',
+    nl: 'Deze lijst maken van een account dat in geen migratie staat, staat hier niet aan.',
+  });
+}
+
+export function accountNotFound(): CorrespondentRefusal {
+  return refusal(ACCOUNT_NOT_FOUND, {
+    en: 'This account was not found. It may have been deleted.',
+    nl: 'Dit account is niet gevonden. Misschien is het verwijderd.',
+  });
+}
+
+/** An account's list is its yes's member's, and nobody else's (`accountListIsYours`). */
+export function listIsSomebodyElses(): CorrespondentRefusal {
+  return refusal(LIST_IS_SOMEBODY_ELSES, {
+    en: 'Another member made the list for this mailbox, and only they can see it.',
+    nl: 'Een ander lid heeft de lijst voor deze mailbox gemaakt, en alleen dat lid kan haar zien.',
+  });
+}
+
+/** A destination is never read for a list. */
+export function notASourceAccount(): CorrespondentRefusal {
+  return refusal(NOT_A_SOURCE_ACCOUNT, {
+    en: 'This list is made from the mailbox you are leaving. This account is one you are going to.',
+    nl: 'Deze lijst wordt gemaakt van de mailbox die u verlaat. Dit account is er een waar u naartoe gaat.',
+  });
+}
+
+export function accountHasNoMail(): CorrespondentRefusal {
+  return refusal(ACCOUNT_HAS_NO_MAIL, {
+    en: 'This account has no mailbox, so there is nothing to make a list from.',
+    nl: 'Dit account heeft geen mailbox, dus er is niets om een lijst van te maken.',
+  });
+}
+
+/** An account saved for a person to connect: its sign-in, and its list, are that person's. */
+export function accountNotConnected(): CorrespondentRefusal {
+  return refusal(ACCOUNT_NOT_CONNECTED, {
+    en: 'This account is waiting to be connected by the person whose it is. Their list is made on the page of their migration.',
+    nl: 'Dit account wacht tot de persoon van wie het is het verbindt. De lijst wordt gemaakt op de pagina van de migratie van die persoon.',
+  });
+}
+
+/** The account is read by a migration of mail: its list is that migration's. */
+export function inAMigration(mappingId: string): CorrespondentRefusal {
+  return refusal(
+    IN_A_MIGRATION,
+    {
+      en: 'This mailbox is in a migration. Its list is on the page of that migration.',
+      nl: 'Deze mailbox staat in een migratie. De lijst staat op de pagina van die migratie.',
+    },
+    { mappingId },
+  );
+}
+
+/** A test organisation reads only what is marked, and a marker is a migration's (ADR-0053). */
+export function notInATestOrganisation(): CorrespondentRefusal {
+  return refusal(NOT_IN_A_TEST_ORGANISATION, {
+    en: 'A test organisation reads only what is marked for the test, so no list is made from an account here. Make it from a migration.',
+    nl: 'Een testorganisatie leest alleen wat voor de test is gemarkeerd. Daarom wordt hier geen lijst van een account gemaakt. Maak haar van een migratie.',
+  });
+}
+
 /** The migration copies no mail, so there is no mailbox to read. */
 export function noMailHere(): CorrespondentRefusal {
   return refusal(NO_MAIL_HERE, {
@@ -572,11 +846,11 @@ export function wrongNotice(): CorrespondentRefusal {
   });
 }
 
-/** The scan waits for the first copy of mail, so that it never competes with it. */
-export function firstCopyNotDone(): CorrespondentRefusal {
-  return refusal(FIRST_COPY_NOT_DONE, {
-    en: 'The list can be made once the first copy of this mailbox is in. It is still being copied.',
-    nl: 'De lijst kan worden gemaakt zodra de eerste kopie van deze mailbox binnen is. Die wordt nog gemaakt.',
+/** The list's 90 days are over (`listTermOver`): none is made any more, and no yes is taken for one. */
+export function termOver(): CorrespondentRefusal {
+  return refusal(TERM_OVER, {
+    en: "This mailbox's mail migration finished more than 90 days ago, so a list can no longer be made for it.",
+    nl: 'De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er geen lijst meer voor worden gemaakt.',
   });
 }
 
@@ -606,11 +880,15 @@ export function senderNotFound(): CorrespondentRefusal {
   });
 }
 
-/** *I gave them my new address* where the address stays (0188 §1.2). */
+/**
+ * *I gave them my new address* where no new address is confirmed for the
+ * mailbox (0188 §1.2). It says what is known, that none is confirmed, and
+ * never that the address stays: that is not known from a row's absence.
+ */
 export function nothingToMove(): CorrespondentRefusal {
   return refusal(NOTHING_TO_MOVE, {
-    en: 'The address of this mailbox stays the same, so there is no new address to give a sender. You can mark it as stopped or kept.',
-    nl: 'Het adres van deze mailbox blijft hetzelfde, dus er is geen nieuw adres om aan een afzender door te geven. U kunt aangeven dat u bent gestopt of dat u het houdt.',
+    en: 'No new address is confirmed for this mailbox, so there is none to give a sender. You can mark it as stopped or kept.',
+    nl: 'Voor deze mailbox is geen nieuw adres bevestigd, dus er is geen om aan een afzender door te geven. U kunt aangeven dat u bent gestopt of dat u het houdt.',
   });
 }
 

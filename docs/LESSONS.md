@@ -500,6 +500,10 @@ reading a file drops off its entry by itself.
 
 - [a-list-switched-on-in-one-half-only](../scripts/a-list-switched-on-in-one-half-only.unit.test.ts) — A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056).
 
+### `apps/api/src/routes/correspondents/accounts.ts`
+
+- [a-list-switched-on-in-one-half-only](../scripts/a-list-switched-on-in-one-half-only.unit.test.ts) — A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056).
+
 ### `apps/api/src/routes/grant-password.ts`
 
 - [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
@@ -6055,6 +6059,7 @@ A LIST OF WHO WRITES SWITCHED ON IN ONE HALF ONLY (workplan 0188 §8.7; ADR-0056
 Reads:
 
 - `apps/api/src/routes/correspondents.ts`
+- `apps/api/src/routes/correspondents/accounts.ts`
 - `apps/selfhost/src/correspondents.ts`
 - `apps/worker/src/jobs/run-correspondent-scan.ts`
 - `deploy/compose/managed.env.example`
