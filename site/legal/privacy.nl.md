@@ -6,6 +6,11 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-26 (the owner, of the words drafted in workplan 0188
+  §5.3: "Privacy words are fine", and of the number: "keep 1.0"; no new acceptance step, as
+  decided on 2026-12-25, 0188 §10 D9): a new §4.7, *De lijst van wie er naar een mailbox schrijft*, and lines in §2,
+  §4.6, §5, §6, §9 and §10. Two words follow this text's own where the draft differed: *aanbieder*
+  for *provider*, and *sub a* for *onder a*. privacy.md's briefing has what changed and why.
   Still 1.0, edited in place on 2026-12-23 (the owner, that day: "1: yes" and "2: no, keep 1.0";
   workplan 0158 T2): §5 says that the app keeps the sign-in in één eigen cookie,
   `__Host-ownpace-session`, and only the language and a few choices in the browser's storage.
@@ -79,7 +84,7 @@
 
 **Geldt voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`, en deze website.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-24
+**Laatst bijgewerkt:** 2026-12-26
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
@@ -119,6 +124,9 @@ dupliceert.
 die u hebt gekozen. We slaan ze niet op: elk bericht of bestand gaat alleen door de dienst heen
 terwijl het wordt gekopieerd, en we houden er geen kopie van. Wat we per item wel bewaren,
 staat in §4.2.
+
+Als u erom vraagt, laat Ownpace u ook zien wie er nog schrijft naar een mailbox die u verlaat,
+zodat u zich kunt afmelden of uw nieuwe adres kunt doorgeven (§4.7).
 
 ## 3. Onze rol, die afhangt van wie u bent
 
@@ -511,18 +519,43 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
   toevoegde, bevestigde, terugstuurde of verwijderde, en wanneer, blijft in het auditlog staan onder
   een verwijzing die niet het adres is, ook nadat u de wijziging verwijdert, tot uw gegevens worden
   gewist.
+- **Afzenders in de lijst van wie er naar een mailbox schrijft** (§4.7): meestal organisaties. Is
+  een afzender de eigen zaak van één persoon, dan staat de naam en het domein van die persoon in
+  de regel.
 - **Mensen die een link melden** die ze kregen: zie §4.5.
 - **Correspondenten, en iedereen verder in uw e-mail, contacten en agenda's**: alleen wat §4.2
   per item bewaart. Hun naam of adres kan daar staan in een onderwerpregel, als naam van een
   contact of in een fouttekst, en een distributielijst bewaart de adressen van haar leden.
 
-<!-- PROPOSED, NOT IN FORCE, WAITS FOR THE OWNER (workplan 0188 §5.3, T7; ADR-0056).
-     A new §4.7 about the list of who writes to a mailbox, and lines in §2, §4.6, §5, §6, §9 and
-     §10, are drafted in docs/workplans/0188-who-writes-to-a-mailbox.md §5.3, in English and in
-     Dutch. None of it is in this text, and the list is switched off (OWNPACE_WHO_WRITES), until
-     the owner has approved the words and they are put here together with the pin that holds this
-     text (scripts/a-version-the-tester-accepted.unit.test.ts). The Dutch waits for the owner's
-     check. -->
+### 4.7 De lijst van wie er naar een mailbox schrijft
+
+Alleen als u ja zegt, per mailbox. De app vraagt het op een scherm waarop staat wat hier volgt.
+Zonder uw ja wordt hiervoor niets gelezen.
+
+Wat we lezen: van elk bericht in die mailbox, buiten Ongewenst, Prullenbak, Verzonden en
+Concepten, de kopregels die zeggen wie het stuurde, wanneer, en hoe u zich afmeldt (From, Date,
+List-Id, List-Unsubscribe, List-Unsubscribe-Post, Precedence, Auto-Submitted, Feedback-ID en
+Authentication-Results). Het onderwerp, de tekst en de bijlagen van een bericht lezen we hiervoor
+niet, en we gebruiken niet of u het hebt geopend. Microsoft geeft alle kopregels van een bericht
+zodra er één wordt gevraagd; we houden de hier genoemde en laten de rest meteen vallen.
+
+Wat we bewaren: één regel per afzender die eruitziet als een nieuwsbrief, een winkel, een dienst
+of een account: de naam en het domein, de eigen aanduiding van de lijst als die er is, de dag van
+het eerste en het laatste bericht, hoeveel het er waren, of uw oude aanbieder de afzender
+bevestigde, welke manieren van afmelden het laatste bericht biedt, en waar dat laatste bericht
+staat. We bewaren geen regel voor iemand die u gewoon schreef. We bewaren geen afmeldlink: als u
+een afzender opent, lezen we die opnieuw uit dat ene bericht. We bewaren ook wat u bij een
+afzender hebt aangegeven (gestopt, aangepast, houden), uw ja, hoe ver het lezen kwam, en, als
+aantallen, welke mailserver de gelezen berichten heeft gecontroleerd (de naam van de server van
+uw oude aanbieder, nooit een afzender).
+
+Wat we ermee doen: we laten het u zien, en alleen u, ingelogd, voor uw eigen mailbox. Niemand
+anders in uw organisatie ziet het, en geen pagina van een link toont het. Onze support ziet
+hoeveel lijsten en afzenders er zijn, nooit een naam. Vaste regels sorteren de afzenders; geen
+AI-model leest ze. We versturen niets: afmelden, of uw adres wijzigen, doet u zelf.
+
+Hoe lang: tot u de lijst verwijdert, waarmee u ook uw ja intrekt, en uiterlijk 90 dagen nadat de
+mailmigratie van die mailbox is afgerond (§9).
 
 ## 5. Waarom we het bewaren, in AVG-termen
 
@@ -535,6 +568,7 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
 | De vastlegging van mislukte pogingen, en de blokkering van uw inlogaccount na 10 verkeerde wachtwoorden of codes op rij (§4.4) | Uw inlogaccount beschermen tegen gebruik door een ander | Gerechtvaardigd belang (art. 6 lid 1 sub f) — dat van u evenzeer als dat van ons |
 | Uw Google-adres op de lijst van testgebruikers bij Google (Alpha) | Google de koppeling laten toestaan waar u om vraagt | Overeenkomst (art. 6 lid 1 sub b) |
 | Gegevens van andere mensen (§4.6): in wat u migreert, de toegang en het adres van een gezinslid, de mensen die u uitnodigt, en de mail aan mensen met wie u items deelde | De migratie uitvoeren die u vroeg, de mensen binnenlaten die u uitnodigt, en mensen op uw verzoek laten weten waar hun gedeelde items zijn | Gerechtvaardigd belang (art. 6 lid 1 sub f): het uwe, bij het migreren van de e-mail en bestanden van uw huishouden, en het onze, bij het uitvoeren daarvan; de grenzen in §4 en §9 beschermen het hunne |
+| De lijst van wie er naar een mailbox schrijft (§4.7) | U laten zien wie uw oude adres nog heeft, zodat u zich kunt afmelden of het kunt wijzigen | Uw toestemming (art. 6 lid 1 sub a), per mailbox gegeven, en ingetrokken door de lijst te verwijderen |
 | Het auditlog van wie wat deed in uw organisatie, en wanneer | U, en ons, laten zien wat er in uw organisatie is gedaan en door wie | Gerechtvaardigd belang (art. 6 lid 1 sub f) |
 | De kopie vlak voor een update | Een mislukte update terugdraaien, zodat uw gegevens heel blijven | Gerechtvaardigd belang (art. 6 lid 1 sub f) |
 | Serverlogs, van de app en van deze website | De dienst veilig en werkend houden, en bezoeken in totalen tellen | Gerechtvaardigd belang (art. 6 lid 1 sub f) |
@@ -578,6 +612,10 @@ inclusief de **Limited Use**-eisen. Concreet, in onze eigen woorden:
   waarin niemand herkenbaar is.
 - We gebruiken Google-gebruikersgegevens niet om enig machine-learning- of AI-model te
   trainen, algemeen of anderszins.
+- Als u ja zegt tegen de lijst van wie er naar een Google-mailbox schrijft (§4.7), gebruiken we
+  de kopregels van de berichten om u die lijst te laten zien. Het is een functie waar u om vroeg
+  en die u ziet. De lijst is gemaakt van Google-gebruikersgegevens, dus elke toezegging hierboven
+  geldt ook daarvoor: geen overdracht, geen reclame, geen mens die meeleest, geen AI-training.
 
 **Ownpace biedt Google alleen als bron aan**: er is geen Google-bestemming om te kiezen.
 
@@ -842,6 +880,7 @@ die bestemming koos. We laten u de bestemming zien voordat er iets wordt weggesc
 | De telling bij het controleren van uw migratie (§4.3) | Bij de migratie waarvoor ze is gedaan: tot u die migratie verwijdert, of tot uw gegevens worden gewist. |
 | Wat bij uw organisatie hoort en niet bij één migratie: de leden en uitnodigingen, de distributielijsten die een migratie vond, en het auditlog van wie wat deed en wanneer | Tot uw gegevens worden gewist, ook nadat u de migratie verwijdert die ze vond. |
 | De adressen die veranderen, voor uzelf en wie met u mee overstapt: van wie elk adres is, en wie elke wijziging toevoegde, bevestigde en toepaste (§4.6) | Tot u die wijziging verwijdert, of tot uw gegevens worden gewist. Het verwijderen van een persoon verwijdert haar niet. |
+| De lijst van wie er naar een mailbox schrijft (§4.7) | Tot u de lijst verwijdert; uiterlijk 90 dagen nadat de mailmigratie van die mailbox is afgerond. |
 | Welke versies van de Voorwaarden voor de Alpha, de servicevoorwaarden en deze verklaring elk lid heeft aanvaard, in welke taal, en wanneer (§4.4) | Tot uw gegevens worden gewist, ook nadat dat lid uw organisatie heeft verlaten, zodat vastgelegd blijft wie waarmee heeft ingestemd. |
 | De mensen voor wie u migreert: ieders naam, en een e-mailadres als u dat gaf (§4.6) | Tot u die persoon verwijdert, of tot uw gegevens worden gewist. Het verwijderen van een migratie verwijdert de persoon niet. |
 | Het aantal verkeerde pogingen op een toegangslink, per account, zonder het wachtwoord (§4.6) | Tot de link met de persoon wordt verwijderd, of tot uw gegevens worden gewist. |
@@ -883,6 +922,8 @@ een verzoek van u komt, bijvoorbeeld door te schrijven vanaf het adres van uw ac
 rechten gelden jegens ons overal waar §3 ons verwerkingsverantwoordelijke maakt — en de mensen
 in een gemigreerde mailbox, en iedereen die §4.6 noemt, die nooit een account hadden, kunnen naar
 hetzelfde adres schrijven.
+
+Uw ja voor een lijst (§4.7) trekt u in door de lijst te verwijderen, op elk moment.
 
 **Uw recht van bezwaar.** Waar we op een gerechtvaardigd belang steunen (§5) — onze logs, de
 vastlegging van mislukte pogingen (§4.4), het auditlog, de vastlegging van wat wij bij uw account

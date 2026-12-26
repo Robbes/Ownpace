@@ -1255,8 +1255,8 @@ services:
       # managed.env.example carries the full note.
       GRAPH_FILES_READ_CONSENTED: ${GRAPH_FILES_READ_CONSENTED:-}
       # The list of who writes to a mailbox (workplan 0188, ADR-0056): off
-      # unless exactly `true`. Set it only after the privacy texts that say
-      # it are approved and merged. The worker reads it too, below: one half
+      # unless exactly `true`. Set it only where the published privacy policy
+      # has §4.7, which says it (since 2026-12-26). The worker reads it too, below: one half
       # switched on alone starts scans that the other refuses.
       OWNPACE_WHO_WRITES: ${OWNPACE_WHO_WRITES:-}
       # The deployment's OWN Google OAuth client (ADR-0041, owner decision

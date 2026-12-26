@@ -148,7 +148,7 @@ Google asks why each scope is needed. The answers are short because the product 
 | `.../auth/carddav` | Read the contacts being migrated | Google's CardDAV endpoint accepts this scope; the People API's granular scopes are a different API |
 | `.../auth/calendar` | Read the calendars being migrated | Same shape as above for CalDAV |
 | `.../auth/tasks.readonly` | Read the task lists being migrated (workplan 0126) | It is the narrow one: `.../auth/tasks` adds writing, which the product never does |
-| `https://mail.google.com/` | Read the mail being migrated over IMAP | **There is no narrower choice.** The granular `gmail.readonly` scopes belong to the REST API and are refused at the IMAP door. The scope *reads as* full mail access; the connector has no write path and Google is never a target — a property of the product, not one Google enforces, and stated rather than glossed |
+| `https://mail.google.com/` | Read the mail being migrated over IMAP. For a person who said yes to the list of who writes to that mailbox (§4a), the same sign-in reads nine header lines of its messages once more | **There is no narrower choice.** The granular `gmail.readonly` scopes belong to the REST API and are refused at the IMAP door. The scope *reads as* full mail access; the connector has no write path and Google is never a target — a property of the product, not one Google enforces, and stated rather than glossed |
 | `.../auth/drive.readonly` | Read the files being migrated | `drive.file` reaches only files the app created or the user picked; a whole-Drive migration cannot be expressed with it |
 | `openid` | Receive Google's ID token, which names the account that signed in, on a grant link (workplan 0108 T8 (b)) and at a member's own *Connect with Google* (T8 (e)) | Nothing is read with it; it only makes Google say who signed in |
 | `.../auth/userinfo.email` | Compare the account that signed in with the one the migration or the form names, and refuse any other: a forwarded link, or the wrong account in the browser, connects nothing | The narrowest there is: the address and whether Google verified it. `.../auth/userinfo.profile` (name, picture) is not asked for |
@@ -168,7 +168,7 @@ a lookup, the behaviour is the claim.
 
 | Limited Use requirement | What Ownpace does | Enforced by |
 |---|---|---|
-| Use only to provide or improve user-facing features | Data is read from the source and written to the target the user chose, and its progress is shown. There is no other consumer | The connectors have no other caller; `no-managed-leakage` walks the appliance's import graph |
+| Use only to provide or improve user-facing features | Data is read from the source and written to the target the user chose, and its progress is shown. A second user-facing feature since 2026-12-26: the list of who writes to a mailbox, for the person who asked for it and said yes for that mailbox (§4a). It is derived from Google user data and held to every row of this table. There is no other consumer | The connectors have no other caller; `no-managed-leakage` walks the appliance's import graph |
 | No transfer except to provide the feature, or by law | The only destination is the user's own chosen target. At a person's own press, the people a share already names are told where it is now: their own items, and nothing else | ADR-0032 (as amended 2026-12-25): outside the organisation Ownpace mails only that announcement, at that person's press; ADR-0035 |
 | No advertising use | There is no advertising, no profiling and no analytics tracker | Nothing in the repository does this |
 | No human reading, except consent / security / legal / aggregated | Logs are written to exclude credentials, folder names and subjects; support sees metadata | Privacy policy §6; log redaction |
@@ -182,17 +182,16 @@ real question better than a promise:
 2. **The source is never modified.** Hard rule 2: nothing is deleted at the source, ever. A
    read-only migration tool is an unusually easy thing to assess.
 
-### 4a. Proposed, not in force: the list of who writes to a mailbox
+### 4a. The list of who writes to a mailbox: in the privacy policy, and to be named in the submission
 
-⏳ **WAITS FOR THE OWNER.** [ADR-0056](./adr/0056-who-writes-to-a-mailbox.md) is accepted
-(2026-12-26), and [workplan 0188](./workplans/0188-who-writes-to-a-mailbox.md) builds it behind a
-deployment switch (`OWNPACE_WHO_WRITES`) that is **off**. Nothing below is true of the running
-service, and nothing below goes into the submission, until the owner has approved the words of
-the privacy policy that say it (drafted in workplan 0188 §5.3), and those words are published.
-Until then the table in §4 above is the whole truth.
+**In the privacy policy since 2026-12-26** (§4.7 and §6, both languages; the owner read the
+words that day: *"Privacy words are fine"*). [ADR-0056](./adr/0056-who-writes-to-a-mailbox.md) is
+accepted, and [workplan 0188](./workplans/0188-who-writes-to-a-mailbox.md) builds it behind a
+deployment switch (`OWNPACE_WHO_WRITES`), which is off wherever nobody set it. ⏳ **Still the
+owner's:** the submission itself must name the list as a second feature before Google verifies
+the app; the table below is what it adds.
 
-What would change, so that the submission can be amended in the same pull request that turns it
-on for Google accounts:
+What changes where the list is on:
 
 | | Today | With the list on |
 |---|---|---|
@@ -216,8 +215,9 @@ on** (the policy was re-read on 2026-12-25; the sentences quoted are in workplan
   language model anywhere on the path.
 
 **Not verified here:** whether Google's reviewers treat a derived list of senders as within the
-purpose the consent screen states. That is a question for the submission itself, and a reason
-the list stays off for Google accounts until the owner has decided how to put it.
+purpose the consent screen states. That is a question for the submission itself. Until Google
+has verified the app, it runs in Google's test phase (§4b), for the accounts on its list of test
+users.
 
 ## 4b. The client's own configuration
 

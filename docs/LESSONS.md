@@ -2762,6 +2762,10 @@ reading a file drops off its entry by itself.
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 
+### `docs/workplans/0188-who-writes-to-a-mailbox.md`
+
+- [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
+
 ### `docs/workplans/README.md`
 
 - [a-conflict-left-in-a-file](../scripts/a-conflict-left-in-a-file.unit.test.ts) — A MERGE CONFLICT LEFT IN A FILE, AND ONE QUOTED ON PURPOSE.
@@ -7875,6 +7879,7 @@ Reads:
 - `apps/api/src/conditions-not-accepted.ts`
 - `apps/web/src/services/legal-links.ts`
 - `docs/workplans/0139-the-legal-gate-for-the-alpha.md`
+- `docs/workplans/0188-who-writes-to-a-mailbox.md`
 - `packages/managed/src/legal-versions.ts`
 - `site/build.mjs`
 - `site/legal/README.md`
