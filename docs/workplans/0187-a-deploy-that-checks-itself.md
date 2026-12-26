@@ -4,6 +4,11 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, records: the fourth deploy with it, of alpha.48 (T6).** Live took alpha.48 on
+2026-12-25 at 23:44 UTC, one-way (0132's Status). `after` said ok to twenty of its twenty-one checks
+at once; the last, the visits, wants ten minutes after a deploy, was asked sooner and passed when it
+was asked again. `afternoon` is due after the daily duties of 2026-12-26.
+
 **2026-12-25, later still: `before` names the copy a deploy would keep, and a one-way deploy's way
 back.** Live's deploy of alpha.46 kept the copy taken before alpha.45, whose update was not proven
 yet, and took none of its own: the rule (0139). `before` had said so in eight words, *keeps the
