@@ -148,6 +148,13 @@ tags:
       unsubscribe or to change the address. Nothing is sent. Off unless the
       deployment sets `OWNPACE_WHO_WRITES=true`. The appliance answers
       `/correspondents` in the same shapes.
+
+      **A list is its yes's person's.** Every door shows and uses a list only
+      for the member whose yes it carries. A mailbox that became somebody
+      else's shows its new person no list (`consent` null), their own yes
+      deletes the earlier one first, and the door that deletes a list is never
+      switched off. A way to unsubscribe is offered only where the mailbox's
+      own provider confirmed the sender (`withheld: not_confirmed` otherwise).
   - name: Operating
     description: The three decision queues, verification, and applying a deletion.
   - name: Decisions
@@ -8538,6 +8545,15 @@ paths:
         Answers the list as it now is: `consent` null and no senders. Recorded
         in the audit log with the number of senders that went, never a name.
         Not refused for a closed organisation: deleting ends something.
+
+        **A yes can always be taken back** (workplan 0188 §4). By whoever gave
+        it, also when the mailbox is no longer theirs, and by the mailbox's
+        person of today, for whom a list an earlier person made is only
+        something to remove. So this door is **not** refused with
+        `not_enabled` where the list was switched off again, nor with
+        `no_mail_here` where the migration copies no mail any more. Anybody
+        else is refused `not_your_mailbox`. It reads no mailbox, and shows
+        nothing of a list that is not the caller's own.
       responses:
         '200':
           description: The list as it now is.
@@ -8558,13 +8574,6 @@ paths:
                 anyOf:
                   - $ref: '#/components/schemas/CorrespondentRefusal'
                   - $ref: '#/components/schemas/Error'
-        '409':
-          description: |
-            `not_enabled`: the list is not turned on in this deployment.
-            `no_mail_here`: the migration copies no mail.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
 
   /api/correspondents/{mappingId}/consent:
     parameters:
