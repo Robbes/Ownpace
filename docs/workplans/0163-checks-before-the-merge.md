@@ -34,8 +34,11 @@ was skipped refuses the commit by its own name. A dispatch on the branch ran the
 5m24s, and `ui-tests`, now the longest job, 7m39s. Guards: `a-merge-that-ran-beside-the-socket`
 has two properties more (what a push runs of each suite is what the preflight asks, leg for leg, in
 both states of the switch; on the machine no job of a push has more than one leg),
-`a-shard-nobody-ran` reads the new matrices, and the preflight's own tests hold each leg. Open: the
-first run on `main` in this shape, and the first release that reads it.
+`a-shard-nobody-ran` reads the new matrices, and the preflight's own tests hold each leg. **The
+first run on `main` in this shape**, of the change's own commit (run 51874178302), took 7m55s from
+its first job to `ci-complete`, after 1m51s of waiting for the run before it: the unit shards 3m42s
+to 5m56s, the integration shards 5m40s to 7m33s, and `ui-tests` 7m34s. The preflight's own check
+passes on that run's job list. Open: the first release that reads such a run.
 
 **2026-12-24, later: the spot of `unknown-value-with-script-tag` is reworded (§4.3).** The rule took
 the language of the page for a value in its script. The owner dismissed it on 2026-11-21, and it
