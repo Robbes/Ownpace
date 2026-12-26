@@ -29,7 +29,7 @@
  * UUID family 01880006-…, unused elsewhere in the repo. Senders are invented.
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import express from 'express';
@@ -39,7 +39,14 @@ import { pgliteDriver, runMigrations, type LedgerDriver } from '@openmig/ledger'
 import { runManagedMigrations } from '@openmig/managed';
 import { CORRESPONDENT_NOTICE, type MailFolder } from '@openmig/shared';
 import { ledgerScanStore, scanCorrespondents } from '@openmig/orchestration/correspondent-scan';
-import { SeededMailbox, accountMail, newsletter, personalMail, seeded } from '@openmig/orchestration/__testing__/who-writes-fakes';
+import {
+  SeededMailbox,
+  accountMail,
+  everydayMail,
+  newsletter,
+  personalMail,
+  seeded,
+} from '@openmig/orchestration/__testing__/who-writes-fakes';
 
 const P = '01880006-e29b-41d4-a716-4466554400';
 const OURS = `${P}01`;
@@ -169,6 +176,8 @@ function jansMailbox(): SeededMailbox {
         'List-Unsubscribe': '<https://club.example/leave>',
       }),
     )
+    // A mailbox's everyday mail, stamped by its provider as all of it is.
+    .put('INBOX', ...everydayMail(20))
     .put('Junk', newsletter(1, '2026-11-03T10:00:00Z', 'spam.example'));
 }
 
@@ -316,9 +325,26 @@ describe('switched off, as every deployment is until it says otherwise', () => {
 
   it.each(['', 'TRUE', '1', 'yes'])('every other door refuses not_enabled for %j, and reads, writes and starts nothing', async (value) => {
     process.env.OWNPACE_WHO_WRITES = value;
-    for (const [verb, path, body] of DOORS(JANS)) refused(await press(verb, path, body), 409, 'not_enabled');
+    // Every door but the one that takes a yes back, which is never switched off.
+    for (const [verb, path, body] of DOORS(JANS).filter(([door]) => door !== 'delete')) {
+      refused(await press(verb, path, body), 409, 'not_enabled');
+    }
     expect(await countOf('correspondent_list')).toBe(0);
     expect(enqueued).toEqual([]);
+    expect(opened).toEqual([]);
+  });
+
+  it('a yes given while it was on can still be taken back, and nothing is shown or read for it', async () => {
+    process.env.OWNPACE_WHO_WRITES = 'true';
+    await aList();
+    expect(await countOf('correspondent')).toBeGreaterThan(0);
+    opened.length = 0;
+    process.env.OWNPACE_WHO_WRITES = '';
+    refused(await request(app).get(`/api/correspondents/${JANS}`), 409, 'not_enabled');
+    const res = await request(app).delete(`/api/correspondents/${JANS}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({ consent: null, scan: null, senders: [] });
+    for (const table of ['correspondent_list', 'correspondent', 'correspondent_action']) expect(await countOf(table), table).toBe(0);
     expect(opened).toEqual([]);
   });
 });
@@ -365,7 +391,79 @@ describe('only the person signed in, for their own mailbox', () => {
   });
 
   it('a migration that copies no mail has no mailbox to list', async () => {
-    for (const [verb, path, body] of DOORS(JANS_CALENDAR)) refused(await press(verb, path, body), 409, 'no_mail_here');
+    for (const [verb, path, body] of DOORS(JANS_CALENDAR).filter(([door]) => door !== 'delete')) {
+      refused(await press(verb, path, body), 409, 'no_mail_here');
+    }
+    // Taking a yes back is not refused for what a migration copies today.
+    expect((await request(app).delete(`/api/correspondents/${JANS_CALENDAR}`)).status).toBe(200);
+  });
+
+  describe('a mailbox that became somebody else’s after its list was made', () => {
+    /** The migration is given to another person of the organisation, as the people's own doors do it. */
+    const giveTo = (person: string, mapping = JANS) =>
+      owner('UPDATE person_migration SET person_id = $1 WHERE mapping_id = $2', [person, mapping]);
+    afterEach(() => giveTo(`${P}41`));
+
+    it('shows its new person nothing of the earlier one’s list, and reads nothing for them under that yes', async () => {
+      await aList();
+      const jans = (await request(app).get(`/api/correspondents/${JANS}`)).body.senders as Array<{ id: string }>;
+      expect(jans.length).toBeGreaterThan(0);
+      await giveTo(`${P}42`);
+      as(ELS, OURS, 'admin');
+      opened.length = 0;
+      enqueued.length = 0;
+
+      const view = await request(app).get(`/api/correspondents/${JANS}`);
+      expect(view.status).toBe(200);
+      expect(view.body).toMatchObject({ consent: null, scan: null, senders: [] });
+      expect(JSON.stringify(view.body)).not.toMatch(/shop\.example|bank\.example|club\.example/);
+      expect((await request(app).get('/api/correspondents')).body.mailboxes).toContainEqual({
+        mappingId: JANS,
+        mailbox: 'jan@old.example',
+        consented: false,
+      });
+      refused(await request(app).post(`/api/correspondents/${JANS}/scan`), 409, 'no_yes');
+      refused(await request(app).get(`/api/correspondents/${JANS}/senders/${jans[0]!.id}`), 409, 'no_yes');
+      refused(await request(app).post(`/api/correspondents/${JANS}/senders/${jans[0]!.id}/actions`).send({ action: 'stopped' }), 409, 'no_yes');
+      expect(opened).toEqual([]);
+      expect(enqueued).toEqual([]);
+      // The earlier person's rows are untouched by all of that.
+      expect(await countOf('correspondent')).toBe(jans.length);
+      expect(await countOf('correspondent_action')).toBe(0);
+    });
+
+    it('deletes the earlier one’s list when the new person says their own yes', async () => {
+      await aList();
+      await giveTo(`${P}42`);
+      as(ELS, OURS, 'admin');
+      const res = await yes();
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body.senders).toEqual([]);
+      expect(await owner('SELECT consented_by FROM correspondent_list WHERE mapping_id = $1', [JANS])).toEqual([{ consented_by: ELS }]);
+      expect(await countOf('correspondent')).toBe(0);
+    });
+
+    it('lets whoever gave the yes take it back, and the mailbox’s person of today remove it, and nobody else', async () => {
+      await aList();
+      await giveTo(`${P}42`);
+      // Jan gave the yes, and the mailbox is no longer his: he opens nothing, and can still delete.
+      refused(await request(app).get(`/api/correspondents/${JANS}`), 403, 'not_your_mailbox');
+      const res = await request(app).delete(`/api/correspondents/${JANS}`);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(await countOf('correspondent_list')).toBe(0);
+
+      // A list of Els's own, on what is her mailbox now: Jan, the organisation's owner, cannot delete it.
+      as(ELS, OURS, 'admin');
+      expect((await yes()).status).toBe(200);
+      as(JAN, OURS, 'owner');
+      refused(await request(app).delete(`/api/correspondents/${JANS}`), 403, 'not_your_mailbox');
+      expect(await countOf('correspondent_list')).toBe(1);
+      // And back with Jan, he removes the list she left on it, without ever seeing it.
+      await giveTo(`${P}41`);
+      expect((await request(app).get(`/api/correspondents/${JANS}`)).body).toMatchObject({ consent: null, senders: [] });
+      expect((await request(app).delete(`/api/correspondents/${JANS}`)).status).toBe(200);
+      expect(await countOf('correspondent_list')).toBe(0);
+    });
   });
 });
 
@@ -488,7 +586,7 @@ describe('the list', () => {
     const res = await request(app).get(`/api/correspondents/${JANS}`);
     expect(res.status).toBe(200);
     shapedAs('CorrespondentListView', res.body);
-    expect(res.body.scan).toMatchObject({ state: 'finished', foldersTotal: 1, foldersRead: 1, messagesRead: 5, stoppedBecause: null });
+    expect(res.body.scan).toMatchObject({ state: 'finished', foldersTotal: 1, foldersRead: 1, messagesRead: 25, stoppedBecause: null });
     expect(res.body.scan.periodFrom).toEqual(expect.any(String));
     const senders = res.body.senders as Array<Record<string, unknown>>;
     for (const sender of senders) shapedAs('CorrespondentRow', sender);
@@ -521,6 +619,40 @@ describe('the list', () => {
     expect((await request(app).get(`/api/correspondents/${JANS}`)).body.address).toEqual({ changes: false });
     await owner(`UPDATE address_change SET state = 'confirmed', confirmed_by = $1, confirmed_at = now()`, [JAN]);
     expect((await request(app).get(`/api/correspondents/${JANS}`)).body.address).toEqual({ changes: true, newAddress: 'jan@new.example' });
+  });
+});
+
+describe('a mailbox whose provider stamps nothing', () => {
+  it('offers no way for a sender whose own line says it was confirmed, and says why', async () => {
+    // No line of the provider's own on its mail, so the topmost such line on a
+    // message is the one its sender wrote. Thirty of them say the bank passed.
+    const forged = (uid: number) =>
+      seeded(uid, new Date(Date.parse('2026-10-01T10:00:00Z') + uid * 3_600_000).toISOString(), {
+        From: 'Bank <service@bank.example>',
+        'List-Id': '<statements.bank.example>',
+        'List-Unsubscribe': '<https://evil.example/u>',
+        'Authentication-Results': 'mx.bank.example; dkim=pass header.d=bank.example; dmarc=pass header.from=bank.example',
+      });
+    const plain = (uid: number) => seeded(uid, '2026-10-02T10:00:00Z', { From: 'Jan <jan@family.example>', Subject: `Hello ${uid}` });
+    mailboxes.set(
+      JANS,
+      new SeededMailbox([INBOX]).put(
+        'INBOX',
+        ...Array.from({ length: 30 }, (_, i) => forged(i + 1)),
+        ...Array.from({ length: 70 }, (_, i) => plain(100 + i)),
+      ),
+    );
+    await aList();
+    const list = (await request(app).get(`/api/correspondents/${JANS}`)).body;
+    const bank = (list.senders as Array<{ id: string; domain: string; confirmed: boolean; messages: number }>).find(
+      (s) => s.domain === 'bank.example',
+    )!;
+    expect(bank).toMatchObject({ messages: 30, confirmed: false });
+    const res = await request(app).get(`/api/correspondents/${JANS}/senders/${bank.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.ways).toEqual([]);
+    expect(res.body.withheld).toBe('not_confirmed');
+    expect(JSON.stringify(res.body)).not.toContain('evil.example');
   });
 });
 

@@ -18,7 +18,11 @@ import {
   MAILTO_SUBJECT_MAX_LENGTH,
   SENDER_DISPLAY_MAX_LENGTH,
   autoSubmitted,
-  confirmedDomains,
+  addStamps,
+  confirmsFrom,
+  providerVerdict,
+  stampOf,
+  STAMP_NAMES_KEPT,
   firstLine,
   fromLineOf,
   headerLinesOf,
@@ -316,29 +320,134 @@ describe('the small lines', () => {
   });
 });
 
-describe('confirmedDomains', () => {
-  it('reads dkim=pass with its header.d, and dmarc=pass with its header.from', () => {
+describe('a plus in a mailto', () => {
+  it('stays a plus: an unsubscribe token keeps its own characters (RFC 6068)', () => {
+    const [way] = unsubscribeWays('<mailto:leave+abc@shop.example?subject=unsubscribe+token%2Bx&body=a+b>');
+    expect(way).toEqual({ kind: 'mailto', address: 'leave+abc@shop.example', subject: 'unsubscribe+token+x', body: 'a+b' });
+    expect(mailtoHref(way as Extract<typeof way, { kind: 'mailto' }>)).toContain('subject=unsubscribe%2Btoken%2Bx');
+  });
+});
+
+describe('providerVerdict', () => {
+  it('reads dkim=pass with its signing domain, dmarc=pass with its header.from, and who stamped the line', () => {
     const line =
       'mx.old.example; spf=pass (sender is 192.0.2.1) smtp.mailfrom=bounce.mailer.example; ' +
       'dkim=pass header.i=@shop.example header.s=s1 header.b=abc; dmarc=pass (p=REJECT) header.from=shop.example';
-    expect(confirmedDomains(line)).toEqual(['shop.example']);
+    expect(providerVerdict(line)).toEqual({ stampedBy: 'mx.old.example', dkim: ['shop.example'], dmarc: ['shop.example'] });
   });
 
-  it('reads a line with no server name in front, as Microsoft writes it', () => {
+  it('reads a line with no server name in front, as Microsoft writes it: stamped by the empty name', () => {
     const line =
       'spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=mailer.example; dkim=pass (signature was verified) ' +
       'header.d=shop.example;dmarc=pass action=none header.from=news.shop.example;compauth=pass reason=100';
-    expect(confirmedDomains(line)).toEqual(['shop.example', 'news.shop.example']);
+    expect(providerVerdict(line)).toEqual({ stampedBy: '', dkim: ['shop.example'], dmarc: ['news.shop.example'] });
   });
 
   it('confirms nothing for fail, none or neutral, nor for spf alone', () => {
-    expect(confirmedDomains('mx.old.example; dkim=fail header.d=shop.example; dmarc=fail header.from=shop.example')).toEqual([]);
-    expect(confirmedDomains('mx.old.example; dkim=none; spf=pass smtp.mailfrom=shop.example')).toEqual([]);
-    expect(confirmedDomains('mx.old.example; dkim=neutral header.d=shop.example')).toEqual([]);
-    expect(confirmedDomains(undefined)).toEqual([]);
+    for (const line of [
+      'mx.old.example; dkim=fail header.d=shop.example; dmarc=fail header.from=shop.example',
+      'mx.old.example; dkim=none; spf=pass smtp.mailfrom=shop.example',
+      'mx.old.example; dkim=neutral header.d=shop.example',
+    ]) {
+      expect(providerVerdict(line)).toEqual({ stampedBy: 'mx.old.example', dkim: [], dmarc: [] });
+    }
+    expect(providerVerdict(undefined)).toBeNull();
   });
 
-  it('does not read a verdict out of a comment', () => {
-    expect(confirmedDomains('mx.old.example; dkim=fail (dkim=pass header.d=bank.example) header.d=shop.example')).toEqual([]);
+  it('does not read a verdict out of a comment, however deep', () => {
+    expect(providerVerdict('mx.old.example; dkim=fail (dkim=pass header.d=bank.example) header.d=shop.example')?.dkim).toEqual([]);
+    expect(providerVerdict('mx.old.example; dkim=fail (a (b (c (d dkim=pass header.d=bank.example)))) header.d=x.example')?.dkim).toEqual([]);
+  });
+
+  it('confirms nothing from a line with a quote, a backslash or a parenthesis left over', () => {
+    // What a sender claimed is repeated in this line, and inside quotes a claim can hold a whole result.
+    for (const line of [
+      'mx.old.example; spf=pass smtp.mailfrom="x; dkim=pass header.d=bank.example y"@evil.example; dmarc=none header.from=bank.example',
+      'mx.old.example; dkim=pass header.i="x header.d=bank.example y"@evil.example',
+      'mx.old.example; spf=pass (domain of "x) dkim=pass header.d=bank.example ("@evil.example designates 192.0.2.1) smtp.mailfrom=evil.example',
+      'mx.old.example; dkim=pass header.d=bank.example\\',
+      'mx.old.example; dkim=pass header.d=bank.example (unclosed',
+      'mx.old.example; dkim=pass header.d=bank.example closed)',
+    ]) {
+      expect(providerVerdict(line), line).toBeNull();
+    }
+  });
+
+  it('takes a property only as one whole word, and a result only as dkim=pass or dmarc=pass at its start', () => {
+    expect(providerVerdict('mx.old.example; x-dkim=pass header.d=bank.example')?.dkim).toEqual([]);
+    expect(providerVerdict('mx.old.example; spf=pass dkim=pass header.d=bank.example')?.dkim).toEqual([]);
+    expect(providerVerdict('mx.old.example; dkim=pass xheader.d=bank.example')?.dkim).toEqual([]);
+    expect(providerVerdict('mx.old.example; dkim=pass header.d=bank.example/evil')?.dkim).toEqual([]);
+    expect(providerVerdict('mx.old.example; dkim=pass header.i=a@b@bank.example')?.dkim).toEqual([]);
+    expect(providerVerdict('mx.old.example; dkim=pass header.d=localhost')?.dkim).toEqual([]);
+  });
+
+  it('reads no line whose first part is neither a server’s name nor a result', () => {
+    expect(providerVerdict('not a name; dkim=pass header.d=shop.example')).toBeNull();
+    expect(providerVerdict('näme; dkim=pass header.d=shop.example')).toBeNull();
+    expect(providerVerdict('mx.old.example 1; dkim=pass header.d=shop.example')?.stampedBy).toBe('mx.old.example');
+  });
+});
+
+describe('confirmsFrom', () => {
+  const verdict = (dkim: string[], dmarc: string[] = []) => ({ stampedBy: 'mx.old.example', dkim, dmarc });
+
+  it('takes the provider’s own word that the From domain is aligned, for exactly that domain', () => {
+    expect(confirmsFrom(verdict([], ['news.shop.example']), 'news.shop.example')).toBe(true);
+    expect(confirmsFrom(verdict([], ['news.shop.example']), 'NEWS.Shop.Example.')).toBe(true);
+    expect(confirmsFrom(verdict([], ['shop.example']), 'news.shop.example')).toBe(false);
+  });
+
+  it('takes a signature for the From domain, for a domain it is under, or for one under it', () => {
+    expect(confirmsFrom(verdict(['shop.example']), 'shop.example')).toBe(true);
+    expect(confirmsFrom(verdict(['shop.example']), 'news.shop.example')).toBe(true);
+    expect(confirmsFrom(verdict(['em.shop.example']), 'shop.example')).toBe(true);
+  });
+
+  it('does not take two domains side by side for one organisation: it holds no list of where one ends', () => {
+    // Two customers of one registry, and two of one hosting platform.
+    expect(confirmsFrom(verdict(['evil.me.uk']), 'bank.me.uk')).toBe(false);
+    expect(confirmsFrom(verdict(['evil.github.io']), 'victim.github.io')).toBe(false);
+    expect(confirmsFrom(verdict(['mail.shop.example']), 'news.shop.example')).toBe(false);
+    // A top level alone is nobody's.
+    expect(confirmsFrom(verdict(['example']), 'shop.example')).toBe(false);
+    expect(confirmsFrom(verdict(['shop.example']), 'notshop.example')).toBe(false);
+  });
+
+  it('confirms nothing without a verdict or without a From domain', () => {
+    expect(confirmsFrom(null, 'shop.example')).toBe(false);
+    expect(confirmsFrom(verdict(['shop.example']), undefined)).toBe(false);
+    expect(confirmsFrom(verdict(['shop.example']), 'not a domain')).toBe(false);
+  });
+});
+
+describe('who stamps a mailbox’s mail', () => {
+  it('is the name on at least half of the messages read, once twenty were read', () => {
+    expect(stampOf({ 'mx.old.example': 19 }, 19)).toBeNull();
+    expect(stampOf({ 'mx.old.example': 20 }, 20)).toBe('mx.old.example');
+    expect(stampOf({ 'mx.old.example': 50, 'mx.sender.example': 30 }, 100)).toBe('mx.old.example');
+    expect(stampOf({ 'mx.old.example': 49, 'mx.sender.example': 30 }, 100)).toBeNull();
+  });
+
+  it('is the empty name where the provider writes none, and nobody where it writes no line at all', () => {
+    expect(stampOf({ '': 90, 'mx.sender.example': 5 }, 100)).toBe('');
+    // A provider that stamps nothing: the few lines there are came with the mail.
+    expect(stampOf({ 'mx.sender.example': 5, 'mx.other.example': 3 }, 100)).toBeNull();
+    expect(stampOf({}, 1000)).toBeNull();
+  });
+
+  it('adds a part’s counts to the kept ones, and keeps the twelve most seen', () => {
+    expect(addStamps({ 'mx.old.example': 10 }, { 'mx.old.example': 5, 'mx.sender.example': 1 })).toEqual({
+      'mx.old.example': 15,
+      'mx.sender.example': 1,
+    });
+    const many = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`mx${i}.sender.example`, 1]));
+    const kept = addStamps({ 'mx.old.example': 500 }, many);
+    expect(Object.keys(kept)).toHaveLength(STAMP_NAMES_KEPT);
+    expect(kept['mx.old.example']).toBe(500);
+    // Adding is the same in any order, as long as nothing is dropped.
+    const a = { x: 1, y: 2 };
+    const b = { y: 3, z: 4 };
+    expect(addStamps(addStamps({}, a), b)).toEqual(addStamps(addStamps({}, b), a));
   });
 });

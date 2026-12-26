@@ -165,7 +165,7 @@ Messages are grouped into senders by one key:
 
 | Key | When | Group on screen |
 |---|---|---|
-| `list:‹list-id›` | a well-formed `List-Id` | *Newsletters and marketing* |
+| `list:‹list-id›`, or `list:‹list-id›\|‹organisation's domain of From›` | a well-formed `List-Id`. The identifier alone where it is the sender's own (the same organisation as `From`); with `From`'s organisation behind it where it is not: a mailing service's identifier for a shop, or mail under another name that borrows a list's identifier, which is then a row of its own and adds nothing to the list it imitates | *Newsletters and marketing* |
 | `bulk:‹organisation's domain›` | a list's message with no `List-Id` | *Newsletters and marketing* |
 | `auto:‹organisation's domain›` | a machine's message | *Accounts and services*, or *Not sure* |
 
@@ -186,19 +186,35 @@ once there are at least three.
 ### 2.5 A sender the old provider confirmed
 
 A name in `From` is whatever the sender typed. So the list always shows the **domain** beside the
-name, and it offers a way to unsubscribe only for a message the old provider itself confirmed:
-the **topmost** `Authentication-Results` line (the receiving server writes its own above any that
-came with the message) says `dkim=pass` or `dmarc=pass` for a domain of the same organisation as
-`From`. Each row counts how many of its messages were confirmed.
+name, and it offers a way to unsubscribe only for a message the old provider itself confirmed.
+That is read from the **topmost** `Authentication-Results` line, which the receiving server writes
+above any that came with the message, and read so that a doubt confirms nothing
+(`providerVerdict`, `confirmsFrom`, `stampOf` in `packages/shared`):
 
-Nothing is offered for mail in Junk (it is not read at all), or for a sender the old provider did
-not confirm: the page says so, and says that the person can still open the message themselves.
+- **The line confirms the `From` domain** when it says `dmarc=pass` for exactly that domain (the
+  provider's own word that it is aligned: the provider knows where an organisation's domain ends,
+  and this code keeps no list that does), or `dkim=pass` for that domain, for a domain it is
+  under, or for one under it. Two domains side by side under a third are **not** taken for one
+  organisation, so two customers of one registry or of one hosting platform never confirm each
+  other.
+- **A line with a quote or a backslash in it confirms nothing.** A provider repeats in this line
+  what the sender claimed (an envelope address, a signing identity), and inside quotes a claim can
+  hold a semicolon and a whole result of its own. Nothing that is read needs quotes.
+- **Only the mailbox's own provider's line counts.** Where a provider writes no such line, the
+  topmost one on a message is its sender's own, and would confirm whatever it says. So each
+  reading counts which server stamped how many messages (the name a server gives itself in that
+  line, or no name, as Microsoft writes it), a person's mail included, and keeps at most twelve
+  names per mailbox. The name on **at least half of all messages read**, once twenty were read, is
+  the mailbox's provider; a line counts only when it carries that name. Where no name reaches
+  half, the provider stamps nothing, **nobody is confirmed and no link is offered**: the page says
+  so, and says that the person can still open the message themselves.
 
-**A stated limit:** a server that writes no such line confirms nobody, so a mailbox there gets the
-list and no links. And where a server writes none, a line that came with the message would be the
-topmost. Since nothing is sent and every link is shown with its full host, the plan accepts that;
-tightening it (only the mailbox's own server's name) is noted for the first tester's mailbox that
-shows it.
+Each row counts how many of its messages carried a line that says pass. Nothing is offered for
+mail in Junk: it is not read at all.
+
+**What this does not close:** a provider that stamps its mail but writes its own line *below* one
+that came with the message. No such provider is known; the first tester's mailbox that shows one
+reopens this.
 
 ## 3. What it does to Ownpace's guarantees
 
@@ -231,6 +247,21 @@ For now the list is only for **the person who is signed in, for their own mailbo
   in the family, also not one the owner connected for them, and not an owner's or admin's view of
   everybody. A migration that is with nobody is nobody's: the page says to say first which person
   you are.
+- **A list is its yes's person's, and stays so.** Whose mailbox a migration is can change after a
+  list was made: a person is unlinked from their member, a migration is given to another person.
+  The rows hang on the migration, so every door reads a list only for **the member whose yes it
+  carries**. The mailbox's new person sees no list, reads nothing under the earlier yes, and their
+  own yes deletes the earlier list before it is written.
+- **A yes can always be taken back.** By whoever gave it, also when the mailbox is no longer
+  theirs, and by the mailbox's person of today, for whom an earlier list is only something to
+  remove. Not refused by the switch being off again, nor by the mailbox's mail being out of scope.
+  Deleting shows nothing.
+- **What this rule rests on, said plainly:** which mailbox is whose is what the organisation's own
+  members say (`person_migration`), and any member can change that today. A member who gives
+  somebody else's migration to themselves and says yes gets a list of that mailbox. In a
+  household that is somebody who already runs that migration. It is the reason this rule is
+  decided again before organisations are admitted (below), and §11 A14 asks the owner whether a
+  yes should also need the mailbox's own sign-in.
 - **Not on a link's page.** A grant link's page and a progress link's page show nothing of it and
   have no door to it.
 - **The rule is code with its own test** (`whose-mailbox.ts`), as
@@ -297,7 +328,8 @@ present version yet.
   unsubscribe its last message offers, and where that last message is. We keep no line for a
   person who simply wrote to you. We keep no unsubscribe link: when you open a sender, we read it
   again from that one message. We also keep what you marked for a sender (stopped, moved, kept),
-  your yes, and how far the reading came.*
+  your yes, how far the reading came, and, as counts, which mail server checked the messages
+  that were read (the name of your old provider's server, never a sender).*
 
   *What we do with it: we show it to you, and only to you, signed in, for your own mailbox. Nobody
   else in your organisation sees it, and no link's page shows it. Our support sees how many lists
@@ -343,8 +375,9 @@ present version yet.
   afzender bevestigde, welke manieren van afmelden het laatste bericht biedt, en waar dat laatste
   bericht staat. We bewaren geen regel voor iemand die u gewoon schreef. We bewaren geen
   afmeldlink: als u een afzender opent, lezen we die opnieuw uit dat ene bericht. We bewaren ook
-  wat u bij een afzender hebt aangegeven (gestopt, aangepast, houden), uw ja, en hoe ver het lezen
-  kwam.*
+  wat u bij een afzender hebt aangegeven (gestopt, aangepast, houden), uw ja, hoe ver het lezen
+  kwam, en, als aantallen, welke mailserver de gelezen berichten heeft gecontroleerd (de naam van
+  de server van uw oude aanbieder, nooit een afzender).*
 
   *Wat we ermee doen: we laten het u zien, en alleen u, ingelogd, voor uw eigen mailbox. Niemand
   anders in uw organisatie ziet het, en geen pagina van een link toont het. Onze support ziet
@@ -511,7 +544,7 @@ so they have a table of their own, and everything else hangs on it.
 
 | Table | One row per | Holds |
 |---|---|---|
-| `correspondent_list` | mailbox (migration) | the yes (who, when, which notice), the period's start, the scan's state and how far it came, a cursor per folder |
+| `correspondent_list` | mailbox (migration) | the yes (who, when, which notice), the period's start, the scan's state and how far it came, a cursor per folder, and which mail server stamped how many of the messages read (§2.5; at most twelve names, never a sender) |
 | `correspondent` | sender and mailbox | the key of §2.4, kind, name, domain, list id, counts, first and last day, what the last message offers (kinds, never a link), where the last message is |
 | `correspondent_action` | thing the person did | which sender, what (`stopped`, `moved`, `kept`, `cleared`), who, when |
 
@@ -531,6 +564,14 @@ scan already running; on managed, a closed or held organisation, and on Free a s
 the pace of a pass (once a day outside the Alpha; `packages/managed/src/pace.ts`). It reads folder
 by folder in batches, writes each batch's counts and cursor in one transaction, stops taking work
 ten minutes before the job's hour ends, and records how far it came.
+
+**What keeps a message counted once.** A folder under a new numbering, a cursor of another
+transport, and a folder whose reading was kept and that is gone (renamed or deleted) each make the
+whole list be counted again from zero, with what the person marked kept. Every write of a scan
+names the yes it began under: a yes taken back and given again meanwhile is another list, and the
+earlier scan writes nothing into it. **Not held:** a message the person moved to another folder
+between two readings is counted in both until the list is next counted from zero. Holding that
+would need a line per message, which this list does not keep (§5.1).
 
 ### 8.5 The contract and the doors (T5)
 
@@ -708,3 +749,19 @@ that changing it is one place in the code.
 - **A13 — *Finished*, for the 90 days, is the day the mail data type ended** (`path_lifecycle`,
   `done`, `ended_at`). A migration kept copying (the continuous lane) has not finished, so its
   list stays until it is deleted.
+- **A14 — Whose mailbox it is rests on what the organisation's members say** (§4). Any member can
+  give a migration to another person today, themselves included, and then say yes for it. *Why
+  it is left so:* in a household that member already runs the migration, and the list is its
+  yes's person's from then on, never shown to the next. **Recommended before organisations are
+  admitted:** a yes also needs proof at the mailbox itself, such as a sign-in at the old provider
+  in that sitting. *To change:* `whoseMailbox` and the yes's door.
+- **A15 — A list's row is the list and who it is from** (§2.4). A discussion list, where the
+  mail is `From` whoever posted, becomes one row per poster's organisation, named by the newest
+  poster. *Why:* the identifier alone can be borrowed by anybody, and a borrowed one must not add
+  itself to the list it imitates. **Recommended:** leave it; read `List-Post` in a later version
+  to tell a discussion list from a newsletter.
+- **A16 — No link at a provider that stamps nothing** (§2.5). A mailbox whose provider writes no
+  `Authentication-Results` gets the list and no links, only the advice to open the sender's own
+  mail. *Why:* there, a sender's own line would confirm itself. **Recommended:** leave it.
+- **A17 — A message moved between two readings is counted twice** until the list is next counted
+  from zero (§8.4). **Recommended:** leave it; the count is a help to choose, not a record.

@@ -295,6 +295,68 @@ describe('the list of who writes to a mailbox, on a real database', () => {
     expect(again).toMatchObject({ id: shop.id, messages: 1, lastRef: 'n1', mark: 'stopped' });
   });
 
+  it('writes nothing of a scan into a list of another yes: taken back and given again, it is another list', async () => {
+    const first = (await yes()).list;
+    // A scan began under that yes. The person deletes the list and says yes again while a part is read.
+    await asA((d) => deleteCorrespondentList(d, A, MAPPING_A));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = (await yes()).list;
+    expect(second.consentedAt.getTime()).not.toBe(first.consentedAt.getTime());
+
+    const late = { folder: 'INBOX', cursor: 'headers:1:500', tallies: tallies([SHOP('m1', 1)]), messagesRead: 500, folderDone: true, now: new Date() };
+    expect(await asA((d) => writeScanPart(d, A, MAPPING_A, late, first.consentedAt))).toBe(false);
+    expect(await asA((d) => recountFromZero(d, A, MAPPING_A, new Date(), first.consentedAt))).toBe(false);
+    expect(await asA((d) => endScan(d, A, MAPPING_A, { state: 'finished', now: new Date() }, first.consentedAt))).toBe(false);
+    // The new list is as its yes left it: no cursor that would skip mail it never counted, and no end it did not reach.
+    expect(await asA((d) => readCorrespondentList(d, A, MAPPING_A))).toMatchObject({
+      folderCursors: {},
+      messagesRead: 0,
+      scanState: 'never',
+      scanEndedAt: null,
+    });
+    expect(await asA((d) => readCorrespondents(d, A, MAPPING_A))).toEqual([]);
+
+    // Under its own yes, the same part is written.
+    expect(await asA((d) => writeScanPart(d, A, MAPPING_A, late, second.consentedAt))).toBe(true);
+    expect(await asA((d) => endScan(d, A, MAPPING_A, { state: 'finished', now: new Date() }, second.consentedAt))).toBe(true);
+    expect(await asA((d) => readCorrespondentList(d, A, MAPPING_A))).toMatchObject({ messagesRead: 500, scanState: 'finished' });
+  });
+
+  it('keeps who stamped the messages read, adds each part’s, and empties them with a count from zero', async () => {
+    await yes();
+    const withStamps = (stamps: Record<string, number>, cursor: string) =>
+      asA((d) =>
+        writeScanPart(d, A, MAPPING_A, { folder: 'INBOX', cursor, tallies: [], messagesRead: 10, stamps, folderDone: false, now: new Date() }),
+      );
+    await withStamps({ 'mx.old.example': 9, '': 1 }, 'headers:1:10');
+    await withStamps({ 'mx.old.example': 10 }, 'headers:1:20');
+    expect((await asA((d) => readCorrespondentList(d, A, MAPPING_A)))!.stampCounts).toEqual({ 'mx.old.example': 19, '': 1 });
+    await asA((d) => recountFromZero(d, A, MAPPING_A, new Date()));
+    expect((await asA((d) => readCorrespondentList(d, A, MAPPING_A)))!.stampCounts).toEqual({});
+  });
+
+  it('does not keep a sender for a mark that was taken off again', async () => {
+    await yes();
+    await part('INBOX', 'headers:1:3', [SHOP('m1', 1), BANK('m2', 2)]);
+    const rows = await asA((d) => readCorrespondents(d, A, MAPPING_A));
+    const shop = rows.find((s) => s.senderKey === 'list:news.shop.example')!;
+    const bank = rows.find((s) => s.senderKey === 'auto:bank.example')!;
+    const mark = (id: string, action: 'stopped' | 'cleared') =>
+      asA((d) => recordCorrespondentAction(d, A, MAPPING_A, id, { action, by: BY }));
+    await mark(shop.id, 'stopped');
+    await mark(shop.id, 'cleared');
+    await mark(bank.id, 'stopped');
+    // A count from zero keeps what is marked now, not what once was.
+    await asA((d) => recountFromZero(d, A, MAPPING_A, new Date()));
+    expect((await asA((d) => readCorrespondents(d, A, MAPPING_A))).map((s) => s.senderKey)).toEqual(['auto:bank.example']);
+    // And a finished count that did not find the bank again keeps it for its mark, until that is taken off too.
+    await asA((d) => endScan(d, A, MAPPING_A, { state: 'finished', now: new Date() }));
+    expect(await asA((d) => readCorrespondents(d, A, MAPPING_A))).toHaveLength(1);
+    await mark(bank.id, 'cleared');
+    await asA((d) => endScan(d, A, MAPPING_A, { state: 'finished', now: new Date() }));
+    expect(await asA((d) => readCorrespondents(d, A, MAPPING_A))).toEqual([]);
+  });
+
   it('a finished count deletes what it did not find and nobody marked, and a stopped one deletes nothing', async () => {
     await yes();
     await part('INBOX', 'headers:1:3', [SHOP('m1', 1), BANK('m2', 2)]);

@@ -38,7 +38,8 @@
 import { addressKey } from './address-forms.ts';
 import {
   autoSubmitted,
-  confirmedDomains,
+  confirmsFrom,
+  providerVerdict,
   firstLine,
   fromLineOf,
   listIdOf,
@@ -90,17 +91,31 @@ export function foldersToRead(folders: ReadonlyArray<MailFolder>): MailFolder[] 
  */
 export const SECOND_LEVEL_NAMES: ReadonlySet<string> = new Set([
   'ac',
+  'ad',
+  'asn',
   'co',
   'com',
   'edu',
+  'ed',
+  'go',
   'gob',
   'gov',
+  'govt',
+  'gr',
+  'gv',
+  'id',
+  'lg',
+  'ltd',
+  'me',
   'mil',
   'ne',
   'net',
+  'nhs',
   'nom',
   'or',
   'org',
+  'plc',
+  'police',
   'sch',
 ]);
 
@@ -158,6 +173,8 @@ export interface MessageFacts {
   readonly at: number;
   /** Did the old provider confirm the sender (0188 §2.5)? */
   readonly confirmed: boolean;
+  /** Who stamped the line that says so: the server's own name, or `''` where the line gives none. Absent without a readable line. */
+  readonly stampedBy?: string;
   readonly offers: Offers;
   readonly ref: string;
 }
@@ -214,9 +231,10 @@ export function factsOfMessage(message: MessageRead, own?: string | ReadonlyArra
   const domain = fromDomain ?? (listId === null ? null : organisationDomain(listId.id));
   if (domain === null) return null;
 
-  const confirmed =
-    fromDomain !== null &&
-    confirmedDomains(firstLine(lines, 'Authentication-Results')).some((d) => organisationDomain(d) === fromDomain);
+  // What the topmost such line says. Whether that line is the mailbox's own
+  // provider's is asked where a way is offered (`waysOf`, with the list's stamp).
+  const verdict = providerVerdict(firstLine(lines, 'Authentication-Results'));
+  const confirmed = from !== null && confirmsFrom(verdict, from.domain);
 
   const offers: Offers = {
     link: ways.some((way) => way.kind === 'https'),
@@ -224,7 +242,18 @@ export function factsOfMessage(message: MessageRead, own?: string | ReadonlyArra
     oneClick: saysOneClick(firstLine(lines, 'List-Unsubscribe-Post')) && ways.some((way) => way.kind === 'https'),
   };
   const name = (aList ? listId?.phrase : undefined) ?? from?.name;
-  const key = aList ? (listId !== null ? `list:${listId.id}` : `bulk:${domain}`) : `auto:${domain}`;
+  // A list's identifier is whatever its sender wrote, so a row is the list
+  // AND the organisation it is from: mail under another organisation's name
+  // that borrows the identifier is a row of its own, with its own count, and
+  // never adds itself to the list it imitates. Where the identifier is the
+  // sender's own (the same organisation), the identifier alone is the key.
+  const listKey =
+    listId === null
+      ? null
+      : fromDomain === null || organisationDomain(listId.id) === fromDomain
+        ? `list:${listId.id}`
+        : `list:${listId.id}|${fromDomain}`;
+  const key = aList ? (listKey ?? `bulk:${domain}`) : `auto:${domain}`;
   const kind: CorrespondentKind = aList ? 'list' : saidByALine ? 'automated' : 'unsure';
   return {
     key,
@@ -234,9 +263,24 @@ export function factsOfMessage(message: MessageRead, own?: string | ReadonlyArra
     ...(aList && listId !== null ? { listId: listId.id } : {}),
     at,
     confirmed,
+    ...(verdict !== null ? { stampedBy: verdict.stampedBy } : {}),
     offers,
     ref: message.ref,
   };
+}
+
+/**
+ * Who stamped each of these messages, counted: every message, a person's
+ * included, because a provider stamps all the mail it takes in. A message
+ * with no such line, or one that cannot be read, counts under no name.
+ */
+export function stampsOf(messages: ReadonlyArray<MessageRead>): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const message of messages) {
+    const verdict = providerVerdict(firstLine(message.lines, 'Authentication-Results'));
+    if (verdict !== null) counts[verdict.stampedBy] = (counts[verdict.stampedBy] ?? 0) + 1;
+  }
+  return counts;
 }
 
 // ---------------------------------------------------------------------------

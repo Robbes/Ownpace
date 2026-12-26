@@ -43,6 +43,7 @@
 
 import { sql } from 'drizzle-orm';
 import {
+  addStamps,
   mergeTallies,
   scanUnderWay,
   type CorrespondentAction,
@@ -77,6 +78,16 @@ function cursorsOf(value: unknown): Record<string, string> {
   return out;
 }
 
+function countsOf(value: unknown): Record<string, number> {
+  const parsed: unknown = typeof value === 'string' ? JSON.parse(value) : value;
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+  const out: Record<string, number> = {};
+  for (const [name, count] of Object.entries(parsed as Record<string, unknown>)) {
+    if (typeof count === 'number' && Number.isFinite(count)) out[name] = count;
+  }
+  return out;
+}
+
 function storedList(row: Row): StoredCorrespondentList {
   return {
     mappingId: String(row.mapping_id),
@@ -93,6 +104,7 @@ function storedList(row: Row): StoredCorrespondentList {
     messagesRead: Number(row.messages_read),
     stoppedBecause: row.stopped_because === null || row.stopped_because === undefined ? null : String(row.stopped_because),
     folderCursors: cursorsOf(row.folder_cursors),
+    stampCounts: countsOf(row.stamp_counts),
   };
 }
 
@@ -123,7 +135,8 @@ function storedCorrespondent(row: Row): StoredCorrespondent {
 }
 
 const LIST_COLUMNS = sql`mapping_id, consented_by, consented_at, notice, period_from, scan_state, scan_started_at,
-  scan_touched_at, scan_ended_at, folders_total, folders_read, messages_read, stopped_because, folder_cursors`;
+  scan_touched_at, scan_ended_at, folders_total, folders_read, messages_read, stopped_because, folder_cursors,
+  stamp_counts`;
 
 // ---------------------------------------------------------------------------
 // The list and its yes
@@ -143,12 +156,41 @@ export async function readCorrespondentList(
   return row === undefined ? null : storedList(row);
 }
 
-/** The migrations of an organisation that a yes was given for. */
-export async function readConsentedMappings(db: PgDatabase, tenantId: string): Promise<string[]> {
+/**
+ * The migrations of an organisation that a yes was given for: every one, or
+ * with `by` only those whose yes that one person gave. A list is its yes's
+ * person's (0188 §4): a door that names a list to somebody asks with `by`.
+ */
+export async function readConsentedMappings(db: PgDatabase, tenantId: string, by?: string): Promise<string[]> {
   return rowsOf(
-    await db.execute(sql`SELECT mapping_id FROM correspondent_list WHERE tenant_id = ${tenantId}::uuid ORDER BY consented_at`),
+    await db.execute(sql`
+      SELECT mapping_id FROM correspondent_list
+       WHERE tenant_id = ${tenantId}::uuid AND (${by ?? null}::text IS NULL OR consented_by = ${by ?? null}::text)
+       ORDER BY consented_at`),
   ).map((row) => String(row.mapping_id));
 }
+
+/**
+ * THE YES A SCAN READS UNDER. A scan is started for one yes, and a yes can be
+ * taken back and given again while a part of it is being read. The row is
+ * then another list: what the old scan read belongs to nobody, and its cursor
+ * would make the new list skip mail it never counted. So every write of a
+ * scan names the yes it began under, by the moment it was given, and writes
+ * nothing to a row of another moment. To the millisecond, which is what a
+ * `Date` carries of the database's own clock.
+ */
+function underTheSameYes(yes: Date | undefined) {
+  return yes === undefined
+    ? sql`true`
+    : sql`date_trunc('milliseconds', consented_at) = date_trunc('milliseconds', ${yes.toISOString()}::timestamptz)`;
+}
+
+/** The newest thing a person said of a sender is a mark: not nothing, and not a mark taken off. */
+const MARKED = sql`COALESCE((
+  SELECT a.action FROM correspondent_action a
+   WHERE a.correspondent_id = c.id
+   ORDER BY a.acted_at DESC, a.id DESC
+   LIMIT 1), 'cleared') <> 'cleared'`;
 
 /**
  * Record the yes. The same yes again writes nothing and answers the row as it
@@ -261,11 +303,24 @@ export async function beginScan(
  * one the person marked is kept, with zero messages, until the count finds
  * it again.
  */
-export async function recountFromZero(db: PgDatabase, tenantId: string, mappingId: string, now: Date): Promise<void> {
+export async function recountFromZero(
+  db: PgDatabase,
+  tenantId: string,
+  mappingId: string,
+  now: Date,
+  yes?: Date,
+): Promise<boolean> {
+  const [list] = rowsOf(
+    await db.execute(sql`
+      SELECT mapping_id FROM correspondent_list
+       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid AND ${underTheSameYes(yes)}
+         FOR UPDATE`),
+  );
+  if (list === undefined) return false;
   await db.execute(sql`
     DELETE FROM correspondent c
      WHERE c.tenant_id = ${tenantId}::uuid AND c.mapping_id = ${mappingId}::uuid
-       AND NOT EXISTS (SELECT 1 FROM correspondent_action a WHERE a.correspondent_id = c.id)`);
+       AND NOT ${MARKED}`);
   await db.execute(sql`
     UPDATE correspondent
        SET messages = 0, confirmed_messages = 0, first_seen_at = NULL, last_seen_at = NULL, last_ref = NULL,
@@ -273,9 +328,10 @@ export async function recountFromZero(db: PgDatabase, tenantId: string, mappingI
      WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid`);
   await db.execute(sql`
     UPDATE correspondent_list
-       SET folder_cursors = '{}'::jsonb, messages_read = 0, folders_read = 0,
+       SET folder_cursors = '{}'::jsonb, stamp_counts = '{}'::jsonb, messages_read = 0, folders_read = 0,
            scan_touched_at = ${now.toISOString()}::timestamptz
      WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid`);
+  return true;
 }
 
 /** A stored sender as the tally it holds, or null when it holds none (not found again yet). */
@@ -307,6 +363,8 @@ export interface ScanPart {
   readonly tallies: ReadonlyArray<SenderTally>;
   /** How many messages the part read, counted or not. */
   readonly messagesRead: number;
+  /** Which mail server stamped how many of them (`stampsOf`). */
+  readonly stamps?: Readonly<Record<string, number>>;
   /** The folder has no more behind this cursor. */
   readonly folderDone: boolean;
   readonly now: Date;
@@ -318,14 +376,21 @@ export interface ScanPart {
  * False when the yes was taken back meanwhile: then nothing is written, and
  * the scan must stop.
  */
-export async function writeScanPart(db: PgDatabase, tenantId: string, mappingId: string, part: ScanPart): Promise<boolean> {
+export async function writeScanPart(
+  db: PgDatabase,
+  tenantId: string,
+  mappingId: string,
+  part: ScanPart,
+  yes?: Date,
+): Promise<boolean> {
   const [list] = rowsOf(
     await db.execute(sql`
-      SELECT mapping_id FROM correspondent_list
-       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid
+      SELECT mapping_id, stamp_counts FROM correspondent_list
+       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid AND ${underTheSameYes(yes)}
          FOR UPDATE`),
   );
   if (list === undefined) return false;
+  const stamps = addStamps(countsOf(list.stamp_counts), part.stamps ?? {});
 
   for (const tally of part.tallies) {
     const [existing] = rowsOf(
@@ -359,6 +424,7 @@ export async function writeScanPart(db: PgDatabase, tenantId: string, mappingId:
   await db.execute(sql`
     UPDATE correspondent_list
        SET folder_cursors = folder_cursors || jsonb_build_object(${part.folder}::text, ${part.cursor}::text),
+           stamp_counts = ${JSON.stringify(stamps)}::jsonb,
            messages_read = messages_read + ${part.messagesRead},
            folders_read = folders_read + ${part.folderDone ? 1 : 0},
            scan_touched_at = ${part.now.toISOString()}::timestamptz
@@ -378,19 +444,26 @@ export async function endScan(
   end:
     | { readonly state: 'finished'; readonly now: Date }
     | { readonly state: 'stopped'; readonly because: ScanStoppedBecause; readonly now: Date },
-): Promise<void> {
+  yes?: Date,
+): Promise<boolean> {
   const because = end.state === 'stopped' ? end.because : null;
-  await db.execute(sql`
-    UPDATE correspondent_list
-       SET scan_state = ${end.state}, stopped_because = ${because},
-           scan_ended_at = ${end.now.toISOString()}::timestamptz,
-           scan_touched_at = ${end.now.toISOString()}::timestamptz
-     WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid`);
-  if (end.state !== 'finished') return;
+  const ended = rowsOf(
+    await db.execute(sql`
+      UPDATE correspondent_list
+         SET scan_state = ${end.state}, stopped_because = ${because},
+             scan_ended_at = ${end.now.toISOString()}::timestamptz,
+             scan_touched_at = ${end.now.toISOString()}::timestamptz
+       WHERE tenant_id = ${tenantId}::uuid AND mapping_id = ${mappingId}::uuid AND ${underTheSameYes(yes)}
+      RETURNING mapping_id`),
+  );
+  // The yes was taken back, or is another one now: this scan ends nothing.
+  if (ended.length === 0) return false;
+  if (end.state !== 'finished') return true;
   await db.execute(sql`
     DELETE FROM correspondent c
      WHERE c.tenant_id = ${tenantId}::uuid AND c.mapping_id = ${mappingId}::uuid AND c.messages = 0
-       AND NOT EXISTS (SELECT 1 FROM correspondent_action a WHERE a.correspondent_id = c.id)`);
+       AND NOT ${MARKED}`);
+  return true;
 }
 
 // ---------------------------------------------------------------------------

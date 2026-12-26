@@ -84,6 +84,7 @@ import {
   scanPace,
   scanViewOf,
   senderNotFound,
+  stampOf,
   waysOf,
   whoWritesAvailability,
   whoWritesNotEnabled,
@@ -163,14 +164,35 @@ async function yourMailbox(
   return { mailbox };
 }
 
-/** The list as its page shows it. */
+/**
+ * A LIST IS ITS YES'S PERSON'S, AND NOBODY ELSE'S (0188 §4). Whose mailbox a
+ * migration is can change after a list was made: a person is unlinked from
+ * their member, a migration is given to another person. The rows hang on the
+ * migration, so the mailbox's new person would otherwise open the list the
+ * earlier one made. Every door that shows or uses a list therefore reads it
+ * through here: the list of this mailbox whose yes this member gave, or
+ * null, which every door treats as no list. The earlier person's list is
+ * deleted when the new one says their own yes, and either of them can delete
+ * it before that (the last door).
+ */
+async function yourList(db: PgDatabase, tenantId: string, mappingId: string, viewer: string | undefined) {
+  const list = await readCorrespondentList(db, tenantId, mappingId);
+  return list !== null && viewer !== undefined && viewer !== '' && list.consentedBy === viewer ? list : null;
+}
+
+/** Does this mailbox have a provider that stamps its mail? Without one, no sender is confirmed. */
+const stampedMailbox = (list: { stampCounts: Readonly<Record<string, number>>; messagesRead: number } | null): boolean =>
+  list !== null && stampOf(list.stampCounts, list.messagesRead) !== null;
+
+/** The list as its page shows it to the member whose yes it carries. */
 async function listView(
   db: PgDatabase,
   tenantId: string,
   mailbox: CorrespondentMailboxFacts,
+  viewer: string | undefined,
   now: Date,
 ): Promise<CorrespondentListView> {
-  const list = await readCorrespondentList(db, tenantId, mailbox.mappingId);
+  const list = await yourList(db, tenantId, mailbox.mappingId, viewer);
   const senders = list === null ? [] : await readCorrespondents(db, tenantId, mailbox.mappingId);
   return {
     mappingId: mailbox.mappingId,
@@ -179,7 +201,7 @@ async function listView(
     consent: list === null ? null : { at: list.consentedAt.toISOString(), notice: list.notice },
     scan: list === null ? null : scanViewOf(list, now),
     address: await addressOf(db, tenantId, mailbox),
-    senders: senders.map(correspondentRowOf),
+    senders: senders.map((sender) => correspondentRowOf(sender, stampedMailbox(list))),
   };
 }
 
@@ -204,7 +226,8 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
       return;
     }
     const overview = await withTenantDb(tenantId, pool(), async (db): Promise<CorrespondentOverview> => {
-      const consented = new Set(await readConsentedMappings(db, tenantId));
+      // A yes this member gave: somebody else's on the same mailbox is not theirs to see.
+      const consented = new Set(await readConsentedMappings(db, tenantId, req.userId ?? ''));
       const mailboxes = [];
       for (const mappingId of await migrationsOfMember(db, tenantId, req.userId)) {
         const mailbox = await readCorrespondentMailbox(db, tenantId, mappingId);
@@ -232,7 +255,7 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
     const answer = await withTenantDb(tenantId, pool(), async (db) => {
       const mine = await yourMailbox(db, req, tenantId, mappingId);
       if ('refusal' in mine) return mine;
-      return { view: await listView(db, tenantId, mine.mailbox, new Date()) };
+      return { view: await listView(db, tenantId, mine.mailbox, req.userId, new Date()) };
     });
     if ('refusal' in answer) return refuse(res, answer.refusal);
     res.json(answer.view);
@@ -259,9 +282,16 @@ router.put('/:mappingId/consent', authenticate, async (req: AuthenticatedRequest
     const answer = await withTenantDb(tenantId, pool(), async (db) => {
       const mine = await yourMailbox(db, req, tenantId, mappingId);
       if ('refusal' in mine) return mine;
+      // A list an earlier person of this mailbox made goes before this yes
+      // is written: it was theirs, and is never this member's to read.
+      const earlier = await readCorrespondentList(db, tenantId, mappingId);
+      if (earlier !== null && earlier.consentedBy !== by) {
+        const gone = await deleteCorrespondentList(db, tenantId, mappingId);
+        if (gone.deleted) await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'deleted', senders: gone.senders });
+      }
       const { given } = await giveConsent(db, tenantId, mappingId, { by, notice });
       if (given) await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'consent', notice });
-      return { view: await listView(db, tenantId, mine.mailbox, new Date()) };
+      return { view: await listView(db, tenantId, mine.mailbox, by, new Date()) };
     });
     if ('refusal' in answer) return refuse(res, answer.refusal);
     res.json(answer.view);
@@ -294,7 +324,7 @@ router.post('/:mappingId/scan', authenticate, async (req: AuthenticatedRequest, 
     const before = await withTenantDb(tenantId, pool(), async (db) => {
       const mine = await yourMailbox(db, req, tenantId, mappingId);
       if ('refusal' in mine) return mine;
-      const list = await readCorrespondentList(db, tenantId, mappingId);
+      const list = await yourList(db, tenantId, mappingId, req.userId);
       if (list === null) return { refusal: noYes() };
       const waits = scanMayStart(mine.mailbox);
       if (waits !== null) return { refusal: waits };
@@ -362,10 +392,17 @@ router.get('/:mappingId/senders/:correspondentId', authenticate, async (req: Aut
     const found = await withTenantDb(tenantId, pool(), async (db) => {
       const mine = await yourMailbox(db, req, tenantId, mappingId);
       if ('refusal' in mine) return mine;
-      if ((await readCorrespondentList(db, tenantId, mappingId)) === null) return { refusal: noYes() };
+      const list = await yourList(db, tenantId, mappingId, req.userId);
+      if (list === null) return { refusal: noYes() };
       const sender = await readCorrespondent(db, tenantId, mappingId, correspondentId);
       if (sender === null) return { refusal: senderNotFound() };
-      return { mailbox: mine.mailbox, sender, address: await addressOf(db, tenantId, mine.mailbox) };
+      return {
+        mailbox: mine.mailbox,
+        sender,
+        // The server that stamps this mailbox's mail: only its line confirms a sender.
+        stamp: stampOf(list.stampCounts, list.messagesRead),
+        address: await addressOf(db, tenantId, mine.mailbox),
+      };
     });
     if ('refusal' in found) return refuse(res, found.refusal);
 
@@ -386,9 +423,9 @@ router.get('/:mappingId/senders/:correspondentId', authenticate, async (req: Aut
         return refuse(res, mailboxNotReadable());
       }
     }
-    const { ways, withheld } = waysOf(message, found.sender, found.mailbox.sourceKind);
+    const { ways, withheld } = waysOf(message, found.sender, found.stamp, found.mailbox.sourceKind);
     const detail: CorrespondentDetail = {
-      sender: correspondentRowOf(found.sender),
+      sender: correspondentRowOf(found.sender, found.stamp !== null),
       ways,
       withheld,
       address: found.address,
@@ -417,6 +454,8 @@ router.post('/:mappingId/senders/:correspondentId/actions', authenticate, async 
     const answer = await withTenantDb(tenantId, pool(), async (db) => {
       const mine = await yourMailbox(db, req, tenantId, mappingId);
       if ('refusal' in mine) return mine;
+      const list = await yourList(db, tenantId, mappingId, req.userId);
+      if (list === null) return { refusal: noYes() };
       // *I gave them my new address* only where the address changes (0188 §1.2).
       if (action === 'moved' && !(await addressOf(db, tenantId, mine.mailbox)).changes) return { refusal: nothingToMove() };
       const marked = await recordCorrespondentAction(db, tenantId, mappingId, correspondentId, { action, by });
@@ -424,7 +463,7 @@ router.post('/:mappingId/senders/:correspondentId/actions', authenticate, async 
       if (marked.changed) {
         await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'marked', correspondentId, action });
       }
-      return { sender: correspondentRowOf(marked.sender) };
+      return { sender: correspondentRowOf(marked.sender, stampedMailbox(list)) };
     });
     if ('refusal' in answer) return refuse(res, answer.refusal);
     res.json(answer.sender);
@@ -441,17 +480,30 @@ router.delete('/:mappingId', authenticate, async (req: AuthenticatedRequest, res
   try {
     const tenantId = tenantOf(req, res);
     if (!tenantId) return;
-    if (!switchedOn(res)) return;
+    // TAKING A YES BACK IS NEVER REFUSED FOR WHAT CHANGED SINCE (0188 §3). Not
+    // by the switch, which an operator may turn off again while lists exist;
+    // not because the mailbox's mail went out of scope; and not because the
+    // migration is another person's now. Whoever gave the yes can delete the
+    // list, and so can the mailbox's person of today, for whom a list an
+    // earlier person made is only ever something to remove. Deleting shows
+    // nothing: the answer is the page with no list.
     const mappingId = paramOf(req, 'mappingId');
     const by = req.userId ?? '';
     const answer = await withTenantDb(tenantId, pool(), async (db) => {
-      const mine = await yourMailbox(db, req, tenantId, mappingId);
-      if ('refusal' in mine) return mine;
+      const mailbox = await readCorrespondentMailbox(db, tenantId, mappingId);
+      if (mailbox === null) return { refusal: mailboxNotFound() };
+      const list = await readCorrespondentList(db, tenantId, mappingId);
+      const itsPerson = whoseMailbox({
+        viewer: req.userId,
+        personIsMember: await memberOfMigrationsPerson(db, tenantId, mappingId),
+      });
+      const gaveTheYes = list !== null && by !== '' && list.consentedBy === by;
+      if (!itsPerson && !gaveTheYes) return { refusal: notYourMailbox() };
       const gone = await deleteCorrespondentList(db, tenantId, mappingId);
       if (gone.deleted) await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'deleted', senders: gone.senders });
-      return { view: await listView(db, tenantId, mine.mailbox, new Date()) };
+      return { view: await listView(db, tenantId, mailbox, by, new Date()) };
     });
-    if ('refusal' in answer) return refuse(res, answer.refusal);
+    if (answer.refusal !== undefined) return refuse(res, answer.refusal);
     res.json(answer.view);
   } catch (error) {
     serverFault(res, 'correspondent_list_delete_failed', 'deleting this list', error);

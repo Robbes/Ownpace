@@ -2135,6 +2135,7 @@ reading a file drops off its entry by itself.
 - [a-fixture-smaller-than-a-chunk](../scripts/a-fixture-smaller-than-a-chunk.unit.test.ts) — Every fixture was smaller than a chunk, so the buffering was never tested.
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
 - [a-link-the-gate-asked-of-a-migration](../scripts/a-link-the-gate-asked-of-a-migration.unit.test.ts) — A LINK THE GATE STILL ASKED OF A MIGRATION (E2E (managed) #232, 2026-10-03).
+- [a-list-the-gate-found-switched-on](../scripts/a-list-the-gate-found-switched-on.unit.test.ts) — A LIST OF WHO WRITES THE GATE FOUND SWITCHED ON (workplan 0188 §8.7, T8).
 - [a-pass-queued-before-the-take-back](../scripts/a-pass-queued-before-the-take-back.unit.test.ts) — A PASS QUEUED BEFORE THE TAKE-BACK (E2E (managed) #659 and #661, 2026-12-05 and 2026-12-06).
 - [a-password-link-the-gate-types](../scripts/a-password-link-the-gate-types.unit.test.ts) — A PASSWORD LINK THE GATE TYPES INTO (workplan 0174 T8, §11 E2E (managed)).
 - [a-person-opened-in-the-wrong-organisation](../scripts/a-person-opened-in-the-wrong-organisation.unit.test.ts) — A SEARCH THAT FINDS ONE PERSON IN TWO ORGANISATIONS, AND A GATE THAT OPENED WHICHEVER ROW POSTGRES HAPPENED TO RETURN FIRST.
@@ -2714,6 +2715,7 @@ reading a file drops off its entry by itself.
 - [a-drop-that-cut-a-connection-on-its-way-out](../scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts) — A DROP THAT CUT A CONNECTION ON ITS WAY OUT: an integration test dropped the database it made `WITH (FORCE)`, or ran `pg_terminate_backend` over it first, after ending its own pools, and every test passed while the run failed (`docs/test…
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
 - [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
+- [a-list-the-gate-found-switched-on](../scripts/a-list-the-gate-found-switched-on.unit.test.ts) — A LIST OF WHO WRITES THE GATE FOUND SWITCHED ON (workplan 0188 §8.7, T8).
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
 - [a-pattern-that-reads-in-proportion](../scripts/a-pattern-that-reads-in-proportion.unit.test.ts) — A PATTERN THAT READS IN PROPORTION TO ITS TEXT (JS-04, an outside, read-only check).
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
@@ -6054,6 +6056,15 @@ Reads:
 - `deploy/compose/managed.yml`
 - `deploy/selfhost/selfhost.env.example`
 - `scripts/a-knob-the-tasks-can-never-see.unit.test.ts`
+
+### [a-list-the-gate-found-switched-on](../scripts/a-list-the-gate-found-switched-on.unit.test.ts)
+
+A LIST OF WHO WRITES THE GATE FOUND SWITCHED ON (workplan 0188 §8.7, T8).
+
+Reads:
+
+- `deploy/compose/smoke-managed.sh`
+- `docs/testing.md`
 
 ### [a-listing-that-counted-closing-tags](../scripts/a-listing-that-counted-closing-tags.unit.test.ts)
 

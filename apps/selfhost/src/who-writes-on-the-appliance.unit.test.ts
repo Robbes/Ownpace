@@ -38,7 +38,14 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { pgliteDriver, runMigrations, type LedgerDriver } from '@openmig/ledger';
 import { CORRESPONDENT_NOTICE, type MailFolder, type MappingConfig } from '@openmig/shared';
-import { SeededMailbox, accountMail, newsletter, personalMail, seeded } from '@openmig/orchestration/__testing__/who-writes-fakes';
+import {
+  SeededMailbox,
+  accountMail,
+  everydayMail,
+  newsletter,
+  personalMail,
+  seeded,
+} from '@openmig/orchestration/__testing__/who-writes-fakes';
 import type { LoadedMapping } from './config-dir.ts';
 import { handleCorrespondents, scanJobId, type CorrespondentRouteContext } from './correspondents.ts';
 import { start, type SelfhostHandle } from './index.ts';
@@ -170,6 +177,8 @@ function jansMailbox(): SeededMailbox {
         'List-Unsubscribe': '<https://club.example/leave>',
       }),
     )
+    // A mailbox's everyday mail, stamped by its provider as all of it is.
+    .put('INBOX', ...everydayMail(20))
     .put('Junk', newsletter(1, '2026-11-03T10:00:00Z', 'spam.example'));
 }
 
@@ -264,14 +273,30 @@ describe('switched off, which is how an appliance starts', () => {
       ['POST', `/correspondents/${JANS}/scan`, undefined],
       ['GET', `/correspondents/${JANS}/senders/${sender}`, undefined],
       ['POST', `/correspondents/${JANS}/senders/${sender}/actions`, { action: 'stopped' }],
-      ['DELETE', `/correspondents/${JANS}`, undefined],
     ] as const) {
       refused(await ask(method, path, body), 409, 'not_enabled');
     }
+    // The one door that is never switched off takes a yes back, and there is none here to take.
+    expect((await ask('DELETE', `/correspondents/${JANS}`)).status).toBe(200);
     expect(await countOf('correspondent_list')).toBe(0);
     expect(await countOf('audit_log')).toBe(0);
     expect(opened).toEqual([]);
     expect(scheduled).toEqual([]);
+  });
+});
+
+describe('switched off again, after a list was made', () => {
+  it('still lets the list be deleted, and shows and reads nothing for it', async () => {
+    await aList();
+    expect(await countOf('correspondent')).toBeGreaterThan(0);
+    opened.length = 0;
+    env = {};
+    refused(await ask('GET', `/correspondents/${JANS}`), 409, 'not_enabled');
+    const res = await ask('DELETE', `/correspondents/${JANS}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ consent: null, scan: null, senders: [] });
+    for (const table of ['correspondent_list', 'correspondent', 'correspondent_action']) expect(await countOf(table), table).toBe(0);
+    expect(opened).toEqual([]);
   });
 });
 

@@ -22,19 +22,19 @@
   yes on a screen that carries the notice; the row records which notice. Deleting the list takes
   the yes back, and everything hangs on that row (`correspondent_list`, `ON DELETE CASCADE`).
 - **Header lines only, by a written list** (`HEADER_LINES_READ`): never a message's text,
-  subject or attachments, nor whether it was opened. Junk, Trash, Sent and Drafts are not read.
-  The source is still only read (`scripts/a-source-that-only-reads.unit.test.ts`).
+  subject or attachments. Junk, Trash, Sent and Drafts are not read. The source is still only
+  read (`scripts/a-source-that-only-reads.unit.test.ts`).
 - **Written rules sort and group; no language model.** A message with no sign of a list or a
   machine is not counted and **no row is kept for a person who simply wrote**
   (`packages/shared/src/correspondents.ts`).
 - **One row per sender, and no link is stored.** A link is read again from the one message when
-  the person opens the sender, shown with its host, `https:` or `mailto:` only, and only for a
-  sender the old provider confirmed.
+  the person opens the sender, shown with its host, `https:` or `mailto:` only, and only where the
+  mailbox's own provider confirmed the sender (workplan 0188 §2.5).
 - **Nothing is sent.** No request leaves for an address or link from a message. The person
-  unsubscribes or changes the address themselves; the one-click request is not built.
-- **Only the person signed in, for their own mailbox** (`whose-mailbox.ts`): no owner's view of
-  another's, no link's page. Support sees counts. No sender's name reaches a log, a job, a mail
-  or the audit log.
+  unsubscribes or changes the address themselves; one-click is not built.
+- **Only the person signed in, for their own mailbox** (`whose-mailbox.ts`), and a list is its
+  yes's person's: no owner's view, no link's page, nothing shown to a mailbox's next person.
+  Support sees counts. No sender's name reaches a log, a job or the audit log.
 - **Kept until deleted, at most 90 days after the mail migration finished**; purged with the
   organisation (`PURGED_TABLES`). In code a sender is a *correspondent*, never a *subscription*
   (a plan) or a *sender* (who sent a link).
@@ -115,7 +115,8 @@ This ADR records what they make of the product:
 - **A new job on managed**, started by a person and never by a pass, after the first copy of
   mail, within the provider's patience.
 - **Limits that are stated, not hidden.** A server that writes no `Authentication-Results`
-  confirms nobody, so its mailboxes get a list and no links. The organisation's domain is worked
+  confirms nobody, so its mailboxes get a list and no links. Whose mailbox it is rests on what the
+  organisation's members say, which any member can change today (workplan 0188 §4, §11 A14). The organisation's domain is worked
   out by a written rule, which can put two organisations in one row under a suffix the rule does
   not know. A sender that gives every mailing its own `List-Id` shows as many rows.
 - **What the person does is only what they say they did.** Ownpace sends nothing, so *stopped*

@@ -135,6 +135,8 @@ export interface StoredCorrespondentList {
   readonly stoppedBecause: string | null;
   /** Where each folder's reading ended, by folder path. */
   readonly folderCursors: Readonly<Record<string, string>>;
+  /** Which mail server stamped how many of the messages read (`stampOf`). */
+  readonly stampCounts: Readonly<Record<string, number>>;
 }
 
 /** One sender as its row holds it, with its newest mark. */
@@ -269,7 +271,13 @@ export function scanViewOf(list: StoredCorrespondentList, now: Date): Correspond
 }
 
 /** A stored sender as the list shows it. */
-export function correspondentRowOf(stored: StoredCorrespondent): CorrespondentRow {
+/**
+ * One sender as its row is shown. `stamped` is whether this mailbox has a
+ * provider that stamps its mail (`stampOf`): without one no line confirms
+ * anything, and the row says so rather than repeat what a sender wrote of
+ * itself.
+ */
+export function correspondentRowOf(stored: StoredCorrespondent, stamped = true): CorrespondentRow {
   return {
     id: stored.id,
     kind: stored.kind,
@@ -283,7 +291,7 @@ export function correspondentRowOf(stored: StoredCorrespondent): CorrespondentRo
         ? null
         : howOften(stored.messages, stored.firstSeenAt.getTime(), stored.lastSeenAt.getTime()),
     offers: stored.offers,
-    confirmed: stored.lastConfirmed,
+    confirmed: stored.lastConfirmed && stamped,
     mark: stored.mark,
     markedAt: iso(stored.markedAt),
   };
@@ -327,12 +335,19 @@ export const PROVIDER_SUBSCRIPTION_PAGES: ReadonlyArray<ProviderSubscriptionPage
 export function waysOf(
   message: MessageRead | null,
   sender: { readonly senderKey: string },
+  /**
+   * The server that stamps this mailbox's mail (`stampOf` of the list's own
+   * counts), or null where none does. A line that says a sender was confirmed
+   * counts only when that server wrote it: without this, a sender's own line
+   * would confirm itself at a provider that writes none.
+   */
+  stamp: string | null,
   sourceKind?: string,
 ): { readonly ways: CorrespondentWay[]; readonly withheld: CorrespondentWithheld | null } {
   if (message === null) return { ways: [], withheld: 'message_gone' };
   const facts = factsOfMessage(message);
   if (facts === null || facts.key !== sender.senderKey) return { ways: [], withheld: 'message_gone' };
-  if (!facts.confirmed) return { ways: [], withheld: 'not_confirmed' };
+  if (!facts.confirmed || stamp === null || facts.stampedBy !== stamp) return { ways: [], withheld: 'not_confirmed' };
   const ways: CorrespondentWay[] = unsubscribeWays(firstLine(message.lines, 'List-Unsubscribe')).map((way) =>
     way.kind === 'https'
       ? { kind: 'link', url: way.url, host: way.host }

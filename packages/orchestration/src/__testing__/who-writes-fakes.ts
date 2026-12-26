@@ -53,9 +53,22 @@ export const accountMail = (uid: number, at: string, org = 'bank.example'): Seed
     'Authentication-Results': `mx.old.example; dkim=pass header.d=${org}`,
   });
 
-/** A person who simply wrote. */
+/** A person who simply wrote. The old provider stamps their mail too, as it stamps all it takes in. */
 export const personalMail = (uid: number, at: string): SeededMessage =>
-  seeded(uid, at, { From: 'Jan <jan@family.example>', Subject: `Sunday ${uid}` });
+  seeded(uid, at, {
+    From: 'Jan <jan@family.example>',
+    Subject: `Sunday ${uid}`,
+    'Authentication-Results': 'mx.old.example; dkim=pass header.d=family.example',
+  });
+
+/**
+ * A mailbox's everyday mail: `count` messages of a person who simply wrote,
+ * one a day from `from`, numbered from `firstUid`. Enough of it and the list
+ * knows which server stamps this mailbox's mail (`stampOf`), which is what
+ * lets a line confirm a sender at all.
+ */
+export const everydayMail = (count: number, firstUid = 1000, from = '2026-09-01T09:00:00Z'): SeededMessage[] =>
+  Array.from({ length: count }, (_, i) => personalMail(firstUid + i, new Date(Date.parse(from) + i * 86_400_000).toISOString()));
 
 export class SeededMailbox implements SourceConnector, HeaderLineReader {
   /** Every reading asked of it: the folder, the cursor and the names. */
@@ -95,6 +108,17 @@ export class SeededMailbox implements SourceConnector, HeaderLineReader {
   }
 
   /** The server gives the folder a new numbering: every cursor and reference into it is stale. */
+  /** The person renames a folder: its mail and its numbering go with it, under the new path. */
+  rename(from: string, to: string): void {
+    const at = this.folders.findIndex((folder) => folder.path === from);
+    if (at === -1) throw new Error(`SeededMailbox: no folder ${from} to rename`);
+    this.folders[at] = { ...this.folders[at]!, path: to };
+    this.mail.set(to, this.mail.get(from) ?? []);
+    this.mail.delete(from);
+    this.numbering.set(to, this.numbering.get(from) ?? 1);
+    this.numbering.delete(from);
+  }
+
   renumber(folder: string): void {
     this.numbering.set(folder, (this.numbering.get(folder) ?? 1) + 1);
   }

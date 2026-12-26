@@ -74,6 +74,7 @@ import {
   scanMayStart,
   scanViewOf,
   senderNotFound,
+  stampOf,
   waysOf,
   whoWritesAvailability,
   whoWritesNotEnabled,
@@ -144,6 +145,10 @@ async function addressOf(db: PgDatabase, tenantId: string, mailbox: Corresponden
   return addressOfMailbox(mailbox.ownKeys, await new PgLedger(db).listConfirmedAddressChanges(tenantId as TenantId));
 }
 
+/** Does this mailbox have a provider that stamps its mail? Without one, no sender is confirmed. */
+const stampedMailbox = (list: { stampCounts: Readonly<Record<string, number>>; messagesRead: number } | null): boolean =>
+  list !== null && stampOf(list.stampCounts, list.messagesRead) !== null;
+
 async function listView(db: PgDatabase, m: LoadedMapping, mailbox: CorrespondentMailboxFacts, now: Date): Promise<CorrespondentListView> {
   const tenantId = m.config.tenantId;
   const list = await readCorrespondentList(db, tenantId, m.mailboxMappingId);
@@ -155,7 +160,7 @@ async function listView(db: PgDatabase, m: LoadedMapping, mailbox: Correspondent
     consent: list === null ? null : { at: list.consentedAt.toISOString(), notice: list.notice },
     scan: list === null ? null : scanViewOf(list, now),
     address: await addressOf(db, tenantId, mailbox),
-    senders: senders.map(correspondentRowOf),
+    senders: senders.map((sender) => correspondentRowOf(sender, stampedMailbox(list))),
   };
 }
 
@@ -230,7 +235,9 @@ export async function handleCorrespondents(
   if (door === 'consent' || door === 'mark') body = await ctx.readJson(req);
   else await ctx.drain(req);
 
-  if (!on) return refuse(whoWritesNotEnabled());
+  // Taking a yes back is never switched off: the list can be deleted while
+  // the switch is off again, and for a mailbox whose mail is out of scope now.
+  if (!on && door !== 'DELETE') return refuse(whoWritesNotEnabled());
   const id = decodeURIComponent(rawId);
   const m = ctx.mappings().find((x) => x.config.mappingId === id);
   if (m === undefined) return refuse(mailboxNotFound());
@@ -333,10 +340,17 @@ export async function handleCorrespondents(
     const found = await withTenant(ctx.driver, tenantId, async (db) => {
       const mailbox = await mailboxOf(db, m);
       if (!mailbox.copiesMail) return { refusal: noMailHere() };
-      if ((await readCorrespondentList(db, tenantId, mappingId)) === null) return { refusal: noYes() };
+      const list = await readCorrespondentList(db, tenantId, mappingId);
+      if (list === null) return { refusal: noYes() };
       const sender = await readCorrespondent(db, tenantId, mappingId, correspondentId);
       if (sender === null) return { refusal: senderNotFound() };
-      return { mailbox, sender, address: await addressOf(db, tenantId, mailbox) };
+      return {
+        mailbox,
+        sender,
+        // The server that stamps this mailbox's mail: only its line confirms a sender.
+        stamp: stampOf(list.stampCounts, list.messagesRead),
+        address: await addressOf(db, tenantId, mailbox),
+      };
     });
     if (found.refusal !== undefined) return refuse(found.refusal);
 
@@ -359,9 +373,9 @@ export async function handleCorrespondents(
         return refuse(mailboxNotReadable());
       }
     }
-    const { ways, withheld } = waysOf(message, found.sender, found.mailbox.sourceKind);
+    const { ways, withheld } = waysOf(message, found.sender, found.stamp, found.mailbox.sourceKind);
     ctx.sendJson(res, 200, {
-      sender: correspondentRowOf(found.sender),
+      sender: correspondentRowOf(found.sender, found.stamp !== null),
       ways,
       withheld,
       address: found.address,
@@ -381,7 +395,7 @@ export async function handleCorrespondents(
       if (marked.changed) {
         await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'marked', correspondentId, action });
       }
-      return { sender: correspondentRowOf(marked.sender) };
+      return { sender: correspondentRowOf(marked.sender, stampedMailbox(await readCorrespondentList(db, tenantId, mappingId))) };
     });
     if (answer.refusal !== undefined) return refuse(answer.refusal);
     ctx.sendJson(res, 200, answer.sender);
@@ -389,14 +403,12 @@ export async function handleCorrespondents(
   }
 
   // DELETE /correspondents/{id}: the list goes, and the yes with it.
-  const answer = await withTenant(ctx.driver, tenantId, async (db) => {
+  const view = await withTenant(ctx.driver, tenantId, async (db) => {
     const mailbox = await mailboxOf(db, m);
-    if (!mailbox.copiesMail) return { refusal: noMailHere() };
     const gone = await deleteCorrespondentList(db, tenantId, mappingId);
     if (gone.deleted) await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'deleted', senders: gone.senders });
-    return { view: await listView(db, m, mailbox, now()) };
+    return listView(db, m, mailbox, now());
   });
-  if (answer.refusal !== undefined) return refuse(answer.refusal);
-  ctx.sendJson(res, 200, answer.view);
+  ctx.sendJson(res, 200, view);
   return true;
 }

@@ -1161,6 +1161,7 @@ export const correspondentList = pgTable(
     messagesRead: bigint('messages_read', { mode: 'number' }).notNull().default(0),
     stoppedBecause: text('stopped_because'),
     folderCursors: jsonb('folder_cursors').notNull().default({}),
+    stampCounts: jsonb('stamp_counts').notNull().default({}),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.mappingId] })],
 );

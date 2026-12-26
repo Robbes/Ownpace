@@ -35,10 +35,14 @@
  *
  * A name in `From` is whatever the sender typed too. The old provider's own
  * verdict is the TOPMOST `Authentication-Results` line: a receiving server
- * writes its line above any that came with the message. `confirmedDomains`
- * reads that one line for `dkim=pass` and `dmarc=pass` and answers the
- * domains they were given for. Microsoft writes the line without a server
- * name in front, so a first part that already holds a verdict is read as one.
+ * writes its line above any that came with the message. `providerVerdict`
+ * reads that one line for `dkim=pass` and `dmarc=pass`, the domains they were
+ * given for, and who stamped it; `confirmsFrom` says whether that is the
+ * `From` domain. Microsoft writes the line without a server name in front, so
+ * a first part that already holds a verdict is read as one, stamped by the
+ * empty name. A provider that writes no such line leaves a sender's own on
+ * top, so a line counts only from the server that stamps most of the
+ * mailbox's mail (`stampOf`). A line with a quote in it confirms nothing.
  */
 
 import { isAddress } from './address-forms.ts';
@@ -260,7 +264,8 @@ function httpsWay(uri: string): UnsubscribeWay | null {
 function draftText(encoded: string, max: number): string | undefined {
   let text: string;
   try {
-    text = decodeURIComponent(encoded.replace(/\+/g, '%20'));
+    // A `+` is a plus here (RFC 6068), never a space: an unsubscribe token keeps its own.
+    text = decodeURIComponent(encoded);
   } catch {
     return undefined;
   }
@@ -372,43 +377,136 @@ export function autoSubmitted(value: string | undefined): 'machine' | 'reply' | 
 // Authentication-Results
 // ---------------------------------------------------------------------------
 
-/** The value of `key=` in a verdict's text, lower case, or undefined. */
-function propertyOf(part: string, key: string): string | undefined {
-  for (const word of part.split(/\s+/)) {
-    const equals = word.indexOf('=');
-    if (equals === -1 || word.slice(0, equals).toLowerCase() !== key) continue;
-    const value = word.slice(equals + 1).replace(/^"|"$/g, '').toLowerCase();
-    return value === '' ? undefined : value;
+/**
+ * What the topmost `Authentication-Results` line says (RFC 8601), read so
+ * that a doubt confirms nothing.
+ *
+ * WHOSE LINE IT IS. A sender can put such a line in its own mail. The line a
+ * mailbox's own provider writes stands above it, so only the topmost is
+ * read; and a provider that writes none leaves the sender's own on top. So
+ * the line also says who stamped it (`stampedBy`, the name the server gave
+ * itself, or the empty string where the line gives none, as Microsoft's do),
+ * and a line counts only when that is the server that stamps most of this
+ * mailbox's mail (`stampOf`).
+ *
+ * NO QUOTED TEXT. A provider repeats in this line what the sender claimed: an
+ * envelope address, a signing identity. Inside quotes such a claim may hold a
+ * semicolon and a whole result of its own (`smtp.mailfrom="x; dkim=pass
+ * header.d=bank.example y"@evil.example`). Nothing that is read here needs
+ * quotes, so a line with a quote or a backslash in it confirms nothing. The
+ * same for a parenthesis left over once the comments are taken off.
+ *
+ * WHAT IS READ: `dkim=pass` with `header.d=‹domain›` or `header.i=‹x›@‹domain›`,
+ * and `dmarc=pass` with `header.from=‹domain›`, each as one whole word.
+ */
+export interface ProviderVerdict {
+  readonly stampedBy: string;
+  /** The domains a signature that passed was made for. */
+  readonly dkim: ReadonlyArray<string>;
+  /** The `From` domains the provider itself found aligned (DMARC). */
+  readonly dmarc: ReadonlyArray<string>;
+}
+
+/** The longest name of a stamping server that is kept or compared. */
+export const STAMP_NAME_MAX = 100;
+
+export function providerVerdict(topmost: string | undefined): ProviderVerdict | null {
+  if (topmost === undefined) return null;
+  if (/["\\]/.test(topmost)) return null;
+  let text = topmost;
+  // Comments, innermost first, until none is left. Bounded: a line is short.
+  for (let i = 0; i < 20 && /\([^()]*\)/.test(text); i += 1) text = text.replace(/\([^()]*\)/g, ' ');
+  if (/[()]/.test(text)) return null;
+
+  const parts = text.split(';').map((part) => part.trim());
+  const first = parts[0] ?? '';
+  let stampedBy = '';
+  if (first !== '' && !first.includes('=')) {
+    // `‹name› [‹version›]`: the name alone, as a host name; anything else is no name.
+    const name = first.split(/\s+/)[0]!.toLowerCase();
+    if (!isAHostName(name) || name.length > STAMP_NAME_MAX) return null;
+    stampedBy = name;
+    parts.shift();
   }
-  return undefined;
+  const dkim: string[] = [];
+  const dmarc: string[] = [];
+  const keep = (into: string[], domain: string | undefined): void => {
+    if (domain !== undefined && isAHostName(domain) && !into.includes(domain)) into.push(domain);
+  };
+  for (const part of parts) {
+    const words = part.toLowerCase().split(/\s+/);
+    if (words[0] === 'dkim=pass') {
+      for (const word of words.slice(1)) {
+        keep(dkim, /^header\.d=([a-z0-9.-]+)$/.exec(word)?.[1]);
+        keep(dkim, /^header\.i=[^@]*@([a-z0-9.-]+)$/.exec(word)?.[1]);
+      }
+    } else if (words[0] === 'dmarc=pass') {
+      for (const word of words.slice(1)) keep(dmarc, /^header\.from=([a-z0-9.-]+)$/.exec(word)?.[1]);
+    }
+  }
+  return { stampedBy, dkim, dmarc };
 }
 
 /**
- * The domains the topmost `Authentication-Results` line confirms: each
- * `dkim=pass` with its `header.d` (or the domain of `header.i`), and each
- * `dmarc=pass` with its `header.from`. Comments in parentheses are dropped
- * first. An empty list when the line is absent or confirms nothing.
+ * Does the verdict confirm that a message is from `fromDomain`? Either the
+ * provider itself found that `From` domain aligned (`dmarc=pass` for exactly
+ * it: the provider knows where an organisation's domain ends, and this code
+ * holds no list that does), or a signature passed for that domain, for a
+ * domain it is under, or for one under it. Two domains side by side under a
+ * third are not taken for one organisation here: `a.example.me.uk` and
+ * `b.example.me.uk` are, and so are two customers of one registry.
  */
-export function confirmedDomains(topmost: string | undefined): string[] {
-  if (topmost === undefined) return [];
-  let text = topmost;
-  // Nested comments are rare; three passes take off as many levels.
-  for (let i = 0; i < 3; i += 1) text = text.replace(/\([^()]*\)/g, ' ');
-  const domains: string[] = [];
-  for (const part of text.split(';')) {
-    const verdict = /^\s*(dkim|dmarc)\s*=\s*([a-z]+)/i.exec(part);
-    if (verdict === null || verdict[2]!.toLowerCase() !== 'pass') continue;
-    let domain: string | undefined;
-    if (verdict[1]!.toLowerCase() === 'dkim') {
-      domain = propertyOf(part, 'header.d');
-      if (domain === undefined) {
-        const identity = propertyOf(part, 'header.i');
-        if (identity !== undefined && identity.includes('@')) domain = identity.slice(identity.lastIndexOf('@') + 1);
-      }
-    } else {
-      domain = propertyOf(part, 'header.from');
+export function confirmsFrom(verdict: ProviderVerdict | null, fromDomain: string | undefined): boolean {
+  if (verdict === null || fromDomain === undefined) return false;
+  const from = fromDomain.trim().toLowerCase().replace(/\.$/, '');
+  if (!isAHostName(from)) return false;
+  if (verdict.dmarc.includes(from)) return true;
+  const within = (inner: string, outer: string): boolean =>
+    inner === outer || (inner.endsWith(`.${outer}`) && outer.split('.').length >= 2);
+  return verdict.dkim.some((signed) => within(from, signed) || within(signed, from));
+}
+
+/** Under how many messages nothing is said about who stamps a mailbox's mail. */
+export const STAMP_MIN_MESSAGES = 20;
+/** How many names of stamping servers a list keeps counts for. */
+export const STAMP_NAMES_KEPT = 12;
+
+/**
+ * Add what one part of a reading saw to the counts a list keeps of who
+ * stamped its messages: one for each message whose topmost line names a
+ * stamping server (or none, the empty name). The most seen stay, at most
+ * `STAMP_NAMES_KEPT`: a mailbox's own provider is on nearly every message,
+ * so it is never the one that is dropped.
+ */
+export function addStamps(
+  kept: Readonly<Record<string, number>>,
+  seen: Readonly<Record<string, number>>,
+): Record<string, number> {
+  const sum = new Map<string, number>(Object.entries(kept));
+  for (const [name, count] of Object.entries(seen)) sum.set(name, (sum.get(name) ?? 0) + count);
+  return Object.fromEntries(
+    [...sum.entries()]
+      .filter(([name, count]) => name.length <= STAMP_NAME_MAX && Number.isFinite(count) && count > 0)
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+      .slice(0, STAMP_NAMES_KEPT),
+  );
+}
+
+/**
+ * The server that stamps this mailbox's mail: the name on at least half of
+ * all the messages read, once `STAMP_MIN_MESSAGES` were read. Null where no
+ * name is: the provider writes no such line, and then every such line in the
+ * mailbox is its sender's own, and none of them confirms anything.
+ */
+export function stampOf(counts: Readonly<Record<string, number>>, messagesRead: number): string | null {
+  if (messagesRead < STAMP_MIN_MESSAGES) return null;
+  let best: string | null = null;
+  let most = 0;
+  for (const [name, count] of Object.entries(counts)) {
+    if (count > most) {
+      best = name;
+      most = count;
     }
-    if (domain !== undefined && isAHostName(domain) && !domains.includes(domain)) domains.push(domain);
   }
-  return domains;
+  return best !== null && most * 2 >= messagesRead ? best : null;
 }

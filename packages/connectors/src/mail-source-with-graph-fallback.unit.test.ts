@@ -110,6 +110,33 @@ describe('MailSourceWithGraphFallback', () => {
     expect(source.usingGraphFallback).toBe(false);
   });
 
+  it('asks Graph for a message Graph named, though this run never listed the folders (0188)', async () => {
+    // The door that opens one sender reads one message and lists nothing, so
+    // nothing has found out yet that IMAP is refused for this mailbox.
+    const read = { lines: [{ name: 'From', value: 'x@shop.example' }], ref: 'graph:AAMk1' };
+    const imap = Object.assign(fakeSource({}), {
+      readHeaderLines: vi.fn(),
+      readHeaderLinesOf: vi.fn().mockResolvedValue(null),
+    });
+    const graph = Object.assign(fakeSource({}), {
+      readHeaderLines: vi.fn(),
+      readHeaderLinesOf: vi.fn().mockResolvedValue(read),
+    });
+    const buildGraph = vi.fn().mockReturnValue(graph);
+    const source = new MailSourceWithGraphFallback(imap, buildGraph);
+
+    expect(await source.readHeaderLinesOf('graph:AAMk1', ['From'])).toBe(read);
+    expect(graph.readHeaderLinesOf).toHaveBeenCalledWith('graph:AAMk1', ['From']);
+    expect(imap.readHeaderLinesOf).not.toHaveBeenCalled();
+    expect(source.usingGraphFallback).toBe(false);
+
+    // One of IMAP's own goes to IMAP, and Graph is not built for it.
+    buildGraph.mockClear();
+    await source.readHeaderLinesOf('imap:7:12:INBOX', ['From']);
+    expect(imap.readHeaderLinesOf).toHaveBeenCalledWith('imap:7:12:INBOX', ['From']);
+    expect(buildGraph).not.toHaveBeenCalled();
+  });
+
   it('reports BOTH failures when the Graph probe also fails', async () => {
     const imap = fakeSource({
       listFolders: vi.fn().mockRejectedValue(new Error('AUTHENTICATE failed.')),

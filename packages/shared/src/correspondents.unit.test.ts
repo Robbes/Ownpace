@@ -24,6 +24,7 @@ import {
   tallyMessages,
   type MessageRead,
   type SenderTally,
+  stampsOf,
 } from './correspondents.ts';
 import type { HeaderLine } from './list-headers.ts';
 import type { MailFolder } from './mail.ts';
@@ -145,9 +146,50 @@ describe('factsOfMessage', () => {
       listId: 'news.shop.example',
       at: Date.parse(AT),
       confirmed: true,
+      stampedBy: 'mx.old.example',
       offers: { link: true, mail: true, oneClick: true },
       ref: 'ref-1',
     });
+  });
+
+  it('a list’s identifier under another organisation’s name is a row of its own, and adds nothing to the list it imitates', () => {
+    // The identifier is whatever a sender writes. Mail that passes for its own
+    // domain and borrows the shop's identifier must not join the shop's row.
+    const shop = factsOfMessage(
+      message({ From: 'The Shop <news@shop.example>', 'List-Id': '<news.shop.example>', 'Authentication-Results': CONFIRMS_SHOP }),
+    )!;
+    const imitation = factsOfMessage(
+      message({
+        From: 'The Shop <news@shop-example.email>',
+        'List-Id': '<news.shop.example>',
+        'List-Unsubscribe': '<https://shop-example.email/u/1>',
+        'Authentication-Results': 'mx.old.example; dkim=pass header.d=shop-example.email',
+      }),
+    )!;
+    expect(shop.key).toBe('list:news.shop.example');
+    expect(imitation.key).toBe('list:news.shop.example|shop-example.email');
+    expect(imitation.domain).toBe('shop-example.email');
+    const rows = tallyMessages([
+      message({ From: 'news@shop.example', 'List-Id': '<news.shop.example>', 'Authentication-Results': CONFIRMS_SHOP }, { ref: 'a' }),
+      message({ From: 'news@shop.example', 'List-Id': '<news.shop.example>', 'Authentication-Results': CONFIRMS_SHOP }, { ref: 'b' }),
+      message(
+        {
+          From: 'news@shop-example.email',
+          'List-Id': '<news.shop.example>',
+          'Authentication-Results': 'mx.old.example; dkim=pass header.d=shop-example.email',
+        },
+        { ref: 'c', receivedAt: '2026-12-01T00:00:00.000Z' },
+      ),
+    ]);
+    expect(rows.get('list:news.shop.example')).toMatchObject({ messages: 2, domain: 'shop.example' });
+    expect(rows.get('list:news.shop.example|shop-example.email')).toMatchObject({ messages: 1, domain: 'shop-example.email' });
+  });
+
+  it('a list run by a mailing service for a shop is one row: the service’s identifier and the shop it is from', () => {
+    const one = factsOfMessage(message({ From: 'Shop <news@shop.example>', 'List-Id': '<abc123.lists.mailer.example>' }))!;
+    const two = factsOfMessage(message({ From: 'Shop <offers@mail.shop.example>', 'List-Id': '<abc123.lists.mailer.example>' }))!;
+    expect(one.key).toBe('list:abc123.lists.mailer.example|shop.example');
+    expect(two.key).toBe(one.key);
   });
 
   it('a list with no identifier is keyed by the organisation’s domain', () => {
@@ -206,7 +248,7 @@ describe('factsOfMessage', () => {
     expect(factsOfMessage(message({ From: 'x@shop.example', Precedence: 'list' }, { receivedAt: undefined }))).toBeNull();
   });
 
-  it('a sender is confirmed only for its own organisation’s domain, and only by the topmost line', () => {
+  it('a sender is confirmed only for its own domain, and only by the topmost line', () => {
     const base = { From: 'Bank <service@bank.example>', 'Auto-Submitted': 'auto-generated' };
     expect(factsOfMessage(message({ ...base, 'Authentication-Results': CONFIRMS_SHOP }))?.confirmed).toBe(false);
     expect(
@@ -224,6 +266,39 @@ describe('factsOfMessage', () => {
       ref: 'r',
     };
     expect(factsOfMessage(two)?.confirmed).toBe(false);
+    // Two domains side by side are not taken for one organisation, unless the provider itself says so.
+    const beside = { From: 'Bank <service@news.bank.example>', 'Auto-Submitted': 'auto-generated' };
+    expect(
+      factsOfMessage(message({ ...beside, 'Authentication-Results': 'mx.old.example; dkim=pass header.d=mail.bank.example' }))?.confirmed,
+    ).toBe(false);
+    expect(
+      factsOfMessage(
+        message({
+          ...beside,
+          'Authentication-Results': 'mx.old.example; dkim=pass header.d=mail.bank.example; dmarc=pass header.from=news.bank.example',
+        }),
+      )?.confirmed,
+    ).toBe(true);
+    // A result inside quotes is a sender's own words, repeated by the provider.
+    expect(
+      factsOfMessage(
+        message({
+          ...base,
+          'Authentication-Results':
+            'mx.old.example; spf=pass smtp.mailfrom="x; dkim=pass header.d=bank.example y"@evil.example; dmarc=none header.from=bank.example',
+        }),
+      )?.confirmed,
+    ).toBe(false);
+  });
+
+  it('says who stamped the line it read, and counts the stamps of every message, a person’s included', () => {
+    const personal = message({ From: 'Jan <jan@family.example>', 'Authentication-Results': 'mx.old.example; dkim=pass header.d=family.example' });
+    const microsoft = message({ From: 'x@shop.example', Precedence: 'bulk', 'Authentication-Results': 'spf=pass smtp.mailfrom=shop.example; dkim=pass header.d=shop.example' });
+    const none = message({ From: 'y@shop.example', Precedence: 'bulk' });
+    const quoted = message({ From: 'z@shop.example', Precedence: 'bulk', 'Authentication-Results': 'mx.old.example; spf=pass smtp.mailfrom="a b"@shop.example' });
+    expect(factsOfMessage(microsoft)?.stampedBy).toBe('');
+    expect(factsOfMessage(none)?.stampedBy).toBeUndefined();
+    expect(stampsOf([personal, personal, microsoft, none, quoted])).toEqual({ 'mx.old.example': 2, '': 1 });
   });
 
   it('one click is said only beside an https link', () => {

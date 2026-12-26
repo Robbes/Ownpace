@@ -62,24 +62,29 @@ import {
   type SenderTally,
   type SourceConnector,
   type StoredCorrespondentList,
+  askingAbout,
+  stampsOf,
 } from '@openmig/shared';
 
 /** What the scan writes, each call one transaction of the caller's. */
 export interface CorrespondentScanStore {
   /** The scan begins reading. Null when there is no yes (any more). */
   begin(scan: { now: Date; periodFrom: Date; foldersTotal: number }): Promise<StoredCorrespondentList | null>;
-  /** Count the whole list again from zero. */
-  recount(now: Date): Promise<void>;
+  /** Count the whole list again from zero. False when the yes was taken back. */
+  recount(now: Date): Promise<boolean>;
   /** One part's tallies and its folder's cursor, together. False when the yes was taken back. */
   writePart(part: {
     folder: string;
     cursor: string;
     tallies: ReadonlyArray<SenderTally>;
     messagesRead: number;
+    /** Which mail server stamped how many of the part's messages (`stampsOf`). */
+    stamps?: Readonly<Record<string, number>>;
     folderDone: boolean;
     now: Date;
   }): Promise<boolean>;
-  end(end: { state: 'finished'; now: Date } | { state: 'stopped'; because: ScanStoppedBecause; now: Date }): Promise<void>;
+  /** The scan ends. False when the yes it began under is not there any more: then nothing was ended. */
+  end(end: { state: 'finished'; now: Date } | { state: 'stopped'; because: ScanStoppedBecause; now: Date }): Promise<boolean>;
 }
 
 export interface CorrespondentScanDeps {
@@ -136,6 +141,15 @@ export async function scanCorrespondents(deps: CorrespondentScanDeps): Promise<C
     const since = list.periodFrom ?? periodStart(now());
     const cursors: Record<string, string> = { ...list.folderCursors };
     let recounted = false;
+    // A folder whose reading was kept is not there any more: it was renamed
+    // or deleted, and its mail may now stand in a folder that has no cursor,
+    // where it would be counted a second time. So the whole list is counted
+    // again, as for a folder under a new numbering.
+    if (Object.keys(cursors).some((path) => !folders.some((folder) => folder.path === path))) {
+      if (!(await store.recount(now()))) return { ended: 'no_yes' };
+      for (const key of Object.keys(cursors)) delete cursors[key];
+      recounted = true;
+    }
 
     for (let index = 0; index < folders.length; index += 1) {
       const folder = folders[index]!;
@@ -148,18 +162,22 @@ export async function scanCorrespondents(deps: CorrespondentScanDeps): Promise<C
           return await stop(store, 'access_ended', now(), foldersRead, messagesRead);
         }
         const cursor = cursors[folder.path];
-        const read = await source.readHeaderLines(folder, {
-          names: HEADER_LINES_READ,
-          since,
-          limit: SCAN_PART,
-          ...(cursor !== undefined ? { cursor } : {}),
-        });
+        // What a server says when it refuses may name the folder: the error
+        // is marked as being about it, so that no log says its name.
+        const read = await askingAbout([folder.path], () =>
+          source.readHeaderLines(folder, {
+            names: HEADER_LINES_READ,
+            since,
+            limit: SCAN_PART,
+            ...(cursor !== undefined ? { cursor } : {}),
+          }),
+        );
         if (read.cursorRefused === true) {
           if (recounted || cursor === undefined) {
             throw new Error('correspondent scan: a source refused a cursor it was not given, or refused twice in one scan');
           }
           // A new numbering: count the whole list again, every folder from its beginning.
-          await store.recount(now());
+          if (!(await store.recount(now()))) return { ended: 'no_yes' };
           for (const key of Object.keys(cursors)) delete cursors[key];
           recounted = true;
           messagesRead = 0;
@@ -173,6 +191,7 @@ export async function scanCorrespondents(deps: CorrespondentScanDeps): Promise<C
           cursor: read.nextCursor,
           tallies,
           messagesRead: read.messages.length,
+          stamps: stampsOf(read.messages),
           folderDone: !read.more,
           now: now(),
         });
@@ -183,7 +202,7 @@ export async function scanCorrespondents(deps: CorrespondentScanDeps): Promise<C
         if (!more) foldersRead += 1;
       }
     }
-    await store.end({ state: 'finished', now: now() });
+    if (!(await store.end({ state: 'finished', now: now() }))) return { ended: 'no_yes' };
     log.info('[who-writes] a scan finished', { folders: folders.length, messagesRead });
     return { ended: 'finished', folders: folders.length, messagesRead };
   } catch (error) {
@@ -198,7 +217,7 @@ export async function scanCorrespondents(deps: CorrespondentScanDeps): Promise<C
       log.error('[who-writes] a scan stopped and could not say so on its row', {
         because,
         begun,
-        recording: recording instanceof Error ? recording.name : 'unknown',
+        recording: stoppedBecauseOf(recording),
       });
     }
     throw error;
@@ -228,10 +247,19 @@ async function stop(
  * driver).
  */
 export function ledgerScanStore(source: LedgerDriver | Pool, tenantId: string, mappingId: string): CorrespondentScanStore {
+  // The yes this scan began under (`underTheSameYes` in the store): every
+  // later write names it, so a yes taken back and given again meanwhile is
+  // another list, and this scan writes nothing into it. A store that never
+  // began (a mailbox that could not be opened) ends whatever list is there.
+  let yes: Date | undefined;
   return {
-    begin: (scan) => withTenant(source, tenantId, (db) => beginScan(db, tenantId, mappingId, scan)),
-    recount: (now) => withTenant(source, tenantId, (db) => recountFromZero(db, tenantId, mappingId, now)),
-    writePart: (part) => withTenant(source, tenantId, (db) => writeScanPart(db, tenantId, mappingId, part)),
-    end: (end) => withTenant(source, tenantId, (db) => endScan(db, tenantId, mappingId, end)),
+    begin: async (scan) => {
+      const list = await withTenant(source, tenantId, (db) => beginScan(db, tenantId, mappingId, scan));
+      yes = list?.consentedAt;
+      return list;
+    },
+    recount: (now) => withTenant(source, tenantId, (db) => recountFromZero(db, tenantId, mappingId, now, yes)),
+    writePart: (part) => withTenant(source, tenantId, (db) => writeScanPart(db, tenantId, mappingId, part, yes)),
+    end: (end) => withTenant(source, tenantId, (db) => endScan(db, tenantId, mappingId, end, yes)),
   };
 }

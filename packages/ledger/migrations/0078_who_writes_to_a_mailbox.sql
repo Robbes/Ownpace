@@ -70,6 +70,7 @@ CREATE TABLE public.correspondent_list (
     messages_read bigint DEFAULT 0 NOT NULL,
     stopped_because text,
     folder_cursors jsonb DEFAULT '{}'::jsonb NOT NULL,
+    stamp_counts jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT correspondent_list_pkey PRIMARY KEY (tenant_id, mapping_id),
     CONSTRAINT correspondent_list_scan_state_check
       CHECK ((scan_state = ANY (ARRAY['never'::text, 'queued'::text, 'reading'::text, 'finished'::text, 'stopped'::text]))),
@@ -184,6 +185,9 @@ COMMENT ON COLUMN public.correspondent_list.stopped_because IS
 
 COMMENT ON COLUMN public.correspondent_list.folder_cursors IS
   'Where each folder''s reading of header lines ended, by folder path, in the source''s own form. Never a pass''s cursor.';
+
+COMMENT ON COLUMN public.correspondent_list.stamp_counts IS
+  'Which mail server stamped how many of the messages read (the name a server gives itself in Authentication-Results, or the empty name), at most twelve names. The name on at least half of them is the mailbox''s own provider, and only its line confirms a sender (workplan 0188 §2.5). Never a sender.';
 
 COMMENT ON TABLE public.correspondent IS
   'One sender that writes to a mailbox: a list or a machine, never a person who simply wrote (ADR-0056; workplan 0188 §2.4). Counts and days, a name and the organisation''s domain, and of its newest message where it is and which kinds of unsubscribe it offers. Never a link.';

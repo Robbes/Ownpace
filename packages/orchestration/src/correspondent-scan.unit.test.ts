@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 import {
   HEADER_LINES_READ,
   RemoteRefusal,
+  namesItIsAbout,
   SCAN_PART,
   mergeTallies,
   type MailFolder,
@@ -60,9 +61,13 @@ class MemoryStore implements CorrespondentScanStore {
           messagesRead: 0,
           stoppedBecause: null,
           folderCursors: {},
+          stampCounts: {},
         }
       : null;
   }
+
+  /** Who stamped each part's messages, as the engine handed it over. */
+  readonly stamps: Array<Record<string, number>> = [];
 
   async begin(scan: { now: Date; periodFrom: Date; foldersTotal: number }) {
     if (this.list === null) return null;
@@ -76,14 +81,17 @@ class MemoryStore implements CorrespondentScanStore {
     return this.list;
   }
   async recount() {
+    if (this.list === null) return false;
     this.recounts += 1;
     this.senders.clear();
-    if (this.list !== null) this.list = { ...this.list, folderCursors: {}, messagesRead: 0, foldersRead: 0 };
+    this.list = { ...this.list, folderCursors: {}, messagesRead: 0, foldersRead: 0 };
+    return true;
   }
   async writePart(part: Parameters<CorrespondentScanStore['writePart']>[0]) {
     if (this.parts.length >= this.yesGoesAfterParts) this.list = null;
     if (this.list === null) return false;
     this.parts.push({ folder: part.folder, cursor: part.cursor, messagesRead: part.messagesRead, folderDone: part.folderDone });
+    this.stamps.push({ ...(part.stamps ?? {}) });
     for (const tally of part.tallies) {
       const so = this.senders.get(tally.key);
       this.senders.set(tally.key, so === undefined ? tally : mergeTallies(so, tally));
@@ -98,9 +106,9 @@ class MemoryStore implements CorrespondentScanStore {
   }
   async end(end: { state: 'finished' } | { state: 'stopped'; because: ScanStoppedBecause }) {
     this.ended.push(end.state === 'stopped' ? { state: end.state, because: end.because } : { state: end.state });
-    if (this.list !== null) {
-      this.list = { ...this.list, scanState: end.state, stoppedBecause: end.state === 'stopped' ? end.because : null };
-    }
+    if (this.list === null) return false;
+    this.list = { ...this.list, scanState: end.state, stoppedBecause: end.state === 'stopped' ? end.because : null };
+    return true;
   }
   counts(): Record<string, number> {
     return Object.fromEntries([...this.senders.entries()].map(([key, tally]) => [key, tally.messages]).sort());
@@ -214,6 +222,40 @@ describe('the scan', () => {
     ]);
     expect(store.counts()).toEqual({ 'auto:bank.example': 2, 'list:news.shop.example': 2 });
     expect(outcome).toEqual({ ended: 'finished', folders: 2, messagesRead: 5 });
+  });
+
+  it('counts the whole list again when a folder whose reading was kept is gone, so that a renamed folder is not counted twice', async () => {
+    const source = mailbox();
+    const store = new MemoryStore();
+    await scan(source, store);
+    const first = store.counts();
+    // Its mail now stands in a folder that has no cursor: read as new, it would all be counted again.
+    source.rename('Receipts', 'Bills');
+    const outcome = await scan(source, store);
+    expect(store.recounts).toBe(1);
+    expect(store.counts()).toEqual(first);
+    expect(outcome).toEqual({ ended: 'finished', folders: 2, messagesRead: 5 });
+    // And once counted under its new name, the next scan counts nothing again.
+    await scan(source, store);
+    expect(store.recounts).toBe(1);
+    expect(store.counts()).toEqual(first);
+  });
+
+  it('hands each part’s stamps to the store: who stamped its messages, a person’s included', async () => {
+    const source = mailbox();
+    const store = new MemoryStore();
+    await scan(source, store);
+    // INBOX: two newsletters and a person's mail; Receipts: two of an account. All stamped by the old provider.
+    expect(store.stamps).toEqual([{ 'mx.old.example': 3 }, { 'mx.old.example': 2 }]);
+  });
+
+  it('marks a refusal as being about the folder it read, so that no log says the folder’s name', async () => {
+    const source = mailbox();
+    const store = new MemoryStore();
+    source.failNext = new RemoteRefusal('Failed to list messages in folder "INBOX": 503', { protocol: 'imap', status: undefined, providerWords: '' });
+    const thrown = await scan(source, store).catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(RemoteRefusal);
+    expect(namesItIsAbout(thrown)).toContain('INBOX');
   });
 
   it('stops when its time is up, and says how far it came', async () => {
