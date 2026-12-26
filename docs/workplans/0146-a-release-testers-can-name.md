@@ -4,6 +4,25 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, morning: alpha.49 folded a third time (T2), with a fix the owner met on live.** The
+second fold (`2318b634`, #2545) had every run a release needs green on it by 02:37 UTC, 17 minutes
+after its merge, and the night's scheduled E2E (self-hosted) run 827 was green on it as well. It
+was not tagged. That morning the owner could let nobody in who had asked for access with an
+address alone (*"I have people that want in alpha but organization has mailadres. I can not let
+them in."*): the card of such a request sent their address back as the organisation's name, which
+the name rule of alpha.48 refuses. The fix is #2546 (0093's Status), and the owner asked for it in
+this release (*"Continue with the fix, add it in the proposed tag"*). Its changelog entry moved
+from `[Unreleased]` into `0.2.0-alpha.49`'s section, under Fixed, and the section's paragraph
+names it; the section keeps its date. Nothing else of the fold changed: the version, the waiver
+and both list guards named alpha.49 already. No migration came with the fix, so a deploy of this
+release over alpha.48 stays reversible. C is this commit now, and the runs are owed again on it.
+A change that merges after it makes a new fold. The fold's own pull request went red once, on a
+case of the job runner's integration tests that this release does not touch. A run that is killed
+may have sent one last note that it is running, and the server finishes that statement; the case
+read the note at the moment the process was gone and again half a second later, and the note had
+moved by one interval. The case now lets what was sent land before its first reading. It is
+corrected in this commit, so that the release's own commit does not fail on it.
+
 **2026-12-26, later still: alpha.49 folded a second time (T2), with two sentences put right.** The
 first fold (`6207a0b2`, the last commit of #2543) had every run a release needs green on it by
 02:00 UTC, 18 minutes after its merge, where the three folds of alpha.48 took 37 to 51: CI, the
