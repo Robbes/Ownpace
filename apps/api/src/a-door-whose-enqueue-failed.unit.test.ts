@@ -35,7 +35,7 @@ import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import { log } from '@openmig/shared';
-import { M, enqueueDoors, type Door } from './__tests__/doors-that-start-work.ts';
+import { M, enqueueDoors, seedTheScanDoor, type Door } from './__tests__/doors-that-start-work.ts';
 import { QUEUE_UNREACHABLE } from './enqueue-unless-held.ts';
 
 const TENANT = 'a27e0000-e29b-41d4-a716-446655440001';
@@ -97,10 +97,12 @@ vi.mock('@openmig/core', async (importOriginal) => {
 });
 
 const { default: migrationRoutes } = await import('./routes/migrations/index.ts');
+const { default: correspondentRoutes } = await import('./routes/correspondents.ts');
 
 const app = express();
 app.use(express.json());
 app.use('/api/migrations', migrationRoutes);
+app.use('/api/correspondents', correspondentRoutes);
 
 async function rows(sqlText: string, params: unknown[] = []): Promise<Record<string, unknown>[]> {
   const conn = await driver.acquire();
@@ -117,7 +119,7 @@ async function count(sqlText: string, params: unknown[]): Promise<number> {
 
 /** The eight doors, over this file's rows, Start on the draft named. */
 const doors = (draft: string): readonly Door[] =>
-  enqueueDoors({ active: ACTIVE, draft, hash: HASH, tenant: TENANT, count });
+  enqueueDoors({ active: ACTIVE, draft, hash: HASH, tenant: TENANT, count, run: async (text, params) => void (await rows(text, params)) });
 
 /** A door by its entry in the spec. */
 const door = (spec: string, draft = DRAFT_START): Door => {
@@ -138,6 +140,8 @@ const FAILED_STATUS: Readonly<Record<string, number>> = {
   [`${M}/deletions/{hash}/apply`]: 502,
   [`${M}/moves/{hash}/apply`]: 502,
   [`${M}/confirm`]: 502,
+  // The scan for the list of who writes (workplan 0188 T5): the row is ended as a fault of ours first.
+  '/api/correspondents/{mappingId}/scan': 500,
 };
 
 /** The five doors that catch a failed enqueue themselves, and where each says it. */
@@ -178,6 +182,8 @@ beforeAll(async () => {
      VALUES ($1,$5,$6,'active'), ($2,$5,$6,'paused'), ($3,$5,$6,'paused'), ($4,$5,$6,'paused')`,
     [ACTIVE, DRAFT_EVERY_DOOR, DRAFT_START, DRAFT_UNREACHABLE, TENANT, BOX],
   );
+  // The ninth door's rows (workplan 0188 T5): the scan for the list of who writes.
+  await seedTheScanDoor(async (text, params) => void (await rows(text, params)), { tenant: TENANT, active: ACTIVE });
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why
   // this is not vitest's default 10s.
 }, 120_000);

@@ -101,6 +101,7 @@ const MOUNTS: ReadonlyArray<{ prefix: string; files: string[]; mountedIn?: strin
   { prefix: '/api/people', files: ['src/routes/people.ts', 'src/routes/person-link-routes.ts'] },
   // The organisation's address changes (ADR-0055; workplan 0168 T2).
   { prefix: '/api/address-changes', files: ['src/routes/address-changes.ts'] },
+  { prefix: '/api/correspondents', files: ['src/routes/correspondents.ts'] },
   { prefix: '/api/decisions', files: ['src/routes/decisions.ts'] },
   // Every queue at once, for the screen that showed only the one above.
   { prefix: '/api/attention', files: ['src/routes/attention.ts'] },

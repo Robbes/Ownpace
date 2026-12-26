@@ -50,6 +50,8 @@ import { writeRefusal } from './write-refusal.ts';
 export const UUID_PATH_PARAMS = [
   'id',
   'mappingId',
+  // A sender on the list of who writes to a mailbox (workplan 0188 T5): named by its row's id, never by its name.
+  'correspondentId',
   'tenantId',
   'memberId',
   'personId',

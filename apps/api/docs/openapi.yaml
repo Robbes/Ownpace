@@ -140,6 +140,14 @@ tags:
       (ADR-0055): applied to contacts' `EMAIL`, calendar `ORGANIZER` and
       `ATTENDEE` and share grantees, never to mail. The appliance answers
       `/address-changes` in the same shapes.
+  - name: Who writes
+    description: |
+      The list of who writes to a mailbox (*Abonnementen/diensten*; ADR-0056,
+      proposed; workplan 0188): read from header lines of the source mailbox
+      after a yes per mailbox, with what the person can do at each sender to
+      unsubscribe or to change the address. Nothing is sent. Off unless the
+      deployment sets `OWNPACE_WHO_WRITES=true`. The appliance answers
+      `/correspondents` in the same shapes.
   - name: Operating
     description: The three decision queues, verification, and applying a deletion.
   - name: Decisions
@@ -8446,6 +8454,362 @@ paths:
                         why: { type: string }
                         unconfigured: { type: boolean }
 
+  /api/correspondents:
+    get:
+      tags: [Who writes]
+      summary: Whether the list of who writes is on here, and your own mailboxes
+      description: |
+        The first door the app asks (ADR-0056, proposed; workplan 0188 §8.5).
+        `enabled` is false while the deployment has not set
+        `OWNPACE_WHO_WRITES=true`; the app then shows no entry to the list.
+
+        `mailboxes` are the asker's own only: the migrations that are with the
+        person the asker said they are (`person.user_id`, ADR-0050) and that
+        copy mail. An owner or an admin gets no other member's mailbox here.
+
+        **The appliance answers `GET /correspondents` in the same shape.**
+        Nobody signs in there, so every mailbox it is set up with is listed.
+
+        A read that fails answers 500 with a reference, never an empty list.
+      responses:
+        '200':
+          description: Whether it is on, and the mailboxes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentOverview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/correspondents/{mappingId}:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    get:
+      tags: [Who writes]
+      summary: One mailbox's list of who writes to it
+      description: |
+        The yes, how far the reading came, whether the mailbox's address
+        changes, and the senders, the one that wrote last first.
+
+        While `consent` is null no header line was read for this mailbox, and
+        `scan` is null and `senders` empty. `notice` is the version of the
+        notice the yes screen carries now, which `PUT …/consent` must name.
+
+        Only the person signed in, for their own mailbox (workplan 0188 §4):
+        `not_your_mailbox` for anybody else, whatever their role, and for a
+        migration that is with nobody.
+
+        A sender has no link and no reference into the mailbox in it:
+        `GET …/senders/{correspondentId}` reads its last message again.
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentListView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`not_your_mailbox`: the mailbox is somebody else''s, or nobody''s.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`mailbox_not_found`: the organisation has no such migration.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `not_enabled`: the list is not turned on in this deployment.
+            `no_mail_here`: the migration copies no mail.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+    delete:
+      tags: [Who writes]
+      summary: Delete the list, and take the yes back
+      description: |
+        One press for both (workplan 0188 §5.2): the row that holds the yes is
+        deleted, and the senders and what was marked for them go with it. No
+        header line is read for this mailbox again until a new yes. Deleting a
+        list that is not there changes nothing and answers the same.
+
+        Answers the list as it now is: `consent` null and no senders. Recorded
+        in the audit log with the number of senders that went, never a name.
+        Not refused for a closed organisation: deleting ends something.
+      responses:
+        '200':
+          description: The list as it now is.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentListView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`not_your_mailbox`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`mailbox_not_found`.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `not_enabled`: the list is not turned on in this deployment.
+            `no_mail_here`: the migration copies no mail.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+
+  /api/correspondents/{mappingId}/consent:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    put:
+      tags: [Who writes]
+      summary: Say yes to the list for this mailbox
+      description: |
+        A separate, explicit yes per mailbox comes before the first reading
+        (workplan 0188 §5.2). The body names the notice the yes was given to;
+        a notice other than the one the screen carries now is `wrong_notice`,
+        so a row never says yes to words its person did not have in front of
+        them. The same yes again changes nothing: neither its day nor its
+        notice.
+
+        Reads nothing by itself: `POST …/scan` starts the reading. Recorded in
+        the audit log, by the migration's id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [notice]
+              properties:
+                notice:
+                  type: string
+                  description: 'The `notice` that `GET /api/correspondents/{mappingId}` answers.'
+      responses:
+        '200':
+          description: The list as it now is, with its `consent`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentListView' }
+        '400':
+          description: '`invalid_request`: the body names no notice.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`not_your_mailbox`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`mailbox_not_found`.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `not_enabled`: the list is not turned on in this deployment.
+            `no_mail_here`: the migration copies no mail.
+            `wrong_notice`: the notice named is not the one the screen
+            carries now; read it again and say yes there.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+
+  /api/correspondents/{mappingId}/scan:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    post:
+      tags: [Who writes]
+      summary: Start reading the mailbox for the list
+      description: |
+        Started by a person, never by a pass. On managed it enqueues
+        `run-correspondent-scan` with ids only; the appliance starts the same
+        reading on its own scheduler. The reading takes header lines by a
+        written list and nothing else of a message, in every folder but Junk,
+        Trash, Sent and Drafts, twelve months back from the first reading;
+        a later one reads only what arrived since.
+
+        One reading per mailbox at a time. It waits for the first copy of the
+        mailbox, so that it never competes with that copy. On Free it follows
+        the pace of a pass: once a day outside the Alpha.
+
+        A reading that does not finish says how far it came, on the list
+        (`scan`): folders read of folders found, messages read, and why it
+        stopped, as a category.
+      responses:
+        '202':
+          description: Started.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [started, scan]
+                properties:
+                  started: { type: boolean, enum: [true] }
+                  scan: { $ref: '#/components/schemas/CorrespondentScan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`not_your_mailbox`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`mailbox_not_found`.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `platform_held` or `organisation_held` (`PlatformHeld`): an operator
+            hold is open. `account_closed` (`AccountClosed`): the organisation
+            was closed. These are asked first, as at every door that starts
+            work. Then, as `CorrespondentRefusal`: `not_enabled`;
+            `no_mail_here`; `no_yes`: no yes is on record for this mailbox;
+            `first_copy_not_done`: the first copy of the mailbox is not in
+            yet; `scan_pace` (with `nextScanAt`): on Free, the next reading
+            may start then; `already_scanning`: one is under way. Either way
+            nothing was enqueued or read.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - { $ref: '#/components/schemas/PlatformHeld' }
+                  - { $ref: '#/components/schemas/AccountClosed' }
+                  - { $ref: '#/components/schemas/CorrespondentRefusal' }
+
+  /api/correspondents/{mappingId}/senders/{correspondentId}:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+      - $ref: '#/components/parameters/CorrespondentId'
+    get:
+      tags: [Who writes]
+      summary: One sender, and what the person can do about it
+      description: |
+        Reads the header lines of the sender's last message again from the
+        source mailbox, and answers what the PERSON can do: an `https:` link
+        to open themselves, with its full host, or a `mailto:` draft for their
+        own mail program. Ownpace opens no link and sends no mail (workplan
+        0188 §10 D5), and stores none of this.
+
+        Nothing is offered for a sender the old provider did not confirm
+        (`withheld: not_confirmed`), or when the message is no longer where it
+        was (`message_gone`). The row itself is still answered.
+
+        It uses the access the organisation gave, so a closed organisation is
+        refused.
+      responses:
+        '200':
+          description: The sender and the ways.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`not_your_mailbox`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`mailbox_not_found`, or `sender_not_found`: the sender is not on this mailbox''s list.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `not_enabled`; `no_mail_here`; `no_yes`; `mailbox_not_readable`:
+            the old mailbox could not be read just now, said in our own words.
+            `account_closed` (`AccountClosed`): the organisation was closed.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - { $ref: '#/components/schemas/CorrespondentRefusal' }
+                  - { $ref: '#/components/schemas/AccountClosed' }
+
+  /api/correspondents/{mappingId}/senders/{correspondentId}/actions:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+      - $ref: '#/components/parameters/CorrespondentId'
+    post:
+      tags: [Who writes]
+      summary: Record what the person did about a sender
+      description: |
+        The person's own word: `stopped` (I unsubscribed), `moved` (I gave
+        them my new address), `kept` (I keep this as it is), or `cleared` to
+        take the mark off. Nothing is sent or checked. `moved` is refused
+        where the mailbox's address stays the same (`nothing_to_move`).
+
+        The same mark again changes nothing. A sender's `mark` is its newest.
+        Recorded in the audit log by the sender's id, never its name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [stopped, moved, kept, cleared] }
+      responses:
+        '200':
+          description: The sender as it now is.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRow' }
+        '400':
+          description: '`invalid_request`: the body names no action a person can mark.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`not_your_mailbox`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+        '404':
+          description: '`mailbox_not_found`, or `sender_not_found`.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CorrespondentRefusal'
+                  - $ref: '#/components/schemas/Error'
+        '409':
+          description: |
+            `not_enabled`: the list is not turned on in this deployment.
+            `no_mail_here`: the migration copies no mail.
+            `nothing_to_move`: the address stays the same, so there is no new
+            address to give a sender.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondentRefusal' }
+
   /api/address-changes:
     get:
       tags: [Address changes]
@@ -10789,6 +11153,12 @@ components:
       required: true
       description: The migration's id.
       schema: { type: string, format: uuid }
+    CorrespondentId:
+      name: correspondentId
+      in: path
+      required: true
+      description: 'A sender''s id on the list, from `GET /api/correspondents/{mappingId}`. Never its name or its domain.'
+      schema: { type: string, format: uuid }
     AddressOldKey:
       name: oldKey
       in: path
@@ -11536,6 +11906,173 @@ components:
         newAddress: { type: string, maxLength: 254 }
         state: { type: string, enum: [proposed, confirmed] }
         personId: { type: [string, 'null'], format: uuid, description: Managed only. }
+    CorrespondentOverview:
+      type: object
+      description: Whether the list of who writes is turned on here, and which mailboxes are the asker's own.
+      required: [enabled, mailboxes]
+      properties:
+        enabled:
+          type: boolean
+          description: False while the deployment has not set `OWNPACE_WHO_WRITES=true`. Then `mailboxes` is empty and every other door refuses `not_enabled`.
+        mailboxes:
+          type: array
+          items:
+            type: object
+            required: [mappingId, mailbox, consented]
+            properties:
+              mappingId: { type: string, format: uuid }
+              mailbox: { type: string, description: The mailbox's address, or the migration's name where it has none. }
+              consented: { type: boolean, description: Whether a yes was given for this mailbox. }
+    CorrespondentScan:
+      type: object
+      description: How far the reading of a mailbox came. A reading whose run died is said as `stopped`, never as `reading` for ever.
+      required: [state, startedAt, endedAt, foldersTotal, foldersRead, messagesRead, stoppedBecause, periodFrom]
+      properties:
+        state: { type: string, enum: [never, queued, reading, finished, stopped] }
+        startedAt: { type: [string, 'null'], format: date-time }
+        endedAt: { type: [string, 'null'], format: date-time }
+        foldersTotal: { type: [integer, 'null'] }
+        foldersRead: { type: integer }
+        messagesRead: { type: integer }
+        stoppedBecause:
+          type: [string, 'null']
+          description: A category, never a provider's words.
+          enum: [time, source_refused, access_ended, source_cannot, switched_off, failed, null]
+        periodFrom: { type: [string, 'null'], format: date-time, description: The start of the period looked at, twelve months before the first reading. }
+    CorrespondentAddress:
+      description: Whether the mailbox's address changes (a confirmed row of the address changes). Then a sender can be moved or stopped; else only stopped.
+      oneOf:
+        - type: object
+          required: [changes, newAddress]
+          properties:
+            changes: { type: boolean, enum: [true] }
+            newAddress: { type: string }
+        - type: object
+          required: [changes]
+          properties:
+            changes: { type: boolean, enum: [false] }
+    CorrespondentRow:
+      type: object
+      description: |
+        One sender that writes to the mailbox: a list or a machine, never a
+        person who simply wrote. No link and no reference into the mailbox is
+        in it.
+      required: [id, kind, name, domain, messages, firstSeenAt, lastSeenAt, howOften, offers, confirmed, mark, markedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [list, automated, unsure]
+          description: '`list`: newsletters and marketing. `automated`: accounts and services. `unsure`: only the address''s name says it is a machine.'
+        name: { type: [string, 'null'], description: The name beside the address, or the list's own phrase. Whatever the sender typed, so it is always shown with `domain`. }
+        domain: { type: string, description: The organisation's domain of the sender's address. }
+        messages: { type: integer }
+        firstSeenAt: { type: [string, 'null'], format: date-time }
+        lastSeenAt: { type: [string, 'null'], format: date-time }
+        howOften: { type: [string, 'null'], enum: [few, daily, weekly, monthly, less, null] }
+        offers:
+          type: object
+          description: Which kinds of unsubscribe its newest message offers. Kinds only.
+          required: [link, mail, oneClick]
+          properties:
+            link: { type: boolean }
+            mail: { type: boolean }
+            oneClick: { type: boolean }
+        confirmed: { type: boolean, description: Whether the old provider confirmed the sender of its newest message. }
+        mark: { type: [string, 'null'], enum: [stopped, moved, kept, null], description: What the person said they did, or null. }
+        markedAt: { type: [string, 'null'], format: date-time }
+    CorrespondentListView:
+      type: object
+      description: One mailbox's list. While `consent` is null nothing was read, and `scan` and `senders` are empty.
+      required: [mappingId, mailbox, notice, consent, scan, address, senders]
+      properties:
+        mappingId: { type: string, format: uuid }
+        mailbox: { type: string }
+        notice: { type: string, description: The version of the notice a yes must name now. }
+        consent:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [at, notice]
+              properties:
+                at: { type: string, format: date-time }
+                notice: { type: string }
+        scan:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/CorrespondentScan'
+        address: { $ref: '#/components/schemas/CorrespondentAddress' }
+        senders:
+          type: array
+          items: { $ref: '#/components/schemas/CorrespondentRow' }
+    CorrespondentDetail:
+      type: object
+      description: |
+        One sender, and what the person can do about it. Read again from the
+        sender's last message in the mailbox when asked, and never stored.
+        Ownpace does none of it: a `link` is for the person to open, a `mail`
+        is a draft in their own mail program.
+      required: [sender, ways, withheld, address]
+      properties:
+        sender: { $ref: '#/components/schemas/CorrespondentRow' }
+        ways:
+          type: array
+          items:
+            oneOf:
+              - type: object
+                required: [kind, url, host]
+                properties:
+                  kind: { type: string, enum: [link] }
+                  url: { type: string, description: An `https:` link the sender's mail gave, with no user or password in it. }
+                  host: { type: string, description: The link's full host, shown beside it. }
+              - type: object
+                required: [kind, href, address, subject]
+                properties:
+                  kind: { type: string, enum: [mail] }
+                  href: { type: string, description: A `mailto:` built from the parsed address, subject and body. }
+                  address: { type: string }
+                  subject: { type: [string, 'null'] }
+              - type: object
+                required: [kind, url, host, provider]
+                properties:
+                  kind: { type: string, enum: [provider_page] }
+                  url: { type: string }
+                  host: { type: string }
+                  provider: { type: string }
+        withheld:
+          type: [string, 'null']
+          enum: [not_confirmed, message_gone, null]
+          description: |
+            Why no way is offered. `not_confirmed`: the old provider did not
+            confirm the sender. `message_gone`: its last message is no longer
+            where it was.
+        address: { $ref: '#/components/schemas/CorrespondentAddress' }
+    CorrespondentRefusal:
+      type: object
+      description: |
+        A refusal of the list's routes, in English and Dutch. Nothing was
+        written, read or started.
+      required: [error, message, messageNl]
+      properties:
+        error:
+          type: string
+          enum:
+            - not_enabled
+            - not_your_mailbox
+            - mailbox_not_found
+            - no_mail_here
+            - no_yes
+            - wrong_notice
+            - first_copy_not_done
+            - already_scanning
+            - scan_pace
+            - sender_not_found
+            - nothing_to_move
+            - mailbox_not_readable
+            - invalid_request
+        message: { type: string }
+        messageNl: { type: string }
+        nextScanAt: { type: string, format: date-time, description: With `scan_pace`, when the next reading may start. }
     AddressChangeRefusal:
       type: object
       description: |

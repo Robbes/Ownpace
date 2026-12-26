@@ -1,0 +1,461 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * THE LIST OF WHO WRITES TO A MAILBOX, ON MANAGED (ADR-0056, proposed;
+ * workplan 0188 §8.5, T5).
+ *
+ * `/api/correspondents`: the yes for one mailbox, the scan a person starts,
+ * the list, one sender opened, what the person marked, and the list deleted.
+ * The appliance answers the same shapes at `/correspondents` (ADR-0026;
+ * `@openmig/shared`, `correspondent-list.ts`).
+ *
+ * ## Every door asks three things first, in this order
+ *
+ *  1. **Is it switched on here?** `OWNPACE_WHO_WRITES`, off by default
+ *     (`whoWritesAvailability`). Off, the first door says so in its answer,
+ *     so the app shows no entry, and every other door refuses `not_enabled`.
+ *     On managed the switch may be set only after the privacy texts that say
+ *     the feature are approved and merged (0188 §5.3).
+ *  2. **Is the mailbox yours?** Only the person signed in, for their own
+ *     mailbox (0188 §4, D4): the migration is with the person you said you
+ *     are. No role changes that: an owner or an admin gets `not_your_mailbox`
+ *     for another member's mailbox, as anybody does (`whoseMailbox`, held by
+ *     `whose-mailbox.unit.test.ts`).
+ *  3. **Does the migration copy mail?** Otherwise there is no mailbox.
+ *
+ * ## Nothing is read before the yes, and nothing is sent at all
+ *
+ * `PUT …/consent` records the yes, naming the notice it was given to. The
+ * scan's door refuses without it, and the scan's job asks again before it
+ * reads. No door here, and nothing they start, sends a request to an address
+ * or a link found in a message: opening a sender reads its last message's
+ * header lines again from the mailbox and answers what the PERSON can do.
+ *
+ * ## No name in a path, a log or the audit log
+ *
+ * A sender is named by its row's id in every path. What is logged is a
+ * category. `recordCorrespondentEvent` names ids only.
+ *
+ * A CLOSED ORGANISATION: the scan's door refuses through the one enqueue, and
+ * opening a sender, which uses the stored access, asks the close itself.
+ * Reading the list and deleting it stay open: deleting ends something.
+ */
+
+import { Router } from 'express';
+import type { Response } from 'express';
+import { idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
+import {
+  deleteCorrespondentList,
+  endScan,
+  giveConsent,
+  markScanQueued,
+  readConsentedMappings,
+  readCorrespondent,
+  readCorrespondentList,
+  readCorrespondents,
+  recordCorrespondentAction,
+  recordCorrespondentEvent,
+  PgLedger,
+} from '@openmig/ledger';
+import type { PgDatabase } from '@openmig/ledger/db';
+import { memberOfMigrationsPerson, migrationsOfMember, nextScanByPace } from '@openmig/managed';
+import { buildDomainDepsFromMapping } from '@openmig/orchestration/build-deps-from-mapping';
+import { readCorrespondentMailbox } from '@openmig/orchestration/correspondent-mailbox';
+import { stoppedBecauseOf } from '@openmig/orchestration/correspondent-scan';
+import {
+  CORRESPONDENT_NOTICE,
+  HEADER_LINES_READ,
+  addressOfMailbox,
+  alreadyScanning,
+  correspondentRefusalStatus,
+  correspondentRowOf,
+  isCorrespondentAction,
+  log,
+  mailboxNotFound,
+  mailboxNotReadable,
+  noMailHere,
+  noYes,
+  notAnAction,
+  notYourMailbox,
+  nothingToMove,
+  noticeMissing,
+  readsHeaderLines,
+  scanMayStart,
+  scanPace,
+  scanViewOf,
+  senderNotFound,
+  waysOf,
+  whoWritesAvailability,
+  whoWritesNotEnabled,
+  wrongNotice,
+  type CorrespondentAddress,
+  type CorrespondentDetail,
+  type CorrespondentListView,
+  type CorrespondentMailboxFacts,
+  type CorrespondentOverview,
+  type CorrespondentRefusal,
+  type CorrespondentScanStarted,
+  type MessageRead,
+  type TenantId,
+} from '@openmig/shared';
+import { authenticate, getDbPool, withTenantDb } from '../middleware/auth.ts';
+import type { AuthenticatedRequest } from '../types/api.ts';
+import { refusedAsClosed } from '../closed-organisation.ts';
+import { enqueueUnlessHeld } from '../enqueue-unless-held.ts';
+import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
+import { whoseMailbox } from './correspondents/whose-mailbox.ts';
+
+/** A refusal of the list's, through the one writer (workplan 0182 T3). */
+function refuse(res: Response, refusal: CorrespondentRefusal): void {
+  const { error, message, messageNl, ...names } = refusal;
+  writeRefusal(res, correspondentRefusalStatus(refusal), { error, message, messageNl }, names);
+}
+
+// An id that is no UUID is refused under the code its door refuses a row it
+// does not find with (0182 T3).
+const router = idsThatAreNoUuid(Router(), {
+  answers: {
+    mappingId: (res) => refuse(res, mailboxNotFound()),
+    correspondentId: (res) => refuse(res, senderNotFound()),
+  },
+});
+
+let shared: ReturnType<typeof getDbPool> | null = null;
+const pool = () => (shared ??= getDbPool());
+
+/** The tenant, or the 401 the other routes answer without one. */
+function tenantOf(req: AuthenticatedRequest, res: Response): string | undefined {
+  if (req.tenantId) return req.tenantId;
+  writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
+  return undefined;
+}
+
+const paramOf = (req: AuthenticatedRequest, name: string): string => {
+  const value = req.params[name];
+  return typeof value === 'string' ? value : '';
+};
+
+/** Whether the mailbox's address changes, from the organisation's confirmed address changes (ADR-0055). */
+async function addressOf(db: PgDatabase, tenantId: string, mailbox: CorrespondentMailboxFacts): Promise<CorrespondentAddress> {
+  return addressOfMailbox(mailbox.ownKeys, await new PgLedger(db).listConfirmedAddressChanges(tenantId as TenantId));
+}
+
+/**
+ * What every door but the first asks before it does anything: the switch,
+ * the mailbox, whose it is, and that it holds mail. Answers the refusal and
+ * returns null, or returns the mailbox. Inside the caller's transaction.
+ */
+async function yourMailbox(
+  db: PgDatabase,
+  req: AuthenticatedRequest,
+  tenantId: string,
+  mappingId: string,
+): Promise<{ readonly mailbox: CorrespondentMailboxFacts } | { readonly refusal: CorrespondentRefusal }> {
+  const mailbox = await readCorrespondentMailbox(db, tenantId, mappingId);
+  if (mailbox === null) return { refusal: mailboxNotFound() };
+  const yours = whoseMailbox({
+    viewer: req.userId,
+    personIsMember: await memberOfMigrationsPerson(db, tenantId, mappingId),
+  });
+  if (!yours) return { refusal: notYourMailbox() };
+  if (!mailbox.copiesMail) return { refusal: noMailHere() };
+  return { mailbox };
+}
+
+/** The list as its page shows it. */
+async function listView(
+  db: PgDatabase,
+  tenantId: string,
+  mailbox: CorrespondentMailboxFacts,
+  now: Date,
+): Promise<CorrespondentListView> {
+  const list = await readCorrespondentList(db, tenantId, mailbox.mappingId);
+  const senders = list === null ? [] : await readCorrespondents(db, tenantId, mailbox.mappingId);
+  return {
+    mappingId: mailbox.mappingId,
+    mailbox: mailbox.shown,
+    notice: CORRESPONDENT_NOTICE,
+    consent: list === null ? null : { at: list.consentedAt.toISOString(), notice: list.notice },
+    scan: list === null ? null : scanViewOf(list, now),
+    address: await addressOf(db, tenantId, mailbox),
+    senders: senders.map(correspondentRowOf),
+  };
+}
+
+/** Is the list switched on here? Off, the door is refused and false is returned. */
+function switchedOn(res: Response): boolean {
+  if (whoWritesAvailability(process.env)) return true;
+  refuse(res, whoWritesNotEnabled());
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// GET / : is it on here, and which mailboxes are yours
+// ---------------------------------------------------------------------------
+
+router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const tenantId = tenantOf(req, res);
+    if (!tenantId) return;
+    if (!whoWritesAvailability(process.env)) {
+      const off: CorrespondentOverview = { enabled: false, mailboxes: [] };
+      res.json(off);
+      return;
+    }
+    const overview = await withTenantDb(tenantId, pool(), async (db): Promise<CorrespondentOverview> => {
+      const consented = new Set(await readConsentedMappings(db, tenantId));
+      const mailboxes = [];
+      for (const mappingId of await migrationsOfMember(db, tenantId, req.userId)) {
+        const mailbox = await readCorrespondentMailbox(db, tenantId, mappingId);
+        if (mailbox === null || !mailbox.copiesMail) continue;
+        mailboxes.push({ mappingId, mailbox: mailbox.shown, consented: consented.has(mappingId) });
+      }
+      return { enabled: true, mailboxes };
+    });
+    res.json(overview);
+  } catch (error) {
+    serverFault(res, 'correspondents_read_failed', 'reading your mailboxes for the list of who writes', error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /:mappingId : the yes, the scan's state, and the senders
+// ---------------------------------------------------------------------------
+
+router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const tenantId = tenantOf(req, res);
+    if (!tenantId) return;
+    if (!switchedOn(res)) return;
+    const mappingId = paramOf(req, 'mappingId');
+    const answer = await withTenantDb(tenantId, pool(), async (db) => {
+      const mine = await yourMailbox(db, req, tenantId, mappingId);
+      if ('refusal' in mine) return mine;
+      return { view: await listView(db, tenantId, mine.mailbox, new Date()) };
+    });
+    if ('refusal' in answer) return refuse(res, answer.refusal);
+    res.json(answer.view);
+  } catch (error) {
+    serverFault(res, 'correspondent_list_read_failed', 'reading the list of who writes to this mailbox', error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// PUT /:mappingId/consent : the yes
+// ---------------------------------------------------------------------------
+
+router.put('/:mappingId/consent', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const tenantId = tenantOf(req, res);
+    if (!tenantId) return;
+    if (!switchedOn(res)) return;
+    const mappingId = paramOf(req, 'mappingId');
+    const notice = (req.body as { notice?: unknown } | undefined)?.notice;
+    if (typeof notice !== 'string' || notice === '') return refuse(res, noticeMissing());
+    // A yes is given to the words on the screen now, never to others.
+    if (notice !== CORRESPONDENT_NOTICE) return refuse(res, wrongNotice());
+    const by = req.userId ?? '';
+    const answer = await withTenantDb(tenantId, pool(), async (db) => {
+      const mine = await yourMailbox(db, req, tenantId, mappingId);
+      if ('refusal' in mine) return mine;
+      const { given } = await giveConsent(db, tenantId, mappingId, { by, notice });
+      if (given) await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'consent', notice });
+      return { view: await listView(db, tenantId, mine.mailbox, new Date()) };
+    });
+    if ('refusal' in answer) return refuse(res, answer.refusal);
+    res.json(answer.view);
+  } catch (error) {
+    serverFault(res, 'correspondent_consent_failed', 'recording your yes for this list', error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /:mappingId/scan : a person starts a scan
+// ---------------------------------------------------------------------------
+
+router.post('/:mappingId/scan', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const tenantId = tenantOf(req, res);
+    if (!tenantId) return;
+    // A closed or held organisation starts nothing, and is told so before
+    // anything else, as at every door that starts work (the one enqueue asks).
+    const enqueue = await enqueueUnlessHeld(res, tenantId, pool());
+    if (!enqueue) return;
+    if (!switchedOn(res)) return;
+    const mappingId = paramOf(req, 'mappingId');
+    const now = new Date();
+    const by = req.userId ?? '';
+
+    // What may refuse the press, and then the mark, in one transaction: whose
+    // mailbox it is, the yes, the first copy, on Free the pace, and that no
+    // scan is under way. The row is read FOR UPDATE by the mark, so a second
+    // press at once finds the first one's.
+    const before = await withTenantDb(tenantId, pool(), async (db) => {
+      const mine = await yourMailbox(db, req, tenantId, mappingId);
+      if ('refusal' in mine) return mine;
+      const list = await readCorrespondentList(db, tenantId, mappingId);
+      if (list === null) return { refusal: noYes() };
+      const waits = scanMayStart(mine.mailbox);
+      if (waits !== null) return { refusal: waits };
+      const next = await nextScanByPace(db, tenantId, list.scanStartedAt, now, process.env.OWNPACE_STAGE);
+      if (next !== null) return { refusal: scanPace(next) };
+      const marked = await markScanQueued(db, tenantId, mappingId, now);
+      if (marked === 'no_list') return { refusal: noYes() };
+      if (marked === 'under_way') return { refusal: alreadyScanning() };
+      await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'scan' });
+      return { mailbox: mine.mailbox };
+    });
+    if ('refusal' in before) return refuse(res, before.refusal);
+
+    // Ids only in the payload (ADR-0004), and one run per mailbox on the queue.
+    try {
+      await enqueue(
+        'run-correspondent-scan',
+        { tenantId, mappingId },
+        // No idempotency key: the row's own mark is what keeps a second press out.
+        { tags: [`tenant:${tenantId}`, `mapping:${mappingId}`], concurrencyKey: `correspondents:${mappingId}` },
+      );
+    } catch (error) {
+      // Nothing was queued, so the row must not say a scan is under way
+      // (hard rule 10): it is ended as a fault of ours, and the fault answered.
+      await withTenantDb(tenantId, pool(), (db) =>
+        endScan(db, tenantId, mappingId, { state: 'stopped', because: 'failed', now: new Date() }),
+      );
+      throw error;
+    }
+    const started = await withTenantDb(tenantId, pool(), async (db): Promise<CorrespondentScanStarted | null> => {
+      const list = await readCorrespondentList(db, tenantId, mappingId);
+      const scan = list === null ? null : scanViewOf(list, new Date());
+      return scan === null ? null : { started: true, scan };
+    });
+    if (started === null) return refuse(res, noYes());
+    res.status(202).json(started);
+  } catch (error) {
+    serverFault(res, 'correspondent_scan_failed', 'starting to read this mailbox for the list', error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /:mappingId/senders/:correspondentId : one sender, and what can be done
+// ---------------------------------------------------------------------------
+
+/** Read one message's header lines again from the mailbox, as a pass would open it. */
+async function readAgain(tenantId: string, mappingId: string, ref: string): Promise<MessageRead | null> {
+  const deps = await buildDomainDepsFromMapping(pool(), tenantId, mappingId, 'mail');
+  try {
+    if (!readsHeaderLines(deps.source)) return null;
+    return await deps.source.readHeaderLinesOf(ref, HEADER_LINES_READ);
+  } finally {
+    await deps.close();
+  }
+}
+
+router.get('/:mappingId/senders/:correspondentId', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const tenantId = tenantOf(req, res);
+    if (!tenantId) return;
+    if (!switchedOn(res)) return;
+    const mappingId = paramOf(req, 'mappingId');
+    const correspondentId = paramOf(req, 'correspondentId');
+
+    const found = await withTenantDb(tenantId, pool(), async (db) => {
+      const mine = await yourMailbox(db, req, tenantId, mappingId);
+      if ('refusal' in mine) return mine;
+      if ((await readCorrespondentList(db, tenantId, mappingId)) === null) return { refusal: noYes() };
+      const sender = await readCorrespondent(db, tenantId, mappingId, correspondentId);
+      if (sender === null) return { refusal: senderNotFound() };
+      return { mailbox: mine.mailbox, sender, address: await addressOf(db, tenantId, mine.mailbox) };
+    });
+    if ('refusal' in found) return refuse(res, found.refusal);
+
+    // Opening a sender uses the access the organisation gave: a closed one is refused first.
+    if (await refusedAsClosed(res, tenantId, pool())) return;
+
+    let message: MessageRead | null = null;
+    if (found.sender.lastRef !== null) {
+      try {
+        message = await readAgain(tenantId, mappingId, found.sender.lastRef);
+      } catch (error) {
+        // In our own words: what the provider said stays out of the answer and the log.
+        log.warn('[who-writes] a sender was opened and its mailbox could not be read', {
+          tenantId,
+          mappingId,
+          because: stoppedBecauseOf(error),
+        });
+        return refuse(res, mailboxNotReadable());
+      }
+    }
+    const { ways, withheld } = waysOf(message, found.sender, found.mailbox.sourceKind);
+    const detail: CorrespondentDetail = {
+      sender: correspondentRowOf(found.sender),
+      ways,
+      withheld,
+      address: found.address,
+    };
+    res.json(detail);
+  } catch (error) {
+    serverFault(res, 'correspondent_read_failed', 'reading this sender', error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /:mappingId/senders/:correspondentId/actions : what the person did
+// ---------------------------------------------------------------------------
+
+router.post('/:mappingId/senders/:correspondentId/actions', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const tenantId = tenantOf(req, res);
+    if (!tenantId) return;
+    if (!switchedOn(res)) return;
+    const mappingId = paramOf(req, 'mappingId');
+    const correspondentId = paramOf(req, 'correspondentId');
+    const action = (req.body as { action?: unknown } | undefined)?.action;
+    if (!isCorrespondentAction(action)) return refuse(res, notAnAction());
+    const by = req.userId ?? '';
+
+    const answer = await withTenantDb(tenantId, pool(), async (db) => {
+      const mine = await yourMailbox(db, req, tenantId, mappingId);
+      if ('refusal' in mine) return mine;
+      // *I gave them my new address* only where the address changes (0188 §1.2).
+      if (action === 'moved' && !(await addressOf(db, tenantId, mine.mailbox)).changes) return { refusal: nothingToMove() };
+      const marked = await recordCorrespondentAction(db, tenantId, mappingId, correspondentId, { action, by });
+      if (marked === null) return { refusal: senderNotFound() };
+      if (marked.changed) {
+        await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'marked', correspondentId, action });
+      }
+      return { sender: correspondentRowOf(marked.sender) };
+    });
+    if ('refusal' in answer) return refuse(res, answer.refusal);
+    res.json(answer.sender);
+  } catch (error) {
+    serverFault(res, 'correspondent_mark_failed', 'recording what you did about this sender', error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// DELETE /:mappingId : delete the list, and take the yes back
+// ---------------------------------------------------------------------------
+
+router.delete('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const tenantId = tenantOf(req, res);
+    if (!tenantId) return;
+    if (!switchedOn(res)) return;
+    const mappingId = paramOf(req, 'mappingId');
+    const by = req.userId ?? '';
+    const answer = await withTenantDb(tenantId, pool(), async (db) => {
+      const mine = await yourMailbox(db, req, tenantId, mappingId);
+      if ('refusal' in mine) return mine;
+      const gone = await deleteCorrespondentList(db, tenantId, mappingId);
+      if (gone.deleted) await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'deleted', senders: gone.senders });
+      return { view: await listView(db, tenantId, mine.mailbox, new Date()) };
+    });
+    if ('refusal' in answer) return refuse(res, answer.refusal);
+    res.json(answer.view);
+  } catch (error) {
+    serverFault(res, 'correspondent_list_delete_failed', 'deleting this list', error);
+  }
+});
+
+export default router;

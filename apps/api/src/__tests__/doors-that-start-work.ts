@@ -14,7 +14,7 @@
  *
  * What is here:
  *
- *  - `enqueueDoors`, the eight doors that enqueue a task on a person's press,
+ *  - `enqueueDoors`, the nine doors that enqueue a task on a person's press,
  *    each with the rows it would write before it enqueues;
  *  - the sweep's reading of the source: every shipped file, and its code
  *    without comments;
@@ -59,14 +59,68 @@ export interface EnqueueFixture {
   readonly tenant: string;
   /** `SELECT count(*) AS n …`, on the guard's own database. */
   readonly count: (sqlText: string, params: unknown[]) => Promise<number>;
+  /** A statement on the guard's own database, as its owner: what a door's `reset` puts back. */
+  readonly run: (sqlText: string, params: unknown[]) => Promise<void>;
+}
+
+/** The member every guard signs in as (`authenticate`'s stand-in in each). */
+export const THE_MEMBER = 'tester';
+
+/** The person the member is, in the scan door's rows (workplan 0188). */
+const THE_MEMBERS_PERSON = '01880005-e29b-41d4-a716-446655440041';
+
+/**
+ * The rows the scan for the list of who writes needs before it enqueues
+ * (workplan 0188 T5; ADR-0056), on the guard's running migration: the
+ * migration is with the person the signed-in member is, it copies mail, the
+ * first copy of that mail is in, and a yes is on record. And the switch is on
+ * for this process. Called once, from each guard's `beforeAll`.
+ */
+export async function seedTheScanDoor(
+  run: (sqlText: string, params: unknown[]) => Promise<void>,
+  f: { readonly tenant: string; readonly active: string },
+): Promise<void> {
+  process.env.OWNPACE_WHO_WRITES = 'true';
+  // The member, where the guard has not made one: a person names a member of the organisation.
+  await run(
+    `INSERT INTO tenant_member (tenant_id, user_id, email, role) VALUES ($1, $2, 'member@example.invalid', 'owner')
+     ON CONFLICT (tenant_id, user_id) DO NOTHING`,
+    [f.tenant, THE_MEMBER],
+  );
+  await run(`INSERT INTO person (id, tenant_id, display_name, user_id) VALUES ($1, $2, 'The member', $3)`, [
+    THE_MEMBERS_PERSON,
+    f.tenant,
+    THE_MEMBER,
+  ]);
+  await run('INSERT INTO person_migration (mapping_id, person_id, tenant_id) VALUES ($1, $2, $3)', [
+    f.active,
+    THE_MEMBERS_PERSON,
+    f.tenant,
+  ]);
+  await run(
+    `INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, 'email', true)
+     ON CONFLICT (mapping_id, domain) DO NOTHING`,
+    [f.tenant, f.active],
+  );
+  await run(
+    `INSERT INTO migration_status (tenant_id, mapping_id, domain, state, completed_at) VALUES ($1, $2, 'email', 'completed', now())
+     ON CONFLICT (tenant_id, mapping_id, domain) DO UPDATE SET completed_at = now()`,
+    [f.tenant, f.active],
+  );
+  await run(`INSERT INTO correspondent_list (tenant_id, mapping_id, consented_by, notice) VALUES ($1, $2, $3, '2026-12-25')`, [
+    f.tenant,
+    f.active,
+    THE_MEMBER,
+  ]);
 }
 
 /** The migration routes' path prefix, as the spec writes it. */
 export const M = '/api/migrations/{mappingId}';
 
 /**
- * The eight doors that enqueue a task on a person's press, on 2026-09-27: four
- * in each of the two migration routers. A door added later is one more here.
+ * The doors that enqueue a task on a person's press: eight on 2026-09-27, four
+ * in each of the two migration routers, and a ninth since workplan 0188, the
+ * scan for the list of who writes. A door added later is one more here.
  */
 export function enqueueDoors(f: EnqueueFixture): readonly Door[] {
   const auditRows = () => f.count('SELECT count(*) AS n FROM audit_log WHERE tenant_id = $1', [f.tenant]);
@@ -139,6 +193,26 @@ export function enqueueDoors(f: EnqueueFixture): readonly Door[] {
       spec: `${M}/confirm`,
       accepted: 202,
       task: 'run-confirmation',
+    },
+    {
+      // The ninth (workplan 0188 T5): a person starts the scan that makes the
+      // list of who writes to their mailbox. Its rows are `seedTheScanDoor`'s.
+      name: 'a scan for the list of who writes to a mailbox',
+      path: `/api/correspondents/${f.active}/scan`,
+      spec: '/api/correspondents/{mappingId}/scan',
+      accepted: 202,
+      task: 'run-correspondent-scan',
+      wrote: async () =>
+        (await f.count(`SELECT count(*) AS n FROM correspondent_list WHERE mapping_id = $1 AND scan_state <> 'never'`, [f.active])) +
+        (await auditRows()),
+      // A press that went through leaves a scan under way, and the next press
+      // would be told so: the row as it was before any scan.
+      reset: () =>
+        f.run(
+          `UPDATE correspondent_list SET scan_state = 'never', scan_started_at = NULL, scan_touched_at = NULL,
+                  scan_ended_at = NULL, stopped_because = NULL WHERE mapping_id = $1`,
+          [f.active],
+        ),
     },
   ];
 }

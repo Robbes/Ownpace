@@ -450,6 +450,7 @@ export const SCAN_PACE = 'scan_pace';
 export const SENDER_NOT_FOUND = 'sender_not_found';
 export const NOTHING_TO_MOVE = 'nothing_to_move';
 export const INVALID_CORRESPONDENT_REQUEST = 'invalid_request';
+export const MAILBOX_NOT_READABLE = 'mailbox_not_readable';
 
 /** A refusal as it is answered: `{error, message, messageNl}`, and what it names. */
 export interface CorrespondentRefusal {
@@ -569,6 +570,17 @@ export function nothingToMove(): CorrespondentRefusal {
   return refusal(NOTHING_TO_MOVE, {
     en: 'The address of this mailbox stays the same, so there is no new address to give a sender. You can mark it as stopped or kept.',
     nl: 'Het adres van deze mailbox blijft hetzelfde, dus er is geen nieuw adres om aan een afzender door te geven. U kunt aangeven dat u bent gestopt of dat u het houdt.',
+  });
+}
+
+/**
+ * The old mailbox could not be read when a sender was opened. Said in our own
+ * words: what the provider answered stays out of the answer.
+ */
+export function mailboxNotReadable(): CorrespondentRefusal {
+  return refusal(MAILBOX_NOT_READABLE, {
+    en: 'The old mailbox could not be read just now, so this sender’s ways to unsubscribe could not be looked up. Try again later.',
+    nl: 'De oude mailbox kon nu niet worden gelezen, dus de manieren om u bij deze afzender af te melden konden niet worden opgezocht. Probeer het later opnieuw.',
   });
 }
 

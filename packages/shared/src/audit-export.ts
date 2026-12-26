@@ -89,6 +89,14 @@ export const AUDIT_DETAIL_FIELDS = {
   addressChange: 'keep',
   // The person an address change is for, on managed: their id, naming nobody.
   personId: 'keep',
+  // The list of who writes to a mailbox (ADR-0056; workplan 0188 T3): a sender
+  // by its row's id, never by its name or its domain; the version of the
+  // notice a yes was given to; how many senders went with a deleted list; and
+  // what a person marked for one (stopped, moved, kept, cleared).
+  correspondentId: 'keep',
+  notice: 'keep',
+  senders: 'keep',
+  mark: 'keep',
   // Counts, codes and states.
   refused: 'keep',
   kind: 'keep',
