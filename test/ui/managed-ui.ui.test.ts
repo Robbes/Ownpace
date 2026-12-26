@@ -260,6 +260,13 @@ const FIXTURES: Record<string, unknown> = {
    */
   [`GET /api/problem-reports/available`]: { available: true },
   /**
+   * WHETHER THE LIST OF WHO WRITES TO A MAILBOX IS OFFERED (workplan 0188),
+   * asked by a person's page and by Finish's step 4. Off, as a deployment
+   * answers until its operator turns the list on: the entry is drawn nowhere,
+   * so every page here is as it was. The list's own case below turns it on.
+   */
+  [`GET /api/correspondents`]: { enabled: false, mailboxes: [] },
+  /**
    * THE ORGANISATION'S ADDRESS CHANGES (workplan 0168 §6.3), read by *Start a
    * migration*, the person's page, the team screen, the migration page and the
    * Sharing checklist. An empty table, as most organisations have: every page
@@ -4796,6 +4803,126 @@ describe('a calendar shared again on the new system, on a phone (0171 T7)', () =
     } finally {
       failures.delete(`POST ${at}/opa/decision`);
       for (const key of [...Object.keys(added), `GET ${at}`]) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * WHO STILL WRITES TO A MAILBOX, ON A PHONE, IN DUTCH (workplan 0188 T6, T8;
+ * ADR-0056, proposed). The unit tests hold what the page says in each state.
+ * What only a browser shows is somebody doing it on a phone: the notice read
+ * before anything else, the yes, the list in its groups with no link in it,
+ * one sender opened with the link its own mail offered, and the way in from
+ * the person's own page, which is drawn only once the server names a mailbox.
+ */
+describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
+  const at = `/api/correspondents/${MAPPING}`;
+  const NOTICE = '2026-12-25';
+  const sender = (id: string, kind: string, name: string | null, domain: string, confirmed = true) => ({
+    id,
+    kind,
+    name,
+    domain,
+    messages: 12,
+    firstSeenAt: '2026-01-05T10:00:00.000Z',
+    lastSeenAt: '2026-11-01T10:00:00.000Z',
+    howOften: 'monthly',
+    offers: { link: true, mail: true, oneClick: false },
+    confirmed,
+    mark: null,
+    markedAt: null,
+  });
+  const SHOP = sender('0188f001-e29b-41d4-a716-446655440001', 'list', 'De Winkel', 'winkel.example');
+  const scan = {
+    state: 'finished',
+    startedAt: '2026-12-01T12:00:00.000Z',
+    endedAt: '2026-12-01T12:01:00.000Z',
+    foldersTotal: 3,
+    foldersRead: 3,
+    messagesRead: 1234,
+    stoppedBecause: null,
+    periodFrom: '2025-12-01T12:00:00.000Z',
+  };
+  const view = (consented: boolean) => ({
+    mappingId: MAPPING,
+    mailbox: 'jan@oud.example',
+    notice: NOTICE,
+    consent: consented ? { at: '2026-12-01T12:00:00.000Z', notice: NOTICE } : null,
+    scan: consented ? scan : null,
+    address: { changes: true, newAddress: 'jan@nieuw.example' },
+    senders: consented
+      ? [
+          SHOP,
+          sender('0188f001-e29b-41d4-a716-446655440002', 'automated', 'Bank', 'bank.example'),
+          sender('0188f001-e29b-41d4-a716-446655440003', 'unsure', null, 'een-heel-lang-domein-van-een-vereniging.example', false),
+        ]
+      : [],
+  });
+
+  it('reads the notice, says yes, sees the list with no link in it, and opens one sender', async () => {
+    const before = FIXTURES['GET /api/correspondents'];
+    const added: Record<string, unknown> = {
+      [`GET ${at}`]: view(false),
+      [`PUT ${at}/consent`]: new FromBody(() => {
+        FIXTURES[`GET ${at}`] = view(true);
+        return view(true);
+      }),
+      [`POST ${at}/scan`]: new FromBody(() => ({ started: true, scan })),
+      [`GET ${at}/senders/${SHOP.id}`]: {
+        sender: SHOP,
+        ways: [
+          { kind: 'link', url: 'https://winkel.example/afmelden/4', host: 'winkel.example' },
+          { kind: 'mail', href: 'mailto:afmelden@winkel.example?subject=afmelden', address: 'afmelden@winkel.example', subject: 'afmelden' },
+        ],
+        withheld: null,
+        address: { changes: true, newAddress: 'jan@nieuw.example' },
+      },
+    };
+    Object.assign(FIXTURES, added, {
+      'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false }] },
+    });
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open(`/mappings/${MAPPING}/who-writes`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('heading', { name: 'Wie schrijft er nog naar jan@oud.example?' }).waitFor({ timeout: 15_000 });
+      // The notice, before anything was read.
+      const notice = await l.text();
+      expect(notice).toContain('Niet het onderwerp, en niet het bericht zelf.');
+      expect(notice).toContain('Ownpace verstuurt niets.');
+      expect(notice).toContain('Alleen u ziet de lijst.');
+      await expectItFitsAPhone(page, 'the yes of who writes');
+      expect(apiBodies.slice(bodiesBefore), 'something was written before the yes').toEqual([]);
+
+      await page.getByRole('button', { name: 'Ja, maak de lijst' }).click();
+      await page.getByRole('heading', { name: 'Nieuwsbrieven en marketing' }).waitFor({ timeout: 15_000 });
+      expect(apiBodies.slice(bodiesBefore).map(({ key, body }) => ({ key, body }))).toEqual([
+        { key: `PUT ${at}/consent`, body: { notice: NOTICE } },
+        { key: `POST ${at}/scan`, body: null },
+      ]);
+      const list = await l.text();
+      expect(list).toContain('Uw adres wordt jan@nieuw.example');
+      expect(list).toContain('De Winkel (winkel.example)');
+      expect(list).toContain('een-heel-lang-domein-van-een-vereniging.example');
+      // The list itself holds no link out of the app.
+      expect(await page.locator('main a[href^="http"], main a[href^="mailto:"]').count()).toBe(0);
+      await expectItFitsAPhone(page, 'the list of who writes');
+
+      await page.getByRole('button', { name: 'Wat kan ik doen met De Winkel (winkel.example)?' }).click();
+      const link = page.getByRole('link', { name: 'Open hun afmeldpagina op winkel.example' });
+      await link.waitFor({ timeout: 10_000 });
+      expect(await link.getAttribute('href')).toBe('https://winkel.example/afmelden/4');
+      expect(await link.getAttribute('rel')).toContain('noopener');
+      expect(await l.text()).toContain('Ownpace verstuurt niets. Dit doet u zelf:');
+      expect(await page.getByRole('button', { name: 'Ik heb mijn nieuwe adres doorgegeven' }).count()).toBe(1);
+      await expectItFitsAPhone(page, 'a sender of the list, opened');
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expect(l.errors, 'the list of who writes raised errors in the browser').toEqual([]);
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES['GET /api/correspondents'] = before;
     }
   });
 });

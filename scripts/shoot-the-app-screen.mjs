@@ -96,6 +96,10 @@ const LAYOUT = {
   // The organisation's address changes, which the person's page reads (0168
   // §6.3): none, as most organisations have, and as the UI smoke answers.
   'GET /api/address-changes': { rows: [], door: 'api', file: null },
+  // Whether the list of who writes to a mailbox is offered, which the person's
+  // page asks (workplan 0188): it is off, as a deployment answers until its
+  // operator turns it on, so the picture has no entry for it.
+  'GET /api/correspondents': { enabled: false, mailboxes: [] },
   // Whether the organisation was closed, which the line above every page reads
   // (workplan 0144 T8): it was not, so that line is not there.
   [`GET /api/tenants/${TENANT}/closure`]: { closed: false },
