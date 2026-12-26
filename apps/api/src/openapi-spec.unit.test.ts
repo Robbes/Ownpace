@@ -56,8 +56,22 @@ const API_ROOT = join(import.meta.dirname, '..');
  * Mount strings are asserted against index.ts below, so moving a router in the
  * code fails here rather than silently making the checks vacuous.
  */
-const MOUNTS: ReadonlyArray<{ prefix: string; files: string[]; mountedIn?: string }> = [
-  { prefix: '/api/tenants/{tenantId}/members', files: ['src/routes/tenants/members.ts'], mountedIn: 'src/routes/tenants/index.ts' },
+const MOUNTS: ReadonlyArray<{ prefix: string; files: string[]; mountedIn?: string; mountedBy?: string }> = [
+  {
+    prefix: '/api/tenants/{tenantId}/members',
+    files: ['src/routes/tenants/members.ts'],
+    mountedIn: 'src/routes/tenants/index.ts',
+    mountedBy: "router.use('/:tenantId/members'",
+  },
+  // A list of who writes, made from an account (workplan 0188 §12): its own
+  // file, mounted on the list's router under a fixed first segment, before
+  // the doors whose first segment is a migration's id.
+  {
+    prefix: '/api/correspondents/accounts',
+    files: ['src/routes/correspondents/accounts.ts'],
+    mountedIn: 'src/routes/correspondents.ts',
+    mountedBy: "router.use('/accounts'",
+  },
   { prefix: '/api/billing/webhooks', files: ['src/routes/billing/webhooks.ts'] },
   { prefix: '/api/tenants', files: ['src/routes/tenants/index.ts'] },
   // One router, two prefixes — `/ready` for a probe that speaks to the API
@@ -223,10 +237,11 @@ describe('openapi.yaml is a real OpenAPI document', () => {
 describe('the spec and the routers agree', () => {
   it('mounts the routers where MOUNTS says they are', () => {
     const index = read('src/index.ts');
-    for (const { prefix, files, mountedIn } of MOUNTS) {
+    for (const { prefix, files, mountedIn, mountedBy } of MOUNTS) {
       if (mountedIn) {
-        // Nested router: asserted where it is actually mounted.
-        expect(read(mountedIn)).toContain("router.use('/:tenantId/members'");
+        // Nested router: asserted where it is actually mounted, by the call that mounts it.
+        expect(mountedBy, `${prefix} is nested and does not say by which call`).toBeDefined();
+        expect(read(mountedIn)).toContain(mountedBy!);
         continue;
       }
       expect(index, `index.ts should mount ${prefix}`).toContain(`app.use('${prefix}'`);

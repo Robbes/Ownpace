@@ -283,7 +283,9 @@ const Layout: React.FC = () => {
     retry: false,
     staleTime: 5 * 60_000,
   });
-  const offersWhoWrites = whoWrites.data?.enabled === true && whoWrites.data.mailboxes.length > 0;
+  // A mailbox of a migration of theirs, or an account in no migration yet that a list can be made from (0188 §12).
+  const offersWhoWrites =
+    whoWrites.data?.enabled === true && whoWrites.data.mailboxes.length + whoWrites.data.accounts.length > 0;
 
   /**
    * THE COUNT BESIDE *NEEDS YOU* (0153 T3 (c)): what the Migrations cards count,

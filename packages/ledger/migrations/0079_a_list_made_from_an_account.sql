@@ -1,0 +1,83 @@
+-- A LIST OF WHO WRITES, MADE FROM AN ACCOUNT (ADR-0056 and its amendment log;
+-- workplan 0188 §12; migration 0078 made the three tables).
+--
+-- A list hung on a migration: one row per migration, keyed by its id. The
+-- owner, on first using it (2026-12-26): *"I want to use this new features
+-- after a mailbox was added as an account. So, even before it was added
+-- within a migration."* An account that is in no migration has no migration's
+-- id to hang a list on, so the key is given a name of its own and a second
+-- thing it can be.
+--
+-- ## What a list hangs on
+--
+-- `anchor_id` is the key, as `mapping_id` was until now (the column is
+-- renamed, in `correspondent_list` and in `correspondent`). It is the id of
+-- ONE of two rows, and the list's row says which:
+--
+--   - `mapping_id`: a migration (`mailbox_mapping`). Every list made before
+--     this migration, and every list of the self-host appliance, which has no
+--     accounts apart from its migrations.
+--   - `connection_id`: an account (`connection`) that is in no migration of
+--     mail, on managed.
+--
+-- Exactly one is set, and `anchor_id` is that one (the CHECK). Each keeps
+-- its own ON DELETE CASCADE, so a list still goes with its migration, and a
+-- list made from an account goes with the account.
+--
+-- ## A list that moves into a migration
+--
+-- When an account with a list is put into a migration, its list becomes that
+-- migration's: the row's `connection_id` is emptied, its `mapping_id` set,
+-- and `anchor_id` follows. The senders must follow in the same statement, so
+-- their key to the list is ON UPDATE CASCADE from here on. What the person
+-- marked hangs on the sender's own id, which does not move.
+--
+-- Nothing is deleted and no row is lost: the rename keeps every value, and
+-- the one UPDATE copies each existing key into `mapping_id`, which is what
+-- it was. Run by the owner of the tables, as every migration is, so row
+-- security does not hide a row from it (`migrate.ts`).
+--
+-- The system role's grants for the nightly clean-up are the managed chain's
+-- (managed 0080).
+
+ALTER TABLE public.correspondent_list RENAME COLUMN mapping_id TO anchor_id;
+ALTER TABLE public.correspondent RENAME COLUMN mapping_id TO anchor_id;
+
+ALTER TABLE public.correspondent_list DROP CONSTRAINT correspondent_list_mapping_id_fkey;
+ALTER TABLE public.correspondent_list ADD COLUMN mapping_id uuid;
+ALTER TABLE public.correspondent_list ADD COLUMN connection_id uuid;
+
+UPDATE public.correspondent_list SET mapping_id = anchor_id;
+
+ALTER TABLE public.correspondent_list
+  ADD CONSTRAINT correspondent_list_mapping_id_fkey FOREIGN KEY (mapping_id)
+    REFERENCES public.mailbox_mapping(id) ON DELETE CASCADE;
+ALTER TABLE public.correspondent_list
+  ADD CONSTRAINT correspondent_list_connection_id_fkey FOREIGN KEY (connection_id)
+    REFERENCES public.connection(id) ON DELETE CASCADE;
+-- One of the two, and the key is that one.
+ALTER TABLE public.correspondent_list
+  ADD CONSTRAINT correspondent_list_anchor_check
+    CHECK ((((mapping_id IS NULL) <> (connection_id IS NULL))
+      AND (anchor_id = COALESCE(mapping_id, connection_id))));
+
+-- The senders follow a list that moves into a migration.
+ALTER TABLE public.correspondent DROP CONSTRAINT correspondent_list_fkey;
+ALTER TABLE public.correspondent
+  ADD CONSTRAINT correspondent_list_fkey FOREIGN KEY (tenant_id, anchor_id)
+    REFERENCES public.correspondent_list(tenant_id, anchor_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+-- An account's lists are found by the account (the first door, the clean-up).
+CREATE INDEX correspondent_list_connection_idx
+  ON public.correspondent_list USING btree (connection_id) WHERE (connection_id IS NOT NULL);
+
+COMMENT ON TABLE public.correspondent_list IS
+  'The list of who writes to one mailbox, and the person''s yes to it (ADR-0056; workplan 0188 §8.3, §12). One row per mailbox: a migration''s (mapping_id) or, on managed, an account''s that is in no migration of mail (connection_id). No header line is read for the list while there is no row; deleting it takes the yes back and deletes the senders and what was marked for them.';
+COMMENT ON COLUMN public.correspondent_list.anchor_id IS
+  'What the list hangs on, and its key: the id of its migration (mapping_id) or of its account (connection_id), whichever is set. Never both.';
+COMMENT ON COLUMN public.correspondent_list.mapping_id IS
+  'The migration this list is of, or NULL for a list made from an account. Deleting the migration deletes the list.';
+COMMENT ON COLUMN public.correspondent_list.connection_id IS
+  'The account this list was made from while it was in no migration of mail, or NULL for a migration''s list. Deleting the account deletes the list. Emptied when the list moves into a migration of that account.';
+COMMENT ON COLUMN public.correspondent.anchor_id IS
+  'The list this sender is on, by the list''s own key (correspondent_list.anchor_id). It follows a list that moves into a migration.';

@@ -25,7 +25,40 @@ digest: `privacy.md` c765c5274a1a, `privacy.nl.md` 80a2ccb19a36. Two Dutch words
 differed (*aanbieder* for *provider*, *sub a* for *onder a*). Said to the owner with it, and not
 decided: §13 of the policy promises notice of material changes; §6's first line still says
 *only* of the migration, beside the new line for the list; and the two questions for the lawyer
-(§11 A8). **In a pull request of its own since 2026-12-26**, opened on the owner's word above.
+(§11 A8). **Merged to `main` on 2026-12-26** (#2551, `0f854b4`), by the owner's word that day:
+*"merge 2551"*.
+
+**2026-12-26: the owner's first reading on the OTA stack, and what it changed.** The owner opened
+the list of a mailbox that is leaving its provider, said yes, sent a screenshot, and asked three
+things. All of it is on the branch, **not merged**; the new sentences wait for the owner, and so
+does the one change to what ADR-0056 says (its Amendment log):
+
+- **The page said *Your address stays the same*.** No confirmed row of the address changes named
+  that mailbox, and the page read that as the news that the address stays. It is not: a mailbox
+  that leaves its provider has no such row either, until its new address is confirmed. The page
+  now says what is known, that no new address is confirmed, and where one is confirmed (§1.2,
+  §6.2). The refusal of *I gave them my new address* says the same.
+- **A reading no longer waits for the first copy of the mailbox's mail.** The page asked a yes,
+  and the reading it was given for was refused as *Not started*, because that copy was still
+  being made. The owner: *"Why can it not read it before a migration?? Maybe one likes to
+  cleanup first?"* The wait was this plan's own caution (§3, §8.4), not a decision of the
+  owner's, and tidying up before or while the mail is copied is what the list is for. So the
+  wait is gone, in both editions (§8.4; §11 A21).
+- **Where the list is offered, a sentence says when it can be made** (the owner: *"That should be
+  made more clear"*): as soon as a mailbox is in a migration, before or while its mail is copied,
+  and afterwards too, up to 90 days after its mail migration finished (§6.5).
+- **No list is made once its 90 days are over.** Found while answering *"It can then do that in
+  retrospect?"*: a yes given on day 100 made a list that was kept past its term until the nightly
+  clean-up deleted it, which is not what §5.1 and the privacy policy's §4.7 say. The yes and the
+  scan now refuse `term_over`, and the list's answer says it beforehand (`cannotStart`, §8.5), so
+  the page asks no yes and says why in the place of its buttons (§6.1; §11 A22).
+- **Asked, and then built behind a switch of its own: a list for an account that is in no
+  migration** (the owner: *"Why is an added account not enough?"*, and then: *"I want to use this
+  new features after a mailbox was added as an account. So, even before it was added within a
+  migration."*). §12 is that step, on a branch of its own on top of this one.
+
+Seen on the same screenshot and left as it is: the page's small line with its name, above the
+heading, repeats what the bar says since the fit review.
 
 **The OTA stack has the switch set** (the owner, 2026-12-26: *"Ive upsert the var on ota"*). It
 takes effect when that stack is next brought up: by the nightly gate, from `main`, or by hand. So
@@ -45,10 +78,11 @@ request was open (which starts no CI); one pull request is opened now that step 
 | T4 the scan | ✅ built | one engine; the worker's eighteenth job, and the appliance's scheduler. Since the fit review: read in parts by itself, held by an operator's hold, and tried again only where that can help (§8.4) |
 | T5 the contract and the doors | ✅ built | seven doors in both editions, described in `openapi.yaml` |
 | T6 the screens | ✅ built | `/mappings/{id}/who-writes` and, since the fit review, the menu's entry and its page `/who-writes` (§6.5), English and Dutch; the way in on a person's page, a migration's page and Finish step 4 |
-| T7 the words outside the app | ✅ written, in its own pull request | both privacy texts carry §5.3's words under 1.0 (the owner, 2026-12-26: *"Privacy words are fine"*, *"keep 1.0"*), with their pin; `docs/google-oauth-verification.md` §3, §4 and §4a say it |
+| T7 the words outside the app | ✅ merged (#2551) | both privacy texts carry §5.3's words under 1.0 (the owner, 2026-12-26: *"Privacy words are fine"*, *"keep 1.0"*), with their pin; `docs/google-oauth-verification.md` §3, §4 and §4a say it |
 | T8 tested where it runs | 🟡 partly | on PostgreSQL, in the browser, on the real appliance: run here. On Stalwart: run by CI on pull request #2544 (below). The managed gate's section: written, run against stand-ins only. An appliance E2E scenario: **not written** |
 | T9 Support's counts | ✅ built | two counts on the operator's page of an organisation, never a name |
 | T10 the watch (step 2) | 📋 not started | by the brief: only after step 1 is whole and green |
+| T12 a list made from an account (§12) | 🟡 built on its own branch, behind `OWNPACE_WHO_WRITES_ACCOUNTS`, off | managed only: ledger 0079 and managed 0080, six doors, the job, the Accounts page's link. Its privacy words and its change to ADR-0056 wait for the owner; never run against a real mailbox |
 | T11 step 3 and the one-click request | 🅿️ parked | the owner's next word (§10 D1, D5) |
 
 **What an independent review of the branch found, and what was done (2026-12-26).** Before the pull
@@ -218,6 +252,15 @@ The screen says which of the two it is (§6.2). The rule is one fact: is there a
 `address_change` whose old address is this mailbox's address (`addressKey`,
 `packages/shared/src/address-forms.ts`).
 
+**No confirmed row is not the news that the address stays** (2026-12-26, the owner's first reading
+on the OTA stack). The fact has two values and the world has three: a new address is confirmed;
+the address stays; or the address changes and nobody has confirmed the new one yet, which is
+where every mailbox that leaves its provider starts. The last two look the same to the rule, so
+the screen says only what is known: *no new address is confirmed for this mailbox*, what the list
+shows meanwhile (how to stop a sender), and where a new address is confirmed (*Addresses*, on the
+person's own page). What a sender can be is as the table says: stopped only, until a row is
+confirmed.
+
 ### 1.3 The steps (decided, §10 D1)
 
 | Step | What | In this plan |
@@ -380,8 +423,10 @@ reopens this.
 - **A scan that did not finish says how far it came** (hard rule 9): folders read of folders
   found, messages read, and why it stopped, as a category. An empty list is shown as *nothing
   found* only after a scan that finished.
-- **The scan is never a side effect of a pass.** A person starts it. It runs after the first copy
-  of mail is in, so that it never competes with the copy for the provider's patience.
+- **The scan is never a side effect of a pass.** A person starts it. Until 2026-12-26 it also
+  waited for the first copy of mail, so that it never competed with that copy for the provider's
+  patience; it no longer does (§8.4, §11 A21). A reading asks nine header lines a message and no
+  message, in parts, and a provider that refuses ends that part, to be gone on with later.
 - **No sender's name goes into a log, a job's record, a mail or the audit log.** A job carries ids
   only (ADR-0004); the audit log names a row by its id.
 
@@ -590,6 +635,15 @@ page never says *plan*.
 Before anything is read, the page shows the notice and two buttons. Nothing is ticked beforehand,
 and *Not now* leaves nothing behind.
 
+**Nothing is asked that cannot be done** (2026-12-26). No list is made once its 90 days are over
+(§5.1). Where they are, the page shows the notice and, in the place of the two buttons, why:
+*This mailbox's mail migration finished more than 90 days ago, so a list can no longer be made
+for it.* / *De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er
+geen lijst meer voor worden gemaakt.* These are the doors' own words of refusal (`term_over`),
+said beforehand and not as a refusal. A list that is still there in its last hours keeps what it
+shows, and the same sentence stands where its start button was. **A draft that waits for the
+owner.** The page does not wait for the first copy of the mailbox's mail (§8.4).
+
 | | English | Dutch (the owner's since 2026-12-26) |
 |---|---|---|
 | Title | Who still writes to ‹address›? | Wie schrijft er nog naar ‹adres›? |
@@ -604,8 +658,14 @@ and *Not now* leaves nothing behind.
 ### 6.2 The list
 
 - **Which of the two it is**, at the top: *Your address changes to ‹new›: tell each sender, or
-  stop it.* or *Your address stays the same: there is nothing to tell. You can stop what you no
-  longer want.*
+  stop it.* or, where no new address is confirmed (§1.2), **a draft that waits for the owner**:
+  *No new address is confirmed for this mailbox, so the list shows only how to stop a sender.
+  Does your address change? Confirm the new address first, under Addresses on your own page. The
+  list then also shows how to give it to each sender.* / *Voor deze mailbox is geen nieuw adres
+  bevestigd. De lijst laat daarom alleen zien hoe u een afzender stopt. Verandert uw adres?
+  Bevestig dan eerst het nieuwe adres, onder Adressen op uw eigen pagina. Daarna laat de lijst ook
+  zien hoe u het aan elke afzender doorgeeft.* Until 2026-12-26 this place said that the address
+  stays the same, which the rule does not know.
 - **How far the reading came**: reading (folders read of folders found), finished on ‹day›, or
   stopped at ‹n› of ‹m› folders with the reason as a category and *Go on*. Nothing found is said
   only after a reading that finished.
@@ -660,6 +720,18 @@ named no screen. Now:
   are: the list is not turned on here; it is, and no mailbox here is yours; the read failed. Where
   the list is not turned on, somebody who typed the address reads that one sentence and nothing
   else of it.
+- **When a list can be made is said where it is offered** (2026-12-26; the owner: *"That should be
+  made more clear"*): under the heading of that page, and on the entry on a person's page, a
+  migration's page and Finish, after the sentence that says what it is for. **A draft that waits
+  for the owner:** *You can do this as soon as a mailbox is in a migration here: before or while
+  its mail is copied, and afterwards too, up to 90 days after its mail migration has finished.
+  The old mailbox must still be there to read.* / *Dat kan zodra een mailbox hier in een migratie
+  staat: voordat of terwijl de mail wordt gekopieerd, en ook daarna nog, tot 90 dagen nadat de
+  mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel te lezen zijn.*
+  Nothing is kept for the list while a migration runs: the old mailbox is read once more for
+  it, after the yes, which is why it can be made afterwards and why the mailbox must still be
+  there. Beside a mailbox whose 90 days are over the page says so (*Finished more than 90 days
+  ago* / *Meer dan 90 dagen geleden afgerond*) in the yes's place.
 - **A mailbox's list is a screen under its migration**, as Sharing and the report are: the bar
   names it (*Subscriptions/services — {migration}*), the arrow goes up to the migration, and
   *Not now* goes there too, never back in history. `MAPPING_SCREENS` did not know the route; a
@@ -760,8 +832,8 @@ managed and by the appliance's scheduler. Modelled on discovery
 (`apps/worker/src/jobs/run-discovery.ts`): ids only in its payload (ADR-0004), the application
 role under row security, one run at a time per mailbox.
 
-It refuses, each with its own code: no yes; the switch off; the first copy of mail not in yet; a
-scan already running; on managed, a closed or held organisation, and on Free a second scan within
+It refuses, each with its own code: no yes; the switch off; the list's 90 days over (`term_over`,
+which the yes refuses too); a scan already running; on managed, a closed or held organisation, and on Free a second scan within
 the pace of a pass (once a day outside the Alpha; `packages/managed/src/pace.ts`). It reads folder
 by folder in batches, writes each batch's counts and cursor in one transaction, stops taking work
 ten minutes before the job's hour ends, and records how far it came.
@@ -801,8 +873,9 @@ whatever is still open when the task ends is said to be interrupted.
 - **The daily download meter does not count a scan.** The meter counts the messages a pass
   downloads and, by its own rule, not what it lists: listings and envelopes are small against a
   message, and the ceiling carries headroom for them (`imapflow-source.ts`, workplan 0090 T3). A
-  scan reads nine header lines a message and no message, so it is a listing by that rule, and it
-  runs only after the first copy is in. On Graph its requests go through the organisation's
+  scan reads nine header lines a message and no message, so it is a listing by that rule. Since
+  2026-12-26 it may run while the first copy is still being made (§11 A21), which makes the
+  measurement A18 asks for worth more. On Graph its requests go through the organisation's
   request budget, as a pass's do; IMAP has no request budget for a pass either. Not measured on a
   real mailbox (§11 A18).
 - **A scan whose worker is killed for good** (the job's three attempts spent while it read) stays
@@ -828,8 +901,8 @@ One contract for both editions (ADR-0026), in `packages/shared/src/correspondent
 | Door | Does |
 |---|---|
 | `GET /correspondents` | whether the feature is on here, and which mailboxes are yours |
-| `GET /correspondents/{mappingId}` | the yes, the scan's state, whether the address changes, the senders |
-| `PUT /correspondents/{mappingId}/consent` | records the yes, naming the notice it was given to |
+| `GET /correspondents/{mappingId}` | the yes, the scan's state, why no reading can start now, if so (`cannotStart`), whether a new address is confirmed, the senders |
+| `PUT /correspondents/{mappingId}/consent` | records the yes, naming the notice it was given to; refuses `term_over` once the list's 90 days are over |
 | `POST /correspondents/{mappingId}/scan` | starts a scan |
 | `GET /correspondents/{mappingId}/senders/{correspondentId}` | reads the last message's lines again and says what can be done |
 | `POST /correspondents/{mappingId}/senders/{correspondentId}/actions` | records what the person did |
@@ -971,9 +1044,24 @@ that changing it is one place in the code.
 - **A2 — The English name.** ~~Assumed~~ **Decided: *Subscriptions/services*** (the owner,
   2026-12-26: *"3: ok"*). It is `whoWrites.name`.
 - **A3 — The list hangs on the mail migration, not on the connected account.** *Why:* the 90
-  days, the first copy, the person and the purge are all facts of a migration, and the appliance
-  has no account rows. *Cost:* two migrations that read one mailbox have two lists. *To change:*
-  the key of `correspondent_list`.
+  days, the person and the purge are all facts of a migration, and the appliance has no account
+  rows. *Cost:* two migrations that read one mailbox have two lists. *To change:* the key of
+  `correspondent_list`. **Asked by the owner on 2026-12-26** (*"But why does it need adding to a
+  migration? Why is an added account not enough?"*) **and not decided.** What an account alone
+  does not say: **whose mailbox it is** (one account can hold many people's mailboxes, and §4's
+  rule is *only the person whose mailbox it is*; today only a migration says that a mailbox is
+  a person's), and **when the keeping ends** (the 90 days are counted from the mail migration's
+  end). So a list for an account in no migration needs a rule for whose it is (for example: a
+  personal account, for the member who added it), another end of its term, tables keyed by the
+  account's mailbox in a new migration of the chain, new words in the privacy policy's §4.7,
+  and an amendment of ADR-0056. Since A21 a list can be made from the moment a migration is
+  started, and unsubscribing changes nothing in what is copied.
+  **The owner came back to it the same day**, twice: *"When i add accounts, we know what it
+  carries, like email, right? So, why not be able to scan the mail after having added it as
+  account?"*, and then *"I want to use this new features after a mailbox was added as an account.
+  So, even before it was added within a migration."* **So it is built, as §12 says**: a list
+  hangs on a migration or on an account that is in no migration of mail. What this assumption
+  still holds is the appliance, and a migration's own list.
 - **A4 — The period looked at is twelve months** back from the first scan. *Why:* a yearly
   renewal mail falls inside it; older mail mostly names senders who stopped by themselves. *To
   change:* `MONTHS_LOOKED_BACK`.
@@ -1032,3 +1120,213 @@ that changing it is one place in the code.
   the mailbox needs on managed, and thirty a press on the appliance. On Free the pace counts
   readings that came to their end. *Why:* a read-back works so, and half a list with a door shut
   for a day helped nobody. *To change:* `requeueStoppedScan` and the door's pace.
+- **A21 — A reading does not wait for the first copy of the mailbox's mail** (§8.4; 2026-12-26).
+  Until that day it did, by this plan's own caution, and ADR-0056 said so under its consequences.
+  The owner, on meeting the wait: *"Why can it not read it before a migration?? Maybe one likes
+  to cleanup first?"* *Why:* tidying up before or while the mail is copied is what the list is
+  for. *What it costs:* the reading and the first copy ask the same old provider at the same
+  time. A reading is light (nine header lines a message, in parts), a provider that refuses ends
+  that part as *your old provider refused*, and a pass tries again by its own rules; none of this
+  is measured on a real mailbox (A18). The notice's first sentence still says that the mailbox is
+  read *once more* (§6.1), which is loose for a list made before anything was copied; it is left
+  as it is, because other words there are another notice. **Recommended:** as built. *To change back:*
+  `whyNoReadingNow` in `packages/shared/src/correspondent-list.ts`, and a fact for it in both
+  editions' reading of a mailbox. **It amends ADR-0056, so it is the owner's to accept.**
+- **A22 — No list is made once its 90 days are over** (§5.1, §6.1; 2026-12-26). The yes and the
+  scan refuse `term_over` when the mailbox's mail migration finished more than 90 days ago, by
+  the very condition the nightly clean-up deletes by (`readMailMigrationEnd`,
+  `pruneCorrespondentLists`). *Why:* §10 D7 and the privacy policy's §4.7 say *at the latest 90
+  days after*; a yes on day 100 made a list that outlived that until the next night. *To change:*
+  `listTermOver`.
+- **A23 — An account's list is the member's whose yes it carries, on that member's own word**
+  (§12.2). An account in no migration is with no person, and who added it is recorded nowhere.
+  While it has no list any signed-in member can give the yes, which says in its first line that
+  the mailbox is their own; after that the list is theirs alone, another member's yes is refused,
+  and the first door does not name the account to anybody else. *What it rests on, said
+  plainly:* one member's word, as A14 says of a migration's list. In a household the owner
+  often adds everybody's accounts, and could say yes for a partner's mailbox; the audit log
+  records who did, by the account's id. *Recommended:* as built, for households. *To change:*
+  `accountListIsYours`; a stricter rule needs a record of who an account is with.
+- **A24 — An account's list is kept at most 90 days from its yes** (§12.2), and deleted with the
+  account. A list that is gone can be made again, with a new yes. *Why:* §10 D7 counts from the
+  mail migration's end, which an account in no migration does not have. *To change:*
+  `pruneCorrespondentLists`. **The privacy policy does not say this yet** (§12.6).
+- **A25 — A list made from an account goes along into the migration that account is put into**
+  (§12.2): the same row, senders, marks and yes, moved the first time one of that migration's
+  doors is asked by the member whose list it is; from then on it is a migration's list (§4, §5.1).
+  Not somebody else's list, which stays on the account until its member deletes it or its 90
+  days end; and not while it is being read, when the migration's yes waits (`already_scanning`).
+  *Why:* nobody should be asked again for what they already did. *To change:*
+  `moveAccountListIntoMigration`.
+- **A26 — Managed only** (§12.5). The appliance has no account apart from its migrations: its
+  accounts are written in its migrations' own configuration, and several of them share one row
+  of the old shape. Its list stays its migration's, unchanged. §10 D3 asked for both editions
+  together; this is the one part of the list that has no appliance side, because there is
+  nothing there for it to be about.
+- **A27 — Not offered for an account of a Google or Microsoft organisation with many mailboxes,
+  because no such account exists here** (§12.2): on managed an account is one mailbox
+  (`routes/migrations`, *one mailbox per connection*). If that ever changes, an account's list
+  must not follow it without a rule for whose each mailbox is.
+- **A28 — On *Accounts*, a mailbox that is in a migration already has the link too, and it leads
+  to that migration's list** (§12.4). The owner, told that the link stood only on an account in
+  no migration: *"Why not include mailboxes that also are already in a migration?"* There was no
+  reason but that its list is reached from elsewhere. **One list a mailbox, never two**: no
+  second list is made from the account. Only the mailbox's own person sees the link (§4), so an
+  owner or admin who is not that person sees none on that row. It needs the list's own switch
+  only, because it is a way to a page that exists, and reads and keeps nothing more.
+
+## 12. A list made from an account (2026-12-26)
+
+The owner, on first using the list on the OTA stack: *"I want to use this new features after a
+mailbox was added as an account. So, even before it was added within a migration."* Earlier that
+day: *"Like having the option to start the read on a mailbox added through Accounts tab."*
+
+**Built on a branch of its own** (`claude/who-writes-from-an-account`, on top of the branch with
+the day's other changes), **behind a second switch that is off by default**, on managed. Nothing
+of it is on anywhere, and merging it turns nothing on. What waits for the owner: the rules of
+§12.2 (A23 to A25), the words of §12.6, and the change to what ADR-0056 says (its Amendment
+log).
+
+### 12.1 What it is
+
+An account added under *Accounts* is one mailbox the organisation gave Ownpace access to. Until
+now a list could be made only once that mailbox was in a migration, because the list hung on the
+migration. Now a list hangs on **a migration, or an account that is in no migration of mail**.
+The page, the yes, the reading of header lines, one sender opened, the marks and the deleting
+are the same; nothing is sent, and no link is stored.
+
+### 12.2 The rules
+
+- **Which accounts.** One that mail is copied **from**, that **carries mail** on this deployment
+  (`accountCarriesMail`: the cases the mail builder builds for, and no other), that **holds its
+  own sign-in** (an account saved for a person to connect through their link does not: its
+  sign-in and its list are that person's, on their migration), that is **in no migration of
+  mail**, and **not in a test organisation**, which reads only what is marked, and a marker is a
+  migration's (ADR-0053). Each other account is refused with what is in the way
+  (`accountListMayBe`), and the first door does not name it.
+- **In a migration of mail, an account has no list of its own.** Its doors answer
+  `in_a_migration` with the migration, and the page goes to that migration's list. So a mailbox
+  has one list at a time, under one set of rules.
+- **Whose it is** (A23). The member's whose yes it carries. The yes for an account is given to a
+  notice of its own (`CORRESPONDENT_ACCOUNT_NOTICE`), whose first line is: *Say yes only for your
+  own mailbox. With your yes you say that ‹address› is yours.*
+- **How long** (A24). At most 90 days from the yes, and with the account.
+- **It goes along** (A25) into the migration its account is put into.
+
+### 12.3 The database
+
+Ledger **0079** gives a list a key of its own: `anchor_id` (the old `mapping_id`, renamed, in
+`correspondent_list` and `correspondent`). The list's row says what the key is the id of:
+`mapping_id` (a migration) or `connection_id` (an account), exactly one, by a CHECK; each with
+its own ON DELETE CASCADE. The senders' key to their list is ON UPDATE CASCADE, so that a list
+that moves into a migration takes them along in one statement. No row is lost: every existing
+list keeps its key and gets its `mapping_id`. Managed **0080** names the columns the system
+role's nightly clean-up reads. **A deploy over a build without them is one-way**, as every
+migration of the chain is.
+
+### 12.4 The doors, the job and the pages
+
+- `GET /api/correspondents` gains `accounts`: the accounts on offer to the one asking. Six doors
+  under `/api/correspondents/accounts/{accountId}`, in a migration's shapes with `of: account`
+  (`apps/api/src/routes/correspondents/accounts.ts`). A migration's doors take along the list its
+  member made from the account (`takeAlongTheAccountsList`).
+- The mailbox is opened from the account's own row (`buildMailSourceForAccount`), with a pass's
+  care: a closed organisation refused, Microsoft's new refresh token stored back on the account,
+  the organisation's budgets. No marker, which is why a test organisation is refused before.
+- The scan's job names a migration **or** an account, and asks again before every part that the
+  account is still one a list may be read from.
+- *Accounts* shows *Who still writes to this mailbox?* on the row of an account the server
+  names. The list's page stands under the menu's page (`/who-writes/accounts/‹id›`), with its own
+  first heading; the menu's page lists such accounts with the migrations' mailboxes.
+- **And on the row of an account that one of the reader's own migrations reads** (A28): the
+  first door names, with each of the reader's mailboxes, the account its mail is read from
+  (`accountId`), and the row leads to that migration's list. Where several of the reader's
+  migrations read the one account, to the menu's page, which names each. This is on wherever the
+  list is (`OWNPACE_WHO_WRITES`); it does not wait for the second switch.
+
+### 12.5 The second switch
+
+`OWNPACE_WHO_WRITES_ACCOUNTS`, in the stack's `.env`, read by the api and the worker
+(`whoWritesFromAccountsAvailability`). On only when it is exactly `true` **and**
+`OWNPACE_WHO_WRITES` is. Off: the first door names no account, the *Accounts* page shows no
+link for an account in no migration, and every door of an account's list refuses
+`accounts_not_enabled`; a yes can still be taken back. (The link on the row of a mailbox that is
+in a migration is the list's own, and stays: A28.) **To turn it on:** set both in the stack's `.env` and bring the api and the worker
+up again. On the OTA stack that is the owner's to do when they want to try it; **on live only
+after the privacy policy says it** (§12.6), which is the reason it is a switch of its own. Not
+on the appliance (A26).
+
+### 12.6 The words that wait for the owner
+
+**The yes for an account**, with the five lines of §6.1 between its first and its last:
+
+| | English | Dutch |
+|---|---|---|
+| First | Say yes only for your own mailbox. With your yes you say that ‹address› is yours. | Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat ‹adres› van u is. |
+| How long | The list is deleted at the latest 90 days after your yes. If this mailbox is in a migration by then, at the latest 90 days after its mail migration has finished. | De lijst wordt uiterlijk 90 dagen na uw ja verwijderd. Staat deze mailbox dan in een migratie, dan uiterlijk 90 dagen na het afronden van de mailmigratie. |
+| Button | **Yes, this is my mailbox: make the list** | **Ja, dit is mijn mailbox: maak de lijst** |
+
+On *Accounts*: *Who still writes to this mailbox?* / *Wie schrijft er nog naar deze mailbox?*
+Under the menu's heading, where accounts are offered: *You can do this as soon as a mailbox is
+added under Accounts, before it is in any migration, and afterwards too, up to 90 days after its
+mail migration has finished. The old mailbox must still be there to read.* / *Dat kan zodra een
+mailbox bij Accounts is toegevoegd, ook voordat die in een migratie staat, en ook daarna nog,
+tot 90 dagen nadat de mailmigratie van die mailbox is afgerond. De oude mailbox moet dan nog wel
+te lezen zijn.*
+
+Above an account's list, where a migration's list says where a new address is confirmed: *This
+mailbox is in no migration yet, so no new address is known for it and the list shows only how to
+stop a sender. Once the mailbox is in a migration and its new address is confirmed there, the
+list goes along and also shows how to give it to each sender.* / *Deze mailbox staat nog in geen
+migratie. Er is daarom geen nieuw adres bekend, en de lijst laat alleen zien hoe u een afzender
+stopt. Staat de mailbox later in een migratie en is daar het nieuwe adres bevestigd, dan gaat de
+lijst mee en laat die ook zien hoe u het aan elke afzender doorgeeft.* An account in no
+migration has no page of a person's with *Addresses* on it, so the migration's sentence would
+send the reader nowhere.
+
+**The privacy policy, proposed and not in force.** §4.7 says the list is made for a mailbox *you
+migrate*, and is kept at most 90 days after that mailbox's mail migration finished. For an
+account in no migration it would need one more paragraph, in both languages:
+
+> *You can also make this list for a mailbox you added under Accounts, before it is in any
+> migration. We then ask you to confirm that the mailbox is your own. Such a list is deleted
+> when you delete it or the account, and at the latest 90 days after your yes; once that mailbox
+> is in a migration, the term above applies.*
+>
+> *U kunt deze lijst ook maken voor een mailbox die u bij Accounts hebt toegevoegd, voordat die
+> in een migratie staat. We vragen u dan te bevestigen dat de mailbox van uzelf is. Zo'n lijst
+> wordt verwijderd wanneer u de lijst of het account verwijdert, en uiterlijk 90 dagen na uw ja;
+> staat die mailbox eenmaal in een migratie, dan geldt de termijn hierboven.*
+
+The published texts are not altered by this branch. §2 and §6 of the policy speak of data used
+for a migration; a list for a mailbox that is not being migrated is a use beside that, which is
+a question for the owner and, with A8's two, for the lawyer. `docs/google-oauth-verification.md`
+names the list as a feature that reads a Google mailbox; with this it can do so before any
+migration, which the submission must say before the switch is set where Google accounts are
+read.
+
+### 12.7 Tested
+
+- **On a real PostgreSQL**, run here against a local one: a list hung on an account and gone
+  with it; the CHECK on what a list hangs on; another organisation's row security; the move into
+  a migration with senders and marks, and when it does not move; an account's 90 days; the
+  system role's grants for the clean-up (`a-list-that-goes-with-its-yes`,
+  `a-system-role-that-is-not-the-owner`).
+- **The doors**, on the in-process database under row security
+  (`apps/api/src/routes/a-list-made-from-an-account.unit.test.ts`): off unless its own switch is
+  set; each account a list may not hang on; the account's own notice; the list its member's and
+  nobody else's, whatever their role; ids only in the payload; the move.
+- **The job** (`a-scan-that-goes-on-by-itself`): read from the account's own row, its next part,
+  its switch, and nothing read once the account is no longer one.
+- **The sweeps of every door that starts work** press the account's scan door too, as the tenth
+  (`__tests__/doors-that-start-work.ts`): held under an operator hold, refused for a closed
+  organisation, and an enqueue that failed answered with a reference and none of the queue's
+  words.
+- **The pages**: unit tests, and in a browser on a phone in Dutch, from the *Accounts* page to
+  the list; and that the row of a mailbox in a migration leads to that migration's list, with no
+  link on a destination's row or on a colleague's mailbox (A28).
+
+**Not tested, said plainly:** against a real mailbox of any provider. `buildMailSourceForAccount`
+is put together from the parts a pass's builder uses, and no test here opens a mailbox with it:
+the doors' and the job's tests stand a seeded mailbox in its place. The first real reading is
+the owner's on the OTA stack. And no end-to-end run of the managed gate presses anything of it.

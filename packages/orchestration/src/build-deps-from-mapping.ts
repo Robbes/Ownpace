@@ -581,6 +581,90 @@ export async function buildDepsFromMapping(
 }
 
 /**
+ * THE MAIL SOURCE OF AN ACCOUNT THAT IS IN NO MIGRATION (workplan 0188 §12;
+ * ADR-0056's amendment log).
+ *
+ * A list of who writes can be made from an account before it is in any
+ * migration, so its mailbox has to be opened with no migration to build it
+ * from. This builds the account's mail source from its own row, with what
+ * `buildDepsFromMapping` gives a pass's:
+ *
+ *  - a closed organisation is refused before a credential is read (0085 T2);
+ *  - the account's own credentials, over the deployment's application where
+ *    it has one (`sourceCredentialsFor`), and no migrator's grant: there is
+ *    no migration whose grant it could be. An account that holds no sign-in
+ *    of its own (one saved for a person to connect) builds nothing here;
+ *  - Microsoft's new refresh token is stored back on the account
+ *    (`microsoftSuccessorKeeper`, ADR-0052), as a pass stores it, so a
+ *    reading never leaves the account with a token Microsoft has replaced;
+ *  - the organisation's rate budget and, on Gmail's endpoint, its daily
+ *    download meter: the same rows a pass spends against.
+ *
+ * NOT HERE, and why: a test migration's marker. A marker is a migration's
+ * (ADR-0053), so an account in no migration has none, and the door refuses
+ * a test organisation before this is asked (`accountListMayBe`). And nothing
+ * but the source: no target, no ledger of items, no cursor of a pass. The
+ * source still only reads.
+ *
+ * Every query runs inside `withTenant` on the caller's pool, filtered by the
+ * tenant itself as well.
+ */
+export async function buildMailSourceForAccount(
+  pool: Pool,
+  tenantId: string,
+  connectionId: string,
+): Promise<WithClose<{ readonly source: SourceConnector }>> {
+  if (!tenantId || typeof tenantId !== 'string') {
+    throw new Error('tenantId is required and must be a valid UUID');
+  }
+  const { open, account } = await withTenant(pool, tenantId, async (txDb) => {
+    const rows = await txDb
+      .select()
+      .from(connectionTable)
+      .where(and(eq(connectionTable.tenantId, tenantId), eq(connectionTable.id, connectionId)));
+    return { open: await organisationIsOpen(txDb, tenantId), account: rows[0] };
+  });
+  refuseAClosedOrganisation(open);
+  if (account === undefined || account.role !== 'source') {
+    throw new Error('Account not found or access denied');
+  }
+  if (!account.secretRef) {
+    throw new Error('Source connection has no credentials');
+  }
+  const own = SecretStore.decryptCredentials(account.secretRef);
+  const credentials = sourceCredentialsFor(account.kind, 'source', own, null);
+  // Only ever the account's own row: there is no migration to hold a grant.
+  const grantHome = microsoftGrantHome({ mappingId: '', connectionId }, own, null);
+  const config = account.config as unknown as SourceConfig;
+
+  const budgets = plainDb(pool);
+  const throttleLimiter = tenantThrottleLimiter(budgets, tenantId, undefined, {});
+  const imapHost =
+    config.type === 'gmail' || config.type === 'google'
+      ? 'imap.gmail.com'
+      : config.type === 'imap-oauth2'
+        ? config.host
+        : undefined;
+  const downloadPlan = imapDownloadPlan(imapHost, undefined);
+  const byteMeter: ImapByteMeter | undefined = downloadPlan
+    ? {
+        budget: new PgByteBudget(budgets, { bytesPerDay: downloadPlan.bytesPerDay }),
+        tenantId,
+        provider: downloadPlan.provider,
+      }
+    : undefined;
+
+  const source = buildSourceConnectorFromCredentials(
+    config,
+    credentials,
+    throttleLimiter,
+    byteMeter,
+    grantHome ? microsoftSuccessorKeeper(pool, tenantId, grantHome) : undefined,
+  );
+  return withClose({ source }, HANDED_BY_THE_CALLER);
+}
+
+/**
  * Load source + target connection config/credentials/kind — THE MAPPING'S OWN
  * connections, resolved mapping → mailbox → connection, inside withTenant and
  * filtered by tenant (row security binds only on an app_user pool: see

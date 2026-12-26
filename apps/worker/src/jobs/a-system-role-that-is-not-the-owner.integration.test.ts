@@ -247,9 +247,10 @@ const EXPECTED: Record<string, readonly string[]> = {
   // The addresses that change and whose they are (workplan 0168 T2, managed 0063): only the purge.
   address_change: PURGED_ONLY(),
   address_change_person: PURGED_ONLY(),
-  // The lists of who writes to a mailbox (workplan 0188 T3, managed 0079): the purge, and for the
-  // list itself the migration it belongs to, which the 90 days' clean-up joins on.
-  correspondent_list: PURGED_ONLY('mapping_id,tenant_id'),
+  // The lists of who writes to a mailbox (workplan 0188 T3, §12; managed 0079 and 0080): the
+  // purge, and for the list itself what the 90 days' clean-up reads: its key, the migration it
+  // is of (joined on), or the account it was made from and the day of its yes.
+  correspondent_list: PURGED_ONLY('anchor_id,connection_id,consented_at,mapping_id,tenant_id'),
   correspondent: PURGED_ONLY(),
   correspondent_action: PURGED_ONLY(),
   apply_receipt: PURGED_ONLY(),
@@ -926,12 +927,12 @@ describe('retention runs as the system role', () => {
         (${B}, ${B_DONE_MAPPING}, 'email', 'done', now() - interval '10 days')
       ON CONFLICT (mapping_id, domain) DO UPDATE SET state = EXCLUDED.state, ended_at = EXCLUDED.ended_at`);
     await owner.execute(sql`
-      INSERT INTO correspondent_list (tenant_id, mapping_id, consented_by, notice) VALUES
-        (${A}, ${A_DONE_MAPPING}, 'system:probe', '2026-12-25'),
-        (${B}, ${B_DONE_MAPPING}, 'system:probe', '2026-12-25')
-      ON CONFLICT (tenant_id, mapping_id) DO NOTHING`);
+      INSERT INTO correspondent_list (tenant_id, anchor_id, mapping_id, consented_by, notice) VALUES
+        (${A}, ${A_DONE_MAPPING}, ${A_DONE_MAPPING}, 'system:probe', '2026-12-25'),
+        (${B}, ${B_DONE_MAPPING}, ${B_DONE_MAPPING}, 'system:probe', '2026-12-25')
+      ON CONFLICT (tenant_id, anchor_id) DO NOTHING`);
     await owner.execute(sql`
-      INSERT INTO correspondent (tenant_id, mapping_id, sender_key, kind, domain) VALUES
+      INSERT INTO correspondent (tenant_id, anchor_id, sender_key, kind, domain) VALUES
         (${A}, ${A_DONE_MAPPING}, 'list:news.shop.example', 'list', 'shop.example'),
         (${B}, ${B_DONE_MAPPING}, 'list:news.shop.example', 'list', 'shop.example')
       ON CONFLICT DO NOTHING`);
@@ -951,11 +952,11 @@ describe('retention runs as the system role', () => {
   it('deletes a list of who writes 90 days after its mail migration finished, its senders with it, and keeps a newer one', async () => {
     // The run above did it: a second night finds nothing more.
     const lists = await ownerRows<{ tenant_id: string }>(
-      sql`SELECT tenant_id FROM correspondent_list WHERE mapping_id IN (${A_DONE_MAPPING}, ${B_DONE_MAPPING})`,
+      sql`SELECT tenant_id FROM correspondent_list WHERE anchor_id IN (${A_DONE_MAPPING}, ${B_DONE_MAPPING})`,
     );
     expect(lists.map((l) => l.tenant_id)).toEqual([B]);
     const senders = await ownerRows<{ tenant_id: string }>(
-      sql`SELECT tenant_id FROM correspondent WHERE mapping_id IN (${A_DONE_MAPPING}, ${B_DONE_MAPPING})`,
+      sql`SELECT tenant_id FROM correspondent WHERE anchor_id IN (${A_DONE_MAPPING}, ${B_DONE_MAPPING})`,
     );
     expect(senders.map((c) => c.tenant_id)).toEqual([B]);
     expect((await retentionRun({}, {})).correspondentListsDeleted).toBe(0);

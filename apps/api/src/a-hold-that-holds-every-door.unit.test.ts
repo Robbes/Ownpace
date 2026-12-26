@@ -120,6 +120,8 @@ function enqueueCalls(): Map<string, number> {
 const DOORS_BY_FILE: Readonly<Record<string, number>> = {
   // The scan for the list of who writes to a mailbox (workplan 0188 T5).
   'routes/correspondents.ts': 1,
+  // And the same scan for a list made from an account that is in no migration (0188 §12).
+  'routes/correspondents/accounts.ts': 1,
   'routes/migrations/index.ts': 3,
   'routes/migrations/sync-now.ts': 1,
   'routes/migrations/operating-routes.ts': 4,
@@ -470,7 +472,7 @@ beforeAll(async () => {
      VALUES ($1,$3,$4,'active'), ($2,$3,$4,'paused')`,
     [ACTIVE, DRAFT, TENANT, BOX],
   );
-  // The ninth door's rows (workplan 0188 T5): the scan for the list of who writes.
+  // The ninth and tenth doors' rows (workplan 0188 T5 and §12): the scan for the list of who writes.
   await seedTheScanDoor(sql, { tenant: TENANT, active: ACTIVE });
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why
   // this is not vitest's default 10s.

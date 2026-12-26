@@ -53,6 +53,7 @@ import {
 } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import {
+  CORRESPONDENT_ACCOUNT_NOTICE,
   CORRESPONDENT_NOTICE,
   CredentialRefusalError,
   PASS_SOFT_DEADLINE_MS,
@@ -72,6 +73,8 @@ const stand = vi.hoisted(() => ({
   /** The mail source a build hands over, or what the build fails with. */
   build: undefined as undefined | (() => Promise<{ source: unknown; close: () => Promise<void> }>),
   builds: 0,
+  /** How often a mailbox was opened from an account's own row, with no migration (0188 §12). */
+  accountBuilds: 0,
 }));
 
 vi.mock('./task-pools.ts', async (importOriginal) => ({
@@ -84,6 +87,10 @@ vi.mock('@openmig/orchestration/build-deps-from-mapping', async (importOriginal)
   ...(await importOriginal<typeof import('@openmig/orchestration/build-deps-from-mapping')>()),
   buildDomainDepsFromMapping: () => {
     stand.builds += 1;
+    return stand.build!();
+  },
+  buildMailSourceForAccount: () => {
+    stand.accountBuilds += 1;
     return stand.build!();
   },
 }));
@@ -156,7 +163,7 @@ const row = async (): Promise<Row | undefined> =>
   (
     await query<Row>(
       `SELECT scan_state, stopped_because, folders_read, messages_read, folder_cursors, scan_started_at, scan_touched_at
-         FROM correspondent_list WHERE tenant_id = $1 AND mapping_id = $2`,
+         FROM correspondent_list WHERE tenant_id = $1 AND anchor_id = $2`,
       [TENANT, MAPPING],
     )
   )[0];
@@ -255,6 +262,7 @@ beforeEach(async () => {
     .put('INBOX', newsletter(1, '2026-03-01T10:00:00Z'), newsletter(2, '2026-04-01T10:00:00Z'))
     .put('Receipts', accountMail(1, '2026-05-01T10:00:00Z')) as Mailbox;
   stand.builds = 0;
+  stand.accountBuilds = 0;
   stand.build = async () => ({
     source: mailbox,
     close: async () => {
@@ -619,5 +627,135 @@ describe('what is tried again, and what is not', () => {
     expect(mailbox.readings.map((r) => r.folder)).toEqual(['INBOX']);
     expect(await row()).toMatchObject({ scan_state: 'stopped', stopped_because: 'access_ended', messages_read: 2 });
     expect(enqueued).toEqual([]);
+  });
+});
+
+/**
+ * A LIST MADE FROM AN ACCOUNT (workplan 0188 §12). The owner: *"I want to use
+ * this new features after a mailbox was added as an account. So, even before
+ * it was added within a migration."* The same job reads it: its payload names
+ * the account in the place of a migration, the mailbox is opened from the
+ * account's own row, and what it asks again before it reads is that the
+ * account is still one a list may be read from.
+ */
+describe('a list made from an account', () => {
+  const ACCOUNT = `${P}07`;
+  const theAccountsJob = (runId = JOB, attempt = 1) => run({ tenantId: TENANT, accountId: ACCOUNT }, { runId, attempt, runner });
+  const itsRow = async (): Promise<Row | undefined> =>
+    (
+      await query<Row>(
+        `SELECT scan_state, stopped_because, folders_read, messages_read, folder_cursors, scan_started_at, scan_touched_at
+           FROM correspondent_list WHERE tenant_id = $1 AND anchor_id = $2 AND connection_id = $2`,
+        [TENANT, ACCOUNT],
+      )
+    )[0];
+  /** A yes for the account, and a press for a scan: the state its door leaves for the job. */
+  const pressedForTheAccount = () =>
+    asTenant(async (db) => {
+      await giveConsent(db, TENANT, ACCOUNT, { by: PERSON, notice: CORRESPONDENT_ACCOUNT_NOTICE }, 'account');
+      expect(await markScanQueued(db, TENANT, ACCOUNT, new Date())).toBe('queued');
+    });
+
+  beforeAll(async () => {
+    await query(
+      `INSERT INTO connection (id, tenant_id, role, kind, display_name, status, config, secret_ref)
+       VALUES ($1, $2, 'source', 'imap', 'an account in no migration', 'connected', $3::jsonb, 'a-sealed-record')`,
+      [ACCOUNT, TENANT, JSON.stringify({ type: 'imap-oauth2', host: 'imap.old.example', port: 993, user: 'me@old.example' })],
+    );
+  });
+
+  beforeEach(async () => {
+    vi.stubEnv('OWNPACE_WHO_WRITES_ACCOUNTS', 'true');
+    await query(`UPDATE connection SET status = 'connected' WHERE id = $1`, [ACCOUNT]);
+  });
+
+  it('is read from the account’s own row to its end, and no migration is asked after', async () => {
+    await pressedForTheAccount();
+    expect(await theAccountsJob()).toMatchObject({ ended: 'finished', folders: 2, messagesRead: 3 });
+    expect(stand.accountBuilds).toBe(1);
+    expect(stand.builds).toBe(0);
+    expect(await itsRow()).toMatchObject({ scan_state: 'finished', stopped_because: null, folders_read: 2, messages_read: 3 });
+    const counted = Object.fromEntries(
+      (await asTenant((db) => readCorrespondents(db, TENANT, ACCOUNT))).map((sender) => [sender.senderKey, sender.messages]).sort(),
+    );
+    expect(counted).toEqual({ 'auto:bank.example': 1, 'list:news.shop.example': 2 });
+    // Nothing of it under the migration's key.
+    expect(await counts()).toEqual({});
+    expect(enqueued).toEqual([]);
+    expect(mailbox.closed).toBe(1);
+  });
+
+  it('goes on by itself in a next part that names the account, on the account’s own lane', async () => {
+    await pressedForTheAccount();
+    mailbox.afterReading = (nth) => {
+      if (nth === 1) vi.setSystemTime(new Date(Date.now() + PASS_SOFT_DEADLINE_MS));
+    };
+    expect(await theAccountsJob()).toMatchObject({ ended: 'stopped', because: 'time', foldersRead: 1 });
+    expect(enqueued).toEqual([
+      [
+        'run-correspondent-scan',
+        { tenantId: TENANT, accountId: ACCOUNT },
+        {
+          serializeBy: `correspondents:${ACCOUNT}`,
+          tags: [`tenant:${TENANT}`, `account:${ACCOUNT}`],
+          idempotency: { key: `after:${JOB}`, ttlSeconds: 86_400 },
+        },
+      ],
+    ]);
+    expect(await itsRow()).toMatchObject({ scan_state: 'queued', stopped_because: null });
+    // And the next part reads on from the folder's cursor, to the end.
+    mailbox.afterReading = undefined;
+    expect(await theAccountsJob(NEXT_JOB)).toMatchObject({ ended: 'finished' });
+    expect(await itsRow()).toMatchObject({ scan_state: 'finished', folders_read: 2, messages_read: 3 });
+  });
+
+  it.each(['', 'TRUE', '1'])('fails once and says so on the row where its own switch is %j for the worker', async (value) => {
+    await pressedForTheAccount();
+    vi.stubEnv('OWNPACE_WHO_WRITES_ACCOUNTS', value);
+    await expect(theAccountsJob()).rejects.toMatchObject({ name: 'RunNotRetried' });
+    expect(await itsRow()).toMatchObject({ scan_state: 'stopped', stopped_because: 'switched_off' });
+    expect(stand.accountBuilds).toBe(0);
+  });
+
+  it('reads nothing once the account is no longer one a list may be read from', async () => {
+    await pressedForTheAccount();
+    // Its sign-in was refused since, or it waits for somebody to connect it again.
+    await query(`UPDATE connection SET status = 'error' WHERE id = $1`, [ACCOUNT]);
+    expect(await theAccountsJob()).toMatchObject({ ended: 'stopped', because: 'access_ended' });
+    expect(await itsRow()).toMatchObject({ scan_state: 'stopped', stopped_because: 'access_ended', messages_read: 0 });
+    expect(stand.accountBuilds).toBe(0);
+    expect(mailbox.readings).toEqual([]);
+  });
+
+  it('stops before the next part when the account stops being one meanwhile', async () => {
+    await pressedForTheAccount();
+    mailbox.afterReading = async (nth) => {
+      if (nth === 1) await query(`UPDATE connection SET status = 'error' WHERE id = $1`, [ACCOUNT]);
+    };
+    // Said as how far it came, as a migration's reading says it: not a fault to try again.
+    expect(await theAccountsJob()).toMatchObject({ ended: 'stopped', because: 'access_ended' });
+    expect(mailbox.readings.map((r) => r.folder)).toEqual(['INBOX']);
+    expect(await itsRow()).toMatchObject({ scan_state: 'stopped', stopped_because: 'access_ended' });
+    expect(enqueued).toEqual([]);
+  });
+
+  it('reads nothing where the account has no yes, though a migration of the organisation has one', async () => {
+    await pressed();
+    expect(await theAccountsJob()).toEqual({ ended: 'no_yes' });
+    expect(stand.accountBuilds).toBe(0);
+    expect(stand.builds).toBe(0);
+    // The migration's own row is as its door left it.
+    expect(await row()).toMatchObject({ scan_state: 'queued' });
+  });
+
+  it('refuses a job that names both a migration and an account, or neither, and reads nothing', async () => {
+    await pressedForTheAccount();
+    await expect(run({ tenantId: TENANT, mappingId: MAPPING, accountId: ACCOUNT }, { runId: JOB, attempt: 1, runner })).rejects.toMatchObject({
+      name: 'RunNotRetried',
+    });
+    await expect(run({ tenantId: TENANT }, { runId: JOB, attempt: 1, runner })).rejects.toMatchObject({ name: 'RunNotRetried' });
+    expect(stand.accountBuilds).toBe(0);
+    expect(stand.builds).toBe(0);
+    expect(await itsRow()).toMatchObject({ scan_state: 'queued' });
   });
 });

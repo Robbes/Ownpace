@@ -191,6 +191,12 @@ deployment switch (`OWNPACE_WHO_WRITES`), which is off wherever nobody set it. �
 owner's:** the submission itself must name the list as a second feature before Google verifies
 the app; the table below is what it adds.
 
+⏳ **And one more thing to say there before it is ever on where Google accounts are read**
+(workplan 0188 §12; a second switch, `OWNPACE_WHO_WRITES_ACCOUNTS`, off by default): the list can
+then be made from a mailbox added under *Accounts*, before it is in any migration. The scopes
+and what is read and kept are the same as below; what differs is that the mailbox is read for
+the list while nothing of it is being migrated yet. The privacy policy does not say that yet.
+
 What changes where the list is on:
 
 | | Today | With the list on |

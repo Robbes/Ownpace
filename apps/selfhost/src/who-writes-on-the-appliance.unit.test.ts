@@ -263,7 +263,7 @@ describe('switched off, which is how an appliance starts', () => {
     env = {};
     const res = await ask('GET', '/correspondents');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ enabled: false, mailboxes: [] });
+    expect(res.body).toEqual({ enabled: false, mailboxes: [], accounts: [] });
     shapedAs('CorrespondentOverview', res.body);
   });
 
@@ -309,14 +309,17 @@ describe('switched on', () => {
     expect(before.body).toEqual({
       enabled: true,
       mailboxes: [
-        { mappingId: JANS, mailbox: 'jan@old.example', consented: false },
-        { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false },
+        { mappingId: JANS, mailbox: 'jan@old.example', consented: false, cannotStart: null, accountId: null },
+        // Its first copy is still being made, and a list can be made for it all the same.
+        { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null, accountId: null },
       ],
+      // The appliance has no account apart from its migrations (0188 §12).
+      accounts: [],
     });
     await yes();
     expect((await ask('GET', '/correspondents')).body.mailboxes).toEqual([
-      { mappingId: JANS, mailbox: 'jan@old.example', consented: true },
-      { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false },
+      { mappingId: JANS, mailbox: 'jan@old.example', consented: true, cannotStart: null, accountId: null },
+      { mappingId: COPYING, mailbox: 'jan2@old.example', consented: false, cannotStart: null, accountId: null },
     ]);
   });
 
@@ -363,8 +366,11 @@ describe('the yes, and the scan it allows', () => {
     shapedAs('CorrespondentListView', res.body);
     // The day of a yes is the database's own, as every row's is.
     expect(res.body.consent).toEqual({ at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), notice: CORRESPONDENT_NOTICE });
-    const rows = await owner('SELECT mapping_id, consented_by, notice FROM correspondent_list');
-    expect(rows).toEqual([{ mapping_id: JANS_ROW, consented_by: 'operator', notice: CORRESPONDENT_NOTICE }]);
+    // On the appliance a list hangs on its migration, never on an account (0188 §12).
+    const rows = await owner('SELECT anchor_id, mapping_id, connection_id, consented_by, notice FROM correspondent_list');
+    expect(rows).toEqual([
+      { anchor_id: JANS_ROW, mapping_id: JANS_ROW, connection_id: null, consented_by: 'operator', notice: CORRESPONDENT_NOTICE },
+    ]);
     expect(opened).toEqual([]);
   });
 
@@ -391,11 +397,68 @@ describe('the yes, and the scan it allows', () => {
     expect((await ask('POST', `/correspondents/${JANS}/scan`)).status).toBe(202);
   });
 
-  it('waits for the first copy of the mail', async () => {
+  // It does not wait for the first copy of the mail, as on managed (the
+  // owner, 2026-12-26: *"Maybe one likes to cleanup first?"*). Until then
+  // this door refused `first_copy_not_done`. A mailbox whose mail is still
+  // being copied is read like any other, and its list is made.
+  it('reads a mailbox whose first copy of mail is still being made, and makes its list', async () => {
     mailboxes.set(COPYING_ROW, jansMailbox());
+    expect((await ask('GET', `/correspondents/${COPYING}`)).body).toMatchObject({ consent: null, cannotStart: null, accountId: null });
     expect((await yes(COPYING)).status).toBe(200);
-    refused(await ask('POST', `/correspondents/${COPYING}/scan`), 409, 'first_copy_not_done');
-    expect(scheduled).toEqual([]);
+    expect((await ask('POST', `/correspondents/${COPYING}/scan`)).status).toBe(202);
+    expect(scheduled.map((job) => job.jobId)).toEqual([scanJobId(COPYING)]);
+    await runScheduled();
+    const list = (await ask('GET', `/correspondents/${COPYING}`)).body;
+    expect(list.scan).toMatchObject({ state: 'finished' });
+    expect(list.senders.length).toBeGreaterThan(0);
+  });
+
+  // No list is made once its 90 days are over, as on managed: the clean-up
+  // would delete it the same night (0188 §10 D7). By the appliance's own clock.
+  describe('the 90 days after the mail migration finished', () => {
+    const DAY = 86_400_000;
+    const mailFinished = (daysAgo: number) =>
+      owner(`INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, ended_at) VALUES ($1,$2,'email','done',$3)`, [
+        TENANT,
+        JANS_ROW,
+        new Date(NOW.getTime() - daysAgo * DAY).toISOString(),
+      ]);
+
+    it('takes no yes once they are over, says so beforehand, and writes nothing', async () => {
+      await mailFinished(91);
+      try {
+        expect((await ask('GET', `/correspondents/${JANS}`)).body).toMatchObject({ consent: null, cannotStart: 'term_over', accountId: null });
+        expect((await ask('GET', '/correspondents')).body.mailboxes).toContainEqual({
+          mappingId: JANS,
+          mailbox: 'jan@old.example',
+          consented: false,
+          cannotStart: 'term_over',
+          // The appliance has no page of accounts to lead here from.
+          accountId: null,
+        });
+        refused(await yes(), 409, 'term_over');
+        expect((await ask('GET', `/correspondents/${JANS}`)).body.consent).toBeNull();
+        expect(scheduled).toEqual([]);
+      } finally {
+        await owner('DELETE FROM path_lifecycle');
+      }
+    });
+
+    it('starts no new reading of a list in its last hours, and still takes one inside the term', async () => {
+      await mailFinished(89);
+      try {
+        expect((await ask('GET', `/correspondents/${JANS}`)).body.cannotStart).toBeNull();
+        expect((await yes()).status).toBe(200);
+        // Three days on, the term is over: the list is still there to read and delete, and reads no more.
+        clock = new Date(NOW.getTime() + 3 * DAY);
+        refused(await ask('POST', `/correspondents/${JANS}/scan`), 409, 'term_over');
+        expect(scheduled).toEqual([]);
+        expect((await ask('GET', `/correspondents/${JANS}`)).body).toMatchObject({ cannotStart: 'term_over', accountId: null });
+        expect((await ask('DELETE', `/correspondents/${JANS}`)).status).toBe(200);
+      } finally {
+        await owner('DELETE FROM path_lifecycle');
+      }
+    });
   });
 
   it('ends on the row when the old mailbox could not be opened, and the press still answered', async () => {
@@ -764,11 +827,11 @@ describe('the appliance itself', () => {
     handle = await start({ persistence: 'pglite', pgliteDataDir: data, configDir: cfg, port: 0, host: '127.0.0.1' });
     const at = `http://127.0.0.1:${handle.port}`;
 
-    expect((await ask('GET', '/correspondents', undefined, at)).body).toEqual({ enabled: false, mailboxes: [] });
+    expect((await ask('GET', '/correspondents', undefined, at)).body).toEqual({ enabled: false, mailboxes: [], accounts: [] });
     refused(await ask('PUT', `/correspondents/${P}52/consent`, { notice: CORRESPONDENT_NOTICE }, at), 409, 'not_enabled');
 
     process.env.OWNPACE_WHO_WRITES = 'true';
-    expect((await ask('GET', '/correspondents', undefined, at)).body).toEqual({ enabled: true, mailboxes: [] });
+    expect((await ask('GET', '/correspondents', undefined, at)).body).toEqual({ enabled: true, mailboxes: [], accounts: [] });
     refused(await ask('GET', `/correspondents/${P}52`, undefined, at), 409, 'no_mail_here');
     refused(await ask('GET', `/correspondents/${P}77`, undefined, at), 404, 'mailbox_not_found');
   }, 120_000);

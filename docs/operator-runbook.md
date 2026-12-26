@@ -2475,7 +2475,7 @@ because its text is somebody else's, or ours:
 | `run_event`, `migration_status`, `migration_discovery`, `verification_run`, `apply_receipt`, `cutover`, `cutover_state` | What a migration keeps beside its items: a line of its log, an error, a note |
 | `collection_mapping`, `scope_selection`, `cursor`, `sync_checkpoint`, `verification` | The name of a folder, a calendar or an address book |
 | `platform_operator`, `platform_pause`, `organisation_hold`, `gift_rule`, `ceiling_override`, `grant_link_allowance`, `test_organisation`, `money_given_back` | An operator's own id, or a note of ours on an organisation |
-| `correspondent_list`, `correspondent`, `correspondent_action` | The list of who writes to a mailbox (workplan 0188): the id of who said yes or marked a sender, a folder's name, and a sender's name and domain. The mailbox's own person reads and deletes the list on its page |
+| `correspondent_list`, `correspondent`, `correspondent_action` | The list of who writes to a mailbox (workplan 0188): the id of who said yes or marked a sender, a folder's name, and a sender's name and domain. A list hangs on a migration (`mapping_id`) or, where `OWNPACE_WHO_WRITES_ACCOUNTS=true`, on an account in no migration (`connection_id`); `anchor_id` is whichever it is (0188 §12). The mailbox's own person reads and deletes the list on its page |
 
 Tell them how many rows and of what kind. Do not send the text itself, and do
 not say whose migration it is in: that is somebody else's data (GDPR Art. 15(4)),
@@ -3662,7 +3662,8 @@ steps for a tester's report. The items below are causes it points to.
   where `OWNPACE_WHO_WRITES=true`): expected on a large mailbox, and while another organisation's
   scan runs. A scan reads in parts of 50 minutes, each a `run-correspondent-scan` job; the next one
   is put on the queue by the one before it, on the mailbox's own lane
-  (`correspondents:<mappingId>`). One part runs at a time on the whole stack, and it takes one of
+  (`correspondents:<mappingId>`, or `correspondents:<accountId>` for a list made from an account,
+  whose job names the account in the place of a migration). One part runs at a time on the whole stack, and it takes one of
   the two places the worker has beside its passes, as a read-back does. Under a hold, of the
   platform or of one organisation, a scan reads nothing and puts itself back every five minutes,
   which a deploy does not wait for. Its page says a scan stopped only once it waited four hours

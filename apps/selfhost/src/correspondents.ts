@@ -39,11 +39,12 @@ import {
   endScanLeftOpen,
   giveConsent,
   markScanQueued,
-  readConsentedMappings,
+  readConsentedAnchors,
   readCorrespondent,
   readCorrespondentList,
   readCorrespondents,
   readFirstCopyFacts,
+  readMailMigrationEnd,
   recordCorrespondentAction,
   recordCorrespondentEvent,
   requeueStoppedScan,
@@ -75,6 +76,9 @@ import {
   noticeMissing,
   readsHeaderLines,
   scanMayStart,
+  termOver,
+  listTermOver,
+  whyNoReadingNow,
   scanViewOf,
   senderNotFound,
   stampOf,
@@ -146,7 +150,7 @@ async function mailboxOf(db: PgDatabase, m: LoadedMapping): Promise<Corresponden
     ownKeys,
     sourceKind: typeof source.type === 'string' ? source.type : 'unknown',
     copiesMail: mail !== undefined,
-    firstCopyOfMailIn: mail?.completed === true,
+    mailMigrationEndedAt: await readMailMigrationEnd(db, m.config.tenantId, m.mailboxMappingId),
   };
 }
 
@@ -163,11 +167,15 @@ async function listView(db: PgDatabase, m: LoadedMapping, mailbox: Correspondent
   const list = await readCorrespondentList(db, tenantId, m.mailboxMappingId);
   const senders = list === null ? [] : await readCorrespondents(db, tenantId, m.mailboxMappingId);
   return {
+    // On the appliance a list is always its migration's: it has no account apart from one (0188 §12).
+    of: 'migration',
     mappingId: m.config.mappingId,
+    accountId: null,
     mailbox: mailbox.shown,
     notice: CORRESPONDENT_NOTICE,
     consent: list === null ? null : { at: list.consentedAt.toISOString(), notice: list.notice },
     scan: list === null ? null : scanViewOf(list, now),
+    cannotStart: whyNoReadingNow(mailbox, now),
     address: await addressOf(db, tenantId, mailbox),
     senders: senders.map((sender) => correspondentRowOf(sender, stampedMailbox(list))),
   };
@@ -199,19 +207,26 @@ export async function handleCorrespondents(
   if (rawId === undefined) {
     if (method !== 'GET') return false;
     if (!on) {
-      ctx.sendJson(res, 200, { enabled: false, mailboxes: [] } satisfies CorrespondentOverview);
+      ctx.sendJson(res, 200, { enabled: false, mailboxes: [], accounts: [] } satisfies CorrespondentOverview);
       return true;
     }
     const mailboxes = [];
     for (const m of ctx.mappings()) {
       const row = await withTenant(ctx.driver, m.config.tenantId, async (db) => ({
         mailbox: await mailboxOf(db, m),
-        consented: (await readConsentedMappings(db, m.config.tenantId)).includes(m.mailboxMappingId),
+        consented: (await readConsentedAnchors(db, m.config.tenantId)).includes(m.mailboxMappingId),
       }));
       if (!row.mailbox.copiesMail) continue;
-      mailboxes.push({ mappingId: m.config.mappingId, mailbox: row.mailbox.shown, consented: row.consented });
+      mailboxes.push({
+        mappingId: m.config.mappingId,
+        mailbox: row.mailbox.shown,
+        consented: row.consented,
+        cannotStart: whyNoReadingNow(row.mailbox, now()),
+        // The appliance has no page of accounts to lead here from (0188 §12.5).
+        accountId: null,
+      });
     }
-    ctx.sendJson(res, 200, { enabled: true, mailboxes } satisfies CorrespondentOverview);
+    ctx.sendJson(res, 200, { enabled: true, mailboxes, accounts: [] } satisfies CorrespondentOverview);
     return true;
   }
 
@@ -275,6 +290,9 @@ export async function handleCorrespondents(
     const answer = await withTenant(ctx.driver, tenantId, async (db) => {
       const mailbox = await mailboxOf(db, m);
       if (!mailbox.copiesMail) return { refusal: noMailHere() };
+      // No yes is taken for a list that could not be kept: its 90 days are
+      // over, and the clean-up would delete it the same night.
+      if (listTermOver(mailbox, now())) return { refusal: termOver() };
       const { given } = await giveConsent(db, tenantId, mappingId, { by, notice });
       if (given) await recordCorrespondentEvent(db, tenantId, mappingId, by, { what: 'consent', notice });
       return { view: await listView(db, m, mailbox, now()) };
@@ -290,7 +308,7 @@ export async function handleCorrespondents(
       const mailbox = await mailboxOf(db, m);
       if (!mailbox.copiesMail) return { refusal: noMailHere() };
       if ((await readCorrespondentList(db, tenantId, mappingId)) === null) return { refusal: noYes() };
-      const waits = scanMayStart(mailbox);
+      const waits = scanMayStart(mailbox, startedAt);
       if (waits !== null) return { refusal: waits };
       const marked = await markScanQueued(db, tenantId, mappingId, startedAt);
       if (marked === 'no_list') return { refusal: noYes() };

@@ -68,7 +68,7 @@ vi.mock('../services/operating-service', () => ({ fetchAttention: attentionFetch
 // switched off by default, as every deployment starts, so every test that is
 // not about that entry renders the menu as it was.
 const { whoWritesFetch } = vi.hoisted(() => ({
-  whoWritesFetch: vi.fn((): Promise<unknown> => Promise.resolve({ enabled: false, mailboxes: [] })),
+  whoWritesFetch: vi.fn((): Promise<unknown> => Promise.resolve({ enabled: false, mailboxes: [], accounts: [] })),
 }));
 vi.mock('../services/correspondent-service', () => ({ fetchWhoWritesOverview: whoWritesFetch }));
 
@@ -106,11 +106,17 @@ beforeEach(() => {
   attentionFetch.mockReset();
   attentionFetch.mockImplementation(() => new Promise<never>(() => {}));
   whoWritesFetch.mockReset();
-  whoWritesFetch.mockImplementation(() => Promise.resolve({ enabled: false, mailboxes: [] }));
+  whoWritesFetch.mockImplementation(() => Promise.resolve({ enabled: false, mailboxes: [], accounts: [] }));
 });
 
 /** The overview's answer where the list is on and one mailbox is the reader's. */
-const ONE_MAILBOX = { enabled: true, mailboxes: [{ mappingId: 'm-1', mailbox: 'jan@old.example', consented: false }] };
+const ONE_MAILBOX = {
+  enabled: true,
+  mailboxes: [{ mappingId: 'm-1', mailbox: 'jan@old.example', consented: false, cannotStart: null, accountId: null }],
+  accounts: [],
+};
+/** And where the only thing on offer is an account that is in no migration yet (workplan 0188 §12). */
+const ONE_ACCOUNT = { enabled: true, mailboxes: [], accounts: [{ accountId: 'a-1', mailbox: 'jan@old.example', consented: false }] };
 
 /** A migration's line of `GET /api/attention` with nothing waiting. */
 const quiet = (mappingId: string, over: Record<string, unknown> = {}) => ({
@@ -670,6 +676,25 @@ describe("a member's menu", () => {
     ]);
   });
 
+  // An account added and in no migration yet is enough for the menu to offer it (0188 §12).
+  it('offers Subscriptions/services where the only thing on offer is an account in no migration yet', async () => {
+    authState.user = { name: 'Anna', email: 'anna@example.org', role: 'owner' };
+    whoWritesFetch.mockResolvedValue(ONE_ACCOUNT);
+    renderLayout('/mappings');
+    const entry = await within(screen.getByRole('navigation')).findByRole('link', { name: 'Subscriptions/services' });
+    expect(entry).toHaveAttribute('href', '/who-writes');
+  });
+
+  it('names an account’s own list as Subscriptions/services too, under the menu’s page', async () => {
+    whoWritesFetch.mockResolvedValue(ONE_ACCOUNT);
+    renderLayout('/who-writes/accounts/a-1');
+    const entry = await within(screen.getByRole('navigation')).findByRole('link', { name: 'Subscriptions/services' });
+    expect(entry.className).toContain('bg-blue-50');
+    expect(screen.getByRole('banner').textContent).toContain('Subscriptions/services');
+    // The page has its own first heading there, so the bar's is not a second one.
+    expect(within(screen.getByRole('banner')).queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
   it('lights Subscriptions/services on its own page, and names the page so', async () => {
     whoWritesFetch.mockResolvedValue(ONE_MAILBOX);
     renderLayout('/who-writes');
@@ -679,8 +704,8 @@ describe("a member's menu", () => {
   });
 
   it.each([
-    ['the list is switched off here', () => Promise.resolve({ enabled: false, mailboxes: [] })],
-    ['no mailbox here is the member’s own', () => Promise.resolve({ enabled: true, mailboxes: [] })],
+    ['the list is switched off here', () => Promise.resolve({ enabled: false, mailboxes: [], accounts: [] })],
+    ['no mailbox here is the member’s own', () => Promise.resolve({ enabled: true, mailboxes: [], accounts: [] })],
     ['the question could not be asked', () => Promise.reject(new Error('network'))],
   ])('does not offer Subscriptions/services where %s', async (_why, answer) => {
     authState.user = { name: 'Anna', email: 'anna@example.org', role: 'owner' };

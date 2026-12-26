@@ -4,6 +4,55 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+Who writes to a mailbox (0188), after the owner's first reading on the OTA stack, where its switch
+is on. It is still off wherever nobody set `OWNPACE_WHO_WRITES=true`.
+
+One migration of the ledger (0079: a list's key gets a name of its own, and a list can hang on an
+account) and one managed (0080: what the system role's nightly clean-up reads of it). **A deploy
+over a build without them is one-way.** The job `run-correspondent-scan` takes a payload that
+names a migration or an account.
+
+### Added
+
+- **A list of who writes can be made from an account, before it is in any migration** (0188 §12;
+  **off** unless `OWNPACE_WHO_WRITES_ACCOUNTS=true` beside the list's own switch; managed only).
+  On the *Accounts* page, the row of an account mail is copied from gets *Who still writes to
+  this mailbox?*, and the list is made as a migration's is: after a yes, from header lines only,
+  with nothing sent. An account is with no person, so its yes also says that the mailbox is your
+  own, and only the member who said it sees the list: not an owner or an admin. It is deleted at
+  the latest 90 days after that yes, or with the account. When the account is later put into a
+  migration of yours, the list goes along into it, with what you marked. Not offered for a
+  destination, an account with no mailbox, one that waits for its own person to connect it, or
+  in a test organisation. **The privacy policy does not say this yet**, which is why it has a
+  switch of its own: the words that would say it, and the change to ADR-0056, wait for the
+  owner.
+- **On *Accounts*, a mailbox that is in a migration of yours leads to its list too** (0188 §12.4;
+  wherever the list is on). The same link, *Who still writes to this mailbox?*, on the account's
+  row, to the list that mailbox already has under its migration: one list a mailbox, never two.
+  Only the mailbox's own person sees it.
+
+### Changed
+
+- **A list of who writes can be made before and while a mailbox's mail is copied** (0188; an
+  amendment of ADR-0056 that waits for the owner). Until now a reading waited for the first copy
+  of the mailbox's mail, and was refused as *Not started* before that. It waits no longer:
+  somebody who wants to tidy up first can. Where the list is offered, a sentence now says when
+  it can be made: as soon as a mailbox is in a migration, and afterwards too, up to 90 days after
+  its mail migration has finished, while the old mailbox is still there to read. Both editions.
+
+### Fixed
+
+- **The list of who writes no longer says that an address stays the same** (0188; found by the
+  owner's first reading on the OTA stack, where the switch is on). A mailbox with no confirmed
+  new address was told *Your address stays the same*, also when it was leaving its provider and
+  its new address was only not confirmed yet. The page now says that no new address is
+  confirmed, and where to confirm one. Both editions.
+- **No list of who writes is made once its 90 days are over** (0188). A list is deleted at the
+  latest 90 days after its mailbox's mail migration finished, but a yes given after that day
+  still made one, which the nightly clean-up then deleted. The yes and the reading are now
+  refused (`term_over`), and the page says so beforehand in the place of its buttons. Both
+  editions; the list's answer and each mailbox of the first door gain `cannotStart`.
+
 ## [0.2.0-alpha.50] - 2026-12-26
 
 Made the day alpha.49 went live, and folded a second time the same afternoon. The fault of that

@@ -14,7 +14,7 @@
  *
  * What is here:
  *
- *  - `enqueueDoors`, the nine doors that enqueue a task on a person's press,
+ *  - `enqueueDoors`, the ten doors that enqueue a task on a person's press,
  *    each with the rows it would write before it enqueues;
  *  - the sweep's reading of the source: every shipped file, and its code
  *    without comments;
@@ -69,6 +69,9 @@ export const THE_MEMBER = 'tester';
 /** The person the member is, in the scan door's rows (workplan 0188). */
 const THE_MEMBERS_PERSON = '01880005-e29b-41d4-a716-446655440041';
 
+/** An account of the member's that is in no migration, with a yes for its list (workplan 0188 §12). */
+const THE_MEMBERS_ACCOUNT = '01880005-e29b-41d4-a716-446655440051';
+
 /**
  * The rows the scan for the list of who writes needs before it enqueues
  * (workplan 0188 T5; ADR-0056), on the guard's running migration: the
@@ -107,11 +110,29 @@ export async function seedTheScanDoor(
      ON CONFLICT (tenant_id, mapping_id, domain) DO UPDATE SET completed_at = now()`,
     [f.tenant, f.active],
   );
-  await run(`INSERT INTO correspondent_list (tenant_id, mapping_id, consented_by, notice) VALUES ($1, $2, $3, '2026-12-25')`, [
+  await run(`INSERT INTO correspondent_list (tenant_id, anchor_id, mapping_id, consented_by, notice) VALUES ($1, $2, $2, $3, '2026-12-25')`, [
     f.tenant,
     f.active,
     THE_MEMBER,
   ]);
+
+  // And the same door of a list made from an account (0188 §12): an account
+  // mail is copied from, connected, in no migration, with the member's yes for
+  // it. Its own switch is on for this process too.
+  process.env.OWNPACE_WHO_WRITES_ACCOUNTS = 'true';
+  await run(
+    `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status, secret_ref)
+     VALUES ($1, $2, 'source', 'imap', 'an account in no migration', $3::jsonb, 'connected', 'a-sealed-record')`,
+    [
+      THE_MEMBERS_ACCOUNT,
+      f.tenant,
+      JSON.stringify({ type: 'imap-oauth2', host: 'imap.old.example', port: 993, user: 'member@old.example' }),
+    ],
+  );
+  await run(
+    `INSERT INTO correspondent_list (tenant_id, anchor_id, connection_id, consented_by, notice) VALUES ($1, $2, $2, $3, '2026-12-26-account')`,
+    [f.tenant, THE_MEMBERS_ACCOUNT, THE_MEMBER],
+  );
 }
 
 /** The migration routes' path prefix, as the spec writes it. */
@@ -203,7 +224,7 @@ export function enqueueDoors(f: EnqueueFixture): readonly Door[] {
       accepted: 202,
       task: 'run-correspondent-scan',
       wrote: async () =>
-        (await f.count(`SELECT count(*) AS n FROM correspondent_list WHERE mapping_id = $1 AND scan_state <> 'never'`, [f.active])) +
+        (await f.count(`SELECT count(*) AS n FROM correspondent_list WHERE anchor_id = $1 AND scan_state <> 'never'`, [f.active])) +
         (await auditRows()),
       // A press that went through leaves a scan under way, and the next press
       // would be told so: the row as it was before any scan.
@@ -212,6 +233,25 @@ export function enqueueDoors(f: EnqueueFixture): readonly Door[] {
           `UPDATE correspondent_list SET scan_state = 'never', scan_started_at = NULL, scan_touched_at = NULL,
                   scan_ended_at = NULL, stopped_because = NULL WHERE mapping_id = $1`,
           [f.active],
+        ),
+    },
+    {
+      // The tenth (workplan 0188 §12): the same scan, for a list made from an
+      // account that is in no migration. Its rows are `seedTheScanDoor`'s too.
+      name: 'a scan for the list of who writes, made from an account',
+      path: `/api/correspondents/accounts/${THE_MEMBERS_ACCOUNT}/scan`,
+      spec: '/api/correspondents/accounts/{accountId}/scan',
+      accepted: 202,
+      task: 'run-correspondent-scan',
+      wrote: async () =>
+        (await f.count(`SELECT count(*) AS n FROM correspondent_list WHERE connection_id = $1 AND scan_state <> 'never'`, [
+          THE_MEMBERS_ACCOUNT,
+        ])) + (await auditRows()),
+      reset: () =>
+        f.run(
+          `UPDATE correspondent_list SET scan_state = 'never', scan_started_at = NULL, scan_touched_at = NULL,
+                  scan_ended_at = NULL, stopped_because = NULL WHERE connection_id = $1`,
+          [THE_MEMBERS_ACCOUNT],
         ),
     },
   ];

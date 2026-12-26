@@ -13,10 +13,21 @@
  * notice the server handed this page, so a page left open across a change of
  * the notice is refused and reads the new one.
  *
- * THE LIST (§6.2). Which of the two it is (the address changes, or it stays),
- * how far the reading came, and the senders in three groups. A row is a name
- * WITH its domain, never a name alone: a name is whatever its sender wrote.
- * The list holds no link.
+ * NOTHING IS ASKED THAT CANNOT BE DONE. No list is made once its 90 days
+ * are over, and the server says so beforehand (`cannotStart`). Then the page
+ * asks no yes: it shows the notice and says why, in the place of the two
+ * buttons. A list that is still there keeps what it shows, and its start
+ * button gives way to the same sentence. The owner's first reading on the
+ * OTA stack (2026-12-26) was a yes, and then a refusal that looked like a
+ * fault: the reading then still waited for the first copy of the mailbox's
+ * mail, which it no longer does.
+ *
+ * THE LIST (§6.2). Which of the two it is (a new address is confirmed, or
+ * none is), how far the reading came, and the senders in three groups. Where
+ * none is confirmed the page says so and where one is confirmed, and never
+ * that the address stays: no row is not that news. A row is a name WITH its
+ * domain, never a name alone: a name is whatever its sender wrote. The list
+ * holds no link.
  *
  * ONE SENDER, OPENED (§6.3). The press reads that sender's last message again
  * from the old mailbox and shows what its own lines offer: a link the person
@@ -27,14 +38,26 @@
  *
  * A failed read says so, never an empty list (hard rule 9), and a refusal is
  * the server's sentence in the reader's language.
+ *
+ * A MIGRATION'S LIST, OR ONE MADE FROM AN ACCOUNT (§12). The same page serves
+ * both: under a migration (`/mappings/‹id›/who-writes`), or, for an account
+ * that is in no migration, under the menu's page
+ * (`/who-writes/accounts/‹id›`). What differs is what the yes says. An
+ * account is with no person, so its yes also says whose mailbox it is, in a
+ * first line of its own, and its list is kept 90 days from that yes: other
+ * words, and so another notice, which the server names. There the page has
+ * no migration's bar above it, so its heading is the page's first, and *Not
+ * now* goes back to Accounts. An account that was put into a migration since
+ * has its list on that migration's page, and the page goes there.
  */
 
 import React from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useFormatters, useT, type StringKey } from '../i18n/index.tsx';
 import { GuideLink } from '../components/GuideLink.tsx';
+import { whoWritesPath } from '../components/WhoWritesEntry.tsx';
 import { serverMessage } from '../services/api.ts';
 import { isSelfHost } from '../services/edition.ts';
 import {
@@ -49,6 +72,8 @@ import {
   type SenderDetail,
   type SenderWay,
   type WhoWritesAddress,
+  type WhoWritesAt,
+  type WhoWritesCannotStart,
   type WhoWritesList,
   type WhoWritesScan,
 } from '../services/correspondent-service.ts';
@@ -95,6 +120,11 @@ const MARK: Readonly<Record<string, StringKey>> = {
   kept: 'whoWrites.mark.kept',
 };
 
+/** Why no reading can start now, in the page's words: the doors' own refusals, said beforehand. */
+const CANNOT_START: Readonly<Record<NonNullable<WhoWritesCannotStart>, StringKey>> = {
+  term_over: 'whoWrites.scan.termOver',
+};
+
 const WITHHELD: Readonly<Record<string, StringKey>> = {
   not_confirmed: 'whoWrites.withheld.not_confirmed',
   message_gone: 'whoWrites.withheld.message_gone',
@@ -121,47 +151,68 @@ const TheYes: React.FC<{ list: WhoWritesList; onYes: () => Promise<void>; failed
 }) => {
   const t = useT();
   const navigate = useNavigate();
-  const up = `/mappings/${encodeURIComponent(list.mappingId)}`;
+  const ofAccount = list.of === 'account';
+  // Up, as the bar's arrow goes: to the migration's own page, or to Accounts.
+  const up = list.mappingId !== null ? `/mappings/${encodeURIComponent(list.mappingId)}` : '/connections';
   return (
     <section aria-labelledby="who-writes-heading" className="mt-4 rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
       <ul className="list-disc space-y-2 pl-5 text-sm text-gray-800">
+        {/* An account is with no person: the yes says whose mailbox it is (§12). */}
+        {ofAccount && <li className="font-medium">{t('whoWrites.yes.yours', { address: list.mailbox })}</li>}
         <li>{t('whoWrites.yes.read', { address: list.mailbox })}</li>
         <li>{t('whoWrites.yes.kept')}</li>
         <li>{t(isSelfHost() ? 'whoWrites.yes.sees.appliance' : 'whoWrites.yes.sees')}</li>
         <li>{t('whoWrites.yes.delete')}</li>
         <li>{t('whoWrites.yes.sends')}</li>
-        <li>{t('whoWrites.yes.howLong')}</li>
+        <li>{t(ofAccount ? 'whoWrites.yes.howLong.account' : 'whoWrites.yes.howLong')}</li>
       </ul>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" className={PRIMARY} disabled={busy} onClick={() => void onYes()}>
-          {t('whoWrites.yes.button')}
-        </button>
-        <button type="button" className={BUTTON} disabled={busy} onClick={() => navigate(up)}>
-          {t('whoWrites.yes.notNow')}
-        </button>
-      </div>
+      {list.cannotStart !== null ? (
+        // No yes is asked for a reading that cannot start.
+        <p className="mt-4 text-sm text-gray-800">{t(CANNOT_START[list.cannotStart])}</p>
+      ) : (
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button type="button" className={PRIMARY} disabled={busy} onClick={() => void onYes()}>
+            {t(ofAccount ? 'whoWrites.yes.button.account' : 'whoWrites.yes.button')}
+          </button>
+          <button type="button" className={BUTTON} disabled={busy} onClick={() => navigate(up)}>
+            {t('whoWrites.yes.notNow')}
+          </button>
+        </div>
+      )}
       {failed != null && <Said what={t('whoWrites.yes.failed')} error={failed} />}
     </section>
   );
 };
 
-/** Which of the two it is (§1.2). */
-const WhichOfTheTwo: React.FC<{ address: WhoWritesAddress }> = ({ address }) => {
+/**
+ * Which of the two it is (§1.2): a new address is confirmed, or none is. Never
+ * that the address stays. An account in no migration has nowhere to confirm
+ * one yet, and its list says that and not where a migration's person does it
+ * (§12).
+ */
+const WhichOfTheTwo: React.FC<{ address: WhoWritesAddress; ofAccount: boolean }> = ({ address, ofAccount }) => {
   const t = useT();
   return (
     <p className="mt-3 text-sm text-gray-800">
-      {address.changes ? t('whoWrites.address.changes', { new: address.newAddress }) : t('whoWrites.address.stays')}
+      {address.changes
+        ? t('whoWrites.address.changes', { new: address.newAddress })
+        : t(ofAccount ? 'whoWrites.address.notConfirmed.account' : 'whoWrites.address.notConfirmed')}
     </p>
   );
 };
 
-/** How far the reading came, and the button that starts the next one. */
+/**
+ * How far the reading came, and the button that starts the next one. Where
+ * none can start (the list's 90 days are over), why is said in the button's
+ * place: a press would only be refused.
+ */
 const TheReading: React.FC<{
   scan: WhoWritesScan | null;
+  cannotStart: WhoWritesCannotStart;
   onScan: () => Promise<void>;
   refused: unknown;
   busy: boolean;
-}> = ({ scan, onScan, refused, busy }) => {
+}> = ({ scan, cannotStart, onScan, refused, busy }) => {
   const t = useT();
   const f = useFormatters();
   const state = scan?.state ?? 'never';
@@ -198,7 +249,8 @@ const TheReading: React.FC<{
         {reading && <Loader2 className="h-4 w-4 animate-spin text-gray-400" aria-hidden="true" />}
         <span>{line}</span>
       </p>
-      {!reading && (
+      {!reading && cannotStart !== null && <p className="mt-2 text-sm text-gray-800">{t(CANNOT_START[cannotStart])}</p>}
+      {!reading && cannotStart === null && (
         <button type="button" className={`${BUTTON} mt-2`} disabled={busy} onClick={() => void onScan()}>
           {t(state === 'never' ? 'whoWrites.scan.start' : state === 'stopped' ? 'whoWrites.scan.goOn' : 'whoWrites.scan.again')}
         </button>
@@ -227,15 +279,17 @@ const Way: React.FC<{ way: SenderWay }> = ({ way }) => {
 
 /** One sender, opened (§6.3): read again from its last message. */
 const SenderOpened: React.FC<{
-  mappingId: string;
+  which: WhoWritesAt;
+  /** This list's own key in the page's cache. */
+  listKey: string;
   sender: Sender;
   onMarked: () => void;
-}> = ({ mappingId, sender, onMarked }) => {
+}> = ({ which, listKey, sender, onMarked }) => {
   const t = useT();
   const f = useFormatters();
   const { data, error, isLoading } = useQuery<SenderDetail>({
-    queryKey: ['who-writes', mappingId, 'sender', sender.id],
-    queryFn: () => fetchSender(mappingId, sender.id),
+    queryKey: ['who-writes', listKey, 'sender', sender.id],
+    queryFn: () => fetchSender(which, sender.id),
     // Read at the press and never kept: a second opening reads again.
     gcTime: 0,
     staleTime: 0,
@@ -247,7 +301,7 @@ const SenderOpened: React.FC<{
     setBusy(true);
     setFailed(null);
     try {
-      await markSender(mappingId, sender.id, action);
+      await markSender(which, sender.id, action);
       onMarked();
     } catch (err) {
       setFailed(err);
@@ -320,12 +374,13 @@ const SenderOpened: React.FC<{
 
 /** One row: the name with its domain, the last day, how many, how often, and the mark. */
 const SenderRow: React.FC<{
-  mappingId: string;
+  which: WhoWritesAt;
+  listKey: string;
   sender: Sender;
   open: boolean;
   onToggle: () => void;
   onMarked: () => void;
-}> = ({ mappingId, sender, open, onToggle, onMarked }) => {
+}> = ({ which, listKey, sender, open, onToggle, onMarked }) => {
   const t = useT();
   const f = useFormatters();
   const name = nameOf(sender);
@@ -356,7 +411,7 @@ const SenderRow: React.FC<{
           </button>
         </div>
       </div>
-      {open && <SenderOpened mappingId={mappingId} sender={sender} onMarked={onMarked} />}
+      {open && <SenderOpened which={which} listKey={listKey} sender={sender} onMarked={onMarked} />}
     </li>
   );
 };
@@ -394,14 +449,24 @@ const DeleteTheList: React.FC<{ onDelete: () => Promise<void>; failed: unknown; 
   );
 };
 
+/** The migration an account's refusal names: its list is on that migration's page (`in_a_migration`). */
+function migrationOfTheList(error: unknown): string | null {
+  const body = (error as { response?: { data?: { error?: unknown; mappingId?: unknown } } } | null)?.response?.data;
+  return body?.error === 'in_a_migration' && typeof body.mappingId === 'string' && body.mappingId !== '' ? body.mappingId : null;
+}
+
 const WhoWrites: React.FC = () => {
-  const { mappingId = '' } = useParams<{ mappingId: string }>();
+  const { mappingId = '', accountId } = useParams<{ mappingId: string; accountId: string }>();
   const t = useT();
   const queryClient = useQueryClient();
-  const queryKey = React.useMemo(() => ['who-writes', mappingId] as const, [mappingId]);
+  // Which list: a migration's, or one made from an account in no migration (§12).
+  const ofAccount = accountId !== undefined && accountId !== '';
+  const which: WhoWritesAt = React.useMemo(() => (ofAccount ? { accountId } : mappingId), [ofAccount, accountId, mappingId]);
+  const listKey = ofAccount ? `account:${accountId}` : mappingId;
+  const queryKey = React.useMemo(() => ['who-writes', listKey] as const, [listKey]);
   const { data, error, isLoading } = useQuery<WhoWritesList>({
     queryKey,
-    queryFn: () => fetchWhoWrites(mappingId),
+    queryFn: () => fetchWhoWrites(which),
     // While a reading is under way the list says how far it came.
     refetchInterval: (query) => (underWay(query.state.data?.scan) ? WHILE_READING_MS : false),
     retry: false,
@@ -428,28 +493,43 @@ const WhoWrites: React.FC = () => {
       await (at === 'scan' ? refresh() : queryClient.invalidateQueries({ queryKey: ['who-writes'] }));
     }
   };
-  const scan = (): Promise<boolean> => press('scan', () => startWhoWritesScan(mappingId));
-  // The yes, and then the reading it was given for. A reading that cannot
-  // start yet (the first copy is not in) is said under the list, and the yes
-  // stands: it can be started later, or deleted.
+  const scan = (): Promise<boolean> => press('scan', () => startWhoWritesScan(which));
+  // The yes, and then the reading it was given for. No yes is asked where
+  // no reading can start, so the reading starts with it. A start the server
+  // refuses all the same (the pace on Free, a hold) is said under the list,
+  // and the yes stands: it can be started later, or deleted.
   const yes = async (): Promise<void> => {
-    if (data === undefined) return;
-    if (await press('yes', () => giveWhoWritesConsent(mappingId, data.notice))) await scan();
+    if (data === undefined || data.cannotStart !== null) return;
+    if (await press('yes', () => giveWhoWritesConsent(which, data.notice))) await scan();
   };
   const remove = async (): Promise<void> => {
-    if (await press('delete', () => deleteWhoWrites(mappingId))) setOpen(null);
+    if (await press('delete', () => deleteWhoWrites(which))) setOpen(null);
   };
   const failedAt = (at: 'yes' | 'scan' | 'delete'): unknown => (failed?.at === at ? failed.error : null);
 
   const senders = data?.senders ?? [];
   const finishedWithNothing = data?.scan?.state === 'finished' && senders.length === 0;
 
+  // The account was put into a migration since: its list is that migration's now, and is there.
+  const itsMigration = ofAccount ? migrationOfTheList(error) : null;
+  if (itsMigration !== null) return <Navigate to={whoWritesPath(itsMigration)} replace />;
+
+  const heading = t('whoWrites.heading', { address: data?.mailbox ?? '…' });
   return (
     <div className="max-w-3xl">
-      <p className="text-sm text-gray-600">{t('whoWrites.name')}</p>
-      <h2 id="who-writes-heading" className="text-lg font-semibold text-gray-900">
-        {t('whoWrites.heading', { address: data?.mailbox ?? '…' })}
-      </h2>
+      {ofAccount ? (
+        // No migration's bar stands above an account's list: this is the page's first heading.
+        <h1 id="who-writes-heading" className="text-2xl font-bold text-gray-900">
+          {heading}
+        </h1>
+      ) : (
+        <>
+          <p className="text-sm text-gray-600">{t('whoWrites.name')}</p>
+          <h2 id="who-writes-heading" className="text-lg font-semibold text-gray-900">
+            {heading}
+          </h2>
+        </>
+      )}
 
       {isLoading && (
         <p role="status" className="mt-6">
@@ -463,8 +543,14 @@ const WhoWrites: React.FC = () => {
 
       {data && data.consent !== null && (
         <>
-          <WhichOfTheTwo address={data.address} />
-          <TheReading scan={data.scan} onScan={async () => void (await scan())} refused={failedAt('scan')} busy={busy} />
+          <WhichOfTheTwo address={data.address} ofAccount={data.of === 'account'} />
+          <TheReading
+            scan={data.scan}
+            cannotStart={data.cannotStart}
+            onScan={async () => void (await scan())}
+            refused={failedAt('scan')}
+            busy={busy}
+          />
           {finishedWithNothing && <p className="mt-4 text-sm text-gray-600">{t('whoWrites.empty')}</p>}
           {GROUPS.map(({ kind, title }) => {
             const rows = senders.filter((sender) => sender.kind === kind);
@@ -478,7 +564,8 @@ const WhoWrites: React.FC = () => {
                   {rows.map((sender) => (
                     <SenderRow
                       key={sender.id}
-                      mappingId={mappingId}
+                      which={which}
+                      listKey={listKey}
                       sender={sender}
                       open={open === sender.id}
                       onToggle={() => setOpen((now) => (now === sender.id ? null : sender.id))}

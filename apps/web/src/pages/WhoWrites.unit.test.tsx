@@ -81,16 +81,21 @@ const BANK = sender({ id: 's-bank', kind: 'automated', name: 'Bank', domain: 'ba
 const CLUB = sender({ id: 's-club', kind: 'unsure', name: null, domain: 'club.example', confirmed: false, howOften: null });
 
 const list = (over: Partial<WhoWritesList> = {}): WhoWritesList => ({
+  of: 'migration',
   mappingId: MAPPING,
+  accountId: null,
   mailbox: 'jan@old.example',
   notice: NOTICE,
   consent: { at: '2026-12-01T12:00:00.000Z', notice: NOTICE },
   scan: scan(),
+  cannotStart: null,
   address: { changes: false },
   senders: [SHOP, BANK, CLUB],
   ...over,
 });
 const BEFORE_THE_YES = list({ consent: null, scan: null, senders: [] });
+/** What the doors answer once a list's 90 days are over, and the page says beforehand. */
+const TERM_OVER = "This mailbox's mail migration finished more than 90 days ago, so a list can no longer be made for it.";
 
 const detail = (over: Partial<SenderDetail> = {}): SenderDetail => ({
   sender: SHOP,
@@ -219,6 +224,34 @@ describe('before the yes', () => {
     expect(await screen.findByText('Whoever can open the pages of this appliance sees the list.')).toBeInTheDocument();
     expect(screen.queryByText('Only you see the list.')).not.toBeInTheDocument();
   });
+
+  // The owner's first reading on the OTA stack (2026-12-26): a yes was asked
+  // and given, and the reading it was given for was then refused, because it
+  // still waited for the first copy of the mailbox's mail. It no longer
+  // waits (the owner: *"Maybe one likes to cleanup first?"*), so a mailbox
+  // whose mail is still being copied is asked its yes like any other, and
+  // nothing on the page speaks of a first copy.
+  it('asks the yes of a mailbox whose mail is still being copied, like any other', async () => {
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Yes, make the list' })).toBeInTheDocument();
+    expect(screen.queryByText(/first copy/)).not.toBeInTheDocument();
+  });
+
+  // A list is deleted at the latest 90 days after its mailbox's mail
+  // migration finished, so none is made after that day. Nothing is asked
+  // that cannot be done: the notice is there to read, and no yes.
+  it('asks no yes once the 90 days after the mail migration are over, and says so', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ consent: null, scan: null, senders: [], cannotStart: 'term_over' }));
+    renderPage();
+    expect(await screen.findByText(TERM_OVER)).toBeInTheDocument();
+    expect(screen.getByText('Only you see the list.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Yes, make the list' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Not now' })).not.toBeInTheDocument();
+    // Said as a fact of the page, not as a refusal: nothing was pressed.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(service.giveWhoWritesConsent).not.toHaveBeenCalled();
+    expect(service.startWhoWritesScan).not.toHaveBeenCalled();
+  });
 });
 
 describe('the list', () => {
@@ -268,11 +301,18 @@ describe('the list', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('says that the address stays, or what it changes to', async () => {
+  // No confirmed row is not the news that the address stays: a mailbox that
+  // leaves its provider has none either, until its new address is confirmed.
+  // The owner's first reading on the OTA stack (2026-12-26) was told that
+  // its address stays, of a mailbox that was leaving its provider.
+  it('says that no new address is confirmed and where one is, and never that the address stays', async () => {
     renderPage();
     expect(
-      await screen.findByText('Your address stays the same: there is nothing to tell. You can stop what you no longer want.'),
+      await screen.findByText(
+        'No new address is confirmed for this mailbox, so the list shows only how to stop a sender. Does your address change? Confirm the new address first, under Addresses on your own page. The list then also shows how to give it to each sender.',
+      ),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/stays the same/)).not.toBeInTheDocument();
   });
 
   it('says what the address changes to', async () => {
@@ -334,13 +374,43 @@ describe('the list', () => {
     ).toBeInTheDocument();
   });
 
+  // A list in its last hours, before the nightly clean-up deletes it: it is
+  // still there to read and to delete, and reads no more. The start gives
+  // way to why, said as a fact of the page and not as a refusal.
+  it('offers no new reading of a list whose 90 days are over, and still shows and deletes it', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ cannotStart: 'term_over' }));
+    renderPage();
+    expect(await screen.findByText(TERM_OVER)).toBeInTheDocument();
+    for (const name of ['Start reading', 'Go on', 'Look again']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('The Shop (shop.example)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete this list' })).toBeInTheDocument();
+    expect(service.startWhoWritesScan).not.toHaveBeenCalled();
+  });
+
+  it('offers the start of a list that was never read, inside its 90 days', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ scan: scan({ state: 'never' }), senders: [] }));
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Start reading' })).toBeInTheDocument();
+    expect(screen.queryByText(TERM_OVER)).not.toBeInTheDocument();
+  });
+
   it('says the server’s sentence when a reading cannot start yet, and keeps the list', async () => {
     service.startWhoWritesScan.mockRejectedValue(
-      refusal(409, 'first_copy_not_done', 'The first copy of this mailbox is still being made.', 'De eerste kopie wordt nog gemaakt.'),
+      refusal(
+        409,
+        'scan_pace',
+        'On Free this mailbox is read for the list once a day at most. You can look again later.',
+        'Met Gratis wordt deze mailbox hooguit één keer per dag voor de lijst gelezen. U kunt later opnieuw kijken.',
+      ),
     );
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Look again' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not started: The first copy of this mailbox is still being made.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Not started: On Free this mailbox is read for the list once a day at most. You can look again later.',
+    );
     expect(screen.getByText('The Shop (shop.example)')).toBeInTheDocument();
   });
 });
@@ -457,11 +527,146 @@ describe('deleting the list', () => {
   });
 });
 
+/**
+ * A LIST MADE FROM AN ACCOUNT (workplan 0188 §12). The owner: *"I want to use
+ * this new features after a mailbox was added as an account. So, even before
+ * it was added within a migration."* The same page, at an address of its own,
+ * asking the account's doors; what differs is what the yes says.
+ */
+describe('a list made from an account', () => {
+  const ACCOUNT = 'acc 1';
+  const ACCOUNT_NOTICE = '2026-12-26-account';
+  const ofAnAccount = (over: Partial<WhoWritesList> = {}): WhoWritesList =>
+    list({ of: 'account', mappingId: null, accountId: ACCOUNT, notice: ACCOUNT_NOTICE, ...over });
+  const BEFORE_ITS_YES = ofAnAccount({ consent: null, scan: null, senders: [] });
+  const BACK_TO_ACCOUNTS = 'the Accounts page';
+  const ITS_MIGRATIONS_LIST = 'the list on its migration’s page';
+  function renderAccountPage() {
+    const user = userEvent.setup();
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={['/before', `/who-writes/accounts/${encodeURIComponent(ACCOUNT)}`]} initialIndex={1}>
+            <Routes>
+              <Route path="/before" element={<p>{BACK}</p>} />
+              <Route path="/connections" element={<p>{BACK_TO_ACCOUNTS}</p>} />
+              <Route path="/mappings/:mappingId/who-writes" element={<p>{ITS_MIGRATIONS_LIST}</p>} />
+              <Route path="/who-writes/accounts/:accountId" element={<WhoWrites />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+    return user;
+  }
+  beforeEach(() => {
+    service.fetchWhoWrites.mockResolvedValue(BEFORE_ITS_YES);
+    service.giveWhoWritesConsent.mockResolvedValue(ofAnAccount({ scan: null, senders: [] }));
+  });
+
+  it('asks the account’s own doors, and its heading is the page’s first: no migration’s bar stands above it', async () => {
+    renderAccountPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Who still writes to jan@old.example?' })).toBeInTheDocument();
+    expect(service.fetchWhoWrites).toHaveBeenCalledWith({ accountId: ACCOUNT });
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+  });
+
+  it('says first that the yes is for the reader’s own mailbox, and that the list is kept 90 days from the yes', async () => {
+    renderAccountPage();
+    const lines = (await screen.findAllByRole('listitem')).map((line) => line.textContent);
+    expect(lines[0]).toBe('Say yes only for your own mailbox. With your yes you say that jan@old.example is yours.');
+    expect(lines).toContain(
+      'The list is deleted at the latest 90 days after your yes. If this mailbox is in a migration by then, at the latest 90 days after its mail migration has finished.',
+    );
+    // A migration's words about how long are not an account's.
+    expect(lines).not.toContain("The list is deleted at the latest 90 days after this mailbox's mail migration has finished.");
+    expect(screen.getByRole('button', { name: 'Yes, this is my mailbox: make the list' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Yes, make the list' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('gives the yes for the account’s notice, to the account’s door, and starts the reading there', async () => {
+    const user = renderAccountPage();
+    await user.click(await screen.findByRole('button', { name: 'Yes, this is my mailbox: make the list' }));
+    await waitFor(() => expect(service.startWhoWritesScan).toHaveBeenCalledWith({ accountId: ACCOUNT }));
+    expect(service.giveWhoWritesConsent).toHaveBeenCalledWith({ accountId: ACCOUNT }, ACCOUNT_NOTICE);
+  });
+
+  it('writes nothing on Not now, and goes back to Accounts', async () => {
+    const user = renderAccountPage();
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
+    expect(await screen.findByText(BACK_TO_ACCOUNTS)).toBeInTheDocument();
+    expect(service.giveWhoWritesConsent).not.toHaveBeenCalled();
+  });
+
+  it('shows its senders, opens one and marks it through the account’s doors, and deletes it there', async () => {
+    service.fetchWhoWrites.mockResolvedValue(ofAnAccount());
+    const user = renderAccountPage();
+    // No new address can be confirmed for a mailbox in no migration: the list says so, and
+    // sends nobody to a page of Addresses that this mailbox does not have.
+    expect(
+      await screen.findByText(
+        'This mailbox is in no migration yet, so no new address is known for it and the list shows only how to stop a sender. Once the mailbox is in a migration and its new address is confirmed there, the list goes along and also shows how to give it to each sender.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/under Addresses on your own page/)).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    await waitFor(() => expect(service.fetchSender).toHaveBeenCalledWith({ accountId: ACCOUNT }, 's-shop'));
+    await user.click(await screen.findByRole('button', { name: 'I stopped this' }));
+    expect(service.markSender).toHaveBeenCalledWith({ accountId: ACCOUNT }, 's-shop', 'stopped');
+    await user.click(screen.getByRole('button', { name: 'Delete this list' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    expect(service.deleteWhoWrites).toHaveBeenCalledWith({ accountId: ACCOUNT });
+  });
+
+  // The account was put into a migration since: its list is that migration's now.
+  it('goes to the migration’s list when the account is in a migration now', async () => {
+    const inAMigration = refusal(409, 'in_a_migration', 'This mailbox is in a migration.', 'Deze mailbox staat in een migratie.');
+    (inAMigration.response!.data as Record<string, unknown>).mappingId = MAPPING;
+    service.fetchWhoWrites.mockRejectedValue(inAMigration);
+    renderAccountPage();
+    expect(await screen.findByText(ITS_MIGRATIONS_LIST)).toBeInTheDocument();
+  });
+
+  it('says the server’s sentence where a list from an account is not turned on, and offers nothing', async () => {
+    service.fetchWhoWrites.mockRejectedValue(
+      refusal(
+        409,
+        'accounts_not_enabled',
+        'Making this list from an account that is in no migration is not turned on here.',
+        'Deze lijst maken van een account dat in geen migratie staat, staat hier niet aan.',
+      ),
+    );
+    renderAccountPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The list could not be read. Making this list from an account that is in no migration is not turned on here.',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('reads the account’s yes in Dutch', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    renderAccountPage();
+    const lines = (await screen.findAllByRole('listitem')).map((line) => line.textContent);
+    expect(lines[0]).toBe('Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat jan@old.example van u is.');
+    expect(lines).toContain(
+      'De lijst wordt uiterlijk 90 dagen na uw ja verwijderd. Staat deze mailbox dan in een migratie, dan uiterlijk 90 dagen na het afronden van de mailmigratie.',
+    );
+    expect(screen.getByRole('button', { name: 'Ja, dit is mijn mailbox: maak de lijst' })).toBeInTheDocument();
+  });
+});
+
 describe('a Dutch reader', () => {
   it('reads the page in Dutch, the server’s refusal included', async () => {
     window.localStorage.setItem('ownpace.locale', 'nl');
     service.startWhoWritesScan.mockRejectedValue(
-      refusal(409, 'first_copy_not_done', 'The first copy of this mailbox is still being made.', 'De eerste kopie wordt nog gemaakt.'),
+      refusal(
+        409,
+        'scan_pace',
+        'On Free this mailbox is read for the list once a day at most. You can look again later.',
+        'Met Gratis wordt deze mailbox hooguit één keer per dag voor de lijst gelezen. U kunt later opnieuw kijken.',
+      ),
     );
     const user = renderPage();
     expect(await screen.findByRole('heading', { name: 'Wie schrijft er nog naar jan@old.example?' })).toBeInTheDocument();
@@ -469,6 +674,26 @@ describe('a Dutch reader', () => {
     expect(screen.getByRole('region', { name: 'Nieuwsbrieven en marketing' })).toBeInTheDocument();
     expect(screen.getByText('laatst op 1 november 2026 · 12 berichten · ongeveer maandelijks')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Kijk opnieuw' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Niet gestart: De eerste kopie wordt nog gemaakt.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Niet gestart: Met Gratis wordt deze mailbox hooguit één keer per dag voor de lijst gelezen. U kunt later opnieuw kijken.',
+    );
+  });
+
+  it('reads in Dutch that no new address is confirmed, and that the 90 days are over', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    service.fetchWhoWrites.mockResolvedValue(list({ scan: scan({ state: 'never' }), senders: [], cannotStart: 'term_over' }));
+    renderPage();
+    expect(
+      await screen.findByText(
+        'Voor deze mailbox is geen nieuw adres bevestigd. De lijst laat daarom alleen zien hoe u een afzender stopt. Verandert uw adres? Bevestig dan eerst het nieuwe adres, onder Adressen op uw eigen pagina. Daarna laat de lijst ook zien hoe u het aan elke afzender doorgeeft.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'De mailmigratie van deze mailbox is meer dan 90 dagen geleden afgerond. Daarom kan er geen lijst meer voor worden gemaakt.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/blijft hetzelfde/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Begin met lezen' })).not.toBeInTheDocument();
   });
 });
