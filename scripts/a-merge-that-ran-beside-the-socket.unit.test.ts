@@ -40,6 +40,24 @@
  *     so a branch proves the push path before it merges. Its own pull request run cannot: that
  *     runs on the pull request's runners.
  *  6. Both workflows' headers name the switch, where somebody turning it back will look.
+ *  7. A push to main runs each suite the way Release's preflight asks of it, leg for leg, in both
+ *     states of the switch (2026-12-26). While the switch is on a push runs the unit tests in
+ *     eight shards and the integration tests in three, as a pull request does, and the preflight
+ *     takes a commit only when every one of them ran and passed (`REQUIRED_CI_JOBS`,
+ *     scripts/release-preflight.mjs). The two lists are written in two files. A ninth shard in
+ *     ci.yml alone is a leg no release asks about; one in the preflight alone refuses every
+ *     commit, and is found at the next release. Here either fails in the change that makes it.
+ *  8. Turned back to the machine, no job of a push runs there in more than one leg. A matrix
+ *     multiplies work on the one box that also serves production: four copies of the unit tests
+ *     there are what killed its workers in September (ci.yml, above the unit tests' worker cap).
+ *  9. While the switch is on, every push to main has a concurrency group of its own, named after
+ *     its commit (2026-12-26). In one group GitHub runs one build and keeps one waiting, and a
+ *     newer arrival takes the waiting one's place: of four merges in ninety-one seconds, two were
+ *     never built (ci.yml, above `concurrency:`), and the commit a release is cut on waited 18
+ *     minutes for the build before it. Turned back, every push to a ref shares one group: the
+ *     machine runs one build at a time. A pull request's commits share one group whatever the
+ *     switch says, or a new commit could not cancel the run of the one before; and no dispatch
+ *     is in a push's group, where it could take a waiting push run's place.
  *
  * ## How a job is read
  *
@@ -61,6 +79,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { INTEGRATION_SHARDS, REQUIRED_CI_JOBS, UNIT_SHARDS } from './release-preflight.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WORKFLOW_DIR = join(ROOT, '.github/workflows');
@@ -101,14 +120,15 @@ interface Workflow {
   readonly text: string;
   readonly on: Readonly<Record<string, unknown>>;
   readonly jobs: Readonly<Record<string, Job>>;
+  readonly concurrency?: { readonly group?: unknown };
 }
 
 function parseWorkflow(file: string, text: string): Workflow {
-  const doc = parseYaml(text) as { on?: unknown; jobs?: Record<string, Job> } | null;
+  const doc = parseYaml(text) as { on?: unknown; jobs?: Record<string, Job>; concurrency?: { group?: unknown } } | null;
   const on = doc?.on;
   const triggers: Record<string, unknown> =
     typeof on === 'string' ? { [on]: null } : Array.isArray(on) ? Object.fromEntries(on.map((e: string) => [e, null])) : ((on as Record<string, unknown> | undefined) ?? {});
-  return { file, text, on: triggers, jobs: doc?.jobs ?? {} };
+  return { file, text, on: triggers, jobs: doc?.jobs ?? {}, concurrency: doc?.concurrency };
 }
 
 function readWorkflows(): ReadonlyArray<Workflow> {
@@ -385,6 +405,8 @@ interface Scenario {
   readonly ref: string;
   readonly inputs: Readonly<Record<string, unknown>>;
   readonly switchValue: string | null;
+  /** The commit the run is of. Left out, `github.sha` is a value nothing is known of. */
+  readonly sha?: string;
 }
 
 function contextFor(s: Scenario, matrix: Context['matrix'] = {}): Context {
@@ -398,6 +420,7 @@ function contextFor(s: Scenario, matrix: Context['matrix'] = {}): Context {
   };
   if (s.event === 'pull_request') Object.assign(github, { base_ref: 'main', head_ref: 'a-branch' });
   else Object.assign(github, { base_ref: '', head_ref: '' });
+  if (s.sha !== undefined) github.sha = s.sha;
   return { github, vars: { [SWITCH]: s.switchValue }, inputs: s.event === 'workflow_dispatch' ? s.inputs : {}, matrix };
 }
 
@@ -691,6 +714,110 @@ function theHeadersNameTheSwitch(ws: ReadonlyArray<Workflow>): string[] {
   return problems;
 }
 
+type Required = typeof REQUIRED_CI_JOBS;
+/** A way to have run a suite, as the names of its legs, in order. */
+const legNames = (way: string | ReadonlyArray<string>) => [way].flat().sort();
+const sayLegs = (names: ReadonlyArray<string>) => (names.length === 0 ? 'nothing' : names.join(', '));
+
+/** 7. A push to main runs each suite the way Release's preflight asks of it, in both states of the switch. */
+function aPushRunsWhatReleaseReads(ws: ReadonlyArray<Workflow>, required: Required = REQUIRED_CI_JOBS): string[] {
+  const w = ws.find((x) => x.file === 'ci.yml');
+  if (!w) return [];
+  const problems: string[] = [];
+  const taken = new Map<number, Set<number>>();
+  for (const state of [...ON, OFF]) {
+    const push = placement(w, { event: 'push', ref: 'refs/heads/main', inputs: {}, switchValue: state.value });
+    const jobs = [...push.entries()].map(([job, legs]) => ({ job, names: legs.map((l) => l.name).sort() }));
+    required.forEach((entry, at) => {
+      const ways = (Array.isArray(entry) ? entry : [entry]).map(legNames);
+      const all = new Set(ways.flat());
+      // The job this entry is about is the one a leg of it belongs to: its legs must be one whole way, and nothing more.
+      const about = jobs.filter((j) => j.names.some((name) => all.has(name)));
+      const which = ways.findIndex((way) => about.length === 1 && JSON.stringify(about[0]!.names) === JSON.stringify(way));
+      if (which === -1) {
+        const ran = about.length === 0 ? 'no job has a leg of that name' : about.map((j) => `${j.job} runs ${sayLegs(j.names)}`).join('; ');
+        problems.push(`ci.yml: for a push to main while ${state.label}, Release's preflight asks for ${ways.map(sayLegs).join(', or for ')}, and ${ran}`);
+      } else {
+        taken.set(at, (taken.get(at) ?? new Set()).add(which));
+      }
+    });
+  }
+  // A way no push takes, in either state, is a name the preflight would accept and nothing runs under.
+  required.forEach((entry, at) => {
+    if (!Array.isArray(entry)) return;
+    entry.forEach((way, which) => {
+      if (taken.has(at) && !taken.get(at)!.has(which)) {
+        problems.push(`Release's preflight takes ${sayLegs(legNames(way))}, which no push to main runs in either state of ${SWITCH}`);
+      }
+    });
+  });
+  return problems;
+}
+
+/** 8. Turned back to the machine, no job of a push runs there in more than one leg. */
+function theMachineRunsEachJobOnce(ws: ReadonlyArray<Workflow>): string[] {
+  const problems: string[] = [];
+  for (const w of ws) {
+    for (const s of scenarios(w, OFF.value).filter((x) => x.event === 'push')) {
+      for (const [job, legs] of placement(w, s)) {
+        const there = legs.filter((leg) => leg.runners.some((r) => reaches(r, 'self-hosted')));
+        if (there.length > 1) {
+          problems.push(`${w.file}: ${job} runs ${there.length} legs on the self-hosted runner for ${describeScenario(s)} while ${OFF.label}: ${sayLegs(there.map((l) => l.name))}`);
+        }
+      }
+    }
+  }
+  return [...new Set(problems)];
+}
+
+/** Two commits, as `github.sha` names them. */
+const FIRST = '1111111111111111111111111111111111111111';
+const SECOND = '2222222222222222222222222222222222222222';
+
+/** 9. While the switch is on every push to main has a group of its own; on the machine, and on a pull request, one is shared. */
+function everyMergeHasARunOfItsOwn(ws: ReadonlyArray<Workflow>): string[] {
+  const w = ws.find((x) => x.file === 'ci.yml');
+  if (!w) return [];
+  /** The one group a run is in, or why that cannot be told. */
+  const groupOf = (s: Scenario): string => {
+    const values = evaluate(w.concurrency?.group, contextFor(s));
+    const [only] = values;
+    if (values.length !== 1 || typeof only !== 'string' || only === '') {
+      throw new Error(`for ${describeScenario(s)}, commit ${(s.sha ?? '?').slice(0, 7)}, the concurrency group is not one name this guard can tell`);
+    }
+    return only;
+  };
+  const problems: string[] = [];
+  const run = (event: string, ref: string, sha: string, switchValue: string | null): Scenario => ({ event, ref, inputs: {}, switchValue, sha });
+  try {
+    for (const state of [...ON, OFF]) {
+      const on = state !== OFF;
+      const push = [FIRST, SECOND].map((sha) => groupOf(run('push', 'refs/heads/main', sha, state.value)));
+      if (on && push[0] === push[1]) {
+        problems.push(`ci.yml: two pushes to main share the concurrency group \`${push[0]}\` while ${state.label}: the second waits for the first, and a third takes its place`);
+      }
+      if (!on && push[0] !== push[1]) {
+        problems.push(`ci.yml: two pushes to main have the groups \`${push[0]}\` and \`${push[1]}\` while ${state.label}: the machine would run both at once`);
+      }
+      const pull = [FIRST, SECOND].map((sha) => groupOf(run('pull_request', 'refs/pull/1/merge', sha, state.value)));
+      if (pull[0] !== pull[1]) {
+        problems.push(`ci.yml: two commits of one pull request have the groups \`${pull[0]}\` and \`${pull[1]}\` while ${state.label}: the new one cannot cancel the run of the one before`);
+      }
+      const other = groupOf(run('pull_request', 'refs/pull/2/merge', FIRST, state.value));
+      if (other === pull[0]) problems.push(`ci.yml: two pull requests share the group \`${other}\` while ${state.label}: a push to one cancels the other's run`);
+      // A dispatch on main at a commit a push run is of: in that run's group it could take a waiting run's place.
+      const dispatch = [FIRST, SECOND].map((sha) => groupOf(run('workflow_dispatch', 'refs/heads/main', sha, state.value)));
+      for (const group of dispatch) {
+        if (push.includes(group) || pull.includes(group)) problems.push(`ci.yml: a dispatch on main is in the group \`${group}\` of another event's run while ${state.label}`);
+      }
+      if (pull.some((group) => push.includes(group))) problems.push(`ci.yml: a pull request and a push to main share a group while ${state.label}`);
+    }
+  } catch (e) {
+    problems.push(`ci.yml: ${(e as Error).message}`);
+  }
+  return problems;
+}
+
 const ALL = (ws: ReadonlyArray<Workflow>) => [
   ...pushStaysOffTheMachine(ws),
   ...theSwitchTurnsThemBack(ws),
@@ -698,6 +825,9 @@ const ALL = (ws: ReadonlyArray<Workflow>) => [
   ...nothingButAPushReachesTheMachine(ws),
   ...aDispatchRunsWhatAPushRuns(ws),
   ...theHeadersNameTheSwitch(ws),
+  ...aPushRunsWhatReleaseReads(ws),
+  ...theMachineRunsEachJobOnce(ws),
+  ...everyMergeHasARunOfItsOwn(ws),
 ];
 
 // ── The real files ───────────────────────────────────────────────────────────
@@ -725,6 +855,9 @@ function inJob(job: string, from: string | RegExp, to: string): (text: string) =
 }
 
 const OLD_RUNS_ON = "runs-on: ${{ github.event_name == 'push' && 'self-hosted' || 'ubuntu-24.04' }}";
+/** The shards of the unit tests and of the integration tests, as ci.yml's two matrices list them. */
+const EIGHT = ['1', '2', '3', '4', '5', '6', '7', '8'];
+const THREE = ['1', '2', '3'];
 const RUNS_ON = /runs-on: \$\{\{[^\n]*\}\}/;
 
 describe('a merge does not run beside the socket while the alpha lasts', () => {
@@ -757,13 +890,36 @@ describe('a merge does not run beside the socket while the alpha lasts', () => {
     expect(theHeadersNameTheSwitch(REAL)).toEqual([]);
   });
 
-  it('reads the real push path as it is meant: the suite once, on arm64, Release’s names included', () => {
+  it('a push to main runs each suite the way Release’s preflight asks of it, in both states of the switch', () => {
+    expect(aPushRunsWhatReleaseReads(REAL)).toEqual([]);
+  });
+
+  it('turned back to the machine, no job of a push runs there in more than one leg', () => {
+    expect(theMachineRunsEachJobOnce(REAL)).toEqual([]);
+  });
+
+  it('while the switch is on every merge has a run of its own; on the machine, and for a pull request’s commits, one group is shared', () => {
+    expect(everyMergeHasARunOfItsOwn(REAL)).toEqual([]);
+    // The groups themselves, as the real file gives them: what the property compares.
+    const group = (event: string, ref: string, sha: string, switchValue: string | null) =>
+      evaluate(file('ci.yml').concurrency?.group, contextFor({ event, ref, inputs: {}, switchValue, sha }));
+    expect(group('push', 'refs/heads/main', FIRST, null)).toEqual([`ci-refs/heads/main-${FIRST}`]);
+    expect(group('push', 'refs/heads/main', SECOND, 'false')).toEqual([`ci-refs/heads/main-${SECOND}`]);
+    expect(group('push', 'refs/heads/main', FIRST, 'true')).toEqual(['ci-refs/heads/main']);
+    expect(group('push', 'refs/tags/v0.0.0', FIRST, null)).toEqual([`ci-refs/tags/v0.0.0-${FIRST}`]);
+    expect(group('pull_request', 'refs/pull/1/merge', FIRST, null)).toEqual(['ci-refs/pull/1/merge']);
+    expect(group('workflow_dispatch', 'refs/heads/main', FIRST, null)).toEqual(['ci-dispatch-refs/heads/main']);
+  });
+
+  it('reads the real push path as it is meant: each suite in its shards on arm64, once on the machine, Release’s names included', () => {
     const push = placement(file('ci.yml'), { event: 'push', ref: 'refs/heads/main', inputs: {}, switchValue: null });
-    expect(canonical(push.get('unit-tests'))).toBe(`unit-tests (all) on [${PUSH_RUNNER}]`);
-    expect(canonical(push.get('integration-tests'))).toBe(`integration-tests (${PUSH_RUNNER}) on [${PUSH_RUNNER}]`);
+    expect(canonical(push.get('unit-tests'))).toBe(EIGHT.map((shard) => `unit-tests (${shard}) on [${PUSH_RUNNER}]`).join('; '));
+    expect(canonical(push.get('integration-tests'))).toBe(THREE.map((shard) => `integration-tests (${PUSH_RUNNER}, ${shard}) on [${PUSH_RUNNER}]`).join('; '));
+    expect([UNIT_SHARDS, INTEGRATION_SHARDS], 'the preflight counts the legs it asks for').toEqual([EIGHT.length, THREE.length]);
     expect(canonical(push.get('ci-complete'))).toBe('ci-complete on [ubuntu-24.04]');
     expect(push.has('commit-convention')).toBe(false);
     const back = placement(file('ci.yml'), { event: 'push', ref: 'refs/heads/main', inputs: {}, switchValue: 'true' });
+    expect(canonical(back.get('unit-tests'))).toBe('unit-tests (all) on [self-hosted]');
     expect(canonical(back.get('integration-tests'))).toBe('integration-tests (self-hosted) on [self-hosted]');
     const pr = placement(file('ci.yml'), { event: 'pull_request', ref: 'refs/pull/1/merge', inputs: {}, switchValue: 'true' });
     expect(canonical(pr.get('integration-tests')), 'both architectures, each split over three runners (2026-12-23)').toBe(
@@ -791,7 +947,7 @@ describe('each failure is one this guard reports (mutations of the real files)',
   it('a matrix leg on the machine for a push', () => {
     const ws = mutated('ci.yml', inJob('integration-tests', /runner: \$\{\{[^\n]*\}\}/, `runner: \${{ github.event_name == 'push' && fromJSON('["self-hosted"]') || fromJSON('["ubuntu-24.04","ubuntu-24.04-arm"]') }}`));
     expect(pushStaysOffTheMachine(ws)).toContain(
-      `ci.yml: integration-tests (self-hosted) (integration-tests) can run on [self-hosted] for a push to refs/tags/v0.0.0 while ${SWITCH}=false`,
+      `ci.yml: integration-tests (self-hosted, 1) (integration-tests) can run on [self-hosted] for a push to refs/tags/v0.0.0 while ${SWITCH}=false`,
     );
   });
 
@@ -844,11 +1000,95 @@ describe('each failure is one this guard reports (mutations of the real files)',
     );
   });
 
-  it('a dispatch that runs the suite in shards where a push runs it once', () => {
-    const ws = mutated('ci.yml', inJob('unit-tests', "shard: ${{ github.event_name != 'pull_request' &&", "shard: ${{ github.event_name == 'push' &&"));
-    expect(aDispatchRunsWhatAPushRuns(ws)).toContain(
-      `ci.yml: unit-tests for a dispatch on a branch (${['1', '2', '3', '4', '5', '6', '7', '8'].map((shard) => `unit-tests (${shard}) on [${PUSH_RUNNER}]`).join('; ')}) is not what a push to main runs (unit-tests (all) on [${PUSH_RUNNER}]), while ${SWITCH} unset`,
+  it('a dispatch that runs the suite once where a push runs it in shards', () => {
+    const ws = mutated('ci.yml', inJob('unit-tests', `shard: \${{ github.event_name == 'push' && vars.${SWITCH} == 'true' &&`, "shard: ${{ github.event_name != 'pull_request' &&"));
+    expect(aDispatchRunsWhatAPushRuns(ws)).toEqual([]);
+    const once = mutated('ci.yml', inJob('unit-tests', `shard: \${{ github.event_name == 'push' && vars.${SWITCH} == 'true' &&`, "shard: ${{ github.event_name == 'workflow_dispatch' &&"));
+    expect(aDispatchRunsWhatAPushRuns(once)).toContain(
+      `ci.yml: unit-tests for a dispatch on a branch (unit-tests (all) on [${PUSH_RUNNER}]) is not what a push to main runs (${EIGHT.map((shard) => `unit-tests (${shard}) on [${PUSH_RUNNER}]`).join('; ')}), while ${SWITCH} unset`,
     );
+  });
+
+  const SHARDS_OF = (job: string, list: ReadonlyArray<string>) => inJob(job, `fromJSON('${JSON.stringify(list)}') }}`, `fromJSON('${JSON.stringify([...list, String(list.length + 1)])}') }}`);
+  const asked = (legs: string, ran: string) => `ci.yml: for a push to main while ${SWITCH} unset, Release's preflight asks for ${legs}, and ${ran}`;
+  const UNIT_WAYS = `${EIGHT.map((shard) => `unit-tests (${shard})`).join(', ')}, or for unit-tests (all)`;
+  const INTEGRATION_WAYS = `${THREE.map((shard) => `integration-tests (${PUSH_RUNNER}, ${shard})`).join(', ')}, or for integration-tests (self-hosted)`;
+
+  it('a ninth shard of the unit tests that no release asks about', () => {
+    const found = aPushRunsWhatReleaseReads(mutated('ci.yml', SHARDS_OF('unit-tests', EIGHT)));
+    expect(found).toContain(asked(UNIT_WAYS, `unit-tests runs ${[...EIGHT, '9'].map((shard) => `unit-tests (${shard})`).join(', ')}`));
+    // The machine's one leg is untouched by it, so that state has nothing to say.
+    expect(found.filter((line) => line.includes(OFF.label))).toEqual([]);
+  });
+
+  it('a fourth shard of the integration tests, and a leg under a name the preflight does not know', () => {
+    expect(aPushRunsWhatReleaseReads(mutated('ci.yml', SHARDS_OF('integration-tests', THREE)))).toContain(
+      asked(INTEGRATION_WAYS, `integration-tests runs ${[...THREE, '4'].map((shard) => `integration-tests (${PUSH_RUNNER}, ${shard})`).join(', ')}`),
+    );
+    const renamed = mutated('ci.yml', inJob('integration-tests', "format('{0}, {1}', matrix.runner, matrix.shard)", "format('{0} {1}', matrix.runner, matrix.shard)"));
+    expect(aPushRunsWhatReleaseReads(renamed)).toContain(asked(INTEGRATION_WAYS, 'no job has a leg of that name'));
+  });
+
+  it('a preflight that asks for a shard ci.yml does not run, or for one fewer than it runs', () => {
+    const with_ = (unit: ReadonlyArray<string>): Required => REQUIRED_CI_JOBS.map((entry, at) => (at === 1 ? [unit.map((shard) => `unit-tests (${shard})`), 'unit-tests (all)'] : entry));
+    expect(REQUIRED_CI_JOBS[1], 'the unit tests are the second entry').toEqual([EIGHT.map((shard) => `unit-tests (${shard})`), 'unit-tests (all)']);
+    expect(aPushRunsWhatReleaseReads(REAL, with_(EIGHT))).toEqual([]);
+    for (const list of [[...EIGHT, '9'], EIGHT.slice(0, 7)]) {
+      const found = aPushRunsWhatReleaseReads(REAL, with_(list));
+      expect(found.some((line) => line.includes(`while ${SWITCH} unset`) && line.endsWith(`unit-tests runs ${EIGHT.map((shard) => `unit-tests (${shard})`).join(', ')}`)), found.join('\n')).toBe(true);
+    }
+  });
+
+  it('a way the preflight takes and no push runs: the one arm64 leg a push ran until 2026-12-26', () => {
+    const old: Required = REQUIRED_CI_JOBS.map((entry, at) => (at === 3 ? [...(entry as ReadonlyArray<string | ReadonlyArray<string>>), `integration-tests (${PUSH_RUNNER})`] : entry));
+    expect(aPushRunsWhatReleaseReads(REAL, old)).toEqual([
+      `Release's preflight takes integration-tests (${PUSH_RUNNER}), which no push to main runs in either state of ${SWITCH}`,
+    ]);
+  });
+
+  const GROUP = /group: ci-[^\n]*\n/;
+  const group = (to: string) => mutated('ci.yml', (text) => text.replace(GROUP, `group: ${to}\n`));
+
+  it('one group for every push to main, as it was until 2026-12-26', () => {
+    const before = group("ci-${{ github.event_name == 'workflow_dispatch' && 'dispatch-' || '' }}${{ github.ref }}");
+    expect(everyMergeHasARunOfItsOwn(before)).toEqual(
+      ON.map((state) => `ci.yml: two pushes to main share the concurrency group \`ci-refs/heads/main\` while ${state.label}: the second waits for the first, and a third takes its place`),
+    );
+  });
+
+  it('a group of its own for every commit, on the machine and on a pull request too', () => {
+    const found = everyMergeHasARunOfItsOwn(group('ci-${{ github.ref }}-${{ github.sha }}'));
+    expect(found).toContain(`ci.yml: two pushes to main have the groups \`ci-refs/heads/main-${FIRST}\` and \`ci-refs/heads/main-${SECOND}\` while ${OFF.label}: the machine would run both at once`);
+    expect(found).toContain(
+      `ci.yml: two commits of one pull request have the groups \`ci-refs/pull/1/merge-${FIRST}\` and \`ci-refs/pull/1/merge-${SECOND}\` while ${SWITCH} unset: the new one cannot cancel the run of the one before`,
+    );
+    expect(found.some((line) => line.startsWith('ci.yml: a dispatch on main is in the group')), 'a dispatch at a pushed commit is in that push’s group').toBe(true);
+  });
+
+  it('a group that names the commit and not the ref, the event or the pull request', () => {
+    const found = everyMergeHasARunOfItsOwn(group("ci-${{ github.event_name == 'push' && github.sha || 'other' }}"));
+    expect(found).toContain(`ci.yml: two pull requests share the group \`ci-other\` while ${SWITCH} unset: a push to one cancels the other's run`);
+    expect(found).toContain(`ci.yml: two pushes to main have the groups \`ci-${FIRST}\` and \`ci-${SECOND}\` while ${OFF.label}: the machine would run both at once`);
+  });
+
+  it('a group this guard cannot tell: the switch misspelt, another name read, or none at all', () => {
+    const real = String(file('ci.yml').concurrency?.group);
+    expect(real).toContain(`vars.${SWITCH} != 'true'`);
+    for (const to of [real.replace(`vars.${SWITCH}`, 'vars.CI_PUSH_SELF_HOSTED'), 'ci-${{ github.ref }}-${{ github.run_id }}', "''"]) {
+      const found = everyMergeHasARunOfItsOwn(group(to));
+      expect(found, to).toHaveLength(1);
+      expect(found[0], to).toMatch(/^ci\.yml: for a push to refs\/heads\/main, commit 1111111, the concurrency group is not one name this guard can tell$/);
+    }
+  });
+
+  it('a suite in shards on the machine, where the switch should have left one leg', () => {
+    const always = inJob('unit-tests', `shard: \${{ github.event_name == 'push' && vars.${SWITCH} == 'true' && fromJSON('["all"]') || `, 'shard: ${{ ');
+    const ws = mutated('ci.yml', always);
+    expect(theMachineRunsEachJobOnce(ws)).toContain(
+      `ci.yml: unit-tests runs 8 legs on the self-hosted runner for a push to refs/heads/main while ${OFF.label}: ${EIGHT.map((shard) => `unit-tests (${shard})`).join(', ')}`,
+    );
+    // To the preflight eight shards are the suite wherever they ran, so what it has to say is that its other way is now nobody's.
+    expect(aPushRunsWhatReleaseReads(ws)).toEqual([`Release's preflight takes unit-tests (all), which no push to main runs in either state of ${SWITCH}`]);
   });
 
   it('a scan dispatch that cannot take the push’s runner, and a workflow nobody can dispatch', () => {

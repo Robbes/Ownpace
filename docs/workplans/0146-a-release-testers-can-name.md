@@ -2,7 +2,42 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-25 (update this block at the end of every session)
+## Status — 2026-12-26 (update this block at the end of every session)
+
+**2026-12-26, later: alpha.49 folded (T2), its nights waived in the owner's standing words (T4).**
+alpha.48 was tagged and published on 2026-12-25 at 23:14 UTC and went live at 23:44 (0132's
+Status). `[Unreleased]` is folded into `0.2.0-alpha.49`, dated 2026-12-26, and `package.json`, the
+API description's `info.version` and `scripts/release-line.json` name it. The owner asked for it
+that evening (*"continue on the next alpha"*). It carries what the night brought: an
+organisation's name that is too long is refused before any expression reads it (#2537, 0093); a
+case of the deploy check's tests that failed in the first twenty minutes of a day (#2539, 0187); a
+push to `main` whose two suites run in shards, each of which Release's preflight reads (#2540,
+0163 T15); and a CI run of its own for every merge (#2541, 0163 T16). Its commit's run on `main`
+is in shards, the first fold of which that is so, and the preflight reads it leg by leg. No
+migration of the ledger and no managed one, and no job schema version (49), pg-boss
+version or identity provider version moved since alpha.48, so a deploy of it over alpha.48 is
+reversible; over alpha.46 it is one-way, by alpha.47's two managed migrations. The nights are
+waived in the owner's standing words of 2026-12-21, *"For what it matters, ik waive all nights for
+alpha releases."*: `v0.2.0-alpha.49` joins `WAIVER_VERSIONS`; both list guards name it,
+`v0.2.0-alpha.50` is now the version a waiver is refused for, and `docs/release.md` lists it. A
+waiver waives the wait, not the proof, so C owes one green run of E2E (managed) and one of E2E
+(self-hosted). C is the fold itself: a change that merges after it makes a new fold.
+
+**2026-12-26: the preflight reads a suite that ran in shards (T2).** In #2540 (0163 T15 has the
+why and the figures). `ci-green` asked C's push run for `unit-tests (all)` and for the one arm64
+leg of the integration tests. A push on GitHub's runner now runs `unit-tests (1)` to `(8)` and
+`integration-tests (ubuntu-24.04-arm, 1)` to `(3)`, and the check takes C when every one of them
+ran and passed; `unit-tests (all)` and `integration-tests (self-hosted)` stay what it takes of a
+push on the self-hosted runner. A commit whose run has the one arm64 leg of before is not taken
+any more: that is every commit up to this change, and none of them waits for a release, since
+alpha.48 is cut. The wait of 2026-12-23 is as it was, and has less to wait for.
+
+**2026-12-25, records: alpha.48 is tagged and published (T2).** At 23:14 UTC, at C (`284ba95d`, the
+third fold, #2536), by Release run 51858683934. Its preflight (run 51857910374) waited 38 minutes
+for C's own CI run: on `main` one CI run follows another, so C's two longest jobs started only when
+the run of the commit before it had ended. All four images are signed, and the Release's own
+verification passed. Live took it half an hour later (0132's Status). `main` is open again; the
+first change after the tag is #2537.
 
 **2026-12-25, late: alpha.48 folded a third time (T2), with what an outside check's page led to.** The
 second fold (`212e9101`, the last commit of #2534) had every run a release needs green on it by

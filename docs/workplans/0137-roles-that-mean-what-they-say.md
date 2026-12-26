@@ -4,6 +4,11 @@
 
 ## Status — 2026-12-25 (update this block at the end of every session)
 
+**2026-12-25, records: managed migration 0078 ran on live.** With alpha.48's deploy, at 23:44 UTC
+(0132's Status): `after` found both chains at the tag's last file, and the new migrations applied
+under the hold. What it changed for an organisation stands in that organisation's own record, and is
+written down nowhere else.
+
 **2026-12-25: two roles, owner and admin, for alpha.47.** The owner, asked on 2026-12-24 what
 becomes of the two roles the product no longer grants (*"Perhaps one should be able to add a member
 with equal rights, but not a viewer, since viewing doesn't add any features"*), and on 2026-12-25

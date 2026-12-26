@@ -37,13 +37,20 @@ one line per check, `pass` or `refuse`, every reason at once):
   version's section is dated no more than seven days before the run and no
   later than the day after.
 - **`main` is green for C:** C's own push run of CI on `main` ran and passed
-  `lint`, `unit-tests (all)`, `ui-tests`, the push's one arm64 integration leg
-  and `ci-complete`, none skipped (a merge of workplans alone skips the suite and
-  still reports success), and C's push run of Security Scan is green. The leg is
-  named after its runner: `integration-tests (ubuntu-24.04-arm)` while CI's
-  push jobs run on GitHub's runner during the alpha, `integration-tests
-  (self-hosted)` once the repository variable `CI_PUSH_ON_SELF_HOSTED` turns
-  them back (`ci.yml`'s header).
+  `lint`, the unit tests, `ui-tests`, the integration tests on arm64 and
+  `ci-complete`, none skipped (a merge of workplans alone skips the suites and
+  still reports success), and C's push run of Security Scan is green. While
+  CI's push jobs run on GitHub's runner during the alpha, each of the two
+  suites is split over several runners, and every leg must have run and
+  passed: `unit-tests (1)` to `(8)`, and `integration-tests (ubuntu-24.04-arm,
+  1)` to `(3)`. A leg that is missing, failed, was cancelled or was skipped
+  refuses the commit by its own name. Once the repository variable
+  `CI_PUSH_ON_SELF_HOSTED` turns the push jobs back to the self-hosted runner,
+  each suite is one leg, `unit-tests (all)` and `integration-tests
+  (self-hosted)` (`ci.yml`'s header). Until 2026-12-26 a push ran one leg of
+  each on GitHub's runner too; a commit whose run is of that shape is not
+  taken any more. A release is cut on a fold, and every fold since has a run
+  in shards.
 - **Nothing a release would refuse in C's images** (`image-scan-clear`; the owner's *"Scan 2: a"*
   of 2026-12-02, workplan 0119): the newest Security Scan run on `main` at exactly C whose image
   jobs ran (a dispatch with `image_scans` left on, or the daily schedule) passed its `Image scan
@@ -316,7 +323,7 @@ hand, so the order above holds.
 
 **Which versions.** Only those in `WAIVER_VERSIONS` in
 `scripts/release-nights.mjs`, each there with the owner's words and the day:
-today `v0.2.0-alpha.3`, `v0.2.0-alpha.4`, `v0.2.0-alpha.5`, `v0.2.0-alpha.6`, `v0.2.0-alpha.7`, `v0.2.0-alpha.8`, `v0.2.0-alpha.9`, `v0.2.0-alpha.10`, `v0.2.0-alpha.11`, `v0.2.0-alpha.12`, `v0.2.0-alpha.13`, `v0.2.0-alpha.14`, `v0.2.0-alpha.15`, `v0.2.0-alpha.16`, `v0.2.0-alpha.17`, `v0.2.0-alpha.18`, `v0.2.0-alpha.19`, `v0.2.0-alpha.20`, `v0.2.0-alpha.21`, `v0.2.0-alpha.22`, `v0.2.0-alpha.23`, `v0.2.0-alpha.24`, `v0.2.0-alpha.25`, `v0.2.0-alpha.26`, `v0.2.0-alpha.27`, `v0.2.0-alpha.28`, `v0.2.0-alpha.29`, `v0.2.0-alpha.30`, `v0.2.0-alpha.31`, `v0.2.0-alpha.32`, `v0.2.0-alpha.33`, `v0.2.0-alpha.34`, `v0.2.0-alpha.35`, `v0.2.0-alpha.36` and `v0.2.0-alpha.37`, `v0.2.0-alpha.38`, `v0.2.0-alpha.39`, `v0.2.0-alpha.40`, `v0.2.0-alpha.41`, `v0.2.0-alpha.42`, `v0.2.0-alpha.43`, `v0.2.0-alpha.44`, `v0.2.0-alpha.45`, `v0.2.0-alpha.46`, `v0.2.0-alpha.47`, `v0.2.0-alpha.48`. A waiver for any other version is refused. The
+today `v0.2.0-alpha.3`, `v0.2.0-alpha.4`, `v0.2.0-alpha.5`, `v0.2.0-alpha.6`, `v0.2.0-alpha.7`, `v0.2.0-alpha.8`, `v0.2.0-alpha.9`, `v0.2.0-alpha.10`, `v0.2.0-alpha.11`, `v0.2.0-alpha.12`, `v0.2.0-alpha.13`, `v0.2.0-alpha.14`, `v0.2.0-alpha.15`, `v0.2.0-alpha.16`, `v0.2.0-alpha.17`, `v0.2.0-alpha.18`, `v0.2.0-alpha.19`, `v0.2.0-alpha.20`, `v0.2.0-alpha.21`, `v0.2.0-alpha.22`, `v0.2.0-alpha.23`, `v0.2.0-alpha.24`, `v0.2.0-alpha.25`, `v0.2.0-alpha.26`, `v0.2.0-alpha.27`, `v0.2.0-alpha.28`, `v0.2.0-alpha.29`, `v0.2.0-alpha.30`, `v0.2.0-alpha.31`, `v0.2.0-alpha.32`, `v0.2.0-alpha.33`, `v0.2.0-alpha.34`, `v0.2.0-alpha.35`, `v0.2.0-alpha.36` and `v0.2.0-alpha.37`, `v0.2.0-alpha.38`, `v0.2.0-alpha.39`, `v0.2.0-alpha.40`, `v0.2.0-alpha.41`, `v0.2.0-alpha.42`, `v0.2.0-alpha.43`, `v0.2.0-alpha.44`, `v0.2.0-alpha.45`, `v0.2.0-alpha.46`, `v0.2.0-alpha.47`, `v0.2.0-alpha.48`, `v0.2.0-alpha.49`. A waiver for any other version is refused. The
 next one is a pull request that adds its version there, quoting the owner,
 merged before the dispatch; the guard holds that each is a pre-release.
 

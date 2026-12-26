@@ -62,7 +62,10 @@
 # `true` (Settings, Secrets and variables, Actions, Variables), every push job
 # of this file and of security-scan.yml runs on the self-hosted runner again,
 # as before 2026-11-08. Every `runs-on` and runner matrix below that a push
-# reaches reads it, and nothing else does;
+# reaches reads it, and so do the two matrices that split a suite over
+# several runners, which give the machine one leg (the unit tests' comment),
+# and the concurrency group, which gives it one build at a time (above
+# `concurrency:`); nothing else does.
 # `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts` holds both states.
 #
 # Two jobs do not move because they never ran there: `commit-convention` runs
@@ -120,8 +123,9 @@ on:
     # tests and the integration tests.
     tags: ['v*']
   # A DISPATCH RUNS WHAT A PUSH RUNS, where a push runs it while the switch in
-  # the header is on (2026-11-08): one `unit-tests (all)`, one arm64 leg of
-  # `migration-lint` and of `integration-tests`, on `ubuntu-24.04-arm`. It is
+  # the header is on (2026-11-08): the unit tests in their eight shards, the
+  # arm64 leg of `migration-lint`, and the integration tests on arm64 in their
+  # three, on `ubuntu-24.04-arm`. It is
   # how a branch proves the push path before it merges. It never stands in
   # for the push run: Release's preflight reads `event=push` runs on main
   # only, and a dispatch keeps a concurrency group of its own (below), so it
@@ -191,12 +195,28 @@ on:
 # pull request and `refs/heads/main` on a push — so this changes only the push
 # path. Held by `a-run-that-was-cancelled-and-called-green.unit.test.ts`.
 #
+# EVERY MERGE HAS A RUN OF ITS OWN while a push runs on GitHub's runners
+# (2026-12-26). One build at a time was the machine's limit: one box, which
+# also serves production. On GitHub's runners nothing has to wait. So a push
+# that the switch in the header has not sent back to the machine takes a group
+# that names its commit. No merge waits for the build of the one before it,
+# and none is cancelled while it waits: each of the four merges above would
+# have completed, and the per-commit record is whole. A release gains most. On
+# 2026-12-25 the commit alpha.48 was cut on waited 18 minutes for the build of
+# the commit before it, and a merge after it in those minutes would have taken
+# its place in the one pending slot, and left it no run for Release's
+# preflight to read. Turned back to the machine, every push to a ref is in one
+# group again, and what was measured above holds as it did. A pull request
+# keeps one group for all its commits: that is what lets a new commit cancel
+# the run of the one before. Both are held by
+# `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts`.
+#
 # A DISPATCH HAS A GROUP OF ITS OWN (2026-11-08). Dispatched on main, its ref is
 # the push's, and in the push's group it could take the one pending slot and
 # cancel the push run waiting there: that commit would then have no push run
 # for Release's preflight to read.
 concurrency:
-  group: ci-${{ github.event_name == 'workflow_dispatch' && 'dispatch-' || '' }}${{ github.ref }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && 'dispatch-' || '' }}${{ github.ref }}${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED != 'true' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # READ-ONLY FOR EVERY JOB (workplan 0119, 2026-11-19). Until then this file
@@ -1055,20 +1075,26 @@ jobs:
   # by the shard count; the slowest single file
   # (scripts/a-first-bring-up-of-live.unit.test.ts, about 160s) is the floor.
   #
-  # ONE RUN ON A PUSH, and on a dispatch, which runs what a push runs. The
-  # self-hosted runner is one box that also serves production, and four copies
-  # of the suite there are what the worker cap below exists to prevent, so the
-  # matrix is a single `all` leg on a push. It stays one leg on GitHub's arm64
-  # runner while the switch in the header is on: `unit-tests (all)` is the job
-  # Release's preflight requires of a push run.
+  # THE SAME EIGHT ON A PUSH while it runs on GitHub's runner (2026-12-26), and
+  # on a dispatch, which runs what such a push runs. A push ran the suite as
+  # one leg, `unit-tests (all)`, because the self-hosted runner is one box
+  # that also serves production, and four copies of the suite there are what
+  # the worker cap below exists to prevent. On GitHub's arm64 runner that
+  # reason does not hold, and the one leg took 29 minutes: on 2026-12-25 a
+  # release's preflight waited 38 for its commit's run, which had first waited
+  # for the run of the commit before it. So only a push that the switch in the
+  # header has sent back to the machine is one leg. Release's preflight takes
+  # either shape, every shard or the one leg (`REQUIRED_CI_JOBS`,
+  # scripts/release-preflight.mjs), and the test named in the header holds the
+  # two to each other.
   #
   # Coverage stays on in every leg; a shard's report covers only its own
   # files, uploaded under its own name.
   unit-tests:
     name: unit-tests (${{ matrix.shard }})
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    # ONE LIMIT FOR BOTH SHAPES. The `all` leg of a push sets it: 22.4 minutes
-    # usually, 34.5 at worst. A pull request's shard takes 6.8, 10.9 at worst,
+    # ONE LIMIT FOR BOTH SHAPES. The `all` leg sets it, a push's on the machine:
+    # 22.4 minutes usually, 34.5 at worst. A shard takes 6.8, 10.9 at worst,
     # and gets the same 70, which still ends a hung shard in a fifth of the 360
     # it had. A number and not an expression per leg: the guard named above
     # `jobs:` reads it from this file.
@@ -1079,7 +1105,7 @@ jobs:
       # Every shard reports, so a failure names all the files that broke.
       fail-fast: false
       matrix:
-        shard: ${{ github.event_name != 'pull_request' && fromJSON('["all"]') || fromJSON('["1","2","3","4","5","6","7","8"]') }}
+        shard: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && fromJSON('["all"]') || fromJSON('["1","2","3","4","5","6","7","8"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1144,7 +1170,7 @@ jobs:
         # publishing an empty artifact. Same defect as the e2e filters in
         # e2e.yml.
         #
-        # `--shard=N/8` only on a pull request's legs; the `all` leg runs
+        # `--shard=N/8` on a shard's leg; the `all` leg runs
         # every file. The leg's name reaches the shell through `env:`, never
         # pasted into the script (zizmor's template-injection, 2026-11-20):
         # SHARD, in the step's env above.
@@ -1339,13 +1365,14 @@ jobs:
   # with `vitest --shard=N/3`. The suite runs one file at a time against the
   # containers its own runner started (`--no-file-parallelism`), so a shard
   # shares no database and no server with another, and eleven minutes of tests
-  # divide by three. On a PUSH it stays a single arm64 run, the architecture live
-  # runs on: GitHub's hosted arm64 runner while the switch in the header is
-  # on, the self-hosted runner otherwise, where the matrix must not multiply
-  # work on a box that also serves production. That one leg is named after
-  # its runner, `integration-tests (ubuntu-24.04-arm)` or
-  # `integration-tests (self-hosted)`, and Release's preflight takes either.
-  # A pull request's are named after their runner and their shard,
+  # divide by three. On a PUSH it runs on arm64 alone, the architecture live
+  # runs on. On GitHub's hosted arm64 runner, while the switch in the header
+  # is on, it is split over the same three since 2026-12-26 (the unit tests'
+  # comment says why): `integration-tests (ubuntu-24.04-arm, 1)` to `(3)`. On
+  # the self-hosted runner it is one leg, `integration-tests (self-hosted)`:
+  # there the matrix must not multiply work on a box that also serves
+  # production. Release's preflight takes either. A pull request's legs are
+  # named the same way, after their runner and their shard:
   # `integration-tests (ubuntu-24.04, 1)`.
   #
   # `fail-fast: false` so an arm64-only failure still reports the amd64 result.
@@ -1362,7 +1389,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # THE JOB THAT SAT 51 MINUTES ON 2026-12-13 (above `jobs:`). 12.8 minutes
     # usually, 14.2 at worst, on either architecture, for the whole suite,
-    # which is a push's one leg; a pull request's shard takes less than half
+    # which is a push's one leg on the machine; a shard takes less than half
     # and gets the same limit. 40 leaves room for the
     # stalwart-cli step's five attempts at each of its two archives (200
     # seconds of waiting for one, below) and for as many at an image the suite
@@ -1373,7 +1400,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && fromJSON('["self-hosted"]') || github.event_name != 'pull_request' && fromJSON('["ubuntu-24.04-arm"]') || fromJSON('["ubuntu-24.04","ubuntu-24.04-arm"]') }}
-        shard: ${{ github.event_name != 'pull_request' && fromJSON('["all"]') || fromJSON('["1","2","3"]') }}
+        shard: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && fromJSON('["all"]') || fromJSON('["1","2","3"]') }}
     needs: detect-changes
     if: ${{ needs.detect-changes.outputs.any_changed == 'true' }}
     steps:

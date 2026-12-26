@@ -3763,6 +3763,7 @@ reading a file drops off its entry by itself.
 
 ### `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts`
 
+- [a-run-that-was-cancelled-and-called-green](../scripts/a-run-that-was-cancelled-and-called-green.unit.test.ts) — A RUN THAT WAS CANCELLED, AND A GREEN TICK OVER THE TREE IT WAS TESTING.
 - [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
 
 ### `scripts/a-pass-that-opened-the-owners-pool.unit.test.ts`
@@ -7155,6 +7156,7 @@ A RUN THAT WAS CANCELLED, AND A GREEN TICK OVER THE TREE IT WAS TESTING.
 Reads:
 
 - `.github/workflows/ci.yml`
+- `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts`
 
 ### [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts)
 

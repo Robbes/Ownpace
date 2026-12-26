@@ -30,6 +30,37 @@ and a counted view for the operator), and an eighteenth background job, `run-cor
   deleted at the latest 90 days after that mailbox's mail migration has finished. Both editions,
   every plan; on the appliance its owner sets the switch in `.env`.
 
+## [0.2.0-alpha.49] - 2026-12-26
+
+A small release, made the night alpha.48 went live. An organisation's name that is too long is
+refused before anything reads it (0093). The rest is for whoever builds and releases Ownpace: a
+merge to `main` has its checks in under a third of the time, a release is cut only when every part
+of them ran and passed, and every merge has a run of its own (0163). No migration of the ledger
+and no managed one, and no job schema version (49), pg-boss version or identity provider version
+moved since alpha.48. A deploy of this release over alpha.48 is reversible; **over alpha.46 it is
+one-way**, by alpha.47's two managed migrations.
+
+### Changed
+
+- **Every merge to `main` gets a CI run of its own** (0163 T16). Merges shared one queue: a run
+  waited for the one before it, and a third merge took the waiting run's place, so that commit was
+  never built. The commit alpha.48 was cut on waited 18 minutes that way. While CI's push jobs run
+  on GitHub's runners, each merge now starts its run at once, and none can take another's place. On
+  the self-hosted runner they share the one queue as before. CI only: nothing deployed changes.
+
+- **A merge to `main` has its checks in under a third of the time, and a release waits that much
+  less** (0163 T15). A merge ran the unit tests as one job of 29 minutes, and runs on `main` follow
+  one another, so the release of alpha.48 waited 38 minutes for its commit's run. A merge now runs
+  the unit tests over eight runners and the integration tests over three, as a pull request does,
+  and a release is cut only when every one of them ran and passed. The same path took 8m12s on
+  the branch that made the change. CI only: nothing deployed changes.
+
+- **A name that is too long is refused before anything reads it** (0093). Two of the expressions
+  that hold an organisation's name to its shape take time that grows with the square of what they
+  read. The limit of 80 characters already stood before them, as one condition among six. It is a
+  statement of its own now, and tests watch that no expression reads a name over the limit. Nothing
+  a name may be has changed.
+
 ## [0.2.0-alpha.48] - 2026-12-25
 
 What the day brought after alpha.47's commit was frozen. A pass with nothing new no longer warns

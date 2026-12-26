@@ -2,7 +2,48 @@
 
 > **In one line:** Which scanners and checks CI should add so that what an outside, read-only check finds is caught before a merge: what runs today, what each finding is, and in what order to add Semgrep, osv-scanner, zizmor's secrets audit, gitleaks and the rest, each failing the build or only reporting.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-26 (update this block at the end of every session)
+
+**2026-12-26, later: every merge has a CI run of its own (T16, new).** In #2541. All pushes to
+`main` shared one concurrency group. In a group GitHub runs one build and keeps one waiting, and a
+newer arrival takes the waiting one's place: measured on 2026-09-22, of four merges in ninety-one
+seconds the two in the middle were never built (`ci.yml`, above `concurrency:`). One build at a
+time was the limit of the self-hosted runner, one box. Since 2026-11-08 a push runs on GitHub's
+runners, where nothing has to wait, and the one group only cost: on 2026-12-25 the commit alpha.48
+was cut on waited 18m36s for the build of the commit before it, and a merge in those minutes would
+have left it no run for Release's preflight to read. A push that the switch has not sent back to
+the machine now takes a group named after its commit. On the machine every push to a ref shares
+one group, as before. A pull request's commits share one, so that a new commit cancels the run of
+the one before, and a dispatch keeps its own. Guard: `a-merge-that-ran-beside-the-socket`,
+property 9, which works out the group for two commits in each state of the switch, with four
+mutations of the real file. **Read on `main` the same night:** the change merged at 01:16:07 UTC
+and the next one, #2542, at 01:18:36. The second's run (51876515077) started its first job at
+01:18:40 and ended at 01:19:56, while the first's (51876240334) went on until 01:25:36: in one
+group it would have waited those six minutes. In the first run the jobs after `detect-changes`
+waited 36 to 76 seconds for a runner, with a pull request's run beside it, which is what 20 jobs
+at one time cost (`docs/testing.md`).
+
+**2026-12-26: a push to `main` runs its two suites in shards, and a release reads every one (T15,
+new).** In #2540. On 2026-12-25 the preflight of alpha.48's release waited 38 minutes for its
+commit's CI run on `main`. That run took 47m52s from the merge: 18m36s waiting for the run of the
+commit before it, since runs on `main` follow one another, and 28m53s in `unit-tests (all)`, its
+one leg of the unit tests. The one leg dates from the self-hosted runner, where several copies of
+the suite at once had workers killed, and a push has run on GitHub's arm64 runner since
+2026-11-08. So a push, and a dispatch, now run the eight unit shards and the three arm64
+integration shards that a pull request runs. A push that `CI_PUSH_ON_SELF_HOSTED` sends back to
+the machine keeps one leg of each. Release's preflight asked for `unit-tests (all)` by name. An
+entry of its list is now a name, or the ways a push can have run that suite, and a way of several
+legs is met only when every leg ran and passed: a shard that is missing, failed, was cancelled or
+was skipped refuses the commit by its own name. A dispatch on the branch ran the push's path in
+8m12s (run 51871309280): the unit shards took 3m32s to 5m38s, the integration shards 4m56s to
+5m24s, and `ui-tests`, now the longest job, 7m39s. Guards: `a-merge-that-ran-beside-the-socket`
+has two properties more (what a push runs of each suite is what the preflight asks, leg for leg, in
+both states of the switch; on the machine no job of a push has more than one leg),
+`a-shard-nobody-ran` reads the new matrices, and the preflight's own tests hold each leg. **The
+first run on `main` in this shape**, of the change's own commit (run 51874178302), took 7m55s from
+its first job to `ci-complete`, after 1m51s of waiting for the run before it: the unit shards 3m42s
+to 5m56s, the integration shards 5m40s to 7m33s, and `ui-tests` 7m34s. The preflight's own check
+passes on that run's job list. Open: the first release that reads such a run.
 
 **2026-12-24, later: the spot of `unknown-value-with-script-tag` is reworded (§4.3).** The rule took
 the language of the page for a value in its script. The owner dismissed it on 2026-11-21, and it
@@ -902,6 +943,8 @@ other work and are only listed here: GEN-21 (the Docker socket proxy runs as roo
 | T11 Finding 4, the overview of routes and who may use them | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"finding 4: also park, we pick up later"*; trigger: the owner takes it up) | The outside check's own rules; the screenshot does not name its two spots (§3). When it is taken up, each spot gets a case in `apps/api`'s door guards or is recorded as intended (§5). |
 | T12 The checks run beside each other | builder | ✅ **Merged 2026-12-23** as #2482 (`27373302`), the tests dealt by their seconds in #2495 (`19a80e59`) (Status, 2026-12-23) | A pull request waited about 24 minutes for `ci-complete`, ten of them for one suite to end before the next could start. The suites start together, and the two longest are split over more runners. A push to `main` keeps the names a release reads. The integration tests are dealt over their runners by the seconds they take (Status, 2026-12-23, later). |
 | T13 Files no check read before a merge | builder | ✅ **Merged 2026-12-23** in #2495 (`19a80e59`) (Status, 2026-12-23, later); ⏳ **Owner**: whether zizmor is a required check | The change filter selects every file but the workplans, and the unit tests that read a workplan run on every change. `deploy-files` has Docker Compose read every compose file in `deploy/`, and ShellCheck every shell script and workflow step, against a list of what it finds. zizmor reports on every pull request; the owner says whether it is required. |
+| T16 Every merge has a run of its own | builder | ✅ **Merged 2026-12-26** in #2541 (Status) | All pushes to `main` shared one concurrency group: a run waited for the one before it, and a newer merge took a waiting run's place, so that commit was never built. On GitHub's runners a push takes a group named after its commit. On the self-hosted runner pushes share one group, and a pull request's commits share one. |
+| T15 A push to `main` in shards | builder | ✅ **Merged 2026-12-26** in #2540 (Status) | A push ran each of its two suites as one leg, 29 minutes for the unit tests, and runs on `main` follow one another: a release's preflight waited 38 minutes on 2026-12-25. On GitHub's runner a push runs the shards a pull request runs, and Release's preflight reads every one of them. On the self-hosted runner each suite stays one leg. |
 | T14 An image Docker Hub does not give | builder | ✅ **Merged 2026-12-24** in #2511 (Status) | The integration tests ask for an image five times, and on GitHub's own machines Google's copy of Docker Hub first. Under CI a Nextcloud that does not start ends the run, and a leg in which a test skipped itself is red. |
 
 ## 1. Why

@@ -2,7 +2,22 @@
 
 > **In one line:** Live's deploy ran from a sheet of some 37 pasted blocks whose expected output was written out by hand; `deploy-check.sh before`, `after` and `afternoon` work out every expectation from the tag, deploys.log, the copy's note and the stack, and print one short line per check, `ok` or `STOP`.
 
-## Status — 2026-12-25 (update this block at the end of every session)
+## Status — 2026-12-26 (update this block at the end of every session)
+
+**2026-12-26: a case of its tests failed in the first twenty minutes of a day.** The case that
+holds a value set by hand out of what `after` prints also asks that the output carries a clock
+time, such as *took at 23:55 UTC*. Its staged deploy took twenty minutes before the test runs. For
+the first twenty minutes of a day that is the day before, and then the script says the time with
+its date before it, as it should (the rule of 2026-12-25, which the case about a copy of another
+day holds). Since 2026-12-25 the line asked for the time alone, and a CI run at 00:17 UTC on
+2026-12-26 failed on it. It takes the date before the time now. Proven with a deploy staged three
+minutes before the day began: there the line as it read fails and the line as it reads passes, and
+both pass on a deploy of the same day. The script did not change.
+
+**2026-12-25, records: the fourth deploy with it, of alpha.48 (T6).** Live took alpha.48 on
+2026-12-25 at 23:44 UTC, one-way (0132's Status). `after` said ok to twenty of its twenty-one checks
+at once; the last, the visits, wants ten minutes after a deploy, was asked sooner and passed when it
+was asked again. `afternoon` is due after the daily duties of 2026-12-26.
 
 **2026-12-25, later still: `before` names the copy a deploy would keep, and a one-way deploy's way
 back.** Live's deploy of alpha.46 kept the copy taken before alpha.45, whose update was not proven
