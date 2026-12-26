@@ -4,6 +4,25 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, later: alpha.49 folded (T2), its nights waived in the owner's standing words (T4).**
+alpha.48 was tagged and published on 2026-12-25 at 23:14 UTC and went live at 23:44 (0132's
+Status). `[Unreleased]` is folded into `0.2.0-alpha.49`, dated 2026-12-26, and `package.json`, the
+API description's `info.version` and `scripts/release-line.json` name it. The owner asked for it
+that evening (*"continue on the next alpha"*). It carries what the night brought: an
+organisation's name that is too long is refused before any expression reads it (#2537, 0093); a
+case of the deploy check's tests that failed in the first twenty minutes of a day (#2539, 0187); a
+push to `main` whose two suites run in shards, each of which Release's preflight reads (#2540,
+0163 T15); and a CI run of its own for every merge (#2541, 0163 T16). Its commit's run on `main`
+is in shards, the first fold of which that is so, and the preflight reads it leg by leg. No
+migration of the ledger and no managed one, and no job schema version (49), pg-boss
+version or identity provider version moved since alpha.48, so a deploy of it over alpha.48 is
+reversible; over alpha.46 it is one-way, by alpha.47's two managed migrations. The nights are
+waived in the owner's standing words of 2026-12-21, *"For what it matters, ik waive all nights for
+alpha releases."*: `v0.2.0-alpha.49` joins `WAIVER_VERSIONS`; both list guards name it,
+`v0.2.0-alpha.50` is now the version a waiver is refused for, and `docs/release.md` lists it. A
+waiver waives the wait, not the proof, so C owes one green run of E2E (managed) and one of E2E
+(self-hosted). C is the fold itself: a change that merges after it makes a new fold.
+
 **2026-12-26: the preflight reads a suite that ran in shards (T2).** In #2540 (0163 T15 has the
 why and the figures). `ci-green` asked C's push run for `unit-tests (all)` and for the one arm64
 leg of the integration tests. A push on GitHub's runner now runs `unit-tests (1)` to `(8)` and

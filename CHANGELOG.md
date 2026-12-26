@@ -4,6 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.49] - 2026-12-26
+
+A small release, made the night alpha.48 went live. An organisation's name that is too long is
+refused before anything reads it (0093). The rest is for whoever builds and releases Ownpace: a
+merge to `main` has its checks in under a third of the time, a release is cut only when every part
+of them ran and passed, and every merge has a run of its own (0163). No migration of the ledger
+and no managed one, and no job schema version (49), pg-boss version or identity provider version
+moved since alpha.48. A deploy of this release over alpha.48 is reversible; **over alpha.46 it is
+one-way**, by alpha.47's two managed migrations.
+
 ### Changed
 
 - **Every merge to `main` gets a CI run of its own** (0163 T16). Merges shared one queue: a run
