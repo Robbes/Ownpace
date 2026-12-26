@@ -56,7 +56,6 @@ import {
   readCorrespondents,
   recordCorrespondentAction,
   recordCorrespondentEvent,
-  PgLedger,
 } from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger/db';
 import { memberOfMigrationsPerson, migrationsOfMember, nextScanByPace } from '@openmig/managed';
@@ -67,9 +66,7 @@ import { stoppedBecauseOf } from '@openmig/orchestration/correspondent-scan';
 import {
   CORRESPONDENT_NOTICE,
   HEADER_LINES_READ,
-  addressOfMailbox,
   alreadyScanning,
-  correspondentRefusalStatus,
   correspondentRowOf,
   isCorrespondentAction,
   log,
@@ -92,7 +89,6 @@ import {
   stampOf,
   waysOf,
   whoWritesAvailability,
-  whoWritesNotEnabled,
   wrongNotice,
   type CorrespondentAddress,
   type CorrespondentDetail,
@@ -102,14 +98,12 @@ import {
   type CorrespondentRefusal,
   type CorrespondentScanStarted,
   type MessageRead,
-  type TenantId,
 } from '@openmig/shared';
-import { authenticate, getDbPool, withTenantDb } from '../middleware/auth.ts';
+import { authenticate, withTenantDb } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { refusedAsClosed } from '../closed-organisation.ts';
 import { enqueueUnlessHeld } from '../enqueue-unless-held.ts';
 import { serverFault } from '../server-fault.ts';
-import { writeRefusal } from '../write-refusal.ts';
 import accountRoutes, { offeredAccounts } from './correspondents/accounts.ts';
 import { addressOfKeys, paramOf, pool, refuse, stampedMailbox, switchedOn, tenantOf } from './correspondents/doors.ts';
 import { whoseMailbox } from './correspondents/whose-mailbox.ts';
