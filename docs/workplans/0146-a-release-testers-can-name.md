@@ -4,6 +4,48 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, records: alpha.49 is tagged and published (T2).** At 09:32 UTC, at C (`23ca8417`,
+the third fold, #2547), by Release run 51928222147, which took under eight minutes with the
+owner's approval in it. Its preflight
+(run 51928065198) took under a minute and waited for nothing: every run a release needs had ended
+green on C 18 minutes after the fold merged, and the owner dispatched it five minutes later. It
+was the first preflight to read a CI run in shards, and it passed `ci-green` on it (0163's
+Status). All four images have their signature at the registry, and the tag names C. The first two
+folds (`6207a0b2`, `2318b634`) were not tagged. Live took it at 09:38 UTC (0132's Status).
+
+**2026-12-26, morning: alpha.49 folded a third time (T2), with a fix the owner met on live.** The
+second fold (`2318b634`, #2545) had every run a release needs green on it by 02:37 UTC, 17 minutes
+after its merge, and the night's scheduled E2E (self-hosted) run 827 was green on it as well. It
+was not tagged. That morning the owner could let nobody in who had asked for access with an
+address alone (*"I have people that want in alpha but organization has mailadres. I can not let
+them in."*): the card of such a request sent their address back as the organisation's name, which
+the name rule of alpha.48 refuses. The fix is #2546 (0093's Status), and the owner asked for it in
+this release (*"Continue with the fix, add it in the proposed tag"*). Its changelog entry moved
+from `[Unreleased]` into `0.2.0-alpha.49`'s section, under Fixed, and the section's paragraph
+names it; the section keeps its date. Nothing else of the fold changed: the version, the waiver
+and both list guards named alpha.49 already. No migration came with the fix, so a deploy of this
+release over alpha.48 stays reversible. C is this commit now, and the runs are owed again on it.
+A change that merges after it makes a new fold. The fold's own pull request went red once, on a
+case of the job runner's integration tests that this release does not touch. A run that is killed
+may have sent one last note that it is running, and the server finishes that statement; the case
+read the note at the moment the process was gone and again half a second later, and the note had
+moved by one interval. The case now lets what was sent land before its first reading. It is
+corrected in this commit, so that the release's own commit does not fail on it.
+
+**2026-12-26, later still: alpha.49 folded a second time (T2), with two sentences put right.** The
+first fold (`6207a0b2`, the last commit of #2543) had every run a release needs green on it by
+02:00 UTC, 18 minutes after its merge, where the three folds of alpha.48 took 37 to 51: CI, the
+images and their scan, the Windows payload, E2E (managed) run 763 and E2E (self-hosted) run 825.
+Its CI run was the first of a fold in shards: 8m14s from the merge to `ci-complete`, and the
+preflight's checks, read without writing anything, pass `ci-green` on it.
+It was not tagged: nobody had seen it yet, and a reading of its changelog section found a sentence
+in the wrong tense. Runs on `main` followed one another until the change listed above it, and the
+entry said they still do. `docs/testing.md` said of a push that its jobs run once, where each
+suite now runs in shards, and its table gains what was read on `main` that night. Nothing else of
+the fold changed: the version, the waiver and both list guards named alpha.49 already, and the
+section keeps its date and its paragraph. C is this commit now, and the runs are owed again on it.
+A change that merges after it makes a new fold.
+
 **2026-12-26, later: alpha.49 folded (T2), its nights waived in the owner's standing words (T4).**
 alpha.48 was tagged and published on 2026-12-25 at 23:14 UTC and went live at 23:44 (0132's
 Status). `[Unreleased]` is folded into `0.2.0-alpha.49`, dated 2026-12-26, and `package.json`, the

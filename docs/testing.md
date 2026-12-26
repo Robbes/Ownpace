@@ -1252,7 +1252,8 @@ that true.
 Runners: on a pull request every `ci.yml` job is GitHub-hosted, with integration on both
 `ubuntu-24.04` and `ubuntu-24.04-arm` for every code-changing pull request, three runners each;
 after merge to `main`
-the same jobs run once, on arm64. During the alpha that is GitHub's hosted `ubuntu-24.04-arm`, for
+the same jobs run on arm64 alone, the two suites in the same shards (one run of each on the
+self-hosted runner). During the alpha that is GitHub's hosted `ubuntu-24.04-arm`, for
 `security-scan.yml`'s push scan too, and a
 dispatch of either on a branch runs its push jobs there, to prove that path before a merge. The
 repository variable `CI_PUSH_ON_SELF_HOSTED`, set to `true`, sends the push jobs back to the
@@ -1325,6 +1326,9 @@ before.
 | Its three longest jobs: `unit-tests (all)`, `integration-tests (ubuntu-24.04-arm)`, `ui-tests` | 28m53s, 16m24s and 7m50s |
 | The same path with each suite in its shards: a dispatch on the branch that split them (run 51871309280) | 8m12s |
 | Its eight unit shards, its three integration shards, and `ui-tests` | 3m32s to 5m38s, 4m56s to 5m24s, and 7m39s |
+| The first run on `main` in shards (51874178302), from its first job to `ci-complete` | 7m55s, after 1m51s of waiting for the run before it |
+| Two merges 2m29s apart, each with a run of its own (51876240334 and 51876515077) | both started at once; the second ended 5m40s before the first |
+| The run of alpha.49's first fold (51879129877), from its merge to `ci-complete` | 8m14s, with nothing to wait for |
 
 Until 2026-12-26 a push ran each suite as one leg. The one leg was for the self-hosted runner, one
 box that also serves production, where several copies of a suite at once had workers killed. A

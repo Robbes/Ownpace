@@ -556,15 +556,9 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
       return;
     }
     // The name the operator types is held to the shape every typed name is
-    // (2026-12-25). What they told us themselves was held when they asked.
-    if (parsed.data.organisationName !== undefined) {
-      const named = organisationNameFrom(parsed.data.organisationName);
-      if (!named.ok) {
-        writeRefusal(res, 400, { error: named.code, ...messagePair(named.said) });
-        return;
-      }
-      parsed.data.organisationName = named.name;
-    }
+    // (2026-12-25), below, once the request is read: what comes back may be
+    // the request's own word, which nobody typed.
+    const typed = parsed.data.organisationName;
 
     // Minted here, not by the database: the tenant policies key on
     // `app.current_tenant`, so the scope has to be known BEFORE the insert.
@@ -635,8 +629,26 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
       // or past it. The owner keeps count on the screens that show it, from
       // `GET /api/gifts/operator`.
 
-      const name =
-        parsed.data.organisationName ?? request.organisation ?? request.name ?? request.email;
+      // A NAME SOMEBODY TYPED, OR THE REQUEST'S OWN WORD (2026-12-26). A name
+      // typed on the operator's card is held to the shape every typed name is.
+      // Until this day the card filled its box with what the request says,
+      // their address when they gave nothing else, and sent that back as the
+      // name. An address has not the shape of a name, so from 2026-12-25
+      // nobody who had asked with an address alone could be let in: the owner
+      // met it the morning after it went live. What is refused and stands in
+      // the request as it came was typed by nobody, and the organisation is
+      // named as with the box left empty. Any other address is still refused.
+      let typedName: string | undefined;
+      if (typed !== undefined) {
+        const named = organisationNameFrom(typed);
+        if (named.ok) {
+          typedName = named.name;
+        } else if (![request.organisation, request.name, request.email].some((own) => own?.trim() === typed)) {
+          return { kind: 'nameRefused', code: named.code, said: named.said } as const;
+        }
+      }
+
+      const name = typedName ?? request.organisation ?? request.name ?? request.email;
 
       // Its mails in the language they asked in, until its owner chooses.
       await db
@@ -677,6 +689,12 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
       // asked in (ADR-0013), and the transaction is the only place the row is read.
       return { kind: 'granted', tenantId, name, email: request.email, locale: request.locale } as const;
     });
+
+    if (outcome.kind === 'nameRefused') {
+      // Nothing was made, and the request stays open for a name that can be one.
+      writeRefusal(res, 400, { error: outcome.code, ...messagePair(outcome.said) });
+      return;
+    }
 
     if (outcome.kind === 'inOneAlready') {
       // 409, and it names them: what to do next depends on WHICH one it is, and

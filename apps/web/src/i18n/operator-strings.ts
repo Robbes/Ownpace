@@ -63,7 +63,9 @@ export const OPERATOR_STRINGS = {
   'accessQueue.tab.declined': 'Declined',
   'accessQueue.asked': 'Asked',
   'accessQueue.orgLabel': 'Organisation name',
-  'accessQueue.orgHelp': 'What this organisation will be called.',
+  'accessQueue.orgHelp': 'What this organisation will be called. It cannot be an email or web address.',
+  'accessQueue.orgHelpEmpty':
+    'Left empty, this organisation is called {name}, as they wrote it, until its owner changes the name. A name typed here cannot be an email or web address.',
   'accessQueue.noteLabel': 'Note (for you, not for them)',
   'accessQueue.grant': 'Grant access',
   'accessQueue.decline': 'Decline',

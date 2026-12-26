@@ -1039,6 +1039,13 @@ describe("E5: a run's process is killed at its time limit and on a lost claim, b
     // pg-boss sees the claim gone at its next heartbeat (half of 10 s); the process dies then.
     await until('the run process to be gone', async () => !alive(h!.pid), 15_000);
     expect(Date.now() - cancelledAt).toBeLessThan(10_000);
+    // WHAT IT HAD SENT MAY STILL LAND. The run notes that it is running every
+    // 100 ms, and the server finishes a statement whose client has died. Read
+    // at the moment the process was gone, the note could be the one before the
+    // last: on 2026-12-26 it moved by one interval between the two reads below,
+    // and this case failed on a run that had stopped as it should. So what was
+    // sent is given time to land first, and then five intervals bring nothing.
+    await sleep(500);
     const [after] = await held(runId!);
     await sleep(500);
     expect((await held(runId!))[0]!.last_beat).toEqual(after!.last_beat);

@@ -36,13 +36,15 @@ and a counted view for the operator), and an eighteenth background job, `run-cor
 
 ## [0.2.0-alpha.49] - 2026-12-26
 
-A small release, made the night alpha.48 went live. An organisation's name that is too long is
-refused before anything reads it (0093). The rest is for whoever builds and releases Ownpace: a
-merge to `main` has its checks in under a third of the time, a release is cut only when every part
-of them ran and passed, and every merge has a run of its own (0163). No migration of the ledger
-and no managed one, and no job schema version (49), pg-boss version or identity provider version
-moved since alpha.48. A deploy of this release over alpha.48 is reversible; **over alpha.46 it is
-one-way**, by alpha.47's two managed migrations.
+A small release, made the night alpha.48 went live, and folded once more the morning after for a
+fix. Somebody who asked for access with an address alone can be let in again: alpha.48's rule for
+an organisation's name refused the card of every such request (0093). An organisation's name that
+is too long is refused before anything reads it (0093). The rest is for whoever builds and
+releases Ownpace: a merge to `main` has its checks in under a third of the time, a release is cut
+only when every part of them ran and passed, and every merge has a run of its own (0163). No
+migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
+identity provider version moved since alpha.48. A deploy of this release over alpha.48 is
+reversible; **over alpha.46 it is one-way**, by alpha.47's two managed migrations.
 
 ### Changed
 
@@ -53,17 +55,28 @@ one-way**, by alpha.47's two managed migrations.
   the self-hosted runner they share the one queue as before. CI only: nothing deployed changes.
 
 - **A merge to `main` has its checks in under a third of the time, and a release waits that much
-  less** (0163 T15). A merge ran the unit tests as one job of 29 minutes, and runs on `main` follow
-  one another, so the release of alpha.48 waited 38 minutes for its commit's run. A merge now runs
-  the unit tests over eight runners and the integration tests over three, as a pull request does,
-  and a release is cut only when every one of them ran and passed. The same path took 8m12s on
-  the branch that made the change. CI only: nothing deployed changes.
+  less** (0163 T15). A merge ran the unit tests as one job of 29 minutes, and runs on `main`
+  followed one another, so the release of alpha.48 waited 38 minutes for its commit's run. A merge
+  now runs the unit tests over eight runners and the integration tests over three, as a pull
+  request does, and a release is cut only when every one of them ran and passed. The same path
+  took 8m12s on the branch that made the change. CI only: nothing deployed changes.
 
 - **A name that is too long is refused before anything reads it** (0093). Two of the expressions
   that hold an organisation's name to its shape take time that grows with the square of what they
   read. The limit of 80 characters already stood before them, as one condition among six. It is a
   statement of its own now, and tests watch that no expression reads a name over the limit. Nothing
   a name may be has changed.
+
+### Fixed
+
+- **Somebody who asked for access with an address alone can be let in again** (0093). The card of
+  a request filled its name box with what the request says, their address when they gave no name,
+  and sent that back as the organisation's name. From alpha.48 a typed name may not be an address,
+  so *Grant access* was refused for every one of them, with the sentence about names. The box now
+  starts with what they told us only where that can be a name, and shows in grey what the
+  organisation is called when it stays empty. The API takes a request's own words, sent back, as a
+  box left empty, and refuses any other address as before. On alpha.48: empty the box or type a
+  name, then press *Grant access*.
 
 ## [0.2.0-alpha.48] - 2026-12-25
 

@@ -1563,6 +1563,20 @@ first time they sign in, provided the identity provider asserts
 nothing. Neither can be undone by deleting the row: nobody has DELETE on that
 table, so a decision stays on the record.
 
+**What the organisation is called.** The asker may name it when they ask, the
+operator may name it on the request's card, and its owner or an admin can
+change the name later, on the organisation's own page. A name somebody types
+is held to a shape: no web address, no email address, no line break, and 80
+characters at most, because the invitation mails carry it to whatever address
+an owner or admin names. An organisation nobody named is called after what the
+request says, in the end after the asker's address, and such a name is left
+out of those mails. The card's box starts with what they told us where that
+can be a name, and is empty otherwise, with in grey what the organisation is
+called when it stays empty. Until 2026-12-26 the box held their address when
+they gave nothing else and sent it back as the name, which the rule of the day
+before refused: nobody who had asked with an address alone could be let in.
+The API takes a request's own words, sent back, as a box left empty.
+
 ### 8c-bis. What an operator does here, and what they do at the provider
 
 An operator belongs to **no organisation**, by design. That is not a gap to
