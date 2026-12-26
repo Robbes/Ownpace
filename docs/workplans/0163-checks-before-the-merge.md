@@ -4,6 +4,34 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, records: a Release read a run in shards (T15).** The preflight of alpha.49 (Release
+run 51928065198) said of its commit's run: *CI run #7701 on main: lint, unit-tests (1) to
+unit-tests (8), ui-tests, integration-tests (ubuntu-24.04-arm, 1) to integration-tests
+(ubuntu-24.04-arm, 3), ci-complete ran and passed on C*. It took under a minute, where the
+preflight of alpha.48 waited 38. Each of alpha.49's three folds had every run a release needs
+green 17 to 18 minutes after its merge; alpha.48's three took 37 to 51. Their CI runs on `main`
+took 8m14s, 11m57s and 8m46s from the merge. In the second, jobs waited about three and a half
+minutes for a runner, with the images, the Windows payload and the scans started at the same
+moment: GitHub runs at most 20 jobs of this repository at once (`docs/testing.md`). T15's open
+point is closed.
+
+**2026-12-26, records: the unit suites read at dates to come.** A case of the deploy check's tests
+had failed in the first twenty minutes of every day (#2539), so the suites were run with the clock
+moved, to see whether any other test fails by the date alone. The apps' and packages' unit tests
+(1,163 files, 15,851 tests) ran as if it were 2027-01-01 at 00:05 UTC, 2027-06-30 at noon and
+2028-02-29 at 23:50. Every failure came from how the clock was moved, and none from the date: it
+was moved in JavaScript alone, so a certificate a test makes is not yet valid to the machine's
+own clock (six files), and a lock file's age is counted from a file time that stays real (two
+files). The six guard tests that read the clock and run no shell command passed at all three
+dates but one, on purpose: `site/an-accessibility-statement.unit.test.ts` goes red from
+2027-12-23, a year after the statement was last reviewed. Nothing in the product's code names a
+date to come, and the ISO week of the site's visit counts is right across 2026-W53 and 2027-W01.
+**Not shown this way:** the 23 guard files that read the clock and also run shell commands or
+other processes. With the shell's `date` moved too, 31 of their tests fail, each on a clock that
+one process has and another has not (a stand-in written in Node, a file's time), which says
+nothing of the calendar. What they do around midnight was seen once for real, in a CI run from
+00:14 to 00:20 UTC on 2026-12-26: the one case of #2539 failed, and nothing else.
+
 **2026-12-26, later: every merge has a CI run of its own (T16, new).** In #2541. All pushes to
 `main` shared one concurrency group. In a group GitHub runs one build and keeps one waiting, and a
 newer arrival takes the waiting one's place: measured on 2026-09-22, of four merges in ninety-one

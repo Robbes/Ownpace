@@ -4,6 +4,11 @@
 
 ## Status — 2026-12-26 (update this block at the end of every session)
 
+**2026-12-26, records: the fifth deploy with it, of alpha.49 (T6).** Live took alpha.49 at 09:38
+UTC, reversible (0132's Status). `after` said ok to all twenty-one checks. `afternoon` for alpha.48
+was never asked: alpha.49 took before the daily duties of the day it was due. For alpha.49 it is
+due after the duties of 2026-12-27.
+
 **2026-12-26: a case of its tests failed in the first twenty minutes of a day.** The case that
 holds a value set by hand out of what `after` prints also asks that the output carries a clock
 time, such as *took at 23:55 UTC*. Its staged deploy took twenty minutes before the test runs. For

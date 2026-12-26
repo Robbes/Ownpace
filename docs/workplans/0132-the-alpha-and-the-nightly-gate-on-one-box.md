@@ -2,7 +2,24 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-25 (update this block at the end of every session)
+## Status — 2026-12-26 (update this block at the end of every session)
+
+**2026-12-26, records: live runs alpha.49 (T6), reversible from alpha.48.** Read from what the
+owner pasted and said; times are UTC.
+- **alpha.49 took on 2026-12-26 at 09:38**, six minutes after its release was published (Release
+  run 51928222147, at 09:32). It is reversible over alpha.48: no migration came with it.
+- **`after` said ok to all twenty-one checks.** It names a copy taken before alpha.49, on its
+  first day.
+- **The outside probe ended green at 09:42** (run 51929592501), started on the owner's word (*"go
+  probe"*). The hold was lifted while it still ran (*"Hold is off"*), where the sheet puts the
+  probe first. It noted once more that the variable for the front's ports was set and no longer
+  read, and the owner deleted that variable the same morning.
+- **With it the fix for letting somebody in is on live** (0093's Status): the owner met the fault
+  that morning and asked for the fix in this release.
+- **alpha.48's `afternoon` was never asked.** alpha.49 took before the daily duties of the day it
+  was due.
+- Open: `afternoon` for alpha.49, after the daily duties of 2026-12-27, and its copy, until the
+  update is proven.
 
 **2026-12-25, records: live runs alpha.48 (T6), one-way from alpha.46.** Read from what the owner
 pasted and said; times are UTC.
