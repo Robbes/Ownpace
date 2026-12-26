@@ -124,8 +124,10 @@ reader's findings were in:
   `a-scan-started-twice-counts-once` (4), `a-system-role-that-is-not-the-owner` (48): 76 passed.
 - `./scripts/check-fixture-uuid-collisions.sh`: no collision. The generated indexes
   (`workplan-index`, `adr-operative`, `lessons`) are current.
-- **CI on pull request #2544, before the fit review** (at `767d61d`): every check green, the
-  integration tests on both architectures among them, with the test against a real mail server.
+- **CI on pull request #2544:** every check green before the fit review (at `767d61d`), after it
+  (at `17075b9`), and with `main` at `be7add7` merged in (at `d2975d5`): the unit tests, the
+  integration tests on both architectures with the test against a real mail server, the browser
+  tests, Schemathesis and the migration lint.
 
 **What could not run here, and what ran in its place:**
 
@@ -134,8 +136,9 @@ reader's findings were in:
   needs Stalwart, so only CI runs it. Its first run was on pull request #2544 at `566f849`, where
   its fifth case failed by the test's own doing (it had not followed §2.5's rule of the mailbox's
   stamp); corrected, it passed on both architectures at `767d61d`. Since then its scan is given
-  the press a reading now needs (`markScanQueued`), **which this machine cannot run: CI's next
-  run is its first.**
+  the press a reading now needs (`markScanQueued`), which this machine cannot run: CI ran it so
+  for the first time at `17075b9`, and again with `main` merged in at `d2975d5`, green on both
+  architectures both times.
 - **E2E (managed)**. The smoke's new section ran against stand-ins
   (`scripts/a-list-the-gate-found-switched-on.unit.test.ts`), never against a stack.
 - **E2E (self-hosted)**. No scenario was written: it needs the switch set in that stack and mail
@@ -159,10 +162,10 @@ reader's findings were in:
   (`docs/google-oauth-verification.md` §4a).
 
 **What waits for the owner:** accepting ADR-0056; the words of the privacy texts (§5.3), in both
-languages; the new sentences of the fit review (above); where the menu's entry stands (§11 A19);
-and the twenty assumptions of §11. **Answered on 2026-12-26:** the page's English name and the
-Dutch of the page as it then stood (*ok*), and the Dutch billing page's *abonnement*, which stays
-(*"leave it alone"*).
+languages; the new sentences of the fit review (above); and the assumptions of §11 that are not
+marked decided. **Answered on 2026-12-26:** the page's English name and the Dutch of the page as
+it then stood (*ok*); the Dutch billing page's *abonnement*, which stays (*"leave it alone"*); and
+where the menu's entry stands (*"keep the menu entry where it is"*).
 
 ## 1. The situations
 
@@ -491,7 +494,7 @@ present version yet.
 
   *Wat we bewaren: één regel per afzender die eruitziet als een nieuwsbrief, een winkel, een
   dienst of een account: de naam en het domein, de eigen aanduiding van de lijst als die er is,
-  de dag van het eerste en het laatste bericht, hoeveel het er waren, of uw oude provider de
+  de dag van het eerste en het laatste bericht, hoeveel het er waren, of uw oude aanbieder de
   afzender bevestigde, welke manieren van afmelden het laatste bericht biedt, en waar dat laatste
   bericht staat. We bewaren geen regel voor iemand die u gewoon schreef. We bewaren geen
   afmeldlink: als u een afzender opent, lezen we die opnieuw uit dat ene bericht. We bewaren ook
@@ -625,8 +628,8 @@ named no screen. Now:
   member's own; on the appliance, any it is set up with), as *Report a problem* is offered only
   where a report can reach somebody. So with the switch off, which is how every deployment
   starts, both menus are exactly what they were. An operator in no organisation is never asked.
-  **The member's menu is the owner's (workplan 0153, D7): where this entry stands is the owner's to
-  move.**
+  The member's menu is the owner's (workplan 0153, D7), and the owner kept the entry where it
+  stands (2026-12-26: *"keep the menu entry where it is"*).
 - **Its page, `/who-writes`, the same on both editions.** Each mailbox the server offers, whether
   a yes was given for it (which is what the server says of a mailbox there, and not yet that a
   list was read), and the way to that mailbox's own page. It holds no sender and no count, so it
@@ -994,8 +997,10 @@ that changing it is one place in the code.
   leave it for the Alpha, and measure one large Gmail mailbox before organisations are admitted.
   *To change:* spend the bytes of each part on the meter in `ImapFlowSource.readHeaderLines`.
 - **A19 — The menu's entry stands after *Accounts* for a member, and after *Finish* on the
-  appliance** (§6.5), and only where there is a mailbox to offer. The member's menu is the owner's
-  (workplan 0153, D7). *To change:* its two lines in `Layout.tsx`, and the order its tests pin.
+  appliance** (§6.5), and only where there is a mailbox to offer. ~~Assumed~~ **Decided** (the
+  owner, 2026-12-26: *"keep the menu entry where it is"*). The member's menu is the owner's
+  (workplan 0153, D7), and this is its seventh entry. *To change:* its two lines in `Layout.tsx`,
+  and the order its tests pin.
 - **A20 — A reading goes on by itself, in parts, with no press** (§8.4): up to as many parts as
   the mailbox needs on managed, and thirty a press on the appliance. On Free the pace counts
   readings that came to their end. *Why:* a read-back works so, and half a list with a door shut
