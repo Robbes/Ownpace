@@ -5443,7 +5443,12 @@ tag and a waiver in `deploys.log`, once (docs/release.md §5). From
 `~/ownpace-live`, as yourself:
 
 1. **The deploy shell.** `tmux new -s deploy -c ~/ownpace-live`, or
-   `tmux attach -t deploy`. Everything below runs there.
+   `tmux attach -t deploy`. Everything below runs there. A session that is
+   still there from another day opens in the directory it was left in, which
+   may be another checkout: `cd ~/ownpace-live` after attaching. `before`
+   says so in its first line when it is asked from elsewhere (*no .env with
+   live's marker here: run this from live's checkout*), and reads nothing
+   else (met at alpha.50's deploy, 2026-12-27).
 2. **The CI runner off** (it shares this machine's Docker; sudo, so by hand):
 
    ```bash
