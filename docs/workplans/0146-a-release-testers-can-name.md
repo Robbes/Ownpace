@@ -4,6 +4,18 @@
 
 ## Status — 2026-12-27 (update this block at the end of every session)
 
+**2026-12-27, records: alpha.50 is tagged and published (T2).** Tagged at 09:45 UTC and published
+at 09:47, at C (`9cf8c59e`, the third fold, #2556), by Release run 52089709622, which took under
+ten minutes with the owner's approval in it. Its preflight job took under a minute, refused
+nothing and waited for nothing: every run a release needs had been green on C since 00:52 UTC, 17
+minutes after the fold merged. It noted two commits on `main` after C, the two records the entry
+below is about, and it released C all the same: Release takes the commit it is given on `main`'s
+first-parent line and publishes from the tag, wherever `main`'s head is. All four images have
+their signature at the registry, and the tag names C. The first two folds (`be7add76`,
+`b4251b85`) were not tagged. **It is not on live yet:** the deploy is the owner's, and over
+alpha.49 it is one-way (the third fold's entry below). The correction below was written that
+morning and waited for the tag, so that nothing more merged between the fold and the tag.
+
 **2026-12-27, morning, corrected: C is still the third fold; the entry below is wrong about it
 (T2).** The entry below says that C is #2558's commit. It is not, and it could not be. #2557 and
 #2558 change workplans alone, and a merge of workplans alone skips the suites and still reports
