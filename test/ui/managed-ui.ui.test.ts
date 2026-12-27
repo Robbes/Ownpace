@@ -3857,15 +3857,15 @@ describe('going backwards with the keyboard, nothing takes focus under the bar (
   // A window low enough that each page is longer than it, so that going
   // backwards scrolls: a laptop with the browser's own bars open, and a phone
   // with a keyboard.
-  const LOW = { viewport: { width: 1280, height: 520 } };
-  const LOW_PHONE = { ...PHONE, viewport: { width: 390, height: 520 } };
+  const LOW = 520;
 
   it.each([
-    { what: "a migration's page, at a desk", path: `/mappings/${MAPPING}`, device: LOW },
-    { what: "a migration's page, on a phone with a keyboard", path: `/mappings/${MAPPING}`, device: LOW_PHONE },
-  ])('on $what', async ({ what, path, device }) => {
-    const l = await open(path, { locale: 'nl', device });
+    { what: "a migration's page, at a desk", path: `/mappings/${MAPPING}`, phone: false, width: 1280 },
+    { what: "a migration's page, on a phone with a keyboard", path: `/mappings/${MAPPING}`, phone: true, width: PHONE.viewport!.width },
+  ])('on $what', async ({ what, path, phone, width }) => {
+    const l = await open(path, { locale: 'nl', phone });
     const { page } = l;
+    await page.setViewportSize({ width, height: LOW });
     // The page's own controls, once it has drawn them.
     await page.locator('main button, main a[href]').nth(3).waitFor({ timeout: 15_000 });
     await l.settled();
