@@ -25,7 +25,7 @@ process.env.ACCESS_REQUEST_MAX_PER_HOUR = '1000';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { Pool } from 'pg';
 import supertest from 'supertest';
-import { ORGANISATION_NAME_REFUSED_SAID } from '@openmig/shared';
+import { ORGANISATION_NAME_DOT_SAID, ORGANISATION_NAME_REFUSED_SAID } from '@openmig/shared';
 import { log } from '@openmig/shared';
 
 const PG = process.env.TEST_DATABASE_URL;
@@ -112,7 +112,7 @@ describe('POST /api/access-requests', () => {
   // WHAT THEIR ORGANISATION MAY BE CALLED (the owner, 2026-12-25): what is
   // typed here names the organisation once the request is granted.
   it.each([
-    ['a web address', 'Claim your prize at prize.example'],
+    ['a web address', 'Claim your prize at www.prize.example'],
     ['an email address', 'Write to help@prize.example'],
     ['a second line', 'Family Jansen\nYour account is closed'],
   ])('refuses an organisation’s name with %s, with the one sentence, and writes nothing', async (_what, organisation) => {
@@ -127,6 +127,28 @@ describe('POST /api/access-requests', () => {
       messageNl: ORGANISATION_NAME_REFUSED_SAID.nl,
     });
     expect(await rows()).toHaveLength(0);
+  });
+
+  // A DOT ALONE (2026-12-27): *Fam.Jansen* is a name as many write it, and is
+  // refused for its dot. The one sentence named three things it does not
+  // hold, so this refusal says what was read and what to do.
+  it('tells somebody whose name is refused for a dot alone what to do, writes nothing, and takes the name with its space', async () => {
+    const refusedOnce = await request
+      .post('/api/access-requests')
+      .send({ email: 'stranger@example.test', organisation: 'Fam.Jansen', locale: 'nl' });
+    expect(refusedOnce.status).toBe(400);
+    expect(refusedOnce.body).toEqual({
+      error: 'organisation_name_refused',
+      message: ORGANISATION_NAME_DOT_SAID.en,
+      messageNl: ORGANISATION_NAME_DOT_SAID.nl,
+    });
+    expect(await rows()).toHaveLength(0);
+
+    const asTold = await request
+      .post('/api/access-requests')
+      .send({ email: 'stranger@example.test', organisation: 'Fam. Jansen', locale: 'nl' });
+    expect(asTold.status).toBe(201);
+    expect((await rows()).map((row) => row.organisation)).toEqual(['Fam. Jansen']);
   });
 
   it('keeps an organisation’s name as people know it, without the spaces around it', async () => {

@@ -92,6 +92,7 @@ import {
 } from 'playwright-core';
 import { envsubst, headersFor, parseNginx } from '../../scripts/nginx-config.mjs';
 import { REFUSED_LOGIN } from '../../packages/shared/src/remote-refusal.ts';
+import { ORGANISATION_NAME_DOT_SAID, organisationNameFrom } from '../../packages/shared/src/organisation-name.ts';
 import {
   confirmedCountsCsv,
   confirmedCountsOf,
@@ -751,7 +752,8 @@ const apiBodies: Array<{ readonly key: string; readonly body: unknown }> = [];
 /**
  * A fixture that answers from the request's JSON body, where one path is
  * asked twice for two things (0174 T6: an iCloud account and a Soverin one,
- * both saved for a person at `POST /api/connections`).
+ * both saved for a person at `POST /api/connections`). An `Answer` it gives
+ * is sent with that answer's own status: a door that refuses what was sent.
  */
 class FromBody {
   readonly answer: (body: unknown) => unknown;
@@ -825,8 +827,14 @@ function startServer(dist: string = DIST): Promise<{ server: Server; base: strin
         req.on('end', () => {
           const sent: unknown = chunks.length === 0 ? null : JSON.parse(Buffer.concat(chunks).toString('utf8'));
           apiBodies.push({ key, body: sent });
+          const answered = body.answer(sent);
+          if (answered instanceof Answer) {
+            res.writeHead(answered.status, { 'content-type': 'application/json', ...answered.headers });
+            res.end(JSON.stringify(answered.body));
+            return;
+          }
           res.writeHead(201, { 'content-type': 'application/json' });
-          res.end(JSON.stringify(body.answer(sent)));
+          res.end(JSON.stringify(answered));
         });
         return;
       }
@@ -6152,6 +6160,71 @@ describe('an owner names an organisation called after their address, on a phone 
       ]);
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expectClean(l, 'naming an organisation called after an address, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  // A DOT ALONE (2026-12-27). *Fam.Jansen* is a name as many write it, and
+  // the door refuses it for its dot. The one sentence named a web address, an
+  // e-mail address and a line break, and the name holds none of them. The
+  // unit and integration tests hold which sentence each door answers. What
+  // only a browser shows: the sentence under the box on a phone, in Dutch,
+  // what was typed still in the box, and the name with its space taken at
+  // the next press. The stand-in decides with the door's own rule.
+  it('is told what to do about a dot between two words, keeps what was typed, and takes the name with its space', async () => {
+    const TENANT_READ = `GET /api/tenants/${TENANT}`;
+    const RENAME = `PUT /api/tenants/${TENANT}`;
+    const called = (name: string) => ({
+      id: TENANT,
+      name,
+      slug: 'acme-families',
+      createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+    });
+    const added: Record<string, unknown> = {
+      [TENANT_READ]: called('Acme Families'),
+      // As `PUT /api/tenants/:id` does: the rule's verdict, and for a name it
+      // refuses a 400 with its sentence in both languages and nothing stored.
+      [RENAME]: new FromBody((body) => {
+        const named = organisationNameFrom((body as { name: string }).name);
+        if (!named.ok) return new Answer(400, {}, { error: named.code, message: named.said.en, messageNl: named.said.nl });
+        FIXTURES[TENANT_READ] = called(named.name);
+        return FIXTURES[TENANT_READ];
+      }),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open('/tenants', { locale: 'nl', phone: true });
+      const page = l.page;
+      await page.getByRole('button', { name: 'Naam wijzigen', exact: true }).click();
+      const box = page.getByRole('textbox', { name: 'Organisatie', exact: true });
+      await box.waitFor({ timeout: 10_000 });
+      await box.fill('Fam.Jansen');
+      const save = page.getByRole('button', { name: 'Naam opslaan', exact: true });
+      await save.click();
+
+      const told = page.getByText(ORGANISATION_NAME_DOT_SAID.nl, { exact: true });
+      await told.waitFor({ timeout: 15_000 });
+      expect(await box.inputValue(), 'the refusal took what was typed out of the box').toBe('Fam.Jansen');
+      await expectItFitsAPhone(page, 'the rename box with the sentence about a dot under it');
+
+      await box.fill('Fam. Jansen');
+      await save.click();
+      await page.getByText('Fam. Jansen', { exact: true }).first().waitFor({ timeout: 15_000 });
+      await told.waitFor({ state: 'detached', timeout: 10_000 });
+      expect(apiBodies.slice(bodiesBefore), 'the two presses sent something else than what was typed').toEqual([
+        { key: RENAME, body: { name: 'Fam.Jansen' } },
+        { key: RENAME, body: { name: 'Fam. Jansen' } },
+      ]);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      await l.settled();
+      // The refusal is the one answer of 400 this case asks for.
+      expect(l.errors.filter((e) => !e.includes('status of 400')), 'the page raised errors in the browser').toEqual([]);
+      expect(l.badResponses.filter((r) => !r.endsWith('-> 400')), 'the page had failed requests').toEqual([]);
+      expect(l.badResponses.filter((r) => r.endsWith('-> 400')), 'the door refused more or less than once').toHaveLength(1);
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];

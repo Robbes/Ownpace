@@ -12,6 +12,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
+  ORGANISATION_NAME_DOT_SAID,
   ORGANISATION_NAME_MAX_LENGTH,
   ORGANISATION_NAME_REFUSED,
   ORGANISATION_NAME_REFUSED_SAID,
@@ -32,6 +33,8 @@ describe('a name as people know it is taken', () => {
     '24/7 Bouw',
     'A+B Advies',
     'St. Maarten School',
+    'Fam. Jansen',
+    'Ned. Herv. Kerk',
     'No.1 Fietsen',
     'A.Jansen Bouw',
     'P.de Vries en Zonen',
@@ -58,8 +61,6 @@ describe('a name as people know it is taken', () => {
 describe('what the rule keeps out of a mail of ours', () => {
   it.each([
     ['a web address with its scheme', 'Visit https://prize.example now'],
-    ['a web address without one', 'Your bank: prize.example'],
-    ['a web address with digits in it', 'Go to bank24.example'],
     ['a web address of one letter', 'Go to x.com now'],
     ['a short link', 'See t.co/prize'],
     ['www', 'www.prize-for-you today'],
@@ -94,6 +95,79 @@ describe('what the rule keeps out of a mail of ours', () => {
         'Schrijf de naam zoals mensen die kennen, bijvoorbeeld ‘Familie Jansen’.',
     });
     expect(ORGANISATION_NAME_REFUSED).toBe('organisation_name_refused');
+  });
+});
+
+/**
+ * A DOT ALONE (2026-12-27). *Fam.Jansen* is a name, written as many write it,
+ * and it is refused: a dot between two words is how a domain is written, and
+ * no rule can tell the two apart without a list of every ending a domain has.
+ * The one sentence named a web address, an e-mail address and a line break,
+ * and whoever typed *Fam.Jansen* saw none of the three. So that refusal, and
+ * no other, says what the rule read and what to do about it.
+ */
+describe('a name refused for a dot between two words, and for nothing else, is told what to do (2026-12-27)', () => {
+  const DOT = { ok: false, code: ORGANISATION_NAME_REFUSED, said: ORGANISATION_NAME_DOT_SAID };
+  const ONE_SENTENCE = { ok: false, code: ORGANISATION_NAME_REFUSED, said: ORGANISATION_NAME_REFUSED_SAID };
+  /** What the sentence asks for: a space after each dot that a letter follows. */
+  const withItsSpaces = (name: string): string => name.replace(/\.(?=\p{L})/gu, '. ');
+
+  it.each([
+    'Fam.Jansen',
+    'St.Jan',
+    'Gebr.Bakker en Zn',
+    'Chr.Lyceum Delft',
+    'Ned.Herv.Kerk',
+    'Jansen-de.Vries Advies',
+    // A web address written bare is refused for its dot too, and is told the
+    // same: with the space it is no address any more, and may be a name.
+    'Your bank: prize.example',
+    'Go to bank24.example',
+  ])('%s', (name) => {
+    expect(organisationNameFrom(name)).toEqual(DOT);
+    // And what it is told to write is taken, as it is written.
+    expect(organisationNameFrom(withItsSpaces(name))).toEqual({ ok: true, name: withItsSpaces(name) });
+  });
+
+  it('says in both languages what was read and what to do, with an example and nothing that was typed', () => {
+    expect(ORGANISATION_NAME_DOT_SAID).toEqual({
+      en: 'A dot between two words is read as a web address. Put a space after the dot, as in "Fam. Jansen".',
+      nl: 'Een punt tussen twee woorden wordt gelezen als een webadres. Zet een spatie na de punt, zoals in ‘Fam. Jansen’.',
+    });
+    // The example is a name the rule takes.
+    expect(organisationNameFrom('Fam. Jansen')).toEqual({ ok: true, name: 'Fam. Jansen' });
+  });
+
+  it.each([
+    ['an e-mail address, whose domain has such a dot', 'Write to help@prize.example'],
+    ['www before it', 'www.fam.jansen'],
+    ['a scheme before it', 'https://fam.jansen'],
+    ['a domain of one letter beside it', 'Fam.Jansen at x.com'],
+    ['a second line', 'Fam.Jansen\nYour account is closed'],
+    ['a character nobody sees', 'Fam.Jansen\u200b'],
+  ])('keeps the one sentence where something else is wrong too: %s', (_what, name) => {
+    expect(organisationNameFrom(name)).toEqual(ONE_SENTENCE);
+  });
+
+  it('keeps the one sentence where the space would make the name too long: the advice would be refused', () => {
+    const atTheLimit = `Fam.${'a'.repeat(ORGANISATION_NAME_MAX_LENGTH - 4)}`;
+    expect([...atTheLimit]).toHaveLength(ORGANISATION_NAME_MAX_LENGTH);
+    expect(organisationNameFrom(atTheLimit)).toEqual(ONE_SENTENCE);
+    // One character shorter, and the name with its space is exactly the limit.
+    const oneShorter = `Fam.${'a'.repeat(ORGANISATION_NAME_MAX_LENGTH - 5)}`;
+    expect(organisationNameFrom(oneShorter)).toEqual(DOT);
+    expect(organisationNameFrom(withItsSpaces(oneShorter)).ok).toBe(true);
+    // Every such dot gets its space: two of them make the name two longer.
+    const twoDots = `Ned.Herv.${'a'.repeat(ORGANISATION_NAME_MAX_LENGTH - 10)}`;
+    expect([...twoDots]).toHaveLength(ORGANISATION_NAME_MAX_LENGTH - 1);
+    expect(organisationNameFrom(twoDots)).toEqual(ONE_SENTENCE);
+    expect(organisationNameFrom(twoDots.slice(0, -1))).toEqual(DOT);
+  });
+
+  it('leaves alone what was a name already: a dot after one letter, before a digit, or with its space', () => {
+    for (const name of ['A.Jansen Bouw', 'P.de Vries en Zonen', 'Studio 2.0', 'No.1 Fietsen', 'Jansen B.V.', 'St. Jan']) {
+      expect(organisationNameFrom(name), name).toEqual({ ok: true, name });
+    }
   });
 });
 
@@ -160,6 +234,21 @@ describe('a name that is too long is refused before anything reads it (2026-12-2
     const more = judged(wide + WIDE);
     expect(more.verdict.ok).toBe(false);
     expect(more.read).toEqual([]);
+  });
+
+  it('the name a dot’s sentence would ask for is counted and never read: what was typed is all an expression reads', () => {
+    // 79 characters, 80 with the space.
+    const fits = judged(`Fam.${'a'.repeat(LIMIT - 5)}`);
+    expect(fits.verdict).toEqual({ ok: false, code: ORGANISATION_NAME_REFUSED, said: ORGANISATION_NAME_DOT_SAID });
+    expect(new Set(fits.read)).toEqual(new Set([LIMIT - 1]));
+    expect(fits.counted).toBe(2);
+    // 80 characters, 81 with the space.
+    const tooLong = judged(`Fam.${'a'.repeat(LIMIT - 4)}`);
+    expect(tooLong.verdict).toEqual({ ok: false, code: ORGANISATION_NAME_REFUSED, said: ORGANISATION_NAME_REFUSED_SAID });
+    expect(new Set(tooLong.read)).toEqual(new Set([LIMIT]));
+    expect(tooLong.counted).toBe(2);
+    // A name refused for something else is counted once: no second name is made of it.
+    expect(judged('Write to help@prize.example').counted).toBe(1);
   });
 
   it('twice the limit in plain letters is counted, and refused for its characters', () => {

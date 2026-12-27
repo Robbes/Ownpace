@@ -34,6 +34,21 @@
  * Everything else a name is written with stays: digits, `&`, `+`, brackets,
  * quotes, a slash, a comma.
  *
+ * ## A dot alone gets a sentence of its own (2026-12-27)
+ *
+ * *Fam.Jansen*, *St.Jan* and *Gebr.Bakker* are names, written as many write
+ * them, and each is refused: a dot between two words is how a domain is
+ * written, and no rule here can tell *jansen* from an ending a domain has
+ * without a list of every such ending, which grows. The one sentence for
+ * every refusal named a web address, an e-mail address and a line break, and
+ * whoever typed *Fam.Jansen* saw none of the three. So a name that is refused
+ * for such a dot and for nothing else is told that, and what to do: put a
+ * space after the dot (`ORGANISATION_NAME_DOT_SAID`). It is that case only
+ * when the name with a space after every such dot is one the rule takes,
+ * which comes down to whether it still fits the limit. The sentence is a
+ * fixed one and repeats nothing of what was typed. The code every door
+ * answers stays the same.
+ *
  * The member's own name, which a person's page shows, has a stricter shape of
  * its own (`sender.ts`): a person's name has no digit, and a company's may.
  *
@@ -58,12 +73,15 @@ export const ORGANISATION_NAME_MAX_LENGTH = 80;
 /** A control (a line break and a tab among them), a format character, or a line or paragraph separator. */
 const NOBODY_SEES = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 /**
- * `http://`, `www.`, a dot between two words of two characters or more with
- * letters after it, or one letter or digit before one of the endings a
- * one-letter domain has.
+ * A web address by what marks one: `http://`, `www.`, or one letter or digit
+ * before one of the endings a one-letter domain has.
  */
-const A_WEB_ADDRESS =
-  /https?:\/\/|(?<![\p{L}\p{N}])www\.|[\p{L}\p{N}-]{2,}\.\p{L}{2,}|(?<![\p{L}\p{N}-])[\p{L}\p{N}]\.(?:com|co|nl|org|net|io|eu)(?!\p{L})/iu;
+const A_WEB_ADDRESS_BY_ITS_MARK =
+  /https?:\/\/|(?<![\p{L}\p{N}])www\.|(?<![\p{L}\p{N}-])[\p{L}\p{N}]\.(?:com|co|nl|org|net|io|eu)(?!\p{L})/iu;
+/** A dot between two words of two characters or more, with letters after it: how a domain is written. */
+const A_DOT_BETWEEN_WORDS = /[\p{L}\p{N}-]{2,}\.\p{L}{2,}/u;
+/** Each such dot with the word before it, to put a space after. */
+const EVERY_DOT_BETWEEN_WORDS = /([\p{L}\p{N}-]{2,}\.)(?=\p{L}{2,})/gu;
 /** Something, an at sign, something with a dot in it. */
 const A_MAIL_ADDRESS = /[^\s@]+@[^\s@]+\.[^\s@]+/u;
 const A_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
@@ -83,6 +101,16 @@ export const ORGANISATION_NAME_REFUSED_SAID: Bilingual = {
     'Schrijf de naam zoals mensen die kennen, bijvoorbeeld ‘Familie Jansen’.',
 };
 
+/**
+ * What somebody reads whose name is refused for a dot between two words and
+ * for nothing else: what the rule read, and what to do. A fixed sentence,
+ * with an example of its own and nothing of what was typed.
+ */
+export const ORGANISATION_NAME_DOT_SAID: Bilingual = {
+  en: 'A dot between two words is read as a web address. Put a space after the dot, as in "Fam. Jansen".',
+  nl: 'Een punt tussen twee woorden wordt gelezen als een webadres. Zet een spatie na de punt, zoals in ‘Fam. Jansen’.',
+};
+
 export type OrganisationNameVerdict =
   | { readonly ok: true; readonly name: string }
   | { readonly ok: false; readonly code: typeof ORGANISATION_NAME_REFUSED; readonly said: Bilingual };
@@ -98,21 +126,31 @@ export function organisationNameFrom(input: string): OrganisationNameVerdict {
   // Too long, before any expression reads it: by its code units alone, or by
   // its characters where those are worth counting (the header's last part).
   if (typed.length > 2 * ORGANISATION_NAME_MAX_LENGTH || [...typed].length > ORGANISATION_NAME_MAX_LENGTH) {
-    return refused();
+    return refused(ORGANISATION_NAME_REFUSED_SAID);
   }
-  if (
-    typed === '' ||
-    NOBODY_SEES.test(typed) ||
-    A_WEB_ADDRESS.test(typed) ||
-    A_MAIL_ADDRESS.test(typed) ||
-    !A_LETTER_OR_DIGIT.test(typed)
-  ) {
-    return refused();
+  const breaksAnother = breaksAnotherRule(typed);
+  if (!breaksAnother && !A_DOT_BETWEEN_WORDS.test(typed)) return { ok: true, name: typed };
+  // Refused. For a dot alone, and only then, the sentence that says what to
+  // do. A space after each such dot takes away the one thing this name is
+  // refused for and adds nothing another rule reads, so all that is left to
+  // ask of the name it would be is whether it still fits. No expression
+  // reads that name: the rule's tests hold that each one told is then taken.
+  if (!breaksAnother) {
+    const spaced = typed.replace(EVERY_DOT_BETWEEN_WORDS, '$1 ');
+    if ([...spaced].length <= ORGANISATION_NAME_MAX_LENGTH) return refused(ORGANISATION_NAME_DOT_SAID);
   }
-  return { ok: true, name: typed };
+  return refused(ORGANISATION_NAME_REFUSED_SAID);
 }
 
-const refused = (): OrganisationNameVerdict => ({ ok: false, code: ORGANISATION_NAME_REFUSED, said: ORGANISATION_NAME_REFUSED_SAID });
+/** Every rule but the length and the dot between two words. Asked only of a name that is not too long. */
+const breaksAnotherRule = (typed: string): boolean =>
+  typed === '' ||
+  NOBODY_SEES.test(typed) ||
+  A_WEB_ADDRESS_BY_ITS_MARK.test(typed) ||
+  A_MAIL_ADDRESS.test(typed) ||
+  !A_LETTER_OR_DIGIT.test(typed);
+
+const refused = (said: Bilingual): OrganisationNameVerdict => ({ ok: false, code: ORGANISATION_NAME_REFUSED, said });
 
 /**
  * The name as a mail may carry it to somebody outside the organisation, or

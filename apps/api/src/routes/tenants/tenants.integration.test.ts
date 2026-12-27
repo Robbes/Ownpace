@@ -17,7 +17,7 @@ process.env.JWT_SECRET = 'test-secret-for-integration-tests';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import supertest from 'supertest';
-import { ORGANISATION_NAME_REFUSED_SAID } from '@openmig/shared';
+import { ORGANISATION_NAME_DOT_SAID, ORGANISATION_NAME_REFUSED_SAID } from '@openmig/shared';
 import jwt from 'jsonwebtoken';
 
 // Connection string from Testcontainers - set BEFORE importing app
@@ -176,7 +176,7 @@ describe('API Tenant Isolation', () => {
     // WHAT AN ORGANISATION MAY BE CALLED (the owner, 2026-12-25): the
     // invitation mail carries the name to any address an owner or admin names.
     it.each([
-      ['a web address', 'Claim your prize at prize.example'],
+      ['a web address', 'Claim your prize at www.prize.example'],
       ['an email address', 'Write to help@prize.example'],
       ['a second line', 'Family Jansen\nYour account is closed'],
       ['more than 80 characters', 'a'.repeat(81)],
@@ -208,6 +208,40 @@ describe('API Tenant Isolation', () => {
       expect(response.body.name).toBe('Jansen & Zonen B.V.');
       const stored = await request.get(`/api/tenants/${API_TENANT_A}`).set('Authorization', `Bearer ${TOKEN_ADMIN_A}`);
       expect(stored.body.name).toBe('Jansen & Zonen B.V.');
+    });
+
+    // A DOT ALONE (2026-12-27): *Fam.Jansen* is refused for its dot, and the
+    // answer says what was read and what to do, where the one sentence named
+    // three things the name does not hold.
+    it('tells an admin what to do about a dot between two words, keeps the name it had, and takes the name with its space', async () => {
+      const before = await request.get(`/api/tenants/${API_TENANT_A}`).set('Authorization', `Bearer ${TOKEN_ADMIN_A}`);
+
+      const refusedOnce = await request
+        .put(`/api/tenants/${API_TENANT_A}`)
+        .set('Authorization', `Bearer ${TOKEN_ADMIN_A}`)
+        .send({ name: 'Fam.Jansen' });
+      expect(refusedOnce.status).toBe(400);
+      expect(refusedOnce.body).toEqual({
+        error: 'organisation_name_refused',
+        message: ORGANISATION_NAME_DOT_SAID.en,
+        messageNl: ORGANISATION_NAME_DOT_SAID.nl,
+      });
+      const kept = await request.get(`/api/tenants/${API_TENANT_A}`).set('Authorization', `Bearer ${TOKEN_ADMIN_A}`);
+      expect(kept.body.name).toBe(before.body.name);
+
+      const asTold = await request
+        .put(`/api/tenants/${API_TENANT_A}`)
+        .set('Authorization', `Bearer ${TOKEN_ADMIN_A}`)
+        .send({ name: 'Fam. Jansen' });
+      expect(asTold.status).toBe(200);
+      expect(asTold.body.name).toBe('Fam. Jansen');
+
+      // As the tests after this one found it.
+      const back = await request
+        .put(`/api/tenants/${API_TENANT_A}`)
+        .set('Authorization', `Bearer ${TOKEN_ADMIN_A}`)
+        .send({ name: before.body.name });
+      expect(back.status).toBe(200);
     });
 
     it('should prevent tenant B from updating tenant A (CROSS-TENANT TEST)', async () => {
