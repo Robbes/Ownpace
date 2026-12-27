@@ -77,6 +77,22 @@ export function issueSentence(
   if (is('CHECKSUM') && d.checksumMismatches > 0) {
     return { key: 'verify.issue.checksum', n: d.checksumMismatches };
   }
+  // The four that had no sentence of the client's (workplan 0189 T1, F23), and
+  // were shown in the server's English with its own words for the two places.
+  // What is in the new account and not in the old: any account that was not
+  // empty gives it, and so does a deletion nobody applied.
+  if (is('EXTRA') && d.extraOnTarget > 0) return { key: 'verify.issue.extra', n: d.extraOnTarget };
+  // No fingerprint to compare with, where the counts still decide.
+  if (is('CHECKSUM_UNAVAILABLE') && d.checksumUnavailable > 0) {
+    return { key: 'verify.issue.contentUnavailable', n: d.checksumUnavailable };
+  }
+  // Nothing sampled: an error where the new account can be asked for content
+  // and the switch is held, a warning where the counts still decide.
+  if (is('CHECKSUM_NOT_SAMPLED')) {
+    return { key: issue.severity === 'ERROR' ? 'verify.issue.notSampledHeld' : 'verify.issue.notSampled', n: d.sourceCount };
+  }
+  // Sampled, and the new account answered for none of them.
+  if (is('CHECKSUM_NOT_COMPARED')) return { key: 'verify.issue.notCompared', n: d.checksumSampleSize };
   // A new address (workplan 0168; the screens' review S11): what the copies
   // wait for decides the sentence, the press past the switch, else the pass.
   // Those with no version to guard the write, and those changed in the old

@@ -41,6 +41,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the reader's own to do for mail, links the guide *Your address changes*, and says not to close
   the old account yet, and that the report says how the access Ownpace has is taken back.
 
+- **The Check page says its four last findings in the reader's words** (0189 T1). A Dutch check
+  that had passed listed under *Problemen (2)*: *"2 calendar item(s) exist on target but not
+  source"*. Four findings the check writes had no sentence of the screen's and were shown in the
+  server's English. Each has one now, in both languages: items that are in the new account and
+  not in the old, with the three ways that comes about, content that could not be compared for
+  want of a fingerprint, nothing sampled, and a sample the new account answered nothing for.
+  Where nothing found is an error the heading says *What the check found*. The sample reads *50
+  of 50 the same*, and a size has its unit.
+- **A step page says where it is in the list** (0189 T1). Each of a migration's seven step pages
+  says *Step 5 of 7* beside its way on. Finish, which has no next, says that it is the last and
+  links back to the list.
+
 ### Added
 
 - **A guard that counts how the sentences sound** (0189 T9).

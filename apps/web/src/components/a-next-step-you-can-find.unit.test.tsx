@@ -119,3 +119,50 @@ describe('NextStepLink follows the hub’s order', () => {
     );
   });
 });
+
+/**
+ * WHERE A STEP PAGE IS IN THE LIST (workplan 0189 T1; the review of
+ * 2026-12-27, F22). The hub says *"Work them from the top, in this order"*,
+ * and no step page said where in that order it stands. People leave and come
+ * back over days. Each step page now says *Step 5 of 7* beside its way on, and
+ * Finish, which has no next, says that it is the last and links back to the
+ * list.
+ */
+describe('a step page says where it is in the list', () => {
+  it.each([
+    ['deletions', 'Step 1 of 7.'],
+    ['sharing', 'Step 4 of 7.'],
+    ['verify', 'Step 5 of 7.'],
+    ['confirmed', 'Step 6 of 7.'],
+  ] as const)('%s: %s, before its way on', (path, said) => {
+    renderAt(`/mappings/x/${path}`);
+    const main = screen.getByRole('main');
+    const where = within(main).getByText(said);
+    const next = within(main).getByRole('link', { name: /^Next step: / });
+    expect(where.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // One line under the page, so the two are read together.
+    expect(where.closest('p')).toBe(next.closest('p'));
+  });
+
+  it('Finish says it is the last of seven, and leads back to the list of them', () => {
+    renderAt('/mappings/x/finish');
+    const main = screen.getByRole('main');
+    expect(within(main).getByText('Step 7 of 7.')).toBeInTheDocument();
+    expect(within(main).getByRole('link', { name: 'All seven steps' })).toHaveAttribute('href', '/mappings/x');
+    expect(screen.queryByRole('link', { name: /^Next step/ })).not.toBeInTheDocument();
+  });
+
+  it('says it in Dutch for a Dutch reader', () => {
+    const check = renderAt('/mappings/x/verify', 'nl');
+    expect(within(screen.getByRole('main')).getByText('Stap 5 van 7.')).toBeInTheDocument();
+    check.unmount();
+    renderAt('/mappings/x/finish', 'nl');
+    expect(screen.getAllByText('Stap 7 van 7.').length).toBe(1);
+    expect(screen.getByRole('link', { name: 'Alle zeven stappen' })).toBeInTheDocument();
+  });
+
+  it.each(['confirm', 'report'])('says nothing of the list on %s, which is no step of it', (path) => {
+    renderAt(`/mappings/x/${path}`);
+    expect(screen.queryByText(/^Step \d of 7\.$/)).not.toBeInTheDocument();
+  });
+});

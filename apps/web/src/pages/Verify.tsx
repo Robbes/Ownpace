@@ -28,6 +28,7 @@ import type {
 import { A_TEST_IS_NOT_SWITCHED_OVER, VERIFICATION_DOMAINS } from '@openmig/shared';
 import { startVerification, fetchVerifyReport } from '../services/operating-service.ts';
 import { useT, useFormatters, useLocale } from '../i18n/index.tsx';
+import { formatBytes } from '../i18n/bytes.ts';
 import { isSelfHost } from '../services/edition.ts';
 import MappingHubLink from '../components/MappingHubLink.tsx';
 import type { StringKey } from '../i18n/index.tsx';
@@ -154,7 +155,7 @@ function Meanings({ r, domains }: { r: VerificationResult; domains: DataTypeVeri
 }
 
 function DomainRow({ d }: { d: DataTypeVerification }): React.ReactElement {
-  const t = useT();
+  const { t, locale } = useLocale();
   const { number } = useFormatters();
   const s = STATUS_STYLE[d.status];
   return (
@@ -194,7 +195,7 @@ function DomainRow({ d }: { d: DataTypeVerification }): React.ReactElement {
         */}
         {d.checksumSampleSize === 0
           ? '—'
-          : `${d.checksumMatches}/${d.checksumSampleSize} ${t('verify.matched')}` +
+          : t('verify.sample.same', { matched: number(d.checksumMatches), sampled: number(d.checksumSampleSize) }) +
             (d.checksumMismatches > 0 ? `, ${d.checksumMismatches} ${t('verify.differed')}` : '') +
             (d.checksumUnavailable > 0 ? `, ${d.checksumUnavailable} ${t('verify.notComparable')}` : '')}
       </Count>
@@ -202,7 +203,7 @@ function DomainRow({ d }: { d: DataTypeVerification }): React.ReactElement {
         {d.totalBytesTarget === null ? (
           t('verify.notMeasured')
         ) : (
-          number(d.totalBytesTarget)
+          formatBytes(d.totalBytesTarget, locale)
         )}
       </Count>
     </tr>
@@ -301,7 +302,10 @@ function Report({ mappingId, r }: { mappingId: string; r: VerificationResult }):
 
       {issues.length > 0 && (
         <div className="mt-4">
-          <h4 className="text-sm font-semibold text-gray-900 mb-2">{t('verify.issues')} ({issues.length})</h4>
+          {/* Warnings alone are what the check found, not problems (F23). */}
+          <h4 className="text-sm font-semibold text-gray-900 mb-2">
+            {t(issues.some((found) => found.issue.severity === 'ERROR') ? 'verify.issues' : 'verify.found')} ({issues.length})
+          </h4>
           <ul className="space-y-1 text-sm">
             {issues.map((found) => (
               <li key={`${found.d.dataType}-${found.issue.id}`} className="flex items-start gap-2">

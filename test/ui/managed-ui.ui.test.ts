@@ -4059,7 +4059,13 @@ describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
       score: 0.96,
       mail: checked('mail', 'PASS', 3, 3, 3000),
       calendar: checked('calendar', 'WARN', 40, 39, 39_000),
-      contacts: checked('contacts', 'PASS', 12, 12, null),
+      // Two contacts that are in the new account and not in the old: the finding
+      // every account that was not empty gives (workplan 0189 T1, F23).
+      contacts: {
+        ...checked('contacts', 'PASS', 12, 12, null),
+        extraOnTarget: 2,
+        issues: [{ id: 'EXTRA_contacts', severity: 'WARNING', message: '2 contacts item(s) exist on target but not source', dataType: 'contacts' }],
+      },
       files: checked('files', 'NOT_VERIFIABLE', 0, 0, 0),
       tasks: checked('tasks', 'SKIPPED', 0, 0, 0),
       totalItemsSource: 55,
@@ -4086,6 +4092,16 @@ describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
         'Inhoud deels gecontroleerd: Sommige items uit de steekproef zijn vergeleken; andere konden niet gelezen worden.',
         'Niet gemeten: Het nieuwe systeem geeft geen grootte, dus die is niet vergeleken.',
       ]); // verify.help.*
+      // What the check found, in the reader's words and language (0189 T1, F23):
+      // the server's English stays under Technical details, closed.
+      const extra = page.getByText('2 items (contacten) staan in het nieuwe account en niet in het oude.', { exact: false }); // verify.issue.extra
+      await extra.waitFor({ timeout: 10_000 });
+      expect(await extra.isVisible()).toBe(true);
+      expect(await page.getByText('exist on target but not source', { exact: false }).isVisible(), 'the server’s English is on the screen').toBe(false);
+      // Where this page is in the list of seven, beside its way on (F22).
+      const where = page.getByText('Stap 5 van 7.', { exact: true }); // hub.stepOf
+      await where.waitFor();
+      expect(await where.locator('xpath=..').getByRole('link', { name: 'Volgende stap: Bevestigd →' }).count()).toBe(1);
       await expectItFitsAPhone(page, 'Check, with what its results mean');
       expect(await onlyInAHoverText(page), 'Check says this only to a mouse').toEqual([]);
 
