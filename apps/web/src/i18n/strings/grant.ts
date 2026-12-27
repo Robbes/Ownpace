@@ -67,13 +67,13 @@ export const en = {
   'grant.toWhere': '{provider} at {host}',
   'grant.check': 'Only continue if you know who asked and the destination is yours or your organisation’s.',
   'grant.readOnly':
-    'Read-only. Ownpace cannot delete or change anything in your account. You sign in on Google’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either.',
+    'Read-only. Ownpace cannot delete or change anything in your account. You sign in to Google yourself, on Google’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either.',
   // "Read-only" only where Google enforces it (workplan 0144 T3 (c)): the box
   // above says it for Drive and Tasks, whose scopes Google holds to reading.
   // Every other grant gets this one, because Google's screen, one click later,
   // describes mail, calendars and contacts as allowing changes and deletion.
   'grant.readsOnly':
-    'Ownpace only reads. It never deletes or changes anything in your account. You sign in on Google’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either. Google may describe the permission more broadly. For mail, calendars and contacts, the permission Ownpace asks for also allows changes. Ownpace makes none.',
+    'Ownpace only reads. It never deletes or changes anything in your account. You sign in to Google yourself, on Google’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either. Google may describe the permission more broadly. For mail, calendars and contacts, the permission Ownpace asks for also allows changes. Ownpace makes none.',
   // The permission, said per scope as what it allows (the owner, 2026-10-14;
   // `../google-scope-words.ts`), as Google's own screen describes it a click
   // later. The exact scope string folds under *Technical details*, closed
@@ -126,7 +126,7 @@ export const en = {
   'grant.connecting.microsoft': 'Opening Microsoft…',
   'grant.reads.file.microsoft': 'your files in OneDrive',
   'grant.readOnly.microsoft':
-    'Read-only. Ownpace cannot delete or change anything in your account. You sign in on Microsoft’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either.',
+    'Read-only. Ownpace cannot delete or change anything in your account. You sign in to Microsoft yourself, on Microsoft’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either.',
   'grant.scopeIntro.microsoft': 'The permission Microsoft will ask you for:',
   'grant.scope.microsoft.mail': 'Outlook: read your email.',
   'grant.scope.microsoft.calendar': 'Outlook calendar: read your calendars.',
@@ -161,7 +161,7 @@ export const en = {
   'grant.connecting.dropbox': 'Opening Dropbox…',
   'grant.reads.file.dropbox': 'your files in Dropbox',
   'grant.readOnly.dropbox':
-    'Read-only. Ownpace cannot delete or change anything in your Dropbox. You sign in on Dropbox’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either.',
+    'Read-only. Ownpace cannot delete or change anything in your Dropbox. You sign in to Dropbox yourself, on Dropbox’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either.',
   'grant.scopeIntro.dropbox': 'The permission Dropbox will ask you for:',
   'grant.scope.dropbox.files': 'Dropbox: read your files.',
   'grant.scope.dropbox.account': 'Your Dropbox account: read your name, your email address and how much space you use.',
