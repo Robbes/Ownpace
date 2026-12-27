@@ -17,9 +17,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **Going backwards with the keyboard, nothing takes focus under the bar** (0189). The bar with
   the screen's name stays at the top of the window, and so does the site's header. A control
   that took focus above the window was scrolled to the window's top edge, which is under the
-  bar: with Shift+Tab a person pressed through stops they could not see. The app now tells the
-  browser how high its bar is drawn, and the site keeps the height of its header free, so what
-  takes focus lands below it. So does a place that a link names.
+  bar: with Shift+Tab a person pressed through stops they could not see. The app now says how
+  high its bar is drawn, and what takes focus keeps that distance from the top of the window.
+  On the site it keeps the height of the header.
 
 ## [0.2.0-alpha.51] - 2026-12-27
 

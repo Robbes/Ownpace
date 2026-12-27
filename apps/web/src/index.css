@@ -167,12 +167,14 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* What the browser scrolls to, a control that takes focus or a place a link
-   * names, lands below the bar that stays at the top and not under it
-   * (workplan 0189, F35). `Layout` says how high the bar is drawn. A page
-   * without the bar keeps only the small edge free. */
-  html {
-    scroll-padding-top: calc(var(--bar-height, 0px) + 0.5rem);
+  /* A control that takes focus above the window is scrolled to below the bar
+   * that stays at the top, and not under it (workplan 0189, F35). `Layout`
+   * says how high the bar is drawn. A distance on what is scrolled to, and
+   * not on the page: a card that a link names keeps a distance of its own
+   * (`scroll-mt-20`, `BroughtIntoView`), which stands over this one, and with
+   * a padding on the page the two would add up. */
+  main * {
+    scroll-margin-top: calc(var(--bar-height, 0px) + 0.5rem);
   }
   /* A field is white on the paper, as on the site, so it looks like somewhere
    * to type. A class on the field still says otherwise where one does. */

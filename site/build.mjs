@@ -450,8 +450,10 @@ th { font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: u
 main h2[id] { scroll-margin-top: 5rem; }
 /* And so does whatever else the browser scrolls to: a link that takes focus
    going backwards with the keyboard landed under the header, where nobody
-   could see it (workplan 0189, F35). The header is 4rem high, 3.5 on a phone. */
-html { scroll-padding-top: 5rem; }
+   could see it (workplan 0189, F35). The header is 4rem high, 3.5 on a phone.
+   The same distance as the headings above, on the thing that is scrolled to,
+   so that the two never add up. */
+main *, footer * { scroll-margin-top: 5rem; }
 .todo {
   background: #ffe9a8; color: #5b4600; padding: 0 0.3em; border-radius: 3px;
   font-weight: 600; font-size: 0.9em;
