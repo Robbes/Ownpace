@@ -440,7 +440,7 @@ describe("the digest writes each organisation its own, read in that organisation
       `${GRACE_ENDED} Email`,
     ]);
     // A queue it could not read would be named in the mail: none was.
-    for (const { message } of sent) expect(message.body).not.toContain('COULD NOT BE READ');
+    for (const { message } of sent) expect(message.body).not.toContain('this summary is incomplete');
 
     // Each send recorded in its own organisation, and its audit line printed,
     // the key read on the key's own pool.

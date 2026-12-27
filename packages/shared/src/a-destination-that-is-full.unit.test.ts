@@ -5,8 +5,8 @@
  *
  * The quota rule had no side. A mailbox or a drive with no room left at the
  * destination answers in the words of a limit (`Quota exceeded`), so it read
- * `quota_exceeded`, whose sentence says *"It resumes tomorrow on its own — no
- * action needed"* and which keeps a migration on its normal pace. Nothing
+ * `quota_exceeded`, whose sentence says *"Copying carries on tomorrow. You do
+ * not need to do anything."* and which keeps a migration on its normal pace. Nothing
  * resumes there until somebody makes room. It is `target_full` now, and the
  * limits that do come back by themselves stay `quota_exceeded`, whichever side
  * says so.

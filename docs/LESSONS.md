@@ -969,9 +969,17 @@ reading a file drops off its entry by itself.
 
 - [a-site-that-says-what-a-persons-page-says](../scripts/a-site-that-says-what-a-persons-page-says.unit.test.ts) — THE SITE SAYS WHAT A PERSON'S PAGE SAYS (workplan 0176 T15, with step A).
 
+### `apps/web/src/i18n/VOICE.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
 ### `apps/web/src/i18n/i18n.unit.test.tsx`
 
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
+
+### `apps/web/src/i18n/informal.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `apps/web/src/i18n/operator-strings.ts`
 
@@ -992,21 +1000,89 @@ reading a file drops off its entry by itself.
 - [the-alpha-said-to-a-visitor](../scripts/the-alpha-said-to-a-visitor.unit.test.ts) — THE ALPHA, SAID TO A VISITOR WHO WAS NOT INVITED (workplan 0152 T1 (a), open question 5; the owner, 2026-10-05: *"Do suggestions for non alpha viewers"*).
 - [where-to-is-the-apps-own-list](../scripts/where-to-is-the-apps-own-list.unit.test.ts) — WHERE TO IS THE APP'S OWN LIST (workplan 0152 T4).
 
+### `apps/web/src/i18n/strings/addresses.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
 ### `apps/web/src/i18n/strings/app.ts`
 
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 - [the-alpha-by-its-name](../scripts/the-alpha-by-its-name.unit.test.ts) — THE ALPHA BY ITS NAME (the owner, 2026-10-04, on #1439: *"akkoord, Alpha"*; workplan 0131 T1, 0144 T1).
+
+### `apps/web/src/i18n/strings/billing.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/confirm.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/confirmed.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `apps/web/src/i18n/strings/connect.ts`
 
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/finish.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/gifts.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/grant.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `apps/web/src/i18n/strings/migrations.ts`
 
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/one-page.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/organisation.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/people.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/queues.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/report.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/sign-in.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `apps/web/src/i18n/strings/start.ts`
 
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/verify.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/strings/who-writes.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `apps/web/src/i18n/words-that-fit-on-one-line.unit.test.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `apps/web/src/pages/Billing.tsx`
 
@@ -2531,34 +2607,133 @@ reading a file drops off its entry by itself.
 
 - [a-read-only-claim-with-its-scope](../scripts/a-read-only-claim-with-its-scope.unit.test.ts) — A READ-ONLY CLAIM WITH ITS SCOPE (workplan 0144 T3).
 
+### `docs/guides/en/apple.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/archive.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
 ### `docs/guides/en/box.md`
 
 - [a-doc-a-test-reads-that-ci-skipped](../scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts) — A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/cirrux.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/dav.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/dropbox.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `docs/guides/en/google.md`
 
 - [a-site-that-says-what-a-persons-page-says](../scripts/a-site-that-says-what-a-persons-page-says.unit.test.ts) — THE SITE SAYS WHAT A PERSON'S PAGE SAYS (workplan 0176 T15, with step A).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `docs/guides/en/imap.md`
 
 - [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/infomaniak.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/jmap.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/microsoft.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/new-address.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/nextcloud.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/soverin.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/en/start.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/apple.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `docs/guides/nl/archive.md`
 
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/box.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/cirrux.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `docs/guides/nl/dav.md`
 
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/dropbox.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `docs/guides/nl/google.md`
 
 - [a-site-that-says-what-a-persons-page-says](../scripts/a-site-that-says-what-a-persons-page-says.unit.test.ts) — THE SITE SAYS WHAT A PERSON'S PAGE SAYS (workplan 0176 T15, with step A).
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/imap.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/infomaniak.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/jmap.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/microsoft.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/new-address.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/nextcloud.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `docs/guides/nl/soverin.md`
 
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `docs/guides/nl/start.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `docs/incident-runbook.md`
 
@@ -3572,6 +3747,7 @@ reading a file drops off its entry by itself.
 
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 - [the-alpha-by-its-name](../scripts/the-alpha-by-its-name.unit.test.ts) — THE ALPHA BY ITS NAME (the owner, 2026-10-04, on #1439: *"akkoord, Alpha"*; workplan 0131 T1, 0144 T1).
 - [the-mail-the-api-could-not-send](../scripts/the-mail-the-api-could-not-send.unit.test.ts) — THE MAIL THE API COULD NOT SEND.
 
@@ -4373,6 +4549,7 @@ reading a file drops off its entry by itself.
 - [an-issue-route-for-the-hosted-service](../scripts/an-issue-route-for-the-hosted-service.unit.test.ts) — AN ISSUE ROUTE FOR THE HOSTED SERVICE: a tester of the hosted Alpha who lands on GitHub's "New issue" page finds their way to a person first (workplan 0144 T6 (c)).
 - [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
 - [one-look-from-the-site-to-the-app](../scripts/one-look-from-the-site-to-the-app.unit.test.ts) — ONE LOOK FROM THE SITE TO THE APP (workplan 0152 T9).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 - [the-alpha-by-its-name](../scripts/the-alpha-by-its-name.unit.test.ts) — THE ALPHA BY ITS NAME (the owner, 2026-10-04, on #1439: *"akkoord, Alpha"*; workplan 0131 T1, 0144 T1).
 - [the-alpha-said-to-a-visitor](../scripts/the-alpha-said-to-a-visitor.unit.test.ts) — THE ALPHA, SAID TO A VISITOR WHO WAS NOT INVITED (workplan 0152 T1 (a), open question 5; the owner, 2026-10-05: *"Do suggestions for non alpha viewers"*).
 - [the-end-of-the-alpha-names-every-switch](../scripts/the-end-of-the-alpha-names-every-switch.unit.test.ts) — THE END OF THE ALPHA NAMES EVERY SWITCH (docs/ending-the-alpha.md).
@@ -4475,29 +4652,46 @@ reading a file drops off its entry by itself.
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
 
+### `site/pages/en/accessibility.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
 ### `site/pages/en/alpha-guide.md`
 
 - [a-read-only-claim-with-its-scope](../scripts/a-read-only-claim-with-its-scope.unit.test.ts) — A READ-ONLY CLAIM WITH ITS SCOPE (workplan 0144 T3).
 - [a-site-that-says-what-a-persons-page-says](../scripts/a-site-that-says-what-a-persons-page-says.unit.test.ts) — THE SITE SAYS WHAT A PERSON'S PAGE SAYS (workplan 0176 T15, with step A).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `site/pages/en/how-it-works.md`
 
 - [a-read-only-claim-with-its-scope](../scripts/a-read-only-claim-with-its-scope.unit.test.ts) — A READ-ONLY CLAIM WITH ITS SCOPE (workplan 0144 T3).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `site/pages/en/pricing.md`
 
 - [a-sixth-state-added-to-only-one-list](../scripts/a-sixth-state-added-to-only-one-list.unit.test.ts) — A LANE THAT RUNS IN ONE VOCABULARY AND HAS ENDED IN THE OTHER (workplan 0117 T1; owner decisions D6 and D4).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `site/pages/nl/alpha-handleiding.md`
 
 - [a-read-only-claim-with-its-scope](../scripts/a-read-only-claim-with-its-scope.unit.test.ts) — A READ-ONLY CLAIM WITH ITS SCOPE (workplan 0144 T3).
 - [a-site-that-says-what-a-persons-page-says](../scripts/a-site-that-says-what-a-persons-page-says.unit.test.ts) — THE SITE SAYS WHAT A PERSON'S PAGE SAYS (workplan 0176 T15, with step A).
 - [an-issue-route-for-the-hosted-service](../scripts/an-issue-route-for-the-hosted-service.unit.test.ts) — AN ISSUE ROUTE FOR THE HOSTED SERVICE: a tester of the hosted Alpha who lands on GitHub's "New issue" page finds their way to a person first (workplan 0144 T6 (c)).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 - [the-alpha-by-its-name](../scripts/the-alpha-by-its-name.unit.test.ts) — THE ALPHA BY ITS NAME (the owner, 2026-10-04, on #1439: *"akkoord, Alpha"*; workplan 0131 T1, 0144 T1).
 
 ### `site/pages/nl/hoe-het-werkt.md`
 
 - [a-read-only-claim-with-its-scope](../scripts/a-read-only-claim-with-its-scope.unit.test.ts) — A READ-ONLY CLAIM WITH ITS SCOPE (workplan 0144 T3).
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `site/pages/nl/prijzen.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+### `site/pages/nl/toegankelijkheid.md`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `site/prices.mjs`
 
@@ -8865,6 +9059,75 @@ Reads:
 - `deploy/compose/managed.yml`
 - `deploy/compose/shipped-passwords.sh`
 - `deploy/compose/stack-kind.sh`
+
+### [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts)
+
+ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
+Reads:
+
+- `apps/web/src/i18n/VOICE.md`
+- `apps/web/src/i18n/informal.ts`
+- `apps/web/src/i18n/strings/addresses.ts`
+- `apps/web/src/i18n/strings/app.ts`
+- `apps/web/src/i18n/strings/billing.ts`
+- `apps/web/src/i18n/strings/confirm.ts`
+- `apps/web/src/i18n/strings/confirmed.ts`
+- `apps/web/src/i18n/strings/connect.ts`
+- `apps/web/src/i18n/strings/finish.ts`
+- `apps/web/src/i18n/strings/gifts.ts`
+- `apps/web/src/i18n/strings/grant.ts`
+- `apps/web/src/i18n/strings/migrations.ts`
+- `apps/web/src/i18n/strings/one-page.ts`
+- `apps/web/src/i18n/strings/organisation.ts`
+- `apps/web/src/i18n/strings/people.ts`
+- `apps/web/src/i18n/strings/queues.ts`
+- `apps/web/src/i18n/strings/report.ts`
+- `apps/web/src/i18n/strings/sign-in.ts`
+- `apps/web/src/i18n/strings/start.ts`
+- `apps/web/src/i18n/strings/verify.ts`
+- `apps/web/src/i18n/strings/who-writes.ts`
+- `apps/web/src/i18n/words-that-fit-on-one-line.unit.test.ts`
+- `docs/guides/en/apple.md`
+- `docs/guides/en/archive.md`
+- `docs/guides/en/box.md`
+- `docs/guides/en/cirrux.md`
+- `docs/guides/en/dav.md`
+- `docs/guides/en/dropbox.md`
+- `docs/guides/en/google.md`
+- `docs/guides/en/imap.md`
+- `docs/guides/en/infomaniak.md`
+- `docs/guides/en/jmap.md`
+- `docs/guides/en/microsoft.md`
+- `docs/guides/en/new-address.md`
+- `docs/guides/en/nextcloud.md`
+- `docs/guides/en/soverin.md`
+- `docs/guides/en/start.md`
+- `docs/guides/nl/apple.md`
+- `docs/guides/nl/archive.md`
+- `docs/guides/nl/box.md`
+- `docs/guides/nl/cirrux.md`
+- `docs/guides/nl/dav.md`
+- `docs/guides/nl/dropbox.md`
+- `docs/guides/nl/google.md`
+- `docs/guides/nl/imap.md`
+- `docs/guides/nl/infomaniak.md`
+- `docs/guides/nl/jmap.md`
+- `docs/guides/nl/microsoft.md`
+- `docs/guides/nl/new-address.md`
+- `docs/guides/nl/nextcloud.md`
+- `docs/guides/nl/soverin.md`
+- `docs/guides/nl/start.md`
+- `packages/shared/src/notifications.ts`
+- `site/copy.mjs`
+- `site/pages/en/accessibility.md`
+- `site/pages/en/alpha-guide.md`
+- `site/pages/en/how-it-works.md`
+- `site/pages/en/pricing.md`
+- `site/pages/nl/alpha-handleiding.md`
+- `site/pages/nl/hoe-het-werkt.md`
+- `site/pages/nl/prijzen.md`
+- `site/pages/nl/toegankelijkheid.md`
 
 ### [one-way-to-report-a-vulnerability](../scripts/one-way-to-report-a-vulnerability.unit.test.ts)
 

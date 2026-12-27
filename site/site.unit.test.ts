@@ -752,22 +752,35 @@ describe('both locales are complete', () => {
    * big bang." in Dutch, an English phrase carried over word for word. And the
    * Dutch home made one promise two ways: the facts said "Bij de bron wordt
    * niets verwijderd", the card further down "Aan de bron wordt nooit iets
-   * verwijderd", above a body that opens "Nooit." The owner chose the words
-   * below; the card's body stays theirs.
+   * verwijderd", above a body that opens "Nooit." The owner chose words for
+   * both, and the card's body stays theirs.
+   *
+   * The paragraph was written again on 2026-12-27 (workplan 0189 T9, F39). The
+   * owner's paragraph of 2026-10-18 joined two thoughts with a long dash and
+   * said what there is not twice: *"— and keeps the copy in step until you
+   * decide to switch over. No weekend deadline. No switching everything in one
+   * go. Your old account stays exactly where it is"*, in Dutch *"— en houdt die
+   * kopie bij tot u besluit over te stappen. Geen weekend waarin alles af moet.
+   * Niet alles in één keer. Uw oude account blijft precies waar het is"*. The
+   * owner, asked that day what happens to a sentence of their own where the
+   * style note asks for another shape: *"Change them, list them"*. It says
+   * what a person can do, once, and keeps the stress on *you*.
    */
-  it("writes the hero's first paragraph and the source promise in the owner's words, in both languages", async () => {
+  it("writes the hero's first paragraph as one thought at a time, and the source promise in the owner's words, in both languages", async () => {
     const pages = await renderedPages();
     const home = (file: string) => pages.find((p) => p.file === file)!.html;
     const en = home('index.html');
     const nl = home('nl/index.html');
 
     expect(en).toContain(
-      'until <em>you</em> decide to switch over. No weekend deadline. No switching everything in one go. ' +
-        'Your old account stays exactly where it is, for as long as you keep it.</p>',
+      'After that it keeps the copy up to date until <em>you</em> decide to switch over. ' +
+        'You can take weeks over it and do one thing at a time. ' +
+        'Your old account stays as it is for as long as you keep it.</p>',
     );
     expect(nl).toContain(
-      'tot <em>u</em> besluit over te stappen. Geen weekend waarin alles af moet. Niet alles in één keer. ' +
-        'Uw oude account blijft precies waar het is, zolang u het aanhoudt.</p>',
+      'Daarna houdt Ownpace die kopie bij, tot <em>u</em> besluit over te stappen. ' +
+        'U kunt er weken over doen, stap voor stap. ' +
+        'Uw oude account blijft zoals het is, zolang u het aanhoudt.</p>',
     );
     for (const [file, html] of [['index.html', en], ['nl/index.html', nl]] as const) {
       expect(html.match(/big[- ]bang/gi) ?? [], `${file} says "big bang"`).toEqual([]);
