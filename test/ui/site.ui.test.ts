@@ -497,6 +497,48 @@ describe('the public site renders', () => {
     await page.close();
   }, 90_000);
 
+  it('going backwards with the keyboard, no link takes focus under the header (0189, F35)', async () => {
+    // The header stays at the top of the window. A link that takes focus above
+    // the window is scrolled to its top edge, where the header is: going
+    // backwards with Shift+Tab a reader pressed through links they could not
+    // see. The page keeps that much of its top free now.
+    for (const [path, width] of [
+      ['/index.html', 1200],
+      ['/pricing.html', 1200],
+      ['/nl/index.html', 390],
+    ] as const) {
+      const { page } = await open(path, width);
+      // A window low enough that the page is longer than it.
+      await page.setViewportSize({ width, height: 520 });
+      await page.evaluate(() => {
+        const links = [...document.querySelectorAll<HTMLElement>('main a[href], main summary, main button, footer a[href]')].filter(
+          (el) => el.offsetParent !== null,
+        );
+        links.at(-1)?.focus();
+      });
+      const under: string[] = [];
+      let stops = 0;
+      for (; stops < 150; stops += 1) {
+        const stop = await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          const header = document.querySelector('header.site');
+          if (!el || !header || header.contains(el) || el === document.body) return null;
+          return {
+            what: `${el.tagName.toLowerCase()}: ${(el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 50)}`,
+            top: el.getBoundingClientRect().top,
+            header: header.getBoundingClientRect().bottom,
+          };
+        });
+        if (stop === null) break;
+        if (stop.top < stop.header - 1) under.push(stop.what);
+        await page.keyboard.press('Shift+Tab');
+      }
+      expect(stops, `${path} at ${width}: the walk found too few links to say anything`).toBeGreaterThan(5);
+      expect(under, `${path} at ${width}: these took focus under the header`).toEqual([]);
+      await page.close();
+    }
+  });
+
   it('reaches the other language, and comes back', async () => {
     const { page } = await open('/');
     await page.click('header.site a.lang');

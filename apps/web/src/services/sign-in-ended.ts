@@ -27,13 +27,23 @@
  * and the API's `not_a_member` signs them out (`api.ts`). No page is kept,
  * since signing in again finds the same; only that it was so, for the sign-in
  * page to say it.
+ *
+ * AND A PAGE SOMEBODY ASKED FOR WHILE NOBODY WAS SIGNED IN (2026-12-27,
+ * workplan 0189, F32). A mail's link opened on a phone that was never signed
+ * in went to the sign-in page without a word, and afterwards to the list of
+ * migrations. That page is kept too, for whoever signs in next in this tab:
+ * there is no subject to keep it for, and the tab is the one the link opened.
+ * It is written from the address the router was at, as the page above is from
+ * the browser's, and never over what is kept already: a sign-in that ended
+ * has its own sentence, and its page is that person's.
  */
 
 const KEY = 'ownpace.signInEnded';
 
 /** Whose sign-in ended, and the page they were on; null for a page there is no going back to. */
 interface Ended {
-  readonly userId: string;
+  /** Null when nobody was signed in: the page was asked for, and is whoever's signs in next. */
+  readonly userId: string | null;
   readonly page: string | null;
   /** They were signed out because they belong to no organisation here. Absent for a sign-in that ended. */
   readonly nowhere?: true;
@@ -49,6 +59,12 @@ const ONE_SLASH = /^\/(?![/\\])/;
 
 /** The sign-in's own pages, and the invitation's, which a sign-in opens by itself while one waits. */
 const NOT_TO_RETURN_TO = /^\/(login|auth|invitations)(\/|$)/i;
+
+/**
+ * Where a sign-in lands by itself, with nothing asked of the list: nobody who
+ * opened one of these asked for a page.
+ */
+const WHERE_A_SIGN_IN_LANDS = /^\/(mappings\/?)?$/i;
 
 /** A path as the router reads it, whatever its capitals: decoded, where it can be. */
 function asTheRouterReads(pathname: string): string {
@@ -87,6 +103,18 @@ export function keepThePage(userId: string): void {
   keep({ userId, page: ownPage(`${pathname}${search}${hash}`) });
 }
 
+/**
+ * Keep the page somebody asked for while nobody was signed in. `page` is the
+ * address the router was at. Never over what is kept already, and not the page
+ * a sign-in lands on by itself, which nobody needs to be told they asked for.
+ */
+export function keepThePageAskedFor(page: string): void {
+  if (read() !== null) return;
+  const own = ownPage(page);
+  if (own === null || WHERE_A_SIGN_IN_LANDS.test(asTheRouterReads(own))) return;
+  keep({ userId: null, page: own });
+}
+
 /** Keep that `userId` belongs to no organisation here, as the API's answer to that signs them out. */
 export function keepThatTheyBelongNowhere(userId: string): void {
   keep({ userId, page: null, nowhere: true });
@@ -105,6 +133,11 @@ function read(): Ended | null {
     const kept: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
     if (!kept || typeof kept !== 'object') return null;
     const { userId, page, nowhere } = kept as { userId?: unknown; page?: unknown; nowhere?: unknown };
+    if (userId === null) {
+      // Asked for while nobody was signed in: a page of this app, or nothing is kept.
+      const asked = ownPage(page);
+      return asked === null ? null : { userId: null, page: asked };
+    }
     if (typeof userId !== 'string') return null;
     return { userId, page: ownPage(page), ...(nowhere === true ? { nowhere } : {}) };
   } catch {
@@ -115,7 +148,12 @@ function read(): Ended | null {
 /** Whether a sign-in ended in this tab, and nobody has signed in since. */
 export function signInHasEnded(): boolean {
   const ended = read();
-  return ended !== null && ended.nowhere !== true;
+  return ended !== null && ended.userId !== null && ended.nowhere !== true;
+}
+
+/** Whether somebody asked for a page of this app in this tab while nobody was signed in, and nobody has signed in since. */
+export function aPageWasAskedFor(): boolean {
+  return read()?.userId === null;
 }
 
 /** Whether somebody was signed out in this tab because they belong to no organisation, and nobody has signed in since. */
@@ -132,9 +170,13 @@ export function forgetThePage(): void {
   }
 }
 
-/** The page `userId` was on when their sign-in ended, or null. Asked once: it is forgotten with the answer. */
+/**
+ * The page `userId` was on when their sign-in ended, or the page that was
+ * asked for while nobody was signed in, which is whoever's signs in next; or
+ * null. Asked once: it is forgotten with the answer.
+ */
 export function pageToReturnTo(userId: string): string | null {
   const ended = read();
   forgetThePage();
-  return ended?.userId === userId ? ended.page : null;
+  return ended !== null && (ended.userId === null || ended.userId === userId) ? ended.page : null;
 }
