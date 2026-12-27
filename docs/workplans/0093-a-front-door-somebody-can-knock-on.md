@@ -4,6 +4,32 @@
 
 ## Status — 2026-12-27 (update this block at the end of every session)
 
+**2026-12-27: the rest of the presses read against their doors; going back is said, and three
+more are mended.** What 2026-12-26 left unread (presses on one item of a running migration,
+anything a screen builds from a name, a person's own pages) was read against its door, some fifty
+forms and presses, and each thing that looked wrong was read again on both sides before it was
+changed.
+- **Going back to an address once left**, the point open below, is said now: by the table's
+  rule at every door, and by the step before the answer (0168's Status).
+- **The export format on the page of a migration through the Drive card** was not drawn at all:
+  the page is told the connection's kind and the section asked in the wizard's word (0153's
+  Status).
+- **The switch on Deletions** (0019 T3, ADR-0031) is the owner's alone at its door,
+  `requireRole('owner')`, and its two presses were drawn for whoever opened the page. An admin
+  pressed, twice for *on*, and read *"Insufficient permissions"*, in English; since the roles
+  became two, every former member is an admin. Whoever is not the owner is told who can change
+  it and is offered no press. The panel's own test carried a refusal that door never sent, and
+  carries the door's now.
+- **The folder press on the Sharing checklist** (0104 T3). For a WebDAV source a container's key
+  is the folder's path, and both doors trimmed the key they were sent before looking for its
+  group. A folder whose name begins or ends with a space answered `no_such_folder` at every
+  press. The key is compared as it is stored, at the managed door and the appliance's.
+- **Read, and left:** a link on *Finish* that is built from an appliance's migration id without
+  encoding it, which an id holding `/`, `?`, `#` or `%` would break; the appliance's download of
+  the permission list, which trims an id a mapping file may hold with a space at its end; and
+  the withdrawal form on *Billing*, whose address is checked by a narrower rule than the sign-in
+  service may admit, not traced to its end. None was met by anybody.
+
 **2026-12-27: a name refused for a dot alone is told what to do.** Seen on 2026-12-26 while the
 forms were read against their doors, and not built then: *St.Jan* is refused. So are *Fam.Jansen*,
 *Gebr.Bakker* and *Chr.Lyceum*, names as many write them. The rule reads a dot between two words
