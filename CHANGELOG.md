@@ -12,8 +12,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Dutch translated mark for mark from the English. The owner said yes to a style note of eleven
   lines, `apps/web/src/i18n/VOICE.md`, and the first ten sentences follow it in both languages.
   The box on a person's link page no longer says its aside between dashes: *"Read-only. Ownpace
-  cannot delete or change anything in your account. You sign in on Google’s own page. Nobody else
-  sees your password. The organisation does not, and Ownpace does not either."* A copy that
+  cannot delete or change anything in your account. You sign in to Google yourself, on Google’s
+  own page. Nobody else sees your password. The organisation does not, and Ownpace does not
+  either."* A copy that
   waits for an update or for a provider's daily limit says what happens next, and says once that
   nothing is lost. The site's first paragraph and three of its cards changed, among them the card
   that said *"It is a move, not a copy"* on a site whose first sentence says that Ownpace copies:
