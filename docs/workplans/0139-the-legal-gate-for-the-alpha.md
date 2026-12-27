@@ -2,7 +2,35 @@
 
 > **In one line:** Legal gate for the alpha: `site/legal` placeholders filled and published, a lawyer's pass, alpha conditions, acceptance recorded at first sign-in, notices where data is collected, sub-processors, retention, account closure, breach procedure, `SECURITY.md`.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-27 (update this block at the end of every session)
+
+**2026-12-27: two more settings are held to the policy, the switches of *who writes* (T3).** The
+privacy policy has a section since 2026-12-26, §4.7, that says what the list of who writes to a
+mailbox reads and keeps (0188), and two switches decide whether live offers such a list:
+`OWNPACE_WHO_WRITES`, and `OWNPACE_WHO_WRITES_ACCOUNTS` for a list made for a mailbox that is in
+no migration, which §4.7 does not say. The rule for both stood in `managed.env.example`, for
+whoever read it there; `settings-check.sh` read neither, and `after` said *the containers' agree
+with the privacy policy* whatever they were.
+- **Both are read now**, in the api's and the worker's container, as the code reads them
+  (`whoWritesAvailability`, `whoWritesFromAccountsAvailability`): only exactly `true` is on, and
+  nothing is trimmed. Empty is off, and ok. Any other word is named as one the code does not
+  know: somebody meant something by it.
+- **The first, on, rests on §4.7.** Its heading and its first sentence are looked for in both
+  languages, as the page shows them; where one is gone, or stands only in a comment, the switch
+  is *not as published* in each container, and never taken for agreement (hard rule 9). Off, the
+  same text is nothing it rests on.
+- **The second, on, is not as published today**, in each container, whatever the first is: the
+  policy does not say a list for a mailbox added under Accounts. It is ok once both languages say
+  it. The words the check looks for are the ones 0188 §12.6 proposes, *a mailbox you added under
+  Accounts* / *een mailbox die u bij Accounts hebt toegevoegd*. If the owner approves other
+  words, the check's two phrases change with them, in that pull request: its guard runs on the
+  repository's own texts and says so.
+- **Held by** `a-setting-behind-a-published-sentence`: the list on with the section; the section
+  reworded in one language, or left in a comment; a list from Accounts on with today's texts,
+  with the paragraph in both languages, and in one; eight ways to write a switch that are not
+  the one word; and that an ok for either switch says what the code's own reader gives.
+- Live sets neither as far as these records know (0132's Status, 2026-12-27), so its next
+  `after` and its daily duty say four more lines of ok.
 
 **2026-12-24: three lines the owner said yes to, in place under 1.0 (T3).** Asked with their words,
 one by one, the owner answered *"yes to all"*. The texts stay 1.0, as the owner decided for the edit

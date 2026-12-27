@@ -1,10 +1,10 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha
+ * A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5, §4.7 and §9, the Alpha
  * conditions §2, §3 and §6; workplan 0139).
  *
- * Four settings of live's `.env` decide whether sentences testers read are
+ * Six settings of live's `.env` decide whether sentences testers read are
  * true, and nothing read them after they were typed:
  *
  *   - `OWNPACE_STAGE`: only the word `alpha` runs the Alpha's rules
@@ -18,7 +18,14 @@
  *     number. One that is no number fails the hourly retention, and every line
  *     stays;
  *   - `ZAMMAD_URL`: with a token beside it, a problem report goes to a helpdesk
- *     the privacy policy does not name, and not by mail as §4.5 says.
+ *     the privacy policy does not name, and not by mail as §4.5 says;
+ *   - `OWNPACE_WHO_WRITES`: exactly `true` offers the list of who writes to a
+ *     mailbox, which rests on §4.7 saying what such a list reads and keeps;
+ *   - `OWNPACE_WHO_WRITES_ACCOUNTS`: exactly `true` offers that list for a
+ *     mailbox added under Accounts as well, in no migration. §4.7 speaks of a
+ *     mailbox you migrate, so until the policy says the other list too this
+ *     one is not on (workplan 0188 §12; the two since 2026-12-27). Until that
+ *     day the rule stood in `managed.env.example`, for whoever read it there.
  *
  * `deploy/compose/settings-check.sh` reads what the api's and the worker's
  * containers were started with, and what `site/legal/privacy.md` and
@@ -42,7 +49,8 @@
  *   It never passes a value that the code reads otherwise: over a list of ways
  *   to write each setting, an `ok` means the code's own reader
  *   (`retentionDaysFromEnv`, `backupRetentionDaysFromEnv`, `holdsAtCeiling`,
- *   `alphaFrom`, `zammadConfigFrom`) gives what the text says.
+ *   `alphaFrom`, `zammadConfigFrom`, `whoWritesAvailability`,
+ *   `whoWritesFromAccountsAvailability`) gives what the text says.
  *
  * What the duty and the deploy's check do with its exit is held by
  * `a-duty-the-gate-used-to-do` and `a-deploy-that-checks-itself`.
@@ -56,7 +64,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { retentionDaysFromEnv } from '@openmig/ledger';
 import { holdsAtCeiling } from '@openmig/managed';
-import { backupRetentionDaysFromEnv } from '@openmig/shared';
+import { backupRetentionDaysFromEnv, whoWritesAvailability, whoWritesFromAccountsAvailability } from '@openmig/shared';
 import { alphaFrom } from '../apps/api/src/access-notify.ts';
 import { zammadConfigFrom } from '../apps/api/src/services/zammad.ts';
 
@@ -74,8 +82,9 @@ const LIVE_ENV = ['COMPOSE_PROJECT_NAME=ownpace-live', 'STACK_KIND=production', 
 
 type Env = Record<string, string>;
 /** The values the privacy policy asks for, as `managed.yml` hands a container its keys: one left empty is there, and empty. */
-const API: Env = { POSTGRES_PASSWORD: SENTINEL, BACKUP_RETENTION_DAYS: '7', ZAMMAD_URL: '', ZAMMAD_TOKEN: '', OWNPACE_STAGE: 'alpha' };
-const WORKER: Env = { POSTGRES_PASSWORD: SENTINEL, LEDGER_RETENTION_DAYS: '', OWNPACE_STAGE: 'alpha' };
+const OFF: Env = { OWNPACE_WHO_WRITES: '', OWNPACE_WHO_WRITES_ACCOUNTS: '' };
+const API: Env = { POSTGRES_PASSWORD: SENTINEL, BACKUP_RETENTION_DAYS: '7', ZAMMAD_URL: '', ZAMMAD_TOKEN: '', OWNPACE_STAGE: 'alpha', ...OFF };
+const WORKER: Env = { POSTGRES_PASSWORD: SENTINEL, LEDGER_RETENTION_DAYS: '', OWNPACE_STAGE: 'alpha', ...OFF };
 
 const DOCKER_STUB = `#!/usr/bin/env bash
 echo "docker $*" >>"$STUB_LOG"
@@ -144,7 +153,17 @@ function check(opts: Options = {}) {
   };
 }
 
-const EVERY = ['OWNPACE_STAGE (api)', 'OWNPACE_STAGE (worker)', 'BACKUP_RETENTION_DAYS (api)', 'LEDGER_RETENTION_DAYS (worker)', 'ZAMMAD_URL (api)'];
+const WHO_WRITES = ['OWNPACE_WHO_WRITES (api)', 'OWNPACE_WHO_WRITES (worker)'];
+const WHO_WRITES_ACCOUNTS = ['OWNPACE_WHO_WRITES_ACCOUNTS (api)', 'OWNPACE_WHO_WRITES_ACCOUNTS (worker)'];
+const EVERY = [
+  'OWNPACE_STAGE (api)',
+  'OWNPACE_STAGE (worker)',
+  'BACKUP_RETENTION_DAYS (api)',
+  'LEDGER_RETENTION_DAYS (worker)',
+  'ZAMMAD_URL (api)',
+  ...WHO_WRITES,
+  ...WHO_WRITES_ACCOUNTS,
+];
 
 describe("live's settings, held to what the privacy policy says", () => {
   it('as they should be: each one ok, by its name and its container, exit 0', () => {
@@ -187,13 +206,102 @@ describe("live's settings, held to what the privacy policy says", () => {
   });
 
   it('every one wrong is every one named', () => {
+    const mistyped = { OWNPACE_WHO_WRITES: 'x', OWNPACE_WHO_WRITES_ACCOUNTS: 'x' };
     const r = check({
-      api: { ...API, OWNPACE_STAGE: 'x', BACKUP_RETENTION_DAYS: '1', ZAMMAD_URL: 'https://help.example.org', ZAMMAD_TOKEN: 't' },
-      worker: { ...WORKER, OWNPACE_STAGE: 'x', LEDGER_RETENTION_DAYS: '1' },
+      api: { ...API, OWNPACE_STAGE: 'x', BACKUP_RETENTION_DAYS: '1', ZAMMAD_URL: 'https://help.example.org', ZAMMAD_TOKEN: 't', ...mistyped },
+      worker: { ...WORKER, OWNPACE_STAGE: 'x', LEDGER_RETENTION_DAYS: '1', ...mistyped },
     });
     expect(r.status).toBe(1);
     expect(r.wrong).toEqual(EVERY);
   });
+});
+
+/**
+ * WHO WRITES TO A MAILBOX (privacy §4.7; workplan 0188; 2026-12-27). Two
+ * switches, each on for exactly `true`. The first offers the list, and §4.7
+ * says what such a list reads and keeps. The second offers it for a mailbox
+ * added under Accounts, in no migration, which §4.7 does not say: it speaks of
+ * a mailbox you migrate. `managed.env.example` said to leave the second unset
+ * on every stack whose published policy does not say it, and nothing read
+ * whether a stack did.
+ */
+describe('who writes to a mailbox: two switches, held to §4.7', () => {
+  const on = (keys: Env): Options => ({ api: { ...API, ...keys }, worker: { ...WORKER, ...keys } });
+  const LIST = { OWNPACE_WHO_WRITES: 'true' };
+  const BOTH = { OWNPACE_WHO_WRITES: 'true', OWNPACE_WHO_WRITES_ACCOUNTS: 'true' };
+  /** The paragraph 0188 §12.6 proposes, put under §4.7's opening in each language, or in one. */
+  const saysAccounts =
+    (languages: ReadonlyArray<'en' | 'nl'>) =>
+    (t: string, lang: 'en' | 'nl'): string => {
+      if (!languages.includes(lang)) return t;
+      const [opening, paragraph] =
+        lang === 'en'
+          ? ['Without your yes, nothing is read for this.', 'You can also make this list for a mailbox you added under Accounts, before it is in any migration.']
+          : ['Zonder uw ja wordt hiervoor niets gelezen.', 'U kunt deze lijst ook maken voor een mailbox die u bij Accounts hebt toegevoegd, voordat die in een migratie staat.'];
+      if (!t.includes(opening)) throw new Error(`privacy (${lang}) no longer has the sentence this case writes after: ${opening}`);
+      return t.replace(opening, `${opening}\n\n${paragraph}`);
+    };
+
+  it('the list on, with the section the policy has: ok, and said as on', () => {
+    const r = check(on(LIST));
+    expect(r.status, r.out).toBe(0);
+    expect(r.ok).toEqual(EVERY);
+    expect(r.out).toMatch(/ok: OWNPACE_WHO_WRITES \(api\): on, and the privacy policy says what the list reads and keeps \(§4\.7\)/);
+    expect(r.out).toMatch(/ok: OWNPACE_WHO_WRITES \(worker\): on, /);
+  });
+
+  it.each([
+    ['its heading reworded in one language', (t: string, lang: string) => (lang === 'nl' ? t.replace('### 4.7 De lijst van wie er naar een mailbox schrijft', '### 4.7 Wie u nog schrijft') : t)],
+    ['its first sentence reworded in one language', (t: string, lang: string) => (lang === 'en' ? t.replace('Only if you say yes, for each mailbox.', 'Whenever you like.') : t)],
+    [
+      'the section only in a comment',
+      (t: string, lang: string) =>
+        lang === 'en' ? t.replace('### 4.7 The list of who writes to a mailbox\n\nOnly if you say yes, for each mailbox.', '<!-- ### 4.7 The list of who writes to a mailbox\n\nOnly if you say yes, for each mailbox. -->') : t,
+    ],
+  ] as Array<[string, (t: string, lang: 'en' | 'nl') => string]>)('the list on, and %s: both containers are named, and it is no agreement', (_what, text) => {
+    const r = check({ ...on(LIST), text });
+    expect(r.status, r.out).toBe(1);
+    expect(r.wrong).toEqual(WHO_WRITES);
+    expect(r.out).toContain('site/legal/privacy');
+    // Off, the same text is nothing this switch rests on.
+    expect(check({ text }).status).toBe(0);
+  });
+
+  it('a list from Accounts on, with the policy as it is published today: both containers named, the rest ok', () => {
+    const r = check(on(BOTH));
+    expect(r.status, r.out).toBe(1);
+    expect(r.wrong).toEqual(WHO_WRITES_ACCOUNTS);
+    expect(r.ok).toEqual(EVERY.filter((k) => !WHO_WRITES_ACCOUNTS.includes(k)));
+    expect(r.out).toContain('workplan 0188 §12');
+  });
+
+  it('set beside a list that is off, it is still not what the policy says: turning the list on would turn it on too', () => {
+    const r = check(on({ OWNPACE_WHO_WRITES_ACCOUNTS: 'true' }));
+    expect(r.status, r.out).toBe(1);
+    expect(r.wrong).toEqual(WHO_WRITES_ACCOUNTS);
+  });
+
+  it('is ok once the policy says such a list in both languages, and not while one of them does', () => {
+    const both = check({ ...on(BOTH), text: saysAccounts(['en', 'nl']) });
+    expect(both.status, both.out).toBe(0);
+    expect(both.ok).toEqual(EVERY);
+    for (const one of [['en'], ['nl']] as const) {
+      const r = check({ ...on(BOTH), text: saysAccounts(one) });
+      expect(r.status, `${one[0]}: ${r.out}`).toBe(1);
+      expect(r.wrong, one[0]).toEqual(WHO_WRITES_ACCOUNTS);
+    }
+  });
+
+  it.each(['True', 'TRUE', '1', 'yes-please', 'on', 'false', ' true', 'true '])(
+    'a switch written %j is no word the code knows: named for each switch and container, and never printed',
+    (word) => {
+      const r = check(on({ OWNPACE_WHO_WRITES: word, OWNPACE_WHO_WRITES_ACCOUNTS: word }));
+      expect(r.status, r.out).toBe(1);
+      expect(r.wrong).toEqual([...WHO_WRITES, ...WHO_WRITES_ACCOUNTS]);
+      expect(r.out).toContain('It is true, exactly, or empty.');
+      if (word === 'yes-please') expect(r.out, 'it printed the value').not.toContain(word);
+    },
+  );
 });
 
 describe('it follows the published text, never a number of its own', () => {
@@ -284,6 +392,48 @@ describe('an ok is what the code itself reads', () => {
     }
     // Set wrongly, the form is off: not by mail either, so no ok.
     expect(check({ api: { ...API, ZAMMAD_URL: 'http://help.example.org', ZAMMAD_TOKEN: 't' } }).wrong).toEqual(['ZAMMAD_URL (api)']);
+  });
+});
+
+describe('an ok for a switch of who writes is what the code itself reads', () => {
+  const WORDS = ['', 'true', 'True', 'TRUE', ' true', 'true ', '1', 'yes', 'on', 'false'];
+  /** What an ok line says of a switch: on, off, or no ok at all. */
+  const said = (out: string, key: string, container: string): 'on' | 'off' | null => {
+    const line = out.split('\n').find((l) => l.startsWith(`[settings-check] ok: ${key} (${container}): `));
+    if (line === undefined) return null;
+    return line.includes(`(${container}): on, `) ? 'on' : 'off';
+  };
+
+  it('the list: an ok says on where the code offers it and off where it does not, in both containers', () => {
+    let passed = 0;
+    for (const v of WORDS) {
+      const r = check({ api: { ...API, OWNPACE_WHO_WRITES: v }, worker: { ...WORKER, OWNPACE_WHO_WRITES: v } });
+      const api = said(r.out, 'OWNPACE_WHO_WRITES', 'api');
+      expect(said(r.out, 'OWNPACE_WHO_WRITES', 'worker'), JSON.stringify(v)).toBe(api);
+      if (api === null) continue;
+      passed++;
+      expect(api === 'on', `OWNPACE_WHO_WRITES=${JSON.stringify(v)}`).toBe(whoWritesAvailability({ OWNPACE_WHO_WRITES: v }));
+    }
+    // Empty and the one word: not vacuous, and nothing else is called ok.
+    expect(passed).toBe(2);
+  });
+
+  it('a list from Accounts: an ok says on where the code offers one, with a policy that says it', () => {
+    const text = (t: string, lang: 'en' | 'nl'): string =>
+      lang === 'en'
+        ? t.replace('Without your yes, nothing is read for this.', 'Without your yes, nothing is read for this.\n\nAlso for a mailbox you added under Accounts.')
+        : t.replace('Zonder uw ja wordt hiervoor niets gelezen.', 'Zonder uw ja wordt hiervoor niets gelezen.\n\nOok voor een mailbox die u bij Accounts hebt toegevoegd.');
+    let passed = 0;
+    for (const v of WORDS) {
+      const keys = { OWNPACE_WHO_WRITES: 'true', OWNPACE_WHO_WRITES_ACCOUNTS: v };
+      const r = check({ api: { ...API, ...keys }, worker: { ...WORKER, ...keys }, text });
+      const api = said(r.out, 'OWNPACE_WHO_WRITES_ACCOUNTS', 'api');
+      expect(said(r.out, 'OWNPACE_WHO_WRITES_ACCOUNTS', 'worker'), JSON.stringify(v)).toBe(api);
+      if (api === null) continue;
+      passed++;
+      expect(api === 'on', `OWNPACE_WHO_WRITES_ACCOUNTS=${JSON.stringify(v)}`).toBe(whoWritesFromAccountsAvailability(keys));
+    }
+    expect(passed).toBe(2);
   });
 });
 

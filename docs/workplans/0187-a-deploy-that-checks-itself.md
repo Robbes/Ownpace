@@ -4,6 +4,17 @@
 
 ## Status — 2026-12-27 (update this block at the end of every session)
 
+**2026-12-27: `after` reads two more settings through `settings-check.sh`**, the switches of *who
+writes* (0139's Status). Its own line does not change: *the containers' agree with the privacy
+policy*, or the settings that do not.
+
+**2026-12-27: the guide's first step says where an old shell opens.** The step named
+`tmux new -s deploy -c ~/ownpace-live` and `tmux attach -t deploy` as one thing. A session left
+from another day opens in the directory it was left in, and at alpha.50's deploy that was
+another checkout (the entry below). The step now says to go to live's checkout after attaching,
+and that `before` says so in its first line when it is asked from elsewhere. The check did its
+work that day; the sentence saves the minute it cost.
+
 **2026-12-27, records: the sixth deploy with it, of alpha.50 (T6).** Live took alpha.50 at 10:42
 UTC, one-way (0132's Status). `after` said ok to all twenty-one checks. **`before` was first asked
 from another directory than live's checkout.** It stopped at its first line, *no .env with live's
