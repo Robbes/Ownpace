@@ -318,7 +318,7 @@ export interface AddressChangesInDomain {
    * What the rest of `older` waits for: the next pass, or, past this data
    * type's cutover with no press for the table as it is, *Apply the new
    * addresses here too* (D5), or, where no pass runs any more, its owner's
-   * *Keep migrating*. Absent when none waits.
+   * *Keep copying*. Absent when none waits.
    */
   readonly waitsFor?: AddressChangeWaitsFor;
 }
@@ -347,7 +347,7 @@ async function confirmedRowsOf(db: PgDatabase, tenantId: string) {
  * of a data type that has ended: no pass runs for it, so a press, made or not,
  * changes nothing there. Nor either of one in its cutover that no longer
  * copies: its grace period is over and nobody chose (2026-12-24). It waits for
- * somebody to choose *Keep migrating*, and only then for the pass or the press.
+ * somebody to choose *Keep copying*, and only then for the pass or the press.
  */
 export async function readAddressChangeWaitsFor(
   db: PgDatabase,

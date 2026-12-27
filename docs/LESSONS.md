@@ -2515,6 +2515,7 @@ reading a file drops off its entry by itself.
 - [an-api-image-with-nothing-to-exec](../scripts/an-api-image-with-nothing-to-exec.unit.test.ts) — AN API IMAGE WITH NOTHING TO EXEC (workplan 0146 T13a, the readers first, and T13, the switch).
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
 - [lessons](../scripts/lessons.unit.test.ts) — The lessons index cannot drift from the guards it indexes.
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
 ### `docs/README.md`
 
@@ -9088,6 +9089,7 @@ Reads:
 - `apps/web/src/i18n/strings/verify.ts`
 - `apps/web/src/i18n/strings/who-writes.ts`
 - `apps/web/src/i18n/words-that-fit-on-one-line.unit.test.ts`
+- `docs/LESSONS.md`
 - `docs/guides/en/apple.md`
 - `docs/guides/en/archive.md`
 - `docs/guides/en/box.md`

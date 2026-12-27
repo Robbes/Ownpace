@@ -178,7 +178,7 @@ describe('step 2 needs attention only for what holds up finishing', () => {
     renderIn('en');
 
     const [, decide] = await steps('en');
-    await within(decide!).findByText(/3 deleted on the old system/);
+    await within(decide!).findByText(/3 deleted in the old account/);
     saysState(decide!, 'en', 'finish.state.notYet');
   });
 

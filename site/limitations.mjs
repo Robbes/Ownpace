@@ -397,11 +397,11 @@ export const LIMITATIONS = [
     kind: 'always',
     nl: {
       title: 'Beëindigen, na uw overstap',
-      text: 'Vanaf dan wordt wat nieuw of gewijzigd is in uw oude account niet meer gekopieerd. U kunt dat niet ongedaan maken. U kunt later nog wel kiezen om te blijven migreren; dan komen alleen nieuwe items mee.',
+      text: 'Vanaf dan wordt wat nieuw of gewijzigd is in uw oude account niet meer gekopieerd. U kunt dat niet ongedaan maken. U kunt later nog wel kiezen om te blijven kopiëren. Dan komen alleen nieuwe items mee.',
     },
     en: {
       title: 'Ending a migration, after you switch',
-      text: 'From then on, what is new or changed in your old account is no longer copied. You cannot undo that. You can still choose later to keep migrating; then only new items come along.',
+      text: 'From then on, what is new or changed in your old account is no longer copied. You cannot undo that. You can still choose later to keep copying. Then only new items come along.',
     },
   },
 

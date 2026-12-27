@@ -3327,7 +3327,7 @@ export interface AddressChangesInLedger {
    * What they wait for: the next pass, or, past this data type's cutover
    * with no press for the table as it is, *Apply the new addresses here too*
    * (workplan 0168 D5), or, where no pass runs for it any more, its owner's
-   * *Keep migrating* (`ended`, `choice`). Absent when none waits.
+   * *Keep copying* (`ended`, `choice`). Absent when none waits.
    */
   readonly waitsFor?: AddressChangeWaitsFor;
 }
@@ -3345,7 +3345,7 @@ export interface AddressChangesInLedger {
  * press does nothing until its owner keeps it migrating again. `choice`: it is
  * in its cutover and no pass runs for it, because its grace period is over and
  * nobody chose (0128 D7), or because it was paused when it switched. It waits
- * for somebody to choose *Keep migrating* on the Finish page, and a press does
+ * for somebody to choose *Keep copying* on the Finish page, and a press does
  * nothing before that either.
  */
 export type AddressChangeWaitsFor = 'pass' | 'press' | 'ended' | 'choice' | 'unguarded' | 'left';
