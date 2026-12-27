@@ -320,14 +320,14 @@ export const en = {
   'view.person.pause.ceiling': '{provider} reached its daily download limit. Copying continues after {resets}.',
   'view.person.pause.ceiling.unknown': '{provider} reached its daily download limit. Copying continues when that resets.',
   'view.person.pause.ceiling.why':
-    'The limit belongs to your old provider, not ours. Going past it can lock you out of your own mailbox for about a day, so copying stops before that happens. Nothing has failed and nothing is lost: the next round of copying carries on where this one stopped.',
+    'The limit belongs to your old provider, not ours. Going past it can lock you out of your own mailbox for about a day, so copying stops before that happens. The next round carries on where this one stopped.',
   // No price, no package, no Billing page: the reader can open none (T6.3).
   'view.person.pause.dataCeiling': 'Copying waits for a choice by {who}. Nothing is lost.',
   'view.person.pause.dataCeiling.why':
     'New items wait until {who} chooses more room for them. What is already copied stays, and changes to it are still copied.',
   'view.person.pause.hold.default': 'Copying is on hold while we update the service.',
   'view.person.pause.hold.why':
-    'Nothing is wrong and nothing is lost. Copying picks up again by itself once the update is done.',
+    'Copying carries on by itself when the update is done. What was copied is still there.',
   // A destination the person connected with their own password (workplan 0174 §4.3).
   'view.destination.title': 'Your account at {provider}',
   'view.destination.body': 'You connected this account with your own password, so your data can be copied into it.',
@@ -399,7 +399,7 @@ export const en = {
   'failure.rateLimited':
     'The provider asked us to slow down. Nothing is wrong: this pauses and resumes on its own.',
   'failure.quotaExceeded':
-    'This account has reached what its provider allows for one day. It resumes tomorrow on its own \u2014 no action needed.',
+    'This account has reached what its provider allows in one day. Copying carries on tomorrow. You do not need to do anything.',
   // The ninth category (0125 T4). The ONLY remedy on this screen that names
   // something the reader owns: their own migration's settings. It says which
   // setting, because "change the policy" without naming the field is the
@@ -488,7 +488,7 @@ export const en = {
   // is a remedy only for a Google file, and a name the destination will never
   // store (Nextcloud refuses `.htaccess`) can come from any source.
   'failure.formatRefused':
-    'The destination will not accept this KIND of file. The account itself is fine \u2014 it is this file\u2019s format or name that is not allowed there. Rename it in the old account, change the export format on the mapping, or leave these items behind.',
+    'Your new provider does not accept this kind of file. Nothing is wrong with your account. The format or the name of this file is not allowed there. Rename the file in your old account, change the export format on the migration’s page, or leave these items behind.',
   // The same category on a CIRRUX account (workplan 0160, T2b), where it is
   // only ever a name: Cirrux takes any kind of file, counts no capitals or
   // accents, and refuses a few names. The owner read `target_refused`'s
@@ -830,13 +830,13 @@ export const nl: Record<keyof typeof en, string> = {
   'view.person.pause.ceiling': '{provider} heeft de daglimiet voor downloaden bereikt. Het kopiëren gaat verder na {resets}.',
   'view.person.pause.ceiling.unknown': '{provider} heeft de daglimiet voor downloaden bereikt. Het kopiëren gaat verder zodra die reset.',
   'view.person.pause.ceiling.why':
-    'Deze limiet is van uw oude aanbieder, niet van ons. Als wij daar overheen gaan, kan dat u ongeveer een dag buitensluiten uit uw eigen mailbox. Daarom stopt het kopiëren al eerder. Er is niets misgegaan en er gaat niets verloren: de volgende keer kopiëren gaat verder waar deze stopte.',
+    'Deze limiet is van uw oude aanbieder, niet van ons. Gaan wij eroverheen, dan kunt u ongeveer een dag niet in uw eigen mailbox. Daarom stopt het kopiëren al eerder. De volgende keer gaat het verder waar het was gebleven.',
   'view.person.pause.dataCeiling': 'Het kopiëren wacht op een keuze van {who}. Er gaat niets verloren.',
   'view.person.pause.dataCeiling.why':
     'Nieuwe items wachten tot {who} er meer ruimte voor kiest. Wat al gekopieerd is, blijft staan, en wijzigingen daarin worden nog wel gekopieerd.',
   'view.person.pause.hold.default': 'Het kopiëren ligt stil terwijl we de dienst bijwerken.',
   'view.person.pause.hold.why':
-    'Er is niets mis en er gaat niets verloren. Het kopiëren gaat vanzelf weer verder zodra de update klaar is.',
+    'Het kopiëren gaat vanzelf verder als de update klaar is. Wat al gekopieerd is, staat er nog.',
   'view.destination.title': 'Uw account bij {provider}',
   'view.destination.body': 'U hebt dit account met uw eigen wachtwoord verbonden, zodat uw gegevens erin gekopieerd kunnen worden.',
   'view.destination.whatHappens':
@@ -889,7 +889,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.rateLimited':
     'De aanbieder vroeg ons (automatisch) om rustiger aan te doen. Er is niets mis: dit pauzeert en hervat vanzelf.',
   'failure.quotaExceeded':
-    'Dit account heeft de limiet bereikt die de aanbieder per dag toestaat. Het hervat morgen vanzelf \u2014 u hoeft niets te doen.',
+    'Dit account heeft bereikt wat de aanbieder op één dag toestaat. Morgen gaat het kopiëren verder. U hoeft niets te doen.',
   'failure.policyRefused':
     'Nog niet gemigreerd: Google-bestanden in een formaat dat het nieuwe account niet kan ontvangen. Kies een formaat dat beide kanten aankan onder Exportformaat voor Google-bestanden, en klik op Probeer opnieuw \u2014 of laat deze items achter.',
   'failure.policyRefused.dropbox':
@@ -907,7 +907,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.targetRefused':
     'De bestemming weigerde dit te accepteren. Veelvoorkomende oorzaken: geen vrije ruimte meer, een grens aan de grootte van één geüpload bestand, een alleen-lezen map, of ontbrekende rechten op het doelaccount. Als de doelserver antwoord gaf met een interne fout, dan kan die terug worden gelezen in het logboek van de bestemming zelf, niet in het antwoord dat wij terugkregen.',
   'failure.formatRefused':
-    'De bestemming accepteert dit SOORT bestand niet. Met het account zelf is niets mis \u2014 het is de indeling of de naam van dit bestand die daar niet is toegestaan. Geef het in het oude account een andere naam, wijzig het exportformaat op de koppeling, of laat deze items achter.',
+    'Uw nieuwe aanbieder accepteert dit soort bestand niet. Met uw account zelf is niets mis. Het ligt aan het formaat of de naam van dit bestand. Geef het in uw oude account een andere naam, wijzig het exportformaat op de pagina van de migratie, of laat deze items achter.',
   'failure.formatRefused.cirrux':
     'Niet gemigreerd: Cirrux Drive slaat het onder deze naam niet op. Er staat daar misschien een bestand met dezelfde naam in andere hoofdletters of accenten, of Cirrux weigert de naam zelf. Geef een van beide een andere naam en klik daarna op Probeer opnieuw, of laat het achter.',
   'failure.network':

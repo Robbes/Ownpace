@@ -75,7 +75,7 @@ describe('no switch for deleting by hand (ADR-0024, 2026-11-25)', () => {
     renderPanel();
 
     expect(
-      await screen.findByText("Automatic removal of moved files' old copies is OFF for this migration (the default)."),
+      await screen.findByText("Automatic removal of moved files' old copies is off for this migration (the default)."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/deleting by hand/i)).not.toBeInTheDocument();
     // The warning is no longer in front of a switch: it is above the rows.
@@ -128,7 +128,7 @@ describe('the automatic switch (managed)', () => {
     renderPanel();
 
     expect(
-      await screen.findByText("Automatic removal of moved files' old copies is ON for this migration."),
+      await screen.findByText("Automatic removal of moved files' old copies is on for this migration."),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByText('Turn off automatic removal'));
     await waitFor(() =>
@@ -175,8 +175,8 @@ describe('the automatic switch (managed)', () => {
  */
 describe('somebody who is not the owner (managed)', () => {
   it.each([
-    ['off', OFF, "Automatic removal of moved files' old copies is OFF for this migration (the default)."],
-    ['on', ON, "Automatic removal of moved files' old copies is ON for this migration."],
+    ['off', OFF, "Automatic removal of moved files' old copies is off for this migration (the default)."],
+    ['on', ON, "Automatic removal of moved files' old copies is on for this migration."],
   ] as const)('an admin sees that it is %s, is told who can change it, and is offered no press', async (_state, flag, fact) => {
     auth.user = { role: 'admin' };
     fetchApplyDeletionsFlag.mockResolvedValue(flag);
@@ -208,7 +208,7 @@ describe('somebody who is not the owner (managed)', () => {
     auth.user = null;
     fetchApplyDeletionsFlag.mockResolvedValue(OFF);
     renderPanel();
-    await screen.findByText("Automatic removal of moved files' old copies is OFF for this migration (the default).");
+    await screen.findByText("Automatic removal of moved files' old copies is off for this migration (the default).");
     expect(screen.queryByRole('button', { name: /automatic removal/i })).not.toBeInTheDocument();
   });
 
@@ -226,7 +226,7 @@ describe('the appliance (config-file-owned)', () => {
     renderPanel();
 
     expect(
-      await screen.findByText("Automatic removal of moved files' old copies is OFF for this migration (the default)."),
+      await screen.findByText("Automatic removal of moved files' old copies is off for this migration (the default)."),
     ).toBeInTheDocument();
     expect(screen.getByText(/config file/)).toBeInTheDocument();
     expect(screen.getByText('autoApplyRelocations')).toBeInTheDocument();
@@ -240,7 +240,7 @@ describe('the appliance (config-file-owned)', () => {
     fetchApplyDeletionsFlag.mockResolvedValue({ autoApplyRelocations: false, source: 'config' });
     renderPanel();
 
-    await screen.findByText("Automatic removal of moved files' old copies is OFF for this migration (the default).");
+    await screen.findByText("Automatic removal of moved files' old copies is off for this migration (the default).");
     expect(screen.getByText(/config file/)).toBeInTheDocument();
     expect(screen.queryByText("Only the organisation's owner can turn this on or off.")).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

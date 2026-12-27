@@ -52,7 +52,7 @@ export const en = {
   'viewLink.title': 'Progress links',
   'viewLink.blurb': 'A page where they can watch their own migration; no account needed.',
   'viewLink.why':
-    'It carries counts and states only — never a folder or file name or a subject line — which is what makes a longer expiry safe. You send it yourself, and you can revoke it at any moment. A source that is not Google can have one too: it shows progress, it does not ask for credentials.',
+    'The page shows numbers and progress. It shows no folder names, no file names and no subjects. That is why this link may last longer. You send it yourself, and you can take it back whenever you like. An account that is not Google’s can have one too. Its page shows progress and asks for no password.',
   'viewLink.issue': 'Create progress link',
   'viewLink.issued.urlLabel': 'The progress link',
   'viewLink.empty': 'No progress links yet for this migration.',
@@ -242,7 +242,7 @@ export const nl: Record<keyof typeof en, string> = {
   'viewLink.blurb':
     'Een pagina waarop deze persoon de eigen migratie kan volgen, zonder in te loggen.',
   'viewLink.why':
-    'Hier heeft men zicht op enkel aantallen en status — nooit gevoelige of inhoudelijke informatie — daardoor is een langere geldigheid veilig. U stuurt de link zelf, en u kunt hem op elk moment intrekken. Ook een bron die geen Google is kan er een hebben: deze toont enkel voortgang.',
+    'De pagina toont aantallen en voortgang. Namen van mappen, namen van bestanden en onderwerpen van mails staan er niet op. Daarom mag deze link langer geldig zijn. U stuurt hem zelf, en u kunt hem altijd weer intrekken. Zo’n link kan er ook zijn voor een account dat niet van Google is. De pagina toont dan de voortgang en vraagt geen wachtwoord.',
   'viewLink.issue': 'Voortgangslink maken',
   'viewLink.issued.urlLabel': 'De voortgangslink',
   'viewLink.empty': 'Nog geen voortgangslinks voor deze migratie.',

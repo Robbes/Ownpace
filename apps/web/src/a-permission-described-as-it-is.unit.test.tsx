@@ -159,7 +159,7 @@ describe('the grant page says "read-only" only where Google enforces it (0144 T3
       expect(text).toMatch(THE_THREE[locale]);
       // Everything the old box promised that stays true is still said.
       expect(text).toMatch(locale === 'en' ? /never deletes or changes/ : /verwijdert of wijzigt nooit/);
-      expect(text).toMatch(locale === 'en' ? /sees your password/ : /ziet ooit uw wachtwoord/);
+      expect(text).toMatch(locale === 'en' ? /Nobody else sees your password/ : /Niemand anders ziet uw wachtwoord/);
     });
 
     it(`${locale}: a grant Google holds to reading keeps "Read-only", which is then true`, async () => {

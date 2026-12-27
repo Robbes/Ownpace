@@ -67,13 +67,13 @@ export const en = {
   'grant.toWhere': '{provider} at {host}',
   'grant.check': 'Only continue if you know who asked and the destination is yours or your organisation’s.',
   'grant.readOnly':
-    'Read-only. Nothing is ever deleted or changed in your account, and nobody — not the organisation, not Ownpace — ever sees your credentials. You sign in to Google yourself, on Google’s own page.',
+    'Read-only. Ownpace cannot delete or change anything in your account. You sign in on Google’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either.',
   // "Read-only" only where Google enforces it (workplan 0144 T3 (c)): the box
   // above says it for Drive and Tasks, whose scopes Google holds to reading.
   // Every other grant gets this one, because Google's screen, one click later,
   // describes mail, calendars and contacts as allowing changes and deletion.
   'grant.readsOnly':
-    'Ownpace only reads. Ownpace never deletes or changes anything in your account, and nobody — not the organisation, not Ownpace — sees your password. You sign in to Google yourself, on Google’s own page. Google may describe the permission more broadly: for mail, calendars and contacts, the permission Ownpace asks for also allows changes. Ownpace makes none.',
+    'Ownpace only reads. It never deletes or changes anything in your account. You sign in on Google’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either. Google may describe the permission more broadly. For mail, calendars and contacts, the permission Ownpace asks for also allows changes. Ownpace makes none.',
   // The permission, said per scope as what it allows (the owner, 2026-10-14;
   // `../google-scope-words.ts`), as Google's own screen describes it a click
   // later. The exact scope string folds under *Technical details*, closed
@@ -126,7 +126,7 @@ export const en = {
   'grant.connecting.microsoft': 'Opening Microsoft…',
   'grant.reads.file.microsoft': 'your files in OneDrive',
   'grant.readOnly.microsoft':
-    'Read-only. Nothing is ever deleted or changed in your account, and nobody — not the organisation, not Ownpace — ever sees your password. You sign in to Microsoft yourself, on Microsoft’s own page.',
+    'Read-only. Ownpace cannot delete or change anything in your account. You sign in on Microsoft’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either.',
   'grant.scopeIntro.microsoft': 'The permission Microsoft will ask you for:',
   'grant.scope.microsoft.mail': 'Outlook: read your email.',
   'grant.scope.microsoft.calendar': 'Outlook calendar: read your calendars.',
@@ -161,7 +161,7 @@ export const en = {
   'grant.connecting.dropbox': 'Opening Dropbox…',
   'grant.reads.file.dropbox': 'your files in Dropbox',
   'grant.readOnly.dropbox':
-    'Read-only. Nothing is ever deleted or changed in your Dropbox, and nobody — not the organisation, not Ownpace — ever sees your password. You sign in to Dropbox yourself, on Dropbox’s own page.',
+    'Read-only. Ownpace cannot delete or change anything in your Dropbox. You sign in on Dropbox’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either.',
   'grant.scopeIntro.dropbox': 'The permission Dropbox will ask you for:',
   'grant.scope.dropbox.files': 'Dropbox: read your files.',
   'grant.scope.dropbox.account': 'Your Dropbox account: read your name, your email address and how much space you use.',
@@ -351,9 +351,9 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.toWhere': '{provider} op {host}',
   'grant.check': 'Ga alleen verder als u de aanvrager kent en de bestemming van u of uw organisatie is.',
   'grant.readOnly':
-    'Alleen lezen. Er wordt nooit iets verwijderd of gewijzigd in uw account, en niemand — niet de organisatie, niet Ownpace — ziet uw wachtwoord. U logt zelf in bij Google, op de pagina van Google zelf.',
+    'Alleen lezen. Ownpace kan in uw account niets verwijderen of wijzigen. U logt zelf in bij Google, op de pagina van Google zelf. Niemand anders ziet uw wachtwoord. De organisatie niet, en Ownpace ook niet.',
   'grant.readsOnly':
-    'Ownpace leest alleen. Ownpace verwijdert of wijzigt nooit iets in uw account, en niemand — niet de organisatie, niet Ownpace — ziet ooit uw wachtwoord. U logt zelf in bij Google, op de pagina van Google zelf. Google kan de toestemming ruimer omschrijven: voor e-mail, agenda’s en contacten staat de toestemming die Ownpace vraagt ook wijzigingen toe. Ownpace brengt er geen aan.',
+    'Ownpace leest alleen. Ownpace verwijdert of wijzigt nooit iets in uw account. U logt zelf in bij Google, op de pagina van Google zelf. Niemand anders ziet uw wachtwoord. De organisatie niet, en Ownpace ook niet. Google kan de toestemming ruimer omschrijven. Voor e-mail, agenda’s en contacten staat de toestemming die Ownpace vraagt ook wijzigingen toe. Ownpace brengt er geen aan.',
   'grant.scopeIntro': 'De toestemming die Google u vraagt:',
   'grant.scope.mail': 'Gmail: al uw e-mail lezen, verzenden en definitief verwijderen.',
   'grant.scope.calendar': 'Google Agenda: al uw agenda’s bekijken, wijzigen, delen en verwijderen.',
@@ -385,7 +385,7 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.connecting.microsoft': 'Microsoft wordt geopend…',
   'grant.reads.file.microsoft': 'uw bestanden in OneDrive',
   'grant.readOnly.microsoft':
-    'Alleen lezen. Er wordt nooit iets verwijderd of gewijzigd in uw account, en niemand — niet de organisatie, niet Ownpace — ziet uw wachtwoord. U logt zelf in bij Microsoft, op de pagina van Microsoft zelf.',
+    'Alleen lezen. Ownpace kan in uw account niets verwijderen of wijzigen. U logt zelf in bij Microsoft, op de pagina van Microsoft zelf. Niemand anders ziet uw wachtwoord. De organisatie niet, en Ownpace ook niet.',
   'grant.scopeIntro.microsoft': 'De toestemming die Microsoft u vraagt:',
   'grant.scope.microsoft.mail': 'Outlook: uw e-mail lezen.',
   'grant.scope.microsoft.calendar': 'Outlook-agenda: uw agenda’s lezen.',
@@ -411,7 +411,7 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.connecting.dropbox': 'Dropbox wordt geopend…',
   'grant.reads.file.dropbox': 'uw bestanden in Dropbox',
   'grant.readOnly.dropbox':
-    'Alleen lezen. Er wordt nooit iets verwijderd of gewijzigd in uw Dropbox, en niemand — niet de organisatie, niet Ownpace — ziet uw wachtwoord. U logt zelf in bij Dropbox, op de pagina van Dropbox zelf.',
+    'Alleen lezen. Ownpace kan in uw Dropbox niets verwijderen of wijzigen. U logt zelf in bij Dropbox, op de pagina van Dropbox zelf. Niemand anders ziet uw wachtwoord. De organisatie niet, en Ownpace ook niet.',
   'grant.scopeIntro.dropbox': 'De toestemming die Dropbox u vraagt:',
   'grant.scope.dropbox.files': 'Dropbox: uw bestanden lezen.',
   'grant.scope.dropbox.account': 'Uw Dropbox-account: uw naam, uw e-mailadres en uw gebruikte ruimte lezen.',

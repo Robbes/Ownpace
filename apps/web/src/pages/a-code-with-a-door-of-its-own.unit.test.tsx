@@ -441,7 +441,7 @@ describe('7. an address that already has access keeps its code', () => {
     await useTheCode({ locale: 'nl', google: true });
     await screen.findByText(ALREADY_IN.messageNl);
     await userEvent.type(screen.getByLabelText('Uw e-mailadres'), '.other');
-    expect(screen.getByRole('link', { name: 'Heeft u al een account? Aanmelden' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Hebt u al een account? Aanmelden' })).toHaveAttribute(
       'href',
       '/login?locale=nl#register=cato%40example.test',
     );

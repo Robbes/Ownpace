@@ -5,6 +5,10 @@ the UI uses; the dictionary (`strings.ts`) implements it, and the state table
 (`../components/StateChip.tsx`) implements the state rows. Change a word →
 change it here first, then everywhere the family appears.
 
+How a sentence is built around these words is in [`VOICE.md`](./VOICE.md),
+beside this file: eleven lines the owner said yes to on 2026-12-27 (workplan
+0189 T9), and the guard that counts what can be counted.
+
 ## The prose boundary (ADR-0024)
 
 Two kinds of words render; only the first belongs to this glossary:

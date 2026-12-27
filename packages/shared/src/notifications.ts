@@ -449,7 +449,7 @@ const LINE: Record<NotificationLocale, DigestLines> = {
     graceEnded:
       'grace period ended without a decision, so migration ended (on the Finish page: end each or keep it active):',
     failing: 'failed, and does not go on without you (its page says what you can do):',
-    couldNotRead: 'COULD NOT BE READ — this summary is incomplete:',
+    couldNotRead: 'this summary is incomplete, because this could not be read:',
     footer:
       'You are receiving this because you configured to receive a summary. ' +
       'Open the app to act on any of the above.',
@@ -468,7 +468,7 @@ const LINE: Record<NotificationLocale, DigestLines> = {
     graceEnded:
       'overgangsperiode voorbij en geen keuze gemaakt, dus het migreren staat uit (Op de afrondingspagina: beëindig alles, of laat de migratie actief):',
     failing: 'mislukt, en gaat niet verder zonder u (op de pagina van de migratie staat wat u kunt doen):',
-    couldNotRead: 'KON NIET GELEZEN WORDEN — deze samenvatting is onvolledig:',
+    couldNotRead: 'deze samenvatting is onvolledig, want dit is niet gelezen:',
     footer:
       'U ontvangt dit omdat u ingesteld hebt staan een samenvatting te willen ontvangen. ' +
       'Open de app om actie te ondernemen.',
@@ -1520,7 +1520,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     failingIntro: 'This migration has failed',
     failingTail: 'times in a row. The most recent error was:',
     verifyPassed: 'The check passed: the new system matches the old one.',
-    verifyFailed: 'The check did NOT pass. Open the app to see what differs.',
+    verifyFailed: 'The check did not pass. Open the app to see what differs.',
     finished: 'This migration is finished and no longer syncs.',
     // Says what is true NOW, because that is the question somebody reading
     // this at 22:00 actually has: where is my mail arriving?
@@ -1722,7 +1722,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     failingIntro: 'Deze migratie is',
     failingTail: 'keer achter elkaar mislukt. De laatste fout was:',
     verifyPassed: 'De controle is geslaagd: het nieuwe systeem komt overeen met het oude.',
-    verifyFailed: 'De controle is NIET geslaagd. Open de app om te zien wat afwijkt.',
+    verifyFailed: 'De controle is niet geslaagd. Open de app om te zien wat afwijkt.',
     finished: 'Deze migratie is afgerond en synchroniseert niet meer.',
     rolledBack:
       'Deze migratie is teruggedraaid. Het oude systeem is weer leidend en de ' +
@@ -1762,7 +1762,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     invitedUseThisAddress:
       'Gebruik dit e-mailadres:',
     invitedVerify:
-      'Heeft u nog geen account? Maak er daar dan een aan met dit e-mailadres. De aanmeldservice mailt ' +
+      'Hebt u nog geen account? Maak er daar dan een aan met dit e-mailadres. De aanmeldservice mailt ' +
       'daarna een code naar dit e-mailadres. Daarmee bevestigt u dat het van u is. Kies daarna Meedoen of Afwijzen.',
     invitedIgnore:
       'Verwachtte u deze uitnodiging niet, dan kunt u deze e-mail negeren: er gebeurt niets tenzij u zich ' +

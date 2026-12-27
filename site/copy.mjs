@@ -79,7 +79,7 @@ export const COPY = {
     },
     heroTitle: 'Move off Google or Microsoft. At your own pace.',
     heroLede:
-      'Ownpace copies your mail, contacts, calendar, tasks and files to a European provider you choose — and keeps the copy in step until <em>you</em> decide to switch over. No weekend deadline. No switching everything in one go. Your old account stays exactly where it is, for as long as you keep it.',
+      'Ownpace copies your mail, contacts, calendar, tasks and files to a European provider you choose. After that it keeps the copy up to date until <em>you</em> decide to switch over. You can take weeks over it and do one thing at a time. Your old account stays as it is for as long as you keep it.',
     ctaOrder: 'Request access',
     ctaPricing: 'See what it costs',
     ctaAllTiers: 'All four tiers, in full',
@@ -87,7 +87,7 @@ export const COPY = {
     // price that could be billed, so the line says what free covers instead,
     // and whom: plans are counted in people (the owner, 2026-12-06).
     heroFree: (name, data, paths, people) =>
-      `${name}: for ${people === 1 ? 'one person' : `${people} people`}, ${paths} migrations at the same time and up to ${data}, at one pass a day. Every price is published in full — no quote, no sales call.`,
+      `${name}: for ${people === 1 ? 'one person' : `${people} people`}, ${paths} migrations at the same time and up to ${data}, at one pass a day. Every price is on the pricing page. You need no quote and no sales call.`,
     // The hero's picture (workplan 0152 T3 (a)): hero.mjs draws it, and these
     // are its words; the data types in it are dataTypes', as the app names them.
     hero: {
@@ -314,8 +314,8 @@ export const COPY = {
     },
     diffTitle: 'What makes this different',
     diff: [
-      ['It is a move, not a copy',
-       'Most migration tools run a copy job and hand you the result. Ownpace keeps running: every change on your old account arrives on the new one, for as long as you want, until you switch.'],
+      ['It keeps copying until you switch',
+       'Most migration tools copy once and hand you the result. Ownpace goes on copying. Every change in your old account arrives in the new one, for as long as you want.'],
       ['Nothing is deleted at the source',
        (p) => `Ever. Your old account is your fallback, and Ownpace leaves it as it is: <a href="${p.readsOnly}">the software has no code that changes or deletes anything at a source</a>. Some permissions allow more than Ownpace uses; How it works says which.`],
       ['European, all the way down',
@@ -330,7 +330,7 @@ export const COPY = {
       ['It does not sync backwards',
        'Data flows old → new. Ownpace never writes to your old account, which is what keeps it a safe place to fall back to.'],
       ['It cannot move everything perfectly',
-       (p) => `Providers differ, and some things do not survive the crossing. <a href="${p.limitations}">Whatever cannot be moved</a> is clearly reported to you, with the reason — never dropped quietly.`],
+       (p) => `Providers differ, and not everything can come along. <a href="${p.limitations}">Whatever cannot be moved</a> is listed for you, with the reason.`],
       ['It is not a backup service',
        'Once you switch, the migration is finished. Keeping a copy in step afterwards is a new migration you set up, and it is priced as one.'],
     ],
@@ -462,12 +462,12 @@ export const COPY = {
     },
     heroTitle: 'Weg bij Google of Microsoft. In uw eigen tempo.',
     heroLede:
-      'Ownpace kopieert uw e-mail, contacten, agenda, taken en bestanden naar een Europese aanbieder die u zelf kiest — en houdt die kopie bij tot <em>u</em> besluit over te stappen. Geen weekend waarin alles af moet. Niet alles in één keer. Uw oude account blijft precies waar het is, zolang u het aanhoudt.',
+      'Ownpace kopieert uw e-mail, contacten, agenda, taken en bestanden naar een Europese aanbieder die u zelf kiest. Daarna houdt Ownpace die kopie bij, tot <em>u</em> besluit over te stappen. U kunt er weken over doen, stap voor stap. Uw oude account blijft zoals het is, zolang u het aanhoudt.',
     ctaOrder: 'Toegang aanvragen',
     ctaPricing: 'Bekijk wat het kost',
     ctaAllTiers: 'Alle vier de pakketten, volledig',
     heroFree: (name, data, paths, people) =>
-      `${name}: voor ${people === 1 ? 'één persoon' : `${people} personen`}, ${paths} migraties tegelijk en tot ${data}, met één ronde per dag. Alle prijzen staan er volledig op — geen offerte, geen verkoopgesprek.`,
+      `${name}: voor ${people === 1 ? 'één persoon' : `${people} personen`}, ${paths} migraties tegelijk en tot ${data}, met één ronde per dag. Alle prijzen staan op de prijzenpagina. U hebt geen offerte of verkoopgesprek nodig.`,
     hero: {
       title: 'Uw gegevens gaan van uw oude account naar uw nieuwe thuis',
       desc: 'E-mail, agenda, contacten, taken, bestanden en foto’s gaan van het oude account via Ownpace naar het nieuwe thuis. Ownpace kopieert ze, en houdt ze daarna bij tot u overstapt.',
@@ -654,8 +654,8 @@ export const COPY = {
     },
     diffTitle: 'Wat dit anders maakt',
     diff: [
-      ['Het is een migratie, geen kopie',
-       'De meeste migratietools draaien één kopieerklus en geven u het resultaat. Ownpace blijft draaien: elke wijziging in uw oude account komt aan in het nieuwe, zolang u wilt, tot u overstapt.'],
+      ['Het blijft kopiëren tot u overstapt',
+       'De meeste migratietools kopiëren één keer en geven u het resultaat. Ownpace gaat door met kopiëren. Elke wijziging in uw oude account komt ook in het nieuwe aan, zolang u wilt.'],
       ['Bij de bron wordt niets verwijderd',
        (p) => `Nooit. Uw oude account is uw vangnet, en Ownpace laat het zoals het is: <a href="${p.readsOnly}">de software heeft geen code die bij een bron iets wijzigt of verwijdert</a>. Sommige toestemmingen staan meer toe dan Ownpace gebruikt; Hoe het werkt zegt welke.`],
       ['Europees, tot op de bodem',
@@ -668,7 +668,7 @@ export const COPY = {
       ['Het synchroniseert niet terug',
        'Gegevens gaan van oud naar nieuw. Ownpace schrijft nooit naar uw oude account, en juist daarom blijft het een veilige plek om op terug te vallen.'],
       ['Het kan niet alles perfect migreren',
-       (p) => `Aanbieders verschillen, en sommige dingen overleven de oversteek niet. <a href="${p.limitations}">Wat niet mee kan</a>, krijgt u duidelijk gerapporteerd, met de reden — het verdwijnt nooit stilletjes.`],
+       (p) => `Aanbieders verschillen, en niet alles kan mee. <a href="${p.limitations}">Wat niet mee kan</a>, ziet u in een lijst, met de reden erbij.`],
       ['Het is geen back-updienst',
        'Zodra u overstapt, is de migratie klaar. Daarna een kopie bijhouden is een nieuwe migratie die u zelf instelt, en die wordt ook zo geprijsd.'],
     ],

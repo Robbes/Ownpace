@@ -314,7 +314,7 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.ceiling.confirm.no': 'Nu niet',
   'billing.ceiling.done': 'Gedaan: uw datalimiet is nu {ceiling}.',
   'billing.ceiling.offerChanged':
-    'Het aanbod is veranderd sinds deze pagina werd getoond, u heeft nog nergens mee ingestemd. Hieronder staat het aanbod zoals het nu is.',
+    'Het aanbod is veranderd sinds deze pagina werd getoond. U hebt dus nog nergens mee ingestemd. Hieronder staat het aanbod zoals het nu is.',
   'billing.ceiling.loadFailed': 'Uw datalimiet kon niet worden gelezen',
   'billing.ceiling.yesFailed': 'Uw akkoord is niet vastgelegd:',
   'billing.tierPicked': 'Door u gekozen: als basis betaalt u elke maand {tier}.',

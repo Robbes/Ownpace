@@ -273,7 +273,7 @@ export const nl: Record<keyof typeof en, string> = {
   'login.createAccount.as':
     'Met {email}. De aanmeldservice mailt een code naar dat adres om te bevestigen dat het van u is.',
   'login.createAccount.redirecting': 'U wordt doorgestuurd naar de aanmeldservice…',
-  'login.haveAccount': 'Heeft u al een account?',
+  'login.haveAccount': 'Hebt u al een account?',
   // ---- De API vragen wat zij accepteert (workplan 0102 T1) — zie het Engelse blok. ----
   'login.checking': 'Bezig met controleren hoe u zich aanmeldt…',
   'login.modeUnavailable': 'Aanmelden is nu niet mogelijk.',
@@ -384,6 +384,6 @@ export const nl: Record<keyof typeof en, string> = {
   'access.checkFields': 'Controleer wat u invulde, te beginnen met het e-mailadres.',
   'access.privacy':
     'Wij bewaren wat u opstuurt om uw aanvraag te beoordelen en u te antwoorden; een aanvraag maakt geen account aan. Wij bewaren dit zolang uw aanvraag openstaat. Wijzen wij die af, dan verwijderen wij uw gegevens 30 dagen na ons besluit. Kennen wij die toe, dan blijft het bij uw account en wordt het daarmee gewist.',
-  'access.backToSignIn': 'Heeft u al een account? Aanmelden',
+  'access.backToSignIn': 'Hebt u al een account? Aanmelden',
   'access.trap': 'Laat dit veld leeg',
 };

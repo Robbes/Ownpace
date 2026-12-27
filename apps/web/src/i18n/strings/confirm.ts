@@ -100,8 +100,8 @@ export const en = {
   'applyFlag.readFailed': "Could not read whether the automatic removal of moved files' old copies is on:",
   'applyFlag.config.pre': "On this appliance the value lives in the mapping's config file",
   'applyFlag.config.post': '; edit the file and restart to change it.',
-  'autoApply.on': "Automatic removal of moved files' old copies is ON for this migration.",
-  'autoApply.off': "Automatic removal of moved files' old copies is OFF for this migration (the default).",
+  'autoApply.on': "Automatic removal of moved files' old copies is on for this migration.",
+  'autoApply.off': "Automatic removal of moved files' old copies is off for this migration (the default).",
   'autoApply.hint': 'It runs without you: old copies of moved files only, never deletions.',
   'autoApply.why':
     'Only where the same bytes are confirmed present under the new name, the pairing is unique, the report survived a full pass, and no mass event is suspected. Everything it refuses stays on the Moves screen for you. Deletions are never removed automatically.',
@@ -385,9 +385,9 @@ export const nl: Record<keyof typeof en, string> = {
   'applyFlag.config.pre': 'Op deze appliance staat de waarde in het configuratiebestand van de mapping',
   'applyFlag.config.post': '; bewerk het bestand en herstart om dit te wijzigen.',
   'autoApply.on':
-    'Automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden staat AAN voor deze migratie.',
+    'Automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden staat aan voor deze migratie.',
   'autoApply.off':
-    'Automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden staat UIT voor deze migratie (de standaard).',
+    'Automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden staat uit voor deze migratie (de standaard).',
   'autoApply.hint':
     'Werkt automatisch: alleen oude kopieën van inmiddels verplaatste bestanden, nooit verwijderingen.',
   'autoApply.why':
