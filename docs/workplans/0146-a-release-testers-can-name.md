@@ -4,6 +4,9 @@
 
 ## Status — 2026-12-27 (update this block at the end of every session)
 
+**2026-12-27, records: alpha.50 is on live (T2).** Live took it at 10:42 UTC, 55 minutes after it
+was published, one-way over alpha.49 (0132's Status).
+
 **2026-12-27, records: alpha.50 is tagged and published (T2).** Tagged at 09:45 UTC and published
 at 09:47, at C (`9cf8c59e`, the third fold, #2556), by Release run 52089709622, which took under
 ten minutes with the owner's approval in it. Its preflight job took under a minute, refused

@@ -2,7 +2,30 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-26 (update this block at the end of every session)
+## Status — 2026-12-27 (update this block at the end of every session)
+
+**2026-12-27, records: live runs alpha.50 (T6), one-way from alpha.49.** Read from what the
+owner pasted and said; times are UTC.
+- **alpha.50 took on 2026-12-27 at 10:42**, 55 minutes after its release was published (Release
+  run 52089709622, at 09:47). It is one-way over alpha.49, by the four migrations of *who writes
+  to a mailbox* (0188): two of the ledger and two managed, applied under the hold.
+- **The way back is a copy of right before it.** alpha.49 was proven the day before (the owner:
+  *"Update proven came in yesterday"*), so live held no copy of an earlier state, and the deploy
+  took one before its migrations. `after` names that copy on its first day.
+- **`after` said ok to all twenty-one checks.**
+- **The outside probe ended green at 10:56** (run 52097908662), started on the owner's word (*"go
+  probe"*) at 10:54. The hold was lifted at 10:55, while it still ran, where the sheet puts the
+  probe first; so it went at alpha.49's deploy too. The order counts most at a one-way deploy:
+  while the hold is on, going back to the copy loses nothing.
+- **`before` was first asked from another directory than live's checkout**, and said so in its
+  first line (0187's Status).
+- **With it on live:** the fixes of 2026-12-26 (0093's Status), and *who writes* behind its two
+  switches, which nothing in the deploy's steps sets.
+- **alpha.49's `afternoon` was never asked.** It was due after the daily duties of 2026-12-26,
+  the day alpha.49 took (the entry below names the day after, a day late), and alpha.50 took
+  before it was asked.
+- Open: `afternoon` for alpha.50, after the daily duties of 2026-12-27, and its copy, until the
+  update is proven.
 
 **2026-12-26, records: live runs alpha.49 (T6), reversible from alpha.48.** Read from what the
 owner pasted and said; times are UTC.
