@@ -325,7 +325,7 @@ export function pathEndingRefusalReason(refusal: PathEndingRefusal, domain: Disc
           `${domain} is ended or kept once it has started, and it is paused now or has not started ` +
           'yet. Choose Review and start first.',
         nl:
-          `Beëindigen of blijven migreren (${name}) kan pas als het migreren ervan is gestart, en dat ` +
+          `Het kopiëren beëindigen of blijven kopiëren (${name}) kan pas als het kopiëren ervan is gestart. Dat ` +
           'is nu gepauzeerd of nog niet begonnen. Kies eerst Controleer en start.',
       };
     case 'not_a_path':

@@ -167,12 +167,12 @@ export function addressChangesSaid(changes: CompletionAddressChanges): Completio
         `${name.en}: ${d.changed} ${d.changed === 1 ? 'copy carries' : 'copies carry'} a new address.` +
         (waiting > 0 && ended
           ? ` ${waiting} ${one ? 'keeps' : 'keep'} the old address: this data type has ended here, so no pass ` +
-            `changes ${one ? 'it' : 'them'}. To change ${one ? 'it' : 'them'}, choose Keep migrating ` +
+            `changes ${one ? 'it' : 'them'}. To change ${one ? 'it' : 'them'}, choose Keep copying ` +
             `${name.en.toLowerCase()} on the Finish page first.`
           : '') +
         (waiting > 0 && choice
-          ? ` ${waiting} ${one ? 'keeps' : 'keep'} the old address: this data type migrates again only once ` +
-            `somebody chooses Keep migrating ${name.en.toLowerCase()} on the Finish page, so until then no pass ` +
+          ? ` ${waiting} ${one ? 'keeps' : 'keep'} the old address: this data type is copied again only once ` +
+            `somebody chooses Keep copying ${name.en.toLowerCase()} on the Finish page, so until then no pass ` +
             `changes ${one ? 'it' : 'them'}.`
           : '') +
         (waiting > 0 && !ended && !choice
@@ -191,12 +191,12 @@ export function addressChangesSaid(changes: CompletionAddressChanges): Completio
         `${name.nl}: ${d.changed} ${d.changed === 1 ? 'kopie heeft' : "kopieën hebben"} een nieuw adres.` +
         (waiting > 0 && ended
           ? ` ${waiting} ${one ? 'houdt' : 'houden'} het oude adres: dit gegevenstype is hier beëindigd, dus geen ` +
-            `ronde wijzigt ${one ? 'die' : 'ze'} nog. Kies eerst ${name.nl} blijven migreren op de pagina Afronden ` +
+            `ronde wijzigt ${one ? 'die' : 'ze'} nog. Kies eerst ${name.nl} blijven kopiëren op de pagina Afronden ` +
             `om ${one ? 'die' : 'ze'} te wijzigen.`
           : '') +
         (waiting > 0 && choice
-          ? ` ${waiting} ${one ? 'houdt' : 'houden'} het oude adres: dit gegevenstype wordt pas weer gemigreerd ` +
-            `als iemand ${name.nl} blijven migreren kiest op de pagina Afronden, dus tot dan wijzigt geen ronde ` +
+          ? ` ${waiting} ${one ? 'houdt' : 'houden'} het oude adres: dit gegevenstype wordt pas weer gekopieerd ` +
+            `als iemand ${name.nl} blijven kopiëren kiest op de pagina Afronden, dus tot dan wijzigt geen ronde ` +
             `${one ? 'die' : 'ze'}.`
           : '') +
         (waiting > 0 && !ended && !choice

@@ -90,10 +90,10 @@ describe('Addresses changed', () => {
     expect(lineOf(2)).toEqual({
       en:
         'Contacts: 4 copies carry a new address. 2 keep the old address: this data type has ended here, so no pass ' +
-        'changes them. To change them, choose Keep migrating contacts on the Finish page first.',
+        'changes them. To change them, choose Keep copying contacts on the Finish page first.',
       nl:
         'Contacten: 4 kopieën hebben een nieuw adres. 2 houden het oude adres: dit gegevenstype is hier beëindigd, dus ' +
-        'geen ronde wijzigt ze nog. Kies eerst Contacten blijven migreren op de pagina Afronden om ze te wijzigen.',
+        'geen ronde wijzigt ze nog. Kies eerst Contacten blijven kopiëren op de pagina Afronden om ze te wijzigen.',
     });
     expect(lineOf(1).en).toContain('1 keeps the old address: this data type has ended here, so no pass changes it.');
     expect(lineOf(1).nl).toContain('1 houdt het oude adres: dit gegevenstype is hier beëindigd, dus geen ronde wijzigt die nog.');
@@ -109,11 +109,11 @@ describe('Addresses changed', () => {
       }).lines[1]!;
     expect(lineOf(2)).toEqual({
       en:
-        'Calendars: 4 copies carry a new address. 2 keep the old address: this data type migrates again only once ' +
-        'somebody chooses Keep migrating calendars on the Finish page, so until then no pass changes them.',
+        'Calendars: 4 copies carry a new address. 2 keep the old address: this data type is copied again only once ' +
+        'somebody chooses Keep copying calendars on the Finish page, so until then no pass changes them.',
       nl:
-        "Agenda's: 4 kopieën hebben een nieuw adres. 2 houden het oude adres: dit gegevenstype wordt pas weer gemigreerd " +
-        "als iemand Agenda's blijven migreren kiest op de pagina Afronden, dus tot dan wijzigt geen ronde ze.",
+        "Agenda's: 4 kopieën hebben een nieuw adres. 2 houden het oude adres: dit gegevenstype wordt pas weer gekopieerd " +
+        "als iemand Agenda's blijven kopiëren kiest op de pagina Afronden, dus tot dan wijzigt geen ronde ze.",
     });
     expect(lineOf(1).en).toContain('1 keeps the old address: ');
     expect(lineOf(1).en).toContain('so until then no pass changes it.');

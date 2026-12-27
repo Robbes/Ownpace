@@ -263,7 +263,9 @@ export function linesOf(markdown: string): Text[] {
  * file → language → what it is held to. A mark that is not named is held to
  * none. `both` is a file that writes its two languages side by side.
  *
- * Lower a number in the change that mends the sentence. Never raise one.
+ * Lower a number in the change that mends the sentence. Never raise one. A
+ * file brought to nothing keeps its row, empty: it is held to nothing like a
+ * file that is not named, and `docs/LESSONS.md` still names this guard under it.
  */
 const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both', Counts>>>>> = {
   'apps/web/src/i18n/strings/addresses.ts': { en: { semicolon: 2, colon: 1 }, nl: { semicolon: 2, colon: 2 } },
@@ -272,7 +274,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/confirm.ts': { en: { dash: 4, semicolon: 17, colon: 10, long: 4 }, nl: { dash: 4, semicolon: 15, colon: 8, long: 7, kon: 3 } },
   'apps/web/src/i18n/strings/confirmed.ts': { en: { dash: 3, semicolon: 4, colon: 1 }, nl: { dash: 2, semicolon: 4, colon: 1 } },
   'apps/web/src/i18n/strings/connect.ts': { en: { dash: 13, semicolon: 38, colon: 28, long: 15 }, nl: { dash: 13, semicolon: 42, colon: 30, long: 18, kon: 1 } },
-  'apps/web/src/i18n/strings/finish.ts': { en: { dash: 4, semicolon: 14, colon: 8, long: 1 }, nl: { dash: 3, semicolon: 16, colon: 9, long: 2, kon: 1 } },
+  'apps/web/src/i18n/strings/finish.ts': {},
   'apps/web/src/i18n/strings/gifts.ts': { en: { colon: 6 }, nl: { colon: 9 } },
   'apps/web/src/i18n/strings/grant.ts': { en: { dash: 2, semicolon: 6, colon: 8, long: 5 }, nl: { semicolon: 5, colon: 8, long: 4, kon: 1 } },
   'apps/web/src/i18n/strings/migrations.ts': { en: { dash: 11, semicolon: 11, colon: 12, long: 6 }, nl: { dash: 11, semicolon: 17, colon: 13, long: 5, kon: 1 } },
