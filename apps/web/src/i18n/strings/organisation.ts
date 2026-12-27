@@ -181,7 +181,7 @@ export const en = {
   'sharing.group.applyFolderArmed': 'Press again to invite them all',
   'sharing.group.confirmFirst': 'First check each address: one press invites them all.',
   'sharing.group.confirmFirst.why':
-    'Your new provider mails an invitation to each person as soon as something is shared with them. You cannot take that mail back. So you confirm each address here, one at a time. Ownpace fills in the address the old account had. You decide whether it is still right. If someone has moved to a new address too, change it. An address you confirm is remembered for that person’s other rows in this migration.',
+    'The new provider mails an invitation to each person as soon as something is shared with them. You cannot take that mail back. So you confirm each address here, one at a time. Ownpace fills in the address the old account had. You decide whether it is still right. If someone has moved to a new address too, change it. An address you confirm is remembered for that person’s other rows in this migration.',
   'sharing.group.addressLabel': 'send to',
   'sharing.group.confirmOne': 'Confirm',
   'sharing.group.confirmed': 'confirmed',
@@ -470,7 +470,7 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.group.applyFolderArmed': 'Bevestig nogmaals om iedereen uit te nodigen',
   'sharing.group.confirmFirst': 'Controleer elk adres voordat u ze allemaal uitnodigt.',
   'sharing.group.confirmFirst.why':
-    'Uw nieuwe aanbieder mailt iedereen een uitnodiging zodra er iets met hen wordt gedeeld. Die mail kunt u niet terughalen. Daarom bevestigt u hier elk adres apart. Ownpace vult het adres in dat bij het oude account bekend was. U beslist of dat nog klopt. Heeft iemand zelf ook een nieuw adres? Pas het dan aan. Een adres dat u bevestigt, onthouden wij voor de andere regels van die persoon in deze migratie.',
+    'De nieuwe aanbieder mailt iedereen een uitnodiging zodra er iets met hen wordt gedeeld. Die mail kunt u niet terughalen. Daarom bevestigt u hier elk adres apart. Ownpace vult het adres in dat bij het oude account bekend was. U beslist of dat nog klopt. Heeft iemand zelf ook een nieuw adres? Pas het dan aan. Een adres dat u bevestigt, onthouden wij voor de andere regels van die persoon in deze migratie.',
   'sharing.group.addressLabel': 'sturen naar',
   'sharing.group.confirmOne': 'Bevestigen',
   'sharing.group.confirmed': 'bevestigd',

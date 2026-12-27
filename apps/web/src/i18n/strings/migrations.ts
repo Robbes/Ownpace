@@ -488,7 +488,7 @@ export const en = {
   // is a remedy only for a Google file, and a name the destination will never
   // store (Nextcloud refuses `.htaccess`) can come from any source.
   'failure.formatRefused':
-    'Your new provider does not accept this kind of file. Nothing is wrong with your account. The format or the name of this file is not allowed there. Rename the file in your old account, change the export format on the migration’s page, or leave these items behind.',
+    'The new provider does not accept this kind of file. Nothing is wrong with the account itself. The format or the name of this file is not allowed there. Rename the file in the old account, change the export format on the migration’s page, or leave these items behind.',
   // The same category on a CIRRUX account (workplan 0160, T2b), where it is
   // only ever a name: Cirrux takes any kind of file, counts no capitals or
   // accents, and refuses a few names. The owner read `target_refused`'s
@@ -907,7 +907,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.targetRefused':
     'De bestemming weigerde dit te accepteren. Veelvoorkomende oorzaken: geen vrije ruimte meer, een grens aan de grootte van één geüpload bestand, een alleen-lezen map, of ontbrekende rechten op het doelaccount. Als de doelserver antwoord gaf met een interne fout, dan kan die terug worden gelezen in het logboek van de bestemming zelf, niet in het antwoord dat wij terugkregen.',
   'failure.formatRefused':
-    'Uw nieuwe aanbieder accepteert dit soort bestand niet. Met uw account zelf is niets mis. Het ligt aan het formaat of de naam van dit bestand. Geef het in uw oude account een andere naam, wijzig het exportformaat op de pagina van de migratie, of laat deze items achter.',
+    'De nieuwe aanbieder accepteert dit soort bestand niet. Met het account zelf is niets mis. Het ligt aan het formaat of de naam van dit bestand. Geef het in het oude account een andere naam, wijzig het exportformaat op de pagina van de migratie, of laat deze items achter.',
   'failure.formatRefused.cirrux':
     'Niet gemigreerd: Cirrux Drive slaat het onder deze naam niet op. Er staat daar misschien een bestand met dezelfde naam in andere hoofdletters of accenten, of Cirrux weigert de naam zelf. Geef een van beide een andere naam en klik daarna op Probeer opnieuw, of laat het achter.',
   'failure.network':
