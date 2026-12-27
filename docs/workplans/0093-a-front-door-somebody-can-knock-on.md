@@ -2,7 +2,13 @@
 
 > **In one line:** Invite-only onboarding: the `access_request` table and public `POST /api/access-requests` with its rate limit, the RequestAccess and AccessRequests screens, Zitadel OIDC sign-in with PKCE, `GET /api/me`, and grant and invitation claim under RLS.
 
-## Status — 2026-12-26 (update this block at the end of every session)
+## Status — 2026-12-27 (update this block at the end of every session)
+
+**2026-12-27, records: the fixes of 2026-12-26 are on live.** alpha.50 took at 10:42 UTC (0132's
+Status). With it: renaming an organisation that is still called after an address, the Nextcloud
+address without a sign-in in it (0078), the folder named after a login with a backslash (0153), a
+second move at *Your new address* (0168), and *Replace credentials* showing where the server is
+(0078). Still open, as the entry below says: somebody going back to an address they once left.
 
 **2026-12-26, afternoon: the two points left open that morning are built.** The owner asked for
 them the same day (*"Add what you found but not build in the alpha."*).

@@ -2,7 +2,17 @@
 
 > **In one line:** Live's deploy ran from a sheet of some 37 pasted blocks whose expected output was written out by hand; `deploy-check.sh before`, `after` and `afternoon` work out every expectation from the tag, deploys.log, the copy's note and the stack, and print one short line per check, `ok` or `STOP`.
 
-## Status — 2026-12-26 (update this block at the end of every session)
+## Status — 2026-12-27 (update this block at the end of every session)
+
+**2026-12-27, records: the sixth deploy with it, of alpha.50 (T6).** Live took alpha.50 at 10:42
+UTC, one-way (0132's Status). `after` said ok to all twenty-one checks. **`before` was first asked
+from another directory than live's checkout.** It stopped at its first line, *no .env with live's
+marker here: run this from live's checkout*, and read nothing else: what that check is for. The
+shell was a `tmux` session left over from another day, which `tmux attach` opens in the directory
+it was left in; the guide's first step names both commands and does not say so (open).
+`afternoon` for alpha.49 was never asked: it was due after the duties of 2026-12-26, the day
+alpha.49 took (the entry below says the day after, a day late), and alpha.50 took first. For
+alpha.50 it is due after the duties of 2026-12-27, the day it took.
 
 **2026-12-26, records: the fifth deploy with it, of alpha.49 (T6).** Live took alpha.49 at 09:38
 UTC, reversible (0132's Status). `after` said ok to all twenty-one checks. `afternoon` for alpha.48
