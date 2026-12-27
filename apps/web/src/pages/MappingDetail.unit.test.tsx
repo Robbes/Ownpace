@@ -1585,7 +1585,7 @@ describe('the new address, on a migration’s page (0168 §6.3, D5)', () => {
           );
         }
       };
-      const ENDED = /^Keep the old address: 2\. Their data type has ended here, so no pass changes them\. To change them, choose Keep migrating on the Finish page first\.$/;
+      const ENDED = /^Keep the old address: 2\. Their data type has ended here, so no pass changes them\. To change them, choose Keep copying on the Finish page first\.$/;
       addressTableMock.mockResolvedValue({ rows: [CONFIRMED], door: selfhost ? 'page' : 'api', file: null });
 
       answer('done');
@@ -1636,7 +1636,7 @@ describe('the new address, on a migration’s page (0168 §6.3, D5)', () => {
       renderHub();
       expect(
         await screen.findByText(
-          'Keep the old address: 2. The grace period of their data type ended and nobody chose, so no pass changes them. To change them, choose Keep migrating on the Finish page first.',
+          'Keep the old address: 2. The grace period of their data type ended and nobody chose, so no pass changes them. To change them, choose Keep copying on the Finish page first.',
         ),
       ).toBeInTheDocument();
       // The five of the calendars, still in their grace period, are offered, and not the two of the contacts.

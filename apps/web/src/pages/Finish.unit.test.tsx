@@ -11,7 +11,7 @@
  * a checklist.
  *
  * Since 0128 T5 slice 7b the last step lists the migration's data types, each
- * with its own End and Keep migrating (the owner's D3 and D8), and step 4 asks
+ * with its own End and Keep copying (the owner's D3 and D8), and step 4 asks
  * for mail only: only mail's buttons wait for it. Each is two presses, the
  * first saying what it does (End since 2026-12-23).
  */
@@ -130,6 +130,14 @@ const emptyQueue = {
   },
 };
 
+/** The check of the one migration these tests draw, passed. */
+const PASSED = {
+  state: 'done',
+  startedAt: '2026-08-09T10:00:00Z',
+  finishedAt: '2026-08-09T10:05:00Z',
+  report: { 'acme-mail': { overallStatus: 'PASS', canProceedToCutover: true, contentEvidence: 'checked' } },
+} as const;
+
 function renderScreen() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -146,13 +154,15 @@ beforeEach(() => {
   fetchFailures.mockResolvedValue(emptyQueue);
   fetchMoves.mockResolvedValue(emptyQueue);
   fetchDeletions.mockResolvedValue(emptyQueue);
-  fetchVerifyReport.mockResolvedValue({ state: 'never-run' });
+  // A check that passed, so that End asks its plain question: what it asks
+  // after any other check is its own group, at the end of this file.
+  fetchVerifyReport.mockResolvedValue(PASSED);
   fetchMappingDataTypes.mockResolvedValue({ domains: [], endings: MAIL_ENDING.active });
 });
 
-const END_MAIL = /^End email$/;
+const END_MAIL = /^End copying email$/;
 /** End's second press, which is the one that ends it (2026-12-23). */
-const confirmEnd = (kind = 'email') => fireEvent.click(screen.getByRole('button', { name: `Yes, end ${kind}` }));
+const confirmEnd = (kind = 'email') => fireEvent.click(screen.getByRole('button', { name: `Yes, end copying ${kind}` }));
 
 describe('the migration state, said in words (workplan 0153 T1 (d))', () => {
   afterEach(() => {
@@ -195,7 +205,7 @@ describe('the cutover order', () => {
 
     const button = await screen.findByRole('button', { name: END_MAIL });
     expect(button).toBeDisabled();
-    const keep = screen.getByRole('button', { name: 'Keep migrating email' });
+    const keep = screen.getByRole('button', { name: 'Keep copying email' });
     expect(keep).toBeDisabled();
 
     // WHY, where a finger can read it (0145 T7 (a)): text under the row, not
@@ -215,11 +225,11 @@ describe('the cutover order', () => {
   it.each([
     [
       'en',
-      'Make new email arrive at the new system: with your own domain, change its mail settings (MX records) at your domain provider; with an address like @gmail.com, turn on forwarding to your new address. Then set up the mail app on your phone and computer for the new account.',
+      'Make new email arrive at the new provider. With your own domain, change its mail settings (MX records) at your domain provider. With an address like @gmail.com, turn on forwarding to your new address. Then set up the mail app on your phone and computer for the new account.',
     ],
     [
       'nl',
-      'Zorg dat nieuwe e-mail op het nieuwe systeem aankomt: hebt u een eigen domein, wijzig dan de mailinstellingen (MX-records) bij uw domeinaanbieder; hebt u een adres als @gmail.com, zet dan doorsturen aan naar uw nieuwe adres. Stel daarna de mail-app op uw telefoon en computer in voor het nieuwe account.',
+      'Zorg dat nieuwe e-mail bij de nieuwe aanbieder aankomt. Hebt u een eigen domein, wijzig dan de mailinstellingen (MX-records) bij uw domeinaanbieder. Hebt u een adres als @gmail.com, zet dan doorsturen aan naar uw nieuwe adres. Stel daarna de mail-app op uw telefoon en computer in voor het nieuwe account.',
     ],
   ] as const)('says how delivery moves for an own domain and for an address like @gmail.com, in %s (owner, 2026-10-18)', async (locale, body) => {
     // 'Change MX/DNS and reconfigure clients' was jargon on the step whose
@@ -256,9 +266,9 @@ describe('the cutover order', () => {
     renderScreen();
 
     expect(await screen.findByRole('status')).toHaveTextContent(STRINGS.en['finish.button.disabledTitle']);
-    expect(screen.getByRole('button', { name: 'End calendar' })).not.toHaveAccessibleDescription();
+    expect(screen.getByRole('button', { name: 'End copying calendar' })).not.toHaveAccessibleDescription();
 
-    fireEvent.click(screen.getByLabelText(/Delivery now goes to the new system/));
+    fireEvent.click(screen.getByLabelText(/New mail now arrives at the new provider/));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: END_MAIL })).not.toHaveAccessibleDescription();
   });
@@ -292,7 +302,7 @@ describe('the cutover order', () => {
     renderScreen();
 
     expect(
-      await screen.findByText(/will not be migrated, and nothing will report it/),
+      await screen.findByText(/is no longer copied to the new one\. Nobody is told either, because Ownpace no longer looks\./),
     ).toBeInTheDocument();
   });
 
@@ -301,7 +311,7 @@ describe('the cutover order', () => {
     endOrKeepDataType.mockResolvedValue({ changed: true, migration: { from: 'active', to: 'done' } });
     renderScreen();
 
-    fireEvent.click(await screen.findByLabelText(/Delivery now goes to the new system/));
+    fireEvent.click(await screen.findByLabelText(/New mail now arrives at the new provider/));
     const button = screen.getByRole('button', { name: END_MAIL });
     expect(button).toBeEnabled();
 
@@ -313,14 +323,14 @@ describe('the cutover order', () => {
   // 2026-12-23: with the question open, the tick taken off again left its
   // button to press, and mail ended before its delivery had moved.
   it.each([
-    ['end', END_MAIL, /^Yes, end email$/],
-    ['keep', /^Keep migrating email$/, STRINGS.en['lane.confirm']],
+    ['end', END_MAIL, /^Yes, end copying email$/],
+    ['keep', /^Keep copying email$/, STRINGS.en['lane.confirm']],
   ] as const)('the second press of %s waits for the delivery as the first does', async (ending, first, second) => {
     fetchStatus.mockResolvedValue(statusReport('active'));
     endOrKeepDataType.mockResolvedValue({ changed: true });
     renderScreen();
 
-    const tick = await screen.findByLabelText(/Delivery now goes to the new system/);
+    const tick = await screen.findByLabelText(/New mail now arrives at the new provider/);
     fireEvent.click(tick);
     fireEvent.click(screen.getByRole('button', { name: first }));
     expect(screen.getByRole('button', { name: second })).toBeEnabled();
@@ -346,25 +356,26 @@ describe('the cutover order', () => {
     endOrKeepDataType.mockResolvedValue({ changed: true });
     renderScreen();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'End calendar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'End copying calendar' }));
     expect(endOrKeepDataType).not.toHaveBeenCalled();
     expect(
       screen.getByText(
-        'After this, what is new or changed in your old account is no longer copied; what is copied stays. You cannot ' +
-          'undo this. You can still choose Keep migrating calendar later; then only new items come across.',
+        'This ends the copying of calendar from the old account. Nothing is deleted, in the old account or in the new ' +
+          'one. What still arrives in the old account stays there. You cannot undo this. What you can do later is ' +
+          'choose Keep copying calendar. Then new items come across again, and changes to items already copied do not.',
       ),
     ).toBeInTheDocument();
 
     // Not now takes it back to where it was, and Keep asks in its place, never beside it.
     fireEvent.click(screen.getByRole('button', { name: STRINGS.en['lane.cancel'] }));
     expect(screen.queryByText(/You cannot undo this/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'End calendar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Keep migrating calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'End copying calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep copying calendar' }));
     expect(screen.queryByText(/You cannot undo this/)).not.toBeInTheDocument();
     expect(screen.getByText(STRINGS.en['lane.intro'])).toBeInTheDocument();
     expect(endOrKeepDataType).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'End calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'End copying calendar' }));
     confirmEnd('calendar');
     await waitFor(() => expect(endOrKeepDataType).toHaveBeenCalledTimes(1));
     expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'calendar', 'end', false);
@@ -385,15 +396,16 @@ describe('the cutover order', () => {
           </QueryClientProvider>
         </LocaleProvider>,
       );
-      fireEvent.click(await screen.findByRole('button', { name: 'Agenda beëindigen' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Kopiëren van agenda beëindigen' }));
       expect(
         screen.getByText(
-          'Hierna wordt wat nieuw of gewijzigd is in uw oude account niet meer gekopieerd; wat gekopieerd is, blijft ' +
-            'staan. U kunt dit niet ongedaan maken. Later kunt u nog wel kiezen voor Agenda blijven migreren; dan ' +
-            'komen alleen nieuwe items mee.',
+          'Hiermee eindigt het kopiëren van agenda uit het oude account. Er wordt niets verwijderd, niet in het oude ' +
+            'account en niet in het nieuwe. Wat nog in het oude account binnenkomt, blijft daar staan. U kunt dit niet ' +
+            'ongedaan maken. Wel kunt u later kiezen voor Agenda blijven kopiëren. Dan komen nieuwe items weer mee, en ' +
+            'wijzigingen in wat al gekopieerd is niet.',
         ),
       ).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Ja, agenda beëindigen' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ja, kopiëren van agenda beëindigen' })).toBeInTheDocument();
       expect(endOrKeepDataType).not.toHaveBeenCalled();
     } finally {
       globalThis.localStorage.removeItem('ownpace.locale');
@@ -411,7 +423,7 @@ describe('the cutover order', () => {
     renderScreen();
 
     expect(await screen.findByRole('button', { name: END_MAIL })).toBeDisabled();
-    const calendars = screen.getByRole('button', { name: 'End calendar' });
+    const calendars = screen.getByRole('button', { name: 'End copying calendar' });
     expect(calendars).toBeEnabled();
     fireEvent.click(calendars);
     confirmEnd('calendar');
@@ -429,7 +441,7 @@ describe('the cutover order', () => {
 
     expect(await screen.findByText(`4. ${STRINGS.en['finish.step5.title']}`)).toBeInTheDocument();
     expect(screen.queryByText(STRINGS.en['finish.step4.title'], { exact: false })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'End files' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'End copying files' })).toBeEnabled();
   });
 
   it('tells a migration without mail to carry the permissions across before the switch, not before a delivery move', async () => {
@@ -491,7 +503,7 @@ describe('the cutover order', () => {
     renderScreen();
 
     expect(await screen.findByRole('button', { name: END_MAIL })).toBeEnabled();
-    expect(screen.queryByLabelText(/Delivery now goes to the new system/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/New mail now arrives at the new provider/)).not.toBeInTheDocument();
     expect(screen.getByText(STRINGS.en['finish.ending.phase.cutover'])).toBeInTheDocument();
   });
 
@@ -508,7 +520,7 @@ describe('the cutover order', () => {
     endOrKeepDataType.mockResolvedValue({ changed: true });
     renderScreen();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Keep migrating calendar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep copying calendar' }));
     expect(endOrKeepDataType).not.toHaveBeenCalled();
     expect(screen.getByText(STRINGS.en['lane.intro'])).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: STRINGS.en['lane.confirm'] }));
@@ -524,9 +536,9 @@ describe('the cutover order', () => {
     );
     renderScreen();
 
-    expect(await screen.findByRole('button', { name: 'End calendar' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Keep migrating calendar' })).not.toBeInTheDocument();
-    expect(screen.getByText(/You stopped Calendar\. End it, or resume it/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'End copying calendar' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Keep copying calendar' })).not.toBeInTheDocument();
+    expect(screen.getByText(/You stopped Calendar\. End its copying here, or resume it/)).toBeInTheDocument();
   });
 
   it('says plainly that nothing is added or removed, because "finish" reads destructive', async () => {
@@ -535,7 +547,7 @@ describe('the cutover order', () => {
     fetchStatus.mockResolvedValue(statusReport('active'));
     renderScreen();
     expect(
-      await screen.findByText(/Nothing is added to or removed from either system/),
+      await screen.findByText(/Nothing is added to or removed from either account/),
     ).toBeInTheDocument();
   });
 });
@@ -558,7 +570,7 @@ describe('a grace period that ended while nobody chose (0128 D7)', () => {
 
     expect(
       await screen.findByText(
-        /^The grace period of Email ended on .+, and nobody chose, so it no longer migrates\. End it, or keep migrating\.$/,
+        /^The grace period of Email ended on .+, and nobody chose, so it is no longer copied\. End its copying, or keep copying\.$/,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/The grace period of Calendar/)).not.toBeInTheDocument();
@@ -588,9 +600,9 @@ describe('the failure queue', () => {
     renderScreen();
 
     expect(await screen.findByText(/Deletions and moves do not hold up finishing/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '3 deleted on the old system' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '3 deleted in the old account' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '2 moved' })).toBeInTheDocument();
-    expect(screen.queryByText(/decide about each one first/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Decide about each one first/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Only the first blocks/)).not.toBeInTheDocument();
   });
 
@@ -598,7 +610,7 @@ describe('the failure queue', () => {
     fetchStatus.mockResolvedValue(statusReport('active', 3));
     renderScreen();
 
-    expect(await screen.findByText(/hold up finishing: decide about each one first/)).toBeInTheDocument();
+    expect(await screen.findByText(/hold up finishing\. Decide about each one first/)).toBeInTheDocument();
     expect(screen.queryByText(/do not hold up finishing/)).not.toBeInTheDocument();
     expect(screen.queryByText(/the other two/)).not.toBeInTheDocument();
   });
@@ -620,9 +632,9 @@ describe('the failure queue', () => {
         </LocaleProvider>,
       );
 
-      const line = (await screen.findByRole('link', { name: '1 kon niet worden gemigreerd' })).parentElement!;
+      const line = (await screen.findByRole('link', { name: '1 kon niet worden gekopieerd' })).parentElement!;
       expect(line).toHaveTextContent(
-        `1 kon niet worden gemigreerd, 1 verwijderd op het oude systeem, 1 verplaatst. ${STRINGS.nl['finish.step2.blocks']} ${STRINGS.nl['finish.step2.doNotBlock']}`,
+        `1 kon niet worden gekopieerd, 1 verwijderd in het oude account, 1 verplaatst. ${STRINGS.nl['finish.step2.blocks']} ${STRINGS.nl['finish.step2.doNotBlock']}`,
       );
     } finally {
       globalThis.localStorage.removeItem('ownpace.locale');
@@ -642,9 +654,9 @@ describe('the failure queue', () => {
     );
     renderScreen();
 
-    fireEvent.click(await screen.findByLabelText(/Delivery now goes to the new system/));
+    fireEvent.click(await screen.findByLabelText(/New mail now arrives at the new provider/));
     // No force option exists yet.
-    expect(screen.queryByText(/anyway, leaving them behind/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/anyway, and leave these items behind/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: END_MAIL }));
     confirmEnd();
@@ -653,9 +665,9 @@ describe('the failure queue', () => {
       await screen.findByText('3 item(s) of email could not be migrated and are awaiting a decision.'),
     ).toBeInTheDocument();
     // Now it does, with the cost stated above it.
-    const force = screen.getByRole('button', { name: 'End email anyway, leaving them behind' });
+    const force = screen.getByRole('button', { name: 'End copying email anyway, and leave these items behind' });
     // Which waits for the delivery too, should the tick be taken off (2026-12-23).
-    const tick = screen.getByLabelText(/Delivery now goes to the new system/);
+    const tick = screen.getByLabelText(/New mail now arrives at the new provider/);
     fireEvent.click(tick);
     expect(force).toBeDisabled();
     fireEvent.click(tick);
@@ -679,7 +691,7 @@ describe('a migration that cannot be finished', () => {
 
     expect(await screen.findByText(/Never started, so there is nothing to finish/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: END_MAIL })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Keep migrating/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Keep copying/ })).not.toBeInTheDocument();
   });
 
   // 2026-12-23: a migration paused at 900 of 3,000 messages was told it was
@@ -705,11 +717,11 @@ describe('a migration that cannot be finished', () => {
     fetchStatus.mockResolvedValue(statusReport('done'));
     renderScreen();
 
-    expect(await screen.findByText(/no longer syncs/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing is copied any more/)).toBeInTheDocument();
     expect(screen.queryByText(/Run the check/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: END_MAIL })).not.toBeInTheDocument();
     expect(screen.getByText(STRINGS.en['finish.each.title'])).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Keep migrating email' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Keep copying email' })).toBeEnabled();
   });
 });
 
@@ -773,7 +785,7 @@ describe('the per-mapping mode (workplan 0019 T5)', () => {
     });
     renderPerMapping();
 
-    expect(await screen.findByRole('button', { name: 'End files' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'End copying files' })).toBeEnabled();
     expect(fetchMappingDataTypes).toHaveBeenCalledWith('acme-mail');
   });
 
@@ -823,14 +835,14 @@ describe('force is offered only when the refusal explained it (0038 T1)', () => 
     endOrKeepDataType.mockRejectedValueOnce(new Error('network timeout'));
     renderScreen();
 
-    fireEvent.click(await screen.findByLabelText(/Delivery now goes to the new system/));
+    fireEvent.click(await screen.findByLabelText(/New mail now arrives at the new provider/));
     fireEvent.click(screen.getByRole('button', { name: END_MAIL }));
     confirmEnd();
 
     expect(await screen.findByText(/network timeout/)).toBeInTheDocument();
     // The missing test the fleet named: clicking force after a timeout would
     // retry with force=true and silently skip the informed-refusal gate.
-    expect(screen.queryByText(/anyway, leaving them behind/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/anyway, and leave these items behind/)).not.toBeInTheDocument();
     // A plain retry, force=false.
     endOrKeepDataType.mockResolvedValue({ changed: true });
     fireEvent.click(screen.getByRole('button', { name: END_MAIL }));
@@ -849,12 +861,12 @@ describe('force is offered only when the refusal explained it (0038 T1)', () => 
     );
     renderScreen();
 
-    fireEvent.click(await screen.findByLabelText(/Delivery now goes to the new system/));
+    fireEvent.click(await screen.findByLabelText(/New mail now arrives at the new provider/));
     fireEvent.click(screen.getByRole('button', { name: END_MAIL }));
     confirmEnd();
 
     expect(await screen.findByText(/once it has started/)).toBeInTheDocument();
-    expect(screen.queryByText(/anyway, leaving them behind/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/anyway, and leave these items behind/)).not.toBeInTheDocument();
   });
 });
 
@@ -877,7 +889,7 @@ describe('a done mapping keeps its aftermath (0038 T2)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Run a pass now/ }));
 
-    expect(await screen.findByText(/a pass may still be running/)).toBeInTheDocument();
+    expect(await screen.findByText(/A pass may still be running/)).toBeInTheDocument();
     expect(screen.getByText('upstream timeout after 30s')).toBeInTheDocument();
     expect(screen.queryByText(/nothing ran/)).not.toBeInTheDocument();
   });
@@ -988,6 +1000,7 @@ describe('the checklist checks what it claims to check (0038 T3)', () => {
 
   it('step 1 says no check has run when none has', async () => {
     fetchStatus.mockResolvedValue(statusReport('active'));
+    fetchVerifyReport.mockResolvedValue({ state: 'never-run' });
     renderScreen();
 
     expect(await screen.findByText('No check has run yet.')).toBeInTheDocument();
@@ -999,7 +1012,7 @@ describe('the checklist checks what it claims to check (0038 T3)', () => {
     renderScreen();
 
     expect(await screen.findByText(/moves table unreachable/)).toBeInTheDocument();
-    expect(screen.getByText(/not the same as clear/)).toBeInTheDocument();
+    expect(screen.getByText(/not the same as nothing waiting/)).toBeInTheDocument();
     expect(screen.queryByText('Reading…')).not.toBeInTheDocument();
     // The End stays usable — the server re-checks anyway.
     expect(screen.getByRole('button', { name: END_MAIL })).toBeInTheDocument();
@@ -1039,7 +1052,7 @@ describe('a stopped data type is named where the final pass is', () => {
     renderScreen();
     expect(
       await screen.findByText(
-        'Calendar is stopped and not in this pass: its 412 copies stay as they were.',
+        'Calendar is stopped and not in this pass. Its 412 copies stay as they were.',
       ),
     ).toBeInTheDocument();
   });
@@ -1048,7 +1061,7 @@ describe('a stopped data type is named where the final pass is', () => {
     fetchStatus.mockResolvedValue(withCalendar(calendar('stopped', 1)));
     renderScreen();
     expect(
-      await screen.findByText('Calendar is stopped and not in this pass: its one copy stays as it was.'),
+      await screen.findByText('Calendar is stopped and not in this pass. Its one copy stays as it was.'),
     ).toBeInTheDocument();
   });
 
@@ -1081,7 +1094,7 @@ describe('a stopped data type is named where the final pass is', () => {
     fetchMappingDataTypes.mockResolvedValue({ domains: [calendar('stopped', 7)] });
     renderPerMapping();
     expect(
-      await screen.findByText('Calendar is stopped and not in this pass: its 7 copies stay as they were.'),
+      await screen.findByText('Calendar is stopped and not in this pass. Its 7 copies stay as they were.'),
     ).toBeInTheDocument();
     expect(fetchMappingDataTypes).toHaveBeenCalledWith('acme-mail');
   });
@@ -1189,13 +1202,13 @@ describe('a test migration on the Finish page (workplan 0162 T3)', () => {
 
     fireEvent.click(await screen.findByLabelText(STRINGS[locale]['finish.step4.checkbox']));
     fireEvent.click(
-      screen.getByRole('button', { name: locale === 'en' ? END_MAIL : /^E-mail beëindigen$/ }),
+      screen.getByRole('button', { name: locale === 'en' ? END_MAIL : /^Kopiëren van e-mail beëindigen$/ }),
     );
-    fireEvent.click(screen.getByRole('button', { name: locale === 'en' ? 'Yes, end email' : 'Ja, e-mail beëindigen' }));
+    fireEvent.click(screen.getByRole('button', { name: locale === 'en' ? 'Yes, end copying email' : 'Ja, kopiëren van e-mail beëindigen' }));
 
     expect(await screen.findByText(NOT_FINISHED[locale])).toBeInTheDocument();
     expect(screen.queryByText(NOT_FINISHED[locale === 'en' ? 'nl' : 'en'])).not.toBeInTheDocument();
-    expect(screen.queryByText(/anyway, leaving them behind|toch beëindigen/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/anyway|toch beëindigen/)).not.toBeInTheDocument();
   });
 });
 
@@ -1243,7 +1256,7 @@ describe('only the last 90 days is not switched over (workplan 0170, D8)', () =>
     expect(link.getAttribute('href')).toBe('/mappings/acme-mail');
     // No switch-over, in any of its forms.
     expect(screen.queryByRole('button', { name: END_MAIL })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Keep migrating/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Keep copying/ })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByText(/End or keep copying each data type/)).toBeNull();
   });
@@ -1364,5 +1377,253 @@ describe('only the last 90 days is not switched over (workplan 0170, D8)', () =>
     } finally {
       globalThis.localStorage.removeItem('ownpace.locale');
     }
+  });
+});
+
+/**
+ * SWITCHING OVER, SAID WHERE IT HAPPENS (workplan 0189 T1; the review of
+ * 2026-12-27, F19 to F21).
+ *
+ * For weeks a card says *Ready to switch*. On the page where it happens no
+ * button said the word, and the two that did the work were named after the
+ * machinery: *End email* reads as ending the mail to somebody afraid of losing
+ * it. A data type could be ended while its check had failed or had never run,
+ * and the question was the same sentence as after a pass. After the press one
+ * grey word changed, at the moment of greatest doubt.
+ *
+ * So the page says what switching over means before its first step. Each
+ * press names what it ends or keeps: the copying. The question says when the
+ * check did not pass, runs or never ran, and the yes is then *End copying …
+ * anyway*, outlined and not filled: said, and not blocked (the owner,
+ * 2026-12-27). And an ending says what stays and what is left to do.
+ */
+describe('switching over, said where it happens (workplan 0189 T1)', () => {
+  const PASSED_CHECK = {
+    state: 'done',
+    startedAt: '2026-12-27T10:00:00Z',
+    finishedAt: '2026-12-27T10:05:00Z',
+    report: { 'acme-mail': { overallStatus: 'PASS', canProceedToCutover: true, contentEvidence: 'checked' } },
+  } as const;
+  const report = (overallStatus: string) => ({
+    ...PASSED_CHECK,
+    report: { 'acme-mail': { overallStatus, canProceedToCutover: false } },
+  });
+  const CALENDAR: PathEndingChoice[] = [{ domain: 'calendar', phase: 'active', stopped: false, offers: ['end', 'keep'] }];
+
+  function renderIn(locale: 'en' | 'nl') {
+    globalThis.localStorage.setItem('ownpace.locale', locale);
+    return render(
+      <LocaleProvider>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter>
+            <Finish />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+  }
+  afterEach(() => {
+    globalThis.localStorage.removeItem('ownpace.locale');
+  });
+
+  it.each([
+    [
+      'en',
+      'What switching over means',
+      'You start using the new account. From then on the apps on the phone and the computer point at the new provider. ' +
+        'Nothing is deleted in the old account, and it keeps working until you close it yourself. ' +
+        'Take as long as you like between the steps.',
+    ],
+    [
+      'nl',
+      'Wat overstappen betekent',
+      'U gaat het nieuwe account gebruiken. Vanaf dan wijzen de apps op de telefoon en de computer naar de nieuwe aanbieder. ' +
+        'In het oude account wordt niets verwijderd, en het blijft werken tot u het zelf opzegt. ' +
+        'Neem tussen de stappen zo veel tijd als u wilt.',
+    ],
+  ] as const)('says what switching over means before the first step, in %s', async (locale, title, body) => {
+    fetchStatus.mockResolvedValue(statusReport('active'));
+    const { container } = renderIn(locale);
+
+    const box = (await screen.findByText(title)).closest('[data-finish-switch]')!;
+    expect(box).toHaveTextContent(body);
+    // Before the first step, and once on the page.
+    const steps = container.querySelector('ol')!;
+    expect(box.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelectorAll('[data-finish-switch]')).toHaveLength(1);
+  });
+
+  it('does not explain switching over to a migration that is finished', async () => {
+    fetchStatus.mockResolvedValue(statusReport('done'));
+    renderIn('en');
+    await screen.findByText(STRINGS.en['finish.each.title']);
+    expect(screen.queryByText('What switching over means')).toBeNull();
+  });
+
+  it.each([
+    ['en', 'End copying calendar', 'Keep copying calendar', 'Yes, end copying calendar'],
+    ['nl', 'Kopiëren van agenda beëindigen', 'Agenda blijven kopiëren', 'Ja, kopiëren van agenda beëindigen'],
+  ] as const)('names each press after what it does to the copying, in %s', async (locale, end, keep, yes) => {
+    fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+    fetchVerifyReport.mockResolvedValue(PASSED_CHECK);
+    renderIn(locale);
+
+    fireEvent.click(await screen.findByRole('button', { name: end }));
+    expect(screen.getByRole('button', { name: keep })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: yes })).toBeInTheDocument();
+    // Nothing on the page still ends "the calendar" itself.
+    expect(screen.queryByRole('button', { name: /^(End calendar|Agenda beëindigen)$/ })).toBeNull();
+  });
+
+  describe('a data type ended while its check is not a pass (F20)', () => {
+    const SAYS = {
+      noRun: {
+        en: 'No check has run yet, so nobody has compared the two accounts. Run the check first (step 1).',
+        nl: 'Er is nog geen verificatie uitgevoerd. Niemand heeft de twee accounts dus vergeleken. Voer eerst de verificatie uit (stap 1).',
+      },
+      running: {
+        en: 'A check is running now, so nobody has compared the two accounts yet. Wait for its result (step 1).',
+        nl: 'Er loopt nu een verificatie. De twee accounts zijn dus nog niet vergeleken. Wacht op de uitkomst (stap 1).',
+      },
+      failed: {
+        en: 'The last check did not pass. Look at what it found first (step 1). If you end the copying now, whatever did not arrive stays only in the old account.',
+        nl: 'De laatste verificatie is niet geslaagd. Bekijk eerst wat er is gevonden (stap 1). Beëindigt u het kopiëren nu, dan staat wat niet is aangekomen alleen nog in het oude account.',
+      },
+      notEnough: {
+        en: 'The result of the last check is not enough to finish yet. Look at what it found first (step 1). If you end the copying now, whatever did not arrive stays only in the old account.',
+        nl: 'De uitkomst van de laatste verificatie is nog niet genoeg om af te ronden. Bekijk eerst wat er is gevonden (stap 1). Beëindigt u het kopiëren nu, dan staat wat niet is aangekomen alleen nog in het oude account.',
+      },
+    } as const;
+    const CHECKS = {
+      noRun: { state: 'never-run' },
+      running: { state: 'running', startedAt: '2026-12-27T10:00:00Z' },
+      failed: report('FAIL'),
+      // Passed, with warnings, under the score finishing needs: "did not pass" would contradict it.
+      notEnough: report('WARN'),
+    } as const;
+
+    for (const locale of ['en', 'nl'] as const) {
+      it.each(Object.keys(SAYS) as Array<keyof typeof SAYS>)(
+        `says so in the question and makes the yes an "anyway", in ${locale}: %s`,
+        async (which) => {
+          fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+          fetchVerifyReport.mockResolvedValue(CHECKS[which]);
+          endOrKeepDataType.mockResolvedValue({ changed: true });
+          renderIn(locale);
+
+          const end = locale === 'en' ? 'End copying calendar' : 'Kopiëren van agenda beëindigen';
+          const anyway = locale === 'en' ? 'End copying calendar anyway' : 'Kopiëren van agenda toch beëindigen';
+          // The check's own answer is in before the question is opened.
+          await screen.findByText(STRINGS[locale][which === 'running' ? 'finish.step1.running' : which === 'noRun' ? 'finish.step1.noRun' : which === 'failed' ? 'finish.step1.failed' : 'finish.step1.notPassed'], { exact: false });
+          fireEvent.click(screen.getByRole('button', { name: end }));
+
+          const warning = screen.getByText(SAYS[which][locale]);
+          expect(warning).toBeVisible();
+          // The yes says that it goes against the check, and is outlined, not filled.
+          const yes = screen.getByRole('button', { name: anyway });
+          expect(yes.className).toMatch(/border-amber-600/);
+          expect(yes.className).not.toMatch(/bg-blue-700/);
+          expect(screen.queryByRole('button', { name: /^(Yes, end copying calendar|Ja, kopiëren van agenda beëindigen)$/ })).toBeNull();
+          // What ends and what stays is still said under it.
+          expect(warning.closest('div')).toHaveTextContent(locale === 'en' ? 'You cannot undo this.' : 'U kunt dit niet ongedaan maken.');
+
+          // Said, and not blocked (the owner, 2026-12-27): the press goes through.
+          fireEvent.click(yes);
+          await waitFor(() => expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'calendar', 'end', false));
+        },
+      );
+    }
+
+    it('says nothing of the check, and keeps the plain yes, after a check that passed', async () => {
+      fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+      fetchVerifyReport.mockResolvedValue(PASSED_CHECK);
+      renderIn('en');
+
+      await screen.findByText('The check passed.');
+      fireEvent.click(screen.getByRole('button', { name: 'End copying calendar' }));
+      for (const said of Object.values(SAYS)) expect(screen.queryByText(said.en)).toBeNull();
+      const yes = screen.getByRole('button', { name: 'Yes, end copying calendar' });
+      expect(yes.className).toMatch(/bg-blue-700/);
+      expect(screen.queryByRole('button', { name: /anyway/ })).toBeNull();
+    });
+
+    it('says nothing of a check it could not read: not known is not failed', async () => {
+      fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+      fetchVerifyReport.mockRejectedValue(new Error('report unreachable'));
+      renderIn('en');
+
+      await screen.findByText(/Could not read the check status/);
+      fireEvent.click(screen.getByRole('button', { name: 'End copying calendar' }));
+      for (const said of Object.values(SAYS)) expect(screen.queryByText(said.en)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Yes, end copying calendar' })).toBeInTheDocument();
+    });
+
+    it('asks nothing of the check where a test migration is never finished', async () => {
+      fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+      fetchVerifyReport.mockResolvedValue({
+        ...PASSED_CHECK,
+        report: { 'acme-mail': { overallStatus: 'PASS', canProceedToCutover: false, testMarker: '[OP-TEST]' } },
+      });
+      renderIn('en');
+
+      await screen.findByText(A_TEST_IS_NOT_FINISHED.en, { exact: false });
+      fireEvent.click(screen.getByRole('button', { name: 'End copying calendar' }));
+      for (const said of Object.values(SAYS)) expect(screen.queryByText(said.en)).toBeNull();
+    });
+  });
+
+  describe('after the press (F21)', () => {
+    it.each([
+      [
+        'en',
+        'Finished. Nothing is copied any more, and nothing more is reported for this migration. The old account is as it was. Ownpace deleted nothing there.',
+        'Three things are still yours to do for mail. Tell people the new address. Set up the mail app on the phone and the computer. Leave forwarding on for a while.',
+        'Do not close the old account yet. Wait until you are sure that nothing is missing. Ownpace can still read it until you take that access back. The report says how.',
+      ],
+      [
+        'nl',
+        'Afgerond. Er wordt niets meer gekopieerd, en over deze migratie wordt niets meer gemeld. Het oude account is zoals het was. Ownpace heeft daar niets verwijderd.',
+        'Voor e-mail doet u zelf nog drie dingen. Geef het nieuwe adres door. Stel de mail-app op de telefoon en de computer in. Laat het doorsturen nog een tijd aanstaan.',
+        'Zeg het oude account nog niet op. Wacht tot u zeker weet dat er niets ontbreekt. Ownpace kan het nog lezen tot u die toegang intrekt. In het rapport staat hoe.',
+      ],
+    ] as const)('a finished migration says what stays, what is left to do, and not to close the old account yet, in %s', async (locale, note, mail, oldAccount) => {
+      fetchStatus.mockResolvedValue(statusReport('done'));
+      renderIn(locale);
+
+      expect(await screen.findByText(note)).toBeInTheDocument();
+      expect(screen.getByText(mail)).toBeInTheDocument();
+      expect(screen.getByText(oldAccount)).toBeInTheDocument();
+      // The report that says how is on the same page.
+      expect(screen.getByText(STRINGS[locale]['finish.aftermath.title'])).toBeInTheDocument();
+    });
+
+    it('says nothing of mail to a finished migration that carried none', async () => {
+      fetchStatus.mockResolvedValue(
+        statusReport('done', 0, [{ domain: 'file', phase: 'done', stopped: false, offers: ['keep'] }]),
+      );
+      renderIn('en');
+
+      await screen.findByText(/Do not close the old account yet/);
+      expect(screen.queryByText(/still yours to do for mail/)).toBeNull();
+    });
+
+    it.each([
+      ['en', 'Copying email has ended. What was copied stays, and nothing was deleted in the old account.'],
+      ['nl', 'Het kopiëren van e-mail is beëindigd. Wat gekopieerd is, blijft staan, en in het oude account is niets verwijderd.'],
+    ] as const)('a data type whose copying has ended says so under its row while another goes on, in %s', async (locale, ended) => {
+      fetchStatus.mockResolvedValue(
+        statusReport('active', 0, [
+          { domain: 'email', phase: 'done', stopped: false, offers: ['keep'] },
+          { domain: 'calendar', phase: 'active', stopped: false, offers: ['end', 'keep'] },
+        ]),
+      );
+      renderIn(locale);
+
+      const said = await screen.findByText(ended);
+      const row = said.closest('li')!;
+      expect(within(row).getByText(STRINGS[locale]['finish.ending.phase.done'])).toBeInTheDocument();
+      // And only under the one that ended.
+      expect(screen.getAllByText(ended)).toHaveLength(1);
+    });
   });
 });

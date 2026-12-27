@@ -185,7 +185,7 @@ export interface VerificationDeps {
     readonly unguardedKeys?: ReadonlyArray<string>;
     /** Of `olderKeys`, those left because their source changed after the switch (ADR-0055 decision 6). */
     readonly leftKeys?: ReadonlyArray<string>;
-    /** What the rest wait for: the next pass, past the data type's cutover the press (workplan 0168 D5), or its owner's *Keep migrating*. */
+    /** What the rest wait for: the next pass, past the data type's cutover the press (workplan 0168 D5), or its owner's *Keep copying*. */
     readonly waitsFor?: AddressChangeWaitsFor;
   }>;
   
@@ -1038,7 +1038,7 @@ async function verifyDataType(
         `change to reach it, so no content was compared. The cutover is held. ` +
         'Check again after ' +
         (address?.waitsFor === 'ended' || address?.waitsFor === 'choice'
-          ? 'choosing Keep migrating on the Finish page, pressing Apply the new addresses here too, on the migration\'s page, and the pass after it.'
+          ? 'choosing Keep copying on the Finish page, pressing Apply the new addresses here too, on the migration\'s page, and the pass after it.'
           : address?.waitsFor === 'press'
             ? 'pressing Apply the new addresses here too, on the migration\'s page, and the pass after it.'
             : 'the next pass.'),
@@ -1120,10 +1120,10 @@ async function verifyDataType(
       message:
         (address.waitsFor === 'ended'
           ? `${waitingCount} ${dataType} item(s) keep the old address: this data type has ended, so no pass makes the change. ` +
-            'To make it, choose Keep migrating on the Finish page first, then press Apply the new addresses here too, on the migration\'s page. '
+            'To make it, choose Keep copying on the Finish page first, then press Apply the new addresses here too, on the migration\'s page. '
           : address.waitsFor === 'choice'
-            ? `${waitingCount} ${dataType} item(s) keep the old address: this data type migrates again only once somebody chooses ` +
-              'Keep migrating on the Finish page, so until then no pass makes the change. To make it, choose that first, then press ' +
+            ? `${waitingCount} ${dataType} item(s) keep the old address: this data type is copied again only once somebody chooses ` +
+              'Keep copying on the Finish page, so until then no pass makes the change. To make it, choose that first, then press ' +
               'Apply the new addresses here too, on the migration\'s page. '
             : `${waitingCount} ${dataType} item(s) wait for an address change to reach them, ` +
               (address.waitsFor === 'press'

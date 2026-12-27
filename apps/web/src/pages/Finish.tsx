@@ -76,7 +76,8 @@ import MappingHubLink from '../components/MappingHubLink.tsx';
 import StateChip from '../components/StateChip.tsx';
 import PermissionsHandover from '../components/finish/PermissionsHandover.tsx';
 import CompletionReportDownload from '../components/CompletionReportDownload.tsx';
-import EachDataTypeEnds from '../components/finish/EachDataTypeEnds.tsx';
+import EachDataTypeEnds, { type CheckSaid } from '../components/finish/EachDataTypeEnds.tsx';
+import { GuideLink } from '../components/GuideLink.tsx';
 import DeliveryMoves from '../components/finish/DeliveryMoves.tsx';
 import { WhoWritesEntry } from '../components/WhoWritesEntry.tsx';
 import type { StringKey } from '../i18n/index.tsx';
@@ -331,6 +332,17 @@ const Finish: React.FC = () => {
       <h2 className="text-lg font-semibold text-gray-900">{t('finish.title')}</h2>
       <p className="mt-1 mb-4 text-sm text-gray-600">{t('finish.intro')}</p>
 
+      {/* WHAT SWITCHING OVER MEANS, before the first step and once on the page
+          (workplan 0189 T1, F19). The card says *Ready to switch* for weeks,
+          and this is the page where it happens: only where something here can
+          still switch. */}
+      {rows.some((m) => m.lifecycle === 'active' || m.lifecycle === 'cutover') && (
+        <div data-finish-switch className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-gray-800">
+          <p className="font-medium text-gray-900">{t('finish.switch.title')}</p>
+          <p className="mt-1">{t('finish.switch.body')}</p>
+        </div>
+      )}
+
       {unknownMapping && (
         <p className="text-sm text-amber-800">
           {t('finish.unknown.pre')} {routeMappingId} {t('finish.unknown.post')}
@@ -371,6 +383,24 @@ const Finish: React.FC = () => {
         const queuesKnown =
           failures.data !== undefined && moves.data !== undefined && deletions.data !== undefined;
         const passState = pass[id];
+        // What the check said, for the question of the last step (F20). Not
+        // read is not failed, and a test migration is never finished anyway.
+        const checked = verifyOutcome.data;
+        const checkReport = checked?.state === 'done' ? checked.report[id] : undefined;
+        const check: CheckSaid | undefined =
+          verifyOutcome.error != null || checked === undefined
+            ? undefined
+            : checked.state === 'running'
+              ? 'running'
+              : checkReport === undefined
+                ? 'noRun'
+                : checkReport.testMarker !== undefined
+                  ? undefined
+                  : checkReport.canProceedToCutover
+                    ? 'passed'
+                    : checkReport.overallStatus === 'FAIL'
+                      ? 'failed'
+                      : 'notEnough';
 
         return (
           <section key={id} className="mb-6 p-4 bg-white border border-gray-200 rounded-lg">
@@ -391,6 +421,19 @@ const Finish: React.FC = () => {
                 'done' — including on a reload right after success. */}
             {m.lifecycle === 'done' && (
               <div className="mt-3">
+                {/* WHAT IS LEFT TO DO, AND THE OLD ACCOUNT (F21). The moment
+                    of greatest doubt: the page said one grey word here. The
+                    report that says how access is taken back is in the list
+                    below. */}
+                <div data-finish-done className="mb-3 text-sm text-gray-700 space-y-1">
+                  {carriesMail && (
+                    <>
+                      <p>{t('finish.done.mail')}</p>
+                      <GuideLink handle="new-address#tell-them" className="block text-blue-700 underline underline-offset-2 hover:text-blue-900" />
+                    </>
+                  )}
+                  <p>{t('finish.done.oldAccount')}</p>
+                </div>
                 <PermissionsHandover
                   mappingId={id}
                   sourceKind={failures.data?.[id]?.sourceKind}
@@ -741,7 +784,12 @@ const Finish: React.FC = () => {
                     <b>{t('finish.step5.nothingChanges.pre')}</b>
                     {t('finish.step5.nothingChanges.post')}
                   </p>
-                  <EachDataTypeEnds mappingId={id} endings={m.endings} deliveryMoved={deliveryMoved[id] ?? false} />
+                  <EachDataTypeEnds
+                    mappingId={id}
+                    endings={m.endings}
+                    deliveryMoved={deliveryMoved[id] ?? false}
+                    check={check}
+                  />
                 </Step>
                 )}
               </ol>

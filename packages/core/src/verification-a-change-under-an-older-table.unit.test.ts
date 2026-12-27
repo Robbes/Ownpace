@@ -113,15 +113,15 @@ describe('verification under the address table', () => {
     );
   });
 
-  it('names no press alone for a data type that has ended: Keep migrating comes first (2026-12-23)', async () => {
+  it('names no press alone for a data type that has ended: Keep copying comes first (2026-12-23)', async () => {
     const some = (await runVerification(withTable(['bbb'], 'ended'))).contacts;
     expect(some.addressChanges?.waitsFor).toBe('ended');
     const issue = some.issues.find((i) => i.id === 'ADDRESS_OLDER_TABLE_contacts');
     expect(issue?.message).toMatch(/keep the old address: this data type has ended, so no pass makes the change/);
-    expect(issue?.message).toMatch(/choose Keep migrating on the Finish page first, then press Apply the new addresses here too/);
+    expect(issue?.message).toMatch(/choose Keep copying on the Finish page first, then press Apply the new addresses here too/);
     const all = (await runVerification(withTable(['aaa', 'bbb', 'ccc'], 'ended'))).contacts;
     expect(all.issues.find((i) => i.id === 'ADDRESS_NOT_COMPARED_contacts')?.message).toMatch(
-      /Check again after choosing Keep migrating on the Finish page, pressing Apply the new addresses here too/,
+      /Check again after choosing Keep copying on the Finish page, pressing Apply the new addresses here too/,
     );
   });
 
@@ -130,12 +130,12 @@ describe('verification under the address table', () => {
     expect(some.addressChanges?.waitsFor).toBe('choice');
     const issue = some.issues.find((i) => i.id === 'ADDRESS_OLDER_TABLE_contacts');
     expect(issue?.message).toMatch(
-      /keep the old address: this data type migrates again only once somebody chooses Keep migrating on the Finish page, so until then no pass makes the change/,
+      /keep the old address: this data type is copied again only once somebody chooses Keep copying on the Finish page, so until then no pass makes the change/,
     );
     expect(issue?.message).toMatch(/choose that first, then press Apply the new addresses here too/);
     const all = (await runVerification(withTable(['aaa', 'bbb', 'ccc'], 'choice'))).contacts;
     expect(all.issues.find((i) => i.id === 'ADDRESS_NOT_COMPARED_contacts')?.message).toMatch(
-      /Check again after choosing Keep migrating on the Finish page, pressing Apply the new addresses here too/,
+      /Check again after choosing Keep copying on the Finish page, pressing Apply the new addresses here too/,
     );
   });
 

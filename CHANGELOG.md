@@ -21,6 +21,26 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   it reads *"It keeps copying until you switch"*. No word stands in capitals for stress any more,
   on the screens or in the mail that a check did not pass, and the Dutch says *u hebt* everywhere.
 
+- **The Finish page says what switching over means, and its buttons say what ends** (0189 T1).
+  For weeks a card says *Ready to switch*, and on the page where it happens no button said the
+  word. *End email* read as ending the mail to somebody afraid of losing mail. The page now opens
+  with what switching over means: the new account comes into use, nothing is deleted in the old
+  one, and there is no hurry between the steps. Each press names what it does to the copying:
+  *End copying email* and *Keep copying email*, in Dutch *Kopiëren van e-mail beëindigen* and
+  *E-mail blijven kopiëren*. The sentences on Check, on the address pages and in the report that
+  name the button follow it.
+- **Ending a data type says what the check said** (0189 T1). A data type could be ended while its
+  check had failed or had never run, on the same question as after a pass. The question now opens
+  with it: *"No check has run yet, so nobody has compared the two accounts. Run the check first
+  (step 1)."*, and likewise for a check that did not pass, is not enough to finish, or runs now.
+  The yes is then *End copying email anyway*, outlined and not filled. It is said and not
+  blocked: the mail is still in the old account.
+- **After the last press the page says what stays and what is left to do** (0189 T1). One grey
+  word changed, *Ended*. A data type now says that its copying has ended, that what was copied
+  stays and that nothing was deleted in the old account. A finished migration says what is still
+  the reader's own to do for mail, links the guide *Your address changes*, and says not to close
+  the old account yet, and that the report says how the access Ownpace has is taken back.
+
 ### Added
 
 - **A guard that counts how the sentences sound** (0189 T9).

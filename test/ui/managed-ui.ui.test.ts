@@ -5602,7 +5602,7 @@ describe('a change of address that waits for a choice, on a phone, in Dutch (016
       await page
         .getByText(
           'Houden het oude adres: 2. De overgangsperiode van hun gegevenstype liep af en er is niets gekozen, dus geen ' +
-            'ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst op de pagina Afronden om het te blijven migreren.',
+            'ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst op de pagina Afronden om het te blijven kopiëren.',
           { exact: true },
         )
         .waitFor({ timeout: 15_000 });
@@ -7829,6 +7829,129 @@ describe('a tab left open across a deploy (workplan 0145)', () => {
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * THE LAST STEP, ON A PHONE, IN DUTCH (workplan 0189 T1 and T20; the review of
+ * 2026-12-27, F19 to F21).
+ *
+ * No case of this suite opened Finish, in any state: not before the press,
+ * not after it, not with a check that never ran. It is the page where a
+ * person switches over, which is the owner's second worry, and the review
+ * found it by hand: buttons named after the machinery (*E-mail beëindigen*),
+ * no word on what switching over means, a question that said nothing of a
+ * check that had never run, and after the press one grey word.
+ *
+ * The unit tests hold each sentence. What only a browser shows is the page as
+ * the served bundle draws it from the door's own answers, on a phone: the box
+ * before the first step, mail's two presses waiting for step 4 with the reason
+ * under them, the question with what the check said, the press reaching the
+ * ending's own door, and the page a person is left on afterwards.
+ */
+describe('the last step, on a phone, in Dutch (0189 T1)', () => {
+  const DETAIL = `GET /api/migrations/${MAPPING}`;
+  const FAILURES = `GET /api/migrations/${MAPPING}/failures`;
+  const MOVES = `GET /api/migrations/${MAPPING}/moves`;
+  const DELETIONS = `GET /api/migrations/${MAPPING}/deletions`;
+  const REPORT = `GET /api/migrations/${MAPPING}/verify/report`;
+  const ADDRESSES = `GET /api/migrations/${MAPPING}/finish/addresses`;
+  const END = `POST /api/migrations/${MAPPING}/domains/email/end`;
+
+  it('says what switching over means, asks with what the check said, and says what stays once the copying has ended', async () => {
+    const detail = FIXTURES[DETAIL] as Record<string, unknown>;
+    const queue = (migrationStatus: string) => ({
+      [MAPPING]: { migrationStatus, needsDecision: [], retrying: [], howToResolve: FAILURE_GUIDANCE },
+    });
+    const lane = (migrationStatus: string) => ({ [MAPPING]: { migrationStatus, open: [], confirmed: [], watching: [], acknowledged: [] } });
+    /** The page's reads while mail is copied, and once its copying has ended. */
+    const set = (status: 'active' | 'done') => {
+      FIXTURES[DETAIL] = {
+        ...detail,
+        status,
+        endingChoices:
+          status === 'active'
+            ? [{ domain: 'email', phase: 'active', stopped: false, offers: ['end', 'keep'] }]
+            : [{ domain: 'email', phase: 'done', stopped: false, offers: ['keep'] }],
+      };
+      FIXTURES[FAILURES] = queue(status);
+      FIXTURES[MOVES] = lane(status);
+      FIXTURES[DELETIONS] = lane(status);
+    };
+    set('active');
+    // No check has run: the question says so (F20).
+    FIXTURES[REPORT] = { state: 'never-run' };
+    // An address the provider keeps: nothing moves with MX, and nothing is read for it.
+    FIXTURES[ADDRESSES] = { address: 'anna@gmail.example', ownDomain: null, receiving: null };
+    // The ending's own door: from then on the page reads a migration that has ended.
+    FIXTURES[END] = new FromBody(() => {
+      set('done');
+      return { changed: true, migration: { from: 'active', to: 'done' } };
+    });
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}/finish`, { locale: 'nl', phone: true });
+      const { page } = l;
+
+      // Before the first step: what switching over means (finish.switch.*).
+      const box = page.locator('[data-finish-switch]');
+      await box.waitFor({ timeout: 15_000 });
+      expect(await box.innerText()).toContain('Wat overstappen betekent');
+      expect(await box.innerText()).toContain('In het oude account wordt niets verwijderd, en het blijft werken tot u het zelf opzegt.');
+      const firstStep = page.getByText('1. Controleer of de kopie volledig is'); // finish.step1.title
+      await firstStep.waitFor({ timeout: 10_000 });
+      expect((await box.boundingBox())!.y, 'the box stands under the first step').toBeLessThan((await firstStep.boundingBox())!.y);
+
+      // Mail's two presses say what they do to the copying, and wait for step 4, with the reason under them.
+      const end = page.getByRole('button', { name: 'Kopiëren van e-mail beëindigen', exact: true }); // finish.ending.end
+      const keep = page.getByRole('button', { name: 'E-mail blijven kopiëren', exact: true }); // finish.ending.keep
+      await end.waitFor({ timeout: 10_000 });
+      expect(await end.isDisabled()).toBe(true);
+      expect(await keep.isDisabled()).toBe(true);
+      expect(await page.getByRole('button', { name: 'E-mail beëindigen', exact: true }).count(), 'a button still ends "the mail"').toBe(0);
+      // finish.button.disabledTitle
+      await page.getByText('Vink eerst stap 4 aan. Zonder die stap komt nieuwe mail nog op het oude adres aan.', { exact: false }).waitFor();
+      await expectItFitsAPhone(page, 'Finish before the press');
+
+      // Step 4's tick, then the question: no check has run, so the yes is an "anyway", outlined and not filled.
+      await page.getByLabel('Nieuwe e-mail komt nu aan bij de nieuwe aanbieder.').check(); // finish.step4.checkbox
+      await end.click();
+      await page
+        .getByText('Er is nog geen verificatie uitgevoerd. Niemand heeft de twee accounts dus vergeleken. Voer eerst de verificatie uit (stap 1).', { exact: true })
+        .waitFor({ timeout: 10_000 }); // finish.ending.check.noRun
+      await page.getByText('U kunt dit niet ongedaan maken.', { exact: false }).waitFor(); // finish.ending.end.ask
+      const anyway = page.getByRole('button', { name: 'Kopiëren van e-mail toch beëindigen', exact: true }); // finish.ending.end.anyway
+      expect(await page.getByRole('button', { name: 'Ja, kopiëren van e-mail beëindigen', exact: true }).count()).toBe(0);
+      const fill = await anyway.evaluate((b) => getComputedStyle(b).backgroundColor);
+      expect(fill, 'the yes against the check is drawn as the plain yes').not.toBe('rgb(29, 78, 216)');
+      await expectItFitsAPhone(page, 'Finish with its question open');
+
+      // Said, and not blocked: the press reaches the ending's own door.
+      const before = apiHits.length;
+      await anyway.click();
+      await expect
+        .poll(() => apiHits.slice(before), { timeout: 15_000 })
+        .toContain(`/api/migrations/${MAPPING}/domains/email/end`);
+
+      // Afterwards: what stays, what is left to do, and not to close the old account yet (F21).
+      await page
+        .getByText('Afgerond. Er wordt niets meer gekopieerd, en over deze migratie wordt niets meer gemeld. Het oude account is zoals het was. Ownpace heeft daar niets verwijderd.', { exact: true })
+        .waitFor({ timeout: 15_000 }); // finish.note.done
+      const done = page.locator('[data-finish-done]');
+      expect(await done.innerText()).toContain('Voor e-mail doet u zelf nog drie dingen. Geef het nieuwe adres door.'); // finish.done.mail
+      expect(await done.innerText()).toContain('Zeg het oude account nog niet op.'); // finish.done.oldAccount
+      // finish.ending.ended, under the data type that ended
+      await page.getByText('Het kopiëren van e-mail is beëindigd. Wat gekopieerd is, blijft staan, en in het oude account is niets verwijderd.', { exact: true }).waitFor();
+      expect(await box.count(), 'a finished migration is still told what switching over means').toBe(0);
+      await expectItFitsAPhone(page, 'Finish after the press');
+
+      expect(apiMisses.slice(missesBefore), 'Finish called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Finish on a phone, in Dutch');
+      await page.close();
+    } finally {
+      FIXTURES[DETAIL] = detail;
+      for (const key of [FAILURES, MOVES, DELETIONS, REPORT, ADDRESSES, END]) delete FIXTURES[key];
     }
   });
 });

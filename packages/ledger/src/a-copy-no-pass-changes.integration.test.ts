@@ -13,7 +13,7 @@
  * NOR DOES ANY PASS CHANGE ONE WHOSE GRACE PERIOD ENDED WITH NOBODY CHOOSING
  * (2026-12-24). The report and the check said it waited for the next pass, or
  * for the press, and no pass runs for it: it waits for somebody to choose
- * *Keep migrating*. When a grace period ends is the database's clock to say.
+ * *Keep copying*. When a grace period ends is the database's clock to say.
  */
 
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';

@@ -39,8 +39,34 @@
  *
  * End since 2026-12-23. It was one press, and it is the one nobody takes back:
  * it is the data type's cutover, and a rollback refuses what is `done`
- * (`rollbackTransition`). Keep migrating after it copies new items again, under
+ * (`rollbackTransition`). Keep copying after it copies new items again, under
  * the after-cutover rules, which is what the sentence offers and no more.
+ *
+ * ## What ends is the copying, and the buttons say so (workplan 0189 T1)
+ *
+ * *End email* read as ending the mail, to somebody afraid of losing mail. Each
+ * press names what it does to the copying: *End copying email*, *Keep copying
+ * email*. *End* stays the word for the press nobody takes back: *Stop* is a
+ * data type its owner stopped and can resume, and a person's own *Stop
+ * copying* on their progress page.
+ *
+ * ## The question says what the check said (F20; the owner, 2026-12-27)
+ *
+ * The door ends a data type whatever its check said: it refuses over open
+ * failures, a pause, a stop and the 90-day window, and over nothing else. So
+ * somebody could end one whose check had failed or had never run, on the
+ * same sentence as after a pass. The owner's answer: *say it, no block*. Where
+ * the page knows that the check did not pass, is not enough to finish, runs
+ * or never ran, the question opens with that, and its yes is *End copying …
+ * anyway*, outlined and not filled. A check the page could not read says
+ * nothing here: not known is not failed, and step 1 says that it could not be
+ * read.
+ *
+ * ## An ending says what stays (F21)
+ *
+ * After the press one grey word changed, *Ended*. A data type whose copying
+ * has ended now says under its row that what was copied stays and that
+ * nothing was deleted in the old account.
  *
  * ## A grace period that ended says so (D7)
  *
@@ -67,6 +93,22 @@ const PHASE_KEY: Readonly<Record<string, StringKey>> = {
   continuous: 'finish.ending.phase.continuous',
 };
 
+/**
+ * What the page knows of this migration's check when a data type is ended:
+ * `passed`, `failed` (a FAIL), `notEnough` (any other verdict that holds
+ * finishing back), `running`, or `noRun`. Undefined where it could not be
+ * read, and for a test migration, which is never finished.
+ */
+export type CheckSaid = 'passed' | 'failed' | 'notEnough' | 'running' | 'noRun';
+
+/** The sentence the question opens with, for each check that is not a pass. */
+const CHECK_KEY: Readonly<Record<Exclude<CheckSaid, 'passed'>, StringKey>> = {
+  failed: 'finish.ending.check.failed',
+  notEnough: 'finish.ending.check.notEnough',
+  running: 'finish.ending.check.running',
+  noRun: 'finish.ending.check.noRun',
+};
+
 type Said =
   | { readonly state: 'pending' }
   /**
@@ -84,7 +126,9 @@ const EachDataTypeEnds: React.FC<{
   endings: ReadonlyArray<PathEndingChoice> | undefined;
   /** Step 4's tick: mail before its cutover waits on it. */
   deliveryMoved: boolean;
-}> = ({ mappingId, endings, deliveryMoved }) => {
+  /** What the check said, where an ending before the cutover is asked (F20); undefined says nothing of it. */
+  check?: CheckSaid | undefined;
+}> = ({ mappingId, endings, deliveryMoved, check }) => {
   const { t, locale } = useLocale();
   const { dateTime } = useFormatters();
   const queryClient = useQueryClient();
@@ -134,8 +178,9 @@ const EachDataTypeEnds: React.FC<{
     <ul className="divide-y divide-gray-100">
       {endings.map((e) => {
         const kind = t(DOMAIN_STRING_KEY[e.domain]);
-        // Mid-sentence in English the data type is a word, not a name:
-        // 'End email', not 'End Email'. The Dutch starts with it and keeps {kind}.
+        // Mid-sentence the data type is a word, not a name: 'End copying
+        // email', not 'End copying Email'. The Dutch Keep starts with it and
+        // keeps {kind}.
         const kindWord = kind.toLocaleLowerCase(locale);
         const phaseKey = PHASE_KEY[e.phase];
         const waitsForDelivery = e.domain === 'email' && e.phase === 'active' && !deliveryMoved;
@@ -144,6 +189,9 @@ const EachDataTypeEnds: React.FC<{
         const s = said[e.domain];
         const pending = s?.state === 'pending';
         const asks = asked?.domain === e.domain && e.offers.includes(asked.ending) ? asked.ending : null;
+        // Ended against the check: only before the data type's own cutover,
+        // which is what the check is the gate of.
+        const againstCheck = check !== undefined && check !== 'passed' && e.phase === 'active' ? check : null;
         return (
           <li key={e.domain} className="py-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -198,8 +246,19 @@ const EachDataTypeEnds: React.FC<{
               <p className="mt-1 text-sm text-gray-600">{t('finish.ending.stopped', { kind })}</p>
             )}
 
+            {/* Its copying has ended: what stays, where one grey word stood (F21). */}
+            {e.phase === 'done' && (
+              <p className="mt-1 text-sm text-gray-600">{t('finish.ending.ended', { kind, kindWord })}</p>
+            )}
+
             {asks === 'end' && (
               <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded">
+                {againstCheck && (
+                  <p className="mb-2 flex items-start gap-2 text-sm text-amber-800">
+                    <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                    <span>{t(CHECK_KEY[againstCheck])}</span>
+                  </p>
+                )}
                 <p className="text-sm text-gray-700">{t('finish.ending.end.ask', { kind, kindWord })}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
@@ -207,10 +266,14 @@ const EachDataTypeEnds: React.FC<{
                     disabled={busy || waitsForDelivery}
                     aria-describedby={showsWhy ? whyId : undefined}
                     onClick={() => void press(e.domain, 'end')}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded bg-blue-700 text-white disabled:opacity-50"
+                    className={
+                      againstCheck
+                        ? 'inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium rounded border border-amber-600 text-amber-800 hover:bg-amber-50 disabled:opacity-50'
+                        : 'inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded bg-blue-700 text-white disabled:opacity-50'
+                    }
                   >
                     {pending && <Loader2 className="w-3 h-3 animate-spin" />}
-                    {t('finish.ending.end.confirm', { kindWord })}
+                    {t(againstCheck ? 'finish.ending.end.anyway' : 'finish.ending.end.confirm', { kindWord })}
                   </button>
                   <button
                     type="button"
