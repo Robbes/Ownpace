@@ -4,6 +4,32 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **Ten sentences where trust is asked are written again, one thought at a time** (0189 T9). A
+  review of the site and the app found that what the words say is good, and that in places their
+  shape gives them away: 102 texts on the screens with a long dash, 294 with a semicolon, and
+  Dutch translated mark for mark from the English. The owner said yes to a style note of eleven
+  lines, `apps/web/src/i18n/VOICE.md`, and the first ten sentences follow it in both languages.
+  The box on a person's link page no longer says its aside between dashes: *"Read-only. Ownpace
+  cannot delete or change anything in your account. You sign in to Google yourself, on Google’s
+  own page. Nobody else sees your password. The organisation does not, and Ownpace does not
+  either."* A copy that
+  waits for an update or for a provider's daily limit says what happens next, and says once that
+  nothing is lost. The site's first paragraph and three of its cards changed, among them the card
+  that said *"It is a move, not a copy"* on a site whose first sentence says that Ownpace copies:
+  it reads *"It keeps copying until you switch"*. No word stands in capitals for stress any more,
+  on the screens or in the mail that a check did not pass, and the Dutch says *u hebt* everywhere.
+
+### Added
+
+- **A guard that counts how the sentences sound** (0189 T9).
+  `scripts/one-thought-then-a-full-stop.unit.test.ts` reads every area of the dictionary in both
+  languages, the mails, the site's copy and pages, and the guides. For each file it holds how many
+  texts carry a long dash, a semicolon, a colon that joins two sentences, a sentence of more than
+  twenty-five words, a Dutch sentence that opens with *Kon*, *u heeft*, or a word in capitals. A
+  number only goes down, and a new file starts at nothing.
+
 ## [0.2.0-alpha.51] - 2026-12-27
 
 Made the day alpha.50 went live. It carries no new feature: it mends what was met and found that

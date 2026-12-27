@@ -2538,6 +2538,8 @@ describe('the grant and progress links, opened by the person they were sent to (
           // Google does not hold the mail scope to reading, so the box says
           // that Ownpace only reads (0144 T3 (c)).
           'Ownpace only reads.', // grant.readsOnly
+          // One thought at a time, and no aside between dashes (workplan 0189 T9).
+          'Nobody else sees your password. The organisation does not, and Ownpace does not either.',
           'The permission Google will ask you for:', // grant.scopeIntro
           'Gmail: read, send and permanently delete all your email.', // grant.scope.mail
           'Sign in as anna@example.com.', // grant.signInAs
@@ -2553,6 +2555,7 @@ describe('the grant and progress links, opened by the person they were sent to (
           'Nextcloud op cloud.example.org',
           'U staat op het punt (lees)toegang te geven tot uw e-mail: berichten, mappen en labels en uw agenda’s en de afspraken daarin.',
           'Ownpace leest alleen.',
+          'Niemand anders ziet uw wachtwoord. De organisatie niet, en Ownpace ook niet.',
           'De toestemming die Google u vraagt:',
           'Gmail: al uw e-mail lezen, verzenden en definitief verwijderen.',
           'Log in als anna@example.com.',

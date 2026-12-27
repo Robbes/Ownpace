@@ -111,7 +111,7 @@ describe('a blind spot is never silence (rule 9)', () => {
     // The decisive assertion of this file: all-zero + unreadable must not be
     // reported as all-clear by staying quiet.
     expect(msg).toBeDefined();
-    expect(msg?.body).toContain('COULD NOT BE READ');
+    expect(msg?.body).toContain('this summary is incomplete, because this could not be read:');
     // Verbatim — the server's own reason, not a paraphrase.
     expect(msg?.body).toContain('the file queue could not be read: ECONNREFUSED');
   });
@@ -188,7 +188,7 @@ describe('immediate events', () => {
       'en',
     );
     expect(pass.body).toContain('passed');
-    expect(fail.body).toContain('did NOT pass');
+    expect(fail.body).toContain('The check did not pass.');
     expect(pass.body).not.toEqual(fail.body);
   });
 

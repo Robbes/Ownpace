@@ -12,7 +12,7 @@
  *
  * - EN *"Create your account"*, with the address under it, then *"Already have
  *   an account?"* and the usual *"Sign in"*;
- * - NL *"Maak uw account aan"*, then *"Heeft u al een account?"* and
+ * - NL *"Maak uw account aan"*, then *"Hebt u al een account?"* and
  *   *"Aanmelden"*.
  *
  * "Create your account" asks the issuer for registration with the address
@@ -74,7 +74,7 @@ const SAID = {
   nl: {
     create: 'Maak uw account aan',
     as: `Met ${GRANTED}. De aanmeldservice mailt een code naar dat adres om te bevestigen dat het van u is.`,
-    have: 'Heeft u al een account?',
+    have: 'Hebt u al een account?',
     signIn: /^aanmelden$/i,
   },
 } as const;

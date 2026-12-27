@@ -83,7 +83,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'view.person.others': 'Je andere accounts',
   'view.person.grant.body': '{organisation} leest dit {provider}-account voor het kopiëren hierboven, omdat je dat toestond.',
   'view.person.pause.ceiling.why':
-    'Deze limiet is van jouw oude aanbieder, niet van ons. Als wij daar overheen gaan, kan dat je ongeveer een dag buitensluiten uit je eigen mailbox. Daarom stopt het kopiëren al eerder. Er is niets misgegaan en er gaat niets verloren: de volgende keer kopiëren gaat verder waar deze stopte.',
+    'Deze limiet is van jouw oude aanbieder, niet van ons. Gaan wij eroverheen, dan kun je ongeveer een dag niet in je eigen mailbox. Daarom stopt het kopiëren al eerder. De volgende keer gaat het verder waar het was gebleven.',
   'view.destination.title': 'Je account bij {provider}',
   'view.destination.body':
     'Je hebt dit account met je eigen wachtwoord verbonden, zodat je gegevens erin gekopieerd kunnen worden.',
@@ -106,7 +106,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'grant.reads.task': 'je taken',
   'grant.reads.file.other': 'je bestanden',
   'grant.readOnly':
-    'Alleen lezen. Er wordt nooit iets verwijderd of gewijzigd in je account, en niemand — niet de organisatie, niet Ownpace — ziet je wachtwoord. Je logt zelf in bij Google, op de pagina van Google zelf.',
+    'Alleen lezen. Ownpace kan in je account niets verwijderen of wijzigen. Je logt zelf in bij Google, op de pagina van Google zelf. Niemand anders ziet je wachtwoord. De organisatie niet, en Ownpace ook niet.',
   'grant.scopeIntro': 'De toestemming die Google je vraagt:',
   'grant.scope.mail': 'Gmail: al je e-mail lezen, verzenden en definitief verwijderen.',
   'grant.scope.calendar': 'Google Agenda: al je agenda’s bekijken, wijzigen, delen en verwijderen.',
@@ -124,7 +124,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'grant.person.again': 'Dit account was al verbonden. {who} vraagt je het opnieuw te verbinden.',
   'grant.reads.file.microsoft': 'je bestanden in OneDrive',
   'grant.readOnly.microsoft':
-    'Alleen lezen. Er wordt nooit iets verwijderd of gewijzigd in je account, en niemand — niet de organisatie, niet Ownpace — ziet je wachtwoord. Je logt zelf in bij Microsoft, op de pagina van Microsoft zelf.',
+    'Alleen lezen. Ownpace kan in je account niets verwijderen of wijzigen. Je logt zelf in bij Microsoft, op de pagina van Microsoft zelf. Niemand anders ziet je wachtwoord. De organisatie niet, en Ownpace ook niet.',
   'grant.scopeIntro.microsoft': 'De toestemming die Microsoft je vraagt:',
   'grant.scope.microsoft.mail': 'Outlook: je e-mail lezen.',
   'grant.scope.microsoft.calendar': 'Outlook-agenda: je agenda’s lezen.',
@@ -144,7 +144,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'grant.cirrux.signInAs': 'Meld je bij Cirrux aan met het account waar {account} bij hoort.',
   'grant.reads.file.dropbox': 'je bestanden in Dropbox',
   'grant.readOnly.dropbox':
-    'Alleen lezen. Er wordt nooit iets verwijderd of gewijzigd in je Dropbox, en niemand — niet de organisatie, niet Ownpace — ziet je wachtwoord. Je logt zelf in bij Dropbox, op de pagina van Dropbox zelf.',
+    'Alleen lezen. Ownpace kan in je Dropbox niets verwijderen of wijzigen. Je logt zelf in bij Dropbox, op de pagina van Dropbox zelf. Niemand anders ziet je wachtwoord. De organisatie niet, en Ownpace ook niet.',
   'grant.scopeIntro.dropbox': 'De toestemming die Dropbox je vraagt:',
   'grant.scope.dropbox.files': 'Dropbox: je bestanden lezen.',
   'grant.scope.dropbox.account': 'Je Dropbox-account: je naam, je e-mailadres en je gebruikte ruimte lezen.',
