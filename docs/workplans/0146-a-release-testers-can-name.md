@@ -2,7 +2,24 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-26 (update this block at the end of every session)
+## Status — 2026-12-27 (update this block at the end of every session)
+
+**2026-12-27, night: alpha.50 folded a third time (T2).** The second fold (`b4251b85`, #2553) was
+not tagged. Two changes of *who writes to a mailbox* (0188) merged after it, both after the owner's
+first reading of it on the OTA stack: a list made from an account under *Accounts*, with fixes to
+the list (#2554, merged on 2026-12-26 at 21:36 UTC), and its screens and words (#2555, merged on
+2026-12-27 at 00:14 UTC, green on its own branch in CI and in E2E (managed) #771). The owner asked
+for the second in this release (*"Follow the PR, pick up when that one is green and ready, then add
+to the alpha, prepare the tag, nights are waived. I'll tag in the morning."*). `[Unreleased]` is
+folded into the section again and the paragraph above it is rewritten. **The section is dated
+2026-12-27 now**, the day this fold merges, which is what the preflight reads that date as; the
+version, the waiver and the list guards are as the first fold left them. #2554 brings one
+migration of the ledger (0079) and one managed (0080), beside 0188's first two, and a second
+switch, `OWNPACE_WHO_WRITES_ACCOUNTS`; #2555 brings no migration and no switch. No job schema
+version (49), pg-boss version or identity provider version moved since alpha.49. **By the four
+migrations a deploy of alpha.50 over alpha.49 is one-way: the way back is the copy the deploy
+takes.** C is this commit now, and it owes one green run of E2E (managed) and one of E2E
+(self-hosted) again. A change that merges after it makes a new fold.
 
 **2026-12-26, afternoon: alpha.50 folded a second time (T2), and its deploy is one-way now.** The
 first fold (`be7add76`, #2550) was not tagged. Two things merged after it. *Who writes to a

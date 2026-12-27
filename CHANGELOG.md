@@ -4,16 +4,56 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
-Who writes to a mailbox (0188), after the owner's first reading on the OTA stack, where its switch
-is on. It is still off wherever nobody set `OWNPACE_WHO_WRITES=true`.
+## [0.2.0-alpha.50] - 2026-12-27
 
-One migration of the ledger (0079: a list gets a key of its own, in a new column beside the old
-one, and a list can hang on an account; nothing is renamed or dropped) and one managed (0080: what the system role's nightly clean-up reads of it). **A deploy
-over a build without them is one-way.** The job `run-correspondent-scan` takes a payload that
-names a migration or an account.
+Made the day alpha.49 went live, and folded a third time the night after. The fault of that
+morning was one of a kind, a screen that fills in what nobody typed and whose own door refuses it,
+so every form was read against its door and four more of the kind are mended: renaming an
+organisation nobody named (0093), a second move at *Your new address* (0168), replacing a
+destination's password without its server's address, on a panel that shows that address and no
+longer asks for it (0078), and a folder named after a login with a backslash (0153). The release's
+end-to-end run now lets somebody in who asked with an address alone (0179).
+
+It also carries who writes to a mailbox (0188), built behind a switch that is **off**: nothing of
+it is on for anybody until `OWNPACE_WHO_WRITES=true` is set on a stack. A list made from an
+account that is in no migration yet has a switch of its own beside it,
+`OWNPACE_WHO_WRITES_ACCOUNTS` (managed only), because the privacy policy does not say that list
+yet. The privacy policy says what a migration's list reads and keeps (§4.7, both languages,
+approved by the owner on 2026-12-26), and ADR-0056 is accepted (2026-12-26), with amendments that
+wait for the owner. After the owner's first reading of it on the OTA stack, where its switch is on,
+a list can be made before and while a mailbox's mail is copied, its screens are those of a list to
+work down, and its words are shorter; all of the new words wait for the owner.
+
+Two migrations of the ledger (0078, three tables; 0079, a list gets a key of its own in a new
+column, and can hang on an account) and two managed (0079, grants for the system role and a
+counted view for the operator; 0080, what the system role's nightly clean-up reads), and an
+eighteenth background job, `run-correspondent-scan`. No job schema version (49), pg-boss version
+or identity provider version moved since alpha.49. **A deploy of this release over alpha.49 is
+one-way**, by those four migrations: the way back is the copy the deploy takes before it.
 
 ### Added
 
+- **A guide: your address changes, who to tell and how** (0188). `docs/guides/en/new-address.md`
+  and its Dutch, served at `/docs/new-address`: how to make the list of who writes to you by hand,
+  what to tell them, what still arrives at the old address, and when to close it. It needs nothing
+  that is switched off.
+- **Who still writes to a mailbox** (0188; ADR-0056; off by default). For a mailbox you
+  are leaving, a page lists the newsletters, shops, services and accounts that wrote to it in the
+  last twelve months, and helps you unsubscribe or give them your new address. Before anything is
+  read the page says what will be read and kept, and asks for a yes for that mailbox; deleting the
+  list takes the yes back. The mailbox is read once more for this, header lines only: who sent a
+  message, when, and its unsubscribe lines, never its subject or its text. Written rules sort the
+  senders, and no language model is involved. A person who simply wrote to you is not on the list.
+  The list holds no link: when you open a sender, its last message is read again and the page shows
+  the link that message itself offers, which you open yourself, and none for a sender your old
+  provider did not confirm. Ownpace sends nothing. Only the person whose mailbox it is sees the
+  list: not an owner or an admin, not a person's link page, and the operator sees two counts. It is
+  deleted at the latest 90 days after that mailbox's mail migration has finished. Both editions,
+  every plan; on the appliance its owner sets the switch in `.env`.
+  The menu names it, *Subscriptions/services*, only once there is a mailbox of yours to make a
+  list for, and its page lists your mailboxes; a migration's own page and a person's page lead to
+  it too. A large mailbox is read in parts of fifty minutes, one after the other by itself. While
+  the service is paused for an update, the reading waits and goes on afterwards.
 - **A list of who writes can be made from an account, before it is in any migration** (0188 §12;
   **off** unless `OWNPACE_WHO_WRITES_ACCOUNTS=true` beside the list's own switch; managed only).
   On the *Accounts* page, the row of an account mail is copied from gets *Who still writes to
@@ -33,6 +73,12 @@ names a migration or an account.
 
 ### Changed
 
+- **The privacy policy says what the list of who writes to a mailbox reads and keeps** (0188;
+  still version 1.0, by the owner's decision, with no new acceptance step). A new §4.7: only after
+  your yes for that mailbox; nine header lines of each message and never its subject or text; one
+  line per sender and no link; shown only to you; nothing sent; deleted when you delete it and at
+  the latest 90 days after that mailbox's mail migration finished. §2, §4.6, §5, §6, §9 and §10
+  each gain its line. English and Dutch.
 - **A list of who writes can be made before and while a mailbox's mail is copied** (0188; an
   amendment of ADR-0056 that waits for the owner). Until now a reading waited for the first copy
   of the mailbox's mail, and was refused as *Not started* before that. It waits no longer:
@@ -62,79 +108,6 @@ names a migration or an account.
   - **Shorter sentences** for when a list can be made, and for a list with no new address
     confirmed. The way through a sender's own mail is said only where its lines offer no page
     to open. All of these words wait for the owner.
-
-### Fixed
-
-- **A yes for the list of who writes names the notice its own words are** (0188 §5.2; found by
-  the review above). The page sent back whichever notice the server had last named, so a page
-  left open across a change of the notice, and asking the server again before the yes, said
-  yes under the new notice to the words of the old one. It now names the notice of the build
-  that drew it; such a yes is refused, and given after a reload. A guard holds the words of
-  each yes to the value of its notice, in both languages. Both editions.
-- **The list of who writes no longer says that an address stays the same** (0188; found by the
-  owner's first reading on the OTA stack, where the switch is on). A mailbox with no confirmed
-  new address was told *Your address stays the same*, also when it was leaving its provider and
-  its new address was only not confirmed yet. The page now says that no new address is
-  confirmed, and where to confirm one. Both editions.
-- **No list of who writes is made once its 90 days are over** (0188). A list is deleted at the
-  latest 90 days after its mailbox's mail migration finished, but a yes given after that day
-  still made one, which the nightly clean-up then deleted. The yes and the reading are now
-  refused (`term_over`), and the page says so beforehand in the place of its buttons. Both
-  editions; the list's answer and each mailbox of the first door gain `cannotStart`.
-
-## [0.2.0-alpha.50] - 2026-12-26
-
-Made the day alpha.49 went live, and folded a second time the same afternoon. The fault of that
-morning was one of a kind, a screen that fills in what nobody typed and whose own door refuses it,
-so every form was read against its door and four more of the kind are mended: renaming an
-organisation nobody named (0093), a second move at *Your new address* (0168), replacing a
-destination's password without its server's address, on a panel that shows that address and no
-longer asks for it (0078), and a folder named after a login with a backslash (0153). The release's
-end-to-end run now lets somebody in who asked with an address alone (0179).
-
-It also carries who writes to a mailbox (0188), built behind a switch that is **off**: nothing of
-it is on for anybody until `OWNPACE_WHO_WRITES=true` is set on a stack. The privacy policy says
-what the list reads and keeps (§4.7, both languages, approved by the owner on 2026-12-26), and
-ADR-0056 is accepted (2026-12-26).
-
-One migration of the ledger (0078, three tables) and one managed (0079, grants for the system role
-and a counted view for the operator), and an eighteenth background job, `run-correspondent-scan`.
-No job schema version (49), pg-boss version or identity provider version moved since alpha.49.
-**A deploy of this release over alpha.49 is one-way**, by those two migrations: the way back is the
-copy the deploy takes before it.
-
-### Added
-
-- **A guide: your address changes, who to tell and how** (0188). `docs/guides/en/new-address.md`
-  and its Dutch, served at `/docs/new-address`: how to make the list of who writes to you by hand,
-  what to tell them, what still arrives at the old address, and when to close it. It needs nothing
-  that is switched off.
-- **Who still writes to a mailbox** (0188; ADR-0056; off by default). For a mailbox you
-  are leaving, a page lists the newsletters, shops, services and accounts that wrote to it in the
-  last twelve months, and helps you unsubscribe or give them your new address. Before anything is
-  read the page says what will be read and kept, and asks for a yes for that mailbox; deleting the
-  list takes the yes back. The mailbox is read once more for this, header lines only: who sent a
-  message, when, and its unsubscribe lines, never its subject or its text. Written rules sort the
-  senders, and no language model is involved. A person who simply wrote to you is not on the list.
-  The list holds no link: when you open a sender, its last message is read again and the page shows
-  the link that message itself offers, which you open yourself, and none for a sender your old
-  provider did not confirm. Ownpace sends nothing. Only the person whose mailbox it is sees the
-  list: not an owner or an admin, not a person's link page, and the operator sees two counts. It is
-  deleted at the latest 90 days after that mailbox's mail migration has finished. Both editions,
-  every plan; on the appliance its owner sets the switch in `.env`.
-  The menu names it, *Subscriptions/services*, only once there is a mailbox of yours to make a
-  list for, and its page lists your mailboxes; a migration's own page and a person's page lead to
-  it too. A large mailbox is read in parts of fifty minutes, one after the other by itself. While
-  the service is paused for an update, the reading waits and goes on afterwards.
-
-### Changed
-
-- **The privacy policy says what the list of who writes to a mailbox reads and keeps** (0188;
-  still version 1.0, by the owner's decision, with no new acceptance step). A new §4.7: only after
-  your yes for that mailbox; nine header lines of each message and never its subject or text; one
-  line per sender and no link; shown only to you; nothing sent; deleted when you delete it and at
-  the latest 90 days after that mailbox's mail migration finished. §2, §4.6, §5, §6, §9 and §10
-  each gain its line. English and Dutch.
 
 ### Fixed
 
@@ -171,6 +144,22 @@ copy the deploy takes before it.
   are rooted. Another server typed there was checked against the old one and called replaced. The
   three are shown as text now, with one sentence that the server stays and that another server is
   another account, and the door neither asks for them nor reads them.
+- **A yes for the list of who writes names the notice its own words are** (0188 §5.2; found by
+  the review above). The page sent back whichever notice the server had last named, so a page
+  left open across a change of the notice, and asking the server again before the yes, said
+  yes under the new notice to the words of the old one. It now names the notice of the build
+  that drew it; such a yes is refused, and given after a reload. A guard holds the words of
+  each yes to the value of its notice, in both languages. Both editions.
+- **The list of who writes no longer says that an address stays the same** (0188; found by the
+  owner's first reading on the OTA stack, where the switch is on). A mailbox with no confirmed
+  new address was told *Your address stays the same*, also when it was leaving its provider and
+  its new address was only not confirmed yet. The page now says that no new address is
+  confirmed, and where to confirm one. Both editions.
+- **No list of who writes is made once its 90 days are over** (0188). A list is deleted at the
+  latest 90 days after its mailbox's mail migration finished, but a yes given after that day
+  still made one, which the nightly clean-up then deleted. The yes and the reading are now
+  refused (`term_over`), and the page says so beforehand in the place of its buttons. Both
+  editions; the list's answer and each mailbox of the first door gain `cannotStart`.
 
 ## [0.2.0-alpha.49] - 2026-12-26
 
