@@ -1591,7 +1591,7 @@ reading a file drops off its entry by itself.
 - [a-recipe-the-env-file-could-not-answer](../scripts/a-recipe-the-env-file-could-not-answer.unit.test.ts) — A documented command must be runnable, and a wrapper must compose what a host-run script cannot inherit.
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
-- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5, §4.7 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
 - [a-superuser-the-bring-up-would-have-uploaded](../scripts/a-superuser-the-bring-up-would-have-uploaded.unit.test.ts) — A SUPERUSER THE BRING-UP WOULD HAVE UPLOADED (workplan 0138 T3 step 2).
 - [a-switch-the-operator-read-otherwise](../scripts/a-switch-the-operator-read-otherwise.unit.test.ts) — A SWITCH THE OPERATOR READ OTHERWISE (workplan 0167 T7; ADR-0054).
@@ -1746,6 +1746,7 @@ reading a file drops off its entry by itself.
 - [a-second-door-with-the-linking-decided](../scripts/a-second-door-with-the-linking-decided.unit.test.ts) — A SECOND DOOR, WITH THE LINKING DECIDED FIRST (workplan 0102 T2).
 - [a-secret-a-pull-request-could-add](../scripts/a-secret-a-pull-request-could-add.unit.test.ts) — A SECRET A PULL REQUEST COULD ADD (workplan 0163 T6; the owner's decision D4 of 2026-11-20: gitleaks may ignore test-file paths and the one placeholder doc, with no inline ignore comments, and fails the build).
 - [a-secret-the-image-copied](../scripts/a-secret-the-image-copied.unit.test.ts) — A SECRET THE IMAGE COPIED: the pooler's user list, which git ignores because it holds a password, was in every image a stack built (the review of #2046, 2026-11-22).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5, §4.7 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-sign-in-button-added-by-hand](../scripts/a-sign-in-button-added-by-hand.unit.test.ts) — A SIGN-IN BUTTON ADDED BY HAND (workplan 0140 T10, the follow-up its Status of 2026-10-21 left open).
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
 - [a-superuser-the-bring-up-would-have-uploaded](../scripts/a-superuser-the-bring-up-would-have-uploaded.unit.test.ts) — A SUPERUSER THE BRING-UP WOULD HAVE UPLOADED (workplan 0138 T3 step 2).
@@ -1831,7 +1832,7 @@ reading a file drops off its entry by itself.
 - [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
-- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5, §4.7 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-setting-only-its-file-was-asked-for](../scripts/a-setting-only-its-file-was-asked-for.unit.test.ts) — A SETTING ONLY ITS FILE WAS ASKED FOR (workplans 0145, 0138, 0108 T8 (e) and 0143 T2d; 2026-12-24).
 - [a-sign-in-page-in-our-own-words](../scripts/a-sign-in-page-in-our-own-words.unit.test.ts) — A SIGN-IN PAGE IN OUR OWN WORDS (workplan 0135 T6): the languages, and the mails.
 - [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts) — A SITE ANOTHER STACK'S TEARDOWN DELETED.
@@ -2050,7 +2051,7 @@ reading a file drops off its entry by itself.
 
 - [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
-- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5, §4.7 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 
 ### `deploy/compose/setup-managed-demo.sh`
 
@@ -2194,7 +2195,7 @@ reading a file drops off its entry by itself.
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
 - [a-recipe-the-env-file-could-not-answer](../scripts/a-recipe-the-env-file-could-not-answer.unit.test.ts) — A documented command must be runnable, and a wrapper must compose what a host-run script cannot inherit.
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
-- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5, §4.7 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-sign-in-button-added-by-hand](../scripts/a-sign-in-button-added-by-hand.unit.test.ts) — A SIGN-IN BUTTON ADDED BY HAND (workplan 0140 T10, the follow-up its Status of 2026-10-21 left open).
 - [a-sign-in-page-in-our-own-words](../scripts/a-sign-in-page-in-our-own-words.unit.test.ts) — A SIGN-IN PAGE IN OUR OWN WORDS (workplan 0135 T6): the languages, and the mails.
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
@@ -4430,7 +4431,7 @@ reading a file drops off its entry by itself.
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
 - [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
-- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5, §4.7 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
 - [an-account-nobody-let-in](../scripts/an-account-nobody-let-in.unit.test.ts) — AN ACCOUNT NOBODY LET IN (workplan 0135 T8).
@@ -4446,7 +4447,7 @@ reading a file drops off its entry by itself.
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
 - [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
-- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5, §4.7 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
 - [four-changes-that-waited-for-the-lawyer](../scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts) — FOUR CHANGES THAT WAITED FOR THE LAWYER (workplan 0139; the owner, 2026-12-19: *"D: yes and now"*).
@@ -7458,11 +7459,12 @@ Reads:
 
 ### [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts)
 
-A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
+A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5, §4.7 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 
 Reads:
 
 - `deploy/compose/env-read.sh`
+- `deploy/compose/managed.env.example`
 - `deploy/compose/managed.yml`
 - `deploy/compose/settings-check.sh`
 - `deploy/compose/stack-kind.sh`
