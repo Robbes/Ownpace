@@ -156,6 +156,25 @@ const Layout: React.FC = () => {
   const drawerId = React.useId();
   const menuButtonRef = React.useRef<HTMLButtonElement>(null);
   const closeButtonRef = React.useRef<HTMLButtonElement>(null);
+  // How high the bar that stays at the top is drawn, said to the page, so that
+  // a control the browser scrolls to lands below the bar and not under it
+  // (workplan 0189, F35): `index.css` reads it as `--bar-height`. Measured and
+  // not written down, because the bar grows with a long name and with larger
+  // text, and said again whenever it does.
+  const topBar = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const bar = topBar.current;
+    if (!bar) return;
+    const page = document.documentElement;
+    const say = () => page.style.setProperty('--bar-height', `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+    say();
+    const seen = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(say);
+    seen?.observe(bar);
+    return () => {
+      seen?.disconnect();
+      page.style.removeProperty('--bar-height');
+    };
+  }, []);
   const giveFocusBack = React.useRef(false);
   const closeDrawer = React.useCallback(() => {
     giveFocusBack.current = true;
@@ -657,7 +676,11 @@ const Layout: React.FC = () => {
         {/* At least h-16, and taller when a migration's long name needs a
             second line: a fixed h-16 cut the title off at the top on a 360-px
             phone (the UX sweep). */}
-        <header className="sticky top-0 z-10 flex items-center min-h-16 py-2 px-4 bg-white border-b border-gray-200 lg:px-8">
+        <header
+          ref={topBar}
+          data-top-bar=""
+          className="sticky top-0 z-10 flex items-center min-h-16 py-2 px-4 bg-white border-b border-gray-200 lg:px-8"
+        >
           <button
             ref={menuButtonRef}
             onClick={() => setSidebarOpen(true)}

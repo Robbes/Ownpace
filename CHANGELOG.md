@@ -14,6 +14,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   by the sign-in service or by the token box. Nothing is kept for the page a sign-in lands on
   anyway, for the sign-in's own pages, or for somebody who signed out. A sign-in that ended
   keeps its own sentence and its own page, as it has since alpha.42.
+- **Going backwards with the keyboard, nothing takes focus under the bar** (0189). The bar with
+  the screen's name stays at the top of the window, and so does the site's header. A control
+  that took focus above the window was scrolled to the window's top edge, which is under the
+  bar: with Shift+Tab a person pressed through stops they could not see. The app now tells the
+  browser how high its bar is drawn, and the site keeps the height of its header free, so what
+  takes focus lands below it. So does a place that a link names.
 
 ## [0.2.0-alpha.51] - 2026-12-27
 

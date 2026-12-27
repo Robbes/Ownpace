@@ -167,6 +167,13 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* What the browser scrolls to, a control that takes focus or a place a link
+   * names, lands below the bar that stays at the top and not under it
+   * (workplan 0189, F35). `Layout` says how high the bar is drawn. A page
+   * without the bar keeps only the small edge free. */
+  html {
+    scroll-padding-top: calc(var(--bar-height, 0px) + 0.5rem);
+  }
   /* A field is white on the paper, as on the site, so it looks like somewhere
    * to type. A class on the field still says otherwise where one does. */
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),

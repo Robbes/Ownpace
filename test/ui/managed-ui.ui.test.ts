@@ -3814,6 +3814,69 @@ const BILLING_ANSWERS: Record<string, unknown> = {
 };
 
 /**
+ * GOING BACKWARDS WITH THE KEYBOARD, NOTHING TAKES FOCUS UNDER THE BAR (workplan
+ * 0189, F35; 2026-12-27). The bar with the screen's name stays at the top of
+ * the window. A control that takes focus above the window is scrolled to its
+ * top edge, which is where the bar is: with Shift+Tab a person pressed through
+ * stops they could not see, 84 of them on 22 screens when the review counted.
+ * The page now tells the browser how much of its top the bar covers, as high
+ * as the bar is drawn, so a control that takes focus is brought below it.
+ */
+describe('going backwards with the keyboard, nothing takes focus under the bar (0189)', () => {
+  /** From the last control of the page upwards: each stop whose top the bar covers, as `<tag>: <words>`. */
+  async function stopsUnderTheBar(page: Page, most = 150): Promise<{ readonly stops: number; readonly under: string[] }> {
+    await page.evaluate(() => {
+      const controls = [
+        ...document.querySelectorAll<HTMLElement>(
+          'main a[href], main button:not([disabled]), main input:not([disabled]), main select, main textarea, main summary',
+        ),
+      ].filter((el) => el.offsetParent !== null);
+      controls.at(-1)?.focus();
+    });
+    const under: string[] = [];
+    let stops = 0;
+    for (; stops < most; stops += 1) {
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        const bar = document.querySelector('[data-top-bar]');
+        if (!el || !bar || !el.closest('main')) return null;
+        const words = (el.textContent || el.getAttribute('aria-label') || el.getAttribute('name') || '').trim().replace(/\s+/g, ' ');
+        return {
+          what: `${el.tagName.toLowerCase()}: ${words.slice(0, 50)}`,
+          top: el.getBoundingClientRect().top,
+          bar: bar.getBoundingClientRect().bottom,
+        };
+      });
+      if (stop === null) break;
+      if (stop.top < stop.bar - 1) under.push(stop.what);
+      await page.keyboard.press('Shift+Tab');
+    }
+    return { stops, under };
+  }
+
+  // A window low enough that each page is longer than it, so that going
+  // backwards scrolls: a laptop with the browser's own bars open, and a phone
+  // with a keyboard.
+  const LOW = { viewport: { width: 1280, height: 520 } };
+  const LOW_PHONE = { ...PHONE, viewport: { width: 390, height: 520 } };
+
+  it.each([
+    { what: "a migration's page, at a desk", path: `/mappings/${MAPPING}`, device: LOW },
+    { what: "a migration's page, on a phone with a keyboard", path: `/mappings/${MAPPING}`, device: LOW_PHONE },
+  ])('on $what', async ({ what, path, device }) => {
+    const l = await open(path, { locale: 'nl', device });
+    const { page } = l;
+    // The page's own controls, once it has drawn them.
+    await page.locator('main button, main a[href]').nth(3).waitFor({ timeout: 15_000 });
+    await l.settled();
+    const { stops, under } = await stopsUnderTheBar(page);
+    expect(stops, `${what}: the walk found too few controls to say anything`).toBeGreaterThan(5);
+    expect(under, `${what}: these took focus under the bar`).toEqual([]);
+    await page.close();
+  });
+});
+
+/**
  * A NEW SCREEN'S HEADING TAKES FOCUS (workplan 0145 T3 (b)). The unit tests
  * hold when it does, on made-up pages in a document that draws nothing. What
  * only a browser shows, on the app's own screens: that Tab goes on from the
