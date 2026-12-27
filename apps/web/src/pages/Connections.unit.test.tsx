@@ -2252,6 +2252,72 @@ describe('what is standing against a connection (workplan 0094 T5)', () => {
     }
   });
 
+  /**
+   * AN ACCOUNT ITS PERSON SIGNED IN TO (workplan 0189 T2). Its row has no
+   * *Reconnect*: the sign-in is theirs, given through their link. The line
+   * named that button all the same, and a member sent here by a card that said
+   * *Needs you* looked for it.
+   */
+  it('a row its person signed in to names no button it does not have: a new link, on their page', async () => {
+    list.mockResolvedValue([
+      conn({
+        kind: 'google',
+        displayName: 'Anna Google',
+        signInOnMigrations: true,
+        connectedBy: { personId: 'p-anna', name: 'Anna' },
+        standingFailures: [
+          { mappingId: 'm1', mappingName: 'Acme mail', category: 'auth_expired', domains: ['email'], asOf: twoHoursAgo(), side: 'source' },
+        ],
+      }),
+    ]);
+    renderPage();
+
+    const line = (await screen.findByText('Acme mail')).closest('span')!;
+    expect(line.textContent).toContain(
+      'The sign-in to this account has ended. Make Anna a new grant link. After they sign in, the migration carries on where it stopped, and nothing is lost.',
+    );
+    expect(line.textContent).not.toContain('Press Reconnect');
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+    expect(within(line).getByRole('link', { name: 'A new grant link for Anna' })).toHaveAttribute(
+      'href',
+      '/people/p-anna#for-them',
+    );
+  });
+
+  it('in Dutch: een nieuwe toegangslink', async () => {
+    globalThis.localStorage.setItem('ownpace.locale', 'nl');
+    try {
+      list.mockResolvedValue([
+        conn({
+          kind: 'google',
+          displayName: 'Anna Google',
+          signInOnMigrations: true,
+          connectedBy: { personId: 'p-anna', name: 'Anna' },
+          standingFailures: [
+            { mappingId: 'm1', mappingName: 'Acme mail', category: 'auth_expired', domains: ['email'], asOf: twoHoursAgo(), side: 'source' },
+          ],
+        }),
+      ]);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <LocaleProvider>
+          <QueryClientProvider client={client}>
+            <MemoryRouter>
+              <Connections />
+            </MemoryRouter>
+          </QueryClientProvider>
+        </LocaleProvider>,
+      );
+      const line = (await screen.findByText('Acme mail')).closest('span')!;
+      expect(line.textContent).toContain(
+        'De aanmelding bij dit account is beëindigd. Maak een nieuwe toegangslink voor Anna. Na het aanmelden gaat de migratie verder waar die stopte, en er gaat niets verloren.',
+      );
+      expect(within(line).getByRole('link', { name: 'Een nieuwe toegangslink voor Anna' })).toBeInTheDocument();
+    } finally {
+      globalThis.localStorage.removeItem('ownpace.locale');
+    }
+  });
+
   it('an expired connection whose side the pass named says so once, without the generic tail', async () => {
     list.mockResolvedValue([
       conn({

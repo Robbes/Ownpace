@@ -505,6 +505,11 @@ export const en = {
   // the row names the one beside it (UX sweep 2026-10-17).
   'connections.standing.authExpired':
     'The connection to this account has expired. Press {button} on this row: the migration then carries on from where it stopped, and nothing is lost.',
+  // On a row its person signed in to through their link (workplan 0189 T2): the
+  // row has no *Reconnect*, and the sentence above named one. A new link asks
+  // them again.
+  'connections.standing.authExpired.theirs':
+    'The sign-in to this account has ended. Make {person} a new grant link. After they sign in, the migration carries on where it stopped, and nothing is lost.',
   // What a probe FOUND, rendered from its outcome code (workplan 0080).
   // Ours, so translated; the provider's own refusal is never in here — it
   // renders verbatim, because that string is what you paste into their
@@ -1181,6 +1186,8 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.standing.thisSide': 'Het ging mis bij dit account.',
   'connections.standing.authExpired':
     'De verbinding met dit account is verlopen. Druk hier op {button}: de migratie gaat dan verder waar die stopte, en er gaat niets verloren.',
+  'connections.standing.authExpired.theirs':
+    'De aanmelding bij dit account is beëindigd. Maak een nieuwe toegangslink voor {person}. Na het aanmelden gaat de migratie verder waar die stopte, en er gaat niets verloren.',
   'probe.connected': 'Verbonden.',
   'probe.connectedSession': 'Verbonden.',
   'probe.targetStatus': 'De server op {url} antwoordde {status}.',

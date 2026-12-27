@@ -54,7 +54,6 @@ import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Clock, Plus } from 'lucide-react';
 import {
-  leastAdvancedStage,
   isPasswordKind,
   wizardTypeForConnectionKind,
   type Person as PersonShape,
@@ -74,12 +73,14 @@ import { waitingOn, whereItWaits } from '../services/needs-you.ts';
 import { checksOf } from '../services/cutover-steps.ts';
 import StateChip from '../components/StateChip.tsx';
 import { PaceLine } from '../components/PaceLine.tsx';
-import { MigrationLines, MigrationTiles, lineStages } from '../components/MigrationLines.tsx';
+import { MigrationLines, MigrationTiles, lineChips, lineStages } from '../components/MigrationLines.tsx';
 import { TestBadge } from '../components/TestMigration.tsx';
 import { CutoverSteps } from '../components/CutoverSteps.tsx';
 import { fetchProgress } from '../services/progress-service.ts';
 import { progressRefetchInterval } from '../services/progress-poll.ts';
-import { linesProgressOf } from '../services/stage-line.ts';
+import { leastAdvancedChip, linesProgressOf } from '../services/stage-line.ts';
+import { useBroughtIntoView } from '../components/BroughtIntoView.tsx';
+import { FOR_THEM_ANCHOR } from '../components/SignInEnded.tsx';
 import { providerName } from '../components/ProviderTile.tsx';
 import { PersonGrantLinkSection, PersonViewLinkSection, isGoogleKind } from '../components/MappingLinksPanel.tsx';
 import { personLinkApi, type AwaitingGrant, type WaitingAccount } from '../services/grant-link-service.ts';
@@ -299,6 +300,12 @@ const Person: React.FC = () => {
     enabled: Boolean(personId) && !selfHost,
     retry: false,
   });
+  // The card that makes their link, which a sign-in that ended sends a member
+  // to (`SignInEnded`, workplan 0189 T2): brought into view when the address
+  // names it, from the Migrations page, from Accounts and from this page.
+  const forThemCard = React.useRef<HTMLElement>(null);
+  const forThemHeading = React.useRef<HTMLHeadingElement>(null);
+  useBroughtIntoView(FOR_THEM_ANCHOR, forThemCard, forThemHeading);
 
   // ONE HEADING ON EVERY STATE (the UX sweep's follow-ups). The frame's bar
   // says Migrations as a line of text here, because this page draws its own
@@ -384,7 +391,9 @@ const Person: React.FC = () => {
     : undefined;
   const linesOf = (m: PersonRow) =>
     linesProgressOf(progressQuery.data, m.id, attention?.get(m.id), attentionQuery.isSuccess);
-  const stage = leastAdvancedStage(migrations.flatMap((m) => lineStages(m, linesOf(m))));
+  // One chip for the person: the least advanced, or *Needs you* where all that
+  // holds them back is a sign-in that ended (workplan 0189 T2).
+  const stage = leastAdvancedChip(migrations.flatMap((m) => lineChips(m, linesOf(m))));
   const awaiting = new Map((awaitingQuery.data ?? []).map((a) => [a.mappingId, a.then]));
   const waitsFor = new Map((awaitingQuery.data ?? []).map((a) => [a.mappingId, a.waitsFor]));
   const theirName = person.displayName ?? '';
@@ -548,8 +557,17 @@ const Person: React.FC = () => {
           their Google migration was deleted or moved to somebody else), so
           it can still be seen and revoked. */}
       {!person.implicit && !selfHost && migrations.length > 0 && (
-        <section aria-labelledby="for-them" className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6">
-          <h2 id="for-them" className="text-lg font-semibold text-gray-900">
+        <section
+          ref={forThemCard}
+          aria-labelledby={FOR_THEM_ANCHOR}
+          className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 scroll-mt-20"
+        >
+          <h2
+            id={FOR_THEM_ANCHOR}
+            ref={forThemHeading}
+            tabIndex={-1}
+            className="text-lg font-semibold text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          >
             {t('person.links.title', { name: person.displayName ?? '' })}
           </h2>
           {migrations.some((m) => linkCanAsk(m.sourceType)) ||

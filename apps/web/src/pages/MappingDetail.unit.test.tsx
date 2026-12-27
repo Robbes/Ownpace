@@ -1020,6 +1020,21 @@ describe('where it is, in a person’s words (0154 T1)', () => {
     expect(row('email')).toContain('Failed');
   });
 
+  /** The owner's Q2 of workplan 0189 (2026-12-27): nothing failed where a sign-in ended. */
+  it('says Needs you beside the name and on the row where a sign-in ended, and Failed nowhere (workplan 0189 T2)', async () => {
+    const ended = { ...kept, lastErrorCategory: 'auth_expired' };
+    mappingApiGet.mockResolvedValue(
+      aMapping({ syncConfig: { domains: ['email'] }, domainStatus: [stripRow('email', 'failed', ended)] }),
+    );
+    fetchProgressMock.mockResolvedValue(progressOf([progressRow('email', 'failed', ended)]));
+    renderHub();
+    const head = await header();
+    await vi.waitFor(() => expect(head.textContent).toContain('Needs you'));
+    expect(row('email')).toContain('Needs you');
+    expect(row('email')).not.toContain('Failed');
+    expect(head.textContent).not.toContain('Failed');
+  });
+
   it('says what the card says until the progress read has it, and each row its pass', async () => {
     mappingApiGet.mockResolvedValue(
       aMapping({ syncConfig: { domains: ['email'] }, domainStatus: [stripRow('email', 'completed', kept)] }),

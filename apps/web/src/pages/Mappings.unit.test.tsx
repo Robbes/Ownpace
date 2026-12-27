@@ -24,7 +24,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { lifecycleCounts, type MappingAttention, type Person, type PersonMigration } from '@openmig/shared';
 import Mappings from './Mappings.tsx';
-import { mappingApi, type MappingListItem } from '../services/mapping-service.ts';
+import { connectionsApi, mappingApi, type MappingListItem } from '../services/mapping-service.ts';
 import {
   addMigrationToPerson,
   createPerson,
@@ -39,6 +39,8 @@ import { LocaleProvider } from '../i18n/index.tsx';
 
 vi.mock('../services/mapping-service', () => ({
   mappingApi: { list: vi.fn(), triggerSync: vi.fn(), delete: vi.fn(), pause: vi.fn() },
+  // The accounts list, which only a migration whose sign-in ended reads (0189 T2).
+  connectionsApi: { list: vi.fn() },
 }));
 vi.mock('../services/operating-service', () => ({
   fetchPeople: vi.fn(),
@@ -59,6 +61,7 @@ const attentionMock = vi.mocked(fetchAttention);
 const createPersonMock = vi.mocked(createPerson);
 const addMock = vi.mocked(addMigrationToPerson);
 const progressMock = vi.mocked(fetchProgress);
+const accountsMock = vi.mocked(connectionsApi.list);
 
 const renderMappings = (path = '/mappings', queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
@@ -989,6 +992,116 @@ describe('Migrations — a line per data type says where it is (0154 T1 (b))', (
     await waitFor(() => expect(within(card).getAllByText('Last pass 2 minutes ago')).toHaveLength(2));
     expect(within(card).queryByText(/of ~/)).not.toBeInTheDocument();
     expect(within(card).queryByText('Ready to switch')).not.toBeInTheDocument();
+  });
+
+  /**
+   * A SIGN-IN THAT ENDED (workplan 0189 T2, F15; the owner's Q2, 2026-12-27).
+   * The card said *Anna · Failed · Needs you: 1 →* and under it *Email ·
+   * Failed*, with no reason: Google ends a sign-in after about seven days while
+   * its application is in Testing, so a tester read that about once a week.
+   */
+  describe('a sign-in that ended', () => {
+    const ENDED = {
+      mappings: [
+        {
+          mappingId: 'm-mail',
+          domains: [line({ state: 'failed', lastErrorCategory: 'auth_expired' }), line({ domain: 'calendar' })],
+          check: { state: 'not_run' as const },
+        },
+      ],
+    };
+    const GOOGLE = {
+      id: 'c-google',
+      role: 'source' as const,
+      kind: 'gmail',
+      displayName: 'anna@example.test',
+      status: 'connected' as const,
+      createdAt: '2026-12-01T08:00:00.000Z',
+      usedByMigrations: 1,
+      standingFailures: [
+        { mappingId: 'm-mail', mappingName: MAIL.name, category: 'auth_expired' as const, domains: ['email' as const], asOf: ago(3_600_000), side: 'source' as const },
+      ],
+    };
+    const drawn = () =>
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={['/mappings']}>
+            <Routes>
+              <Route path="/mappings" element={<Mappings />} />
+              <Route path="/mappings/:id" element={<p>the migration page</p>} />
+              <Route path="/connections" element={<p>the accounts page</p>} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+    it('says Needs you on the line and on the person, and never Failed', async () => {
+      progressMock.mockResolvedValue(ENDED);
+      accountsMock.mockResolvedValue([GOOGLE]);
+
+      drawn();
+
+      const email = await lineOf('email');
+      await waitFor(() => expect(within(email).getByText('Needs you')).toBeInTheDocument());
+      const card = screen.getByRole('region', { name: 'Anna' });
+      const heading = within(card).getByRole('heading', { name: 'Anna' }).parentElement!;
+      expect(within(heading).getByText('Needs you')).toBeInTheDocument();
+      expect(within(card).queryByText('Failed')).not.toBeInTheDocument();
+      // The other data type is as it was.
+      expect(within(await lineOf('calendar')).getByText('Kept in step')).toBeInTheDocument();
+    });
+
+    it('says under the migration what happened, and its link goes to Accounts, not into the migration', async () => {
+      progressMock.mockResolvedValue(ENDED);
+      accountsMock.mockResolvedValue([GOOGLE]);
+
+      drawn();
+
+      const card = await screen.findByRole('region', { name: 'Anna' });
+      await waitFor(() => expect(card.querySelector('[data-sign-in-ended]')).not.toBeNull());
+      expect(card.querySelector('[data-sign-in-ended]')!.textContent).toBe(
+        'Google ended the sign-in, so copying has stopped for now. Nothing is lost. Reconnect and it carries on where it was. Reconnect',
+      );
+      // The whole migration opens its page when pressed; the link goes its own way.
+      fireEvent.click(within(card).getByRole('link', { name: 'Reconnect' }));
+      expect(await screen.findByText('the accounts page')).toBeInTheDocument();
+      expect(screen.queryByText('the migration page')).not.toBeInTheDocument();
+    });
+
+    it('says Failed for the person where another data type did fail', async () => {
+      progressMock.mockResolvedValue({
+        mappings: [
+          {
+            ...ENDED.mappings[0]!,
+            domains: [
+              line({ state: 'failed', lastErrorCategory: 'auth_expired' }),
+              line({ domain: 'calendar', state: 'failed', lastErrorCategory: 'target_full' }),
+            ],
+          },
+        ],
+      });
+      accountsMock.mockResolvedValue([GOOGLE]);
+
+      drawn();
+
+      const calendar = await lineOf('calendar');
+      await waitFor(() => expect(within(calendar).getByText('Failed')).toBeInTheDocument());
+      expect(within(await lineOf('email')).getByText('Needs you')).toBeInTheDocument();
+      const card = screen.getByRole('region', { name: 'Anna' });
+      const heading = within(card).getByRole('heading', { name: 'Anna' }).parentElement!;
+      expect(within(heading).getByText('Failed')).toBeInTheDocument();
+    });
+
+    it('reads no accounts for a page where no sign-in ended', async () => {
+      progressMock.mockResolvedValue({
+        mappings: [{ mappingId: 'm-mail', domains: [line({}), line({ domain: 'calendar' })], check: { state: 'not_run' } }],
+      });
+
+      drawn();
+
+      await lineOf('email');
+      expect(accountsMock).not.toHaveBeenCalled();
+    });
   });
 });
 

@@ -39,7 +39,7 @@ import React from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft, Plus, Play, Pause, Trash2, AlertCircle } from 'lucide-react';
-import { leastAdvancedStage, type Person } from '@openmig/shared';
+import type { Person } from '@openmig/shared';
 import { mappingApi, type MappingListItem } from '../services/mapping-service.ts';
 import { forgetMappingLifecycle } from '../services/mapping-cache.ts';
 import {
@@ -52,11 +52,11 @@ import { freePaceRefusal, referenceIn, serverMessage } from '../services/api.ts'
 import { SendItToUs } from '../components/SendItToUs.tsx';
 import StateChip from '../components/StateChip.tsx';
 import { providerName } from '../components/ProviderTile.tsx';
-import { MigrationLines, MigrationTiles, lineStages } from '../components/MigrationLines.tsx';
+import { MigrationLines, MigrationTiles, lineChips } from '../components/MigrationLines.tsx';
 import { TestBadge } from '../components/TestMigration.tsx';
 import { fetchProgress } from '../services/progress-service.ts';
 import { progressRefetchInterval } from '../services/progress-poll.ts';
-import { linesProgressOf } from '../services/stage-line.ts';
+import { leastAdvancedChip, linesProgressOf } from '../services/stage-line.ts';
 import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
 import type { Locale } from '../i18n/strings.ts';
 import { Hint } from '../components/Hint.tsx';
@@ -452,7 +452,9 @@ const Mappings: React.FC = () => {
           {cards.map(({ person, migrations }) => {
             const visible = migrations.filter(shown);
             if (statusFilter && visible.length === 0) return null;
-            const stage = leastAdvancedStage(migrations.flatMap((m) => lineStages(m, linesOf(m))));
+            // One chip a person: the least advanced, or *Needs you* where all
+            // that holds them back is a sign-in that ended (workplan 0189 T2).
+            const stage = leastAdvancedChip(migrations.flatMap((m) => lineChips(m, linesOf(m))));
             const needs = needsOf(migrations);
             const from = providerNames(migrations, 'sourceType', locale);
             const to = providerNames(migrations, 'targetType', locale);

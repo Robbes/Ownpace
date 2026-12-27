@@ -490,6 +490,17 @@ describe('a data type’s stage, where the page gives one (0154 T1)', () => {
     expect(screen.getAllByText('Failed')).toHaveLength(1);
   });
 
+  /** The owner's Q2 of workplan 0189 (2026-12-27): nothing failed where a sign-in ended. */
+  it('says Needs you, and Failed nowhere, where its sign-in ended (workplan 0189 T2)', () => {
+    render(<LiveProgress domains={[row({ lastErrorCategory: 'auth_expired' })]} stages={{ email: 'failed' }} />);
+    expect(line('email')).toContain('Needs you');
+    expect(screen.queryByText('Failed')).toBeNull();
+    // What did fail keeps its word.
+    render(<LiveProgress domains={[row({ domain: 'calendar', lastErrorCategory: 'target_full' })]} stages={{ calendar: 'failed' }} />);
+    expect(line('calendar')).toContain('Failed');
+    expect(line('calendar')).not.toContain('Needs you');
+  });
+
   it('says the pass’s state for a data type with no stage, and for all of them when none is given', () => {
     const domains = [row({ state: 'in_progress', itemsFailed: 0 }), row({ domain: 'contact', state: 'in_progress', itemsFailed: 0 })];
     const { unmount } = render(<LiveProgress domains={domains} stages={{ email: 'copying' }} />);

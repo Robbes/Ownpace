@@ -35,6 +35,7 @@ import type {
 import { listedButEmpty } from '@openmig/shared';
 import { useT, useLocale, useFormatters } from '../i18n/index.tsx';
 import StateChip from './StateChip.tsx';
+import { chipOf } from '../services/stage-line.ts';
 import { formatNumber } from '../i18n/datetime.ts';
 // One map, shared with the operator's support screen (0110 T4) so the person
 // who phones and the person they phone read the same sentence.
@@ -217,8 +218,11 @@ const LiveProgress: React.FC<{
               <span className="font-medium">{t(DOMAIN_KEY[d.domain])}</span>
               {stage ? (
                 <>
-                  <StateChip entity="stage" state={stage} />
-                  {/* Once: a stage that says Failed needs no second chip for it. */}
+                  {/* The stage, or *Needs you* where its sign-in ended (`chipOf`,
+                      workplan 0189 T2), as a person's card says it. */}
+                  <StateChip entity="stage" state={chipOf(stage, d.lastErrorCategory) ?? stage} />
+                  {/* Once: a stage that says Failed needs no second chip for it,
+                      and one that waits for a sign-in did not fail. */}
                   {d.state === 'failed' && stage !== 'failed' && <StateChip entity="domain" state={d.state} />}
                 </>
               ) : (

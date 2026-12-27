@@ -359,6 +359,10 @@ export const en = {
   'state.stage.ready_to_switch': 'Ready to switch',
   'state.stage.switching': 'Switching',
   'state.stage.done': 'Done',
+  // A sign-in that ended (workplan 0189 T2; the owner's Q2, 2026-12-27): the
+  // chip where *Failed* stood, in amber. Nothing failed, and the line under the
+  // migration says what happened (`people.signIn.*`).
+  'state.stage.needs_you': 'Needs you',
   'state.invoice.draft': 'Being prepared',
   'state.invoice.sent': 'Sent',
   'state.invoice.paid': 'Paid',
@@ -867,6 +871,7 @@ export const nl: Record<keyof typeof en, string> = {
   'state.stage.ready_to_switch': 'Klaar om over te stappen',
   'state.stage.switching': 'Bezig met overstappen',
   'state.stage.done': 'Afgerond',
+  'state.stage.needs_you': 'Wacht op u',
   'state.invoice.draft': 'Wordt opgemaakt',
   'state.invoice.sent': 'Verzonden',
   'state.invoice.paid': 'Betaald',

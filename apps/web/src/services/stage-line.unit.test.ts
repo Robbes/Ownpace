@@ -7,7 +7,10 @@ import { describe, it, expect } from 'vitest';
 import type { CheckFacts, DomainProgress, MappingAttention } from '@openmig/shared';
 import type { MigrationWindowView } from '@openmig/shared';
 import {
+  chipOf,
   fitLine,
+  leastAdvancedChip,
+  lineChip,
   lineParts,
   lineStage,
   linesProgressOf,
@@ -95,6 +98,41 @@ describe('each data type’s own stage', () => {
   });
 });
 
+/**
+ * The owner's Q2 of workplan 0189 (2026-12-27): for a sign-in that ended the
+ * chip says *Needs you* in amber. *Failed* stays for what did fail.
+ */
+describe('a sign-in that ended waits for the person, and is no failure (workplan 0189 T2)', () => {
+  const ended = facts({ row: row({ state: 'failed', lastErrorCategory: 'auth_expired' }) });
+  const full = facts({ row: row({ state: 'failed', lastErrorCategory: 'target_full' }) });
+
+  it('its chip says Needs you, and its stage is still the one the server works out', () => {
+    expect(lineStage(ended)).toBe('failed');
+    expect(lineChip(ended)).toBe('needs_you');
+  });
+
+  it('Failed stays the chip of what did fail', () => {
+    expect(lineChip(full)).toBe('failed');
+    expect(chipOf('failed', undefined)).toBe('failed');
+  });
+
+  it('every other stage is its own chip, whatever an older failure was', () => {
+    expect(lineChip(facts())).toBe('kept_in_step');
+    expect(chipOf('paused', 'auth_expired')).toBe('paused');
+    expect(chipOf(undefined, 'auth_expired')).toBeUndefined();
+  });
+
+  it('a person’s chip is the least advanced, and one data type that did fail says so for all', () => {
+    expect(leastAdvancedChip(['needs_you', 'kept_in_step'])).toBe('needs_you');
+    expect(leastAdvancedChip(['paused', 'needs_you'])).toBe('needs_you');
+    expect(leastAdvancedChip(['needs_you', 'failed'])).toBe('failed');
+    // As `leastAdvancedStage`: one not started does not pull the rest back.
+    expect(leastAdvancedChip(['needs_you', 'not_started'])).toBe('needs_you');
+    expect(leastAdvancedChip(['not_started', 'copying'])).toBe('copying');
+    expect(leastAdvancedChip([undefined])).toBeUndefined();
+  });
+});
+
 describe('the sentence under it', () => {
   it('kept in step: how far, and the last pass', () => {
     expect(lineParts('kept_in_step', facts(), 'en')).toEqual([
@@ -106,6 +144,20 @@ describe('the sentence under it', () => {
   it('copying: how far', () => {
     const copying = facts({ row: row({ state: 'in_progress', itemsSynced: 1_204, itemsFound: 2_000, lastSyncedAt: undefined }) });
     expect(lineParts('copying', copying, 'en')).toEqual([{ kind: 'ofAbout', done: 1_204, total: 2_000 }]);
+  });
+
+  /** A count that has not moved since yesterday read as stuck (workplan 0189, F16). */
+  it('copying: and when a pass last touched it, where one has', () => {
+    const copying = facts({
+      row: row({ state: 'in_progress', itemsSynced: 1_204, itemsFound: 2_000, lastSyncedAt: undefined, lastActiveAt: '2026-10-03T10:04:00.000Z' }),
+    });
+    expect(lineParts('copying', copying, 'en')).toEqual([
+      { kind: 'ofAbout', done: 1_204, total: 2_000 },
+      { kind: 'lastActive', at: '2026-10-03T10:04:00.000Z' },
+    ]);
+    // Kept in step says its last pass, which is the stronger claim, and no second time.
+    const kept = facts({ row: row({ lastActiveAt: '2026-10-03T10:04:00.000Z' }) });
+    expect(lineParts('kept_in_step', kept, 'en').map((p) => p.kind)).toEqual(['ofAbout', 'lastPass']);
   });
 
   it('ready to switch: when the check passed', () => {

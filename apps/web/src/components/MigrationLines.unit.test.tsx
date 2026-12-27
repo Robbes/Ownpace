@@ -11,14 +11,32 @@
  *
  * And a migration that waits its turn for a pass (2026-12-23): under its
  * lines, once, whatever each data type says.
+ *
+ * And a sign-in that ended (workplan 0189 T2): its chip says *Needs you* in
+ * amber where it said *Failed*, and the migration says once what happened and
+ * where it is mended. A line still copying says when a pass last touched it.
  */
 import { render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { MigrationLines, MigrationTiles } from './MigrationLines.tsx';
 import type { LinesProgress } from '../services/stage-line.ts';
 import { ProgressReportSchema } from '../services/progress-service.ts';
+import { connectionsApi, type ConnectionSummary } from '../services/mapping-service.ts';
+
+// The accounts list, which only a migration whose sign-in ended reads.
+vi.mock('../services/mapping-service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/mapping-service.ts')>()),
+  connectionsApi: { list: vi.fn() },
+}));
+const edition = vi.hoisted(() => ({ selfhost: false }));
+vi.mock('../services/edition', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/edition.ts')>()),
+  isSelfHost: () => edition.selfhost,
+}));
+const accountsMock = vi.mocked(connectionsApi.list);
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
@@ -51,6 +69,10 @@ const inDutch = (lines: LinesProgress) => {
   );
 };
 
+beforeEach(() => {
+  vi.resetAllMocks();
+  edition.selfhost = false;
+});
 afterEach(() => window.localStorage.removeItem('ownpace.locale'));
 
 describe('a migration’s lines, in Dutch', () => {
@@ -105,32 +127,183 @@ describe('a migration that waits its turn (2026-12-23)', () => {
   });
 });
 
-describe('a data type whose sign-in ended (2026-12-23)', () => {
-  const ended = (): LinesProgress => {
+/**
+ * The owner's Q2 of workplan 0189 (2026-12-27): *Wacht op u*, in amber. It said
+ * *Failed* in red since 2026-12-23, and never the green *Kept in step* before.
+ */
+describe('a data type whose sign-in ended (workplan 0189 T2)', () => {
+  const ended = (cause = 'auth_expired'): LinesProgress => {
     const p = progress({ state: 'not_run' });
     const [email, calendar] = p.report.domains;
     return {
       ...p,
-      report: { ...p.report, domains: [{ ...email!, state: 'failed', lastErrorCategory: 'auth_expired' }, calendar!] },
+      report: {
+        ...p.report,
+        domains: [
+          { ...email!, state: 'failed', lastErrorCategory: cause as 'auth_expired' },
+          { ...calendar!, state: 'failed', lastErrorCategory: cause as 'auth_expired' },
+        ],
+      },
     };
   };
-
-  it('says Failed, the word on the migration’s own page, and never Kept in step', () => {
-    render(
-      <LocaleProvider>
-        <MigrationLines migration={MAIL} progress={ended()} />
-      </LocaleProvider>,
+  const GOOGLE: ConnectionSummary = {
+    id: 'c-google',
+    role: 'source',
+    kind: 'gmail',
+    displayName: 'anna@example.test',
+    status: 'connected',
+    createdAt: '2026-12-01T08:00:00.000Z',
+    usedByMigrations: 1,
+    standingFailures: [
+      { mappingId: 'm', mappingName: 'Anna’s mail', category: 'auth_expired', domains: ['email', 'calendar'], asOf: ago(3_600_000), side: 'source' },
+    ],
+  };
+  const draw = (lines: LinesProgress, locale: 'en' | 'nl' = 'en') => {
+    if (locale === 'nl') window.localStorage.setItem('ownpace.locale', 'nl');
+    return render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <LocaleProvider>
+          <MemoryRouter>
+            <MigrationLines migration={MAIL} progress={lines} />
+          </MemoryRouter>
+        </LocaleProvider>
+      </QueryClientProvider>,
     );
+  };
+  const said = () => document.querySelector<HTMLElement>('[data-sign-in-ended]');
+
+  it('says Needs you in amber on its line, and never Failed or Kept in step', async () => {
+    accountsMock.mockResolvedValue([GOOGLE]);
+    draw(ended());
     const line = document.querySelector<HTMLElement>('[data-domain="email"]')!;
-    expect(within(line).getByText('Failed')).toBeInTheDocument();
+    const chip = within(line).getByText('Needs you');
+    expect(chip.className).toContain('bg-yellow-100');
     expect(within(line).getByText('18,234 of ~19,000 · last pass 2 minutes ago')).toBeInTheDocument();
+    expect(screen.queryByText('Failed')).not.toBeInTheDocument();
     expect(screen.queryByText('Kept in step')).not.toBeInTheDocument();
+    // The stage is the server's, for whatever else reads the line.
+    expect(line.getAttribute('data-stage')).toBe('failed');
   });
 
-  it('nl: Mislukt', () => {
-    inDutch(ended());
-    expect(screen.getByText('Mislukt')).toBeInTheDocument();
+  it('says once, under the migration, that Google ended it, that nothing is lost, and where it is mended', async () => {
+    accountsMock.mockResolvedValue([GOOGLE]);
+    draw(ended());
+    await vi.waitFor(() => expect(said()).not.toBeNull());
+    expect(said()!.textContent).toBe(
+      'Google ended the sign-in, so copying has stopped for now. Nothing is lost. Reconnect and it carries on where it was. Reconnect',
+    );
+    // Once, though two of its data types wait.
+    expect(document.querySelectorAll('[data-sign-in-ended]')).toHaveLength(1);
+    expect(within(said()!).getByRole('link', { name: 'Reconnect' })).toHaveAttribute('href', '/connections');
+    expect(said()!.getAttribute('data-tone')).toBe('amber');
+  });
+
+  it('nl: Wacht op u, en de zin', async () => {
+    accountsMock.mockResolvedValue([GOOGLE]);
+    draw(ended(), 'nl');
+    expect(screen.getAllByText('Wacht op u')).toHaveLength(2);
+    expect(screen.queryByText('Mislukt')).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(said()).not.toBeNull());
+    expect(said()!.textContent).toBe(
+      'Google heeft de aanmelding beëindigd, dus het kopiëren staat nu stil. Er is niets verloren. Verbind opnieuw, dan gaat het verder waar het was. Opnieuw verbinden',
+    );
+  });
+
+  it('an account its person signed in to: a new link, on their page, since Accounts has no button for it', async () => {
+    accountsMock.mockResolvedValue([{ ...GOOGLE, signInOnMigrations: true, connectedBy: { personId: 'p-anna', name: 'Anna' } }]);
+    draw(ended());
+    await vi.waitFor(() => expect(said()).not.toBeNull());
+    expect(said()!.textContent).toBe(
+      'Google ended the sign-in, so copying has stopped for now. Nothing is lost. Anna signed in to this account themselves, with a grant link. Make Anna a new link. After they sign in, it carries on where it was. A new grant link for Anna',
+    );
+    expect(within(said()!).getByRole('link', { name: 'A new grant link for Anna' })).toHaveAttribute(
+      'href',
+      '/people/p-anna#for-them',
+    );
+    expect(within(said()!).queryByRole('link', { name: 'Reconnect' })).toBeNull();
+  });
+
+  it('another provider, or a side the pass could not tell: no company is named, and Accounts says how', async () => {
+    accountsMock.mockResolvedValue([{ ...GOOGLE, standingFailures: [{ ...GOOGLE.standingFailures![0]!, side: null }] }]);
+    draw(ended());
+    await vi.waitFor(() => expect(said()).not.toBeNull());
+    expect(said()!.textContent).toBe(
+      'The sign-in to an account of this migration no longer works, so copying has stopped for now. Nothing is lost. Accounts shows which account it is and how to connect it again. Open Accounts',
+    );
+    expect(within(said()!).getByRole('link', { name: 'Open Accounts' })).toHaveAttribute('href', '/connections');
+  });
+
+  it('says the same where the accounts could not be read', async () => {
+    accountsMock.mockRejectedValue(new Error('the accounts list did not answer'));
+    draw(ended());
+    await vi.waitFor(() => expect(said()).not.toBeNull());
+    expect(said()!.textContent).toContain('The sign-in to an account of this migration no longer works');
+    expect(within(said()!).getByRole('link', { name: 'Open Accounts' })).toBeInTheDocument();
+  });
+
+  it('says nothing yet while the accounts are being read, so the sentence never changes under the reader', () => {
+    accountsMock.mockReturnValue(new Promise(() => {}));
+    draw(ended());
+    expect(screen.getAllByText('Needs you')).toHaveLength(2);
+    expect(said()).toBeNull();
+  });
+
+  it('self-hosted: what happened, and no link to a page it does not have', () => {
+    edition.selfhost = true;
+    draw(ended());
+    expect(said()!.textContent).toBe(
+      'The sign-in to an account of this migration no longer works, so copying has stopped for now. Nothing is lost.',
+    );
+    expect(within(said()!).queryByRole('link')).toBeNull();
+    expect(accountsMock).not.toHaveBeenCalled();
+  });
+
+  it('what did fail still says Failed, in red, and reads no accounts', () => {
+    draw(ended('target_full'));
+    const line = document.querySelector<HTMLElement>('[data-domain="email"]')!;
+    expect(within(line).getByText('Failed').className).toContain('bg-red-100');
+    expect(screen.queryByText('Needs you')).not.toBeInTheDocument();
+    expect(said()).toBeNull();
+    expect(accountsMock).not.toHaveBeenCalled();
+  });
+
+  it('nl: wat wel mislukte, zegt Mislukt', () => {
+    draw(ended('target_full'), 'nl');
+    expect(screen.getAllByText('Mislukt')).toHaveLength(2);
     expect(screen.queryByText('Wordt bijgehouden')).not.toBeInTheDocument();
+  });
+});
+
+/** A count that has not moved since yesterday read as stuck (workplan 0189, F16). */
+describe('a line still copying says when a pass last touched it (workplan 0189 T2)', () => {
+  const copying = (lastActiveAt?: string): LinesProgress => {
+    const p = progress({ state: 'not_run' });
+    const [email, calendar] = p.report.domains;
+    return { ...p, report: { ...p.report, domains: [email!, { ...calendar!, itemsFound: 2_000, ...(lastActiveAt ? { lastActiveAt } : {}) }] } };
+  };
+
+  it('en: the count, and last active', () => {
+    render(
+      <LocaleProvider>
+        <MigrationLines migration={MAIL} progress={copying(ago(240_000))} />
+      </LocaleProvider>,
+    );
+    expect(screen.getByText('1,204 of ~2,000 · last active 4 minutes ago')).toBeInTheDocument();
+  });
+
+  it('nl: laatst actief', () => {
+    inDutch(copying(ago(5 * 3_600_000)));
+    expect(screen.getByText('1.204 van ~2.000 · laatst actief 5 uur geleden')).toBeInTheDocument();
+  });
+
+  it('says the count alone where no pass has touched it yet', () => {
+    inDutch(copying());
+    expect(screen.getByText('1.204 van ~2.000')).toBeInTheDocument();
+  });
+
+  it('reaches the page through the parse, which keeps only what it names', () => {
+    const report = copying(ago(240_000)).report;
+    expect(ProgressReportSchema.parse({ mappings: [report] }).mappings[0]).toEqual(report);
   });
 });
 

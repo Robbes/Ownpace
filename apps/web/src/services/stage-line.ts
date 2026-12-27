@@ -10,7 +10,7 @@
  *
  * | stage            | the sentence |
  * |------------------|--------------|
- * | Copying          | *1,204 of ~2,000* |
+ * | Copying          | *1,204 of ~2,000 · last active 4 minutes ago* |
  * | Kept in step     | *18,234 of ~19,000 · last pass 2 minutes ago* |
  * |                  | *210 of ~612 · 402 left as they are* (the last pass dropped for the budget) |
  * | Ready to switch  | *The check passed yesterday* |
@@ -33,11 +33,13 @@
  */
 import {
   isWindowedDomain,
+  leastAdvancedStage,
   stageOf,
   type CheckFacts,
   type DiscoveryDomain,
   type MigrationWindowView,
   type DomainProgress,
+  type FailureCategory,
   type MappingAttention,
   type MigrationProgressReport,
   type ProgressReport,
@@ -56,6 +58,7 @@ export type LineRow = Pick<
   | 'bytesTransferred'
   | 'bytesFound'
   | 'lastSyncedAt'
+  | 'lastActiveAt'
   | 'listedButEmpty'
 >;
 
@@ -98,6 +101,45 @@ export function lineStage(f: LineFacts): Stage | undefined {
   });
 }
 
+/**
+ * WHAT A MEMBER'S CHIP SAYS: A STAGE, OR THAT IT WAITS FOR THEM (workplan 0189
+ * T2; the owner's Q2, 2026-12-27: *"Wacht op u"*).
+ *
+ * A data type whose sign-in ended has the stage `failed`, and its chip said
+ * *Failed* in red (2026-12-23). Nothing failed there: Google ends a sign-in
+ * after about seven days while its application is in Testing, and a tester
+ * read the worst word on the first screen about once a week. For that one
+ * cause the chip says *Needs you* in amber, and the line under the migration
+ * says what happened and where it is mended (`SignInEnded.tsx`). *Failed*
+ * stays the chip of every other cause only a person can end: a destination
+ * that is full, an address inside our network.
+ *
+ * ONLY THE CHIP. The stage is the server's, and every rule that reads it reads
+ * `failed` as before: what waits on a person, the steps before a switch, a
+ * relative's own page, which says *Ligt stil* for it.
+ */
+export type ChipStage = Stage | 'needs_you';
+
+/** The chip of a stage, given why its last pass failed. */
+export function chipOf(stage: Stage | undefined, cause: FailureCategory | undefined): ChipStage | undefined {
+  return stage === 'failed' && cause === 'auth_expired' ? 'needs_you' : stage;
+}
+
+/** A data type's chip, from its own facts. */
+export function lineChip(f: LineFacts): ChipStage | undefined {
+  return chipOf(lineStage(f), f.row?.lastErrorCategory);
+}
+
+/**
+ * A person's chip, or a migration's, from its data types': the least advanced,
+ * as `leastAdvancedStage` reads it. *Needs you* stands where *Failed* does, and
+ * one data type that did fail says *Failed* for all of them.
+ */
+export function leastAdvancedChip(chips: readonly (ChipStage | undefined)[]): ChipStage | undefined {
+  const least = leastAdvancedStage(chips.map((chip) => (chip === 'needs_you' ? 'failed' : chip)));
+  return least === 'failed' && !chips.includes('failed') ? 'needs_you' : least;
+}
+
 /** One part of the sentence; the component says it in the reader's language. */
 export type LinePart =
   | { readonly kind: 'ofAbout'; readonly done: number; readonly total: number }
@@ -108,6 +150,8 @@ export type LinePart =
   | { readonly kind: 'listedButEmpty'; readonly count: number }
   | { readonly kind: 'leftAsIs'; readonly count: number }
   | { readonly kind: 'lastPass'; readonly at: string }
+  /** When a pass last touched a data type still in its first copy (workplan 0189, F16). */
+  | { readonly kind: 'lastActive'; readonly at: string }
   | { readonly kind: 'checkPassed'; readonly at: string };
 
 /** How far it is: the bytes for files when both sides were measured, the items otherwise. */
@@ -133,9 +177,15 @@ export function lineParts(stage: Stage | undefined, f: SentenceFacts, locale: Lo
   const left: LinePart | undefined =
     f.row?.itemsAdopted !== undefined && f.row.itemsAdopted > 0 ? { kind: 'leftAsIs', count: f.row.itemsAdopted } : undefined;
   const lastPass: LinePart | undefined = f.row?.lastSyncedAt ? { kind: 'lastPass', at: f.row.lastSyncedAt } : undefined;
+  // A SIGN OF LIFE (workplan 0189, F16). A first copy can run for days before
+  // it completes anything, and its line was the count alone: one a pass
+  // touched four minutes ago read as one it last touched yesterday. Only
+  // while it copies: once a pass completed, *last pass* is the stronger claim.
+  const lastActive: LinePart | undefined = f.row?.lastActiveAt ? { kind: 'lastActive', at: f.row.lastActiveAt } : undefined;
   const parts: (LinePart | undefined)[] = (() => {
     switch (stage) {
       case 'copying':
+        return [count, left, lastActive];
       case 'switching':
       case 'done':
         return [count, left];
