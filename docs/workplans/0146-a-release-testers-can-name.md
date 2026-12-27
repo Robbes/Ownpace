@@ -4,6 +4,16 @@
 
 ## Status — 2026-12-27 (update this block at the end of every session)
 
+**2026-12-27, morning: the release's commit moves once more, by a record (T2).** The third fold
+(`9cf8c59e`, #2556) was not tagged. One change merged after it, at the owner's word (*"Yes, merge
+2557, and then prepare the new tag for 50."*): #2557, which writes down in 0188 the owner's yes to
+the thirteen sentences of the review of *who writes*, and that the review merged. It is
+documentation only, and nothing stood under `[Unreleased]`: there was nothing to fold. The
+section's paragraph and its date stay, and no version, waiver or guard changes. What a deploy of
+alpha.50 asks is as the third fold's entry below says: one-way over alpha.49, by four migrations.
+C is this commit now, and it owes one green run of E2E (managed) and one of E2E (self-hosted)
+again. A change that merges after it moves C once more.
+
 **2026-12-27, night: alpha.50 folded a third time (T2).** The second fold (`b4251b85`, #2553) was
 not tagged. Two changes of *who writes to a mailbox* (0188) merged after it, both after the owner's
 first reading of it on the OTA stack: a list made from an account under *Accounts*, with fixes to
