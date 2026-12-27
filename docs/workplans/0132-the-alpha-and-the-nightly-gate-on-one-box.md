@@ -4,6 +4,13 @@
 
 ## Status — 2026-12-27 (update this block at the end of every session)
 
+**2026-12-27, records: alpha.50 is proven on live (T6).** About an hour after its hold was lifted
+at 10:55 UTC, live's own checks found the update proven, by the rule the copy before an update
+has (0139), and said so to the owner by mail (*Update proven*). Live deleted the copy taken
+before alpha.50, as that rule has it. From then on a bad update is fixed forward with a new tag,
+and the next deploy takes a copy of its own. Still open from the entry below: `afternoon` for
+alpha.50, after the daily duties of 2026-12-27.
+
 **2026-12-27, records: live runs alpha.50 (T6), one-way from alpha.49.** Read from what the
 owner pasted and said; times are UTC.
 - **alpha.50 took on 2026-12-27 at 10:42**, 55 minutes after its release was published (Release
