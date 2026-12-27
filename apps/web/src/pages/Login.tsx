@@ -11,7 +11,7 @@ import { fetchAuthMode, type AuthMode } from '../services/auth-mode.ts';
 import { endSession, fetchMe, startSession } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
 import { serverMessage } from '../services/api.ts';
-import { belongedNowhere, pageToReturnTo, signInHasEnded } from '../services/sign-in-ended.ts';
+import { aPageWasAskedFor, belongedNowhere, pageToReturnTo, signInHasEnded } from '../services/sign-in-ended.ts';
 import StatusLink from '../components/StatusLink.tsx';
 import AccessibilityLink from '../components/AccessibilityLink.tsx';
 import BuildStamp from '../components/BuildStamp.tsx';
@@ -125,9 +125,10 @@ const Login: React.FC = () => {
   const [redirecting, setRedirecting] = useState<'signIn' | 'create' | null>(null);
   const [verifying, setVerifying] = useState(false);
   // Read once, on arrival: whether they are here because their sign-in ended,
-  // or because their account belongs to no organisation here.
-  const [why] = useState<'login.ended' | 'login.nowhere' | null>(() =>
-    signInHasEnded() ? 'login.ended' : belongedNowhere() ? 'login.nowhere' : null,
+  // because their account belongs to no organisation here, or because they
+  // opened a page of the app while nobody was signed in (0189, F32).
+  const [why] = useState<'login.ended' | 'login.nowhere' | 'login.asked' | null>(() =>
+    signInHasEnded() ? 'login.ended' : belongedNowhere() ? 'login.nowhere' : aPageWasAskedFor() ? 'login.asked' : null,
   );
 
   // Read once at render: this is a build-time value, and a page that could
@@ -308,7 +309,8 @@ const Login: React.FC = () => {
         // there — the refusal above only covers a NON-operator with no
         // organisation — so the one person who can answer the queue reached it
         // by being thrown out of a screen that was never theirs.
-        // Unless their sign-in ended on a page of theirs: then back to it.
+        // Unless their sign-in ended on a page of theirs, or they asked for a
+        // page while nobody was signed in: then to that page.
         void navigate(pageToReturnTo(me.userId) ?? (me.tenants.length === 0 ? '/access-requests' : '/mappings'));
       } catch (err: unknown) {
         // A cookie the hand-over may already have set must not outlive a

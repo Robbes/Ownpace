@@ -1377,6 +1377,62 @@ describe('an invitation, on a phone, in Dutch (0093)', () => {
 });
 
 /**
+ * A PAGE ASKED FOR WHILE NOBODY WAS SIGNED IN (workplan 0189, F32; 2026-12-27).
+ * A mail's link opened on a phone that was never signed in went to the sign-in
+ * page without a word, and after the sign-in to the list of migrations: the
+ * one next step the mail names broke as it was taken. The sign-in page says
+ * why they are there, and the sign-in ends on the page the link named.
+ */
+describe('a link opened where nobody is signed in, on a phone, in Dutch (0189)', () => {
+  const ASKED = 'Meld u aan om de pagina te openen waar u om vroeg.'; // login.asked
+
+  it('goes to the sign-in page, which says why, and after the sign-in to the page the link named', async () => {
+    // The Accounts page of somebody who has saved none yet.
+    const accountsBefore = FIXTURES['GET /api/connections'];
+    FIXTURES['GET /api/connections'] = { connections: [] };
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true, signedIn: false });
+      const { page } = l;
+      await expect
+        .poll(() => new URL(page.url()).pathname, { timeout: 10_000, message: 'a page of the app opened with nobody signed in' })
+        .toBe('/login');
+      await page.getByRole('status').getByText(ASKED, { exact: true }).waitFor({ timeout: 10_000 });
+      await expectItFitsAPhone(page, 'the sign-in page, after a link');
+
+      await page.fill('#token', TOKEN);
+      await page.click('form button[type=submit]');
+      await expect
+        .poll(() => new URL(page.url()).pathname, { timeout: 15_000, message: 'the sign-in did not end on the page that was asked for' })
+        .toBe('/connections');
+      await page.getByRole('heading', { level: 1, name: 'Accounts' }).waitFor({ timeout: 10_000 });
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'a link opened where nobody is signed in');
+      await page.close();
+    } finally {
+      if (accountsBefore === undefined) delete FIXTURES['GET /api/connections'];
+      else FIXTURES['GET /api/connections'] = accountsBefore;
+    }
+  });
+
+  it('says nothing to whoever opens the app itself, who lands where a sign-in lands', async () => {
+    const l = await open('/', { locale: 'nl', phone: true, signedIn: false });
+    const { page } = l;
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 10_000 }).toBe('/login');
+    await page.locator('#token').waitFor({ timeout: 10_000 });
+    expect(await page.getByText(ASKED).count(), 'nobody asked for a page').toBe(0);
+
+    await page.fill('#token', TOKEN);
+    await page.click('form button[type=submit]');
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).toBe('/mappings');
+    await l.settled();
+    expectClean(l, 'the app opened where nobody is signed in');
+    await page.close();
+  });
+});
+
+/**
  * SOMEBODY WHO BELONGS TO NO ORGANISATION, OR NO LONGER DOES (2026-12-24), on
  * a phone, in Dutch. The API's answer to a member who was removed took them to
  * the sign-in page without a word; and somebody who is invited, and in no

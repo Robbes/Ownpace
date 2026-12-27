@@ -4,6 +4,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **A link opened where nobody is signed in ends on its page** (0189). The mail *a migration
+  needs you* links Accounts, a person's page or a migration's page. Opened on a phone that was
+  never signed in, it went to the sign-in page without a word and, after the sign-in, to the
+  list of migrations. The page that was asked for is kept for that tab now. The sign-in page
+  says *Sign in to open the page you asked for.*, and whoever signs in next goes to that page,
+  by the sign-in service or by the token box. Nothing is kept for the page a sign-in lands on
+  anyway, for the sign-in's own pages, or for somebody who signed out. A sign-in that ended
+  keeps its own sentence and its own page, as it has since alpha.42.
+
 ## [0.2.0-alpha.51] - 2026-12-27
 
 Made the day alpha.50 went live. It carries no new feature: it mends what was met and found that
