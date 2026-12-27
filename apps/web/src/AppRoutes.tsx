@@ -13,9 +13,10 @@
  * they are real in both editions.
  */
 import React from 'react';
-import { Routes, Route, Navigate, useMatch, useSearchParams } from 'react-router';
+import { Routes, Route, Navigate, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router';
 import { useAuthStore } from './stores/auth-store.ts';
 import { useSignedIn } from './stores/signed-in.ts';
+import { keepThePageAskedFor } from './services/sign-in-ended.ts';
 import Layout from './components/Layout.tsx';
 import AcceptanceGate from './components/AcceptanceGate.tsx';
 import SomebodyElse from './components/SomebodyElse.tsx';
@@ -123,13 +124,36 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   // reading of it, so the guides below cannot open for anybody this sends to
   // the login form, or the other way round.
   const signedIn = useSignedIn();
+  // Whether these pages were opened while nobody was signed in: a mail's link
+  // on a phone that never was, say. Read once, as they open. Somebody who was
+  // signed in here and no longer is has signed out, or their sign-in ended,
+  // and each of those has its own say about the page (`sign-in-ended.ts`).
+  const [openedSignedOut] = React.useState(!signedIn);
+  const { pathname, search, hash } = useLocation();
   if (!signedIn) {
-    return <Navigate to="/login" replace />;
+    return <ToTheSignInPage asked={openedSignedOut ? `${pathname}${search}${hash}` : null} />;
   }
 
   // And still signed in as whoever opened it: another tab of this browser may
   // have signed somebody else in since.
   return <SomebodyElse>{children}</SomebodyElse>;
+};
+
+/**
+ * To the sign-in page, keeping the page that was asked for first (workplan
+ * 0189, F32). A mail's link opened where nobody was signed in went there
+ * without a word and ended on the list of migrations, so the one next step a
+ * mail names broke as it was taken. Kept before the address changes, and in
+ * one effect with the change, so that the order is this file's and not the
+ * renderer's.
+ */
+const ToTheSignInPage: React.FC<{ asked: string | null }> = ({ asked }) => {
+  const navigate = useNavigate();
+  React.useEffect(() => {
+    if (asked !== null) keepThePageAskedFor(asked);
+    void navigate('/login', { replace: true });
+  }, [asked, navigate]);
+  return null;
 };
 
 /**

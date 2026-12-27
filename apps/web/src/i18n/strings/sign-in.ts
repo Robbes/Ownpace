@@ -42,6 +42,10 @@ export const en = {
   // never were in one. The app cannot tell which, so it says no more than that.
   'login.nowhere':
     'You were signed out, because this account does not belong to an organisation here, or no longer does. Sign in with another account, or ask whoever manages your organisation to invite you again.',
+  // Somebody opened a page of the app while nobody was signed in, a mail's
+  // link on a phone say (workplan 0189, F32). The page is kept, and whoever
+  // signs in next in that tab goes to it.
+  'login.asked': 'Sign in to open the page you asked for.',
   'login.verifying': 'Checking token…',
   'login.pasteToggle': 'Sign in with a token instead',
   // Not "you should not need this", which was true and too gentle. Once an
@@ -256,6 +260,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Uw aanmelding is verlopen: meld u opnieuw aan. Wat u nog niet had opgeslagen, vult u opnieuw in.',
   'login.nowhere':
     'U bent afgemeld, want dit account hoort hier niet (meer) bij een organisatie. Meld u aan met een ander account, of vraag wie uw organisatie beheert om u opnieuw uit te nodigen.',
+  'login.asked': 'Meld u aan om de pagina te openen waar u om vroeg.',
   'login.verifying': 'Token wordt gecontroleerd…',
   'login.pasteToggle': 'Aanmelden met een token',
   'login.pasteFallback':
