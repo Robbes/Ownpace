@@ -961,8 +961,14 @@ router.post(
         confirmed?: unknown;
         note?: unknown;
       };
-      const parentKey = typeof body.parentKey === 'string' ? body.parentKey.trim() : '';
-      if (!parentKey) {
+      // THE KEY AS IT IS STORED, NOT TRIMMED (2026-12-27). For a WebDAV source a
+      // container's key is a folder's path, and a folder's name may begin or end
+      // with a space: `Team ` holds what `/Team /plan.odt` is shared from. The
+      // checklist sends the key it was served, this door trimmed it, and the
+      // group was looked for under a key no row has: *no folder group under that
+      // container*, at every press. An id is compared as it is.
+      const parentKey = typeof body.parentKey === 'string' ? body.parentKey : '';
+      if (parentKey === '') {
         return void writeRefusal(res, 400, {
           error: 'parent_key_required',
           message: 'Name the container to apply, as `parentKey` — the id the sharing rows carry.',

@@ -153,10 +153,30 @@ describe('whose migration the question belongs to', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it.each(['google', 'google-drive'])('renders for the %s source', (sourceType) => {
+  // IN THE WORD EACH PAGE IS TOLD (2026-12-27). The managed detail route
+  // answers the source connection's KIND: `google` for the account card and
+  // `google_drive`, with its underscore, for the Drive card. The appliance's
+  // page hands the mapping file's type, `google-drive`. Until this day the
+  // case below tried `google` and `google-drive` and never the word the
+  // managed door sends for the Drive card, for which nothing was drawn: a
+  // setting with nowhere to set it, for the card that carries Google's files
+  // by default.
+  it.each([
+    ['google', 'the account card, on both editions'],
+    ['google_drive', 'the Drive card, as the managed door says it'],
+    ['google-drive', 'the Drive card, as the appliance says it'],
+  ])('renders for the %s source: %s', (sourceType) => {
     renderPanel({ sourceType });
     expect(screen.getByText(EN['settings.exportPolicy'])).toBeInTheDocument();
   });
+
+  it.each(['google_calendar', 'google_contacts', 'gmail', 'o365', 'webdav'])(
+    'renders nothing for the %s kind, which carries no Google files',
+    (sourceType) => {
+      const { container } = renderPanel({ sourceType });
+      expect(container).toBeEmptyDOMElement();
+    },
+  );
 });
 
 describe('the policy in force', () => {

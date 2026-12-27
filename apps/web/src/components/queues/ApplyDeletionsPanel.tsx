@@ -31,6 +31,7 @@ import {
 } from '../../services/operating-service.ts';
 import { refusalWords } from '../../services/refusal-words.ts';
 import { serverMessage } from '../../services/api.ts';
+import { useAuthStore } from '../../stores/auth-store.ts';
 
 /**
  * What a delete by hand does, above the rows that offer one (workplan 0173
@@ -51,6 +52,14 @@ export const WhatADeleteDoes: React.FC = () => {
 export const ApplyDeletionsPanel: React.FC<{ mappingId: string }> = ({ mappingId }) => {
   const queryClient = useQueryClient();
   const t = useT();
+  // WHO MAY CHANGE IT (2026-12-27). The door is the owner's alone (workplan
+  // 0019 T3, ADR-0031: `requireRole('owner')`), and until this day the two
+  // presses were drawn for whoever opened the page. An admin pressed, twice
+  // for *on*, and read "Insufficient permissions", in English. Since the roles
+  // became two, every former member is an admin: that was most people who are
+  // not the owner. So whoever is not the owner is told who can change it, and
+  // is offered no press. The door decides all the same.
+  const isOwner = useAuthStore((s) => s.user?.role === 'owner');
   const [changeError, setChangeError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
 
@@ -100,7 +109,7 @@ export const ApplyDeletionsPanel: React.FC<{ mappingId: string }> = ({ mappingId
         <span className="font-medium text-gray-900">
           {data.autoApplyRelocations ? t('autoApply.on') : t('autoApply.off')}
         </span>
-        {data.source === 'mapping' && data.autoApplyRelocations && (
+        {data.source === 'mapping' && isOwner && data.autoApplyRelocations && (
           <ActionButton pending={pending} onClick={() => change(false)}>
             {t('autoApply.turnOff')}
           </ActionButton>
@@ -113,6 +122,8 @@ export const ApplyDeletionsPanel: React.FC<{ mappingId: string }> = ({ mappingId
           (<code className="font-mono text-xs">autoApplyRelocations</code>)
           {t('applyFlag.config.post')}
         </p>
+      ) : !isOwner ? (
+        <p className="mt-1 text-gray-600">{t('autoApply.ownerOnly')}</p>
       ) : (
         !data.autoApplyRelocations && (
           <div className="mt-2">

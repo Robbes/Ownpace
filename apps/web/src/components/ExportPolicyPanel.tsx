@@ -86,6 +86,7 @@ import {
   isDropboxPaperPolicy,
   mayRevise,
   nativeFilePoliciesOf,
+  wizardTypeForConnectionKind,
   type DropboxPaperPolicy,
   type FailuresQueue,
   type GoogleNativeFilePolicy,
@@ -244,7 +245,11 @@ const WORDS: Readonly<
 
 const ExportPolicyPanel: React.FC<{
   mappingId: string;
-  /** The connection kind this migration reads from. */
+  /**
+   * What this migration reads from, as its page was told: the source
+   * connection's kind on the managed service (`google_drive`), the mapping
+   * file's type on the appliance (`google-drive`).
+   */
   sourceType: string;
   /** What it carries — a migration with no files has no Docs to decide about. */
   domains: ReadonlyArray<string>;
@@ -302,7 +307,19 @@ const ExportPolicyPanel: React.FC<{
   // whose migration the question belongs to.
   // And a Dropbox migration's Paper docs since 0150 T3 (d): the wizard asks
   // every Dropbox migration that carries files (D1), so this does too.
-  if (!(paper || carriesGoogleNativeFiles(sourceType)) || !domains.includes('file')) return null;
+  //
+  // THE KIND, NOT THE TYPE (2026-12-27; the confirm page met the same in 0153
+  // T1 (a)). The detail route answers `sourceType` with the source
+  // connection's KIND, and the question is asked of the wizard's types. The
+  // two differ for the Drive card, `google_drive` against `google-drive`, the
+  // card that carries Google's files wherever a deployment has not declared
+  // the restricted scopes for the account kind. Asked the kind, a migration
+  // through that card was told it carries no Google files, and this section
+  // was not drawn: the format chosen at the start could not be changed on the
+  // migration's own page. The appliance's page hands the mapping file's type,
+  // which the translation leaves as it is.
+  const carriesGoogleFiles = carriesGoogleNativeFiles(wizardTypeForConnectionKind(sourceType));
+  if (!(paper || carriesGoogleFiles) || !domains.includes('file')) return null;
 
   const save = async () => {
     setSaving(true);
