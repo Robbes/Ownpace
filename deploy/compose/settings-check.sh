@@ -21,6 +21,21 @@
 #   ZAMMAD_URL (api)                with ZAMMAD_TOKEN set as well, a problem
 #                                   report goes to a helpdesk; §4.5: "sends your
 #                                   report as an email".
+#   OWNPACE_WHO_WRITES (api, worker)
+#                                   exactly `true` offers the list of who
+#                                   writes to a mailbox, and anything else is
+#                                   off (whoWritesAvailability,
+#                                   packages/shared/src/correspondent-list.ts).
+#                                   On, it rests on §4.7, "The list of who
+#                                   writes to a mailbox", which says what such
+#                                   a list reads and keeps.
+#   OWNPACE_WHO_WRITES_ACCOUNTS (api, worker)
+#                                   exactly `true` offers that list for a
+#                                   mailbox added under Accounts too, in no
+#                                   migration yet. §4.7 speaks of a mailbox you
+#                                   migrate. Until the policy says the other
+#                                   list as well, this one is not on (workplan
+#                                   0188 §12; since 2026-12-27).
 #
 # THE NUMBERS ARE THE TEXT'S. They are read from site/legal/privacy.md and
 # privacy.nl.md, as the page shows them (no HTML comment), and must be the same
@@ -133,11 +148,15 @@ TEXTS='site/legal/privacy.md and privacy.nl.md in this checkout'
 # --------------------------------------------------------- what the containers run --
 
 # setting <container id> <key> — sets VALUE, without the white space around it,
-# as the code trims it. One line of the container's environment; the others go
-# no further than this pipe. False when Docker could not say.
+# as the code trims it, and RAW, as the container has it: a switch is on for
+# one word exactly, and the code that reads it trims nothing. One line of the
+# container's environment; the others go no further than this pipe. False when
+# Docker could not say.
 VALUE=''
+RAW=''
 setting() {
   VALUE="$(docker container inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$1" | sed -n "s/^$2=//p")" || return 1
+  RAW="$VALUE"
   VALUE="${VALUE#"${VALUE%%[![:space:]]*}"}"
   VALUE="${VALUE%"${VALUE##*[![:space:]]}"}"
 }
@@ -187,6 +206,40 @@ check_helpdesk() {
   fi
 }
 
+# check_who_writes <container> — RAW against §4.7. Only exactly `true` is on.
+check_who_writes() {
+  local section=''
+  if says "$EN" '### 4.7 The list of who writes to a mailbox Only if you say yes, for each mailbox.' &&
+    says "$NL" '### 4.7 De lijst van wie er naar een mailbox schrijft Alleen als u ja zegt, per mailbox.'; then
+    section=1
+  fi
+  if [ -z "$RAW" ]; then
+    ok "OWNPACE_WHO_WRITES ($1): empty, so no list of who writes is offered"
+  elif [ "$RAW" != true ]; then
+    wrong "OWNPACE_WHO_WRITES ($1): not a word the code knows, so the list of who writes is off. It is true, exactly, or empty."
+  elif [ -z "$section" ]; then
+    wrong "OWNPACE_WHO_WRITES ($1): on, and ${TEXTS} no longer both open §4.7 in the words this reads, the section that says what the list reads and keeps. Read the text, then this check."
+  else
+    ok "OWNPACE_WHO_WRITES ($1): on, and the privacy policy says what the list reads and keeps (§4.7)"
+  fi
+}
+
+# check_who_writes_accounts <container> — RAW against a sentence the policy
+# does not have yet: a list for a mailbox that is in no migration.
+check_who_writes_accounts() {
+  local said=''
+  if says "$EN" 'a mailbox you added under Accounts' && says "$NL" 'een mailbox die u bij Accounts hebt toegevoegd'; then said=1; fi
+  if [ -z "$RAW" ]; then
+    ok "OWNPACE_WHO_WRITES_ACCOUNTS ($1): empty, so no list is offered for a mailbox that is in no migration"
+  elif [ "$RAW" != true ]; then
+    wrong "OWNPACE_WHO_WRITES_ACCOUNTS ($1): not a word the code knows, so it is off. It is true, exactly, or empty."
+  elif [ -z "$said" ]; then
+    wrong "OWNPACE_WHO_WRITES_ACCOUNTS ($1): on, and the privacy policy (§4.7) speaks of a mailbox you migrate: ${TEXTS} do not both say a list for a mailbox you added under Accounts. Empty it until they do (workplan 0188 §12)."
+  else
+    ok "OWNPACE_WHO_WRITES_ACCOUNTS ($1): on, and the privacy policy says a list for a mailbox added under Accounts too"
+  fi
+}
+
 # container <service> — sets ID to its running container's id; says why not.
 ID=''
 container() {
@@ -226,6 +279,15 @@ if [ -n "$WORKER" ]; then
 fi
 if [ -n "$API" ]; then
   if setting "$API" ZAMMAD_URL && url="$VALUE" && setting "$API" ZAMMAD_TOKEN; then check_helpdesk "$url" "$VALUE"; else unread ZAMMAD_URL api; fi
+fi
+# Both read both switches (managed.yml hands each to the api and the worker).
+if [ -n "$API" ]; then if setting "$API" OWNPACE_WHO_WRITES; then check_who_writes api; else unread OWNPACE_WHO_WRITES api; fi; fi
+if [ -n "$WORKER" ]; then if setting "$WORKER" OWNPACE_WHO_WRITES; then check_who_writes worker; else unread OWNPACE_WHO_WRITES worker; fi; fi
+if [ -n "$API" ]; then
+  if setting "$API" OWNPACE_WHO_WRITES_ACCOUNTS; then check_who_writes_accounts api; else unread OWNPACE_WHO_WRITES_ACCOUNTS api; fi
+fi
+if [ -n "$WORKER" ]; then
+  if setting "$WORKER" OWNPACE_WHO_WRITES_ACCOUNTS; then check_who_writes_accounts worker; else unread OWNPACE_WHO_WRITES_ACCOUNTS worker; fi
 fi
 
 if [ "$WRONG" -gt 0 ]; then

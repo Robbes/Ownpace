@@ -4,6 +4,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The deploy's own check reads the two switches of *who writes*** (0139, 0188). The example
+  settings file said to set `OWNPACE_WHO_WRITES` only on a stack whose published privacy policy
+  has the section about that list, and to leave `OWNPACE_WHO_WRITES_ACCOUNTS` unset on every stack
+  whose policy does not say a list for a mailbox that is in no migration. Nothing read whether
+  live did. `settings-check.sh`, which runs after every deploy and once a day, now reads both, in
+  the api's and the worker's container, as the code reads them: only exactly `true` is on. The
+  first, on, rests on §4.7 standing in both languages. The second, on, is *not as published*
+  until the policy says such a list in both languages, which it does not today. Any other word
+  is named as one the code does not know. Nothing changes for a stack that sets neither.
+
+### Changed
+
+- **The deploy guide's first step says where an old shell opens** (0187). A `tmux` session left
+  from another day opens in the directory it was left in, which may be another checkout. The
+  step now says to go to live's checkout after attaching, and that the check before a deploy
+  says so in its first line when it is asked from elsewhere.
+
 ### Fixed
 
 - **A name refused for a dot alone is told what to do** (0093). *Fam.Jansen*, *St.Jan* and
