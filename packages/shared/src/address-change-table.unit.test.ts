@@ -33,6 +33,7 @@ import {
   sameAddress,
   saidBy,
   tooManyAddressChanges,
+  turnedAround,
   type StoredAddressChange,
 } from './address-change-table.ts';
 
@@ -55,6 +56,7 @@ describe('every refusal, in both languages', () => {
     alreadyChanged(ROW),
     chainedOnward(ROW),
     chainedBack(ROW, 'later@example.org'),
+    turnedAround(ROW),
     addressChangeNotFound('x@example.org'),
     fileDoor(),
   ];
@@ -67,7 +69,7 @@ describe('every refusal, in both languages', () => {
     for (const b of [NO_PERSON_HERE, CONFIRMED_HERE]) expect(b.nl).not.toBe(b.en);
   });
   it('answers each with its status', () => {
-    expect(all.map(refusalStatus)).toEqual([400, 400, 400, 409, 409, 409, 404, 409]);
+    expect(all.map(refusalStatus)).toEqual([400, 400, 400, 409, 409, 409, 409, 404, 409]);
   });
   it('names the row it is about, and the file', () => {
     expect(chainedOnward(ROW).row).toEqual({ oldAddress: 'a.b@gmail.com', oldKey: 'ab@gmail.com', newAddress: 'ab@example.org' });
@@ -139,6 +141,44 @@ describe('checkAddressChange', () => {
   });
   it('leaves the row being changed out of the comparison', () => {
     expect(checkAddressChange([ROW], { oldAddress: 'a.b@gmail.com', newAddress: 'new@example.org' }, 'ab@gmail.com').ok).toBe(true);
+  });
+
+  // GOING BACK (2026-12-27). The table holds *a.b@gmail.com becomes
+  // ab@example.org*, and somebody who left gmail for example.org goes back.
+  // It is a chain, and it heard the sentence of one: *use ab@example.org as
+  // the new address*, for a change whose old address is ab@example.org.
+  describe('a row the other way round: somebody going back to an address they left', () => {
+    const goingBack = { oldAddress: 'ab@example.org', newAddress: 'a.b@gmail.com' };
+
+    it('is refused as the chain it is, with a sentence that says what stands and the way out', () => {
+      const r = checkAddressChange([ROW], goingBack);
+      expect(r).toEqual({ ok: false, refusal: turnedAround(ROW) });
+      expect(turnedAround(ROW)).toMatchObject({
+        error: 'chained',
+        message:
+          'a.b@gmail.com already becomes ab@example.org, and this would turn that around. ' +
+          'To go back to a.b@gmail.com, remove that address change first.',
+        messageNl:
+          'a.b@gmail.com wordt al ab@example.org, en dit zou dat omdraaien. ' +
+          'Wilt u terug naar a.b@gmail.com, verwijder dan eerst die adreswijziging.',
+        row: { oldAddress: 'a.b@gmail.com', oldKey: 'ab@gmail.com', newAddress: 'ab@example.org' },
+      });
+      expect(refusalStatus(turnedAround(ROW))).toBe(409);
+    });
+
+    it('is told by the keys, as every comparison of the table is: other letters and a tag are the same address', () => {
+      const r = checkAddressChange([ROW], { oldAddress: 'AB@Example.org', newAddress: 'A.B+news@googlemail.com' });
+      expect(r).toEqual({ ok: false, refusal: turnedAround(ROW) });
+    });
+
+    it('is taken once the earlier row is gone, which is what the sentence asks for', () => {
+      expect(checkAddressChange([], goingBack)).toEqual({ ok: true, oldKey: 'ab@example.org', same: null });
+    });
+
+    it('leaves a third address its own sentence: it should go straight to where the row ends', () => {
+      const r = checkAddressChange([ROW], { oldAddress: 'kid@example.net', newAddress: 'a.b@gmail.com' });
+      expect(r).toEqual({ ok: false, refusal: chainedOnward(ROW) });
+    });
   });
 
   // 0168's review, finding 3: these passed the check and then failed the

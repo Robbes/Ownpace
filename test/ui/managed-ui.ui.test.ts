@@ -4250,6 +4250,88 @@ describe('Start a migration, a second move, on a phone (0168)', () => {
       FIXTURES['GET /api/address-changes'] = tableBefore;
     }
   });
+
+  // GOING BACK (2026-12-27). The row that ends at the address being left
+  // starts at the new account's own address: Anna once went from
+  // first@example.org to name@gmail.com, and goes back. That row cannot move
+  // on, the table takes no row the other way round, and the step said nothing
+  // until Start was refused. The unit tests hold the refusal, in the table's
+  // own words, and the way out. What only a browser shows is the sentence
+  // under the question on a phone, in Dutch, in the colour of a thing to do,
+  // with no answer chosen and nothing written.
+  it('says to somebody going back what stands and the way out, before the answer', async () => {
+    const { added } = startFlowFixtures();
+    const at = new Date(Date.now() + 60_000).toISOString();
+    added['GET /api/connections'] = {
+      connections: [
+        { id: 'c0000000-0000-4000-8000-000000000001', role: 'source', kind: 'imap', displayName: 'Old mail', status: 'connected', createdAt: at, usedByMigrations: 0, knownValues: { host: 'imap.gmail.com', port: '993', username: 'name@gmail.com' } },
+        { id: 'c0000000-0000-4000-8000-000000000002', role: 'target', kind: 'soverin', displayName: 'New mail', status: 'connected', createdAt: at, usedByMigrations: 0, knownValues: { username: 'first@example.org' } },
+      ],
+    };
+    const tableBefore = FIXTURES['GET /api/address-changes'];
+    added['GET /api/address-changes'] = {
+      rows: [
+        {
+          oldAddress: 'first@example.org',
+          oldKey: 'first@example.org',
+          newAddress: 'name@gmail.com',
+          state: 'confirmed',
+          setBy: 'admin@example.org',
+          setByYou: false,
+          confirmedBy: 'admin@example.org',
+          confirmedByYou: false,
+          confirmedByThePerson: false,
+          createdAt: '2026-11-22T10:00:00.000Z',
+          confirmedAt: '2026-11-22T10:00:00.000Z',
+          person: null,
+        },
+      ],
+      door: 'api',
+      file: null,
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const page = l.page;
+      const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna' }).waitFor({ timeout: 15_000 });
+      await next('Volgende');
+      await page.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).check({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByText('name@gmail.com').first().waitFor({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Waar gaat het naartoe?' }).waitFor({ timeout: 10_000 });
+      await next('Klaarzetten');
+      await page.getByRole('heading', { level: 2, name: 'Uw nieuwe adres' }).waitFor({ timeout: 15_000 });
+      // start.address.turnsAround, naming the table by its heading (addresses.table.heading).
+      const told = page.getByText(
+        'first@example.org wordt nu name@gmail.com. Wilt u terug naar first@example.org, verwijder die wijziging dan eerst onder Adreswijzigingen.',
+        { exact: true },
+      );
+      await told.waitFor({ timeout: 10_000 });
+      // Not the sentence of a row that moves on: this one would become itself.
+      expect(await page.getByText('dan krijgt first@example.org dat ook', { exact: false }).count()).toBe(0);
+      expect(await page.getByRole('radio', { checked: true }).count(), 'no answer is chosen for the person').toBe(0);
+      // The question is described by it, for whoever does not see where it stands.
+      const question = page.getByRole('group', { name: 'first@example.org gebruiken in plaats van name@gmail.com?' });
+      expect(await question.getAttribute('aria-describedby'), 'the question is not described by the sentence').toContain(
+        (await told.getAttribute('id')) ?? 'no id',
+      );
+      await expectItFitsAPhone(page, 'Start a migration, your new address, somebody going back');
+      // Nothing is written before Start, here as anywhere.
+      expect(apiBodies.slice(bodiesBefore).filter((b) => b.key.includes('address-changes'))).toEqual([]);
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Start a migration, somebody going back, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES['GET /api/address-changes'] = tableBefore;
+    }
+  });
 });
 
 
