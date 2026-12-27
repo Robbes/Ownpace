@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **A name refused for a dot alone is told what to do** (0093). *Fam.Jansen*, *St.Jan* and
+  *Gebr.Bakker* are names as many write them, and each is refused: a dot between two words is how
+  a web address is written, and the rule cannot tell the two apart. The answer was the one
+  sentence for every refusal, which names a web address, an email address and a line break, and
+  the name holds none of them. Such a name is now told what was read and what to do: *"A dot
+  between two words is read as a web address. Put a space after the dot, as in "Fam. Jansen"."*
+  That goes for the form that asks for access, for an operator who lets somebody in, and for
+  *Rename* on the Team page. What is refused does not change, and a name with something else
+  wrong keeps the sentence it had.
+
 ## [0.2.0-alpha.50] - 2026-12-27
 
 Made the day alpha.49 went live, and folded a third time the night after. The fault of that

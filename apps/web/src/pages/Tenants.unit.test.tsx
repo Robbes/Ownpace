@@ -86,7 +86,7 @@ vi.mock('../stores/auth-store', () => ({
 }));
 
 import Tenants, { couldBeTypedAsAName } from './Tenants.tsx';
-import { ORGANISATION_NAME_REFUSED_SAID } from '@openmig/shared';
+import { ORGANISATION_NAME_DOT_SAID, ORGANISATION_NAME_REFUSED_SAID, organisationNameFrom } from '@openmig/shared';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
 
@@ -758,26 +758,56 @@ describe('renaming the organisation', () => {
     expect(screen.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument();
   });
 
-  it('shows the door’s own sentence when it refuses, and keeps what was typed', async () => {
+  // The door answers with the rule's own verdict (`tenants/index.ts`), and so
+  // does this stand-in: a sentence written here by hand is what its writer
+  // believes the door says, and since 2026-12-27 the door has two.
+  const refusedAsTheDoorDoes = (typed: string) => {
+    const verdict = organisationNameFrom(typed);
+    if (verdict.ok) throw new Error(`the rule takes ${typed}: nothing to refuse`);
     tenantUpdate.mockRejectedValue({
       response: {
         status: 400,
-        data: {
-          error: 'organisation_name_refused',
-          message: ORGANISATION_NAME_REFUSED_SAID.en,
-          messageNl: ORGANISATION_NAME_REFUSED_SAID.nl,
-        },
+        data: { error: verdict.code, message: verdict.said.en, messageNl: verdict.said.nl },
       },
     });
+    return verdict.said;
+  };
+
+  it.each([
+    ['an address', calledAfterAnAddress, ORGANISATION_NAME_REFUSED_SAID],
+    ['a dot between two words and nothing else: what to do about it', 'Fam.Jansen', ORGANISATION_NAME_DOT_SAID],
+  ])('shows the door’s own sentence when it refuses %s, and keeps what was typed', async (_what, typed, sentence) => {
+    expect(refusedAsTheDoorDoes(typed)).toEqual(sentence);
     renderScreen();
     await screen.findByText('Acme BV');
     await rename();
     await userEvent.clear(box());
-    await userEvent.type(box(), 'jansen.nl');
+    await userEvent.type(box(), typed);
     await userEvent.click(save());
 
-    expect(await screen.findByText(ORGANISATION_NAME_REFUSED_SAID.en)).toBeVisible();
-    expect(box()).toHaveValue('jansen.nl');
+    expect(await screen.findByText(sentence.en)).toBeVisible();
+    expect(box()).toHaveValue(typed);
+  });
+
+  it('shows it in Dutch to somebody who reads Dutch', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    refusedAsTheDoorDoes('Fam.Jansen');
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={qc}>
+          <Tenants />
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+    await screen.findByText('Acme BV');
+    await userEvent.click(screen.getByRole('button', { name: STRINGS.nl['tenants.org.rename'] }));
+    const dutchBox = screen.getByRole('textbox', { name: STRINGS.nl['tenants.org.heading'] });
+    await userEvent.clear(dutchBox);
+    await userEvent.type(dutchBox, 'Fam.Jansen');
+    await userEvent.click(screen.getByRole('button', { name: STRINGS.nl['tenants.org.renameSave'] }));
+
+    expect(await screen.findByText(ORGANISATION_NAME_DOT_SAID.nl)).toBeVisible();
   });
 
   it('reads a stored name with the rule its door has, not with one of its own', () => {

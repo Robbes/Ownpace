@@ -703,9 +703,12 @@ paths:
         granted, and its invitation mails carry it, so it is held to a shape
         (2026-12-25): no web address, no e-mail address, no line break, at most
         80 characters. One that fails is a `400` `organisation_name_refused`
-        with the one sentence in both languages (`message`, `messageNl`), and
-        nothing is written. That answer is about what was typed in the form,
-        never about the address.
+        with a sentence in both languages (`message`, `messageNl`), and
+        nothing is written. The sentence is one of two: the rule as a whole,
+        or, for a name that is refused for a dot between two words and for
+        nothing else (*Fam.Jansen*), what was read and what to do about it
+        (2026-12-27). That answer is about what was typed in the form, never
+        about the address.
 
         It holds no credentials and nothing about a mailbox. `tier` is
         indicative only — a tier is DERIVED from what actually runs, never
@@ -795,7 +798,8 @@ paths:
 
         `organisationName`, when the operator types one, is held to the shape
         every typed name is (2026-12-25): a `400` `organisation_name_refused`
-        where it fails, and nothing is decided.
+        where it fails, with the sentence the request form's door answers for
+        the same name, and nothing is decided.
 
         The owner row is an **invitation, not a member**. The person has not
         signed in yet and there is no way to know their subject before they do;
@@ -1314,8 +1318,10 @@ paths:
         address an owner or admin names, so it is held to a shape (2026-12-25):
         no web address, no e-mail address, no line break, at most 80
         characters, with the spaces around it removed. A name that fails is a
-        `400` `organisation_name_refused` with the sentence in both languages,
-        and the name stays as it was.
+        `400` `organisation_name_refused` with a sentence in both languages,
+        and the name stays as it was. A name refused for a dot between two
+        words and for nothing else is told that, and to put a space after the
+        dot (2026-12-27).
       requestBody:
         required: true
         content:
