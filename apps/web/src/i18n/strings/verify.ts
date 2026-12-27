@@ -39,12 +39,15 @@ export const en = {
   'verify.th.missing': 'Missing',
   'verify.th.sample': 'Content sample',
   'verify.th.bytes': 'Size on the new system',
-  'verify.matched': 'matched',
+  // How many of the sample matched, in words, as the report of a migration says it (F23).
+  'verify.sample.same': '{matched} of {sampled} the same',
   'verify.differed': 'differed',
   'verify.notComparable': 'not comparable',
   'verify.notMeasured': 'not measured',
   'verify.notMeasured.help': 'The new system gives no size, so the size was not compared.',
   'verify.issues': 'Issues',
+  // The heading where nothing found is an error: warnings are no "issues" (F23).
+  'verify.found': 'What the check found',
   'verify.whatToDo': 'What to do',
   // What the check found, in the reader's words (the owner, 2026-10-18). The
   // server's own text, and its recommendations, stay under this fold, closed:
@@ -68,6 +71,18 @@ export const en = {
   'verify.issue.missing':
     '{n} {type} items are on the old system but not on the new one. Let another pass run, then check again.',
   'verify.issue.checksum': '{n} sampled {type} items differ from the original. Confirmed shows which.',
+  // The four findings that had no sentence of the client's (workplan 0189 T1, F23).
+  // The first is what any new account that was not empty gives.
+  'verify.issue.extra':
+    '{n} {type} items are in the new account and not in the old one. They were there already, were added there, or were deleted in the old account after they were copied. This does not mean the copy is wrong.',
+  'verify.issue.contentUnavailable':
+    'The content of {n} sampled {type} items could not be compared, because the new provider gives no fingerprint of it. The counts were still compared.',
+  'verify.issue.notSampled':
+    'No {type} item could be sampled, though {n} are recorded, so no content was compared. That is no proof that they match. The counts were still compared.',
+  'verify.issue.notSampledHeld':
+    'No {type} item could be sampled, though {n} are recorded, so no content was compared. That is no proof that they match. It holds the switch back. Run the check again.',
+  'verify.issue.notCompared':
+    'The new provider gave no content for any of the {n} sampled {type} items, so no content was compared. That holds the switch back. Check the connection to the new account and run the check again.',
   // Counted by the old account itself (Gmail's All Mail, the owner,
   // 2026-11-24): what it held before the last completed pass started, and no
   // pass copied. And past the switch, when it can no longer be asked, the
@@ -158,12 +173,13 @@ export const nl: Record<keyof typeof en, string> = {
   'verify.th.missing': 'Ontbrekend',
   'verify.th.sample': 'Inhoudssteekproef',
   'verify.th.bytes': 'Grootte op het nieuwe systeem',
-  'verify.matched': 'overeenkomend',
+  'verify.sample.same': '{matched} van {sampled} gelijk',
   'verify.differed': 'afwijkend',
   'verify.notComparable': 'niet vergelijkbaar',
   'verify.notMeasured': 'niet gemeten',
   'verify.notMeasured.help': 'Het nieuwe systeem geeft geen grootte, dus die is niet vergeleken.',
   'verify.issues': 'Problemen',
+  'verify.found': 'Wat de verificatie vond',
   'verify.whatToDo': 'Wat te doen',
   'verify.technical': 'Technische details',
   'verify.meanings': 'Wat de resultaten betekenen',
@@ -177,6 +193,16 @@ export const nl: Record<keyof typeof en, string> = {
     '{n} items ({type}) staan op het oude systeem maar niet op het nieuwe. Laat nog een ronde lopen en verifieer daarna opnieuw.',
   'verify.issue.checksum':
     '{n} items ({type}) uit de steekproef wijken af van het origineel. Bevestigd laat zien welke.',
+  'verify.issue.extra':
+    '{n} items ({type}) staan in het nieuwe account en niet in het oude. Ze stonden er al, zijn er daar bijgekomen, of zijn in het oude account verwijderd nadat ze waren gekopieerd. Met de kopie is daardoor niets mis.',
+  'verify.issue.contentUnavailable':
+    'De inhoud van {n} items ({type}) uit de steekproef kon niet worden vergeleken, omdat de nieuwe aanbieder er geen vingerafdruk van geeft. De aantallen zijn wel vergeleken.',
+  'verify.issue.notSampled':
+    'Van {type} kon geen enkel item in de steekproef worden genomen, terwijl er {n} zijn vastgelegd. Er is dus geen inhoud vergeleken, en dat is geen bewijs dat ze overeenkomen. De aantallen zijn wel vergeleken.',
+  'verify.issue.notSampledHeld':
+    'Van {type} kon geen enkel item in de steekproef worden genomen, terwijl er {n} zijn vastgelegd. Er is dus geen inhoud vergeleken, en dat is geen bewijs dat ze overeenkomen. Dit houdt de overstap tegen. Voer de verificatie opnieuw uit.',
+  'verify.issue.notCompared':
+    'De nieuwe aanbieder gaf van geen van de {n} items ({type}) uit de steekproef de inhoud, dus is er geen inhoud vergeleken. Dat houdt de overstap tegen. Controleer de verbinding met het nieuwe account en voer de verificatie opnieuw uit.',
   'verify.issue.neverCopied':
     '{n} items ({type}) in uw oude account zijn nooit gekopieerd, hoewel ze binnenkwamen vóór de laatste voltooide ronde. Laat nog een ronde lopen en verifieer daarna opnieuw.',
   'verify.issue.ownRecord':

@@ -148,6 +148,9 @@ export const en = {
   'hub.finish.name': 'Finish',
   // Under each step page of a migration, the way on to the next (NextStepLink).
   'hub.nextStep': 'Next step: {step} →',
+  // Where a step page is in the list of seven, beside the way on (workplan 0189 T1, F22).
+  'hub.stepOf': 'Step {n} of {total}.',
+  'hub.allSteps': 'All seven steps',
   'hub.finish.blurb':
     'The checklist for switching over, to end the migration.',
   'runs.title': 'Run history',
@@ -675,7 +678,7 @@ export const nl: Record<keyof typeof en, string> = {
   'hub.rename.saving': 'Opslaan…',
   'hub.rename.failed': 'Niet hernoemd:',
   'hub.fallbackTitle': 'Migratie',
-  'hub.orderIntro': 'Vul stap voor stap in.',
+  'hub.orderIntro': 'Werk ze van boven naar beneden af.',
   'hub.noId': 'Geen mapping-id in het adres.',
   'hub.detailError':
     'De details van deze migratie konden niet worden gelezen.',
@@ -703,6 +706,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Wat er in het nieuwe systeem staat, item voor item, en wat is vergeleken.',
   'hub.finish.name': 'Afronden',
   'hub.nextStep': 'Volgende stap: {step} →',
+  'hub.stepOf': 'Stap {n} van {total}.',
+  'hub.allSteps': 'Alle zeven stappen',
   'hub.finish.blurb':
     'De checklist voor de overstap; beëindigt de migratie in enkele stappen.',
   'runs.title': 'Uitvoeringsgeschiedenis',

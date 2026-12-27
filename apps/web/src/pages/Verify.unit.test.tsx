@@ -26,6 +26,7 @@ import * as service from '../services/operating-service.ts';
 import type { VerificationResult } from '@openmig/shared';
 import { A_TEST_IS_NOT_SWITCHED_OVER, VERIFICATION_DOMAINS } from '@openmig/shared';
 import { STRINGS } from '../i18n/strings.ts';
+import { issueSentence } from '../i18n/verdict-words.ts';
 
 vi.mock('../services/operating-service', () => ({
   startVerification: vi.fn(),
@@ -458,7 +459,8 @@ describe('what the check found, in the reader’s words (owner, 2026-10-18)', ()
   const GONE = 'The folder /Ownpace does not exist on the new system any more, so none of the 40 files item(s) copied into it are there.';
   const MISSING = '1234 mail item(s) missing on target';
   const DIFFERS = '2 mail item(s) have content mismatches';
-  const EXTRA = '1 calendar item(s) exist on target but not source';
+  // An id this client has no sentence for: what a finding added to the check tomorrow would be.
+  const EXTRA = '1 calendar item(s) were found in a way no sentence names yet';
   const RECOMMENDATION = 'Fix all errors before proceeding to cutover';
 
   /** One data type of the report, as `domainFor` draws it, with what this case changes. */
@@ -477,7 +479,7 @@ describe('what the check found, in the reader’s words (owner, 2026-10-18)', ()
       checksumMismatches: 2,
       issues: [issue('MISSING_mail', 'ERROR', MISSING), issue('CHECKSUM_mail', 'ERROR', DIFFERS)],
     }),
-    calendar: found('calendar', { status: 'WARN', issues: [issue('EXTRA_calendar', 'WARNING', EXTRA)] }),
+    calendar: found('calendar', { status: 'WARN', issues: [issue('NOT_NAMED_YET_calendar', 'WARNING', EXTRA)] }),
     contacts: found('contacts', {
       status: 'NOT_VERIFIABLE',
       issues: [issue('TARGET_UNREAD_contacts', 'ERROR', UNREAD)],
@@ -632,7 +634,7 @@ describe('what the check found, in the reader’s words (owner, 2026-10-18)', ()
     // same text a second time (0159 §6 item 15).
     const fold = screen.getByText('Technische details').closest('details')!;
     fold.open = true;
-    expect(within(fold).getByText(/WARNING EXTRA_calendar/)).toBeInTheDocument();
+    expect(within(fold).getByText(/WARNING NOT_NAMED_YET_calendar/)).toBeInTheDocument();
     expect(screen.queryAllByText(EXTRA, { exact: false })).toHaveLength(1);
   });
 
@@ -999,5 +1001,155 @@ describe("the old account's own count (2026-11-24)", () => {
       mail: mail({ issues: [issue('SOURCE_COUNT_OWN_RECORD_mail', 'WARNING', 'Invalid credentials')] }),
     });
     expect(shown(said)).toHaveLength(1);
+  });
+});
+
+/**
+ * EVERY FINDING THE CHECK WRITES HAS A SENTENCE (workplan 0189 T1; the review
+ * of 2026-12-27, F23).
+ *
+ * A Dutch check that had passed listed under *Problemen (2)*: *"2 calendar
+ * item(s) exist on target but not source"* and *"20 of 20 sampled contacts
+ * item(s) could not be content-verified: the target does not expose a content
+ * hash. Count parity still applies."* Four findings the check writes had no
+ * sentence of the client's, so they were shown in the server's English with
+ * its own words for the two places. The first is what any new account that
+ * was not empty gives. This is the page people trust because they can check
+ * it, and a reader told to judge a warning could not read it.
+ *
+ * Each of the four has a sentence now, in both languages, and the last case
+ * reads the check's own source: an id it writes that has no sentence here
+ * fails, so the next finding does not arrive in English alone.
+ */
+describe('every finding the check writes has a sentence (workplan 0189 T1)', () => {
+  const issue = (id: string, severity: 'ERROR' | 'WARNING', message: string) => ({ id, severity, message });
+  const EXTRA = '2 calendar item(s) exist on target but not source';
+  const UNAVAILABLE =
+    '20 of 20 sampled contacts item(s) could not be content-verified: the target does not expose a content hash. Count parity still applies.';
+  const NOT_SAMPLED =
+    'No mail item could be sampled for content verification, though 50 item(s) are recorded. The checksum half of the gate did not run at all — this is an ABSENCE of content evidence, not evidence of a match. ';
+  const NOT_COMPARED =
+    'The new system can be asked for files content, and it answered nothing for any of the 12 sampled item(s), so no content was compared. The cutover is held. Check the connection to the new system and verify again.';
+
+  const found = (dataType: string, change: Record<string, unknown>) =>
+    ({ ...(domainFor(dataType) as object), ...change }) as never;
+
+  const report = (mailHeld: boolean): VerificationResult => ({
+    ...RESULT,
+    overallStatus: 'FAIL',
+    canProceedToCutover: false,
+    mail: found('mail', {
+      status: mailHeld ? 'FAIL' : 'WARN',
+      sourceCount: 50,
+      issues: [
+        issue(
+          'CHECKSUM_NOT_SAMPLED_mail',
+          mailHeld ? 'ERROR' : 'WARNING',
+          NOT_SAMPLED + (mailHeld ? 'The new system can be asked for content, so the cutover is held. Verify again.' : 'Count parity still applies.'),
+        ),
+      ],
+    }),
+    calendar: found('calendar', { status: 'WARN', extraOnTarget: 2, issues: [issue('EXTRA_calendar', 'WARNING', EXTRA)] }),
+    contacts: found('contacts', {
+      status: 'WARN',
+      checksumSampleSize: 20,
+      checksumUnavailable: 20,
+      issues: [issue('CHECKSUM_UNAVAILABLE_contacts', 'WARNING', UNAVAILABLE)],
+    }),
+    files: found('files', {
+      status: 'FAIL',
+      checksumSampleSize: 12,
+      issues: [issue('CHECKSUM_NOT_COMPARED_files', 'ERROR', NOT_COMPARED)],
+    }),
+  });
+
+  async function renderIn(locale: 'en' | 'nl', mailHeld = true) {
+    window.localStorage.setItem('ownpace.locale', locale);
+    fetched.mockResolvedValue({
+      state: 'done',
+      startedAt: '2026-12-27T12:00:00Z',
+      finishedAt: '2026-12-27T12:03:00Z',
+      report: { 'mapping-1': report(mailHeld) },
+    });
+    render(
+      <LocaleProvider>
+        <MemoryRouter><Verify /></MemoryRouter>
+      </LocaleProvider>,
+    );
+    await screen.findByRole('link', { name: 'mapping-1' });
+  }
+  /** Outside the closed fold: what somebody reads without opening anything. */
+  const shown = (text: string) => screen.queryAllByText(text, { exact: false }).filter((el) => el.closest('details') === null);
+
+  afterEach(() => {
+    window.localStorage.removeItem('ownpace.locale');
+  });
+
+  const SAYS = {
+    en: {
+      extra:
+        '2 calendar items are in the new account and not in the old one. They were there already, were added there, or were deleted in the old account after they were copied. This does not mean the copy is wrong.',
+      unavailable:
+        'The content of 20 sampled contacts items could not be compared, because the new provider gives no fingerprint of it. The counts were still compared.',
+      notSampledHeld:
+        'No email item could be sampled, though 50 are recorded, so no content was compared. That is no proof that they match. It holds the switch back. Run the check again.',
+      notSampled:
+        'No email item could be sampled, though 50 are recorded, so no content was compared. That is no proof that they match. The counts were still compared.',
+      notCompared:
+        'The new provider gave no content for any of the 12 sampled files items, so no content was compared. That holds the switch back. Check the connection to the new account and run the check again.',
+    },
+    nl: {
+      extra:
+        '2 items (agenda) staan in het nieuwe account en niet in het oude. Ze stonden er al, zijn er daar bijgekomen, of zijn in het oude account verwijderd nadat ze waren gekopieerd. Met de kopie is daardoor niets mis.',
+      unavailable:
+        'De inhoud van 20 items (contacten) uit de steekproef kon niet worden vergeleken, omdat de nieuwe aanbieder er geen vingerafdruk van geeft. De aantallen zijn wel vergeleken.',
+      notSampledHeld:
+        'Van e-mail kon geen enkel item in de steekproef worden genomen, terwijl er 50 zijn vastgelegd. Er is dus geen inhoud vergeleken, en dat is geen bewijs dat ze overeenkomen. Dit houdt de overstap tegen. Voer de verificatie opnieuw uit.',
+      notSampled:
+        'Van e-mail kon geen enkel item in de steekproef worden genomen, terwijl er 50 zijn vastgelegd. Er is dus geen inhoud vergeleken, en dat is geen bewijs dat ze overeenkomen. De aantallen zijn wel vergeleken.',
+      notCompared:
+        'De nieuwe aanbieder gaf van geen van de 12 items (bestanden) uit de steekproef de inhoud, dus is er geen inhoud vergeleken. Dat houdt de overstap tegen. Controleer de verbinding met het nieuwe account en voer de verificatie opnieuw uit.',
+    },
+  } as const;
+
+  it.each(['en', 'nl'] as const)('says each of the four in the reader’s words, in %s, and keeps the server’s text under the fold', async (locale) => {
+    await renderIn(locale);
+    for (const which of ['extra', 'unavailable', 'notSampledHeld', 'notCompared'] as const) {
+      expect(shown(SAYS[locale][which]), which).toHaveLength(1);
+    }
+    // The server's own English is under Technical details, closed, and nowhere else.
+    for (const servers of [EXTRA, UNAVAILABLE, NOT_COMPARED]) expect(shown(servers), servers).toHaveLength(0);
+    const fold = screen.getByText(STRINGS[locale]['verify.technical']).closest('details')!;
+    expect(within(fold).getByText(EXTRA, { exact: false })).toBeInTheDocument();
+  });
+
+  it.each(['en', 'nl'] as const)('says that the counts were still compared where nothing sampled only warns, in %s', async (locale) => {
+    await renderIn(locale, false);
+    expect(shown(SAYS[locale].notSampled)).toHaveLength(1);
+    expect(shown(SAYS[locale].notSampledHeld)).toHaveLength(0);
+  });
+
+  it('has a sentence for every id the check writes, read from the check’s own source', () => {
+    const core = readFileSync(join(__dirname, '../../../../packages/core/src/verification.ts'), 'utf8');
+    // Every finding is written as `id: `PREFIX_${dataType}``, the prefix a word or a constant of the same name.
+    const prefixes = [...core.matchAll(/id: `(?:\$\{([A-Z_]+)\}|([A-Z_]+))_\$\{dataType\}`/g)].map((m) => m[1] ?? m[2]!);
+    expect(new Set(prefixes).size, 'the check’s ids were not found in its source').toBeGreaterThanOrEqual(13);
+    // One data type with something of everything, so that each id has what its sentence counts.
+    const d = {
+      ...(domainFor('mail') as object),
+      sourceCount: 50,
+      missingOnTarget: 5,
+      neverCopied: 2,
+      extraOnTarget: 3,
+      checksumSampleSize: 20,
+      checksumMismatches: 1,
+      checksumUnavailable: 2,
+      addressChanges: { digest: null, changed: 9, older: 6, unguarded: 1, left: 1 },
+    } as never;
+    const without = [...new Set(prefixes)].filter(
+      (prefix) =>
+        issueSentence({ id: `${prefix}_mail`, severity: 'WARNING', message: 'x. Reference 1a2b3c4d: mention it.' } as never, d) === null,
+    );
+    expect(without, 'a finding the check writes has no sentence of the client’s').toEqual([]);
   });
 });
