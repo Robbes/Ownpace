@@ -103,7 +103,14 @@ import {
 } from '../../packages/shared/src/confirmed-list.ts';
 import { countedAsChosen, type CalendarsSetting } from '../../packages/shared/src/calendars-not-owned.ts';
 import { withheldDiscovery, type DiscoveryRecord } from '../../packages/shared/src/discovery.ts';
-import { MOVES_MEANING, MOVE_GUIDANCE, buildDomainStatusReports } from '../../packages/shared/src/operating-contract.ts';
+import {
+  DELETIONS_MEANING,
+  DELETION_GUIDANCE,
+  FAILURE_GUIDANCE,
+  MOVES_MEANING,
+  MOVE_GUIDANCE,
+  buildDomainStatusReports,
+} from '../../packages/shared/src/operating-contract.ts';
 import { unreadCollectionsNote } from '../../packages/shared/src/unread-collections.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
@@ -4258,6 +4265,88 @@ describe('Start a migration, a second move, on a phone (0168)', () => {
       FIXTURES['GET /api/address-changes'] = tableBefore;
     }
   });
+
+  // GOING BACK (2026-12-27). The row that ends at the address being left
+  // starts at the new account's own address: Anna once went from
+  // first@example.org to name@gmail.com, and goes back. That row cannot move
+  // on, the table takes no row the other way round, and the step said nothing
+  // until Start was refused. The unit tests hold the refusal, in the table's
+  // own words, and the way out. What only a browser shows is the sentence
+  // under the question on a phone, in Dutch, in the colour of a thing to do,
+  // with no answer chosen and nothing written.
+  it('says to somebody going back what stands and the way out, before the answer', async () => {
+    const { added } = startFlowFixtures();
+    const at = new Date(Date.now() + 60_000).toISOString();
+    added['GET /api/connections'] = {
+      connections: [
+        { id: 'c0000000-0000-4000-8000-000000000001', role: 'source', kind: 'imap', displayName: 'Old mail', status: 'connected', createdAt: at, usedByMigrations: 0, knownValues: { host: 'imap.gmail.com', port: '993', username: 'name@gmail.com' } },
+        { id: 'c0000000-0000-4000-8000-000000000002', role: 'target', kind: 'soverin', displayName: 'New mail', status: 'connected', createdAt: at, usedByMigrations: 0, knownValues: { username: 'first@example.org' } },
+      ],
+    };
+    const tableBefore = FIXTURES['GET /api/address-changes'];
+    added['GET /api/address-changes'] = {
+      rows: [
+        {
+          oldAddress: 'first@example.org',
+          oldKey: 'first@example.org',
+          newAddress: 'name@gmail.com',
+          state: 'confirmed',
+          setBy: 'admin@example.org',
+          setByYou: false,
+          confirmedBy: 'admin@example.org',
+          confirmedByYou: false,
+          confirmedByThePerson: false,
+          createdAt: '2026-11-22T10:00:00.000Z',
+          confirmedAt: '2026-11-22T10:00:00.000Z',
+          person: null,
+        },
+      ],
+      door: 'api',
+      file: null,
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const page = l.page;
+      const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna' }).waitFor({ timeout: 15_000 });
+      await next('Volgende');
+      await page.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).check({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByText('name@gmail.com').first().waitFor({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Waar gaat het naartoe?' }).waitFor({ timeout: 10_000 });
+      await next('Klaarzetten');
+      await page.getByRole('heading', { level: 2, name: 'Uw nieuwe adres' }).waitFor({ timeout: 15_000 });
+      // start.address.turnsAround, naming the table by its heading (addresses.table.heading).
+      const told = page.getByText(
+        'first@example.org wordt nu name@gmail.com. Wilt u terug naar first@example.org, verwijder die wijziging dan eerst onder Adreswijzigingen.',
+        { exact: true },
+      );
+      await told.waitFor({ timeout: 10_000 });
+      // Not the sentence of a row that moves on: this one would become itself.
+      expect(await page.getByText('dan krijgt first@example.org dat ook', { exact: false }).count()).toBe(0);
+      expect(await page.getByRole('radio', { checked: true }).count(), 'no answer is chosen for the person').toBe(0);
+      // The question is described by it, for whoever does not see where it stands.
+      const question = page.getByRole('group', { name: 'first@example.org gebruiken in plaats van name@gmail.com?' });
+      expect(await question.getAttribute('aria-describedby'), 'the question is not described by the sentence').toContain(
+        (await told.getAttribute('id')) ?? 'no id',
+      );
+      await expectItFitsAPhone(page, 'Start a migration, your new address, somebody going back');
+      // Nothing is written before Start, here as anywhere.
+      expect(apiBodies.slice(bodiesBefore).filter((b) => b.key.includes('address-changes'))).toEqual([]);
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Start a migration, somebody going back, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES['GET /api/address-changes'] = tableBefore;
+    }
+  });
 });
 
 
@@ -4484,6 +4573,116 @@ describe('a folder the new account would not make, on a phone, in Dutch (0055 T3
       FIXTURES[DETAIL] = detail;
       FIXTURES[PROGRESS] = progress;
       FIXTURES[HISTORY] = history;
+    }
+  });
+});
+
+/**
+ * A MIGRATION THROUGH THE DRIVE CARD, ON ITS OWN PAGE, ON A PHONE, IN DUTCH
+ * (2026-12-27; workplan 0153 T1). The detail route says what a migration
+ * reads from in its source connection's kind, `google_drive` for the Drive
+ * card, and the section that changes the export format asked a list written
+ * in the wizard's types, `google-drive`. It drew nothing: the card that
+ * carries Google's files by default had nowhere to change the format after
+ * the migration was made. No case of this suite drew that section at all.
+ * The unit tests hold which kinds it is drawn for. What only a browser shows
+ * is the section on the page as the server's answer makes it, on a phone.
+ */
+describe('a migration through the Drive card: the export format on its own page, on a phone (0153)', () => {
+  it('is offered where the detail route says google_drive, with its four kinds and nothing chosen for the person', async () => {
+    const DETAIL = `GET /api/migrations/${MAPPING}`;
+    const FAILURES = `GET /api/migrations/${MAPPING}/failures`;
+    const detail = FIXTURES[DETAIL] as { domainStatus: Array<Record<string, unknown>> };
+    FIXTURES[DETAIL] = {
+      ...detail,
+      name: 'Acme Families — bestanden',
+      // The source connection's kind, as `GET /api/migrations/:id` answers it (`sourceConn.kind`).
+      sourceType: 'google_drive',
+      targetType: 'webdav',
+      sourceConfig: {},
+      targetConfig: {},
+      syncConfig: { domains: ['file'] },
+      domainStatus: [{ ...detail.domainStatus[0], domain: 'file' }],
+    };
+    // What the section counts from: nothing refused by a format so far.
+    FIXTURES[FAILURES] = {
+      [MAPPING]: { migrationStatus: 'active', needsDecision: [], retrying: [], howToResolve: FAILURE_GUIDANCE },
+    };
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      // settings.exportPolicy
+      await page.getByText('Exportformaat voor Google-bestanden', { exact: true }).waitFor({ timeout: 15_000 });
+      // The chooser (account.nativePolicy), with a box for each of the four kinds Google has a format for.
+      const chooser = page.getByRole('group', { name: 'Google Documenten, Spreadsheets, Presentaties en Tekeningen' });
+      await chooser.waitFor({ timeout: 10_000 });
+      expect(await chooser.getByRole('combobox').count(), 'a box for each kind').toBe(4);
+      await expectItFitsAPhone(page, "a Drive migration's page with the export format");
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "a Drive migration's page with the export format");
+      await page.close();
+    } finally {
+      FIXTURES[DETAIL] = detail;
+      delete FIXTURES[FAILURES];
+    }
+  });
+});
+
+/**
+ * THE SWITCH ON DELETIONS, FOR SOMEBODY WHO IS NOT THE OWNER, ON A PHONE, IN
+ * DUTCH (2026-12-27; workplan 0019 T3, ADR-0031). Turning the unattended
+ * removal of moved files' old copies on or off is the owner's alone at its
+ * door, and the two presses were drawn for whoever opened the page. An admin
+ * pressed, twice for *on*, and read "Insufficient permissions". Every former
+ * member is an admin since the roles became two. The unit tests hold who is
+ * offered what. What only a browser shows: the role comes from `GET /api/me`
+ * after the page is up, and the press must be gone once it has.
+ */
+describe('the switch on Deletions, for somebody who is not the owner, on a phone (0019 T3)', () => {
+  it('says who can change it and offers no press to an admin, and the owner has the press', async () => {
+    const ME = 'GET /api/me';
+    const QUEUE = `GET /api/migrations/${MAPPING}/deletions`;
+    const FLAG = `GET /api/migrations/${MAPPING}/apply-deletions`;
+    const me = FIXTURES[ME] as Record<string, unknown>;
+    FIXTURES[QUEUE] = {
+      [MAPPING]: {
+        migrationStatus: 'active',
+        afterCutover: [],
+        confirmed: [],
+        watching: [],
+        acknowledged: [],
+        whatThisMeans: DELETIONS_MEANING,
+        howToResolve: DELETION_GUIDANCE,
+        earlierExports: { waiting: [], kept: [] },
+      },
+    };
+    FIXTURES[FLAG] = { autoApplyRelocations: false, source: 'mapping' };
+    const missesBefore = apiMisses.length;
+    const turnOn = 'Automatisch verwijderen inschakelen'; // autoApply.turnOn
+    const ownerOnly = 'Alleen de eigenaar van de organisatie kan dit aan- of uitzetten.'; // autoApply.ownerOnly
+    try {
+      // As an admin, which is what `GET /api/me` says of whoever is signed in.
+      FIXTURES[ME] = { ...me, role: 'admin', tenants: [{ tenantId: TENANT, role: 'admin' }] };
+      const asAdmin = await open(`/mappings/${MAPPING}/deletions`, { locale: 'nl', phone: true });
+      await asAdmin.page.getByText(ownerOnly, { exact: true }).waitFor({ timeout: 15_000 });
+      expect(await asAdmin.page.getByRole('button', { name: turnOn }).count(), 'an admin is offered the owner’s press').toBe(0);
+      await expectItFitsAPhone(asAdmin.page, 'Deletions, for an admin');
+      expectClean(asAdmin, 'Deletions, for an admin');
+      await asAdmin.page.close();
+
+      // And as the owner: the press, and no sentence about who can.
+      FIXTURES[ME] = me;
+      const asOwner = await open(`/mappings/${MAPPING}/deletions`, { locale: 'nl', phone: true });
+      await asOwner.page.getByRole('button', { name: turnOn }).waitFor({ timeout: 15_000 });
+      expect(await asOwner.page.getByText(ownerOnly, { exact: true }).count()).toBe(0);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(asOwner, 'Deletions, for the owner');
+      await asOwner.page.close();
+    } finally {
+      FIXTURES[ME] = me;
+      delete FIXTURES[QUEUE];
+      delete FIXTURES[FLAG];
     }
   });
 });

@@ -46,6 +46,8 @@ const KNOWN_CALENDAR = '0128f900-e29b-41d4-a716-446655440015';
 const FILE_SHARE = '0128f900-e29b-41d4-a716-446655440012';
 const FOLDER = '0128f900-e29b-41d4-a716-446655440013';
 const IN_FOLDER = '0128f900-e29b-41d4-a716-446655440014';
+/** A file in a folder whose name ends with a space, which a folder's name may. */
+const IN_SPACED_FOLDER = '0128f900-e29b-41d4-a716-446655440016';
 const TO_ANNA = { 'anna@example.invalid': 'anna@example.invalid' };
 
 const side = (type: 'caldav' | 'webdav', user: string) => ({
@@ -205,6 +207,16 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
 
     // The files cut over too: the migration is in its cutover, not yet done.
     await phases(dataDir, 'cutover', 'cutover', 'cutover');
+    // And a share found since, in a folder whose name ends with a space: for a
+    // WebDAV source the container's key is that folder's path, space and all.
+    await asTheDatabase(
+      dataDir,
+      `INSERT INTO share_grant (id, tenant_id, mapping_id, grant_hash, subject, on_label, grantee, role, raw, verdict,
+         verdict_target, item_key, parent_key, is_container)
+       VALUES ($1, $2, $3, 'hash-spaced', 'drive_item', 'Team /plan.odt', 'anna@example.invalid', 'read', '{}', 'clean',
+         'a Nextcloud share', 'Team /plan.odt', 'Team ', false)`,
+      [IN_SPACED_FOLDER, TENANT, ROW],
+    );
     booted = await boot(cfg, dataDir);
     try {
       const file = await apply(booted.base, FILE_SHARE);
@@ -212,6 +224,22 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
       const folder = await post(booted.base, 'apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
       expect(folder.status).toBe(200);
       expect((folder.body.refused as Array<{ code: string }>).map((r) => r.code)).toEqual(['target_refused', 'target_refused']);
+      // THE KEY AS IT IS STORED (2026-12-27): this door trimmed it, and looked
+      // for a group under a key no row has, `no_such_folder` at every press.
+      const spaced = await post(booted.base, 'apply-folder', { parentKey: 'Team ', confirmed: TO_ANNA });
+      expect(spaced.status, JSON.stringify(spaced.body)).toBe(200);
+      expect((spaced.body.refused as Array<{ id: string; code: string }>).map((r) => [r.id, r.code])).toEqual([
+        [IN_SPACED_FOLDER, 'target_refused'],
+      ]);
+      // Without its space it is another folder, which this migration does not have.
+      expect(await post(booted.base, 'apply-folder', { parentKey: 'Team', confirmed: TO_ANNA })).toMatchObject({
+        status: 404,
+        body: { error: 'no_such_folder' },
+      });
+      expect(await post(booted.base, 'apply-folder', { parentKey: '', confirmed: TO_ANNA })).toMatchObject({
+        status: 400,
+        body: { error: 'parent_key_required' },
+      });
       const press = await post(booted.base, 'apply-all', {});
       expect(press.status).toBe(200);
       expect(press.body).toMatchObject({ applied: [], leftForChecklist: { links: 0, manual: 1 } });

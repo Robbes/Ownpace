@@ -336,6 +336,41 @@ describe('a grant the person took back (0108 T8 (c))', () => {
   });
 });
 
+/**
+ * THE EXPORT FORMAT, ON THE PAGE OF A MIGRATION THROUGH THE DRIVE CARD
+ * (2026-12-27). The detail route says what a migration reads from in the
+ * source connection's kind, and the Drive card's is `google_drive`. The
+ * section asked a list written in the wizard's types, `google-drive`, and
+ * drew nothing for it: the card that carries Google's files by default had
+ * no place to change the format on its own page. The section's own tests
+ * tried the wizard's word, which this page never hands it.
+ */
+describe('the export format, in the word the detail route says (0153 T1)', () => {
+  it.each([
+    ['the Drive card', 'google_drive'],
+    ['the account card', 'google'],
+  ])('is offered for a migration whose files come through %s', async (_card, sourceType) => {
+    mappingApiGet.mockResolvedValue(
+      aMapping({ sourceType, targetType: 'nextcloud', syncConfig: { domains: ['file'] }, sourceConfig: {} }),
+    );
+    renderHub();
+    expect(await screen.findByText('Export format for Google files')).toBeInTheDocument();
+  });
+
+  it('is not offered where no Google files are carried: a Drive migration without files, and a calendar’s card', async () => {
+    mappingApiGet.mockResolvedValue(aMapping({ sourceType: 'google_drive', syncConfig: { domains: ['calendar'] } }));
+    const first = renderHub();
+    // The page is drawn: its migration is named.
+    await screen.findAllByText(/Acme mail/);
+    expect(screen.queryByText('Export format for Google files')).not.toBeInTheDocument();
+    first.unmount();
+    mappingApiGet.mockResolvedValue(aMapping({ sourceType: 'google_calendar', syncConfig: { domains: ['calendar', 'file'] } }));
+    renderHub();
+    await screen.findAllByText(/Acme mail/);
+    expect(screen.queryByText('Export format for Google files')).not.toBeInTheDocument();
+  });
+});
+
 describe('whose account, on each side (owner, 2026-09-17)', () => {
   /**
    * *"in the migration overview or 'Migration Details' view ... it doesnt list

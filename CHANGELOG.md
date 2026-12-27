@@ -35,6 +35,35 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *Rename* on the Team page. What is refused does not change, and a name with something else
   wrong keeps the sentence it had.
 
+- **Somebody going back to an address they left is told what stands and the way out** (0168).
+  The table of address changes holds *A becomes B*, and somebody who left A for B goes back: the
+  change they ask for is that row the other way round. It was refused with a chain's sentence,
+  *"A is changing too, to B. Use B as the new address"*, for a change whose old address is B.
+  Nothing can be changed into what they mean: the earlier row has to go, since while it stands
+  every pass still writes B where it finds A. The refusal now says that: *"A already becomes B,
+  and this would turn that around. To go back to A, remove that address change first."* And the
+  step *Your new address* says it before the answer, under the question, where it said nothing
+  until Start was refused. The step still takes no row away that it did not add.
+
+- **The export format can be changed on the page of a migration through the Drive card** (0153,
+  0125). The page of a migration is told what it reads from in the source account's kind, which
+  for the Drive card is written `google_drive`, and the section *Export format for Google files*
+  asked a list written `google-drive`. It drew nothing: a migration through the card that carries
+  Google's files by default had nowhere to change its format after it was made. The section is
+  there now, as it was for a migration through the Google account card.
+
+- **The switch on Deletions is offered to the owner alone, and says so to anybody else** (0019).
+  Turning the unattended removal of moved files' old copies on or off is the owner's alone, and
+  the two presses were drawn for whoever opened the page. An admin pressed, twice for *on*, and
+  read *"Insufficient permissions"*. Somebody who is not the owner now reads whether it is on or
+  off and *"Only the organisation's owner can turn this on or off."*, and is offered no press.
+
+- **The folder press on the Sharing checklist finds a folder whose name begins or ends with a
+  space** (0104). For a WebDAV source a folder is known by its path, and both editions cut the
+  spaces off the path they were sent before looking the folder up: such a folder answered *"This
+  migration has no folder group under that container"* at every press, and reloading changed
+  nothing. The path is compared as it is stored.
+
 ## [0.2.0-alpha.50] - 2026-12-27
 
 Made the day alpha.49 went live, and folded a third time the night after. The fault of that

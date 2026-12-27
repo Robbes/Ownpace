@@ -2,7 +2,21 @@
 
 > **In one line:** The Migrations page lists people: one flow (who, from where, what, to where) takes a person from one or more old accounts to a new home and creates their migrations underneath, and protocols, kinds and ids stay off screen until needed. Four faults the audit found go first.
 
-## Status — 2026-12-26 (update this block at the end of every session)
+## Status — 2026-12-27 (update this block at the end of every session)
+
+**2026-12-27: the export format's section asks in the word its page is told (T1 (a), again).** The
+detail route answers `sourceType` with the source connection's kind, `google_drive` for the Drive
+card, and T1 (a) mended the confirm page for it. The section on a migration's own page that
+changes the export format (0125 T3) asked `carriesGoogleNativeFiles`, a list written in the
+wizard's types (`google-drive`, `google`), with that kind, and drew nothing: a migration through
+the Drive card, which carries Google's files wherever the restricted scopes are not declared for
+the account kind, had nowhere to change its format after it was made. The update door took the
+change all along. The section's own tests tried `google` and `google-drive`, never the word the
+managed door sends. It translates the kind now (`wizardTypeForConnectionKind`), which leaves the
+appliance's `google-drive` as it is. Held by the section's tests for each of the three words and
+for five kinds that carry no Google files, by the page's unit tests, and by a browser case: the
+first of that suite to draw this section at all. Found by reading every remaining press against
+its door (0093's Status).
 
 **2026-12-26: the folder a migration gets of its own is one the create door takes (open question
 5, item 4).** The box is filled in with the login the account is saved under. A login can hold a

@@ -22,6 +22,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LocaleProvider } from '../i18n/index.tsx';
+import { STRINGS } from '../i18n/strings.ts';
 import type { AddressChange } from '../services/address-change-service.ts';
 import { AddressStep, addressProposals, movesOnTo, type AddressProposals } from './AddressStep.tsx';
 
@@ -210,6 +211,68 @@ describe('a row of the table that ends at the address being left', () => {
     renderStep(propose(['name@example.org'], 'older@provider.example', true, [EARLIER]), 'older@provider.example');
     expect(screen.getByRole('group')).toBeInTheDocument();
     expect(screen.queryByText(/gets it too/)).not.toBeInTheDocument();
+  });
+
+  // GOING BACK (2026-12-27). The new address is that row's own old one:
+  // somebody who left older@provider.example for name@example.org and goes
+  // back. The row does not move on, the table takes no row the other way
+  // round, and until this day the step said nothing: the refusal came when
+  // Start wrote the change, with a sentence that was no way out.
+  describe('where the new address is that row’s own old one: somebody going back', () => {
+    const turned = {
+      en: 'older@provider.example now becomes name@example.org. To go back to older@provider.example, first remove that change under Address changes.',
+      nl: 'older@provider.example wordt nu name@example.org. Wilt u terug naar older@provider.example, verwijder die wijziging dan eerst onder Adreswijzigingen.',
+    };
+
+    it.each(['en', 'nl'] as const)('says what stands and the way out before the answer, and the question is described by it (%s)', (locale) => {
+      globalThis.localStorage.setItem('ownpace.locale', locale);
+      renderStep(propose(['name@example.org'], 'older@provider.example', true, [EARLIER]), 'older@provider.example');
+      expect(screen.getByText(turned[locale])).toBeInTheDocument();
+      const group = screen.getByRole('group');
+      expect(group).toHaveAccessibleDescription(turned[locale]);
+      for (const radio of within(group).getAllByRole('radio')) expect(radio).not.toBeChecked();
+    });
+
+    it('reads the new address by its key: other letters are the same address', () => {
+      renderStep(propose(['name@example.org'], 'Older@Provider.Example', true, [EARLIER]), 'Older@Provider.Example');
+      expect(screen.getByText(turned.en)).toBeInTheDocument();
+    });
+
+    it('names the table by the heading it has on screen, in each language', () => {
+      // The words the sentences above end with are the dictionary's own heading.
+      expect(turned.en.endsWith(`under ${STRINGS.en['addresses.table.heading']}.`)).toBe(true);
+      expect(turned.nl.endsWith(`onder ${STRINGS.nl['addresses.table.heading']}.`)).toBe(true);
+    });
+
+    it('says nothing of the kind for any other new address, where the row moves on', () => {
+      renderStep(propose(['name@example.org'], 'first@example.net', false, [EARLIER]), 'first@example.net');
+      expect(screen.queryByText(/To go back to/)).not.toBeInTheDocument();
+      expect(screen.getByText(said.en)).toBeInTheDocument();
+    });
+
+    it('says it for the address that is typed, once it is that one, and no longer when it is another', () => {
+      const typedAs = (typed: string) =>
+        render(
+          <LocaleProvider>
+            <AddressStep
+              proposals={propose(['name@example.org'], 'first@example.net', false, [EARLIER])}
+              newLogin="first@example.net"
+              answers={{ 'name@example.org': { choice: 'another', typed } }}
+              onAnswer={() => undefined}
+              others={[]}
+              onOthers={() => undefined}
+              failures={[]}
+            />
+          </LocaleProvider>,
+        );
+      const back = typedAs(' older@provider.example ');
+      expect(screen.getByText(turned.en)).toBeInTheDocument();
+      expect(screen.queryByText(said.en)).not.toBeInTheDocument();
+      back.unmount();
+      typedAs('elsewhere@example.net');
+      expect(screen.queryByText(turned.en)).not.toBeInTheDocument();
+      expect(screen.getByText(said.en)).toBeInTheDocument();
+    });
   });
 
   it('moves on to an address, and never to its own old one or to what is no address', () => {

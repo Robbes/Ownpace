@@ -196,6 +196,26 @@ describe('the page door, without address-changes.json', () => {
     expect(res.json.messageNl).not.toBe(res.json.message);
   });
 
+  // GOING BACK (2026-12-27): the table holds *memyself@gmail.com becomes
+  // me@example.org*, and the row the other way round is refused with what
+  // stands and the way out, where it heard *use me@example.org as the new
+  // address*. The row is left as it was for the case after this one.
+  it('tells somebody going back to an address they left what stands and the way out', async () => {
+    const back = await ask(h, 'POST', '/address-changes', { oldAddress: 'Me@example.org', newAddress: 'me.myself@gmail.com' });
+    expect(back.status).toBe(409);
+    expect(back.json).toMatchObject({
+      error: 'chained',
+      // The address as it was typed for that row, not its key.
+      message:
+        'Me.Myself@gmail.com already becomes me@example.org, and this would turn that around. ' +
+        'To go back to Me.Myself@gmail.com, remove that address change first.',
+      messageNl:
+        'Me.Myself@gmail.com wordt al me@example.org, en dit zou dat omdraaien. ' +
+        'Wilt u terug naar Me.Myself@gmail.com, verwijder dan eerst die adreswijziging.',
+      row: { oldKey: 'memyself@gmail.com', newAddress: 'me@example.org' },
+    });
+  });
+
   it('PUT changes the new address, still confirmed; DELETE removes it', async () => {
     const put = await ask(h, 'PUT', '/address-changes/memyself%40gmail.com', { newAddress: 'me.too@example.org' });
     expect(put.json).toMatchObject({ newAddress: 'me.too@example.org', state: 'confirmed', confirmedBy: 'operator' });

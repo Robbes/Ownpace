@@ -207,6 +207,7 @@ const Question: React.FC<{
   const failureId = React.useId();
   const otherDomainId = React.useId();
   const followsId = React.useId();
+  const turnsId = React.useId();
   const typed = answer?.typed ?? '';
   const choose = (choice: AddressAnswer['choice']) => onAnswer({ choice, typed });
   const proposed = newAddress !== undefined;
@@ -229,7 +230,23 @@ const Question: React.FC<{
   const follows = (asked.follows ?? []).filter(
     (row) => next === undefined || !isAddress(next) || addressKey(next) !== row.oldKey,
   );
-  const describedBy = [otherDomain ? otherDomainId : '', follows.length > 0 ? followsId : ''].filter(Boolean).join(' ');
+  // GOING BACK (2026-12-27): the new address is the old one of a row that
+  // ends here. That row does not move on (`movesOnTo`), and the table takes
+  // no row beside it that runs the other way: the change would be refused
+  // when Start writes it, and until that row is gone every pass still writes
+  // this address where it finds the one they go back to. Taking a row away
+  // is not this step's to do, so it says what stands and the way out, before
+  // the answer. The table's door says the same when it refuses (`turnedAround`).
+  const turnsAround = (asked.follows ?? []).filter(
+    (row) => next !== undefined && isAddress(next) && addressKey(next) === row.oldKey,
+  );
+  const describedBy = [
+    otherDomain ? otherDomainId : '',
+    follows.length > 0 ? followsId : '',
+    turnsAround.length > 0 ? turnsId : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-700">
@@ -247,6 +264,19 @@ const Question: React.FC<{
       {follows.length > 0 && (
         <p id={followsId} className="text-sm text-gray-700 break-words">
           {follows.map((row) => t('start.address.follows', { from: row.oldAddress, old: asked.old })).join(' ')}
+        </p>
+      )}
+      {turnsAround.length > 0 && (
+        <p id={turnsId} className="text-sm text-amber-700 break-words">
+          {turnsAround
+            .map((row) =>
+              t('start.address.turnsAround', {
+                from: row.oldAddress,
+                old: asked.old,
+                table: t('addresses.table.heading'),
+              }),
+            )
+            .join(' ')}
         </p>
       )}
       <fieldset {...(describedBy === '' ? {} : { 'aria-describedby': describedBy })}>

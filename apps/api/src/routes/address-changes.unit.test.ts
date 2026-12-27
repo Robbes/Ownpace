@@ -39,7 +39,7 @@ import { parse } from 'yaml';
 import { deploymentKeyFor, pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import { ADDRESS_CHANGE_ROWS_MAX, AUDIT_DETAIL_FIELDS, AUDIT_PSEUDONYM_PURPOSE, pseudonymizer } from '@openmig/shared';
+import { ADDRESS_CHANGE_ROWS_MAX, AUDIT_DETAIL_FIELDS, AUDIT_PSEUDONYM_PURPOSE, pseudonymizer, turnedAround } from '@openmig/shared';
 import { setAuditKeyDriver } from '../audit-key.ts';
 
 const P = '0168a2e0-e29b-41d4-a716-4466554431';
@@ -209,6 +209,38 @@ describe('the table, over HTTP', () => {
     expect(typeof res.body.messageNl).toBe('string');
     expect(res.body.messageNl).not.toBe(res.body.message);
     if (status === 409) expect(res.body.row).toMatchObject({ oldKey: 'kidname@gmail.com' });
+  });
+
+  // GOING BACK (2026-12-27). Somebody who left one address for another and
+  // goes back asks for a row of the table the other way round. It is a chain,
+  // and it heard a chain's sentence, *use the new address as the new address*.
+  // The door says what stands and the way out, and that way works: with the
+  // earlier row gone, the change is taken. Two addresses of its own, and
+  // nothing left behind.
+  it('tells somebody going back to an address they left what stands and the way out, and takes the change once that row is gone', async () => {
+    as(OURS);
+    const went = await request(app).post('/api/address-changes').send({ oldAddress: 'old.home@example.net', newAddress: 'new.home@example.org' });
+    expect(went.status).toBe(201);
+
+    const back = await request(app).post('/api/address-changes').send({ oldAddress: 'New.Home@example.org', newAddress: 'old.home@example.net' });
+    expect(back.status).toBe(409);
+    shapedAs('AddressChangeRefusal', { ...{ field: 0, file: 0 }, ...back.body });
+    const said = turnedAround({ ...went.body, oldKey: went.body.oldKey });
+    expect(back.body).toMatchObject({
+      error: 'chained',
+      message:
+        'old.home@example.net already becomes new.home@example.org, and this would turn that around. ' +
+        'To go back to old.home@example.net, remove that address change first.',
+      messageNl: said.messageNl,
+      row: { oldKey: 'old.home@example.net', newAddress: 'new.home@example.org' },
+    });
+    expect(said.message).toBe(back.body.message);
+
+    expect((await request(app).delete('/api/address-changes/' + encodeURIComponent('old.home@example.net'))).status).toBe(200);
+    const taken = await request(app).post('/api/address-changes').send({ oldAddress: 'New.Home@example.org', newAddress: 'old.home@example.net' });
+    expect(taken.status).toBe(201);
+    expect(taken.body).toMatchObject({ oldKey: 'new.home@example.org', newAddress: 'old.home@example.net' });
+    expect((await request(app).delete('/api/address-changes/' + encodeURIComponent('new.home@example.org'))).status).toBe(200);
   });
 
   it("another organisation's person is person_not_found, and nothing is written", async () => {

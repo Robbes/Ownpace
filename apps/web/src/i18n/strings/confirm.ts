@@ -108,6 +108,8 @@ export const en = {
   'autoApply.turnOn': 'Turn on automatic removal',
   'autoApply.turnOnArmed': 'Confirm: remove old copies unattended',
   'autoApply.turnOff': 'Turn off automatic removal',
+  // Its door is the owner's alone (workplan 0019 T3): said to whoever is not, in place of a press.
+  'autoApply.ownerOnly': "Only the organisation's owner can turn this on or off.",
   'confirm.nextSteps': 'Next, in cutover order:',
   'confirm.title': 'Review & confirm your migration',
   'confirm.intro': 'Nothing has been copied yet. Review what will migrate, then start it.',
@@ -393,6 +395,7 @@ export const nl: Record<keyof typeof en, string> = {
   'autoApply.turnOn': 'Automatisch verwijderen inschakelen',
   'autoApply.turnOnArmed': 'Bevestig: oude kopieën onbeheerd verwijderen',
   'autoApply.turnOff': 'Automatisch verwijderen uitschakelen',
+  'autoApply.ownerOnly': 'Alleen de eigenaar van de organisatie kan dit aan- of uitzetten.',
   'confirm.nextSteps': 'Hierna, in volgorde nodig voor de overstap:',
   'confirm.title': 'Controleer en bevestig uw migratie',
   'confirm.intro': 'Er is nog niets gemigreerd. Controleer wat er migreert en start het daarna.',

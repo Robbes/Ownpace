@@ -10,6 +10,9 @@
  * the automatic switch's value is a visible fact, turning it ON takes two
  * presses, OFF one, and the appliance's config-file-owned value is read-only
  * with the file named.
+ *
+ * And who may change it (2026-12-27): the door is the owner's alone, so
+ * nobody else is offered a press. They are told who can.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -41,6 +44,12 @@ vi.mock('../../services/operating-service', () => ({
   DecisionRefusedError,
 }));
 
+// Who is signed in, as the store says it: the owner, unless a case says otherwise.
+const { auth } = vi.hoisted(() => ({ auth: { user: { role: 'owner' } as { role: string } | null } }));
+vi.mock('../../stores/auth-store', () => ({
+  useAuthStore: (select: (state: typeof auth) => unknown) => select(auth),
+}));
+
 import { ApplyDeletionsPanel, WhatADeleteDoes } from './ApplyDeletionsPanel.tsx';
 
 function renderPanel() {
@@ -54,6 +63,7 @@ function renderPanel() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  auth.user = { role: 'owner' };
 });
 
 const OFF = { autoApplyRelocations: false, source: 'mapping' } as const;
@@ -126,17 +136,21 @@ describe('the automatic switch (managed)', () => {
     );
   });
 
+  // The door's own refusal for somebody who is not the owner, word for word
+  // (`requireRole`, apps/api/src/middleware/auth.ts): what an owner whose role
+  // changed since the page was drawn still reads. Until 2026-12-27 this case
+  // carried a code and a sentence that door never sent.
   it("shows the server's refusal in its own words when the change is denied", async () => {
     fetchApplyDeletionsFlag.mockResolvedValue(OFF);
     setApplyDeletionsFlag.mockRejectedValue(
-      new DecisionRefusedError({ error: 'owner_or_admin_only', message: 'Only an owner can change this.' }, 403),
+      new DecisionRefusedError({ error: 'not_permitted', message: 'Insufficient permissions' }, 403),
     );
     renderPanel();
 
     fireEvent.click(await screen.findByText('Turn on automatic removal'));
     fireEvent.click(screen.getByText('Confirm: remove old copies unattended'));
 
-    expect(await screen.findByText('Only an owner can change this.')).toBeInTheDocument();
+    expect(await screen.findByText('Insufficient permissions')).toBeInTheDocument();
   });
 
   it("shows a managed refusal in its sentence, `message`, and never as its bare code (0182 T3)", async () => {
@@ -153,6 +167,59 @@ describe('the automatic switch (managed)', () => {
   });
 });
 
+/**
+ * WHO MAY CHANGE IT (2026-12-27). The door is the owner's alone
+ * (`requireRole('owner')`, workplan 0019 T3). The two presses were drawn for
+ * whoever opened the page, and an admin who pressed read "Insufficient
+ * permissions", in English, after two presses for *on*.
+ */
+describe('somebody who is not the owner (managed)', () => {
+  it.each([
+    ['off', OFF, "Automatic removal of moved files' old copies is OFF for this migration (the default)."],
+    ['on', ON, "Automatic removal of moved files' old copies is ON for this migration."],
+  ] as const)('an admin sees that it is %s, is told who can change it, and is offered no press', async (_state, flag, fact) => {
+    auth.user = { role: 'admin' };
+    fetchApplyDeletionsFlag.mockResolvedValue(flag);
+    renderPanel();
+
+    expect(await screen.findByText(fact)).toBeInTheDocument();
+    expect(screen.getByText("Only the organisation's owner can turn this on or off.")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /automatic removal/i })).not.toBeInTheDocument();
+    expect(setApplyDeletionsFlag).not.toHaveBeenCalled();
+  });
+
+  it('is told in Dutch, too', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    auth.user = { role: 'admin' };
+    fetchApplyDeletionsFlag.mockResolvedValue(OFF);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={qc}>
+          <ApplyDeletionsPanel mappingId="m1" />
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+    expect(await screen.findByText('Alleen de eigenaar van de organisatie kan dit aan- of uitzetten.')).toBeInTheDocument();
+    window.localStorage.removeItem('ownpace.locale');
+  });
+
+  it('nobody signed in yet is offered no press either: the store has not said who this is', async () => {
+    auth.user = null;
+    fetchApplyDeletionsFlag.mockResolvedValue(OFF);
+    renderPanel();
+    await screen.findByText("Automatic removal of moved files' old copies is OFF for this migration (the default).");
+    expect(screen.queryByRole('button', { name: /automatic removal/i })).not.toBeInTheDocument();
+  });
+
+  it('the owner is told nothing of the kind, and has the press', async () => {
+    fetchApplyDeletionsFlag.mockResolvedValue(OFF);
+    renderPanel();
+    expect(await screen.findByRole('button', { name: 'Turn on automatic removal' })).toBeInTheDocument();
+    expect(screen.queryByText("Only the organisation's owner can turn this on or off.")).not.toBeInTheDocument();
+  });
+});
+
 describe('the appliance (config-file-owned)', () => {
   it('is read-only and names the file and its key instead of offering a switch', async () => {
     fetchApplyDeletionsFlag.mockResolvedValue({ autoApplyRelocations: false, source: 'config' });
@@ -164,6 +231,18 @@ describe('the appliance (config-file-owned)', () => {
     expect(screen.getByText(/config file/)).toBeInTheDocument();
     expect(screen.getByText('autoApplyRelocations')).toBeInTheDocument();
     expect(screen.queryByText('allowApplyDeletions')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  // The file decides there, whoever reads the page: nothing is said of an owner.
+  it.each([{ role: 'admin' }, { role: '' }, null])('says the file’s words to %j too, and nothing of an owner', async (user) => {
+    auth.user = user;
+    fetchApplyDeletionsFlag.mockResolvedValue({ autoApplyRelocations: false, source: 'config' });
+    renderPanel();
+
+    await screen.findByText("Automatic removal of moved files' old copies is OFF for this migration (the default).");
+    expect(screen.getByText(/config file/)).toBeInTheDocument();
+    expect(screen.queryByText("Only the organisation's owner can turn this on or off.")).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

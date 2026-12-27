@@ -2,7 +2,34 @@
 
 > **In one line:** A declared table of address changes (old to new), shared by every migration of one family or team, applied to contacts' `EMAIL`, calendar `ORGANIZER`/`ATTENDEE` and share grantees, never to mail bytes or free text. The plan covers its step in *Start a migration* and the proposed ADR-0055.
 
-## Status — 2026-12-26 (update this block at the end of every session)
+## Status — 2026-12-27 (update this block at the end of every session)
+
+**2026-12-27: somebody going back to an address they left is told what stands and the way out.**
+The point left open on 2026-12-26 (the entry below, *Not moved*). The table holds *A becomes B*,
+and somebody who left A for B goes back: what they ask for is that row the other way round. It
+is a chain, and it heard a chain's sentence, `chainedOnward`'s *"A is changing too, to B. Use B
+as the new address"*, for a change whose old address is B. Nothing can be changed into what they
+mean. The earlier row has to go, and not for tidiness: while it stands, every pass still writes
+B where it finds A.
+- **The table's rule answers that case with a sentence of its own** (`turnedAround`), at every
+  door that asks it: *"A already becomes B, and this would turn that around. To go back to A,
+  remove that address change first."* The code stays `chained`, with the row named. It is told
+  by the keys, as every comparison of the table is. A third address that runs on into the row
+  keeps `chainedOnward`'s sentence, which is right for it.
+- **The step says it before the answer**, under the question and in its description, naming the
+  table by the heading it has on screen (*Address changes*): the new address is the old one of a
+  row that ends here. Until now the step said nothing, and the refusal came when Start wrote the
+  change.
+- **The way out works through the flow.** With the earlier row removed where the table is
+  listed, the next Start writes the change; a case holds it.
+- **Not built, the owner's to choose:** the step taking the earlier row away itself, at a press
+  of its own. B1 of this plan's review holds that the flow deletes nothing it did not add, and
+  such a press would be the first exception to it.
+- **Held by** the rule's unit tests (the sentence in both languages, the keys, the row gone, a
+  third address), a case at the managed door that goes the whole way (refused, the row removed,
+  taken) and one at the appliance's, six cases on the step and three on the flow, whose table
+  refuses as the server does, and a browser case on a phone, in Dutch. Seven breaks, each
+  noticed.
 
 **2026-12-26: a second move takes the earlier address change with it.** Somebody who went from an
 older address to this one, and now leaves this one too, has a row *older becomes this* in the

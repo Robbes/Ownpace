@@ -3284,22 +3284,57 @@ describe('Your new address (workplan 0168 §6.2)', () => {
       expect(startMock).not.toHaveBeenCalled();
     });
 
-    it('moves nothing on to its own old address, somebody going back: the table says what it holds', async () => {
-      const table = server([{ ...EARLIER, oldAddress: 'first@example.org', oldKey: 'first@example.org' }], {}, true);
-      const user = userEvent.setup();
-      await toStep(user);
-      // That row would say an address becomes itself; taking it away is not this step's to do.
-      expect(screen.queryByText(/gets it too/)).not.toBeInTheDocument();
-      await user.click(screen.getByRole('radio', { name: 'Yes' }));
-      await toCheckFromStep(user);
-      await pressStart(user);
-      const alert = await screen.findByText((_, el) => el?.hasAttribute('data-address-failures') === true);
-      expect(within(alert).getByText(/^Not saved: name@gmail\.com\./).closest('p')).toHaveTextContent(
-        'Not saved: name@gmail.com. first@example.org is changing too, to name@gmail.com. Use name@gmail.com as the new address.',
-      );
-      expect(updateMock).not.toHaveBeenCalled();
-      expect(moved(table)).toEqual([['first@example.org', 'name@gmail.com', 'confirmed']]);
-      expect(startMock).not.toHaveBeenCalled();
+    // GOING BACK (2026-12-27). The new account's address is the old one of
+    // the row that ends here. Until this day the step said nothing, and the
+    // table answered Start with a chain's sentence, *use name@gmail.com as the
+    // new address*, for a change whose old address is name@gmail.com.
+    describe('somebody going back to the address they left', () => {
+      const BACK: Row = { ...EARLIER, oldAddress: 'first@example.org', oldKey: 'first@example.org' };
+      const BEFORE =
+        'first@example.org now becomes name@gmail.com. To go back to first@example.org, first remove that change under Address changes.';
+      const REFUSED =
+        'Not saved: name@gmail.com. first@example.org already becomes name@gmail.com, and this would turn that around. ' +
+        'To go back to first@example.org, remove that address change first.';
+
+      it('is told before the answer what stands and the way out, and the row does not move on', async () => {
+        server([BACK], {}, true);
+        const user = userEvent.setup();
+        await toStep(user);
+        // That row would say an address becomes itself; taking it away is not this step's to do.
+        expect(screen.queryByText(/gets it too/)).not.toBeInTheDocument();
+        expect(screen.getByText(BEFORE)).toBeInTheDocument();
+        expect(screen.getByRole('group')).toHaveAccessibleDescription(expect.stringContaining(BEFORE));
+        for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+      });
+
+      it('hears the same from the table when Start writes the change all the same, and nothing is written or started', async () => {
+        const table = server([BACK], {}, true);
+        const user = userEvent.setup();
+        await toStep(user);
+        await user.click(screen.getByRole('radio', { name: 'Yes' }));
+        await toCheckFromStep(user);
+        await pressStart(user);
+        const alert = await screen.findByText((_, el) => el?.hasAttribute('data-address-failures') === true);
+        expect(within(alert).getByText(/^Not saved: name@gmail\.com\./).closest('p')).toHaveTextContent(REFUSED);
+        expect(updateMock).not.toHaveBeenCalled();
+        expect(moved(table)).toEqual([['first@example.org', 'name@gmail.com', 'confirmed']]);
+        expect(startMock).not.toHaveBeenCalled();
+      });
+
+      it('is taken at the next Start once that row is gone, which is the way out the two sentences name', async () => {
+        const table = server([BACK], {}, true);
+        const user = userEvent.setup();
+        await toStep(user);
+        await user.click(screen.getByRole('radio', { name: 'Yes' }));
+        await toCheckFromStep(user);
+        await pressStart(user);
+        await screen.findByText((_, el) => el?.hasAttribute('data-address-failures') === true);
+        // Removed where the table is listed, as the sentence says: on another page, by this person or an admin.
+        table.rows.splice(0, table.rows.length);
+        await pressStart(user);
+        await vi.waitFor(() => expect(moved(table)).toEqual([['name@gmail.com', 'first@example.org', 'confirmed']]));
+        expect(updateMock).not.toHaveBeenCalled();
+      });
     });
   });
 });

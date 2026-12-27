@@ -237,6 +237,30 @@ export function chainedOnward(row: StoredAddressChange): AddressChangeRefusal {
 }
 
 /**
+ * The change is a row of the table the other way round (2026-12-27): somebody
+ * going back to an address they left. The table holds *A becomes B* and this
+ * asks *B becomes A*. It is a chain as any other, and until this day it heard
+ * `chainedOnward`'s sentence, *use B as the new address*, which for this
+ * person says that B becomes B. Nothing can be changed into what they mean:
+ * the earlier row has to go, since while it stands every pass still writes B
+ * where it finds A. So the sentence says that, and where they want to be.
+ */
+export function turnedAround(row: StoredAddressChange): AddressChangeRefusal {
+  return refusal(
+    CHAINED,
+    {
+      en:
+        `${row.oldAddress} already becomes ${row.newAddress}, and this would turn that around. ` +
+        `To go back to ${row.oldAddress}, remove that address change first.`,
+      nl:
+        `${row.oldAddress} wordt al ${row.newAddress}, en dit zou dat omdraaien. ` +
+        `Wilt u terug naar ${row.oldAddress}, verwijder dan eerst die adreswijziging.`,
+    },
+    { row: named(row) },
+  );
+}
+
+/**
  * The old address is another row's new address: that row would run on into
  * this one. The person changes that row to the final address instead.
  */
@@ -396,7 +420,11 @@ export function checkAddressChange(
     return { ok: false, refusal: alreadyChanged(own) };
   }
   const onward = others.find((r) => r.oldKey === newKey);
-  if (onward) return { ok: false, refusal: chainedOnward(onward) };
+  if (onward) {
+    // That row the other way round is somebody going back, and has a sentence of its own.
+    const back = addressKey(onward.newAddress) === oldKey;
+    return { ok: false, refusal: back ? turnedAround(onward) : chainedOnward(onward) };
+  }
   const back = others.find((r) => addressKey(r.newAddress) === oldKey);
   if (back) return { ok: false, refusal: chainedBack(back, newAddress) };
   if (replacing === undefined && table.length >= ADDRESS_CHANGE_ROWS_MAX) {

@@ -31,6 +31,10 @@ export const en = {
   // question says so before it is answered. The last words are the table's own.
   'start.address.follows':
     '{from} now becomes {old}. If {old} gets a new address, {from} gets it too: each old address goes straight to its new one.',
+  // Going back (2026-12-27): the new address is that row's own old one. The
+  // table takes no row the other way round, so the earlier one has to go
+  // first. {table} is the heading the table has on screen.
+  'start.address.turnsAround': '{from} now becomes {old}. To go back to {from}, first remove that change under {table}.',
   'start.address.use': 'Use {new} in place of {old}?',
   // Where the new account's login is not an address, nothing is proposed (N11).
   'start.address.which': 'Which address takes the place of {old}?',
@@ -187,6 +191,8 @@ export const nl: Record<keyof typeof en, string> = {
   'start.address.otherDomain.hint': 'Kies Nee als {new} maar tijdelijk is, tot uw eigen domein meekomt.',
   'start.address.follows':
     '{from} wordt nu {old}. Krijgt {old} een nieuw adres, dan krijgt {from} dat ook: elk oud adres gaat meteen naar het nieuwe.',
+  'start.address.turnsAround':
+    '{from} wordt nu {old}. Wilt u terug naar {from}, verwijder die wijziging dan eerst onder {table}.',
   'start.address.use': '{new} gebruiken in plaats van {old}?',
   'start.address.which': 'Welk adres komt in de plaats van {old}?',
   'start.address.yes': 'Ja',

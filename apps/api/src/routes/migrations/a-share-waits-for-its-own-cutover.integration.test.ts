@@ -196,4 +196,52 @@ describe('a share waits for its own data type’s cutover (managed)', () => {
     expect(press.body).toMatchObject({ applied: [], leftForChecklist: { links: 0, manual: 1 } });
     expect((press.body.refused as Array<{ id: string }>).map((r) => r.id).sort()).toEqual([FILE_SHARE, FOLDER, IN_FOLDER].sort());
   });
+
+  // A FOLDER WHOSE NAME BEGINS OR ENDS WITH A SPACE (2026-12-27). For a WebDAV
+  // source a container's key is the folder's path as the source says it
+  // (`nextcloud-share-scan.ts`), and such a name is one a folder can have. The
+  // checklist sends the key it was served; this door trimmed it, and looked
+  // for a group under a key no row has: `no_such_folder`, at every press.
+  // Found by reading each press against its door.
+  it.each([
+    ['ends with a space', 'Team ', 'Team /plan.odt'],
+    ['begins with a space', ' Archive', ' Archive/2025.ods'],
+  ])('the folder press finds a folder whose name %s, by the key the checklist was served', async (_what, parentKey, itemKey) => {
+    await phases('cutover', 'cutover', 'cutover');
+    const id = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO share_grant (id, tenant_id, mapping_id, grant_hash, subject, on_label, grantee, role, raw, verdict,
+           verdict_target, item_key, parent_key, is_container)
+         VALUES (gen_random_uuid(), $1, $2, $3, 'drive_item', $4, 'anna@example.invalid', 'read', '{}', 'clean', 'a Nextcloud share',
+           $4, $5, false)
+         RETURNING id`,
+        [TENANT, MAPPING, `hash-${itemKey}`, itemKey, parentKey],
+      )
+    ).rows[0]!.id;
+    try {
+      // The checklist is served the key as it is stored, spaces and all.
+      const list = await request.get(`/api/migrations/${MAPPING}/sharing`).set({ Authorization: `Bearer ${token()}` });
+      expect((list.body.grants as Array<{ id: string; parentKey?: string }>).find((g) => g.id === id)?.parentKey).toBe(parentKey);
+
+      const folder = await post('apply-folder', { parentKey, confirmed: TO_ANNA });
+      expect(folder.status, JSON.stringify(folder.body)).toBe(200);
+      // Found, and tried: the fixture's target has no share API, which is what it says of this row.
+      expect((folder.body.refused as Array<{ id: string; code: string }>).map((r) => [r.id, r.code])).toEqual([[id, 'no_share_api']]);
+
+      // The same name without its space is another folder, which this migration does not have.
+      const other = await post('apply-folder', { parentKey: parentKey.trim(), confirmed: TO_ANNA });
+      expect(other.status).toBe(404);
+      expect(other.body.error).toBe('no_such_folder');
+    } finally {
+      await pool.query(`DELETE FROM share_grant WHERE id = $1`, [id]);
+    }
+  });
+
+  it('still asks for a key: none, an empty one and one that is no text are refused before anything is looked up', async () => {
+    for (const body of [{ confirmed: TO_ANNA }, { parentKey: '', confirmed: TO_ANNA }, { parentKey: 7, confirmed: TO_ANNA }]) {
+      const res = await post('apply-folder', body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(res.body.error).toBe('parent_key_required');
+    }
+  });
 });

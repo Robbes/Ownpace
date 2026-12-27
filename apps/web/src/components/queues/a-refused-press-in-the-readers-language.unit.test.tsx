@@ -44,6 +44,7 @@ import {
 import Deletions from '../../pages/Deletions.tsx';
 import Moves from '../../pages/Moves.tsx';
 import { ApplyDeletionsPanel } from './ApplyDeletionsPanel.tsx';
+import { useAuthStore } from '../../stores/auth-store.ts';
 import { FailureGroupPanel } from './FailureGroupPanel.tsx';
 
 type Locale = 'en' | 'nl';
@@ -85,6 +86,8 @@ const BUTTONS: ReadonlyArray<[string, (locale: Locale) => Promise<void>]> = [
   [
     'the switch on Deletions',
     async (locale) => {
+      // The owner's press: nobody else is offered it since 2026-12-27.
+      useAuthStore.setState({ user: { id: 'u-owner', email: 'owner@example.test', name: 'Owner', role: 'owner' } });
       show(<ApplyDeletionsPanel mappingId="m1" />, locale);
       await press(locale, 'autoApply.turnOff');
     },
