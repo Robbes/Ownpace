@@ -4,6 +4,28 @@
 
 ## Status — 2026-12-27 (update this block at the end of every session)
 
+**2026-12-27, afternoon: alpha.51 folded (T2), its nights waived in the owner's standing words
+(T4).** alpha.50 was tagged on 2026-12-27 at 09:45 UTC, went live at 10:42 and was proven there
+the same day (0132's Status). `[Unreleased]` is folded into `0.2.0-alpha.51`, dated 2026-12-27,
+and `package.json`, the API description's `info.version` and `scripts/release-line.json` name it.
+The owner asked for it right after that deploy (*"Continue work on the next alpha, work
+autonomously"*). It carries three changes. A name refused for a dot between two words is told
+what to do (#2561; 0093). The deploy's own check reads the two switches of *who writes*, and the
+deploy guide's first step says where an old shell opens (#2562; 0139, 0187). And four places
+where a screen and its door disagreed, found by reading the rest of the presses against their
+doors: going back to an address once left, the export format on the page of a migration through
+the Drive card, the switch on Deletions, and the folder press on the Sharing checklist (#2563;
+0168, 0153, 0019, 0104; the reading is in 0093's Status). No migration of the ledger and no
+managed one, and no job schema version (49), pg-boss version or identity provider version moved
+since alpha.50, so a deploy of it over alpha.50 is reversible; over alpha.49 it is one-way, by
+alpha.50's four migrations. The nights are waived in the owner's standing words of 2026-12-21,
+*"For what it matters, ik waive all nights for alpha releases."*: `v0.2.0-alpha.51` joins
+`WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.52` is now the version a waiver is
+refused for, and `docs/release.md` lists it. A waiver waives the wait, not the proof, so C owes
+one green run of E2E (managed) and one of E2E (self-hosted). C is the fold itself: it merges
+last, and nothing merges between it and the tag. A change with something to fold makes a new
+fold; one of workplans alone moves nothing, as the entries of this morning say.
+
 **2026-12-27, records: alpha.50 is on live (T2).** Live took it at 10:42 UTC, 55 minutes after it
 was published, one-way over alpha.49 (0132's Status).
 

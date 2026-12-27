@@ -4,6 +4,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.51] - 2026-12-27
+
+Made the day alpha.50 went live. It carries no new feature: it mends what was met and found that
+day. The rest of the app's presses were read against their doors, as its forms were the day
+before, and four more places are mended where a screen and its door disagreed: somebody going
+back to an address they left is told what stands and the way out (0168), the export format can be
+changed on the page of a migration through the Drive card (0153), the switch on Deletions is
+offered to the owner alone (0019), and the folder press on the Sharing checklist finds a folder
+whose name begins or ends with a space (0104). A name refused for a dot between two words, such
+as *Fam.Jansen*, is told to put a space after the dot (0093).
+
+For whoever runs a stack: the deploy's own check reads the two switches of *who writes* and holds
+them to the privacy policy (0139), and the deploy guide's first step says where an old shell
+opens (0187).
+
+No migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
+identity provider version moved since alpha.50. **A deploy of this release over alpha.50 is
+reversible**; over alpha.49 it is one-way, by alpha.50's four migrations.
+
 ### Added
 
 - **The deploy's own check reads the two switches of *who writes*** (0139, 0188). The example
