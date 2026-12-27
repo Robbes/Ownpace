@@ -2,15 +2,17 @@
 
 > **In one line:** A list of who writes to a mailbox (*Abonnementen/diensten*), read from header lines of the source mailbox after a yes per mailbox, with what the person can do at each sender to unsubscribe or change the address, and nothing sent: a guide, the list, the watch, and ADR-0056.
 
-## Status — 2026-12-26 (update this block at the end of every session)
+## Status — 2026-12-27 (update this block at the end of every session)
 
 **2026-12-26: a review of the list's screens and words, on the owner's word after using it on the
 OTA stack** (§13): *"It works. But check if the UX can be better for this new feature, more
 fitting the overall UX of Ownpace. Also revisit the explaining texts: can the be more to the
 point?"* The pages were opened in Chromium beside the pages a person meets around them (a
 migration's page, a person's page, Accounts, the Sharing checklist, Check, the queues), on a phone
-and a desktop, in Dutch and English, and brought to their shapes. **In one pull request, not
-merged; its new sentences wait for the owner, and so do three small rules (§11 A29 to A31).**
+and a desktop, in Dutch and English, and brought to their shapes. **Merged to `main` on
+2026-12-27** (#2555, `a223f59`). **The owner approved its thirteen sentences that day** (§13.3):
+*"ok to all 13 sentences, thought I'll update the Dutch somewhere later on. Not blocking."*
+**Three small rules still wait for the owner (§11 A29 to A31).**
 No database migration, no new switch, and no door's shape changed.
 
 - **The yes fits the first screen of a phone.** Its notice is five labelled lines in the order of
@@ -56,6 +58,19 @@ runtime), each on 2026-12-26, UTC:
 *Not run here:* the integration tests (no door, table or job changed), and anything on Node 26.
 *Not tested by anything:* the list against a real mailbox, as before (§12.7).
 
+*Run by CI, and on the OTA stack*, on 2026-12-27, UTC:
+
+- **On the pull request's head** (`d23a8f3`): every check finished and none failed. 45 passed,
+  among them, on Node 26, the unit tests, the integration tests on both architectures and the
+  browser suite; 7 were skipped by their own conditions, and one (`Trivy`) is neutral.
+- **On `main` after the merge** (`a223f59`, the same tree): every check finished and none
+  failed. 35 passed, and 13 were skipped by their own conditions.
+- **The managed gate, started on the branch** on the owner's word (*"Also make it deploy on the
+  ota"*): passed in 8 minutes (`E2E (managed)`, run 771). The stack came up from `d23a8f3` with
+  nothing unhealthy, and no migration was to be applied. The smoke found the list on there, as
+  that stack's switch sets it, and pressed nothing; both restore drills passed. The run does not
+  say whether the second switch, for a list made from an account, is set there.
+
 **2026-12-26: step 0 (the guide) and step 1 (the list) are built, in both editions, behind a switch
 that is off.** Written through the night of 2026-12-25 on the owner's word of that day: *"Let it
 work autonomously thought-out the night."* Every question that was open is answered with a
@@ -82,9 +97,10 @@ decided: §13 of the policy promises notice of material changes; §6's first lin
 
 **2026-12-26: the owner's first reading on the OTA stack, and what it changed.** The owner opened
 the list of a mailbox that is leaving its provider, said yes, sent a screenshot, and asked three
-things. **Merged to `main` on 2026-12-26** (#2554, `70220c8`); the sentences of that day wait
-for the owner (those the review above reworded, as it left them), and so does the one change to
-what ADR-0056 says (its Amendment log):
+things. **Merged to `main` on 2026-12-26** (#2554, `70220c8`). Of the sentences of that day,
+those the review above reworded are approved as it left them (the owner, 2026-12-27; §13.3).
+The others still wait for the owner, and so does the one change to what ADR-0056 says (its
+Amendment log):
 
 - **The page said *Your address stays the same*.** No confirmed row of the address changes named
   that mailbox, and the page read that as the news that the address stays. It is not: a mailbox
@@ -137,7 +153,7 @@ request was open (which starts no CI); one pull request is opened now that step 
 | T9 Support's counts | ✅ built | two counts on the operator's page of an organisation, never a name |
 | T10 the watch (step 2) | 📋 not started | by the brief: only after step 1 is whole and green |
 | T12 a list made from an account (§12) | ✅ merged (#2554), behind `OWNPACE_WHO_WRITES_ACCOUNTS`, off by default | managed only: ledger 0079 and managed 0080, six doors, the job, the Accounts page's link. Its privacy words and its change to ADR-0056 wait for the owner; never run against a real mailbox by a test |
-| T13 the review of the screens and the words (§13) | 🟡 in a pull request, not merged | the yes as five labelled lines under new notices, the list as a checklist, the queues' shapes for a failure and a refusal, shorter sentences. Its words and A29 to A31 wait for the owner |
+| T13 the review of the screens and the words (§13) | ✅ merged (#2555) | the yes as five labelled lines under new notices, the list as a checklist, the queues' shapes for a failure and a refusal, shorter sentences. Its thirteen sentences are approved (the owner, 2026-12-27; §13.3); A29 to A31 wait for the owner |
 | T11 step 3 and the one-click request | 🅿️ parked | the owner's next word (§10 D1, D5) |
 
 **What an independent review of the branch found, and what was done (2026-12-26).** Before the pull
@@ -279,6 +295,8 @@ English name and the Dutch of the page as it then stood (*ok*); the Dutch billin
 *abonnement*, which stays (*"leave it alone"*); where the menu's entry stands (*"keep the menu
 entry where it is"*); the seven new sentences (*"sentences ok"*); ADR-0056 (*"accept
 ADR-0056"*); the privacy words (*"Privacy words are fine"*); and the merge (*"Merge it"*).
+**Answered on 2026-12-27:** the thirteen sentences of the review of the screens (*"ok to all 13
+sentences"*; §13.3).
 
 ## 1. The situations
 
@@ -719,8 +737,8 @@ what it says, in the order of the privacy policy's §4.7, so that the short on t
 long in the policy are read side by side. On managed the policy is linked under the buttons
 (*The full text: Privacy policy* / *De volledige tekst: Privacyverklaring*), in the reader's
 language and in a new tab, as wherever a person hands Ownpace something (workplan 0139 T4); not
-on the appliance, whose owner that policy is not for. Nothing of the notice is under a fold. **A
-draft that waits for the owner**, in both languages:
+on the appliance, whose owner that policy is not for. Nothing of the notice is under a fold.
+**Approved by the owner on 2026-12-27** (§13.3), in both languages:
 
 | | English | Dutch |
 |---|---|---|
@@ -757,9 +775,10 @@ that exists keeps the notice of its yes. Its Dutch was the owner's since 2026-12
 ### 6.2 The list
 
 - **Which of the two it is**, at the top: *Your address changes to ‹new›: tell each sender, or
-  stop it.* or, where no new address is confirmed (§1.2), **a draft that waits for the owner**
-  (shortened by the review of 2026-12-26; the sentence that the list *then also shows how to
-  give it to each sender* went, since the first sentence says that it does not yet):
+  stop it.* or, where no new address is confirmed (§1.2), a sentence **the owner approved on
+  2026-12-27** (§13.3; shortened by the review of 2026-12-26; the sentence that the list *then
+  also shows how to give it to each sender* went, since the first sentence says that it does
+  not yet):
   *No new address is confirmed for this mailbox, so the list shows only how to stop a sender.
   Does your address change? Confirm the new one under Addresses on your own page.* / *Voor deze
   mailbox is geen nieuw adres bevestigd, dus de lijst laat alleen zien hoe u een afzender stopt.
@@ -772,7 +791,8 @@ that exists keeps the notice of its yes. Its Dutch was the owner's since 2026-12
 - **How many senders are settled**, of all: *‹n› / ‹m› settled* / *‹n› / ‹m› afgewerkt*, the
   Sharing checklist's count and its word, and once, above the senders, what opening one is for:
   *Open a sender to see what you can do, and to mark what you did.* / *Open een afzender om te
-  zien wat u kunt doen, en om aan te geven wat u hebt gedaan.* **Drafts that wait for the owner.**
+  zien wat u kunt doen, en om aan te geven wat u hebt gedaan.* **Approved by the owner on
+  2026-12-27** (§13.3).
 - **Three groups**: *Newsletters and marketing*, *Accounts and services*, *Not sure*, each with
   how many it holds beside its name, as a queue's section has. Each row: a mark that says whether
   it is settled (the Sharing checklist's two marks), the name **with its domain**, what the person
@@ -841,13 +861,13 @@ named no screen. Now:
 - **When a list can be made is said where it is offered** (2026-12-26; the owner: *"That should be
   made more clear"*): under the heading of that page, and on the entry on a person's page, a
   migration's page and Finish, after the sentence that says what it is for. On the page, and
-  under no fold: it is what the owner asked to be clear. **A draft that waits for the owner**,
-  shortened by the review of that day (§13): *You can do this as soon as a mailbox is in a
-  migration, also before its mail is copied, and until 90 days after its mail migration has
-  finished. The old mailbox must still be there to read.* / *Dat kan zodra een mailbox in een
-  migratie staat, ook voordat de mail is gekopieerd, en tot 90 dagen nadat de mailmigratie is
-  afgerond. De oude mailbox moet dan nog te lezen zijn.* On the menu's page it is a paragraph
-  of its own under the one that says what the list is for.
+  under no fold: it is what the owner asked to be clear. **Approved by the owner on
+  2026-12-27**, as the review of 2026-12-26 shortened it (§13): *You can do this as soon as a
+  mailbox is in a migration, also before its mail is copied, and until 90 days after its mail
+  migration has finished. The old mailbox must still be there to read.* / *Dat kan zodra een
+  mailbox in een migratie staat, ook voordat de mail is gekopieerd, en tot 90 dagen nadat de
+  mailmigratie is afgerond. De oude mailbox moet dan nog te lezen zijn.* On the menu's page it
+  is a paragraph of its own under the one that says what the list is for.
   Nothing is kept for the list while a migration runs: the old mailbox is read for it after
   the yes, which is why it can be made afterwards and why the mailbox must still be there. Beside a mailbox whose 90 days are over the page says so (*Finished more than 90 days
   ago* / *Meer dan 90 dagen geleden afgerond*) in the yes's place.
@@ -1326,7 +1346,8 @@ day: *"Like having the option to start the read on a mailbox added through Accou
 **Merged to `main` on 2026-12-26** (#2554, `70220c8`), **behind a second switch that is off by
 default**, on managed. Merging it turned nothing on: it is on only where somebody set that
 switch (§12.5). What waits for the owner: the rules of §12.2 (A23
-to A25), the words of §12.6, and the change to what ADR-0056 says (its Amendment log).
+to A25), the words of §12.6 that are not marked approved there, and the change to what ADR-0056
+says (its Amendment log).
 
 ### 12.1 What it is
 
@@ -1412,7 +1433,9 @@ on the appliance (A26).
 
 **The yes for an account, since the review of 2026-12-26** (`2026-12-26b-account`): the member's
 own word first, as a line of its own, then the five labelled lines of §6.1 with an account's own
-term for the fifth. No policy is linked beside it (§11 A30). **Drafts that wait for the owner:**
+term for the fifth. No policy is linked beside it (§11 A30). ***How long* is approved** (the
+owner, 2026-12-27; §13.3), as are the lines it shares with §6.1. **The first line and the
+button, which the review left as they were, still wait for the owner:**
 
 | | English | Dutch |
 |---|---|---|
@@ -1428,14 +1451,16 @@ mailbox is in a migration by then, at the latest 90 days after its mail migratio
 dan uiterlijk 90 dagen na het afronden van de mailmigratie.*
 
 On *Accounts*: *Who still writes to this mailbox?* / *Wie schrijft er nog naar deze mailbox?*
-Under the menu's heading, where accounts are offered (shortened by the review): *You can do this
+Under the menu's heading, where accounts are offered (shortened by the review, and approved by
+the owner on 2026-12-27; §13.3): *You can do this
 as soon as a mailbox is added under Accounts, also before it is in a migration, and until 90
 days after its mail migration has finished. The old mailbox must still be there to read.* / *Dat
 kan zodra een mailbox bij Accounts is toegevoegd, ook voordat die in een migratie staat, en tot
 90 dagen nadat de mailmigratie is afgerond. De oude mailbox moet dan nog te lezen zijn.*
 
 Above an account's list, where a migration's list says where a new address is confirmed
-(shortened by the review): *This mailbox is in no migration yet, so the list shows only how to
+(shortened by the review, and approved by the owner on 2026-12-27; §13.3): *This mailbox is in
+no migration yet, so the list shows only how to
 stop a sender. The list goes along into its migration; once a new address is confirmed there, it
 also shows how to give that to each sender.* / *Deze mailbox staat nog in geen migratie, dus de
 lijst laat alleen zien hoe u een afzender stopt. De lijst gaat mee naar de migratie; is daar een
@@ -1535,8 +1560,27 @@ but is where the rest is said.
 
 ### 13.3 The sentences, as they were and as they are
 
-Each is a draft that waits for the owner, in both languages. The yes is in §6.1 and §12.6 line
-by line; the others:
+**Approved by the owner on 2026-12-27**, in both languages: *"ok to all 13 sentences, thought
+I'll update the Dutch somewhere later on. Not blocking."* The thirteen, as they were numbered
+when the owner read them:
+
+| Nr. | The sentence |
+|---|---|
+| 1 to 5 | The five lines of the yes (§6.1): what is read, what is kept, who sees the list (with the appliance's line for it), what is sent, and how long |
+| 6 | *How long* in an account's yes (§12.6) |
+| 7 | *The full text:* before the link to the privacy policy |
+| 8 | When a list can be made |
+| 9 | The same, where accounts are offered |
+| 10 | No new address confirmed |
+| 11 | The same, above an account's list |
+| 12 | How many senders are settled, and what opening a sender is for |
+| 13 | The way back from an account's list |
+
+**The Dutch may still change, by the owner's hand.** A change to the Dutch of 1 to 7 is a change
+of what a yes says, so it comes with a new value of that notice (§5.2), which the guard on the
+words of a yes asks for. The Dutch of 8 to 13 changes without one.
+
+The yes is in §6.1 and §12.6 line by line; the others:
 
 | Where | Was | Is |
 |---|---|---|
