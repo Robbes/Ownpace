@@ -30,7 +30,7 @@ process.env.WEB_URL = 'https://app.integration.test';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { Pool } from 'pg';
 import supertest from 'supertest';
-import { ORGANISATION_NAME_REFUSED_SAID } from '@openmig/shared';
+import { ORGANISATION_NAME_DOT_SAID, ORGANISATION_NAME_REFUSED_SAID } from '@openmig/shared';
 import jwt from 'jsonwebtoken';
 
 const PG = process.env.TEST_DATABASE_URL;
@@ -227,7 +227,7 @@ describe('the operator half of /api/access-requests', () => {
     const res = await request
       .post(`/api/access-requests/${asked.id}/grant`)
       .set('Authorization', `Bearer ${token(OPERATOR)}`)
-      .send({ organisationName: 'De Vries, see devries.example' });
+      .send({ organisationName: 'De Vries, see www.devries.example' });
 
     expect(res.status).toBe(400);
     expect(res.body).toEqual({
@@ -312,6 +312,25 @@ describe('the operator half of /api/access-requests', () => {
     provisioned.push(res.body.tenantId);
     // Named as with the box left empty, which is that word: nothing stored is refused or rewritten.
     expect(await named(res.body.tenantId)).toBe(word);
+  });
+
+  // A DOT ALONE (2026-12-27): the operator who types *Fam.de Vries* is told
+  // what was read and what to do, and the request waits as it did.
+  it('tells the operator what to do about a dot between two words, decides nothing, and takes the name with its space', async () => {
+    const asked = await knock();
+    const res = await grant(asked.id, { organisationName: 'Fam.de Vries' });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: 'organisation_name_refused',
+      message: ORGANISATION_NAME_DOT_SAID.en,
+      messageNl: ORGANISATION_NAME_DOT_SAID.nl,
+    });
+    expect(await stateOf(asked.id)).toEqual({ state: 'open', tenant_id: null });
+
+    const again = await grant(asked.id, { organisationName: 'Fam. de Vries' });
+    expect(again.status).toBe(201);
+    provisioned.push(again.body.tenantId);
+    expect(await named(again.body.tenantId)).toBe('Fam. de Vries');
   });
 
   it('a name that can be one is taken as typed, whatever the request says itself', async () => {

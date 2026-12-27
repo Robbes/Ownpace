@@ -4,6 +4,31 @@
 
 ## Status — 2026-12-27 (update this block at the end of every session)
 
+**2026-12-27: a name refused for a dot alone is told what to do.** Seen on 2026-12-26 while the
+forms were read against their doors, and not built then: *St.Jan* is refused. So are *Fam.Jansen*,
+*Gebr.Bakker* and *Chr.Lyceum*, names as many write them. The rule reads a dot between two words
+of two characters or more as a web address, on purpose: nothing but a list of every ending a
+domain has could tell *jansen* from one, and such a list grows. The answer was the one sentence
+for every refusal, which names a web address, an e-mail address and a line break; whoever typed
+*Fam.Jansen* at the form that asks for access saw none of the three, at the first thing this
+product asks of them.
+- **What is refused does not change.** A name that is refused for such a dot and for nothing else
+  gets a sentence of its own, in both languages: what was read, and to put a space after the dot
+  (`ORGANISATION_NAME_DOT_SAID`). It is that case only when the name passes once every such dot
+  has its space, and that name is held to the limit before anything reads it. The sentence is a
+  fixed one, with an example of its own and nothing of what was typed. The code stays
+  `organisation_name_refused`.
+- **Every door answers the rule's verdict**, so the form, the operator's grant and *Rename* say it
+  without a change of their own, and each screen shows the door's sentence as it is.
+- **Held by:** the rule's unit tests (eight names told, each taken with its space; six that keep
+  the one sentence because something else is wrong too; the limit; what an expression reads), an
+  integration test at each of the three doors, the Team page's unit tests, whose stand-in now
+  answers with the rule's own verdict where it carried a sentence written by hand, and a browser
+  case on a phone, in Dutch.
+- **Not taken, the owner's to choose:** telling a name from a web address by a list of the
+  endings domains have. It would let *Fam.Jansen* through as it is typed, and would have to be
+  kept up: an ending the list lacks is a web address in a mail of ours.
+
 **2026-12-27, records: the fixes of 2026-12-26 are on live.** alpha.50 took at 10:42 UTC (0132's
 Status). With it: renaming an organisation that is still called after an address, the Nextcloud
 address without a sign-in in it (0078), the folder named after a login with a backslash (0153), a
