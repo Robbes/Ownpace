@@ -26,21 +26,29 @@
  * pair once a migration on a phone, and once a line on a computer. A page that
  * draws `MigrationLines` draws `MigrationTiles` with it, or on a phone its
  * lines say neither where from nor where to.
+ *
+ * A SIGN-IN THAT ENDED (workplan 0189 T2): the line's chip says *Needs you* in
+ * amber, where it said *Failed*, and the migration says once under its lines
+ * what happened and where it is mended (`SignInEnded.tsx`).
  */
 import React from 'react';
 import { Link } from 'react-router';
 import { stageOf, type DiscoveryDomain, type Stage } from '@openmig/shared';
 import type { MappingListItem } from '../services/mapping-service.ts';
 import {
+  chipOf,
   fitLine,
+  lineChip,
   lineParts,
   lineStage,
+  type ChipStage,
   type LineFacts,
   type LinePart,
   type LinesProgress,
   type SentenceFacts,
 } from '../services/stage-line.ts';
 import StateChip from './StateChip.tsx';
+import { SignInEnded } from './SignInEnded.tsx';
 import ProviderTile from './ProviderTile.tsx';
 import { DataTypeIcon, DataTypeLabel } from './icons/data-type-icons.tsx';
 import { useT, useFormatters, useLocale } from '../i18n/index.tsx';
@@ -80,6 +88,24 @@ export function lineStages(
 ): (Stage | undefined)[] {
   if (!progress) return [listStage(m)];
   return m.domains.map((domain) => lineStage(factsOf(m, domain, progress)));
+}
+
+/**
+ * Each line's chip, as the lines draw them: what a person's chip is the least
+ * advanced of (`leastAdvancedChip`). A stage, or *Needs you* for a sign-in that
+ * ended (workplan 0189 T2). Without the progress read, the migration's stage.
+ */
+export function lineChips(
+  m: Pick<MigrationLineFacts, 'status' | 'domains' | 'lastSyncAt'>,
+  progress?: LinesProgress,
+): (ChipStage | undefined)[] {
+  if (!progress) return [listStage(m)];
+  return m.domains.map((domain) => lineChip(factsOf(m, domain, progress)));
+}
+
+/** Whether a data type of it waits for a sign-in that ended: what `SignInEnded` is drawn for. */
+export function waitsForASignIn(m: Pick<MigrationLineFacts, 'status' | 'domains'>, progress?: LinesProgress): boolean {
+  return progress !== undefined && m.domains.some((domain) => lineChip(factsOf(m, domain, progress)) === 'needs_you');
 }
 
 /**
@@ -140,12 +166,16 @@ export function useLineSentence(): (stage: Stage | undefined, facts: SentenceFac
         return t('people.line.leftAsIs', { count: formatNumber(part.count, locale) });
       case 'lastPass':
         return t(personsPage ? 'view.person.line.lastPass' : 'people.line.lastPass', { when: relativeToNow(part.at) });
+      case 'lastActive':
+        return t('people.line.lastActive', { when: relativeToNow(part.at) });
       case 'checkPassed':
         return t('people.line.checkPassed', { when: relativeToNow(part.at) });
     }
   };
   return (stage, facts) => {
-    const parts = lineParts(stage, facts, locale);
+    // A person's own page says when a pass last worked in a line of its own,
+    // with the date (`view.lastWorked`), so its sentence does not say it twice.
+    const parts = lineParts(stage, facts, locale).filter((part) => !(personsPage && part.kind === 'lastActive'));
     // `fitLine` drops from the end, so what it keeps is the first parts.
     const kept = fitLine(parts.map(say));
     return { text: kept.join(' · '), says: parts.slice(0, kept.length).map((p) => p.kind) };
@@ -210,6 +240,8 @@ const DataTypeLines: React.FC<{ migration: MigrationLineFacts; progress?: LinesP
       {m.domains.map((domain) => {
         const facts = progress ? factsOf(m, domain, progress) : undefined;
         const stage = facts ? lineStage(facts) : listStage(m);
+        // What the chip says of it: the stage, or *Needs you* (workplan 0189 T2).
+        const chip = chipOf(stage, facts?.row?.lastErrorCategory);
         const said = facts ? sentenceOf(stage, facts) : undefined;
         const sentence = said?.text;
         // Calendars found and nothing read from them is not *none found*: it
@@ -237,7 +269,7 @@ const DataTypeLines: React.FC<{ migration: MigrationLineFacts; progress?: LinesP
               <DataTypeLabel domain={domain} size={18} />
             )}
             <Tiles migration={m} className="hidden sm:flex" />
-            {stage && <StateChip entity="stage" state={stage} />}
+            {chip && <StateChip entity="stage" state={chip} />}
             {waitsForExport ? (
               <span className="text-gray-600">
                 {t('people.line.waitsForExport')} ·{' '}
@@ -273,5 +305,8 @@ export const MigrationLines: React.FC<{ migration: MigrationLineFacts; progress?
   <>
     <DataTypeLines migration={migration} progress={progress} />
     <WaitsForItsTurn progress={progress} className="py-1 text-sm text-gray-700" />
+    {progress && waitsForASignIn(migration, progress) && (
+      <SignInEnded mappingId={progress.report.mappingId} className="py-1 text-sm" />
+    )}
   </>
 );

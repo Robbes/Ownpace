@@ -37,7 +37,7 @@ import { forgetMappingLifecycle } from '../services/mapping-cache.ts';
 import { fetchAllDiscovery, fetchAttention, fetchRuns, fetchStatus } from '../services/operating-service.ts';
 import { fetchProgress } from '../services/progress-service.ts';
 import { checksOf } from '../services/cutover-steps.ts';
-import { linesProgressOf, windowParts, type WindowPart } from '../services/stage-line.ts';
+import { leastAdvancedChip, linesProgressOf, windowParts, type WindowPart } from '../services/stage-line.ts';
 import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
 import type { Locale } from '../i18n/strings.ts';
 import RunsPanel from '../components/RunsPanel.tsx';
@@ -49,7 +49,7 @@ import SchedulePanel from '../components/SchedulePanel.tsx';
 import MigrationKindsPanel from '../components/MigrationKindsPanel.tsx';
 import CompletionReportDownload from '../components/CompletionReportDownload.tsx';
 import LiveProgress from '../components/LiveProgress.tsx';
-import { WaitsForItsTurn, lineStages, stagesByDomain } from '../components/MigrationLines.tsx';
+import { WaitsForItsTurn, lineChips, lineStages, stagesByDomain } from '../components/MigrationLines.tsx';
 import StateChip from '../components/StateChip.tsx';
 import { CopyEverything } from '../components/CopyEverything.tsx';
 import { connectionKindName } from '../components/ProviderTile.tsx';
@@ -59,7 +59,6 @@ import { TimeBeforeStartLine } from '../components/TimeBeforeStartLine.tsx';
 import { TimeWhileCopyingLine } from '../components/TimeWhileCopyingLine.tsx';
 import { PaceLine } from '../components/PaceLine.tsx';
 import {
-  leastAdvancedStage,
   remainingItemsOf,
   timeBeforeStart,
   timeWhileCopying,
@@ -367,7 +366,10 @@ const MappingDetail: React.FC = () => {
   const recentOnly = migrationWindow?.recentOnly === true;
   const stages: Partial<Record<DiscoveryDomain, Stage>> = lineFacts && lines ? stagesByDomain(lineFacts, lines) : {};
   const everyStage = lineFacts ? lineStages(lineFacts, lines) : [];
-  const migrationStage = leastAdvancedStage(everyStage);
+  // What the chip beside the name says of it: the least advanced stage, or
+  // *Needs you* where all that holds it back is a sign-in that ended (workplan
+  // 0189 T2), as a person's card says it.
+  const migrationChip = lineFacts ? leastAdvancedChip(lineChips(lineFacts, lines)) : undefined;
   const leftOut = (progressDomains ?? []).filter((d) => d.leftOut).map((d) => d.domain);
   const windowLine = windowParts(migrationWindow, lineFacts?.domains ?? [], stages, leftOut as DiscoveryDomain[])
     .map((part) => t(WINDOW_WORDS[part.kind]))
@@ -452,8 +454,8 @@ const MappingDetail: React.FC = () => {
               {t('hub.window.chip')}
             </Link>
           )}
-          {migrationStage ? (
-            <StateChip entity="stage" state={migrationStage} />
+          {migrationChip ? (
+            <StateChip entity="stage" state={migrationChip} />
           ) : (
             detail.data?.status && <StateChip entity="lifecycle" state={detail.data.status} />
           )}

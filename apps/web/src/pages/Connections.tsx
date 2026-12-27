@@ -57,6 +57,7 @@ import { WhoWritesAccountLink } from '../components/WhoWritesEntry.tsx';
 // and the operator's support screen read too, so all three say the same words.
 import { FAILURE_KEY } from '../i18n/failure-key.ts';
 import { SendItToUs } from '../components/SendItToUs.tsx';
+import { theirLinkPage } from '../components/SignInEnded.tsx';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { serverMessage } from '../services/api.ts';
 import { Hint } from '../components/Hint.tsx';
@@ -263,6 +264,11 @@ const Row: React.FC<{
   // the same box a pasted token goes in. Not a second implementation of the
   // consent — the add door and this one are the same question asked about the
   // same connection, and two implementations of that drift.
+  // Whose sign-in this row's is, where it is not the member's: the person it
+  // waits for, or who connected it through their link. Such a row has no
+  // *Reconnect* or *Replace credentials* (below), so a line about a sign-in
+  // that ended names a new link instead (workplan 0189 T2).
+  const theirSignIn = connection.connectedBy ?? connection.waitingFor;
   const rotateConsent = useProviderConsent({
     role: connection.role,
     type: wizardTypeForConnectionKind(connection.kind),
@@ -597,7 +603,17 @@ const Row: React.FC<{
                   when: relativeToNow(f.asOf),
                   domains: f.domains.map((d) => t(DOMAIN_STRING_KEY[d])).join(', '),
                 })}{' '}
-                {f.category === 'auth_expired'
+                {f.category === 'auth_expired' && theirSignIn ? (
+                  // ITS PERSON SIGNED IN TO IT (workplan 0189 T2): the row
+                  // has no *Reconnect* (below), so the line names none. A new
+                  // link asks them again, and is made on their page.
+                  <>
+                    {t('connections.standing.authExpired.theirs', { person: theirSignIn.name })}{' '}
+                    <Link to={theirLinkPage(theirSignIn.personId)} className="font-medium underline">
+                      {t('people.signIn.toTheirLink', { name: theirSignIn.name })}
+                    </Link>
+                  </>
+                ) : f.category === 'auth_expired'
                   ? t('connections.standing.authExpired', {
                       // A Cirrux account's files fail on its Drive sign-in,
                       // which its own button renews; the app password is

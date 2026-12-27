@@ -34,7 +34,7 @@
  * server-vocabulary word does not compile.
  */
 import React from 'react';
-import type { Stage } from '@openmig/shared';
+import type { ChipStage } from '../services/stage-line.ts';
 import { useT } from '../i18n/index.tsx';
 import type { StringKey } from '../i18n/index.tsx';
 import { usePersonsPage } from './persons-page.tsx';
@@ -81,10 +81,15 @@ export const STATE_TABLE = {
    *  yellow, the copying phases blue, and the ends emerald. *Kept in step*
    *  is the green of a lane that runs. *Not started* is grey, because
    *  nothing is wrong with it. *Failed* is the pass's own word and red, from
-   *  the table below: the card on the migration's page says it already. */
+   *  the table below: the card on the migration's page says it already.
+   *
+   *  *Needs you* is no stage of the server's. It is the chip of a `failed`
+   *  stage whose only cause is a sign-in that ended (`chipOf`; workplan 0189
+   *  T2, the owner, 2026-12-27), in the yellow of what is held and waits. */
   stage: {
     not_started: { key: 'state.stage.not_started', tone: 'gray' },
     failed: { key: 'confirm.state.failed', tone: 'red' },
+    needs_you: { key: 'state.stage.needs_you', tone: 'yellow' },
     paused: { key: 'state.stage.paused', tone: 'yellow' },
     copying: { key: 'state.stage.copying', tone: 'blue' },
     kept_in_step: { key: 'state.stage.kept_in_step', tone: 'green' },
@@ -164,11 +169,13 @@ export type StateOf<E extends StateEntity> = keyof (typeof STATE_TABLE)[E] & str
  * about the same numbers. Total, so a new stage says nothing on that page
  * until it has a person's word too. The colours are the table's.
  */
-export const PERSON_STAGE_KEY: Readonly<Record<Stage, StringKey>> = {
+export const PERSON_STAGE_KEY: Readonly<Record<ChipStage, StringKey>> = {
   not_started: 'view.person.stage.not_started',
   // A person's page says what happened in a line of its own (*renew*, below the
   // title); its chip says that nothing is being copied now, in its own words.
   failed: 'view.person.stage.paused',
+  // Their page is given the server's stage, which is `failed` for this too.
+  needs_you: 'view.person.stage.paused',
   paused: 'view.person.stage.paused',
   copying: 'view.person.stage.copying',
   kept_in_step: 'view.person.stage.kept_in_step',
@@ -200,7 +207,7 @@ function StateChip<E extends StateEntity>({
       </span>
     );
   }
-  const key = personsPage && entity === 'stage' ? PERSON_STAGE_KEY[state as Stage] : entry.key;
+  const key = personsPage && entity === 'stage' ? PERSON_STAGE_KEY[state as ChipStage] : entry.key;
   return (
     <span
       className={`inline-block rounded font-medium ${size} ${TONE_CLASS[entry.tone]}`}

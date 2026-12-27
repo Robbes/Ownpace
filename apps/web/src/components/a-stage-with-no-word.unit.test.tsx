@@ -8,6 +8,11 @@
  * other is a chip that renders its raw key on a person's page. So the two
  * lists are held equal here, and each stage renders the glossary's word in
  * both languages.
+ *
+ * ONE CHIP IS NO STAGE (workplan 0189 T2; the owner, 2026-12-27): *Needs you*,
+ * which a member's chip says where a `failed` stage's only cause is a sign-in
+ * that ended (`chipOf`). It is named here by itself, after *Failed*, so the
+ * table still holds no other word that no stage has.
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
@@ -37,7 +42,21 @@ afterEach(() => {
 
 describe('a stage with no word', () => {
   it('has a word and a colour for every stage, and no word for a stage there is not', () => {
-    expect(Object.keys(STATE_TABLE.stage)).toEqual([...STAGES]);
+    const withTheOneChip = STAGES.flatMap((stage) => (stage === 'failed' ? [stage, 'needs_you'] : [stage]));
+    expect(Object.keys(STATE_TABLE.stage)).toEqual(withTheOneChip);
+  });
+
+  it.each([
+    ['en', 'Needs you'],
+    ['nl', 'Wacht op u'],
+  ] as const)('says the one chip that is no stage, in %s, in the yellow of what waits', (locale, word) => {
+    globalThis.localStorage.setItem('ownpace.locale', locale);
+    render(
+      <LocaleProvider>
+        <StateChip entity="stage" state="needs_you" />
+      </LocaleProvider>,
+    );
+    expect(screen.getByText(word).className).toContain('bg-yellow-100');
   });
 
   it.each(['en', 'nl'] as const)('says every stage in the glossary\'s words, in %s', (locale) => {

@@ -98,6 +98,8 @@ export const en = {
   'people.line.waitsForExport': 'Waiting for the Takeout export',
   'people.line.howToExport': 'how to make one',
   'people.line.lastPass': 'last pass {when}',
+  // A sign of life while a first copy runs (workplan 0189, F16).
+  'people.line.lastActive': 'last active {when}',
   // What the count leaves out, short: its meaning is on the migration's page.
   'people.line.leftAsIs': '{count} left as they are',
   'people.line.checkPassed': 'The check passed {when}',
@@ -117,6 +119,26 @@ export const en = {
   'people.line.recentFirst': 'Copying your last 90 days first.',
   'people.line.recentIn': 'Your last 90 days are in.',
   'people.line.olderComing': 'Older items are still coming.',
+  // A SIGN-IN THAT ENDED (workplan 0189 T2, F15): once under a migration, in
+  // amber, where its chip says *Needs you*. What happened, that nothing is
+  // lost, and where it is mended: three sentences, read one after another
+  // (`SignInEnded.tsx`). Google is named only where the accounts list says
+  // the account it ended at is Google's (`ended-account-sign-in.ts`).
+  'people.signIn.endedByGoogle': 'Google ended the sign-in, so copying has stopped for now.',
+  'people.signIn.ended':
+    'The sign-in to an account of this migration no longer works, so copying has stopped for now.',
+  'people.signIn.nothingLost': 'Nothing is lost.',
+  // The member's own press, on a Google account's row: its button is *Reconnect*
+  // (`connections.reconnect`), and the link beside this sentence says that word.
+  'people.signIn.reconnect': 'Reconnect and it carries on where it was.',
+  // Another provider, or an account the pass could not name: the row on Accounts
+  // says which button it has, so this sentence names none.
+  'people.signIn.onAccounts': 'Accounts shows which account it is and how to connect it again.',
+  // An account its person signed in to through their link: its row on Accounts
+  // has no button, and a new link asks them again (`person-link-routes.ts`).
+  'people.signIn.newLink':
+    '{name} signed in to this account themselves, with a grant link. Make {name} a new link. After they sign in, it carries on where it was.',
+  'people.signIn.toTheirLink': 'A new grant link for {name}',
   'people.loadFailed': 'Could not load who each migration is for.',
   'people.unassigned.title': 'Not with a person yet',
   'people.unassigned.hint': 'Add each to the person it is for; it joins their card.',
@@ -277,6 +299,7 @@ export const nl: Record<keyof typeof en, string> = {
   'people.line.waitsForExport': 'Wacht op de Takeout-export',
   'people.line.howToExport': 'zo maakt u er een',
   'people.line.lastPass': 'laatste ronde {when}',
+  'people.line.lastActive': 'laatst actief {when}',
   'people.line.leftAsIs': '{count} ongemoeid gelaten',
   'people.line.checkPassed': 'De verificatie is {when} geslaagd',
   'people.line.waitsForItsTurn': 'Wacht op haar beurt: de volgende ronde begint vanzelf zodra er plaats is.',
@@ -285,6 +308,16 @@ export const nl: Record<keyof typeof en, string> = {
   'people.line.recentFirst': 'Eerst de afgelopen 90 dagen.',
   'people.line.recentIn': 'De afgelopen 90 dagen staan erin.',
   'people.line.olderComing': 'Oudere items komen nog.',
+  'people.signIn.endedByGoogle': 'Google heeft de aanmelding beëindigd, dus het kopiëren staat nu stil.',
+  'people.signIn.ended':
+    'De aanmelding bij een account van deze migratie werkt niet meer, dus het kopiëren staat nu stil.',
+  'people.signIn.nothingLost': 'Er is niets verloren.',
+  'people.signIn.reconnect': 'Verbind opnieuw, dan gaat het verder waar het was.',
+  'people.signIn.onAccounts':
+    'Op de pagina Accounts staat welk account het is en hoe u het opnieuw verbindt.',
+  'people.signIn.newLink':
+    '{name} heeft zich bij dit account zelf aangemeld, met een toegangslink. Maak een nieuwe link voor {name}. Na het aanmelden gaat het verder waar het was.',
+  'people.signIn.toTheirLink': 'Een nieuwe toegangslink voor {name}',
   'people.loadFailed': 'Kon niet laden bij wie elke migratie hoort.',
   'people.unassigned.title': 'Nog niet bij een persoon',
   'people.unassigned.hint': 'Voeg elke migratie toe aan de persoon voor wie ze is.',

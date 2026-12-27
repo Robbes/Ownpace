@@ -23,7 +23,7 @@ import {
   type StatusReport,
 } from '@openmig/shared';
 import Person from './Person.tsx';
-import { mappingApi, type MappingListItem } from '../services/mapping-service.ts';
+import { connectionsApi, mappingApi, type MappingListItem } from '../services/mapping-service.ts';
 import { STRINGS } from '../i18n/strings.ts';
 import {
   fetchAttention,
@@ -37,7 +37,11 @@ import { personLinkApi } from '../services/grant-link-service.ts';
 import { fetchAddressChanges } from '../services/address-change-service.ts';
 import userEvent from '@testing-library/user-event';
 
-vi.mock('../services/mapping-service', () => ({ mappingApi: { list: vi.fn(), pace: vi.fn() } }));
+vi.mock('../services/mapping-service', () => ({
+  mappingApi: { list: vi.fn(), pace: vi.fn() },
+  // The accounts list, which only a migration whose sign-in ended reads (0189 T2).
+  connectionsApi: { list: vi.fn() },
+}));
 // The organisation's address changes (0168 §6.3) hold nothing here; their
 // section has a test of its own (`components/AddressChanges.unit.test.tsx`).
 vi.mock('../services/address-change-service', () => ({
@@ -825,27 +829,97 @@ describe('a person’s lines say where each data type is (0154 T1 (b))', () => {
   const line = (migrationId: string, domain: string) =>
     row(migrationId).querySelector(`[data-domain="${domain}"]`) as HTMLElement;
 
-  it('managed: Failed, for a data type whose sign-in ended, and for a cause this page does not know what the rest says (2026-12-23)', async () => {
+  /**
+   * A SIGN-IN THAT ENDED (workplan 0189 T2; the owner's Q2, 2026-12-27). It
+   * said *Failed* since 2026-12-23, and a green *Kept in step* before that.
+   */
+  const failed = (mappingId: string, domain: string, lastErrorCategory: string) => ({
+    mappingId,
+    domains: [{ domain, state: 'failed', phase: 'active', lastErrorCategory, itemsSynced: 5, itemsFound: 9, bytesTransferred: 0, lastSyncedAt: ago(120_000) }],
+    check: { state: 'not_run' },
+  });
+  const GOOGLE = {
+    id: 'c-google',
+    role: 'source' as const,
+    kind: 'gmail',
+    displayName: 'anna@example.test',
+    status: 'connected' as const,
+    createdAt: '2026-12-01T08:00:00.000Z',
+    usedByMigrations: 1,
+    standingFailures: [
+      { mappingId: 'm-mail', mappingName: 'Mail', category: 'auth_expired' as const, domains: ['email' as const], asOf: ago(3_600_000), side: 'source' as const },
+    ],
+  };
+
+  it('managed: Needs you, for a data type whose sign-in ended, and for a cause this page does not know what the rest says', async () => {
     // Through the page's own parse: `z.object` strips what it does not name, so
     // a schema that forgot the category would leave a green *Kept in step*.
-    const failed = (mappingId: string, domain: string, lastErrorCategory: string) => ({
-      mappingId,
-      domains: [{ domain, state: 'failed', phase: 'active', lastErrorCategory, itemsSynced: 5, itemsFound: 9, bytesTransferred: 0, lastSyncedAt: ago(120_000) }],
-      check: { state: 'not_run' },
-    });
     apiGet.mockResolvedValue({
       data: { mappings: [failed('m-mail', 'email', 'auth_expired'), failed('m-files', 'file', 'a_cause_from_a_newer_server')] },
     });
+    vi.mocked(connectionsApi.list).mockResolvedValue([GOOGLE]);
+
+    renderAt();
+    await answered();
+
+    await vi.waitFor(() => expect(line('m-mail', 'email').getAttribute('data-stage')).toBe('failed'));
+    expect(within(line('m-mail', 'email')).getByText('Needs you')).toBeInTheDocument();
+    expect(screen.queryByText('Failed')).not.toBeInTheDocument();
+    expect(line('m-files', 'file').getAttribute('data-stage')).toBe('kept_in_step');
+    // And the person: what holds them back is said first.
+    const heading = screen.getByRole('heading', { level: 1, name: 'Anna Jansen' }).parentElement!;
+    expect(within(heading).getByText('Needs you')).toBeInTheDocument();
+  });
+
+  it('managed: says under that migration what happened, with the way to Accounts', async () => {
+    apiGet.mockResolvedValue({ data: { mappings: [failed('m-mail', 'email', 'auth_expired')] } });
+    vi.mocked(connectionsApi.list).mockResolvedValue([GOOGLE]);
+
+    renderAt();
+    await answered();
+
+    await vi.waitFor(() => expect(row('m-mail').querySelector('[data-sign-in-ended]')).not.toBeNull());
+    const said = row('m-mail').querySelector<HTMLElement>('[data-sign-in-ended]')!;
+    expect(said.textContent).toBe(
+      'Google ended the sign-in, so copying has stopped for now. Nothing is lost. Reconnect and it carries on where it was. Reconnect',
+    );
+    expect(within(said).getByRole('link', { name: 'Reconnect' })).toHaveAttribute('href', '/connections');
+    expect(row('m-files').querySelector('[data-sign-in-ended]')).toBeNull();
+  });
+
+  it('managed: an account they signed in to themselves is mended by a new link, made further down this page', async () => {
+    apiGet.mockResolvedValue({ data: { mappings: [failed('m-mail', 'email', 'auth_expired')] } });
+    vi.mocked(connectionsApi.list).mockResolvedValue([
+      { ...GOOGLE, signInOnMigrations: true as const, connectedBy: { personId: 'p-anna', name: 'Anna Jansen' } },
+    ]);
+
+    renderAt();
+    await answered();
+
+    await vi.waitFor(() => expect(row('m-mail').querySelector('[data-sign-in-ended]')).not.toBeNull());
+    const said = row('m-mail').querySelector<HTMLElement>('[data-sign-in-ended]')!;
+    expect(said.textContent).toContain('Anna Jansen signed in to this account themselves, with a grant link.');
+    expect(within(said).getByRole('link', { name: 'A new grant link for Anna Jansen' })).toHaveAttribute(
+      'href',
+      '/people/p-anna#for-them',
+    );
+    // Where that link lands: the card that makes their link, by its heading.
+    const card = document.getElementById('for-them')!.closest('section')!;
+    expect(card.className).toContain('scroll-mt-20');
+    expect(document.getElementById('for-them')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('managed: Failed stays for what did fail', async () => {
+    apiGet.mockResolvedValue({ data: { mappings: [failed('m-mail', 'email', 'target_full')] } });
 
     renderAt();
     await answered();
 
     await vi.waitFor(() => expect(line('m-mail', 'email').getAttribute('data-stage')).toBe('failed'));
     expect(within(line('m-mail', 'email')).getByText('Failed')).toBeInTheDocument();
-    expect(line('m-files', 'file').getAttribute('data-stage')).toBe('kept_in_step');
-    // And the person: what holds them back is said first.
     const heading = screen.getByRole('heading', { level: 1, name: 'Anna Jansen' }).parentElement!;
     expect(within(heading).getByText('Failed')).toBeInTheDocument();
+    expect(document.querySelector('[data-sign-in-ended]')).toBeNull();
   });
 
   it('managed: from the progress route, files by their bytes, and the person the least advanced', async () => {

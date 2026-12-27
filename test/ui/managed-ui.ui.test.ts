@@ -8090,3 +8090,119 @@ describe('the last step, on a phone, in Dutch (0189 T1)', () => {
     }
   });
 });
+
+/**
+ * A SIGN-IN THAT GOOGLE ENDED (workplan 0189 T2, F15 and F16; the owner's Q2,
+ * 2026-12-27). Google ends a sign-in after about seven days while its
+ * application is in Testing, so a tester who leaves Google came back about
+ * once a week to *Anna · Mislukt* on the first screen, with no reason. The way
+ * back stood three presses further, in the smallest print. On a phone, in
+ * Dutch, as a family member reads it: the chip says that it waits for them, the
+ * card says what happened and that nothing is lost, and its one link opens the
+ * page where the account's own button says the same word.
+ */
+describe('a sign-in that Google ended, on a phone, in Dutch (0189 T2)', () => {
+  const LIST = 'GET /api/migrations';
+  const PROGRESS = 'GET /api/migrations/progress';
+  const ATTENTION = 'GET /api/attention';
+  const ACCOUNTS = 'GET /api/connections';
+  // Which providers the deployment has an application of its own for: the Accounts page asks, for its *Reconnect*.
+  const CLIENTS = 'GET /api/provider-clients';
+  const GOOGLE = 'c0000000-0000-4000-8000-0000000000b7';
+
+  it('says Wacht op u, what happened and where it is mended, and a line still copying says when it last moved', async () => {
+    const saved = {
+      list: FIXTURES[LIST],
+      progress: FIXTURES[PROGRESS],
+      attention: FIXTURES[ATTENTION],
+      accounts: FIXTURES[ACCOUNTS],
+      clients: FIXTURES[CLIENTS],
+    };
+    const mapping = (FIXTURES[LIST] as { mappings: Record<string, unknown>[] }).mappings[0]!;
+    const waiting = (FIXTURES[ATTENTION] as { mappings: Record<string, unknown>[] }).mappings[0]!;
+    const weekAgo = new Date(Date.now() - 9 * 86_400_000).toISOString();
+    FIXTURES[LIST] = { mappings: [{ ...mapping, sourceType: 'gmail', targetType: 'soverin', domains: ['email', 'calendar'] }] };
+    FIXTURES[PROGRESS] = {
+      mappings: [
+        {
+          mappingId: MAPPING,
+          domains: [
+            // Mail: its sign-in ended, after 12,450 of about 18,734.
+            { domain: 'email', state: 'failed', phase: 'active', lastErrorCategory: 'auth_expired', itemsSynced: 12_450, itemsFound: 18_734, bytesTransferred: 0, lastSyncedAt: weekAgo },
+            // The calendar is still in its first copy, and a pass touched it four minutes ago (F16).
+            { domain: 'calendar', state: 'in_progress', phase: 'active', itemsSynced: 120, itemsFound: 400, bytesTransferred: 0, lastActiveAt: new Date(Date.now() - 4 * 60_000).toISOString() },
+          ],
+          check: { state: 'not_run' },
+        },
+      ],
+    };
+    FIXTURES[ATTENTION] = { mappings: [{ ...waiting, failing: ['email'] }] };
+    // The accounts list says where it happened: at the Google account, which the member connected.
+    FIXTURES[ACCOUNTS] = {
+      connections: [
+        {
+          id: GOOGLE,
+          role: 'source',
+          kind: 'gmail',
+          displayName: 'Anna Gmail',
+          status: 'connected',
+          createdAt: weekAgo,
+          usedByMigrations: 1,
+          knownValues: { username: 'anna@gmail.example' },
+          standingFailures: [
+            { mappingId: MAPPING, mappingName: 'Acme Families — mail', category: 'auth_expired', domains: ['email'], asOf: new Date(Date.now() - 2 * 86_400_000).toISOString(), side: 'source' },
+          ],
+        },
+      ],
+    };
+    FIXTURES[CLIENTS] = { google: 'deployment' };
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/mappings', { locale: 'nl', phone: true });
+      const { page } = l;
+      const card = page.getByRole('region', { name: 'Anna' });
+      await card.waitFor({ timeout: 15_000 });
+
+      // The person and mail's line say that it waits for them, and nothing says it failed.
+      const mail = card.locator('[data-domain="email"]');
+      await mail.getByText('Wacht op u', { exact: true }).waitFor({ timeout: 10_000 }); // state.stage.needs_you
+      await card.getByRole('heading', { name: 'Anna' }).locator('..').getByText('Wacht op u', { exact: true }).waitFor();
+      expect(await page.getByText('Mislukt', { exact: true }).count(), 'a sign-in that ended still reads as a failure').toBe(0);
+      expect(await mail.innerText()).toContain('12.450 van ~18.734');
+
+      // Once, under the migration: what happened, that nothing is lost, and where it is mended (people.signIn.*).
+      const said = card.locator('[data-sign-in-ended]');
+      await said.waitFor({ timeout: 10_000 });
+      expect(await said.count()).toBe(1);
+      expect((await said.innerText()).replace(/\s+/g, ' ')).toBe(
+        'Google heeft de aanmelding beëindigd, dus het kopiëren staat nu stil. Er is niets verloren. Verbind opnieuw, dan gaat het verder waar het was. Opnieuw verbinden',
+      );
+
+      // A sign of life on the line that still copies (people.line.lastActive).
+      expect(await card.locator('[data-domain="calendar"]').innerText()).toContain('120 van ~400 · laatst actief 4 minuten geleden');
+      await expectItFitsAPhone(page, 'Migrations with a sign-in that ended');
+
+      // The link is named for the button it leads to, and opens that page, not the migration it stands in.
+      await said.getByRole('link', { name: 'Opnieuw verbinden', exact: true }).click();
+      await page.waitForURL('**/connections', { timeout: 10_000 });
+      const row = page.getByText('Anna Gmail', { exact: true });
+      await row.waitFor({ timeout: 10_000 });
+      await page.getByRole('button', { name: 'Opnieuw verbinden', exact: true }).waitFor(); // connections.reconnect
+      // The row's own line, which names that button (connections.standing.authExpired).
+      await page.getByText('Druk hier op Opnieuw verbinden', { exact: false }).waitFor();
+      await expectItFitsAPhone(page, 'Accounts with a sign-in that ended');
+
+      expect(apiMisses.slice(missesBefore), 'the card or Accounts called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'a sign-in that Google ended, on a phone, in Dutch');
+      await page.close();
+    } finally {
+      FIXTURES[LIST] = saved.list;
+      FIXTURES[PROGRESS] = saved.progress;
+      FIXTURES[ATTENTION] = saved.attention;
+      for (const [key, was] of [[ACCOUNTS, saved.accounts], [CLIENTS, saved.clients]] as const) {
+        if (was === undefined) delete FIXTURES[key];
+        else FIXTURES[key] = was;
+      }
+    }
+  });
+});

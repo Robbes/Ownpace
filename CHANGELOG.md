@@ -21,6 +21,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   it reads *"It keeps copying until you switch"*. No word stands in capitals for stress any more,
   on the screens or in the mail that a check did not pass, and the Dutch says *u hebt* everywhere.
 
+- **A sign-in that Google ended no longer reads as a failure** (0189 T2). Google ends a sign-in
+  after about seven days while Ownpace's application there is in Testing. A person's card then
+  said *Failed* in red, with no reason, and a tester who leaves Google read that about once a
+  week. The chip now says *Needs you* in amber, in Dutch *Wacht op u*. Under the migration the
+  card says what happened: *"Google ended the sign-in, so copying has stopped for now. Nothing is
+  lost. Reconnect and it carries on where it was."* Its link is named *Reconnect* and opens
+  Accounts, where that account's button says the same word. For an account a relative signed in
+  to through their link, the card says to make them a new link and links to where that is done.
+  *Failed* stays for what did fail. A migration's own page shows the same chip.
+- **The Accounts page names no button a row does not have** (0189 T2). The row of an account its
+  person signed in to has no *Reconnect*, and its line about a sign-in that ended said to press
+  it. It now says to make that person a new grant link, and links to their page, which brings the
+  card that makes one into view.
+- **A line that is still copying says when it last moved** (0189 T2). *"1,204 of ~2,000 · last
+  active 4 minutes ago"*. The count alone read the same four minutes after a pass as a day
+  after it.
+
 - **The Finish page says what switching over means, and its buttons say what ends** (0189 T1).
   For weeks a card says *Ready to switch*, and on the page where it happens no button said the
   word. *End email* read as ending the mail to somebody afraid of losing mail. The page now opens
