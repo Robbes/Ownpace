@@ -3,19 +3,24 @@
  * WHO STILL WRITES TO A MAILBOX, THE PAGE (ADR-0056; workplan 0188 §6, T6).
  *
  * - Before the yes the page shows the notice and two buttons, and asks the
- *   server for nothing but the list's own state. The yes names the notice the
- *   server handed the page, and starts the reading it was given for. *Not
- *   now* writes nothing.
- * - The list says which of the two it is, how far the reading came, and its
- *   senders in three groups, each by its name WITH its domain. It holds no
- *   link.
- * - A sender opened is read again at the press; a link is the server's, shown
- *   with its host and opened by the person; none is shown for a sender the
- *   old provider did not confirm, and the page says why.
+ *   server for nothing but the list's own state. The notice is five lines,
+ *   each a label and what it says, in the privacy policy's order, with that
+ *   policy linked beside the yes on managed. The yes names the notice these
+ *   words are, and starts the reading it was given for. *Not now* writes
+ *   nothing.
+ * - The list says which of the two it is, how far the reading came, how many
+ *   senders are settled, and its senders in three groups, each by its name
+ *   WITH its domain. It holds no link.
+ * - A row is one press that opens its sender, which is read again at that
+ *   press; a link is the server's, shown with its host and opened by the
+ *   person; none is shown for a sender the old provider did not confirm, and
+ *   the page says why.
  * - *I gave them my new address* is offered only where the address changes.
+ *   A mark settles its sender: the row closes, and says the mark at once.
  * - *Delete this list* asks once.
  * - A failed read is said as one, with the server's sentence, never as an
- *   empty list. A reading that stopped says why, by category.
+ *   empty list, and no heading names a mailbox the page does not know. A
+ *   reading that stopped says why, by category.
  * - A Dutch reader reads Dutch, and the appliance says who sees the list there.
  *
  * Senders are invented.
@@ -26,6 +31,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
+import { CORRESPONDENT_ACCOUNT_NOTICE, CORRESPONDENT_NOTICE } from '@openmig/shared';
 import { LocaleProvider } from '../i18n/index.tsx';
 import WhoWrites from './WhoWrites.tsx';
 import type { Sender, SenderDetail, WhoWritesList, WhoWritesScan } from '../services/correspondent-service.ts';
@@ -46,7 +52,8 @@ vi.mock('../services/correspondent-service', () => service);
 vi.mock('../services/edition', () => ({ isSelfHost: isSelfHostMock }));
 
 const MAPPING = 'm-jan';
-const NOTICE = '2026-12-25';
+/** The notice the words of this build's yes are, which is also what the server of this build names. */
+const NOTICE = CORRESPONDENT_NOTICE;
 
 const scan = (over: Partial<WhoWritesScan> = {}): WhoWritesScan => ({
   state: 'finished',
@@ -129,6 +136,18 @@ const HUB = "the migration's own page";
  */
 const THE_PAGES_OWN = ['/docs/new-address#tell-them', '/who-writes'];
 const linksOut = () => screen.queryAllByRole('link').filter((a) => !THE_PAGES_OWN.includes(a.getAttribute('href') ?? ''));
+/**
+ * A SENDER'S ROW IS ONE PRESS, named by what the row says: the sender with
+ * its domain first, then what was marked and its facts. Found by that
+ * beginning, whole: a row that named its sender without its domain would not
+ * be found.
+ */
+const rowOf = (name: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} `) });
+const findRowOf = async (name: string) => {
+  await screen.findAllByRole('button', { expanded: false });
+  return rowOf(name);
+};
 function renderPage() {
   const user = userEvent.setup();
   render(
@@ -167,17 +186,33 @@ describe('before the yes', () => {
   it('shows the notice and two buttons, and has asked for nothing else', async () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Who still writes to jan@old.example?' })).toBeInTheDocument();
-    expect(screen.getByText('Subscriptions/services')).toBeInTheDocument();
-    for (const said of [
-      'To make this list, Ownpace reads jan@old.example once more: who sent each message, when, and its unsubscribe lines. Not the subject, and not the message itself.',
-      'It keeps one line per sender: newsletters, shops, services and accounts. Not people who simply wrote to you.',
-      'Only you see the list.',
-      'You can delete the list at any time. That also takes back this yes.',
-      'Ownpace sends nothing. You unsubscribe or change your address yourself; the list shows how.',
-      "The list is deleted at the latest 90 days after this mailbox's mail migration has finished.",
-    ]) {
-      expect(screen.getByText(said)).toBeInTheDocument();
-    }
+    // The bar above the page says its name; the page does not say it a second time.
+    expect(screen.queryByText('Subscriptions/services')).not.toBeInTheDocument();
+    // Five lines, each a label and what it says, in the order of the privacy policy's §4.7:
+    // what is read, what is kept, who sees it, what is sent, and how long with how it is
+    // taken back.
+    expect(screen.getAllByRole('term').map((label) => label.textContent)).toEqual([
+      'What Ownpace reads:',
+      'What it keeps:',
+      'Who sees the list:',
+      'What it sends:',
+      'How long:',
+    ]);
+    expect(screen.getAllByRole('definition').map((says) => says.textContent)).toEqual([
+      'who sent each message in jan@old.example, when, and how to unsubscribe. Not the subject, and not the message itself.',
+      'one line per sender (newsletters, shops, services and accounts). Not people who simply wrote to you.',
+      'only you.',
+      'nothing. You unsubscribe or change your address yourself; the list shows how.',
+      "until you delete the list, which also takes back this yes; at the latest 90 days after this mailbox's mail migration has finished.",
+    ]);
+    // Nothing of the notice is under a fold: a yes is given to words that are on the page.
+    expect(document.querySelector('details')).toBeNull();
+    // The policy these lines are the short of, beside the yes, in a new tab: the page with
+    // the yes on it stays (workplan 0139 T4).
+    const policy = screen.getByRole('link', { name: /^Privacy policy/ });
+    expect(policy).toHaveAttribute('href', 'https://www.ownpace.eu/privacy.html');
+    expect(policy).toHaveAttribute('target', '_blank');
+    expect(policy.closest('p')).toHaveTextContent(/^The full text: Privacy policy/);
     expect(screen.getByRole('button', { name: 'Yes, make the list' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument();
     // Nothing is ticked beforehand: there is nothing to tick.
@@ -195,6 +230,19 @@ describe('before the yes', () => {
     expect(service.giveWhoWritesConsent.mock.invocationCallOrder[0]!).toBeLessThan(
       service.startWhoWritesScan.mock.invocationCallOrder[0]!,
     );
+  });
+
+  // A PAGE LEFT OPEN ACROSS A CHANGE OF THE NOTICE. Its words are its own build's, and
+  // the server it asks again names the notice of a later build. The yes names the notice
+  // these words are, so the server refuses it and the reader reads the new words after a
+  // reload. Named from the server's answer instead, the row would say yes to words its
+  // person never had in front of them.
+  it('names the notice its own words are, also when the server names a later one', async () => {
+    service.fetchWhoWrites.mockResolvedValue({ ...BEFORE_THE_YES, notice: 'the-notice-of-a-later-build' });
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Yes, make the list' }));
+    await waitFor(() => expect(service.giveWhoWritesConsent).toHaveBeenCalled());
+    expect(service.giveWhoWritesConsent).toHaveBeenCalledWith(MAPPING, CORRESPONDENT_NOTICE);
   });
 
   // Up to the migration's own page, as the bar's arrow goes: never back in
@@ -221,8 +269,12 @@ describe('before the yes', () => {
   it('says who sees the list on the appliance, where nobody signs in', async () => {
     isSelfHostMock.mockReturnValue(true);
     renderPage();
-    expect(await screen.findByText('Whoever can open the pages of this appliance sees the list.')).toBeInTheDocument();
-    expect(screen.queryByText('Only you see the list.')).not.toBeInTheDocument();
+    expect(await screen.findByText('whoever can open the pages of this appliance.')).toBeInTheDocument();
+    expect(screen.queryByText('only you.')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('term').map((label) => label.textContent)).toContain('Who sees the list:');
+    // And links no policy: the appliance is its owner's, and that policy is not for them.
+    expect(screen.queryByRole('link', { name: /Privacy policy/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/The full text/)).not.toBeInTheDocument();
   });
 
   // The owner's first reading on the OTA stack (2026-12-26): a yes was asked
@@ -244,7 +296,8 @@ describe('before the yes', () => {
     service.fetchWhoWrites.mockResolvedValue(list({ consent: null, scan: null, senders: [], cannotStart: 'term_over' }));
     renderPage();
     expect(await screen.findByText(TERM_OVER)).toBeInTheDocument();
-    expect(screen.getByText('Only you see the list.')).toBeInTheDocument();
+    expect(screen.getByText('only you.')).toBeInTheDocument();
+    expect(screen.getAllByRole('definition')).toHaveLength(5);
     expect(screen.queryByRole('button', { name: 'Yes, make the list' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Not now' })).not.toBeInTheDocument();
     // Said as a fact of the page, not as a refusal: nothing was pressed.
@@ -270,6 +323,44 @@ describe('the list', () => {
     }
     expect(linksOut()).toEqual([]);
     expect(service.fetchSender).not.toHaveBeenCalled();
+    // Each group's heading says how many it holds, as a queue's does.
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      'Newsletters and marketing (1)',
+      'Accounts and services (1)',
+      'Not sure (1)',
+    ]);
+    // And the page's own name is not said above its heading: the bar says it.
+    expect(screen.queryByText('Subscriptions/services')).not.toBeInTheDocument();
+  });
+
+  // A LIST TO WORK DOWN, as the Sharing checklist is: how many senders are settled, of
+  // all, and once, above them, what opening one is for. A row is one press, named by what
+  // it says, and says what the person marked.
+  it('counts the senders that are settled, and each row is one press that says its mark', async () => {
+    service.fetchWhoWrites.mockResolvedValue(
+      list({ senders: [sender({ mark: 'stopped', markedAt: '2026-12-02T10:00:00.000Z' }), BANK, sender({ ...CLUB, mark: 'kept' })] }),
+    );
+    renderPage();
+    expect(await screen.findByText('2 / 3 settled')).toBeInTheDocument();
+    expect(screen.getByText('Open a sender to see what you can do, and to mark what you did.')).toBeInTheDocument();
+    // One press a row, and nothing else to aim at in the list.
+    const rows = screen.getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(within(row).getAllByRole('button')).toHaveLength(1);
+    expect(rowOf('The Shop (shop.example)')).toHaveAccessibleName(
+      'The Shop (shop.example) Stopped last on November 1, 2026 · 12 messages · about monthly',
+    );
+    expect(rowOf('Bank (bank.example)')).toHaveAccessibleName('Bank (bank.example) last on November 1, 2026 · 1 message');
+    expect(rowOf('club.example')).toHaveAccessibleName('club.example Kept as it is last on November 1, 2026 · 12 messages');
+    for (const row of rows) expect(within(row).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('says nothing of settled senders, or of opening one, while the list holds none', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ senders: [] }));
+    renderPage();
+    await screen.findByText(/^Nothing found/);
+    expect(screen.queryByText(/settled/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Open a sender/)).not.toBeInTheDocument();
   });
 
   // The page's own two links, both to pages of the app: the guide for the way
@@ -299,6 +390,10 @@ describe('the list', () => {
     renderPage();
     expect(await screen.findByRole('alert')).toHaveTextContent('The list could not be read. This list is not turned on here.');
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    // No heading asks who writes to a mailbox the page does not know: it read *…* in the
+    // address's place. Under a migration the bar names the screen.
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByText(/…/)).not.toBeInTheDocument();
   });
 
   // No confirmed row is not the news that the address stays: a mailbox that
@@ -307,11 +402,11 @@ describe('the list', () => {
   // its address stays, of a mailbox that was leaving its provider.
   it('says that no new address is confirmed and where one is, and never that the address stays', async () => {
     renderPage();
-    expect(
-      await screen.findByText(
-        'No new address is confirmed for this mailbox, so the list shows only how to stop a sender. Does your address change? Confirm the new address first, under Addresses on your own page. The list then also shows how to give it to each sender.',
-      ),
-    ).toBeInTheDocument();
+    const said = await screen.findByText(
+      'No new address is confirmed for this mailbox, so the list shows only how to stop a sender. Does your address change? Confirm the new one under Addresses on your own page.',
+    );
+    // Where a new address is confirmed is on the page, and under no fold.
+    expect(said.closest('details')).toBeNull();
     expect(screen.queryByText(/stays the same/)).not.toBeInTheDocument();
   });
 
@@ -332,6 +427,8 @@ describe('the list', () => {
     service.fetchWhoWrites.mockResolvedValue(list({ scan: scan({ state: 'reading', foldersRead: 1, endedAt: null }), senders: [SHOP] }));
     renderPage();
     expect(await screen.findByText('Reading: 1 of 3 folders, 1,234 messages so far.')).toBeInTheDocument();
+    // What it found so far can be worked on meanwhile.
+    expect(screen.getByText('0 / 1 settled')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Look again' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Go on' })).not.toBeInTheDocument();
     // Nothing found is said only after a reading that finished.
@@ -427,12 +524,40 @@ describe('a read that failed', () => {
     expect(screen.queryByText(/^Nothing found/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Yes, make the list' })).not.toBeInTheDocument();
   });
+
+  // A refusal is the product working, and a fault is not: the two are told apart as the
+  // queues tell them, and neither is said as an empty list.
+  it('says a refusal in amber, as the queues say one', async () => {
+    service.fetchWhoWrites.mockRejectedValue(
+      refusal(403, 'not_your_mailbox', 'This list is only for the person whose mailbox it is.', 'Deze lijst is alleen voor wie de mailbox heeft.'),
+    );
+    renderPage();
+    const said = await screen.findByRole('alert');
+    expect(said.className).toMatch(/amber/);
+    expect(said.className).not.toMatch(/red/);
+  });
+
+  it.each([
+    ['a fault of ours', refusal(500, 'internal', 'Something failed on our side.', 'Er ging iets mis aan onze kant.'), 'Something failed on our side.'],
+    ['no answer at all', new Error('Network Error'), 'Network Error'],
+  ])('says %s as a failure, in red, and never as an empty list', async (_what, error, words) => {
+    service.fetchWhoWrites.mockRejectedValue(error);
+    renderPage();
+    const said = await screen.findByRole('alert');
+    expect(said).toHaveTextContent(`The list could not be read. ${words}`);
+    expect(said.className).toMatch(/red/);
+    expect(said.className).not.toMatch(/amber/);
+    expect(screen.queryByText(/^Nothing found/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Yes, make the list' })).not.toBeInTheDocument();
+  });
 });
 
 describe('one sender, opened', () => {
   it('is read again at the press, and shows what its own mail offers, opened by the person', async () => {
     const user = renderPage();
-    await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    const row = await findRowOf('The Shop (shop.example)');
+    await user.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
     expect(service.fetchSender).toHaveBeenCalledWith(MAPPING, 's-shop');
     expect(await screen.findByText('Ownpace sends nothing. You do this yourself:')).toBeInTheDocument();
     const page = screen.getByRole('link', { name: 'Open their unsubscribe page at shop.example' });
@@ -444,20 +569,42 @@ describe('one sender, opened', () => {
       'href',
       'mailto:leave@shop.example?subject=unsubscribe',
     );
-    expect(
-      screen.getByText('Or open their mail of November 1, 2026 in your old mailbox: a mail like this has its own link at the bottom.'),
-    ).toBeInTheDocument();
+    // Their mail offers a page to open, so the way through the mail itself is not said beside it.
+    expect(screen.queryByText(/open their mail of/)).not.toBeInTheDocument();
+    // The same press closes it again, and one sender is open at a time.
+    await user.click(rowOf('Bank (bank.example)'));
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    await user.click(rowOf('Bank (bank.example)'));
+    expect(screen.queryByRole('button', { expanded: true })).not.toBeInTheDocument();
+  });
+
+  // The mail's own link at its bottom is the way where its header lines offer no page to open:
+  // an address to write to alone, or nothing at all.
+  it('says the way through their mail itself where its lines offer no page to open', async () => {
+    const IN_THEIR_MAIL = 'Or open their mail of November 1, 2026 in your old mailbox: a mail like this has its own link at the bottom.';
+    service.fetchSender.mockResolvedValue(detail({ ways: [detail().ways[1]!] }));
+    const user = renderPage();
+    await user.click(await findRowOf('The Shop (shop.example)'));
+    expect(await screen.findByRole('link', { name: 'Write to leave@shop.example from your own mail program' })).toBeInTheDocument();
+    expect(screen.getByText(IN_THEIR_MAIL)).toBeInTheDocument();
+    // And where they offer nothing.
+    service.fetchSender.mockResolvedValue(detail({ sender: BANK, ways: [] }));
+    await user.click(rowOf('Bank (bank.example)'));
+    expect(await screen.findByText('Their mail offers no unsubscribe link that Ownpace can read.')).toBeInTheDocument();
+    expect(screen.getByText(IN_THEIR_MAIL)).toBeInTheDocument();
   });
 
   it('shows no link for a sender the old provider did not confirm, and says why', async () => {
     service.fetchSender.mockResolvedValue(detail({ sender: CLUB, ways: [], withheld: 'not_confirmed' }));
     const user = renderPage();
-    await user.click(await screen.findByRole('button', { name: 'What can I do about club.example?' }));
+    await user.click(await findRowOf('club.example'));
     expect(
       await screen.findByText(
         'No link is shown: your old provider did not confirm that this mail really came from club.example. Do not use a link in such a mail; go to their site yourself.',
       ),
     ).toBeInTheDocument();
+    // Nor the way through a mail nobody confirmed.
+    expect(screen.queryByText(/open their mail of/)).not.toBeInTheDocument();
     // No link anywhere on the page but the page's own two, and none in the list.
     expect(linksOut()).toEqual([]);
     expect(within(screen.getByRole('region', { name: 'Not sure' })).queryByRole('link')).not.toBeInTheDocument();
@@ -466,7 +613,7 @@ describe('one sender, opened', () => {
   it('says so when the mail offers nothing Ownpace can read', async () => {
     service.fetchSender.mockResolvedValue(detail({ sender: BANK, ways: [] }));
     const user = renderPage();
-    await user.click(await screen.findByRole('button', { name: 'What can I do about Bank (bank.example)?' }));
+    await user.click(await findRowOf('Bank (bank.example)'));
     expect(await screen.findByText('Their mail offers no unsubscribe link that Ownpace can read.')).toBeInTheDocument();
   });
 
@@ -475,20 +622,56 @@ describe('one sender, opened', () => {
       refusal(409, 'mailbox_not_readable', 'The old mailbox could not be read just now.', 'De oude mailbox kon nu niet worden gelezen.'),
     );
     const user = renderPage();
-    await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    await user.click(await findRowOf('The Shop (shop.example)'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Not read: The old mailbox could not be read just now.');
     expect(linksOut()).toEqual([]);
     expect(within(screen.getByRole('region', { name: 'Newsletters and marketing' })).queryByRole('link')).not.toBeInTheDocument();
+    // What the person did can be marked all the same: a mark needs no reading.
+    expect(screen.getByRole('button', { name: 'I stopped this' })).toBeInTheDocument();
   });
 
   it('marks what the person did, and offers the new address only where the address changes', async () => {
     const user = renderPage();
-    await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    await user.click(await findRowOf('The Shop (shop.example)'));
     await screen.findByText('Ownpace sends nothing. You do this yourself:');
     expect(screen.queryByRole('button', { name: 'I gave them my new address' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear my mark' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'I stopped this' }));
     expect(service.markSender).toHaveBeenCalledWith(MAPPING, 's-shop', 'stopped');
+  });
+
+  // A MARK SETTLES ITS SENDER. The row closes on it, so the next sender is the next press,
+  // and says the mark at once: the row is the server's own answer to the mark, shown before
+  // the list is read again. Focus goes to the row's press, which stays, and not to nothing
+  // with the panel that held the button.
+  it('closes the sender on its mark, says the mark at once, and keeps focus on the row', async () => {
+    const STOPPED = sender({ mark: 'stopped', markedAt: '2026-12-02T10:00:00.000Z' });
+    service.markSender.mockResolvedValue(STOPPED);
+    const user = renderPage();
+    await user.click(await findRowOf('The Shop (shop.example)'));
+    await screen.findByText('Ownpace sends nothing. You do this yourself:');
+    // The list is asked again after a mark, and here that answer never comes.
+    service.fetchWhoWrites.mockReturnValue(new Promise(() => {}));
+    await user.click(screen.getByRole('button', { name: 'I stopped this' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'I stopped this' })).not.toBeInTheDocument());
+    const row = rowOf('The Shop (shop.example)');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(row).toHaveAccessibleName('The Shop (shop.example) Stopped last on November 1, 2026 · 12 messages · about monthly');
+    expect(row).toHaveFocus();
+    expect(screen.getByText('1 / 3 settled')).toBeInTheDocument();
+    expect(service.fetchWhoWrites.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it('keeps the sender open, with the server’s sentence, when a mark is refused', async () => {
+    service.markSender.mockRejectedValue(
+      refusal(409, 'nothing_to_move', 'No new address is confirmed for this mailbox.', 'Voor deze mailbox is geen nieuw adres bevestigd.'),
+    );
+    const user = renderPage();
+    await user.click(await findRowOf('The Shop (shop.example)'));
+    await user.click(await screen.findByRole('button', { name: 'I stopped this' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved: No new address is confirmed for this mailbox.');
+    expect(rowOf('The Shop (shop.example)')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('0 / 3 settled')).toBeInTheDocument();
   });
 
   it('offers the new address where the address changes, with how to keep a sender', async () => {
@@ -497,16 +680,31 @@ describe('one sender, opened', () => {
     service.fetchSender.mockResolvedValue(detail({ address: changes }));
     const user = renderPage();
     expect(await screen.findByText('Stopped')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    await user.click(rowOf('The Shop (shop.example)'));
     expect(
       await screen.findByText(
         'Want to keep this? First give them your new address, jan@new.example, at their site or by answering them. When their mail arrives at the new address, stop the old one.',
       ),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'I gave them my new address' }));
-    expect(service.markSender).toHaveBeenCalledWith(MAPPING, 's-shop', 'moved');
     // A mark can be taken off.
     expect(screen.getByRole('button', { name: 'Clear my mark' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'I gave them my new address' }));
+    expect(service.markSender).toHaveBeenCalledWith(MAPPING, 's-shop', 'moved');
+  });
+
+  // Taking a mark off settles nothing: the sender stays open, for the mark that comes instead.
+  it('leaves the sender open when its mark is taken off', async () => {
+    service.fetchWhoWrites.mockResolvedValue(list({ senders: [sender({ mark: 'kept', markedAt: '2026-12-02T10:00:00.000Z' })] }));
+    service.markSender.mockResolvedValue(SHOP);
+    const user = renderPage();
+    await user.click(await findRowOf('The Shop (shop.example)'));
+    service.fetchWhoWrites.mockResolvedValue(list({ senders: [SHOP] }));
+    await user.click(await screen.findByRole('button', { name: 'Clear my mark' }));
+    expect(service.markSender).toHaveBeenCalledWith(MAPPING, 's-shop', 'cleared');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear my mark' })).not.toBeInTheDocument());
+    expect(rowOf('The Shop (shop.example)')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'I stopped this' })).toBeInTheDocument();
+    expect(screen.getByText('0 / 1 settled')).toBeInTheDocument();
   });
 });
 
@@ -535,11 +733,12 @@ describe('deleting the list', () => {
  */
 describe('a list made from an account', () => {
   const ACCOUNT = 'acc 1';
-  const ACCOUNT_NOTICE = '2026-12-26-account';
+  const ACCOUNT_NOTICE = CORRESPONDENT_ACCOUNT_NOTICE;
   const ofAnAccount = (over: Partial<WhoWritesList> = {}): WhoWritesList =>
     list({ of: 'account', mappingId: null, accountId: ACCOUNT, notice: ACCOUNT_NOTICE, ...over });
   const BEFORE_ITS_YES = ofAnAccount({ consent: null, scan: null, senders: [] });
   const BACK_TO_ACCOUNTS = 'the Accounts page';
+  const THE_MENUS_PAGE = 'the page of every mailbox';
   const ITS_MIGRATIONS_LIST = 'the list on its migration’s page';
   function renderAccountPage() {
     const user = userEvent.setup();
@@ -550,6 +749,7 @@ describe('a list made from an account', () => {
             <Routes>
               <Route path="/before" element={<p>{BACK}</p>} />
               <Route path="/connections" element={<p>{BACK_TO_ACCOUNTS}</p>} />
+              <Route path="/who-writes" element={<p>{THE_MENUS_PAGE}</p>} />
               <Route path="/mappings/:mappingId/who-writes" element={<p>{ITS_MIGRATIONS_LIST}</p>} />
               <Route path="/who-writes/accounts/:accountId" element={<WhoWrites />} />
             </Routes>
@@ -569,20 +769,62 @@ describe('a list made from an account', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Who still writes to jan@old.example?' })).toBeInTheDocument();
     expect(service.fetchWhoWrites).toHaveBeenCalledWith({ accountId: ACCOUNT });
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+  });
+
+  // No bar's arrow leads up from here, so the page has the way itself, above its heading,
+  // as a person's page has to Migrations; and it is the page's one way to the menu's page.
+  it('has the way back to the menu’s page above its heading', async () => {
+    const user = renderAccountPage();
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Who still writes to jan@old.example?' });
+    const back = screen.getByRole('link', { name: '← Subscriptions/services' });
+    expect(back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole('link').filter((a) => a.getAttribute('href') === '/who-writes')).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'All your mailboxes' })).not.toBeInTheDocument();
+    await user.click(back);
+    expect(await screen.findByText(THE_MENUS_PAGE)).toBeInTheDocument();
+  });
+
+  // Until the answer is in, the heading is the page's name: the one heading of the first
+  // level either way, and none that asks who writes to a mailbox the page does not know.
+  it('says the page’s name for its heading until it knows the mailbox', async () => {
+    service.fetchWhoWrites.mockReturnValue(new Promise(() => {}));
+    renderAccountPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Subscriptions/services' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(/…\?/)).not.toBeInTheDocument();
   });
 
   it('says first that the yes is for the reader’s own mailbox, and that the list is kept 90 days from the yes', async () => {
     renderAccountPage();
-    const lines = (await screen.findAllByRole('listitem')).map((line) => line.textContent);
-    expect(lines[0]).toBe('Say yes only for your own mailbox. With your yes you say that jan@old.example is yours.');
-    expect(lines).toContain(
-      'The list is deleted at the latest 90 days after your yes. If this mailbox is in a migration by then, at the latest 90 days after its mail migration has finished.',
+    // The member's own word comes first, before the five lines of the notice.
+    const yours = await screen.findByText('Say yes only for your own mailbox. With your yes you say that jan@old.example is yours.');
+    const labels = screen.getAllByRole('term');
+    expect(yours.compareDocumentPosition(labels[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(labels.map((label) => label.textContent)).toEqual([
+      'What Ownpace reads:',
+      'What it keeps:',
+      'Who sees the list:',
+      'What it sends:',
+      'How long:',
+    ]);
+    const lines = screen.getAllByRole('definition').map((line) => line.textContent);
+    expect(lines[0]).toBe('who sent each message in jan@old.example, when, and how to unsubscribe. Not the subject, and not the message itself.');
+    expect(lines[4]).toBe(
+      'until you delete the list, which also takes back this yes; at the latest 90 days after your yes. If this mailbox is in a migration by then, at the latest 90 days after its mail migration has finished.',
     );
     // A migration's words about how long are not an account's.
-    expect(lines).not.toContain("The list is deleted at the latest 90 days after this mailbox's mail migration has finished.");
+    expect(lines).not.toContain(
+      "until you delete the list, which also takes back this yes; at the latest 90 days after this mailbox's mail migration has finished.",
+    );
     expect(screen.getByRole('button', { name: 'Yes, this is my mailbox: make the list' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Yes, make the list' })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    // No policy is linked beside this yes: its §4.7 says a migration's term, and an account's
+    // is not in it yet (workplan 0188 §12.6). Nothing here says that it is.
+    expect(screen.queryByRole('link', { name: /Privacy policy/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/The full text/)).not.toBeInTheDocument();
   });
 
   it('gives the yes for the account’s notice, to the account’s door, and starts the reading there', async () => {
@@ -606,11 +848,18 @@ describe('a list made from an account', () => {
     // sends nobody to a page of Addresses that this mailbox does not have.
     expect(
       await screen.findByText(
-        'This mailbox is in no migration yet, so no new address is known for it and the list shows only how to stop a sender. Once the mailbox is in a migration and its new address is confirmed there, the list goes along and also shows how to give it to each sender.',
+        'This mailbox is in no migration yet, so the list shows only how to stop a sender. The list goes along into its migration; once a new address is confirmed there, it also shows how to give that to each sender.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/under Addresses on your own page/)).not.toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'What can I do about The Shop (shop.example)?' }));
+    // Its heading is the page's first, so its groups are of the second level.
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      'Newsletters and marketing (1)',
+      'Accounts and services (1)',
+      'Not sure (1)',
+    ]);
+    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+    await user.click(await findRowOf('The Shop (shop.example)'));
     await waitFor(() => expect(service.fetchSender).toHaveBeenCalledWith({ accountId: ACCOUNT }, 's-shop'));
     await user.click(await screen.findByRole('button', { name: 'I stopped this' }));
     expect(service.markSender).toHaveBeenCalledWith({ accountId: ACCOUNT }, 's-shop', 'stopped');
@@ -643,16 +892,29 @@ describe('a list made from an account', () => {
     );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    // The page's one heading is its name, and names no mailbox.
+    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Subscriptions/services']);
   });
 
   it('reads the account’s yes in Dutch', async () => {
     window.localStorage.setItem('ownpace.locale', 'nl');
     renderAccountPage();
-    const lines = (await screen.findAllByRole('listitem')).map((line) => line.textContent);
-    expect(lines[0]).toBe('Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat jan@old.example van u is.');
-    expect(lines).toContain(
-      'De lijst wordt uiterlijk 90 dagen na uw ja verwijderd. Staat deze mailbox dan in een migratie, dan uiterlijk 90 dagen na het afronden van de mailmigratie.',
-    );
+    expect(await screen.findByText('Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat jan@old.example van u is.')).toBeInTheDocument();
+    expect(screen.getAllByRole('term').map((label) => label.textContent)).toEqual([
+      'Wat Ownpace leest:',
+      'Wat het bewaart:',
+      'Wie de lijst ziet:',
+      'Wat het verstuurt:',
+      'Hoe lang:',
+    ]);
+    expect(screen.getAllByRole('definition').map((line) => line.textContent)).toEqual([
+      'wie elk bericht in jan@old.example stuurde, wanneer, en hoe u zich afmeldt. Niet het onderwerp, en niet het bericht zelf.',
+      'één regel per afzender (nieuwsbrieven, winkels, diensten en accounts). Geen mensen die u gewoon schreven.',
+      'alleen u.',
+      'niets. Afmelden of uw adres wijzigen doet u zelf; de lijst laat zien hoe.',
+      'tot u de lijst verwijdert, waarmee u ook dit ja intrekt; uiterlijk 90 dagen na uw ja. Staat deze mailbox dan in een migratie, dan uiterlijk 90 dagen nadat de mailmigratie is afgerond.',
+    ]);
+    expect(screen.getByRole('link', { name: '← Abonnementen/diensten' })).toHaveAttribute('href', '/who-writes');
     expect(screen.getByRole('button', { name: 'Ja, dit is mijn mailbox: maak de lijst' })).toBeInTheDocument();
   });
 });
@@ -670,9 +932,10 @@ describe('a Dutch reader', () => {
     );
     const user = renderPage();
     expect(await screen.findByRole('heading', { name: 'Wie schrijft er nog naar jan@old.example?' })).toBeInTheDocument();
-    expect(screen.getByText('Abonnementen/diensten')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Nieuwsbrieven en marketing' })).toBeInTheDocument();
     expect(screen.getByText('laatst op 1 november 2026 · 12 berichten · ongeveer maandelijks')).toBeInTheDocument();
+    expect(screen.getByText('0 / 3 afgewerkt')).toBeInTheDocument();
+    expect(screen.getByText('Open een afzender om te zien wat u kunt doen, en om aan te geven wat u hebt gedaan.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Kijk opnieuw' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Niet gestart: Met Gratis wordt deze mailbox hooguit één keer per dag voor de lijst gelezen. U kunt later opnieuw kijken.',
@@ -685,7 +948,7 @@ describe('a Dutch reader', () => {
     renderPage();
     expect(
       await screen.findByText(
-        'Voor deze mailbox is geen nieuw adres bevestigd. De lijst laat daarom alleen zien hoe u een afzender stopt. Verandert uw adres? Bevestig dan eerst het nieuwe adres, onder Adressen op uw eigen pagina. Daarna laat de lijst ook zien hoe u het aan elke afzender doorgeeft.',
+        'Voor deze mailbox is geen nieuw adres bevestigd, dus de lijst laat alleen zien hoe u een afzender stopt. Verandert uw adres? Bevestig het nieuwe adres dan onder Adressen op uw eigen pagina.',
       ),
     ).toBeInTheDocument();
     expect(

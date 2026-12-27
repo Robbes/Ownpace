@@ -23,6 +23,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CORRESPONDENT_NOTICE } from '../packages/shared/src/correspondent-list.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const script = readFileSync(join(ROOT, 'deploy/compose/smoke-managed.sh'), 'utf8');
@@ -134,7 +135,14 @@ describe('the section of the smoke', () => {
     expect(fail, out).toBe(false);
     // The one press is a yes for the notice, to be refused. No scan is pressed, ever.
     expect(pressed).toHaveLength(1);
-    expect(pressed[0]).toMatch(/^PUT .*\/consent \{"notice":"2026-12-25"\}$/);
+    // For the notice a yes is given to now: the smoke is a shell script and writes the
+    // value out, so this holds what it writes to the contract's. A yes for a notice of
+    // before would be refused for that where the switch were ever asked second, and the
+    // gate would call a stack with its list off broken.
+    expect(pressed[0], 'the smoke names a notice that is not the one a yes is given to now').toBe(
+      `PUT ${pressed[0]!.split(' ')[1]} {"notice":"${CORRESPONDENT_NOTICE}"}`,
+    );
+    expect(pressed[0]).toMatch(/^PUT \S+\/consent \{"notice":"[^"]+"\}$/);
   });
 
   it.each([

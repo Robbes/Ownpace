@@ -112,6 +112,7 @@ import { CONFIRM_GUARD_MS } from '../../apps/web/src/components/queues/confirm-g
 import { NO_SUCH_MIGRATION_HERE, addressTablePressDigest } from '../../packages/shared/src/address-changes.ts';
 import { mailboxAccessNotReadForThisSourceSaid } from '../../packages/shared/src/permissions.ts';
 import { shareRefusalSaid } from '../../packages/shared/src/share-refusals.ts';
+import { CORRESPONDENT_ACCOUNT_NOTICE, CORRESPONDENT_NOTICE } from '../../packages/shared/src/correspondent-list.ts';
 import {
   APP_SCREEN_NOW,
   APP_SCREEN_PERSON,
@@ -4909,7 +4910,9 @@ describe('a calendar shared again on the new system, on a phone (0171 T7)', () =
 /** What the doors of the list answer in the cases below: one mailbox, its notice, its list and one sender opened. */
 const WHO_WRITES = (() => {
   const at = `/api/correspondents/${MAPPING}`;
-  const NOTICE = '2026-12-25';
+  // The notice the words of this build's yes are (`a-yes-given-to-other-words`): what the
+  // server of this build names, and what the page names with its yes.
+  const NOTICE = CORRESPONDENT_NOTICE;
   const sender = (id: string, kind: string, name: string | null, domain: string, confirmed = true) => ({
     id,
     kind,
@@ -4960,9 +4963,10 @@ const WHO_WRITES = (() => {
  * WHO STILL WRITES TO A MAILBOX, ON A PHONE, IN DUTCH (workplan 0188 T6, T8;
  * ADR-0056). The unit tests hold what the page says in each state.
  * What only a browser shows is somebody doing it on a phone: the notice read
- * before anything else, the yes, the list in its groups with no link in it,
- * one sender opened with the link its own mail offered, and the way in from
- * the person's own page, which is drawn only once the server names a mailbox.
+ * before anything else, with its yes on the first screen, the yes, the list in
+ * its groups with no link in it, one sender opened with the link its own mail
+ * offered and settled with one press, and the way in from the person's own
+ * page, which is drawn only once the server names a mailbox.
  */
 describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
   const { at, NOTICE, SHOP, scan, view } = WHO_WRITES;
@@ -4985,6 +4989,13 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
         withheld: null,
         address: { changes: true, newAddress: 'jan@nieuw.example' },
       },
+      // A mark: the server answers the sender's row with it, and the list says it from then on.
+      [`POST ${at}/senders/${SHOP.id}/actions`]: new FromBody(() => {
+        const stopped = { ...SHOP, mark: 'stopped', markedAt: '2026-12-02T12:00:00.000Z' };
+        const listed = view(true);
+        FIXTURES[`GET ${at}`] = { ...listed, senders: listed.senders.map((sender) => (sender.id === SHOP.id ? stopped : sender)) };
+        return stopped;
+      }),
     };
     Object.assign(FIXTURES, added, {
       'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false, cannotStart: null }] },
@@ -4994,11 +5005,25 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       const l = await open(`/mappings/${MAPPING}/who-writes`, { locale: 'nl', phone: true });
       const { page } = l;
       await page.getByRole('heading', { name: 'Wie schrijft er nog naar jan@oud.example?' }).waitFor({ timeout: 15_000 });
-      // The notice, before anything was read.
+      // The notice, before anything was read: five lines, each a label and what it says.
       const notice = await l.text();
-      expect(notice).toContain('Niet het onderwerp, en niet het bericht zelf.');
-      expect(notice).toContain('Ownpace verstuurt niets.');
-      expect(notice).toContain('Alleen u ziet de lijst.');
+      expect(notice).toContain('Wat Ownpace leest: wie elk bericht in jan@oud.example stuurde, wanneer, en hoe u zich afmeldt. Niet het onderwerp, en niet het bericht zelf.');
+      expect(notice).toContain('Wat het verstuurt: niets.');
+      expect(notice).toContain('Wie de lijst ziet: alleen u.');
+      expect(notice).toContain('Hoe lang: tot u de lijst verwijdert, waarmee u ook dit ja intrekt; uiterlijk 90 dagen nadat de mailmigratie van deze mailbox is afgerond.');
+      expect(await page.locator('main dl dt').count()).toBe(5);
+      // The page's name is the bar's to say, and stands above no heading a second time.
+      expect(await page.locator('main').getByText('Abonnementen/diensten', { exact: true }).count()).toBe(0);
+      // THE YES IS ON THE FIRST SCREEN OF A PHONE, with room under it. Until the review of
+      // 2026-12-26 the notice was six sentences in a list, and its button stood three
+      // quarters down this screen.
+      const yes = page.getByRole('button', { name: 'Ja, maak de lijst' });
+      const yesBox = await yes.boundingBox();
+      expect(yesBox!.y + yesBox!.height, 'the yes is below the first screen of a phone').toBeLessThan(PHONE.viewport!.height);
+      // The policy these lines are the short of, beside the yes, in the reader's language and in a new tab.
+      const policy = page.locator('main').getByRole('link', { name: /^Privacyverklaring/ });
+      expect(await policy.getAttribute('href')).toMatch(/^https:\/\/[^/]+\/nl\/privacy\.html$/);
+      expect(await policy.getAttribute('target')).toBe('_blank');
       await expectItFitsAPhone(page, 'the yes of who writes');
       expect(apiBodies.slice(bodiesBefore), 'something was written before the yes').toEqual([]);
 
@@ -5012,18 +5037,38 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       expect(list).toContain('Uw adres wordt jan@nieuw.example');
       expect(list).toContain('De Winkel (winkel.example)');
       expect(list).toContain('een-heel-lang-domein-van-een-vereniging.example');
+      // A list to work down: how many are settled, and once, what opening a sender is for.
+      expect(list).toContain('0 / 3 afgewerkt');
+      expect(list).toContain('Open een afzender om te zien wat u kunt doen, en om aan te geven wat u hebt gedaan.');
       // The list itself holds no link out of the app.
       expect(await page.locator('main a[href^="http"], main a[href^="mailto:"]').count()).toBe(0);
+      // A row is one press, and a finger finds it: as wide as its card, and 44 pixels at the least.
+      const row = page.getByRole('button', { name: /^De Winkel \(winkel\.example\) / });
+      const [rowBox, cardBox] = [await row.boundingBox(), await page.locator('main li').first().boundingBox()];
+      expect(rowBox!.height).toBeGreaterThanOrEqual(44);
+      expect(rowBox!.width).toBeGreaterThan(cardBox!.width - 4);
+      expect(await page.locator('main li button').count(), 'one press a row').toBe(3);
       await expectItFitsAPhone(page, 'the list of who writes');
 
-      await page.getByRole('button', { name: 'Wat kan ik doen met De Winkel (winkel.example)?' }).click();
+      await row.click();
       const link = page.getByRole('link', { name: 'Open hun afmeldpagina op winkel.example' });
       await link.waitFor({ timeout: 10_000 });
+      expect(await row.getAttribute('aria-expanded')).toBe('true');
       expect(await link.getAttribute('href')).toBe('https://winkel.example/afmelden/4');
       expect(await link.getAttribute('rel')).toContain('noopener');
       expect(await l.text()).toContain('Ownpace verstuurt niets. Dit doet u zelf:');
       expect(await page.getByRole('button', { name: 'Ik heb mijn nieuwe adres doorgegeven' }).count()).toBe(1);
       await expectItFitsAPhone(page, 'a sender of the list, opened');
+
+      // One press settles it: the row closes, says what was marked, and the count moves.
+      await page.getByRole('button', { name: 'Ik heb dit gestopt' }).click();
+      await page.getByText('1 / 3 afgewerkt').waitFor({ timeout: 10_000 });
+      expect(await row.getAttribute('aria-expanded')).toBe('false');
+      expect((await row.textContent())?.replace(/\s+/g, ' ')).toContain('De Winkel (winkel.example) Gestopt laatst op');
+      expect(await page.getByRole('button', { name: 'Ik heb dit gestopt' }).count()).toBe(0);
+      expect(await page.locator('main a[href^="http"], main a[href^="mailto:"]').count(), 'a link stayed in the list').toBe(0);
+      expect(apiBodies.slice(bodiesBefore).at(-1)).toEqual({ key: `POST ${at}/senders/${SHOP.id}/actions`, body: { action: 'stopped' } });
+      await expectItFitsAPhone(page, 'the list of who writes, with a sender settled');
 
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expect(l.errors, 'the list of who writes raised errors in the browser').toEqual([]);
@@ -5062,7 +5107,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       await l.page.getByRole('button', { name: 'Begin met lezen' }).waitFor({ timeout: 15_000 });
       const said = await l.text();
       expect(said).toContain('Er is nog niets gelezen.');
-      expect(said).toContain('Voor deze mailbox is geen nieuw adres bevestigd.');
+      expect(said).toContain('Voor deze mailbox is geen nieuw adres bevestigd, dus de lijst laat alleen zien hoe u een afzender stopt.');
       expect(said).toContain('onder Adressen op uw eigen pagina');
       expect(said).not.toContain('blijft hetzelfde');
       expect(said).not.toContain('eerste kopie');
@@ -5078,7 +5123,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       };
       const m = await open(`/mappings/${MAPPING}/who-writes`, { locale: 'nl', phone: true });
       await m.page.getByText(OVER).waitFor({ timeout: 15_000 });
-      expect(await m.text()).toContain('Alleen u ziet de lijst.');
+      expect(await m.text()).toContain('Wie de lijst ziet: alleen u.');
       expect(await m.page.getByRole('button', { name: 'Ja, maak de lijst' }).count()).toBe(0);
       expect(await m.page.getByRole('button', { name: 'Nu niet' }).count()).toBe(0);
       expect(await m.page.getByRole('alert').count(), 'why no list can be made was said as a refusal').toBe(0);
@@ -5089,7 +5134,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       // And on the menu's page: when a list can be made, and that this mailbox's days are over.
       const o = await open('/who-writes', { locale: 'nl', phone: true });
       await o.page.getByText('Meer dan 90 dagen geleden afgerond').waitFor({ timeout: 15_000 });
-      expect(await o.text()).toContain('Dat kan zodra een mailbox hier in een migratie staat: voordat of terwijl de mail wordt gekopieerd');
+      expect(await o.text()).toContain('Dat kan zodra een mailbox in een migratie staat, ook voordat de mail is gekopieerd, en tot 90 dagen nadat de mailmigratie is afgerond.');
       await expectItFitsAPhone(o.page, 'the mailboxes of who writes, one past its 90 days');
       expect(o.errors, 'the menu’s page past the 90 days raised errors in the browser').toEqual([]);
       await o.page.close();
@@ -5112,7 +5157,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
    */
   it('leads from an account on the Accounts page to its list, whose yes says the mailbox is the reader’s own', async () => {
     const ACCOUNT = 'c0000000-0000-4000-8000-000000000001';
-    const ACCOUNT_NOTICE = '2026-12-26-account';
+    const ACCOUNT_NOTICE = CORRESPONDENT_ACCOUNT_NOTICE;
     const of = `/api/correspondents/accounts/${ACCOUNT}`;
     const accountView = (consented: boolean) => ({
       ...view(consented),
@@ -5185,8 +5230,14 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       expect(await page.locator('h1').count()).toBe(1);
       const notice = await l.text();
       expect(notice).toContain('Zeg alleen ja voor uw eigen mailbox. Met uw ja zegt u dat anna@oud.example van u is.');
-      expect(notice).toContain('De lijst wordt uiterlijk 90 dagen na uw ja verwijderd.');
+      expect(notice).toContain('uiterlijk 90 dagen na uw ja.');
       expect(notice).toContain('Niet het onderwerp, en niet het bericht zelf.');
+      // No bar's arrow leads up from here: the way back to the menu's page is above the heading.
+      expect(await page.locator('main').getByRole('link', { name: '← Abonnementen/diensten' }).getAttribute('href')).toBe('/who-writes');
+      // And no policy is linked beside this yes: it does not say an account's term yet (0188 §12.6).
+      expect(await page.locator('main a[href^="http"]').count()).toBe(0);
+      const itsYes = await page.getByRole('button', { name: 'Ja, dit is mijn mailbox: maak de lijst' }).boundingBox();
+      expect(itsYes!.y + itsYes!.height, 'an account’s yes is below the first screen of a phone').toBeLessThan(PHONE.viewport!.height);
       await expectItFitsAPhone(page, 'the yes for a list made from an account');
       expect(apiBodies.slice(bodiesBefore), 'something was written before the yes').toEqual([]);
 
@@ -5199,7 +5250,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       ]);
       const list = await l.text();
       // No page with Addresses for a mailbox in no migration: the list says where a new address comes from.
-      expect(list).toContain('Deze mailbox staat nog in geen migratie. Er is daarom geen nieuw adres bekend');
+      expect(list).toContain('Deze mailbox staat nog in geen migratie, dus de lijst laat alleen zien hoe u een afzender stopt.');
       expect(list).not.toContain('onder Adressen op uw eigen pagina');
       expect(list).toContain('De Winkel (winkel.example)');
       expect(await page.locator('main a[href^="http"], main a[href^="mailto:"]').count()).toBe(0);
@@ -6447,9 +6498,23 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
           what: 'Subscriptions/services, a mailbox’s list with a sender opened',
           there: async (p) => {
             await heading(3, 'Nieuwsbrieven en marketing')(p);
-            await p.getByRole('button', { name: 'Wat kan ik doen met De Winkel (winkel.example)?' }).click();
+            await p.getByRole('button', { name: /^De Winkel \(winkel\.example\) / }).click();
             await p.getByRole('link', { name: 'Open hun afmeldpagina op winkel.example' }).waitFor();
           },
+        },
+      ],
+    },
+    {
+      // The yes, with its notice as five labelled lines and the policy beside it (the review of 2026-12-26).
+      path: `/mappings/${MAPPING}/who-writes`,
+      fixtures: () => ({
+        'GET /api/correspondents': { enabled: true, mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false, cannotStart: null }] },
+        [`GET ${WHO_WRITES.at}`]: WHO_WRITES.view(false),
+      }),
+      screens: [
+        {
+          what: 'Subscriptions/services, the yes with its notice',
+          there: (p) => p.getByRole('button', { name: 'Ja, maak de lijst', exact: true }).waitFor(),
         },
       ],
     },

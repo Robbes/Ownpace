@@ -46,16 +46,33 @@ import {
 import { firstLine, mailtoHref, unsubscribeWays } from './list-headers.ts';
 import type { Bilingual } from './link-holder-refusals.ts';
 
-/** The version of the yes screen's notice (0188 §6.1). A change of its words is a new value. */
-export const CORRESPONDENT_NOTICE = '2026-12-25';
+/**
+ * The version of the yes screen's notice (0188 §6.1). A change of its words is a new value.
+ *
+ * - `2026-12-25`: six sentences in a list, as the list was first built.
+ * - `2026-12-26b`: five labelled lines, in the order of the privacy policy's
+ *   §4.7 (what is read, what is kept, who sees it, what is sent, how long),
+ *   and on managed the way to that policy beside the yes. The same things
+ *   said, in fewer words; a list that exists keeps the notice its yes was
+ *   given to.
+ *
+ * The words themselves are the web app's (`whoWrites.yes.*`), and
+ * `a-yes-given-to-other-words.unit.test.ts` there holds them to this value:
+ * words that change under the same value fail it.
+ */
+export const CORRESPONDENT_NOTICE = '2026-12-26b';
 
 /**
  * The version of the notice a yes for AN ACCOUNT'S list is given to (0188
  * §12). Other words than a migration's: it says that the yes is for the
  * person's own mailbox, and that the list is kept 90 days from the yes. So it
  * is another notice, and a yes names which of the two it read.
+ *
+ * - `2026-12-26-account`: seven sentences in a list.
+ * - `2026-12-26b-account`: the member's own word first, then the five
+ *   labelled lines of a migration's notice, with an account's own term.
  */
-export const CORRESPONDENT_ACCOUNT_NOTICE = '2026-12-26-account';
+export const CORRESPONDENT_ACCOUNT_NOTICE = '2026-12-26b-account';
 
 /** The notice a yes for a list must name now, by what the list hangs on. */
 export function correspondentNoticeFor(of: CorrespondentListOf): string {
