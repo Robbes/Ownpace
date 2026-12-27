@@ -4,6 +4,39 @@
 
 ## Status — 2026-12-27 (update this block at the end of every session)
 
+**2026-12-27, records: alpha.50 is tagged and published (T2).** Tagged at 09:45 UTC and published
+at 09:47, at C (`9cf8c59e`, the third fold, #2556), by Release run 52089709622, which took under
+ten minutes with the owner's approval in it. Its preflight job took under a minute, refused
+nothing and waited for nothing: every run a release needs had been green on C since 00:52 UTC, 17
+minutes after the fold merged. It noted two commits on `main` after C, the two records the entry
+below is about, and it released C all the same: Release takes the commit it is given on `main`'s
+first-parent line and publishes from the tag, wherever `main`'s head is. All four images have
+their signature at the registry, and the tag names C. The first two folds (`be7add76`,
+`b4251b85`) were not tagged. **It is not on live yet:** the deploy is the owner's, and over
+alpha.49 it is one-way (the third fold's entry below). The correction below was written that
+morning and waited for the tag, so that nothing more merged between the fold and the tag.
+
+**2026-12-27, morning, corrected: C is still the third fold; the entry below is wrong about it
+(T2).** The entry below says that C is #2558's commit. It is not, and it could not be. #2557 and
+#2558 change workplans alone, and a merge of workplans alone skips the suites and still reports
+success (`docs/release.md` §1, *`main` is green for C*). The preflight's checks, read without
+writing anything on `286d3db5` (#2558), refuse it at `ci-green`: its push run of CI (#7729) ran
+no lint, no unit test, no `ui-tests` and no integration test. `d960d77f` (#2557, CI #7727) is of
+the same kind. **C is the third fold, `9cf8c59e` (#2556):** its own push run (#7725) ran every
+suite, and what a release reads was green on it in the night: Security Scan #8045 and the image
+scan #8046, Windows payload #166, E2E (managed) #772 and E2E (self-hosted) #832. Read on it again
+in the morning, the same checks pass `ci-green`, and note two commits on `main` after C.
+
+**The freeze (0141 T14) did not hold between this fold and its tag.** `docs/release.md` has the
+fold merge last, and the freeze lets nothing merge from the fold until Release has tagged, docs
+included. #2557 merged in between at the owner's word, which the entry below quotes; #2558 merged
+by the mistake corrected here. Neither changes anything a release ships: the two commits differ
+from C in 0188, 0146 and the workplan index alone. The runs asked for on `286d3db5` after #2558
+(Windows payload #167, E2E (managed) #773, E2E (self-hosted) #835 and the image scan #8051) are no
+part of alpha.50's proof. **What the third fold's entry says of a later change holds for one with
+something to fold. A change of workplans alone, merged after the fold, moves nothing: C stays the
+fold, and Release notes the commits after it.**
+
 **2026-12-27, morning: the release's commit moves once more, by a record (T2).** The third fold
 (`9cf8c59e`, #2556) was not tagged. One change merged after it, at the owner's word (*"Yes, merge
 2557, and then prepare the new tag for 50."*): #2557, which writes down in 0188 the owner's yes to
