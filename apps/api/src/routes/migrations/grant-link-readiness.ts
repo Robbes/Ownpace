@@ -668,11 +668,11 @@ function targetAwaitingRefusal(t: TargetGrantReadiness): Bilingual | null {
   if (missing.password) {
     return {
       en:
-        'This migration cannot start yet: its destination has no password. Create a grant link ' +
+        'This migration cannot start yet: its new account has no password. Create a grant link ' +
         'and send it to the person whose account it is — they type it themselves, and it never ' +
         'reaches you. (If the account is yours, add the password to it on the Accounts page.)',
       nl:
-        'Deze migratie kan nog niet starten: de bestemming heeft nog geen wachtwoord. Maak een ' +
+        'Deze migratie kan nog niet starten: het nieuwe account heeft nog geen wachtwoord. Maak een ' +
         'toegangslink en stuur die naar degene van wie het account is: die typt het wachtwoord ' +
         'zelf, en u krijgt het niet te zien. (Is het account van u, vul het wachtwoord dan in op ' +
         'de pagina Accounts.)',
@@ -682,10 +682,10 @@ function targetAwaitingRefusal(t: TargetGrantReadiness): Bilingual | null {
     const names = missing.grants.map((g) => g.grant);
     return {
       en:
-        `This migration cannot start yet: ${names.join(' and ')} is not connected on its destination. Connect ` +
+        `This migration cannot start yet: ${names.join(' and ')} is not connected to its new account. Connect ` +
         'it on the Accounts page, or send a grant link to the person whose account it is.',
       nl:
-        `Deze migratie kan nog niet starten: ${names.join(' en ')} is nog niet verbonden met de bestemming. ` +
+        `Deze migratie kan nog niet starten: ${names.join(' en ')} is nog niet verbonden met het nieuwe account. ` +
         'Verbind het op de pagina Accounts, of stuur een toegangslink naar degene van wie het account is.',
     };
   }

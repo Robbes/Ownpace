@@ -3865,9 +3865,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   if (sourceIsAuthorityOnExistence && !stillDecides) {
     log.info(
       `[sync] ${domain}: the cutover was executed while this pass ran, so it concludes nothing ` +
-        'about what the old system deleted or moved: no removal it reported is resolved, its bin ' +
+        'about what the old account deleted or moved: no removal it reported is resolved, its bin ' +
         'is not read, and nothing is counted missing or moved. What this pass copied stays copied. ' +
-        'After cutover the old system no longer decides what exists.',
+        'After cutover the old account no longer decides what exists.',
     );
   }
   // The bin as this pass may still read it: absent after cutover, whether

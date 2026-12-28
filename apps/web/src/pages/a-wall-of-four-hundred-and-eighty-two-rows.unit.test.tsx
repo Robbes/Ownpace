@@ -20,7 +20,7 @@
  *     decision and reach nobody; `apply` re-creates the share and invites a
  *     real person. Only the first two are offered over a whole folder.
  *  4. **A sentence repeated 482 times.** A mapping scanned before migration
- *     0053 has no placement on ANY row, and "the old system did not say where
+ *     0053 has no placement on ANY row, and "the old account did not say where
  *     this sits" is worth printing when the absence is selective and is noise
  *     when it is universal — the very wall this task removes.
  *
@@ -162,7 +162,7 @@ describe('a folder is one row', () => {
     expect(screen.getByText('IMG_0.jpg')).toBeInTheDocument();
     expect(screen.getByText('IMG_3.jpg')).toBeInTheDocument();
     // The per-row outward-facing press is still exactly where it was.
-    expect(screen.getAllByText('Share on the new system').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Share in the new account').length).toBeGreaterThan(0);
   });
 });
 
@@ -212,7 +212,7 @@ describe('one press over a folder', () => {
     // Apply is per-row, inside the folder — never over the whole group, because
     // it emails a real person per row.
     expect(await screen.findByText('Foto shoot Emma')).toBeInTheDocument();
-    expect(screen.queryByText('Share on the new system')).not.toBeInTheDocument();
+    expect(screen.queryByText('Share in the new account')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText(/Mark all done \(5\)/));
     await waitFor(() => expect(decideSharing).toHaveBeenCalledTimes(5));
@@ -252,7 +252,7 @@ describe('a mapping scanned before folders could be grouped', () => {
     // so "refresh to fold them" was a remedy that changed nothing (the owner,
     // 2026-10-18).
     expect(
-      await screen.findByText('Not grouped by folder: your old system did not say which folder each item is in.'),
+      await screen.findByText('Not grouped by folder: the old provider did not say which folder each item is in.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/did not say where this sits/)).not.toBeInTheDocument();
     for (const label of ['One.pdf', 'Two.pdf', 'Three.pdf']) {
@@ -394,14 +394,14 @@ describe('the reason a row stands apart is in the row', () => {
  */
 describe('one press over one folder', () => {
   const openPanel = async () => {
-    fireEvent.click(await screen.findByText('Share this folder on the new system'));
+    fireEvent.click(await screen.findByText('Share this folder in the new account'));
   };
 
   it('offers the press as a panel to open, never as a button that acts', async () => {
     answerWith(folderWithChildren(3));
     renderScreen();
 
-    expect(await screen.findByText('Share this folder on the new system')).toBeInTheDocument();
+    expect(await screen.findByText('Share this folder in the new account')).toBeInTheDocument();
     // Nothing about addresses until somebody asks for it: twenty folders each
     // showing their grantees would be the wall again.
     expect(screen.queryByLabelText('send to')).toBeNull();
@@ -416,13 +416,13 @@ describe('one press over one folder', () => {
     expect(screen.getByLabelText('send to')).toBeInTheDocument();
     expect(screen.getByText('1 address still to check.')).toBeInTheDocument();
     // The outward-facing press is not on screen at all yet.
-    expect(screen.queryByText(/Share this folder on the new system \(1\)/)).toBeNull();
+    expect(screen.queryByText(/Share this folder in the new account \(1\)/)).toBeNull();
 
     fireEvent.click(screen.getByText('Confirm'));
     expect(screen.getByText('confirmed')).toBeInTheDocument();
     expect(screen.queryByText(/still to check/)).toBeNull();
     expect(
-      screen.getByText('Share this folder on the new system (1)'),
+      screen.getByText('Share this folder in the new account (1)'),
     ).toBeInTheDocument();
   });
 
@@ -437,7 +437,7 @@ describe('one press over one folder', () => {
     });
     fireEvent.click(screen.getByText('Confirm'));
 
-    const press = screen.getByText('Share this folder on the new system (1)');
+    const press = screen.getByText('Share this folder in the new account (1)');
     // TWO PRESSES, because the invitations cannot be unsent. The first arms.
     fireEvent.click(press);
     expect(applyShareFolder).not.toHaveBeenCalled();
@@ -480,9 +480,9 @@ describe('one press over one folder', () => {
     renderScreen();
 
     expect(await screen.findByText('Public')).toBeInTheDocument();
-    expect(screen.queryByText('Share this folder on the new system')).toBeNull();
+    expect(screen.queryByText('Share this folder in the new account')).toBeNull();
     expect(
-      screen.getByText('Open the folder to share items on the new system.'),
+      screen.getByText('Open the folder to share items in the new account.'),
     ).toBeInTheDocument();
   });
 
@@ -500,7 +500,7 @@ describe('one press over one folder', () => {
     renderScreen();
     await openPanel();
     fireEvent.click(screen.getByText('Confirm'));
-    fireEvent.click(screen.getByText('Share this folder on the new system (1)'));
+    fireEvent.click(screen.getByText('Share this folder in the new account (1)'));
     fireEvent.click(screen.getByText('Press again to invite them all'));
 
     expect(
@@ -511,7 +511,7 @@ describe('one press over one folder', () => {
 
 /**
  * WHAT A FOLDER PRESS COULD NOT SHARE, AND WHY (workplan 0136 T3's row-level
- * half). The press answers 200 with the rows the new system refused, each
+ * half). The press answers 200 with the rows the new account refused, each
  * with our sentence in English and Dutch (`reason`, `reasonNl`), and they stay
  * open. The page used to drop that answer and refresh, so a tester whose new
  * Nextcloud refused (no such account, a 403, a sign-in it did not accept) saw
@@ -522,10 +522,10 @@ describe('one press over one folder', () => {
  * are one line, or the answer is the wall this file exists to remove.
  */
 describe('what a folder press could not share, and why', () => {
-  const ANNA_EN = 'The new system refused this share (status 403). Reference 0136aa01.';
-  const ANNA_NL = 'Het nieuwe systeem weigerde dit delen (status 403). Referentie 0136aa01.';
-  const BOB_EN = 'The new system has no account with that address (status 404). Reference 0136aa01.';
-  const BOB_NL = 'Het nieuwe systeem heeft geen account met dat adres (status 404). Referentie 0136aa01.';
+  const ANNA_EN = 'The new account refused this share (status 403). Reference 0136aa01.';
+  const ANNA_NL = 'Het nieuwe account weigerde dit delen (status 403). Referentie 0136aa01.';
+  const BOB_EN = 'The new account has no account with that address (status 404). Reference 0136aa01.';
+  const BOB_NL = 'De nieuwe aanbieder heeft geen account met dat adres (status 404). Referentie 0136aa01.';
   const OURS_EN = 'This target has no share API this tool speaks. Create the share by hand.';
 
   /** A shared folder and one file in it, each shared with anna and bob. */
@@ -579,12 +579,12 @@ describe('what a folder press could not share, and why', () => {
 
   const WORDS = {
     en: {
-      press: 'Share this folder on the new system',
+      press: 'Share this folder in the new account',
       confirm: 'Confirm',
       armed: 'Press again to invite them all',
     },
     nl: {
-      press: 'Deze map delen op het nieuwe systeem',
+      press: 'Deze map delen in het nieuwe account',
       confirm: 'Bevestigen',
       armed: 'Bevestig nogmaals om iedereen uit te nodigen',
     },
@@ -635,7 +635,7 @@ describe('what a folder press could not share, and why', () => {
     await pressFolder('en');
 
     const heading = await screen.findByText(
-      'Sharing on the new system did not work for 3 shares in this folder. Their rows stay open.',
+      'Sharing in the new account did not work for 3 shares in this folder. Their rows stay open.',
     );
     const region = heading.closest('[role="status"]');
     expect(region).not.toBeNull();
@@ -664,7 +664,7 @@ describe('what a folder press could not share, and why', () => {
     // Bob's two rows, one line.
     expect(
       await screen.findByText(
-        'Sharing on the new system did not work for 2 shares in this folder. Their rows stay open.',
+        'Sharing in the new account did not work for 2 shares in this folder. Their rows stay open.',
       ),
     ).toBeInTheDocument();
     expect(screen.getAllByText(BOB_EN)).toHaveLength(1);
@@ -685,7 +685,7 @@ describe('what a folder press could not share, and why', () => {
 
     expect(
       await screen.findByText(
-        'Delen op het nieuwe systeem lukte niet voor 3 deelrechten in deze map. De regels blijven open.',
+        'Delen in het nieuwe account lukte niet voor 3 deelrechten in deze map. De regels blijven open.',
       ),
     ).toBeInTheDocument();
     const dutch = screen.getByText(BOB_NL);
@@ -723,7 +723,7 @@ describe('what a folder press could not share, and why', () => {
     fireEvent.click(screen.getByText('to Dutch'));
     expect(
       await screen.findByText(
-        'Delen op het nieuwe systeem lukte niet voor 3 deelrechten in deze map. De regels blijven open.',
+        'Delen in het nieuwe account lukte niet voor 3 deelrechten in deze map. De regels blijven open.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(BOB_NL)).toBeInTheDocument();
@@ -733,7 +733,7 @@ describe('what a folder press could not share, and why', () => {
   });
 
   it('one person refused for two reasons is two lines, one per reason', async () => {
-    const BOB_OTHER_EN = 'The new system did not accept the sign-in (status 401). Reference 0136cc03.';
+    const BOB_OTHER_EN = 'The new account did not accept the sign-in (status 401). Reference 0136cc03.';
     answerWith(folderForTwo());
     applyShareFolder.mockResolvedValue({
       ...twoRefusedFor(true),
@@ -746,7 +746,7 @@ describe('what a folder press could not share, and why', () => {
     await pressFolder('en');
 
     const heading = await screen.findByText(
-      'Sharing on the new system did not work for 2 shares in this folder. Their rows stay open.',
+      'Sharing in the new account did not work for 2 shares in this folder. Their rows stay open.',
     );
     const region = heading.closest('[role="status"]')!;
     expect(region.textContent).toContain('bob@example.test · Foto shoot Emma');
@@ -759,8 +759,8 @@ describe('what a folder press could not share, and why', () => {
     // Bob's file was refused on its own press (a 403), and so was anna's.
     // The folder press then refuses bob's for another reason and shares
     // anna's: each card says the newer answer, not the older one.
-    const OLD_BOB = 'The new system refused this share (status 403). Reference 0136dd04.';
-    const OLD_ANNA = 'The new system refused this share (status 403). Reference 0136ee05.';
+    const OLD_BOB = 'The new account refused this share (status 403). Reference 0136dd04.';
+    const OLD_ANNA = 'The new account refused this share (status 403). Reference 0136ee05.';
     answerWith(folderForTwo());
     applyShareFolder.mockResolvedValue(twoRefusedFor(true));
     decideSharing
@@ -778,14 +778,14 @@ describe('what a folder press could not share, and why', () => {
       ['bob@example.test', OLD_BOB],
       ['anna@example.test', OLD_ANNA],
     ] as const) {
-      fireEvent.click(within(card(who)).getByText('Share on the new system'));
+      fireEvent.click(within(card(who)).getByText('Share in the new account'));
       fireEvent.click(within(card(who)).getByText('Press again: this shares and sends an invitation'));
       expect(await screen.findByText(old)).toBeInTheDocument();
     }
 
     await pressFolder('en');
     await screen.findByText(
-      'Sharing on the new system did not work for 3 shares in this folder. Their rows stay open.',
+      'Sharing in the new account did not work for 3 shares in this folder. Their rows stay open.',
     );
     expect(screen.queryByText(OLD_BOB)).toBeNull();
     expect(screen.queryByText(OLD_ANNA)).toBeNull();
@@ -793,7 +793,7 @@ describe('what a folder press could not share, and why', () => {
   });
 
   it("a row's own press after the folder's says its own answer in its card", async () => {
-    const NEWER = 'The new system did not accept the sign-in (status 401). Reference 0136ff06.';
+    const NEWER = 'The new account did not accept the sign-in (status 401). Reference 0136ff06.';
     answerWith(folderForTwo());
     applyShareFolder.mockResolvedValue(twoRefusedFor(true));
     decideSharing.mockRejectedValueOnce(
@@ -810,7 +810,7 @@ describe('what a folder press could not share, and why', () => {
         .map((n) => n.closest('li')!)
         .find((li) => li.textContent!.includes('bob@example.test'))!;
     expect(within(bobsFile()).getByText(BOB_EN)).toBeInTheDocument();
-    fireEvent.click(within(bobsFile()).getByText('Share on the new system'));
+    fireEvent.click(within(bobsFile()).getByText('Share in the new account'));
     fireEvent.click(within(bobsFile()).getByText('Press again: this shares and sends an invitation'));
 
     expect(await within(bobsFile()).findByText(NEWER)).toBeInTheDocument();
@@ -819,7 +819,7 @@ describe('what a folder press could not share, and why', () => {
 
   it('a press refused as a whole leaves what each row was told', async () => {
     // Nothing happened to the rows, so their own answers still stand.
-    const OLD_BOB = 'The new system refused this share (status 403). Reference 0136dd04.';
+    const OLD_BOB = 'The new account refused this share (status 403). Reference 0136dd04.';
     answerWith(folderForTwo());
     applyShareFolder.mockRejectedValue(
       new DecisionRefusedError(
@@ -837,7 +837,7 @@ describe('what a folder press could not share, and why', () => {
       .getAllByText('IMG_0.jpg')
       .map((n) => n.closest('li')!)
       .find((li) => li.textContent!.includes('bob@example.test'))!;
-    fireEvent.click(within(bobsFile).getByText('Share on the new system'));
+    fireEvent.click(within(bobsFile).getByText('Share in the new account'));
     fireEvent.click(within(bobsFile).getByText('Press again: this shares and sends an invitation'));
     expect(await screen.findByText(OLD_BOB)).toBeInTheDocument();
 
@@ -915,7 +915,7 @@ describe('what a folder press could not share, and why', () => {
 
     expect(
       await screen.findByText(
-        'Sharing on the new system did not work for 1 share in this folder. Its row stays open.',
+        'Sharing in the new account did not work for 1 share in this folder. Its row stays open.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(ANNA_EN)).toBeInTheDocument();
@@ -950,9 +950,9 @@ describe('what a folder press could not share, and why', () => {
    * again, and never under *did not work*, which reads as a share to correct.
    */
   const LIMIT_EN =
-    'The new system limits how many shares one account may create in a short time (status 429): apply again in ten minutes. Reference 0104aa01.';
+    'The new account limits how many shares one account may create in a short time (status 429): apply again in ten minutes. Reference 0104aa01.';
   const LIMIT_NL =
-    'Het nieuwe systeem beperkt hoeveel deelrechten één account in korte tijd mag aanmaken (status 429): u kunt het over tien minuten opnieuw toepassen. Referentie 0104aa01.';
+    'Het nieuwe account beperkt hoeveel deelrechten één account in korte tijd mag aanmaken (status 429): u kunt het over tien minuten opnieuw toepassen. Referentie 0104aa01.';
   /** Anna's folder was shared, then the limit: three rows wait, bob's refusal before it stands. */
   const stoppedAtTheLimit = (nl: boolean) => ({
     status: 'ok',
@@ -975,7 +975,7 @@ describe('what a folder press could not share, and why', () => {
     await pressFolder('en');
 
     const heading = await screen.findByText(
-      '3 shares in this folder wait for the new system\u2019s limit on new shares. Their rows stay open; none was refused.',
+      '3 shares in this folder wait for the new provider\u2019s limit on new shares. Their rows stay open; none was refused.',
     );
     expect(heading.closest('[role="status"]')).not.toBeNull();
     expect(screen.getByText(LIMIT_EN)).toBeInTheDocument();
@@ -991,7 +991,7 @@ describe('what a folder press could not share, and why', () => {
 
     expect(
       await screen.findByText(
-        '3 deelrechten in deze map wachten op de limiet die het nieuwe systeem stelt aan nieuwe deelrechten. De regels blijven open; geen ervan is geweigerd.',
+        '3 deelrechten in deze map wachten op de limiet die de nieuwe aanbieder stelt aan nieuwe deelrechten. De regels blijven open; geen ervan is geweigerd.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(LIMIT_NL).closest('[lang="en"]')).toBeNull();
@@ -1018,12 +1018,12 @@ describe('what a folder press could not share, and why', () => {
 
     expect(
       await screen.findByText(
-        'Sharing on the new system did not work for 1 share in this folder. Its row stays open.',
+        'Sharing in the new account did not work for 1 share in this folder. Its row stays open.',
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        '2 shares in this folder wait for the new system\u2019s limit on new shares. Their rows stay open; none was refused.',
+        '2 shares in this folder wait for the new provider\u2019s limit on new shares. Their rows stay open; none was refused.',
       ),
     ).toBeInTheDocument();
     expect(screen.getAllByText(ANNA_EN)).toHaveLength(1);
@@ -1034,7 +1034,7 @@ describe('what a folder press could not share, and why', () => {
    * WHEN, ON THE READER'S CLOCK (review of #1704, R2-4). The line stays on
    * the page until the folder is pressed again, and *in ten minutes* soon
    * counts from nothing anybody can see. So it ends with a moment: when to
-   * apply again, when the new system named a wait; when it answered, when it
+   * apply again, when the new account named a wait; when it answered, when it
    * did not, for the sentence above to count from.
    */
   describe('the moment under the waiting line', () => {
@@ -1046,12 +1046,12 @@ describe('what a folder press could not share, and why', () => {
     });
     afterEach(() => vi.useRealTimers());
 
-    it('says when the new system answered when it named no wait', async () => {
+    it('says when the new account answered when it named no wait', async () => {
       answerWith(folderForTwo());
       applyShareFolder.mockResolvedValue(stoppedAtTheLimit(true));
       renderIn('en');
       await pressFolder('en');
-      expect(await screen.findByText(`The new system gave this answer at ${clock(ANSWERED, 'en')}.`)).toBeInTheDocument();
+      expect(await screen.findByText(`The new provider gave this answer at ${clock(ANSWERED, 'en')}.`)).toBeInTheDocument();
       expect(screen.queryByText(/^Apply again after/)).toBeNull();
     });
 
@@ -1078,6 +1078,6 @@ describe('what a folder press could not share, and why', () => {
     fireEvent.click(screen.getByText(WORDS.en.armed));
     await waitFor(() => expect(applyShareFolder).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(LIMIT_EN)).toBeNull());
-    expect(screen.queryByText(/wait for the new system/)).toBeNull();
+    expect(screen.queryByText(/wait for the new provider/)).toBeNull();
   });
 });

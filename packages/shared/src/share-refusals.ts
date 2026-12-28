@@ -206,14 +206,14 @@ function pressAgain(a: OcsAnswer): Bilingual {
   const retryAfterSeconds = a.retryAfterSeconds;
   if (retryAfterSeconds === undefined && a.retryAfterNotBelieved) {
     return {
-      en: 'apply again later, as the new system asked.',
-      nl: 'u kunt het later opnieuw toepassen, zoals het nieuwe systeem vroeg.',
+      en: 'apply again later, as the new provider asked.',
+      nl: 'u kunt het later opnieuw toepassen, zoals de nieuwe aanbieder vroeg.',
     };
   }
   if (retryAfterSeconds === undefined && !a.ocs) {
     return {
-      en: 'apply again later; the new system did not say when.',
-      nl: 'u kunt het later opnieuw toepassen; het nieuwe systeem zei niet wanneer.',
+      en: 'apply again later; the new provider did not say when.',
+      nl: 'u kunt het later opnieuw toepassen; de nieuwe aanbieder zei niet wanneer.',
     };
   }
   if (retryAfterSeconds === undefined) {
@@ -228,21 +228,21 @@ function pressAgain(a: OcsAnswer): Bilingual {
   }
   if (retryAfterSeconds <= 60) {
     return {
-      en: 'apply again in a minute, as the new system asked.',
-      nl: 'u kunt het over een minuut opnieuw toepassen, zoals het nieuwe systeem vroeg.',
+      en: 'apply again in a minute, as the new provider asked.',
+      nl: 'u kunt het over een minuut opnieuw toepassen, zoals de nieuwe aanbieder vroeg.',
     };
   }
   const minutes = Math.ceil(retryAfterSeconds / 60);
   if (minutes < 120) {
     return {
-      en: `apply again in about ${minutes} minutes, as the new system asked.`,
-      nl: `u kunt het over ongeveer ${minutes} minuten opnieuw toepassen, zoals het nieuwe systeem vroeg.`,
+      en: `apply again in about ${minutes} minutes, as the new provider asked.`,
+      nl: `u kunt het over ongeveer ${minutes} minuten opnieuw toepassen, zoals de nieuwe aanbieder vroeg.`,
     };
   }
   const hours = Math.ceil(minutes / 60);
   return {
-    en: `apply again in about ${hours} hours, as the new system asked.`,
-    nl: `u kunt het over ongeveer ${hours} uur opnieuw toepassen, zoals het nieuwe systeem vroeg.`,
+    en: `apply again in about ${hours} hours, as the new provider asked.`,
+    nl: `u kunt het over ongeveer ${hours} uur opnieuw toepassen, zoals de nieuwe aanbieder vroeg.`,
   };
 }
 
@@ -260,246 +260,246 @@ function statusOf(a: OcsAnswer): string {
 export const SHARE_REFUSAL = {
   signIn: {
     en:
-      'The new system did not accept the sign-in this migration uses for it ({status}), so nothing ' +
-      'was shared. Check the password of the destination account on the Accounts page, then apply again.',
+      'The new provider did not accept the sign-in this migration uses for it ({status}), so nothing ' +
+      'was shared. Check the password of the new account on the Accounts page, then apply again.',
     nl:
-      'Het nieuwe systeem accepteerde de aanmelding van deze migratie niet ({status}), dus er is niets ' +
-      'gedeeld. Controleer het wachtwoord van het doelaccount op de pagina Accounts en pas het daarna opnieuw toe.',
+      'De nieuwe aanbieder accepteerde de aanmelding van deze migratie niet ({status}), dus er is niets ' +
+      'gedeeld. Controleer het wachtwoord van het nieuwe account op de pagina Accounts en pas het daarna opnieuw toe.',
   },
   serverError: {
-    en: 'The new system had an error of its own ({status}), so nothing was shared. Apply again later.',
-    nl: 'Het nieuwe systeem had zelf een fout ({status}), dus er is niets gedeeld. Pas het later opnieuw toe.',
+    en: 'The new provider had an error of its own ({status}), so nothing was shared. Apply again later.',
+    nl: 'De nieuwe aanbieder had zelf een fout ({status}), dus er is niets gedeeld. Pas het later opnieuw toe.',
   },
   notNextcloud: {
     en:
-      "The new system answered ({status}), but not as Nextcloud's sharing does, so nothing was shared. " +
-      'Sharing from here works with a Nextcloud destination only: share this item by hand there, then ' +
+      "The new provider answered ({status}), but not as Nextcloud's sharing does, so nothing was shared. " +
+      'Sharing from here works only where the new account is a Nextcloud: share this item by hand there, then ' +
       'mark the row done.',
     nl:
-      'Het nieuwe systeem antwoordde ({status}), maar niet zoals Nextcloud bij delen antwoordt, dus er is ' +
-      'niets gedeeld. Delen vanaf hier werkt alleen met Nextcloud als bestemming: deel dit item daar zelf ' +
+      'De nieuwe aanbieder antwoordde ({status}), maar niet zoals Nextcloud bij delen antwoordt, dus er is ' +
+      'niets gedeeld. Delen vanaf hier werkt alleen als het nieuwe account een Nextcloud is: deel dit item daar zelf ' +
       'en vink de regel daarna af.',
   },
   notFound: {
     en:
-      'The new system could not find this item, or anybody with that address to share it with ' +
-      '({status}), so nothing was shared. Check that the item is on the new system and that the address is right, ' +
+      'The new provider could not find this item, or anybody with that address to share it with ' +
+      '({status}), so nothing was shared. Check that the item is in the new account and that the address is right, ' +
       'then apply again.',
     nl:
-      'Het nieuwe systeem vond dit item niet, of niemand met dat adres om het mee te delen ({status}), dus ' +
-      'er is niets gedeeld. Controleer of het item op het nieuwe systeem staat en of het adres klopt, en ' +
+      'De nieuwe aanbieder vond dit item niet, of niemand met dat adres om het mee te delen ({status}), dus ' +
+      'er is niets gedeeld. Controleer of het item in het nieuwe account staat en of het adres klopt, en ' +
       'pas het daarna opnieuw toe.',
   },
   noAccountNoMail: {
     en:
-      'The new system has no account with that address, and refused to share this item by mail ' +
-      '({status}), so nothing was shared. Correct the address, or ask whoever runs the new system to ' +
+      'The new provider has no account with that address, and refused to share this item by mail ' +
+      '({status}), so nothing was shared. Correct the address, or ask its administrator to ' +
       'allow sharing by mail.',
     nl:
-      'Het nieuwe systeem heeft geen account met dat adres en weigerde dit item per mail te delen ' +
-      '({status}), dus er is niets gedeeld. Pas het adres aan, of vraag de beheerder van het nieuwe ' +
-      'systeem om delen per mail toe te staan.',
+      'De nieuwe aanbieder heeft geen account met dat adres en weigerde dit item per mail te delen ' +
+      '({status}), dus er is niets gedeeld. Pas het adres aan, of vraag de beheerder ervan ' +
+      'om delen per mail toe te staan.',
   },
   forbidden: {
     en:
-      'The new system refused this share ({status}): it may be shared there already, or the destination ' +
-      'account may not share this item. Check the item on the new system; if it is shared already, mark ' +
+      'The new provider refused this share ({status}): it may be shared there already, or the new ' +
+      'account may not share this item. Check the item in the new account; if it is shared already, mark ' +
       'the row done.',
     nl:
-      'Het nieuwe systeem weigerde dit delen ({status}): het is daar misschien al gedeeld, of het doelaccount ' +
-      'mag dit item niet delen. Controleer het item op het nieuwe systeem; is het al gedeeld, vink de regel ' +
+      'De nieuwe aanbieder weigerde dit delen ({status}): het is daar misschien al gedeeld, of het nieuwe account ' +
+      'mag dit item niet delen. Controleer het item in het nieuwe account; is het al gedeeld, vink de regel ' +
       'dan af.',
   },
   badRequest: {
     en:
-      'The new system did not accept this share as it was asked ({status}), so nothing was shared. ' +
-      'Share the item by hand on the new system, then mark the row done.',
+      'The new provider did not accept this share as it was asked ({status}), so nothing was shared. ' +
+      'Share the item by hand in the new account, then mark the row done.',
     nl:
-      'Het nieuwe systeem accepteerde dit verzoek om te delen niet ({status}), dus er is niets gedeeld. ' +
-      'Deel het item zelf op het nieuwe systeem en vink de regel daarna af.',
+      'De nieuwe aanbieder accepteerde dit verzoek om te delen niet ({status}), dus er is niets gedeeld. ' +
+      'Deel het item zelf in het nieuwe account en vink de regel daarna af.',
   },
   limited: {
     en:
-      'The new system limits how many shares one account may create in a short time, and the account ' +
+      'The new provider limits how many shares one account may create in a short time, and the account ' +
       'this migration uses there has reached that limit ({status}). This share was not refused, nothing ' +
       'more was shared, and the row stays open: {when}',
     nl:
-      'Het nieuwe systeem beperkt hoeveel deelrechten één account in korte tijd mag aanmaken, en het ' +
+      'De nieuwe aanbieder beperkt hoeveel deelrechten één account in korte tijd mag aanmaken, en het ' +
       'account dat deze migratie daar gebruikt, heeft die limiet bereikt ({status}). Dit deelrecht is niet ' +
       'geweigerd, er is verder niets gedeeld, en de regel blijft open: {when}',
   },
   other: {
     en:
-      'The new system refused this share ({status}), and what it said is not shown here. Nothing was ' +
+      'The new provider refused this share ({status}), and what it said is not shown here. Nothing was ' +
       'shared, and the row stays open.',
     nl:
-      'Het nieuwe systeem weigerde dit delen ({status}); wat het zei, wordt hier niet getoond. Er is niets ' +
+      'De nieuwe aanbieder weigerde dit delen ({status}); wat het zei, wordt hier niet getoond. Er is niets ' +
       'gedeeld, en de regel blijft open.',
   },
   unreachable: {
     en:
-      "Nothing answered at the new system's address, so nothing was shared: the name did not resolve, the " +
-      "connection was refused, or a timeout. Apply again later, or check the destination's address on the " +
+      "Nothing answered at the new provider's address, so nothing was shared: the name did not resolve, the " +
+      "connection was refused, or a timeout. Apply again later, or check the new account's address on the " +
       'Accounts page.',
     nl:
-      'Op het adres van het nieuwe systeem antwoordde niets, dus er is niets gedeeld: de naam werd niet ' +
+      'Op het adres van de nieuwe aanbieder antwoordde niets, dus er is niets gedeeld: de naam werd niet ' +
       'gevonden, de verbinding werd geweigerd, of er kwam een timeout. Pas het later opnieuw toe, of ' +
-      'controleer het adres van de bestemming op de pagina Accounts.',
+      'controleer het adres van het nieuwe account op de pagina Accounts.',
   },
   certificate: {
-    en: "The new system's certificate did not verify for its name, or has expired, so nothing was shared.",
-    nl: 'Het certificaat van het nieuwe systeem kwam niet overeen met de naam of is verlopen, dus er is niets gedeeld.',
+    en: "The new provider's certificate did not verify for its name, or has expired, so nothing was shared.",
+    nl: 'Het certificaat van de nieuwe aanbieder kwam niet overeen met de naam of is verlopen, dus er is niets gedeeld.',
   },
   // Nothing of what is inside this service (the owner, 2026-11-24): the same
   // two sentences as the Test answer, about the new system's address, and
   // where to change it.
   insideOurNetwork: {
     en:
-      "We did not connect to the new system's address, so nothing was shared. On the Accounts page, " +
+      "We did not connect to the new provider's address, so nothing was shared. On the Accounts page, " +
       'enter an internet address of the server.',
     nl:
-      'Geen verbinding gemaakt met het adres van het nieuwe systeem, dus er is niets gedeeld. Vul op de ' +
+      'Geen verbinding gemaakt met het adres van de nieuwe aanbieder, dus er is niets gedeeld. Vul op de ' +
       'pagina Accounts een internetadres van de server in.',
   },
   noOrigin: {
     en:
-      "The new system's address, as this migration stores it, cannot be read, so nothing was shared. " +
-      "Check the destination's address on the Accounts page.",
+      "The new provider's address, as this migration stores it, cannot be read, so nothing was shared. " +
+      "Check the new account's address on the Accounts page.",
     nl:
-      'Het adres van het nieuwe systeem, zoals deze migratie het bewaart, is niet te lezen, dus er is niets ' +
-      'gedeeld. Controleer het adres van de bestemming op de pagina Accounts.',
+      'Het adres van de nieuwe aanbieder, zoals deze migratie het bewaart, is niet te lezen, dus er is niets ' +
+      'gedeeld. Controleer het adres van het nieuwe account op de pagina Accounts.',
   },
   unknown: {
     en:
-      'Sharing on the new system failed, and what came back is not shown here. Nothing was shared, and ' +
+      'Sharing in the new account failed, and what came back is not shown here. Nothing was shared, and ' +
       'the row stays open.',
     nl:
-      'Delen op het nieuwe systeem is mislukt; wat er terugkwam, wordt hier niet getoond. Er is niets ' +
+      'Delen in het nieuwe account is mislukt; wat er terugkwam, wordt hier niet getoond. Er is niets ' +
       'gedeeld, en de regel blijft open.',
   },
   // A CALENDAR'S SHARE (workplan 0171 T7). Which calendar it is there comes
   // from what the migration kept of its copies, and a share shows all of it.
   calendarNotCopied: {
     en:
-      'Nothing was copied from this calendar yet, so Ownpace does not know which calendar it is on the new ' +
-      'system, and nothing was shared. Share it there yourself, then mark the row done.',
+      'Nothing was copied from this calendar yet, so Ownpace does not know which calendar it is in the new ' +
+      'account, and nothing was shared. Share it there yourself, then mark the row done.',
     nl:
-      'Uit deze agenda is nog niets gekopieerd. Ownpace weet daarom niet welke agenda het op het nieuwe ' +
-      'systeem is, en er is niets gedeeld. Deel de agenda daar zelf en vink de regel daarna af.',
+      'Uit deze agenda is nog niets gekopieerd. Ownpace weet daarom niet welke agenda het in het nieuwe ' +
+      'account is, en er is niets gedeeld. Deel de agenda daar zelf en vink de regel daarna af.',
   },
   calendarInSeveral: {
     en:
-      'What was copied from this calendar is in more than one calendar on the new system, so nothing was ' +
+      'What was copied from this calendar is in more than one calendar in the new account, so nothing was ' +
       'shared. Share them there yourself, then mark the row done.',
     nl:
-      'Wat uit deze agenda is gekopieerd, staat op het nieuwe systeem in meer dan één agenda, dus er is niets ' +
+      'Wat uit deze agenda is gekopieerd, staat in het nieuwe account in meer dan één agenda, dus er is niets ' +
       'gedeeld. Deel die agenda\u2019s daar zelf en vink de regel daarna af.',
   },
   calendarWithAnother: {
     en:
-      'On the new system this calendar also holds what was copied from another calendar, and a share shows ' +
+      'In the new account this calendar also holds what was copied from another calendar, and a share shows ' +
       'all of it, so nothing was shared. Share it there yourself if you want that, then mark the row done.',
     nl:
-      'Op het nieuwe systeem staat in deze agenda ook wat uit een andere agenda is gekopieerd, en wie de agenda ' +
+      'In het nieuwe account staat in deze agenda ook wat uit een andere agenda is gekopieerd, en wie de agenda ' +
       'mag zien, ziet alles. Daarom is er niets gedeeld. Wilt u dat toch, deel de agenda daar dan zelf en vink ' +
       'de regel daarna af.',
   },
   calendarGone: {
     en:
-      'This calendar is not on the new system any more, so nothing was shared. Restore it there and apply ' +
+      'This calendar is not in the new account any more, so nothing was shared. Restore it there and apply ' +
       'again, or skip this row.',
     nl:
-      'Deze agenda staat niet meer op het nieuwe systeem, dus er is niets gedeeld. Zet de agenda daar terug en ' +
+      'Deze agenda staat niet meer in het nieuwe account, dus er is niets gedeeld. Zet de agenda daar terug en ' +
       'pas het opnieuw toe, of sla deze regel over.',
   },
   calendarListNotSaid: {
     en:
-      'The new system does not say who this calendar is shared with, where a Nextcloud does. So Ownpace cannot ' +
+      'The new provider does not say who this calendar is shared with, where a Nextcloud does. So Ownpace cannot ' +
       'share it there, and nothing was shared. Share it there yourself, then mark the row done.',
     nl:
-      'Het nieuwe systeem zegt niet met wie deze agenda gedeeld is. Een Nextcloud zegt dat wel. Ownpace kan de ' +
+      'De nieuwe aanbieder zegt niet met wie deze agenda gedeeld is. Een Nextcloud zegt dat wel. Ownpace kan de ' +
       'agenda daar dus niet delen, en er is niets gedeeld. Deel de agenda daar zelf en vink de regel daarna af.',
   },
   calendarNoAccount: {
     en:
-      'A calendar can only be shared with somebody who has an account on the new system, and no account was ' +
+      'A calendar can only be shared with somebody who has an account at the new provider, and no account was ' +
       'found there by this name or address. Nothing was shared. Enter the name of their account in this row, ' +
       'then apply again.',
     nl:
-      'Een agenda delen kan alleen met iemand die een account op het nieuwe systeem heeft, en met deze naam of ' +
+      'Een agenda delen kan alleen met iemand die een account bij de nieuwe aanbieder heeft, en met deze naam of ' +
       'dit adres is daar geen account gevonden. Er is niets gedeeld. Vul in deze regel de naam van het account ' +
       'in en pas het daarna opnieuw toe.',
   },
   calendarSeveralAccounts: {
     en:
-      'More than one account on the new system has this address, so nothing was shared. Enter the name of the ' +
+      'More than one account at the new provider has this address, so nothing was shared. Enter the name of the ' +
       'right account in this row, then apply again.',
     nl:
-      'Meer dan één account op het nieuwe systeem heeft dit adres, dus er is niets gedeeld. Vul in deze regel de ' +
+      'Meer dan één account bij de nieuwe aanbieder heeft dit adres, dus er is niets gedeeld. Vul in deze regel de ' +
       'naam van het juiste account in en pas het daarna opnieuw toe.',
   },
   calendarWithItself: {
     en:
-      'This is the account the calendar is in on the new system, so there is nobody to share it with. ' +
+      'This is the account that holds the calendar at the new provider, so there is nobody to share it with. ' +
       'Nothing was shared. Skip this row, or enter the name of another account and apply again.',
     nl:
-      'Dit is het account waar de agenda op het nieuwe systeem in staat, dus er is niemand om mee te delen. Er ' +
+      'Dit is het account waar de agenda bij de nieuwe aanbieder in staat, dus er is niemand om mee te delen. Er ' +
       'is niets gedeeld. Sla deze regel over, of vul de naam van een ander account in en pas het opnieuw toe.',
   },
   // Shared there before this press: by hand, or by an earlier one. After the
   // switch nothing of ours changes what a person set there (ADR-0048).
   calendarSharedAlready: {
     en:
-      'This calendar is shared with this person on the new system already, with the access they had. Nothing ' +
+      'This calendar is shared with this person in the new account already, with the access they had. Nothing ' +
       'was changed. Mark the row done.',
     nl:
-      'Deze agenda is op het nieuwe systeem al met deze persoon gedeeld, met dezelfde toegang als eerst. Er is ' +
+      'Deze agenda is in het nieuwe account al met deze persoon gedeeld, met dezelfde toegang als eerst. Er is ' +
       'niets gewijzigd. Vink de regel af.',
   },
   calendarSharedToRead: {
     en:
-      'This calendar is shared with this person on the new system already, but read-only, while they could ' +
+      'This calendar is shared with this person in the new account already, but read-only, while they could ' +
       'change it before. Ownpace leaves it as it is. Change it there yourself if you want, then mark the row ' +
       'done.',
     nl:
-      'Deze agenda is op het nieuwe systeem al met deze persoon gedeeld, maar alleen lezen. Eerst waren er ook ' +
+      'Deze agenda is in het nieuwe account al met deze persoon gedeeld, maar alleen lezen. Eerst waren er ook ' +
       'schrijfrechten. Ownpace laat het zoals het is. Pas het daar zelf aan als u dat wilt, en vink de regel ' +
       'daarna af.',
   },
   calendarSharedToWrite: {
     en:
-      'This calendar is shared with this person on the new system already, with write access, while they could ' +
+      'This calendar is shared with this person in the new account already, with write access, while they could ' +
       'only read it before. Ownpace leaves it as it is. Change it there yourself if you want, then mark the ' +
       'row done.',
     nl:
-      'Deze agenda is op het nieuwe systeem al met deze persoon gedeeld, met schrijfrechten. Eerst was het ' +
+      'Deze agenda is in het nieuwe account al met deze persoon gedeeld, met schrijfrechten. Eerst was het ' +
       'alleen lezen. Ownpace laat het zoals het is. Pas het daar zelf aan als u dat wilt, en vink de regel ' +
       'daarna af.',
   },
   calendarPassedOver: {
     en:
-      'The new system answered as if it shared this calendar, but this person is not in the list of who it is ' +
+      'The new provider answered as if it shared this calendar, but this person is not in the list of who it is ' +
       'shared with. Check there whether the account may share with this person, then apply again, or share it ' +
       'there yourself and mark the row done.',
     nl:
-      'Het nieuwe systeem antwoordde alsof het deze agenda deelde, maar deze persoon staat niet in de lijst van ' +
+      'De nieuwe aanbieder antwoordde alsof het deze agenda deelde, maar deze persoon staat niet in de lijst van ' +
       'met wie de agenda gedeeld is. Controleer daar of het account met deze persoon mag delen en pas het ' +
       'daarna opnieuw toe, of deel de agenda daar zelf en vink de regel daarna af.',
   },
   calendarNotConfirmed: {
     en:
-      'The new system was asked to share this calendar, and did not say afterwards who it is shared with. ' +
+      'The new provider was asked to share this calendar, and did not say afterwards who it is shared with. ' +
       'Apply again later: a share that is there by then is left as it is.',
     nl:
-      'Ownpace vroeg het nieuwe systeem deze agenda te delen, maar kreeg daarna niet te horen met wie de agenda ' +
+      'Ownpace vroeg de nieuwe aanbieder deze agenda te delen, maar kreeg daarna niet te horen met wie de agenda ' +
       'gedeeld is. Pas het later opnieuw toe: een deelrecht dat er dan al is, blijft zoals het is.',
   },
   calendarRefused: {
     en:
-      'The new system refused to share this calendar ({status}), so nothing was shared. Share it there ' +
+      'The new provider refused to share this calendar ({status}), so nothing was shared. Share it there ' +
       'yourself, then mark the row done.',
     nl:
-      'Het nieuwe systeem weigerde deze agenda te delen ({status}), dus er is niets gedeeld. Deel de agenda daar ' +
+      'De nieuwe aanbieder weigerde deze agenda te delen ({status}), dus er is niets gedeeld. Deel de agenda daar ' +
       'zelf en vink de regel daarna af.',
   },
 } as const satisfies Record<string, Bilingual>;
@@ -623,11 +623,11 @@ export function limitAfterRefusals(before: RefusedBeforeTheLimit): Bilingual | u
   if (before.refused === 1) {
     said.push({
       en:
-        'Before the limit, the new system refused 1 share this press asked for, and that attempt counts ' +
+        'Before the limit, the new provider refused 1 share this press asked for, and that attempt counts ' +
         'toward the same limit. A press asks for it again before the rows that wait, so correct that row, ' +
         'skip it or mark it done before applying again, or it spends part of the limit again.',
       nl:
-        'Vóór de limiet weigerde het nieuwe systeem 1 deelrecht waar deze actie om vroeg, en die poging telt ' +
+        'Vóór de limiet weigerde de nieuwe aanbieder 1 deelrecht waar deze actie om vroeg, en die poging telt ' +
         'mee voor dezelfde limiet. Opnieuw toepassen vraagt het eerst weer aan, vóór de regels die wachten: ' +
         'pas die regel dus eerst aan, sla hem over of vink hem af, anders gaat er opnieuw een deel van de ' +
         'limiet aan op.',
@@ -635,11 +635,11 @@ export function limitAfterRefusals(before: RefusedBeforeTheLimit): Bilingual | u
   } else if (before.refused > 1) {
     said.push({
       en:
-        `Before the limit, the new system refused ${before.refused} shares this press asked for, and those ` +
+        `Before the limit, the new provider refused ${before.refused} shares this press asked for, and those ` +
         'attempts count toward the same limit. A press asks for them again before the rows that wait, so ' +
         'correct those rows, skip them or mark them done before applying again, or they spend the limit again.',
       nl:
-        `Vóór de limiet weigerde het nieuwe systeem ${before.refused} deelrechten waar deze actie om vroeg, en ` +
+        `Vóór de limiet weigerde de nieuwe aanbieder ${before.refused} deelrechten waar deze actie om vroeg, en ` +
         'die pogingen tellen mee voor dezelfde limiet. Opnieuw toepassen vraagt ze eerst weer aan, vóór de ' +
         'regels die wachten: pas die regels dus eerst aan, sla ze over of vink ze af, anders gaat de limiet ' +
         'er opnieuw aan op.',
@@ -648,13 +648,13 @@ export function limitAfterRefusals(before: RefusedBeforeTheLimit): Bilingual | u
   if (before.signIn) {
     said.push({
       en:
-        'During this press the new system also refused the sign-in this migration uses for it, and after ' +
+        'During this press the new provider also refused the sign-in this migration uses for it, and after ' +
         'too many failed sign-ins Nextcloud answers this way for up to half an hour: check the password of ' +
-        'the destination account on the Accounts page first, and allow that half hour before applying again.',
+        'the new account on the Accounts page first, and allow that half hour before applying again.',
       nl:
-        'Tijdens deze actie weigerde het nieuwe systeem ook de aanmelding van deze migratie, en na te veel ' +
+        'Tijdens deze actie weigerde de nieuwe aanbieder ook de aanmelding van deze migratie, en na te veel ' +
         'mislukte aanmeldingen antwoordt Nextcloud tot een half uur lang zo: controleer eerst het wachtwoord ' +
-        'van het doelaccount op de pagina Accounts, en wacht dat half uur af voordat u het opnieuw toepast.',
+        'van het nieuwe account op de pagina Accounts, en wacht dat half uur af voordat u het opnieuw toepast.',
     });
   }
   if (said.length === 0) return undefined;

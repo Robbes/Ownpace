@@ -60,16 +60,16 @@ const BOUNDARIES: readonly BoundaryCopy[] = [
       heading: 'Where your data came from',
       body:
         'We have never deleted anything from it. Not during the migration, not at the end of it, ' +
-        'and not when you close your account — the only thing this product has ever done to a ' +
-        'source is read it. Whatever is in there stays exactly as it is, and it is not ours to ' +
+        'and not when you close your account — the only thing this product has ever done to an ' +
+        'old account is read it. Whatever is in there stays exactly as it is, and it is not ours to ' +
         'remove.',
     },
     nl: {
       heading: 'Waar uw gegevens vandaan kwamen',
       body:
         'Wij hebben daar nooit iets verwijderd. Niet tijdens de migratie, niet aan het eind ervan ' +
-        'en niet wanneer u uw account sluit — het enige wat dit product ooit met een bron doet, ' +
-        'is die lezen. Wat daar staat, blijft precies zoals het is, en het is niet aan ons om het ' +
+        'en niet wanneer u uw account sluit — het enige wat dit product ooit met een oud account doet, ' +
+        'is het lezen. Wat daar staat, blijft precies zoals het is, en het is niet aan ons om het ' +
         'weg te halen.',
     },
   },

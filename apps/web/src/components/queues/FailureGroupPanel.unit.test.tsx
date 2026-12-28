@@ -408,7 +408,7 @@ describe('the groups are read off the rows', () => {
     expect(screen.getAllByText('2 items')).toHaveLength(2);
     // The same remedy sentence the row above the panel prints, from the same
     // map: the group and its members have to be called one thing.
-    expect(screen.getAllByText(/The destination refused to accept this/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/The new provider refused to accept this/).length).toBeGreaterThan(0);
   });
 
   it('presses the group it drew, kind and category together', async () => {

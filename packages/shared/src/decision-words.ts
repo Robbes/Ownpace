@@ -52,8 +52,8 @@ export const NEW_MAILBOX_ANSWER = {
 /** A mailbox on the old system that no migration covers. */
 export function newMailboxSummary(address: string, lang: DecisionLanguage): string {
   return lang === 'nl'
-    ? `${address} staat op het oude systeem, en geen migratie omvat het. Er wordt niets van gemigreerd.`
-    : `${address} is on the old system, and no migration covers it. Nothing is copied from it.`;
+    ? `${address} staat in het oude account, en geen migratie omvat het. Er wordt niets van gemigreerd.`
+    : `${address} is in the old account, and no migration covers it. Nothing is copied from it.`;
 }
 
 /** What the shared-address question needs: the address, its name, and why we could not tell. */
@@ -76,16 +76,16 @@ export function sharedAddressSummary(input: SharedAddressWords, lang: DecisionLa
       `Lezen de mensen die mail krijgen op ${name} die samen in één gedeeld postvak, ` +
       'of moet ieder een eigen kopie krijgen (een distributielijst)? ' +
       (input.reason
-        ? `Dat konden we niet zien op het oude systeem: ${input.reason}.`
-        : 'Dat konden we niet zien op het oude systeem.')
+        ? `Dat konden we niet zien in het oude account: ${input.reason}.`
+        : 'Dat konden we niet zien in het oude account.')
     );
   }
   return (
     `Do the people who get mail at ${name} read it together in one shared mailbox, ` +
     'or should each of them get their own copy (a distribution list)? ' +
     (input.reason
-      ? `We could not tell from the old system: ${input.reason}.`
-      : 'We could not tell from the old system.')
+      ? `We could not tell from the old account: ${input.reason}.`
+      : 'We could not tell from the old account.')
   );
 }
 

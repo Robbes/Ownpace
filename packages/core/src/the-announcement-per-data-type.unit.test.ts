@@ -360,7 +360,7 @@ describe('the refusals’ words', () => {
   it('name the data types that wait, or the whole migration for a share it cannot place', () => {
     expect(notCutOverToAnnounceReason(['drive_item'])).toBe(
       "The shares carried by hand on this migration's files are announced once the files are cut over, " +
-        'not before: the announcement says the new system is live, and the files are not cut over yet. ' +
+        'not before: the announcement says the new account is live, and the files are not cut over yet. ' +
         'Press again once they are (ADR-0032).',
     );
     expect(notCutOverToAnnounceReason(['mailbox'])).toContain('once the mail is cut over');

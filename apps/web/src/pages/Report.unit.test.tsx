@@ -126,9 +126,9 @@ describe('a migration’s report, as a page', () => {
     [
       // Of what it carries (2026-12-23): it carries no files or calendars, and its contacts came whole.
       'last_90_days_only',
-      'Only the last 90 days of email: what is older is still only on the old system. ' +
+      'Only the last 90 days of email: what is older is still only in the old account. ' +
         'Arrived: 18,444. Could not migrate: 10. Some items still wait on your decision.',
-      'Alleen de afgelopen 90 dagen van e-mail: wat ouder is, staat alleen nog op het oude systeem. ' +
+      'Alleen de afgelopen 90 dagen van e-mail: wat ouder is, staat alleen nog in het oude account. ' +
         'Aangekomen: 18.444. Kon niet mee: 10. Sommige items wachten nog op uw beslissing.',
     ],
     [
@@ -214,8 +214,8 @@ describe('a migration’s report, as a page', () => {
     expect(await screen.findByText('Passed 2 days ago')).toBeInTheDocument();
     const mail = document.querySelector('[data-checked="email"]') as HTMLElement;
     expect(within(mail).getByText('18,297')).toBeInTheDocument();
-    // The new system said in full, beside the old one, never cut off at "On the new".
-    expect(screen.getByRole('columnheader', { name: 'On the new system' })).toBeInTheDocument();
+    // The new account said in full, beside the old one, never cut off at "On the new".
+    expect(screen.getByRole('columnheader', { name: 'In the new account' })).toBeInTheDocument();
     expect(within(mail).getByText('50 of 50 the same')).toBeInTheDocument();
   });
 

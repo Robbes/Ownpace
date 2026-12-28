@@ -132,7 +132,7 @@ export function notCutOverToAnnounceReason(subjects: readonly string[]): string 
   if (named === undefined) {
     return (
       'The shares carried by hand are announced at or after cutover, not before: the ' +
-      'announcement says the new system is live, and this migration is not cut over yet. ' +
+      'announcement says the new account is live, and this migration is not cut over yet. ' +
       'Press again once it is (ADR-0032).'
     );
   }
@@ -141,13 +141,13 @@ export function notCutOverToAnnounceReason(subjects: readonly string[]): string 
     const be = plural ? 'are' : 'is';
     return (
       `The shares carried by hand on this migration's ${noun} are announced once the ${noun} ` +
-      `${be} cut over, not before: the announcement says the new system is live, and the ` +
+      `${be} cut over, not before: the announcement says the new account is live, and the ` +
       `${noun} ${be} not cut over yet. Press again once ${plural ? 'they are' : 'it is'} (ADR-0032).`
     );
   }
   return (
     `The shares carried by hand on this migration's ${andList(named.map((n) => n.noun))} are ` +
-    'announced once each is cut over, not before: the announcement says the new system is ' +
+    'announced once each is cut over, not before: the announcement says the new account is ' +
     'live, and none of them is cut over yet. Press again once one is (ADR-0032).'
   );
 }

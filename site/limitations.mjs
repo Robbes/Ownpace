@@ -141,11 +141,11 @@ export const LIMITATIONS = [
     matrixRow: 'Sharing checklist: live Nextcloud OCS proof',
     nl: {
       title: 'Wat u met anderen deelt',
-      text: 'Ownpace deelt niets vanzelf opnieuw. De <em>Deel-checklist</em> in de app noemt wat Ownpace daarvan kon lezen, zoals de bestanden die u in Google Drive deelt en met wie u een agenda deelt. Is uw nieuwe thuis een Nextcloud? Dan kan de app een bestand, een map of een agenda daar na de overstap voor u delen, als u op <em>Delen op het nieuwe systeem</em> drukt. Een agenda kan alleen gedeeld worden met iemand die daar een account heeft. In onze eigen proef met een Nextcloud werkt dat; bij een aanbieder is het nog niet geprobeerd. Al het andere deelt u zelf opnieuw, ook een link.',
+      text: 'Ownpace deelt niets vanzelf opnieuw. De <em>Deel-checklist</em> in de app noemt wat Ownpace daarvan kon lezen, zoals de bestanden die u in Google Drive deelt en met wie u een agenda deelt. Is uw nieuwe thuis een Nextcloud? Dan kan de app een bestand, een map of een agenda daar na de overstap voor u delen, als u op <em>Delen in het nieuwe account</em> drukt. Een agenda kan alleen gedeeld worden met iemand die daar een account heeft. In onze eigen proef met een Nextcloud werkt dat; bij een aanbieder is het nog niet geprobeerd. Al het andere deelt u zelf opnieuw, ook een link.',
     },
     en: {
       title: 'What you share with others',
-      text: 'Ownpace shares nothing again by itself. The <em>Sharing checklist</em> in the app lists what Ownpace could read of it, such as the files you share in Google Drive and who you share a calendar with. Is your new home a Nextcloud? Then the app can share a file, a folder or a calendar there for you after you switch, when you press <em>Share on the new system</em>. A calendar can only be shared with somebody who has an account there. In our own trial with a Nextcloud that works; it has not been tried at a provider yet. Everything else you share again yourself, a link too.',
+      text: 'Ownpace shares nothing again by itself. The <em>Sharing checklist</em> in the app lists what Ownpace could read of it, such as the files you share in Google Drive and who you share a calendar with. Is your new home a Nextcloud? Then the app can share a file, a folder or a calendar there for you after you switch, when you press <em>Share in the new account</em>. A calendar can only be shared with somebody who has an account there. In our own trial with a Nextcloud that works; it has not been tried at a provider yet. Everything else you share again yourself, a link too.',
     },
   },
   {

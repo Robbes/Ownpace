@@ -103,7 +103,7 @@ describe('what counts as new', () => {
     // This sentence is rendered verbatim on the screen and in the email, so
     // it has to stand on its own.
     expect(decision?.summary).toBe(
-      'info@acme.nl is on the old system, and no migration covers it. Nothing is copied from it.',
+      'info@acme.nl is in the old account, and no migration covers it. Nothing is copied from it.',
     );
     // The detail carries what the page builds the Dutch from.
     expect(decision?.detail).toEqual({ address: 'info@acme.nl' });

@@ -18,14 +18,14 @@
  * guard is what makes that resolution survive the next person who is asked for
  * less text. Each phrase below is a fact a customer acts on:
  *
- *  - that on a JMAP destination the check cannot compare contacts' contents,
+ *  - that at a new provider that uses JMAP the check cannot compare contacts' contents,
  *    so it counts them and checks that each one is there instead;
  *  - that an identifier of our own (a generated Message-ID) is added to the
  *    COPY and the original is never touched;
  *  - that permissions are inventoried and NOT applied for them;
  *  - that who else could open or send from a mailbox cannot be read at all,
  *    so they must note it themselves before they switch over;
- *  - that a shared mailbox needs application permissions on the source;
+ *  - that a shared mailbox needs application permissions in Microsoft 365;
  *  - that mail in Trash and Spam is not copied, and how to bring a message
  *    along (2026-12-23).
  *
@@ -92,18 +92,18 @@ describe('the caveats a customer acts on are still there', () => {
   // cannot read who else could use a mailbox; distribution lists said
   // "recreating them is manual", and say now that you recreate them yourself.
   const MUST_SURVIVE: ReadonlyArray<readonly [string, RegExp]> = [
-    ['JMAP contacts cannot be compared by content', /JMAP destination[^.]*does not compare\s+their contents/i],
+    ['JMAP contacts cannot be compared by content', /provider that uses JMAP[^.]*does not compare\s+their contents/i],
     ['…so verification checks counts and presence', /how many there are and that each one is there/i],
     // In plain words since 2026-10-18 (the owner): *an identifier of our own
     // on the copy*, where it said *a generated Message-ID on the copy*.
     ['an identifier of our own goes on the copy', /identifier of our own on the copy/i],
-    ['…and the original is never modified', /original on the source is never modified/i],
+    ['…and the original is never modified', /original in your old account is never modified/i],
     ['…and mail a connection cannot give one is not migrated', /cannot give one, which are not migrated/i],
     // Since 0171 T7 a press can share a calendar again, as it could a file.
     ['permissions are not given again by themselves', /nothing is shared again by itself/i],
     ['mailbox delegation cannot be read', /Send As\)\s+cannot be read by Ownpace at all/i],
     ['…so they capture it themselves', /Exchange Online PowerShell/i],
-    ['a shared mailbox needs application permissions', /application permissions on the source/i],
+    ['a shared mailbox needs application permissions', /application permissions in Microsoft 365/i],
     ['distribution lists are manual', /you recreate them yourself/i],
     // OneDrive's, and only OneDrive's, since 2026-11-24 (the owner): it said
     // the SharePoint files came across, and the source reads no site at all.
@@ -141,7 +141,7 @@ describe('the caveats a customer acts on are still there', () => {
   it('still says where to read about a shared mailbox, as a guide beside the row (0148 T7)', () => {
     // It named `docs/shared-mailboxes.md`, a file no customer can open. The
     // row now carries the guide's section, which the screen links.
-    const row = everyEntry().find((entry) => /application permissions on the source/i.test(wholeOf(entry)));
+    const row = everyEntry().find((entry) => /application permissions in Microsoft 365/i.test(wholeOf(entry)));
     expect(row?.guide).toBe('microsoft#application');
   });
 

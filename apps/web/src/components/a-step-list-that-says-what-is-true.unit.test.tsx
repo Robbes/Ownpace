@@ -119,12 +119,12 @@ describe('a finished migration', () => {
 });
 
 describe('Finish, in words that fit the migrations', () => {
-  it('says the switch to the new system for migrations that move no mail', () => {
+  it('says the switch to the new account for migrations that move no mail', () => {
     drawn([
       { id: 'm-files', status: 'active', label: 'Anna files', domains: ['file'] },
       { id: 'm-cal', status: 'active', label: 'Anna calendar', domains: ['calendar', 'contact'] },
     ]);
-    expect(step('finish').textContent).toContain('Switch to the new system, then end');
+    expect(step('finish').textContent).toContain('Switch to the new account, then end');
     expect(step('finish').textContent).not.toContain('mail delivery');
   });
 
@@ -159,7 +159,7 @@ describe('Finish, in words that fit the migrations', () => {
           </MemoryRouter>
         </LocaleProvider>,
       );
-      expect(step('finish').textContent).toContain('Stap over op het nieuwe systeem, en rond dan af');
+      expect(step('finish').textContent).toContain('Stap over op het nieuwe account, en rond dan af');
     } finally {
       window.localStorage.removeItem('ownpace.locale');
     }

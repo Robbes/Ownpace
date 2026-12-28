@@ -98,7 +98,7 @@ describe('the manual runbook (workplan 0027 T2)', () => {
   it('offers the steps, and says plainly that nobody does it for you', () => {
     renderPanel([row({ pattern: 'distribution_d' })]);
 
-    expect(screen.getByText(/recreated on the target by hand/)).toBeInTheDocument();
+    expect(screen.getByText(/recreated at the new provider by hand/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /step-by-step/i })).toBeInTheDocument();
   });
 
@@ -125,9 +125,9 @@ describe('nothing found', () => {
   it('refuses to claim the organisation has none', () => {
     renderPanel([]);
 
-    expect(screen.getByText(/Nothing listed; this source may not be able to list groups/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing listed; the old provider may not be able to list groups/)).toBeInTheDocument();
     // The two reasons an owner can act on — under Why?, still on the page.
-    expect(screen.getByText(/IMAP source cannot list groups/)).toBeInTheDocument();
+    expect(screen.getByText(/IMAP account cannot list groups/)).toBeInTheDocument();
     expect(screen.getByText(/application permissions/)).toBeInTheDocument();
   });
 

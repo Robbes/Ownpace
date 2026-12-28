@@ -157,7 +157,7 @@ describe('awaitingGrantRefusal, per role', () => {
       sourceCredentialKeys: ['password'],
       target: target('soverin', []),
     });
-    expect(refusal?.en).toMatch(/its destination has no password/);
+    expect(refusal?.en).toMatch(/its new account has no password/);
     expect(
       awaitingGrantRefusal({ ...none, sourceKind: 'imap', sourceCredentialKeys: ['password'], target: target('soverin', ['password']) }),
     ).toBeNull();
@@ -170,8 +170,8 @@ describe('awaitingGrantRefusal, per role', () => {
       sourceCredentialKeys: ['password'],
       target: target('cirrux', ['password'], ['file']),
     });
-    expect(refusal?.en).toMatch(/Cirrux Drive is not connected on its destination/);
-    expect(refusal?.nl).toMatch(/Cirrux Drive is nog niet verbonden met de bestemming/);
+    expect(refusal?.en).toMatch(/Cirrux Drive is not connected to its new account/);
+    expect(refusal?.nl).toMatch(/Cirrux Drive is nog niet verbonden met het nieuwe account/);
     expect(
       awaitingGrantRefusal({
         ...none,

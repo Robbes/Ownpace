@@ -158,12 +158,12 @@ describe('a share waits for its own data type’s cutover (managed)', () => {
     expect(list.body.summary.openManual).toBe(1);
     expect((list.body.grants as Array<{ id: string }>).find((g) => g.id === CALENDAR_SHARE)).toMatchObject({
       verdict: 'manual',
-      verdictTargetNl: 'deel deze agenda zelf op het nieuwe systeem, alleen lezen',
+      verdictTargetNl: 'deel deze agenda zelf in het nieuwe account, alleen lezen',
     });
     const calendar = await post(`${CALENDAR_SHARE}/decision`, { action: 'apply' });
     expect(calendar.status).toBe(409);
     expect(calendar.body.error).toBe('manual_only');
-    expect(calendar.body.message).toContain('share this calendar yourself on the new system, read-only');
+    expect(calendar.body.message).toContain('share this calendar yourself in the new account, read-only');
 
     const file = await post(`${FILE_SHARE}/decision`, { action: 'apply' });
     expect(file.status).toBe(409);

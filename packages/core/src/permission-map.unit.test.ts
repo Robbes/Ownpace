@@ -55,14 +55,14 @@ describe('calendar shares', () => {
   it('is MANUAL for every other destination, and for a caller that does not say which it is', () => {
     for (const to of [undefined, 'other'] as const) {
       const read = mapGrant(grant({ itemKey: FAMILY }), 'en', to);
-      expect(read).toEqual({ verdict: 'manual', target: 'share this calendar yourself on the new system, read-only' });
-      expect(mapGrant(grant({ itemKey: FAMILY }), 'nl', to).target).toBe('deel deze agenda zelf op het nieuwe systeem, alleen lezen');
+      expect(read).toEqual({ verdict: 'manual', target: 'share this calendar yourself in the new account, read-only' });
+      expect(mapGrant(grant({ itemKey: FAMILY }), 'nl', to).target).toBe('deel deze agenda zelf in het nieuwe account, alleen lezen');
       const write = grant({ itemKey: FAMILY, role: 'writer' });
       expect(mapGrant(write, 'en', to)).toEqual({
         verdict: 'manual',
-        target: 'share this calendar yourself on the new system, with write access',
+        target: 'share this calendar yourself in the new account, with write access',
       });
-      expect(mapGrant(write, 'nl', to).target).toBe('deel deze agenda zelf op het nieuwe systeem, met schrijfrechten');
+      expect(mapGrant(write, 'nl', to).target).toBe('deel deze agenda zelf in het nieuwe account, met schrijfrechten');
     }
   });
 
@@ -103,10 +103,10 @@ describe('calendar shares', () => {
     const m = onNextcloud({ itemKey: undefined });
     expect(m.verdict).toBe('manual');
     expect(m.target).toBe(
-      'refresh this list from the source first: Ownpace does not know yet which calendar this is. ' +
-        'Or share this calendar yourself on the new system, read-only',
+      'refresh this list from the old account first: Ownpace does not know yet which calendar this is. ' +
+        'Or share this calendar yourself in the new account, read-only',
     );
-    expect(onNextcloud({ itemKey: undefined }, 'nl').target).toContain('lees deze lijst eerst opnieuw in van de bron');
+    expect(onNextcloud({ itemKey: undefined }, 'nl').target).toContain('lees deze lijst eerst opnieuw in uit het oude account');
   });
 });
 

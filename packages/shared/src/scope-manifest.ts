@@ -355,10 +355,10 @@ export interface ScopeManifest {
  */
 const FILES_MORE = {
   en:
-    'Whatever kind of destination you choose, the check afterwards compares the number of ' +
+    'Whichever new provider you choose, the check afterwards compares the number of ' +
     'files, their total size and their contents.',
   nl:
-    'Welke soort bestemming u ook kiest, de verificatie achteraf vergelijkt het aantal ' +
+    'Welke nieuwe aanbieder u ook kiest, de verificatie achteraf vergelijkt het aantal ' +
     'bestanden, hun totale grootte en hun inhoud.',
 } as const;
 
@@ -368,12 +368,12 @@ const FILES_MORE = {
  */
 const CONTACTS_AT_JMAP = {
   en:
-    'One difference to know before you switch over: a JMAP destination cannot hand a ' +
+    'One difference to know before you switch over: a new provider that uses JMAP cannot hand a ' +
     'contact back exactly as it was written, so there the check afterwards does not compare ' +
     'their contents. It checks how many there are and that each one is there instead, and ' +
     'the report says so for every run.',
   nl:
-    'Eén verschil om te weten voordat u overstapt: een JMAP-bestemming kan een contact niet ' +
+    'Eén verschil om te weten voordat u overstapt: een nieuwe aanbieder die JMAP gebruikt, kan een contact niet ' +
     'teruggeven precies zoals het werd geschreven, dus daar vergelijkt de verificatie achteraf ' +
     'hun inhoud niet. Ze kijkt dan hoeveel het er zijn en of elk ervan er staat, en het ' +
     'rapport zegt dat elke keer.',
@@ -515,13 +515,13 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       domains: ['contact'],
       more:
         'Each contact comes across as your old account gives it to us, including fields the ' +
-        `destination has no place of its own for. ${CONTACTS_AT_JMAP.en}`,
+        `new provider has no place of its own for. ${CONTACTS_AT_JMAP.en}`,
       nl: {
         item: 'Contacten',
         detail: 'Adresboeken en contacten.',
         more:
           'Elk contact komt mee zoals uw oude account het aan ons doorgeeft, ook met velden ' +
-          `waarvoor de bestemming zelf geen vak heeft. ${CONTACTS_AT_JMAP.nl}`,
+          `waarvoor de nieuwe aanbieder zelf geen vak heeft. ${CONTACTS_AT_JMAP.nl}`,
       },
     },
     {
@@ -677,7 +677,7 @@ export const SCOPE_MANIFEST: ScopeManifest = {
         'Since iOS 13 and macOS Catalina, Apple keeps upgraded Reminders where only its own ' +
         'apps can read them, so no other app, Ownpace included, can reach them. Reminders ' +
         'that were never upgraded, and task lists in other calendar accounts, are copied as ' +
-        'they were written. Your destination must keep task lists, as Nextcloud and Soverin ' +
+        'they were written. Your new provider must keep task lists, as Nextcloud and Soverin ' +
         'do: one that keeps only calendars refuses each task, and lists it under Failures.',
       appliesTo: ['standards'],
       domains: ['task'],
@@ -689,8 +689,8 @@ export const SCOPE_MANIFEST: ScopeManifest = {
           'Sinds iOS 13 en macOS Catalina bewaart Apple bijgewerkte Herinneringen zo dat alleen ' +
           'de eigen apps van Apple ze kunnen lezen; geen andere app, ook Ownpace niet, kan erbij. ' +
           'Herinneringen die nooit zijn bijgewerkt, en takenlijsten in andere agenda-accounts, ' +
-          'worden gekopieerd zoals ze werden geschreven. Uw bestemming moet takenlijsten ' +
-          'bewaren, zoals Nextcloud en Soverin doen: een bestemming die alleen agenda’s bewaart, ' +
+          'worden gekopieerd zoals ze werden geschreven. Uw nieuwe aanbieder moet takenlijsten ' +
+          'bewaren, zoals Nextcloud en Soverin doen: een aanbieder die alleen agenda’s bewaart, ' +
           'weigert elke taak, en zet die onder Mislukkingen.',
       },
     },
@@ -717,7 +717,7 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       more:
         'It is copied like any other mailbox: every folder, Sent, Drafts and Archive included, ' +
         'each message once, with the same checks afterwards. An administrator has to grant ' +
-        'your own app registration application permissions on the source. The Microsoft 365 ' +
+        'your own app registration application permissions in Microsoft 365. The Microsoft 365 ' +
         "account button reads only the signed-in person's own mailbox, so it cannot copy a " +
         'shared one.',
       // The administrator's steps for that registration (0148 T7).
@@ -728,7 +728,7 @@ export const SCOPE_MANIFEST: ScopeManifest = {
         more:
           'Hij wordt gemigreerd zoals elke andere mailbox: elke map, ook Verzonden, Concepten en ' +
           'Archief, elk bericht één keer, met dezelfde verificatie achteraf. Een beheerder moet ' +
-          'uw eigen appregistratie toepassingsmachtigingen op de bron geven. De knop Microsoft ' +
+          'uw eigen appregistratie toepassingsmachtigingen in Microsoft 365 geven. De knop Microsoft ' +
           '365 account leest alleen de eigen mailbox van wie zich aanmeldt, dus daarmee kan geen ' +
           'gedeelde mailbox worden gemigreerd.',
       },
@@ -742,7 +742,7 @@ export const SCOPE_MANIFEST: ScopeManifest = {
         'Not done for you. Each list and its members are read and shown, and you get ' +
         "step-by-step instructions with each list's address and exactly who must receive its " +
         'mail, including which lists cannot be recreated from them because their members could ' +
-        'not be read. None of the destinations offers us a way to create a mail group.',
+        'not be read. None of the new providers offers us a way to create a mail group.',
       nl: {
         item: 'Distributielijsten',
         detail: 'We zetten ze met hun leden voor u op een rij; u maakt ze zelf opnieuw aan.',
@@ -750,7 +750,7 @@ export const SCOPE_MANIFEST: ScopeManifest = {
           'Dit gebeurt niet voor u. Elke lijst en haar leden worden gelezen en getoond, en u krijgt ' +
           'stap voor stap het adres van elke lijst en precies wie haar mail moet ontvangen, ook ' +
           'welke lijsten u er niet mee opnieuw kunt maken omdat hun leden niet te lezen waren. ' +
-          'Geen van de bestemmingen biedt ons een manier om een mailgroep aan te maken.',
+          'Geen van de nieuwe aanbieders biedt ons een manier om een mailgroep aan te maken.',
       },
     },
     {
@@ -763,14 +763,14 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       domains: ['email'],
       more:
         'We need one to copy each message exactly once; its technical name is Message-ID. The ' +
-        'original on the source is never modified. The count before you start says how many ' +
+        'original in your old account is never modified. The count before you start says how many ' +
         'messages get one, and how many this connection cannot give one, which are not migrated.',
       nl: {
         item: 'Mail zonder berichtkenmerk',
         detail: 'Gemigreerd met een eigen kenmerk op de kopie, waar de verbinding dat toelaat.',
         more:
           'We hebben er een nodig om elk bericht precies één keer te migreren; de technische naam ' +
-          'is Message-ID. Het origineel op de bron wordt nooit gewijzigd. De telling voordat u ' +
+          'is Message-ID. Het origineel in uw oude account wordt nooit gewijzigd. De telling voordat u ' +
           'start, zegt hoeveel berichten er een krijgen, en hoeveel deze verbinding er geen kan ' +
           'geven; die worden niet gemigreerd.',
       },

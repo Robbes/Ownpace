@@ -72,7 +72,7 @@ export const en = {
   'grant.from': 'From',
   'grant.to': 'To',
   'grant.toWhere': '{provider} at {host}',
-  'grant.check': 'Only continue if you know who asked and the destination is yours or your organisation’s.',
+  'grant.check': 'Only continue if you know who asked and the new account is yours or your organisation’s.',
   'grant.readOnly':
     'Read-only. Ownpace cannot delete or change anything in your account. You sign in to Google yourself, on Google’s own page. Nobody else sees your password. The organisation does not, and Ownpace does not either.',
   // "Read-only" only where Google enforces it (workplan 0144 T3 (c)): the box
@@ -364,7 +364,7 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.from': 'Van',
   'grant.to': 'Naar',
   'grant.toWhere': '{provider} op {host}',
-  'grant.check': 'Ga alleen verder als u de aanvrager kent en de bestemming van u of uw organisatie is.',
+  'grant.check': 'Ga alleen verder als u de aanvrager kent en het nieuwe account van u of uw organisatie is.',
   'grant.readOnly':
     'Alleen lezen. Ownpace kan in uw account niets verwijderen of wijzigen. U logt zelf in bij Google, op de pagina van Google zelf. Niemand anders ziet uw wachtwoord. De organisatie niet, en Ownpace ook niet.',
   'grant.readsOnly':

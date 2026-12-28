@@ -1100,17 +1100,17 @@ export async function runAllDomains(
       if (outcome.deletions) {
         log.warn(
           `[Worker] ${domain}: ${outcome.deletions} item(s) have gone from the source but are ` +
-            'still on the target — someone deleted them in the old system after they were ' +
+            'still on the target — someone deleted them in the old account after they were ' +
             'copied. Nothing was removed here: §11.1 leaves lifecycle to the owner, and this ' +
             'tool never deletes on a target. Review them at GET /deletions and either accept ' +
-            'the new system keeping its copy, or remove it there yourself.',
+            'the new account keeping its copy, or remove it there yourself.',
         );
       }
       if (outcome.conflicted) {
         log.warn(
           `[Worker] ${domain}: ${outcome.conflicted} item(s) changed on the source, but the ` +
             'copies on the target had been edited since we wrote them — someone is already ' +
-            'working in the new system. Their versions were left untouched (hard rule 2) and ' +
+            'working in the new account. Their versions were left untouched (hard rule 2) and ' +
             'those items will not be overwritten again. The source change was NOT applied.',
         );
       }

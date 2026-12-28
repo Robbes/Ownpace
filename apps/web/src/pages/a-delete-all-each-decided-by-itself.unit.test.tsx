@@ -2,7 +2,7 @@
 
 /**
  * DELETE ALL OF THESE HERE TOO (workplan 0164 T3; ADR-0024, amended
- * 2026-11-21): one press on *Deleted on the old system* for the rows that
+ * 2026-11-21): one press on *Deleted in the old account* for the rows that
  * have a delete button of their own, each pressed in turn through the same
  * call, each decided by itself.
  *
@@ -261,7 +261,7 @@ describe('one confirmation, a control of its own', () => {
     renderScreen();
 
     fireEvent.click(await screen.findByRole('button', { name: en['deletions.all'] }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete these 3 on the new system?' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete these 3 in the new account?' });
     expect(within(dialog).getByRole('button', { name: en['deletions.all.confirm.no'] })).toHaveFocus();
     expect(applyDeletion).not.toHaveBeenCalled();
     expect(fetchDeletions).toHaveBeenCalledTimes(1);
@@ -306,7 +306,7 @@ describe('one confirmation, a control of its own', () => {
     screen.getByRole('button', { name: en['asof.refresh'] }).focus();
     expect(no).toHaveFocus();
     // Escape from anywhere in it: here after a click on its words, which are no button.
-    await user.click(within(dialog).getByText('Delete these 2 on the new system?'));
+    await user.click(within(dialog).getByText('Delete these 2 in the new account?'));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(applyDeletion).not.toHaveBeenCalled();
@@ -362,7 +362,7 @@ describe('one confirmation, a control of its own', () => {
     applyDeletion.mockImplementation(async (_m: string, hash: string) => removed(hash));
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: en['deletions.all'] }));
-    expect(await screen.findByRole('alertdialog', { name: 'Delete these 2 on the new system?' })).toBeInTheDocument();
+    expect(await screen.findByRole('alertdialog', { name: 'Delete these 2 in the new account?' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: en['asof.refresh'] }));
     await screen.findByText('Event c');
     fireEvent.click(await confirmButton(2));
@@ -388,7 +388,7 @@ describe('one confirmation, a control of its own', () => {
     applyDeletion.mockImplementation(async (_m: string, hash: string) => removed(hash));
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: en['deletions.all'] }));
-    expect(await screen.findByRole('alertdialog', { name: 'Delete these 2 on the new system?' })).toBeInTheDocument();
+    expect(await screen.findByRole('alertdialog', { name: 'Delete these 2 in the new account?' })).toBeInTheDocument();
     const binChips = () => screen.queryAllByText(en['evidence.trashed']).length;
     expect(binChips()).toBe(counted === 'trashed' ? 1 : 0);
     fireEvent.click(screen.getByRole('button', { name: en['asof.refresh'] }));
@@ -469,7 +469,7 @@ describe('the bin’s rows, counted apart', () => {
     applyDeletion.mockImplementation(async (_m: string, hash: string) => removed(hash));
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: en['deletions.all'] }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete these 3 on the new system?' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete these 3 in the new account?' });
     expect(within(dialog).getByText(split(1, 2))).toBeInTheDocument();
     expect(within(dialog).getByText(en['deletions.all.confirm.bin'])).toBeInTheDocument();
     // Said to a screen reader as part of what the confirmation asks.
@@ -504,7 +504,7 @@ describe('the bin’s rows, counted apart', () => {
     );
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: en['deletions.all'] }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete these 3 on the new system?' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete these 3 in the new account?' });
     expect(within(dialog).getByText(split(1, 2))).toBeInTheDocument();
     expect(within(dialog).queryByText(en['deletions.all.confirm.bin'])).not.toBeInTheDocument();
   });
@@ -513,9 +513,9 @@ describe('the bin’s rows, counted apart', () => {
     fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion('a'), deletion('b')] }));
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: en['deletions.all'] }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete these 2 on the new system?' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete these 2 in the new account?' });
     expect(within(dialog).queryByText(en['deletions.all.confirm.bin'])).not.toBeInTheDocument();
-    expect(within(dialog).queryByText(/Reported by the source:/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/Reported by the old provider:/)).not.toBeInTheDocument();
     expect(within(dialog).queryByText(/bin/)).not.toBeInTheDocument();
   });
 
@@ -529,7 +529,7 @@ describe('the bin’s rows, counted apart', () => {
       );
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: en['deletions.all'] }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete these 2 on the new system?' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete these 2 in the new account?' });
     expect(within(dialog).getByText(split(1, 1))).toBeInTheDocument();
     // The page reads the list again under the open confirmation, and grows a row from the bin.
     fireEvent.click(screen.getByRole('button', { name: en['asof.refresh'] }));
@@ -639,7 +639,7 @@ describe('each row decided by itself, and what the page says afterwards', () => 
     deletion('e'),
   ];
   const answers = async (_m: string, hash: string) => {
-    if (hash === 'b') throw refusal('edited_on_target', 'Somebody has edited this item in the new system since we copied it.');
+    if (hash === 'b') throw refusal('edited_on_target', 'Somebody has edited this item in the new account since we copied it.');
     if (hash === 'c') throw refusal('not_ours', 'The copy on the target was already there before this migration ran.');
     if (hash === 'e') throw refusal('already_applied', 'The target copy of this item has already been removed.', 404);
     return removed(hash);
@@ -668,7 +668,7 @@ describe('each row decided by itself, and what the page says afterwards', () => 
     expect(within(notDeleted).getByText(en['deletions.refused.notOurs'])).toBeInTheDocument();
     // The server's own words and code, verbatim, beside each.
     expect(
-      within(notDeleted).getByText('Somebody has edited this item in the new system since we copied it. (edited_on_target)'),
+      within(notDeleted).getByText('Somebody has edited this item in the new account since we copied it. (edited_on_target)'),
     ).not.toHaveAttribute('lang');
     expect(screen.queryByRole('heading', { name: new RegExp(`^${en['deletions.all.unknown']}`) })).not.toBeInTheDocument();
     expect(orderedHashes()).toEqual(['a', 'b', 'c', 'd', 'e']);
@@ -717,7 +717,7 @@ describe('each row decided by itself, and what the page says afterwards', () => 
       // Our own database failed right after it (2026-12-24): the next copy would go with nothing to say so either.
       fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion('a'), deletion('b'), deletion('c')] }));
       applyDeletion.mockImplementation(async (_m: string, hash: string) => {
-        if (hash === 'a') throw refusal('removed_record_pending', 'The copy was removed from the new system.', 500);
+        if (hash === 'a') throw refusal('removed_record_pending', 'The copy was removed from the new account.', 500);
         return removed(hash);
       });
       renderScreen({ locale });
@@ -1317,7 +1317,7 @@ describe('a second press', () => {
   it('orders only what is still waiting: nothing deleted is ordered again', async () => {
     fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion('a'), deletion('b'), deletion('c')] }));
     applyDeletion.mockImplementation(async (_m: string, hash: string) => {
-      if (hash === 'b') throw refusal('edited_on_target', 'Somebody has edited this item in the new system.');
+      if (hash === 'b') throw refusal('edited_on_target', 'Somebody has edited this item in the new account.');
       return removed(hash);
     });
     const first = renderScreen();
@@ -1354,19 +1354,19 @@ describe('the words say what is true in every case they are said in', () => {
   it('a removal already made is said of the copy, never as the item deleted: it can follow a move', () => {
     // `already_applied` also answers a deletion whose old copy a move removed
     // (`applyRelocation`), and that item is not gone: it lives on, moved.
-    expect(en['deletions.refused.alreadyApplied']).toMatch(/^The copy on the new system had already been removed/);
+    expect(en['deletions.refused.alreadyApplied']).toMatch(/^The copy in the new account had already been removed/);
     expect(en['deletions.refused.alreadyApplied']).not.toMatch(/delet/i);
-    expect(nl['deletions.refused.alreadyApplied']).toMatch(/^De kopie op het nieuwe systeem was al verwijderd/);
+    expect(nl['deletions.refused.alreadyApplied']).toMatch(/^De kopie in het nieuwe account was al verwijderd/);
     expect(en['deletions.all.alreadyRemoved']).toMatch(/^Copy already removed/);
     expect(nl['deletions.all.alreadyRemoved']).toMatch(/^Kopie al verwijderd/);
   });
 
-  it('a row with only an assumption left says the old system does not say so now, which a run and a single press both meet', () => {
+  it('a row with only an assumption left says the old account does not say so now, which a run and a single press both meet', () => {
     // In a run the row had positive evidence when the list was read again,
     // and lost it during the run: "never said so" would be untrue there.
-    expect(en['deletions.refused.weakEvidence']).toMatch(/^The old system does not say it was deleted, so it is only assumed to be\./);
+    expect(en['deletions.refused.weakEvidence']).toMatch(/^The old provider does not say it was deleted, so it is only assumed to be\./);
     expect(en['deletions.refused.weakEvidence']).not.toMatch(/never/);
-    expect(nl['deletions.refused.weakEvidence']).toMatch(/^Het oude systeem meldt niet dat het verwijderd is, dus het is alleen een vermoeden\./);
+    expect(nl['deletions.refused.weakEvidence']).toMatch(/^De oude aanbieder meldt niet dat het verwijderd is, dus het is alleen een vermoeden\./);
     expect(nl['deletions.refused.weakEvidence']).not.toMatch(/heeft niet gemeld/);
   });
 
@@ -1376,8 +1376,8 @@ describe('the words say what is true in every case they are said in', () => {
   });
 
   it('a removal that is not written down yet says that it was deleted, and what ends it, and nothing of a database', () => {
-    expect(en['deletions.refused.removedRecordPending']).toMatch(/^It was deleted on the new system\. .*Delete it here once more later/);
-    expect(nl['deletions.refused.removedRecordPending']).toMatch(/^Het is op het nieuwe systeem verwijderd\. .*Verwijder het hier later nog een keer/);
+    expect(en['deletions.refused.removedRecordPending']).toMatch(/^It was deleted in the new account\. .*Delete it here once more later/);
+    expect(nl['deletions.refused.removedRecordPending']).toMatch(/^Het is in het nieuwe account verwijderd\. .*Verwijder het hier later nog een keer/);
     for (const words of [en, nl]) {
       expect(words['deletions.refused.removedRecordPending']).not.toMatch(/database|not deleted|niet verwijderd|mislukt/i);
     }

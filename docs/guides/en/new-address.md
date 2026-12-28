@@ -21,7 +21,7 @@ Do these four things first. They keep mail from getting lost while you work thro
 3. At the old provider, turn on forwarding to your new address. Mail sent to the old address is then passed on to the new one.
 4. At the old provider, turn on an automatic reply that says your address has changed, and gives the new one. People who write to you themselves then know at once.
 
-Forwarding and the automatic reply are settings of the old provider: you turn them on yourself, in its settings. Ownpace changes nothing there. **Finish** names the same two things, under **Move delivery to the new system**. If the old provider offers no forwarding, look in the old mailbox yourself now and then.
+Forwarding and the automatic reply are settings of the old provider: you turn them on yourself, in its settings. Ownpace changes nothing there. **Finish** names the same two things, under **Move delivery to the new account**. If the old provider offers no forwarding, look in the old mailbox yourself now and then.
 
 Do not close or delete anything yet. [When to close the old account](#when-to-close) says when it is time.
 

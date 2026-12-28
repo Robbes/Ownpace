@@ -109,7 +109,7 @@ describe('the checklist', () => {
 
     expect(await screen.findByText(/1 \/ 3 settled/)).toBeInTheDocument();
     expect(
-      screen.getByText('1 row needs a step from you on the new system; mark it done here afterwards.'),
+      screen.getByText('1 row needs a step from you in the new account; mark it done here afterwards.'),
     ).toBeInTheDocument();
   });
 
@@ -144,7 +144,7 @@ describe('the checklist', () => {
     const input = (await screen.findByDisplayValue('anna@old.example.nl')) as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'anna@new.example.nl' } });
     // Two-step: the first click arms, the second fires.
-    const applyButton = screen.getByText('Share on the new system');
+    const applyButton = screen.getByText('Share in the new account');
     fireEvent.click(applyButton);
     fireEvent.click(screen.getByText('Press again: this shares and sends an invitation'));
 
@@ -168,7 +168,7 @@ describe('the checklist', () => {
     const inputs = await screen.findAllByDisplayValue('anna@old.example.nl');
     expect(inputs).toHaveLength(2);
     fireEvent.change(inputs[0]!, { target: { value: 'anna@new.example.nl' } });
-    const applyButtons = screen.getAllByText('Share on the new system');
+    const applyButtons = screen.getAllByText('Share in the new account');
     fireEvent.click(applyButtons[0]!);
     fireEvent.click(screen.getByText('Press again: this shares and sends an invitation'));
     await waitFor(() => expect(decideSharing).toHaveBeenCalled());
@@ -193,7 +193,7 @@ describe('the checklist', () => {
     });
     renderScreen();
 
-    const press = (await screen.findByText('Share on the new system')).closest('button')!;
+    const press = (await screen.findByText('Share in the new account')).closest('button')!;
     expect(press.className).not.toMatch(/red/);
     // No bin, in either state. `lucide-react` renders its name into the
     // class, so this catches the icon coming back by any route.
@@ -238,7 +238,7 @@ describe('the checklist', () => {
     );
     renderScreen();
 
-    fireEvent.click(await screen.findByText('Share on the new system'));
+    fireEvent.click(await screen.findByText('Share in the new account'));
     fireEvent.click(screen.getByText('Press again: this shares and sends an invitation'));
 
     expect(
@@ -269,7 +269,7 @@ describe('the blind spots after a rescan', () => {
     fetchSharing.mockResolvedValue(empty);
     rescanSharing.mockResolvedValue(answer);
     renderScreen();
-    fireEvent.click(await screen.findByRole('button', { name: /Refresh from the source/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Refresh from the old account/ }));
     expect(await screen.findByText('Who has access here was not read: x.')).toBeInTheDocument();
     expect(screen.queryByText(/inventor/i)).not.toBeInTheDocument();
   });
@@ -358,7 +358,7 @@ describe('a refused rescan, in the reader’s language', () => {
       }),
     );
     renderScreen();
-    fireEvent.click(await screen.findByRole('button', { name: /Refresh from the source/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Refresh from the old account/ }));
     expect(await screen.findByText(A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en)).toBeInTheDocument();
     expect(screen.queryByText(EN_REQUEST_FAILED)).not.toBeInTheDocument();
   });
@@ -368,7 +368,7 @@ describe('a refused rescan, in the reader’s language', () => {
     const said = 'This mapping does not state which mailbox it reads, so its sharing cannot be inventoried.';
     rescanSharing.mockRejectedValue(refused({ error: 'address_unstated', message: said }));
     renderScreen();
-    fireEvent.click(await screen.findByRole('button', { name: /Refresh from the source/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Refresh from the old account/ }));
     expect(await screen.findByText(said)).toBeInTheDocument();
   });
 
@@ -431,13 +431,13 @@ describe('a refused rescan, in the reader’s language', () => {
     fetchSharing.mockResolvedValue(empty);
     rescanSharing.mockRejectedValue(new Error('Network Error'));
     renderScreen();
-    fireEvent.click(await screen.findByRole('button', { name: /Refresh from the source/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Refresh from the old account/ }));
     expect(await screen.findByText(EN_REQUEST_FAILED)).toBeInTheDocument();
   });
 });
 
 /**
- * A share the new system refused, in the reader's language (workplan 0136 T3,
+ * A share the new account refused, in the reader's language (workplan 0136 T3,
  * a share's refusal on apply). On managed the API writes that refusal itself,
  * in both languages (`message` and `messageNl`, since 0182 T3), and never in
  * the server's words; the page shows the half in its language, and the
@@ -446,8 +446,8 @@ describe('a refused rescan, in the reader’s language', () => {
  * `reasonNl`, is read no more: no server says them.
  */
 describe('a refused share in the reader’s language', () => {
-  const EN = 'The new system refused this share (status 403). Reference 0136f5aa.';
-  const NL = 'Het nieuwe systeem weigerde dit delen (status 403). Referentie 0136f5aa.';
+  const EN = 'The new account refused this share (status 403). Reference 0136f5aa.';
+  const NL = 'Het nieuwe account weigerde dit delen (status 403). Referentie 0136f5aa.';
 
   async function refusedIn(
     locale: 'en' | 'nl',
@@ -473,7 +473,7 @@ describe('a refused share in the reader’s language', () => {
         </QueryClientProvider>
       </LocaleProvider>,
     );
-    const apply = locale === 'nl' ? 'Delen op het nieuwe systeem' : 'Share on the new system';
+    const apply = locale === 'nl' ? 'Delen in het nieuwe account' : 'Share in the new account';
     const armed =
       locale === 'nl'
         ? 'Druk nogmaals: dit deelt en stuurt een uitnodiging'
@@ -594,7 +594,7 @@ describe('the rows in the reader\u2019s language', () => {
   it('one open manual row is one row, in Dutch', async () => {
     inDutch([row({ id: 'g1', verdict: 'manual', verdictTargetNl: NL_LINE })], 1);
     expect(
-      await screen.findByText('1 regel vraagt een stap van u op het nieuwe systeem; vink die hier daarna af.'),
+      await screen.findByText('1 regel vraagt een stap van u in het nieuwe account; vink die hier daarna af.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/regel\(s\)/)).toBeNull();
   });
@@ -607,7 +607,7 @@ describe('the rows in the reader\u2019s language', () => {
     });
     renderScreen();
     expect(
-      await screen.findByText('2 rows need a step from you on the new system; mark them done here afterwards.'),
+      await screen.findByText('2 rows need a step from you in the new account; mark them done here afterwards.'),
     ).toBeInTheDocument();
   });
 
@@ -646,7 +646,7 @@ describe('a grantee from the address changes (workplan 0168 T6, §2.4)', () => {
     renderScreen();
     expect(await screen.findByDisplayValue('anna@example.org')).toBeInTheDocument();
     expect(screen.getByText('From your address changes')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Share on the new system'));
+    fireEvent.click(screen.getByText('Share in the new account'));
     fireEvent.click(screen.getByText('Press again: this shares and sends an invitation'));
     await waitFor(() =>
       expect(decideSharing).toHaveBeenCalledWith('m1', 'g1', { action: 'apply', grantee: 'anna@example.org' }),
@@ -666,9 +666,9 @@ describe('a grantee from the address changes (workplan 0168 T6, §2.4)', () => {
 
 /**
  * A CALENDAR IN THE LIST (workplan 0171 T7). It is no item of a folder, so the
- * page does not say that the old system did not say where it sits. And its
+ * page does not say that the old account did not say where it sits. And its
  * press is another one than a file's: no invitation goes out by mail, the
- * person needs an account on the new system, and they see all of the calendar.
+ * person needs an account at the new provider, and they see all of the calendar.
  */
 describe('a calendar in the list', () => {
   const calendar = row({
@@ -709,15 +709,15 @@ describe('a calendar in the list', () => {
       [
         'en',
         'Calendar',
-        'They need an account on the new system: enter its name or address. They will then see the whole calendar there, also what was already in it.',
-        'Share on the new system',
+        'They need an account at the new provider: enter its name or address. They will then see the whole calendar there, also what was already in it.',
+        'Share in the new account',
         'Press again: this shares the whole calendar',
       ],
       [
         'nl',
         'Agenda',
-        'Deze persoon heeft een account op het nieuwe systeem nodig. Vul de naam of het adres daarvan in. Daarna ziet deze persoon de hele agenda, ook wat er al in stond.',
-        'Delen op het nieuwe systeem',
+        'Deze persoon heeft een account bij de nieuwe aanbieder nodig. Vul de naam of het adres daarvan in. Daarna ziet deze persoon de hele agenda, ook wat er al in stond.',
+        'Delen in het nieuwe account',
         'Druk nogmaals: dit deelt de hele agenda',
       ],
     ] as const) {
@@ -750,12 +750,12 @@ describe('a calendar in the list', () => {
     expect(screen.getByText(said)).toBeInTheDocument();
   });
 
-  it('leaves a file’s right in the old system’s own word', async () => {
+  it('leaves a file’s right in the old account’s own word', async () => {
     await shown([row({ id: 'f9', onLabel: 'budget.xlsx', role: 'writer' })], 'nl');
     expect(screen.getByText('writer')).toBeInTheDocument();
   });
 
-  it('is never said to sit nowhere, alone or beside files that the old system did place', async () => {
+  it('is never said to sit nowhere, alone or beside files that the old account did place', async () => {
     const inFolder = row({ id: 'f1', onLabel: 'Plans', itemKey: 'F', parentKey: 'root', isContainer: true });
     const file = row({ id: 'f2', onLabel: 'loose.odt' });
     await shown([calendar]);

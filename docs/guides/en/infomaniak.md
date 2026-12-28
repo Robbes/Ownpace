@@ -62,6 +62,6 @@ What Infomaniak itself answers, this service shows word for word, in the server'
 
 ## Stopping {#leaving}
 
-- A migration is deleted under **Migrations**. The confirmation says what that does: **Removes the migration’s settings and record; nothing at your source or destination is touched.** What was already copied stays at Infomaniak.
+- A migration is deleted under **Migrations**. The confirmation says what that does: **This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.** What was already copied stays at Infomaniak.
 - An account is deleted under **Accounts**, with **Delete**. That deletes this service's copy of both logins. The passwords themselves stay valid at Infomaniak, and the screen says so too: **We deleted our copy; this provider has no revocation we can trigger.**
 - So revoke them at Infomaniak, each on its own: the application password in the Manager under **Application passwords**, and the mailbox's password on the address's **Devices** tab. The address's other devices keep working. If two-step validation is off, the sync login was your Infomaniak password itself: change it to end it.

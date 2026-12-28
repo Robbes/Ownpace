@@ -188,7 +188,7 @@ export const en = {
   // destination a person connects with their own password, the wrong
   // passwords on their live link, and a card locked after five. Counts only:
   // never the server's own words for a refusal.
-  'person.awaiting.destination': 'Waits for {name} to connect the destination {account}.',
+  'person.awaiting.destination': 'Waits for {name} to connect the new account {account}.',
   'person.awaiting.tries': 'Wrong passwords for {account} on this link: {n}. Tries left: {left}.',
   'person.awaiting.locked': '{account} is locked on this link after five tries. Make {name} a new link.',
   'person.awaiting.unread': 'Which of these wait for {name} to connect could not be read.',
@@ -227,7 +227,7 @@ export const en = {
   'person.step.confirmed.done': 'Ready to read',
   'person.step.finish.notYet': 'Switch mail delivery, then end',
   // Finish of migrations that move no mail: there is no mail delivery to switch.
-  'person.step.finish.notYet.noMail': 'Switch to the new system, then end',
+  'person.step.finish.notYet.noMail': 'Switch to the new account, then end',
   'person.step.finish.done': 'Finished',
   // Every migration switched, and one is kept in step after it (the continuous lane).
   'person.step.finish.continuous': 'Switched, and kept in step',
@@ -359,7 +359,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Wacht tot {name} verbindt en start dan vanzelf: een andere migratie van {name} is al gestart.',
   'person.awaiting.reviewAndStart': 'Wacht tot {name} verbindt. Open daarna Details om deze te controleren en te starten.',
   'person.awaiting.ranBefore': 'Wacht tot {name} opnieuw verbindt.',
-  'person.awaiting.destination': 'Wacht tot {name} de bestemming {account} verbindt.',
+  'person.awaiting.destination': 'Wacht tot {name} het nieuwe account {account} verbindt.',
   'person.awaiting.tries': 'Onjuiste wachtwoorden voor {account} met deze link: {n}. Pogingen over: {left}.',
   'person.awaiting.locked': '{account} is geblokkeerd voor deze link na vijf pogingen. Maak een nieuwe link voor {name}.',
   'person.awaiting.unread': 'Welke hiervan wachten tot {name} verbindt, kon niet worden gelezen.',
@@ -392,7 +392,7 @@ export const nl: Record<keyof typeof en, string> = {
   'person.step.confirmed.notYet': 'Na de verificatie',
   'person.step.confirmed.done': 'Klaar om te lezen',
   'person.step.finish.notYet': 'Zet de e-mailbezorging om, en rond dan af',
-  'person.step.finish.notYet.noMail': 'Stap over op het nieuwe systeem, en rond dan af',
+  'person.step.finish.notYet.noMail': 'Stap over op het nieuwe account, en rond dan af',
   'person.step.finish.done': 'Afgerond',
   'person.step.finish.continuous': 'Overgestapt, en wordt bijgehouden',
   'person.step.finish.recentOnly': 'Na Alles kopiëren',

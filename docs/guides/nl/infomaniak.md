@@ -62,6 +62,6 @@ Wat Infomaniak zelf antwoordt, toont deze dienst woordelijk, in de taal van de s
 
 ## Stoppen {#leaving}
 
-- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Verwijdert enkel instellingen en registratie van uw migratie in Ownpace, niets bij uw bron of bestemming.** Wat al gemigreerd is, blijft bij Infomaniak staan.
+- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gemigreerd is, blijft bij Infomaniak staan.
 - Een account verwijdert u onder **Accounts** met **Verwijderen**. Daarmee verdwijnt de kopie van beide aanmeldingen bij deze dienst. De wachtwoorden zelf blijven bij Infomaniak geldig, en het scherm zegt dat ook: **Wij hebben onze kopie verwijderd; deze aanbieder biedt geen manier om intrekking door ons te forceren.**
 - Trek ze daarom bij Infomaniak in, elk apart: het app-wachtwoord in de Manager onder **Application passwords**, en het wachtwoord van de mailbox op het tabblad **Devices** van het adres. De andere apparaten van het adres blijven werken. Staat verificatie in twee stappen uit, dan was de synchronisatie-aanmelding uw Infomaniak-wachtwoord zelf: wijzig het om die te beëindigen.

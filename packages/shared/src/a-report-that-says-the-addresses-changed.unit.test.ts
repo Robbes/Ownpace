@@ -132,12 +132,12 @@ describe('Addresses changed', () => {
       ],
     });
     expect(said.lines[1]).toEqual({
-      en: 'Calendars: 0 copies carry a new address. 2 wait for the next pass. 1 keeps the old address, because the new system offers no safe way to update it.',
-      nl: "Agenda's: 0 kopieën hebben een nieuw adres. 2 wachten op de volgende ronde. 1 houdt het oude adres, omdat het nieuwe systeem geen veilige manier biedt om die bij te werken.",
+      en: 'Calendars: 0 copies carry a new address. 2 wait for the next pass. 1 keeps the old address, because the new provider offers no safe way to update it.',
+      nl: "Agenda's: 0 kopieën hebben een nieuw adres. 2 wachten op de volgende ronde. 1 houdt het oude adres, omdat de nieuwe aanbieder geen veilige manier biedt om die bij te werken.",
     });
     expect(said.lines[2]).toEqual({
-      en: 'Tasks: 2 copies carry a new address. 2 keep the old address, because the new system offers no safe way to update them.',
-      nl: 'Taken: 2 kopieën hebben een nieuw adres. 2 houden het oude adres, omdat het nieuwe systeem geen veilige manier biedt om ze bij te werken.',
+      en: 'Tasks: 2 copies carry a new address. 2 keep the old address, because the new provider offers no safe way to update them.',
+      nl: 'Taken: 2 kopieën hebben een nieuw adres. 2 houden het oude adres, omdat de nieuwe aanbieder geen veilige manier biedt om ze bij te werken.',
     });
   });
 

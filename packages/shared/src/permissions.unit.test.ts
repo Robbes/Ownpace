@@ -158,7 +158,7 @@ describe('a source that is neither Microsoft nor Google (the owner, 2026-10-14)'
 
   it('says each as a blind spot, never as "nothing there" (hard rule 9)', () => {
     for (const text of said) {
-      expect(text).toContain('not read by Ownpace for this kind of source');
+      expect(text).toContain('not read by Ownpace for this kind of account');
       expect(text).toContain('nothing was looked at');
       expect(text).toContain('before you switch over');
     }

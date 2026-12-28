@@ -89,14 +89,14 @@ const WORDS = {
       'listed. Every other right in the account is left out.',
     nothingApplied:
       '**Nothing in this document has been applied, and nothing will be applied automatically.** ' +
-      'Where a right has a clean equivalent on the target, that equivalent is named — but ' +
+      'Where a right has a clean equivalent in the new account, that equivalent is named — but ' +
       'creating it is a step for a person. This report is read-only by construction: it never ' +
-      'writes to either system.',
+      'writes to either account.',
     breaksQuietly:
       'Permissions are the part of a migration that breaks quietly. Mail, calendars and files ' +
       'move and you can see that they moved; a delegation that did not move shows up as ' +
       'somebody unable to do their job on the first Monday after you switch over.',
-    conduct: '## What the target will do with what we write',
+    conduct: '## What the new provider will do with what we write',
     conductInEnglish: '',
     // In a tester's words since 2026-10-16 (the owner): "could NOT be
     // inventoried" and "at cutover" were the developer's.
@@ -109,18 +109,18 @@ const WORDS = {
     noneFound:
       '_No rights were found in the categories that were read._ Read the section ' +
       'above before concluding that nothing is shared.',
-    tableHead: '| What | Who | Right | On the target |',
+    tableHead: '| What | Who | Right | In the new account |',
     viaLink: '_anyone with the link_',
     notStated: '_not stated_',
     byHand: '**by hand**',
     steps: '## The steps only you can do',
     noSteps:
       '_Nothing in the categories that were read needs a manual decision._ That is not the ' +
-      'same as "nothing needs doing" — everything above still has to be created on the ' +
-      'target, and nothing in the first section was read.',
+      'same as "nothing needs doing" — everything above still has to be created in the ' +
+      'new account, and nothing in the first section was read.',
   },
   // The owner's conventions: short sentences, "u", *migratie*, and the app's
-  // own words for the same things (postvak, rechten, het nieuwe systeem,
+  // own words for the same things (postvak, rechten, het nieuwe account,
   // overstap, handmatig, iedereen met de link).
   nl: {
     title: '# Wie kan wat zien, en wat gebeurt ermee',
@@ -131,14 +131,14 @@ const WORDS = {
       'staan hierin. Alle andere rechten in het account zijn weggelaten.',
     nothingApplied:
       '**Niets in dit document is toegepast, en niets wordt vanzelf toegepast.** ' +
-      'Heeft een recht een duidelijke tegenhanger op het nieuwe systeem, dan staat die erbij. ' +
+      'Heeft een recht een duidelijke tegenhanger in het nieuwe account, dan staat die erbij. ' +
       'Die aanmaken doet u zelf. Dit rapport leest alleen: het schrijft nooit naar het oude ' +
-      'of het nieuwe systeem.',
+      'of het nieuwe account.',
     breaksQuietly:
       'Rechten zijn het deel van een migratie dat stil misgaat. E-mail, agenda\'s en bestanden ' +
       'worden gemigreerd, en u ziet dat ze er zijn. Een recht dat niet is meegegaan, merkt u ' +
       'pas als iemand op de eerste maandag nadat u bent overgestapt zijn werk niet kan doen.',
-    conduct: '## Wat het nieuwe systeem doet met wat wij schrijven',
+    conduct: '## Wat de nieuwe aanbieder doet met wat wij schrijven',
     conductInEnglish: 'Deze metingen staan nog in het Engels.',
     // The words #1605 gave the Sharing page and the blind spots themselves:
     // *Niet gelezen*, *noteer … zelf*, *zodra u overstapt*.
@@ -152,15 +152,15 @@ const WORDS = {
     noneFound:
       '_Er zijn geen rechten gevonden in de onderdelen die zijn gelezen._ ' +
       'Lees eerst het deel hierboven, voordat u concludeert dat er niets is gedeeld.',
-    tableHead: '| Wat | Wie | Recht | Op het nieuwe systeem |',
+    tableHead: '| Wat | Wie | Recht | In het nieuwe account |',
     viaLink: '_iedereen met de link_',
     notStated: '_niet vermeld_',
     byHand: '**handmatig**',
     steps: '## De stappen die alleen u kunt doen',
     noSteps:
       '_Niets in de onderdelen die zijn gelezen, vraagt een beslissing van u._ Dat is niet ' +
-      'hetzelfde als "er hoeft niets te gebeuren". Alles hierboven moet u nog aanmaken op het ' +
-      'nieuwe systeem. En wat in het eerste deel staat, is niet gelezen.',
+      'hetzelfde als "er hoeft niets te gebeuren". Alles hierboven moet u nog aanmaken in het ' +
+      'nieuwe account. En wat in het eerste deel staat, is niet gelezen.',
   },
 } as const satisfies Record<ReportLanguage, Record<string, string | ((marker: string) => string)>>;
 

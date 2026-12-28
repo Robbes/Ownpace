@@ -1202,8 +1202,8 @@ describe('adding a connection through the front door', () => {
     fireEvent.change(which, { target: { value: 'google-takeout' } });
     // The export in a folder of the destination's files (0148 T9), so the path
     // is asked for as that folder, and the store is posted with it.
-    fireEvent.click(screen.getByRole('radio', { name: /^In a folder on your destination \(Nextcloud or WebDAV\)/ }));
-    fireEvent.change(screen.getByLabelText(/^Folder in your destination for files/), {
+    fireEvent.click(screen.getByRole('radio', { name: /^In a folder in the new account \(Nextcloud or WebDAV\)/ }));
+    fireEvent.change(screen.getByLabelText(/^Folder in the new account's files/), {
       target: { value: 'Exports/takeout-20260904' },
     });
     fireEvent.change(screen.getByLabelText(/^Name for this account/), { target: { value: 'my photos' } });

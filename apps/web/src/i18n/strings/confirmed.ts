@@ -11,7 +11,7 @@ export const en = {
   'confirmed.toReport': 'What happened: the report',
   'receipt.queued': 'Removal requested. We check again that it is safe before anything is removed.',
   'receipt.applied.binned':
-    "Removed — moved to the target's own bin; a copy may still be recoverable there.",
+    "Removed — moved to the new account's own bin; a copy may still be recoverable there.",
   'receipt.applied.deleted': 'Removed — gone, with no recovery path from here.',
   'receipt.applied.unknown': 'Removed. How final the removal was is not recorded on the receipt.',
   'receipt.failedPrefix': 'The removal failed:',
@@ -20,10 +20,10 @@ export const en = {
   // a scale: see `confirmed-list.ts`, which argues they are different
   // questions, and a list that renders any two of them alike is a list
   // somebody empties the wrong folder on.
-  'confirmed.title': 'What can your destination confirm?',
+  'confirmed.title': 'What can the new provider confirm?',
   // READ BACK, never "the check": that is Verify's (GLOSSARY.md). This
   // page's pass reads each item back from the destination.
-  'confirmed.intro': 'Reads each item back from the destination and says what was actually compared.',
+  'confirmed.intro': 'Reads each item back from the new account and says what was actually compared.',
   'confirmed.check': 'Read everything back',
   'confirmed.export': 'Download the full list',
   // For an account that the person being migrated connected themselves: counted
@@ -33,7 +33,7 @@ export const en = {
     'Item names are not shown: the person connected this account themselves, and the names say what messages and files they have. Below, for each type, is how many items have which result.',
   'confirmed.export.counts': 'Download the counts',
   'confirmed.durationHint':
-    'Reads the destination item by item. On a large account this takes hours; you can close this page meanwhile.',
+    'Reads the new account item by item. On a large account this takes hours; you can close this page meanwhile.',
   'confirmed.applianceScope': 'On this appliance, reading back covers every configured migration.',
   'confirmed.joined': 'A read-back was already running; this joined it.',
   'confirmed.loading': 'Reading the list…',
@@ -62,7 +62,7 @@ export const en = {
   // READ BACK AND MATCH, not "by hash" (the owner, 2026-10-18): the count
   // holds calendar and contact rows, which match by fingerprint; how each row
   // was compared is the Compared column's, row by row.
-  'confirmed.headline.rest': 'items on your new system were read back and match.',
+  'confirmed.headline.rest': 'items in your new account were read back and match.',
   'confirmed.breakdown': 'The rest of the account:',
   // READ BACK, not verified: the pass has walked this many items, of which
   // the headline above claims only the ones the target confirmed. Two numbers
@@ -88,9 +88,8 @@ export const en = {
   'confirmed.state.neverPlaced': 'Never placed',
   'confirmed.state.removed': 'Removed',
   'confirmed.state.unchecked': 'Not checked',
-  'confirmed.help.verified': 'Re-read from the destination and it matched what we wrote.',
-  'confirmed.help.differs':
-    'Re-read from the destination and it did not match. Worth looking at.',
+  'confirmed.help.verified': 'Re-read from the new account and it matched what we wrote.',
+  'confirmed.help.differs': 'Re-read from the new account and it did not match. Worth looking at.',
   'confirmed.help.present':
     'It is there, but nothing comparable could be computed. Not a failure.',
   'confirmed.help.yours': 'Your own copy was already there, so we never wrote these bytes.',
@@ -104,7 +103,7 @@ export const en = {
   // copied again, and an answer about the copy before says nothing about it
   // (2026-12-24).
   'confirmed.help.unchecked':
-    'Not read back since it was last copied, or the destination could not be asked. Nothing is known either way.',
+    'Not read back since it was last copied, or the new provider could not be asked. Nothing is known either way.',
   'confirmed.claim.byteHash': 'by hash',
   'confirmed.claim.fingerprint': 'by fingerprint',
   'confirmed.claim.containerParts': "by the document's parts",
@@ -119,22 +118,21 @@ export const nl: Record<keyof typeof en, string> = {
   'receipt.queued':
     'Verwijderen aangevraagd. We controleren nog een keer of het veilig is voordat er iets wordt verwijderd.',
   'receipt.applied.binned':
-    'Verwijderd; nu in de prullenbak van het doel, mogelijk daar nog terug te halen.',
+    'Verwijderd; nu in de prullenbak van het nieuwe account, mogelijk daar nog terug te halen.',
   'receipt.applied.deleted': 'Verwijderd — weg, zonder herstelmogelijkheid vanaf hier.',
   'receipt.applied.unknown':
     'Verwijderd. Hoe definitief de verwijdering was, is (hier) onbekend.',
   'receipt.failedPrefix': 'Het verwijderen is mislukt:',
   // Zie de Engelse blok-opmerking: de toestandswoorden zijn geen schaal.
-  'confirmed.title': 'Wat kan uw bestemming bevestigen?',
-  'confirmed.intro':
-    'Leest elk item terug op de bestemming en zegt wat er precies is vergeleken.',
+  'confirmed.title': 'Wat kan de nieuwe aanbieder bevestigen?',
+  'confirmed.intro': 'Leest elk item terug uit het nieuwe account en zegt wat er precies is vergeleken.',
   'confirmed.check': 'Alles teruglezen',
   'confirmed.export': 'Download de volledige lijst',
   'confirmed.withheld':
     'Namen van items worden niet getoond: de persoon heeft dit account zelf verbonden, en de namen zeggen welke berichten en bestanden die persoon heeft. Hieronder staat per type hoeveel items welk resultaat hebben.',
   'confirmed.export.counts': 'Download de aantallen',
   'confirmed.durationHint':
-    'Leest de bestemming item voor item. Bij een groot account duurt dit uren; u kunt deze pagina intussen sluiten.',
+    'Leest het nieuwe account item voor item. Bij een groot account duurt dit uren; u kunt deze pagina intussen sluiten.',
   'confirmed.applianceScope':
     'Op deze appliance omvat het teruglezen elke geconfigureerde migratie.',
   'confirmed.joined': 'Er liep al een terugleesronde; deze is daarin opgenomen.',
@@ -153,7 +151,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.nothingYet': 'Deze migratie heeft nog geen items.',
   'confirmed.allVerified': 'Elk item is teruggelezen en kwam overeen. Niets vraagt uw aandacht.',
   'confirmed.headline.of': 'van de',
-  'confirmed.headline.rest': 'items op uw nieuwe systeem zijn teruggelezen en komen overeen.',
+  'confirmed.headline.rest': 'items in uw nieuwe account zijn teruggelezen en komen overeen.',
   'confirmed.breakdown': 'De rest van het account:',
   'confirmed.checked.of': 'van de',
   'confirmed.checked.rest': 'tot nu toe teruggelezen',
@@ -177,9 +175,8 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.state.removed': 'Verwijderd',
   'confirmed.state.unchecked': 'Niet gecontroleerd',
   'confirmed.help.verified':
-    'Teruggelezen van de bestemming en kwam overeen met wat wij al opgeslagen hadden.',
-  'confirmed.help.differs':
-    'Teruggelezen van de bestemming en kwam niet overeen. Bekijk dit.',
+    'Teruggelezen uit het nieuwe account en kwam overeen met wat wij al opgeslagen hadden.',
+  'confirmed.help.differs': 'Teruggelezen uit het nieuwe account en kwam niet overeen. Bekijk dit.',
   'confirmed.help.present':
     'Aangetroffen, maar er viel niets vergelijkbaars te berekenen. Geen fout.',
   'confirmed.help.yours': 'Uw eigen kopie was aangetroffen, niet door Ownpace via deze migratie geplaatst.',
@@ -193,7 +190,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.help.removed':
     'Wij verwijderden onze eigen kopie, op een destijds vastgelegd besluit.',
   'confirmed.help.unchecked':
-    'Niet teruggelezen sinds het voor het laatst is gekopieerd, of de bestemming kon niet worden bevraagd. Er is niets over bekend.',
+    'Niet teruggelezen sinds het voor het laatst is gekopieerd, of de nieuwe aanbieder kon niet worden bevraagd. Er is niets over bekend.',
   'confirmed.claim.byteHash': 'via hash',
   'confirmed.claim.fingerprint': 'via digitale vingerafdruk',
   'confirmed.claim.containerParts': 'via stukjes van het document',

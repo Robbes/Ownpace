@@ -34,7 +34,7 @@ describe('the managed relocation auto-apply after cutover', () => {
   it('says in the run log that it did not run, and why', () => {
     expect(apply).toContain("report.stoppedCode === 'after_cutover'");
     expect(apply).toContain(
-      'relocation auto-apply not run: after cutover the old system no longer decides what exists',
+      'relocation auto-apply not run: after cutover the old account no longer decides what exists',
     );
   });
 });

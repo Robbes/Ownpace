@@ -4339,7 +4339,7 @@ describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
         'Niet geverifieerd: Uitgeschakeld of gestopt, of er was niets te controleren. Het blokkeert de overstap niet.',
         'Kon niet worden geverifieerd: Ingeschakeld, maar de controle kon niet worden uitgevoerd (kon niet lezen); blokkeert de overstap.',
         'Inhoud deels gecontroleerd: Sommige items uit de steekproef zijn vergeleken; andere konden niet gelezen worden.',
-        'Niet gemeten: Het nieuwe systeem geeft geen grootte, dus die is niet vergeleken.',
+        'Niet gemeten: De nieuwe aanbieder geeft geen grootte, dus die is niet vergeleken.',
       ]); // verify.help.*
       // What the check found, in the reader's words and language (0189 T1, F23):
       // the server's English stays under Technical details, closed.
@@ -4362,9 +4362,9 @@ describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
         'Er worden geen nieuwe rondes gestart. Een ronde die nog loopt gaat niets nieuws aanvangen en rondt af wat nog liep; een heel groot bestand dat al onderweg was, kan nog even duren.',
       ]); // mappings.action.pause.why
       // The strip counts what it left, and says why under the same word.
-      await page.getByText('2 ongemoeid gelaten: deze stonden al op het nieuwe systeem, of waren sindsdien gewijzigd').waitFor({ timeout: 10_000 });
+      await page.getByText('2 ongemoeid gelaten: deze stonden al in het nieuwe account, of waren sindsdien gewijzigd').waitFor({ timeout: 10_000 });
       expect(await tapOpen(page, 'Waarom?', 'daarom met rust gelaten'), 'why copies were left as they are').toEqual([
-        'Deze stonden al op het nieuwe systeem, of waren sindsdien gewijzigd, en zijn daarom met rust gelaten. Ze zijn niet overschreven en er is niets verloren gegaan.',
+        'Deze stonden al in het nieuwe account, of waren sindsdien gewijzigd, en zijn daarom met rust gelaten. Ze zijn niet overschreven en er is niets verloren gegaan.',
       ]); // confirm.progress.leftAsIs.why
       await expectItFitsAPhone(page, 'a migration, with its folds open');
       expect(await onlyInAHoverText(page), 'the migration says this only to a mouse').toEqual([]);
@@ -5264,7 +5264,7 @@ describe('a calendar somebody else shares with the account, on a phone (0171 T6)
  * list read from the old system, a press that asks twice, an answer for the one
  * the new system does not know, and the name of their account typed instead.
  */
-describe('a calendar shared again on the new system, on a phone (0171 T7)', () => {
+describe('a calendar shared again in the new account, on a phone (0171 T7)', () => {
   const at = `/api/migrations/${MAPPING}/sharing`;
   /** One row of the family's calendar, as the API lists it for a migration to a Nextcloud. */
   const familyCalendar = (id: string, grantee: string, role: string, verdictTargetNl: string, verdict: 'clean' | 'manual' = 'clean') => ({
@@ -5283,7 +5283,7 @@ describe('a calendar shared again on the new system, on a phone (0171 T7)', () =
     scannedAt: new Date().toISOString(),
   });
 
-  it('reads who had it, shares it at the second press, and takes the name the new system knows', async () => {
+  it('reads who had it, shares it at the second press, and takes the name the new account knows', async () => {
     let rows: Array<Record<string, unknown>> = [];
     const settle = (id: string) => {
       rows = rows.map((r) => (r.id === id ? { ...r, state: 'applied', decidedBy: 'bea@example.org', decidedAt: new Date().toISOString() } : r));
@@ -5313,7 +5313,7 @@ describe('a calendar shared again on the new system, on a phone (0171 T7)', () =
             'koor',
             'koor',
             'read (group)',
-            'een groep had deze toegang, niet één persoon. Deel deze agenda zelf op het nieuwe systeem, met de mensen uit die groep die hem nodig hebben',
+            'een groep had deze toegang, niet één persoon. Deel deze agenda zelf in het nieuwe account, met de mensen uit die groep die hem nodig hebben',
             'manual',
           ),
         ];
@@ -5333,15 +5333,15 @@ describe('a calendar shared again on the new system, on a phone (0171 T7)', () =
     try {
       const l = await open(`/mappings/${MAPPING}/sharing`, { locale: 'nl', phone: true });
       const { page } = l;
-      await page.getByRole('button', { name: 'Opnieuw inlezen van de bron…' }).click();
+      await page.getByRole('button', { name: 'Opnieuw inlezen uit het oude account…' }).click();
       const rowOf = (who: string) => page.getByRole('listitem').filter({ hasText: 'Agenda' }).filter({ hasText: who });
       await rowOf('anna').waitFor({ timeout: 15_000 });
       await expectItFitsAPhone(page, 'the sharing list with a calendar');
       expect(await rowOf('koor').innerText()).toContain('een groep had deze toegang, niet één persoon');
-      expect(await rowOf('koor').getByRole('button', { name: 'Delen op het nieuwe systeem' }).count()).toBe(0);
+      expect(await rowOf('koor').getByRole('button', { name: 'Delen in het nieuwe account' }).count()).toBe(0);
 
       // One press shares nothing; it says what the second does.
-      const share = (who: string) => rowOf(who).getByRole('button', { name: 'Delen op het nieuwe systeem' }).click();
+      const share = (who: string) => rowOf(who).getByRole('button', { name: 'Delen in het nieuwe account' }).click();
       const again = async (who: string) => {
         const press = rowOf(who).getByRole('button', { name: 'Druk nogmaals: dit deelt de hele agenda' });
         await press.waitFor();
@@ -5354,7 +5354,7 @@ describe('a calendar shared again on the new system, on a phone (0171 T7)', () =
       await share('anna');
       expect(sent()).toEqual([]);
       await again('anna');
-      await rowOf('anna').getByText('gedeeld op het nieuwe systeem').waitFor({ timeout: 10_000 });
+      await rowOf('anna').getByText('gedeeld in het nieuwe account').waitFor({ timeout: 10_000 });
 
       // The new system knows nobody by that name: its row stays, and says so.
       await share('opa');
@@ -5365,7 +5365,7 @@ describe('a calendar shared again on the new system, on a phone (0171 T7)', () =
       await rowOf('opa').getByLabel('delen met').fill('jan');
       await share('opa');
       await again('opa');
-      await rowOf('opa').getByText('gedeeld op het nieuwe systeem').waitFor({ timeout: 10_000 });
+      await rowOf('opa').getByText('gedeeld in het nieuwe account').waitFor({ timeout: 10_000 });
       expect(sent()).toEqual([
         { key: `POST ${at}/anna/decision`, body: { action: 'apply', grantee: 'anna' } },
         { key: `POST ${at}/opa/decision`, body: { action: 'apply', grantee: 'jan' } },
@@ -5961,7 +5961,7 @@ describe('what the server answers, to a Dutch reader, on a phone', () => {
       body: {
         error: 'edited_on_target',
         message:
-          'Somebody has edited this item in the new system since we copied it, so it was left alone — those ' +
+          'Somebody has edited this item in the new account since we copied it, so it was left alone — those ' +
           'changes are theirs (hard rule 2). Nothing was removed.',
       },
     });
@@ -5986,7 +5986,7 @@ describe('what the server answers, to a Dutch reader, on a phone', () => {
       await confirm.click();
       await page
         .getByText(
-          'Iemand heeft de oude kopie op het nieuwe systeem gewijzigd nadat Ownpace die maakte, dus die is nu van hen ' +
+          'Iemand heeft de oude kopie in het nieuwe account gewijzigd nadat Ownpace die maakte, dus die is nu van hen ' +
             'en is niet verwijderd.',
           { exact: true },
         )

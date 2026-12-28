@@ -101,6 +101,6 @@ What Cirrux itself answers, this service shows word for word, in the server's la
 ## Stopping {#leaving}
 
 - To stop files only, and keep the account for mail, calendars, contacts and tasks, disconnect Cirrux Drive ([Disconnecting Cirrux Drive](#disconnect)).
-- A migration is deleted under **Migrations**. The confirmation says what that does: **Removes the migration’s settings and record; nothing at your source or destination is touched.** What was already copied stays at Cirrux.
+- A migration is deleted under **Migrations**. The confirmation says what that does: **This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.** What was already copied stays at Cirrux.
 - An account is deleted under **Accounts**, with **Delete**. That deletes this service's copy of the app password, and of the Cirrux Drive sign-in where one was connected. The app password itself stays valid at Cirrux, and the screen says so too: **We deleted our copy; this provider has no revocation we can trigger.** Cirrux names no way for a service to withdraw a Drive sign-in either; nothing here can use it again, and at Cirrux it expires once it is left unused for 30 days, or when you revoke it under **Settings → Security** in Cirrux Mail.
 - So delete the app password at Cirrux: in Cirrux Mail, **Settings → Mailboxes**, the mailbox, its **Passwords** tab. Your Cirrux password stays as it is.

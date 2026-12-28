@@ -203,7 +203,7 @@ export interface FailuresQueue extends QueueEnvelope {
  */
 export interface MovesQueue extends QueueEnvelope {
   /**
-   * The data types past their cutover, whose old system no longer decides
+   * The data types past their cutover, whose old account no longer decides
    * what exists (`dataTypesPastCutover`, 2026-10-05). An apply on a move of
    * one of them is refused (`after_cutover`), so a screen offers none
    * (`mayOfferRelocationApply`). Empty while every data type still follows
@@ -742,12 +742,14 @@ export const DECISION_EFFECTS = {
  * IN ENGLISH AND IN DUTCH (workplan 0159 §6 item 18), as `DECISION_EFFECTS`
  * is: the Dutch lives beside its English, updated together or neither (class
  * 4 of `docs/i18n-prose-boundary.md`). Both editions answer from here, through
- * the choosers in `decision-words.ts`: the English as `effect`, word for word
- * what they sent before, and the Dutch beside it as `effectNl`
- * (`decisionEffectFields`). The page says the half in its reader's language
- * (`decisionEffectText`). The Dutch says *het oude systeem* and *het nieuwe
- * systeem* for the source and the target, as the queues' own Dutch does
- * (`QUEUE_GUIDANCE`). It is the builder's, for the owner to read.
+ * the choosers in `decision-words.ts`: the English as `effect` and the Dutch
+ * beside it as `effectNl` (`decisionEffectFields`). The page says the half in
+ * its reader's language (`decisionEffectText`). Both halves say *the old
+ * account* and *the new account*, *het oude account* and *het nieuwe account*,
+ * and *the provider* for what acts there, as the queues' own words do
+ * (`QUEUE_GUIDANCE`; workplan 0189 T8, the owner on question 10: *"Account
+ * everywhere"*). Until then the English said *the source* and *the target*,
+ * and the Dutch *het oude systeem* and *het nieuwe systeem*.
  *
  * `{count}` is how many items a group decision changed. A group of one has
  * its own line, so the Dutch agrees in number; its English is the template's
@@ -756,48 +758,48 @@ export const DECISION_EFFECTS = {
 export const QUEUE_EFFECTS = {
   deletionKept: {
     en:
-      'Acknowledged. The target keeps its copy and this stops being reported unless the ' +
-      'item reappears on the source and vanishes again.',
+      'Acknowledged. The copy stays in the new account, and this stops being reported unless ' +
+      'the item reappears in the old account and vanishes again.',
     nl:
-      'Keuze vastgelegd. De kopie blijft op het nieuwe systeem staan, en dit wordt niet ' +
-      'meer gemeld, tenzij het item op het oude systeem terugkomt en weer verdwijnt.',
+      'Keuze vastgelegd. De kopie blijft in het nieuwe account staan, en dit wordt niet ' +
+      'meer gemeld, tenzij het item in het oude account terugkomt en weer verdwijnt.',
   },
   deletionRemoved: {
-    en: 'Removed from the target with no recovery path from here.',
-    nl: 'Verwijderd op het nieuwe systeem, zonder herstelmogelijkheid vanaf hier.',
+    en: 'Removed from the new account with no recovery path from here.',
+    nl: 'Verwijderd in het nieuwe account, zonder herstelmogelijkheid vanaf hier.',
   },
   deletionRemovedToBin: {
     en:
-      "Removed from the target. The target's own bin still has it for whatever retention " +
-      'window that server keeps — this tool cannot restore it, but the server might still ' +
+      'Removed from the new account. Its own bin still has it for whatever retention ' +
+      'window that provider keeps — this tool cannot restore it, but the provider might still ' +
       'be able to.',
     nl:
-      'Verwijderd op het nieuwe systeem. Het staat daar nog in de prullenbak, zolang dat ' +
-      'systeem het bewaart; Ownpace kan het niet terughalen, maar het nieuwe systeem ' +
+      'Verwijderd in het nieuwe account. Het staat daar nog in de prullenbak, zolang die ' +
+      'aanbieder het bewaart; Ownpace kan het niet terughalen, maar de nieuwe aanbieder ' +
       'misschien nog wel.',
   },
   moveKept: {
     en:
-      'Acknowledged. Nothing changed on the source or the target; this move stops being ' +
-      'reported unless the item moves somewhere else again.',
+      'Acknowledged. Nothing changed in the old account or the new account; this move stops ' +
+      'being reported unless the item moves somewhere else again.',
     nl:
       'Keuze vastgelegd. Aan geen van beide kanten is iets veranderd; deze verplaatsing ' +
       'wordt niet meer gemeld, tenzij het item weer ergens anders heen wordt verplaatst.',
   },
   oldCopyRemoved: {
     en:
-      'The old copy has been removed from the target. The file itself is still there, under ' +
-      'the name and folder the source moved it to — that copy was made before this removal ' +
+      'The old copy has been removed from the new account. The file itself is still there, under ' +
+      'the name and folder it got in the old account — that copy was made before this removal ' +
       'and was checked again just now.',
     nl:
-      'De oude kopie is verwijderd op het nieuwe systeem. Het bestand zelf staat er nog, onder ' +
-      'de naam en in de map die het op het oude systeem kreeg; die kopie is gemaakt vóór deze ' +
+      'De oude kopie is verwijderd in het nieuwe account. Het bestand zelf staat er nog, onder ' +
+      'de naam en in de map die het in het oude account kreeg; die kopie is gemaakt vóór deze ' +
       'verwijdering en is zojuist opnieuw gecontroleerd.',
   },
   /** Said after `oldCopyRemoved` when the new system's own bin took the old copy. */
   oldCopyInBin: {
-    en: "The target's own bin still holds the old copy for whatever retention window that server keeps.",
-    nl: 'De oude kopie staat nog in de prullenbak van het nieuwe systeem, zolang dat systeem die bewaart.',
+    en: "The new account's own bin still holds the old copy for whatever retention window that provider keeps.",
+    nl: 'De oude kopie staat nog in de prullenbak van het nieuwe account, zolang die aanbieder die bewaart.',
   },
   failureRetried: {
     en: 'Attempts reset and cursors cleared; the next scheduled pass will try again.',
@@ -1165,18 +1167,18 @@ export interface ApplyDeletionsFlag {
  * types the way the writers treat them.
  */
 export const DELETE_BY_HAND_WARNING =
-  'Here you can delete copies on the new system, one by one or as a list: the ' +
-  'copy of something deleted on the old system, or the old copy of a file ' +
+  'Here you can delete copies in the new account, one by one or as a list: the ' +
+  'copy of something deleted in the old account, or the old copy of a file ' +
   'moved there. It is the only way Ownpace ever deletes anything, and every ' +
   'delete asks you to confirm it first. Every removal ' +
   'still has to pass every gate: Ownpace must know for certain that the item ' +
-  'was deleted or moved on the old system (only missing is never enough), ' +
+  'was deleted or moved in the old account (only missing is never enough), ' +
   'Ownpace must have written the copy itself, and nothing is removed while an ' +
   'unusually large part of one data type is waiting to be deleted at once. A ' +
   'file, calendar entry or contact is also not removed if someone has changed ' +
-  'it in the new system since Ownpace wrote it, or when that cannot be checked. ' +
+  'it in the new account since Ownpace wrote it, or when that cannot be checked. ' +
   'Mail is not checked for changes: an email Ownpace wrote can be removed even ' +
-  'if someone has changed it in the new system since.';
+  'if someone has changed it in the new account since.';
 
 /**
  * The same warning in Dutch (ADR-0013, workplan 0024). It lives HERE, beside
@@ -1186,20 +1188,20 @@ export const DELETE_BY_HAND_WARNING =
  * sentence it translates without anything noticing. Update BOTH or neither.
  */
 export const DELETE_BY_HAND_WARNING_NL =
-  'Hier kunt u kopieën op het nieuwe systeem verwijderen, een voor een of als ' +
-  'lijst: de kopie van iets dat op het oude systeem is verwijderd, of de oude ' +
+  'Hier kunt u kopieën in het nieuwe account verwijderen, een voor een of als ' +
+  'lijst: de kopie van iets dat in het oude account is verwijderd, of de oude ' +
   'kopie van een bestand dat daar is verplaatst. Alleen zo verwijdert Ownpace ' +
   'ooit iets, en elke verwijdering vraagt u eerst om een bevestiging. Elke ' +
   'verwijdering moet nog steeds elke controle ' +
-  'doorstaan: Ownpace moet zeker weten dat het item op het oude systeem is ' +
+  'doorstaan: Ownpace moet zeker weten dat het item in het oude account is ' +
   'verwijderd of verplaatst (alleen ontbreken is nooit genoeg), Ownpace moet ' +
   'de kopie zelf hebben geschreven, en er wordt niets verwijderd zolang een ' +
   'ongewoon groot deel van één soort gegevens tegelijk op verwijderen wacht. ' +
   'Een bestand, agenda-item of contact wordt bovendien niet verwijderd als ' +
-  'iemand het sindsdien in het nieuwe systeem heeft gewijzigd, of als dat niet ' +
+  'iemand het sindsdien in het nieuwe account heeft gewijzigd, of als dat niet ' +
   'kan worden gecontroleerd. E-mail wordt daar niet op gecontroleerd: een ' +
   'e-mail die Ownpace schreef, kan worden verwijderd, ook als iemand die ' +
-  'sindsdien in het nieuwe systeem heeft gewijzigd.';
+  'sindsdien in het nieuwe account heeft gewijzigd.';
 
 /**
  * A migration that has been ended.
@@ -1304,13 +1306,13 @@ export const MOVE_GUIDANCE: MoveGuidance = {
     `whose new export differs byte for byte, it is the same document instead, ` +
     `recognised by its Drive id. Refused for a copy somebody has edited on the ` +
     `target, for one this migration did not write, while the mass-deletion breaker is up (ADR-0030), and ` +
-    `for a data type past its cutover, whose old system no longer decides what ` +
+    `for a data type past its cutover, whose old account no longer decides what ` +
     `exists (until a rollback). ` +
     `The result says how it ended: removed, refused with the reason, or failed ` +
     `with the error.`,
   byHand:
     'To make the target match without using apply, move or delete the item there ' +
-    'yourself in the target system, then keep. This tool never removes anything ' +
+    'yourself in the new account, then keep. This tool never removes anything ' +
     'from a target without an explicit per-item decision (hard rule 2).',
   doNothing:
     'A move that is put back on the source disappears from this list by itself on ' +
@@ -1328,7 +1330,7 @@ export const DELETIONS_MEANING =
 export const DELETION_GUIDANCE: DeletionGuidance = {
   keep:
     `POST /mappings/{mappingId}/deletions/{naturalKeyHash}/keep — you are happy ` +
-    `for the new system to keep its copy; stop reporting this one. This is the ` +
+    `for the new account to keep its copy; stop reporting this one. This is the ` +
     `usual answer: the target becoming a fuller archive than the shrinking source ` +
     `is a feature, not a fault.`,
   apply:
@@ -1339,7 +1341,7 @@ export const DELETION_GUIDANCE: DeletionGuidance = {
     `somebody has since edited on the target, or whose version cannot be checked ` +
     `(mail is not checked for edits), refused altogether while an unusual share of the domain looks ` +
     `pending deletion at once (the mass-deletion breaker), and refused for a data ` +
-    `type past its cutover, whose old system no longer decides what exists (until ` +
+    `type past its cutover, whose old account no longer decides what exists (until ` +
     `a rollback). See the runbook before using this.`,
   byHand:
     'To remove it from the target yourself instead, delete it there, then keep. ' +

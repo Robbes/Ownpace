@@ -22,13 +22,13 @@ export const en = {
   // reads this can undo one (`docs/rollback-mechanisms.md`), and a data type
   // that was ended is never rolled back (2026-12-23).
   'queue.afterCutover':
-    'Past the cutover of {dataTypes}, the old system no longer decides what exists, so nothing is removed from the new system because of what happened there. Those rows have no remove button. To remove one after all, delete it on the new system yourself.',
-  'moves.title': 'Moved on the old system',
+    'Past the cutover of {dataTypes}, the old account no longer decides what exists, so nothing is removed from the new account because of what happened there. Those rows have no remove button. To remove one after all, delete it in the new account yourself.',
+  'moves.title': 'Moved in the old account',
   // Not "the owner": on the managed app the owner is a Team role, held by
   // whoever is signed in, and these were moved on the old system. "filed
   // elsewhere" is the comparator 0035 T5 restored (i18n.unit.test.tsx).
   'moves.intro': 'These were filed elsewhere after we copied them. We changed nothing on either side.',
-  'moves.intro.more': 'The new system still has them where we put them; each row is your call.',
+  'moves.intro.more': 'The new account still has them where we put them; each row is your call.',
   'moves.empty.open': 'Nothing has moved.',
   'moves.empty.acknowledged': 'Nothing has been decided yet.',
   'moves.keep': 'Leave it where it is',
@@ -38,46 +38,46 @@ export const en = {
   // What a row under *Already decided* says was decided (0159 §6 item 6),
   // from the server's `decided`: the ledger closes a move the same way for
   // both buttons, so the heading cannot say which and stays *Already decided*.
-  'moves.decided.kept': 'Left where it is on the new system',
-  'moves.decided.applied': 'Old copy removed on the new system',
+  'moves.decided.kept': 'Left where it is in the new account',
+  'moves.decided.applied': 'Old copy removed in the new account',
   // Why an old copy was not removed (2026-12-24), keyed on the refusal's
   // stable code, as the deletions' below: a Dutch reader read the gate's
   // English. Said of the old copy, never *deleted*: the item is still there.
   // An English reader reads the gate's own sentence (`refusedRemovalWords`).
   'moves.refused.targetCannotRemove':
-    'The new system did not remove the old copy for Ownpace, so nothing changed there.',
+    'The new provider did not remove the old copy for Ownpace, so nothing changed there.',
   'moves.refused.targetCannotConfirm':
-    'Ownpace cannot ask this new system whether the new copy is there, so it did not remove the old one.',
+    'Ownpace cannot ask this provider whether the new copy is there, so it did not remove the old one.',
   'moves.refused.notFound':
     'Ownpace found no record of this item among the kinds this migration copies, so it did not remove anything.',
   'moves.refused.notRelocated': 'No new copy is recorded for this item, so this copy was not removed.',
   // One code for every way the new copy could not be vouched for: not there,
   // changed since, or one of several with the same contents.
   'moves.refused.relocationUnconfirmed':
-    'Ownpace could not establish that the new system holds another, equal copy of this item, so the old copy was not removed. Look there for the new copy before you remove the old one yourself.',
+    'Ownpace could not establish that the new account holds another, equal copy of this item, so the old copy was not removed. Look there for the new copy before you remove the old one yourself.',
   // Also said when there is no old copy on the new system at all.
   'moves.refused.notOurs':
-    'Ownpace did not remove anything: the new system has no old copy of this item that Ownpace made.',
-  'moves.refused.alreadyApplied': 'The old copy on the new system had already been removed.',
+    'Ownpace did not remove anything: the new account has no old copy of this item that Ownpace made.',
+  'moves.refused.alreadyApplied': 'The old copy in the new account had already been removed.',
   'moves.refused.alreadyKept':
-    'Somebody chose to leave the old copy where it is, so it was not removed. If that was a mistake, remove it on the new system yourself.',
+    'Somebody chose to leave the old copy where it is, so it was not removed. If that was a mistake, remove it in the new account yourself.',
   'moves.refused.afterCutover':
-    'Past the cutover of this kind, the old system no longer decides what exists, so the old copy was not removed.',
+    'Past the cutover of this kind, the old account no longer decides what exists, so the old copy was not removed.',
   'moves.refused.editedOnTarget':
-    'Somebody changed the old copy on the new system after Ownpace made it, so it is theirs now and was not removed.',
+    'Somebody changed the old copy in the new account after Ownpace made it, so it is theirs now and was not removed.',
   'moves.refused.versionUnknown':
     'Ownpace kept no version of the old copy, so it cannot tell whether somebody changed it, and did not remove it.',
   'moves.refused.keptForGuests':
-    'The event still lists guests, and the new system would email each of them a cancellation, so the old copy was not removed.',
+    'The event still lists guests, and the new provider would email each of them a cancellation, so the old copy was not removed.',
   // Too many deletions stop the moves of that kind too.
   'moves.refused.massDeletionSuspected':
-    'So much of this kind is waiting to be deleted at once that it looks like a problem at the old system. While that many are waiting, the safeguard against mass deletion also refuses to remove old copies of this kind in this migration.',
+    'So much of this kind is waiting to be deleted at once that it looks like a problem at the old provider. While that many are waiting, the safeguard against mass deletion also refuses to remove old copies of this kind in this migration.',
   'moves.refused.massRelocationSuspected':
-    'So much of this kind is reported as moved or renamed at once that it looks like a mistake in how the old system was read. While that many are waiting, Ownpace removes no old copy of this kind in this migration. If they really were moved, choose Leave it where it is for each, and remove the old copies on the new system yourself.',
+    'So much of this kind is reported as moved or renamed at once that it looks like a mistake in how the old account was read. While that many are waiting, Ownpace removes no old copy of this kind in this migration. If they really were moved, choose Leave it where it is for each, and remove the old copies in the new account yourself.',
   'moves.refused.removedNotRecorded':
-    'The old copy was removed on the new system, but this removal could not be recorded: the item changed while it ran. If another removal recorded it first, nothing more is needed; if not, Check reports it as missing until that is put right by hand.',
+    'The old copy was removed in the new account, but this removal could not be recorded: the item changed while it ran. If another removal recorded it first, nothing more is needed; if not, Check reports it as missing until that is put right by hand.',
   'moves.refused.removedRecordPending':
-    'The old copy was removed on the new system. Something on our side failed right after that, so it is not written down yet. Remove the old copy here once more later: that only writes it down, and removes nothing more.',
+    'The old copy was removed in the new account. Something on our side failed right after that, so it is not written down yet. Remove the old copy here once more later: that only writes it down, and removes nothing more.',
   'failures.title': 'Could not be copied',
   // The frame for the provider's own message, which stays word for word.
   'failures.technical': 'Technical message:',
@@ -92,7 +92,7 @@ export const en = {
   'failures.retryCost':
     'Retrying re-lists everything to reach this item again, so the next pass takes longer.',
   'failures.retryCost.why':
-    'To reach this item, the next pass looks through everything on the old system again; nothing already copied is copied twice.',
+    'To reach this item, the next pass looks through everything in the old account again; nothing already copied is copied twice.',
   'failures.accept': 'Migrate without it',
   'failures.acceptAll': 'Migrate without all of these ({count})',
   'failures.group.title': 'Decide a whole group at once',
@@ -128,18 +128,18 @@ export const en = {
   // Google account for a setting they had chosen. Said instead of the count,
   // never beside it: two numbers where one is meaningless is worse.
   'failures.parked': 'waiting on you',
-  'deletions.title': 'Deleted on the old system',
-  'deletions.intro': 'Someone deleted these after we copied them. The new system still has its copy.',
+  'deletions.title': 'Deleted in the old account',
+  'deletions.intro': 'Someone deleted these after we copied them. The new account still has its copy.',
   // What the chips say (`evidence.*`), said where a phone can read it, above
   // the rows (the UX sweep, 2026-10-17). Each line only above a list with a
   // row it is about. The chips said the server's tokens until the owner chose
   // these words (2026-10-18); the token stays in the chip's title.
   'deletions.evidence.lead':
-    "Reported by the source: the old system said it was deleted. In the source's bin: it is in the old system's bin.",
+    "Reported by the old provider: that provider said the item was deleted. In the old account's bin: the item was found in the bin there.",
   'deletions.evidence.lead.inferred':
-    'Assumed: it is missing from full scans, but the old system never said it was deleted. Ownpace does not delete it on the new system.',
+    'Assumed: it is missing from full scans, but the old provider never said it was deleted. Ownpace does not delete it in the new account.',
   'deletions.watching.lead':
-    'These are missing from the old system, but it never said they were deleted. Ownpace does not delete them on the new system.',
+    'These are missing from the old account, but the old provider never said they were deleted. Ownpace does not delete them in the new account.',
   'deletions.empty.confirmed': 'Nothing is waiting on a decision.',
   'deletions.watching': 'Watching',
   'deletions.empty.watching': 'Nothing is being watched.',
@@ -155,13 +155,13 @@ export const en = {
   // own, which names how many, over the rows as they were when it opened.
   'deletions.all': 'Delete all of these here too',
   'deletions.all.lead':
-    'Deletes the copy of each of these {count} on the new system, one after another. Each is checked by itself first, as a single delete is, and the next is pressed only once it has answered. One that is refused stays here, with the reason. A refusal that speaks for all of them, or a delete that did not answer, stops the rest.',
-  'deletions.all.confirm.question': 'Delete these {count} on the new system?',
+    'Deletes the copy of each of these {count} in the new account, one after another. Each is checked by itself first, as a single delete is, and the next is pressed only once it has answered. One that is refused stays here, with the reason. A refusal that speaks for all of them, or a delete that did not answer, stops the rest.',
+  'deletions.all.confirm.question': 'Delete these {count} in the new account?',
   'deletions.all.confirm.yes': 'Delete {count}',
   'deletions.all.confirm.no': 'Cancel',
   // Only when some of them came from the bin, counted from the rows the
   // press acts on, in the words of the rows' own chips.
-  'deletions.all.confirm.split': "Reported by the source: {reported}. In the source's bin: {bin}.",
+  'deletions.all.confirm.split': "Reported by the old provider: {reported}. In the old account's bin: {bin}.",
   'deletions.all.confirm.bin':
     'A message can be in the bin and in a live folder at once, so a copy here may be one still in use, and once deleted it is never copied again.',
   'deletions.all.waiting': 'Waiting its turn',
@@ -173,13 +173,13 @@ export const en = {
   // A list with one row or none offers no press for all of them.
   'deletions.all.changed.few': 'The list has changed. Nothing was deleted. Look at the list again.',
   'deletions.all.unreadable': 'The list could not be read again, so nothing was deleted:',
-  'deletions.all.running': 'Deleting on the new system, one at a time: {done} of {count} done.',
+  'deletions.all.running': 'Deleting in the new account, one at a time: {done} of {count} done.',
   'deletions.all.pollTrouble': 'Its answer could not be read, {count} times in a row: {error}. Still asking.',
   'deletions.all.stop': 'Stop',
   'deletions.all.stopping': 'Stopping: nothing more is deleted after the one under way.',
   'deletions.all.stoppingBeforeStart': 'Stopping: nothing will be deleted.',
   'deletions.all.done':
-    'Done: {deleted} deleted on the new system, {alreadyRemoved} already removed there, {notDeleted} not deleted, {unknown} not known.',
+    'Done: {deleted} deleted in the new account, {alreadyRemoved} already removed there, {notDeleted} not deleted, {unknown} not known.',
   'deletions.all.stoppedBy.breaker':
     'Stopped: the safeguard against mass deletion refused one, so nothing after it was asked.',
   'deletions.all.stoppedBy.failure': 'Stopped: one did not answer, so nothing after it was asked.',
@@ -191,11 +191,11 @@ export const en = {
     'Stopped: one was deleted, but something on our side failed before that was written down. So nothing after it was asked.',
   'deletions.all.stoppedBy.notStarted': 'Stopped: nothing could be started for one, so nothing after it was asked.',
   'deletions.all.stoppedBy.evidenceWithdrawn':
-    'Stopped: the old system no longer says one of them was deleted, so the list changed during the run. Nothing after it was asked.',
+    'Stopped: the old provider no longer says one of them was deleted, so the list changed during the run. Nothing after it was asked.',
   'deletions.all.stoppedBy.stop': 'Stopped: you pressed Stop.',
-  'deletions.all.removed': 'Deleted on the new system',
+  'deletions.all.removed': 'Deleted in the new account',
   // A copy an earlier removal took, a move's included: never counted as deleted.
-  'deletions.all.alreadyRemoved': 'Copy already removed on the new system',
+  'deletions.all.alreadyRemoved': 'Copy already removed in the new account',
   'deletions.all.notRemoved': 'Not deleted',
   'deletions.all.unknown': 'Not known',
   // The server's own words and code, verbatim, folded under each line that
@@ -207,48 +207,50 @@ export const en = {
   'deletions.all.notTried.recordPending': 'Not tried: something on our side failed after an earlier one was deleted.',
   'deletions.all.notTried.notStarted': 'Not tried: nothing could be started for an earlier one.',
   'deletions.all.notTried.evidenceWithdrawn':
-    'Not tried: the old system stopped saying an earlier one was deleted, so the list changed during the run.',
+    'Not tried: the old provider stopped saying an earlier one was deleted, so the list changed during the run.',
   'deletions.all.notTried.stop': 'Not tried: you pressed Stop before its turn.',
   'deletions.all.failed':
-    'This did not answer, so whether it was deleted is not known. Look at it on the new system before you press again.',
+    'This did not answer, so whether it was deleted is not known. Look at it in the new account before you press again.',
   'deletions.all.late':
-    'No answer came within {minutes} minutes. It may still be deleted: look at it on the new system before you press again.',
+    'No answer came within {minutes} minutes. It may still be deleted: look at it in the new account before you press again.',
   'deletions.all.unknownRow': 'Not known whether it was deleted:',
   // Why one was not deleted, keyed on the refusal's stable code: the
   // server's sentence stays beside it, under Technical details.
-  'deletions.refused.targetCannotRemove': 'The new system did not delete it for Ownpace, so nothing changed there.',
+  'deletions.refused.targetCannotRemove':
+    'The new provider did not delete it for Ownpace, so nothing changed there.',
   // Also said when none of the kinds this migration copies holds the item.
   'deletions.refused.notFound':
     'Ownpace found no record of this item among the kinds this migration copies, so it did not delete anything.',
   'deletions.refused.notConfirmed':
-    'Nothing says any more that it was deleted on the old system, so it was not deleted.',
+    'Nothing says any more that it was deleted in the old account, so it was not deleted.',
   // True of a single press and of a run, where the old system did say so
   // when the list was read again, and no longer does.
   'deletions.refused.weakEvidence':
-    'The old system does not say it was deleted, so it is only assumed to be. Ownpace does not delete it on the new system.',
+    'The old provider does not say it was deleted, so it is only assumed to be. Ownpace does not delete it in the new account.',
   // Also said when there is no copy on the new system at all.
-  'deletions.refused.notOurs': 'Ownpace did not delete it: there is no copy on the new system that Ownpace made.',
+  'deletions.refused.notOurs':
+    'Ownpace did not delete it: there is no copy in the new account that Ownpace made.',
   // Also the answer after a move removed the old copy (`applyRelocation`):
   // said of the copy, never *deleted*, which would say the item is gone.
-  'deletions.refused.alreadyApplied': 'The copy on the new system had already been removed.',
+  'deletions.refused.alreadyApplied': 'The copy in the new account had already been removed.',
   'deletions.refused.alreadyKept':
-    'Somebody chose to keep this copy, so it was not deleted. If that was a mistake, delete it on the new system yourself.',
+    'Somebody chose to keep this copy, so it was not deleted. If that was a mistake, delete it in the new account yourself.',
   'deletions.refused.afterCutover':
-    'Past the cutover of this kind, the old system no longer decides what exists, so it was not deleted.',
+    'Past the cutover of this kind, the old account no longer decides what exists, so it was not deleted.',
   'deletions.refused.editedOnTarget':
-    'Somebody changed it on the new system after Ownpace copied it, so it is theirs now and was not deleted.',
+    'Somebody changed it in the new account after Ownpace copied it, so it is theirs now and was not deleted.',
   'deletions.refused.versionUnknown':
     'Ownpace kept no version of this copy, so it cannot tell whether somebody changed it, and did not delete it.',
   'deletions.refused.keptForGuests':
-    'The event still lists guests, and the new system would email each of them a cancellation, so it was not deleted.',
+    'The event still lists guests, and the new provider would email each of them a cancellation, so it was not deleted.',
   'deletions.refused.massDeletionSuspected':
-    'So much of this kind is waiting to be deleted at once that it looks like a problem at the old system. The safeguard against mass deletion refuses every deletion of this kind in this migration while that many are waiting.',
+    'So much of this kind is waiting to be deleted at once that it looks like a problem at the old provider. The safeguard against mass deletion refuses every deletion of this kind in this migration while that many are waiting.',
   // Two causes: a pass saw the item back while it was deleted, or another
   // delete recorded it first, in which case nothing is missing.
   'deletions.refused.removedNotRecorded':
-    'It was deleted on the new system, but this delete could not be recorded: the item changed while it ran. If another delete recorded it first, nothing more is needed; if not, Check reports it as missing until that is put right by hand.',
+    'It was deleted in the new account, but this delete could not be recorded: the item changed while it ran. If another delete recorded it first, nothing more is needed; if not, Check reports it as missing until that is put right by hand.',
   'deletions.refused.removedRecordPending':
-    'It was deleted on the new system. Something on our side failed right after that, so it is not written down yet. Delete it here once more later: that only writes it down, and deletes nothing more.',
+    'It was deleted in the new account. Something on our side failed right after that, so it is not written down yet. Delete it here once more later: that only writes it down, and deletes nothing more.',
   'deletions.refused.other': 'It was refused, for the reason under Technical details.',
   // A press the server started nothing for (a hold, a closed account, a
   // removal that could not be queued): not deleted, and the run stops.
@@ -259,9 +261,9 @@ export const en = {
   // What a row under *Already decided* says was decided (0159 §6 item 6), as
   // the moves' pair above. *Moved* is a renamed item's old copy, removed from
   // the new system: never *deleted*, as the item is still there.
-  'deletions.decided.kept': 'Kept on the new system',
-  'deletions.decided.applied': 'Deleted on the new system too',
-  'deletions.decided.relocated': 'Moved: the old copy was removed on the new system',
+  'deletions.decided.kept': 'Kept in the new account',
+  'deletions.decided.applied': 'Deleted in the new account too',
+  'deletions.decided.relocated': 'Moved: the old copy was removed in the new account',
   // Copies an earlier export policy left (workplan 0042 T8 (b), second half):
   // on this screen, and never called a deletion.
   'deletions.earlierExports': 'Earlier exports',
@@ -282,50 +284,50 @@ export const nl: Record<keyof typeof en, string> = {
   'queue.waitingOnYou': 'Wacht op u',
   'queue.alreadyDecided': 'Al besloten',
   'queue.afterCutover':
-    'Na de overstap van {dataTypes} bepaalt het oude systeem niet meer wat er bestaat, dus wordt er op het nieuwe systeem niets verwijderd vanwege wat daar is gebeurd. Die regels hebben geen verwijderknop. Wilt u er toch een verwijderen, doe dat dan zelf op het nieuwe systeem.',
-  'moves.title': 'Verplaatst op het oude systeem',
+    'Na de overstap van {dataTypes} bepaalt het oude account niet meer wat er bestaat, dus wordt er in het nieuwe account niets verwijderd vanwege wat daar is gebeurd. Die regels hebben geen verwijderknop. Wilt u er toch een verwijderen, doe dat dan zelf in het nieuwe account.',
+  'moves.title': 'Verplaatst in het oude account',
   'moves.intro':
     'Iemand verplaatste deze nadat wij ze migreerden. Wij veranderden aan geen van beide kanten iets.',
   'moves.intro.more':
-    'Het nieuwe systeem heeft deze nog, waar wij ze hadden geplaatst; beslis over elke regel.',
+    'Het nieuwe account heeft deze nog, waar wij ze hadden geplaatst; beslis over elke regel.',
   'moves.empty.open': 'Er is niets verplaatst.',
   'moves.empty.acknowledged': 'Er is nog niets besloten.',
   'moves.keep': 'Laat staan',
   'moves.apply': 'Verwijder de oude kopie',
   'moves.applyArmed': 'Bevestig verwijdering',
   'moves.renamedTo': 'hernoemd',
-  'moves.decided.kept': 'Blijft staan op het nieuwe systeem',
-  'moves.decided.applied': 'Oude kopie verwijderd op het nieuwe systeem',
+  'moves.decided.kept': 'Blijft staan in het nieuwe account',
+  'moves.decided.applied': 'Oude kopie verwijderd in het nieuwe account',
   'moves.refused.targetCannotRemove':
-    'Het nieuwe systeem heeft de oude kopie niet voor Ownpace verwijderd, dus daar is niets veranderd.',
+    'De nieuwe aanbieder heeft de oude kopie niet voor Ownpace verwijderd, dus daar is niets veranderd.',
   'moves.refused.targetCannotConfirm':
-    'Ownpace kan dit nieuwe systeem niet vragen of de nieuwe kopie er staat, dus de oude is niet verwijderd.',
+    'Ownpace kan deze aanbieder niet vragen of de nieuwe kopie er staat, dus de oude is niet verwijderd.',
   'moves.refused.notFound':
     'Ownpace vond geen gegevens over dit item bij de soorten die deze migratie kopieert, dus het heeft niets verwijderd.',
   'moves.refused.notRelocated': 'Bij dit item is geen nieuwe kopie vastgelegd, dus deze kopie is niet verwijderd.',
   'moves.refused.relocationUnconfirmed':
-    'Ownpace kon niet vaststellen dat op het nieuwe systeem nog een gelijke kopie van dit item staat, dus de oude kopie is niet verwijderd. Kijk daar of de nieuwe kopie er staat voordat u de oude zelf verwijdert.',
+    'Ownpace kon niet vaststellen dat in het nieuwe account nog een gelijke kopie van dit item staat, dus de oude kopie is niet verwijderd. Kijk daar of de nieuwe kopie er staat voordat u de oude zelf verwijdert.',
   'moves.refused.notOurs':
-    'Ownpace heeft niets verwijderd: op het nieuwe systeem staat geen oude kopie van dit item die Ownpace heeft gemaakt.',
-  'moves.refused.alreadyApplied': 'De oude kopie op het nieuwe systeem was al verwijderd.',
+    'Ownpace heeft niets verwijderd: in het nieuwe account staat geen oude kopie van dit item die Ownpace heeft gemaakt.',
+  'moves.refused.alreadyApplied': 'De oude kopie in het nieuwe account was al verwijderd.',
   'moves.refused.alreadyKept':
-    'Iemand heeft ervoor gekozen de oude kopie te laten staan, dus die is niet verwijderd. Was dat een vergissing, verwijder die dan zelf op het nieuwe systeem.',
+    'Iemand heeft ervoor gekozen de oude kopie te laten staan, dus die is niet verwijderd. Was dat een vergissing, verwijder die dan zelf in het nieuwe account.',
   'moves.refused.afterCutover':
-    'Na de overstap van deze soort bepaalt het oude systeem niet meer wat er bestaat, dus de oude kopie is niet verwijderd.',
+    'Na de overstap van deze soort bepaalt het oude account niet meer wat er bestaat, dus de oude kopie is niet verwijderd.',
   'moves.refused.editedOnTarget':
-    'Iemand heeft de oude kopie op het nieuwe systeem gewijzigd nadat Ownpace die maakte, dus die is nu van hen en is niet verwijderd.',
+    'Iemand heeft de oude kopie in het nieuwe account gewijzigd nadat Ownpace die maakte, dus die is nu van hen en is niet verwijderd.',
   'moves.refused.versionUnknown':
     'Ownpace bewaarde geen versie van de oude kopie en kan dus niet zien of iemand die heeft gewijzigd; daarom is die niet verwijderd.',
   'moves.refused.keptForGuests':
-    'De afspraak heeft nog gasten, en het nieuwe systeem zou elk van hen een annulering mailen, dus de oude kopie is niet verwijderd.',
+    'De afspraak heeft nog gasten, en de nieuwe aanbieder zou elk van hen een annulering mailen, dus de oude kopie is niet verwijderd.',
   'moves.refused.massDeletionSuspected':
-    'Er wacht zoveel van deze soort tegelijk op verwijderen dat het op een probleem bij het oude systeem lijkt. Zolang er zoveel wachten, weigert de beveiliging tegen massaal verwijderen ook om oude kopieën van deze soort in deze migratie te verwijderen.',
+    'Er wacht zoveel van deze soort tegelijk op verwijderen dat het op een probleem bij de oude aanbieder lijkt. Zolang er zoveel wachten, weigert de beveiliging tegen massaal verwijderen ook om oude kopieën van deze soort in deze migratie te verwijderen.',
   'moves.refused.massRelocationSuspected':
-    'Van deze soort zijn zoveel items tegelijk als verplaatst of hernoemd gemeld dat het op een fout bij het lezen van het oude systeem lijkt. Zolang er zoveel wachten, verwijdert Ownpace in deze migratie geen oude kopie van deze soort. Zijn ze echt verplaatst, kies dan bij elk Laat staan en verwijder de oude kopieën zelf op het nieuwe systeem.',
+    'Van deze soort zijn zoveel items tegelijk als verplaatst of hernoemd gemeld dat het op een fout bij het lezen van het oude account lijkt. Zolang er zoveel wachten, verwijdert Ownpace in deze migratie geen oude kopie van deze soort. Zijn ze echt verplaatst, kies dan bij elk Laat staan en verwijder de oude kopieën zelf in het nieuwe account.',
   'moves.refused.removedNotRecorded':
-    'De oude kopie is op het nieuwe systeem verwijderd, maar deze verwijdering kon niet worden vastgelegd: het item veranderde terwijl die liep. Heeft een andere verwijdering het al vastgelegd, dan hoeft er niets meer; zo niet, dan meldt de verificatie het als ontbrekend totdat dat met de hand is rechtgezet.',
+    'De oude kopie is in het nieuwe account verwijderd, maar deze verwijdering kon niet worden vastgelegd: het item veranderde terwijl die liep. Heeft een andere verwijdering het al vastgelegd, dan hoeft er niets meer; zo niet, dan meldt de verificatie het als ontbrekend totdat dat met de hand is rechtgezet.',
   'moves.refused.removedRecordPending':
-    'De oude kopie is op het nieuwe systeem verwijderd. Direct daarna ging er bij ons iets mis, dus dat is nog niet vastgelegd. Verwijder de oude kopie hier later nog een keer: dan leggen wij het alleen vast, en verwijderen wij niets meer.',
+    'De oude kopie is in het nieuwe account verwijderd. Direct daarna ging er bij ons iets mis, dus dat is nog niet vastgelegd. Verwijder de oude kopie hier later nog een keer: dan leggen wij het alleen vast, en verwijderen wij niets meer.',
   'failures.title': 'Kon niet worden gemigreerd',
   'failures.technical': 'Technische melding:',
   'failures.intro':
@@ -340,7 +342,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failures.retryCost':
     'Opnieuw proberen doorloopt alles opnieuw tot dit item, dus de volgende ronde duurt langer.',
   'failures.retryCost.why':
-    'Om dit item te bereiken, doorloopt de volgende ronde alles op het oude systeem opnieuw; wat al gemigreerd is, wordt niet nog eens gemigreerd.',
+    'Om dit item te bereiken, doorloopt de volgende ronde alles in het oude account opnieuw; wat al gemigreerd is, wordt niet nog eens gemigreerd.',
   'failures.accept': 'Migreer zonder dit item',
   'failures.acceptAll': 'Migreer zonder deze items ({count})',
   'failures.group.title': 'Beslis over een hele groep',
@@ -367,15 +369,15 @@ export const nl: Record<keyof typeof en, string> = {
   'failures.try.one': 'poging',
   'failures.try.many': 'pogingen',
   'failures.parked': 'wacht op u',
-  'deletions.title': 'Verwijderd op het oude systeem',
+  'deletions.title': 'Verwijderd in het oude account',
   'deletions.intro':
-    'Iemand verwijderde deze nadat wij ze migreerden. Het nieuwe systeem heeft de kopie nog.',
+    'Iemand verwijderde deze nadat wij ze migreerden. Het nieuwe account heeft de kopie nog.',
   'deletions.evidence.lead':
-    'Gemeld door de bron: het oude systeem meldde dat het verwijderd is. In de prullenbak van de bron: het staat in de prullenbak van het oude systeem.',
+    'Gemeld door de oude aanbieder: die aanbieder meldde dat het item verwijderd is. In de prullenbak van het oude account: het item is daar in de prullenbak gevonden.',
   'deletions.evidence.lead.inferred':
-    'Vermoeden: het ontbreekt in volledige scans, maar het oude systeem heeft niet gemeld dat het verwijderd is. Ownpace verwijdert het niet op het nieuwe systeem.',
+    'Vermoeden: het ontbreekt in volledige scans, maar de oude aanbieder heeft niet gemeld dat het verwijderd is. Ownpace verwijdert het niet in het nieuwe account.',
   'deletions.watching.lead':
-    'Deze ontbreken op het oude systeem, maar dat heeft niet gemeld dat ze verwijderd zijn. Ownpace verwijdert ze niet op het nieuwe systeem.',
+    'Deze ontbreken in het oude account, maar de oude aanbieder heeft niet gemeld dat ze verwijderd zijn. Ownpace verwijdert ze niet in het nieuwe account.',
   'deletions.empty.confirmed': 'Er wacht niets op een beslissing.',
   'deletions.watching': 'Wordt in de gaten gehouden',
   'deletions.empty.watching': 'Er wordt niets in de gaten gehouden.',
@@ -385,11 +387,12 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.applyArmed': 'Bevestig verwijderen',
   'deletions.all': 'Verwijder deze allemaal hier ook',
   'deletions.all.lead':
-    'Verwijdert de kopie van elk van deze {count} op het nieuwe systeem, de een na de ander. Elk wordt eerst afzonderlijk gecontroleerd, net als bij één verwijdering, en op de knop van de volgende wordt pas gedrukt als de vorige antwoord heeft gegeven. Wat wordt geweigerd, blijft hier staan, met de reden. Een weigering die voor allemaal geldt, of een verwijdering die geen antwoord gaf, stopt de rest.',
-  'deletions.all.confirm.question': 'Deze {count} verwijderen op het nieuwe systeem?',
+    'Verwijdert de kopie van elk van deze {count} in het nieuwe account, de een na de ander. Elk wordt eerst afzonderlijk gecontroleerd, net als bij één verwijdering, en op de knop van de volgende wordt pas gedrukt als de vorige antwoord heeft gegeven. Wat wordt geweigerd, blijft hier staan, met de reden. Een weigering die voor allemaal geldt, of een verwijdering die geen antwoord gaf, stopt de rest.',
+  'deletions.all.confirm.question': 'Deze {count} verwijderen in het nieuwe account?',
   'deletions.all.confirm.yes': 'Verwijder {count}',
   'deletions.all.confirm.no': 'Annuleren',
-  'deletions.all.confirm.split': 'Gemeld door de bron: {reported}. In de prullenbak van de bron: {bin}.',
+  'deletions.all.confirm.split':
+    'Gemeld door de oude aanbieder: {reported}. In de prullenbak van het oude account: {bin}.',
   'deletions.all.confirm.bin':
     'Een bericht kan tegelijk in de prullenbak en in een gewone map staan, dus een kopie hier kan er een zijn die nog in gebruik is, en eenmaal verwijderd wordt die nooit meer gekopieerd.',
   'deletions.all.waiting': 'Wacht op zijn beurt',
@@ -398,13 +401,13 @@ export const nl: Record<keyof typeof en, string> = {
     'De lijst is veranderd: nu kunnen er {count} worden verwijderd. Er is niets verwijderd. Bekijk de lijst opnieuw en bevestig dan nog een keer.',
   'deletions.all.changed.few': 'De lijst is veranderd. Er is niets verwijderd. Bekijk de lijst opnieuw.',
   'deletions.all.unreadable': 'De lijst kon niet opnieuw worden gelezen, dus er is niets verwijderd:',
-  'deletions.all.running': 'Verwijderen op het nieuwe systeem, één voor één: {done} van {count} klaar.',
+  'deletions.all.running': 'Verwijderen in het nieuwe account, één voor één: {done} van {count} klaar.',
   'deletions.all.pollTrouble': 'Het antwoord kon {count} keer achter elkaar niet worden gelezen: {error}. Er wordt nog gevraagd.',
   'deletions.all.stop': 'Stoppen',
   'deletions.all.stopping': 'Bezig met stoppen: na de lopende verwijdering wordt er niets meer verwijderd.',
   'deletions.all.stoppingBeforeStart': 'Bezig met stoppen: er wordt niets verwijderd.',
   'deletions.all.done':
-    'Klaar: {deleted} verwijderd op het nieuwe systeem, {alreadyRemoved} daar al verwijderd, {notDeleted} niet verwijderd, {unknown} onbekend.',
+    'Klaar: {deleted} verwijderd in het nieuwe account, {alreadyRemoved} daar al verwijderd, {notDeleted} niet verwijderd, {unknown} onbekend.',
   'deletions.all.stoppedBy.breaker':
     'Gestopt: de beveiliging tegen massaal verwijderen weigerde er een, dus daarna is er niets meer gevraagd.',
   'deletions.all.stoppedBy.failure': 'Gestopt: er gaf er een geen antwoord, dus daarna is er niets meer gevraagd.',
@@ -415,10 +418,10 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.all.stoppedBy.notStarted':
     'Gestopt: voor een ervan kon niets in gang worden gezet, dus daarna is er niets meer gevraagd.',
   'deletions.all.stoppedBy.evidenceWithdrawn':
-    'Gestopt: het oude systeem meldt niet meer dat er een is verwijderd, dus de lijst veranderde tijdens de reeks. Daarna is er niets meer gevraagd.',
+    'Gestopt: de oude aanbieder meldt niet meer dat er een is verwijderd, dus de lijst veranderde tijdens de reeks. Daarna is er niets meer gevraagd.',
   'deletions.all.stoppedBy.stop': 'Gestopt: u drukte op Stoppen.',
-  'deletions.all.removed': 'Verwijderd op het nieuwe systeem',
-  'deletions.all.alreadyRemoved': 'Kopie al verwijderd op het nieuwe systeem',
+  'deletions.all.removed': 'Verwijderd in het nieuwe account',
+  'deletions.all.alreadyRemoved': 'Kopie al verwijderd in het nieuwe account',
   'deletions.all.notRemoved': 'Niet verwijderd',
   'deletions.all.unknown': 'Onbekend',
   'deletions.all.technical': 'Technische details',
@@ -429,40 +432,40 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.all.notTried.recordPending': 'Niet geprobeerd: bij ons ging er iets mis nadat een eerdere was verwijderd.',
   'deletions.all.notTried.notStarted': 'Niet geprobeerd: voor een eerdere kon niets in gang worden gezet.',
   'deletions.all.notTried.evidenceWithdrawn':
-    'Niet geprobeerd: het oude systeem meldde niet meer dat een eerdere was verwijderd, dus de lijst veranderde tijdens de reeks.',
+    'Niet geprobeerd: de oude aanbieder meldde niet meer dat een eerdere was verwijderd, dus de lijst veranderde tijdens de reeks.',
   'deletions.all.notTried.stop': 'Niet geprobeerd: u drukte op Stoppen voordat het aan de beurt was.',
   'deletions.all.failed':
-    'Dit gaf geen antwoord, dus of het is verwijderd, is niet bekend. Kijk op het nieuwe systeem voordat u nog een keer drukt.',
+    'Dit gaf geen antwoord, dus of het is verwijderd, is niet bekend. Kijk in het nieuwe account voordat u nog een keer drukt.',
   'deletions.all.late':
-    'Er kwam binnen {minutes} minuten geen antwoord. Het kan alsnog worden verwijderd: kijk op het nieuwe systeem voordat u nog een keer drukt.',
+    'Er kwam binnen {minutes} minuten geen antwoord. Het kan alsnog worden verwijderd: kijk in het nieuwe account voordat u nog een keer drukt.',
   'deletions.all.unknownRow': 'Niet bekend of het is verwijderd:',
   'deletions.refused.targetCannotRemove':
-    'Het nieuwe systeem heeft het niet voor Ownpace verwijderd, dus daar is niets veranderd.',
+    'De nieuwe aanbieder heeft het niet voor Ownpace verwijderd, dus daar is niets veranderd.',
   'deletions.refused.notFound':
     'Ownpace vond geen gegevens over dit item bij de soorten die deze migratie kopieert, dus het heeft niets verwijderd.',
   'deletions.refused.notConfirmed':
-    'Niets meldt nog dat het op het oude systeem is verwijderd, dus het is niet verwijderd.',
+    'Niets meldt nog dat het in het oude account is verwijderd, dus het is niet verwijderd.',
   'deletions.refused.weakEvidence':
-    'Het oude systeem meldt niet dat het verwijderd is, dus het is alleen een vermoeden. Ownpace verwijdert het niet op het nieuwe systeem.',
+    'De oude aanbieder meldt niet dat het verwijderd is, dus het is alleen een vermoeden. Ownpace verwijdert het niet in het nieuwe account.',
   'deletions.refused.notOurs':
-    'Ownpace heeft het niet verwijderd: op het nieuwe systeem staat geen kopie die Ownpace heeft gemaakt.',
-  'deletions.refused.alreadyApplied': 'De kopie op het nieuwe systeem was al verwijderd.',
+    'Ownpace heeft het niet verwijderd: in het nieuwe account staat geen kopie die Ownpace heeft gemaakt.',
+  'deletions.refused.alreadyApplied': 'De kopie in het nieuwe account was al verwijderd.',
   'deletions.refused.alreadyKept':
-    'Iemand heeft ervoor gekozen deze kopie te behouden, dus die is niet verwijderd. Was dat een vergissing, verwijder die dan zelf op het nieuwe systeem.',
+    'Iemand heeft ervoor gekozen deze kopie te behouden, dus die is niet verwijderd. Was dat een vergissing, verwijder die dan zelf in het nieuwe account.',
   'deletions.refused.afterCutover':
-    'Na de overstap van deze soort bepaalt het oude systeem niet meer wat er bestaat, dus het is niet verwijderd.',
+    'Na de overstap van deze soort bepaalt het oude account niet meer wat er bestaat, dus het is niet verwijderd.',
   'deletions.refused.editedOnTarget':
-    'Iemand heeft het op het nieuwe systeem gewijzigd nadat Ownpace het migreerde, dus het is nu van hen en is niet verwijderd.',
+    'Iemand heeft het in het nieuwe account gewijzigd nadat Ownpace het migreerde, dus het is nu van hen en is niet verwijderd.',
   'deletions.refused.versionUnknown':
     'Ownpace bewaarde geen versie van deze kopie en kan dus niet zien of iemand die heeft gewijzigd; daarom is die niet verwijderd.',
   'deletions.refused.keptForGuests':
-    'De afspraak heeft nog gasten, en het nieuwe systeem zou elk van hen een annulering mailen, dus die is niet verwijderd.',
+    'De afspraak heeft nog gasten, en de nieuwe aanbieder zou elk van hen een annulering mailen, dus die is niet verwijderd.',
   'deletions.refused.massDeletionSuspected':
-    'Er wacht zoveel van deze soort tegelijk op verwijderen dat het op een probleem bij het oude systeem lijkt. De beveiliging tegen massaal verwijderen weigert elke verwijdering van deze soort in deze migratie zolang er zoveel wachten.',
+    'Er wacht zoveel van deze soort tegelijk op verwijderen dat het op een probleem bij de oude aanbieder lijkt. De beveiliging tegen massaal verwijderen weigert elke verwijdering van deze soort in deze migratie zolang er zoveel wachten.',
   'deletions.refused.removedNotRecorded':
-    'Het is op het nieuwe systeem verwijderd, maar deze verwijdering kon niet worden vastgelegd: het item veranderde terwijl die liep. Heeft een andere verwijdering het al vastgelegd, dan hoeft er niets meer; zo niet, dan meldt de verificatie het als ontbrekend totdat dat met de hand is rechtgezet.',
+    'Het is in het nieuwe account verwijderd, maar deze verwijdering kon niet worden vastgelegd: het item veranderde terwijl die liep. Heeft een andere verwijdering het al vastgelegd, dan hoeft er niets meer; zo niet, dan meldt de verificatie het als ontbrekend totdat dat met de hand is rechtgezet.',
   'deletions.refused.removedRecordPending':
-    'Het is op het nieuwe systeem verwijderd. Direct daarna ging er bij ons iets mis, dus dat is nog niet vastgelegd. Verwijder het hier later nog een keer: dan leggen wij het alleen vast, en verwijderen wij niets meer.',
+    'Het is in het nieuwe account verwijderd. Direct daarna ging er bij ons iets mis, dus dat is nog niet vastgelegd. Verwijder het hier later nog een keer: dan leggen wij het alleen vast, en verwijderen wij niets meer.',
   'deletions.refused.other': 'Het is geweigerd, om de reden onder Technische details.',
   'deletions.refused.held':
     'Ownpace heeft het migreren gepauzeerd voor een update, dus er is niets in gang gezet en het is niet verwijderd.',
@@ -471,9 +474,9 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.refused.accountClosed': 'Dit account is gesloten, dus er is niets in gang gezet en het is niet verwijderd.',
   'deletions.refused.notQueued':
     'De verwijdering kon niet in de wachtrij worden gezet, dus er is niets in gang gezet en het is niet verwijderd.',
-  'deletions.decided.kept': 'Behouden op het nieuwe systeem',
-  'deletions.decided.applied': 'Ook verwijderd op het nieuwe systeem',
-  'deletions.decided.relocated': 'Verplaatst: de oude kopie is verwijderd op het nieuwe systeem',
+  'deletions.decided.kept': 'Behouden in het nieuwe account',
+  'deletions.decided.applied': 'Ook verwijderd in het nieuwe account',
+  'deletions.decided.relocated': 'Verplaatst: de oude kopie is verwijderd in het nieuwe account',
   'deletions.earlierExports': 'Eerdere exports',
   'deletions.earlierExports.intro':
     'Kopieën die een eerder exportformaat achterliet. De documenten zijn niet verwijderd in Google.',

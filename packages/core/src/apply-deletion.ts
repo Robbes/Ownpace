@@ -149,9 +149,9 @@ function versionUnknown(): ApplyDeletionOutcome {
     ok: false,
     code: 'version_unknown',
     reason:
-      'This copy was written without a version from the new system, so there is no way to tell ' +
-      'whether somebody has changed it there since. It was left alone. Delete it in the target ' +
-      'system yourself if you are sure, then choose `keep`.',
+      'This copy was written without a version from the new provider, so there is no way to tell ' +
+      'whether somebody has changed it there since. It was left alone. Delete it in the new ' +
+      'account yourself if you are sure, then choose `keep`.',
   };
 }
 
@@ -164,9 +164,9 @@ function keptForGuests(): ApplyDeletionOutcome {
     ok: false,
     code: 'kept_for_guests',
     reason:
-      'This event still lists its guests in the new system, and that system emails each guest a ' +
+      'This event still lists its guests in the new account, and that provider emails each guest a ' +
       'cancellation when such an event is deleted. So it was left as it is, and nobody was ' +
-      'emailed. If it should go even so, delete it in the target system yourself, then choose `keep`.',
+      'emailed. If it should go even so, delete it in the new account yourself, then choose `keep`.',
   };
 }
 
@@ -323,8 +323,8 @@ async function afterCutoverCheck(
     ok: false,
     code: 'after_cutover',
     reason:
-      `This data type is past its cutover, so the old system no longer decides what exists, and ` +
-      `nothing is removed from the new system on its account. This ${what} was recorded before the ` +
+      `This data type is past its cutover, so the old account no longer decides what exists, and ` +
+      `nothing is removed from the new account because of it. This ${what} was recorded before the ` +
       'cutover, or by a pass that was still running when it was executed. Nothing was removed: the ' +
       'copy stays. Choose `keep` to clear it from the queue; a kept entry stays kept, and a rollback ' +
       'of the cutover admits this press again only while nobody has answered it.',
@@ -399,7 +399,7 @@ export async function evaluateApplyDeletion(
           ? `This item is only INFERRED to be deleted: it has been missing from ${absent} ` +
             'complete scan(s) and nothing has stated it was deleted. Absence has innocent causes ' +
             'that all look identical, so it is never enough to remove anything. Delete it in the ' +
-            'target system yourself if you are sure, then choose `keep`.'
+            'new account yourself if you are sure, then choose `keep`.'
           : 'Nothing says this item was deleted on the source.',
     };
   }
@@ -483,7 +483,7 @@ export async function applyDeletion(
       code: 'target_cannot_remove',
       reason:
         `The ${domain} target does not support removing items, so this cannot be carried out ` +
-        'automatically. Delete the item in the target system yourself, then choose `keep`.',
+        'automatically. Delete the item in the new account yourself, then choose `keep`.',
     };
   }
 
@@ -529,7 +529,7 @@ export async function applyDeletion(
           ? `This item is only INFERRED to be deleted: it has been missing from ${absent} ` +
             'complete scan(s) and nothing has stated it was deleted. Absence has innocent causes ' +
             'that all look identical, so it is never enough to remove anything. Delete it in the ' +
-            'target system yourself if you are sure, then choose `keep`.'
+            'new account yourself if you are sure, then choose `keep`.'
           : 'Nothing says this item was deleted on the source.',
     };
   }
@@ -568,7 +568,7 @@ export async function applyDeletion(
       ok: false,
       code: 'edited_on_target',
       reason:
-        'Somebody has edited this item in the new system since we copied it, so it was left ' +
+        'Somebody has edited this item in the new account since we copied it, so it was left ' +
         'alone — those changes are theirs (hard rule 2). Nothing was removed.',
     };
   }
@@ -596,7 +596,7 @@ export async function applyDeletion(
       ok: false,
       code: 'removed_record_pending',
       reason:
-        'The copy was removed from the new system. Something on our side failed right after that, so ' +
+        'The copy was removed from the new account. Something on our side failed right after that, so ' +
         'it is not written down yet and this list still shows the item. Delete it here once more ' +
         'later: that only writes it down, and removes nothing more.',
       unwritten: recorded.unwritten,
@@ -722,7 +722,7 @@ export async function applyRelocation(
       code: 'target_cannot_remove',
       reason:
         `The ${domain} target does not support removing items, so this cannot be carried out ` +
-        'automatically. Delete the old copy in the target system yourself, then choose `keep`.',
+        'automatically. Delete the old copy in the new account yourself, then choose `keep`.',
     };
   }
 
@@ -785,7 +785,7 @@ export async function applyRelocation(
       code: 'target_cannot_confirm',
       reason:
         `The ${domain} target cannot be asked whether the relocated copy is really there, and ` +
-        'removing this one is only safe if it is. Remove the old copy in the target system ' +
+        'removing this one is only safe if it is. Remove the old copy in the new account ' +
         'yourself if you are sure, then choose `keep`.',
     };
   }
@@ -825,7 +825,7 @@ export async function applyRelocation(
       ok: false,
       code: 'edited_on_target',
       reason:
-        'Somebody has edited this item in the new system since we copied it, so it was left ' +
+        'Somebody has edited this item in the new account since we copied it, so it was left ' +
         'alone — those changes are theirs (hard rule 2). Nothing was removed.',
     };
   }
@@ -853,7 +853,7 @@ export async function applyRelocation(
       ok: false,
       code: 'removed_record_pending',
       reason:
-        'The old copy was removed from the new system. Something on our side failed right after ' +
+        'The old copy was removed from the new account. Something on our side failed right after ' +
         'that, so it is not written down yet and this list still shows the move. Remove the old ' +
         'copy here once more later: that only writes it down, and removes nothing more.',
       unwritten: recorded.unwritten,
@@ -930,7 +930,7 @@ function keptCheck(row: {
     code: 'already_kept',
     reason:
       "Somebody already looked at this deletion and chose to keep the target's copy, so it will " +
-      'not be removed now. If that was the wrong call, delete it in the target system yourself — ' +
+      'not be removed now. If that was the wrong call, delete it in the new account yourself — ' +
       'this decision is not re-opened here.',
   };
 }
@@ -957,10 +957,10 @@ function elsewhereCheck(
     ok: false,
     code: 'not_confirmed',
     reason:
-      'The old system was last seen to hold this item in another place than the one it was copied ' +
+      'The old account was last seen to hold this item in another place than the one it was copied ' +
       'from. So finding it in the bin there, or removed from one place, does not say that it is gone, ' +
       'and nothing was removed: this is the only copy of it here. If you are sure it is gone, delete ' +
-      'it in the target system yourself.',
+      'it in the new account yourself.',
   };
 }
 
@@ -1013,7 +1013,7 @@ function ownershipCheck(row: {
     reason:
       `The ledger does not record this copy as one this migration wrote (status ` +
       `${row.status ?? 'unknown'}). Only items recorded as \`copied\` or \`updated\` can be ` +
-      'removed. Delete it in the target system yourself if you want it gone, then choose `keep`.',
+      'removed. Delete it in the new account yourself if you want it gone, then choose `keep`.',
   };
 }
 
@@ -1061,14 +1061,14 @@ async function relocationCheck(
   // THE COST: an owner who chose `keep` and later changes their mind cannot
   // undo it here. That is deliberate — nothing in this product re-opens a
   // carried-out decision — and the refusal says the same thing every other
-  // refusal in this file says: do it in the target system yourself.
+  // refusal in this file says: do it in the new account yourself.
   if (row.moveAcknowledgedAt !== undefined) {
     return {
       ok: false,
       code: 'already_kept',
       reason:
         'Somebody already looked at this move and chose to leave the old copy alone, so it will ' +
-        'not be removed now. If that was the wrong call, remove it in the target system ' +
+        'not be removed now. If that was the wrong call, remove it in the new account ' +
         'yourself — this decision is not re-opened here.',
     };
   }
@@ -1230,7 +1230,7 @@ async function relocationCheck(
         `${sharing.length} items in this migration hold exactly these bytes, so which one moved ` +
         'is a guess — and removing the wrong copy takes a file nobody touched. This is what an ' +
         'empty file looks like, and what a duplicate looks like. Remove the old copy in the ' +
-        'target system yourself if you are sure, then choose `keep`.',
+        'new account yourself if you are sure, then choose `keep`.',
     };
   }
   return undefined;
@@ -1280,7 +1280,7 @@ async function massDeletionCheck(
       'connector reading the wrong place — than an owner deleting that much on purpose. While ' +
       'that is true, no individual removal is trustworthy either, so all of them are refused. ' +
       'Check the source, let a pass run, and if the deletions are real, remove the items in the ' +
-      'target system yourself.',
+      'new account yourself.',
   };
 }
 
@@ -1306,7 +1306,7 @@ async function massDeletionCheck(
  * THE COST OF THIS GATE, said plainly because it is real: dragging one large
  * folder to another place in a path-keyed source relocates every file under it,
  * which is a legitimate thing to do and will trip this. The owner is not stuck —
- * the refusal says what to do — but they are made to do it in the target system
+ * the refusal says what to do — but they are made to do it in the new account
  * instead. That is the same trade ADR-0024 already accepts for a genuine mass
  * deletion, and it is accepted here for the same reason: at the moment the share
  * is that high, this code cannot tell the deliberate reorganisation from the
@@ -1346,7 +1346,7 @@ async function massRelocationCheck(
       'change in how this connector reports paths gives every file a new key, and looks exactly ' +
       'like this. Removing the old copies is not undoable by a later pass, so all of them are ' +
       'refused while it is true. If the reorganisation is real, close these entries with `keep` ' +
-      'and tidy the old copies in the target system yourself.',
+      'and tidy the old copies in the new account yourself.',
   };
 }
 
@@ -1397,7 +1397,7 @@ export interface AutoApplyRelocationsReport {
  * of both editions use.
  */
 export const AUTO_APPLY_AFTER_CUTOVER =
-  'relocation auto-apply not run: after cutover the old system no longer decides what exists';
+  'relocation auto-apply not run: after cutover the old account no longer decides what exists';
 
 /** Why a run stops at a removal we could not write down (2026-12-24), for the same run logs. */
 export const AUTO_APPLY_NOT_WRITTEN_DOWN =

@@ -300,7 +300,7 @@ export async function applyOneItem(job: ApplyJob, pool: Pool, payload: ApplyJobP
     if (removed || (removalWasSent && attempt < APPLY_TRIES)) {
       log.error(
         `[${job.name}] ${mappingId}: ${naturalKeyHash.slice(0, 12)} ` +
-          (removed ? 'is gone from the new system' : 'was sent to be removed by an earlier try, and this one could not ask') +
+          (removed ? 'is gone from the new account' : 'was sent to be removed by an earlier try, and this one could not ask') +
           ', and our own record is not complete. The receipt stays under way, for the next try to end.',
       );
       throw await planeErrorFor(err, where);

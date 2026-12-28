@@ -2,7 +2,7 @@
 
 /**
  * A SHARE REFUSED, SAID IN OUR WORDS (workplan 0136 T3, a share's refusal on
- * apply). What the tester reads when the new system will not create a share:
+ * apply). What the tester reads when the new provider will not create a share:
  * our sentence, chosen by what failed, in English and in Dutch. Never the
  * server's words.
  */
@@ -125,10 +125,10 @@ describe('the sentences', () => {
   it('an address this service will not connect to: nothing of what is inside it, and where to change it (the owner, 2026-11-24)', () => {
     const { en, nl } = shareRefusalSaid({ kind: 'insideOurNetwork' });
     expect(en).toBe(
-      "We did not connect to the new system's address, so nothing was shared. On the Accounts page, enter an internet address of the server.",
+      "We did not connect to the new provider's address, so nothing was shared. On the Accounts page, enter an internet address of the server.",
     );
     expect(nl).toBe(
-      'Geen verbinding gemaakt met het adres van het nieuwe systeem, dus er is niets gedeeld. Vul op de pagina Accounts een internetadres van de server in.',
+      'Geen verbinding gemaakt met het adres van de nieuwe aanbieder, dus er is niets gedeeld. Vul op de pagina Accounts een internetadres van de server in.',
     );
     expect(en).not.toMatch(/network|inside|internal/i);
     // `internetadres` is the way out; `intern` or `interne` on its own would not be.
@@ -206,16 +206,16 @@ describe("the target's limit on new shares", () => {
 
   it('a wait the server asked for and is not believed is said as later, never as ten minutes', () => {
     const said = shareRefusalSaid({ kind: 'answered', status: 429, ocsStatus: 429, ocs: true, retryAfterNotBelieved: true });
-    expect(said.en).toContain('apply again later, as the new system asked.');
-    expect(said.nl).toContain('u kunt het later opnieuw toepassen, zoals het nieuwe systeem vroeg.');
+    expect(said.en).toContain('apply again later, as the new provider asked.');
+    expect(said.nl).toContain('u kunt het later opnieuw toepassen, zoals de nieuwe aanbieder vroeg.');
     expect(said.en).not.toContain('ten minutes');
     expect(said.en).not.toContain('Nextcloud counts');
   });
 
   it('a 429 without OCS and without a wait says later, and nothing of Nextcloud', () => {
     const said = shareRefusalSaid(answered(429, undefined, false));
-    expect(said.en).toContain('apply again later; the new system did not say when.');
-    expect(said.nl).toContain('u kunt het later opnieuw toepassen; het nieuwe systeem zei niet wanneer.');
+    expect(said.en).toContain('apply again later; the new provider did not say when.');
+    expect(said.nl).toContain('u kunt het later opnieuw toepassen; de nieuwe aanbieder zei niet wanneer.');
     expect(said.en).not.toMatch(/Nextcloud|ten minutes/);
     expect(said.nl).not.toMatch(/Nextcloud|tien minuten/);
     // A wait it did name is still said, OCS or not.
@@ -225,7 +225,7 @@ describe("the target's limit on new shares", () => {
   });
 
   it.each<[number, string, string]>([
-    [0, 'apply again in a minute, as the new system asked', 'over een minuut opnieuw toepassen, zoals het nieuwe systeem vroeg'],
+    [0, 'apply again in a minute, as the new provider asked', 'over een minuut opnieuw toepassen, zoals de nieuwe aanbieder vroeg'],
     [60, 'apply again in a minute', 'over een minuut'],
     [61, 'apply again in about 2 minutes', 'over ongeveer 2 minuten'],
     [240, 'apply again in about 4 minutes', 'over ongeveer 4 minuten'],
@@ -362,9 +362,9 @@ describe('the limit after refusals', () => {
   it('a sign-in refused before the limit says to check the password first, and that the wait may be half an hour', () => {
     const said = limitAfterRefusals({ refused: 0, signIn: true })!;
     expect(said.en).toContain('also refused the sign-in');
-    expect(said.en).toContain('check the password of the destination account on the Accounts page first');
+    expect(said.en).toContain('check the password of the new account on the Accounts page first');
     expect(said.en).toContain('half an hour');
-    expect(said.nl).toContain('controleer eerst het wachtwoord van het doelaccount op de pagina Accounts');
+    expect(said.nl).toContain('controleer eerst het wachtwoord van het nieuwe account op de pagina Accounts');
     expect(said.nl).toContain('half uur');
     expect(said.nl).toMatch(/\bu\b/);
 

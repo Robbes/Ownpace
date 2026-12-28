@@ -83,7 +83,7 @@ describe('a member’s Test, refused for its sign-in', () => {
     );
     // Any other status is about the address, and still says so.
     expect(probeText(nl, { ...outcome, status: 404 }, 'x', 'nl')).toBe(
-      'De server op https://mail.example.org/.well-known/jmap antwoordde 404. Controleer de host en poort van het doel.',
+      'De server op https://mail.example.org/.well-known/jmap antwoordde 404. Controleer de host en de poort.',
     );
   });
 

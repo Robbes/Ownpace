@@ -389,7 +389,7 @@ describe('the other causes only a person can end', () => {
         'Person: Anna Jansen',
         '',
         'This migration keeps failing on: calendar.',
-        'It goes wrong at the destination: Nextcloud.',
+        'It goes wrong at the new account: Nextcloud.',
         '',
         'Nothing is lost, and nothing was changed in either account because of this.',
         '',

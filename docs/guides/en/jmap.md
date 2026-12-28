@@ -39,7 +39,7 @@ If the account belongs to a colleague, a family member or a client, you do not n
 ## When the test reports a problem {#when-test-says}
 
 - **The server did not accept these sign-in details. Check them and test again. The server at … answered 401.** The user name or the password is wrong. Check both, or create a new app password.
-- **The server at … answered** with another number, then **Check the target host and port.** No JMAP server answers at that address. Check **Host** and **Port**.
+- **The server at … answered** with another number, then **Check the host and port.** No JMAP server answers at that address. Check **Host** and **Port**.
 - **No answer within 20 seconds.** The test says so.
 - **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected **Host** or **Port** is tested as typed. On the **Accounts** page, delete the account that failed and add it again. Was only the user name wrong? Then press **Replace credentials** there, and fill in the right one with its password. That is possible while nothing has been copied.
 
@@ -47,6 +47,6 @@ What the server itself answers, this service shows word for word, in the server'
 
 ## Stopping {#leaving}
 
-- A migration is deleted under **Migrations**. The confirmation says what that does: **Removes the migration’s settings and record; nothing at your source or destination is touched.** What was already copied stays in the target.
+- A migration is deleted under **Migrations**. The confirmation says what that does: **This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.** What was already copied stays in the target.
 - An account is deleted under **Accounts**, with **Delete**. That deletes this service's copy of the password. The password itself stays valid at the server, and the screen says so too: **We deleted our copy; this provider has no revocation we can trigger.**
 - So revoke the app password at the server, or change the password. Only the account holder can.

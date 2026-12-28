@@ -71,9 +71,9 @@ export const en = {
   'start.what.amount.all': 'Everything',
   'start.what.amount.all.hint': 'The last 90 days come first, then everything older.',
   'start.what.amount.recent': 'Only the last 90 days',
-  'start.what.amount.recent.hint': 'To try destinations with your current data.',
+  'start.what.amount.recent.hint': 'To try a new provider with your current data.',
   'start.what.amount.recent.why':
-    "Mail, files and calendars from the last 90 days, and all contacts and tasks. Try as many destinations as you like this way. You can copy everything later, from the migration's page, without starting over. Nothing older is deleted or changed.",
+    "Mail, files and calendars from the last 90 days, and all contacts and tasks. Try as many providers as you like this way. You can copy everything later, from the migration's page, without starting over. Nothing older is deleted or changed.",
   'start.place.myDrive': 'My Drive',
   'start.what.photos': 'Photos',
   // A PROVIDER'S EXPORT UNDER ITS TILE (0153 open question 5, item 2): a tick
@@ -136,7 +136,7 @@ export const en = {
   'start.to.cannotTake.why': 'What the test found',
   'start.to.cannotTake.retest': 'If the account has changed since, test it again on the Accounts page.',
   'start.to.leaveOut': 'Leave {type} out',
-  'start.to.cannotTakeChosen': 'Choose a destination that takes {type}.',
+  'start.to.cannotTakeChosen': 'Choose an account that takes {type}.',
   'start.to.needAll': 'Add each new account first.',
   // Whose a password destination is, with *They do, with a link* (0174 §8.1).
   'start.to.whose': 'Whose account is {provider}?',
@@ -164,12 +164,12 @@ export const en = {
   'start.check.space.fits': '{need} to copy; {free} free at {destination}.',
   'start.check.space.short': '{need} to copy, but only {free} free at {destination}.',
   'start.check.space.short.why':
-    'What does not fit is refused by the destination, item by item, and listed for you. Make room or raise the quota first, then start.',
+    'What does not fit is refused by the new provider, item by item, and listed for you. Make room or raise the quota first, then start.',
   'start.check.space.unknown': '{destination} does not tell us its free space.',
   'start.check.space.unknown.why': 'Check it at {destination} before you start: there is {need} to copy.',
   'start.check.space.startAnyway': 'Start anyway',
   // The question itself could not be asked: the reason follows, verbatim.
-  'start.check.space.notRead': 'The free space at the destination could not be read:',
+  'start.check.space.notRead': 'The free space in the new account could not be read:',
   // CALENDARS SOMEBODY ELSE SHARES WITH THE ACCOUNT (workplan 0171 T6, D1 (a)):
   // left to their owner's migration, listed with the count, each with its own
   // *Copy anyway*. The reader may be migrating somebody else, so the words say
@@ -319,9 +319,9 @@ export const nl: Record<keyof typeof en, string> = {
   'start.what.amount.all': 'Alles',
   'start.what.amount.all.hint': 'Eerst de afgelopen 90 dagen, daarna alles wat ouder is.',
   'start.what.amount.recent': 'Alleen de afgelopen 90 dagen',
-  'start.what.amount.recent.hint': 'Om bestemmingen met uw actuele gegevens uit te proberen.',
+  'start.what.amount.recent.hint': 'Om een nieuwe aanbieder te proberen met uw actuele gegevens.',
   'start.what.amount.recent.why':
-    "Mail, bestanden en agenda's van de afgelopen 90 dagen, en alle contacten en taken. Zo kunt u zoveel bestemmingen proberen als u wilt. Later kunt u alles kopiëren, vanaf de pagina van de migratie, zonder opnieuw te beginnen. Niets wat ouder is, wordt verwijderd of gewijzigd.",
+    "Mail, bestanden en agenda's van de afgelopen 90 dagen, en alle contacten en taken. Zo kunt u zoveel aanbieders proberen als u wilt. Later kunt u alles kopiëren, vanaf de pagina van de migratie, zonder opnieuw te beginnen. Niets wat ouder is, wordt verwijderd of gewijzigd.",
   'start.place.myDrive': 'Mijn Drive',
   'start.what.photos': "Foto's",
   'start.what.export.google-takeout': "Foto's: uit een Takeout-export",
@@ -377,7 +377,7 @@ export const nl: Record<keyof typeof en, string> = {
   'start.to.cannotTake.why': 'Wat de test vond',
   'start.to.cannotTake.retest': 'Is het account sindsdien veranderd, test het dan opnieuw op de pagina Accounts.',
   'start.to.leaveOut': 'Laat {type} weg',
-  'start.to.cannotTakeChosen': 'Kies een bestemming die {type} aanneemt.',
+  'start.to.cannotTakeChosen': 'Kies een account dat {type} aanneemt.',
   'start.to.needAll': 'Voeg eerst elk nieuw account toe.',
   'start.to.whose': 'Van wie is het account bij {provider}?',
   'start.to.whose.mine': 'Van mij of van de organisatie: ik verbind het',
@@ -399,11 +399,11 @@ export const nl: Record<keyof typeof en, string> = {
   'start.check.space.fits': '{need} te kopiëren; {free} vrij bij {destination}.',
   'start.check.space.short': '{need} te kopiëren, maar slechts {free} vrij bij {destination}.',
   'start.check.space.short.why':
-    'Wat niet past, weigert de bestemming item voor item, en u ziet welke. Maak eerst ruimte of verhoog het quotum, en start dan.',
+    'Wat niet past, weigert de nieuwe aanbieder item voor item, en u ziet welke. Maak eerst ruimte of verhoog het quotum, en start dan.',
   'start.check.space.unknown': '{destination} vertelt ons niet hoeveel ruimte vrij is.',
   'start.check.space.unknown.why': 'Kijk het na bij {destination} voordat u start: er is {need} te kopiëren.',
   'start.check.space.startAnyway': 'Toch starten',
-  'start.check.space.notRead': 'De vrije ruimte bij de bestemming kon niet worden gelezen:',
+  'start.check.space.notRead': 'De vrije ruimte in het nieuwe account kon niet worden gelezen:',
   'start.check.notOwned.title': "Agenda's die met dit account gedeeld zijn",
   'start.check.notOwned.hint': 'Overgelaten aan de migratie van de eigenaar, tenzij u ze aanvinkt.',
   'start.check.notOwned.why':
