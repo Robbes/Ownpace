@@ -49,6 +49,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   migratie gaat dan verder waar die was gebleven."*, as the screens say it. After a rollback it
   reads *"If you changed the MX record for your mail, change it back yourself. Ownpace does not
   change DNS."* The digest's Dutch footer says *"Open de app om te zien wat u kunt doen."*
+- **Getting in and Billing, in plain English** (0189 T10). A page that has a newer version says
+  *"There is a newer version of this page. Reload the page to go on. Anything you have not saved yet
+  will be lost."* Outside the Alpha, Billing's line under its title reads *What you use and what you
+  pay*, and after a pick *"Done. You now have Small's pace and data room, and each month you pay at
+  least the Small price."* The request form's hint is one sentence: *"A guess is fine, because your
+  package follows what you actually copy."*
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

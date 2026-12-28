@@ -137,8 +137,8 @@ const SAID = {
     notNeeded: 'Not needed while your tier is free: nothing is invoiced.',
     missing: 'Not provided yet. Invoices cannot be issued until this is filled in.',
     // Today's words, for the control.
-    subtitle: 'Manage your subscription, usage, and payments',
-    tierHint: 'A guess is fine. The package follows what actually runs, so this is not binding.',
+    subtitle: 'What you use and what you pay',
+    tierHint: 'A guess is fine, because your package follows what you actually copy.',
     // Every kind the app moves, in its order, as Current usage names them,
     // and their counts over every migration: tasks moved none, and say 0.
     moved: ['Email', 'Calendar', 'Contacts', 'Files', 'Tasks'],
@@ -165,9 +165,8 @@ const SAID = {
     partyName: 'Naam op de factuur',
     notNeeded: 'Niet nodig zolang uw pakket gratis is: er wordt niets gefactureerd.',
     missing: 'Nog niet ingevuld. Er kunnen geen facturen worden uitgereikt totdat dit is ingevuld.',
-    subtitle: 'Beheer uw abonnement, verbruik en betalingen',
-    tierHint:
-      'Een inschatting volstaat; het pakket volgt wat werkelijk draait, dus dit is niet bindend.',
+    subtitle: 'Wat u gebruikt en wat u betaalt',
+    tierHint: 'Een inschatting volstaat, want het pakket volgt wat u werkelijk kopieert.',
     moved: ['E-mail', 'Agenda', 'Contacten', 'Bestanden', 'Taken'],
     figures: ['23.354', '1.514', '612', '900', '0'],
     data: ['Alle gegevens', '12 GB'],
