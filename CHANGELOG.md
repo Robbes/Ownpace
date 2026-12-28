@@ -20,6 +20,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   in the perfect: *U hebt Ownpace om toegang gevraagd.*, *U hebt zich aangemeld als …*. A
   migration is *nog niet aan de beurt*, and *de persoon van wie het account is* stands where it
   said *degene die gemigreerd wordt*. Only the Dutch changed.
+- **The guides say the screens' words** (0189 T8). A guide stands beside a screen in the app, and
+  the guides still said *bron*, *doel* and *bestemming*, in English *source*, *target* and
+  *destination*, and *gemigreerd* for a copied file. They say *het oude account* and *het nieuwe
+  account*, *gekopieerd*, and in Dutch *verbinden* for connecting an account. The part *IMAP als
+  bron* is *IMAP voor het oude account*, and links to it keep working. The Accounts page keeps
+  the names of its two lists, and a guide quotes them.
 
 ## [0.2.0-alpha.52] - 2026-12-28
 

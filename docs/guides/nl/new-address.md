@@ -8,7 +8,7 @@ Deze handleiding is alleen voor u als uw e-mailadres zelf verandert. Dat is zo a
 
 Houdt u uw adres, omdat het op een eigen domein staat? Dan hoeft u niemand iets te vertellen. Iedereen blijft naar hetzelfde adres schrijven, en de bezorging gaat met het adres mee.
 
-Eén deel doet Ownpace zelf. Zegt u dat uw adres verandert, dan zet Ownpace het nieuwe adres in de contacten en agenda's die voor u en uw gezin worden gemigreerd: een contact met het oude adres krijgt het nieuwe als eerste adres, en afspraken die u hebt gemaakt, noemen u met het nieuwe adres. In **Migratie starten** is dat het scherm **Uw nieuwe adres**. Komt dat scherm niet vanzelf, vink dan bij **Waar gaat het naartoe?** het vakje **Ik krijg ook een ander e-mailadres** aan.
+Eén deel doet Ownpace zelf. Zegt u dat uw adres verandert, dan zet Ownpace het nieuwe adres in de contacten en agenda's die voor u en uw gezin worden gekopieerd: een contact met het oude adres krijgt het nieuwe als eerste adres, en afspraken die u hebt gemaakt, noemen u met het nieuwe adres. In **Migratie starten** is dat het scherm **Uw nieuwe adres**. Komt dat scherm niet vanzelf, vink dan bij **Waar gaat het naartoe?** het vakje **Ik krijg ook een ander e-mailadres** aan.
 
 Een migratie stuurt niemand iets. Iedereen buiten uw gezin vertelt u het dus zelf, en deze handleiding zegt hoe.
 

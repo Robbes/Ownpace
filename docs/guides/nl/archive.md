@@ -1,6 +1,6 @@
 # Exportarchief — een Google Takeout of een Apple-export
 
-Sommige van uw gegevens kunt u niet migreren door een account te koppelen, omdat het bedrijf dat ze bewaart geen enkele manier biedt waarop een ander programma ze kan lezen. **Google Foto's** en **iCloud Drive** zijn de twee die het meest uitmaken: er is geen sleutel die u ons kunt geven om ze te openen.
+Sommige van uw gegevens kunt u niet migreren door een account te verbinden, omdat het bedrijf dat ze bewaart geen enkele manier biedt waarop een ander programma ze kan lezen. **Google Foto's** en **iCloud Drive** zijn de twee die het meest uitmaken: er is geen sleutel die u ons kunt geven om ze te openen.
 
 Wat beide bedrijven wel bieden, is een kopie voor **uzelf**. U vraagt erom, zij maken een download klaar, en een paar dagen later hebt u uw foto's en bestanden als gewone bestanden. Deze handleiding gaat over het krijgen van die download, over hoe u ons ernaar wijst, en over wat er gebeurt als u hem migreert.
 
@@ -13,9 +13,9 @@ Twee dingen, en geen van beide is een wachtwoord:
 - **Welke export**: Google Takeout, of Apple Data & Privacy. Daaraan zien wij hoe we hem moeten lezen: de twee zijn vanbinnen heel anders ingedeeld, en aan de bestanden zelf is het niet te zien.
 - **Waar het archief staat**: de `.zip` die u downloadde, de map waarin u de delen zette, of de map waarin u hem uitpakte. Een download in meerdere delen: een van de delen, of de map waarin ze staan, en wij lezen ze allemaal. Die map mag in de Nextcloud- of WebDAV-bestanden staan waar u naartoe migreert: zie [Uw export in uw eigen Nextcloud](#own-nextcloud).
 
-Meer is het niet. Wij melden ons hiervoor nergens namens u aan, dus er is geen account om te koppelen en achteraf niets om in te trekken.
+Meer is het niet. Wij melden ons hiervoor nergens namens u aan, dus er is geen account om te verbinden en achteraf niets om in te trekken.
 
-## Koppelen {#connect}
+## Verbinden {#connect}
 
 De sites van Google en Apple tonen hun knoppen in de taal van uw account; hieronder staan ze met hun Engelse namen.
 
@@ -98,7 +98,7 @@ In de contact- en agendagegevens die Apple exporteert, zijn **e-mailadressen ged
 2. Kies bij **Waar gaat het naartoe?** waar de foto's heen gaan: een Nextcloud, of een ander account waarvan de bestanden via WebDAV bereikbaar zijn. De export wordt gelezen uit een map `Takeout` bovenaan in diezelfde bestanden.
 3. Rond de stappen af. De migratie van de foto's wordt klaargezet en wacht op de export; de rest start zoals altijd. Tot u de migratie start, staat er **Wacht op de Takeout-export** bij.
 4. Is de export binnen, upload dan de `.zip`-bestanden, precies zoals Google ze leverde, naar die map `Takeout`. Zet er alle delen in, en niets anders.
-5. Open de migratie en druk op **Controleer en start**. Die telt eerst wat er in de export zit, zodat u de gevonden foto's ziet voordat er iets wordt gemigreerd.
+5. Open de migratie en druk op **Controleer en start**. Die telt eerst wat er in de export zit, zodat u de gevonden foto's ziet voordat er iets wordt gekopieerd.
 
 De map mag de `.zip`-delen bevatten of wat ze uitgepakt opleveren: allebei werkt. Staan er twee verschillende exports in, dan wordt dat geweigerd en worden ze allebei genoemd, zodat we nooit de ene lezen en de andere weglaten.
 
@@ -111,14 +111,14 @@ Op een eigen appliance biedt de pagina **Accounts** het aan: druk op **Account t
 - De map, in een vak waarvan de naam die keuze volgt. **Map in de bestanden van het nieuwe account**: de map zoals uw bestanden die tonen, vanaf de hoofdmap, zoals `Exports/takeout-20260904`, of één `.zip` daarin (zie [Uw export in uw eigen Nextcloud](#own-nextcloud)). **Waar het archief staat**, voor een schijf: de map waarin u de download uitpakte, of de `.zip` zelf.
 - Voor de export van Apple: **Hoeveel delen gaf Apple u?**, zoals [Klaarmaken](#apple-ready) zegt. Wie Apple kiest, ziet ook de regel over [geavanceerde gegevensbescherming](#apple-adp).
 
-Druk dan op **Toevoegen en testen**. Testen verplaatst niets. Voor een export op een schijf opent het het archief en vertelt het u wat erin zit. Voor een export in de bestanden van uw bestemming zegt het dat de export wordt geteld wanneer u de migratie controleert, omdat de bestemming bij een migratie hoort en er tot dan nergens te kijken valt. Hoe dan ook weet u, voordat er iets wordt gemigreerd:
+Druk dan op **Toevoegen en testen**. Testen verplaatst niets. Voor een export op een schijf opent het het archief en vertelt het u wat erin zit. Voor een export in de bestanden van uw nieuwe account zegt het dat de export wordt geteld wanneer u de migratie controleert, omdat het nieuwe account bij een migratie hoort en er tot dan nergens te kijken valt. Hoe dan ook weet u, voordat er iets wordt gekopieerd:
 
 - hoeveel items,
 - hoeveel bytes,
 - hoeveel mappen of albums,
 - en **welke datums de export beslaat**, zodat u in één oogopslag ziet of het de export is die u denkt.
 
-Elders biedt de pagina **Accounts** het niet aan: **Migratie starten** leest de foto's van Google uit de map `Takeout` in de bestanden van de bestemming, zoals [Vanuit Migratie starten](#from-the-flow) beschrijft. Een archief dat u hier toevoegt, vertelt u wat een export bevat.
+Elders biedt de pagina **Accounts** het niet aan: **Migratie starten** leest de foto's van Google uit de map `Takeout` in de bestanden van het nieuwe account, zoals [Vanuit Migratie starten](#from-the-flow) beschrijft. Een archief dat u hier toevoegt, vertelt u wat een export bevat.
 
 ### Uw export in uw eigen Nextcloud {#own-nextcloud}
 
@@ -128,11 +128,11 @@ De export hoeft niet op een schijf te staan. Staan de bestanden waar u naartoe m
 
 1. Vink bij **Wat wilt u migreren?** onder Google **Foto's: uit een Takeout-export** aan, en kies bij **Waar gaat het naartoe?** het Nextcloud- of WebDAV-account waar de foto's heen gaan. [Vanuit Migratie starten](#from-the-flow) beschrijft de hele weg.
 2. Upload de `.zip`-delen naar de map `Takeout`, bovenaan in de bestanden van datzelfde account. Doe dat zoals u altijd bestanden toevoegt, bijvoorbeeld via de website van Nextcloud of de desktopapp.
-3. Open de migratie en druk op **Controleer en start**. Die telt wat er in de export zit, voordat er iets wordt gemigreerd.
+3. Open de migratie en druk op **Controleer en start**. Die telt wat er in de export zit, voordat er iets wordt gekopieerd.
 
 **Uw foto's komen aan als gewone bestanden en mappen.** Wat wij in uw bestanden schrijven, is nooit een `.zip`: elk album wordt een map, een foto in geen enkel album komt in een map voor zijn jaar, zoals `Photos from 2019`, en één bestand bovenaan somt alles op wat de export over elke foto wist. Zie [Waar alles terechtkomt](#where-things-land).
 
-Dit werkt alleen met een Nextcloud- of WebDAV-bestemming. Een account zonder bestanden, of een JMAP-account, kan ons de export niet geven: via JMAP kunnen we een bestand niet in stukken lezen, dus **Waar gaat het naartoe?** biedt voor de foto's alleen die twee aan.
+Dit werkt alleen als het nieuwe account een Nextcloud- of WebDAV-account is. Een account zonder bestanden, of een JMAP-account, kan ons de export niet geven: via JMAP kunnen we een bestand niet in stukken lezen, dus **Waar gaat het naartoe?** biedt voor de foto's alleen die twee aan.
 
 **De `.zip`-bestanden blijven staan waar u ze neerzette.** Wij lezen ze alleen, dus na de migratie staan ze nog in die map, en ze nemen in uw account net zoveel ruimte in als de export zelf. Hebt u gecontroleerd dat alles is aangekomen, verwijder ze dan zelf.
 
@@ -146,7 +146,7 @@ Naast elke foto staat een klein bestand met wat Google wist en de foto zelf niet
 
 **Daarom is het aantal dat wij u tonen groter dan het aantal dat Google Foto's toont.** Drieduizend foto's kunnen als vierduizend bestanden aankomen. Er is niets dubbel gemaakt: het scherm splitst het getal uit, zodat u precies ziet wat de extra bestanden zijn.
 
-**Uw albums gaan mee; met wie u ze deelde niet.** We nemen elk album mee als map, onder de naam die u het gaf, ook waar Google die moest aanpassen om hem op schijf te zetten, want de gegevens van het album bewaren uw spelling nog. Wat Google **niet** in de export zet, is de lijst met mensen met wie een album gedeeld was. Dus **hebt u albums gedeeld in Google Foto's, noteer dan welke voordat u iets verwijdert, en deel ze opnieuw op uw nieuwe plek.** Wij kunnen dat niet voor u doen, en we zeggen dat liever nu dan dat u het later ontdekt. Waar de export laat zien dat iemand in een album zat, bijvoorbeeld door een reactie, markeren we dat, maar zie dat als een geheugensteun en niet als een volledige lijst.
+**Uw albums gaan mee; met wie u ze deelde niet.** We nemen elk album mee als map, onder de naam die u het gaf, ook waar Google die moest aanpassen om hem op schijf te zetten, want de gegevens van het album bewaren uw spelling nog. Wat Google **niet** in de export zet, is de lijst met mensen met wie een album gedeeld was. Dus **hebt u albums gedeeld in Google Foto's, noteer dan welke voordat u iets verwijdert, en deel ze opnieuw in uw nieuwe account.** Wij kunnen dat niet voor u doen, en we zeggen dat liever nu dan dat u het later ontdekt. Waar de export laat zien dat iemand in een album zat, bijvoorbeeld door een reactie, markeren we dat, maar zie dat als een geheugensteun en niet als een volledige lijst.
 
 **Foto's die u verwijderde, gaan niet mee.** Google exporteert de prullenbak zoals elk ander album als u hem aangevinkt laat. Wij herkennen hem en laten hem achter, en het overzicht zegt hoeveel erin zaten, zodat een aantal dat te laag lijkt een reden heeft die u kunt lezen.
 
