@@ -182,7 +182,7 @@ describe('each queue decision says what it did, in English as before and in Dutc
       ...decisionEffectFields(failureGroupEffect('retry', 3)),
     });
     expect(retried.body.effect).toBe(
-      'Attempts reset on 3 item(s) and cursors cleared; the next scheduled pass will try them again.',
+      'The count of attempts is reset for 3 items. The next scheduled pass goes through everything again and tries them once more.',
     );
 
     // Retried rows are still failed rows: the same group is accepted next.

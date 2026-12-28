@@ -226,7 +226,7 @@ describe('where it is offered', () => {
       queue({ afterCutover: ['calendar'], confirmed: [deletion('a'), deletion('b'), deletion('m', { domain: 'email' })] }),
     );
     renderScreen();
-    expect(await screen.findByText(/Past the cutover of Calendar/)).toBeInTheDocument();
+    expect(await screen.findByText(/You have switched over for Calendar/)).toBeInTheDocument();
     // Asked once the panel has drawn, so this does not pass on a page still
     // being read.
     expect(await screen.findByText(en['autoApply.off'])).toBeInTheDocument();
@@ -1371,8 +1371,9 @@ describe('the words say what is true in every case they are said in', () => {
   });
 
   it('the Dutch words above the button, like the English, say the next is pressed once the one before has answered', () => {
-    expect(en['deletions.all.lead']).toMatch(/the next is pressed only once it has answered/);
-    expect(nl['deletions.all.lead']).toMatch(/op de knop van de volgende wordt pas gedrukt als de vorige antwoord heeft gegeven/);
+    // 2026-12-28 (workplan 0189 T10, §11): shorter sentences, and the same fact.
+    expect(en['deletions.all.lead']).toMatch(/the next starts only when the one before has answered/);
+    expect(nl['deletions.all.lead']).toMatch(/de volgende begint pas als de vorige antwoord heeft gegeven/);
   });
 
   it('a removal that is not written down yet says that it was deleted, and what ends it, and nothing of a database', () => {

@@ -461,7 +461,7 @@ describe('after cutover', () => {
 
     expect(await screen.findByRole('button', { name: /Remove the old copy/ })).toBeInTheDocument();
     // No row lost its button, so there is nothing to explain.
-    expect(screen.queryByText(/Past the cutover of/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You have switched over for/)).not.toBeInTheDocument();
   });
 });
 

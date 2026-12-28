@@ -22,7 +22,7 @@ export const en = {
   // reads this can undo one (`docs/rollback-mechanisms.md`), and a data type
   // that was ended is never rolled back (2026-12-23).
   'queue.afterCutover':
-    'Past the cutover of {dataTypes}, the old account no longer decides what exists, so nothing is removed from the new account because of what happened there. Those rows have no remove button. To remove one after all, delete it in the new account yourself.',
+    'You have switched over for {dataTypes}. From then on, what happens in the old account removes nothing in the new one, so these rows have no remove button. To remove one anyway, delete it in the new account yourself.',
   'moves.title': 'Moved in the old account',
   // Not "the owner": on the managed app the owner is a Team role, held by
   // whoever is signed in, and these were moved on the old system. "filed
@@ -62,7 +62,7 @@ export const en = {
   'moves.refused.alreadyKept':
     'Somebody chose to leave the old copy where it is, so it was not removed. If that was a mistake, remove it in the new account yourself.',
   'moves.refused.afterCutover':
-    'Past the cutover of this kind, the old account no longer decides what exists, so the old copy was not removed.',
+    'You have switched over for this data type, so the old account is no longer followed. The old copy was not removed.',
   'moves.refused.editedOnTarget':
     'Somebody changed the old copy in the new account after Ownpace made it, so it is theirs now and was not removed.',
   'moves.refused.versionUnknown':
@@ -155,7 +155,7 @@ export const en = {
   // own, which names how many, over the rows as they were when it opened.
   'deletions.all': 'Delete all of these here too',
   'deletions.all.lead':
-    'Deletes the copy of each of these {count} in the new account, one after another. Each is checked by itself first, as a single delete is, and the next is pressed only once it has answered. One that is refused stays here, with the reason. A refusal that speaks for all of them, or a delete that did not answer, stops the rest.',
+    'This deletes the copy of each of these {count} in the new account, one at a time. Each one is checked first, the same way as a single delete, and the next starts only when the one before has answered. One that is refused stays here, with the reason. If a refusal applies to all of them, or a delete gets no answer, the rest are left alone.',
   'deletions.all.confirm.question': 'Delete these {count} in the new account?',
   'deletions.all.confirm.yes': 'Delete {count}',
   'deletions.all.confirm.no': 'Cancel',
@@ -236,7 +236,7 @@ export const en = {
   'deletions.refused.alreadyKept':
     'Somebody chose to keep this copy, so it was not deleted. If that was a mistake, delete it in the new account yourself.',
   'deletions.refused.afterCutover':
-    'Past the cutover of this kind, the old account no longer decides what exists, so it was not deleted.',
+    'You have switched over for this data type, so the old account is no longer followed. It was not deleted.',
   'deletions.refused.editedOnTarget':
     'Somebody changed it in the new account after Ownpace copied it, so it is theirs now and was not deleted.',
   'deletions.refused.versionUnknown':
@@ -284,7 +284,7 @@ export const nl: Record<keyof typeof en, string> = {
   'queue.waitingOnYou': 'Wacht op u',
   'queue.alreadyDecided': 'Al besloten',
   'queue.afterCutover':
-    'Na de overstap van {dataTypes} bepaalt het oude account niet meer wat er bestaat, dus wordt er in het nieuwe account niets verwijderd vanwege wat daar is gebeurd. Die regels hebben geen verwijderknop. Wilt u er toch een verwijderen, doe dat dan zelf in het nieuwe account.',
+    'U bent overgestapt voor {dataTypes}. Wat daarna in het oude account gebeurt, verwijdert niets in het nieuwe. Daarom hebben deze regels geen verwijderknop. Wilt u er toch een verwijderen, doe dat dan zelf in het nieuwe account.',
   'moves.title': 'Verplaatst in het oude account',
   'moves.intro': 'Iemand heeft deze verplaatst na het kopiëren. Wij hebben nergens iets veranderd.',
   'moves.intro.more':
@@ -312,7 +312,7 @@ export const nl: Record<keyof typeof en, string> = {
   'moves.refused.alreadyKept':
     'Iemand heeft ervoor gekozen de oude kopie te laten staan, dus die is niet verwijderd. Was dat een vergissing, verwijder die dan zelf in het nieuwe account.',
   'moves.refused.afterCutover':
-    'Na de overstap van deze soort bepaalt het oude account niet meer wat er bestaat, dus de oude kopie is niet verwijderd.',
+    'U bent overgestapt voor dit gegevenstype, dus het oude account wordt niet meer gevolgd. De oude kopie is niet verwijderd.',
   'moves.refused.editedOnTarget':
     'Iemand heeft de oude kopie in het nieuwe account gewijzigd nadat Ownpace die maakte. De kopie is nu van die persoon en is niet verwijderd.',
   'moves.refused.versionUnknown':
@@ -385,7 +385,7 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.applyArmed': 'Bevestig verwijderen',
   'deletions.all': 'Verwijder deze allemaal hier ook',
   'deletions.all.lead':
-    'Verwijdert de kopie van elk van deze {count} in het nieuwe account, de een na de ander. Elk wordt eerst afzonderlijk gecontroleerd, net als bij één verwijdering, en op de knop van de volgende wordt pas gedrukt als de vorige antwoord heeft gegeven. Wat wordt geweigerd, blijft hier staan, met de reden. Een weigering die voor allemaal geldt, of een verwijdering die geen antwoord gaf, stopt de rest.',
+    'Dit verwijdert de kopie van elk van deze {count} in het nieuwe account, één voor één. Elk wordt eerst gecontroleerd, net als bij één verwijdering, en de volgende begint pas als de vorige antwoord heeft gegeven. Wat wordt geweigerd, blijft hier staan, met de reden. Geldt een weigering voor allemaal, of geeft een verwijdering geen antwoord, dan blijft de rest staan.',
   'deletions.all.confirm.question': 'Deze {count} verwijderen in het nieuwe account?',
   'deletions.all.confirm.yes': 'Verwijder {count}',
   'deletions.all.confirm.no': 'Annuleren',
@@ -451,7 +451,7 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.refused.alreadyKept':
     'Iemand heeft ervoor gekozen deze kopie te behouden, dus die is niet verwijderd. Was dat een vergissing, verwijder die dan zelf in het nieuwe account.',
   'deletions.refused.afterCutover':
-    'Na de overstap van deze soort bepaalt het oude account niet meer wat er bestaat, dus het is niet verwijderd.',
+    'U bent overgestapt voor dit gegevenstype, dus het oude account wordt niet meer gevolgd. Het is niet verwijderd.',
   'deletions.refused.editedOnTarget':
     'Iemand heeft het in het nieuwe account gewijzigd nadat Ownpace het kopieerde. Het is nu van die persoon en is niet verwijderd.',
   'deletions.refused.versionUnknown':

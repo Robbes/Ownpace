@@ -208,7 +208,7 @@ export const en = {
     "Nothing was removed. The copies and their record stay as they were when you stopped it. Resuming it, on the migration's page, continues where it stopped. New items are copied, edits are picked up, and deletions in the old account are reported.",
   'confirm.snapshot.heading': 'Pre-start scan (snapshot)',
   'confirm.snapshot.more':
-    'Counted once before the start, to show what would be copied. The old account keeps changing afterwards and these numbers do not update; live progress above is the ledger speaking.',
+    'Counted once before the start, to show what would be copied. The old account keeps changing after that, and these numbers do not. Live progress above shows where things stand now.',
   'confirm.state.pending': 'Pending',
   'confirm.state.in_progress': 'Syncing',
   'confirm.state.completed': 'Completed',
@@ -462,7 +462,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Er is niets verwijderd. De kopieën en hun migratie-administratie blijven zoals ze waren toen u het stopte. Hervatten, op de pagina van de migratie, gaat verder waar het stopte: nieuwe items worden gekopieerd, wijzigingen opgepakt en verwijderingen in het oude account gemeld.',
   'confirm.snapshot.heading': 'Scan van voor de start (momentopname)',
   'confirm.snapshot.more':
-    'Een eenmalige inventarisatie, vóór u start, zodat helder is wat we gaan kopiëren. U kunt gewoon blijven werken in het oude account. Deze aantallen wijzigen verder niet en de echte live voortgang hierboven komt uit de migratie-administratie.',
+    'Een eenmalige inventarisatie, vóór u start, zodat helder is wat we gaan kopiëren. U kunt gewoon blijven werken in het oude account. Deze aantallen wijzigen verder niet. De voortgang hierboven laat zien hoe het er nu voor staat.',
   'confirm.state.pending': 'In afwachting',
   'confirm.state.in_progress': 'Synchroniseert',
   'confirm.state.completed': 'Voltooid',

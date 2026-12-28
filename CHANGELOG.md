@@ -32,6 +32,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   migration says *Vergelijk de twee accounts*, where it still said *systemen*. After *Set aside* the
   answer reads *"Set aside. Nothing was done with it. If things stay as they are, the question may
   come back."*
+- **After a press, the answer in plain words** (0189 T10). *Acknowledged.* reads *"Choice
+  recorded."*, and a retry says *"The count of attempts is reset for 3 items. The next scheduled
+  pass goes through everything again and tries them once more."* One item has its own singular, and
+  no answer says *item(s)*. After the switch the queues say *"You have switched over for Calendar.
+  From then on, what happens in the old account removes nothing in the new one."* The button outside
+  the Alpha reads *Keep copying, at the same tier*.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 
