@@ -2,7 +2,31 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-27 (update this block at the end of every session)
+## Status — 2026-12-28 (update this block at the end of every session)
+
+**2026-12-28, early morning: alpha.52 folded (T2), its nights waived by the owner for this release
+(T4).** alpha.51 was tagged on 2026-12-27 at 21:14 UTC and published the same evening (Release
+run #105). It was not deployed: the owner chose to have the first step of the review in workplan
+0189 first, so live stays on alpha.50 and alpha.52 goes there over alpha.50. `[Unreleased]` is
+folded into `0.2.0-alpha.52`, dated 2026-12-28, and `package.json`, the API description's
+`info.version` and `scripts/release-line.json` name it. It carries step A of that plan as far as
+it was built that night: the style note and its guard (#2567), Finish and the Check page (#2568,
+#2569), a sign-in that Google ended (#2570), the page before Start (#2571), passwords (#2572), a
+relative's pages (#2573), the yes at the gate, closing an organisation and Billing during the
+Alpha (#2574, #2575), the request page and eight small places (#2576), and one word for one thing
+(#2577, #2578). With them come two findings that step left alone, a link opened where nobody is
+signed in and focus under the bar (#2566). The owner asked for the merges (*"Yes, merge it when
+green and fold alpha.52."*). Each of those pull requests lists the sentences it changes, the old
+words beside the new, and lists apart those the owner wrote or chose: the owner's rule for them
+is *"Change them, list them"* (2026-12-27; 0189's Status), so that any of them can be put back.
+No migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
+identity provider version moved since alpha.50, so a deploy of it over alpha.50 or over alpha.51
+is reversible; over alpha.49 it is one-way, by alpha.50's four migrations. The nights are waived
+in the owner's words of 2026-12-27, *"I also waive the nights for the 52."*: `v0.2.0-alpha.52`
+joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.53` is now the version a waiver
+is refused for, and `docs/release.md` lists it. A waiver waives the wait, not the proof, so C
+owes one green run of E2E (managed) and one of E2E (self-hosted). C is the fold itself: it merges
+last, and nothing merges between it and the tag.
 
 **2026-12-27, afternoon: alpha.51 folded (T2), its nights waived in the owner's standing words
 (T4).** alpha.50 was tagged on 2026-12-27 at 09:45 UTC, went live at 10:42 and was proven there

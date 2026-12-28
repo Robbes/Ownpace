@@ -4,6 +4,50 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.52] - 2026-12-28
+
+The first release after a review of the site and the app as a family tester meets them, in Dutch
+and English on a phone, held against the privacy policy and the other statements (0189). The
+owner asked for that review on the day alpha.50 went live, and for its first step to be built at
+once. The review found that the product keeps its two promises on the screens: nothing is deleted
+at the old account, and the person decides when to switch. What lets it down is the joins between
+the screens, where a screen speaks the system's language or says nothing. So this release is
+words and order, with almost no new behaviour. A style note and a guard hold every new sentence
+to one thought (T9). A password box says which password a provider wants, and the form says what
+becomes of a typed password (T4). The page before Start says what a start does (T3). A sign-in
+that Google ended reads *Needs you* and says where it is mended (T2). The Check page speaks the
+reader's words, and Finish says what switching over means and what stays (T1). A relative's
+pages say what Ownpace does, what a spent link is and how long a sign-in may take (T5). The
+screen that asks for the yes says the Alpha's facts in five lines, closing an organisation says
+what stays longer, and Billing during the free Alpha reads as a measurement (T6).
+The page after a request says what a waiting person needs, and five pale buttons say why they
+are pale (T7). And one thing has one word (T8): the two places are *the old account* and *the new
+account* on every screen, and what acts there is *the provider*. In Dutch an account is
+*verbonden*, the test phase is *de Alpha*, and the choice of who signs in names the person.
+Two findings that the first step left alone are mended with it: a link opened where nobody is
+signed in ends on its page, and going backwards with the keyboard nothing takes focus under the
+bar.
+
+Each of these changes lists its sentences in its pull request, the old words beside the new, and
+lists apart the sentences the owner wrote or chose. The owner's rule for those is *"Change them,
+list them"* (2026-12-27), so that any of them can be put back.
+
+alpha.51 was tagged on 2026-12-27 and not deployed: the owner chose to have these changes first.
+So whoever deploys this release over alpha.50 gets alpha.51's changes with it.
+
+No migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
+identity provider version moved since alpha.50. **A deploy of this release over alpha.50 or over
+alpha.51 is reversible**; over alpha.49 it is one-way, by alpha.50's four migrations.
+
+### Added
+
+- **A guard that counts how the sentences sound** (0189 T9).
+  `scripts/one-thought-then-a-full-stop.unit.test.ts` reads every area of the dictionary in both
+  languages, the mails, the site's copy and pages, and the guides. For each file it holds how many
+  texts carry a long dash, a semicolon, a colon that joins two sentences, a sentence of more than
+  twenty-five words, a Dutch sentence that opens with *Kon*, *u heeft*, or a word in capitals. A
+  number only goes down, and a new file starts at nothing.
+
 ### Changed
 
 - **Ten sentences where trust is asked are written again, one thought at a time** (0189 T9). A
@@ -183,15 +227,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A step page says where it is in the list** (0189 T1). Each of a migration's seven step pages
   says *Step 5 of 7* beside its way on. Finish, which has no next, says that it is the last and
   links back to the list.
-
-### Added
-
-- **A guard that counts how the sentences sound** (0189 T9).
-  `scripts/one-thought-then-a-full-stop.unit.test.ts` reads every area of the dictionary in both
-  languages, the mails, the site's copy and pages, and the guides. For each file it holds how many
-  texts carry a long dash, a semicolon, a colon that joins two sentences, a sentence of more than
-  twenty-five words, a Dutch sentence that opens with *Kon*, *u heeft*, or a word in capitals. A
-  number only goes down, and a new file starts at nothing.
 
 ### Fixed
 
