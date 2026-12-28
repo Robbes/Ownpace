@@ -18,6 +18,7 @@ import {
   formatDateTime,
   formatTime,
   formatDay,
+  formatDayOf,
   formatMonth,
   formatNumber,
   formatCurrency,
@@ -254,6 +255,7 @@ export function useFormatters(): {
   dateTime: (when: string | Date) => string;
   time: (when: string | Date) => string;
   day: (day: string) => string;
+  dayOf: (when: string | Date) => string;
   month: (month: string) => string;
   number: (n: number) => string;
   currency: (cents: number, currency: string) => string;
@@ -266,6 +268,7 @@ export function useFormatters(): {
       dateTime: (when: string | Date) => formatDateTime(when, locale),
       time: (when: string | Date) => formatTime(when, locale),
       day: (day: string) => formatDay(day, locale),
+      dayOf: (when: string | Date) => formatDayOf(when, locale),
       month: (month: string) => formatMonth(month, locale),
       number: (n: number) => formatNumber(n, locale),
       currency: (cents: number, currency: string) => formatCurrency(cents, currency, locale),

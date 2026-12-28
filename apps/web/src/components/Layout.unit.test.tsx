@@ -377,6 +377,36 @@ describe('the header on per-mapping routes (T3)', () => {
   });
 
   /**
+   * PRIVACY AND CONDITIONS, BY SIGN OUT (workplan 0189 T6, finding F5). After
+   * the yes, the three texts stood in no menu, and nobody could see what they
+   * had accepted. The entry sits where Report a problem does, because it is
+   * about the person and not about a migration.
+   */
+  it('offers Privacy and conditions by Sign out, and the bar names its page without a second h1', () => {
+    authState.user = { name: 'A', email: 'a@acme.test', role: 'owner' };
+    const anywhere = renderLayout('/mappings');
+    const link = screen.getByRole('link', { name: 'Privacy and conditions' });
+    expect(link).toHaveAttribute('href', '/conditions');
+    // Under the menu, with Sign out, and before it.
+    expect(within(screen.getByRole('navigation')).queryByRole('link', { name: 'Privacy and conditions' })).toBeNull();
+    const signOut = screen.getByRole('button', { name: 'Sign out' });
+    expect(link.compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    anywhere.unmount();
+
+    renderLayout('/conditions');
+    const banner = screen.getByRole('banner');
+    expect(banner.textContent).toContain('Privacy and conditions');
+    expect(banner.textContent).not.toContain('Ownpace');
+    expect(within(banner).queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it('the appliance asks for no yes, and offers no such entry', () => {
+    editionFlag.selfhost = true;
+    renderLayout('/deletions');
+    expect(screen.queryByRole('link', { name: 'Privacy and conditions' })).toBeNull();
+  });
+
+  /**
    * ONE H1 A PAGE (the UX sweep, `a11y-two-h1-per-page`). Billing, Migrations
    * and the other managed pages draw their own `<h1>`, so the bar's name is a
    * paragraph there; a page that draws none, such as Help's guides, keeps the

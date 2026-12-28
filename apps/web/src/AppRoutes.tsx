@@ -56,6 +56,7 @@ import Connections from './pages/Connections.tsx';
 import Docs from './pages/Docs.tsx';
 import PublicDocs from './pages/PublicDocs.tsx';
 import ReportProblem from './pages/ReportProblem.tsx';
+import Conditions from './pages/Conditions.tsx';
 import Setup from './pages/Setup.tsx';
 import Sharing from './pages/Sharing.tsx';
 import WhoWrites from './pages/WhoWrites.tsx';
@@ -566,6 +567,16 @@ const AppRoutes: React.FC = () => {
           element={
             <ManagedOnly>
               <ReportProblem />
+            </ManagedOnly>
+          }
+        />
+        {/* *Privacy and conditions* (workplan 0189 T6, F5): what a person
+            accepted, and when. Managed only: the appliance asks for no yes. */}
+        <Route
+          path="conditions"
+          element={
+            <ManagedOnly>
+              <Conditions />
             </ManagedOnly>
           }
         />

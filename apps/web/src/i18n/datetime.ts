@@ -103,6 +103,19 @@ export function formatDay(day: string, locale: Locale): string {
 }
 
 /**
+ * The day of a moment, in words: "December 28, 2026" / "28 december 2026".
+ * In the reader's own time zone, because it answers *on which day did I say
+ * yes*, and that is the day it was where they were. `options` may refine
+ * (tests pin `timeZone` with it). `formatDay` above is for a day a document
+ * is dated with, which is the same day everywhere.
+ */
+export function formatDayOf(when: string | Date, locale: Locale, options?: Intl.DateTimeFormatOptions): string {
+  const date = momentOf(when);
+  if (!date) return String(when);
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'long', ...options }).format(date);
+}
+
+/**
  * A month, `YYYY-MM` as the bill keys it: "October 2026" / "oktober 2026".
  * Read in UTC like `formatDay`, so the month is the month written.
  */

@@ -2442,6 +2442,10 @@ describe('signed in by somebody who has not accepted the texts yet', () => {
       version: VERSIONS[document],
       accepted,
     }));
+  /** Midday in Greenwich: the same day wherever the browser thinks it is. */
+  const WHEN = '2026-12-28T12:00:00.000Z';
+  /** All three accepted, each with the time the record has. */
+  const acceptedAt = (when: string) => documents(true).map((d) => ({ ...d, acceptedAt: when }));
   const REFUSAL = 'Please accept the Alpha conditions, privacy policy and terms.';
   /** The Alpha's facts, as the screen says them above the texts (`acceptance.short.*`; 0189 T6). */
   const IN_SHORT = {
@@ -2508,7 +2512,7 @@ describe('signed in by somebody who has not accepted the texts yet', () => {
 
   it('meets the texts at a refusal, linked in their language, and the page after accepting', async () => {
     FIXTURES['GET /api/me'] = { ...(ME as object), acceptance: { due: true, documents: documents(false) } };
-    FIXTURES['POST /api/me/acceptance'] = { written: 3, acceptance: { due: false, documents: documents(true) } };
+    FIXTURES['POST /api/me/acceptance'] = { written: 3, acceptance: { due: false, documents: acceptedAt(WHEN) } };
     failures.set('GET /api/migrations', {
       status: 409,
       body: {
@@ -2545,6 +2549,16 @@ describe('signed in by somebody who has not accepted the texts yet', () => {
         timeout: 15_000,
       });
       await l.page.getByRole('link', { name: 'Migrations' }).first().waitFor({ timeout: 15_000 });
+      // And the yes can be read back: *Privacy and conditions*, by Sign out,
+      // says the version and the day of each (workplan 0189 T6, finding F5).
+      await l.page.getByRole('link', { name: 'Privacy and conditions' }).click();
+      await l.page.getByRole('heading', { level: 1, name: 'Privacy and conditions' }).waitFor({ timeout: 15_000 });
+      await l.page.locator('main li p').first().waitFor({ timeout: 15_000 });
+      expect(await l.page.locator('main li p').allInnerTexts()).toEqual([
+        'You accepted version 1.0 on December 28, 2026.',
+        'You accepted version 1.5 on December 28, 2026.',
+        'You accepted version 1.5 on December 28, 2026.',
+      ]);
       // The refusals themselves are the one thing the browser may log.
       expect(
         l.errors.filter((e) => !/status of 409/.test(e)),
@@ -2555,6 +2569,32 @@ describe('signed in by somebody who has not accepted the texts yet', () => {
       failures.delete('GET /api/migrations');
       FIXTURES['GET /api/me'] = ME;
       delete FIXTURES['POST /api/me/acceptance'];
+    }
+  });
+
+  // After the yes, the three texts stood in no menu, and nobody could see
+  // what they had accepted or when (workplan 0189 T6, finding F5).
+  it('afterwards, Privacy and conditions reads the yes back: each text, its version and the day, in Dutch on a phone', async () => {
+    FIXTURES['GET /api/me'] = { ...(ME as object), acceptance: { due: false, documents: acceptedAt(WHEN) } };
+    try {
+      const l = await open('/conditions', { locale: 'nl', phone: true });
+      const page = l.page;
+      await page.getByRole('heading', { level: 1, name: 'Privacy en voorwaarden' }).waitFor({ timeout: 15_000 });
+      await page.locator('main li p').first().waitFor({ timeout: 15_000 });
+      const texts = await page.$$eval('main li', (items) =>
+        items.map((li) => [(li.querySelector('a') as HTMLAnchorElement).href, li.querySelector('p')?.textContent ?? null]),
+      );
+      expect(texts).toEqual([
+        ['https://www.ownpace.eu/nl/alpha.html', 'U hebt versie 1.0 aanvaard op 28 december 2026.'],
+        ['https://www.ownpace.eu/nl/privacy.html', 'U hebt versie 1.5 aanvaard op 28 december 2026.'],
+        ['https://www.ownpace.eu/nl/voorwaarden.html', 'U hebt versie 1.5 aanvaard op 28 december 2026.'],
+      ]);
+      expect(await page.getByRole('main').innerText()).toContain('Wat u in deze organisatie hebt aanvaard, en wanneer.');
+      await expectItFitsAPhone(page, 'Privacy and conditions');
+      expectClean(l, 'Privacy and conditions on a phone');
+      await page.close();
+    } finally {
+      FIXTURES['GET /api/me'] = ME;
     }
   });
 });

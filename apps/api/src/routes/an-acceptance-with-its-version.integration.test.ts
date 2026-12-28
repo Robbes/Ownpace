@@ -270,6 +270,20 @@ describe('an acceptance with its version', () => {
       expect(res.body.acceptance.documents.every((d: { accepted: boolean }) => d.accepted)).toBe(true);
     });
 
+    // What the menu's *Privacy and conditions* shows a person afterwards
+    // (workplan 0189 T6, finding F5): the row's own time, for each text.
+    it('and says when each text was accepted', async () => {
+      const res = await as('get', '/api/me');
+      const rows = (await acceptances(ASKED, TESTER)).rows;
+
+      const said = res.body.acceptance.documents as ReadonlyArray<{ document: string; acceptedAt?: string }>;
+      expect(said).toHaveLength(3);
+      for (const d of said) {
+        const row = rows.find((r) => r.document === d.document)!;
+        expect(d.acceptedAt).toBe(row.accepted_at.toISOString());
+      }
+    });
+
     it('and the same two creates go through', async () => {
       const connection = await as('post', '/api/connections').send(connectionBody());
       const migration = await as('post', '/api/migrations').send(migrationBody());

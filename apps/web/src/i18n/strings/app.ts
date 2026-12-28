@@ -38,6 +38,8 @@ export const en = {
   // "Report a problem" (workplan 0130): what the person writes, and what goes
   // with it, said before anything is sent.
   'nav.reportProblem': 'Report a problem',
+  // By Sign out, as Report a problem is: what a person accepted, and when (workplan 0189 T6, F5).
+  'nav.conditions': 'Privacy and conditions',
   'language.label': 'Language',
   'common.requestFailed': 'The request did not complete.',
   // Said after a link that opens a new tab, to a screen reader only: the
@@ -190,6 +192,7 @@ export const nl: Record<keyof typeof en, string> = {
   'nav.signOut': 'Afmelden',
   'nav.skipToContent': 'Naar de inhoud',
   'nav.reportProblem': 'Een probleem melden',
+  'nav.conditions': 'Privacy en voorwaarden',
   'language.label': 'Taal',
   'common.requestFailed': 'Het verzoek is niet voltooid.',
   'common.newTab': '(opent in een nieuw tabblad)',

@@ -13488,6 +13488,13 @@ components:
         accepted:
           type: boolean
           description: Whether this caller accepted this version here.
+        acceptedAt:
+          type: string
+          format: date-time
+          description: |
+            When this caller accepted this version here, as the record has it.
+            Absent until they have. The web app shows it under *Privacy and
+            conditions*, so a person can read back what they said yes to.
       required: [document, version, accepted]
 
     LegalDocument:

@@ -130,6 +130,25 @@ describe('what a person accepted, per text and version', () => {
     expect(state.documents.every((d) => d.accepted)).toBe(true);
   });
 
+  // After the yes, nobody could see what they had accepted, or when (workplan
+  // 0189 T6, finding F5). The table had the time, and the answer did not.
+  it('says when each text was accepted, as the row has it', async () => {
+    const rows = await rowsOf(OURS, ANNA);
+    const state = await withTenant(driver, OURS, (db) => readAcceptance(db, OURS, ANNA));
+
+    expect(state.documents).toHaveLength(3);
+    for (const d of state.documents) {
+      const row = rows.find((r) => r.document === d.document && r.version === d.version)!;
+      expect(d.acceptedAt).toBe(new Date(row.accepted_at as string).toISOString());
+    }
+  });
+
+  it('and says no time for a text this person has not accepted', async () => {
+    const state = await withTenant(driver, OURS, (db) => readAcceptance(db, OURS, BRAM));
+
+    expect(state.documents.map((d) => 'acceptedAt' in d)).toEqual([false, false, false]);
+  });
+
   it('accepting again writes nothing, and keeps the first time and language', async () => {
     const first = await rowsOf(OURS, ANNA);
     const got = await withTenant(driver, OURS, (db) => recordAcceptance(db, OURS, ANNA, LEGAL_VERSIONS, 'en'));
@@ -159,6 +178,8 @@ describe('what a person accepted, per text and version', () => {
 
     expect(asked.due).toBe(true);
     expect(asked.documents.filter((d) => !d.accepted)).toEqual([{ document: 'terms', version: '9.9', accepted: false }]);
+    // The time is the current version's: the yes to the old number is not this one's.
+    expect(asked.documents.find((d) => d.document === 'terms')).not.toHaveProperty('acceptedAt');
 
     const got = await withTenant(driver, OURS, (db) => recordAcceptance(db, OURS, ANNA, next, 'en', next));
     expect(got.kind === 'recorded' && got.written).toBe(1);

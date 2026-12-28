@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **Privacy and conditions, in the menu** (0189 T6). After the yes at the gate, the three texts
+  stood in no menu, and nobody could see what they had accepted or when. *Privacy and conditions*
+  sits by *Sign out*. Its page links each text in your language and says under it *You accepted
+  version 1.0 on December 28, 2026.* The day is the record's own. `GET /api/me` now sends when
+  each text was accepted (`acceptedAt`), beside its version.
+
 ### Changed
 
 - **What happens to mail and files is *kopiëren*, on a member's screens too** (0189 T8). One

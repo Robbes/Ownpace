@@ -14,7 +14,7 @@ import {
   AlertTriangle,
   ClipboardCheck,
   ListChecks,
-  Flag, Plug, BookOpen, DoorOpen, LifeBuoy, Link2, ArrowLeft, MessageSquareWarning, ScrollText, Mail, Mails, Accessibility, Gift, Handshake } from 'lucide-react';
+  Flag, Plug, BookOpen, DoorOpen, LifeBuoy, Link2, ArrowLeft, MessageSquareWarning, ScrollText, Mail, Mails, Accessibility, Gift, Handshake, FileText } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { IMPLICIT_PERSON_ID } from '@openmig/shared';
@@ -80,6 +80,8 @@ const OWN_H1_PREFIXES = [
   '/tenants',
   '/billing',
   '/report',
+  // What a person accepted, and when (workplan 0189 T6, F5): by Sign out, as Report a problem is.
+  '/conditions',
   '/support',
   '/access-requests',
   '/redirect-uris',
@@ -479,9 +481,11 @@ const Layout: React.FC = () => {
         // somebody who typed its address where the entry is not offered.
         (location.pathname === '/report'
           ? t('nav.reportProblem')
-          : under(location.pathname, '/who-writes')
-            ? t('whoWrites.name')
-            : 'Ownpace');
+          : location.pathname === '/conditions'
+            ? t('nav.conditions')
+            : under(location.pathname, '/who-writes')
+              ? t('whoWrites.name')
+              : 'Ownpace');
   // The tab used to say *Ownpace - Sovereign Data Migration*, in English, on
   // every screen. `index.html` keeps that title for the moment before the app
   // has loaded. Leaving the frame (not found, an invitation, the sign-in's
@@ -648,6 +652,20 @@ const Layout: React.FC = () => {
                 <Mail className="w-5 h-5 mr-3 shrink-0" />
                 <span className="min-w-0 break-all">{t('help.sidebar', { address: helpAddress })}</span>
               </a>
+            )}
+            {/* What a person accepted, and when (workplan 0189 T6, F5): the
+                three texts stood in no menu after the yes. Managed only: the
+                appliance asks for no yes. By Sign out, because it is about
+                the person and not about a migration. */}
+            {!selfHost && (
+              <Link
+                to="/conditions"
+                onClick={() => followLink('/conditions')}
+                className="w-full flex items-center px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <FileText className="w-5 h-5 mr-3 shrink-0" aria-hidden="true" />
+                {t('nav.conditions')}
+              </Link>
             )}
             {/* The site's accessibility statement (workplan 0145 T9 (b)): the
                 standard aimed for, the known gaps, and where to report a

@@ -40,6 +40,12 @@ export interface DocumentAcceptance {
   readonly document: LegalDocument;
   readonly version: string;
   readonly accepted: boolean;
+  /**
+   * When this person accepted this version here, as the row has it. Absent
+   * until they have. The screen that asks says *we record … when*, and this
+   * is what lets a person read it back afterwards (workplan 0189 T6, F5).
+   */
+  readonly acceptedAt?: string;
 }
 
 /** What `GET /api/me` reports while the deployment asks. */
@@ -73,15 +79,24 @@ export async function readAcceptance(
   current: LegalVersions = LEGAL_VERSIONS,
 ): Promise<AcceptanceState> {
   const rows = await db
-    .select({ document: legalAcceptance.document, version: legalAcceptance.version })
+    .select({
+      document: legalAcceptance.document,
+      version: legalAcceptance.version,
+      acceptedAt: legalAcceptance.acceptedAt,
+    })
     .from(legalAcceptance)
     .where(and(eq(legalAcceptance.tenantId, tenantId), eq(legalAcceptance.subject, subject)));
-  const accepted = new Set(rows.map((r) => `${r.document}@${r.version}`));
-  const documents = LEGAL_DOCUMENTS.map((document) => ({
-    document,
-    version: current[document],
-    accepted: accepted.has(`${document}@${current[document]}`),
-  }));
+  // One row per text and version (`legal_acceptance_once`), so a key names one time.
+  const acceptedAt = new Map(rows.map((r) => [`${r.document}@${r.version}`, r.acceptedAt] as const));
+  const documents = LEGAL_DOCUMENTS.map((document): DocumentAcceptance => {
+    const at = acceptedAt.get(`${document}@${current[document]}`);
+    return {
+      document,
+      version: current[document],
+      accepted: at !== undefined,
+      ...(at !== undefined ? { acceptedAt: new Date(at).toISOString() } : {}),
+    };
+  });
   return { due: documents.some((d) => !d.accepted), documents };
 }
 
