@@ -627,7 +627,7 @@ const FIXTURES: Record<string, unknown> = {
           { key: 'host', who: 'owner', labelKey: 'account.host', secret: false, value: 'imap.example.com' },
           { key: 'port', who: 'owner', labelKey: 'account.port', secret: false, value: '993' },
           { key: 'username', who: 'owner', labelKey: 'account.sourceUsername', secret: false, value: 'anna@example.com' },
-          { key: 'password', who: 'person', labelKey: 'account.sourcePassword', secret: true, autoComplete: 'new-password', revealable: true },
+          { key: 'password', who: 'person', labelKey: 'account.sourcePassword', secret: true, autoComplete: 'off', revealable: true },
         ],
         tries: { left: 5, locked: false },
         granted: false,
@@ -938,6 +938,32 @@ async function expectItFitsAPhone(page: Page, what: string, phoneWidth = PHONE.v
   expect(width.window, `${what} is wider than a phone, which zoomed out to fit it`).toBe(phoneWidth);
   expect(width.page, `${what} scrolls sideways at ${phoneWidth}px`).toBeLessThanOrEqual(phoneWidth + 1);
   expect(await whatSticksOutOfItsCard(page), `${what} at ${phoneWidth}px: past the edge of the card it is in`).toEqual([]);
+  expect(await boxesAPhoneFights(page), `${what} at ${phoneWidth}px: a box a phone fights`).toEqual([]);
+}
+
+/**
+ * Each box a phone fights (workplan 0189 T11, finding F7). A phone's browser
+ * zooms in when a box with letters under 16 pixels takes focus, and it stays
+ * zoomed in. A box marked `new-password` invites a phone to make up a password,
+ * where every password typed into this app exists somewhere already. A tick box
+ * and a radio button are pressed and not typed in, so they are no box here.
+ * `expectItFitsAPhone` asks this of every screen it measures, with every fold
+ * open.
+ */
+async function boxesAPhoneFights(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const PRESSED = new Set(['checkbox', 'radio', 'range', 'file', 'hidden', 'button', 'submit', 'reset', 'image', 'color']);
+    const found: string[] = [];
+    for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')) {
+      if (el instanceof HTMLInputElement && PRESSED.has(el.type)) continue;
+      const name = (el.labels?.[0]?.textContent ?? el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? el.id).trim().slice(0, 60);
+      if (el.getAttribute('autocomplete') === 'new-password') found.push(`"${name}" is marked as a new password`);
+      if (el.getClientRects().length === 0 || getComputedStyle(el).visibility === 'hidden') continue;
+      const letters = parseFloat(getComputedStyle(el).fontSize);
+      if (letters < 16) found.push(`"${name}": letters of ${letters}px, and a phone zooms in under 16`);
+    }
+    return found;
+  });
 }
 
 /**
@@ -3778,6 +3804,19 @@ describe('a person types their own password on their grant link (0174 T4)', () =
     expect(await l.page.locator('[data-server-line] strong').innerText()).toBe('example.com');
     expect(await l.page.locator('[data-no-phone]').count()).toBe(1);
     await expectItFitsAPhone(l.page, 'the own-password card');
+    // A BOX A PHONE CAN FILL (workplan 0189 T11): never marked as a new
+    // password, which invites a phone to make one up where a wrong try costs
+    // one of five, and *Tonen* to check what was typed before it is sent.
+    const box = l.page.getByLabel('Wachtwoord', { exact: true });
+    expect(await box.getAttribute('autocomplete')).toBe('off');
+    expect(await box.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), 'the card keeps its larger letters').toBe(18);
+    await box.fill(TYPED_IN_THE_BOX);
+    await l.page.getByRole('button', { name: 'Tonen', exact: true }).tap();
+    expect(await box.getAttribute('type')).toBe('text');
+    expect(await box.inputValue()).toBe(TYPED_IN_THE_BOX);
+    await expectItFitsAPhone(l.page, 'the own-password card with the password shown');
+    await l.page.getByRole('button', { name: 'Verbergen', exact: true }).tap();
+    expect(await box.getAttribute('type')).toBe('password');
     expectClean(l, 'the own-password card on a phone');
     await l.page.close();
   });
@@ -8484,6 +8523,114 @@ describe('a card that takes a password, on a phone, in Dutch (0189 T4)', () => {
         if (was === undefined) delete FIXTURES[key];
         else FIXTURES[key] = was;
       }
+    }
+  });
+});
+
+/**
+ * BOXES A PHONE CAN FILL, IN DUTCH (workplan 0189 T11 and T20; the review of
+ * 2026-12-27, F7).
+ *
+ * The review found the account form fighting the phone it was opened on. Every
+ * box had letters of 14 pixels, so an iPhone zoomed in when one took focus and
+ * stayed zoomed in. An address went into a plain text box, which starts with a
+ * capital and corrects words. A password was marked as a new one, which invites
+ * a phone to make one up. Nothing showed what was typed. And the Dutch screen
+ * gave an English example.
+ *
+ * The unit tests hold the box and the two forms that draw it. What only a
+ * browser shows is the size the letters are drawn at, which three rules in
+ * `apps/web/src/index.css` decide between them. So this asks the served bundle:
+ * on a phone, on a phone held sideways (wider than Tailwind's `sm`, and still a
+ * finger), and on a desktop, which keeps its 14 pixels. `expectItFitsAPhone`
+ * asks the same of every other screen this suite opens on a phone.
+ */
+describe('boxes a phone can fill, in Dutch (0189 T11)', () => {
+  const added: Record<string, unknown> = {
+    'GET /api/connections': { connections: [] },
+    'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+  };
+  const letters = (box: Locator): Promise<number> => box.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  /** *Add an account* with the card for any mail provider picked: a host, a port, an address and a password. */
+  const theForm = async (page: Page): Promise<Locator> => {
+    await page.getByRole('button', { name: 'Account toevoegen', exact: true }).click(); // connections.add
+    const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+    await form.getByRole('button', { name: /^IMAP/ }).click();
+    await form.getByLabel(/^Gebruikersnaam/).waitFor({ timeout: 10_000 }); // account.sourceUsername
+    return form;
+  };
+
+  it('Add an account on a phone: 16 pixels, the keyboard that fits, a Dutch example, no new password, and Tonen', async () => {
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      const form = await theForm(page);
+
+      const address = form.getByLabel(/^Gebruikersnaam/);
+      expect(await address.getAttribute('placeholder')).toBe('naam@voorbeeld.nl'); // account.address.placeholder
+      expect(await address.getAttribute('inputmode')).toBe('email');
+      expect(await address.getAttribute('autocapitalize')).toBe('none');
+      expect(await address.getAttribute('autocorrect')).toBe('off');
+      expect(await address.getAttribute('aria-required')).toBe('true');
+      expect(await letters(address)).toBe(16);
+
+      const host = form.getByLabel(/^Host/); // account.host
+      expect(await host.getAttribute('inputmode')).toBe('url');
+      expect(await letters(host)).toBe(16);
+      expect(await form.getByLabel(/^Poort/).getAttribute('inputmode')).toBe('numeric'); // account.port
+
+      const password = form.getByLabel(/^Wachtwoord/); // account.sourcePassword
+      expect(await password.getAttribute('autocomplete')).toBe('off');
+      expect(await letters(password)).toBe(16);
+      await password.fill('abcd-efgh-ijkl');
+      await form.getByRole('button', { name: 'Tonen', exact: true }).tap(); // account.secret.show
+      expect(await password.getAttribute('type')).toBe('text');
+      expect(await password.inputValue()).toBe('abcd-efgh-ijkl');
+      // Every box of the page, the folds open, and the button beside the password inside its card.
+      await expectItFitsAPhone(page, 'Add an account with the password shown');
+      await form.getByRole('button', { name: 'Verbergen', exact: true }).tap(); // account.secret.hide
+      expect(await password.getAttribute('type')).toBe('password');
+
+      expect(apiMisses.slice(missesBefore), 'the form called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Add an account on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  it('a phone held sideways is wider than a narrow screen and still a finger: 16 pixels there too', async () => {
+    Object.assign(FIXTURES, added);
+    try {
+      const sideways = devices['Pixel 7 landscape']!;
+      expect(sideways.viewport.width, 'no longer wider than Tailwind’s sm, so this asks nothing').toBeGreaterThan(640);
+      const l = await open('/connections', { locale: 'nl', device: sideways });
+      const form = await theForm(l.page);
+      for (const label of [/^Gebruikersnaam/, /^Host/, /^Poort/, /^Wachtwoord/]) {
+        expect(await letters(form.getByLabel(label)), `${label} on a phone held sideways`).toBe(16);
+      }
+      expect(await boxesAPhoneFights(l.page), 'a box a phone held sideways fights').toEqual([]);
+      expectClean(l, 'Add an account on a phone held sideways');
+      await l.page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  it('a desktop with a mouse keeps its 14 pixels', async () => {
+    Object.assign(FIXTURES, added);
+    try {
+      const l = await open('/connections', { locale: 'nl' });
+      const form = await theForm(l.page);
+      for (const label of [/^Gebruikersnaam/, /^Host/, /^Wachtwoord/]) {
+        expect(await letters(form.getByLabel(label)), `${label} on a desktop`).toBe(14);
+      }
+      expectClean(l, 'Add an account on a desktop');
+      await l.page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
     }
   });
 });

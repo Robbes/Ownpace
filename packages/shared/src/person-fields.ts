@@ -30,7 +30,7 @@ export interface PersonField {
   readonly hintKey?: string;
   readonly placeholder?: string;
   readonly secret: boolean;
-  readonly autoComplete?: 'username' | 'new-password' | 'off';
+  readonly autoComplete?: 'username' | 'off';
   readonly revealable?: boolean;
   /** An owner's field only: the value as the owner saved it. */
   readonly value?: string;

@@ -16,6 +16,7 @@ import {
   connectableTypes,
   credentialFieldRequired,
   credentialFieldsFor,
+  keyboardOf,
   providerDisplayName,
   secretFieldKeys,
 } from './credential-fields.ts';
@@ -258,7 +259,9 @@ describe('the infomaniak door: two logins in one form (workplan 0161 T1)', () =>
     // line, and no other door grows a mail login.
     for (const type of ['soverin', 'cirrux', 'caldav', 'imap', 'jmap', 'nextcloud']) {
       const other = credentialFieldsFor('target', type);
-      expect(other.find((f) => f.key === 'username')?.placeholder, type).toBe('someone@example.com');
+      // The example is a key since workplan 0189 T11, so that a Dutch screen shows a Dutch address.
+      expect(other.find((f) => f.key === 'username')?.placeholderKey, type).toBe('account.address.placeholder');
+      expect(other.find((f) => f.key === 'username')?.placeholder, type).toBeUndefined();
       expect(other.find((f) => f.key === 'username')?.hintKey, type).toBeUndefined();
       expect(other.some((f) => f.key === 'mailUsername' || f.key === 'mailPassword'), type).toBe(false);
     }
@@ -580,5 +583,66 @@ describe('credentialFieldRequired', () => {
         }
       }
     }
+  });
+});
+
+/**
+ * A BOX A PHONE CAN FILL (workplan 0189 T11, finding F7). A review on a phone
+ * found three things the table decides. A password was marked as a new one,
+ * which invites a phone to make one up, where the password exists at the
+ * provider already. An address and a server's name went into plain text boxes,
+ * which start with a capital and correct words. And the example of an address
+ * was *someone@example.com* on the Dutch screen too.
+ */
+describe('a box a phone can fill (workplan 0189 T11)', () => {
+  const every = () =>
+    (['source', 'target'] as const).flatMap((role) =>
+      connectableTypes(role).flatMap((type) => credentialFieldsFor(role, type).map((field) => ({ role, type, field }))),
+    );
+
+  it('walks the whole table, so an empty walk cannot pass', () => {
+    expect(every().length).toBeGreaterThan(80);
+    expect(every().filter(({ field }) => field.secret).length).toBeGreaterThan(20);
+  });
+
+  it('marks no password as a new one: it exists already, and a phone would make one up', () => {
+    const marked = every()
+      .filter(({ field }) => (field.autoComplete as string | undefined) === 'new-password')
+      .map(({ role, type, field }) => `${role} ${type} ${field.key}`);
+    expect(marked).toEqual([]);
+  });
+
+  it('gives an address the e-mail keyboard, a server the one for web addresses, and a number the digits', () => {
+    for (const { type, field } of every()) {
+      const where = `${type} ${field.key}`;
+      if (field.numeric) expect(keyboardOf(field), where).toBe('numeric');
+      else if (field.secret) expect(keyboardOf(field), where).toBeUndefined();
+      else if (field.key === 'username' || field.key === 'mailUsername') expect(keyboardOf(field), where).toBe('email');
+      else if (field.key === 'host' || field.key === 'mailHost' || field.key === 'url') expect(keyboardOf(field), where).toBe('url');
+    }
+    // A box whose example is an address or a server is one of those by its key, so the rule above names them all.
+    for (const { type, field } of every()) {
+      const example = field.placeholder ?? '';
+      if (field.secret || field.numeric) continue;
+      if (example.includes('@')) expect(keyboardOf(field), `${type} ${field.key} (${example})`).toBe('email');
+      if (/^https?:/.test(example)) expect(keyboardOf(field), `${type} ${field.key} (${example})`).toBe('url');
+    }
+    expect(keyboardOf({ key: 'clientId' })).toBeUndefined();
+  });
+
+  it('shows a plain address as an example in the reader’s language, and a provider’s own shape as it is', () => {
+    const plain = every().filter(({ field }) => field.placeholder === 'someone@example.com');
+    expect(plain.map(({ type, field }) => `${type} ${field.key}`)).toEqual([]);
+    const jmap = credentialFieldsFor('target', 'jmap').find((f) => f.key === 'username');
+    expect(jmap?.placeholderKey).toBe('account.address.placeholder');
+    expect(credentialFieldsFor('source', 'imap').find((f) => f.key === 'username')?.placeholderKey).toBe('account.address.placeholder');
+    // Apple's keeps Apple's own domain, with the word before it in the reader's language too.
+    const apple = credentialFieldsFor('source', 'apple').find((f) => f.key === 'username');
+    expect(apple?.placeholderKey).toBe('account.appleAddress.placeholder');
+    expect(apple?.placeholder).toBeUndefined();
+    // Infomaniak's user name is no address. Its own shape is a literal, and a literal is what a form shows first.
+    expect(credentialFieldsFor('target', 'infomaniak').find((f) => f.key === 'username')?.placeholder).toBe('AB12345');
+    // No example in the table says *someone* any more: that is English, and a table has no language.
+    expect(every().filter(({ field }) => /someone/i.test(field.placeholder ?? '')).map(({ type, field }) => `${type} ${field.key}`)).toEqual([]);
   });
 });

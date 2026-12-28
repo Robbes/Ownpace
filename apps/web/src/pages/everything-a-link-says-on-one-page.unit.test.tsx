@@ -97,7 +97,7 @@ const PASSWORD = {
   provider: 'imap',
   account: 'anna@mail.example',
   server: { hosts: ['imap.mail.example'], published: false },
-  fields: [{ key: 'password', who: 'person', labelKey: 'connections.field.password', secret: true, autoComplete: 'new-password' }],
+  fields: [{ key: 'password', who: 'person', labelKey: 'connections.field.password', secret: true, autoComplete: 'off' }],
   tries: { left: 5, locked: false },
   granted: false,
   again: false,

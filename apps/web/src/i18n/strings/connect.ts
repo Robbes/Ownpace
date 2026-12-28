@@ -247,6 +247,13 @@ export const en = {
   'account.proto.box.hint': 'Files from a Box account (read-only platform app)',
   'account.boxUserId': 'Box user ID (numeric)',
   'account.boxUserId.placeholder': 'e.g. 1234567890',
+  // The example in a box for an address (workplan 0189 T11): ours, so it is
+  // in the reader's language. A provider's own shape stays as it is.
+  'account.address.placeholder': 'someone@example.com',
+  'account.appleAddress.placeholder': 'someone@icloud.com',
+  // The button beside a password box, on the member's forms (0189 T11).
+  'account.secret.show': 'Show',
+  'account.secret.hide': 'Hide',
   'account.boxRootFolderId': 'Root folder ID',
   'account.boxRootFolderId.placeholder': 'Empty = All Files',
   'account.dropboxAppKey': 'App key',
@@ -1028,6 +1035,10 @@ export const nl: Record<keyof typeof en, string> = {
   'account.proto.box.hint': 'Bestanden uit een Box-account (alleen-lezen platform-app)',
   'account.boxUserId': 'Box-gebruikers-ID (numeriek)',
   'account.boxUserId.placeholder': 'bijv. 1234567890',
+  'account.address.placeholder': 'naam@voorbeeld.nl',
+  'account.appleAddress.placeholder': 'naam@icloud.com',
+  'account.secret.show': 'Tonen',
+  'account.secret.hide': 'Verbergen',
   'account.boxRootFolderId': 'ID van de hoofdmap',
   'account.boxRootFolderId.placeholder': 'Leeg = All Files',
   'account.dropboxAppKey': 'App-sleutel',

@@ -61,6 +61,8 @@ const PersonFieldSchema = z.object({
   hintKey: z.string().optional(),
   placeholder: z.string().optional(),
   secret: z.boolean(),
+  // `new-password` is what a server from before workplan 0189 T11 sends. The
+  // page still reads it, and draws the box with `off` (`CredentialInput`).
   autoComplete: z.enum(['username', 'new-password', 'off']).optional(),
   revealable: z.boolean().optional(),
   value: z.string().optional(),

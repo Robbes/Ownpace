@@ -98,9 +98,10 @@ function wrap(locale: Locale, node: React.ReactNode, path: string) {
 }
 
 /** The Google account card, with its address typed, in a door that has cards. */
-const pickGoogleAccount = () => {
+const pickGoogleAccount = (locale: Locale) => {
   fireEvent.click(screen.getByRole('button', { name: /^Google[ -]account/ }));
-  fireEvent.change(screen.getByPlaceholderText('someone@example.com'), {
+  // The example is in the reader's language (workplan 0189 T11).
+  fireEvent.change(screen.getByPlaceholderText(words(locale, 'account.address.placeholder')), {
     target: { value: 'owner@gmail.com' },
   });
 };
@@ -119,7 +120,7 @@ const DOORS: ReadonlyArray<{ readonly name: string; readonly open: (locale: Loca
     open: async (locale) => {
       wrap(locale, <Connections />, '/connections');
       fireEvent.click(await screen.findByRole('button', { name: words(locale, 'connections.add') }));
-      pickGoogleAccount();
+      pickGoogleAccount(locale);
     },
   },
 ];

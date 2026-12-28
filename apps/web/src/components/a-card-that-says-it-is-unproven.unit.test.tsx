@@ -381,8 +381,12 @@ describe('the whole-domain option on the Google cards carries the tag', () => {
     expect(why.textContent).toContain(STRINGS.en['account.serviceAccountKey.why']);
     expect(why.closest('details'), 'the why is not behind a fold').not.toBeNull();
     // Beside the box, not inside its label: a fold inside the label would be
-    // read as part of the box's name.
-    expect(box.closest('label')?.contains(why), 'the fold is inside the label').toBe(false);
-    expect(box.closest('label')?.parentElement?.contains(why), 'the fold is not beside the box').toBe(true);
+    // read as part of the box's name. The label names its box by id and holds
+    // neither the box nor the fold (workplan 0189 T11).
+    const itsLabel = document.querySelector(`label[for="${box.id}"]`);
+    expect(itsLabel, 'the box has no label of its own').not.toBeNull();
+    expect(itsLabel!.contains(box), 'the box is inside its label').toBe(false);
+    expect(itsLabel!.contains(why), 'the fold is inside the label').toBe(false);
+    expect(box.parentElement?.parentElement?.contains(why), 'the fold is not beside the box').toBe(true);
   });
 });
