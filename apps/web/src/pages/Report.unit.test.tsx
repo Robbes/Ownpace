@@ -121,7 +121,7 @@ describe('a migration’s report, as a page', () => {
     [
       'complete_with_items_not_copied',
       'The copy is done, but not every item could be copied. Arrived: 18,444. Could not be copied: 10.',
-      'De kopie is klaar, maar niet elk item kon mee. Aangekomen: 18.444. Kon niet mee: 10.',
+      'De kopie is klaar, maar niet elk item kon mee. Aangekomen: 18.444. Niet meegekomen: 10.',
     ],
     [
       // Of what it carries (2026-12-23): it carries no files or calendars, and its contacts came whole.
@@ -129,7 +129,7 @@ describe('a migration’s report, as a page', () => {
       'Only the last 90 days of email: what is older is still only in the old account. ' +
         'Arrived: 18,444. Could not be copied: 10. Some items still wait on your decision.',
       'Alleen de afgelopen 90 dagen van e-mail: wat ouder is, staat alleen nog in het oude account. ' +
-        'Aangekomen: 18.444. Kon niet mee: 10. Sommige items wachten nog op uw beslissing.',
+        'Aangekomen: 18.444. Niet meegekomen: 10. Sommige items wachten nog op uw beslissing.',
     ],
     [
       'complete',
@@ -336,7 +336,7 @@ describe('a migration’s report, as a page', () => {
     renderAt();
     expect(
       await screen.findByText(
-        'De kopie is klaar, maar sommige items wachten nog op uw beslissing. Aangekomen: 18.444. Kon niet mee: 3.',
+        'De kopie is klaar, maar sommige items wachten nog op uw beslissing. Aangekomen: 18.444. Niet meegekomen: 3.',
       ),
     ).toBeInTheDocument();
     expect(within(line('email')).getByText('18.300')).toBeInTheDocument();

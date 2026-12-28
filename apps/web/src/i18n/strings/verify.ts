@@ -230,7 +230,7 @@ export const nl: Record<keyof typeof en, string> = {
   'verify.verdict.WARN': 'Geslaagd, met waarschuwingen',
   'verify.verdict.FAIL': 'Niet geslaagd',
   'verify.verdict.SKIPPED': 'Niet geverifieerd',
-  'verify.verdict.NOT_VERIFIABLE': 'Kon niet worden geverifieerd',
+  'verify.verdict.NOT_VERIFIABLE': 'Niet te verifiëren',
   'verify.help.PASS': 'De aantallen kwamen overeen en de gecontroleerde inhoud was gelijk.',
   'verify.help.WARN':
     'Afwijkingen binnen de tolerantie. Beoordeel de problemen voordat u verdergaat.',

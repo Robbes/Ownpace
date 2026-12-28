@@ -315,7 +315,7 @@ export const nl: Record<keyof typeof en, string> = {
   'moves.refused.afterCutover':
     'Na de overstap van deze soort bepaalt het oude account niet meer wat er bestaat, dus de oude kopie is niet verwijderd.',
   'moves.refused.editedOnTarget':
-    'Iemand heeft de oude kopie in het nieuwe account gewijzigd nadat Ownpace die maakte, dus die is nu van hen en is niet verwijderd.',
+    'Iemand heeft de oude kopie in het nieuwe account gewijzigd nadat Ownpace die maakte. De kopie is nu van die persoon en is niet verwijderd.',
   'moves.refused.versionUnknown':
     'Ownpace bewaarde geen versie van de oude kopie en kan dus niet zien of iemand die heeft gewijzigd; daarom is die niet verwijderd.',
   'moves.refused.keptForGuests':
@@ -328,7 +328,7 @@ export const nl: Record<keyof typeof en, string> = {
     'De oude kopie is in het nieuwe account verwijderd, maar deze verwijdering kon niet worden vastgelegd: het item veranderde terwijl die liep. Heeft een andere verwijdering het al vastgelegd, dan hoeft er niets meer; zo niet, dan meldt de verificatie het als ontbrekend totdat dat met de hand is rechtgezet.',
   'moves.refused.removedRecordPending':
     'De oude kopie is in het nieuwe account verwijderd. Direct daarna ging er bij ons iets mis, dus dat is nog niet vastgelegd. Verwijder de oude kopie hier later nog een keer: dan leggen wij het alleen vast, en verwijderen wij niets meer.',
-  'failures.title': 'Kon niet worden gekopieerd',
+  'failures.title': 'Niet gekopieerd',
   'failures.technical': 'Technische melding:',
   'failures.intro':
     'Items die niet zijn overgekomen, wat er misging, en hoe vaak is geprobeerd.',
@@ -395,7 +395,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Gemeld door de oude aanbieder: {reported}. In de prullenbak van het oude account: {bin}.',
   'deletions.all.confirm.bin':
     'Een bericht kan tegelijk in de prullenbak en in een gewone map staan, dus een kopie hier kan er een zijn die nog in gebruik is, en eenmaal verwijderd wordt die nooit meer gekopieerd.',
-  'deletions.all.waiting': 'Wacht op zijn beurt',
+  'deletions.all.waiting': 'Nog niet aan de beurt',
   'deletions.all.reading': 'De lijst wordt opnieuw gelezen voordat er iets wordt verwijderd…',
   'deletions.all.changed':
     'De lijst is veranderd: nu kunnen er {count} worden verwijderd. Er is niets verwijderd. Bekijk de lijst opnieuw en bevestig dan nog een keer.',
@@ -455,7 +455,7 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.refused.afterCutover':
     'Na de overstap van deze soort bepaalt het oude account niet meer wat er bestaat, dus het is niet verwijderd.',
   'deletions.refused.editedOnTarget':
-    'Iemand heeft het in het nieuwe account gewijzigd nadat Ownpace het kopieerde, dus het is nu van hen en is niet verwijderd.',
+    'Iemand heeft het in het nieuwe account gewijzigd nadat Ownpace het kopieerde. Het is nu van die persoon en is niet verwijderd.',
   'deletions.refused.versionUnknown':
     'Ownpace bewaarde geen versie van deze kopie en kan dus niet zien of iemand die heeft gewijzigd; daarom is die niet verwijderd.',
   'deletions.refused.keptForGuests':

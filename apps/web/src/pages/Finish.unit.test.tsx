@@ -961,7 +961,7 @@ describe('the checklist checks what it claims to check (0038 T3)', () => {
     ['en', 'WARN', 'Passed, with warnings'],
     ['nl', 'WARN', 'Geslaagd, met waarschuwingen'],
     ['en', 'SKIPPED', 'Not checked'],
-    ['nl', 'NOT_VERIFIABLE', 'Kon niet worden geverifieerd'],
+    ['nl', 'NOT_VERIFIABLE', 'Niet te verifiëren'],
   ] as const)('step 1 says a not-ready verdict in words, in %s, its token %s kept in the title', async (locale, token, word) => {
     // It said the token, `WARN`, after a translated sentence; the owner's
     // answer of 2026-10-18 is the word Verify says, the token to quote. The

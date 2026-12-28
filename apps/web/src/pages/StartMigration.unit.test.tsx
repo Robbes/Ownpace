@@ -23,7 +23,7 @@ import {
   sourceFaceIsExperimental,
   type Person,
 } from '@openmig/shared';
-import StartMigration, { CheckStep, ToStep, WhoStep, type Accounts } from './StartMigration.tsx';
+import StartMigration, { CheckStep, ConnectStep, ToStep, WhoStep, type Accounts } from './StartMigration.tsx';
 import type { PlannedMigration } from '../services/start-plan.ts';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
@@ -1331,6 +1331,41 @@ describe('someone else connects their own accounts, by a link where one reaches 
       drawn({ personId: null, name: 'Anna', someoneElse: true }, 'en');
       expect(screen.getByRole('radio', { name: 'They do, with a link' })).toBeChecked();
       expect(screen.getByText(/^They connect their own accounts themselves/)).toBeInTheDocument();
+    });
+
+    // *Hun adres bij Google* and *Typ eerst hun adres.* stood under a line
+    // that had just said the person's name (F38). The screen knows the name,
+    // so the field and the reason its button waits say it.
+    it('and so do the address a link is for, and the reason its button waits', () => {
+      window.localStorage.setItem('ownpace.locale', 'nl');
+      const accounts = {
+        saved: [],
+        loading: false,
+        failed: false,
+        personName: 'Anna',
+        choice: () => 'new',
+        signed: () => undefined,
+        keep: () => undefined,
+        choose: () => undefined,
+      } as unknown as Accounts;
+      render(
+        <LocaleProvider>
+          <QueryClientProvider client={new QueryClient()}>
+            <MemoryRouter>
+              <ConnectStep
+                needs={[{ provider: 'google', card: 'google', types: ['calendar'] }]}
+                accounts={accounts}
+                someoneElse
+                byLink={() => true}
+              />
+            </MemoryRouter>
+          </QueryClientProvider>
+        </LocaleProvider>,
+      );
+      expect(screen.getByText('Anna verbindt zelf, met een toegangslink die u op het laatste scherm maakt.')).toBeInTheDocument();
+      expect(screen.getByLabelText('Het adres van Anna bij Google')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Adres bewaren' })).toHaveAccessibleDescription('Typ eerst het adres van Anna.');
+      expect(document.body.textContent).not.toMatch(/\bhun adres\b|van die persoon/i);
     });
   });
 

@@ -148,7 +148,7 @@ describe('every other account that is measured', () => {
     answering(200, { access_token: 'a', scope: 'https://mail.google.com/' });
     const some = await google({ refreshToken: 'r' }, new Error(THEIR_WORDS));
     held('not granted, and one refused', facesOf(some));
-    expect(some!.domains.mail.detailNl).toBe(`Kon niet worden gelezen: ${THEIR_WORDS}`);
+    expect(some!.domains.mail.detailNl).toBe(`Lezen is niet gelukt: ${THEIR_WORDS}`);
     expect(some!.domains.contact.detailNl).toContain('https://www.googleapis.com/auth/carddav niet');
   });
 
@@ -171,7 +171,7 @@ describe('every other account that is measured', () => {
     // A refusal of ours says its own Dutch, and not the English inside a Dutch frame.
     const noApp = (await qualifyDropbox('dropbox', {}, { refreshToken: 'r' }))!.domains.file;
     held('dropbox with no app', [noApp]);
-    expect(noApp.detailNl).toMatch(/^Kon niet worden gelezen: De Dropbox-bron: App-sleutel en App-secret zijn niet ingesteld\. /);
+    expect(noApp.detailNl).toMatch(/^Lezen is niet gelukt: De Dropbox-bron: App-sleutel en App-secret zijn niet ingesteld\. /);
     // Why an export did not open is the archive reader's to say, in its own words.
     for (const provider of ['google-takeout', 'apple-privacy']) {
       const export_ = (await qualifyArchive('archive', { provider, path: '/no/such/export' }))!;

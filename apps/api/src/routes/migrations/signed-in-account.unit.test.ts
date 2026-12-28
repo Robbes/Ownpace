@@ -232,7 +232,7 @@ describe('the refusals per provider (0171 §3.2)', () => {
         'Open your link again and choose someone@example.org at Microsoft.',
     );
     expect(said?.reasonNl).toBe(
-      'U meldde zich aan als other@example.org; deze link is voor someone@example.org. Er is niets ' +
+      'U hebt zich aangemeld als other@example.org; deze link is voor someone@example.org. Er is niets ' +
         'opgeslagen. Open uw link opnieuw en kies someone@example.org bij Microsoft.',
     );
   });

@@ -619,9 +619,9 @@ function sourceAwaitingRefusal(r: Parameters<typeof awaitingGrantRefusal>[0]): B
         'the Accounts page.)',
       nl:
         'Deze migratie kan nog niet starten: niemand heeft het wachtwoord gegeven van het account ' +
-        'waaruit wordt gekopieerd. Maak een toegangslink en stuur die naar degene die gemigreerd ' +
-        'wordt: die typt het wachtwoord zelf, en u krijgt het niet te zien. (Is het account van u, ' +
-        'vul het wachtwoord dan in op de pagina Accounts.)',
+        'waaruit wordt gekopieerd. Maak een toegangslink en stuur die naar de persoon van wie het ' +
+        'account is: die typt het wachtwoord zelf, en u krijgt het niet te zien. (Is het account ' +
+        'van u, vul het wachtwoord dan in op de pagina Accounts.)',
     };
   }
   if (r.hasRefreshToken || r.hasServiceAccountKey) return null;
@@ -658,8 +658,8 @@ function sourceAwaitingRefusal(r: Parameters<typeof awaitingGrantRefusal>[0]): B
 
 /** What to do about a source somebody signs in to, in the Dutch of the three sentences above. */
 const SEND_THEM_A_LINK_NL =
-  'Maak een toegangslink en stuur die naar degene die gemigreerd wordt: die meldt zich zelf aan, en ' +
-  'het wachtwoord komt nooit bij u of bij ons.';
+  'Maak een toegangslink en stuur die naar de persoon van wie het account is: die meldt zich zelf ' +
+  'aan, en het wachtwoord komt nooit bij u of bij ons.';
 
 /** The destination's half of `awaitingGrantRefusal`. */
 function targetAwaitingRefusal(t: TargetGrantReadiness): Bilingual | null {
@@ -673,7 +673,7 @@ function targetAwaitingRefusal(t: TargetGrantReadiness): Bilingual | null {
         'reaches you. (If the account is yours, add the password to it on the Accounts page.)',
       nl:
         'Deze migratie kan nog niet starten: het nieuwe account heeft nog geen wachtwoord. Maak een ' +
-        'toegangslink en stuur die naar degene van wie het account is: die typt het wachtwoord ' +
+        'toegangslink en stuur die naar de persoon van wie het account is: die typt het wachtwoord ' +
         'zelf, en u krijgt het niet te zien. (Is het account van u, vul het wachtwoord dan in op ' +
         'de pagina Accounts.)',
     };
@@ -686,7 +686,7 @@ function targetAwaitingRefusal(t: TargetGrantReadiness): Bilingual | null {
         'it on the Accounts page, or send a grant link to the person whose account it is.',
       nl:
         `Deze migratie kan nog niet starten: ${names.join(' en ')} is nog niet verbonden met het nieuwe account. ` +
-        'Verbind het op de pagina Accounts, of stuur een toegangslink naar degene van wie het account is.',
+        'Verbind het op de pagina Accounts, of stuur een toegangslink naar de persoon van wie het account is.',
     };
   }
   return null;

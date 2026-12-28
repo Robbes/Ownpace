@@ -1741,7 +1741,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'wordt bewaard. Houd uw oude account dus aan tot u hebt gecontroleerd wat er is aangekomen.',
     grantedConditions: 'Lees de voorwaarden:',
     grantedGuide: 'Lees de handleiding:',
-    grantedAsked: 'U vroeg Ownpace om toegang. Het antwoord is ja.',
+    grantedAsked: 'U hebt Ownpace om toegang gevraagd. Het antwoord is ja.',
     grantedByCode: 'U gebruikte een code van iemand die u kent. U bent toegelaten.',
     grantedByCodeFrom: 'U gebruikte een code van {giver}. U bent toegelaten.',
     grantedStep1: '1. Open de aanmeldpagina met deze link:',
@@ -1755,7 +1755,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'en schrijven u als dat is gebeurd. Tot dan laat Google de verbinding niet toe.',
     grantedGuideFirst: 'Lees de handleiding voordat u begint:',
     grantedName: 'In de app heet uw eigen ruimte een organisatie. De uwe heet:',
-    declinedAsked: 'U vroeg Ownpace om toegang. Wij kunnen u nu niet toelaten.',
+    declinedAsked: 'U hebt Ownpace om toegang gevraagd. Wij kunnen u nu niet toelaten.',
     declinedKept: 'Wij bewaren uw aanvraag nog 30 dagen en verwijderen die daarna.',
     declinedOpenSource: 'Ownpace is open source: u kunt het ook zelf draaien.',
     declinedReply: 'Denkt u dat wij u verkeerd begrepen? Beantwoord deze e-mail. Een mens leest uw antwoord.',
@@ -1841,7 +1841,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     orderedWithdrawHow:
       'Gebruik Hier de overeenkomst herroepen op de pagina Facturering in de app, of stuur een ondubbelzinnige verklaring aan support@ownpace.eu. U kunt het modelformulier in §15 van de voorwaarden gebruiken.',
     orderedBeganOnRequest:
-      'U vroeg ons direct te beginnen, binnen die 14 dagen. Herroept u, dan betaalt u voor het deel van de dienst dat al geleverd is, naar verhouding van de afgesproken prijs, en niet meer.',
+      'U hebt ons gevraagd direct te beginnen, binnen die 14 dagen. Herroept u, dan betaalt u voor het deel van de dienst dat al geleverd is, naar verhouding van de afgesproken prijs, en niet meer.',
     orderedNotAsked: 'Herroept u, dan betaalt u niets voor de dagen die al gebruikt zijn.',
     orderedTerms: 'De voorwaarden:',
     creditShort: 'Uw tegoed is niet genoeg voor heel',

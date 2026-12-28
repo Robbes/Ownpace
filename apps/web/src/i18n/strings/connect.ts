@@ -1283,7 +1283,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Dit account is opgeslagen als {named}, maar het is aangemeld als {account}. Wat eruit wordt gekopieerd, kan van {account} zijn. Klopt {named}? Druk dan op {button} en meld u aan als {named}. Klopt {account}? Druk dan op {button} en vul dat eerst in als gebruikersnaam.',
   'connections.signIn.whose': 'Dit account is aangemeld als {account}.',
   'connections.ok': 'Bereikt. De inloggegevens werken nog.',
-  'connections.failed': 'Kon deze niet bereiken.',
+  'connections.failed': 'Het is niet gelukt dit account te bereiken.',
   'connections.inUse.lead': 'Nog in gebruik door',
   'connections.inUse.unnamed': 'een migratie zonder naam',
   'connections.inUse.reason':

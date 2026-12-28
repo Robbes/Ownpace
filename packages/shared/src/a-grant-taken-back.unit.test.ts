@@ -44,7 +44,7 @@ describe('what the owner is told', () => {
         'their account. Send them a new grant link if they agree to continue.',
     );
     expect(refusal.nl).toBe(
-      'Degene die gemigreerd wordt heeft op 2026-09-24 de toegang ingetrokken, dus er wordt ' +
+      'De persoon van wie het account is, heeft op 2026-09-24 de toegang ingetrokken, dus er wordt ' +
         'niets meer uit het account gelezen. Stuur een nieuwe toegangslink als die persoon ' +
         'akkoord is om verder te gaan.',
     );

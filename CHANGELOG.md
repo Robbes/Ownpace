@@ -9,10 +9,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **What happens to mail and files is *kopiëren*, on a member's screens too** (0189 T8). One
   screen said *er wordt niets gemigreerd vóór Starten* beside *3,2 GB te kopiëren*, and a reader
   hears in *gemigreerd* that the mail goes away. The stage reads *Wordt gekopieerd*, the count
-  *gekopieerd*, the page of failures *Kon niet worden gekopieerd*. *De migratie* stays the name
+  *gekopieerd*, the hold *Het kopiëren is gepauzeerd*. *De migratie* stays the name
   of the thing, and *migreren* what a person does as a whole. English says *copied* where it
   still said *migrated*. Billing's own numbers keep the conditions' word. The home page's
   picture of the app is taken again, with the new word.
+- **Dutch that followed the English, said as a Dutch reader would** (0189 T8). No sentence opens
+  with *Kon* any more: *Het is niet gelukt om deze persoon te laden.*, and a label does without
+  a verb, so the page of failures is *Niet gekopieerd* and the report's column *Niet meegekomen*.
+  One person is no longer *zij* or *hun*: *Typ eerst het adres van Anna.* What somebody did is
+  in the perfect: *U hebt Ownpace om toegang gevraagd.*, *U hebt zich aangemeld als …*. A
+  migration is *nog niet aan de beurt*, and *de persoon van wie het account is* stands where it
+  said *degene die gemigreerd wordt*. Only the Dutch changed.
 - **Node 26.15.1 in the four images and in the Windows payload** (0119). The patch release of
   2026-12-17 in the LTS line: mends in `url`, `util` and `zlib`, and no security fix named.
   Dependabot proposed it for the images (#2581). The payload's `node.exe` moves with it, held to

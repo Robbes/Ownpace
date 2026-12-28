@@ -74,7 +74,7 @@ export function grantWithdrawnRefusal(at: Date): BilingualRefusal {
       `The person being migrated withdrew their permission on ${day(at)}, so nothing reads ` +
       'their account. Send them a new grant link if they agree to continue.',
     nl:
-      `Degene die gemigreerd wordt heeft op ${day(at)} de toegang ingetrokken, dus er wordt ` +
+      `De persoon van wie het account is, heeft op ${day(at)} de toegang ingetrokken, dus er wordt ` +
       'niets meer uit het account gelezen. Stuur een nieuwe toegangslink als die persoon ' +
       'akkoord is om verder te gaan.',
   };
