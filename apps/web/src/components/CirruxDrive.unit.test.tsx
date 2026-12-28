@@ -127,7 +127,7 @@ afterEach(() => {
   globalThis.localStorage.clear();
 });
 
-const UNMEASURED = { answer: 'unknown' as const, reason: 'refused', detail: 'Unmeasured — Cirrux Drive refused: 503' };
+const UNMEASURED = { answer: 'unknown' as const, reason: 'refused', detail: 'Not measured: Cirrux Drive refused: 503' };
 const DISCONNECTED = {
   connectionId: ID,
   removed: true,

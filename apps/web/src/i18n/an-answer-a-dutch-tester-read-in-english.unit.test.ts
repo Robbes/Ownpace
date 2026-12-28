@@ -150,12 +150,12 @@ describe('the Test result: the parts first, and the text it was given without th
 
 describe('a face refused at a typed address', () => {
   const said: WhatHappenedAnswer = { kind: 'answered', protocol: 'dav', status: 500, reference: REF };
-  const detail = `Unmeasured — the server answered 500 with something that is not a DAV, JMAP or IMAP error. Reference ${REF}.`;
+  const detail = `Not measured: the server answered 500 with something that is not a DAV, JMAP or IMAP error. Reference ${REF}.`;
   const record = { domains: { calendar: { answer: 'unknown' as const, reason: 'refused' as const, detail, said } } };
 
   it('reads in Dutch under nl, and as the server wrote it under en', () => {
     expect(qualificationEvidence(nl, record)).toEqual([
-      `Agenda: Niet gemeten — de server antwoordde 500 met iets dat geen DAV-, JMAP- of IMAP-foutmelding is. Referentie ${REF}.`,
+      `Agenda: Niet gemeten: de server antwoordde 500 met iets dat geen DAV-, JMAP- of IMAP-foutmelding is. Referentie ${REF}.`,
     ]);
     expect(qualificationEvidence(en, record)).toEqual([`Calendar: ${detail}`]);
   });

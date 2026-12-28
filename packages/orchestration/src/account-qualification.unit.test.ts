@@ -157,7 +157,7 @@ describe('the DAV family: three faces from one credential', () => {
       const q = await qualifyAccount('webdav', DAV_CONFIG, CREDS);
       // The refused face: a 401 may be scoping, not absence.
       expect(q?.domains.calendar.answer).toBe('unknown');
-      expect(q?.domains.calendar.detail).toContain('Unmeasured');
+      expect(q?.domains.calendar.detail).toContain('Not measured');
       // The other faces still answered.
       expect(q?.domains.contact.answer).toBe('yes');
       expect(q?.domains.file.answer).toBe('yes');

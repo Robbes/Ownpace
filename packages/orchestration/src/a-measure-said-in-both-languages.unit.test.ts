@@ -156,7 +156,7 @@ describe('every other account that is measured', () => {
     const microsoft = (creds: Record<string, string>) =>
       qualifyMicrosoftAccount('microsoft', {}, { clientId: 'c', ...creds }, { tokenEndpoint: 'https://token.example.test' });
     const none = held('no refresh token', facesOf(await microsoft({})));
-    expect(none[0]!.detailNl).toMatch(/^Niet gemeten — .*Verbinden met Microsoft/s);
+    expect(none[0]!.detailNl).toMatch(/^Niet gemeten: .*Verbinden met Microsoft/s);
     failing();
     held('the exchange failed', facesOf(await microsoft({ refreshToken: 'r' })));
     answering(200, 'not json');
@@ -175,7 +175,7 @@ describe('every other account that is measured', () => {
     // Why an export did not open is the archive reader's to say, in its own words.
     for (const provider of ['google-takeout', 'apple-privacy']) {
       const export_ = (await qualifyArchive('archive', { provider, path: '/no/such/export' }))!;
-      const reader = export_.domains.file.detail.replace('Unmeasured — the archive could not be opened: ', '');
+      const reader = export_.domains.file.detail.replace('Not measured: the archive could not be opened: ', '');
       expect(reader).toContain('nothing is at /no/such/export');
       held(provider, facesOf(export_), reader);
       expect(export_.domains.task.detailNl).toContain(provider === 'apple-privacy' ? 'geen herinneringen' : 'geen taken');
