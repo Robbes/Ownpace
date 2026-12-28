@@ -68,6 +68,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   be copied* the answer for all rows stands under them, says *"This cannot be undone."* and asks
   a second press, and each row says *"It is still in your old account."* The list and the summary
   mail now say *deletions to look at*, where they said *to confirm*.
+- **The last screen always says which format Google's documents arrive in** (0189 T13). Since
+  *Start a migration* starts each kind on a format, the count named nothing, and the last screen
+  named no format at all. Now it says under the count what each kind arrives as, for example
+  *"Google Docs, Sheets, and Slides arrive as Microsoft Office files (.docx, .xlsx, and .pptx)."*
+  One press under it, *Change the format*, opens the same choice there, and a change is counted
+  again. It only informs. *Start* waits for nothing of it. A Dropbox migration says the format of
+  its Paper docs the same way, and *Review and start* says it too.
 
 ### Fixed
 

@@ -184,18 +184,35 @@ export function kindsAsPdf(value: NativeFilePolicyByKind): ReadonlyArray<GoogleE
   return GOOGLE_EDITOR_KINDS.filter((kind) => value[kind] === 'export-pdf');
 }
 
+/**
+ * What a format's file is, for one kind: a PDF, an image, or a document of
+ * one of the two office families.
+ *
+ * ONE RULE FOR TWO READERS. A select's entry names the file this way, and so
+ * does the sentence under the count before Start (`FormatBeforeStart`, the
+ * owner, 2026-12-28). By the file and not by the policy: a Drawing is an
+ * `.svg` under OpenDocument and under Office, and it is an image in both.
+ */
+export type NativeFormatFamily = 'pdf' | 'image' | 'odf' | 'office';
+
+export function formatFamilyOf(policy: ExportPolicy, extension: string): NativeFormatFamily {
+  if (policy === 'export-pdf') return 'pdf';
+  if (extension === '.svg') return 'image';
+  return policy === 'export-odf' ? 'odf' : 'office';
+}
+
+const FAMILY_LABEL = {
+  pdf: 'account.nativePolicy.as.pdf',
+  image: 'account.nativePolicy.as.image',
+  odf: 'account.nativePolicy.as.odf',
+  office: 'account.nativePolicy.as.office',
+} as const;
+
 function useChoiceLabel(): (choice: NativeFormatChoice) => string {
   const t = useT();
   return (choice) => {
     const ext = choice.extension;
-    const format =
-      choice.policy === 'export-pdf'
-        ? t('account.nativePolicy.as.pdf', { ext })
-        : ext === '.svg'
-          ? t('account.nativePolicy.as.image', { ext })
-          : choice.policy === 'export-odf'
-            ? t('account.nativePolicy.as.odf', { ext })
-            : t('account.nativePolicy.as.office', { ext });
+    const format = t(FAMILY_LABEL[formatFamilyOf(choice.policy, ext)], { ext });
     return choice.carries ? format : t('account.nativePolicy.as.leftBehind', { format });
   };
 }
