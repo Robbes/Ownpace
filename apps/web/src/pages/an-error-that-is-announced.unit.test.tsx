@@ -247,6 +247,10 @@ describe('an error that is announced (0145 T4)', () => {
         await screen.findByText(REFUSED);
         const refused = theAlert(REFUSED);
 
+        // A status for as long as the server takes to store and test what was
+        // given (here, longer than this test). Once it has, the result takes
+        // the line's place (workplan 0189 T11).
+        add.mockReturnValue(new Promise(() => {}));
         await pressAndConsent(connect);
         const received = words(locale, 'account.consent.received');
         await screen.findByText(received);
@@ -299,10 +303,16 @@ describe('an error that is announced (0145 T4)', () => {
         await screen.findByText(REFUSED);
         theAlert(REFUSED);
         const received = words(locale, 'account.consent.received');
+        let stored: (answer: unknown) => void = () => {};
+        add.mockReturnValue(new Promise((resolve) => (stored = resolve)));
         await pressAndConsent(connect);
         await screen.findByText(received);
         theStatus(received);
         await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+        // Stored and tested: the line that said it was being done goes, and
+        // the result stands in its place (workplan 0189 T11).
+        await act(async () => stored({ ok: true, id: 'conn-google', detail: 'reachable' }));
+        await waitFor(() => expect(screen.queryByText(received)).toBeNull());
         fireEvent.click(await screen.findByRole('button', { name: words(locale, 'common.close') }));
         await addConnection(locale);
         await pickGmail(locale);

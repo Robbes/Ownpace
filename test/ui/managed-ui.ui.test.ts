@@ -7958,6 +7958,169 @@ describe('two windows of one provider, open at once (0108 T8 (e))', () => {
 });
 
 /**
+ * THE ANSWER AFTER THE PROVIDER'S WINDOW, ON A PHONE, IN DUTCH (workplan 0189
+ * T11 and T20; the review of 2026-12-27, F9).
+ *
+ * Back from Google, a phone shows the screen it showed before. The review
+ * found *Aangemeld. Het account wordt opgeslagen en getest.* 300 pixels under
+ * the button and the result of the test 470 pixels under it, both out of
+ * sight. After a no at Google, or a window that was closed, the page said
+ * nothing at all.
+ *
+ * The unit tests hold where each line stands in the document and what the
+ * page does when its window goes. What only a browser shows is where that is
+ * on a phone's screen. So this puts the button at the foot of the phone's
+ * window before each press, where anything under it is out of sight, and asks
+ * the browser where the answer was drawn. The windows are the browser's own,
+ * Google's page is a stand-in, and the callback's page and its headers are the
+ * API's own, as in *two windows of one provider* above.
+ */
+describe('the answer after the provider’s window, on a phone, in Dutch (0189 T11)', () => {
+  /** The API's own code, read as it runs (as above). */
+  let api: {
+    readonly consentUrl: (p: Record<'clientId' | 'scope' | 'redirectUri' | 'state' | 'loginHint', string>) => string;
+    readonly consentResultPage: (p: Readonly<Record<string, unknown>>) => string;
+    readonly callbackPageHeaders: (html: string) => Record<string, string>;
+    readonly providerReported: (provider: string, said: string) => { readonly en: string; readonly nl: string };
+  };
+  beforeAll(async () => {
+    api = (await import(join(REPO, 'apps/api/src/routes/migrations/google-consent.ts'))) as typeof api;
+  });
+
+  /** Google's page, as far as a window goes: a yes and a no, each leading back to the address it was given. */
+  const googlesPage = (route: Route): Promise<void> =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><a id="yes">Allow</a> <a id="no">Cancel</a><script>
+        const asked = new URLSearchParams(location.search);
+        const back = (more) => asked.get('redirect_uri') + '?' + new URLSearchParams({ state: asked.get('state'), ...more });
+        document.getElementById('yes').href = back({ code: 'ui-smoke' });
+        document.getElementById('no').href = back({ error: 'access_denied' });
+      </script>`,
+    });
+
+  it('after a no the page says so once the window is closed, and after a yes the result stands under the button, both in view', async () => {
+    const ACCOUNT = 'anna@example.org';
+    const redirectUri = `${BASE}/api/migrations/google/callback`;
+    let presses = 0;
+    const added: Record<string, unknown> = {
+      'GET /api/connections': { connections: [] },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      'POST /api/migrations/google/authorize': new FromBody(() => {
+        const state = `press-${(presses += 1)}`;
+        return { url: api.consentUrl({ clientId: 'ui-smoke', scope: 'openid', redirectUri, state, loginHint: ACCOUNT }), redirectUri };
+      }),
+      // The callback as the API answers it: Google's own no, in our frame, or the sign-in.
+      'GET /api/migrations/google/callback': new PageAt((asked) => {
+        const state = asked.searchParams.get('state') ?? '';
+        const said = asked.searchParams.get('error');
+        const outcome = said
+          ? { ok: false, reason: api.providerReported('google', said).nl }
+          : {
+              ok: true,
+              refreshToken: 'ui-smoke, signed in',
+              grantedScopes: [],
+              signIn: { verdict: 'same', signedInAs: ACCOUNT, named: ACCOUNT, isNamed: true },
+            };
+        const html = api.consentResultPage({ webOrigin: BASE, state, outcome, locale: 'nl' });
+        return { html, headers: api.callbackPageHeaders(html) };
+      }),
+      'POST /api/connections': new FromBody(() => ({ id: 'c0000000-0000-4000-8000-0000000000f9', ok: true })),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    const stored = (): number => apiBodies.slice(bodiesBefore).filter((b) => b.key === 'POST /api/connections').length;
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.context().route('https://accounts.google.com/**', googlesPage);
+      await page.getByRole('button', { name: 'Account toevoegen', exact: true }).tap(); // connections.add
+      const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+      await form.getByRole('button', { name: /^Gmail/ }).tap();
+      await form.getByLabel(/^Gebruikersnaam/).fill(ACCOUNT); // account.sourceUsername
+      const connect = form.getByRole('button', { name: 'Verbinden met Google', exact: true }); // account.google.connect
+      await expect.poll(() => connect.isEnabled(), { timeout: 10_000 }).toBe(true);
+      const aboutTheButton = form.getByText('Opent de aanmeldpagina van Google, waar u Ownpace toegang geeft.'); // account.google.connect.hint
+
+      /** The button at the foot of the phone's window: what stands under it is out of sight until it is brought in. */
+      const theButtonAtTheFoot = async (): Promise<void> => {
+        await connect.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight));
+        const box = (await connect.boundingBox())!;
+        expect(Math.round(box.y + box.height), 'the button is not at the foot of the window').toBe(PHONE.viewport!.height);
+      };
+      /** Drawn inside the phone's window, directly under the button and above the lines about the button. */
+      const expectItUnderTheButtonAndInView = async (line: Locator, what: string): Promise<void> => {
+        const [button, its, lines] = await Promise.all([connect.boundingBox(), line.boundingBox(), aboutTheButton.boundingBox()]);
+        expect(its!.y, `${what} is above the window`).toBeGreaterThanOrEqual(0);
+        expect(its!.y + its!.height, `${what} is below the phone's window`).toBeLessThanOrEqual(PHONE.viewport!.height);
+        expect(its!.y, `${what} is not under the button`).toBeGreaterThanOrEqual(button!.y + button!.height);
+        expect(its!.y - (button!.y + button!.height), `${what} is not directly under the button`).toBeLessThan(16);
+        expect(its!.y + its!.height, `${what} stands under the lines about the button`).toBeLessThanOrEqual(lines!.y);
+      };
+
+      // A NO AT GOOGLE. The window's own page says what happened and stays open to be read.
+      await theButtonAtTheFoot();
+      let opened = page.waitForEvent('popup', { timeout: 10_000 });
+      await connect.tap();
+      let its = await opened;
+      await its.getByRole('link', { name: 'Cancel' }).click();
+      await its.getByRole('heading', { level: 1, name: 'De aanmelding is niet afgerond' }).waitFor({ timeout: 10_000 });
+      expect(await its.innerText('body')).toContain(
+        'Er is niets opgeslagen. U kunt dit venster sluiten. Druk in het tabblad waar u vandaan kwam op Verbinden met Google om het opnieuw te proberen.',
+      );
+      expect(await page.getByRole('alert').count(), 'the page spoke while its window was still open').toBe(0);
+      // The person closes it, as that page asks. Now the page behind says it too, once.
+      await its.close();
+      const alert = page.getByRole('alert');
+      await alert.waitFor({ timeout: 10_000 });
+      expect(await alert.count()).toBe(1);
+      expect(await alert.innerText()).toBe(
+        'De aanmelding bij Google is niet afgerond. Er is niets opgeslagen. Druk op Verbinden met Google om het opnieuw te proberen.', // account.consent.notFinished
+      );
+      await expectItUnderTheButtonAndInView(alert, 'the answer to a no');
+      expect(stored(), 'something was stored after a no').toBe(0);
+
+      // A WINDOW THAT IS CLOSED ON GOOGLE'S OWN PAGE says the same, as a new alert.
+      await theButtonAtTheFoot();
+      opened = page.waitForEvent('popup', { timeout: 10_000 });
+      await connect.tap();
+      its = await opened;
+      await its.getByRole('link', { name: 'Allow' }).waitFor({ timeout: 10_000 });
+      await expect.poll(() => page.getByRole('alert').count(), { timeout: 5_000 }).toBe(0);
+      await its.close();
+      await alert.waitFor({ timeout: 10_000 });
+      expect(await alert.count()).toBe(1);
+      await expectItUnderTheButtonAndInView(alert, 'the answer to a closed window');
+      expect(stored()).toBe(0);
+
+      // A YES. The window hands the sign-in back and closes, and how the test of it went stands under the button.
+      await theButtonAtTheFoot();
+      opened = page.waitForEvent('popup', { timeout: 10_000 });
+      await connect.tap();
+      its = await opened;
+      const closed = its.waitForEvent('close', { timeout: 10_000 });
+      await its.getByRole('link', { name: 'Allow' }).click();
+      await closed;
+      const result = form.getByText('Bereikt. De inloggegevens werken nog.'); // connections.ok
+      await result.waitFor({ timeout: 10_000 });
+      await l.settled();
+      expect(await page.getByRole('alert').count(), 'a window that closed after its answer was taken for one that went without').toBe(0);
+      await expectItUnderTheButtonAndInView(result, 'the result of the test');
+      expect(await form.getByText('Aangemeld. Het account wordt opgeslagen en getest.').count(), 'still says it is being tested').toBe(0); // account.consent.received
+      expect(stored()).toBe(1);
+
+      await expectItFitsAPhone(page, 'Add an account with the result of a sign-in under the button');
+      expect(apiMisses.slice(missesBefore), 'the form called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the answer after the provider’s window, on a phone');
+      await page.context().close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
  * A SAVED ACCOUNT'S ADDRESS, PUT RIGHT ON A PHONE (workplan 0108 T8 (e),
  * 2026-12-24), as somebody does it whose account was saved with a typing
  * mistake: from its row on *Accounts*, in the panel that takes a new password

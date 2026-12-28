@@ -68,7 +68,7 @@ import { ChoiceField } from './ChoiceField.tsx';
 import { CredentialInput } from './CredentialInput.tsx';
 import { ExperimentalTag, wholeDomainOptionIsExperimental } from './ExperimentalTag.tsx';
 import { Hint, whyKeyOf } from './Hint.tsx';
-import { ProviderConsentPanel, useProviderConsent, withoutToken } from './ProviderConsent.tsx';
+import { ProviderConsentPanel, landsInView, useProviderConsent, withoutToken } from './ProviderConsent.tsx';
 import { PasswordNotice } from './PasswordNotice.tsx';
 import { isSelfHost } from '../services/edition.ts';
 import { connectionsApi, type TestConnectionResult } from '../services/mapping-service.ts';
@@ -369,8 +369,20 @@ export const AccountForm: React.FC<AccountFormProps> = ({
       if (named.some((key) => serverKeys.has(key))) setServerOpen(true);
     } finally {
       setBusy(false);
+      // It is done, so the line that says it is being saved and tested goes
+      // (workplan 0189 T11): it stayed, above a result that said how it went.
+      consent.settled();
     }
   };
+
+  /**
+   * WHERE THE RESULT STANDS (workplan 0189 T11, F9): by the button that was
+   * pressed. A sign-in that landed is stored and tested with no press of the
+   * form's own button, so its result stands under the provider's button, where
+   * the line that said it landed stood. On a phone it was 470 pixels further
+   * down, out of sight.
+   */
+  const [resultUnderConnect, setResultUnderConnect] = React.useState(false);
 
   /**
    * ONE GO (owner remark 2026-09-02): a consent that lands saves and tests
@@ -387,7 +399,10 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     if (consent.landed === 0) return;
     const name = displayName.trim() || nameWhenNoneTyped;
     if (!displayName.trim()) setDisplayName(name);
-    if (consent.toCheck === null) void submitRef.current(name);
+    if (consent.toCheck === null) {
+      setResultUnderConnect(true);
+      void submitRef.current(name);
+    }
     // The values of THIS render carry the token the handler just set; the
     // name is read the same way. Re-running on their later changes would
     // submit again for a keystroke, which is why only the landing counts.
@@ -544,6 +559,58 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     ) : null;
   };
 
+  /** How the door's test went, drawn by the button that was pressed (above). */
+  const resultLine = result && (
+    <p
+      // Brought into view when it lands (`landsInView`): by the button that was pressed.
+      ref={landsInView}
+      // Heard as well as seen where a sign-in that landed was stored with no
+      // press of its own: nothing else says how that went. A row's *Reconnect*
+      // says it the same way (0145 T4).
+      role={resultUnderConnect ? (result.ok ? 'status' : 'alert') : undefined}
+      className={`mt-3 text-sm border rounded p-2 ${result.ok ? 'text-green-800 bg-green-50 border-green-200' : 'text-amber-900 bg-amber-50 border-amber-200'}`}
+    >
+      {probeText(
+        t,
+        result.outcome,
+        result.ok ? (result.detail ?? t('connections.ok')) : (result.reason ?? t('connections.failed')),
+        locale,
+        result.said,
+        result.plain,
+        result.refusedLogin,
+      )}
+      {!result.ok && <GuideLink handle={result.guide} />}
+      {/* A REFUSED SIGN-IN ON A CARD WITH A PLAIN PASSWORD BOX (workplan
+          0189 T4, F8): what to do if that was the account's normal
+          password. The frightened answer was to type it again. */}
+      {result.refusedLogin === true && fields.some((f) => f.hintKey === APP_PASSWORD_HINT) && (
+        <span className="block mt-1" data-app-password>
+          {t('account.password.refused')}
+        </span>
+      )}
+      {signInText(t, result.signIn) && <span className="block mt-1">{signInText(t, result.signIn)}</span>}
+      {result.qualification && (
+        <span className="block mt-1">{qualificationText(t, result.qualification)}</span>
+      )}
+      {result.qualification && measuredText(t, result.qualification, locale) && (
+        <span className="block mt-1">{measuredText(t, result.qualification, locale)}</span>
+      )}
+      {result.qualificationPending && (
+        /* The door answered before the measuring finished (2026-09-02). */
+        <span className="block mt-1">{t('probe.measuring')}</span>
+      )}
+      {tlsText(t, result.tls) && (
+        /* What each of the Test's connections used (workplan 0185 T2). */
+        <span className="block mt-1 text-xs break-words">{tlsText(t, result.tls)}</span>
+      )}
+      {qualificationEvidence(t, result.qualification, { locale }).map((line) => (
+        <span key={line} className="block mt-1 text-xs break-words">
+          {line}
+        </span>
+      ))}
+    </p>
+  );
+
   return (
     <>
       {provenance && !flow && (
@@ -642,6 +709,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         consent={consent}
         primary={flow}
         saveButton={t(flow ? 'start.connect.check' : 'connections.addAndTest')}
+        result={resultUnderConnect ? resultLine : undefined}
       />
 
       {/* GMAIL'S APP PASSWORD, INSTEAD (the owner, 2026-09-29): a password,
@@ -777,57 +845,17 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         )}
       </p>
 
-      {result && (
-        <p
-          className={`mt-3 text-sm border rounded p-2 ${result.ok ? 'text-green-800 bg-green-50 border-green-200' : 'text-amber-900 bg-amber-50 border-amber-200'}`}
-        >
-          {probeText(
-            t,
-            result.outcome,
-            result.ok ? (result.detail ?? t('connections.ok')) : (result.reason ?? t('connections.failed')),
-            locale,
-            result.said,
-            result.plain,
-            result.refusedLogin,
-          )}
-          {!result.ok && <GuideLink handle={result.guide} />}
-          {/* A REFUSED SIGN-IN ON A CARD WITH A PLAIN PASSWORD BOX (workplan
-              0189 T4, F8): what to do if that was the account's normal
-              password. The frightened answer was to type it again. */}
-          {result.refusedLogin === true && fields.some((f) => f.hintKey === APP_PASSWORD_HINT) && (
-            <span className="block mt-1" data-app-password>
-              {t('account.password.refused')}
-            </span>
-          )}
-          {signInText(t, result.signIn) && <span className="block mt-1">{signInText(t, result.signIn)}</span>}
-          {result.qualification && (
-            <span className="block mt-1">{qualificationText(t, result.qualification)}</span>
-          )}
-          {result.qualification && measuredText(t, result.qualification, locale) && (
-            <span className="block mt-1">{measuredText(t, result.qualification, locale)}</span>
-          )}
-          {result.qualificationPending && (
-            /* The door answered before the measuring finished (2026-09-02). */
-            <span className="block mt-1">{t('probe.measuring')}</span>
-          )}
-          {tlsText(t, result.tls) && (
-            /* What each of the Test's connections used (workplan 0185 T2). */
-            <span className="block mt-1 text-xs break-words">{tlsText(t, result.tls)}</span>
-          )}
-          {qualificationEvidence(t, result.qualification, { locale }).map((line) => (
-            <span key={line} className="block mt-1 text-xs break-words">
-              {line}
-            </span>
-          ))}
-        </p>
-      )}
+      {!resultUnderConnect && resultLine}
 
       <div className="mt-3 flex gap-2">
         {(!flow || !consent.isGrantKind || typedAny(manualKeys) || busy || added || result !== null) && (
         <button
           type="button"
           disabled={busy || added}
-          onClick={() => void submit()}
+          onClick={() => {
+            setResultUnderConnect(false);
+            void submit();
+          }}
           className={
             flow
               ? 'min-h-[44px] px-5 py-2 font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed'
