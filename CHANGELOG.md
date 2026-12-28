@@ -4,8 +4,87 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.53] - 2026-12-28
+
+The words of the first step of workplan 0189, and two security releases of libraries the product
+runs mail through. Folded a second time on the day it was made: the first fold was not tagged, and
+the sentences of that step came in after it.
+
+One thing has one word. What happens to mail and files is *kopiëren* on a member's screens too,
+as on a relative's pages, and the stage reads *Wordt gekopieerd* (T8). In English a *pakket* is a
+*plan*, on the screens, in the mails, on an invoice's line, on the site and in the conditions,
+where it was a *tier* or a *package*. The terms and the privacy policy keep version 1.0 for it,
+on the owner's word. The Dutch no longer follows the English where a Dutch reader would say it otherwise:
+no sentence opens with *Kon*, one person is never *zij*, and what somebody did stands in the
+perfect. The guides say the screens' words. The menu has *Privacy and conditions*, which says
+which version of each text was accepted and on which day (T6). The yes mail opens in the owner's
+own words.
+
+The sentences one by one (T10). The long dash leaves the screens' sentences, and two thoughts are
+two sentences. A relative's pages, connecting an account and Start, a migration while it runs,
+the answer after a press, what erasing covers, the mails, and getting in and Billing say one
+thought at a time. A test that could not find out says *Not measured: …*, and the page that ends
+a sign-in says once that nothing was stored. A sentence the owner wrote or chose changed with the
+rest, and its pull request lists it. The no mail, the recommendation card and the page after a
+request no longer say that a person reads what is sent: the page says, in the owner's words,
+*Uw aanvraag wordt beoordeeld, veelal binnen een dag.*
+
+imapflow 2.15.2 is that library's security release of 2026-12-23: an IMAP server that somebody
+enters as their own could stall or crash the process that reads it. nodemailer 10.6.11 hardens
+how a mail address is read. With them come Node 26.15.1, in the images and in the Windows
+payload, and Dependabot's weekly group.
+
+alpha.52 was tagged on 2026-12-28 and was not deployed before this release was folded, so
+whoever deploys this one over alpha.50 gets alpha.51's and alpha.52's changes with it.
+
+No migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
+identity provider version moved since alpha.50. **A deploy of this release over alpha.50,
+alpha.51 or alpha.52 is reversible**; over alpha.49 it is one-way, by alpha.50's four migrations.
+
+### Added
+
+- **Privacy and conditions, in the menu** (0189 T6). After the yes at the gate, the three texts
+  stood in no menu, and nobody could see what they had accepted or when. *Privacy and conditions*
+  sits by *Sign out*. Its page links each text in your language and says under it *You accepted
+  version 1.0 on December 28, 2026.* The day is the record's own. `GET /api/me` now sends when
+  each text was accepted (`acceptedAt`), beside its version.
+
 ### Changed
 
+- **What happens to mail and files is *kopiëren*, on a member's screens too** (0189 T8). One
+  screen said *er wordt niets gemigreerd vóór Starten* beside *3,2 GB te kopiëren*, and a reader
+  hears in *gemigreerd* that the mail goes away. The stage reads *Wordt gekopieerd*, the count
+  *gekopieerd*, the hold *Het kopiëren is gepauzeerd*. *De migratie* stays the name
+  of the thing, and *migreren* what a person does as a whole. English says *copied* where it
+  still said *migrated*. Billing's own numbers keep the conditions' word. The home page's
+  picture of the app is taken again, with the new word.
+- **Dutch that followed the English, said as a Dutch reader would** (0189 T8). No sentence opens
+  with *Kon* any more: *Het is niet gelukt om deze persoon te laden.*, and a label does without
+  a verb, so the page of failures is *Niet gekopieerd* and the report's column *Niet meegekomen*.
+  One person is no longer *zij* or *hun*: *Typ eerst het adres van Anna.* What somebody did is
+  in the perfect: *U hebt Ownpace om toegang gevraagd.*, *U hebt zich aangemeld als …*. A
+  migration is *nog niet aan de beurt*, and *de persoon van wie het account is* stands where it
+  said *degene die gemigreerd wordt*. Only the Dutch changed.
+- **The guides say the screens' words** (0189 T8). A guide stands beside a screen in the app, and
+  the guides still said *bron*, *doel* and *bestemming*, in English *source*, *target* and
+  *destination*, and *gemigreerd* for a copied file. They say *het oude account* and *het nieuwe
+  account*, *gekopieerd*, and in Dutch *verbinden* for connecting an account. The part *IMAP als
+  bron* is *IMAP voor het oude account*, and links to it keep working. The Accounts page keeps
+  the names of its two lists, and a guide quotes them.
+- **The yes mail opens in the owner's own words** (0189). Its first Dutch sentence reads *"U hebt
+  Ownpace om toegang gevraagd, en bent toegelaten."*, as the owner wrote it on 2026-12-28. It said
+  *"… gevraagd. Het antwoord is ja."* The mail for somebody who came in with a code already ended in
+  *"U bent toegelaten."* The English keeps its two sentences.
+- **Node 26.15.1 in the four images and in the Windows payload** (0119). The patch release of
+  2026-12-17 in the LTS line: mends in `url`, `util` and `zlib`, and no security fix named.
+  Dependabot proposed it for the images (#2581). The payload's `node.exe` moves with it, held to
+  the sums of the release's signed list, which was checked with the pinned keys.
+- **Dependabot's weekly group of twelve** (0119, #2583): axios 1.23.0, croner 11.2.1, vite 8.4.6 with
+  rolldown 1.6.0, @vitejs/plugin-react 6.4.0, typescript-eslint 8.77.0, TanStack Query 5.108.9,
+  lucide-react 1.96.0 and zustand 5.1.1, beside the two under *Security*. Each is more than three
+  days old. Two are left for a pull request of their own: the PGlite tool 0.5.4, which wants a
+  newer PGlite than is installed, and nodemailer 11, a major that refuses malformed addresses
+  where 10 repaired them.
 - **The long dash leaves the screens' sentences** (0189 T10). A dash joined two thoughts in 75
   texts. They are two sentences now, or a list after a colon: *"Showing the newest passes only.
   Older ones exist but are not listed."* A receipt reads *"Removed for good. Ownpace cannot
@@ -86,75 +165,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   dag."*, and in English *"Your request is reviewed, usually within a day."* The accessibility
   page keeps *"We aim to answer within five working days."* and *"We streven naar antwoord binnen
   vijf werkdagen."*
-
-## [0.2.0-alpha.53] - 2026-12-28
-
-The rest of the first step of workplan 0189 as it stood on the morning after alpha.52, and two
-security releases of libraries the product runs mail through.
-
-One thing has one word. What happens to mail and files is *kopiëren* on a member's screens too,
-as on a relative's pages, and the stage reads *Wordt gekopieerd* (T8). The Dutch no longer
-follows the English where a Dutch reader would say it otherwise: no sentence opens with *Kon*,
-one person is never *zij*, and what somebody did stands in the perfect. The guides say the
-screens' words. The menu has *Privacy and conditions*, which says which version of each text was
-accepted and on which day (T6). The yes mail opens in the owner's own words.
-
-imapflow 2.15.2 is that library's security release of 2026-12-23: an IMAP server that somebody
-enters as their own could stall or crash the process that reads it. nodemailer 10.6.11 hardens
-how a mail address is read. With them come Node 26.15.1, in the images and in the Windows
-payload, and Dependabot's weekly group.
-
-alpha.52 was tagged on 2026-12-28 and was not deployed before this release was folded, so
-whoever deploys this one over alpha.50 gets alpha.51's and alpha.52's changes with it.
-
-No migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
-identity provider version moved since alpha.50. **A deploy of this release over alpha.50,
-alpha.51 or alpha.52 is reversible**; over alpha.49 it is one-way, by alpha.50's four migrations.
-
-### Added
-
-- **Privacy and conditions, in the menu** (0189 T6). After the yes at the gate, the three texts
-  stood in no menu, and nobody could see what they had accepted or when. *Privacy and conditions*
-  sits by *Sign out*. Its page links each text in your language and says under it *You accepted
-  version 1.0 on December 28, 2026.* The day is the record's own. `GET /api/me` now sends when
-  each text was accepted (`acceptedAt`), beside its version.
-
-### Changed
-
-- **What happens to mail and files is *kopiëren*, on a member's screens too** (0189 T8). One
-  screen said *er wordt niets gemigreerd vóór Starten* beside *3,2 GB te kopiëren*, and a reader
-  hears in *gemigreerd* that the mail goes away. The stage reads *Wordt gekopieerd*, the count
-  *gekopieerd*, the hold *Het kopiëren is gepauzeerd*. *De migratie* stays the name
-  of the thing, and *migreren* what a person does as a whole. English says *copied* where it
-  still said *migrated*. Billing's own numbers keep the conditions' word. The home page's
-  picture of the app is taken again, with the new word.
-- **Dutch that followed the English, said as a Dutch reader would** (0189 T8). No sentence opens
-  with *Kon* any more: *Het is niet gelukt om deze persoon te laden.*, and a label does without
-  a verb, so the page of failures is *Niet gekopieerd* and the report's column *Niet meegekomen*.
-  One person is no longer *zij* or *hun*: *Typ eerst het adres van Anna.* What somebody did is
-  in the perfect: *U hebt Ownpace om toegang gevraagd.*, *U hebt zich aangemeld als …*. A
-  migration is *nog niet aan de beurt*, and *de persoon van wie het account is* stands where it
-  said *degene die gemigreerd wordt*. Only the Dutch changed.
-- **The guides say the screens' words** (0189 T8). A guide stands beside a screen in the app, and
-  the guides still said *bron*, *doel* and *bestemming*, in English *source*, *target* and
-  *destination*, and *gemigreerd* for a copied file. They say *het oude account* and *het nieuwe
-  account*, *gekopieerd*, and in Dutch *verbinden* for connecting an account. The part *IMAP als
-  bron* is *IMAP voor het oude account*, and links to it keep working. The Accounts page keeps
-  the names of its two lists, and a guide quotes them.
-- **The yes mail opens in the owner's own words** (0189). Its first Dutch sentence reads *"U hebt
-  Ownpace om toegang gevraagd, en bent toegelaten."*, as the owner wrote it on 2026-12-28. It said
-  *"… gevraagd. Het antwoord is ja."* The mail for somebody who came in with a code already ended in
-  *"U bent toegelaten."* The English keeps its two sentences.
-- **Node 26.15.1 in the four images and in the Windows payload** (0119). The patch release of
-  2026-12-17 in the LTS line: mends in `url`, `util` and `zlib`, and no security fix named.
-  Dependabot proposed it for the images (#2581). The payload's `node.exe` moves with it, held to
-  the sums of the release's signed list, which was checked with the pinned keys.
-- **Dependabot's weekly group of twelve** (0119, #2583): axios 1.23.0, croner 11.2.1, vite 8.4.6 with
-  rolldown 1.6.0, @vitejs/plugin-react 6.4.0, typescript-eslint 8.77.0, TanStack Query 5.108.9,
-  lucide-react 1.96.0 and zustand 5.1.1, beside the two under *Security*. Each is more than three
-  days old. Two are left for a pull request of their own: the PGlite tool 0.5.4, which wants a
-  newer PGlite than is installed, and nodemailer 11, a major that refuses malformed addresses
-  where 10 repaired them.
 
 ### Security
 

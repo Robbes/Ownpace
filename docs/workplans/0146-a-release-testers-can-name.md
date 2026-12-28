@@ -4,6 +4,31 @@
 
 ## Status — 2026-12-28 (update this block at the end of every session)
 
+**2026-12-28, afternoon: alpha.53 folded a second time (T2).** The first fold (`82056906`, #2591)
+was not tagged. The owner had the sentences of workplan 0189's first step merged one by one
+after it, which ended the freeze before a tag (the first of the ten merged at 10:50 UTC), and
+then chose: *"All in one release."* So `[Unreleased]` is folded into `0.2.0-alpha.53` again and
+the paragraph above it is rewritten. Beside what the first fold carried, it carries T10 of 0189
+in ten pull requests (#2590, #2593 to #2599, #2601, #2602), the last part of its T8, one English
+word for *pakket* (#2603 and #2604: the owner chose *plan*, and for the site and the conditions
+said *"Yes, site and conditions as well. Keep all on 1.0 though."*, so the English terms and
+privacy policy say *plan* under 1.0), and the style guard leaving a mail's subject its dash
+(#2605). With the fold itself come two changes, each carried by this pull request so that the
+fold needed one run of the checks. Four places no longer say that a person reads what is sent,
+each in the owner's words of that afternoon (#2600): the no mail, the recommendation card, the
+accessibility page, and the page after a request, which says *"Uw aanvraag wordt beoordeeld,
+veelal binnen een dag."* And, tests only, the end-to-end gates' own requests to their Nextcloud
+go through the retry the scripts have (#2592; E2E (self-hosted) was green with it on Postgres
+and on PGlite). The section
+keeps its date, 2026-12-28, which is also the day this fold merges. The version, the waiver in
+the owner's words of 2026-12-28 for this release, and both list guards are as the first fold
+left them. No migration of the ledger and no managed one, and no job schema version (49), pg-boss
+version or identity provider version moved since alpha.50, so a deploy of it over alpha.50,
+alpha.51 or alpha.52 is reversible; over alpha.49 it is one-way, by alpha.50's four migrations.
+C is this commit now, and it owes again one green run of E2E (managed) and one of E2E
+(self-hosted), the Windows run and the image scan. The runs on the first fold's commit were all
+green and count for nothing now.
+
 **2026-12-28, later that morning: alpha.53 folded (T2), its nights waived by the owner for this
 release (T4).** alpha.52 was tagged on 2026-12-28 at 06:18 UTC and published (Release run #107,
 after a preflight run of its own; all four images carry their signature). It was not deployed
