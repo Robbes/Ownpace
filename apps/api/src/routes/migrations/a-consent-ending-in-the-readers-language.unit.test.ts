@@ -57,7 +57,7 @@ const { default: googleOauthRoutes } = await import('./google-oauth-routes.ts');
 const { default: dropboxOauthRoutes } = await import('./dropbox-oauth-routes.ts');
 const { default: microsoftOauthRoutes } = await import('./microsoft-oauth-routes.ts');
 const { consentFlows } = await import('./consent-flows.ts');
-const { GOOGLE_SOURCE_SCOPES, consentResultPage, grantResultPage } = await import('./google-consent.ts');
+const { CONSENT_NOT_AWAITED, GOOGLE_SOURCE_SCOPES, consentResultPage, grantResultPage } = await import('./google-consent.ts');
 const { progressPageUrl } = await import('./progress-page-url.ts');
 
 const app = express();
@@ -374,6 +374,34 @@ describe("the owner's ending says what happened, in words a screen still uses (w
     expect(nl).toContain(
       'Er is niets opgeslagen. U kunt dit venster sluiten. Druk in het tabblad waar u vandaan kwam op Verbinden met Microsoft om het opnieuw te proberen.',
     );
+  });
+
+  /**
+   * A SIGN-IN NOBODY IS WAITING FOR MAY HAVE WORKED. The callback answers it
+   * with one sentence for a state that is forged, too old or used already, and
+   * cannot tell them apart. A person who pulls the page down to refresh it
+   * after *it worked* reaches this page with a state that was used: their
+   * sign-in was stored. So this page never says that nothing was saved, and
+   * names no button: a relative on a link has none of that name.
+   */
+  it('a sign-in nobody is waiting for is not told that nothing was saved, since it may have worked', () => {
+    for (const provider of ['google', 'microsoft', 'dropbox'] as const) {
+      const en = consentResultPage({ outcome: { ok: false, reason: CONSENT_NOT_AWAITED.en }, provider });
+      expect(en).toContain('<h1>This sign-in can no longer be finished here</h1>');
+      expect(en).toContain(CONSENT_NOT_AWAITED.en);
+      expect(en).toContain(
+        'If you already saw that it worked, it did, and nothing more is needed. If you did not, nothing was saved. Go back to where you started and begin again.',
+      );
+      expect(en).not.toContain('Nothing was saved. You can close this window.');
+      expect(en).not.toContain('press Connect with');
+      const nl = consentResultPage({ outcome: { ok: false, reason: CONSENT_NOT_AWAITED.nl }, provider, locale: 'nl' });
+      expect(nl).toContain('<h1>Deze aanmelding kan hier niet meer worden afgerond</h1>');
+      expect(nl).toContain(
+        'Zag u al dat het gelukt was? Dan is het gelukt, en hoeft u niets meer te doen. Zo niet, dan is er niets opgeslagen. Ga terug naar waar u begon en begin opnieuw.',
+      );
+      expect(nl).not.toContain('Er is niets opgeslagen. U kunt dit venster sluiten.');
+      expect(nl).not.toContain('Verbinden met');
+    }
   });
 
   it('names no wizard, in either language, whatever it ends on', () => {

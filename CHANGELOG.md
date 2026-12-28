@@ -49,8 +49,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *"Handing the result back to the wizard"*, and no screen has been called a wizard since the
   flow replaced it. It says *Signed in* and that Ownpace carries on in the tab the person came
   from. After a no at the provider it says that the sign-in was not finished, that nothing was
-  saved, and which button to press in that tab. The page behind the window says *"Signed in. The
-  account is being saved and tested."* where it said *"Consent received"*.
+  saved, and which button to press in that tab. A sign-in that was used already, which is where a
+  refresh of that page lands, is told what holds either way: if it worked it did, and if not,
+  nothing was saved. The page behind the window says *"Signed in. The account is being saved and
+  tested."* where it said *"Consent received"*.
 - **Before Start, the page says what a start does** (0189 T3). The two screens with a Start
   button said what they hold a person to, the counts and the limits, and nothing of what Ownpace
   promises. Above the button now: *"Ownpace copies what is listed above to the new account. You

@@ -717,6 +717,12 @@ export const PROVIDER_NAME: Readonly<Record<'google' | 'dropbox' | 'microsoft', 
  * answer to a no: the page behind is told nothing, because a refusal's page
  * carries no script (`callbackPageHeaders`), and saying it there too is
  * workplan 0189 T11's.
+ *
+ * NOT AFTER A SIGN-IN NOBODY IS WAITING FOR (`CONSENT_NOT_AWAITED`). That
+ * state may have been used already: somebody who pulls the page down to
+ * refresh it after *it worked* lands here, and their sign-in was stored. It
+ * may also be a relative's, on a link, who has no button of that name. So that
+ * page says neither that nothing was saved nor which button to press.
  */
 const OWNER_ENDING: Readonly<
   Record<
@@ -724,6 +730,9 @@ const OWNER_ENDING: Readonly<
     {
       readonly failed: string;
       readonly closeAndRetry: (provider: string) => string;
+      /** The heading and the last words for a sign-in nobody is waiting for (`CONSENT_NOT_AWAITED`). */
+      readonly notAwaited: string;
+      readonly notAwaitedThen: string;
       readonly received: string;
       readonly handingBack: string;
       readonly noOpener: (provider: string) => string;
@@ -737,6 +746,10 @@ const OWNER_ENDING: Readonly<
     closeAndRetry: (provider) =>
       'Nothing was saved. You can close this window. ' +
       `To try again, press Connect with ${provider} in the tab you came from.`,
+    notAwaited: 'This sign-in can no longer be finished here',
+    notAwaitedThen:
+      'If you already saw that it worked, it did, and nothing more is needed. ' +
+      'If you did not, nothing was saved. Go back to where you started and begin again.',
     received: 'Signed in',
     handingBack: 'You can close this window. Ownpace carries on in the tab you came from.',
     noOpener: (provider) =>
@@ -752,6 +765,10 @@ const OWNER_ENDING: Readonly<
     closeAndRetry: (provider) =>
       'Er is niets opgeslagen. U kunt dit venster sluiten. ' +
       `Druk in het tabblad waar u vandaan kwam op Verbinden met ${provider} om het opnieuw te proberen.`,
+    notAwaited: 'Deze aanmelding kan hier niet meer worden afgerond',
+    notAwaitedThen:
+      'Zag u al dat het gelukt was? Dan is het gelukt, en hoeft u niets meer te doen. ' +
+      'Zo niet, dan is er niets opgeslagen. Ga terug naar waar u begon en begin opnieuw.',
     received: 'Aangemeld',
     handingBack: 'U kunt dit venster sluiten. Ownpace gaat verder in het tabblad waar u vandaan kwam.',
     noOpener: (provider) =>
@@ -889,10 +906,13 @@ export function consentResultPage(p: {
   const type = `ownpace-${provider}-consent`;
   if (!p.outcome.ok) {
     const told = p.outcome.toThePage;
+    // Nobody is waiting for this sign-in: it may have worked already, so the
+    // page says what holds either way (`OWNER_ENDING`'s header).
+    const notAwaited = p.outcome.reason === CONSENT_NOT_AWAITED.en || p.outcome.reason === CONSENT_NOT_AWAITED.nl;
     return shell(
-      `<main style="${PAGE_STYLE}"><h1>${words.failed}</h1>` +
+      `<main style="${PAGE_STYLE}"><h1>${notAwaited ? words.notAwaited : words.failed}</h1>` +
         `<p>${esc(p.outcome.reason)}</p>` +
-        `<p>${words.closeAndRetry(PROVIDER_NAME[provider])}</p></main>` +
+        `<p>${notAwaited ? words.notAwaitedThen : words.closeAndRetry(PROVIDER_NAME[provider])}</p></main>` +
         (told && p.webOrigin
           ? handBackScript(
               { type, state: p.state, connectionId: told.connectionId, refused: { message: told.said.en, messageNl: told.said.nl } },
