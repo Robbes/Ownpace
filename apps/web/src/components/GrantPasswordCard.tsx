@@ -25,7 +25,9 @@
  * text, never as boxes. The person's fields are boxes, with the descriptor's
  * own label, hint, placeholder and autofill, so this card and the owner's form
  * cannot word one field two ways. A secret is `type="password"`, with *Show*
- * where the descriptor offers it.
+ * where the descriptor offers it. The box itself is `CredentialInput`, which
+ * the member's forms draw too, so that a phone is asked the same of all three
+ * (workplan 0189 T11).
  *
  * ## How it is sent (§5.3, §5.6, §7.3)
  *
@@ -54,6 +56,7 @@ import {
   type PersonGrantCard,
 } from '../services/grant-service.ts';
 import { useT, useFormatters, useLocale } from '../i18n/index.tsx';
+import { CredentialInput } from './CredentialInput.tsx';
 import type { StringKey } from '../i18n/strings.ts';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 
@@ -148,7 +151,6 @@ const PersonBox: React.FC<{
   idBase: string;
 }> = ({ field, value, onChange, disabled, idBase }) => {
   const t = useT();
-  const [shown, setShown] = React.useState(false);
   const id = `${idBase}-${field.key}`;
   const hintId = field.hintKey ? `${id}-hint` : undefined;
   return (
@@ -156,35 +158,22 @@ const PersonBox: React.FC<{
       <label htmlFor={id} className="block text-gray-900 mb-1">
         {t(field.labelKey as StringKey)}
       </label>
-      <div className="flex gap-2">
-        <input
-          id={id}
-          // No `name`: nothing here can ever be serialised into a URL.
-          type={field.secret && !shown ? 'password' : 'text'}
-          autoComplete={field.autoComplete ?? 'off'}
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          required
-          placeholder={field.placeholder}
-          aria-describedby={hintId}
-          className="input w-full h-auto min-h-[44px] text-lg border-2 border-gray-600"
-          value={value}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        {field.secret && field.revealable === true && (
-          <button
-            type="button"
-            className="min-h-[44px] min-w-[44px] px-3 text-base rounded-lg border-2 border-gray-600 text-gray-900"
-            aria-controls={id}
-            aria-pressed={shown}
-            onClick={() => setShown((s) => !s)}
-          >
-            {t(shown ? 'grant.password.hide' : 'grant.password.show')}
-          </button>
-        )}
-      </div>
+      {/* The one box all three forms draw (workplan 0189 T11): no `name`, so
+          nothing here can ever be serialised into a URL, and never marked as
+          a new password, where a wrong try costs one of five. */}
+      <CredentialInput
+        id={id}
+        field={field}
+        value={value}
+        onChange={onChange}
+        words={{ show: t('grant.password.show'), hide: t('grant.password.hide') }}
+        placeholder={field.placeholder}
+        heldByTheBrowser
+        disabled={disabled}
+        describedBy={hintId}
+        className="input w-full h-auto min-h-[44px] text-lg border-2 border-gray-600"
+        buttonClassName="min-h-[44px] min-w-[44px] px-3 text-base rounded-lg border-2 border-gray-600 text-gray-900"
+      />
       {field.hintKey && (
         <p id={hintId} className="mt-1 text-base text-gray-800">
           {t(field.hintKey as StringKey)}

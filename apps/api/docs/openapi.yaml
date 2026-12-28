@@ -12913,7 +12913,10 @@ components:
                     hintKey: { type: string }
                     placeholder: { type: string }
                     secret: { type: boolean }
-                    autoComplete: { type: string, enum: [username, new-password, 'off'] }
+                    autoComplete:
+                      type: string
+                      enum: [username, 'off']
+                      description: "Never new-password (workplan 0189 T11): the password exists at the provider already, and a phone that reads new-password offers to make one up."
                     revealable: { type: boolean }
                     value: { type: string }
               tries:

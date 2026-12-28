@@ -185,6 +185,34 @@
   }
 }
 
+/* A box a phone can fill (workplan 0189 F7).
+ *
+ * A phone's browser zooms in when a box with letters under 16 px takes focus,
+ * and it stays zoomed in. The person then sees half the form and has to pinch
+ * their way back. Every box in the app was 14 px. So where the screen is
+ * narrower than Tailwind's `sm`, or where the finger is the pointer (a phone
+ * held sideways), a box has letters of 16 px at least. Three rules do it:
+ *
+ *   1. here, in the base layer: a box takes the size of the text around it,
+ *      and never less than 16 px;
+ *   2. under `.input`, in the components layer: the shared box is 16 px;
+ *   3. at the end of this file, outside every layer: a box that carries
+ *      `text-sm` or `text-xs` itself is 16 px all the same. A utility beats
+ *      every layer below it, so only a rule outside the layers can do this.
+ *
+ * A wide screen with a mouse keeps its 14 px. A box that asks for more than
+ * 16 px keeps that too. `test/ui` asks every box on a phone for its size.
+ */
+@layer base {
+  @media (max-width: 639.98px), (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: max(1rem, 1em);
+    }
+  }
+}
+
 @layer components {
   .btn {
     @apply inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50;
@@ -242,6 +270,17 @@
      comes back if it is left empty (the owner, 2026-09-29). The label stays. */
   .input {
     @apply flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus:placeholder:text-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* On a phone the same box has letters of 16 px (workplan 0189 F7). The
+     reason and the two rules that go with this one stand at the end of this
+     file. In this layer, so a box that asks for larger letters itself
+     (`text-lg` on a relative's own page) keeps them. */
+  @media (max-width: 639.98px), (pointer: coarse) {
+    .input {
+      font-size: 1rem;
+      line-height: 1.5rem;
+    }
   }
   
   .label {
@@ -351,4 +390,13 @@
  */
 [data-new-page-heading]:focus {
   outline: none;
+}
+
+/* Rule 3 of *a box a phone can fill* (workplan 0189 F7, the reason stands
+   above the components). Outside every layer on purpose. */
+@media (max-width: 639.98px), (pointer: coarse) {
+  :is(input, select, textarea):is(.text-sm, .text-xs) {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
 }

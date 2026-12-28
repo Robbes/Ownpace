@@ -2500,7 +2500,8 @@ describe('the consent asks for its ending in the page’s language (0145 T6)', (
       renderInDutch();
       fireEvent.click(await screen.findByText(STRINGS.nl['connections.add']));
       fireEvent.click(screen.getByRole('button', { name: card }));
-      fireEvent.change(screen.getByPlaceholderText('someone@example.com'), {
+      // The example is Dutch on the Dutch screen (workplan 0189 T11).
+      fireEvent.change(screen.getByPlaceholderText(STRINGS.nl['account.address.placeholder']), {
         target: { value: 'owner@example.invalid' },
       });
       const button = await screen.findByRole('button', { name: new RegExp(`^${STRINGS.nl[connect]}`) });
@@ -2633,5 +2634,105 @@ describe('a Test at a typed address reads in the page’s language (0136 T3)', (
 
     expect(await screen.findByText(dutch)).toBeTruthy();
     expect(screen.queryByText(message)).toBeNull();
+  });
+});
+
+/**
+ * BOXES A PHONE CAN FILL (workplan 0189 T11, finding F7).
+ *
+ * A review on a phone found the account form fighting it. An address started
+ * with a capital and was corrected. A password was marked as a new one, which
+ * invites a phone to make one up. Nothing showed what was typed, the red star
+ * was the only sign that a box must be filled, and the Dutch screen gave an
+ * English example. `CredentialInput.unit.test.tsx` holds the box itself. These
+ * hold that both forms of this page draw it, in Dutch.
+ */
+describe('boxes a phone can fill (0189 T11)', () => {
+  beforeEach(() => window.localStorage.setItem('ownpace.locale', 'nl'));
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+  function renderInDutch() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <LocaleProvider>
+          <MemoryRouter>
+            <Connections />
+          </MemoryRouter>
+        </LocaleProvider>
+      </QueryClientProvider>,
+    );
+  }
+  const labelled = (key: keyof typeof STRINGS.nl, within_: HTMLElement = document.body) =>
+    within(within_).getByLabelText<HTMLInputElement>(new RegExp(`^${STRINGS.nl[key]}`));
+  const noProse = (box: HTMLElement) => {
+    expect(box).toHaveAttribute('autocapitalize', 'none');
+    expect(box).toHaveAttribute('autocorrect', 'off');
+    expect(box).toHaveAttribute('spellcheck', 'false');
+  };
+
+  it('Add an account: each box asks for its keyboard, gives a Dutch example and says that it must be filled', async () => {
+    list.mockResolvedValue([]);
+    renderInDutch();
+    fireEvent.click(await screen.findByText(STRINGS.nl['connections.add']));
+    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+
+    const address = labelled('account.sourceUsername');
+    expect(address).toHaveAttribute('placeholder', 'naam@voorbeeld.nl');
+    expect(address).toHaveAttribute('inputmode', 'email');
+    expect(address).toHaveAttribute('aria-required', 'true');
+    noProse(address);
+
+    const host = labelled('account.host');
+    expect(host).toHaveAttribute('inputmode', 'url');
+    expect(host).toHaveAttribute('aria-required', 'true');
+    noProse(host);
+
+    expect(labelled('account.port')).toHaveAttribute('inputmode', 'numeric');
+  });
+
+  it('Add an account: a password is never called a new one, and Tonen shows what was typed', async () => {
+    list.mockResolvedValue([]);
+    renderInDutch();
+    fireEvent.click(await screen.findByText(STRINGS.nl['connections.add']));
+    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+
+    const password = labelled('account.sourcePassword');
+    expect(password).toHaveAttribute('type', 'password');
+    expect(password).toHaveAttribute('autocomplete', 'off');
+    expect(document.querySelector('[autocomplete="new-password"]'), 'a box marked as a new password').toBeNull();
+    fireEvent.change(password, { target: { value: 'abcd-efgh-ijkl' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tonen' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(password).toHaveValue('abcd-efgh-ijkl');
+    // The label still names the box alone: the button is beside it, not in it.
+    expect(password).toHaveAccessibleName(new RegExp(`^${STRINGS.nl['account.sourcePassword']}`));
+    fireEvent.click(screen.getByRole('button', { name: 'Verbergen' }));
+    expect(password).toHaveAttribute('type', 'password');
+  });
+
+  it('Replace credentials draws the same box', async () => {
+    list.mockResolvedValue([conn({ kind: 'nextcloud', role: 'target' })]);
+    renderInDutch();
+    fireEvent.click(await screen.findByText(STRINGS.nl['connections.rotate']));
+
+    const address = labelled('account.targetUsername');
+    expect(address).toHaveAttribute('placeholder', 'naam@voorbeeld.nl');
+    expect(address).toHaveAttribute('inputmode', 'email');
+    noProse(address);
+
+    const password = labelled('account.targetPassword');
+    expect(password).toHaveAttribute('autocomplete', 'off');
+    expect(document.querySelector('[autocomplete="new-password"]'), 'a box marked as a new password').toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tonen' }));
+    expect(password).toHaveAttribute('type', 'text');
+  });
+
+  it('says Show and Hide in the words a relative’s own card has', () => {
+    for (const locale of ['en', 'nl'] as const) {
+      expect(STRINGS[locale]['account.secret.show']).toBe(STRINGS[locale]['grant.password.show']);
+      expect(STRINGS[locale]['account.secret.hide']).toBe(STRINGS[locale]['grant.password.hide']);
+    }
   });
 });

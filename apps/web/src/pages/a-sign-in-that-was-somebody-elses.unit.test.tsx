@@ -132,7 +132,8 @@ const DOORS = {
     fireEvent.click(await screen.findByRole('button', { name: said(locale, 'connections.add') }));
     const at = (await screen.findByRole('region', { name: said(locale, 'connections.add') })) as HTMLElement;
     fireEvent.click(within(at).getByRole('button', { name: CARD[provider].name }));
-    const account = () => within(at).getByPlaceholderText('someone@example.com') as HTMLInputElement;
+    // The example is in the reader's language (workplan 0189 T11).
+    const account = () => within(at).getByPlaceholderText(said(locale, 'account.address.placeholder')) as HTMLInputElement;
     fireEvent.change(account(), { target: { value: username } });
     return {
       at,
@@ -153,7 +154,7 @@ const DOORS = {
       stores: rotate,
       sent: (press = 0) => rotate.mock.calls[press]![1] as Record<string, string>,
       button: said(locale, 'connections.rotate.save'),
-      account: () => within(at).getByPlaceholderText('someone@example.com') as HTMLInputElement,
+      account: () => within(at).getByPlaceholderText(said(locale, 'account.address.placeholder')) as HTMLInputElement,
     };
   },
 } as const;
@@ -354,7 +355,7 @@ describe('nobody can tell whose sign-in it is', () => {
     expect(screen.queryByRole('region', { name: said('en', 'connections.add') })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: said('en', 'connections.add') }));
     const at = (await screen.findByRole('region', { name: said('en', 'connections.add') })) as HTMLElement;
-    expect(within(at).getByPlaceholderText('someone@example.com')).toHaveValue(NAMED);
+    expect(within(at).getByPlaceholderText(said('en', 'account.address.placeholder'))).toHaveValue(NAMED);
     expect(within(at).queryByText(/Nothing is saved yet/)).toBeNull();
     await storesWithoutIt({ ...door, at });
   });
@@ -422,7 +423,7 @@ describe.each(PROVIDERS)('two saved accounts at %s, both open', (provider) => {
     const open = async (name: string, username: string) => {
       const at = (await screen.findByText(name)).closest('li') as HTMLElement;
       fireEvent.click(within(at).getByRole('button', { name: said('en', 'connections.reconnect') }));
-      fireEvent.change(within(at).getByPlaceholderText('someone@example.com'), { target: { value: username } });
+      fireEvent.change(within(at).getByPlaceholderText(said('en', 'account.address.placeholder')), { target: { value: username } });
       return { at };
     };
     return { kims: await open('Kim’s account', SELF), annas: await open('Anna’s account', NAMED) };
