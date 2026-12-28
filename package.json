@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@azure/msal-node": "^7.2.5",
-    "croner": "^11.2.0",
+    "croner": "^11.2.1",
     "jmap-jam": "^0.13.9"
   },
   "devDependencies": {
@@ -32,8 +32,8 @@
     "@types/node": "^26.6.12",
     "@types/pg": "catalog:",
     "@types/supertest": "^7.2.1",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
-    "@typescript-eslint/parser": "^8.76.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
     "@typescript/native": "npm:typescript@7.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "axe-core": "^4.14.1",
@@ -41,7 +41,7 @@
     "drizzle-orm": "catalog:",
     "esbuild": "^0.28.2",
     "eslint": "10.17.0",
-    "imapflow": "^2.15.0",
+    "imapflow": "^2.15.2",
     "jsdom": "^31.3.0",
     "nodemailer": "^10.6.7",
     "pg": "catalog:",
@@ -50,7 +50,7 @@
     "testcontainers": "^12.2.3",
     "tsx": "^4.23.16",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "vitest": "5.1.2",
     "yaml": "^2.9.1"
   }

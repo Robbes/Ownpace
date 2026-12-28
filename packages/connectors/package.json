@@ -21,7 +21,7 @@
     "@azure/msal-node": "^7.2.5",
     "@openmig/core": "workspace:*",
     "@openmig/shared": "workspace:*",
-    "imapflow": "^2.15.0",
+    "imapflow": "^2.15.2",
     "jmap-jam": "^0.13.9",
     "nodemailer": "^10.6.7"
   }
