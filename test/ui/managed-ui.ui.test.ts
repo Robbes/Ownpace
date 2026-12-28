@@ -8383,6 +8383,87 @@ describe('three traps on the Accounts page, on a phone, in Dutch (0189 T12)', ()
 });
 
 /**
+ * START A MIGRATION REMEMBERS, ON A PHONE, IN DUTCH (workplan 0189 T13 and
+ * T20; the review of 2026-12-27, F13).
+ *
+ * The step and every answer lived in the page's memory. A reload on the third
+ * screen showed the first one again, empty, and the phone's own Back left for
+ * Migrations without a question. On a phone the system's Back is the way back.
+ *
+ * The unit tests hold the history's entries and what the tab keeps. What only
+ * a browser has is a reload and a Back of its own: the page is fetched and
+ * begun again, and its history entries and the tab's storage are the
+ * browser's. So this walks to the third screen, reloads, goes back, and on the
+ * fourth screen types a password and reloads again.
+ */
+describe('Start a migration remembers, on a phone, in Dutch (0189 T13)', () => {
+  it('a reload stays on its screen with the answers, the browser’s Back goes one screen back, and no password is kept', async () => {
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, { ...added, 'GET /api/connections': { connections: [] } });
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const next = () => page.getByRole('button', { name: 'Volgende', exact: true }).click();
+      const screenIs = (name: string) => page.getByRole('heading', { level: 2, name }).waitFor({ timeout: 10_000 });
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+      await next();
+      // *Een andere mailaanbieder*: a card with a password, for the fourth screen.
+      await page.getByRole('checkbox', { name: /^Een andere mailaanbieder/ }).check(); // start.from.otherMail
+      await next();
+      await screenIs('Wat wilt u migreren?'); // start.what.heading
+      expect(new URL(page.url()).searchParams.get('step')).toBe('what');
+
+      // A RELOAD STAYS ON THE THIRD SCREEN, with what was answered before it.
+      await page.reload();
+      await screenIs('Wat wilt u migreren?');
+      await page.getByText('Stap 3 van 6').waitFor({ timeout: 10_000 }); // start.step
+      expect(new URL(page.url()).searchParams.get('person'), 'the person left the address').toBe(PERSON);
+
+      // THE BROWSER'S BACK GOES ONE SCREEN BACK, and the tick of that screen is still there.
+      await page.goBack();
+      await screenIs('Welk account verlaat of migreert u?'); // start.from.heading
+      expect(await page.getByRole('checkbox', { name: /^Een andere mailaanbieder/ }).isChecked()).toBe(true);
+      await page.goBack();
+      await screenIs('Voor wie?'); // start.who.heading
+      expect(await page.getByRole('radio', { name: 'Anna', exact: true }).isChecked()).toBe(true);
+      await page.goForward();
+      await page.goForward();
+      await screenIs('Wat wilt u migreren?');
+
+      // NO PASSWORD IS KEPT. The server and the address come back after a reload, and the password box is empty.
+      await next();
+      await screenIs('Uw accounts verbinden'); // start.connect.heading
+      await page.getByLabel(/^Host/).fill('imap.example.org');
+      await page.getByLabel(/^Gebruikersnaam/).fill('anna@example.org');
+      await page.getByLabel(/^Wachtwoord/).fill(TYPED_IN_THE_BOX);
+      const kept = await page.evaluate(() => JSON.stringify({ ...window.sessionStorage, ...window.localStorage }));
+      expect(kept).toContain('imap.example.org');
+      expect(kept, 'the browser keeps the password').not.toContain(TYPED_IN_THE_BOX);
+      await page.reload();
+      await screenIs('Uw accounts verbinden');
+      expect(await page.getByLabel(/^Host/).inputValue()).toBe('imap.example.org');
+      expect(await page.getByLabel(/^Gebruikersnaam/).inputValue()).toBe('anna@example.org');
+      expect(await page.getByLabel(/^Wachtwoord/).inputValue()).toBe('');
+      expect(page.url()).not.toContain(TYPED_IN_THE_BOX);
+      await expectItFitsAPhone(page, 'Connect your accounts after a reload');
+
+      // A FRESH ARRIVAL BEGINS AT THE FIRST SCREEN: the address typed in the bar, with a screen named in it.
+      await page.goto(`${BASE}/start?step=connect`);
+      await screenIs('Voor wie?');
+      expect(new URL(page.url()).searchParams.get('step')).toBeNull();
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Start a migration that remembers, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
  * A SAVED ACCOUNT'S ADDRESS, PUT RIGHT ON A PHONE (workplan 0108 T8 (e),
  * 2026-12-24), as somebody does it whose account was saved with a typing
  * mistake: from its row on *Accounts*, in the panel that takes a new password

@@ -157,6 +157,14 @@ export const en = {
   // Leaving *Where does it go?* makes the person and the migrations (the UX sweep, 2026-10-17).
   'start.to.setUp': 'Set up',
   'start.to.setUp.line': 'This sets the migrations up, paused. Nothing is copied until you press Start.',
+  // Said with it (workplan 0189 T13, F13): once the migrations are made, the
+  // screens before this one are closed, and the browser's Back leaves the flow.
+  // The plan's own second sentence said that the kinds of data can be changed
+  // later on the migration's page. They cannot: that page changes how Google's
+  // own documents are saved, how often it runs and its name. So this says what
+  // a person can do, which the question before a delete then explains.
+  'start.to.setUp.noBack':
+    'After this you cannot come back to these screens. If something is not right, delete the migration on the Migrations page and set it up again.',
   'start.to.failed': 'Not set up: {migration}.',
   'start.to.exportFolder': 'Read from the folder {folder} in these files, once the export is put there.',
   // WHERE THE COPIES LAND, per migration (0153 open question 5, item 4).
@@ -401,6 +409,8 @@ export const nl: Record<keyof typeof en, string> = {
   'start.to.setUp': 'Klaarzetten',
   'start.to.setUp.line':
     'Dit zet de migraties klaar, gepauzeerd. Er wordt niets gekopieerd tot u op Starten drukt.',
+  'start.to.setUp.noBack':
+    'Hierna kunt u niet meer terug naar deze schermen. Klopt er iets niet? Verwijder dan de migratie op de pagina Migraties en zet die opnieuw klaar.',
   'start.to.failed': 'Niet klaargezet: {migration}.',
   'start.to.exportFolder': 'Gelezen uit de map {folder} in deze bestanden, zodra de export daar staat.',
   'start.to.lands': 'Waar de kopieën komen',
