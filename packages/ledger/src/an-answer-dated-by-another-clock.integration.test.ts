@@ -116,8 +116,27 @@ describe('an answer is dated by the clock that dates the copies (integration)', 
 
   it('from a process an hour behind, it counts for the copy it is about', async () => {
     await copiedAgain();
+    // A read-back begins after the copy it is about, and here nothing stood
+    // between the two. In CI on 2026-12-28 both fell in one millisecond, and
+    // the row said *unchecked*: a tie is taken for a later copy, as the case
+    // below holds. So the database's own clock, the one that dates both, moves
+    // on first.
+    await db.execute(sql`SELECT pg_sleep(0.005)`);
     processClockOff(-HOUR);
     await readBack();
     expect((await theRow()).state).toBe('verified');
+  });
+
+  it('in the very millisecond of the copy, it is taken for an earlier copy’s', async () => {
+    await copiedAgain();
+    await db.execute(sql`SELECT pg_sleep(0.005)`);
+    await readBack();
+    expect((await theRow()).state).toBe('verified');
+
+    // The answer's date, set to the copy's own: which came first cannot be read
+    // from a millisecond, and an answer is only ever about a copy from before
+    // its read-back began. So the copy counts as the later one.
+    await db.execute(sql`UPDATE item SET confirmed_at = last_synced_at WHERE id = ${ITEM}`);
+    expect(await theRow()).toMatchObject({ state: 'unchecked', confirmedAt: null });
   });
 });
