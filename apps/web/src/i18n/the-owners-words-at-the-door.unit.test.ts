@@ -49,7 +49,11 @@ describe('the owner’s words of 2026-10-18', () => {
   it('writes the four entry lines without an abbreviation, English words or a comma splice', () => {
     expect(nl['invite.skipHelp']).toBe('Kiest u nu niet, dan vragen wij het opnieuw bij uw volgende aanmelding.');
     expect(en['report.lead']).toBe('Tell us what happened. We read every report and will contact you by email.');
-    expect(nl['report.lead']).toBe('Wat is er aan de hand? U krijgt zo snel mogelijk antwoord per e-mail.');
+    // 2026-12-28 (workplan 0189 T7, small finding k): the Dutch promised *zo
+    // snel mogelijk*, a speed the English and the conditions do not promise. It
+    // now says what the English says. Changed under the owner's answer of
+    // 2026-12-27, *"Change them, list them"*, and listed in that pull request.
+    expect(nl['report.lead']).toBe('Wat is er aan de hand? Wij lezen elke melding en antwoorden per e-mail.');
     expect(en['acceptance.fault.read']).toBe('Something went wrong on our side. Try again later, or write to us.');
     expect(nl['acceptance.fault.read']).toBe('Er ging bij ons iets mis. Probeer het later opnieuw, of schrijf ons.');
     expect(en['status.link']).toBe('Service status');

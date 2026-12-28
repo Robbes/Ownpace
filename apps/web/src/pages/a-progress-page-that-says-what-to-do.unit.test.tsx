@@ -118,14 +118,14 @@ describe('the first line says whether anything is needed (§10)', () => {
   it('while copying runs: nothing to do, and the page may be closed', async () => {
     renderPage();
     await screen.findByRole('heading', { level: 1 });
-    await screen.findByText(/Example family copies your email, calendar and files/);
+    await screen.findByText(/^Example family copies your email/);
     expect(firstLine()).toBe('You do not have to do anything now. You may close this page.');
   });
 
   it('and while a migration waits for the member’s Start, the same', async () => {
     readMock.mockResolvedValue(person({ migrations: [migration({ state: 'paused', started: false, domains: [] })] }));
     renderPage();
-    await screen.findByText(/Example family copies your email, calendar and files/);
+    await screen.findByText(/^Example family copies your email/);
     expect(firstLine()).toBe('You do not have to do anything now. You may close this page.');
   });
 
@@ -134,7 +134,7 @@ describe('the first line says whether anything is needed (§10)', () => {
       person({ migrations: [migration({ domains: [row({ lastErrorCategory: 'auth_expired', failedSide: 'source' })] })] }),
     );
     renderPage();
-    await screen.findByText(/Example family copies your email, calendar and files/);
+    await screen.findByText(/^Example family copies your email/);
     expect(firstLine()).toBe('The connection to your Google account has stopped. Example family can send you a new link.');
     expect(document.body.textContent).not.toMatch(/You do not have to do anything now/);
   });
@@ -147,14 +147,14 @@ describe('the first line says whether anything is needed (§10)', () => {
       }),
     );
     renderPage();
-    await screen.findByText(/Example family copies your email, calendar and files/);
+    await screen.findByText(/^Example family copies your email/);
     expect(firstLine()).toBe('Copying has stopped.');
   });
 
   it('in Dutch, in D1’s words', async () => {
     renderPage('nl');
     expect(await screen.findByRole('heading', { level: 1, name: 'Hoe ver is het kopiëren?' })).toBeInTheDocument();
-    await screen.findByText(/Example family kopieert uw e-mail, agenda en bestanden/);
+    await screen.findByText(/^Example family kopieert uw e-mail/);
     expect(firstLine()).toBe('U hoeft nu niets te doen. U mag deze pagina sluiten.');
   });
 });
@@ -290,7 +290,7 @@ describe('the numbers refresh by themselves (T6.4)', () => {
     );
     renderPage();
     await screen.findByRole('heading', { level: 1 });
-    await screen.findByText(/Example family copies your email, calendar and files/);
+    await screen.findByText(/^Example family copies your email/);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3 * 60_000);
     });

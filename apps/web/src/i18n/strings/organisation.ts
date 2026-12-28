@@ -77,6 +77,8 @@ export const en = {
     'On Free a migration looks for changes once a day. A higher tier syncs as often as every 15 minutes.',
   'settings.schedule.freePace.link': 'See the tiers on the Billing page.',
   'settings.schedule.save': 'Save this schedule',
+  // Why the button is pale, under it (workplan 0189 T7, small finding g).
+  'settings.schedule.needs': 'Choose another schedule first.',
   'settings.schedule.saving': 'Saving…',
   'settings.schedule.saved': 'Saved. The next pass follows it.',
   'settings.schedule.refused': 'This could not be changed:',
@@ -147,6 +149,16 @@ export const en = {
   'sharing.skip': 'Skip',
   'sharing.skip.why': 'This access is deliberately not carried across.',
   'sharing.linkShare': 'link share',
+  // A calendar's right, in words (workplan 0189 T7, small finding j): what the
+  // code that judges the row reads it as (`calendarShareIn`), then whose it is
+  // where that is not one person's. The old system's own word follows in
+  // brackets, as it came. A file's right stays that word alone.
+  'sharing.role.read': 'may read',
+  'sharing.role.write': 'may change',
+  'sharing.role.part': 'sees only part',
+  'sharing.role.holder.group': 'as a group',
+  'sharing.role.holder.domain': 'everyone in the organisation',
+  'sharing.role.holder.notAnswered': 'not answered yet',
   'sharing.manualBadge': 'manual',
   'sharing.granteeLabel': 'share with',
   'sharing.inviteNote':
@@ -314,6 +326,8 @@ export const en = {
   'tenants.notify.saved': 'Saved.',
   'tenants.notify.readError': 'Could not read the setting; try again later.',
   'tenants.invite.submit': 'Invite',
+  // Why the button is pale, under it (workplan 0189 T7, small finding g).
+  'tenants.invite.needs': 'Fill in an email address first.',
   // CLOSING THE ORGANISATION (workplan 0144 T8): the questions its owner
   // answers, and the frame around what the API says of the erasure, whose
   // sentences are its own in both languages (`close-account.ts`). *Close* /
@@ -335,6 +349,8 @@ export const en = {
   'tenants.close.window.0': 'At once, within about an hour. You cannot undo this.',
   'tenants.close.window.n': 'After {days} days. Until then you can reopen the organisation.',
   'tenants.close.arm': 'Close the organisation…',
+  // Why the button is pale, under it (workplan 0189 T7, small finding g).
+  'tenants.close.needs': 'Choose first when the data should be erased.',
   'tenants.close.confirm':
     'Close {name}? Its data is erased after {days} days, unless you reopen it before then.',
   'tenants.close.confirm.0':
@@ -396,6 +412,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Bij Gratis wordt er eenmaal per dag naar wijzigingen gekeken. Een hoger pakket kijkt tot maximaal elke 15 minuten.',
   'settings.schedule.freePace.link': 'Bekijk de pakketten op de pagina Facturering.',
   'settings.schedule.save': 'Dit schema opslaan',
+  'settings.schedule.needs': 'Kies eerst een ander schema.',
   'settings.schedule.saving': 'Opslaan…',
   'settings.schedule.saved': 'Opgeslagen. De volgende ronde volgt het.',
   'settings.schedule.refused': 'Dit kon niet worden gewijzigd:',
@@ -453,6 +470,12 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.skip': 'Overslaan',
   'sharing.skip.why': 'Dit recht gaat bewust niet mee.',
   'sharing.linkShare': 'deellink',
+  'sharing.role.read': 'mag lezen',
+  'sharing.role.write': 'mag wijzigen',
+  'sharing.role.part': 'ziet alleen een deel',
+  'sharing.role.holder.group': 'als groep',
+  'sharing.role.holder.domain': 'iedereen in de organisatie',
+  'sharing.role.holder.notAnswered': 'nog niet beantwoord',
   'sharing.manualBadge': 'handmatig',
   'sharing.granteeLabel': 'delen met',
   'sharing.inviteNote':
@@ -575,6 +598,7 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.notify.readError':
     'De instelling kon niet worden gelezen, probeer het later opnieuw.',
   'tenants.invite.submit': 'Uitnodigen',
+  'tenants.invite.needs': 'Vul eerst een e-mailadres in.',
   'tenants.close.heading': 'Organisatie sluiten',
   'tenants.close.intro': 'Sluiten beëindigt de dienst voor iedereen in deze organisatie.',
   'tenants.close.effect':
@@ -589,6 +613,7 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.close.window.0': 'Meteen, binnen ongeveer een uur. Dit kunt u niet ongedaan maken.',
   'tenants.close.window.n': 'Na {days} dagen. Tot die tijd kunt u de organisatie heropenen.',
   'tenants.close.arm': 'Organisatie sluiten…',
+  'tenants.close.needs': 'Kies eerst wanneer de gegevens moeten worden gewist.',
   'tenants.close.confirm':
     '{name} sluiten? De gegevens worden na {days} dagen gewist, tenzij u de organisatie voor die tijd heropent.',
   'tenants.close.confirm.0':

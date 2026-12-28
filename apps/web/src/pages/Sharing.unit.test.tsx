@@ -732,6 +732,29 @@ describe('a calendar in the list', () => {
     }
   });
 
+  // A Dutch page showed `read-write` and `reader (group)` (workplan 0189 T7,
+  // small finding j). A calendar's right is read apart by the code that judges
+  // the row (`calendarShareIn`), so the row says it in words, and keeps the old
+  // system's own word beside them. A word that reading does not know stays as
+  // it came, and so does a file's: nothing here says more than the app reads.
+  it.each([
+    ['read-write', 'anna', 'en', 'may change (read-write)'],
+    ['read-write', 'anna', 'nl', 'mag wijzigen (read-write)'],
+    ['reader (group)', 'team@example.test', 'nl', 'mag lezen, als groep (reader)'],
+    ['reader (domain)', 'example.test', 'en', 'may read, everyone in the organisation (reader)'],
+    ['read (not answered)', 'bob', 'nl', 'mag lezen, nog niet beantwoord (read)'],
+    ['freeBusyReader', 'carl@example.test', 'nl', 'ziet alleen een deel (freeBusyReader)'],
+    ['somethingNew', 'dee', 'nl', 'somethingNew'],
+  ] as const)('%s, held by %s, in %s: %s', async (role, grantee, locale, said) => {
+    await shown([{ ...calendar, role, grantee }], locale);
+    expect(screen.getByText(said)).toBeInTheDocument();
+  });
+
+  it('leaves a file’s right in the old system’s own word', async () => {
+    await shown([row({ id: 'f9', onLabel: 'budget.xlsx', role: 'writer' })], 'nl');
+    expect(screen.getByText('writer')).toBeInTheDocument();
+  });
+
   it('is never said to sit nowhere, alone or beside files that the old system did place', async () => {
     const inFolder = row({ id: 'f1', onLabel: 'Plans', itemKey: 'F', parentKey: 'root', isContainer: true });
     const file = row({ id: 'f2', onLabel: 'loose.odt' });

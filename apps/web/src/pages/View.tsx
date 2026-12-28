@@ -70,7 +70,13 @@
 import React from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { isPauseReason, type FailureCategory, type MappingLifecycle, type ViewTime } from '@openmig/shared';
+import {
+  DISCOVERY_DOMAINS,
+  isPauseReason,
+  type FailureCategory,
+  type MappingLifecycle,
+  type ViewTime,
+} from '@openmig/shared';
 import {
   viewApi,
   type MigrationViewPayload,
@@ -414,6 +420,8 @@ const TheAccessTheyGave: React.FC<{
   onStop: () => void;
 }> = ({ grant, organisation, names, forAccount, onStop }) => {
   const t = useT();
+  // Whoever sent the link, as the page names them above its accounts.
+  const who = usePersonsPage()?.who ?? '';
   // One section of a person's page sits under its account's heading.
   const Title: 'h2' | 'h3' = forAccount ? 'h3' : 'h2';
   // Under a rule, not in a box: a main button is as wide as the page's
@@ -448,7 +456,9 @@ const TheAccessTheyGave: React.FC<{
       <Title className={title}>{t('view.grant.title')}</Title>
       <p className={`mt-2 ${LOOK.sentence}`}>
         {forAccount
-          ? t('view.person.grant.body', { organisation, provider: names.provider })
+          ? // Ownpace reads it, for whoever asked: the organisation's name is
+            // one the person may never have met (workplan 0189 T7, f).
+            t('view.person.grant.body', { who: who || organisation, provider: names.provider })
           : t('view.grant.body', { organisation })}
       </p>
       <p className={`mt-2 ${LOOK.sentence}`}>{t('view.grant.whatHappens')}</p>
@@ -959,7 +969,7 @@ const ViewPage: React.FC<{
 }> = ({ link, view }) => {
   const t = useT();
   const { locale } = useLocale();
-  const { dateTime, time } = useFormatters();
+  const { dateTime, time, list } = useFormatters();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -1074,6 +1084,16 @@ const ViewPage: React.FC<{
   // person's page, else the organisation, as before; a migration's own page
   // names the organisation.
   const who = person ? whoSent(person) : (one?.organisation ?? '');
+  // WHAT IS COPIED, NAMED AS IT WAS ASKED (workplan 0189 T7, small finding f).
+  // The line under the title said email, calendar and files whatever the
+  // migrations copy. The kinds are those of the person's own migrations, in
+  // the order they have everywhere. A page with nothing started knows none,
+  // and keeps the line it had.
+  const whatIsCopied = person
+    ? [...new Set(person.migrations.flatMap((m) => m.domains.map((r) => r.domain)))]
+        .sort((a, b) => DISCOVERY_DOMAINS.indexOf(a) - DISCOVERY_DOMAINS.indexOf(b))
+        .map((domain) => t(DOMAIN_STRING_KEY[domain]).toLocaleLowerCase(locale))
+    : [];
   // When the numbers are from, and that they refresh (T6.4): in no live
   // region, so nothing is read out again; none once nothing can change.
   const refreshLine = data && canChange(data) && (
@@ -1133,7 +1153,11 @@ const ViewPage: React.FC<{
 
         {person && link && names && (
           <>
-            <p className="mt-3 text-lg text-gray-900">{t('view.person.who', { who })}</p>
+            <p className="mt-3 text-lg text-gray-900">
+              {whatIsCopied.length > 0
+                ? t('view.person.whoWhat', { who, what: list(whatIsCopied) })
+                : t('view.person.who', { who })}
+            </p>
             {refreshLine}
             <PersonProgress link={link} view={person} names={names} onStop={(account) => openStop(account)} />
             <YourNewAddress door="view" link={link} changes={person.addressChanges} queryKey={['view', link]} />

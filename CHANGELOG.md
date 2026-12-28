@@ -64,6 +64,32 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   service's history and support mail. The form now names what goes on that day, says that a few
   things stay longer and that section 9 lists them, with the policy beside it. The answer to the
   press says it too. A test holds the form to the policy's rows.
+- **After *Send request* the page says what a waiting person needs** (0189 T7). It said thank
+  you and that an answer would come by mail, and then the Alpha's welcome, which read as *you
+  are in*. It now says where the answer goes, that a person reads every request so it can take a
+  few days, and that a yes brings a link to make the account. It offers the form again, and it
+  is still there after a reload. The welcome has left that one state.
+- **The request form shows the address back before the press** (0189 T7). Once an address is
+  typed, a line above the button repeats it and asks to check it, as the door for a code does.
+  What is kept, and for how long, stands above the button too, in the page's own text size.
+- **The *Experimental* fold says what the Alpha conditions say** (0189 T7). It said *"needs more
+  testing"*, which reads as tested somewhat. The conditions say that it was never used with a
+  real account of that kind, and the fold now says that, in the app and on the site.
+- **The door for a code says in its own words that Yes or No is still to choose** (0189 T7). The
+  browser's own bubble pointed at a radio one pixel wide. And what a yes does, that the address
+  goes on Google's list for the test phase, is said under the question before the press.
+- **A relative's progress page names what is copied** (0189 T7). It said *email, calendar and
+  files* whatever was asked. It names the kinds of that person's migrations. Under an account it
+  says that Ownpace reads it, and for whom, and no longer names an organisation the person may
+  never have met.
+- **Five pale buttons say why** (0189 T7). *Add person*, *Create grant link*, *Save this
+  schedule*, *Invite* and *Close the organisation…* each say under them what comes first.
+- **A calendar's right is said in words on the sharing checklist** (0189 T7). A Dutch page showed
+  `read-write` and `reader (group)`. It reads *mag wijzigen (read-write)*.
+- **Two Dutch sentences say what their English says** (0189 T7). *Een probleem melden* promised
+  an answer *zo snel mogelijk*, a speed the English and the conditions do not promise. And the
+  Alpha paragraph of both mails ended on *"voordat u iets verwijdert uit uw oude systeem"*
+  where the English says to keep the old account. It now says that too.
 - **Billing during the free Alpha reads as a measurement** (0189 T6). A tester opened Billing and
   read *"Not needed while your tier is free: nothing is invoiced."* at the top, where it had lost
   the form it speaks of, and under it *Small · €5.00 per month · €30.00 for a year*. A person

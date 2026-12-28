@@ -293,6 +293,11 @@ export const en = {
   // 3), in a person's words (workplan 0176 D1, D14, §10, §15).
   'view.person.title': 'How far is the copying?',
   'view.person.who': '{who} copies your email, calendar and files to a new provider. This page shows how far that is.',
+  // With what was asked, once the page knows it (workplan 0189 T7, small finding
+  // f): the line above named email, calendar and files whatever was copied.
+  // `{what}` is the kinds of the person's migrations, as the link page's first
+  // screen lists them. The line above stays for a page with nothing started.
+  'view.person.whoWhat': '{who} copies your {what} to a new provider. This page shows how far that is.',
   'view.person.first.nothingToDo': 'You do not have to do anything now. You may close this page.',
   'view.person.first.renew': 'The connection to your {provider} account has stopped. {who} can send you a new link.',
   'view.person.first.stopped': 'Copying has stopped.',
@@ -305,7 +310,8 @@ export const en = {
   'view.person.others': 'Your other accounts',
   'view.person.route': '{from} to {to}',
   'view.person.routeWhat': '{route}: {what}',
-  'view.person.grant.body': '{organisation} reads this {provider} account for the copying above, because you allowed it.',
+  'view.person.grant.body':
+    'Ownpace reads this {provider} account for the copying above. You allowed that when {who} asked.',
   // The parts a person's page shares with the member's screens, in a
   // person's words (D14 (a)): the stage, the line under it, how long, why it
   // waits. The member's screens keep theirs.
@@ -820,6 +826,8 @@ export const nl: Record<keyof typeof en, string> = {
   'view.withdrawn.check': '{provider} toont welke apps nog toegang hebben:',
   'view.person.title': 'Hoe ver is het kopiëren?',
   'view.person.who': '{who} kopieert uw e-mail, agenda en bestanden naar een nieuwe aanbieder. Op deze pagina ziet u hoe ver dat is.',
+  'view.person.whoWhat':
+    '{who} kopieert uw {what} naar een nieuwe aanbieder. Op deze pagina ziet u hoe ver dat is.',
   'view.person.first.nothingToDo': 'U hoeft nu niets te doen. U mag deze pagina sluiten.',
   'view.person.first.renew': 'De verbinding met uw {provider}-account is gestopt. {who} kan u een nieuwe link sturen.',
   'view.person.first.stopped': 'Het kopiëren is gestopt.',
@@ -832,7 +840,8 @@ export const nl: Record<keyof typeof en, string> = {
   'view.person.others': 'Uw andere accounts',
   'view.person.route': '{from} naar {to}',
   'view.person.routeWhat': '{route}: {what}',
-  'view.person.grant.body': '{organisation} leest dit {provider}-account voor het kopiëren hierboven, omdat u dat toestond.',
+  'view.person.grant.body':
+    'Ownpace leest dit {provider}-account voor het kopiëren hierboven. Dat stond u toe toen {who} het vroeg.',
   'view.person.stage.not_started': 'Nog niet begonnen',
   'view.person.stage.paused': 'Ligt stil',
   'view.person.stage.copying': 'Wordt gekopieerd',

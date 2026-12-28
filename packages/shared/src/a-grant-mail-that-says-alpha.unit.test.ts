@@ -50,8 +50,11 @@ const SAID = {
     'Welkom bij Ownpace in de Alpha-fase! Probeer Ownpace rustig uit op uw eigen tempo, en help anderen makkelijker over te ' +
     'stappen naar Europese alternatieven. Gedurende de Alpha-fase zijn alle pakketten gratis: er wordt niets in rekening gebracht. ' +
     'Er worden geen back-ups gemaakt, op één kopie vlak voor elke update na, die hoogstens 7 dagen ' +
-    'wordt bewaard. Controleer dus goed of alles is aangekomen op de nieuwe bestemming voordat u ' +
-    'iets verwijdert uit uw oude systeem.',
+    // 2026-12-28 (workplan 0189 T7, small finding l): the Dutch said *"before
+    // you delete anything from your old system"* where the English says to
+    // keep the old account, as the screen that asks for the yes does. Changed
+    // under the owner's answer of 2026-12-27, *"Change them, list them"*.
+    'wordt bewaard. Houd uw oude account dus aan tot u hebt gecontroleerd wat er is aangekomen.',
 } as const;
 
 describe('the access-granted mail during the alpha', () => {

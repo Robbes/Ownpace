@@ -52,6 +52,8 @@
  */
 
 import type { ReactElement } from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -191,8 +193,30 @@ describe('one table says which sources have met a real account', () => {
     expect(STRINGS.en['frontDoor.experimental']).toBe('Experimental');
     expect(STRINGS.nl['frontDoor.experimental']).toBe('Experimenteel');
     expect(STRINGS.en['frontDoor.experimental.why']).toBe(
-      'Built, but needs more testing against a real account of this kind. Keep your old account and check what arrives.',
+      'Built, but not yet used with a real account of this kind. Keep your old account and check what arrives.',
     );
+    expect(STRINGS.nl['frontDoor.experimental.why']).toBe(
+      'Gebouwd, maar nog niet gebruikt met een echt account van deze soort. Houd uw oude account aan en controleer wat er aankomt.',
+    );
+  });
+
+  // The fold said *"needs more testing"*, in Dutch *"moet nog meer vlieguren
+  // maken"*, which reads as tested somewhat. The conditions a tester accepted
+  // say that it was never run against a real account (workplan 0189 T7, F3).
+  it('the fold says what the Alpha conditions say the label means (§7), and no less', () => {
+    const conditions = (file: string) =>
+      readFileSync(join(__dirname, '..', '..', '..', '..', 'site', 'legal', file), 'utf8').replace(/\s+/g, ' ');
+    // Dutch: the conditions' own clause, about *this* kind where they say *that* kind.
+    expect(conditions('alpha.nl.md')).toContain('gebouwd, maar nog niet gebruikt met een echt account van die soort.');
+    expect(STRINGS.nl['frontDoor.experimental.why']).toMatch(
+      /^Gebouwd, maar nog niet gebruikt met een echt account van deze soort\. /,
+    );
+    // English: the same claim in the screen's plainer verb.
+    expect(conditions('alpha.md')).toContain('built, but not yet run against a real account of that kind.');
+    expect(STRINGS.en['frontDoor.experimental.why']).toMatch(/^Built, but not yet used with a real account of this kind\. /);
+    for (const locale of ['en', 'nl'] as const) {
+      expect(STRINGS[locale]['frontDoor.experimental.why']).not.toMatch(/more testing|vlieguren/);
+    }
   });
 
   it('an account card is experimental when every face it has is, and not when one is proven', () => {

@@ -160,7 +160,7 @@ export const en = {
 
 export const nl: Record<keyof typeof en, string> = {
   'report.title': 'Een probleem melden',
-  'report.lead': 'Wat is er aan de hand? U krijgt zo snel mogelijk antwoord per e-mail.',
+  'report.lead': 'Wat is er aan de hand? Wij lezen elke melding en antwoorden per e-mail.',
   'report.description': 'Wat gebeurde er?',
   'report.descriptionHint': 'Wat u deed, wat u verwachtte, en wat u in plaats daarvan zag.',
   'report.screenshot': 'Schermafbeelding (optioneel)',

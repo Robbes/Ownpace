@@ -378,6 +378,46 @@ describe('5. the third step: the address, a name, and one question about Google'
     ]);
   });
 
+  // A missing Yes or No was said only by the browser's own bubble, at a radio
+  // one pixel wide. And what a yes does was explained after the code was used
+  // (workplan 0189 T7, small finding a).
+  it.each([
+    [
+      'en',
+      'If you say yes, we put this address on a list that Google keeps for Ownpace’s test phase.',
+      'Choose Yes or No.',
+    ],
+    [
+      'nl',
+      'Zegt u ja, dan zetten wij dit adres op een lijst die Google bijhoudt voor de testfase van Ownpace.',
+      'Kies Ja of Nee.',
+    ],
+  ] as const)('%s: says what a yes does before the press, and in its own words that Yes or No is still to choose', async (locale, list, missing) => {
+    postMock.mockResolvedValueOnce({ data: CHECKED });
+    renderAt('/code', locale);
+    await toTheAddress(locale);
+    const google = googleGroup(locale);
+    // What a yes does, under the question, and tied to it.
+    const says = within(google).getByText(list);
+    expect(google.getAttribute('aria-describedby')?.split(' ')).toContain(says.id);
+    expect(screen.queryByText(missing)).toBeNull();
+
+    await userEvent.type(screen.getByLabelText(SAID[locale].email), 'cato@example.test');
+    await press(SAID[locale].use);
+    // At the question, announced, and the question has the focus.
+    const said = await within(google).findByRole('alert');
+    expect(said).toHaveTextContent(missing);
+    expect(within(google).getAllByRole('radio')[0]).toHaveFocus();
+    expect(postMock).toHaveBeenCalledTimes(1);
+
+    // An answer takes the sentence away, and the press goes through.
+    postMock.mockResolvedValueOnce({ data: { letIn: true, mailed: true } });
+    await userEvent.click(within(google).getByLabelText(SAID[locale].no));
+    expect(within(google).queryByRole('alert')).toBeNull();
+    await press(SAID[locale].use);
+    await waitFor(() => expect(postMock).toHaveBeenCalledTimes(2));
+  });
+
   it('sends nothing without the address and an answer about Google', async () => {
     postMock.mockResolvedValueOnce({ data: CHECKED });
     renderAt('/code');

@@ -131,6 +131,13 @@ export const en = {
   'code.google': 'Is this the email address of a Google account that you want to move?',
   'code.no': 'No',
   'code.google.hint': 'Gmail is a Google account.',
+  // What a yes does, said before the press (workplan 0189 T7, small finding a):
+  // the address goes on Google's list of test users, by hand (privacy §6). And
+  // the page's own sentence for a question left open, where the browser put
+  // its bubble at a radio one pixel wide.
+  'code.google.list':
+    'If you say yes, we put this address on a list that Google keeps for Ownpace’s test phase.',
+  'code.google.missing': 'Choose Yes or No.',
   'code.shownBack': 'We send an email to {email}. The code works once: after this step it is used.',
   'code.use': 'Use my code',
   'code.kept': 'What you fill in here stays with your account, and is erased with it.',
@@ -248,6 +255,9 @@ export const nl: Record<keyof typeof en, string> = {
   'code.google': 'Is dit het e-mailadres van een Google-account waar u weg wilt?',
   'code.no': 'Nee',
   'code.google.hint': 'Gmail is een Google-account.',
+  'code.google.list':
+    'Zegt u ja, dan zetten wij dit adres op een lijst die Google bijhoudt voor de testfase van Ownpace.',
+  'code.google.missing': 'Kies Ja of Nee.',
   'code.shownBack': 'Wij sturen een e-mail naar {email}. De code werkt één keer: na deze stap is hij gebruikt.',
   'code.use': 'Gebruik mijn code',
   'code.kept': 'Wat u hier invult, blijft bij uw account en wordt daarmee gewist.',

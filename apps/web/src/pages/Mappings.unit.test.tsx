@@ -497,6 +497,21 @@ describe('Migrations — a migration with nobody, and a new person (ADR-0050 rul
     await waitFor(() => expect(createPersonMock).toHaveBeenCalledWith({ displayName: 'Bram', email: null }));
   });
 
+  // Five buttons went pale and gave no reason (workplan 0189 T7, small finding
+  // g). Each says why under it, tied to it, until the reason is gone.
+  it('says under a pale Add person that a name comes first, and stops once one is typed', async () => {
+    listMock.mockResolvedValue([sampleMapping({ id: 'm2', name: 'Old one' })]);
+    renderMappings();
+    const name = await screen.findByLabelText('Name');
+    const add = screen.getByRole('button', { name: 'Add person' });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription('Type a name first.');
+    fireEvent.change(name, { target: { value: 'Bram' } });
+    expect(add).toBeEnabled();
+    expect(add).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText('Type a name first.')).toBeNull();
+  });
+
   it("renders the server's refusal when a person cannot be added", async () => {
     listMock.mockResolvedValue([]);
     peopleMock.mockResolvedValue({ people: [person('p-anna', 'Anna', [])], unassigned: [] });

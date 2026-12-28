@@ -43,6 +43,7 @@ import {
 } from '../services/organisation-closure.ts';
 import { isAlpha } from './AlphaNote.tsx';
 import LegalLinks from './LegalLinks.tsx';
+import PaleBecause from './PaleBecause.tsx';
 import { useBroughtIntoView } from './BroughtIntoView.tsx';
 
 /** Where this section is on the Team page: the banner's link names it. */
@@ -167,6 +168,7 @@ const CloseForm: React.FC<{
   const [typed, setTyped] = React.useState('');
   const arm = React.useRef<HTMLButtonElement>(null);
   const confirm = React.useRef<HTMLFormElement>(null);
+  const needsId = React.useId();
   const close = useMutation({
     mutationFn: (days: CloseWindowDays) => closeOrganisation(tenantId, days),
     onSuccess: onClosed,
@@ -209,15 +211,22 @@ const CloseForm: React.FC<{
         ))}
       </fieldset>
       {!armed ? (
-        <button
-          ref={arm}
-          type="button"
-          disabled={windowDays === null}
-          onClick={() => setArmed(true)}
-          className="px-3 py-2 text-sm font-medium text-red-700 border border-red-300 rounded-lg hover:bg-red-50 disabled:opacity-50"
-        >
-          {t('tenants.close.arm')}
-        </button>
+        <>
+          <button
+            ref={arm}
+            type="button"
+            disabled={windowDays === null}
+            aria-describedby={windowDays === null ? needsId : undefined}
+            onClick={() => setArmed(true)}
+            className="px-3 py-2 text-sm font-medium text-red-700 border border-red-300 rounded-lg hover:bg-red-50 disabled:opacity-50"
+          >
+            {t('tenants.close.arm')}
+          </button>
+          {/* Why the button is pale, while it is pale (0189 T7, g). */}
+          <PaleBecause id={needsId} when={windowDays === null}>
+            {t('tenants.close.needs')}
+          </PaleBecause>
+        </>
       ) : (
         <form
           ref={confirm}

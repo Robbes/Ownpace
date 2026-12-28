@@ -202,6 +202,18 @@ describe('nothing closes by accident', () => {
     expect(apiPost).not.toHaveBeenCalled();
   });
 
+  it('says under the pale button that the choice comes first, and stops once it is made (0189 T7, g)', async () => {
+    const user = userEvent.setup();
+    open();
+    const close = await section(EN['tenants.close.heading']);
+    const arm = within(close).getByRole('button', { name: EN['tenants.close.arm'] });
+    expect(arm).toBeDisabled();
+    expect(arm).toHaveAccessibleDescription('Choose first when the data should be erased.');
+    await user.click(within(close).getByRole('radio', { name: fill(EN['tenants.close.window.n'], { days: 30 }) }));
+    expect(arm).not.toHaveAttribute('aria-describedby');
+    expect(within(close).queryByText('Choose first when the data should be erased.')).toBeNull();
+  });
+
   it('the second press sends what was chosen, once, and nothing else', async () => {
     const user = userEvent.setup();
     open();

@@ -49,6 +49,7 @@ import { mappingApi } from '../services/mapping-service.ts';
 import { revisionRefusals, scheduleAtPaceRefusal, serverMessage } from '../services/api.ts';
 import { useT } from '../i18n/index.tsx';
 import { Hint } from './Hint.tsx';
+import PaleBecause from './PaleBecause.tsx';
 import { SCHEDULE_PRESETS, ScheduleChooser, isSchedulePreset } from './ScheduleChooser.tsx';
 
 /** Free's pace, one pass a day (`FREE_PASS_EVERY_MINUTES` in `@openmig/managed`). */
@@ -80,6 +81,8 @@ const SchedulePanel: React.FC<{
     setChosen(stored);
   }, [stored]);
   const changed = chosen !== stored;
+  const needsId = React.useId();
+  const nothingChanged = !saving && !changed && !saved;
 
   const verdict = mayRevise('schedule');
   // What runs now, in the chooser's words: Automatic for a migration with no
@@ -153,12 +156,18 @@ const SchedulePanel: React.FC<{
               type="button"
               onClick={() => void save()}
               disabled={saving || !changed}
+              aria-describedby={nothingChanged ? needsId : undefined}
               className="px-3 py-1 text-sm font-medium rounded border border-blue-300 text-blue-800 hover:bg-blue-50 disabled:opacity-50"
             >
               {saving ? t('settings.schedule.saving') : t('settings.schedule.save')}
             </button>
             {saved && <span className="text-sm text-green-700">{t('settings.schedule.saved')}</span>}
           </div>
+          {/* Why the button is pale, while it is pale for that reason (0189 T7,
+              g). Not right after a save: then *Saved* says why. */}
+          <PaleBecause id={needsId} when={nothingChanged}>
+            {t('settings.schedule.needs')}
+          </PaleBecause>
         </>
       ) : (
         // Unreachable while the table permits this field, and deliberately not

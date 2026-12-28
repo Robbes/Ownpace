@@ -1735,8 +1735,10 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'Welkom bij Ownpace in de Alpha-fase! Probeer Ownpace rustig uit op uw eigen tempo, en help anderen makkelijker over te ' +
       'stappen naar Europese alternatieven. Gedurende de Alpha-fase zijn alle pakketten gratis: er wordt niets in rekening gebracht. ' +
       'Er worden geen back-ups gemaakt, op één kopie vlak voor elke update na, die hoogstens 7 dagen ' +
-      'wordt bewaard. Controleer dus goed of alles is aangekomen op de nieuwe bestemming voordat u ' +
-      'iets verwijdert uit uw oude systeem.',
+      // The last sentence says to keep the old account, as the English does and
+      // as the screen that asks for the yes says it (workplan 0189 T7, small
+      // finding l). It said *"voordat u iets verwijdert uit uw oude systeem"*.
+      'wordt bewaard. Houd uw oude account dus aan tot u hebt gecontroleerd wat er is aangekomen.',
     grantedConditions: 'Lees de voorwaarden:',
     grantedGuide: 'Lees de handleiding:',
     grantedAsked: 'U vroeg Ownpace om toegang. Het antwoord is ja.',
