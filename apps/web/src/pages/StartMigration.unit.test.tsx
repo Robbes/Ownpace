@@ -3501,6 +3501,26 @@ describe('Start a migration remembers (0189 T13)', () => {
   };
   beforeEach(() => window.sessionStorage.clear());
 
+  it('says itself where a screen opens: the browser puts no scroll back while the flow is open, and does again after', async () => {
+    // A browser puts an entry's scroll back when it returns to it. Each screen
+    // is an entry, left from its bottom, so the browser's Back opened the
+    // screen before at its bottom, and the check after *Set up* opened
+    // scrolled down. The browser suite holds where each screen opens. This
+    // holds the setting, and that leaving the flow hands it back. jsdom's
+    // history has no such setting, so the test gives it one, as a browser's has.
+    Object.defineProperty(window.history, 'scrollRestoration', { configurable: true, writable: true, value: 'auto' });
+    try {
+      const { router } = opened();
+      await screen.findByLabelText('Name');
+      expect(window.history.scrollRestoration).toBe('manual');
+      await goes(router, -1);
+      await screen.findByText('The migrations list');
+      expect(window.history.scrollRestoration).toBe('auto');
+    } finally {
+      delete (window.history as { scrollRestoration?: unknown }).scrollRestoration;
+    }
+  });
+
   it('makes each screen an entry in the history: the browser’s Back goes one screen back, with the answers given there', async () => {
     const user = userEvent.setup();
     const { router } = opened();

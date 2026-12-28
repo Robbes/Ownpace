@@ -3956,6 +3956,28 @@ describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
       await onToTheNext('Volgende', 'the screen after from where');
       await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
       await expectItFitsAPhone(page, 'Start a migration, what moves');
+      // THE BROWSER'S OWN BACK AND FORWARD (workplan 0189 T13): each screen is
+      // an entry in the history now, and a browser puts an entry's scroll back
+      // when it returns to it. The press that left *from where* was made from
+      // its bottom. So the screen the browser goes back to, and the one it goes
+      // forward to again, must be put at their top by the app, with the heading
+      // in focus, as after a press on Next.
+      const atItsTop = async (what: string): Promise<void> => {
+        // The app moves there smoothly, so the top is waited for. A scroll the
+        // browser put back would end that move part of the way, and stay.
+        await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5_000, message: `${what} opened below its top` }).toBe(0);
+        await page.waitForTimeout(300);
+        expect(await page.evaluate(() => window.scrollY), `${what} stayed at its top`).toBe(0);
+        expect(await page.evaluate(() => document.activeElement?.tagName ?? null), `focus on ${what}`).toBe('H2');
+      };
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.goBack();
+      await page.getByRole('heading', { level: 2, name: 'Welk account verlaat of migreert u?' }).waitFor({ timeout: 10_000 });
+      await atItsTop('the screen the browser went back to');
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.goForward();
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await atItsTop('the screen the browser went forward to');
       await onToTheNext('Volgende', 'the screen after what moves');
       await page.getByText('anna@example.nl').first().waitFor({ timeout: 10_000 });
       await expectItFitsAPhone(page, 'Start a migration, the account');
@@ -3965,6 +3987,11 @@ describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
       await onToTheNext('Klaarzetten', 'the screen after where it goes');
       await page.getByRole('heading', { level: 2, name: 'Controleren, dan starten' }).waitFor({ timeout: 15_000 });
       await page.getByRole('button', { name: 'Starten', exact: true }).waitFor({ timeout: 15_000 });
+      // After *Klaarzetten* the browser goes back to the flow's first entry,
+      // which becomes this screen (0189 T13). That entry was left from its
+      // bottom too, and its scroll must not come back with it.
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => window.scrollY), 'the check stayed at its top once the history was closed').toBe(0);
       await expectItFitsAPhone(page, 'Start a migration, check, then start');
       expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
       expectClean(l, 'Start a migration on a phone');

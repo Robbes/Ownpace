@@ -35,7 +35,7 @@
  */
 import React from 'react';
 import axios from 'axios';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ARCHIVE_PROVIDER_NAMES,
@@ -488,6 +488,35 @@ const StartMigration: React.FC = () => {
     void navigate(addressOf('who'), { replace: true, state: { startFlow: flow, depth: 0 } satisfies FlowEntry });
     // For each entry the browser brings the page to.
   }, [location.key]);
+  /**
+   * WHERE A SCREEN OPENS IS THE FLOW'S TO SAY, NOT THE BROWSER'S (workplan
+   * 0189 T13). A browser puts an entry's scroll back when it returns to that
+   * entry. Each screen is an entry now, and the press that leaves one is made
+   * from its bottom, where the button is. So the browser's Back opened the
+   * screen before at its bottom, with focus on a heading that was out of
+   * view. And after *Set up*, when the browser goes back to the flow's first
+   * entry to make it the check, the check opened scrolled down by as much as
+   * the first screen had been (CI's browser, 2026-12-28).
+   *
+   * The history takes the word for it: with `manual` an entry's scroll is not
+   * put back, and an entry made from here on takes the same setting. Every
+   * screen then opens at its top however it was reached, by the effect below
+   * that follows `step`. Leaving the flow hands the scroll back to the
+   * browser, for the entry the page is on by then.
+   *
+   * An arrival by Back or Forward from another page is this effect's too: the
+   * frame leaves such an arrival to the browser (`useNewPageAtTheTop`), and
+   * the browser no longer acts on this flow's entries.
+   */
+  const arrivedBy = useNavigationType();
+  React.useLayoutEffect(() => {
+    if (!('scrollRestoration' in window.history)) return;
+    window.history.scrollRestoration = 'manual';
+    if (arrivedBy === 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    return () => {
+      window.history.scrollRestoration = 'auto';
+    };
+  }, []);
   const peopleQuery = useQuery({ queryKey: ['people'], queryFn: fetchPeople });
   // What this deployment serves per provider account, as the wizard reads it.
   // A failed or pending read falls back to the static tables, which ask for
