@@ -155,9 +155,9 @@ const SAID = {
     medium: 'Medium',
   },
   nl: {
-    charged: 'Tijdens de Alpha-fase wordt niets in rekening gebracht.',
+    charged: 'Tijdens de Alpha wordt niets in rekening gebracht.',
     line:
-      'Tijdens de Alpha-fase wordt niets in rekening gebracht. Deze pagina laat zien wat u gebruikt. ' +
+      'Tijdens de Alpha wordt niets in rekening gebracht. Deze pagina laat zien wat u gebruikt. ' +
       'Het is geen rekening.',
     measure: 'Deze pagina laat zien wat u gebruikt. Het is geen rekening.',
     after: /^Na de Alpha zou dit gebruik €\s?12,00 per maand kosten, of €\s?72,00 voor een jaar\.$/,

@@ -90,6 +90,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   an answer *zo snel mogelijk*, a speed the English and the conditions do not promise. And the
   Alpha paragraph of both mails ended on *"voordat u iets verwijdert uit uw oude systeem"*
   where the English says to keep the old account. It now says that too.
+- **The choice of who signs in names the person, in Dutch** (0189 T8). *Zij zelf, met een link*
+  stood on a screen that had just asked for one name. Dutch has no *they* for one person, so it
+  read as *she herself* or as several people. It reads *Anna zelf, met een link*, and *Die
+  persoon zelf* until a name is typed. The Dutch setup guides name the choice as it now reads.
+- **One word for connecting an account, and one name for the Alpha** (0189 T8). An account is
+  *verbonden* on every screen, where some sentences said *gekoppeld*. The test phase is *de
+  Alpha* in the app, on the site's top line and in both mails, where some said *de Alpha-fase*
+  beside it. A new guard keeps the words that went from coming back.
 - **Billing during the free Alpha reads as a measurement** (0189 T6). A tester opened Billing and
   read *"Not needed while your tier is free: nothing is invoiced."* at the top, where it had lost
   the form it speaks of, and under it *Small · €5.00 per month · €30.00 for a year*. A person

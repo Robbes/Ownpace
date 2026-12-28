@@ -269,7 +269,7 @@ export const nl: Record<keyof typeof en, string> = {
   'code.in.create': 'Maak uw account aan',
   'code.in.mailed': 'Wij hebben u ook een e-mail gestuurd, vanaf {from}. Daarin staat hetzelfde.',
   'code.in.google':
-    'U wilt weg bij Google. Wij zetten {email} met de hand op een lijst bij Google, en schrijven u als dat is gebeurd. Tot dan laat Google de koppeling niet toe.',
+    'U wilt weg bij Google. Wij zetten {email} met de hand op een lijst bij Google, en schrijven u als dat is gebeurd. Tot dan laat Google de verbinding niet toe.',
   'code.in.safety': 'Ownpace vraagt nooit per e-mail of telefoon om uw wachtwoord.',
   'code.in.mistyped': 'Klopt {email} niet? Schrijf naar {support}.',
   'code.readMore': 'Lees meer over een aanbeveling',

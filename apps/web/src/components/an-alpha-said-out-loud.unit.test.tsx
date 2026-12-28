@@ -17,7 +17,7 @@
  *
  * WHAT IT SAYS IS THE OWNER'S WELCOME (0131 D4's amendment, 2026-10-04; the
  * owner's text review, 2026-10-10): *"Welkom bij de Alpha! Probeer Ownpace
- * rustig uit, op uw eigen tempo en stap geleidelijk aan over op Europese
+ * rustig uit, in uw eigen tempo en stap geleidelijk aan over op Europese
  * alternatieven."*, and its English translation *"Welcome to the Alpha! Try
  * Ownpace at your own pace, and move to European alternatives step by step."*
  * Then its two links, and nothing else (the
@@ -141,7 +141,7 @@ const SAID = {
   nl: {
     lead: 'Welkom bij de Alpha!',
     welcome:
-      'Welkom bij de Alpha! Probeer Ownpace rustig uit, op uw eigen tempo en stap geleidelijk aan ' +
+      'Welkom bij de Alpha! Probeer Ownpace rustig uit, in uw eigen tempo en stap geleidelijk aan ' +
       'over op Europese alternatieven.',
   },
 } as const;
@@ -171,7 +171,7 @@ const FACTS = {
     'So do keep your old account until you have checked what arrived at your new destination.',
   ],
   nl: [
-    'Gedurende de Alpha-fase zijn alle pakketten gratis: er wordt niets in rekening gebracht.',
+    'Gedurende de Alpha zijn alle pakketten gratis: er wordt niets in rekening gebracht.',
     'Er worden geen back-ups gemaakt, op één kopie vlak voor elke update na, die hoogstens 7 dagen wordt bewaard.',
     // Since 2026-12-28 the Dutch says to keep the old account, as the English does (0189 T7, l).
     'Houd uw oude account dus aan tot u hebt gecontroleerd wat er is aangekomen.',
@@ -187,7 +187,7 @@ const FACTS = {
  */
 const MAIL_WELCOME = {
   en: 'Welcome to the Alpha! Try Ownpace at your own pace, and help others move to European alternatives.',
-  nl: 'Welkom bij Ownpace in de Alpha-fase! Probeer Ownpace rustig uit op uw eigen tempo, en help anderen makkelijker over te stappen naar Europese alternatieven.',
+  nl: 'Welkom bij Ownpace in de Alpha! Probeer Ownpace rustig uit in uw eigen tempo, en help anderen makkelijker over te stappen naar Europese alternatieven.',
 } as const;
 
 type Locale = keyof typeof SAID;

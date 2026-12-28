@@ -625,7 +625,7 @@ export const en = {
 
 export const nl: Record<keyof typeof en, string> = {
   'failure.withheld':
-    'De eigen melding van de aanbieder wordt niet getoond: de persoon heeft dit account zelf gekoppeld, en die melding kan hun bestanden vermelden. Support kan de melding lezen via de referentie.',
+    'De eigen melding van de aanbieder wordt niet getoond: de persoon heeft dit account zelf verbonden, en die melding kan bestanden van die persoon vermelden. Support kan de melding lezen via de referentie.',
   'pace.free.label': 'Gratis:',
   'pace.free.oneMigration': 'één ronde per dag, van maximaal 50 minuten.',
   'pace.free.eachMigration': 'één ronde per dag voor elke migratie, van maximaal 50 minuten.',
@@ -774,7 +774,7 @@ export const nl: Record<keyof typeof en, string> = {
   'view.retrying.one': '{count} item wordt opnieuw geprobeerd.',
   'view.retrying.many': '{count} items worden opnieuw geprobeerd.',
   'view.moved': 'Tot nu toe {bytes} overgezet.',
-  'view.failure.authExpired': 'De koppeling met uw account moet worden vernieuwd. {who} kan dat.',
+  'view.failure.authExpired': 'De verbinding met uw account moet worden vernieuwd. {who} kan dat.',
   'view.failure.rateLimited': 'Uw aanbieder vroeg ons (automatisch) rustiger aan te doen. Dit gaat vanzelf verder.',
   'view.failure.quotaExceeded': 'Een daglimiet is bereikt. Morgen gaat het kopiëren vanzelf verder.',
   'view.failure.policyRefused': 'Sommige items zijn niet gekopieerd door de instellingen van deze kopie, niet door uw accounts.',

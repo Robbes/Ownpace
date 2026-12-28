@@ -443,8 +443,8 @@ export const COPY = {
     files: { home: 'index.html', how: 'hoe-het-werkt.html', pricing: 'prijzen.html', privacy: 'privacy.html', terms: 'voorwaarden.html', alpha: 'alpha.html', guide: 'alpha-handleiding.html', gift: 'cadeau.html', accessibility: 'toegankelijkheid.html', limitations: 'bekende-beperkingen.html', 'leaving-google': 'weg-bij-google.html', 'leaving-microsoft': 'weg-bij-microsoft-365.html', 'leaving-apple': 'weg-bij-icloud.html', 'leaving-dropbox': 'weg-bij-dropbox.html', 'leaving-box': 'weg-bij-box.html', 'leaving-mail': 'weg-bij-een-andere-mailaanbieder.html' },
     skip: 'Naar de inhoud',
     alphaVisitor: {
-      line: 'Ownpace is gedurende de Alpha-fase enkel op uitnodiging.',
-      nothingCharged: 'Tijdens de Alpha-fase wordt niets in rekening gebracht.',
+      line: 'Ownpace is in de Alpha. Meedoen kan alleen op uitnodiging.',
+      nothingCharged: 'Tijdens de Alpha wordt niets in rekening gebracht.',
     },
     footerTag: 'neem uw gegevens mee, in uw eigen tempo.',
     footerOss:

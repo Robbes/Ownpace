@@ -83,7 +83,7 @@ app.use('/api/access-requests', accessRoutes);
  */
 const LEAD = {
   en: 'Welcome to the Alpha!',
-  nl: 'Welkom bij Ownpace in de Alpha-fase!',
+  nl: 'Welkom bij Ownpace in de Alpha!',
 } as const;
 
 async function rows(sql: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {

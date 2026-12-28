@@ -139,7 +139,7 @@ const SECTION_7: ReadonlyArray<readonly [string, string]> = [
   ['We also sent you an email, from {from}. It says the same.', 'Wij hebben u ook een e-mail gestuurd, vanaf {from}. Daarin staat hetzelfde.'],
   [
     'You want to move away from Google. We add {email} to a list at Google by hand, and write to you when that is done. Until then Google does not allow the connection.',
-    'U wilt weg bij Google. Wij zetten {email} met de hand op een lijst bij Google, en schrijven u als dat is gebeurd. Tot dan laat Google de koppeling niet toe.',
+    'U wilt weg bij Google. Wij zetten {email} met de hand op een lijst bij Google, en schrijven u als dat is gebeurd. Tot dan laat Google de verbinding niet toe.',
   ],
   ['Ownpace never asks for your password by email or phone.', 'Ownpace vraagt nooit per e-mail of telefoon om uw wachtwoord.'],
   ['Is {email} not right? Write to {support}.', 'Klopt {email} niet? Schrijf naar {support}.'],

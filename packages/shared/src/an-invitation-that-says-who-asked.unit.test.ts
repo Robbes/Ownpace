@@ -147,7 +147,7 @@ describe('the invitation mail', () => {
    * The welcome that opens the alpha paragraph: in English the note's (the
    * owner, 2026-10-04), in Dutch the owner's own mail welcome (2026-10-10).
    */
-  const WELCOME = { en: 'Welcome to the Alpha! ', nl: 'Welkom bij Ownpace in de Alpha-fase! ' } as const;
+  const WELCOME = { en: 'Welcome to the Alpha! ', nl: 'Welkom bij Ownpace in de Alpha! ' } as const;
   const opensWithTheWelcome = (body: string, locale: (typeof LOCALES)[number]) =>
     body.split('\n').some((l) => l.startsWith(WELCOME[locale]));
 

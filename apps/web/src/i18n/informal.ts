@@ -56,7 +56,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
     'Om de toegang te stoppen heb je deze pagina niet nodig. Verwijder Ownpace bij je eigen aanbieder uit de lijst met apps die toegang hebben, of wijzig het wachtwoord dat je hebt gegeven.',
   'view.state.cutover': 'Je gebruikt nu je nieuwe account.',
   'view.state.continuous': 'Wat nieuw binnenkomt op je oude account, wordt ook nog gekopieerd.',
-  'view.failure.authExpired': 'De koppeling met je account moet worden vernieuwd. {who} kan dat.',
+  'view.failure.authExpired': 'De verbinding met je account moet worden vernieuwd. {who} kan dat.',
   'view.failure.rateLimited': 'Je aanbieder vroeg ons (automatisch) rustiger aan te doen. Dit gaat vanzelf verder.',
   'view.failure.policyRefused':
     'Sommige items zijn niet gekopieerd door de instellingen van deze kopie, niet door je accounts.',

@@ -25,7 +25,14 @@ export const en = {
   'start.who.whose': 'Who signs in to the accounts?',
   'start.who.myself': 'I do',
   'start.who.someoneElse': 'They do, with a link',
+  // With the person's name, once there is one (workplan 0189 T8; the owner on
+  // question 9, 2026-12-27: "Use the name"). Dutch has no *they* for one person,
+  // so *Zij zelf* read as *she herself* or as several people. English has one,
+  // and both its forms keep the owner's words.
+  'start.who.someoneElse.named': 'They do, with a link',
   'start.who.someoneElse.line':
+    'They connect their own accounts themselves, so you never hold those credentials. Where no link can reach, you sign in together.',
+  'start.who.someoneElse.line.named':
     'They connect their own accounts themselves, so you never hold those credentials. Where no link can reach, you sign in together.',
   'start.who.needName': 'Type a name first.',
   'start.who.peopleFailed': 'The people you migrate for could not be read. A new name still works.',
@@ -279,9 +286,12 @@ export const nl: Record<keyof typeof en, string> = {
   'start.who.someoneNew': 'Iemand nieuw',
   'start.who.whose': 'Wie meldt zich aan bij de accounts?',
   'start.who.myself': 'Ik',
-  'start.who.someoneElse': 'Zij zelf, met een link',
+  'start.who.someoneElse': 'Die persoon zelf, met een link',
+  'start.who.someoneElse.named': '{person} zelf, met een link',
   'start.who.someoneElse.line':
-    'Zij verbinden hun eigen accounts zelf, zodat u hun wachtwoorden nooit in handen krijgt. Waar geen link werkt, meldt u zich samen aan.',
+    'Die persoon verbindt de eigen accounts zelf, zodat u de wachtwoorden nooit in handen krijgt. Waar geen link werkt, meldt u zich samen aan.',
+  'start.who.someoneElse.line.named':
+    '{person} verbindt de eigen accounts zelf, zodat u de wachtwoorden nooit in handen krijgt. Waar geen link werkt, meldt u zich samen aan.',
   'start.who.needName': 'Typ eerst een naam.',
   'start.who.peopleFailed': 'De lijst van mensen die u wenst te migreren kon niet worden gelezen. Een nieuwe naam werkt wel.',
   'start.from.heading': 'Welk account verlaat of migreert u?',
@@ -406,7 +416,7 @@ export const nl: Record<keyof typeof en, string> = {
   'start.check.notOwned.copy': 'Toch kopiëren, als eigen kopie',
   'start.check.notOwned.calendars.one': '{count} agenda',
   'start.check.notOwned.calendars.many': "{count} agenda's",
-  'start.check.notOwned.unnamed': 'Namen worden niet getoond: de persoon heeft dit account zelf gekoppeld.',
+  'start.check.notOwned.unnamed': 'Namen worden niet getoond: de persoon heeft dit account zelf verbonden.',
   'start.check.notOwned.copyAll': 'Allemaal toch kopiëren, als eigen kopie',
   'start.check.notOwned.untick': 'Zonder vinkje wordt een agenda niet meer gekopieerd. Wat er al staat, blijft.',
   'start.check.notOwned.saving': 'Opslaan…',

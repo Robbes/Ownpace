@@ -109,8 +109,7 @@ export const en = {
   // tester guide. `an-alpha-said-out-loud.unit.test.tsx` holds that split: the
   // note is the welcome and its links, and the facts are the mails'.
   'alpha.note.lead': 'Welcome to the Alpha!',
-  'alpha.note.welcome':
-    'Try Ownpace at your own pace, and move to European alternatives step by step.',
+  'alpha.note.welcome': 'Try Ownpace at your own pace, and move to European alternatives step by step.',
   // After the note's words, its two links (0131 T1 (b)): the Alpha conditions,
   // by `acceptance.doc.alpha`, and the tester guide (0144 T1), by this, the
   // guide page's own title (site/build.mjs, without " — Ownpace").
@@ -221,13 +220,13 @@ export const nl: Record<keyof typeof en, string> = {
     'Wat een auditgebeurtenis veranderde staat hier niet: dat blijft in de database, opvraagbaar. De tekst van een fout blijft in de uitvoer van de appliance, op de regel met dezelfde referentie.',
   'alpha.note.lead': 'Welkom bij de Alpha!',
   'alpha.note.welcome':
-    'Probeer Ownpace rustig uit, op uw eigen tempo en stap geleidelijk aan over op Europese alternatieven.',
+    'Probeer Ownpace rustig uit, in uw eigen tempo en stap geleidelijk aan over op Europese alternatieven.',
   'alpha.note.guide': 'Handleiding voor de Alpha',
   'alpha.google.lead': 'Koppelt u Google tijdens de Alpha? Lees eerst:',
   'alpha.google.guide': 'Als u Google koppelt',
   // Engelse blok.
-  'alpha.visitor.line': 'Ownpace is gedurende de Alpha-fase enkel op uitnodiging.',
-  'alpha.nothingCharged': 'Tijdens de Alpha-fase wordt niets in rekening gebracht.',
+  'alpha.visitor.line': 'Ownpace is in de Alpha. Meedoen kan alleen op uitnodiging.',
+  'alpha.nothingCharged': 'Tijdens de Alpha wordt niets in rekening gebracht.',
   // 0144 §3 T6's woorden; zie het Engelse blok.
   'help.line':
     'Komt u er niet uit? Mail naar {address} en noem de pagina waarop u bent. Stuur nooit een wachtwoord of andere gevoelige gegevens mee.',
