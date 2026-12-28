@@ -8240,6 +8240,149 @@ describe('one address for the Google cards, on a phone, in Dutch (0189 T11)', ()
 });
 
 /**
+ * THREE TRAPS ON THE ACCOUNTS PAGE, ON A PHONE, IN DUTCH (workplan 0189 T12
+ * and T20; the review of 2026-12-27, F10).
+ *
+ * This page holds the sign-ins a helper collected from a whole family. The
+ * review found a refused test that left a greyed-out *Toegevoegd* under a
+ * sentence that says *test opnieuw*, a link that threw the form away with a
+ * pasted password in it, and a *Verwijderen* that acted at once, a finger's
+ * width from *Testen*.
+ *
+ * The unit tests hold which door each press goes to. What only a browser
+ * shows is the walk a person makes with the served bundle: refused, corrected,
+ * connected, and one row in the list at the end. And that the question before
+ * a delete fits a phone, with two answers of one size.
+ */
+describe('three traps on the Accounts page, on a phone, in Dutch (0189 T12)', () => {
+  it('a refused test can be tested again, the list ends with one account, and Delete asks first', async () => {
+    const LIST = 'GET /api/connections';
+    const ADD = 'POST /api/connections';
+    const row = (id: string, status: string) => ({
+      id,
+      role: 'source',
+      kind: 'imap',
+      displayName: 'anna@example.org',
+      status,
+      createdAt: new Date().toISOString(),
+      usedByMigrations: 0,
+      knownValues: { host: 'imap.example.org', port: '993', username: 'anna@example.org' },
+    });
+    /** The accounts the API holds: a test that is refused saves its account all the same. */
+    let held: ReturnType<typeof row>[] = [];
+    const shows = (): void => {
+      FIXTURES[LIST] = { connections: held };
+    };
+    const id = (n: number): string => `c0000000-0000-4000-8000-0000000001f${n}`;
+    let adds = 0;
+    const added: Record<string, unknown> = {
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      [ADD]: new FromBody((sent) => {
+        adds += 1;
+        const works = (sent as { values: Record<string, string> }).values.password === 'an-app-password';
+        held = [...held, row(id(adds), works ? 'connected' : 'error')];
+        shows();
+        return works
+          ? { ok: true, id: id(adds) }
+          : { ok: false, id: id(adds), reason: 'The server did not accept these sign-in details. Check them and test again.' };
+      }),
+      // Each account can be taken away: the list is shorter by it afterwards.
+      ...Object.fromEntries(
+        [1, 2].map((n) => [
+          `DELETE /api/connections/${id(n)}`,
+          new FromBody(() => {
+            held = held.filter((c) => c.id !== id(n));
+            shows();
+            // As the API answers a delete: what became of the access at the provider.
+            // A password has nothing there that we could take back.
+            return new Answer(200, {}, { deleted: true, id: id(n), revocation: { status: 'unsupported' } });
+          }),
+        ]),
+      ),
+    };
+    const listBefore = FIXTURES[LIST];
+    Object.assign(FIXTURES, added);
+    shows();
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    const calls = (): string[] => apiBodies.slice(bodiesBefore).map((b) => b.key).filter((k) => k.includes('/connections'));
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('button', { name: 'Account toevoegen', exact: true }).tap(); // connections.add
+      const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+      await form.getByRole('button', { name: /^IMAP/ }).tap();
+      await form.getByLabel(/^Host/).fill('imap.example.org');
+      await form.getByLabel(/^Poort/).fill('993');
+      await form.getByLabel(/^Gebruikersnaam/).fill('anna@example.org');
+      const password = form.getByLabel(/^Wachtwoord/);
+      await password.fill('the-normal-password');
+
+      // *INSTELSTAPPEN* OPENS A TAB OF ITS OWN, so what is typed stays where it is.
+      const steps = form.getByRole('link', { name: 'Instelstappen', exact: true }); // connections.setupSteps
+      expect(await steps.getAttribute('target')).toBe('_blank');
+
+      // REFUSED. The account is saved all the same, and the screen says so before it says why.
+      await form.getByRole('button', { name: 'Toevoegen en testen', exact: true }).tap(); // connections.addAndTest
+      await form.getByText('Opgeslagen, maar de aanmelding werkt nog niet.').waitFor({ timeout: 10_000 }); // connections.savedNotWorking
+      const again = form.getByRole('button', { name: 'Opnieuw testen', exact: true }); // connections.testAgain
+      expect(await again.isEnabled(), 'the button that tests again is greyed out').toBe(true);
+      expect(await form.getByRole('button', { name: 'Toegevoegd', exact: true }).count(), 'a greyed-out Toegevoegd').toBe(0); // connections.added
+      await page.getByRole('listitem').filter({ hasText: 'anna@example.org' }).first().waitFor({ timeout: 10_000 });
+      await expectItFitsAPhone(page, 'Add an account after a refused test');
+
+      // CORRECTED, AND CONNECTED. The account that never worked goes first, and one is added in its place.
+      await password.fill('an-app-password');
+      await again.tap();
+      await form.getByRole('button', { name: 'Toegevoegd', exact: true }).waitFor({ timeout: 10_000 });
+      expect(await form.getByText('Opgeslagen, maar de aanmelding werkt nog niet.').count()).toBe(0);
+      expect(calls()).toEqual([ADD, `DELETE /api/connections/${id(1)}`, ADD]);
+      await form.getByRole('button', { name: 'Sluiten', exact: true }).tap(); // common.close
+
+      // ONE ROW IN THE LIST.
+      const rows = page.getByRole('listitem').filter({ hasText: 'anna@example.org' });
+      await expect.poll(() => rows.count(), { timeout: 10_000 }).toBe(1);
+
+      // *VERWIJDEREN* ASKS FIRST, with two answers of one size. A no changes nothing.
+      const del = rows.getByRole('button', { name: 'Verwijderen', exact: true }); // connections.delete
+      await del.tap();
+      const question = page.getByRole('group', {
+        name: 'anna@example.org verwijderen? De opgeslagen aanmelding wordt hier verwijderd, en de toegang bij de aanbieder wordt ingetrokken waar dat kan.', // connections.delete.question
+      });
+      await question.waitFor({ timeout: 5_000 });
+      const no = question.getByRole('button', { name: 'Nee, niet verwijderen', exact: true }); // connections.delete.no
+      const yes = question.getByRole('button', { name: 'Ja, verwijderen', exact: true }); // connections.delete.yes
+      const [noBox, yesBox] = [(await no.boundingBox())!, (await yes.boundingBox())!];
+      expect([Math.round(yesBox.width), Math.round(yesBox.height)], 'the two answers differ in size').toEqual([
+        Math.round(noBox.width),
+        Math.round(noBox.height),
+      ]);
+      expect(noBox.height, 'an answer is lower than a finger needs').toBeGreaterThanOrEqual(44);
+      await expectItFitsAPhone(page, 'the question before an account is deleted');
+      await no.tap();
+      await question.waitFor({ state: 'detached', timeout: 5_000 });
+      expect(await rows.count()).toBe(1);
+      expect(calls().filter((k) => k.startsWith('DELETE')).length, 'a no deleted the account').toBe(1);
+
+      // A yes deletes it, and the page says so.
+      await del.tap();
+      await yes.tap();
+      await expect.poll(() => rows.count(), { timeout: 10_000 }).toBe(0);
+      expect(calls().at(-1)).toBe(`DELETE /api/connections/${id(2)}`);
+      expect(await page.getByRole('status').filter({ hasText: 'anna@example.org' }).innerText()).toContain('verwijderd.'); // connections.removed.done
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'three traps on the Accounts page, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      if (listBefore === undefined) delete FIXTURES[LIST];
+      else FIXTURES[LIST] = listBefore;
+    }
+  });
+});
+
+/**
  * A SAVED ACCOUNT'S ADDRESS, PUT RIGHT ON A PHONE (workplan 0108 T8 (e),
  * 2026-12-24), as somebody does it whose account was saved with a typing
  * mistake: from its row on *Accounts*, in the panel that takes a new password

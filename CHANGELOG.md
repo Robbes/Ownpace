@@ -32,6 +32,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   with a tick you can take off. The paragraphs stand once, above the cards. One line says how
   often and for what: *"You sign in at Google three times: for calendar and contacts, for email,
   and for files. It is the same account each time."* On a phone the screen is 150 words shorter.
+- **Three traps on the Accounts page** (0189 T12). A test that is refused saves the account all the
+  same. The button then said *Added*, greyed out, and nothing could test again. It says *Test
+  again* now, and the result says first: *"Saved, but the sign-in does not work yet."* However
+  often you test, the list keeps one account. *Setup steps* opens a tab of its own, so what you
+  typed stays. And *Delete* asks first: *"Delete {name}? The saved sign-in is deleted here, and
+  its access at the provider is revoked where that is possible."*
 
 ### Security
 

@@ -252,6 +252,27 @@ export const AccountForm: React.FC<AccountFormProps> = ({
    * does nothing; the way onward is Close.
    */
   const [added, setAdded] = React.useState(false);
+  /**
+   * THE ACCOUNT THIS FORM SAVED, AND WHETHER ITS SIGN-IN WORKS (workplan 0189
+   * T12, F10). A test that is refused saves the account all the same (the
+   * owner's decision of August, plan 0068). The button then said *Added*,
+   * greyed out, under a sentence that says *test again*, and nothing on the
+   * screen could. So the button stays alive as *Test again*, and every press
+   * after the first goes to the account that is saved. One row per form still
+   * holds:
+   *
+   *  - Nothing changed in the form: the saved account is tested again.
+   *  - Something changed, on a kind that signs in at its provider: the new
+   *    sign-in replaces the saved one, in place. Taking the row away would
+   *    withdraw at the provider the sign-in that was just given. A second
+   *    sign-in that lands goes the same way: it was stored as a second row.
+   *  - Something changed, on any other kind: the row that never worked goes,
+   *    and the account is added anew. The door that replaces a sign-in keeps
+   *    the server it was saved with, and a mistyped server is what is mended.
+   *
+   * `sent` is what was saved, as it was sent, to tell which of the three it is.
+   */
+  const [saved, setSaved] = React.useState<{ id: string; works: boolean; sent: string } | null>(null);
 
   const declared = credentialFieldsFor(role, type);
   /**
@@ -368,7 +389,27 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     setResult(null);
     consent.checked();
     try {
-      const answer = await connectionsApi.add({ role, type, displayName: name, values: posted });
+      const sent = JSON.stringify(posted);
+      /** What the row holds once this press is answered: what was sent, unless the door kept what it had. */
+      let stored = sent;
+      let answer: TestConnectionResult & { id: string };
+      if (saved === null) {
+        answer = await connectionsApi.add({ role, type, displayName: name, values: posted });
+      } else if (saved.sent === sent) {
+        answer = { ...(await connectionsApi.test(saved.id)), id: saved.id };
+      } else if (consent.isGrantKind) {
+        const replaced = await connectionsApi.rotate(saved.id, posted);
+        answer = { ...replaced, id: saved.id };
+        // A sign-in that the test refuses is not stored: the row keeps what it had.
+        if (!replaced.rotated) stored = saved.sent;
+      } else {
+        await connectionsApi.remove(saved.id);
+        // Gone. Should the add fail now, the form is one that has saved nothing.
+        setSaved(null);
+        setAdded(false);
+        answer = await connectionsApi.add({ role, type, displayName: name, values: posted });
+      }
+      setSaved({ id: answer.id, works: answer.ok, sent: stored });
       setResult(answer);
       if (!answer.ok && answer.outcome && SERVER_OUTCOMES.has(answer.outcome.code)) setServerOpen(true);
       // Added either way — a credential that does not work YET is still worth
@@ -572,6 +613,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     ) : null;
   };
 
+  /** The form's own button tests again: its account is saved, and the sign-in does not work yet. Not in the flow, which has *Try again*. */
+  const testsAgain = !flow && saved !== null && !saved.works;
   /** How the door's test went, drawn by the button that was pressed (above). */
   const resultLine = result && (
     <p
@@ -583,6 +626,12 @@ export const AccountForm: React.FC<AccountFormProps> = ({
       role={resultUnderConnect ? (result.ok ? 'status' : 'alert') : undefined}
       className={`mt-3 text-sm border rounded p-2 ${result.ok ? 'text-green-800 bg-green-50 border-green-200' : 'text-amber-900 bg-amber-50 border-amber-200'}`}
     >
+      {/* What became of the account, said first (workplan 0189 T12, F10): it
+          is saved, and its sign-in does not work yet. Then why. The flow has
+          a way of its own for this, *Try again* under the form. */}
+      {!flow && !result.ok && saved !== null && !saved.works && (
+        <span className="block font-medium">{t('connections.savedNotWorking')}</span>
+      )}
       {probeText(
         t,
         result.outcome,
@@ -840,7 +889,9 @@ export const AccountForm: React.FC<AccountFormProps> = ({
 
       {/* The prerequisites for whatever is selected — often the reason a value
           is missing is that nobody has been to the provider's console yet.
-          From the flow in a tab of its own, so its answers stay where they are.
+          In a tab of its own from every door, so what is typed stays where it
+          is. On the Accounts page it opened in the same tab and threw the form
+          away, a pasted password included (workplan 0189 T12, F10).
           And the card's own section of its guide, in a new tab whichever door
           it is (0148 T4), as the wizard linked it until it retired (0153 D5):
           a guide is read with the form open beside it. */}
@@ -848,7 +899,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         <Link
           to={`/setup/${role}/${type}`}
           className="text-sm text-blue-700 hover:underline"
-          {...(flow ? { target: '_blank', rel: 'noreferrer' } : {})}
+          target="_blank"
+          rel="noreferrer"
         >
           {t('connections.setupSteps')}
         </Link>
@@ -865,7 +917,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         {(!flow || !consent.isGrantKind || typedAny(manualKeys) || busy || added || result !== null) && (
         <button
           type="button"
-          disabled={busy || added}
+          // Alive while the saved account does not work yet: it tests again.
+          disabled={busy || (added && !testsAgain)}
           onClick={() => {
             setResultUnderConnect(false);
             void submit();
@@ -878,11 +931,13 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         >
           {busy
             ? t('connections.testing')
-            : added
-              ? t('connections.added')
-              : flow
-                ? t('start.connect.check')
-                : t('connections.addAndTest')}
+            : testsAgain
+              ? t('connections.testAgain')
+              : added
+                ? t('connections.added')
+                : flow
+                  ? t('start.connect.check')
+                  : t('connections.addAndTest')}
         </button>
         )}
         {onCancel && (
