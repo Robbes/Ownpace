@@ -55,6 +55,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   pay*, and after a pick *"Done. You now have Small's pace and data room, and each month you pay at
   least the Small price."* The request form's hint is one sentence: *"A guess is fine, because your
   package follows what you actually copy."*
+- ***Not measured: …*, in one shape** (0189 T10). A test of an account that could not find something
+  out said *"Unmeasured — the probe was refused: …"* in fifteen sentences. Three already said *"Not
+  measured: …"*, in a tester's words. All of them do now, and in Dutch *"Niet gemeten: …"*. The long
+  dash is gone from every sentence of the screens. What was measured before keeps its words until
+  the next test.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

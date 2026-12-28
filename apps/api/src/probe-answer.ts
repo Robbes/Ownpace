@@ -180,7 +180,7 @@ export function probeAnswers(doing: string, tenantId?: string): ProbeAnswers {
     const sentence = sentenceFor(said, rest.refusedLogin);
     return {
       ...rest,
-      detail: `Unmeasured — ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)} Reference ${ref}.`,
+      detail: `Not measured: ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)} Reference ${ref}.`,
       said: answered(said, ref),
     };
   };

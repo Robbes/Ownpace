@@ -424,7 +424,7 @@ export async function qualifyMicrosoftAccount(
   if (!grant.ok) {
     return grant.plain
       ? allUnknown({ en: grant.reason, nl: grant.reasonNl }, grant.plain)
-      : allUnknown({ en: `Unmeasured — ${grant.reason}`, nl: `Niet gemeten — ${grant.reasonNl}` });
+      : allUnknown({ en: `Not measured: ${grant.reason}`, nl: `Niet gemeten: ${grant.reasonNl}` });
   }
 
   const build = options.source ?? microsoftFaceSource;

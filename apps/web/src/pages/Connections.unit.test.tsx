@@ -268,7 +268,7 @@ describe('the connections screen', () => {
     expect(within(waits).getByText('Waiting for A family member: they sign in themselves, with their grant link.')).toBeTruthy();
     expect(within(waits).queryByRole('button', { name: 'Test' })).toBeNull();
     expect(waits.querySelector('.text-red-600')).toBeNull();
-    expect(within(waits).queryByText(/Unmeasured|clientId|refreshToken/)).toBeNull();
+    expect(within(waits).queryByText(/Unmeasured|Not measured|clientId|refreshToken/)).toBeNull();
     const theirs = screen.getByText('Family · Dropbox').closest('li') as HTMLElement;
     expect(within(theirs).getByText('A family member connected this account themselves. Make them a new grant link to change it.')).toBeTruthy();
     expect(theirs.querySelector('.text-red-600')).toBeNull();
@@ -2558,7 +2558,7 @@ describe('a Test at a typed address reads in the page’s language (0136 T3)', (
           calendar: {
             answer: 'unknown',
             reason: 'refused',
-            detail: 'Unmeasured — we did not connect to that address. … Reference 1a2b3c4d.',
+            detail: 'Not measured: we did not connect to that address. … Reference 1a2b3c4d.',
             said,
           },
         },
@@ -2571,7 +2571,7 @@ describe('a Test at a typed address reads in the page’s language (0136 T3)', (
     expect(
       await screen.findByText(/^Geen verbinding gemaakt met dat adres\. Vul een internetadres van de server in\. Referentie 1a2b3c4d\.$/),
     ).toBeTruthy();
-    expect(screen.getByText(/^Agenda: Niet gemeten — geen verbinding gemaakt met dat adres\./)).toBeTruthy();
+    expect(screen.getByText(/^Agenda: Niet gemeten: geen verbinding gemaakt met dat adres\./)).toBeTruthy();
     expect(screen.queryByText(/we did not connect to that address/i)).toBeNull();
     // Nothing of what is inside this service, in either language (the owner, 2026-11-24).
     expect(screen.queryByText(/eigen netwerk|own network/)).toBeNull();
@@ -2593,7 +2593,7 @@ describe('a Test at a typed address reads in the page’s language (0136 T3)', (
       said,
       qualification: {
         domains: {
-          contact: { answer: 'unknown', reason: 'refused', detail: 'Unmeasured — …', refusedLogin: true, said },
+          contact: { answer: 'unknown', reason: 'refused', detail: 'Not measured: …', refusedLogin: true, said },
         },
       },
     });
@@ -2607,7 +2607,7 @@ describe('a Test at a typed address reads in the page’s language (0136 T3)', (
       ),
     ).toBeTruthy();
     expect(
-      screen.getByText(/^Contacten: Niet gemeten — de server accepteerde deze inloggegevens niet\./),
+      screen.getByText(/^Contacten: Niet gemeten: de server accepteerde deze inloggegevens niet\./),
     ).toBeTruthy();
   });
 

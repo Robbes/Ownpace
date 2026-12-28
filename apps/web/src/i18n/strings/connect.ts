@@ -585,7 +585,7 @@ export const en = {
     'The test failed, and what came back is not shown here. Check the address and the port.',
   'probe.said.reference': 'Reference {reference}.',
   // A face the test could not measure, said the same way (0136 T3).
-  'probe.said.unmeasured': 'Unmeasured — {sentence}',
+  'probe.said.unmeasured': 'Not measured: {sentence}',
   // The limit on tests (0136 T3): sixty an hour per member, across the doors
   // that connect to an address somebody typed.
   'probe.tooManyTests':
@@ -1243,7 +1243,7 @@ export const nl: Record<keyof typeof en, string> = {
   'probe.said.unknown':
     'De test mislukte door onbekende reden. Controleer het adres en de poort.',
   'probe.said.reference': 'Referentie {reference}.',
-  'probe.said.unmeasured': 'Niet gemeten — {sentence}',
+  'probe.said.unmeasured': 'Niet gemeten: {sentence}',
   'probe.tooManyTests':
     'U hebt het afgelopen uur (te) veel verbindingen getest. Wacht even en test dan opnieuw.',
   'probe.testsUnderWay':

@@ -104,10 +104,10 @@ describe('a member’s Test, refused for its sign-in', () => {
       },
     };
     expect(qualificationEvidence(nl, record, { locale: 'nl' })).toEqual([
-      `E-mail: Niet gemeten — de server accepteerde deze inloggegevens niet. Controleer ze en test opnieuw. De mailserver antwoordde: ${NO}. Referentie ${REF}.`,
+      `E-mail: Niet gemeten: de server accepteerde deze inloggegevens niet. Controleer ze en test opnieuw. De mailserver antwoordde: ${NO}. Referentie ${REF}.`,
     ]);
     expect(qualificationEvidence(en, record, { locale: 'en' })).toEqual([
-      `Email: Unmeasured — the server did not accept these sign-in details. Check them and test again. The mail server answered: ${NO}. Reference ${REF}.`,
+      `Email: Not measured: the server did not accept these sign-in details. Check them and test again. The mail server answered: ${NO}. Reference ${REF}.`,
     ]);
   });
 });

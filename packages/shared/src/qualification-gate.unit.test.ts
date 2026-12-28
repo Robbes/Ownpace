@@ -13,7 +13,7 @@ import { measuredNoRefusal, qualifiedAnswerFor } from './qualification-gate.ts';
 const QUALIFICATION = {
   domains: {
     mail: { answer: 'yes', detail: '12 folders visible.' },
-    calendar: { answer: 'unknown', detail: 'Unmeasured — the probe was refused: 401.' },
+    calendar: { answer: 'unknown', detail: 'Not measured: the probe was refused: 401.' },
     contact: {
       answer: 'no',
       detail: 'The session answered and does not advertise contacts.',

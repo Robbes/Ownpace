@@ -138,9 +138,9 @@ function face(said?: WhatHappened) {
   return {
     answer: 'unknown' as const,
     reason: 'refused' as const,
-    detail: `Unmeasured — the probe was refused: ${FULL}`,
+    detail: `Not measured: the probe was refused: ${FULL}`,
     // The Dutch holds the remote's bytes too, as the probe writes it (2026-12-24).
-    detailNl: `Niet gemeten — de controle werd geweigerd: ${FULL}`,
+    detailNl: `Niet gemeten: de controle werd geweigerd: ${FULL}`,
     ...(said ? { said } : {}),
   };
 }
@@ -163,10 +163,10 @@ describe('the qualification', () => {
     expect(q.domains.calendar).toEqual({
       answer: 'unknown',
       reason: 'refused',
-      detail: `Unmeasured — the server answered 500 with something that is not a DAV, JMAP or IMAP error. Reference ${ref}.`,
+      detail: `Not measured: the server answered 500 with something that is not a DAV, JMAP or IMAP error. Reference ${ref}.`,
       said: { kind: 'answered', protocol: 'dav', status: 500, reference: ref },
     });
-    expect(q.domains.contact.detail).toMatch(/^Unmeasured — nothing answered at that address/);
+    expect(q.domains.contact.detail).toMatch(/^Not measured: nothing answered at that address/);
     expect(q.domains.contact.said).toEqual({ kind: 'unreachable', reference: ref });
     expect(JSON.stringify(q)).not.toContain('admin page');
     // The faces without parts are as they were.
@@ -232,11 +232,11 @@ describe('a sign-in the server turned down (2026-12-23)', () => {
     });
     const ref = recorded[0]?.reference;
     expect(q.domains.mail.detail).toBe(
-      `Unmeasured — the server did not accept these sign-in details. Check them and test again. The mail server answered: ${NO}. Reference ${ref}.`,
+      `Not measured: the server did not accept these sign-in details. Check them and test again. The mail server answered: ${NO}. Reference ${ref}.`,
     );
     expect(q.domains.mail.refusedLogin).toBe(true);
     expect(q.domains.calendar.detail).toBe(
-      `Unmeasured — the server answered 403 with something that is not a DAV, JMAP or IMAP error. Reference ${ref}.`,
+      `Not measured: the server answered 403 with something that is not a DAV, JMAP or IMAP error. Reference ${ref}.`,
     );
   });
 });
