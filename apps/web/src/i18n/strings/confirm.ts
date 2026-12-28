@@ -89,6 +89,11 @@ export const en = {
   // The tick-box beside that sentence. Named counts, never "some files": a
   // person who reads "3 items" goes hunting through their Drive.
   'confirm.refusedAck': 'I understand that {kinds} ({n} files) will not be copied.',
+  // After a format is saved where the count is read (workplan 0189 T13, F14).
+  // The numbers above it go at that moment, and the second sentence says why.
+  // It is shown until the new count is in.
+  'confirm.format.saved': 'Saved.',
+  'confirm.format.countingAgain': 'The files are counted again.',
   // The Deletions page's two switches (workplan 0156 T6). They shared a verb,
   // "applying", and the owner read "Applying deletions is ON" as deletions
   // happening by themselves. The first only lets the delete buttons work, one
@@ -383,6 +388,8 @@ export const nl: Record<keyof typeof en, string> = {
   'discovery.refusedNative.post':
     'met dit exportformaat. Kies er een die wel zou passen, of laat ze achter.',
   'confirm.refusedAck': 'Ik begrijp dat {kinds} ({n} bestanden) niet worden gekopieerd.',
+  'confirm.format.saved': 'Opgeslagen.',
+  'confirm.format.countingAgain': 'De bestanden worden opnieuw geteld.',
   'applyFlag.readFailed':
     'Het is niet gelukt te lezen of het automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden aan staat:',
   'applyFlag.config.pre': 'Op deze appliance staat de waarde in het configuratiebestand van de mapping',

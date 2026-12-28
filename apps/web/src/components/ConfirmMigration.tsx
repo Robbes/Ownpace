@@ -16,7 +16,8 @@ import { PathsAtStartNote } from './PathsAtStartNote.tsx';
 import { DestinationSpaceLines } from './DestinationSpace.tsx';
 import { SharedCalendars } from './SharedCalendars.tsx';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { mappingApi, scopeManifestApi, type DiscoveryResponse } from '../services/mapping-service.ts';
+import { mappingApi, scopeManifestApi, type DiscoveryResponse, type Mapping } from '../services/mapping-service.ts';
+import { FormatBeforeStart } from './confirm/FormatBeforeStart.tsx';
 import { forgetMappingLifecycle } from '../services/mapping-cache.ts';
 import { serverMessage } from '../services/api.ts';
 import { fetchPlatformPause } from '../services/platform-service.ts';
@@ -104,6 +105,8 @@ export interface MigrationCount {
   readonly expected: ReadonlyArray<DiscoveryDomain> | undefined;
   /** The source's connection kind, as the detail route answers it: whose manifest rows are true. */
   readonly sourceKind: string | undefined;
+  /** The source's settings as the migration holds them: the format each kind of exported document is saved in. */
+  readonly sourceConfig: Mapping['sourceConfig'] | undefined;
   /** The server's words for a refused count; null while nothing was refused. */
   readonly countRefused: string | null;
   /** Whether the operator holds the platform, read only while a count stands refused. */
@@ -121,6 +124,12 @@ export interface MigrationCount {
    * the migration cannot be read.
    */
   readonly copiedBefore: boolean | undefined;
+  /**
+   * Counts again after a format was saved on this screen (workplan 0189 T13,
+   * F14): `changedAt` is the time the save gave the migration, and `formats`
+   * what it saved. See `useMigrationCount`.
+   */
+  readonly countAgain: (changedAt: string, formats: Readonly<Record<string, string>>) => void;
 }
 
 /**
@@ -264,6 +273,43 @@ export function useMigrationCount(mappingId: string): MigrationCount {
   const domains = countedSinceChange(discovery.data?.domains ?? [], changedAt);
 
   /**
+   * COUNTED AGAIN AFTER A FORMAT WAS SAVED HERE (workplan 0189 T13, F14).
+   *
+   * The count names what a format leaves behind, and since F14 the format can
+   * be changed under it. That save moves the migration's `updatedAt`, and the
+   * preflight's key holds it, so a new count can be asked for. This asks, as
+   * the lifted hold above does: the fifteen minutes start afresh.
+   *
+   * The migration as this screen holds it moves with the save, from the save's
+   * own answer and not from a second read. Its time decides which rows answer
+   * (`countedSinceChange`), so the rows of the count before stop being shown
+   * in the same render, with their tick-box. A read that came later, or failed,
+   * would leave the old numbers on screen as the answer to the new format, and
+   * Start open under them.
+   */
+  const countAgain = React.useCallback(
+    (changed: string, formats: Readonly<Record<string, string>>) => {
+      queryClient.setQueryData<Mapping>(['mapping', mappingId], (held) =>
+        held === undefined
+          ? held
+          : {
+              ...held,
+              updatedAt: changed,
+              sourceConfig: {
+                ...held.sourceConfig,
+                nativeFilePolicies: { ...held.sourceConfig.nativeFilePolicies, ...formats },
+              },
+            },
+      );
+      startedAt.current = Date.now();
+      setGaveUp(false);
+      setCountAsked((n) => n + 1);
+      void queryClient.invalidateQueries({ queryKey: ['discovery', mappingId] });
+    },
+    [mappingId, queryClient],
+  );
+
+  /**
    * START WAITS FOR THE COUNT, FIFTEEN MINUTES AT MOST (the owner, 2026-09-28:
    * *"Hold, up to 15 min"*).
    *
@@ -299,12 +345,14 @@ export function useMigrationCount(mappingId: string): MigrationCount {
     domains,
     expected,
     sourceKind: mapping.data?.sourceType,
+    sourceConfig: mapping.data?.sourceConfig,
     countRefused,
     held,
     gaveUp,
     stillCounting,
     countUnfinished,
     copiedBefore,
+    countAgain,
   };
 }
 
@@ -364,6 +412,9 @@ export function MigrationCountSection({
           {held === true && <> {t('confirm.countAgain')}</>}
         </p>
       )}
+      {/* The format, where the count says to choose one (workplan 0189 T13,
+          F14). A save starts a new count, and the tick was for the old one. */}
+      <FormatBeforeStart mappingId={mappingId} count={count} onSaved={() => onAcked(false)} />
       {/* Beside the count it acknowledges, not in a dialog after the press:
           the thing being confirmed is a number on this screen. */}
       <RefusedNativeAcknowledgement

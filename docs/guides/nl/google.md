@@ -45,7 +45,7 @@ Op de pagina **Accounts** heeft het formulier van deze kaart ook een veld **Hoof
 
 **Formulieren, My Maps, Sites, Jamboards en Apps Scripts zijn in geen enkel formaat te exporteren.** Geen keuze verandert dat. Ze worden één voor één gemeld, met een reden die dat zegt, en niet met een verwijzing naar een instelling die niet zou helpen.
 
-Het geëxporteerde bestand krijgt de naam van het document **plus de extensie van wat er is gemaakt**: een Document "Voorbeeldtekst" komt aan als `Voorbeeldtekst.odt`. **Ze laten staan is de standaard**, en nog steeds de eerlijke: er wordt niets gekopieerd en niets gegokt, elk bestand wordt bij naam gemeld, en u beslist. De afweging tussen de formaten gaat over bewerken: OpenDocument en Office houden een bestand bewerkbaar, en een PDF is een afbeelding van het document, geen document dat nog iemand kan bewerken.
+Het geëxporteerde bestand krijgt de naam van het document **plus de extensie van wat er is gemaakt**: een Document "Voorbeeldtekst" komt aan als `Voorbeeldtekst.odt`. **Elke soort begint op een formaat dat u kunt bewerken.** Dat is Microsoft Office voor Documenten, Spreadsheets en Presentaties, en SVG voor Tekeningen. U kunt voor elke soort een ander formaat kiezen, of een soort laten staan. Een soort die u laat staan wordt niet gekopieerd, en elk bestand ervan wordt met naam gemeld. Het laatste scherm, **Controleren, dan starten**, noemt elke soort die u liet staan, met dezelfde keuze eronder. De afweging tussen de formaten gaat over bewerken: OpenDocument en Office houden een bestand bewerkbaar, en een PDF is een afbeelding van het document, geen document dat nog iemand kan bewerken.
 
 ### Gmail {#gmail}
 

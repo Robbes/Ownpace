@@ -585,10 +585,11 @@ live in [README.md](./README.md), the register.
   paired by its Drive or Dropbox id** ([ADR-0030](./0030-relocation-is-positive-evidence.md)).
   So **nothing is refused for what it measured**. Tests: `a-deck-copied-once-not-nightly`,
   `a-paper-doc-exported-once`.
-- **`nativeFilePolicy` defaults to `refuse`**; the owner chooses per migration and per kind
-  (0042 T9), and every format carries every kind. `EXPORT_STABILITY` records the measurements,
-  taken through the connector like any caller (`an-instrument-that-cannot-take-its-own-reading`),
-  and decides nothing. The confirm screen names a kind left behind.
+- **Unset, `nativeFilePolicy` means `refuse`. The screens start each kind on an editable
+  format** (`SUGGESTED_FORMATS`; the owner, 2026-12-27), chosen per migration and per kind (0042
+  T9); every format carries every kind. `EXPORT_STABILITY` records the measurements, taken through
+  the connector like any caller (`an-instrument-that-cannot-take-its-own-reading`), and decides
+  nothing. The confirm screen names a kind left behind, over the chooser.
 
 ## [ADR-0047: A rollback is a setback](./0047-a-rollback-is-a-setback.md)
 

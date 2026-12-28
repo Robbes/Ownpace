@@ -146,8 +146,8 @@ import { DataTypeIcon, DataTypeLabel } from '../components/icons/data-type-icons
 import { ExperimentalTag, ExperimentalWhy } from '../components/ExperimentalTag.tsx';
 import { Hint } from '../components/Hint.tsx';
 import {
-  LEAVE_ALL_BEHIND,
   NativeFilePolicyChooser,
+  SUGGESTED_FORMATS,
   type NativeFilePolicyByKind,
 } from '../components/NativeFilePolicyChooser.tsx';
 import { PaperFormatChooser, SUGGESTED_PAPER_FORMAT } from '../components/PaperFormatChooser.tsx';
@@ -593,7 +593,7 @@ const StartMigration: React.FC = () => {
   const [whoChosen, setWhoChosen] = useKeptState('whoChosen', false);
   const [providers, setProviders] = useKeptState<ReadonlyArray<StartProvider>>('providers', []);
   const [ticked, setTicked] = useKeptState<Partial<Record<StartProvider, ReadonlyArray<DiscoveryDomain>>>>('ticked', {});
-  const [nativeFormats, setNativeFormats] = useKeptState<NativeFilePolicyByKind>('nativeFormats', LEAVE_ALL_BEHIND);
+  const [nativeFormats, setNativeFormats] = useKeptState<NativeFilePolicyByKind>('nativeFormats', SUGGESTED_FORMATS);
   const [paperFormat, setPaperFormat] = useKeptState<DropboxPaperPolicy>('paperFormat', SUGGESTED_PAPER_FORMAT);
   const [destination, setDestination] = useKeptState<Partial<Record<DiscoveryDomain, string>>>('destination', {});
   // A company's mail through its own app (`PlanChoices`, 0153 open question 5).

@@ -221,8 +221,88 @@ export function refusedPaperDocs(queue: FailuresQueue | undefined): number | und
 /** The connection kind whose formats are its Paper docs' (0150 T3 (d)). */
 const DROPBOX = 'dropbox';
 
+/**
+ * A MIGRATION'S FORMATS AS A SCREEN HOLDS THEM, AND ONE SAVE (workplan 0189
+ * T13, finding F14).
+ *
+ * Two screens change this setting on a migration that exists: this panel on
+ * its own page, and the count before Start (`FormatBeforeStart`), where the
+ * sentence that says *choose one* had nothing under it to choose with. They
+ * share what is below, so the two cannot come to differ about what is in
+ * force, what counts as a change, or what a refused save looks like (hard
+ * rule 5, one level down from the chooser they both draw).
+ *
+ * `landed` is told what the route answered once a save is in, and the save is
+ * not over until it returns: the panel re-reads the migration there, and the
+ * count starts again there.
+ */
+export function useFormats(
+  mappingId: string,
+  sourceType: string,
+  current:
+    | { readonly nativeFilePolicy?: unknown; readonly nativeFilePolicies?: unknown }
+    | undefined,
+) {
+  // WHOSE FORMATS THESE ARE (0150 T3 (d)): a Dropbox migration's one kind,
+  // Paper, or Google's four. Held as the map the route takes, so the save and
+  // the comparison below are the same for both.
+  const paper = sourceType === DROPBOX;
+  const inForce: FormatsByKind = paper ? { paper: paperInForce(current) } : policiesInForce(current);
+  // A key, because `inForce` is a new object on every render and an effect
+  // keyed on it would reset the choice each time anything re-rendered.
+  const inForceKey = keyOf(inForce);
+  const [chosen, setChosen] = React.useState<FormatsByKind>(inForce);
+  const [saving, setSaving] = React.useState(false);
+  const [saved, setSaved] = React.useState<FormatsByKind | null>(null);
+  const [refused, setRefused] = React.useState<
+    ReadonlyArray<{ field: string; reason: string }>
+  >([]);
+  const [failed, setFailed] = React.useState<string | null>(null);
+
+  // What the mapping holds is the source of truth, and it changes under this
+  // screen every time a save lands and the migration is read again. Without
+  // this, a second save would be offered against the value that was on screen
+  // when the page loaded.
+  // Keyed on `inForceKey`, which IS `current`'s meaning: keyed on the object,
+  // this would run on every render.
+  React.useEffect(() => {
+    setChosen(inForce);
+  }, [inForceKey]);
+
+  const save = async (
+    landed: (answer: { readonly updatedAt: string }, saved: FormatsByKind) => unknown,
+  ): Promise<void> => {
+    setSaving(true);
+    // WHAT THE LAST PRESS SAID IS CLEARED BEFORE THIS ONE SPEAKS, and it is the
+    // only thing keeping "Saved" and a refusal off the screen together: the
+    // renders that follow ask `saved !== null` and nothing more. A second,
+    // compound condition on each of them was written first and removed — with
+    // this reset in place no test could reach it, and a branch nothing can
+    // execute is a branch nothing can prove. The sequence it guards (a refusal,
+    // then a successful save) is a test instead.
+    setRefused([]);
+    setFailed(null);
+    setSaved(null);
+    try {
+      const answer = await mappingApi.setNativeFilePolicies(mappingId, chosen);
+      setSaved(chosen);
+      await landed(answer, chosen);
+    } catch (err) {
+      const refusal = revisionRefusals(err);
+      // A refusal that named nothing readable still is not a save that worked:
+      // it falls through to the server's own sentence rather than to silence.
+      if (refusal !== null && refusal.length > 0) setRefused(refusal);
+      else setFailed(serverMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return { paper, inForce, chosen, setChosen, changed: differs(chosen, inForce), saving, saved, refused, failed, save };
+}
+
 /** What the panel says, by whose formats it holds: the one place the two differ in words. */
-const WORDS: Readonly<
+export const EXPORT_FORMAT_WORDS: Readonly<
   Record<'google' | 'paper', Readonly<Record<'title' | 'consequence' | 'consequenceWhy' | 'refusedBefore' | 'refusedBeforeCount' | 'refusedBeforeWhy', StringKey>>>
 > = {
   google: {
@@ -260,22 +340,14 @@ const ExportPolicyPanel: React.FC<{
 }> = ({ mappingId, sourceType, domains, current }) => {
   const t = useT();
   const queryClient = useQueryClient();
-  // WHOSE FORMATS THESE ARE (0150 T3 (d)): a Dropbox migration's one kind,
-  // Paper, or Google's four. Held as the map the route takes, so the save and
-  // the comparison below are the same for both.
-  const paper = sourceType === DROPBOX;
-  const words = WORDS[paper ? 'paper' : 'google'];
-  const inForce: FormatsByKind = paper ? { paper: paperInForce(current) } : policiesInForce(current);
-  // A key, because `inForce` is a new object on every render and an effect
-  // keyed on it would reset the choice each time anything re-rendered.
-  const inForceKey = keyOf(inForce);
-  const [chosen, setChosen] = React.useState<FormatsByKind>(inForce);
-  const [saving, setSaving] = React.useState(false);
-  const [saved, setSaved] = React.useState<FormatsByKind | null>(null);
-  const [refused, setRefused] = React.useState<
-    ReadonlyArray<{ field: string; reason: string }>
-  >([]);
-  const [failed, setFailed] = React.useState<string | null>(null);
+  // What is in force, what is chosen and the one save: shared with the count
+  // before Start (`useFormats`).
+  const { paper, chosen, setChosen, changed, saving, saved, refused, failed, save: saveFormats } = useFormats(
+    mappingId,
+    sourceType,
+    current,
+  );
+  const words = EXPORT_FORMAT_WORDS[paper ? 'paper' : 'google'];
 
   // The same key the Failures screen uses, so the two share one cache rather
   // than each holding its own idea of the queue. `enabled` keeps this off the
@@ -288,17 +360,6 @@ const ExportPolicyPanel: React.FC<{
     staleTime: 30_000,
   });
   const refusedCount = (paper ? refusedPaperDocs : refusedByPolicy)(queues?.[mappingId]);
-
-  // What the mapping holds is the source of truth, and it changes under this
-  // panel every time a save lands and the query refetches. Without this, a
-  // second save would be offered against the value that was on screen when the
-  // page loaded.
-  // Keyed on `inForceKey`, which IS `current`'s meaning: keyed on the object,
-  // this would run on every render.
-  React.useEffect(() => {
-    setChosen(inForce);
-  }, [inForceKey]);
-  const changed = differs(chosen, inForce);
 
   const verdict = mayRevise('source.nativeFilePolicy');
 
@@ -321,34 +382,9 @@ const ExportPolicyPanel: React.FC<{
   const carriesGoogleFiles = carriesGoogleNativeFiles(wizardTypeForConnectionKind(sourceType));
   if (!(paper || carriesGoogleFiles) || !domains.includes('file')) return null;
 
-  const save = async () => {
-    setSaving(true);
-    // WHAT THE LAST PRESS SAID IS CLEARED BEFORE THIS ONE SPEAKS, and it is the
-    // only thing keeping "Saved" and a refusal off the screen together: the
-    // three renders below ask `saved !== null` and nothing more. A second,
-    // compound condition on each of them was written first and removed — with
-    // this reset in place no test could reach it, and a branch nothing can
-    // execute is a branch nothing can prove. The sequence it guards (a refusal,
-    // then a successful save) is a test instead.
-    setRefused([]);
-    setFailed(null);
-    setSaved(null);
-    try {
-      await mappingApi.setNativeFilePolicies(mappingId, chosen);
-      setSaved(chosen);
-      // The panel reads its current value off the detail query, so the save is
-      // not finished until that has been re-read.
-      await queryClient.invalidateQueries({ queryKey: ['mapping', mappingId] });
-    } catch (err) {
-      const refusal = revisionRefusals(err);
-      // A refusal that named nothing readable still is not a save that worked:
-      // it falls through to the server's own sentence rather than to silence.
-      if (refusal !== null && refusal.length > 0) setRefused(refusal);
-      else setFailed(serverMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  };
+  // The panel reads its current value off the detail query, so the save is
+  // not finished until that has been re-read.
+  const save = () => saveFormats(() => queryClient.invalidateQueries({ queryKey: ['mapping', mappingId] }));
 
   return (
     <section className="mt-8 p-4 bg-white border border-gray-200 rounded-lg">
