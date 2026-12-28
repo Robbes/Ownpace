@@ -317,7 +317,7 @@ describe('in Dutch', () => {
     getPick.mockResolvedValue(PICKED_SMALL);
     renderCard('nl');
     expect(await screen.findByRole('heading', { name: STRINGS.nl['billing.pick.title'] })).toBeVisible();
-    expect(screen.getByText('U koos Klein. Als basis betaalt u elke maand Klein, tot u het verlaagt; gebruikt u meer, dan betaalt u het pakket dat daarbij hoort.')).toBeVisible();
+    expect(screen.getByText('U hebt Klein gekozen. Als basis betaalt u elke maand Klein, tot u het verlaagt; gebruikt u meer, dan betaalt u het pakket dat daarbij hoort.')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Kies Middel' }));
     expect(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Bestelling met betalingsverplichting' }),

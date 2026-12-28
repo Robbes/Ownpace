@@ -291,21 +291,21 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.mark.moved': 'Nieuw adres doorgegeven',
   'whoWrites.mark.kept': 'Blijft zoals het is',
 
-  'whoWrites.sender.reading': 'Hun laatste mail wordt opnieuw gelezen…',
+  'whoWrites.sender.reading': 'De laatste mail van deze afzender wordt opnieuw gelezen…',
   'whoWrites.sender.failed': 'Niet gelezen:',
   'whoWrites.sender.nothingSent': 'Ownpace verstuurt niets. Dit doet u zelf:',
-  'whoWrites.way.link': 'Open hun afmeldpagina op {host}',
+  'whoWrites.way.link': 'Open de afmeldpagina op {host}',
   'whoWrites.way.mail': 'Schrijf naar {address} vanuit uw eigen mailprogramma',
   'whoWrites.way.providerPage': 'Open de abonnementenpagina van {provider}',
   'whoWrites.way.inMail':
-    'Of open hun mail van {day} in uw oude mailbox: zo’n mail heeft onderaan een eigen link.',
-  'whoWrites.way.none': 'Hun mail biedt geen afmeldlink die Ownpace kan lezen.',
+    'Of open de mail van {day} in uw oude mailbox: zo’n mail heeft onderaan een eigen link.',
+  'whoWrites.way.none': 'Deze mail biedt geen afmeldlink die Ownpace kan lezen.',
   'whoWrites.way.keep':
-    'Wilt u dit houden? Geef hun dan eerst uw nieuwe adres, {new}, op hun site of door hen te antwoorden. Komt hun mail op het nieuwe adres aan, stop dan de oude.',
+    'Wilt u dit houden? Geef de afzender dan eerst uw nieuwe adres, {new}, op de site of in een antwoord. Komt de mail op het nieuwe adres aan, stop dan de oude.',
   'whoWrites.withheld.not_confirmed':
-    'Er wordt geen link getoond: uw oude aanbieder heeft niet bevestigd dat deze mail echt van {domain} kwam. Gebruik geen link uit zo’n mail; ga zelf naar hun site.',
+    'Er wordt geen link getoond: uw oude aanbieder heeft niet bevestigd dat deze mail echt van {domain} kwam. Gebruik geen link uit zo’n mail; ga zelf naar de site van de afzender.',
   'whoWrites.withheld.message_gone':
-    'Hun laatste mail staat niet meer waar hij stond, dus de links zijn niet te lezen. Open een nieuwere mail van hen: die heeft onderaan een eigen link.',
+    'De laatste mail van deze afzender staat niet meer waar hij stond, dus de links zijn niet te lezen. Open een nieuwere mail van deze afzender: die heeft onderaan een eigen link.',
   'whoWrites.do.label': 'Wat hebt u gedaan?',
   'whoWrites.do.stopped': 'Ik heb dit gestopt',
   'whoWrites.do.moved': 'Ik heb mijn nieuwe adres doorgegeven',

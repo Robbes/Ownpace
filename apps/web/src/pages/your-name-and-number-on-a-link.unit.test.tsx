@@ -135,7 +135,7 @@ describe('your name and number, for the people you send a link to', () => {
   it('says a refused name in the reader’s language, by its code, and nothing as saved', async () => {
     memberSetMine.mockRejectedValue(refusedWith('sender_name_refused'));
     renderScreen('nl');
-    const name = await screen.findByLabelText('Uw naam, zoals zij u kennen');
+    const name = await screen.findByLabelText('Uw naam, zoals de ontvanger u kent');
     await userEvent.clear(name);
     await userEvent.type(name, 'www.bank.example');
     await userEvent.click(screen.getByRole('button', { name: 'Naam en nummer opslaan' }));

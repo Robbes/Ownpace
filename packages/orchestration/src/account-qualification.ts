@@ -215,7 +215,7 @@ export function unansweredFace(err: unknown, provider: string): QualifiedDomain 
   return {
     answer: 'unknown',
     reason: 'refused',
-    ...inBoth({ en: `Could not be read: ${words}`, nl: `Kon niet worden gelezen: ${wordsNl}` }),
+    ...inBoth({ en: `Could not be read: ${words}`, nl: `Lezen is niet gelukt: ${wordsNl}` }),
   };
 }
 

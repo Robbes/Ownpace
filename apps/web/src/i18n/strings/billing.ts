@@ -332,8 +332,8 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.pick.lead':
     'Uw pakket volgt uw gebruik. U mag een hoger pakket kiezen, zoals voor een hogere synchronisatiefrequentie (tot iedere 15 minuten) of voor meer te migreren data: dat betaalt u dan als basis elke maand, tot u het verlaagt.',
   'billing.pick.standing':
-    'U koos {tier}. Als basis betaalt u elke maand {tier}, tot u het verlaagt; gebruikt u meer, dan betaalt u het pakket dat daarbij hoort.',
-  'billing.pick.standingThisMonth': 'U koos {tier}: deze maand betaalt u als basis {tier}.',
+    'U hebt {tier} gekozen. Als basis betaalt u elke maand {tier}, tot u het verlaagt; gebruikt u meer, dan betaalt u het pakket dat daarbij hoort.',
+  'billing.pick.standingThisMonth': 'U hebt {tier} gekozen. Deze maand betaalt u als basis {tier}.',
   'billing.pick.lowered': 'Vanaf {date} betaalt u als basis elke maand {tier}.',
   'billing.pick.loweredToNone': 'Vanaf {date} bepaalt uw gebruik weer uw pakket.',
   'billing.pick.alpha':

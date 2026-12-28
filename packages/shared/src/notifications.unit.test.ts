@@ -871,7 +871,7 @@ describe('the yes mail, as the owner chose it (workplan 0177 §8, D11 (a))', () 
   const FIRST = {
     en: { asked: 'You asked Ownpace for access. The answer is yes.', code: 'You used a code from someone you know. You are in.' },
     nl: {
-      asked: 'U vroeg Ownpace om toegang. Het antwoord is ja.',
+      asked: 'U hebt Ownpace om toegang gevraagd. Het antwoord is ja.',
       code: 'U gebruikte een code van iemand die u kent. U bent toegelaten.',
     },
   } as const;
@@ -989,7 +989,7 @@ describe('the no mail, one text in both languages (workplan 0177 §8, D12 (a))',
       'Do you think we misunderstood you? Reply to this email. A person reads it.',
     ]);
     expect(paragraphs('nl')).toEqual([
-      'U vroeg Ownpace om toegang. Wij kunnen u nu niet toelaten.',
+      'U hebt Ownpace om toegang gevraagd. Wij kunnen u nu niet toelaten.',
       'Wij bewaren uw aanvraag nog 30 dagen en verwijderen die daarna.',
       'Ownpace is open source: u kunt het ook zelf draaien.',
       'Denkt u dat wij u verkeerd begrepen? Beantwoord deze e-mail. Een mens leest uw antwoord.',
@@ -1145,7 +1145,7 @@ describe('an order, confirmed by email (0111 T7, slice 7e)', () => {
           'Gebruik Hier de overeenkomst herroepen op de pagina Facturering in de app, of stuur een ondubbelzinnige verklaring aan support@ownpace.eu. ' +
           'U kunt het modelformulier in §15 van de voorwaarden gebruiken.',
         '',
-        'U vroeg ons direct te beginnen, binnen die 14 dagen. Herroept u, dan betaalt u voor het deel van de dienst dat al geleverd is, ' +
+        'U hebt ons gevraagd direct te beginnen, binnen die 14 dagen. Herroept u, dan betaalt u voor het deel van de dienst dat al geleverd is, ' +
           'naar verhouding van de afgesproken prijs, en niet meer.',
         '',
         'De voorwaarden: https://www.ownpace.eu/nl/voorwaarden.html',

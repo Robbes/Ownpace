@@ -697,7 +697,8 @@ export const nl: Record<keyof typeof en, string> = {
   'hub.detailError':
     'De details van deze migratie konden niet worden gelezen.',
   'hub.detailError.retry': 'Opnieuw proberen',
-  'hub.grantWithdrawn': 'Degene die gemigreerd wordt, heeft op {date} de toegang ingetrokken, dus deze migratie kopieert niets meer.',
+  'hub.grantWithdrawn':
+    'De persoon van wie het account is, heeft op {date} de toegang ingetrokken, dus deze migratie kopieert niets meer.',
   'hub.grantWithdrawn.next':
     'Stuur een nieuwe toegangslink als die persoon akkoord is om verder te gaan. Links worden per persoon gemaakt: zie Links hieronder.',
   'hub.deletions.name': 'Verwijderingen',
@@ -727,7 +728,7 @@ export const nl: Record<keyof typeof en, string> = {
   'runs.empty': 'Er zijn nog geen rondes uitgevoerd. Ze verschijnen hier na de eerste ronde.',
   'runs.truncated': 'Alleen de nieuwste rondes worden getoond — oudere bestaan, maar staan niet in de lijst.',
   'runs.eventsTruncated': 'Alleen de nieuwste logregels — eerdere worden niet getoond.',
-  'runs.error': 'Kon de uitvoeringsgeschiedenis van deze migratie niet lezen.',
+  'runs.error': 'Het is niet gelukt de uitvoeringsgeschiedenis van deze migratie te lezen.',
   'runs.items.one': '1 item in deze ronde',
   'runs.items.many': '{n} items in deze ronde',
   'runs.cutOff.pass':
@@ -849,7 +850,7 @@ export const nl: Record<keyof typeof en, string> = {
   'view.person.time.upToHours': 'Hoogstens nog {high} uur.',
   'view.person.time.notYet': 'Hoe lang nog, is nog niet bekend. Na een paar keer kopiëren weten we meer.',
   'view.person.pause.ceiling': '{provider} heeft de daglimiet voor downloaden bereikt. Het kopiëren gaat verder na {resets}.',
-  'view.person.pause.ceiling.unknown': '{provider} heeft de daglimiet voor downloaden bereikt. Het kopiëren gaat verder zodra die reset.',
+  'view.person.pause.ceiling.unknown': '{provider} heeft de daglimiet voor downloaden bereikt. Het kopiëren gaat verder zodra de limiet weer vrij is.',
   'view.person.pause.ceiling.why':
     'Deze limiet is van uw oude aanbieder, niet van ons. Gaan wij eroverheen, dan kunt u ongeveer een dag niet in uw eigen mailbox. Daarom stopt het kopiëren al eerder. De volgende keer gaat het verder waar het was gebleven.',
   'view.person.pause.dataCeiling': 'Het kopiëren wacht op een keuze van {who}. Er gaat niets verloren.',
@@ -962,7 +963,7 @@ export const nl: Record<keyof typeof en, string> = {
     'We hebben het kopiëren voor uw organisatie gepauzeerd terwijl we iets nakijken.',
   'pause.organisation.why':
     'Deze pauze geldt alleen voor uw organisatie en verandert niets aan wat al gekopieerd is. Een migratie die bezig was, is gestopt. Het kopiëren gaat vanaf daar vanzelf verder zodra we de pauze opheffen. Wat u tijdens de pauze probeerde te starten, is niet gestart: probeer het daarna opnieuw.',
-  'lane.intro': 'Het oude account blijft het nieuwe voeden en er wordt niets verwijderd.',
+  'lane.intro': 'Nieuwe items in het oude account komen ook in het nieuwe, en niets wordt verwijderd.',
   'lane.why':
     'Uw pakket daalt niet zolang dit loopt: het pad houdt zijn plek tot u het beëindigt, net als een migratie die nog niet klaar is. Verwijderingen in het oude account worden niet meer gesynchroniseerd — wat u daar weghaalt, blijft in het nieuwe account staan. Wat u daar wijzigt, overschrijft de kopieën in het nieuwe account niet meer. We factureren niet langer dan twaalf maanden zonder het u opnieuw te vragen.',
   'lane.confirm': 'Blijven synchroniseren, uw pakket blijft gelijk',

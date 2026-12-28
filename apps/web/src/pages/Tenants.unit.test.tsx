@@ -237,7 +237,7 @@ describe('inviting', () => {
     renderScreen();
     await screen.findByText('collega@acme.nl');
     expect(screen.getByText('We email them where to sign in; they appear above as invited.')).toBeInTheDocument();
-    expect(STRINGS.nl['tenants.invite.hint']).toBe('We mailen hoe zij zich aanmelden; hierboven staan ze als uitgenodigd.');
+    expect(STRINGS.nl['tenants.invite.hint']).toBe('De genodigde krijgt een mail over aanmelden en staat hierboven als uitgenodigd.');
   });
 
   it('says under a pale Invite that an address comes first, and stops once one is typed (0189 T7, g)', async () => {

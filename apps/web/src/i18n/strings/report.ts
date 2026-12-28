@@ -235,11 +235,11 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.verdict.complete':
     'De kopie is klaar. Aangekomen: {arrived}. Er is niets mislukt, en niets wacht op uw beslissing.',
   'migrationReport.verdict.notAllCopied':
-    'De kopie is klaar, maar niet elk item kon mee. Aangekomen: {arrived}. Kon niet mee: {notCopied}.',
+    'De kopie is klaar, maar niet elk item kon mee. Aangekomen: {arrived}. Niet meegekomen: {notCopied}.',
   'migrationReport.verdict.decisionsPending':
-    'De kopie is klaar, maar sommige items wachten nog op uw beslissing. Aangekomen: {arrived}. Kon niet mee: {notCopied}.',
+    'De kopie is klaar, maar sommige items wachten nog op uw beslissing. Aangekomen: {arrived}. Niet meegekomen: {notCopied}.',
   'migrationReport.verdict.recentOnly':
-    'Alleen de afgelopen 90 dagen van {types}: wat ouder is, staat alleen nog in het oude account. Aangekomen: {arrived}. Kon niet mee: {notCopied}.',
+    'Alleen de afgelopen 90 dagen van {types}: wat ouder is, staat alleen nog in het oude account. Aangekomen: {arrived}. Niet meegekomen: {notCopied}.',
   'migrationReport.verdict.recentOnly.decisions': 'Sommige items wachten nog op uw beslissing.',
   'migrationReport.verdict.inProgress': 'Nog bezig: dit is de tussenstand.',
   'migrationReport.arrived.heading': 'Wat er is aangekomen',
@@ -247,7 +247,7 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.col.found': 'Aangetroffen',
   'migrationReport.col.arrived': 'Aangekomen',
   'migrationReport.col.leftAsIs': 'Ongemoeid gelaten',
-  'migrationReport.col.couldNotCome': 'Kon niet mee',
+  'migrationReport.col.couldNotCome': 'Niet meegekomen',
   'migrationReport.leftBehind': 'Hiervan {n} bewust achtergelaten.',
   'migrationReport.notCounted': 'niet geteld',
   'migrationReport.why': 'Waarom:',

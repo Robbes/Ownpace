@@ -172,7 +172,7 @@ export const nl: Record<keyof typeof en, string> = {
   'give.willSee': 'U ziet hier wanneer hij is gebruikt. Die persoon is dan toegelaten.',
   'give.privacy':
     'Wij ontvangen de naam en de boodschap op de kaart nooit. Wij bewaren dat u iemand aanbeval, een vingerafdruk van de code, de taal van de kaart, de datums, en welke aanvraag het werd.',
-  'give.yourName.hint': 'Wordt getoond op de pagina waar zij uw code typen.',
+  'give.yourName.hint': 'Staat op de pagina waar de ontvanger uw code typt.',
   'give.language': 'Taal van de kaart',
   'give.make': 'Maak een aanbeveling',
   'give.making': 'Uw aanbeveling wordt gemaakt…',

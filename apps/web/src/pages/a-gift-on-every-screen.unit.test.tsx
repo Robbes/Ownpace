@@ -401,8 +401,8 @@ describe('the giver’s name, asked once before their first card (0177 §12, T9)
     window.localStorage.setItem('ownpace.locale', 'nl');
     answers({ ...ME, displayName: null });
     wrap(<Give />);
-    const field = await screen.findByLabelText('Uw naam, zoals zij u kennen');
-    expect(field).toHaveAccessibleDescription('Wordt getoond op de pagina waar zij uw code typen.');
+    const field = await screen.findByLabelText('Uw naam, zoals de ontvanger u kent');
+    expect(field).toHaveAccessibleDescription('Staat op de pagina waar de ontvanger uw code typt.');
   });
 });
 

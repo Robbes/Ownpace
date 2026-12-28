@@ -520,7 +520,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Niet per map gegroepeerd: de oude aanbieder gaf niet aan in welke map elk item staat.',
   'tenants.title': 'Team & organisatie',
   'tenants.intro':
-    'Wie zich bij deze organisatie kan aanmelden en wat zij mogen.',
+    'Wie zich bij deze organisatie kan aanmelden, en wat ieder mag.',
   'tenants.noTenant': 'Geen organisatie in deze sessie.',
   'tenants.selfDemotionArmed':
     'Hiermee verlaagt u uw eigen rol; u kunt dit mogelijk niet zelf terugdraaien.',
@@ -531,8 +531,8 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.org.phone.save': 'Opslaan',
   'tenants.org.phone.saved': 'Opgeslagen.',
   'tenants.sender.heading': 'Als u iemand een link stuurt',
-  'tenants.sender.intro': 'De pagina die zij openen, noemt u als afzender, met een nummer ter controle.',
-  'tenants.sender.name': 'Uw naam, zoals zij u kennen',
+  'tenants.sender.intro': 'De pagina achter de link noemt u als afzender, met een nummer ter controle.',
+  'tenants.sender.name': 'Uw naam, zoals de ontvanger u kent',
   'tenants.sender.name.hint': 'Zonder naam toont de pagina het adres waarmee u inlogt.',
   'tenants.sender.phone': 'Uw eigen telefoonnummer',
   'tenants.sender.phone.hint': 'Zonder nummer toont de pagina het nummer van de organisatie.',
@@ -567,14 +567,14 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.members.resend': 'Opnieuw sturen',
   'tenants.readOnly': 'Uw rol hier is alleen-lezen. Een eigenaar of beheerder beheert de leden.',
   'tenants.invite.heading': 'Iemand uitnodigen',
-  'tenants.invite.hint': 'We mailen hoe zij zich aanmelden; hierboven staan ze als uitgenodigd.',
+  'tenants.invite.hint': 'De genodigde krijgt een mail over aanmelden en staat hierboven als uitgenodigd.',
   'tenants.invite.mail.sent': 'Uitnodiging gemaild naar {email}.',
   'tenants.invite.mail.off':
-    'Uitnodiging voor {email} opgeslagen, maar deze installatie verstuurt geen e-mail: vertel het hun zelf.',
+    'Uitnodiging voor {email} opgeslagen, maar deze installatie verstuurt geen e-mail: vertel het die persoon zelf.',
   'tenants.invite.mail.failed':
-    'Uitnodiging voor {email} opgeslagen, maar de e-mail kon niet worden verstuurd. Stuur opnieuw, of vertel het hun zelf.',
+    'Uitnodiging voor {email} opgeslagen, maar de e-mail kon niet worden verstuurd. Stuur opnieuw, of vertel het die persoon zelf.',
   'tenants.invite.mail.limited':
-    'Uitnodiging voor {email} opgeslagen, maar de uitnodigingsmails van vandaag zijn op. Stuur morgen opnieuw, of vertel het hun zelf.',
+    'Uitnodiging voor {email} opgeslagen, maar de uitnodigingsmails van vandaag zijn op. Stuur morgen opnieuw, of vertel het die persoon zelf.',
   'tenants.invite.email': 'E-mailadres',
   'tenants.invite.role': 'Rol',
   'tenants.invite.adminCan':

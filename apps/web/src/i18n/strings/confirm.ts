@@ -386,7 +386,7 @@ export const nl: Record<keyof typeof en, string> = {
     'met dit exportformaat. Kies er een die wel zou passen, of laat ze achter.',
   'confirm.refusedAck': 'Ik begrijp dat {kinds} ({n} bestanden) niet worden gekopieerd.',
   'applyFlag.readFailed':
-    'Kon niet lezen of het automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden aan staat:',
+    'Het is niet gelukt te lezen of het automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden aan staat:',
   'applyFlag.config.pre': 'Op deze appliance staat de waarde in het configuratiebestand van de mapping',
   'applyFlag.config.post': '; bewerk het bestand en herstart om dit te wijzigen.',
   'autoApply.on':
@@ -413,7 +413,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirm.noMappings.more':
     'Op Docker is dat de gekoppelde config-map; op Windows C:\\ProgramData\\Ownpace\\config. Kopieer mapping.json.example, vul uw bron en doel in, verwijs naar geheimen via de naam van een omgevingsvariabele en herstart de appliance: de map wordt eenmalig bij het starten gelezen. De volledige uitleg staat in docs/selfhost-quickstart.md, stap 3.',
   'confirm.start': 'Start migratie',
-  'confirm.startError': 'Kon niet starten:',
+  'confirm.startError': 'Starten is niet gelukt:',
   'confirm.startErrorFallback': 'het verzoek is mislukt',
   'confirm.countError': 'Het inventariseren is niet gestart:',
   'confirm.countAgain': 'Dit scherm gaat vanzelf verder zodra een migratie weer begint.',
@@ -524,7 +524,7 @@ export const nl: Record<keyof typeof en, string> = {
   'decisions.waiting': 'Vraagt om een beslissing',
   'decisions.intro':
     'Veranderingen die de synchronisatie opmerkte en waarover alleen u beslist; niets gebeurt tot u antwoordt.',
-  'decisions.readError': 'Kon niet lezen wat op u wacht.',
+  'decisions.readError': 'Het is niet gelukt te lezen wat op u wacht.',
   'decisions.dismiss': 'Terzijde leggen',
   'decisions.sharedAddress.shared_s': 'Eén gedeeld postvak',
   'decisions.sharedAddress.distribution_d': 'Een distributielijst',
