@@ -60,15 +60,15 @@ const BOUNDARIES: readonly BoundaryCopy[] = [
       heading: 'Where your data came from',
       body:
         'We have never deleted anything from it. Not during the migration, not at the end of it, ' +
-        'and not when you close your account — the only thing this product has ever done to an ' +
-        'old account is read it. Whatever is in there stays exactly as it is, and it is not ours to ' +
+        'and not when you close your account. The only thing Ownpace has ever done to an old ' +
+        'account is read it. Whatever is in there stays exactly as it is, and it is not ours to ' +
         'remove.',
     },
     nl: {
       heading: 'Waar uw gegevens vandaan kwamen',
       body:
         'Wij hebben daar nooit iets verwijderd. Niet tijdens de migratie, niet aan het eind ervan ' +
-        'en niet wanneer u uw account sluit — het enige wat dit product ooit met een oud account doet, ' +
+        'en niet wanneer u uw account sluit. Het enige wat Ownpace ooit met een oud account doet, ' +
         'is het lezen. Wat daar staat, blijft precies zoals het is, en het is niet aan ons om het ' +
         'weg te halen.',
     },
@@ -80,20 +80,20 @@ const BOUNDARIES: readonly BoundaryCopy[] = [
     en: {
       heading: 'Where your data went',
       body:
-        'The mail, calendars, contacts and files we copied are in your own system, in your own ' +
-        'account, and they stay there. Closing your account does not reach into your new mailbox ' +
-        'and does not remove a single message from it. What we erase is our RECORD of the move — ' +
-        'the list of what was copied where, and everything we stored to do the copying — not the ' +
-        'copies themselves.',
+        'The mail, calendars, contacts and files we copied are in your own account, and they stay ' +
+        'there. Closing your account does not reach into your new mailbox and does not remove a ' +
+        'single message from it. What we erase is our record of the migration, not the copies ' +
+        'themselves. That record is the list of what was copied where, and everything we stored to ' +
+        'do the copying.',
     },
     nl: {
       heading: 'Waar uw gegevens naartoe zijn gegaan',
       body:
         'De e-mail, agenda’s, contacten en bestanden die wij hebben gekopieerd, staan in uw ' +
-        'eigen systeem, in uw eigen account, en die blijven daar. Het sluiten van uw account ' +
-        'komt niet aan uw nieuwe postvak en verwijdert daar geen enkel bericht. Wat wij wissen is ' +
-        'onze REGISTRATIE van de migratie — de lijst van wat waarheen is gekopieerd, en alles ' +
-        'wat wij hebben opgeslagen om te kunnen kopiëren — niet de kopieën zelf.',
+        'eigen account, en die blijven daar. Het sluiten van uw account komt niet aan uw nieuwe ' +
+        'postvak en verwijdert daar geen enkel bericht. Wat wij wissen is onze registratie van de ' +
+        'migratie, niet de kopieën zelf. Die registratie is de lijst van wat waarheen is ' +
+        'gekopieerd, en alles wat wij hebben opgeslagen om te kunnen kopiëren.',
     },
   },
 ];
@@ -114,9 +114,9 @@ export function erasureNeverTouches(lang: 'en' | 'nl' = 'en'): readonly ErasureB
 export function erasureScopeText(lang: 'en' | 'nl' = 'en'): string {
   const opener =
     lang === 'nl'
-      ? '"Verwijder mijn gegevens" betekent hier onze gegevens over u — niet uw eigen gegevens. ' +
+      ? '"Verwijder mijn gegevens" betekent hier onze gegevens over u, niet uw eigen gegevens. ' +
         'Twee dingen raken wij nooit aan:'
-      : '"Delete my data" here means our data about you — not your own data. There are two things ' +
+      : '"Delete my data" here means our data about you, not your own data. There are two things ' +
         'we never touch:';
   return [opener, ...erasureNeverTouches(lang).map((b) => `${b.heading}: ${b.body}`)].join('\n\n');
 }

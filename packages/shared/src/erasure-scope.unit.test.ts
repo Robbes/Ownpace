@@ -59,7 +59,7 @@ describe('the target reassurance answers the frightening reading', () => {
     expect(target.body).toMatch(/does not reach into|not remove a single message/i);
   });
 
-  it('distinguishes our RECORD of the move from the copies themselves', () => {
+  it('distinguishes our record of the migration from the copies themselves', () => {
     // The whole distinction in one clause: without it, "we erase everything
     // about your migration" is indistinguishable from "we take the mail back".
     expect(target.body).toMatch(/record/i);
