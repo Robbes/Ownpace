@@ -76,6 +76,9 @@ Three Dutch shapes come from English and are not Dutch:
   may sound like one.
 - **The server's own tokens**, such as `PASS` and `FAIL` (the glossary's prose
   boundary).
+- **The dash in a mail's subject.** *Ownpace — een migratie wacht op u.* It
+  parts the sender's name from what the mail is about, and joins no two
+  thoughts. The owner keeps it (2026-12-28).
 
 ## The owner's own words
 

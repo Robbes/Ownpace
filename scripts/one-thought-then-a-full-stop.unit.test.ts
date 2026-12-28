@@ -49,6 +49,14 @@
  * mends a sentence lowers the number in the same change: the test fails on
  * less than it holds too, so that no room is left for the next one.
  *
+ * A MAIL'S SUBJECT KEEPS ITS DASH. Asked on 2026-12-28, the owner answered:
+ * *"mail's subject keep its dash: yes"*. In *Ownpace — een migratie wacht op
+ * u* the dash parts the sender's name from what the mail is about. It joins
+ * no two thoughts, which is what the note's second line is about. So a text
+ * that opens with *Ownpace —* and holds no other dash is not counted
+ * (`isSubjectWithItsDash`). The mails carried 40 texts with a dash that day,
+ * and 36 of them were subjects.
+ *
  * NOT READ. The legal texts (`site/legal/`): they are version 1.0 and the
  * owner's, and a legal text may sound like one. The operator's screens,
  * which are English only and no tester's. The server's other sentences (the
@@ -102,6 +110,15 @@ const SAYS: Readonly<Record<Mark, string>> = {
 /** The em dash anywhere, and the en dash with a space on each side. A range (*2–3 dagen*) is no dash. */
 export function hasLongDash(text: string): boolean {
   return /\u2014|\s\u2013\s/.test(text);
+}
+
+/**
+ * A mail's subject with the one dash the owner keeps (2026-12-28): the
+ * sender's name, a dash, and what the mail is about. A second dash in it is
+ * an aside like any other.
+ */
+export function isSubjectWithItsDash(text: string): boolean {
+  return /^Ownpace \u2014 [^\u2014]*$/.test(text) && !/\s\u2013\s/.test(text);
 }
 
 /** A semicolon a reader sees. `&amp;` and its kind end on one and are none. */
@@ -186,7 +203,7 @@ export type Text = { readonly where: string; readonly text: string };
 export function marksIn(texts: ReadonlyArray<Text>, dutch: boolean, lines = false): Record<Mark, Text[]> {
   const found: Record<Mark, Text[]> = { dash: [], semicolon: [], colon: [], long: [], kon: [], uHeeft: [], capitals: [] };
   for (const entry of texts) {
-    if (hasLongDash(entry.text)) found.dash.push(entry);
+    if (hasLongDash(entry.text) && !isSubjectWithItsDash(entry.text)) found.dash.push(entry);
     if (hasSemicolon(entry.text)) found.semicolon.push(entry);
     if (hasJoiningColon(entry.text)) found.colon.push(entry);
     if (!lines && hasLongSentence(entry.text)) found.long.push(entry);
@@ -289,7 +306,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/verify.ts': { en: { semicolon: 4, colon: 4, long: 2 }, nl: { semicolon: 3, colon: 5, long: 2 } },
   'apps/web/src/i18n/strings/who-writes.ts': { en: { semicolon: 5, colon: 4, long: 2 }, nl: { semicolon: 5, colon: 6, long: 1 } },
   'apps/web/src/i18n/informal.ts': { nl: { semicolon: 3, colon: 4 } },
-  'packages/shared/src/notifications.ts': { both: { dash: 40, semicolon: 4, colon: 22, long: 4, capitals: 2 } },
+  'packages/shared/src/notifications.ts': { both: { dash: 4, semicolon: 4, colon: 22, long: 4, capitals: 2 } },
   'site/copy.mjs': { both: { dash: 7, semicolon: 8, colon: 28, long: 16 } },
   'site/pages/en/accessibility.md': { en: { semicolon: 1, colon: 1 } },
   'site/pages/en/alpha-guide.md': { en: { dash: 1, semicolon: 1, colon: 3 } },
@@ -377,10 +394,22 @@ describe('the marks, each read on an example first', () => {
   };
 
   it('finds a long dash, and leaves a range alone', () => {
-    expect(carried('Ownpace — een migratie wacht op u')).toEqual(['dash']);
+    expect(carried('Het hervat morgen vanzelf — u hoeft niets te doen.')).toEqual(['dash']);
     expect(carried('Het duurt lang – soms een week.')).toEqual(['dash']);
     expect(carried('Dat duurt 2–3 dagen.')).toEqual([]);
     expect(carried('Een e-mailadres van 5-10 tekens.')).toEqual([]);
+  });
+
+  // 2026-12-28: the owner keeps the dash in a mail's subject (*"mail's subject keep its dash: yes"*).
+  it('leaves a mail’s subject its dash, and counts a second one, and a dash in any other text', () => {
+    const subject = { where: 'a subject', text: 'Ownpace \u2014 een migratie wacht op u' };
+    const twice = { where: 'a subject with an aside', text: 'Ownpace \u2014 uw migratie \u2014 de eerste \u2014 is klaar' };
+    const line = { where: 'a line', text: 'Het hervat morgen vanzelf \u2014 u hoeft niets te doen.' };
+    expect(isSubjectWithItsDash(subject.text)).toBe(true);
+    expect(isSubjectWithItsDash(twice.text)).toBe(false);
+    expect(isSubjectWithItsDash(line.text)).toBe(false);
+    expect(isSubjectWithItsDash('Ownpace \u2014 a first copy \u2013 and a second')).toBe(false);
+    expect(marksIn([subject, twice, line], true).dash).toEqual([twice, line]);
   });
 
   it('finds a semicolon, and none in an entity', () => {
