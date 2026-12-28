@@ -323,6 +323,9 @@ export const WAIVER_VERSIONS = [
   // The owner, 2026-12-21: "For what it matters, ik waive all nights for alpha releases."
   // And on 2026-12-27, for this release: "I also waive the nights for the 52."
   'v0.2.0-alpha.52',
+  // The owner, 2026-12-21: "For what it matters, ik waive all nights for alpha releases."
+  // And on 2026-12-28, for this release: "I waive the nights for this next alpha"
+  'v0.2.0-alpha.53',
 ];
 /** A GitHub login, as GITHUB_ACTOR gives it; an app's bot ends in `[bot]`. */
 const LOGIN = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}(?:\[bot\])?$/;

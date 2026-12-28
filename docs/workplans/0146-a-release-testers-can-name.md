@@ -4,6 +4,27 @@
 
 ## Status — 2026-12-28 (update this block at the end of every session)
 
+**2026-12-28, later that morning: alpha.53 folded (T2), its nights waived by the owner for this
+release (T4).** alpha.52 was tagged on 2026-12-28 at 06:18 UTC and published (Release run #107,
+after a preflight run of its own; all four images carry their signature). It was not deployed
+before this fold, so live stays on alpha.50 and this release goes there over alpha.50.
+`[Unreleased]` is folded into `0.2.0-alpha.53`, dated 2026-12-28, and `package.json`, the API
+description's `info.version` and `scripts/release-line.json` name it. It carries the rest of the
+first step of workplan 0189 as it stood that morning: *kopiëren* on a member's screens (#2580),
+the Dutch said as a Dutch reader would (#2582), the guides in the screens' words (#2588), the menu's *Privacy and conditions*, which says what was accepted and when (#2589),
+and the yes mail's first sentence in the owner's own words (#2587). And it carries two security
+releases, imapflow 2.15.2 and nodemailer 10.6.11, with Node 26.15.1 and Dependabot's weekly group
+(#2586; 0119's Status has what was read). The owner read the list of their own sentences that the
+first step changed and answered *"Ok on 'your changed sentences'"* (0189, the end of its section
+6). No migration of the ledger and no managed one, and no job schema version (49), pg-boss
+version or identity provider version moved since alpha.50, so a deploy of it over alpha.50,
+alpha.51 or alpha.52 is reversible; over alpha.49 it is one-way, by alpha.50's four migrations.
+The nights are waived in the owner's words of 2026-12-28, *"I waive the nights for this next
+alpha"*: `v0.2.0-alpha.53` joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.54`
+is now the version a waiver is refused for, and `docs/release.md` lists it. A waiver waives the
+wait, not the proof, so C owes one green run of E2E (managed) and one of E2E (self-hosted). C is
+the fold itself: it merges last, and nothing merges between it and the tag.
+
 **2026-12-28, early morning: alpha.52 folded (T2), its nights waived by the owner for this release
 (T4).** alpha.51 was tagged on 2026-12-27 at 21:14 UTC and published the same evening (Release
 run #105). It was not deployed: the owner chose to have the first step of the review in workplan

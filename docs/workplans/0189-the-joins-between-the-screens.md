@@ -814,6 +814,7 @@ Eleven questions, each with the review's advice. T0 is their answers. A question
 - **A mail on closing an organisation, and on reopening it (F28).** The terms say *"We confirm the closing"* (§11). Today the screen confirms it, and for somebody who chose *at once* that screen is gone within the hour. Advice: yes, one mail to the organisation's owner, made of the page's own sentences.
 - **"A few days" on the page after *Send request* (F4).** *"Een mens leest elke aanvraag, dus het kan een paar dagen duren."* Nothing else promises a speed for a request. It is on the page now. Advice: keep it if a few days is what the owner can keep to. Otherwise the sentence stops after *aanvraag*.
 
+**2026-12-28, the owner on the sentences of their own that the first step changed.** Since the owner's word of 2026-12-27 a pull request lists them, and no sentence is asked one by one (the Status block, *What is still open in T0*). The owner was given the list of them as it stood after #2580, the old words beside the new, 42 sentences, and answered: *"Ok on 'your changed sentences'"*. So they stand, the second sentence under Billing's title during the Alpha among them (F29: the owner's choice of 2026-09-24, changed in #2575). Of the sixteen more that #2582 changed, the owner wrote one anew the same morning, the first sentence of the mail that says yes: *"U hebt Ownpace om toegang gevraagd, en bent toegelaten."* (#2587).
 
 ## 7. Decisions and plans this touches
 

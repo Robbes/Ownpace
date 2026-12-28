@@ -4,6 +4,30 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.53] - 2026-12-28
+
+The rest of the first step of workplan 0189 as it stood on the morning after alpha.52, and two
+security releases of libraries the product runs mail through.
+
+One thing has one word. What happens to mail and files is *kopiëren* on a member's screens too,
+as on a relative's pages, and the stage reads *Wordt gekopieerd* (T8). The Dutch no longer
+follows the English where a Dutch reader would say it otherwise: no sentence opens with *Kon*,
+one person is never *zij*, and what somebody did stands in the perfect. The guides say the
+screens' words. The menu has *Privacy and conditions*, which says which version of each text was
+accepted and on which day (T6). The yes mail opens in the owner's own words.
+
+imapflow 2.15.2 is that library's security release of 2026-12-23: an IMAP server that somebody
+enters as their own could stall or crash the process that reads it. nodemailer 10.6.11 hardens
+how a mail address is read. With them come Node 26.15.1, in the images and in the Windows
+payload, and Dependabot's weekly group.
+
+alpha.52 was tagged on 2026-12-28 and was not deployed before this release was folded, so
+whoever deploys this one over alpha.50 gets alpha.51's and alpha.52's changes with it.
+
+No migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
+identity provider version moved since alpha.50. **A deploy of this release over alpha.50,
+alpha.51 or alpha.52 is reversible**; over alpha.49 it is one-way, by alpha.50's four migrations.
+
 ### Added
 
 - **Privacy and conditions, in the menu** (0189 T6). After the yes at the gate, the three texts
