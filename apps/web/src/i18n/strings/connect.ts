@@ -464,6 +464,13 @@ export const en = {
   // where this service carries the provider's app.
   'docs.ownAppFold': 'Only if you want to use your own app',
   'connections.delete': 'Delete',
+  // *Delete* acted at once, a finger's width from *Test* (workplan 0189 T12,
+  // F10). It asks first, with two answers of one size. *Revoked* is the word
+  // the line after a delete already uses (`connections.removed.revoked`).
+  'connections.delete.question':
+    'Delete {name}? The saved sign-in is deleted here, and its access at the provider is revoked where that is possible.',
+  'connections.delete.no': 'No, do not delete',
+  'connections.delete.yes': 'Yes, delete',
   'connections.rotate': 'Replace credentials',
   // The same panel, named for what it does on a row whose kind has a consent
   // button (Google, Dropbox, Microsoft): mint a new token (workplan 0140 T2 (b)).
@@ -493,6 +500,12 @@ export const en = {
   'connections.add': 'Add an account',
   'connections.addAndTest': 'Add and test',
   'connections.added': 'Added',
+  // A test that was refused saves the account all the same (plan 0068). The
+  // button said *Added*, greyed out, under a sentence that says *test again*
+  // (workplan 0189 T12, F10). It tests again now, and the result says first
+  // what became of the account.
+  'connections.testAgain': 'Test again',
+  'connections.savedNotWorking': 'Saved, but the sign-in does not work yet.',
   'connections.role': 'Source or destination?',
   'connections.pickFirst': 'Choose a provider above.',
   'connections.type': 'Provider',
@@ -1183,6 +1196,10 @@ export const nl: Record<keyof typeof en, string> = {
     "Draait u een eigen appliance? Instellingen en commando's staan in de beheerdersdocumenten in de repository.",
   'docs.ownAppFold': 'Alleen als u een eigen oauth-app wilt gebruiken',
   'connections.delete': 'Verwijderen',
+  'connections.delete.question':
+    '{name} verwijderen? De opgeslagen aanmelding wordt hier verwijderd, en de toegang bij de aanbieder wordt ingetrokken waar dat kan.',
+  'connections.delete.no': 'Nee, niet verwijderen',
+  'connections.delete.yes': 'Ja, verwijderen',
   'connections.rotate': 'Inloggegevens vervangen',
   'connections.reconnect': 'Opnieuw verbinden',
   'connections.rotate.hint':
@@ -1203,6 +1220,8 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.add': 'Account toevoegen',
   'connections.addAndTest': 'Toevoegen en testen',
   'connections.added': 'Toegevoegd',
+  'connections.testAgain': 'Opnieuw testen',
+  'connections.savedNotWorking': 'Opgeslagen, maar de aanmelding werkt nog niet.',
   'connections.role': 'Bron of bestemming?',
   'connections.pickFirst': 'Kies hierboven een aanbieder.',
   'connections.type': 'Aanbieder',

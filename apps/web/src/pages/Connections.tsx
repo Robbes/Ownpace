@@ -182,6 +182,10 @@ const StatusIcon: React.FC<{ status: ConnectionSummary['status'] }> = ({ status 
   return <HelpCircle className="w-4 h-4 text-gray-400" />;
 };
 
+/** One answer to *Delete {name}?*: both are drawn with it, so neither is louder than the other. */
+const DELETE_ANSWER =
+  'min-h-[44px] px-3 py-2 text-sm border border-gray-400 rounded-md bg-white text-gray-900 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
 const Row: React.FC<{
   connection: ConnectionSummary;
   onChanged: () => void;
@@ -366,6 +370,22 @@ const Row: React.FC<{
       </div>
     );
   };
+
+  /**
+   * DELETE ASKS FIRST (workplan 0189 T12, F10). It acted at once, a finger's
+   * width from *Test*, on a page that holds the sign-ins a helper collected
+   * from a whole family: one slip cost a consent that somebody else had to
+   * give again. The question stands under the row, with two answers of one
+   * size. The safe one comes first and takes the focus, so the question is
+   * read out with it. A no gives the focus back to *Delete*.
+   */
+  const [asking, setAsking] = React.useState(false);
+  const questionId = React.useId();
+  const deleteButton = React.useRef<HTMLButtonElement>(null);
+  const noButton = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (asking) noButton.current?.focus();
+  }, [asking]);
 
   /** The server decides whether this is allowed; its refusal is the message. */
   const remove = async () => {
@@ -711,8 +731,9 @@ const Row: React.FC<{
             </button>
           )}
           <button
+            ref={deleteButton}
             type="button"
-            onClick={remove}
+            onClick={() => setAsking(true)}
             disabled={testing}
             className="text-sm px-3 py-1.5 border border-gray-300 rounded-md bg-white text-red-700 hover:bg-red-50 disabled:opacity-50"
           >
@@ -720,6 +741,39 @@ const Row: React.FC<{
           </button>
         </div>
       </div>
+
+      {asking && (
+        <div role="group" aria-labelledby={questionId} className="mt-3 border-t border-gray-200 pt-3">
+          <p id={questionId} className="text-sm text-gray-900 break-words">
+            {t('connections.delete.question', { name: connection.displayName })}
+          </p>
+          {/* Two answers of one size, and neither louder: each row of the grid is as tall as the taller one. */}
+          <div className="mt-2 grid auto-rows-fr grid-cols-2 gap-2 sm:max-w-md">
+            <button
+              ref={noButton}
+              type="button"
+              aria-describedby={questionId}
+              className={DELETE_ANSWER}
+              onClick={() => {
+                setAsking(false);
+                deleteButton.current?.focus();
+              }}
+            >
+              {t('connections.delete.no')}
+            </button>
+            <button
+              type="button"
+              className={DELETE_ANSWER}
+              onClick={() => {
+                setAsking(false);
+                void remove();
+              }}
+            >
+              {t('connections.delete.yes')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {rotating && (
         <div className="mt-3 border-t border-gray-200 pt-3">

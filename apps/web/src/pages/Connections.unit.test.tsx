@@ -1009,6 +1009,8 @@ describe('deleting a connection', () => {
     renderPage();
 
     fireEvent.click(await screen.findByText('Delete'));
+    // It asks first (workplan 0189 T12).
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
 
     // The names, verbatim — a person can go and act on those.
     expect(await screen.findByText(/Acme mail/)).toBeTruthy();
@@ -1035,6 +1037,8 @@ describe('deleting a connection', () => {
     renderPage();
 
     fireEvent.click(await screen.findByText('Delete'));
+    // It asks first (workplan 0189 T12).
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
 
     expect(await screen.findByText(new RegExp(STRINGS.en['connections.inUse.unnamed']))).toBeTruthy();
     expect(screen.getByText(new RegExp(STRINGS.en['connections.inUse.reason']))).toBeTruthy();
@@ -1055,6 +1059,8 @@ describe('deleting a connection', () => {
     renderPage();
 
     fireEvent.click(await screen.findByText('Delete'));
+    // It asks first (workplan 0189 T12).
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
 
     expect(await screen.findByText(new RegExp(STRINGS.en['connections.removed.revoked']))).toBeTruthy();
     expect(screen.getByText(new RegExp(STRINGS.en['connections.removed.done']))).toBeTruthy();
@@ -1070,6 +1076,8 @@ describe('deleting a connection', () => {
     renderPage();
 
     fireEvent.click(await screen.findByText('Delete'));
+    // It asks first (workplan 0189 T12).
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
 
     const sentence = await screen.findByText(/Google answered 503/);
     expect(sentence.textContent).toContain(STRINGS.en['connections.removed.failed']);
@@ -1082,6 +1090,8 @@ describe('deleting a connection', () => {
     renderPage();
 
     fireEvent.click(await screen.findByText('Delete'));
+    // It asks first (workplan 0189 T12).
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
 
     expect(await screen.findByText(new RegExp(STRINGS.en['connections.removed.done']))).toBeTruthy();
     expect(screen.queryByText(new RegExp(STRINGS.en['connections.removed.revoked']))).toBeNull();
@@ -1099,6 +1109,8 @@ describe('deleting a connection', () => {
     renderPage();
 
     fireEvent.click(await screen.findByText('Delete'));
+    // It asks first (workplan 0189 T12); the server's refusal follows the yes.
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
 
     expect(await screen.findByText(/Acme mail/)).toBeTruthy();
     expect(screen.getByText(/migration history/)).toBeTruthy();
@@ -1110,6 +1122,8 @@ describe('deleting a connection', () => {
     renderPage();
 
     fireEvent.click(await screen.findByText('Delete'));
+    expect(remove, 'deleted before the question was answered').not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
 
     await waitFor(() => expect(remove).toHaveBeenCalledWith('c1'));
   });
@@ -2734,5 +2748,281 @@ describe('boxes a phone can fill (0189 T11)', () => {
       expect(STRINGS[locale]['account.secret.show']).toBe(STRINGS[locale]['grant.password.show']);
       expect(STRINGS[locale]['account.secret.hide']).toBe(STRINGS[locale]['grant.password.hide']);
     }
+  });
+});
+
+/**
+ * THREE TRAPS ON THE ACCOUNTS PAGE (workplan 0189 T12, finding F10).
+ *
+ * This page holds the sign-ins a helper collected from a whole family. The
+ * review found three places where one slip costs something that somebody else
+ * has to give again.
+ *
+ * 1. **A refused test left a dead button.** A test that is refused saves the
+ *    account all the same (the owner's decision of August, plan 0068, which
+ *    stays). The button then said *Added*, greyed out, under a sentence that
+ *    says *test again*. Nothing on the screen could.
+ * 2. ***Setup steps* threw the form away.** It opened in the same tab, with a
+ *    pasted password in the form it left.
+ * 3. ***Delete* acted at once,** a finger's width from *Test*.
+ */
+describe('three traps on the Accounts page (0189 T12)', () => {
+  const REFUSED = 'The server did not accept these sign-in details. Check them and test again.';
+  const SAVED_NOT_WORKING = {
+    en: 'Saved, but the sign-in does not work yet.',
+    nl: 'Opgeslagen, maar de aanmelding werkt nog niet.',
+  } as const;
+  const inDutch = () => window.localStorage.setItem('ownpace.locale', 'nl');
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+  function renderIn(locale: 'en' | 'nl') {
+    if (locale === 'nl') inDutch();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <LocaleProvider>
+          <MemoryRouter>
+            <Connections />
+          </MemoryRouter>
+        </LocaleProvider>
+      </QueryClientProvider>,
+    );
+  }
+  const said = (locale: 'en' | 'nl', key: keyof typeof STRINGS.en): string => STRINGS[locale][key];
+
+  /** *Add an account* with the card for any mail provider filled in. */
+  const aMailAccount = async (locale: 'en' | 'nl', password: string): Promise<void> => {
+    list.mockResolvedValue([]);
+    renderIn(locale);
+    fireEvent.click(await screen.findByText(said(locale, 'connections.add')));
+    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+    const type = (key: keyof typeof STRINGS.en, value: string) =>
+      fireEvent.change(screen.getByLabelText(new RegExp(`^${said(locale, key)}`)), { target: { value } });
+    type('account.host', 'imap.example.org');
+    type('account.port', '993');
+    type('account.sourceUsername', 'anna@example.org');
+    type('account.sourcePassword', password);
+  };
+  const password = (locale: 'en' | 'nl'): HTMLElement =>
+    screen.getByLabelText(new RegExp(`^${said(locale, 'account.sourcePassword')}`));
+
+  describe.each(['en', 'nl'] as const)('a test that is refused, in %s', (locale) => {
+    it('says that the account is saved and does not work yet, and leaves a button that tests again', async () => {
+      add.mockResolvedValue({ ok: false, id: 'c-first', reason: REFUSED });
+      await aMailAccount(locale, 'the-normal-password');
+      fireEvent.click(screen.getByRole('button', { name: said(locale, 'connections.addAndTest') }));
+
+      const first = await screen.findByText(SAVED_NOT_WORKING[locale]);
+      // Said first, and then why, in the one result.
+      const result = first.closest('p')!.textContent ?? '';
+      expect(result.startsWith(SAVED_NOT_WORKING[locale]), `the result opens with: ${result.slice(0, 60)}`).toBe(true);
+      expect(result.indexOf(REFUSED), 'the reason is not said after it').toBeGreaterThan(0);
+      const again = screen.getByRole('button', { name: said(locale, 'connections.testAgain') });
+      expect(again).toBeEnabled();
+      expect(screen.queryByRole('button', { name: said(locale, 'connections.added') }), 'a greyed-out Added').toBeNull();
+    });
+
+    it('tests again with what is in the form now, and leaves one account: the one that never worked goes first', async () => {
+      add.mockResolvedValueOnce({ ok: false, id: 'c-first', reason: REFUSED }).mockResolvedValueOnce({ ok: true, id: 'c-second' });
+      remove.mockResolvedValue(null);
+      await aMailAccount(locale, 'the-normal-password');
+      fireEvent.click(screen.getByRole('button', { name: said(locale, 'connections.addAndTest') }));
+      await screen.findByText(SAVED_NOT_WORKING[locale]);
+
+      fireEvent.change(password(locale), { target: { value: 'an-app-password' } });
+      fireEvent.click(screen.getByRole('button', { name: said(locale, 'connections.testAgain') }));
+      await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(remove).toHaveBeenCalledWith('c-first');
+      expect(remove.mock.invocationCallOrder[0]!, 'the new one was added before the old one went').toBeLessThan(
+        add.mock.invocationCallOrder[1]!,
+      );
+      expect((add.mock.calls[1]![0] as { values: Record<string, string> }).values.password).toBe('an-app-password');
+
+      // It works now: said, and the form is done.
+      expect(await screen.findByText(new RegExp(said(locale, 'connections.ok').slice(0, 12)))).toBeVisible();
+      expect(screen.queryByText(SAVED_NOT_WORKING[locale])).toBeNull();
+      expect(screen.getByRole('button', { name: said(locale, 'connections.added') })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: said(locale, 'connections.testAgain') })).toBeNull();
+    });
+
+    it('refused a second time, it still does not work, and the button still tests again', async () => {
+      add.mockResolvedValueOnce({ ok: false, id: 'c-first', reason: REFUSED }).mockResolvedValueOnce({ ok: false, id: 'c-second', reason: REFUSED });
+      remove.mockResolvedValue(null);
+      await aMailAccount(locale, 'the-normal-password');
+      fireEvent.click(screen.getByRole('button', { name: said(locale, 'connections.addAndTest') }));
+      await screen.findByText(SAVED_NOT_WORKING[locale]);
+      fireEvent.change(password(locale), { target: { value: 'a-mistyped-app-password' } });
+      fireEvent.click(screen.getByRole('button', { name: said(locale, 'connections.testAgain') }));
+      await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
+      await screen.findByText(SAVED_NOT_WORKING[locale]);
+
+      // The third try takes away the second row, not the first again.
+      add.mockResolvedValueOnce({ ok: true, id: 'c-third' });
+      fireEvent.change(password(locale), { target: { value: 'an-app-password' } });
+      fireEvent.click(screen.getByRole('button', { name: said(locale, 'connections.testAgain') }));
+      await waitFor(() => expect(add).toHaveBeenCalledTimes(3));
+      expect(remove.mock.calls.map(([id]) => id)).toEqual(['c-first', 'c-second']);
+    });
+  });
+
+  it('with nothing changed in the form, tests the saved account again and touches no row', async () => {
+    add.mockResolvedValueOnce({ ok: false, id: 'c-first', reason: 'The server did not answer.' });
+    testConnection.mockResolvedValue({ ok: true });
+    await aMailAccount('en', 'an-app-password');
+    fireEvent.click(screen.getByRole('button', { name: 'Add and test' }));
+    await screen.findByText(SAVED_NOT_WORKING.en);
+    fireEvent.click(screen.getByRole('button', { name: 'Test again' }));
+
+    await waitFor(() => expect(testConnection).toHaveBeenCalledWith('c-first'));
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Added' })).toBeDisabled();
+    expect(screen.queryByText(SAVED_NOT_WORKING.en)).toBeNull();
+  });
+
+  it('adds nothing where the account that never worked could not be taken away, and says why', async () => {
+    add.mockResolvedValueOnce({ ok: false, id: 'c-first', reason: REFUSED });
+    remove.mockRejectedValue(new Error('A migration uses this account.'));
+    await aMailAccount('en', 'the-normal-password');
+    fireEvent.click(screen.getByRole('button', { name: 'Add and test' }));
+    await screen.findByText(SAVED_NOT_WORKING.en);
+    fireEvent.change(password('en'), { target: { value: 'an-app-password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Test again' }));
+
+    expect(await screen.findByText(/A migration uses this account\./)).toBeVisible();
+    expect(add, 'a second account was added beside the first').toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Test again' })).toBeEnabled();
+  });
+
+  describe('an account with a sign-in at the provider', () => {
+    /** Gmail, signed in to: the sign-in lands, and the page saves and tests it at once. */
+    const aSignInLands = async (token: string): Promise<void> => {
+      googleAuthorize.mockResolvedValue({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=s', redirectUri: 'r' });
+      const connect = await screen.findByRole('button', { name: STRINGS.en['account.google.connect'] });
+      await waitFor(() => expect(connect).toBeEnabled());
+      const before = googleAuthorize.mock.calls.length;
+      fireEvent.click(connect);
+      await waitFor(() => expect(googleAuthorize).toHaveBeenCalledTimes(before + 1));
+      await act(async () => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin: window.location.origin,
+            data: { type: 'ownpace-google-consent', state: 's', refreshToken: token, same: true, named: 'anna@gmail.com' },
+          }),
+        );
+      });
+    };
+    const gmail = async (): Promise<void> => {
+      providerClients.mockResolvedValue({ google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' });
+      list.mockResolvedValue([]);
+      vi.spyOn(window, 'open').mockReturnValue({ closed: false, location: { href: '' }, close: () => undefined } as unknown as Window);
+      renderIn('en');
+      fireEvent.click(await screen.findByText('Add an account'));
+      fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
+      fireEvent.change(screen.getByLabelText(/^Username/), { target: { value: 'anna@gmail.com' } });
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it('tests again on the account that is saved, and never takes it away: that would withdraw the sign-in at the provider', async () => {
+      add.mockResolvedValue({ ok: false, id: 'c-gmail', reason: 'Gmail’s API is not switched on.' });
+      testConnection.mockResolvedValue({ ok: true });
+      await gmail();
+      await aSignInLands('1//first');
+      await screen.findByText(SAVED_NOT_WORKING.en);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Test again' }));
+      await waitFor(() => expect(testConnection).toHaveBeenCalledWith('c-gmail'));
+      expect(remove).not.toHaveBeenCalled();
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(await screen.findByRole('button', { name: 'Added' })).toBeDisabled();
+    });
+
+    it('a new sign-in for an account that does not work yet replaces the saved one in place', async () => {
+      add.mockResolvedValue({ ok: false, id: 'c-gmail', reason: 'Gmail’s API is not switched on.' });
+      // Refused again, so nothing is stored, and then accepted.
+      rotate.mockResolvedValueOnce({ ok: false, rotated: false, reason: 'Still not.' }).mockResolvedValueOnce({ ok: true, rotated: true });
+      await gmail();
+      await aSignInLands('1//first');
+      await screen.findByText(SAVED_NOT_WORKING.en);
+
+      await aSignInLands('1//second');
+      await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
+      expect(rotate.mock.calls[0]![0]).toBe('c-gmail');
+      expect(rotate.mock.calls[0]![1]).toMatchObject({ username: 'anna@gmail.com', refreshToken: '1//second' });
+      await screen.findByText(/Still not\./);
+
+      // The row still holds the first sign-in, so the form's second one is sent again, not tested as if stored.
+      fireEvent.click(screen.getByRole('button', { name: 'Test again' }));
+      await waitFor(() => expect(rotate).toHaveBeenCalledTimes(2));
+      expect(rotate.mock.calls[1]![1]).toMatchObject({ refreshToken: '1//second' });
+      expect(testConnection).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(await screen.findByRole('button', { name: 'Added' })).toBeDisabled();
+    });
+
+    it('a second sign-in goes to the account that is saved, and adds no second one', async () => {
+      add.mockResolvedValue({ ok: true, id: 'c-gmail' });
+      rotate.mockResolvedValue({ ok: true, rotated: true });
+      await gmail();
+      await aSignInLands('1//first');
+      await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+      await screen.findByRole('button', { name: 'Added' });
+
+      await aSignInLands('1//second');
+      await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
+      expect(rotate.mock.calls[0]![0]).toBe('c-gmail');
+      expect(rotate.mock.calls[0]![1]).toMatchObject({ refreshToken: '1//second' });
+      expect(add, 'the second sign-in was stored as a second account').toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('opens *Setup steps* in a tab of its own, so what is typed stays', async () => {
+    await aMailAccount('en', 'an-app-password');
+    const steps = screen.getByRole('link', { name: 'Setup steps' });
+    expect(steps).toHaveAttribute('target', '_blank');
+    expect(steps.getAttribute('rel')).toContain('noreferrer');
+    expect(steps).toHaveAttribute('href', '/setup/source/imap');
+  });
+
+  describe.each(['en', 'nl'] as const)('Delete, in %s', (locale) => {
+    const QUESTION = {
+      en: 'Delete Acme migration (source)? The saved sign-in is deleted here, and its access at the provider is revoked where that is possible.',
+      nl: 'Acme migration (source) verwijderen? De opgeslagen aanmelding wordt hier verwijderd, en de toegang bij de aanbieder wordt ingetrokken waar dat kan.',
+    } as const;
+    const open = async (): Promise<HTMLElement> => {
+      list.mockResolvedValue([conn({ usedByMigrations: 0 })]);
+      remove.mockResolvedValue(null);
+      renderIn(locale);
+      const del = await screen.findByRole('button', { name: said(locale, 'connections.delete') });
+      fireEvent.click(del);
+      return del;
+    };
+
+    it('asks first, and deletes nothing until the answer is yes', async () => {
+      await open();
+      const question = screen.getByRole('group', { name: QUESTION[locale] });
+      expect(remove).not.toHaveBeenCalled();
+      const no = within(question).getByRole('button', { name: said(locale, 'connections.delete.no') });
+      const yes = within(question).getByRole('button', { name: said(locale, 'connections.delete.yes') });
+      // Two answers of one size, the safe one first and holding the focus.
+      expect(no.className).toBe(yes.className);
+      expect(no.compareDocumentPosition(yes) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+      expect(no).toHaveFocus();
+
+      fireEvent.click(yes);
+      await waitFor(() => expect(remove).toHaveBeenCalledWith('c1'));
+      expect(remove).toHaveBeenCalledTimes(1);
+    });
+
+    it('a no leaves the account as it is, and gives the focus back to Delete', async () => {
+      const del = await open();
+      fireEvent.click(screen.getByRole('button', { name: said(locale, 'connections.delete.no') }));
+      expect(screen.queryByRole('group', { name: QUESTION[locale] })).toBeNull();
+      expect(remove).not.toHaveBeenCalled();
+      expect(del).toHaveFocus();
+      expect(screen.getByText('Acme migration (source)')).toBeVisible();
+    });
   });
 });
