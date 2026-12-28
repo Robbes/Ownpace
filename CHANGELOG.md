@@ -32,6 +32,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   with a tick you can take off. The paragraphs stand once, above the cards. One line says how
   often and for what: *"You sign in at Google three times: for calendar and contacts, for email,
   and for files. It is the same account each time."* On a phone the screen is 150 words shorter.
+- **PGlite 0.6.4, with its dump tool pglite-tools 0.5.4** (0119). The appliance's embedded database
+  moves from 0.6.3 to 0.6.4, PostgreSQL 19.0 both, so a data directory needs no carry-over. The
+  dump tool moves with it, as each release of the tool names the one PGlite it pairs with. The
+  appliance's end-to-end suite ran on it, with a data directory that the previous release wrote
+  and this build opened, and so did the Windows payload.
 
 ### Security
 
