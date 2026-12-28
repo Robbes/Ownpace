@@ -85,7 +85,10 @@ const SECTION_7: ReadonlyArray<readonly [string, string]> = [
   ['Answer one question.', 'Beantwoord één vraag.'],
   ['Fill in your email address.', 'Vul uw e-mailadres in.'],
   ['Need help? Ask {giver}.', 'Hulp nodig? Vraag het {giver}.'],
-  ['Or write to {support}: a person reads it.', 'Of schrijf naar {support}: daar leest een mens uw bericht.'],
+  // §7 ended this line *: a person reads it.* / *: daar leest een mens uw bericht.* The owner, 2026-12-28,
+  // of the same words in the no mail: *"that is over the top: ofcourse a human reads mail."*, and of the
+  // card: *"Yes, remove it from the card too"*.
+  ['Or write to {support}.', 'Of schrijf naar {support}.'],
   ['Who Ownpace is: {site}', 'Wie Ownpace is, leest u op {site}'],
   ['The code works once, until {date}.', 'De code werkt één keer, tot {date}.'],
   // The door.
@@ -186,6 +189,16 @@ describe('every sentence of §7 the web says is in the dictionary, in both langu
       keys.some((key) => nl[key] === dutch),
       `no key says "${english}" with its Dutch "${dutch}"; it says ${keys.map((k) => `"${nl[k]}"`).join(', ')}`,
     ).toBe(true);
+  });
+});
+
+describe('the card’s help line names the address and says no more (the owner, 2026-12-28)', () => {
+  it('does not say that a person reads what is written there, in either language', () => {
+    expect(en['card.support']).toBe('Or write to {support}.');
+    expect(nl['card.support']).toBe('Of schrijf naar {support}.');
+    for (const words of [...Object.values(en), ...Object.values(nl)]) {
+      expect(words).not.toMatch(/a person reads it|leest een mens/i);
+    }
   });
 });
 

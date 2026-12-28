@@ -1001,6 +1001,11 @@ The perfect and *dan* came the same day, with workplan 0189's sentences. Point 5
 the address a reply goes to (0133), and the mail no longer says it. The table above is the text
 as it was chosen.
 
+**The card's help line, the same day.** It ended *: a person reads it.* and *: daar leest een mens
+uw bericht.* (§7's row *Card, help*). The owner: *"Yes, remove it from the card too"*. It reads
+*Need help? Ask {giver}. Or write to {support}.* and *Hulp nodig? Vraag het {giver}. Of schrijf
+naar {support}.* The row in §7 is the text as it was chosen.
+
 **The operator's notice,** English only, gets new words for a code: *Someone was let in with
 a recommendation. Nothing is waiting for you. The queue shows whose it was.* It names the
 address, as today's notice does (`packages/shared/src/notifications.ts:1664`). After a yes to

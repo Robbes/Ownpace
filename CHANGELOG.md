@@ -49,10 +49,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   migratie gaat dan verder waar die was gebleven."*, as the screens say it. After a rollback it
   reads *"If you changed the MX record for your mail, change it back yourself. Ownpace does not
   change DNS."* The digest's Dutch footer says *"Open de app om te zien wat u kunt doen."*
-- **The no mail no longer says that a person reads the answer** (0177). It closed *"Reply to this
-  email. A person reads it."* and *"Beantwoord dan deze e-mail. Een mens leest uw antwoord."* The
-  owner: *"that is over the top: ofcourse a human reads mail."* It now closes with the request to
-  reply, in both languages.
+- **The no mail and the recommendation card no longer say that a person reads what you write**
+  (0177). The mail closed *"Reply to this email. A person reads it."* and *"Beantwoord dan deze
+  e-mail. Een mens leest uw antwoord."* The owner: *"that is over the top: ofcourse a human reads
+  mail."* It now closes with the request to reply, in both languages. The card's help line reads
+  *"Or write to {support}."* and *"Of schrijf naar {support}."*, without *a person reads it* and
+  *daar leest een mens uw bericht*.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 
