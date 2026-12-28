@@ -396,7 +396,7 @@ describe('the effect of a completed action renders (0036 T2)', () => {
         ...PENDING,
         status: 'dismissed',
         effect:
-          'Closed without acting; the detector may raise it again if the situation persists.',
+          'Set aside. Nothing was done with it. If things stay as they are, the question may come back.',
       };
     });
 
@@ -407,7 +407,7 @@ describe('the effect of a completed action renders (0036 T2)', () => {
     // Decisions was the one surface whose answers vanished silently (both
     // editions' responses now carry the sentence).
     expect(
-      await screen.findByText(/Closed without acting; the detector may raise it again/),
+      await screen.findByText(/Set aside\. Nothing was done with it\./),
     ).toBeInTheDocument();
   });
 });
@@ -905,9 +905,9 @@ describe('the line under a decided decision, in the reader’s language', () => 
     effectNl: 'Antwoord vastgelegd. Er verandert daardoor niets aan uw migraties.',
   };
   const DISMISSED = {
-    effect: 'Closed without acting; the detector may raise it again if the situation persists.',
+    effect: 'Set aside. Nothing was done with it. If things stay as they are, the question may come back.',
     effectNl:
-      'Terzijde gelegd; er is niets mee gedaan. Blijft de situatie zo, dan kan de vraag terugkomen.',
+      'Terzijde gelegd. Er is niets mee gedaan. Blijft de situatie zo, dan kan de vraag terugkomen.',
   };
 
   /** A switch the test can press, as the language menu does. */

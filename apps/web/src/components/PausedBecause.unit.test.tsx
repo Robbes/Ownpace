@@ -116,20 +116,23 @@ describe('what starts again by itself when a hold lifts (0132 T6 (b))', () => {
    * after the update, so you need not start it again"*), so these are the
    * sentences themselves: *by itself* said of the scheduled copying, and the
    * press told, in the imperative, to be made again.
+   *
+   * 2026-12-28 (workplan 0189 T10, §11): each thought has its own sentence
+   * now, and a pass is a *ronde* as on the rest of the page. The two facts are
+   * pinned in the new words: *on its own* and *vanzelf* of the scheduled
+   * copying only, and the press told to be made again.
    */
   const PINNED = {
     en: {
-      scheduled:
-        'Migrations already running finish normally, and scheduled copying picks up again by itself once the update is done.',
-      press: 'Any migrations you tried to start during the pause did not start: start them again after the update.',
+      scheduled: 'Scheduled copying starts again on its own once the update is done.',
+      press: 'A migration you tried to start during the pause did not start, so start it again after the update.',
     },
     nl: {
-      scheduled:
-        'Een migratierun die al liep wordt normaal afgerond, en geplande migratieruns starten vanzelf weer zodra de update klaar is.',
-      press: 'Migraties die u tijdens de pauze probeerde te starten, zijn niet gestart: probeer het na de update opnieuw.',
+      scheduled: 'Het geplande kopiëren start vanzelf weer zodra de update klaar is.',
+      press: 'Een migratie die u tijdens de pauze wilde starten, is niet gestart. Start die opnieuw na de update.',
     },
   } as const;
-  const ITSELF = { en: /by itself/i, nl: /vanzelf/i } as const;
+  const ITSELF = { en: /by itself|on its own/i, nl: /vanzelf/i } as const;
 
   for (const locale of LOCALES) {
     const why = STRINGS[locale]['pause.hold.why'];

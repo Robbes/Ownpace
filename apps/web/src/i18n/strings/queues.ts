@@ -286,8 +286,7 @@ export const nl: Record<keyof typeof en, string> = {
   'queue.afterCutover':
     'Na de overstap van {dataTypes} bepaalt het oude account niet meer wat er bestaat, dus wordt er in het nieuwe account niets verwijderd vanwege wat daar is gebeurd. Die regels hebben geen verwijderknop. Wilt u er toch een verwijderen, doe dat dan zelf in het nieuwe account.',
   'moves.title': 'Verplaatst in het oude account',
-  'moves.intro':
-    'Iemand verplaatste deze nadat wij ze kopieerden. Wij veranderden aan geen van beide kanten iets.',
+  'moves.intro': 'Iemand heeft deze verplaatst na het kopiëren. Wij hebben nergens iets veranderd.',
   'moves.intro.more':
     'Het nieuwe account heeft deze nog, waar wij ze hadden geplaatst; beslis over elke regel.',
   'moves.empty.open': 'Er is niets verplaatst.',
@@ -370,8 +369,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failures.try.many': 'pogingen',
   'failures.parked': 'wacht op u',
   'deletions.title': 'Verwijderd in het oude account',
-  'deletions.intro':
-    'Iemand verwijderde deze nadat wij ze kopieerden. Het nieuwe account heeft de kopie nog.',
+  'deletions.intro': 'Iemand heeft deze verwijderd na het kopiëren. Het nieuwe account heeft de kopie nog.',
   'deletions.evidence.lead':
     'Gemeld door de oude aanbieder: die aanbieder meldde dat het item verwijderd is. In de prullenbak van het oude account: het item is daar in de prullenbak gevonden.',
   'deletions.evidence.lead.inferred':
@@ -419,7 +417,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Gestopt: voor een ervan kon niets in gang worden gezet, dus daarna is er niets meer gevraagd.',
   'deletions.all.stoppedBy.evidenceWithdrawn':
     'Gestopt: de oude aanbieder meldt niet meer dat er een is verwijderd, dus de lijst veranderde tijdens de reeks. Daarna is er niets meer gevraagd.',
-  'deletions.all.stoppedBy.stop': 'Gestopt: u drukte op Stoppen.',
+  'deletions.all.stoppedBy.stop': 'Gestopt: u hebt op Stoppen gedrukt.',
   'deletions.all.removed': 'Verwijderd in het nieuwe account',
   'deletions.all.alreadyRemoved': 'Kopie al verwijderd in het nieuwe account',
   'deletions.all.notRemoved': 'Niet verwijderd',

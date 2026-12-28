@@ -73,9 +73,9 @@ export const en = {
   'timeLeft.afterThreePasses': 'We will know after three passes; {n} so far.',
   // What Pause does, under the migration page's bar while it is offered
   // (0145 T7 (b)): one sentence, and the rest folded.
-  'mappings.action.pause.hint': 'Pausing loses nothing: Review and start continues from where it stopped.',
+  'mappings.action.pause.hint': 'Pausing loses nothing, and Review and start carries on where it stopped.',
   'mappings.action.pause.why':
-    'No new passes are started. A pass already running stops copying new items within about fifteen seconds, and finishes the ones it has begun; a very large file can take longer.',
+    'No new passes are started. A pass already running stops copying new items within about fifteen seconds, and finishes the ones it has begun. A very large file can take longer.',
   'mappings.action.startSync': 'Sync now',
   // 0037 T2: a paused mapping's row leads to the confirm screen — the Play
   // button it used to render could only earn a 409.
@@ -129,19 +129,18 @@ export const en = {
   'hub.grantWithdrawn': 'The person being migrated withdrew their permission on {date}, so this migration copies nothing.',
   'hub.grantWithdrawn.next': 'Send them a new grant link if they agree to continue. Links are made per person: see Links below.',
   'hub.deletions.name': 'Deletions',
-  'hub.deletions.blurb': 'Deleted in the old account, still in the new one; your call, per item.',
+  'hub.deletions.blurb': 'Deleted in the old account and still in the new one. You decide for each item.',
   'hub.moves.name': 'Moves',
   'hub.moves.blurb':
-    'Items moved in the old account since they were copied. An old copy goes only when you remove it, or by automatic removal (if you turned that on).',
+    'Items that were moved in the old account after they were copied. An old copy is removed only when you remove it, or by automatic removal if you turned that on.',
   'hub.failures.name': 'Failures',
   'hub.failures.blurb':
     'Items that could not be copied and now wait for you to decide. These block finishing.',
   'hub.sharing.name': 'Sharing',
   'hub.sharing.blurb':
-    'Who could reach shared content in the old account; a checklist worked after finishing.',
+    'Who you shared things with in the old account. A checklist to go through after you finish.',
   'hub.check.name': 'Check',
-  'hub.check.blurb':
-    'Compare the two systems and sample the content.',
+  'hub.check.blurb': 'Compare the two accounts and sample the content.',
   'hub.confirmed.name': 'Confirmed',
   'hub.confirmed.blurb': 'What is in the new account, item by item, and what was compared.',
   'hub.finish.name': 'Finish',
@@ -413,7 +412,7 @@ export const en = {
   // The link after that sentence, to the Accounts page it names.
   'failure.openAccounts': 'Open Accounts',
   'failure.rateLimited':
-    'The provider asked us to slow down. Nothing is wrong: this pauses and resumes on its own.',
+    'The provider asked us to slow down. Nothing is wrong. Copying pauses and starts again on its own.',
   'failure.quotaExceeded':
     'This account has reached what its provider allows in one day. Copying carries on tomorrow. You do not need to do anything.',
   // The ninth category (0125 T4). The ONLY remedy on this screen that names
@@ -539,7 +538,7 @@ export const en = {
   'pause.dataCeiling.moveUp': 'Move up to {tier}: €{monthly} a month.',
   'pause.dataCeiling.topUp': 'Or buy another {band} once, for €{price}.',
   'pause.dataCeiling.why':
-    'Every step up is your choice: nothing moves your tier or adds data room without your yes. Choose on the Billing page, and copying carries on from where it stopped.',
+    'Every step up is your choice. Nothing moves your tier or adds data room without your yes. Choose on the Billing page, and copying carries on from where it stopped.',
   'pause.hold.heading': 'Copying is paused',
   // The DEFAULT sentence: always present, so a hold is never wordless when
   // nobody typed one. An operator's own words replace it, verbatim.
@@ -549,7 +548,7 @@ export const en = {
   // pressed during the hold is refused with the operator's sentence and not
   // remembered, so nothing restarts it.
   'pause.hold.why':
-    'Nothing is wrong with your migration and nothing is lost. Migrations already running finish normally, and scheduled copying picks up again by itself once the update is done. Any migrations you tried to start during the pause did not start: start them again after the update.',
+    'Your migration is fine, and nothing is lost. Migrations that were running finish as usual. Scheduled copying starts again on its own once the update is done. A migration you tried to start during the pause did not start, so start it again after the update.',
   // THE SAME FOR ONE ORGANISATION (0143 T2d), and not the same sentences: a
   // pass that was copying stops, there is no update to wait for, and whether
   // something is wrong is for the operator's own words to say.
@@ -664,9 +663,9 @@ export const nl: Record<keyof typeof en, string> = {
   'timeLeft.copying.upToHours': 'Hoogstens nog {high} uur, volgens de laatste {n} rondes.',
   'timeLeft.slowedBy': 'Vertraagd door {provider}.',
   'timeLeft.afterThreePasses': 'Na drie rondes weten we meer; {n} tot nu toe.',
-  'mappings.action.pause.hint': 'Bij pauzeren gaat niets verloren; Controleer en start gaat verder.',
+  'mappings.action.pause.hint': 'Alles blijft staan, en met Controleer en start gaat u later verder.',
   'mappings.action.pause.why':
-    'Er worden geen nieuwe rondes gestart. Een ronde die nog loopt gaat niets nieuws aanvangen en rondt af wat nog liep; een heel groot bestand dat al onderweg was, kan nog even duren.',
+    'Er starten geen nieuwe rondes. Een ronde die nog loopt, begint aan niets nieuws en maakt af waar die mee bezig was. Een heel groot bestand kan daardoor nog even duren.',
   'mappings.action.startSync': 'Synchroniseer nu',
   'mappings.action.reviewAndStart': 'Controleer en start',
   'mappings.action.delete': 'Verwijderen',
@@ -702,26 +701,24 @@ export const nl: Record<keyof typeof en, string> = {
   'hub.grantWithdrawn.next':
     'Stuur een nieuwe toegangslink als die persoon akkoord is om verder te gaan. Links worden per persoon gemaakt: zie Links hieronder.',
   'hub.deletions.name': 'Verwijderingen',
-  'hub.deletions.blurb': 'Verwijderd in het oude account, nog in het nieuwe; beslis per item.',
+  'hub.deletions.blurb':
+    'Wat in het oude account is verwijderd en nog in het nieuwe staat. U beslist per item.',
   'hub.moves.name': 'Verplaatsingen',
   'hub.moves.blurb':
-    'Items die in het oude account zijn verplaatst sinds de migratie. Een bestand in het nieuwe account dat had moeten meeverplaatsen, kunt u handmatig verwijderen, of automatisch als u dat hebt aangezet.',
+    'Wat in het oude account is verplaatst nadat het was gekopieerd. De oude kopie in het nieuwe account verwijdert u zelf, of dat gaat automatisch als u dat hebt aangezet.',
   'hub.failures.name': 'Mislukkingen',
-  'hub.failures.blurb':
-    'Items die niet gekopieerd konden worden en op uw beslissing wachten; ze blokkeren het afronden.',
+  'hub.failures.blurb': 'Items die niet gekopieerd konden worden. U beslist erover voordat u kunt afronden.',
   'hub.sharing.name': 'Delen',
-  'hub.sharing.blurb': 'Wie wat kon bereiken in het oude account; een checklist voor na het afronden.',
+  'hub.sharing.blurb': 'Wie wat kon bereiken in het oude account. Een checklist voor na het afronden.',
   'hub.check.name': 'Verificatie',
-  'hub.check.blurb':
-    'Vergelijk de twee systemen en controleer steekproeven van de inhoud.',
+  'hub.check.blurb': 'Vergelijk de twee accounts en controleer steekproeven van de inhoud.',
   'hub.confirmed.name': 'Bevestigd',
   'hub.confirmed.blurb': 'Wat er in het nieuwe account staat, item voor item, en wat is vergeleken.',
   'hub.finish.name': 'Afronden',
   'hub.nextStep': 'Volgende stap: {step} →',
   'hub.stepOf': 'Stap {n} van {total}.',
   'hub.allSteps': 'Alle zeven stappen',
-  'hub.finish.blurb':
-    'De checklist voor de overstap; beëindigt de migratie in enkele stappen.',
+  'hub.finish.blurb': 'De checklist voor de overstap. Daarmee beëindigt u de migratie.',
   'runs.title': 'Uitvoeringsgeschiedenis',
   'runs.blurb':
     'Iedere ronde van deze migratie, nieuwste eerst, met wat elke ronde meldde.',
@@ -776,10 +773,10 @@ export const nl: Record<keyof typeof en, string> = {
     'Deze dienst maakt geen verbinding met het adres dat voor een van uw accounts is opgegeven. {who} kan het aanpassen.',
   'view.failure.faultOnOurSide': 'Er ging bij ons iets mis, niet bij uw accounts. Het gaat verder zodra het is hersteld.',
   'view.failure.sourceRefused':
-    'Uw oude account gaf sommige items niet vrij. Deze gingen niet naar uw nieuwe account.',
+    'Sommige items mochten wij niet lezen uit uw oude account. Die zijn dus niet gekopieerd.',
   'view.failure.targetFull':
     'Uw nieuwe account is vol: sommige items passen er niet meer bij. Maak daar ruimte, of vraag {who} om hulp.',
-  'view.failure.targetRefused': 'Uw nieuwe account kon sommige items niet in ontvangst nemen.',
+  'view.failure.targetRefused': 'Uw nieuwe account heeft sommige items niet aangenomen.',
   'view.failure.formatRefused':
     'Uw nieuwe account accepteert bepaalde bestandstypen niet. {who} kan dat aanpassen.',
   'view.failure.network': 'Een server was niet bereikbaar. Dat is meestal van korte duur, er wordt opnieuw geprobeerd.',
@@ -952,12 +949,12 @@ export const nl: Record<keyof typeof en, string> = {
   'pause.dataCeiling.moveUp': 'Ga naar {tier}: €{monthly} per maand.',
   'pause.dataCeiling.topUp': 'Of koop eenmalig nog {band} erbij, voor €{price}.',
   'pause.dataCeiling.why':
-    'Elke stap omhoog is uw keuze: niets verhoogt uw pakket of uw datalimiet zonder uw ja. Kies zo nodig voor een stap omhoog via de pagina Facturering, en het kopiëren gaat verder waar het stopte.',
+    'U kiest zelf of u een stap omhoog doet. Uw pakket en uw datalimiet gaan nooit omhoog zonder dat u ja zegt. Kiest u op de pagina Facturering voor een stap omhoog, dan gaat het kopiëren verder waar het was gebleven.',
   'pause.hold.heading': 'Het kopiëren is gepauzeerd',
   'pause.hold.default': 'We hebben het kopiëren gepauzeerd terwijl we het platform bijwerken.',
   'pause.hold.since': 'Gepauzeerd sinds',
   'pause.hold.why':
-    'Er is niets mis met uw migratie, niets gaat verloren. Een migratierun die al liep wordt normaal afgerond, en geplande migratieruns starten vanzelf weer zodra de update klaar is. Migraties die u tijdens de pauze probeerde te starten, zijn niet gestart: probeer het na de update opnieuw.',
+    'Met uw migratie is niets mis. Wat al gekopieerd is, blijft staan. Een ronde die al liep, wordt gewoon afgemaakt. Het geplande kopiëren start vanzelf weer zodra de update klaar is. Een migratie die u tijdens de pauze wilde starten, is niet gestart. Start die opnieuw na de update.',
   'pause.organisation.heading': 'Het kopiëren is gepauzeerd voor uw organisatie',
   'pause.organisation.default':
     'We hebben het kopiëren voor uw organisatie gepauzeerd terwijl we iets nakijken.',

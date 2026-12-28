@@ -25,6 +25,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   connect their own accounts, so their passwords never reach you."* Three Dutch lines called the
   button *Test*, and it reads *Testen*. They say *"Testen controleert ze."* now, and so do three
   guides.
+- **While it runs, one thought at a time** (0189 T10). The line under *Pauzeren* reads *"Alles
+  blijft staan, en met Controleer en start gaat u later verder."* What somebody did is in the
+  perfect: *"Iemand heeft deze verwijderd na het kopiëren."* Under a hold each fact has its own
+  sentence: *"Scheduled copying starts again on its own once the update is done."* The page of a
+  migration says *Vergelijk de twee accounts*, where it still said *systemen*. After *Set aside* the
+  answer reads *"Set aside. Nothing was done with it. If things stay as they are, the question may
+  come back."*
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

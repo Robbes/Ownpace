@@ -109,8 +109,8 @@ describe('where somebody leaves is the old account, and where they go is the new
     expect(sayingInEnglish(/\b(old|new) provider\b/i).length).toBeGreaterThan(20);
   });
 
-  it('Dutch: never *het oude systeem*, *het nieuwe systeem*, *doelsysteem*, *nieuwe thuis* or *uw nieuwe server*', () => {
-    expect(saying(/\b(oude|nieuwe) systeem\b|doelsysteem|bronsysteem|nieuwe thuis/i)).toEqual([]);
+  it('Dutch: never *het oude systeem*, *het nieuwe systeem*, *de twee systemen*, *doelsysteem*, *nieuwe thuis* or *uw nieuwe server*', () => {
+    expect(saying(/\b(oude|nieuwe) systeem\b|\btwee systemen\b|doelsysteem|bronsysteem|nieuwe thuis/i)).toEqual([]);
     expect(saying(/\b(oude|nieuwe) server\b/i)).toEqual([]);
   });
 
@@ -123,8 +123,8 @@ describe('where somebody leaves is the old account, and where they go is the new
     expect((STRINGS.nl as Record<string, string>)['connections.sources']).toBe('Bronnen');
   });
 
-  it('English: never *the old system*, *the new system*, *new home* or *your new server*', () => {
-    expect(sayingInEnglish(/\b(old|new) system\b|\bnew home\b/i)).toEqual([]);
+  it('English: never *the old system*, *the new system*, *the two systems*, *new home* or *your new server*', () => {
+    expect(sayingInEnglish(/\b(old|new) system\b|\btwo systems\b|\bnew home\b/i)).toEqual([]);
     expect(sayingInEnglish(/\b(old|new) server\b/i)).toEqual([]);
   });
 
