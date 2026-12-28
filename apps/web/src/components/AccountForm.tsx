@@ -204,6 +204,15 @@ export interface AccountFormProps {
    * Left out, the form asks, as on the Accounts page.
    */
   readonly companyAnswer?: boolean;
+  /**
+   * The boxes the door fills in from elsewhere, by their keys, and so does not
+   * draw here (workplan 0189 T11, F6): a later Google card's address, which
+   * is the first card's. Their values still arrive in `values`, and are sent
+   * and compared like any other. The door draws what says so.
+   */
+  readonly carried?: ReadonlyArray<string> | undefined;
+  /** The lines about the consent's button stand elsewhere, under this id (`ProviderConsentPanel`'s `linesAt`). */
+  readonly consentLinesAt?: string | undefined;
 }
 
 /**
@@ -225,6 +234,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({
   domains,
   variant = 'accounts',
   companyAnswer,
+  carried,
+  consentLinesAt,
 }) => {
   const { t, locale } = useLocale();
   const flow = variant === 'flow';
@@ -321,7 +332,9 @@ export const AccountForm: React.FC<AccountFormProps> = ({
   const guideHref = cardGuideHref(role, type);
   const placement = (
     field: CredentialField,
-  ): 'server' | 'company' | 'more' | 'alternative' | 'migration' | 'shown' => {
+  ): 'server' | 'company' | 'more' | 'alternative' | 'migration' | 'carried' | 'shown' => {
+    // Filled in by the door from elsewhere, and drawn nowhere here (`carried`).
+    if (carried?.includes(field.key)) return 'carried';
     // An organisation's own fields wait behind the company question on every
     // door, the Accounts page's included.
     if (COMPANY_FIELDS.has(field.key) && !organisationApp) {
@@ -622,7 +635,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
           this deployment demands. Only where there IS one — before a kind is
           picked there are no fields, and a legend about a marker nobody can
           see explains nothing. */}
-      {fields.some(requiredHere) && (
+      {fields.some((f) => requiredHere(f) && placement(f) !== 'carried') && (
         <p className="mt-4 text-xs text-gray-500">{t('form.requiredLegend')}</p>
       )}
 
@@ -710,6 +723,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         primary={flow}
         saveButton={t(flow ? 'start.connect.check' : 'connections.addAndTest')}
         result={resultUnderConnect ? resultLine : undefined}
+        linesAt={consentLinesAt}
       />
 
       {/* GMAIL'S APP PASSWORD, INSTEAD (the owner, 2026-09-29): a password,

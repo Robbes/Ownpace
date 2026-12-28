@@ -137,6 +137,7 @@ import { LimitsBeforeStart } from '../components/confirm/LimitsBeforeStart.tsx';
 import { WhatStartDoes } from '../components/confirm/WhatStartDoes.tsx';
 import { STARTED } from '../components/JustStarted.tsx';
 import AlphaGoogleLine from '../components/AlphaGoogleLine.tsx';
+import { ConsentLines } from '../components/ProviderConsent.tsx';
 import { PersonGrantLinkSection, isGoogleKind } from '../components/MappingLinksPanel.tsx';
 import { personLinkApi } from '../services/grant-link-service.ts';
 import { AccountForm } from '../components/AccountForm.tsx';
@@ -152,6 +153,7 @@ import {
 import { PaperFormatChooser, SUGGESTED_PAPER_FORMAT } from '../components/PaperFormatChooser.tsx';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { useLocale, useFormatters, type StringKey } from '../i18n/index.tsx';
+import { STRINGS } from '../i18n/strings.ts';
 
 /** The six screens, in the drawing's order. */
 const STEPS = ['who', 'from', 'what', 'connect', 'to', 'check'] as const;
@@ -2264,9 +2266,54 @@ export const ConnectStep: React.FC<{
   onFolder = () => undefined,
   companyAnswer,
 }) => {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const { list } = useFormatters();
+  const linesId = React.useId();
+  // Whether the deployment carries Google's application: read as each card's
+  // own form reads it (`useProviderConsent`), for the lines said once below.
+  const { data: providerClients } = useQuery({
+    queryKey: ['provider-clients'],
+    queryFn: providerClientsApi.get,
+    retry: false,
+    staleTime: Infinity,
+  });
   const google = needs.filter((n) => n.provider === 'google');
   if (accounts.loading) return <p className="text-sm text-gray-500">{t('common.loading')}</p>;
+
+  /**
+   * SEVERAL GOOGLE CARDS ARE ONE ACCOUNT (workplan 0189 T11, F6). Where
+   * Google's restricted scopes are not declared, a Gmail user signs in three
+   * times: for the account, for mail and for files. Each card had its own
+   * address box and the same four paragraphs about its button. The address
+   * typed in the first card left the other two empty.
+   *
+   *  - One line says how often, and what each sign-in is for.
+   *  - The address is typed once. A later card follows the first one's, and
+   *    says so with a tick that can be taken off.
+   *  - The lines about the button stand once, above the cards.
+   *
+   * A card that is connected by a link is not signed in to here, so it is not
+   * counted. It still hands on its address: mail and files of somebody else's
+   * account are signed in to together, with the same address.
+   */
+  const choiceOf = (need: ConnectionNeed): string | undefined =>
+    accounts.choice(
+      `source:${need.card}`,
+      savedSources(accounts.saved, need.card, need.types),
+      byLink(need.card) || someoneElse,
+    );
+  /** What a card is connected or saved as, or else what is typed in it. Undefined where it is connected and nobody knows as what. */
+  const addressOf = (need: ConnectionNeed): string | undefined => {
+    const signed = accounts.signed(choiceOf(need));
+    if (signed !== undefined) return signed.username.trim() || undefined;
+    return (accounts.values(`source:${need.card}`, formDefaultsFor('source', need.card)).username ?? '').trim();
+  };
+  const signIns = google.filter((n) => !byLink(n.card));
+  const firstGoogle = google[0];
+  const addressAbove = firstGoogle === undefined ? undefined : addressOf(firstGoogle);
+  /** The Google cards whose text about the button is said once, above them: every one, where there is more than one. */
+  const saidOnce = signIns.length > 1;
+  const timesKey = `start.connect.googleSignIns.${signIns.length}`;
   return (
     <div className="space-y-4">
       {accounts.failed && (
@@ -2278,8 +2325,32 @@ export const ConnectStep: React.FC<{
           section on connecting Google (the owner, 2026-10-18). Above the
           cards, which is above the first Google card: Google's come first. */}
       {google.length > 0 && <AlphaGoogleLine />}
-      {google.length > 1 && (
-        <p className="text-sm text-gray-700">{t('start.connect.googleApart', { n: google.length })}</p>
+      {saidOnce && timesKey in STRINGS.en && (
+        <p className="text-sm text-gray-700">
+          {t('start.connect.googleSignIns', {
+            times: t(timesKey as StringKey),
+            what: list(
+              signIns.map((need) =>
+                t('start.connect.googleSignIns.for', {
+                  types: list(need.types.map((d) => t(DOMAIN_STRING_KEY[d]).toLocaleLowerCase(locale))),
+                }),
+              ),
+            ),
+          })}
+        </p>
+      )}
+      {/* The lines about *Connect with Google*, once for all its cards, while
+          a card still has the button. What they describe is everything the
+          cards ask for between them. */}
+      {saidOnce && signIns.some((need) => choiceOf(need) === 'new') && (
+        <div data-google-lines>
+          <ConsentLines
+            provider="google"
+            asked={[...new Set(signIns.flatMap((need) => need.types))]}
+            idBase={linesId}
+            tokenInView={providerClients?.google !== 'deployment'}
+          />
+        </div>
       )}
       <ul className="space-y-4">
         {needs.map((need) =>
@@ -2301,6 +2372,9 @@ export const ConnectStep: React.FC<{
               folder={folderFor(need)}
               onFolder={(folder) => onFolder(need.card, folder)}
               companyAnswer={need.card === 'microsoft' ? companyAnswer : undefined}
+              // A later Google card follows the first one's address, where that is known.
+              above={need.provider === 'google' && need !== firstGoogle ? addressAbove : undefined}
+              linesAt={need.provider === 'google' && saidOnce ? linesId : undefined}
             />
           ),
         )}
@@ -2317,9 +2391,24 @@ interface FolderAsked {
 }
 
 const NeedRow: React.FC<
-  { need: ConnectionNeed; accounts: Accounts; someoneElse?: boolean; companyAnswer?: boolean | undefined } & FolderAsked
-> = ({ need, accounts, someoneElse = false, folder, onFolder = () => undefined, companyAnswer }) => {
+  {
+    need: ConnectionNeed;
+    accounts: Accounts;
+    someoneElse?: boolean;
+    companyAnswer?: boolean | undefined;
+    /**
+     * The address of the first card of this provider, which this card follows
+     * until its tick is taken off (workplan 0189 T11, F6). Undefined on the
+     * first card, on another provider's, and where the first is connected as
+     * nobody knows what.
+     */
+    above?: string | undefined;
+    /** The lines about the button stand above the cards, under this id (`ConnectStep`). */
+    linesAt?: string | undefined;
+  } & FolderAsked
+> = ({ need, accounts, someoneElse = false, folder, onFolder = () => undefined, companyAnswer, above, linesAt }) => {
   const { t, locale } = useLocale();
+  const [same, setSame] = React.useState(true);
   const { list } = useFormatters();
   const accountLabel = useAccountLabel();
   const key = `source:${need.card}`;
@@ -2336,6 +2425,12 @@ const NeedRow: React.FC<
         ? providerName(need.card, 'source', locale)
         : name;
   const initial = formDefaultsFor('source', need.card);
+  // THE SAME ADDRESS AS ABOVE: while the tick stands, this card's address is
+  // the first card's, as it is typed there, and the form draws no box for it.
+  // What is typed in this card's own box is kept for when the tick comes off.
+  const follows = above !== undefined && same;
+  const own = accounts.values(key, initial);
+  const values = follows ? { ...own, username: above } : own;
   return (
     <li className="rounded-lg border border-gray-200 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2395,18 +2490,26 @@ const NeedRow: React.FC<
       )}
       {choice === 'new' && (
         <div className="mt-3">
+          {above !== undefined && (
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-gray-900">
+              <input type="checkbox" className="h-4 w-4" checked={same} onChange={(e) => setSame(e.target.checked)} />
+              {t('start.connect.sameAddress')}
+            </label>
+          )}
           <AccountForm
             key={`${key}:${accounts.formKey(key)}:${need.types.join(',')}`}
             role="source"
             type={need.card}
             variant="flow"
             domains={need.types}
-            values={accounts.values(key, initial)}
+            values={values}
             onValues={accounts.onValues(key, initial)}
             displayName={`${accounts.personName} · ${name}`}
             onDisplayName={() => undefined}
-            onAdded={(added) => accounts.onAdded(key, added, accounts.values(key, initial))}
+            onAdded={(added) => accounts.onAdded(key, added, values)}
             {...(companyAnswer === undefined ? {} : { companyAnswer })}
+            carried={follows ? ['username'] : undefined}
+            consentLinesAt={linesAt}
           />
           {accounts.failedCheck(key) !== undefined && (
             <button
@@ -2552,7 +2655,11 @@ const LinkedNeedRow: React.FC<
   const byPassword = isPasswordKind('source', need.card) && personFor !== undefined;
   const signed = accounts.signed(choice);
   const name = providerDisplayName(need.card, locale);
-  const [address, setAddress] = React.useState('');
+  // Kept with the accounts and not in this card (workplan 0189 T11, F6): mail
+  // and files of the same account are signed in to together, in the cards
+  // under this one, and they follow the address typed here.
+  const address = accounts.values(key, {}).username ?? '';
+  const setAddress = (typedNow: string): void => accounts.onValues(key, {})((v) => ({ ...v, username: typedNow }));
   const [saving, setSaving] = React.useState(false);
   const [refused, setRefused] = React.useState<string | null>(null);
   const typed = address.trim();
