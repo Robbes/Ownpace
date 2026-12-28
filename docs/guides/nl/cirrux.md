@@ -14,7 +14,7 @@ De servers hieronder zijn de servers die Cirrux publiceert op zijn [instellingen
 
 ### Cirrux {#cirrux}
 
-Kies bij **Waar gaat het naartoe?** **Cirrux toevoegen** onder **Een nieuw account**, in elke rij waarvan de gegevens daarheen gaan: e-mail, agenda's, contacten of taken. Eén formulier voegt het account voor allemaal toe. De servers zijn al ingevuld, ingeklapt onder **Serverinstellingen (ingevuld voor Cirrux)**, met de regel **Vooraf ingevuld met de gepubliceerde instellingen van Cirrux, gelezen op …. Test controleert deze.** Het zijn de waarden die Cirrux publiceert, niet gemeten waarden: de test meet ze.
+Kies bij **Waar gaat het naartoe?** **Cirrux toevoegen** onder **Een nieuw account**, in elke rij waarvan de gegevens daarheen gaan: e-mail, agenda's, contacten of taken. Eén formulier voegt het account voor allemaal toe. De servers zijn al ingevuld, ingeklapt onder **Serverinstellingen (ingevuld voor Cirrux)**, met de regel **Vooraf ingevuld met de gepubliceerde instellingen van Cirrux, gelezen op …. Testen controleert ze.** Het zijn de waarden die Cirrux publiceert, niet gemeten waarden: de test meet ze.
 
 - **Host**: `api.cirrux.co`, de server die Cirrux noemt voor agenda's, contacten en herinneringen samen.
 - **Poort**: `443`. Cirrux noemt de server zonder poort, en dat betekent de gewone poort voor een beveiligde verbinding.

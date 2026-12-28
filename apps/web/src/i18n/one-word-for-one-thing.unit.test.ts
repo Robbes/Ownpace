@@ -282,4 +282,13 @@ describe('the Dutch says it as a Dutch reader would', () => {
     expect(saying(/\bzodra die reset\b/i)).toEqual([]);
     expect(nl['view.person.pause.ceiling.unknown']).toBe(nl['pause.ceiling.unknown']);
   });
+
+  // 2026-12-28 (workplan 0189 T10): three Dutch lines named the button by its
+  // English label, as in *Test controleert deze.* The button says *Testen*.
+  it('a button is named as it reads: *Testen* does the checking, never the English *Test*', () => {
+    const nl = STRINGS.nl as Record<string, string>;
+    expect(nl['connections.test']).toBe('Testen');
+    expect(saying(/\bTest (controleert|meet|leest|checkt)\b/)).toEqual([]);
+    expect(nl['connections.intro']).toMatch(/Testen controleert ze/);
+  });
 });

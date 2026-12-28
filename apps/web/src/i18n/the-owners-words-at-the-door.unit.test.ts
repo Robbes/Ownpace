@@ -69,8 +69,13 @@ describe('the owner’s words of 2026-10-18', () => {
   // that said only Google is re-pinned in the same sentence shape. The Dutch's
   // last sentence is the owner's read of 2026-11-25 ("all ok, advice yes").
   it('says who signs in to a linked account in whole English sentences, the Dutch in the same shape', () => {
+    // 2026-12-28 (workplan 0189 T10, §11): the English said *you never hold
+    // those credentials* and *where no link can reach*. It now says what the
+    // Dutch says, which is the owner's sentence: the passwords never reach
+    // you, and where a link cannot be used. Changed under the owner's answer
+    // of 2026-12-27, *"Change them, list them"*, and listed in that pull request.
     expect(en['start.who.someoneElse.line']).toBe(
-      'They connect their own accounts themselves, so you never hold those credentials. Where no link can reach, you sign in together.',
+      'They connect their own accounts, so their passwords never reach you. Where a link cannot be used, you sign in together.',
     );
     // 2026-12-27, the owner on question 9 of workplan 0189: *"Use the name"*.
     // Dutch has no *they* for one person, so the line names the person, and

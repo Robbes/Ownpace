@@ -1278,7 +1278,7 @@ describe('someone else connects their own accounts, by a link where one reaches 
   it('asks who signs in, and says a link reaches their own accounts', async () => {
     renderAt();
     expect(await screen.findByRole('radio', { name: 'I do' })).toBeChecked();
-    expect(screen.getByText(/They connect their own accounts themselves/)).toBeInTheDocument();
+    expect(screen.getByText(/They connect their own accounts, so their passwords never reach you/)).toBeInTheDocument();
     // A question of its own, said on screen (the UX sweep, 2026-10-17): with
     // its legend for screen readers only, *I do* read as one more person to pick.
     const question = screen.getByRole('group', { name: 'Who signs in to the accounts?' });
@@ -1330,7 +1330,7 @@ describe('someone else connects their own accounts, by a link where one reaches 
     it('English keeps its words, with a name or without', () => {
       drawn({ personId: null, name: 'Anna', someoneElse: true }, 'en');
       expect(screen.getByRole('radio', { name: 'They do, with a link' })).toBeChecked();
-      expect(screen.getByText(/^They connect their own accounts themselves/)).toBeInTheDocument();
+      expect(screen.getByText(/^They connect their own accounts, so their passwords never reach you/)).toBeInTheDocument();
     });
 
     // *Hun adres bij Google* and *Typ eerst hun adres.* stood under a line
@@ -1378,8 +1378,8 @@ describe('someone else connects their own accounts, by a link where one reaches 
     // Calendars, contacts and tasks by link; mail and files, whose scopes
     // this deployment has not declared, together (the narrow default).
     expect(await screen.findByText('Anna Jansen connects it themselves, with a link you make on the last screen.')).toBeInTheDocument();
-    expect(screen.getByText('No link reaches Gmail: sign in together with Anna Jansen.')).toBeInTheDocument();
-    expect(screen.getByText('No link reaches Google Drive: sign in together with Anna Jansen.')).toBeInTheDocument();
+    expect(screen.getByText('A link cannot be used for Gmail. Sign in there together with Anna Jansen.')).toBeInTheDocument();
+    expect(screen.getByText('A link cannot be used for Google Drive. Sign in there together with Anna Jansen.')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Connect with Google' })).toHaveLength(2);
 
     const save = screen.getByRole('button', { name: 'Save the email address' });

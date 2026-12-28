@@ -15,7 +15,7 @@ De servers en aanmeldingen hieronder zijn de servers en aanmeldingen die Infoman
 
 ### Infomaniak {#infomaniak}
 
-Kies bij **Waar gaat het naartoe?** **Infomaniak toevoegen** onder **Een nieuw account**, in elke rij waarvan de gegevens daarheen gaan: e-mail, agenda's, contacten of taken. Eén formulier voegt het account voor allemaal toe. De servers zijn al ingevuld, ingeklapt onder **Serverinstellingen (ingevuld voor Infomaniak)**, met de regel **Vooraf ingevuld met de gepubliceerde instellingen van Infomaniak, gelezen op …. Test controleert deze.** Het zijn de waarden die Infomaniak publiceert, niet gemeten waarden: de test meet ze.
+Kies bij **Waar gaat het naartoe?** **Infomaniak toevoegen** onder **Een nieuw account**, in elke rij waarvan de gegevens daarheen gaan: e-mail, agenda's, contacten of taken. Eén formulier voegt het account voor allemaal toe. De servers zijn al ingevuld, ingeklapt onder **Serverinstellingen (ingevuld voor Infomaniak)**, met de regel **Vooraf ingevuld met de gepubliceerde instellingen van Infomaniak, gelezen op …. Testen controleert ze.** Het zijn de waarden die Infomaniak publiceert, niet gemeten waarden: de test meet ze.
 
 - **Host**: `sync.infomaniak.com`, de ene server die Infomaniak noemt voor agenda's en contacten.
 - **Poort**: `443`. Infomaniak noemt de server zonder poort, en dat betekent de gewone poort voor een beveiligde verbinding.

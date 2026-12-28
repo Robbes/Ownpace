@@ -31,9 +31,9 @@ export const en = {
   // and both its forms keep the owner's words.
   'start.who.someoneElse.named': 'They do, with a link',
   'start.who.someoneElse.line':
-    'They connect their own accounts themselves, so you never hold those credentials. Where no link can reach, you sign in together.',
+    'They connect their own accounts, so their passwords never reach you. Where a link cannot be used, you sign in together.',
   'start.who.someoneElse.line.named':
-    'They connect their own accounts themselves, so you never hold those credentials. Where no link can reach, you sign in together.',
+    'They connect their own accounts, so their passwords never reach you. Where a link cannot be used, you sign in together.',
   'start.who.needName': 'Type a name first.',
   'start.who.peopleFailed': 'The people you migrate for could not be read. A new name still works.',
   'start.from.heading': 'Which account are you leaving or moving?',
@@ -95,7 +95,7 @@ export const en = {
   'start.connect.errored': 'Its last check did not pass.',
   'start.connect.tryAgain': 'Try again',
   'start.connect.needAll': 'Connect each account first.',
-  'start.connect.together': 'No link reaches {provider}: sign in together with {person}.',
+  'start.connect.together': 'A link cannot be used for {provider}. Sign in there together with {person}.',
   'start.connect.byLink': '{person} connects it themselves, with a link you make on the last screen.',
   'start.connect.byLinkFor': 'By link: {account}',
   'start.connect.theirAddress': 'Their email address at {provider}',
@@ -484,5 +484,5 @@ export const nl: Record<keyof typeof en, string> = {
   'paths.atStart.fits.none':
     'Geen hiervan past naast wat al actief is. Een migratie afronden geeft een plek vrij; een gepauzeerde houdt die vast.',
   'paths.atStart.alpha':
-    'Tijdens de Alpha wacht er niets op een akkoord en kost het niets: alles start gewoon.',
+    'Tijdens de Alpha hoeft u hier niets voor te kiezen en kost het niets. Alles start gewoon.',
 };

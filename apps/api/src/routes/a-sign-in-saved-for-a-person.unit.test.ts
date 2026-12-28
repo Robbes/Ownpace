@@ -239,7 +239,7 @@ describe('Test on a sign-in account saved for a person (0174 §8.2)', () => {
     const res = await test(GOOGLE_ROW);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ ok: false, outcome: { code: 'waitingForPerson', person: 'A family member' } });
-    expect(res.body.reason).toMatch(/^Waiting for A family member: .*Nothing is wrong with this account\.$/);
+    expect(res.body.reason).toMatch(/^Waiting for A family member: .*The account itself is fine\.$/);
     expect(res.body.reason).not.toMatch(/clientId|refreshToken|client ID|secret/i);
     expect(seen.probe).toEqual([]);
     expect(seen.qualify).toEqual([]);
