@@ -51,6 +51,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The page after the sign-in fits a phone, and opens the person's own page** (0189 T5). The
   address a relative is told to keep could not break, so the page was wider than the phone. It
   breaks anywhere now, and a button above it opens the page: *Open your own page*.
+- **The screen that asks for the yes says the Alpha's facts in five lines** (0189 T6). It asked
+  for a yes to three texts of some thirteen thousand words together, and showed none of what is
+  in them. Above the texts it now says, under *In short*: it is free, there are no backups so
+  keep the old account, the Alpha lasts a few weeks and its end comes by mail at least 7 days
+  ahead, what happens to somebody who does not accept the conditions that follow, and that what
+  was copied stays at the new provider. A test holds each line to the conditions' own sentence,
+  in both languages. Under the buttons the screen says what *Not now* does.
+- **Closing an organisation says that a few things stay longer** (0189 T6). The form said that
+  what we keep is erased on the day chosen, and the answer to the press said when the erasure
+  completes. Section 9 of the privacy policy keeps a few things longer, such as the sign-in
+  service's history and support mail. The form now names what goes on that day, says that a few
+  things stay longer and that section 9 lists them, with the policy beside it. The answer to the
+  press says it too. A test holds the form to the policy's rows.
 - **A password box says which password many providers want** (0189 T4). The cards for another
   mail provider, the DAV servers, Soverin and Nextcloud asked for *Password* and said nothing
   under it. A normal password came back as *"The server did not accept these sign-in details"*,

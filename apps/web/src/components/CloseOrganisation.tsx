@@ -21,7 +21,9 @@
  * ones, read from what the close wrote (`services/organisation-closure.ts`).
  * Nothing here reckons a day. The sign-in accounts are not mentioned: the
  * operator removes them by hand after the erasure, as the Alpha conditions say
- * (§10), and no sentence of the API's does.
+ * (§10), and no sentence of the API's does. What stays longer than the day
+ * chosen is the privacy policy's to list (§9), so the form and the answer
+ * both say that a few things do, and link it (`StaysLonger`, 0189 T6).
  *
  * Reopening is one press: it gives back what was there, and closes nothing.
  */
@@ -40,6 +42,7 @@ import {
   type OrganisationClosureState,
 } from '../services/organisation-closure.ts';
 import { isAlpha } from './AlphaNote.tsx';
+import LegalLinks from './LegalLinks.tsx';
 import { useBroughtIntoView } from './BroughtIntoView.tsx';
 
 /** Where this section is on the Team page: the banner's link names it. */
@@ -134,6 +137,23 @@ const CloseOrganisation: React.FC<{ tenantId: string; tenantName: string }> = ({
   );
 };
 
+/**
+ * THAT A FEW THINGS STAY LONGER, AND WHERE THEY ARE LISTED (workplan 0189 T6,
+ * F28). The form said that what we keep is erased on the day chosen, and the
+ * answer to the press says when the erasure completes. Section 9 of the
+ * privacy policy keeps a few things longer, such as the sign-in service's
+ * history and support mail. So both places say that, with the policy beside
+ * it, opened in a new tab: the form is half filled in when somebody reads.
+ */
+const StaysLonger: React.FC = () => {
+  const t = useT();
+  return (
+    <p data-stays-longer>
+      {t('tenants.close.longer')} <LegalLinks pages={['privacy']} />
+    </p>
+  );
+};
+
 /** The question, and the two presses. */
 const CloseForm: React.FC<{
   tenantId: string;
@@ -167,6 +187,8 @@ const CloseForm: React.FC<{
     <div className="space-y-3 text-sm text-gray-700">
       <p>{t('tenants.close.intro')}</p>
       <p>{t('tenants.close.effect')}</p>
+      <StaysLonger />
+      <p>{t('tenants.close.untouched')}</p>
       <p>{t('tenants.close.keep')}</p>
       {/* Terms §8. Nothing is paid ahead during the Alpha. */}
       {!isAlpha() && <p>{t('tenants.close.credit')}</p>}
@@ -278,6 +300,7 @@ const Closed: React.FC<{ tenantId: string; promise: ClosePromise; onReopened: ()
   return (
     <div className="space-y-3 text-sm text-gray-700">
       <p>{promise.erasureCompletesText[locale]}</p>
+      <StaysLonger />
       {reopenable ? (
         <>
           <p>{t('tenants.closed.reopen.until', { when: dateTime(until) })}</p>

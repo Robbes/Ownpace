@@ -2443,6 +2443,68 @@ describe('signed in by somebody who has not accepted the texts yet', () => {
       accepted,
     }));
   const REFUSAL = 'Please accept the Alpha conditions, privacy policy and terms.';
+  /** The Alpha's facts, as the screen says them above the texts (`acceptance.short.*`; 0189 T6). */
+  const IN_SHORT = {
+    en: [
+      'It is free. Nothing is charged.',
+      'We make no backups of our own records. So keep your old account until you have checked what arrived.',
+      'The Alpha lasts a few weeks. We mail you at least 7 days before it ends or starts over.',
+      'After the Alpha there are new conditions. If you do not accept them, we close your account and erase what we keep 7 days later.',
+      'What was copied to your new provider stays there.',
+    ],
+    nl: [
+      'Het is gratis. Er wordt niets in rekening gebracht.',
+      'Wij maken geen back-ups van onze eigen gegevens. Houd uw oude account dus aan tot u hebt gecontroleerd wat er is aangekomen.',
+      'De Alpha duurt een paar weken. Wij mailen u minstens 7 dagen voordat de Alpha eindigt of opnieuw begint.',
+      'Na de Alpha gelden nieuwe voorwaarden. Aanvaardt u die niet, dan sluiten wij uw account en wissen wij 7 dagen later wat wij bewaren.',
+      'Wat naar uw nieuwe aanbieder is gekopieerd, blijft daar staan.',
+    ],
+  } as const;
+  const NOT_NOW = {
+    en: 'Not now signs you out. Nothing is recorded, and we ask again next time.',
+    nl: 'Met Nu niet wordt u afgemeld. Er wordt niets vastgelegd en wij vragen het de volgende keer opnieuw.',
+  } as const;
+
+  it('on a phone, in Dutch: the five lines above the texts, what Not now does under the buttons, and nothing wider than the screen (0189 T6)', async () => {
+    FIXTURES['GET /api/me'] = { ...(ME as object), acceptance: { due: true, documents: documents(false) } };
+    failures.set('GET /api/migrations', {
+      status: 409,
+      body: {
+        error: 'conditions_not_accepted',
+        message: REFUSAL,
+        messageNl: REFUSAL,
+        documents: documents(false).map(({ document, version }) => ({ document, version })),
+      },
+    });
+    let opened: Awaited<ReturnType<typeof open>> | undefined;
+    try {
+      const l = (opened = await open('/mappings', { locale: 'nl', phone: true }));
+      await l.page.getByRole('heading', { level: 1, name: 'Voordat u begint' }).waitFor({ timeout: 15_000 });
+      const short = l.page.getByRole('region', { name: 'In het kort' });
+      expect(await short.getByRole('listitem').allInnerTexts()).toEqual(IN_SHORT.nl);
+      // The facts are the screen's body text: full size, and dark on white.
+      expect(
+        await short.getByRole('listitem').evaluateAll((lines) => lines.map((li) => getComputedStyle(li).fontSize)),
+        'the five lines are smaller than body text',
+      ).toEqual(['16px', '16px', '16px', '16px', '16px']);
+      // Above the texts it sums up, and the buttons above what the second one does.
+      const y = async (locator: ReturnType<typeof l.page.locator>) => (await locator.boundingBox())!.y;
+      expect(await y(short)).toBeLessThan(await y(l.page.locator('ul[aria-label="De teksten om te aanvaarden"]')));
+      expect(await y(l.page.getByRole('button', { name: 'Nu niet, afmelden' }))).toBeLessThan(
+        await y(l.page.getByText(NOT_NOW.nl)),
+      );
+      await expectItFitsAPhone(l.page, 'the texts to accept, with the Alpha in five lines');
+      expect(
+        l.errors.filter((e) => !/status of 409/.test(e)),
+        'the acceptance screen raised errors in the browser',
+      ).toEqual([]);
+    } finally {
+      // Closed whatever was found: an open page keeps asking, into the next case's count.
+      await opened?.page.close();
+      failures.delete('GET /api/migrations');
+      FIXTURES['GET /api/me'] = ME;
+    }
+  });
 
   it('meets the texts at a refusal, linked in their language, and the page after accepting', async () => {
     FIXTURES['GET /api/me'] = { ...(ME as object), acceptance: { due: true, documents: documents(false) } };
@@ -2472,6 +2534,9 @@ describe('signed in by somebody who has not accepted the texts yet', () => {
       expect(await l.page.getByRole('link', { name: 'Migrations' }).count(), 'the page shows beside the screen').toBe(
         0,
       );
+      // The Alpha's facts in five lines, above the texts (workplan 0189 T6).
+      expect(await l.page.getByRole('region', { name: 'In short' }).getByRole('listitem').allInnerTexts()).toEqual(IN_SHORT.en);
+      expect(await l.page.getByRole('main').innerText()).toContain(NOT_NOW.en);
 
       failures.delete('GET /api/migrations');
       await l.page.getByRole('button', { name: 'Accept all three' }).click();
