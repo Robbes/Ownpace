@@ -871,7 +871,8 @@ describe('the yes mail, as the owner chose it (workplan 0177 §8, D11 (a))', () 
   const FIRST = {
     en: { asked: 'You asked Ownpace for access. The answer is yes.', code: 'You used a code from someone you know. You are in.' },
     nl: {
-      asked: 'U hebt Ownpace om toegang gevraagd. Het antwoord is ja.',
+      // The owner's own words of 2026-12-28.
+      asked: 'U hebt Ownpace om toegang gevraagd, en bent toegelaten.',
       code: 'U gebruikte een code van iemand die u kent. U bent toegelaten.',
     },
   } as const;
