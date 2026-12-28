@@ -787,7 +787,7 @@ export const nl: Record<keyof typeof en, string> = {
   'view.failure.side.source': 'Het ging om uw oude account.',
   'view.failure.side.target': 'Het ging om uw nieuwe account.',
   'view.until': 'Deze pagina werkt tot {date}.',
-  'view.readOnly': 'Deze pagina toont alleen aantallen; er staat niets uit uw account op.',
+  'view.readOnly': 'Deze pagina toont alleen aantallen. Er staat niets uit uw account op.',
   'view.state.withdrawn': 'Het kopiëren is op {date} gestopt.',
   'view.state.destinationRemoved':
     'Het wachtwoord voor {destination} is op {date} verwijderd, dus het kopiëren wacht. Aan uw {source}-account is niets veranderd, en er is niets gewist. {who} kan u een nieuwe link sturen.',

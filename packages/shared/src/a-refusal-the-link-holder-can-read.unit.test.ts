@@ -163,18 +163,21 @@ describe('every pair written for a link holder (0145 T6)', () => {
 });
 
 describe('the link refusal is ONE pair, which the ledger reads too', () => {
-  it('keeps the English sentence the ledger has always answered with', () => {
+  // The ledger answers with this English, read from the pair. It said *"This
+  // link cannot be used … Ask them for a fresh link — issuing one takes them
+  // a moment."* until workplan 0189 T10 (§11): two thoughts are two sentences.
+  it('says the English as the plan has it, which the ledger answers with', () => {
     expect(prose.LINK_REFUSAL.en).toBe(
-      'This link cannot be used. It may have been used already, it may have expired, or the ' +
-        'person who sent it may have withdrawn it. Ask them for a fresh link — issuing one takes ' +
-        'them a moment.',
+      'This link no longer works. It may have been used already, it may have expired, or the ' +
+        'person who sent it may have turned it off. Ask them for a new link. Making one takes them ' +
+        'a moment.',
     );
   });
 
   it('carries the Dutch the plan proposed', () => {
     expect(prose.LINK_REFUSAL.nl).toBe(
-      'Deze link kan niet worden gebruikt. Misschien is hij al gebruikt, verlopen of ingetrokken ' +
-        'door wie hem stuurde. Vraag om een nieuwe link; die is zo gemaakt.',
+      'Deze link werkt niet meer. Misschien is hij al gebruikt of verlopen, of heeft de afzender ' +
+        'hem ingetrokken. Vraag om een nieuwe link. Die is zo gemaakt.',
     );
   });
 });
@@ -214,17 +217,17 @@ describe('which language a request asked for', () => {
 describe('another account at another provider: what to do is that provider’s own (0171 T3)', () => {
   it('Microsoft asks which account, so the link is opened again and the named one chosen', () => {
     expect(prose.anotherAccountAt('microsoft', OTHER, NAMED)).toEqual({
-      en: `You signed in as ${OTHER}; this link is for ${NAMED}. Nothing was stored. Open your link again and choose ${NAMED} at Microsoft.`,
-      nl: `U hebt zich aangemeld als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Open uw link opnieuw en kies ${NAMED} bij Microsoft.`,
-      nlJe: `Je hebt je aangemeld als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Open je link opnieuw en kies ${NAMED} bij Microsoft.`,
+      en: `You signed in as ${OTHER}, but this link is for ${NAMED}. Nothing was stored. Open your link again and choose ${NAMED} at Microsoft.`,
+      nl: `U hebt zich aangemeld als ${OTHER}, maar deze link is voor ${NAMED}. Er is niets opgeslagen. Open uw link opnieuw en kies ${NAMED} bij Microsoft.`,
+      nlJe: `Je hebt je aangemeld als ${OTHER}, maar deze link is voor ${NAMED}. Er is niets opgeslagen. Open je link opnieuw en kies ${NAMED} bij Microsoft.`,
     });
   });
 
   it('Dropbox takes the account this browser is signed in to, so that one is signed out of first', () => {
     expect(prose.anotherAccountAt('dropbox', OTHER, NAMED)).toEqual({
-      en: `You signed in as ${OTHER}; this link is for ${NAMED}. Nothing was stored. Sign out of Dropbox in this browser, then use the link again.`,
-      nl: `U hebt zich aangemeld als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Meld u in deze browser af bij Dropbox en gebruik de link opnieuw.`,
-      nlJe: `Je hebt je aangemeld als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Meld je in deze browser af bij Dropbox en gebruik de link opnieuw.`,
+      en: `You signed in as ${OTHER}, but this link is for ${NAMED}. Nothing was stored. Sign out of Dropbox in this browser, then use the link again.`,
+      nl: `U hebt zich aangemeld als ${OTHER}, maar deze link is voor ${NAMED}. Er is niets opgeslagen. Meld u in deze browser af bij Dropbox en gebruik de link opnieuw.`,
+      nlJe: `Je hebt je aangemeld als ${OTHER}, maar deze link is voor ${NAMED}. Er is niets opgeslagen. Meld je in deze browser af bij Dropbox en gebruik de link opnieuw.`,
     });
   });
 });

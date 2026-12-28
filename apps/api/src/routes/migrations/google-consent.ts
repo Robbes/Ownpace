@@ -1202,8 +1202,8 @@ const GRANT_ENDING: Readonly<
     linkWorks: 'Nothing was stored, and your link still works.',
     linkUnused: 'Nothing was stored, and your link was not used up, so you can open it again.',
     linkSpent:
-      'Nothing was stored. If you were sent a link, ask the person who sent it for a fresh one ' +
-      '— issuing another takes them a moment.',
+      'Nothing was stored. If you were sent a link, ask the person who sent it for a new one. ' +
+      'Making one takes them a moment.',
     done: 'Thank you — that is done',
     // A person's pages say *copy*, and English follows its Dutch (workplan
     // 0176 D1, §15): the ending's three sentences that said *migration*.
@@ -1248,15 +1248,15 @@ const GRANT_ENDING: Readonly<
     linkUnused: 'Er is niets opgeslagen, en uw link is niet verbruikt, dus u kunt hem opnieuw openen.',
     linkSpent:
       'Er is niets opgeslagen. Hebt u een link gekregen, vraag de persoon die hem stuurde dan om ' +
-      'een nieuwe; die is zo gemaakt.',
+      'een nieuwe. Die is zo gemaakt.',
     done: 'Dank u, het is gelukt',
     // Kopiëren, as a person's two pages say it (workplan 0176 D1, §15).
     connected:
       'Uw account is nu verbonden, en Ownpace kan eruit lezen. U hoeft verder niets te doen, ' +
       'en deze link werkt niet meer.',
     yourPage:
-      'Hier is uw eigen pagina. <strong>Bewaar deze.</strong> Die laat zien hoe ver het kopiëren ' +
-      'is, en niets uit uw account:',
+      '<strong>Bewaar het adres van uw eigen pagina.</strong> U ziet daar hoe ver het kopiëren ' +
+      'is, en er staat niets uit uw account op. Dit is het adres:',
     openIt: 'Uw eigen pagina openen',
     keepIt:
       'Bewaar deze link: zet hem bij uw favorieten of kopieer hem naar een veilige plek. Is deze ' +
@@ -1302,14 +1302,14 @@ const GRANT_ENDING_JE: (typeof GRANT_ENDING)['nl'] = {
   linkUnused: 'Er is niets opgeslagen, en je link is niet verbruikt, dus je kunt hem opnieuw openen.',
   linkSpent:
     'Er is niets opgeslagen. Heb je een link gekregen, vraag de persoon die hem stuurde dan om ' +
-    'een nieuwe; die is zo gemaakt.',
+    'een nieuwe. Die is zo gemaakt.',
   done: 'Dank je, het is gelukt',
   connected:
     'Je account is nu verbonden, en Ownpace kan eruit lezen. Je hoeft verder niets te doen, ' +
     'en deze link werkt niet meer.',
   yourPage:
-    'Hier is je eigen pagina. <strong>Bewaar deze.</strong> Die laat zien hoe ver het kopiëren ' +
-    'is, en niets uit je account:',
+    '<strong>Bewaar het adres van je eigen pagina.</strong> Je ziet daar hoe ver het kopiëren ' +
+    'is, en er staat niets uit je account op. Dit is het adres:',
   openIt: 'Je eigen pagina openen',
   keepIt:
     'Bewaar deze link: zet hem bij je favorieten of kopieer hem naar een veilige plek. Is deze ' +

@@ -191,6 +191,13 @@ const Grant: React.FC = () => {
   const unusable = subject.error != null && isUnusableLink(subject.error);
   // The tab's name, as the page's own title says it (the UX sweep, 2026-10-17).
   const title = t(unusable ? 'grant.unusable.title' : 'grant.title');
+  // THE HEADING'S WORDS, ONCE (workplan 0189 T10). The server's sentence for a
+  // link that no longer works opens with the words of that heading. Under it
+  // the eye would read them twice, so they are kept for a screen reader, which
+  // hears an alert on its own, and the page shows the rest. A sentence that
+  // opens otherwise is shown as it came.
+  const refusal = subject.error != null ? linkRefusal(subject.error, locale, t) : '';
+  const heardOnly = unusable && refusal.startsWith(`${title}. `) ? `${title}. ` : '';
   React.useEffect(() => {
     if (personsSubject) return;
     document.title = `${title} — Ownpace`;
@@ -250,7 +257,8 @@ const Grant: React.FC = () => {
         // the link, and rewording it would lose the half that says what to
         // tell them. An alert, because it replaces the whole page.
         <p role="alert" className={personsPage ? 'mt-4 text-lg text-amber-900' : 'mt-4 text-sm text-amber-800'}>
-          {linkRefusal(subject.error, locale, t)}
+          {heardOnly !== '' && <span className="sr-only">{heardOnly}</span>}
+          {refusal.slice(heardOnly.length)}
         </p>
       )}
       {unusable && (

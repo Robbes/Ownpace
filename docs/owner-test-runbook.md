@@ -518,8 +518,8 @@ one of them.
      works."* If Google's own screen stops the account first, it is not on the test-user list:
      add it and try again. That is not a result for this step.
    - Open it again and sign in as A. **Expect:** it is accepted.
-   - Open it a third time. **Expect:** it cannot be used. The grant page says *"Deze link kan
-     niet worden gebruikt. Misschien is hij al gebruikt, …"* / *"This link cannot be used. It may
+   - Open it a third time. **Expect:** it cannot be used. The grant page says *"Deze link werkt
+     niet meer. Misschien is hij al gebruikt of verlopen, …"* / *"This link no longer works. It may
      have been used already, …"*, and on the person's page the link reads *"Op … is toegang
      gegeven. Deze link is verbruikt."*
 

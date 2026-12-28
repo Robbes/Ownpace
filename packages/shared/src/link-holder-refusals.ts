@@ -92,11 +92,21 @@ export function messagePair(
   return { message: text.en, messageNl: dutchFor(text, register) };
 }
 
-/** Said at the end of every sentence whose remedy is somebody else's. */
+/**
+ * Said after every sentence whose remedy is somebody else's: that the reader
+ * cannot mend it, and whom to tell. Two sentences of their own (workplan 0189
+ * T10, §11): they stood after a semicolon, at the end of a sentence that had
+ * already said two things.
+ */
+const NOT_YOURS = {
+  en: 'You cannot fix this yourself.',
+  nl: 'U kunt hier zelf niets aan doen.',
+  nlJe: 'Je kunt hier zelf niets aan doen.',
+} as const;
 const TELL = {
-  en: 'please tell the person who sent you the link.',
-  nl: 'laat het de persoon weten die u de link stuurde.',
-  nlJe: 'laat het de persoon weten die je de link stuurde.',
+  en: 'Please tell the person who sent you the link.',
+  nl: 'Laat het weten aan de persoon die u de link stuurde.',
+  nlJe: 'Laat het weten aan de persoon die je de link stuurde.',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -111,32 +121,29 @@ const TELL = {
  */
 export const LINK_REFUSAL: Bilingual = {
   en:
-    'This link cannot be used. It may have been used already, it may have expired, or the ' +
-    'person who sent it may have withdrawn it. Ask them for a fresh link — issuing one takes ' +
-    'them a moment.',
+    'This link no longer works. It may have been used already, it may have expired, or the ' +
+    'person who sent it may have turned it off. Ask them for a new link. Making one takes them ' +
+    'a moment.',
   nl:
-    'Deze link kan niet worden gebruikt. Misschien is hij al gebruikt, verlopen of ingetrokken ' +
-    'door wie hem stuurde. Vraag om een nieuwe link; die is zo gemaakt.',
+    'Deze link werkt niet meer. Misschien is hij al gebruikt of verlopen, of heeft de afzender ' +
+    'hem ingetrokken. Vraag om een nieuwe link. Die is zo gemaakt.',
 };
 
 /** The check itself could not run: ours, and nothing to do with the link. */
 export const LINK_CHECK_UNAVAILABLE: Bilingual = {
   en:
-    'We could not check this link just now. Nothing is wrong with it as far as we know — ' +
-    'please try again in a moment.',
+    'We could not check this link just now. As far as we know the link is fine. Please try ' +
+    'again in a moment.',
   nl:
-    'We konden deze link zojuist niet controleren. Voor zover wij weten is er niets mis mee; ' +
-    'probeer het zo meteen opnieuw.',
+    'We konden deze link zojuist niet controleren. Voor zover wij weten is er niets mis mee. ' +
+    'Probeer het zo meteen opnieuw.',
 };
 
 /** A progress link whose migration has since been deleted. */
 export const MIGRATION_GONE: Bilingual = {
   en:
-    'This migration no longer exists, so there is nothing to show. Nothing you can do from ' +
-    `here will fix that; ${TELL.en}`,
-  nl:
-    'Deze migratie bestaat niet meer, dus er valt niets te tonen. U kunt dat vanaf hier niet ' +
-    `oplossen; ${TELL.nl}`,
+    `This migration no longer exists, so there is nothing to show. ${NOT_YOURS.en} ${TELL.en}`,
+  nl: `Deze migratie bestaat niet meer, dus er valt niets te tonen. ${NOT_YOURS.nl} ${TELL.nl}`,
 };
 
 // ---------------------------------------------------------------------------
@@ -206,8 +213,8 @@ export const NOT_READY_BECAUSE_DROPBOX = {
 /** The frame around a `NOT_READY_BECAUSE` reason, written to be forwarded. */
 export function notReady(what: Bilingual): Bilingual {
   return {
-    en: `This migration is not ready to be connected — ${what.en}. Nothing you can do from here will fix that; ${TELL.en}`,
-    nl: `Deze migratie is nog niet klaar om te verbinden: ${what.nl}. U kunt dat vanaf hier niet oplossen; ${TELL.nl}`,
+    en: `This migration is not ready to be connected, because ${what.en}. ${NOT_YOURS.en} ${TELL.en}`,
+    nl: `Deze migratie is nog niet klaar om te verbinden, want ${what.nl}. ${NOT_YOURS.nl} ${TELL.nl}`,
   };
 }
 
@@ -245,10 +252,10 @@ export const EXCHANGE_FOR_THE_LINK_HOLDER = {
   refused: {
     en:
       "Google turned down this migration's own application, so your permission did not arrive. " +
-      `Nothing you can do from here will fix that; ${TELL.en}`,
+      `${NOT_YOURS.en} ${TELL.en}`,
     nl:
       'Google heeft de eigen app van deze migratie geweigerd, dus uw toestemming is niet ' +
-      `aangekomen. U kunt dat vanaf hier niet oplossen; ${TELL.nl}`,
+      `aangekomen. ${NOT_YOURS.nl} ${TELL.nl}`,
   },
   code_rejected: {
     en:
@@ -272,10 +279,10 @@ export const EXCHANGE_FOR_THE_LINK_HOLDER = {
       'administrator does not allow it. Please tell the person who sent you the link.',
     nl:
       'Google wilde geen blijvende toegang tot dit account geven. Meestal staat de beheerder ' +
-      'van het account dat niet toe. Laat het de persoon weten die u de link stuurde.',
+      'van het account dat niet toe. Laat het weten aan de persoon die u de link stuurde.',
     nlJe:
       'Google wilde geen blijvende toegang tot dit account geven. Meestal staat de beheerder ' +
-      'van het account dat niet toe. Laat het de persoon weten die je de link stuurde.',
+      'van het account dat niet toe. Laat het weten aan de persoon die je de link stuurde.',
   },
 } as const satisfies Readonly<Record<string, Bilingual>>;
 
@@ -289,8 +296,8 @@ export function stoppedAtGoogle(said: string): Bilingual {
   }
   return {
     en: `Google stopped before permission was given, and said "${said}". Please tell the person who sent you the link.`,
-    nl: `Google stopte voordat er toestemming was gegeven, en meldde "${said}". Laat het de persoon weten die u de link stuurde.`,
-    nlJe: `Google stopte voordat er toestemming was gegeven, en meldde "${said}". Laat het de persoon weten die je de link stuurde.`,
+    nl: `Google stopte voordat er toestemming was gegeven, en meldde "${said}". Laat het weten aan de persoon die u de link stuurde.`,
+    nlJe: `Google stopte voordat er toestemming was gegeven, en meldde "${said}". Laat het weten aan de persoon die je de link stuurde.`,
   };
 }
 
@@ -304,17 +311,14 @@ export const NOTHING_CAME_BACK: Bilingual = {
 /** Our own fault while storing: the claim rolled back with it. */
 export const NOT_KEPT: Bilingual = {
   en:
-    'Your permission was given, but something on our side went wrong storing it, so it was not ' +
-    'kept. Nothing is connected yet. Please tell the person who sent you the link — this one is ' +
-    'ours to fix, not yours.',
+    'You gave your permission, but something went wrong on our side and it was not saved. ' +
+    `Nothing is connected yet. ${TELL.en} This is ours to fix, and you did nothing wrong.`,
   nl:
     'Uw toestemming is gegeven, maar bij ons ging er iets mis met het opslaan, dus die is niet ' +
-    'bewaard. Er is nog niets verbonden. Laat het de persoon weten die u de link stuurde; dit ' +
-    'moeten wij oplossen, niet u.',
+    `bewaard. Er is nog niets verbonden. ${TELL.nl} Dit moeten wij oplossen, niet u.`,
   nlJe:
     'Je toestemming is gegeven, maar bij ons ging er iets mis met het opslaan, dus die is niet ' +
-    'bewaard. Er is nog niets verbonden. Laat het de persoon weten die je de link stuurde; dit ' +
-    'moeten wij oplossen, niet jij.',
+    `bewaard. Er is nog niets verbonden. ${TELL.nlJe} Dit moeten wij oplossen, niet jij.`,
 };
 
 /**
@@ -323,11 +327,11 @@ export const NOT_KEPT: Bilingual = {
  */
 export const LINK_SPENT: Bilingual = {
   en:
-    'This link can no longer be used — it may have been used already, it may have expired, or ' +
-    'the person who sent it may have withdrawn it. Nothing was stored.',
+    'This link no longer works. It may have been used already, it may have expired, or the ' +
+    'person who sent it may have turned it off. Nothing was stored.',
   nl:
-    'Deze link kan niet meer worden gebruikt. Misschien is hij al gebruikt, verlopen of ' +
-    'ingetrokken door wie hem stuurde. Er is niets opgeslagen.',
+    'Deze link werkt niet meer. Misschien is hij al gebruikt of verlopen, of heeft de afzender ' +
+    'hem ingetrokken. Er is niets opgeslagen.',
 };
 
 /**
@@ -340,7 +344,7 @@ export const NO_NAMED_ACCOUNT: Bilingual = {
     'be checked against it. Please tell the person who sent you the link.',
   nl:
     'Deze migratie noemt niet langer welk Google-account ze leest, dus uw toestemming kon niet ' +
-    'met dat account worden vergeleken. Laat het de persoon weten die u de link stuurde.',
+    'met dat account worden vergeleken. Laat het weten aan de persoon die u de link stuurde.',
 };
 
 /** Google did not say who signed in. The named account is shown as it is. */
@@ -395,7 +399,7 @@ export function noNamedAccountAt(provider: string): Bilingual {
       'be checked against it. Please tell the person who sent you the link.',
     nl:
       `Deze migratie noemt niet langer welk ${name}-account ze leest, dus uw toestemming kon niet ` +
-      'met dat account worden vergeleken. Laat het de persoon weten die u de link stuurde.',
+      'met dat account worden vergeleken. Laat het weten aan de persoon die u de link stuurde.',
   };
 }
 
@@ -440,12 +444,12 @@ export function anotherAccountAt(provider: string, signedInAs: string, named: st
           nlJe: `Meld je in deze browser af bij ${name} en gebruik de link opnieuw.`,
         };
   return {
-    en: `You signed in as ${signedInAs}; this link is for ${named}. Nothing was stored. ${again.en}`,
+    en: `You signed in as ${signedInAs}, but this link is for ${named}. Nothing was stored. ${again.en}`,
     nl:
-      `U hebt zich aangemeld als ${signedInAs}; deze link is voor ${named}. Er is niets opgeslagen. ` +
+      `U hebt zich aangemeld als ${signedInAs}, maar deze link is voor ${named}. Er is niets opgeslagen. ` +
       again.nl,
     nlJe:
-      `Je hebt je aangemeld als ${signedInAs}; deze link is voor ${named}. Er is niets opgeslagen. ` +
+      `Je hebt je aangemeld als ${signedInAs}, maar deze link is voor ${named}. Er is niets opgeslagen. ` +
       (again.nlJe ?? again.nl),
   };
 }
@@ -458,8 +462,8 @@ export function stoppedAtProvider(provider: string, said: string): Bilingual {
   }
   return {
     en: `${name} stopped before permission was given, and said "${said}". Please tell the person who sent you the link.`,
-    nl: `${name} stopte voordat er toestemming was gegeven, en meldde "${said}". Laat het de persoon weten die u de link stuurde.`,
-    nlJe: `${name} stopte voordat er toestemming was gegeven, en meldde "${said}". Laat het de persoon weten die je de link stuurde.`,
+    nl: `${name} stopte voordat er toestemming was gegeven, en meldde "${said}". Laat het weten aan de persoon die u de link stuurde.`,
+    nlJe: `${name} stopte voordat er toestemming was gegeven, en meldde "${said}". Laat het weten aan de persoon die je de link stuurde.`,
   };
 }
 
@@ -483,13 +487,13 @@ export function exchangeRefusedAt(provider: string): Bilingual {
   return {
     en:
       `${name} did not accept the sign-in when it came back, so your permission did not arrive. ` +
-      `Open your link again; if it happens again, ${TELL.en}`,
+      'Open your link again. If it happens again, tell the person who sent you the link.',
     nl:
       `${name} accepteerde de aanmelding niet toen die terugkwam, dus uw toestemming is niet ` +
-      `aangekomen. Open uw link opnieuw; gebeurt het weer, ${TELL.nl}`,
+      'aangekomen. Open uw link opnieuw. Gebeurt het weer, laat het dan weten aan de persoon die u de link stuurde.',
     nlJe:
       `${name} accepteerde de aanmelding niet toen die terugkwam, dus je toestemming is niet ` +
-      `aangekomen. Open je link opnieuw; gebeurt het weer, ${TELL.nlJe}`,
+      'aangekomen. Open je link opnieuw. Gebeurt het weer, laat het dan weten aan de persoon die je de link stuurde.',
   };
 }
 
@@ -528,17 +532,17 @@ export function twoClientsAt(provider: string): Bilingual {
 
 /** `MIGRATION_GONE`, on a person's progress link: their page is what is gone. */
 export const PERSON_PAGE_GONE: Bilingual = {
-  en: `This page no longer exists, so there is nothing to show. Nothing you can do from here will fix that; ${TELL.en}`,
-  nl: `Deze pagina bestaat niet meer, dus er valt niets te tonen. U kunt dat vanaf hier niet oplossen; ${TELL.nl}`,
-  nlJe: `Deze pagina bestaat niet meer, dus er valt niets te tonen. Je kunt dat vanaf hier niet oplossen; ${TELL.nlJe}`,
+  en: `This page no longer exists, so there is nothing to show. ${NOT_YOURS.en} ${TELL.en}`,
+  nl: `Deze pagina bestaat niet meer, dus er valt niets te tonen. ${NOT_YOURS.nl} ${TELL.nl}`,
+  nlJe: `Deze pagina bestaat niet meer, dus er valt niets te tonen. ${NOT_YOURS.nlJe} ${TELL.nlJe}`,
 };
 
 /** `notReady`, for an account on a person's link: the account, not a migration. */
 export function accountNotReady(what: Bilingual): Bilingual {
   return {
-    en: `This account is not ready to be connected — ${what.en}. Nothing you can do from here will fix that; ${TELL.en}`,
-    nl: `Dit account is nog niet klaar om te verbinden: ${what.nl}. U kunt dat vanaf hier niet oplossen; ${TELL.nl}`,
-    nlJe: `Dit account is nog niet klaar om te verbinden: ${what.nlJe ?? what.nl}. Je kunt dat vanaf hier niet oplossen; ${TELL.nlJe}`,
+    en: `This account is not ready to be connected, because ${what.en}. ${NOT_YOURS.en} ${TELL.en}`,
+    nl: `Dit account is nog niet klaar om te verbinden, want ${what.nl}. ${NOT_YOURS.nl} ${TELL.nl}`,
+    nlJe: `Dit account is nog niet klaar om te verbinden, want ${what.nlJe ?? what.nl}. ${NOT_YOURS.nlJe} ${TELL.nlJe}`,
   };
 }
 
@@ -567,13 +571,13 @@ export const EXCHANGE_FOR_A_PERSONS_LINK = {
   refused: {
     en:
       'Google turned down the application this link uses, so your permission did not arrive. ' +
-      `Nothing you can do from here will fix that; ${TELL.en}`,
+      `${NOT_YOURS.en} ${TELL.en}`,
     nl:
       'Google heeft de app geweigerd waarmee deze link werkt, dus uw toestemming is niet ' +
-      `aangekomen. U kunt dat vanaf hier niet oplossen; ${TELL.nl}`,
+      `aangekomen. ${NOT_YOURS.nl} ${TELL.nl}`,
     nlJe:
       'Google heeft de app geweigerd waarmee deze link werkt, dus je toestemming is niet ' +
-      `aangekomen. Je kunt dat vanaf hier niet oplossen; ${TELL.nlJe}`,
+      `aangekomen. ${NOT_YOURS.nlJe} ${TELL.nlJe}`,
   },
   scope_missing: {
     en:
@@ -595,10 +599,10 @@ export const NO_NAMED_ACCOUNT_ON_A_PERSONS_LINK: Bilingual = {
     'checked against it. Please tell the person who sent you the link.',
   nl:
     'Deze link noemt niet langer welk Google-account wordt gelezen, dus uw toestemming kon niet ' +
-    'met dat account worden vergeleken. Laat het de persoon weten die u de link stuurde.',
+    'met dat account worden vergeleken. Laat het weten aan de persoon die u de link stuurde.',
   nlJe:
     'Deze link noemt niet langer welk Google-account wordt gelezen, dus je toestemming kon niet ' +
-    'met dat account worden vergeleken. Laat het de persoon weten die je de link stuurde.',
+    'met dat account worden vergeleken. Laat het weten aan de persoon die je de link stuurde.',
 };
 
 /** `noNamedAccountAt`, on a person's link. */
@@ -610,10 +614,10 @@ export function noNamedAccountOnAPersonsLinkAt(provider: string): Bilingual {
       'checked against it. Please tell the person who sent you the link.',
     nl:
       `Deze link noemt niet langer welk ${name}-account wordt gelezen, dus uw toestemming kon niet ` +
-      'met dat account worden vergeleken. Laat het de persoon weten die u de link stuurde.',
+      'met dat account worden vergeleken. Laat het weten aan de persoon die u de link stuurde.',
     nlJe:
       `Deze link noemt niet langer welk ${name}-account wordt gelezen, dus je toestemming kon niet ` +
-      'met dat account worden vergeleken. Laat het de persoon weten die je de link stuurde.',
+      'met dat account worden vergeleken. Laat het weten aan de persoon die je de link stuurde.',
   };
 }
 

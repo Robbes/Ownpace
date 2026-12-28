@@ -11,6 +11,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Older ones exist but are not listed."* A receipt reads *"Removed for good. Ownpace cannot
   bring it back."* The note about a message without a Message-ID ends its bold part with a
   full stop. The name a new migration is given keeps its dash, because it is a name.
+- **A relative's pages, one thought at a time** (0189 T10). A link that cannot be used *no longer
+  works*, and the page says it in three short sentences. Under the heading with those words the link
+  page shows the rest, and a screen reader still hears the whole sentence. What nobody there can
+  mend ends: *"You cannot fix this yourself. Please tell the person who sent you the link."* The
+  sign-in line reads *"Google tells Ownpace which address signed in. Only that account will work."*
+  In English a question followed by *Then* is one sentence: *"If you do not know the password, stop
+  here and do this together with {who}."* The informal Dutch follows each change.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

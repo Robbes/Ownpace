@@ -2763,7 +2763,7 @@ describe('the grant and progress links, opened by the person they were sent to (
           'Het kopiëren is bezig.',
           'De toegang die u gaf',
           'Deze pagina ververst vanzelf.',
-          'Deze pagina toont alleen aantallen; er staat niets uit uw account op.',
+          'Deze pagina toont alleen aantallen. Er staat niets uit uw account op.',
         ],
       },
       buttons: {
@@ -2814,7 +2814,7 @@ describe('the grant and progress links, opened by the person they were sent to (
           'De toegang die u gaf',
           'Het kopiëren is bezig.',
           'Deze pagina ververst vanzelf.',
-          'Deze pagina toont alleen aantallen; er staat niets uit uw account op.',
+          'Deze pagina toont alleen aantallen. Er staat niets uit uw account op.',
         ],
       },
       buttons: {
@@ -2970,7 +2970,7 @@ const PERSON_LINK_WALK: readonly WalkScreen[] = [
         `You type it only on Google’s own page. Ownpace never sees it. ${ASKED_BY} does not either.`, // grant.person.ready.typeIt
         'Your phone. Google may send a code to it.', // grant.person.ready.phone
         `Give that code to nobody. Not to ${ASKED_BY} either.`, // grant.person.ready.code
-        `Do you not know the password? Then stop here, and do this together with ${ASKED_BY}.`, // grant.person.ready.unknownPassword
+        `If you do not know the password, stop here and do this together with ${ASKED_BY}.`, // grant.person.ready.unknownPassword
         "If this page opened inside another app, such as a chat or mail app, use that app's 'Open in browser' option", // grant.inAppBrowser
       ],
       nl: [

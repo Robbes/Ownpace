@@ -442,7 +442,7 @@ describe('replay, revocation and whose account (§7.2, §7.5, D1, D3)', () => {
     const res = await put(token, { ref: SOVERIN_REF, values: { password: ANNAS_SOVERIN } });
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('link_spent');
-    expect(res.body.messageNl).toMatch(/^Deze link kan niet meer worden gebruikt\./);
+    expect(res.body.messageNl).toMatch(/^Deze link werkt niet meer\./);
     expect(res.body).not.toHaveProperty('reason');
     const [c] = await q('SELECT secret_ref FROM connection WHERE id = $1', [R.soverin]);
     expect(c!.secret_ref).toBeNull();

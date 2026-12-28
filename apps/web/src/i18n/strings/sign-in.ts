@@ -441,7 +441,7 @@ export const nl: Record<keyof typeof en, string> = {
   'access.failed': 'Versturen is niet gelukt:',
   'access.checkFields': 'Controleer wat u invulde, te beginnen met het e-mailadres.',
   'access.privacy':
-    'Wij bewaren wat u opstuurt om uw aanvraag te beoordelen en u te antwoorden; een aanvraag maakt geen account aan. Wij bewaren dit zolang uw aanvraag openstaat. Wijzen wij die af, dan verwijderen wij uw gegevens 30 dagen na ons besluit. Kennen wij die toe, dan blijft het bij uw account en wordt het daarmee gewist.',
+    'Wij bewaren wat u hier invult om uw aanvraag te beoordelen en u te antwoorden. Met een aanvraag maakt u nog geen account aan. Wij bewaren dit zolang uw aanvraag openstaat. Wijzen wij uw aanvraag af, dan verwijderen wij uw gegevens 30 dagen na ons besluit. Laten wij u toe, dan horen de gegevens bij uw account en worden ze samen met dat account gewist.',
   'access.backToSignIn': 'Hebt u al een account? Aanmelden',
   'access.trap': 'Laat dit veld leeg',
 };

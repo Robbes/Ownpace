@@ -24,9 +24,11 @@
  *  1. each area of the web dictionary, in both languages
  *     (`apps/web/src/i18n/strings/`), and the informal layer
  *     (`apps/web/src/i18n/informal.ts`);
- *  2. the mails (`packages/shared/src/notifications.ts`) and the site's copy
- *     (`site/copy.mjs`): every string of three words or more, read by
- *     TypeScript's parser, so that a comment is never read;
+ *  2. the mails (`packages/shared/src/notifications.ts`), what the server
+ *     answers on a relative's pages
+ *     (`packages/shared/src/link-holder-refusals.ts`, since workplan 0189
+ *     T10) and the site's copy (`site/copy.mjs`): every string of three words
+ *     or more, read by TypeScript's parser, so that a comment is never read;
  *  3. the site's pages (`site/pages/`) and the guides the app serves
  *     (`docs/guides/`): every line outside a code block and a comment.
  *
@@ -49,10 +51,10 @@
  *
  * NOT READ. The legal texts (`site/legal/`): they are version 1.0 and the
  * owner's, and a legal text may sound like one. The operator's screens,
- * which are English only and no tester's. The server's sentences outside the
- * mails (the operating contract, the refusals on a person's pages, the scope
- * manifest and the files like them): such a file joins `HELD` in the change
- * that first mends it. Test files, which quote what they forbid.
+ * which are English only and no tester's. The server's other sentences (the
+ * operating contract, the scope manifest and the files like them): such a
+ * file joins `HELD` in the change that first mends it, as the refusals on a
+ * relative's pages did. Test files, which quote what they forbid.
  *
  * NO COUNT OF A TEXT'S LENGTH. The review proposed to hold the texts of more
  * than sixty words to a number as well. Of the 39 the screens had, 33 open
@@ -276,17 +278,17 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/connect.ts': { en: { dash: 1, semicolon: 37, colon: 28, long: 15 }, nl: { dash: 1, semicolon: 41, colon: 30, long: 17 } },
   'apps/web/src/i18n/strings/finish.ts': {},
   'apps/web/src/i18n/strings/gifts.ts': { en: { colon: 6 }, nl: { colon: 9 } },
-  'apps/web/src/i18n/strings/grant.ts': { en: { semicolon: 6, colon: 8, long: 5 }, nl: { semicolon: 5, colon: 8, long: 4 } },
-  'apps/web/src/i18n/strings/migrations.ts': { en: { semicolon: 10, colon: 11, long: 3 }, nl: { semicolon: 16, colon: 13, long: 3 } },
+  'apps/web/src/i18n/strings/grant.ts': { en: { semicolon: 3, colon: 8, long: 5 }, nl: { colon: 7, long: 3 } },
+  'apps/web/src/i18n/strings/migrations.ts': { en: { semicolon: 10, colon: 11, long: 3 }, nl: { semicolon: 15, colon: 13, long: 3 } },
   'apps/web/src/i18n/strings/organisation.ts': { en: { semicolon: 14, colon: 9, long: 9 }, nl: { semicolon: 9, colon: 11, long: 8 } },
-  'apps/web/src/i18n/strings/people.ts': { en: { semicolon: 2, colon: 5 }, nl: { semicolon: 2, colon: 8 } },
+  'apps/web/src/i18n/strings/people.ts': { en: { semicolon: 2, colon: 4 }, nl: { semicolon: 2, colon: 8 } },
   'apps/web/src/i18n/strings/queues.ts': { en: { semicolon: 5, colon: 11, long: 4 }, nl: { semicolon: 8, colon: 10, long: 5 } },
   'apps/web/src/i18n/strings/report.ts': { en: { semicolon: 1, colon: 3, long: 2 }, nl: { colon: 3, long: 2 } },
-  'apps/web/src/i18n/strings/sign-in.ts': { en: { semicolon: 5, colon: 4 }, nl: { semicolon: 4, colon: 6 } },
+  'apps/web/src/i18n/strings/sign-in.ts': { en: { semicolon: 5, colon: 4 }, nl: { semicolon: 3, colon: 6 } },
   'apps/web/src/i18n/strings/start.ts': { en: { dash: 1, semicolon: 2, colon: 12, long: 1 }, nl: { dash: 1, semicolon: 3, colon: 10 } },
   'apps/web/src/i18n/strings/verify.ts': { en: { semicolon: 4, colon: 4, long: 2 }, nl: { semicolon: 3, colon: 5, long: 2 } },
   'apps/web/src/i18n/strings/who-writes.ts': { en: { semicolon: 5, colon: 4, long: 2 }, nl: { semicolon: 5, colon: 6, long: 1 } },
-  'apps/web/src/i18n/informal.ts': { nl: { semicolon: 8, colon: 4, long: 1 } },
+  'apps/web/src/i18n/informal.ts': { nl: { semicolon: 3, colon: 4 } },
   'packages/shared/src/notifications.ts': { both: { dash: 41, semicolon: 4, colon: 25, long: 4, capitals: 2 } },
   'site/copy.mjs': { both: { dash: 7, semicolon: 8, colon: 28, long: 16 } },
   'site/pages/en/accessibility.md': { en: { semicolon: 1, colon: 1 } },
@@ -352,7 +354,7 @@ async function whatIsRead(): Promise<Map<string, Map<string, Part>>> {
     ['nl', { texts: Object.entries(NL_JE).map(([where, text]) => ({ where, text: text ?? '' })), dutch: true }],
   ]));
 
-  for (const file of ['packages/shared/src/notifications.ts', 'site/copy.mjs']) {
+  for (const file of ['packages/shared/src/notifications.ts', 'packages/shared/src/link-holder-refusals.ts', 'site/copy.mjs']) {
     read.set(file, new Map([['both', { texts: stringsOf(join(ROOT, file)), dutch: true }]]));
   }
 

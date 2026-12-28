@@ -70,7 +70,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'view.failure.formatRefused': 'Je nieuwe account accepteert bepaalde bestandstypen niet. {who} kan dat aanpassen.',
   'view.failure.side.source': 'Het ging om je oude account.',
   'view.failure.side.target': 'Het ging om je nieuwe account.',
-  'view.readOnly': 'Deze pagina toont alleen aantallen; er staat niets uit je account op.',
+  'view.readOnly': 'Deze pagina toont alleen aantallen. Er staat niets uit je account op.',
   'view.state.destinationRemoved':
     'Het wachtwoord voor {destination} is op {date} verwijderd, dus het kopiëren wacht. Aan je {source}-account is niets veranderd, en er is niets gewist. {who} kan je een nieuwe link sturen.',
   'view.grant.title': 'De toegang die je gaf',
@@ -121,7 +121,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'grant.scope.tasks': 'Google Tasks: je taken bekijken, wijzigen en verwijderen.',
   'grant.scope.tasksReadOnly': 'Google Tasks: je taken bekijken.',
   'grant.scope.account': 'Je Google-account: met welk account je je aanmeldt, en het e-mailadres ervan.',
-  'grant.signInAs': 'Log in als {account}. Google deelt je adres ter controle; andere accounts worden geweigerd.',
+  'grant.signInAs': 'Log in als {account}. Google laat ons je adres zien, zodat wij kunnen controleren of het klopt. Met een ander account lukt het niet.',
   'grant.inAppBrowser':
     'Is deze pagina geopend in een andere app, zoals een chat- of mailapp? Kies daar \'Openen in browser\' of kopieer de link naar je favoriete browser, zoals Firefox, Safari of Chrome. De link blijft werken.',
   'grant.person.connected': 'Verbonden. Voor dit account hoef je niets meer te doen.',
@@ -138,9 +138,9 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'grant.scope.microsoft.account': 'Je Microsoft-account: je aanmelden, en je profiel en adressen lezen.',
   'grant.scope.microsoft.offline': 'Deze toegang houden terwijl je weg bent, tot je die intrekt.',
   'grant.signInAs.microsoft':
-    'Log in als {account}. Microsoft bevestigt met welk account je je aanmeldt; andere accounts worden geweigerd.',
+    'Log in als {account}. Microsoft laat ons weten met welk account je je aanmeldt. Met een ander account lukt het niet.',
   'grant.person.yourPage':
-    'Hier is je eigen pagina. Bewaar deze. Die laat zien hoe ver het kopiëren is, en niets uit je account:',
+    'Bewaar het adres van je eigen pagina. Je ziet daar hoe ver het kopiëren is, en er staat niets uit je account op. Dit is het adres:',
   'grant.person.keepIt':
     'Bewaar deze link: zet hem bij je favorieten of kopieer hem naar een veilige plek. Hij werkt de komende 90 dagen, en {who} kan hem op elk moment uitzetten.',
   'grant.cirrux.drive':
@@ -153,7 +153,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'grant.scope.dropbox.files': 'Dropbox: je bestanden lezen.',
   'grant.scope.dropbox.account': 'Je Dropbox-account: je naam, je e-mailadres en je gebruikte ruimte lezen.',
   'grant.signInAs.dropbox':
-    'Log in als {account}. Dropbox bevestigt met welk account je je aanmeldt; andere accounts worden geweigerd. Biedt Dropbox een ander account aan, meld je daar dan eerst af.',
+    'Log in als {account}. Dropbox laat ons weten met welk account je je aanmeldt. Met een ander account lukt het niet. Biedt Dropbox een ander account aan, meld je daar dan eerst af.',
   'grant.disclosure': 'Zo gaat Ownpace met je gegevens om:',
   'grant.group.from': 'De accounts waaruit je gegevens worden gekopieerd',
   'grant.group.to': 'De accounts waarnaar je gegevens worden gekopieerd',
@@ -210,7 +210,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'linkReport.replyTo': 'Je e-mailadres (niet verplicht)',
   'linkReport.replyTo.hint': 'Alleen zodat wij op je melding kunnen antwoorden.',
   'linkReport.sentWith':
-    'Meegestuurd, uit onze gegevens: welke link dit is; de organisatie en het kopiëren waar hij bij hoort, en hoe ver dat is; het adres van wie de link heeft gemaakt; het account waaruit wordt gekopieerd en het account waarnaar; en of je toegang hebt gegeven.',
+    'Met je melding sturen wij uit onze eigen gegevens mee: welke link dit is, bij welke organisatie hij hoort en hoe ver het kopiëren is. Ook het adres van wie de link heeft gemaakt, de twee accounts waartussen wordt gekopieerd, en of je toegang hebt gegeven.',
   'linkReport.sent': 'Verstuurd. Je melding heeft nummer {ticket}, en we antwoorden naar {email}.',
   'linkReport.sent.anonymous': 'Verstuurd. Je melding heeft nummer {ticket}. Zonder mailadres kunnen we je niet antwoorden.',
   'linkReport.sent.mail.anonymous':

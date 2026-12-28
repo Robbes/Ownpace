@@ -89,7 +89,7 @@ describe('Your new address, by the person’s link', () => {
     expect(screen.queryByRole('button', { name: 'Not right?' })).toBeNull();
     expect(
       screen.getByText(
-        'Not right? Then leave it: it changes nothing until it is confirmed. Pat sees that it waits.',
+        'If it is not right, leave it. Nothing changes until it is confirmed, and Pat sees that it is waiting.',
       ),
     ).toBeInTheDocument();
   });

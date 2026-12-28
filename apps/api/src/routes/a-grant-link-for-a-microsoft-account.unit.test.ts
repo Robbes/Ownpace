@@ -395,7 +395,7 @@ describe('the account that signs in must be the one the link names (0171 §3.3)'
     meAnswer = me({ userPrincipalName: 'other@example.invalid', mail: 'other@example.invalid', proxyAddresses: ['SMTP:other@example.invalid'] });
     const { res, id, token } = await grantWith(MAPPING);
     expect(res.status).toBe(403);
-    expect(res.text).toContain('You signed in as other@example.invalid; this link is for Someone@Example.Invalid.');
+    expect(res.text).toContain('You signed in as other@example.invalid, but this link is for Someone@Example.Invalid.');
     // Microsoft asks which account every time, so there is nothing to sign out of.
     expect(res.text).toContain('Open your link again and choose Someone@Example.Invalid at Microsoft.');
     expect(res.text).not.toContain('Sign out');
@@ -451,7 +451,7 @@ describe('the account that signs in must be the one the link names (0171 §3.3)'
     try {
       const { res, id } = await grantWith(MAPPING);
       expect(res.status).toBe(502);
-      expect(res.text).toContain('ours to fix, not yours');
+      expect(res.text).toContain('This is ours to fix');
       expect(await mappingSecret(MAPPING)).toBeNull();
       expect(await linkState(MAPPING, id)).toBe('live');
     } finally {

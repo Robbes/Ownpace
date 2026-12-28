@@ -337,7 +337,7 @@ describe('the account that signs in must be the one the link names (0174 §6)', 
     accountAnswer = account('other@example.invalid');
     const { res, id, token } = await grantWith(MAPPING);
     expect(res.status).toBe(403);
-    expect(res.text).toContain('You signed in as other@example.invalid; this link is for Someone@Example.Invalid.');
+    expect(res.text).toContain('You signed in as other@example.invalid, but this link is for Someone@Example.Invalid.');
     expect(res.text).toContain('Sign out of Dropbox in this browser');
     expect(res.text).toMatch(/your link still works/);
     expect(res.text).not.toContain(REFRESH);
@@ -400,7 +400,7 @@ describe('the account that signs in must be the one the link names (0174 §6)', 
     try {
       const { res, id } = await grantWith(MAPPING);
       expect(res.status).toBe(502);
-      expect(res.text).toContain('ours to fix, not yours');
+      expect(res.text).toContain('This is ours to fix');
       expect(await mappingSecret(MAPPING)).toBeNull();
       expect(await linkState(MAPPING, id)).toBe('live');
     } finally {

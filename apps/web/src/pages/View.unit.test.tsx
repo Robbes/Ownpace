@@ -292,11 +292,11 @@ describe('when something is wrong', () => {
       statusText: '',
       headers: {},
       config: { headers: new AxiosHeaders() },
-      data: { error: 'link_unusable', message: 'This link cannot be used. Ask them for a fresh link.' },
+      data: { error: 'link_unusable', message: 'This link no longer works. Ask them for a new link.' },
     };
     readMock.mockRejectedValue(refused);
     renderPage();
-    expect(await screen.findByText(/Ask them for a fresh link/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ask them for a new link/)).toBeInTheDocument();
     // And no counts of any kind: a refusal is not a migration with nothing in it.
     expect(screen.queryByText(/copied|migrated/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing has been copied yet/)).not.toBeInTheDocument();
