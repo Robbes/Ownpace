@@ -713,9 +713,13 @@ describe('the owner’s words of 2026-10-18 on a migration’s page', () => {
     ).toBeInTheDocument();
   });
 
+  // 2026-12-28 (workplan 0189 T10, §11): the Dutch joined two thoughts with a
+  // semicolon. *De checklist voor de overstap* is the owner's and stays. The
+  // second half is a sentence of its own. Changed under the owner's answer of
+  // 2026-12-27, *"Change them, list them"*, and listed in that pull request.
   it.each([
     ['en', 'The checklist for switching over, to end the migration.'],
-    ['nl', 'De checklist voor de overstap; beëindigt de migratie in enkele stappen.'],
+    ['nl', 'De checklist voor de overstap. Daarmee beëindigt u de migratie.'],
   ] as const)('%s: Finish is the checklist for switching over, never the cutover checklist', async (locale, blurb) => {
     renderHubIn(locale);
     await vi.waitFor(() => expect(step('finish')).toBeTruthy());
@@ -726,7 +730,11 @@ describe('the owner’s words of 2026-10-18 on a migration’s page', () => {
   it('nl: Moves speaks of the new account, not a doelsysteem', async () => {
     renderHubIn('nl');
     await vi.waitFor(() => expect(step('moves')).toBeTruthy());
-    expect(step('moves').textContent).toContain('Een bestand in het nieuwe account dat had moeten meeverplaatsen');
+    // 2026-12-28 (workplan 0189 T10, §11): it read *Een bestand in het nieuwe
+    // account dat had moeten meeverplaatsen, kunt u handmatig verwijderen*. It
+    // says the same of *de oude kopie*, as the English does. Listed in that
+    // pull request.
+    expect(step('moves').textContent).toContain('De oude kopie in het nieuwe account verwijdert u zelf');
     expect(step('moves').textContent).not.toContain('doelsysteem');
   });
 });

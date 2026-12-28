@@ -4397,9 +4397,9 @@ describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
       // Its heading is the way to the migration itself.
       await page.locator('main h3').getByRole('link', { name: 'Acme Families — mail' }).tap();
       await page.waitForURL((u) => u.pathname === `/mappings/${MAPPING}`, { timeout: 10_000 });
-      await page.getByText('Bij pauzeren gaat niets verloren; Controleer en start gaat verder.').waitFor({ timeout: 10_000 }); // mappings.action.pause.hint
-      expect(await tapOpen(page, 'Waarom?', 'Er worden geen nieuwe rondes gestart.'), 'what a pause does').toEqual([
-        'Er worden geen nieuwe rondes gestart. Een ronde die nog loopt gaat niets nieuws aanvangen en rondt af wat nog liep; een heel groot bestand dat al onderweg was, kan nog even duren.',
+      await page.getByText('Alles blijft staan, en met Controleer en start gaat u later verder.').waitFor({ timeout: 10_000 }); // mappings.action.pause.hint
+      expect(await tapOpen(page, 'Waarom?', 'Er starten geen nieuwe rondes.'), 'what a pause does').toEqual([
+        'Er starten geen nieuwe rondes. Een ronde die nog loopt, begint aan niets nieuws en maakt af waar die mee bezig was. Een heel groot bestand kan daardoor nog even duren.',
       ]); // mappings.action.pause.why
       // The strip counts what it left, and says why under the same word.
       await page.getByText('2 ongemoeid gelaten: deze stonden al in het nieuwe account, of waren sindsdien gewijzigd').waitFor({ timeout: 10_000 });

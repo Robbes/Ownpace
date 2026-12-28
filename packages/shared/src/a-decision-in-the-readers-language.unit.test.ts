@@ -226,8 +226,8 @@ describe('what answering says it did, in English and in Dutch', () => {
         nl: 'Antwoord vastgelegd. Er verandert daardoor niets aan uw migraties.',
       },
       dismissed: {
-        en: 'Closed without acting; the detector may raise it again if the situation persists.',
-        nl: 'Terzijde gelegd; er is niets mee gedaan. Blijft de situatie zo, dan kan de vraag terugkomen.',
+        en: 'Set aside. Nothing was done with it. If things stay as they are, the question may come back.',
+        nl: 'Terzijde gelegd. Er is niets mee gedaan. Blijft de situatie zo, dan kan de vraag terugkomen.',
       },
     });
   });
@@ -293,8 +293,8 @@ describe('what a queue decision says it did', () => {
         nl: 'Verwijderd in het nieuwe account, zonder herstelmogelijkheid vanaf hier.',
       },
       deletionRemovedToBin: {
-        en: 'Removed from the new account. Its own bin still has it for whatever retention window that provider keeps — this tool cannot restore it, but the provider might still be able to.',
-        nl: 'Verwijderd in het nieuwe account. Het staat daar nog in de prullenbak, zolang die aanbieder het bewaart; Ownpace kan het niet terughalen, maar de nieuwe aanbieder misschien nog wel.',
+        en: "Removed from the new account. It is still in that account's bin, for as long as the provider keeps it. Ownpace cannot bring it back, but the provider may still be able to.",
+        nl: 'Verwijderd in het nieuwe account. Het staat daar nog in de prullenbak, zolang die aanbieder het bewaart. Ownpace kan het niet terughalen, maar de nieuwe aanbieder misschien nog wel.',
       },
       moveKept: {
         en: 'Acknowledged. Nothing changed in the old account or the new account; this move stops being reported unless the item moves somewhere else again.',
@@ -310,7 +310,7 @@ describe('what a queue decision says it did', () => {
       },
       failureRetried: {
         en: 'Attempts reset and cursors cleared; the next scheduled pass will try again.',
-        nl: 'De telling van de pogingen is teruggezet; de volgende geplande ronde doorloopt alles opnieuw en probeert het nog eens.',
+        nl: 'De telling van de pogingen is teruggezet. De volgende geplande ronde doorloopt alles opnieuw en probeert het nog eens.',
       },
       failureAccepted: {
         en: 'Left behind for good: no further retries, and excluded from the verification gate.',
@@ -322,11 +322,11 @@ describe('what a queue decision says it did', () => {
       },
       failuresRetried: {
         en: 'Attempts reset on {count} item(s) and cursors cleared; the next scheduled pass will try them again.',
-        nl: 'De telling van de pogingen is teruggezet voor {count} items; de volgende geplande ronde doorloopt alles opnieuw en probeert ze nog eens.',
+        nl: 'De telling van de pogingen is teruggezet voor {count} items. De volgende geplande ronde doorloopt alles opnieuw en probeert ze nog eens.',
       },
       failuresRetriedOne: {
         en: 'Attempts reset on 1 item(s) and cursors cleared; the next scheduled pass will try them again.',
-        nl: 'De telling van de pogingen is teruggezet voor 1 item; de volgende geplande ronde doorloopt alles opnieuw en probeert het nog eens.',
+        nl: 'De telling van de pogingen is teruggezet voor 1 item. De volgende geplande ronde doorloopt alles opnieuw en probeert het nog eens.',
       },
       failuresAccepted: {
         en: 'Left behind for good: {count} item(s) will not be retried, and are excluded from the verification gate.',
@@ -377,7 +377,7 @@ describe('what a queue decision says it did', () => {
     expect(failureGroupEffect('accept', 1)).toBe(QUEUE_EFFECTS.failuresAcceptedOne);
     expect(failureGroupEffect('retry', 82)).toEqual({
       en: 'Attempts reset on 82 item(s) and cursors cleared; the next scheduled pass will try them again.',
-      nl: 'De telling van de pogingen is teruggezet voor 82 items; de volgende geplande ronde doorloopt alles opnieuw en probeert ze nog eens.',
+      nl: 'De telling van de pogingen is teruggezet voor 82 items. De volgende geplande ronde doorloopt alles opnieuw en probeert ze nog eens.',
     });
     expect(failureGroupEffect('accept', 3)).toEqual({
       en: 'Left behind for good: 3 item(s) will not be retried, and are excluded from the verification gate.',

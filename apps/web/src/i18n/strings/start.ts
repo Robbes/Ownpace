@@ -155,7 +155,7 @@ export const en = {
   'start.to.ownFolder.hint': "Left empty, the copies go into the account's own folders.",
   'start.to.ownFolder.shared': 'Another migration sends the same kind of data here, so each gets a folder of its own.',
   'start.migrationName': '{person} — {provider} to {destination}',
-  'start.check.intro': 'Set up and paused: nothing is copied before Start.',
+  'start.check.intro': 'Everything is set up. Nothing is copied until you press Start.',
   'start.check.route': '{types}: {from} → {to}',
   'start.check.start': 'Start',
   // Free space at the destination, one line per pool (workplan 0171 T9, §6.3).

@@ -1158,7 +1158,7 @@ describe('Check, then start (screen 6)', () => {
     );
     expect(addToPersonMock).toHaveBeenCalledWith('p-new', 'm-mail');
     expect(addToPersonMock).toHaveBeenCalledWith('p-new', 'm-files');
-    expect(screen.getByText('Set up and paused: nothing is copied before Start.')).toBeInTheDocument();
+    expect(screen.getByText('Everything is set up. Nothing is copied until you press Start.')).toBeInTheDocument();
     // What is made cannot be unmade by going back.
     expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
   });

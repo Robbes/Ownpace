@@ -728,8 +728,8 @@ export const DECISION_EFFECTS = {
     nl: 'Antwoord vastgelegd. Er verandert daardoor niets aan uw migraties.',
   },
   dismissed: {
-    en: 'Closed without acting; the detector may raise it again if the situation persists.',
-    nl: 'Terzijde gelegd; er is niets mee gedaan. Blijft de situatie zo, dan kan de vraag terugkomen.',
+    en: 'Set aside. Nothing was done with it. If things stay as they are, the question may come back.',
+    nl: 'Terzijde gelegd. Er is niets mee gedaan. Blijft de situatie zo, dan kan de vraag terugkomen.',
   },
 } as const;
 
@@ -770,12 +770,11 @@ export const QUEUE_EFFECTS = {
   },
   deletionRemovedToBin: {
     en:
-      'Removed from the new account. Its own bin still has it for whatever retention ' +
-      'window that provider keeps — this tool cannot restore it, but the provider might still ' +
-      'be able to.',
+      "Removed from the new account. It is still in that account's bin, for as long as the " +
+      'provider keeps it. Ownpace cannot bring it back, but the provider may still be able to.',
     nl:
       'Verwijderd in het nieuwe account. Het staat daar nog in de prullenbak, zolang die ' +
-      'aanbieder het bewaart; Ownpace kan het niet terughalen, maar de nieuwe aanbieder ' +
+      'aanbieder het bewaart. Ownpace kan het niet terughalen, maar de nieuwe aanbieder ' +
       'misschien nog wel.',
   },
   moveKept: {
@@ -804,7 +803,7 @@ export const QUEUE_EFFECTS = {
   failureRetried: {
     en: 'Attempts reset and cursors cleared; the next scheduled pass will try again.',
     nl:
-      'De telling van de pogingen is teruggezet; de volgende geplande ronde doorloopt alles ' +
+      'De telling van de pogingen is teruggezet. De volgende geplande ronde doorloopt alles ' +
       'opnieuw en probeert het nog eens.',
   },
   failureAccepted: {
@@ -826,7 +825,7 @@ export const QUEUE_EFFECTS = {
       'Attempts reset on {count} item(s) and cursors cleared; the next scheduled pass will ' +
       'try them again.',
     nl:
-      'De telling van de pogingen is teruggezet voor {count} items; de volgende geplande ronde ' +
+      'De telling van de pogingen is teruggezet voor {count} items. De volgende geplande ronde ' +
       'doorloopt alles opnieuw en probeert ze nog eens.',
   },
   failuresRetriedOne: {
@@ -834,7 +833,7 @@ export const QUEUE_EFFECTS = {
       'Attempts reset on 1 item(s) and cursors cleared; the next scheduled pass will try ' +
       'them again.',
     nl:
-      'De telling van de pogingen is teruggezet voor 1 item; de volgende geplande ronde ' +
+      'De telling van de pogingen is teruggezet voor 1 item. De volgende geplande ronde ' +
       'doorloopt alles opnieuw en probeert het nog eens.',
   },
   failuresAccepted: {
