@@ -294,7 +294,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/confirmed.ts': { en: { semicolon: 3, colon: 1 }, nl: { semicolon: 3, colon: 1 } },
   'apps/web/src/i18n/strings/connect.ts': { en: { semicolon: 35, colon: 27, long: 15 }, nl: { semicolon: 39, colon: 29, long: 17 } },
   'apps/web/src/i18n/strings/finish.ts': {},
-  'apps/web/src/i18n/strings/gifts.ts': { en: { colon: 6 }, nl: { colon: 9 } },
+  'apps/web/src/i18n/strings/gifts.ts': { en: { colon: 5 }, nl: { colon: 8 } },
   'apps/web/src/i18n/strings/grant.ts': { en: { semicolon: 3, colon: 8, long: 5 }, nl: { colon: 7, long: 3 } },
   'apps/web/src/i18n/strings/migrations.ts': { en: { semicolon: 7, colon: 9, long: 2 }, nl: { semicolon: 9, colon: 11, long: 2 } },
   'apps/web/src/i18n/strings/organisation.ts': { en: { semicolon: 14, colon: 9, long: 9 }, nl: { semicolon: 9, colon: 11, long: 8 } },

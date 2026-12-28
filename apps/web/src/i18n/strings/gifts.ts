@@ -84,7 +84,7 @@ export const en = {
   'card.step3': 'Fill in your email address.',
   'card.help': 'Need help? Ask {giver}.',
   'card.helpNoGiver': 'Need help? Ask the person who gave you this card.',
-  'card.support': 'Or write to {support}: a person reads it.',
+  'card.support': 'Or write to {support}.',
   'card.who': 'Who Ownpace is: {site}',
   'card.until': 'The code works once, until {date}.',
   // ---- Said on the card and at the door alike (R7, D5).
@@ -217,7 +217,7 @@ export const nl: Record<keyof typeof en, string> = {
   'card.step3': 'Vul uw e-mailadres in.',
   'card.help': 'Hulp nodig? Vraag het {giver}.',
   'card.helpNoGiver': 'Hulp nodig? Vraag het aan degene die u de kaart gaf.',
-  'card.support': 'Of schrijf naar {support}: daar leest een mens uw bericht.',
+  'card.support': 'Of schrijf naar {support}.',
   'card.who': 'Wie Ownpace is, leest u op {site}',
   'card.until': 'De code werkt één keer, tot {date}.',
   'code.cost':

@@ -76,6 +76,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   description a search result shows. The English conditions say *plan* where they said *tier*,
   eleven times, and the privacy text says *the plan you named*. Both stay version 1.0, on the
   owner's word, so nobody is asked to accept again. The Dutch texts said *pakket* all along.
+- **The no mail, the recommendation card, the request page and the accessibility page no longer
+  say that a person reads what you send** (0177, 0189). The mail closed *"Reply to this email. A
+  person reads it."* and *"Beantwoord dan deze e-mail. Een mens leest uw antwoord."* The owner:
+  *"that is over the top: ofcourse a human reads mail."* It now closes with the request to reply.
+  The card's help line reads *"Or write to {support}."* and *"Of schrijf naar {support}."* The
+  page after *Send request* said *"Een mens leest elke aanvraag, dus het kan een paar dagen
+  duren."* It says, in the owner's words, *"Uw aanvraag wordt beoordeeld, veelal binnen een
+  dag."*, and in English *"Your request is reviewed, usually within a day."* The accessibility
+  page keeps *"We aim to answer within five working days."* and *"We streven naar antwoord binnen
+  vijf werkdagen."*
 
 ## [0.2.0-alpha.53] - 2026-12-28
 
