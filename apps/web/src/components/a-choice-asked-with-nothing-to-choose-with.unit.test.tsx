@@ -123,8 +123,10 @@ const selectFor = (kind: GoogleEditorKind) => screen.getByLabelText(EN[nativeKin
 const formatBlock = () => document.querySelector('[data-format-before-start="m1"]') as HTMLElement | null;
 const said = () => [...(formatBlock()?.querySelectorAll('[data-format-in-force] p') ?? [])].map((p) => p.textContent);
 const fold = () => formatBlock()!.querySelector('details') as HTMLDetailsElement;
-/** The press a browser makes on the fold's own line. */
-const pressTheFold = () => {
+/** A press on the fold's own line. */
+const pressTheFold = () => fireEvent.click(fold().querySelector('summary')!);
+/** A fold that the browser opened or closed by itself: a search in the page, or a test that opens every fold. */
+const theBrowserToggles = () => {
   const details = fold();
   details.open = !details.open;
   fireEvent(details, new Event('toggle'));
@@ -375,8 +377,8 @@ describe('the format, always said before Start (the owner, 2026-12-28)', () => {
     expect(mappingApi.discover).toHaveBeenCalledTimes(1);
 
     pressTheFold();
-    await waitFor(() => expect(fold()).toHaveAttribute('open'));
-    // The selects say it now, so the sentence is not said twice.
+    // In one step: the fold is open, and the selects say it now, so the sentence is not said twice.
+    expect(fold()).toHaveAttribute('open');
     expect(said()).toEqual([]);
     for (const kind of GOOGLE_EDITOR_KINDS) expect(selectFor(kind)).toHaveValue('export-office');
     expect(save()).toBeDisabled();
@@ -401,6 +403,20 @@ describe('the format, always said before Start (the owner, 2026-12-28)', () => {
         'Google Drawings arrive as images (.svg).',
       ]),
     );
+  });
+
+  it('follows a fold that the browser opened by itself, and one it closed', async () => {
+    vi.mocked(mappingApi.get).mockResolvedValue(drive({ sourceConfig: { nativeFilePolicies: ALL_OFFICE } }));
+    vi.mocked(mappingApi.getDiscovery).mockResolvedValue(files(COUNTED) as never);
+    renderScreen();
+    await waitFor(() => expect(said()).toEqual(OFFICE));
+
+    theBrowserToggles();
+    await waitFor(() => expect(said()).toEqual([]));
+    expect(fold()).toHaveAttribute('open');
+    theBrowserToggles();
+    await waitFor(() => expect(said()).toEqual(OFFICE));
+    expect(fold()).not.toHaveAttribute('open');
   });
 
   it('says a Dropbox migration\u2019s Paper format, and that Paper docs stay behind where they do', async () => {

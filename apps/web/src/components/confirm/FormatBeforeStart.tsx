@@ -243,8 +243,22 @@ const FormatOf: React.FC<Props & { sourceKind: string }> = ({ mappingId, count, 
       {!verdict.allowed && <p className="mt-3 text-sm text-amber-800">{verdict.reason}</p>}
       {verdict.allowed && (
         <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-          {/* Its own line of 44 pixels, with the fold's own mark before it. */}
-          <summary className="cursor-pointer select-none py-3 text-sm font-medium text-blue-700">
+          {/* Its own line of 44 pixels, with the fold's own mark before it.
+              THE PRESS MOVES THE PAGE ITSELF. A browser opens a fold at the
+              press and says so one step later (`toggle`), and until then the
+              sentence stood over the open chooser: both at once, which is
+              what this screen is built not to show. So the press is taken
+              here, and the sentence and the chooser change places in one
+              step. Enter and the space bar arrive as a press too. `toggle`
+              still tells of a fold opened any other way, by a search in the
+              page or by a test that opens every fold. */}
+          <summary
+            className="cursor-pointer select-none py-3 text-sm font-medium text-blue-700"
+            onClick={(event) => {
+              event.preventDefault();
+              setOpen((now) => !now);
+            }}
+          >
             {t('confirm.format.change')}
           </summary>
           {paper ? (

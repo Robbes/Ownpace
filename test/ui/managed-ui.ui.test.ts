@@ -8647,10 +8647,8 @@ describe('Google Docs through Start a migration, on a phone, in Dutch (0189 T13,
       await tick.waitFor({ timeout: 10_000 });
       const start = page.getByRole('button', { name: 'Starten', exact: true }); // start.check.start
       expect(await start.isDisabled(), 'Start waits for the tick').toBe(true);
-      expect(
-        await page.locator('[data-format-before-start] > details').evaluate((fold) => (fold as HTMLDetailsElement).open),
-        'the chooser is open where the count says to choose',
-      ).toBe(true);
+      // The chooser is open where the count says to choose: waited for, since the count lands first.
+      await page.locator('[data-format-before-start] > details[open]').waitFor({ timeout: 10_000 });
       const here = page.getByRole('group', { name: 'Google Documenten, Spreadsheets, Presentaties en Tekeningen' });
       expect(await here.getByRole('combobox').count(), 'a box for each kind on the last screen').toBe(4);
       expect(await here.getByLabel('Google Documenten', { exact: true }).inputValue()).toBe('refuse');
@@ -8723,7 +8721,11 @@ describe('Google Docs through Start a migration, on a phone, in Dutch (0189 T13,
       await here.getByLabel('Google Documenten', { exact: true }).waitFor({ timeout: 10_000 });
       expect(await here.getByRole('combobox').count(), 'a box for each kind').toBe(4);
       expect(await here.getByLabel('Google Documenten', { exact: true }).inputValue()).toBe('export-office');
-      expect(await format.locator('[data-format-in-force]').count(), 'the boxes say it now, so the sentence is not said twice').toBe(0);
+      // The boxes say it now, so the sentence is not said twice. Waited for, and
+      // not read at once: read at once, this met a browser that had opened the
+      // fold and not yet said so to the page (CI, 2026-12-28).
+      await format.locator('[data-format-in-force]').waitFor({ state: 'detached', timeout: 10_000 });
+      expect(await fold.evaluate((el) => (el as HTMLDetailsElement).open), 'the fold is open').toBe(true);
       const save = page.getByRole('button', { name: 'Dit formaat opslaan', exact: true }); // settings.exportPolicy.save
       expect(await save.isDisabled(), 'nothing to save before a choice').toBe(true);
       await expectItFitsAPhone(page, 'Check, then start, with the chooser opened by a press');
