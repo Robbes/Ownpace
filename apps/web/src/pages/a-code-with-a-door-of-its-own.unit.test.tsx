@@ -313,7 +313,7 @@ describe('4. the second step: what this is, and one question', () => {
       'Ownpace is still a trial. It is called the Alpha.',
       'With this code you are let in at once.',
       'Ownpace charges nothing during the Alpha. Your new mailbox is at a European provider. You pay that provider for it, not Ownpace.',
-      'After the Alpha there are paid packages and a free one. You pay nothing before you have accepted the new conditions.',
+      'After the Alpha there are paid plans and a free one. You pay nothing before you have accepted the new conditions.',
       'The person you got the code from will see that the code was used.',
     ]) {
       expect(screen.getByText(line)).toBeInTheDocument();

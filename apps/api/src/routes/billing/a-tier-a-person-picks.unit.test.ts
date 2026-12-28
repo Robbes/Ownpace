@@ -95,7 +95,7 @@ const yeses = async () =>
 const pickOf = (tierId: string, priceEur: number) => request(app).post('/api/billing/pick').send({ tierId, priceEur });
 
 /** What a pick refused with what is offered now says. */
-const PICK_CHANGED = 'What may be picked has changed since the page was shown. Look at the tiers again before picking.';
+const PICK_CHANGED = 'What may be picked has changed since the page was shown. Look at the plans again before picking.';
 
 beforeAll(async () => {
   driver = pgliteDriver({ role: 'app_user' });
@@ -239,6 +239,6 @@ describe('who may pick, and when', () => {
   it('answers 400 to a body that does not say the tier and the price', async () => {
     const res = await request(app).post('/api/billing/pick').send({ tierId: 'small' });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: 'invalid_pick', message: 'Say the tier you pick and the monthly price you were shown.' });
+    expect(res.body).toEqual({ error: 'invalid_pick', message: 'Say the plan you pick and the monthly price you were shown.' });
   });
 });

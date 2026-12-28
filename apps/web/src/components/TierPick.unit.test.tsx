@@ -111,8 +111,8 @@ describe('the tiers offered', () => {
   it('lists every tier above the one this month bills, with its monthly and its room, and the pace once', async () => {
     getPick.mockResolvedValue(ON_FREE);
     renderCard();
-    expect(await screen.findByRole('heading', { name: 'Pick a tier' })).toBeVisible();
-    expect(screen.getByText(/Your tier follows what you use/)).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Pick a plan' })).toBeVisible();
+    expect(screen.getByText(/Your plan follows what you use/)).toBeVisible();
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(3);
     const small = within(items[0]!);
@@ -121,7 +121,7 @@ describe('the tiers offered', () => {
     expect(small.getByText('24 migrations at the same time, up to 500 GB.')).toBeVisible();
     expect(within(items[2]!).getByText('120 migrations at the same time, up to 6 TB.')).toBeVisible();
     // Every paid tier runs at the same pace: said once, above the list.
-    expect(screen.getAllByText(/Every tier here copies pass after pass until the first migration is done/)).toHaveLength(1);
+    expect(screen.getAllByText(/Every plan here copies pass after pass until the first migration is done/)).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Pick Small' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Lower to|Drop the pick/ })).toBeNull();
   });
@@ -129,14 +129,14 @@ describe('the tiers offered', () => {
   it('says the highest tier when there is none above it: Large, since the owner’s decision of 2026-11-24', async () => {
     getPick.mockResolvedValue({ ...ON_FREE, billed: LARGE, raise: [] });
     renderCard();
-    expect(await screen.findByText('Large is the highest tier. For more, talk to us.')).toBeVisible();
+    expect(await screen.findByText('Large is the highest plan. For more, talk to us.')).toBeVisible();
     expect(screen.queryByRole('listitem')).toBeNull();
   });
 
   it('offers no button during the alpha, and says why', async () => {
     getPick.mockResolvedValue({ ...ON_FREE, holds: false });
     renderCard();
-    expect(await screen.findByText(/During the Alpha every tier is free/)).toBeVisible();
+    expect(await screen.findByText(/During the Alpha every plan is free/)).toBeVisible();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.queryByRole('button')).toBeNull();
   });
@@ -241,7 +241,7 @@ describe('lowering the pick', () => {
     const dialog = screen.getByRole('alertdialog');
     expect(
       within(dialog).getByText(
-        'From November 1, 2026, what you use decides your tier again. Until then, each month bills at least Small.',
+        'From November 1, 2026, what you use decides your plan again. Until then, each month bills at least Small.',
       ),
     ).toBeVisible();
     expect(within(dialog).queryByRole('button', { name: 'Order with obligation to pay' })).toBeNull();
@@ -249,7 +249,7 @@ describe('lowering the pick', () => {
     await waitFor(() => expect(pickTier).toHaveBeenCalledWith({ tierId: 'free', priceEur: 0 }));
     expect(await screen.findByRole('status')).toHaveTextContent('Done: your pick changes on November 1, 2026.');
     expect(screen.getByText('You picked Small: this month bills at least Small.')).toBeVisible();
-    expect(screen.getByText('From November 1, 2026, what you use decides your tier again.')).toBeVisible();
+    expect(screen.getByText('From November 1, 2026, what you use decides your plan again.')).toBeVisible();
     expect(screen.queryByText(/until you lower it/)).toBeNull();
   });
 

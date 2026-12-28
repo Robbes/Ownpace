@@ -148,7 +148,7 @@ describe('as many live grant links as the tier runs migrations (0108 T8 (d))', (
     expect(thirteenth.body).toMatchObject({ error: 'grant_links_at_limit', live: 12, limit: 12 });
     expect(thirteenth.body.message).toBe(
       'This organisation has 12 grant links that can still be used, and may hold 12 at once: ' +
-        'as many as its tier, Free, runs migrations at the same time. ' +
+        'as many as its plan, Free, runs migrations at the same time. ' +
         'Revoke one that is no longer needed, or wait until one is used or expires.',
     );
     expect(await liveGrantRows()).toBe(12);
@@ -210,7 +210,7 @@ describe('as many live grant links as the tier runs migrations (0108 T8 (d))', (
     const next = await issue();
 
     expect(next.body).toMatchObject({ error: 'grant_links_at_limit', live: 24, limit: 24 });
-    expect(next.body.message).toContain('as many as its tier, Small, runs migrations at the same time');
+    expect(next.body.message).toContain('as many as its plan, Small, runs migrations at the same time');
   });
 
   it("holds the operator's number while it stands, and the tier's again once its day has passed", async () => {

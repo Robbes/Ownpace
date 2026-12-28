@@ -430,7 +430,7 @@ describe('the first copy is done, once per person (0154 T7)', () => {
     // On Free, outside the alpha (workplan 0157 T5): what keeping in step means.
     const free = { ...anna, onePassADay: true } as const;
     expect(renderEvent(free, 'en').body).toContain(
-      'On Free that is one pass a day. A higher tier looks for changes as often as every 15 minutes: check tiers in the Billing section in the app.',
+      'On Free that is one pass a day. A higher plan looks for changes as often as every 15 minutes: check plans in the Billing section in the app.',
     );
     expect(renderEvent(free, 'nl').body).toContain(
       'Op Gratis is dat één ronde per dag. Bij een hoger pakket kijken we tot maximaal iedere 15 minuten naar wijzigingen: pas het pakket aan via Facturering in de app.',
@@ -1190,7 +1190,7 @@ describe('an order, confirmed by email (0111 T7, slice 7e)', () => {
       'en',
     );
     expect(en.body).toContain('  - Ownpace Medium, a year ahead, November 2026 to October 2027: €72.00');
-    expect(en.body).toContain('It is billed now, as credit: each month of the year pays half the monthly price of the tier it used');
+    expect(en.body).toContain('It is billed now, as credit: each month of the year pays half the monthly price of the plan it used');
     expect(en.body).toContain('It is not refunded, and what is left ends if you close your account (terms §8).');
   });
 

@@ -229,8 +229,8 @@ export const en = {
   'access.answers.who.individual': 'for one person',
   'access.answers.who.family': 'for a household',
   'access.answers.who.sme': 'for a business',
-  'access.tier': 'Which package looks right?',
-  'access.tierHint': 'A guess is fine, because your package follows what you actually copy.',
+  'access.tier': 'Which plan looks right?',
+  'access.tierHint': 'A guess is fine, because your plan follows what you actually copy.',
   'access.tierUnsure': 'Not sure yet',
   // Each package by its name in the page's language (the owner's decisions of
   // 2026-11-26); the form still sends ADR-0014's English name.
