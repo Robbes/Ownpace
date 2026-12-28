@@ -399,7 +399,7 @@ describe('the account that signs in must be the one the link names (0171 §3.3)'
     // Microsoft asks which account every time, so there is nothing to sign out of.
     expect(res.text).toContain('Open your link again and choose Someone@Example.Invalid at Microsoft.');
     expect(res.text).not.toContain('Sign out');
-    expect(res.text).toMatch(/your link still works/);
+    expect(res.text).toMatch(/Your link still works/);
     expect(res.text).not.toContain(REFRESH);
     expect(await mappingSecret(MAPPING)).toBeNull();
     expect(await linkState(MAPPING, id)).toBe('live');

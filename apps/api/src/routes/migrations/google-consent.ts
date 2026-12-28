@@ -1049,12 +1049,16 @@ export function grantResultPage(
   const lang = localeOf(locale);
   const words = lang === 'nl' && register === 'informal' ? GRANT_ENDING_JE : GRANT_ENDING[lang];
   if (!outcome.ok) {
-    const after =
+    const rest =
       outcome.link === 'works'
         ? words.linkWorks
         : outcome.link === 'unused'
           ? words.linkUnused
           : words.linkSpent;
+    // THE SAME SENTENCE, ONCE (workplan 0189 T10). Some reasons end by saying
+    // that nothing was stored, and this line opened with the same words right
+    // under them. Where the reason says it, the line says the rest.
+    const after = outcome.reason.includes(words.nothingStored) ? rest : `${words.nothingStored} ${rest}`;
     return shell(
       `<main style="${PAGE_STYLE}"><h1>${words.failed}</h1>` +
         `<p>${esc(outcome.reason)}</p><p>${after}</p></main>`,
@@ -1171,6 +1175,8 @@ const GRANT_ENDING: Readonly<
     ConsentLocale,
     {
       readonly failed: string;
+      /** Said once on the page: by the reason where it says so already, or before one of the three below. */
+      readonly nothingStored: string;
       readonly linkWorks: string;
       readonly linkUnused: string;
       readonly linkSpent: string;
@@ -1199,11 +1205,12 @@ const GRANT_ENDING: Readonly<
 > = {
   en: {
     failed: 'That did not complete',
-    linkWorks: 'Nothing was stored, and your link still works.',
-    linkUnused: 'Nothing was stored, and your link was not used up, so you can open it again.',
+    nothingStored: 'Nothing was stored.',
+    linkWorks: 'Your link still works.',
+    linkUnused: 'Your link was not used up, so you can open it again.',
     linkSpent:
-      'Nothing was stored. If you were sent a link, ask the person who sent it for a new one. ' +
-      'Making one takes them a moment.',
+      'If you were sent a link, ask the person who sent it for a new one. Making one takes them a ' +
+      'moment.',
     done: 'Thank you — that is done',
     // A person's pages say *copy*, and English follows its Dutch (workplan
     // 0176 D1, §15): the ending's three sentences that said *migration*.
@@ -1244,11 +1251,12 @@ const GRANT_ENDING: Readonly<
   },
   nl: {
     failed: 'Dat is niet gelukt',
-    linkWorks: 'Er is niets opgeslagen, en uw link werkt nog.',
-    linkUnused: 'Er is niets opgeslagen, en uw link is niet verbruikt, dus u kunt hem opnieuw openen.',
+    nothingStored: 'Er is niets opgeslagen.',
+    linkWorks: 'Uw link werkt nog.',
+    linkUnused: 'Uw link is niet verbruikt, dus u kunt hem opnieuw openen.',
     linkSpent:
-      'Er is niets opgeslagen. Hebt u een link gekregen, vraag de persoon die hem stuurde dan om ' +
-      'een nieuwe. Die is zo gemaakt.',
+      'Hebt u een link gekregen, vraag de persoon die hem stuurde dan om een nieuwe. Die is zo ' +
+      'gemaakt.',
     done: 'Dank u, het is gelukt',
     // Kopiëren, as a person's two pages say it (workplan 0176 D1, §15).
     connected:
@@ -1298,11 +1306,12 @@ const GRANT_ENDING: Readonly<
  */
 const GRANT_ENDING_JE: (typeof GRANT_ENDING)['nl'] = {
   failed: 'Dat is niet gelukt',
-  linkWorks: 'Er is niets opgeslagen, en je link werkt nog.',
-  linkUnused: 'Er is niets opgeslagen, en je link is niet verbruikt, dus je kunt hem opnieuw openen.',
+  nothingStored: 'Er is niets opgeslagen.',
+  linkWorks: 'Je link werkt nog.',
+  linkUnused: 'Je link is niet verbruikt, dus je kunt hem opnieuw openen.',
   linkSpent:
-    'Er is niets opgeslagen. Heb je een link gekregen, vraag de persoon die hem stuurde dan om ' +
-    'een nieuwe. Die is zo gemaakt.',
+    'Heb je een link gekregen, vraag de persoon die hem stuurde dan om een nieuwe. Die is zo ' +
+    'gemaakt.',
   done: 'Dank je, het is gelukt',
   connected:
     'Je account is nu verbonden, en Ownpace kan eruit lezen. Je hoeft verder niets te doen, ' +

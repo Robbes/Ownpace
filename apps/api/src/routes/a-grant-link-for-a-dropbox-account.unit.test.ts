@@ -339,7 +339,7 @@ describe('the account that signs in must be the one the link names (0174 §6)', 
     expect(res.status).toBe(403);
     expect(res.text).toContain('You signed in as other@example.invalid, but this link is for Someone@Example.Invalid.');
     expect(res.text).toContain('Sign out of Dropbox in this browser');
-    expect(res.text).toMatch(/your link still works/);
+    expect(res.text).toMatch(/Your link still works/);
     expect(res.text).not.toContain(REFRESH);
     expect(await mappingSecret(MAPPING)).toBeNull();
     expect(await linkState(MAPPING, id)).toBe('live');
