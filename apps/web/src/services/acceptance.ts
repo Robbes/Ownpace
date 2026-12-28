@@ -28,6 +28,8 @@ export interface DocumentAcceptance {
   readonly document: AcceptedDocument;
   readonly version: string;
   readonly accepted: boolean;
+  /** When this person accepted this version here. Absent until they have, and from a server that does not say. */
+  readonly acceptedAt?: string;
 }
 
 export interface Acceptance {

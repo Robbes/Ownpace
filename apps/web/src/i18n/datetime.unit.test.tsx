@@ -15,7 +15,15 @@ import { describe, it, expect, afterEach } from 'vitest';
 import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
 import { LocaleProvider, useFormatters } from './index.tsx';
-import { formatRelativeToNow, formatDateTime, formatNumber, formatCurrency, formatMonth, formatTime } from './datetime.ts';
+import {
+  formatRelativeToNow,
+  formatDateTime,
+  formatDayOf,
+  formatNumber,
+  formatCurrency,
+  formatMonth,
+  formatTime,
+} from './datetime.ts';
 
 const NOW = new Date('2026-08-02T12:00:00Z');
 
@@ -77,6 +85,7 @@ describe('a time that cannot be read', () => {
   it.each([
     ['formatDateTime', () => formatDateTime(UNREAD, 'nl')],
     ['formatTime', () => formatTime(UNREAD, 'nl')],
+    ['formatDayOf', () => formatDayOf(UNREAD, 'nl')],
     ['formatRelativeToNow', () => formatRelativeToNow(UNREAD, 'nl', NOW)],
   ])('%s shows it as it was sent, and does not throw', (_name, format) => {
     expect(format()).toBe(UNREAD);
@@ -93,6 +102,24 @@ describe('a time that cannot be read', () => {
       </LocaleProvider>,
     );
     expect(screen.getByText(`Paused since ${UNREAD}. Nothing is lost.`)).toBeTruthy();
+  });
+});
+
+/**
+ * THE DAY OF A MOMENT, IN WORDS (workplan 0189 T6, finding F5). *You accepted
+ * version 1.0 on 28 December 2026* says a day, and the record holds a moment.
+ */
+describe('formatDayOf', () => {
+  it('says the day of a moment in words, in each language', () => {
+    const when = '2026-12-28T05:10:08Z';
+    expect(formatDayOf(when, 'en', { timeZone: 'UTC' })).toBe('December 28, 2026');
+    expect(formatDayOf(when, 'nl', { timeZone: 'UTC' })).toBe('28 december 2026');
+  });
+
+  it('is the day where the reader is: late in the evening in London is the next day in Amsterdam', () => {
+    const when = '2026-12-28T23:30:00Z';
+    expect(formatDayOf(when, 'nl', { timeZone: 'Europe/London' })).toBe('28 december 2026');
+    expect(formatDayOf(when, 'nl', { timeZone: 'Europe/Amsterdam' })).toBe('29 december 2026');
   });
 });
 
