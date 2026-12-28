@@ -54,16 +54,16 @@ export const QUEUE_GUIDANCE: Readonly<
   deletions: {
     en: {
       meaning:
-        'These items were deleted on the old system. The new system still has its copy, and nothing is ' +
+        'These items were deleted in the old account. The new account still has its copy, and nothing is ' +
         'deleted there unless you choose so.',
       options: [
-        { label: 'Keep our copy', text: 'the copy stays on the new system. This is usually the right answer.' },
+        { label: 'Keep our copy', text: 'the copy stays in the new account. This is usually the right answer.' },
         {
           label: 'Delete it here too',
           // *Assumed* is the chip an `inferred` deletion carries
           // (`evidence.inferred` in the web app's dictionary).
           text:
-            'the copy on the new system is deleted as well, after you confirm it. This never works for an ' +
+            'the copy in the new account is deleted as well, after you confirm it. This never works for an ' +
             'item marked Assumed.',
         },
         {
@@ -81,17 +81,17 @@ export const QUEUE_GUIDANCE: Readonly<
     },
     nl: {
       meaning:
-        'Deze items zijn op het oude systeem verwijderd. Het nieuwe systeem heeft de kopie nog, en daar ' +
+        'Deze items zijn in het oude account verwijderd. Het nieuwe account heeft de kopie nog, en daar ' +
         'wordt niets verwijderd tenzij u daarvoor kiest.',
       options: [
         {
           label: 'Behoud de kopie',
-          text: 'de kopie blijft op het nieuwe systeem staan. Meestal is dit het juiste antwoord.',
+          text: 'de kopie blijft in het nieuwe account staan. Meestal is dit het juiste antwoord.',
         },
         {
           label: 'Verwijder het hier ook',
           text:
-            'de kopie op het nieuwe systeem wordt ook verwijderd, nadat u dat hebt bevestigd. Dit kan ' +
+            'de kopie in het nieuwe account wordt ook verwijderd, nadat u dat hebt bevestigd. Dit kan ' +
             'nooit voor een item met het label Vermoeden.',
         },
         {
@@ -109,33 +109,33 @@ export const QUEUE_GUIDANCE: Readonly<
   moves: {
     en: {
       meaning:
-        'These items were moved to another folder on the old system. On the new system they are still ' +
+        'These items were moved to another folder in the old account. In the new account they are still ' +
         'where we put them.',
       options: [
         { label: 'Leave it where it is', text: 'nothing changes on either side.' },
         {
           label: 'Remove the old copy (files only)',
           text:
-            'the file is already in its new folder on the new system; this deletes the copy in the old ' +
+            'the file is already in its new folder in the new account; this deletes the copy in the old ' +
             'folder.',
         },
       ],
-      closing: 'Or move it yourself on the new system, then press Leave it where it is.',
+      closing: 'Or move it yourself in the new account, then press Leave it where it is.',
     },
     nl: {
       meaning:
-        'Deze items zijn op het oude systeem naar een andere map verplaatst. Op het nieuwe systeem staan ' +
+        'Deze items zijn in het oude account naar een andere map verplaatst. In het nieuwe account staan ' +
         'ze nog waar wij ze neerzetten.',
       options: [
         { label: 'Laat staan', text: 'aan geen van beide kanten verandert iets.' },
         {
           label: 'Verwijder de oude kopie (alleen bestanden)',
           text:
-            'het bestand staat al in de nieuwe map op het nieuwe systeem; dit verwijdert de kopie in de ' +
+            'het bestand staat al in de nieuwe map in het nieuwe account; dit verwijdert de kopie in de ' +
             'oude map.',
         },
       ],
-      closing: 'Of verplaats het zelf op het nieuwe systeem en druk daarna op Laat staan.',
+      closing: 'Of verplaats het zelf in het nieuwe account en druk daarna op Laat staan.',
     },
   },
   failures: {

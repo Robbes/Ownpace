@@ -98,6 +98,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *verbonden* on every screen, where some sentences said *gekoppeld*. The test phase is *de
   Alpha* in the app, on the site's top line and in both mails, where some said *de Alpha-fase*
   beside it. A new guard keeps the words that went from coming back.
+- **The old account and the new account, on every screen** (0189 T8). The two places a
+  migration is between had six words in each language: *system*, *source*, *destination*,
+  *target*, *new home* and *provider*. The place is *the old account* or *the new account*
+  now, and what acts there is *the provider*. 163 sentences of the screens changed, and the
+  server's sentences that a screen shows as its own. The chips on Deletions read *Reported by
+  the old provider* and *In the old account's bin*. The Accounts page keeps its two lists,
+  *Sources* and *Destinations*. Text the server writes in English only, such as the report and
+  *Technical details*, still says *source* and *target*.
 - **Billing during the free Alpha reads as a measurement** (0189 T6). A tester opened Billing and
   read *"Not needed while your tier is free: nothing is invoiced."* at the top, where it had lost
   the form it speaks of, and under it *Small · €5.00 per month · €30.00 for a year*. A person

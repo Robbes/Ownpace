@@ -217,10 +217,10 @@ export function mailboxAccessNotReadForThisSourceSaid(): Bilingual {
   return notReadSaid({
     en:
       'who else could open this account or send mail from it is not read by Ownpace for this ' +
-      "kind of source. Note it from your old provider's settings before you switch over",
+      "kind of account. Note it from your old provider's settings before you switch over",
     nl:
       'wie dit account nog meer kon openen of eruit kon verzenden, leest Ownpace niet bij dit ' +
-      'soort bron. Noteer het vanuit de instellingen van uw oude aanbieder voordat u overstapt',
+      'soort account. Noteer het vanuit de instellingen van uw oude aanbieder voordat u overstapt',
   });
 }
 
@@ -291,10 +291,10 @@ export function fileSharingNotReadForThisSource(): string {
 export function fileSharingNotReadForThisSourceSaid(): Bilingual {
   return notReadSaid({
     en:
-      'file and folder sharing is not read by Ownpace for this kind of source. Note who you ' +
+      'file and folder sharing is not read by Ownpace for this kind of account. Note who you ' +
       'shared files and folders with before you switch over',
     nl:
-      'delen van bestanden en mappen leest Ownpace niet bij dit soort bron. Noteer met wie u ' +
+      'delen van bestanden en mappen leest Ownpace niet bij dit soort account. Noteer met wie u ' +
       'bestanden en mappen deelde voordat u overstapt',
   });
 }
@@ -375,11 +375,11 @@ export function microsoftAccountFileSharingNotRead(): Bilingual {
 export const A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING: Bilingual = {
   en:
     "A test migration lists only the sharing on items whose name contains its marker, and " +
-    'the old system gave a share without saying what it is on. So none of it was kept, and ' +
+    'the old provider gave a share without saying what it is on. So none of it was kept, and ' +
     'nothing was saved.',
   nl:
     'Een testmigratie toont alleen het delen van items waarvan de naam de markering bevat, ' +
-    'en het oude systeem gaf een deelrecht zonder te zeggen waar het op staat. Daarom is er ' +
+    'en de oude aanbieder gaf een deelrecht zonder te zeggen waar het op staat. Daarom is er ' +
     'niets van behouden, en is er niets bewaard.',
 };
 

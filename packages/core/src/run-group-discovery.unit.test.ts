@@ -235,7 +235,7 @@ describe('asking which pattern it is (workplan 0028 T3)', () => {
       { category: 'shared_address_pattern', summary: asked!.summary, detail: asked!.detail! },
       'nl',
     );
-    expect(dutch.text).toContain(`Dat konden we niet zien op het oude systeem: ${reasonNl}.`);
+    expect(dutch.text).toContain(`Dat konden we niet zien in het oude account: ${reasonNl}.`);
   });
 
   it('does NOT ask about an address it could classify', async () => {

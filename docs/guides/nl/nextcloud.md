@@ -59,6 +59,6 @@ Wat Nextcloud zelf antwoordt, toont deze dienst woordelijk, in de taal van de se
 
 ## Stoppen {#leaving}
 
-- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Verwijdert enkel instellingen en registratie van uw migratie in Ownpace, niets bij uw bron of bestemming.** Wat al gemigreerd is, blijft in uw Nextcloud staan.
+- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gemigreerd is, blijft in uw Nextcloud staan.
 - Een account verwijdert u onder **Accounts** met **Verwijderen**. Daarmee verdwijnt de kopie van het app-wachtwoord bij deze dienst. Het app-wachtwoord zelf blijft bij Nextcloud geldig, en het scherm zegt dat ook: **Wij hebben onze kopie verwijderd; deze aanbieder biedt geen manier om intrekking door ons te forceren.**
 - Trek daarom het app-wachtwoord in bij Nextcloud, onder **Instellingen** → **Beveiliging** → **Apparaten & sessies**, waar u het maakte.

@@ -167,7 +167,7 @@ describe('a column with nothing in it (UX sweep, 2026-10-17)', () => {
         })}
       />,
     );
-    const said = screen.getAllByText('Nothing listed for this source.');
+    const said = screen.getAllByText('Nothing listed for this provider.');
     expect(said).toHaveLength(1);
     // Under the column it belongs to, beside its title.
     expect(said[0]!.parentElement).toHaveTextContent(/^Does not migrate/);
@@ -181,7 +181,7 @@ describe('a column with nothing in it (UX sweep, 2026-10-17)', () => {
       </LocaleProvider>,
     );
     // Partial and Does not migrate are both empty here.
-    expect(screen.getAllByText('Voor deze bron is hier niets vermeld.')).toHaveLength(2);
+    expect(screen.getAllByText('Voor deze aanbieder is hier niets vermeld.')).toHaveLength(2);
   });
 });
 

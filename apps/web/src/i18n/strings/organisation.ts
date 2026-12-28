@@ -27,7 +27,7 @@ export const en = {
   'settings.exportPolicy.consequence':
     'Changed kinds are copied under their new names. Old copies stay, listed as earlier exports.',
   'settings.exportPolicy.consequence.why':
-    'A Google document has no file name of its own: its format gives it one (Report.docx, Report.odt), and the name is how a migration recognises a file. So under a new format the next pass copies each document under its new name. Nothing on the new system is rewritten or removed: a copy made in the old format stays where it is, and the Deletions screen lists it as an earlier export, never as deleted in Google. Keep it, or remove it yourself on the new system. Where a new format gives a document the same name, each copy records which format it was made under, so a later pass reads the change as a format change and never as an edit.',
+    'A Google document has no file name of its own: its format gives it one (Report.docx, Report.odt), and the name is how a migration recognises a file. So under a new format the next pass copies each document under its new name. Nothing in the new account is rewritten or removed: a copy made in the old format stays where it is, and the Deletions screen lists it as an earlier export, never as deleted in Google. Keep it, or remove it yourself in the new account. Where a new format gives a document the same name, each copy records which format it was made under, so a later pass reads the change as a format change and never as an edit.',
   // WHAT HAPPENS TO THE FILES THE OLD FORMAT REFUSED (0125 T5, and since 0042
   // T8 (b) the pass does it). A Google file's name comes from its format, so
   // under a new one it is a new name: the next pass tries it, and closes the
@@ -50,7 +50,7 @@ export const en = {
   'settings.exportPolicy.paper.consequence':
     'Paper docs are copied again under their new names. Old copies stay, listed as earlier exports.',
   'settings.exportPolicy.paper.consequence.why':
-    'A Paper doc has no file name of its own: its format adds one to its name (Notes.paper.md, Notes.paper.html), and the name is how a migration recognises a file. So under a new format, the next pass copies each Paper doc under its new name. Nothing on the new system is rewritten or removed: a copy in the old format stays where it is, and the Deletions screen lists it as an earlier export, never as deleted in Dropbox. Keep it, or remove it yourself on the new system.',
+    'A Paper doc has no file name of its own: its format adds one to its name (Notes.paper.md, Notes.paper.html), and the name is how a migration recognises a file. So under a new format, the next pass copies each Paper doc under its new name. Nothing in the new account is rewritten or removed: a copy in the old format stays where it is, and the Deletions screen lists it as an earlier export, never as deleted in Dropbox. Keep it, or remove it yourself in the new account.',
   'settings.exportPolicy.paper.refusedBefore':
     'The next pass tries the Paper docs again that were left behind.',
   // With the count, only when it is KNOWN and above zero, as Drive's.
@@ -68,7 +68,7 @@ export const en = {
   // copied for 50 minutes a day, which was true and was the defect.
   'settings.schedule.hint': 'Passes run back to back until the first copy is done.',
   'settings.schedule.hint.why':
-    'A pass runs at most 50 minutes. Until every data type has been copied once in full, the next pass starts as soon as the last one ends, and no sooner than 15 minutes after it started, whatever this schedule says. A daily download limit at the source is waited out first. After that, passes follow this schedule and migrate only what is new or has changed. Items that could not be migrated wait for you on the Failures screen. On Automatic the days count from when everything was migrated, or from the last time someone opened this migration or pressed Sync now, whichever is later.',
+    'A pass runs at most 50 minutes. Until every data type has been copied once in full, the next pass starts as soon as the last one ends, and no sooner than 15 minutes after it started, whatever this schedule says. A daily download limit at the old provider is waited out first. After that, passes follow this schedule and migrate only what is new or has changed. Items that could not be migrated wait for you on the Failures screen. On Automatic the days count from when everything was migrated, or from the last time someone opened this migration or pressed Sync now, whichever is later.',
   // Free's pace (workplan 0157 T4): one pass a day outside the alpha, whatever
   // the schedule; the faster cadences are not offered, and this says why, with
   // the link after it as the way to a higher tier. Also what a schedule the
@@ -93,7 +93,7 @@ export const en = {
   'settings.kinds.consequence':
     'An added data type is copied from the next pass. Nothing already copied changes.',
   'settings.kinds.consequence.why':
-    'The new data type is copied in full from the next pass on, the way every data type is copied the first time: pass after pass, whatever the schedule, until it has been copied once. The ones this migration already migrated carry on where they were. A data type cannot be taken off again here: what it had migrated would stay on the new system with nothing keeping it up to date.',
+    'The new data type is copied in full from the next pass on, the way every data type is copied the first time: pass after pass, whatever the schedule, until it has been copied once. The ones this migration already migrated carry on where they were. A data type cannot be taken off again here: what it had migrated would stay in the new account with nothing keeping it up to date.',
   'settings.kinds.failed': 'That was not added:',
   // STOP AND RESUME ONE DATA TYPE (workplan 0128 T4, slice 3c). Offered where
   // the stop door accepts the press; what a stop does is said before it.
@@ -106,7 +106,7 @@ export const en = {
   'settings.kinds.stopped': '{kind} is stopped. What was migrated stays; resume to continue.',
   'settings.kinds.resumed': '{kind} is resumed. The next pass continues where we left off.',
   'settings.kinds.stop.consequence':
-    'A stopped data type keeps what it migrated, but no longer follows the source. Resuming it continues where it stopped.',
+    'A stopped data type keeps what it migrated, but no longer follows the old account. Resuming it continues where it stopped.',
   'settings.kinds.stop.consequence.why':
     'For an account that closes before the others: stop the mail on the day the old mailbox closes, while such as calendars, contacts, files keep migrating. Nothing is removed on either side. The last data type still migrating cannot be stopped; to stop everything, end the migration.',
   'settings.kinds.held.lastOne':
@@ -128,24 +128,24 @@ export const en = {
     'Nobody is emailed when this migration needs a decision; configure SMTP to turn that on.',
   'notifications.offReason': 'Reason given by the server:',
   'sharing.title': 'Sharing checklist',
-  'sharing.intro': 'Everything someone else could reach on the old system, one row per share.',
+  'sharing.intro': 'Everything someone else could reach in the old account, one row per share.',
   'sharing.intro.more':
-    'Settle each row: apply the share on the new system, tick it as done by hand, or skip on purpose. Done and Skip both settle a row, and they record different things: Done means this access was re-established by hand, Skip means it is deliberately not carried across. After a cutover those are different answers to "why can this person no longer open what was shared?". Every settled row keeps who decided, and when.',
+    'Settle each row: apply the share in the new account, tick it as done by hand, or skip on purpose. Done and Skip both settle a row, and they record different things: Done means this access was re-established by hand, Skip means it is deliberately not carried across. After a cutover those are different answers to "why can this person no longer open what was shared?". Every settled row keeps who decided, and when.',
   'sharing.progressSettled': 'settled',
   'sharing.openManualNote.one':
-    '1 row needs a step from you on the new system; mark it done here afterwards.',
+    '1 row needs a step from you in the new account; mark it done here afterwards.',
   'sharing.openManualNote.many':
-    '{count} rows need a step from you on the new system; mark them done here afterwards.',
-  'sharing.rescan': 'Refresh from the source…',
+    '{count} rows need a step from you in the new account; mark them done here afterwards.',
+  'sharing.rescan': 'Refresh from the old account…',
   'sharing.blindSpots': 'Not read — note these by hand before you switch over:',
-  'sharing.empty': 'No shares on the list yet. Refresh from the source to scan.',
-  'sharing.apply': 'Share on the new system',
+  'sharing.empty': 'No shares on the list yet. Refresh from the old account to scan.',
+  'sharing.apply': 'Share in the new account',
   'sharing.applyArmed': 'Press again: this shares and sends an invitation',
   // A calendar's own two lines (workplan 0171 T7). No mail goes out for one, it
   // can only be shared with an account, and a share shows all of it.
   'sharing.applyArmed.calendar': 'Press again: this shares the whole calendar',
   'sharing.done': 'Mark done',
-  'sharing.done.why': 'This access was re-established by hand on the new system.',
+  'sharing.done.why': 'This access was re-established by hand in the new account.',
   'sharing.skip': 'Skip',
   'sharing.skip.why': 'This access is deliberately not carried across.',
   'sharing.linkShare': 'link share',
@@ -161,11 +161,10 @@ export const en = {
   'sharing.role.holder.notAnswered': 'not answered yet',
   'sharing.manualBadge': 'manual',
   'sharing.granteeLabel': 'share with',
-  'sharing.inviteNote':
-    'The new system sends this address an invitation. Check the address first.',
+  'sharing.inviteNote': 'The new provider sends this address an invitation. Check the address first.',
   'sharing.inviteNote.calendar':
-    'They need an account on the new system: enter its name or address. They will then see the whole calendar there, also what was already in it.',
-  'sharing.state.applied': 'shared on the new system',
+    'They need an account at the new provider: enter its name or address. They will then see the whole calendar there, also what was already in it.',
+  'sharing.state.applied': 'shared in the new account',
   'sharing.state.doneManual': 'done by hand',
   'sharing.state.skipped': 'skipped',
   'sharing.loadFailed': 'The sharing checklist could not be read.',
@@ -184,12 +183,12 @@ export const en = {
   'sharing.grant.link': 'anyone with the link',
   'sharing.group.doneAll': 'Mark all done',
   'sharing.group.skipAll': 'Skip all',
-  'sharing.group.applyInside': 'Open the folder to share items on the new system.',
+  'sharing.group.applyInside': 'Open the folder to share items in the new account.',
   // ONE PRESS OVER ONE FOLDER (2026-09-19), confirm-first. `done` and `skip`
   // record a decision and reach nobody; this one invites every person in the
   // folder the moment it lands, so every address is shown, editable and
   // confirmed before it is offered at all (ADR-0032 §6, at folder scale).
-  'sharing.group.applyFolder': 'Share this folder on the new system',
+  'sharing.group.applyFolder': 'Share this folder in the new account',
   'sharing.group.applyFolderArmed': 'Press again to invite them all',
   'sharing.group.confirmFirst': 'First check each address: one press invites them all.',
   'sharing.group.confirmFirst.why':
@@ -203,29 +202,28 @@ export const en = {
   // the heading over the server's own sentences, one per person and reason.
   // Not *refused*: a gate of ours (no share API) is in the same list.
   'sharing.group.refused.one':
-    'Sharing on the new system did not work for 1 share in this folder. Its row stays open.',
+    'Sharing in the new account did not work for 1 share in this folder. Its row stays open.',
   'sharing.group.refused.many':
-    'Sharing on the new system did not work for {count} shares in this folder. Their rows stay open.',
+    'Sharing in the new account did not work for {count} shares in this folder. Their rows stay open.',
   // What a folder press stopped before at the new system's limit on new
   // shares (workplan 0104): not refused, not tried, waiting. The server's
   // sentence under it says when to apply again.
   'sharing.group.waitingForLimit.one':
-    '1 share in this folder waits for the new system\u2019s limit on new shares. Its row stays open; it was not refused.',
+    '1 share in this folder waits for the new provider’s limit on new shares. Its row stays open; it was not refused.',
   'sharing.group.waitingForLimit.many':
-    '{count} shares in this folder wait for the new system\u2019s limit on new shares. Their rows stay open; none was refused.',
+    '{count} shares in this folder wait for the new provider’s limit on new shares. Their rows stay open; none was refused.',
   // When the answer came, in the reader's own clock, since the line stays on
   // the page until this folder is pressed again: the moment to apply again
   // when the new system named a wait, and the moment it answered otherwise,
   // for the server's sentence under it to count from.
   'sharing.group.waitingForLimit.after': 'Apply again after {time}.',
-  'sharing.group.waitingForLimit.answeredAt': 'The new system gave this answer at {time}.',
-  'sharing.alone.unplaced': 'The old system did not say where this sits, so it is on its own.',
+  'sharing.group.waitingForLimit.answeredAt': 'The new provider gave this answer at {time}.',
+  'sharing.alone.unplaced': 'The old provider did not say where this sits, so it is on its own.',
   'sharing.alone.vsFolder': 'Shared differently from its folder',
   'sharing.alone.vsSiblings': 'Shared differently from the other items here',
   'sharing.alone.extra': 'extra:',
   'sharing.alone.missing': 'missing:',
-  'sharing.notPlacedYet':
-    'Not grouped by folder: your old system did not say which folder each item is in.',
+  'sharing.notPlacedYet': 'Not grouped by folder: the old provider did not say which folder each item is in.',
   'tenants.title': 'Team & organisation',
   'tenants.intro':
     'Who can sign in to this organisation and what they may do.',
@@ -382,7 +380,7 @@ export const nl: Record<keyof typeof en, string> = {
   'settings.exportPolicy.consequence':
     'Gewijzigde soorten worden onder hun nieuwe namen gemigreerd. Oude kopieën blijven, vermeld als eerdere exports.',
   'settings.exportPolicy.consequence.why':
-    'Een Google-document heeft geen eigen bestandsformaat: het gekozen exportformaat geeft het er een (Rapport.docx, Rapport.odt), en aan de naam herkent een migratie een bestand. Onder een nieuw formaat migreert de volgende ronde dus elk document onder die nieuwe naam. Op het nieuwe systeem wordt niets overschreven of verwijderd: een kopie in het oude formaat blijft staan, en het scherm Verwijderingen vermeldt die als eerder geëxporteerd, nooit als verwijderd in Google. Behoud, of verwijder hem zelf op het nieuwe systeem. Geeft een nieuw formaat een document dezelfde naam, dan staat bij elke kopie onder welk formaat die was gemaakt, dus een latere ronde leest de wijziging als een formaatwijziging en niet als een bewerking.',
+    'Een Google-document heeft geen eigen bestandsformaat: het gekozen exportformaat geeft het er een (Rapport.docx, Rapport.odt), en aan de naam herkent een migratie een bestand. Onder een nieuw formaat migreert de volgende ronde dus elk document onder die nieuwe naam. In het nieuwe account wordt niets overschreven of verwijderd: een kopie in het oude formaat blijft staan, en het scherm Verwijderingen vermeldt die als eerder geëxporteerd, nooit als verwijderd in Google. Behoud, of verwijder hem zelf in het nieuwe account. Geeft een nieuw formaat een document dezelfde naam, dan staat bij elke kopie onder welk formaat die was gemaakt, dus een latere ronde leest de wijziging als een formaatwijziging en niet als een bewerking.',
   'settings.exportPolicy.refusedBefore':
     'De volgende ronde probeert Google-bestanden die het oude formaat weigerde opnieuw, maar dan in dit formaat.',
   'settings.exportPolicy.refusedBefore.count':
@@ -396,7 +394,7 @@ export const nl: Record<keyof typeof en, string> = {
   'settings.exportPolicy.paper.consequence':
     'Paper-documenten worden opnieuw gemigreerd onder hun nieuwe namen. Oude kopieën blijven, vermeld als eerdere exports.',
   'settings.exportPolicy.paper.consequence.why':
-    'Een Paper-document heeft geen eigen bestandsformaat: het formaat voegt een extensie toe aan de naam (Notities.paper.md, Notities.paper.html), en aan de naam herkent een migratie een bestand. Onder een nieuw formaat migreert de volgende ronde dus elk Paper-document onder de nieuwe naam. Op het nieuwe systeem wordt niets overschreven of verwijderd: een kopie in het oude formaat blijft staan, en het scherm Verwijderingen vermeldt deze als eerdere export, nooit als verwijderd in Dropbox. Behoud, of verwijder zelf op het nieuwe systeem.',
+    'Een Paper-document heeft geen eigen bestandsformaat: het formaat voegt een extensie toe aan de naam (Notities.paper.md, Notities.paper.html), en aan de naam herkent een migratie een bestand. Onder een nieuw formaat migreert de volgende ronde dus elk Paper-document onder de nieuwe naam. In het nieuwe account wordt niets overschreven of verwijderd: een kopie in het oude formaat blijft staan, en het scherm Verwijderingen vermeldt deze als eerdere export, nooit als verwijderd in Dropbox. Behoud, of verwijder zelf in het nieuwe account.',
   'settings.exportPolicy.paper.refusedBefore':
     'De volgende ronde probeert de Paper-documenten die tot nu toe bleven staan opnieuw, in dit formaat.',
   'settings.exportPolicy.paper.refusedBefore.count':
@@ -407,7 +405,7 @@ export const nl: Record<keyof typeof en, string> = {
   'settings.schedule.own': 'Nu: {schedule}, buiten deze pagina ingesteld.',
   'settings.schedule.hint': 'Rondes lopen direct na elkaar tot de eerste volledige migratie klaar is.',
   'settings.schedule.hint.why':
-    'Een ronde duurt maximaal 50 minuten. Totdat elk gegevenstype één keer volledig is gemigreerd, start de volgende ronde na de vorige, en niet eerder dan 15 minuten na de start, wat dit schema ook zegt. Er wordt rekening gehouden met (dag)limieten, zoals voor downloaden bij een bron. Daarna volgen de rondes dit schema en migreren alleen wat nieuw of gewijzigd is. Items die niet gemigreerd konden worden, worden geparkeerd bij Mislukkingen. Bij Automatisch tellen de dagen vanaf het moment dat alles was gemigreerd, of vanaf de laatste keer dat iemand deze migratie opende of op Synchroniseer nu drukte, wat het laatst was.',
+    'Een ronde duurt maximaal 50 minuten. Totdat elk gegevenstype één keer volledig is gemigreerd, start de volgende ronde na de vorige, en niet eerder dan 15 minuten na de start, wat dit schema ook zegt. Er wordt rekening gehouden met (dag)limieten, zoals voor downloaden bij de oude aanbieder. Daarna volgen de rondes dit schema en migreren alleen wat nieuw of gewijzigd is. Items die niet gemigreerd konden worden, worden geparkeerd bij Mislukkingen. Bij Automatisch tellen de dagen vanaf het moment dat alles was gemigreerd, of vanaf de laatste keer dat iemand deze migratie opende of op Synchroniseer nu drukte, wat het laatst was.',
   'settings.schedule.freePace':
     'Bij Gratis wordt er eenmaal per dag naar wijzigingen gekeken. Een hoger pakket kijkt tot maximaal elke 15 minuten.',
   'settings.schedule.freePace.link': 'Bekijk de pakketten op de pagina Facturering.',
@@ -424,7 +422,7 @@ export const nl: Record<keyof typeof en, string> = {
   'settings.kinds.consequence':
     'Een toegevoegd gegevenstype wordt vanaf de volgende ronde gemigreerd. Wat al gemigreerd was, verandert niet.',
   'settings.kinds.consequence.why':
-    'Het nieuwe gegevenstype wordt vanaf de volgende ronde volledig gemigreerd, zoals elk gegevenstype de eerste keer: ronde na ronde, wat het schema ook zegt, tot het één keer volledig is gemigreerd. De gegevenstypen die deze migratie al bevat, gaan verder waar zij waren. Een gegevenstype kan hier niet meer worden weggehaald: wat het al had gemigreerd, zou op het nieuwe systeem blijven staan zonder dat iets het nog bijwerkt.',
+    'Het nieuwe gegevenstype wordt vanaf de volgende ronde volledig gemigreerd, zoals elk gegevenstype de eerste keer: ronde na ronde, wat het schema ook zegt, tot het één keer volledig is gemigreerd. De gegevenstypen die deze migratie al bevat, gaan verder waar zij waren. Een gegevenstype kan hier niet meer worden weggehaald: wat het al had gemigreerd, zou in het nieuwe account blijven staan zonder dat iets het nog bijwerkt.',
   'settings.kinds.failed': 'Dat is niet toegevoegd:',
   'settings.kinds.stop': '{kind} stoppen',
   'settings.kinds.resume': '{kind} hervatten',
@@ -435,7 +433,7 @@ export const nl: Record<keyof typeof en, string> = {
     '{kind} is gestopt. Wat al gemigreerd is, blijft staan; hervat het om verder te gaan.',
   'settings.kinds.resumed': '{kind} is hervat. De volgende ronde gaat straks verder.',
   'settings.kinds.stop.consequence':
-    'Een gestopt gegevenstype onthoudt wat al was gemigreerd, maar volgt de bron niet meer. Hervatten gaat verder waar het stopte.',
+    'Een gestopt gegevenstype onthoudt wat al was gemigreerd, maar volgt het oude account niet meer. Hervatten gaat verder waar het stopte.',
   'settings.kinds.stop.consequence.why':
     'Voor een account dat eerder moet stoppen met migreren: stop de e-mailmigratie op de dag dat het oude postvak sluit, terwijl bijvoorbeeld agenda, contacten en bestanden blijven migreren. Aan geen van beide kanten wordt iets verwijderd. Het laatste gegevenstype waarvoor nog een migratie actief is kan niet worden gestopt: wilt u alles stoppen, beëindig dan de migratie.',
   'settings.kinds.held.lastOne':
@@ -451,22 +449,22 @@ export const nl: Record<keyof typeof en, string> = {
     'Niemand wordt gemaild als deze migratie een beslissing nodig heeft; stel SMTP in.',
   'notifications.offReason': 'Reden van de server:',
   'sharing.title': 'Deel-checklist',
-  'sharing.intro': 'Alles wat met iemand was gedeeld op uw oude systeem, één regel per deelrecht.',
+  'sharing.intro': 'Alles wat met iemand was gedeeld in uw oude account, één regel per deelrecht.',
   'sharing.intro.more':
-    'Werk elke regel af: pas het delen toe op het nieuwe systeem, vink af als handmatig gedaan, of sla bewust over. Afvinken betekent dat dit deelrecht handmatig opnieuw is ingericht, Overslaan dat het bewust niet meegaat. Van elke beslissing wordt onthouden wie deze wanneer nam.',
+    'Werk elke regel af: pas het delen toe in het nieuwe account, vink af als handmatig gedaan, of sla bewust over. Afvinken betekent dat dit deelrecht handmatig opnieuw is ingericht, Overslaan dat het bewust niet meegaat. Van elke beslissing wordt onthouden wie deze wanneer nam.',
   'sharing.progressSettled': 'afgewerkt',
   'sharing.openManualNote.one':
-    '1 regel vraagt een stap van u op het nieuwe systeem; vink die hier daarna af.',
+    '1 regel vraagt een stap van u in het nieuwe account; vink die hier daarna af.',
   'sharing.openManualNote.many':
-    '{count} regels vragen een stap van u op het nieuwe systeem; vink ze hier daarna af.',
-  'sharing.rescan': 'Opnieuw inlezen van de bron…',
+    '{count} regels vragen een stap van u in het nieuwe account; vink ze hier daarna af.',
+  'sharing.rescan': 'Opnieuw inlezen uit het oude account…',
   'sharing.blindSpots': 'Niet gelezen — noteer deze zelf voordat u overstapt:',
-  'sharing.empty': 'Nog geen gedeelde rechten. Lees opnieuw in van de bron om te scannen.',
-  'sharing.apply': 'Delen op het nieuwe systeem',
+  'sharing.empty': 'Nog geen gedeelde rechten. Lees opnieuw in uit het oude account om te scannen.',
+  'sharing.apply': 'Delen in het nieuwe account',
   'sharing.applyArmed': 'Druk nogmaals: dit deelt en stuurt een uitnodiging',
   'sharing.applyArmed.calendar': 'Druk nogmaals: dit deelt de hele agenda',
   'sharing.done': 'Afvinken',
-  'sharing.done.why': 'Dit recht is handmatig opnieuw ingericht op het nieuwe systeem.',
+  'sharing.done.why': 'Dit recht is handmatig opnieuw ingericht in het nieuwe account.',
   'sharing.skip': 'Overslaan',
   'sharing.skip.why': 'Dit recht gaat bewust niet mee.',
   'sharing.linkShare': 'deellink',
@@ -478,11 +476,10 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.role.holder.notAnswered': 'nog niet beantwoord',
   'sharing.manualBadge': 'handmatig',
   'sharing.granteeLabel': 'delen met',
-  'sharing.inviteNote':
-    'Het nieuwe systeem stuurt dit adres een uitnodiging. Controleer het adres eerst.',
+  'sharing.inviteNote': 'De nieuwe aanbieder stuurt dit adres een uitnodiging. Controleer het adres eerst.',
   'sharing.inviteNote.calendar':
-    'Deze persoon heeft een account op het nieuwe systeem nodig. Vul de naam of het adres daarvan in. Daarna ziet deze persoon de hele agenda, ook wat er al in stond.',
-  'sharing.state.applied': 'gedeeld op het nieuwe systeem',
+    'Deze persoon heeft een account bij de nieuwe aanbieder nodig. Vul de naam of het adres daarvan in. Daarna ziet deze persoon de hele agenda, ook wat er al in stond.',
+  'sharing.state.applied': 'gedeeld in het nieuwe account',
   'sharing.state.doneManual': 'handmatig gedaan',
   'sharing.state.skipped': 'overgeslagen',
   'sharing.loadFailed': 'De deel-checklist kon niet worden gelezen.',
@@ -493,8 +490,8 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.grant.link': 'iedereen met de link',
   'sharing.group.doneAll': 'Alles afvinken',
   'sharing.group.skipAll': 'Alles overslaan',
-  'sharing.group.applyInside': 'Open de map om items op het nieuwe systeem te delen.',
-  'sharing.group.applyFolder': 'Deze map delen op het nieuwe systeem',
+  'sharing.group.applyInside': 'Open de map om items in het nieuwe account te delen.',
+  'sharing.group.applyFolder': 'Deze map delen in het nieuwe account',
   'sharing.group.applyFolderArmed': 'Bevestig nogmaals om iedereen uit te nodigen',
   'sharing.group.confirmFirst': 'Controleer elk adres voordat u ze allemaal uitnodigt.',
   'sharing.group.confirmFirst.why':
@@ -505,22 +502,22 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.group.stillToConfirm.one': 'Nog 1 adres te controleren.',
   'sharing.group.stillToConfirm.many': 'Nog {count} adressen te controleren.',
   'sharing.group.refused.one':
-    'Delen op het nieuwe systeem lukte niet voor 1 deelrecht in deze map. De regel blijft open.',
+    'Delen in het nieuwe account lukte niet voor 1 deelrecht in deze map. De regel blijft open.',
   'sharing.group.refused.many':
-    'Delen op het nieuwe systeem lukte niet voor {count} deelrechten in deze map. De regels blijven open.',
+    'Delen in het nieuwe account lukte niet voor {count} deelrechten in deze map. De regels blijven open.',
   'sharing.group.waitingForLimit.one':
-    '1 deelrecht in deze map wacht op de limiet die het nieuwe systeem stelt aan nieuwe deelrechten. De regel blijft open; het is niet geweigerd.',
+    '1 deelrecht in deze map wacht op de limiet die de nieuwe aanbieder stelt aan nieuwe deelrechten. De regel blijft open; het is niet geweigerd.',
   'sharing.group.waitingForLimit.many':
-    '{count} deelrechten in deze map wachten op de limiet die het nieuwe systeem stelt aan nieuwe deelrechten. De regels blijven open; geen ervan is geweigerd.',
+    '{count} deelrechten in deze map wachten op de limiet die de nieuwe aanbieder stelt aan nieuwe deelrechten. De regels blijven open; geen ervan is geweigerd.',
   'sharing.group.waitingForLimit.after': 'Pas het na {time} opnieuw toe.',
-  'sharing.group.waitingForLimit.answeredAt': 'Het nieuwe systeem gaf dit antwoord om {time}.',
-  'sharing.alone.unplaced': 'Het oude systeem gaf niet aan waar dit staat, dus het staat apart.',
+  'sharing.group.waitingForLimit.answeredAt': 'De nieuwe aanbieder gaf dit antwoord om {time}.',
+  'sharing.alone.unplaced': 'De oude aanbieder gaf niet aan waar dit staat, dus het staat apart.',
   'sharing.alone.vsFolder': 'Anders gedeeld dan de map zelf',
   'sharing.alone.vsSiblings': 'Anders gedeeld dan de andere items hier',
   'sharing.alone.extra': 'extra:',
   'sharing.alone.missing': 'ontbreekt:',
   'sharing.notPlacedYet':
-    'Niet per map gegroepeerd: uw oude systeem gaf niet aan in welke map elk item staat.',
+    'Niet per map gegroepeerd: de oude aanbieder gaf niet aan in welke map elk item staat.',
   'tenants.title': 'Team & organisatie',
   'tenants.intro':
     'Wie zich bij deze organisatie kan aanmelden en wat zij mogen.',

@@ -180,7 +180,7 @@ export function addressChangesSaid(changes: CompletionAddressChanges): Completio
             (press ? 'for somebody to press Apply the new addresses here too.' : 'for the next pass.')
           : '') +
         (unguarded > 0
-          ? ` ${unguarded} ${unguarded === 1 ? 'keeps' : 'keep'} the old address, because the new system offers ` +
+          ? ` ${unguarded} ${unguarded === 1 ? 'keeps' : 'keep'} the old address, because the new provider offers ` +
             `no safe way to update ${unguarded === 1 ? 'it' : 'them'}.`
           : '') +
         (left > 0
@@ -204,7 +204,7 @@ export function addressChangesSaid(changes: CompletionAddressChanges): Completio
             (press ? 'tot iemand drukt op De nieuwe adressen hier ook toepassen.' : 'op de volgende ronde.')
           : '') +
         (unguarded > 0
-          ? ` ${unguarded} ${unguarded === 1 ? 'houdt' : 'houden'} het oude adres, omdat het nieuwe systeem geen ` +
+          ? ` ${unguarded} ${unguarded === 1 ? 'houdt' : 'houden'} het oude adres, omdat de nieuwe aanbieder geen ` +
             `veilige manier biedt om ${unguarded === 1 ? 'die' : 'ze'} bij te werken.`
           : '') +
         (left > 0
@@ -430,7 +430,7 @@ const VERDICT_SENTENCES: Record<CompletionReport['verdict'], (n: VerdictFacts) =
     'closed until they are answered.',
   last_90_days_only: (n) =>
     `This migration copies only the last 90 days of ${listed(n.windowed.map((d) => WINDOWED_SAID[d]))}: ` +
-    `what is older is still only on the old system. Arrived: ${n.arrived}. Could not be copied: ${n.notCopied}.` +
+    `what is older is still only in the old account. Arrived: ${n.arrived}. Could not be copied: ${n.notCopied}.` +
     (n.waits ? ' Items are still waiting on an owner decision: see the queues below.' : ''),
   in_progress: () =>
     'Not every enabled domain has completed. This is a progress snapshot, not a closing document.',

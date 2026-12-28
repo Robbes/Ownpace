@@ -78,7 +78,7 @@ describe('the fold', () => {
     const lines = [...fold.querySelectorAll('dl > div')].map((d) => d.textContent);
     expect(lines).toEqual([
       'Laat staan: aan geen van beide kanten verandert iets.',
-      'Verwijder de oude kopie (alleen bestanden): het bestand staat al in de nieuwe map op het nieuwe systeem; dit verwijdert de kopie in de oude map.',
+      'Verwijder de oude kopie (alleen bestanden): het bestand staat al in de nieuwe map in het nieuwe account; dit verwijdert de kopie in de oude map.',
     ]);
   });
 
@@ -101,16 +101,16 @@ describe('the evidence chip', () => {
       </LocaleProvider>,
     );
 
-    expect(screen.getByText('Gemeld door de bron')).toHaveAttribute(
+    expect(screen.getByText('Gemeld door de oude aanbieder')).toHaveAttribute(
       'title',
-      'De bron zelf meldde het object als verwijderd. (reported)',
+      'De oude aanbieder meldde het object als verwijderd. (reported)',
     );
-    expect(screen.getByText('In de prullenbak van de bron').getAttribute('title')).toMatch(/\(trashed\)$/);
+    expect(screen.getByText('In de prullenbak van het oude account').getAttribute('title')).toMatch(/\(trashed\)$/);
     const assumed = screen.getByText('Vermoeden: ontbreekt in volledige scans');
     expect(assumed.getAttribute('title')).toMatch(/\(inferred\)$/);
     // Still told apart by its colour: an assumed deletion may not be acted on.
     expect(assumed.className).toContain('bg-amber-50');
-    expect(screen.getByText('Gemeld door de bron').className).toContain('bg-emerald-50');
+    expect(screen.getByText('Gemeld door de oude aanbieder').className).toContain('bg-emerald-50');
   });
 });
 

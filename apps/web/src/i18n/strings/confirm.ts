@@ -9,7 +9,7 @@
 
 export const en = {
   'confirm.progress.lastSynced': 'last pass',
-  'discovery.scanning': 'Scanning your source (read-only)…',
+  'discovery.scanning': 'Counting what is in the old account. Nothing changes there.',
   // Named rather than counted, and present tense: the reader is watching this
   // happen. See DiscoveryCounts for the three-row table that read as finished.
   'discovery.stillCounting': 'Still counting: {domains}. This page updates on its own.',
@@ -27,7 +27,7 @@ export const en = {
   'discovery.th.collections': 'Collections',
   'discovery.th.items': 'Items',
   'discovery.th.size': 'Size',
-  'discovery.th.existing': 'Already on the destination',
+  'discovery.th.existing': 'Already in the new account',
   'discovery.th.problem': 'Problem',
   'discovery.keptAsIs': 'kept as-is',
   'discovery.generatedId.pre.one':
@@ -61,9 +61,11 @@ export const en = {
   'discovery.errorWithheld.cell': 'Stopped on an error',
   'discovery.errorWithheld':
     "The provider's message for a count that stopped is not shown: the person connected this account themselves, and it can name their files.",
-  'discovery.colliding.pre.one': 'item already on your destination matches something in your source. We will',
-  'discovery.colliding.pre.many': 'items already on your destination match something in your source. We will',
-  'discovery.colliding.strong': "keep the destination's copy",
+  'discovery.colliding.pre.one':
+    'item already in the new account matches something in the old account. We will',
+  'discovery.colliding.pre.many':
+    'items already in the new account match something in the old account. We will',
+  'discovery.colliding.strong': 'keep the copy in the new account',
   'discovery.colliding.post': 'and not overwrite it. Anything else already there is left untouched.',
   'discovery.refusedNative.kind.document': 'Google Docs',
   'discovery.refusedNative.kind.spreadsheet': 'Google Sheets',
@@ -143,7 +145,7 @@ export const en = {
   'confirm.manifestError': 'The list of what migrates could not be read:',
   // Under a column of that list with nothing in it (UX sweep, 2026-10-17): it
   // says the list is empty for this source, not that nothing is left behind.
-  'scope.noneListed': 'Nothing listed for this source.',
+  'scope.noneListed': 'Nothing listed for this provider.',
   'confirm.openConsole': 'Open the migration console',
   'confirm.whatMigrates': 'What migrates',
   // What this service holds a migration to, before Start (2026-12-23). The
@@ -188,9 +190,9 @@ export const en = {
   // the fact. One sentence true of both; inventing the split would be a worse
   // lie than the silence this replaces. Its meaning is on screen since 0154 T2,
   // where it lived only in a tooltip; the longer reassurance stays there.
-  'confirm.progress.leftAsIs': '{count} left as they are: already on the new system, or changed there since',
+  'confirm.progress.leftAsIs': '{count} left as they are: already in the new account, or changed there since',
   'confirm.progress.leftAsIs.why':
-    'These were already on the new system, or have been changed there since, so they were left as they are. Nothing was copied over them and nothing was lost: this tool never overwrites what it did not write. They are counted here rather than among the copies because nothing happened to them.',
+    'These were already in the new account, or have been changed there since, so they were left as they are. Nothing was copied over them and nothing was lost: this tool never overwrites what it did not write. They are counted here rather than among the copies because nothing happened to them.',
   // When a pass last touched this data type — NOT when it last finished.
   // A first copy that runs for two days used to show no time at all, because
   // every time on these screens came from a completion. A migration that is
@@ -198,23 +200,24 @@ export const en = {
   'confirm.progress.lastActive': 'last active',
   // A data type switched off after copying (0125 T7). Said, because silence
   // is what was wrong: its copies stopped following the source without a word.
-  'confirm.progress.stopped': 'Switched off: these copies stay, but no longer follow the source.',
+  'confirm.progress.stopped': 'Switched off: these copies stay, but no longer follow the old account.',
   'confirm.progress.stopped.why':
-    'Nothing was removed. What was migrated and their records stay where they are, as they were when it stopped. Switching it back on continues where it stopped: new items are copied, edits are picked up, and deletions at the source are reported.',
+    'Nothing was removed. What was migrated and their records stay where they are, as they were when it stopped. Switching it back on continues where it stopped: new items are copied, edits are picked up, and deletions in the old account are reported.',
   // One its owner stopped (0128 T4): the same state, and Resume is the way back.
-  'confirm.progress.stoppedByYou': 'Stopped by you: these copies stay, but no longer follow the source until resumed.',
+  'confirm.progress.stoppedByYou':
+    'Stopped by you: these copies stay, but no longer follow the old account until resumed.',
   'confirm.progress.stoppedByYou.why':
-    'Nothing was removed. The copies and their record stay as they were when you stopped it. Resuming it, on the migration\'s page, continues where it stopped: new items are copied, edits are picked up, and deletions at the source are reported.',
+    "Nothing was removed. The copies and their record stay as they were when you stopped it. Resuming it, on the migration's page, continues where it stopped. New items are copied, edits are picked up, and deletions in the old account are reported.",
   'confirm.snapshot.heading': 'Pre-start scan (snapshot)',
   'confirm.snapshot.more':
-    'Counted once before the start, to show what would migrate. The source keeps changing afterwards and these numbers do not update; live progress above is the ledger speaking.',
+    'Counted once before the start, to show what would migrate. The old account keeps changing afterwards and these numbers do not update; live progress above is the ledger speaking.',
   'confirm.state.pending': 'Pending',
   'confirm.state.in_progress': 'Syncing',
   'confirm.state.completed': 'Completed',
   'confirm.state.failed': 'Failed',
   'confirm.state.skipped': 'Skipped',
   'confirm.state.stopped': 'Stopped',
-  'confirm.foundInSource': 'What we found in your source',
+  'confirm.foundInSource': 'What we found in the old account',
   'confirm.starting': 'Starting…',
   'decisions.presets.heading': 'Standing answers',
   'decisions.presets.intro':
@@ -235,11 +238,11 @@ export const en = {
   'permissions.body':
     'Sharing rights do not move with the mail; work the list before delivery moves.',
   'permissions.body.more':
-    'Who could see whose calendar, who had access to which shared files: none of that migrated. Get the list, work through it on the new system, and do it before delivery moves; rights added afterwards were missing for however long that took. The list starts with naming what it could not read.',
+    'Who could see whose calendar, who had access to which shared files: none of that migrated. Get the list, work through it in the new account, and do it before delivery moves; rights added afterwards were missing for however long that took. The list starts with naming what it could not read.',
   'permissions.body.noMail':
-    'Sharing rights are not migrated; work through the list on the new system before you switch.',
+    'Sharing rights are not migrated; work through the list in the new account before you switch.',
   'permissions.body.noMail.more':
-    'Who had access to which shared files and folders: none of that migrated. Get the list and work through it on the new system before you switch; rights added afterwards are missing until then. The list starts with naming what it could not read.',
+    'Who had access to which shared files and folders: none of that migrated. Get the list and work through it in the new account before you switch; rights added afterwards are missing until then. The list starts with naming what it could not read.',
   // In step with the managed report's own sentence for the second blind spot
   // (`DRIVE_SHARING_NOT_INVENTORIED_FOR_A_TESTER` in connectors, the owner,
   // 2026-10-14): a permission that reaches every file in the organisation,
@@ -248,7 +251,7 @@ export const en = {
   'permissions.blindSpot':
     "Two blind spots: who could open or send from someone else's mailbox, and sharing on OneDrive and SharePoint.",
   'permissions.blindSpot.more':
-    "Who had full access to someone else's mailbox or could send as it: Microsoft does not give us that to migrate, so you set it up again yourself on the new system. Sharing on OneDrive and SharePoint is read only if Ownpace was given an extra permission that reaches every file in your organisation, and Ownpace does not ask for it. Where it was not read, note your file and folder sharing by hand before you switch over. The document says which of the two it actually read, and how to cover the rest.",
+    "Who had full access to someone else's mailbox or could send as it: Microsoft does not give us that to migrate, so you set it up again yourself in the new account. Sharing on OneDrive and SharePoint is read only if Ownpace was given an extra permission that reaches every file in your organisation, and Ownpace does not ask for it. Where it was not read, note your file and folder sharing by hand before you switch over. The document says which of the two it actually read, and how to cover the rest.",
   // A Microsoft account connected with one person's own sign-in (the `microsoft`
   // kind, as an Outlook.com account is connected; the owner, 2026-10-16). The
   // two lines above are an organisation's: someone else's mailbox, and every
@@ -276,14 +279,14 @@ export const en = {
   // Not "0 members": the list could not be read, and recreating a group from
   // an unread list would produce an empty one on the target.
   'sharedAddresses.membersUnknown': 'members could not be read',
-  'sharedAddresses.empty': 'Nothing listed; this source may not be able to list groups at all.',
+  'sharedAddresses.empty': 'Nothing listed; the old provider may not be able to list groups at all.',
   'sharedAddresses.empty.why':
-    'An IMAP source cannot list groups at all, and a Microsoft 365 source needs application permissions before it can. Shared addresses can also be added by hand.',
+    'An IMAP account cannot list groups at all, and a Microsoft 365 account needs application permissions before it can. Shared addresses can also be added by hand.',
   'sharedAddresses.readError': 'Could not read the discovered shared addresses.',
   // Pattern D recreation is entirely manual: no target platform this tool
   // supports exposes an interface for creating a mail group.
   'sharedAddresses.runbook.intro':
-    'Distribution lists are recreated on the target by hand; no target offers a way.',
+    'Distribution lists are recreated at the new provider by hand; no provider offers a way.',
   'sharedAddresses.runbook.download': 'Get the step-by-step list',
   'sharedAddresses.runbook.failed': 'The steps could not be fetched.',
   'decisions.title': 'Needs you',
@@ -318,7 +321,7 @@ export const en = {
   'decisionCategory.alias_removed': 'Alias removed',
   'decisionCategory.new_domain': 'New domain',
   'decisionCategory.rules_detected': 'Rules detected',
-  'decisionCategory.target_drift': 'Target drift',
+  'decisionCategory.target_drift': 'Changed in the new account',
   'decisionCategory.other': 'Other',
   'decisions.answeredBy': 'by',
   'decisions.answer': 'Answer:',
@@ -330,7 +333,7 @@ export const en = {
 
 export const nl: Record<keyof typeof en, string> = {
   'confirm.progress.lastSynced': 'laatste ronde',
-  'discovery.scanning': 'Uw bron wordt gescand (alleen-lezen)…',
+  'discovery.scanning': 'Wij tellen wat er in het oude account staat. Daar verandert niets.',
   'discovery.stillCounting': 'Nog aan het inventariseren: {domains}. Deze pagina werkt zichzelf bij.',
   'discovery.stillCounting.slow':
     'Nog aan het inventariseren: {domains}. Dit duurt langer dan normaal; herlaad de pagina om bij te werken.',
@@ -340,7 +343,7 @@ export const nl: Record<keyof typeof en, string> = {
   'discovery.th.collections': 'Collecties',
   'discovery.th.items': 'Items',
   'discovery.th.size': 'Grootte',
-  'discovery.th.existing': 'Al op de bestemming',
+  'discovery.th.existing': 'Al in het nieuwe account',
   'discovery.th.problem': 'Probleem',
   'discovery.keptAsIs': 'blijven ongewijzigd',
   'discovery.generatedId.pre.one':
@@ -366,9 +369,11 @@ export const nl: Record<keyof typeof en, string> = {
   'discovery.errorWithheld.cell': 'Gestopt op een fout',
   'discovery.errorWithheld':
     'De melding van de aanbieder bij een inventarisatie die stopte, wordt niet getoond: de persoon heeft dit account zelf verbonden, en de melding kan bestanden van die persoon vermelden.',
-  'discovery.colliding.pre.one': 'item dat al op uw bestemming staat, komt overeen met iets in uw bron. We',
-  'discovery.colliding.pre.many': 'items die al op uw bestemming staan, komen overeen met iets in uw bron. We',
-  'discovery.colliding.strong': 'behouden de kopie op de bestemming',
+  'discovery.colliding.pre.one':
+    'item dat al in het nieuwe account staat, komt overeen met iets in het oude account. We',
+  'discovery.colliding.pre.many':
+    'items die al in het nieuwe account staan, komen overeen met iets in het oude account. We',
+  'discovery.colliding.strong': 'behouden de kopie in het nieuwe account',
   'discovery.colliding.post': 'en overschrijven die niet. Al het andere dat er al staat, blijft ongemoeid.',
   'discovery.refusedNative.kind.document': 'Google Documenten',
   'discovery.refusedNative.kind.spreadsheet': 'Google Spreadsheets',
@@ -391,7 +396,7 @@ export const nl: Record<keyof typeof en, string> = {
   'autoApply.hint':
     'Werkt automatisch: alleen oude kopieën van inmiddels verplaatste bestanden, nooit verwijderingen.',
   'autoApply.why':
-    'Alleen wanneer dezelfde bytes aantoonbaar onder de nieuwe naam aanwezig zijn, de koppeling uniek is, de melding een volledige ronde heeft doorstaan en er geen onevenredige bulkgebeurtenis optreedt. Alles wat wordt geweigerd, blijft op het scherm Verplaatsingen staan, voor u om te beoordelen. Verwijderingen in de bron, worden nooit automatisch verwijderd in waar u heen gaat.',
+    'Alleen wanneer dezelfde bytes aantoonbaar onder de nieuwe naam aanwezig zijn, de koppeling uniek is, de melding een volledige ronde heeft doorstaan en er geen onevenredige bulkgebeurtenis optreedt. Alles wat wordt geweigerd, blijft op het scherm Verplaatsingen staan, voor u om te beoordelen. Wat in het oude account is verwijderd, wordt in het nieuwe account nooit automatisch verwijderd.',
   'autoApply.turnOn': 'Automatisch verwijderen inschakelen',
   'autoApply.turnOnArmed': 'Bevestig: oude kopieën onbeheerd verwijderen',
   'autoApply.turnOff': 'Automatisch verwijderen uitschakelen',
@@ -416,7 +421,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirm.countUnfinished':
     'De inventarisatie was na 15 minuten niet klaar. U kunt toch starten: wat niet gemigreerd kan worden, staat op de pagina van de migratie zodra het gevonden is.',
   'confirm.manifestError': 'De lijst van wat er migreert kon niet worden gelezen:',
-  'scope.noneListed': 'Voor deze bron is hier niets vermeld.',
+  'scope.noneListed': 'Voor deze aanbieder is hier niets vermeld.',
   'confirm.openConsole': 'Open de migratieconsole',
   'confirm.whatMigrates': 'Wat migreert er',
   'limits.title': 'Limieten',
@@ -444,26 +449,29 @@ export const nl: Record<keyof typeof en, string> = {
   'confirm.progress.listedButEmpty.many': "{count} agenda's gevonden, maar er is geen enkele afspraak uit gelezen",
   'confirm.progress.failed': 'mislukt',
   'confirm.progress.retrying': 'in nieuwe poging',
-  'confirm.progress.leftAsIs': '{count} ongemoeid gelaten: deze stonden al op het nieuwe systeem, of waren sindsdien gewijzigd',
+  'confirm.progress.leftAsIs':
+    '{count} ongemoeid gelaten: deze stonden al in het nieuwe account, of waren sindsdien gewijzigd',
   'confirm.progress.leftAsIs.why':
-    'Deze stonden al op het nieuwe systeem, of waren sindsdien gewijzigd, en zijn daarom met rust gelaten. Ze zijn niet overschreven en er is niets verloren gegaan.',
+    'Deze stonden al in het nieuwe account, of waren sindsdien gewijzigd, en zijn daarom met rust gelaten. Ze zijn niet overschreven en er is niets verloren gegaan.',
   'confirm.progress.lastActive': 'laatst actief',
-  'confirm.progress.stopped': 'Uitgeschakeld: deze kopieën blijven, maar blijven niet langer in sync met de bron.',
+  'confirm.progress.stopped':
+    'Uitgeschakeld: deze kopieën blijven, maar blijven niet langer in sync met het oude account.',
   'confirm.progress.stopped.why':
-    'Er is niets verwijderd. De kopieën en hun migratie-administratie blijven zoals toen het stopte. Bij inschakelen worden nieuwe items weer gemigreerd, wijzigingen opgepakt en verwijderingen in de bron gemeld.',
-  'confirm.progress.stoppedByYou': 'Door u gestopt: deze kopieën blijven, maar volgen de bron pas weer na hervatten.',
+    'Er is niets verwijderd. De kopieën en hun migratie-administratie blijven zoals toen het stopte. Bij inschakelen worden nieuwe items weer gemigreerd, wijzigingen opgepakt en verwijderingen in het oude account gemeld.',
+  'confirm.progress.stoppedByYou':
+    'Door u gestopt: deze kopieën blijven, maar volgen het oude account pas weer na hervatten.',
   'confirm.progress.stoppedByYou.why':
-    'Er is niets verwijderd. De kopieën en hun migratie-administratie blijven zoals ze waren toen u het stopte. Hervatten, op de pagina van de migratie, gaat verder waar het stopte: nieuwe items worden gemigreerd, wijzigingen opgepakt en verwijderingen in de bron gemeld.',
+    'Er is niets verwijderd. De kopieën en hun migratie-administratie blijven zoals ze waren toen u het stopte. Hervatten, op de pagina van de migratie, gaat verder waar het stopte: nieuwe items worden gemigreerd, wijzigingen opgepakt en verwijderingen in het oude account gemeld.',
   'confirm.snapshot.heading': 'Scan van voor de start (momentopname)',
   'confirm.snapshot.more':
-    'Een eenmalige inventarisatie, vóór u start, zodat helder is wat we gaan migreren. U kunt gewoon blijven werken in de bron. Deze aantallen wijzigen verder niet en de echte live voortgang hierboven komt uit de migratie-administratie.',
+    'Een eenmalige inventarisatie, vóór u start, zodat helder is wat we gaan migreren. U kunt gewoon blijven werken in het oude account. Deze aantallen wijzigen verder niet en de echte live voortgang hierboven komt uit de migratie-administratie.',
   'confirm.state.pending': 'In afwachting',
   'confirm.state.in_progress': 'Synchroniseert',
   'confirm.state.completed': 'Voltooid',
   'confirm.state.failed': 'Mislukt',
   'confirm.state.skipped': 'Overgeslagen',
   'confirm.state.stopped': 'Gestopt',
-  'confirm.foundInSource': 'Wat we in uw bron hebben gevonden',
+  'confirm.foundInSource': 'Wat we in het oude account hebben gevonden',
   'confirm.starting': 'Bezig met starten…',
   'decisions.presets.heading': 'Vaste antwoorden',
   'decisions.presets.intro':
@@ -481,11 +489,11 @@ export const nl: Record<keyof typeof en, string> = {
   'permissions.body':
     'Deelrechten worden niet gemigreerd met e-mail; werk de lijst door vóór het omzetten.',
   'permissions.body.more':
-    'Wie wiens agenda kon zien, wie toegang had tot welke gedeelde bestanden: dat gaat niet mee. Haal de lijst op, werk hem door op het nieuwe systeem, en doe dat vóór het omzetten van de bezorging; rechten die daarna worden toegevoegd ontbreken. De lijst heeft bovenaan staan wat niet kon worden geraadpleegd.',
+    'Wie wiens agenda kon zien, wie toegang had tot welke gedeelde bestanden: dat gaat niet mee. Haal de lijst op, werk hem door in het nieuwe account, en doe dat vóór het omzetten van de bezorging; rechten die daarna worden toegevoegd ontbreken. De lijst heeft bovenaan staan wat niet kon worden geraadpleegd.',
   'permissions.body.noMail':
-    'Deelrechten worden niet gemigreerd; werk de lijst door op het nieuwe systeem voordat u overstapt.',
+    'Deelrechten worden niet gemigreerd; werk de lijst door in het nieuwe account voordat u overstapt.',
   'permissions.body.noMail.more':
-    'Wie toegang had tot welke gedeelde bestanden en mappen: dat gaat niet mee. Haal de lijst op en werk hem door op het nieuwe systeem voordat u overstapt; rechten die daarna worden toegevoegd, ontbreken tot dan. De lijst heeft bovenaan staan wat niet kon worden geraadpleegd.',
+    'Wie toegang had tot welke gedeelde bestanden en mappen: dat gaat niet mee. Haal de lijst op en werk hem door in het nieuwe account voordat u overstapt; rechten die daarna worden toegevoegd, ontbreken tot dan. De lijst heeft bovenaan staan wat niet kon worden geraadpleegd.',
   'permissions.blindSpot':
     'Twee blinde vlekken: wie het postvak van een ander kon openen of eruit kon verzenden, en delen op OneDrive en SharePoint.',
   'permissions.blindSpot.more':
@@ -505,13 +513,12 @@ export const nl: Record<keyof typeof en, string> = {
   'sharedAddresses.pattern.unknown': 'Welke soort? Wacht op u',
   'sharedAddresses.members': 'leden',
   'sharedAddresses.membersUnknown': 'leden konden niet worden gelezen',
-  'sharedAddresses.empty':
-    'Niets gevonden; deze bron kan groepen misschien helemaal niet opsommen.',
+  'sharedAddresses.empty': 'Niets gevonden; de oude aanbieder kan groepen misschien helemaal niet opsommen.',
   'sharedAddresses.empty.why':
-    'Een IMAP-bron kan groepen helemaal niet opsommen, en een Microsoft 365-bron heeft daarvoor toepassingsmachtigingen nodig. Gedeelde adressen kunnen ook met de hand worden toegevoegd.',
+    'Een IMAP-account kan groepen helemaal niet opsommen, en een Microsoft 365-account heeft daarvoor toepassingsmachtigingen nodig. Gedeelde adressen kunnen ook met de hand worden toegevoegd.',
   'sharedAddresses.readError': 'De gevonden gedeelde adressen konden niet worden gelezen.',
   'sharedAddresses.runbook.intro':
-    'Distributielijsten maakt u met de hand opnieuw aan; geen bestemming doet dat voor u.',
+    'Distributielijsten maakt u met de hand opnieuw aan; geen aanbieder doet dat voor u.',
   'sharedAddresses.runbook.download': 'Haal de stappenlijst op',
   'sharedAddresses.runbook.failed': 'De stappen konden niet worden opgehaald.',
   'decisions.title': 'Wacht op u',
@@ -538,7 +545,7 @@ export const nl: Record<keyof typeof en, string> = {
   'decisionCategory.alias_removed': 'Alias verwijderd',
   'decisionCategory.new_domain': 'Nieuw domein',
   'decisionCategory.rules_detected': 'Regels gedetecteerd',
-  'decisionCategory.target_drift': 'Afwijking op het doel',
+  'decisionCategory.target_drift': 'Gewijzigd in het nieuwe account',
   'decisionCategory.other': 'Overig',
   'decisions.answeredBy': 'door',
   'decisions.answer': 'Antwoord:',

@@ -28,10 +28,10 @@ const SHARE_WORDS: readonly StringKey[] = [
 describe('one name for a share', () => {
   it('the owner’s words, in English and Dutch', () => {
     expect(STRINGS.en['sharing.intro']).toBe(
-      'Everything someone else could reach on the old system, one row per share.',
+      'Everything someone else could reach in the old account, one row per share.',
     );
     expect(STRINGS.nl['sharing.intro']).toBe(
-      'Alles wat met iemand was gedeeld op uw oude systeem, één regel per deelrecht.',
+      'Alles wat met iemand was gedeeld in uw oude account, één regel per deelrecht.',
     );
     expect(STRINGS.nl['sharing.intro.more']).toContain('dat dit deelrecht handmatig opnieuw is ingericht');
     expect(STRINGS.en['migrationReport.sharing.heading']).toBe('Shares carried over');
@@ -69,10 +69,10 @@ describe('a checklist not grouped by folder', () => {
     // checklist showed "found before this tool could group by folder" and
     // told the tester to refresh, which changes nothing.
     expect(STRINGS.en['sharing.notPlacedYet']).toBe(
-      'Not grouped by folder: your old system did not say which folder each item is in.',
+      'Not grouped by folder: the old provider did not say which folder each item is in.',
     );
     expect(STRINGS.nl['sharing.notPlacedYet']).toBe(
-      'Niet per map gegroepeerd: uw oude systeem gaf niet aan in welke map elk item staat.',
+      'Niet per map gegroepeerd: de oude aanbieder gaf niet aan in welke map elk item staat.',
     );
   });
 });

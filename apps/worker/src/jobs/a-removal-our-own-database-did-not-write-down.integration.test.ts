@@ -202,7 +202,7 @@ afterEach(async () => {
   await takesThem();
 });
 
-describe('a removal that reached the new system while our own database failed (ADR-0024)', () => {
+describe('a removal that reached the new account while our own database failed (ADR-0024)', () => {
   it('ends applied by itself when our database fails for a moment', async () => {
     await copied('a');
     const receipt = await pressed('a');
@@ -235,7 +235,7 @@ describe('a removal that reached the new system while our own database failed (A
     expect(await served(last)).toEqual({
       state: 'refused',
       code: 'removed_record_pending',
-      reason: expect.stringMatching(/^The copy was removed from the new system\..*removes nothing more\.$/s),
+      reason: expect.stringMatching(/^The copy was removed from the new account\..*removes nothing more\.$/s),
     });
     // The operator's log has it too, by what it is.
     expect(said.filter((line) => line.includes('[apply] email: removed the target copy of item'))).toHaveLength(2);
@@ -273,7 +273,7 @@ describe('a removal that reached the new system while our own database failed (A
     expect(newSystem.removed).toEqual(['uid-d']);
   }, 60_000);
 
-  it('is ended by the next press when no try after it reached the new system', async () => {
+  it('is ended by the next press when no try after it reached the new account', async () => {
     await copied('h');
     const receipt = await pressed('h');
     await new Promise<void>((gone) => {

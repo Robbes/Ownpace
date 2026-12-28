@@ -4,13 +4,13 @@
  * A MOVE RECORDED BEFORE CUTOVER, APPLIED UNATTENDED AFTER IT (2026-10-05).
  *
  * After cutover a pass correlates no moves (0117 D4: the detector does not
- * run), so a file renamed at the old system is copied to its new name and the
+ * run), so a file renamed at the old account is copied to its new name and the
  * old copy stays. But a move recorded BEFORE the cutover stayed open: nothing
  * closes open moves at cutover, and the pass that would have cleared them no
  * longer runs. The last pass before cutover always leaves its own moves open
  * for one more pass (ADR-0031's survived-a-pass gate). So on the first file
  * pass after cutover, a mapping with both switches on removed the old copy on
- * the new system, signed `system:auto-apply`, with nobody pressing anything —
+ * the new account, signed `system:auto-apply`, with nobody pressing anything —
  * in both editions, because neither the two dispatchers nor this function
  * asked the phase.
  *
@@ -96,7 +96,7 @@ async function aMoveLeftOpenAtCutover() {
 
   files.set('/docs', [{ path: '/docs/report.pdf', href: 'h-r', body: 'R' }]);
   await run(true);
-  // Renamed at the old system, and the last pass before cutover records it.
+  // Renamed at the old account, and the last pass before cutover records it.
   files.set('/docs', [{ path: '/docs/summary.pdf', href: 'h-r', body: 'R' }]);
   const last = await run(true);
   expect(last.moves.map((m) => m.toNaturalKeyHash), 'the fixture recorded no move').toEqual(['/docs/summary.pdf']);
@@ -153,7 +153,7 @@ describe('after cutover, unattended relocation apply removes nothing', () => {
     expect(listMoves).not.toHaveBeenCalled();
     const lines = said.mock.calls.map((c) => String(c[0]));
     expect(lines).toContainEqual(
-      expect.stringContaining('relocation auto-apply not run: after cutover the old system no longer decides what exists'),
+      expect.stringContaining('relocation auto-apply not run: after cutover the old account no longer decides what exists'),
     );
   });
 

@@ -189,7 +189,7 @@ describe('what the chips mean, said above the rows', () => {
     renderScreen();
 
     const lead = await screen.findByText(EVIDENCE);
-    expect(EVIDENCE).toMatch(/^Reported by the source: .* In the source's bin: /);
+    expect(EVIDENCE).toMatch(/^Reported by the old provider: .* In the old account's bin: /);
     // Beside the list, not inside it: a <ul> holds list items only.
     expect(lead.closest('ul')).toBeNull();
     expect(screen.queryByText(WATCHING)).not.toBeInTheDocument();
@@ -223,9 +223,9 @@ describe('what the chips mean, said above the rows', () => {
 
     expect(await screen.findByText(STRINGS.nl['deletions.evidence.lead'])).toBeInTheDocument();
     expect(screen.getByText(STRINGS.nl['deletions.evidence.lead.inferred'])).toBeInTheDocument();
-    expect(screen.getByText('In de prullenbak van de bron')).toBeInTheDocument();
+    expect(screen.getByText('In de prullenbak van het oude account')).toBeInTheDocument();
     expect(screen.getByText('Vermoeden: ontbreekt in volledige scans')).toBeInTheDocument();
-    expect(STRINGS.nl['deletions.evidence.lead']).toMatch(/^Gemeld door de bron: .* In de prullenbak van de bron: /);
+    expect(STRINGS.nl['deletions.evidence.lead']).toMatch(/^Gemeld door de oude aanbieder: .* In de prullenbak van het oude account: /);
     expect(STRINGS.nl['deletions.evidence.lead.inferred']).toMatch(/^Vermoeden: /);
   });
 
@@ -263,8 +263,8 @@ describe('what the chips mean, said above the rows', () => {
     renderScreen();
 
     for (const [word, token] of [
-      ['Reported by the source', 'reported'],
-      ["In the source's bin", 'trashed'],
+      ['Reported by the old provider', 'reported'],
+      ["In the old account's bin", 'trashed'],
       ['Assumed: missing from full scans', 'inferred'],
     ] as const) {
       const chip = await screen.findByText(word);
@@ -293,11 +293,11 @@ describe('what this means and what you can do', () => {
     const fold = (await screen.findByText('Wat dit betekent en wat u kunt doen')).closest('details')!;
     const text = fold.textContent ?? '';
     expect(text).toContain(
-      'Deze items zijn op het oude systeem verwijderd. Het nieuwe systeem heeft de kopie nog, en daar wordt niets verwijderd tenzij u daarvoor kiest.',
+      'Deze items zijn in het oude account verwijderd. Het nieuwe account heeft de kopie nog, en daar wordt niets verwijderd tenzij u daarvoor kiest.',
     );
-    expect(text).toContain('Behoud de kopie: de kopie blijft op het nieuwe systeem staan. Meestal is dit het juiste antwoord.');
+    expect(text).toContain('Behoud de kopie: de kopie blijft in het nieuwe account staan. Meestal is dit het juiste antwoord.');
     expect(text).toContain(
-      'Verwijder het hier ook: de kopie op het nieuwe systeem wordt ook verwijderd, nadat u dat hebt bevestigd. Dit kan nooit voor een item met het label Vermoeden.',
+      'Verwijder het hier ook: de kopie in het nieuwe account wordt ook verwijderd, nadat u dat hebt bevestigd. Dit kan nooit voor een item met het label Vermoeden.',
     );
     expect(text).toContain('Niets doen: de regel blijft hier staan en er gebeurt niets.');
     expect(text).not.toMatch(API_WORDS);
@@ -310,11 +310,11 @@ describe('what this means and what you can do', () => {
     const fold = (await screen.findByText('What this means and what you can do')).closest('details')!;
     const text = fold.textContent ?? '';
     expect(text).toContain(
-      'These items were deleted on the old system. The new system still has its copy, and nothing is deleted there unless you choose so.',
+      'These items were deleted in the old account. The new account still has its copy, and nothing is deleted there unless you choose so.',
     );
-    expect(text).toContain('Keep our copy: the copy stays on the new system. This is usually the right answer.');
+    expect(text).toContain('Keep our copy: the copy stays in the new account. This is usually the right answer.');
     expect(text).toContain(
-      'Delete it here too: the copy on the new system is deleted as well, after you confirm it. This never works for an item marked Assumed.',
+      'Delete it here too: the copy in the new account is deleted as well, after you confirm it. This never works for an item marked Assumed.',
     );
     expect(text).toContain('Do nothing: the row stays here and nothing happens.');
     expect(text).not.toMatch(API_WORDS);
@@ -513,7 +513,7 @@ describe('the apply button itself', () => {
  * one a *Delete all of these here too* run says of the same row.
  */
 describe('a refused *Delete it here too*, in the reader’s language', () => {
-  const EDITED = 'Somebody has edited this item in the new system since we copied it, so it was left alone.';
+  const EDITED = 'Somebody has edited this item in the new account since we copied it, so it was left alone.';
   const CLOSED = { en: 'This organisation was closed on 2026-12-01.', nl: 'Deze organisatie is op 2026-12-01 gesloten.' };
   afterEach(() => window.localStorage.clear());
 
@@ -624,7 +624,7 @@ describe('the managed receipt lifecycle (workplan 0019 T2)', () => {
     expect(await screen.findByText(/Removal requested/)).toBeInTheDocument();
     // ...and the poll lands on the terminal state, kind included.
     expect(
-      await screen.findByText(/moved to the target's own bin/),
+      await screen.findByText(/moved to the new account's own bin/),
     ).toBeInTheDocument();
     await waitFor(() => expect(fetchApplyReceipt).toHaveBeenCalledWith('acme-mail', 'hq1'));
   });
@@ -826,9 +826,9 @@ describe('a finished migration', () => {
  *
  * The ledger closes an entry the same way for *Keep our copy* and for *Delete
  * it here too*, so the section's heading cannot say which: the sweep titled it
- * *Kept on the new system*, and its review took that back, because after a
+ * *Kept in the new account*, and its review took that back, because after a
  * delete it named the opposite of what happened. Each row says it instead,
- * from the server's `decided`: kept, deleted on the new system too, or the old
+ * from the server's `decided`: kept, deleted in the new account too, or the old
  * copy of an item that moved, removed there. A row the server says nothing
  * about says nothing more than it did.
  */
@@ -858,9 +858,9 @@ describe('a row already decided says what was decided', () => {
     fetchDeletions.mockResolvedValue(answered());
     renderScreen();
 
-    const KEPT = 'Kept on the new system';
-    const APPLIED = 'Deleted on the new system too';
-    const RELOCATED = 'Moved: the old copy was removed on the new system';
+    const KEPT = 'Kept in the new account';
+    const APPLIED = 'Deleted in the new account too';
+    const RELOCATED = 'Moved: the old copy was removed in the new account';
     expect(within(await rowOf('h-kept')).getByText(KEPT)).toBeInTheDocument();
     expect(within(await rowOf('h-applied')).getByText(APPLIED)).toBeInTheDocument();
     // An item that MOVED is not called deleted: its new copy is still there.
@@ -880,14 +880,14 @@ describe('a row already decided says what was decided', () => {
     fetchDeletions.mockResolvedValue(answered());
     renderDutch();
 
-    expect(within(await rowOf('h-kept')).getByText('Behouden op het nieuwe systeem')).toBeInTheDocument();
+    expect(within(await rowOf('h-kept')).getByText('Behouden in het nieuwe account')).toBeInTheDocument();
     expect(
-      within(await rowOf('h-applied')).getByText('Ook verwijderd op het nieuwe systeem'),
+      within(await rowOf('h-applied')).getByText('Ook verwijderd in het nieuwe account'),
     ).toBeInTheDocument();
     expect(
-      within(await rowOf('h-relocated')).getByText('Verplaatst: de oude kopie is verwijderd op het nieuwe systeem'),
+      within(await rowOf('h-relocated')).getByText('Verplaatst: de oude kopie is verwijderd in het nieuwe account'),
     ).toBeInTheDocument();
-    expect(within(await rowOf('h-earlier')).getByText('Behouden op het nieuwe systeem')).toBeInTheDocument();
+    expect(within(await rowOf('h-earlier')).getByText('Behouden in het nieuwe account')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Al besloten\s*\(5\)/ })).toBeInTheDocument();
   });
 
@@ -909,7 +909,7 @@ describe('a row already decided says what was decided', () => {
     fireEvent.click(screen.getByText('Confirm delete'));
 
     expect(await screen.findByRole('heading', { name: /Already decided\s*\(1\)/ })).toBeInTheDocument();
-    expect(within(await rowOf('h-pressed')).getByText('Deleted on the new system too')).toBeInTheDocument();
+    expect(within(await rowOf('h-pressed')).getByText('Deleted in the new account too')).toBeInTheDocument();
   });
 });
 
@@ -958,8 +958,8 @@ describe('earlier exports', () => {
       'reported',
       'trashed',
       'inferred',
-      'Reported by the source',
-      "In the source's bin",
+      'Reported by the old provider',
+      "In the old account's bin",
       'Assumed: missing from full scans',
     ]) {
       expect(screen.queryByText(word)).not.toBeInTheDocument();
@@ -1041,7 +1041,7 @@ describe('after cutover', () => {
     expect(screen.getAllByText('Keep our copy')).toHaveLength(2);
   });
 
-  it('says nothing about it while every kind still follows the old system', async () => {
+  it('says nothing about it while every kind still follows the old account', async () => {
     fetchDeletions.mockResolvedValue(
       queue({ afterCutover: [], confirmed: [deletion({ naturalKeyHash: 'h-mail', evidence: 'trashed' })] }),
     );

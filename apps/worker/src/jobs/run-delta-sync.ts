@@ -146,7 +146,7 @@ async function autoApplyOpenRelocations(
   // was not read, so no count of it is given (2026-10-05).
   const line =
     report.stoppedCode === 'after_cutover'
-      ? 'relocation auto-apply not run: after cutover the old system no longer decides what exists ' +
+      ? 'relocation auto-apply not run: after cutover the old account no longer decides what exists ' +
         '— nothing was removed, and the target keeps both copies of anything moved there'
       : report.stopped
         ? `relocation auto-apply: ${report.considered} open, ${report.applied.length} applied — stopped: ${report.stopped}`
@@ -1121,8 +1121,8 @@ export const runDeltaSyncRun = leavesAReference(
                 tenantId,
                 runId,
                 'info',
-                `${domain}: ${changed} item(s) changed at the old system after cutover and were left ` +
-                  'as the new system has them: after cutover a change there no longer overwrites a copy ' +
+                `${domain}: ${changed} item(s) changed in the old account after cutover and were left ` +
+                  'as the new account has them: after cutover a change there no longer overwrites a copy ' +
                   'here. Nothing failed; new items are still copied.',
                 { domain, changedAfterCutover: changed },
               );
@@ -1141,7 +1141,7 @@ export const runDeltaSyncRun = leavesAReference(
                 runId,
                 'info',
                 `${domain}: ${waiting} item(s) wait for a change of the address table past the cutover, and ` +
-                  'were left as the new system has them. They change only when somebody presses Apply the ' +
+                  'were left as the new account has them. They change only when somebody presses Apply the ' +
                   'new addresses here too on the migration. Nothing failed.',
                 { domain, addressChangesWaiting: waiting },
               );
@@ -1154,7 +1154,7 @@ export const runDeltaSyncRun = leavesAReference(
                 runId,
                 'warn',
                 `${domain}: ${unguarded} item(s) were not changed for a new address: no version was recorded ` +
-                  'to guard the write, so an edit somebody made at the new system could not be told apart from ' +
+                  'to guard the write, so an edit somebody made in the new account could not be told apart from ' +
                   'our copy. They keep the old address, and are checked as copied.',
                 { domain, addressChangesUnguarded: unguarded },
               );
@@ -1181,8 +1181,8 @@ export const runDeltaSyncRun = leavesAReference(
                 tenantId,
                 runId,
                 'warn',
-                `${domain}: ${gone} item(s) were to be rewritten, but their copies are no longer at the new ` +
-                  'system: somebody deleted them there. They were not made again, and count as missing there.',
+                `${domain}: ${gone} item(s) were to be rewritten, but their copies are no longer in the new ` +
+                  'account: somebody deleted them there. They were not made again, and count as missing there.',
                 { domain, goneFromTarget: gone },
               );
             });
@@ -1196,8 +1196,8 @@ export const runDeltaSyncRun = leavesAReference(
                 tenantId,
                 runId,
                 'warn',
-                `${domain}: ${kept} item(s) changed at the old system, but their copies at the new ` +
-                  'system still list guests, and it emails each guest a change takes off. They were ' +
+                `${domain}: ${kept} item(s) changed in the old account, but their copies in the new ` +
+                  'account still list guests, and the new provider emails each guest a change takes off. They were ' +
                   'left as they are and nobody was emailed. Nothing failed; the change was not applied.',
                 { domain, keptForGuests: kept },
               );

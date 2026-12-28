@@ -105,8 +105,8 @@ The folder can hold the `.zip` parts or what they extract to: either works. Two 
 On a self-hosted appliance, the **Accounts** page offers it: press **Add an account** and choose **Export archive**. It asks for three things, and a fourth for Apple's export:
 
 - **Which export**: Google Takeout, or Apple Data & Privacy (Experimental).
-- **Where the export is**: **In a folder on your destination (Nextcloud or WebDAV)**, or **On this appliance's disk**.
-- The folder, in a box whose name follows that choice. **Folder in your destination for files**: the folder as your files show it, from the top, such as `Exports/takeout-20260904`, or one `.zip` in it (see [Your export in your own Nextcloud](#own-nextcloud)). **Where the archive is**, for a disk: the folder you extracted the download into, or the `.zip` itself.
+- **Where the export is**: **In a folder in the new account (Nextcloud or WebDAV)**, or **On this appliance's disk**.
+- The folder, in a box whose name follows that choice. **Folder in the new account's files**: the folder as your files show it, from the top, such as `Exports/takeout-20260904`, or one `.zip` in it (see [Your export in your own Nextcloud](#own-nextcloud)). **Where the archive is**, for a disk: the folder you extracted the download into, or the `.zip` itself.
 - For Apple's export, **How many parts did Apple give you?**, as [Getting it ready](#apple-ready) says. Choosing Apple also shows the [Advanced Data Protection](#apple-adp) line.
 
 Then press **Add and test**. Testing does not move anything. For an export on a disk, it opens the archive and tells you what is in it; for an export in your destination's files, it says the export is counted when you review the migration, because the destination comes with a migration and until then there is nowhere to look. Either way, before anything moves, you learn:

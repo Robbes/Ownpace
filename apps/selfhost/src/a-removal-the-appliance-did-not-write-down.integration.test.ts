@@ -160,7 +160,7 @@ describe("the appliance's delete, when its own database cannot write it down", (
     expect(first.status).toBe(500);
     expect(first.body).toEqual({
       error: 'removed_record_pending',
-      message: expect.stringMatching(/^The copy was removed from the new system\..*Delete it here once more later/s),
+      message: expect.stringMatching(/^The copy was removed from the new account\..*Delete it here once more later/s),
     });
     expect(newServer.removed).toEqual(['7']);
     expect(await statusOf(MAIL)).toBe('copied');

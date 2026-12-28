@@ -65,7 +65,7 @@ const MOVE = {
 
 const GUIDANCE = {
   keep: 'Leave the copy where it is.',
-  byHand: 'Move it yourself on the new system.',
+  byHand: 'Move it yourself in the new account.',
   doNothing: 'It stays listed here.',
 };
 
@@ -77,7 +77,7 @@ function queue(over: Partial<MovesResponse['x']> = {}): MovesResponse {
       afterCutover: [],
       open: [],
       acknowledged: [],
-      whatThisMeans: 'The old system reorganised these after we copied them.',
+      whatThisMeans: 'The old account reorganised these after we copied them.',
       howToResolve: GUIDANCE,
       ...over,
     },
@@ -125,7 +125,7 @@ describe('the aftermath section (0036 T2 pin)', () => {
 
 /**
  * A row under *Already decided* says what was decided (workplan 0159 §6 item
- * 6): left where it is, or its old copy removed on the new system. The ledger
+ * 6): left where it is, or its old copy removed in the new account. The ledger
  * closes a move the same way for *Leave it where it is* and for *Remove the
  * old copy*, so only the server's `decided` can say which, and the heading
  * stays the owner's *Already decided*. With *the automatic removal of moved
@@ -159,8 +159,8 @@ describe('a row already decided says what was decided', () => {
     fetchMovesMock.mockResolvedValue(answered());
     renderScreen();
 
-    const LEFT = 'Left where it is on the new system';
-    const REMOVED = 'Old copy removed on the new system';
+    const LEFT = 'Left where it is in the new account';
+    const REMOVED = 'Old copy removed in the new account';
     expect(within(await rowOf('h-left')).getByText(LEFT)).toBeInTheDocument();
     expect(within(await rowOf('h-removed')).getByText(REMOVED)).toBeInTheDocument();
     const untold = (await rowOf('h-untold')).textContent ?? '';
@@ -182,9 +182,9 @@ describe('a row already decided says what was decided', () => {
       </LocaleProvider>,
     );
 
-    expect(within(await rowOf('h-left')).getByText('Blijft staan op het nieuwe systeem')).toBeInTheDocument();
+    expect(within(await rowOf('h-left')).getByText('Blijft staan in het nieuwe account')).toBeInTheDocument();
     expect(
-      within(await rowOf('h-removed')).getByText('Oude kopie verwijderd op het nieuwe systeem'),
+      within(await rowOf('h-removed')).getByText('Oude kopie verwijderd in het nieuwe account'),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Al besloten\s*\(3\)/ })).toBeInTheDocument();
   });
@@ -448,7 +448,7 @@ describe('after cutover', () => {
       await screen.findByText(STRINGS.en['queue.afterCutover'].replace('{dataTypes}', 'Files')),
     ).toBeInTheDocument();
     // No way back is promised: nobody who reads it can undo a cutover (2026-12-23).
-    expect(STRINGS.en['queue.afterCutover']).toMatch(/delete it on the new system yourself\.$/);
+    expect(STRINGS.en['queue.afterCutover']).toMatch(/delete it in the new account yourself\.$/);
     expect(STRINGS.en['queue.afterCutover']).not.toMatch(/undo/i);
     expect(STRINGS.nl['queue.afterCutover']).not.toMatch(/terug|ongedaan/i);
     expect(screen.getByRole('button', { name: /Leave it where it is/ })).toBeInTheDocument();
@@ -498,13 +498,13 @@ describe('what this means and what you can do', () => {
     const fold = (await screen.findByText('Wat dit betekent en wat u kunt doen')).closest('details')!;
     const text = fold.textContent ?? '';
     expect(text).toContain(
-      'Deze items zijn op het oude systeem naar een andere map verplaatst. Op het nieuwe systeem staan ze nog waar wij ze neerzetten.',
+      'Deze items zijn in het oude account naar een andere map verplaatst. In het nieuwe account staan ze nog waar wij ze neerzetten.',
     );
     expect(text).toContain('Laat staan: aan geen van beide kanten verandert iets.');
     expect(text).toContain(
-      'Verwijder de oude kopie (alleen bestanden): het bestand staat al in de nieuwe map op het nieuwe systeem; dit verwijdert de kopie in de oude map.',
+      'Verwijder de oude kopie (alleen bestanden): het bestand staat al in de nieuwe map in het nieuwe account; dit verwijdert de kopie in de oude map.',
     );
-    expect(text).toContain('Of verplaats het zelf op het nieuwe systeem en druk daarna op Laat staan.');
+    expect(text).toContain('Of verplaats het zelf in het nieuwe account en druk daarna op Laat staan.');
     expect(text).not.toMatch(API_WORDS);
   });
 
@@ -515,13 +515,13 @@ describe('what this means and what you can do', () => {
     const fold = (await screen.findByText('What this means and what you can do')).closest('details')!;
     const text = fold.textContent ?? '';
     expect(text).toContain(
-      'These items were moved to another folder on the old system. On the new system they are still where we put them.',
+      'These items were moved to another folder in the old account. In the new account they are still where we put them.',
     );
     expect(text).toContain('Leave it where it is: nothing changes on either side.');
     expect(text).toContain(
-      'Remove the old copy (files only): the file is already in its new folder on the new system; this deletes the copy in the old folder.',
+      'Remove the old copy (files only): the file is already in its new folder in the new account; this deletes the copy in the old folder.',
     );
-    expect(text).toContain('Or move it yourself on the new system, then press Leave it where it is.');
+    expect(text).toContain('Or move it yourself in the new account, then press Leave it where it is.');
     expect(text).not.toMatch(API_WORDS);
   });
 });
@@ -593,7 +593,7 @@ describe('what a press did, on a Dutch page', () => {
  * reader read that English on the row: after the press, and on the receipt.
  */
 describe('a refused *Remove the old copy*, in the reader’s language', () => {
-  const EDITED = 'Somebody has edited this item in the new system since we copied it, so it was left alone.';
+  const EDITED = 'Somebody has edited this item in the new account since we copied it, so it was left alone.';
   const CLOSED = { en: 'This organisation was closed on 2026-12-01.', nl: 'Deze organisatie is op 2026-12-01 gesloten.' };
   const RENAMED = {
     naturalKeyHash: 'Docs/report.pdf',

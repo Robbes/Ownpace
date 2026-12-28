@@ -87,7 +87,7 @@ describe('the lines', () => {
   it('says a question that failed as a whole, in the server’s words', async () => {
     fake.answer = () => Promise.reject(new Error('Network Error'));
     renderLines();
-    expect(await screen.findByText(/The free space at the destination could not be read:/)).toBeTruthy();
+    expect(await screen.findByText(/The free space in the new account could not be read:/)).toBeTruthy();
   });
 
   it('asks nothing until the count is in', () => {

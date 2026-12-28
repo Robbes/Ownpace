@@ -220,13 +220,13 @@ describe('who each calendar is shared with, read when somebody asks', () => {
     expect(await calendarsIn(FILES_ONLY)).toEqual([]);
   });
 
-  it('is a person’s to carry over where the new system is no Nextcloud, in the list and in the report', async () => {
+  it('is a person’s to carry over where the new account is no Nextcloud, in the list and in the report', async () => {
     await rescan(ELSEWHERE);
     const rows = await calendarsIn(ELSEWHERE);
     expect(rows.map((g) => g.verdict)).toEqual(rows.map(() => 'manual'));
     expect(rows.find((g) => g.grantee === 'anna')).toMatchObject({
-      verdictTarget: 'share this calendar yourself on the new system, with write access',
-      verdictTargetNl: 'deel deze agenda zelf op het nieuwe systeem, met schrijfrechten',
+      verdictTarget: 'share this calendar yourself in the new account, with write access',
+      verdictTargetNl: 'deel deze agenda zelf in het nieuwe account, met schrijfrechten',
     });
     const report = (mapping: string) => request(app).get(`/api/permissions/report?mappingId=${mapping}`).expect(200);
     expect((await report(ELSEWHERE)).text).toContain('| Family | anna | read-write | **by hand** — share this calendar yourself');
@@ -252,7 +252,7 @@ describe('a calendar shared again when somebody presses', () => {
     expect([...there.shares]).toEqual([['users/anna', 'read-write']]);
   });
 
-  it('somebody the new system does not know stays open, said in our words, and named in no log line', async () => {
+  it('somebody the new account does not know stays open, said in our words, and named in no log line', async () => {
     await switched('calendar');
     const refused = await apply(await rowOf('carl'));
     expect([refused.status, refused.body.error]).toEqual([409, 'target_refused']);
@@ -293,7 +293,7 @@ describe('a calendar shared again when somebody presses', () => {
     expect(there.shares.has('users/anna')).toBe(true);
   });
 
-  it('is a person’s where the new system is no Nextcloud, whatever its row was stored as', async () => {
+  it('is a person’s where the new account is no Nextcloud, whatever its row was stored as', async () => {
     await rescan(ELSEWHERE);
     await switched('calendar', ELSEWHERE);
     await sql(`UPDATE share_grant SET verdict = 'clean' WHERE mapping_id = $1`, [ELSEWHERE]);

@@ -120,7 +120,7 @@ describe('the verdict is derived, never hand-set', () => {
   });
 
   // 2026-12-23: *complete* was said over an item still failing, and over one
-  // somebody decided to leave behind. Neither is on the new system.
+  // somebody decided to leave behind. Neither is in the new account.
   it('an item that could not be copied is not complete: still tried, or left behind by a decision', () => {
     const retrying = buildCompletionReport(
       inputs({ domains: [domain({ itemsFailed: 2 })], failures: [failure({ needsDecision: false })] }),
@@ -211,14 +211,14 @@ describe('the Markdown document', () => {
     );
     expect(said({ domains: two, recentOnly: true })).toContain(
       '## Verdict: last 90 days only\n\nThis migration copies only the last 90 days of mail and files: what is ' +
-        'older is still only on the old system. Arrived: 1234. Could not be copied: 0.\n',
+        'older is still only in the old account. Arrived: 1234. Could not be copied: 0.\n',
     );
     // Only what it carries: the calendars here were not selected, and the contacts are copied whole.
     const mailAlone = [two[0]!, domain({ domain: 'calendar', state: 'skipped' }), domain({ domain: 'contact', itemsSynced: 1 })];
     expect(said({ domains: mailAlone, recentOnly: true })).toContain('only the last 90 days of mail: what is older');
     // A decision that waits is said too, where the verdict's own word is the 90 days'.
     expect(said({ domains: [...two, domain({ domain: 'calendar', itemsSynced: 0 })], recentOnly: true, moves: [move()] })).toContain(
-      'only the last 90 days of mail, files and calendars: what is older is still only on the old system. ' +
+      'only the last 90 days of mail, files and calendars: what is older is still only in the old account. ' +
         'Arrived: 1234. Could not be copied: 0. Items are still waiting on an owner decision: see the queues below.',
     );
     for (const over of [{ domains: two }, { domains: two, recentOnly: true }]) expect(said(over)).not.toMatch(/everything/i);

@@ -458,7 +458,7 @@ async function audit(
  */
 export const NOT_CUT_OVER_REASON =
   'Shares are applied at or after cutover, not before: the share invite is an ' +
-  'announcement that the new system is live, and this migration is not cut over yet. ' +
+  'announcement that the new account is live, and this migration is not cut over yet. ' +
   'Work the sharing checklist once it is (ADR-0032).';
 
 /** How a refusal names a data type: its shares are "on this migration's calendars". */
@@ -496,7 +496,7 @@ export function notCutOverReason(subjects: readonly string[]): string {
     const be = plural ? 'are' : 'is';
     return (
       `Shares on this migration's ${noun} are applied once the ${noun} ${be} cut over, not before: ` +
-      'the share invite is an announcement that the new system is live, and the ' +
+      'the share invite is an announcement that the new account is live, and the ' +
       `${noun} ${be} not cut over yet. Work these rows once ${plural ? 'they are' : 'it is'} (ADR-0032).`
     );
   }
@@ -504,7 +504,7 @@ export function notCutOverReason(subjects: readonly string[]): string {
   const list = `${nouns.slice(0, -1).join(', ')} and ${nouns[nouns.length - 1]}`;
   return (
     `Shares on this migration's ${list} are applied once each is cut over, not before: ` +
-    'the share invite is an announcement that the new system is live, and none of them ' +
+    'the share invite is an announcement that the new account is live, and none of them ' +
     'is cut over yet. Work these rows once they are (ADR-0032).'
   );
 }

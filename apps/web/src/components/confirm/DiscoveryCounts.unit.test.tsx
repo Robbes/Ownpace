@@ -33,7 +33,7 @@ function record(over: Partial<DiscoveryRecord> = {}): DiscoveryRecord {
 describe('the counts', () => {
   it('shows a scanning message rather than an empty table before the first pass', () => {
     render(<DiscoveryCounts domains={[]} expected={['email', 'calendar']} />);
-    expect(screen.getByRole('status')).toHaveTextContent(/Scanning your source/);
+    expect(screen.getByRole('status')).toHaveTextContent(/Counting what is in the old account\. Nothing changes there\./);
   });
 
   it('renders each domain', () => {
@@ -94,7 +94,7 @@ describe('the two things the customer has to be told', () => {
   it('warns that matching items on the destination are KEPT, not overwritten', () => {
     render(<DiscoveryCounts domains={[record({ targetExisting: 9, targetColliding: 9 })]} />);
     const note = screen.getByRole('note');
-    expect(note).toHaveTextContent(/keep the destination.s copy/);
+    expect(note).toHaveTextContent(/keep the copy in the new account/);
     expect(note).toHaveTextContent(/not overwrite it/);
   });
 
@@ -254,7 +254,7 @@ describe('the screen says it is working (owner, 2026-09-17)', () => {
 
 describe('the column that meant nothing to anybody (owner, 2026-09-17)', () => {
   /**
-   * *"'What we found in your source' has a table 'Needs an ID': what is that
+   * *"'What we found in the old account' has a table 'Needs an ID': what is that
    * and why would a users have any interest in that? If it is not relevant for
    * user, dont show it."*
    *
@@ -336,7 +336,7 @@ describe('the table as its reader reads it', () => {
 
   it('lets a keyboard reach the scroller, and names it', () => {
     render(<DiscoveryCounts domains={[record()]} />);
-    const region = screen.getByRole('group', { name: 'What we found in your source' });
+    const region = screen.getByRole('group', { name: 'What we found in the old account' });
     expect(region).toHaveAttribute('tabindex', '0');
     expect(within(region).getByRole('table')).toBeInTheDocument();
   });

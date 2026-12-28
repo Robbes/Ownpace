@@ -81,9 +81,9 @@ describe('the findings table', () => {
 
   it('lists a shared calendar as by hand, and among the steps (2026-12-23)', () => {
     const md = renderPermissionReport({ sections: [listed('Calendars', [grant({ role: 'write' })])] });
-    expect(md).toContain('**by hand** — share this calendar yourself on the new system, with write access');
+    expect(md).toContain('**by hand** — share this calendar yourself in the new account, with write access');
     expect(md).toContain(
-      '- **Pat — Calendar** (anna@acme.nl) — share this calendar yourself on the new system, with write access',
+      '- **Pat — Calendar** (anna@acme.nl) — share this calendar yourself in the new account, with write access',
     );
   });
 
@@ -134,10 +134,10 @@ describe('the empty cases', () => {
   it('refuses to read "no manual steps" as "nothing to do"', () => {
     const md = renderPermissionReport({ sections: [listed('Files', [grant({ subject: 'drive_item', on: '/Budget.xlsx' })])] });
 
-    // Everything still has to be created on the target — the apply step is
+    // Everything still has to be created in the new account — the apply step is
     // deferred, so a clean mapping is a step too.
     expect(md).toContain('not the same');
-    expect(md).toContain('still has to be created on the target');
+    expect(md).toContain('still has to be created in the new account');
   });
 
   it('produces a document even with no sections at all', () => {

@@ -177,7 +177,7 @@ const RULES: ReadonlyArray<Rule> = [
       allowed: true,
       consequence:
         'Items already copied keep the format they were copied in — this tool never ' +
-        'overwrites what is on the new system. Every exported document whose format ' +
+        'overwrites what is in the new account. Every exported document whose format ' +
         'changes, a Google document or a Dropbox Paper doc, is copied again under the name ' +
         'the new format gives it; the copy in the old format stays, and the Deletions ' +
         'screen lists it as an earlier export, never as a deletion.',

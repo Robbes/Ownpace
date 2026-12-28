@@ -1519,13 +1519,13 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     decisionIntro: 'Something changed that only you can decide about:',
     failingIntro: 'This migration has failed',
     failingTail: 'times in a row. The most recent error was:',
-    verifyPassed: 'The check passed: the new system matches the old one.',
+    verifyPassed: 'The check passed: the new account matches the old one.',
     verifyFailed: 'The check did not pass. Open the app to see what differs.',
     finished: 'This migration is finished and no longer syncs.',
     // Says what is true NOW, because that is the question somebody reading
     // this at 22:00 actually has: where is my mail arriving?
     rolledBack:
-      'This migration was rolled back. The old system is authoritative again ' +
+      'This migration was rolled back. The old account is authoritative again ' +
       'and syncing has resumed. If the MX mail record was changed, revert it by hand — ' +
       'this system does not change DNS.',
     rollbackReason: 'The reason given was:',
@@ -1653,7 +1653,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'During the Alpha, Google ends a connection after about seven days: that is normal, and nothing is broken.',
     needsKeepsFailing: 'This migration keeps failing on:',
     needsAtSource: 'It goes wrong at the old account:',
-    needsAtTarget: 'It goes wrong at the destination:',
+    needsAtTarget: 'It goes wrong at the new account:',
     needsNothingLost: 'Nothing is lost, and nothing was changed in either account because of this.',
     needsButton:
       'On the Accounts page in the app, press {button} on this account. The migration then carries on from where it stopped.',
@@ -1721,11 +1721,11 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     decisionIntro: 'Er is iets veranderd wat uw aandacht vraagt:',
     failingIntro: 'Deze migratie is',
     failingTail: 'keer achter elkaar mislukt. De laatste fout was:',
-    verifyPassed: 'De controle is geslaagd: het nieuwe systeem komt overeen met het oude.',
+    verifyPassed: 'De controle is geslaagd: het nieuwe account komt overeen met het oude.',
     verifyFailed: 'De controle is niet geslaagd. Open de app om te zien wat afwijkt.',
     finished: 'Deze migratie is afgerond en synchroniseert niet meer.',
     rolledBack:
-      'Deze migratie is teruggedraaid. Het oude systeem is weer leidend en de ' +
+      'Deze migratie is teruggedraaid. Het oude account is weer leidend en de ' +
       'synchronisatie loopt weer. Is het MX-record gewijzigd, zet het dan handmatig ' +
       'terug — dit systeem wijzigt geen DNS.',
     rollbackReason: 'Met als reden:',
@@ -1799,7 +1799,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'Tijdens de Alpha beëindigt Google een verbinding na ongeveer zeven dagen: dat is normaal, er is niets stuk.',
     needsKeepsFailing: 'Deze migratie blijft mislukken bij:',
     needsAtSource: 'Het gaat mis bij het oude account:',
-    needsAtTarget: 'Het gaat mis bij de bestemming:',
+    needsAtTarget: 'Het gaat mis bij het nieuwe account:',
     needsNothingLost: 'Er gaat niets verloren, en in geen van beide accounts is hierdoor iets veranderd.',
     needsButton:
       "Kies in de app op de pagina Accounts bij dit account '{button}'. De migratie gaat dan verder waar die stopte.",

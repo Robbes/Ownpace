@@ -320,9 +320,9 @@ const CREDENTIALS: readonly CredentialRetirement[] = [
     // Both places the connection form offers (0148 T9): on managed an export
     // is always in the destination's own files, on an appliance it may be on
     // the machine's disk.
-    where: 'where you put the export: on your own computer or drive, or in a folder on your destination',
+    where: 'where you put the export: on your own computer or drive, or in a folder in your new account',
     whatTheyCallItNl: 'de export die u hebt gedownload',
-    whereNl: 'waar u de export hebt neergezet: op uw eigen computer of schijf, of in een map in uw bestemming',
+    whereNl: 'waar u de export hebt neergezet: op uw eigen computer of schijf, of in een map in uw nieuwe account',
     en:
       'The export archive itself is still where you put it. Ownpace reads it there and keeps no ' +
       'copy of it, only the path. Worth remembering that the ' +

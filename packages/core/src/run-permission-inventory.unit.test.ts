@@ -129,10 +129,10 @@ describe('what the target will do with what we write (0105 T0)', () => {
         'This target does not advertise calendar auto-scheduling, so invitation fan-out cannot happen here.',
       ],
     });
-    expect(md).toContain('## What the target will do with what we write');
+    expect(md).toContain('## What the new provider will do with what we write');
     expect(md).toContain('fan-out cannot happen here');
     // Before the blind spots: it answers "will this make noise?" first.
-    expect(md.indexOf('## What the target will do')).toBeLessThan(
+    expect(md.indexOf('## What the new provider will do')).toBeLessThan(
       md.indexOf('## Read this first'),
     );
   });
@@ -144,14 +144,14 @@ describe('what the target will do with what we write (0105 T0)', () => {
         throw new Error('the target never answered');
       },
     });
-    expect(md).toContain('## What the target will do with what we write');
+    expect(md).toContain('## What the new provider will do with what we write');
     expect(md).toContain('the target never answered');
     expect(md).toContain('Unmeasured is not safe');
   });
 
   it('no dep, no section — a mail-only migration gets no vacuous target paragraph', async () => {
     const md = await runPermissionInventory({ delegationReason: REASON });
-    expect(md).not.toContain('## What the target will do');
+    expect(md).not.toContain('## What the new provider will do');
   });
 });
 
@@ -177,7 +177,7 @@ describe('a calendar in the report', () => {
     expect(nextcloud).toContain('| Family | anna@example.org | reader | a Nextcloud share of this calendar, read-only |');
     expect(nextcloud).toContain('| Family | carl@example.org | freeBusyReader | **by hand** — this access did not show everything');
     for (const md of [await at('other'), await at()]) {
-      expect(md).toContain('| Family | anna@example.org | reader | **by hand** — share this calendar yourself on the new system, read-only |');
+      expect(md).toContain('| Family | anna@example.org | reader | **by hand** — share this calendar yourself in the new account, read-only |');
     }
   });
 });

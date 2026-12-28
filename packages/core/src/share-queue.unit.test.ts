@@ -199,7 +199,7 @@ describe('applyShareGrant — every gate answers with its own sentence', () => {
     return rows.find((r) => r.verdict === 'clean')!;
   }
 
-  it('refuses before cutover: the invite is an announcement the new system is live', async () => {
+  it('refuses before cutover: the invite is an announcement the new account is live', async () => {
     const ledger = new MemoryLedger();
     const row = await openCleanRow(ledger);
 
@@ -864,7 +864,7 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
     for (const row of calendars) {
       const outcome = await applyShareGrant(all, row.id);
       expect(outcome, row.onLabel).toMatchObject({ ok: false, code: 'manual_only' });
-      if (!outcome.ok) expect(outcome.reason).toContain('share this calendar yourself on the new system');
+      if (!outcome.ok) expect(outcome.reason).toContain('share this calendar yourself in the new account');
     }
     const press = await applyAllOpenShareGrants(all);
     expect(press).toMatchObject({ ok: true, refused: [], leftForChecklist: { links: 1, manual: 2 } });
@@ -881,8 +881,8 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
     const [calendar, file, theirs] = (await ledger.listShareGrants(TENANT, MAPPING)).map((r) => asJudgedNow(r));
 
     expect(calendar).toMatchObject({ verdict: 'manual' });
-    expect(calendar!.verdictTarget).toMatch(/^share this calendar yourself on the new system, read-only/);
-    expect(verdictTargetFor(calendar!, 'nl')).toBe('deel deze agenda zelf op het nieuwe systeem, alleen lezen');
+    expect(calendar!.verdictTarget).toMatch(/^share this calendar yourself in the new account, read-only/);
+    expect(verdictTargetFor(calendar!, 'nl')).toBe('deel deze agenda zelf in het nieuwe account, alleen lezen');
     // What the table still judges the same is as it was stored, and so is a
     // row a person was told is theirs.
     expect([file!.verdict, file!.verdictTarget]).toEqual(['clean', 'as stored']);
@@ -892,7 +892,7 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
   it('says which data type waits, in its own words; one it cannot place waits for the whole migration', () => {
     expect(notCutOverReason(['calendar'])).toBe(
       "Shares on this migration's calendars are applied once the calendars are cut over, not before: " +
-        'the share invite is an announcement that the new system is live, and the calendars are not ' +
+        'the share invite is an announcement that the new account is live, and the calendars are not ' +
         'cut over yet. Work these rows once they are (ADR-0032).',
     );
     expect(notCutOverReason(['mailbox'])).toContain('once the mail is cut over');
@@ -979,8 +979,8 @@ describe("the target's limit on new shares (0104, 2026-10-25)", () => {
         if (calls >= allowance) {
           return {
             ok: false as const,
-            reason: 'The new system limits how many shares one account may create (status 429).',
-            reasonNl: 'Het nieuwe systeem beperkt hoeveel deelrechten één account mag aanmaken (status 429).',
+            reason: 'The new provider limits how many shares one account may create (status 429).',
+            reasonNl: 'De nieuwe aanbieder beperkt hoeveel deelrechten één account mag aanmaken (status 429).',
             limited: retryAfterSeconds === undefined ? {} : { retryAfterSeconds },
           };
         }
@@ -1005,8 +1005,8 @@ describe("the target's limit on new shares (0104, 2026-10-25)", () => {
     expect(outcome).toEqual({
       ok: false,
       code: 'target_limited',
-      reason: 'The new system limits how many shares one account may create (status 429).',
-      reasonNl: 'Het nieuwe systeem beperkt hoeveel deelrechten één account mag aanmaken (status 429).',
+      reason: 'The new provider limits how many shares one account may create (status 429).',
+      reasonNl: 'De nieuwe aanbieder beperkt hoeveel deelrechten één account mag aanmaken (status 429).',
       limited: { retryAfterSeconds: 120 },
     });
     expect((await ledger.listShareGrants(TENANT, MAPPING))[0]!.state).toBe('open');
@@ -1033,8 +1033,8 @@ describe("the target's limit on new shares (0104, 2026-10-25)", () => {
     expect([...press.applied.map((r) => r.onLabel), ...press.waitingForLimit.map((r) => r.on)]).toEqual(order);
     expect(press.waitingForLimit[0]).toMatchObject({ on: order[3], grantee: expect.stringMatching(/^outsider-/) });
     expect(press.limit).toEqual({
-      reason: 'The new system limits how many shares one account may create (status 429).',
-      reasonNl: 'Het nieuwe systeem beperkt hoeveel deelrechten één account mag aanmaken (status 429).',
+      reason: 'The new provider limits how many shares one account may create (status 429).',
+      reasonNl: 'De nieuwe aanbieder beperkt hoeveel deelrechten één account mag aanmaken (status 429).',
     });
     // It stopped: the fourth row met the limit, the fifth and sixth were never asked.
     expect(target.tried).toEqual(order.slice(0, 4));
@@ -1128,8 +1128,8 @@ describe("the target's limit on new shares (0104, 2026-10-25)", () => {
         if (calls >= 20) {
           return {
             ok: false as const,
-            reason: 'The new system limits how many shares one account may create (status 429).',
-            reasonNl: 'Het nieuwe systeem beperkt hoeveel deelrechten één account mag aanmaken (status 429).',
+            reason: 'The new provider limits how many shares one account may create (status 429).',
+            reasonNl: 'De nieuwe aanbieder beperkt hoeveel deelrechten één account mag aanmaken (status 429).',
             limited: {},
           };
         }
@@ -1152,11 +1152,11 @@ describe("the target's limit on new shares (0104, 2026-10-25)", () => {
       expect(outcome.waitingForLimit.map((r) => r.on)).toEqual(order.slice(10));
       expect(tried).toEqual(order.slice(0, 11));
       // And its sentence says why, and what to do, in both languages.
-      expect(outcome.limit?.reason).toMatch(/^The new system limits how many shares one account may create \(status 429\)\. /);
+      expect(outcome.limit?.reason).toMatch(/^The new provider limits how many shares one account may create \(status 429\)\. /);
       expect(outcome.limit?.reason).toContain('refused 10 shares this press asked for, and those attempts count toward the same limit');
       expect(outcome.limit?.reason).toContain('before the rows that wait');
       expect(outcome.limit?.reason).toContain('correct those rows, skip them or mark them done before applying again');
-      expect(outcome.limit?.reasonNl).toMatch(/^Het nieuwe systeem beperkt .*\(status 429\)\. Vóór de limiet weigerde het nieuwe systeem 10 deelrechten/);
+      expect(outcome.limit?.reasonNl).toMatch(/^De nieuwe aanbieder beperkt .*\(status 429\)\. Vóór de limiet weigerde de nieuwe aanbieder 10 deelrechten/);
       expect(outcome.limit?.reason).not.toContain('password');
     }
 
@@ -1186,15 +1186,15 @@ describe("the target's limit on new shares (0104, 2026-10-25)", () => {
       createShare: async (row) =>
         answers.get(row.onLabel) ?? {
           ok: false,
-          reason: 'The new system limits how many shares (status 429).',
-          reasonNl: 'Het nieuwe systeem beperkt (status 429).',
+          reason: 'The new provider limits how many shares (status 429).',
+          reasonNl: 'De nieuwe aanbieder beperkt (status 429).',
           limited: {},
         },
     });
     if (!press.ok) throw new Error('the press was refused');
     expect(press.refused).toHaveLength(3);
     expect(press.limit?.reason).toContain('also refused the sign-in');
-    expect(press.limit?.reason).toContain('check the password of the destination account on the Accounts page first');
+    expect(press.limit?.reason).toContain('check the password of the new account on the Accounts page first');
     expect(press.limit?.reasonNl).toContain('controleer eerst het wachtwoord');
     // The sign-in, the address nothing answered at and the row with nobody to
     // share with spent nothing of the limit, so no count is claimed for them.

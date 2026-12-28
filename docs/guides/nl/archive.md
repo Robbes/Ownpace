@@ -107,8 +107,8 @@ De map mag de `.zip`-delen bevatten of wat ze uitgepakt opleveren: allebei werkt
 Op een eigen appliance biedt de pagina **Accounts** het aan: druk op **Account toevoegen** en kies **Exportarchief**. Die vraagt drie dingen, en een vierde voor de export van Apple:
 
 - **Welke export**: Google Takeout, of Apple Data & Privacy (Experimenteel).
-- **Waar de export staat**: **In een map in uw bestemming (Nextcloud of WebDAV)**, of **Op de schijf van deze appliance**.
-- De map, in een vak waarvan de naam die keuze volgt. **Map in de bestanden van uw bestemming**: de map zoals uw bestanden die tonen, vanaf de hoofdmap, zoals `Exports/takeout-20260904`, of één `.zip` daarin (zie [Uw export in uw eigen Nextcloud](#own-nextcloud)). **Waar het archief staat**, voor een schijf: de map waarin u de download uitpakte, of de `.zip` zelf.
+- **Waar de export staat**: **In een map in het nieuwe account (Nextcloud of WebDAV)**, of **Op de schijf van deze appliance**.
+- De map, in een vak waarvan de naam die keuze volgt. **Map in de bestanden van het nieuwe account**: de map zoals uw bestanden die tonen, vanaf de hoofdmap, zoals `Exports/takeout-20260904`, of één `.zip` daarin (zie [Uw export in uw eigen Nextcloud](#own-nextcloud)). **Waar het archief staat**, voor een schijf: de map waarin u de download uitpakte, of de `.zip` zelf.
 - Voor de export van Apple: **Hoeveel delen gaf Apple u?**, zoals [Klaarmaken](#apple-ready) zegt. Wie Apple kiest, ziet ook de regel over [geavanceerde gegevensbescherming](#apple-adp).
 
 Druk dan op **Toevoegen en testen**. Testen verplaatst niets. Voor een export op een schijf opent het het archief en vertelt het u wat erin zit. Voor een export in de bestanden van uw bestemming zegt het dat de export wordt geteld wanneer u de migratie controleert, omdat de bestemming bij een migratie hoort en er tot dan nergens te kijken valt. Hoe dan ook weet u, voordat er iets wordt gemigreerd:

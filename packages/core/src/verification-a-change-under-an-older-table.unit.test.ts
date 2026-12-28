@@ -187,7 +187,7 @@ describe('copies that cannot be guarded do not hold the switch', () => {
     expect(c.issues.find((i) => i.id === 'ADDRESS_OLDER_TABLE_contacts')?.message).toMatch(/^1 contacts item\(s\) wait/);
     const kept = c.issues.find((i) => i.id === 'ADDRESS_UNGUARDED_contacts');
     expect(kept?.severity).toBe('WARNING');
-    expect(kept?.message).toMatch(/^1 contacts item\(s\) keep the old address, because the new system offers no safe way/);
+    expect(kept?.message).toMatch(/^1 contacts item\(s\) keep the old address, because the new provider offers no safe way/);
     expect(kept?.message).not.toMatch(/next pass/);
   });
 

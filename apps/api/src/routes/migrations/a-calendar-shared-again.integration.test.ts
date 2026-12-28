@@ -170,7 +170,7 @@ describe('who a calendar was shared with, on a real PostgreSQL', () => {
   });
 
   it('a row from before a calendar could be shared is taken over once the list is read again, and a settled one is left', async () => {
-    const before = { verdict: 'manual', verdictTarget: 'share this calendar yourself on the new system' };
+    const before = { verdict: 'manual', verdictTarget: 'share this calendar yourself in the new account' };
     for (const [grantee, role, state] of [['anna', 'read-write', 'open'], ['carl', 'read', 'done_manual']] as const) {
       const grant = { subject: 'calendar', on: 'Family', grantee, role, raw: '{}' } as const;
       await pool.query(
@@ -180,7 +180,7 @@ describe('who a calendar was shared with, on a real PostgreSQL', () => {
       );
     }
     const found = await list();
-    expect(found.anna).toMatchObject({ verdict: 'manual', verdictTarget: expect.stringContaining('refresh this list from the source first') });
+    expect(found.anna).toMatchObject({ verdict: 'manual', verdictTarget: expect.stringContaining('refresh this list from the old account first') });
 
     await readAgain();
 

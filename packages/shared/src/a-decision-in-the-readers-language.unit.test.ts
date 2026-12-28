@@ -43,10 +43,10 @@ const row = (over: Partial<DecisionRow>): Said => ({
 describe('a new mailbox', () => {
   it('says the owner’s words, in English and in Dutch', () => {
     expect(newMailboxSummary('info@acme.nl', 'en')).toBe(
-      'info@acme.nl is on the old system, and no migration covers it. Nothing is copied from it.',
+      'info@acme.nl is in the old account, and no migration covers it. Nothing is copied from it.',
     );
     expect(newMailboxSummary('info@acme.nl', 'nl')).toBe(
-      'info@acme.nl staat op het oude systeem, en geen migratie omvat het. Er wordt niets van gemigreerd.',
+      'info@acme.nl staat in het oude account, en geen migratie omvat het. Er wordt niets van gemigreerd.',
     );
   });
 
@@ -58,11 +58,11 @@ describe('a new mailbox', () => {
       detail: { address: 'info@acme.nl' },
     });
     expect(decisionSummary(old, 'nl')).toEqual({
-      text: 'info@acme.nl staat op het oude systeem, en geen migratie omvat het. Er wordt niets van gemigreerd.',
+      text: 'info@acme.nl staat in het oude account, en geen migratie omvat het. Er wordt niets van gemigreerd.',
       lang: 'nl',
     });
     expect(decisionSummary(old, 'en').text).toBe(
-      'info@acme.nl is on the old system, and no migration covers it. Nothing is copied from it.',
+      'info@acme.nl is in the old account, and no migration covers it. Nothing is copied from it.',
     );
   });
 
@@ -94,7 +94,7 @@ describe('a new mailbox', () => {
   });
 });
 
-describe('a shared address the old system did not describe', () => {
+describe('a shared address the old account did not describe', () => {
   const REASON = 'the source did not say';
   const REASON_NL = 'de bron gaf het niet aan';
 
@@ -104,14 +104,14 @@ describe('a shared address the old system did not describe', () => {
     ).toBe(
       'Do the people who get mail at Info (info@acme.nl) read it together in one shared mailbox, ' +
         'or should each of them get their own copy (a distribution list)? ' +
-        'We could not tell from the old system: the source did not say.',
+        'We could not tell from the old account: the source did not say.',
     );
     expect(
       sharedAddressSummary({ address: 'info@acme.nl', displayName: 'Info', reason: REASON_NL }, 'nl'),
     ).toBe(
       'Lezen de mensen die mail krijgen op Info (info@acme.nl) die samen in één gedeeld postvak, ' +
         'of moet ieder een eigen kopie krijgen (een distributielijst)? ' +
-        'Dat konden we niet zien op het oude systeem: de bron gaf het niet aan.',
+        'Dat konden we niet zien in het oude account: de bron gaf het niet aan.',
     );
   });
 
@@ -132,10 +132,10 @@ describe('a shared address the old system did not describe', () => {
     expect(decisionSummary(old, 'en')).toEqual({
       text:
         'Do the people who get mail at info@acme.nl read it together in one shared mailbox, ' +
-        'or should each of them get their own copy (a distribution list)? We could not tell from the old system.',
+        'or should each of them get their own copy (a distribution list)? We could not tell from the old account.',
       lang: 'en',
     });
-    expect(decisionSummary(old, 'nl').text).toMatch(/Dat konden we niet zien op het oude systeem\.$/);
+    expect(decisionSummary(old, 'nl').text).toMatch(/Dat konden we niet zien in het oude account\.$/);
     // An English reason with no Dutch twin is not pasted into the Dutch.
     const halfway = row({
       category: 'shared_address_pattern',
@@ -275,35 +275,38 @@ describe('what answering says it did, in English and in Dutch', () => {
  * as `effectNl`, and the queues say the half in the reader's language.
  */
 describe('what a queue decision says it did', () => {
-  it('says the English both editions sent before, and the Dutch in the builder’s words', () => {
-    // The English is word for word what both editions sent until 2026-11-08
-    // (each old `effect` expression was evaluated against these when the
-    // table was built): a page from before the Dutch reads it unchanged.
+  it('says the English both editions send, and the Dutch in the builder’s words', () => {
+    // The English of the three failure lines is word for word what both
+    // editions sent until 2026-11-08. The six lines about a deletion or a move
+    // said *the source* and *the target* until workplan 0189 T8 (the owner on
+    // question 10: *"Account everywhere"*), and say *the old account* and *the
+    // new account* now, as their Dutch and the queues' own words do. A page
+    // from before the Dutch still reads `effect`, whatever it says.
     // The Dutch is the builder's, for the owner to read.
     expect(QUEUE_EFFECTS).toEqual({
       deletionKept: {
-        en: 'Acknowledged. The target keeps its copy and this stops being reported unless the item reappears on the source and vanishes again.',
-        nl: 'Keuze vastgelegd. De kopie blijft op het nieuwe systeem staan, en dit wordt niet meer gemeld, tenzij het item op het oude systeem terugkomt en weer verdwijnt.',
+        en: 'Acknowledged. The copy stays in the new account, and this stops being reported unless the item reappears in the old account and vanishes again.',
+        nl: 'Keuze vastgelegd. De kopie blijft in het nieuwe account staan, en dit wordt niet meer gemeld, tenzij het item in het oude account terugkomt en weer verdwijnt.',
       },
       deletionRemoved: {
-        en: 'Removed from the target with no recovery path from here.',
-        nl: 'Verwijderd op het nieuwe systeem, zonder herstelmogelijkheid vanaf hier.',
+        en: 'Removed from the new account with no recovery path from here.',
+        nl: 'Verwijderd in het nieuwe account, zonder herstelmogelijkheid vanaf hier.',
       },
       deletionRemovedToBin: {
-        en: "Removed from the target. The target's own bin still has it for whatever retention window that server keeps — this tool cannot restore it, but the server might still be able to.",
-        nl: 'Verwijderd op het nieuwe systeem. Het staat daar nog in de prullenbak, zolang dat systeem het bewaart; Ownpace kan het niet terughalen, maar het nieuwe systeem misschien nog wel.',
+        en: 'Removed from the new account. Its own bin still has it for whatever retention window that provider keeps — this tool cannot restore it, but the provider might still be able to.',
+        nl: 'Verwijderd in het nieuwe account. Het staat daar nog in de prullenbak, zolang die aanbieder het bewaart; Ownpace kan het niet terughalen, maar de nieuwe aanbieder misschien nog wel.',
       },
       moveKept: {
-        en: 'Acknowledged. Nothing changed on the source or the target; this move stops being reported unless the item moves somewhere else again.',
+        en: 'Acknowledged. Nothing changed in the old account or the new account; this move stops being reported unless the item moves somewhere else again.',
         nl: 'Keuze vastgelegd. Aan geen van beide kanten is iets veranderd; deze verplaatsing wordt niet meer gemeld, tenzij het item weer ergens anders heen wordt verplaatst.',
       },
       oldCopyRemoved: {
-        en: 'The old copy has been removed from the target. The file itself is still there, under the name and folder the source moved it to — that copy was made before this removal and was checked again just now.',
-        nl: 'De oude kopie is verwijderd op het nieuwe systeem. Het bestand zelf staat er nog, onder de naam en in de map die het op het oude systeem kreeg; die kopie is gemaakt vóór deze verwijdering en is zojuist opnieuw gecontroleerd.',
+        en: 'The old copy has been removed from the new account. The file itself is still there, under the name and folder it got in the old account — that copy was made before this removal and was checked again just now.',
+        nl: 'De oude kopie is verwijderd in het nieuwe account. Het bestand zelf staat er nog, onder de naam en in de map die het in het oude account kreeg; die kopie is gemaakt vóór deze verwijdering en is zojuist opnieuw gecontroleerd.',
       },
       oldCopyInBin: {
-        en: "The target's own bin still holds the old copy for whatever retention window that server keeps.",
-        nl: 'De oude kopie staat nog in de prullenbak van het nieuwe systeem, zolang dat systeem die bewaart.',
+        en: "The new account's own bin still holds the old copy for whatever retention window that provider keeps.",
+        nl: 'De oude kopie staat nog in de prullenbak van het nieuwe account, zolang die aanbieder die bewaart.',
       },
       failureRetried: {
         en: 'Attempts reset and cursors cleared; the next scheduled pass will try again.',
@@ -338,7 +341,7 @@ describe('what a queue decision says it did', () => {
 
   it('says the queues’ own Dutch words, and no new ones', () => {
     for (const [key, said] of Object.entries(QUEUE_EFFECTS)) {
-      // The old and the new system, as `QUEUE_GUIDANCE` and the decided rows
+      // The old and the new account, as `QUEUE_GUIDANCE` and the decided rows
       // say them: never *bron* or *doel* for the source and the target.
       expect(said.nl, key).not.toMatch(/\b(bron|doel)\b/i);
       // A pass is a *ronde* (the glossary), and a cursor is no word a tester
@@ -350,7 +353,7 @@ describe('what a queue decision says it did', () => {
     expect(QUEUE_EFFECTS.failuresAcceptedOne.en).toBe(QUEUE_EFFECTS.failuresAccepted.en.replace('{count}', '1'));
   });
 
-  it('says whether the new system’s bin still holds what was removed', () => {
+  it('says whether the new account’s bin still holds what was removed', () => {
     expect(deletionRemovedEffect('binned')).toBe(QUEUE_EFFECTS.deletionRemovedToBin);
     expect(deletionRemovedEffect('deleted')).toBe(QUEUE_EFFECTS.deletionRemoved);
     expect(oldCopyRemovedEffect('deleted')).toBe(QUEUE_EFFECTS.oldCopyRemoved);

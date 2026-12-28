@@ -39,11 +39,11 @@ const WORDS = {
     calendars: 'Calendar sharing',
     drive: 'File and folder sharing',
     noReader:
-      'This source has nothing of this kind to inventory, or no reader for it is ' +
+      'The old account has nothing of this kind to inventory, or no reader for it is ' +
       'configured. Nothing was looked at either way.',
     scanFailed: (message: string) => `the scan failed: ${message}`,
     conductUnmeasured: (message: string) =>
-      `The target's conduct could not be measured: ${message}. Unmeasured is not safe — ` +
+      `The new provider's conduct could not be measured: ${message}. Unmeasured is not safe — ` +
       'treat scheduling fan-out as possible until it is measured.',
   },
   nl: {
@@ -51,12 +51,12 @@ const WORDS = {
     calendars: "Gedeelde agenda's",
     drive: 'Gedeelde bestanden en mappen',
     noReader:
-      'Deze bron heeft hier niets van om te inventariseren, of er is geen lezer voor ' +
+      'Het oude account heeft hier niets van om te inventariseren, of er is geen lezer voor ' +
       'ingesteld. In beide gevallen is er niets bekeken.',
     scanFailed: (message: string) => `de scan is mislukt: ${message}`,
     conductUnmeasured: (message: string) =>
-      `Het gedrag van het nieuwe systeem kon niet worden gemeten: ${message}. Niet gemeten ` +
-      'is niet veilig. Ga ervan uit dat het nieuwe systeem uitnodigingen naar deelnemers ' +
+      `Het gedrag van de nieuwe aanbieder kon niet worden gemeten: ${message}. Niet gemeten ` +
+      'is niet veilig. Ga ervan uit dat de nieuwe aanbieder uitnodigingen naar deelnemers ' +
       'kan sturen, tot het is gemeten.',
   },
 } as const;

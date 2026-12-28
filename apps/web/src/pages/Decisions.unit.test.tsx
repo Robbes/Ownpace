@@ -63,9 +63,9 @@ import { STRINGS } from '../i18n/strings.ts';
 
 /** What the page says about PENDING, in each language (the owner's words, 2026-10-18). */
 const NEW_MAILBOX_EN =
-  'nieuw@acme.nl is on the old system, and no migration covers it. Nothing is copied from it.';
+  'nieuw@acme.nl is in the old account, and no migration covers it. Nothing is copied from it.';
 const NEW_MAILBOX_NL =
-  'nieuw@acme.nl staat op het oude systeem, en geen migratie omvat het. Er wordt niets van gemigreerd.';
+  'nieuw@acme.nl staat in het oude account, en geen migratie omvat het. Er wordt niets van gemigreerd.';
 
 const PENDING = {
   id: 'dec-1',
@@ -194,7 +194,7 @@ describe('the shared-address question (workplan 0028 T3)', () => {
     expect(
       screen.getByText(
         'Do the people who get mail at Sales (sales@acme.nl) read it together in one shared mailbox, ' +
-          'or should each of them get their own copy (a distribution list)? We could not tell from the old system.',
+          'or should each of them get their own copy (a distribution list)? We could not tell from the old account.',
       ),
     ).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(3 + 1); // two answers, Dismiss, and the as-of Refresh
@@ -810,7 +810,7 @@ describe('the question in the reader’s language', () => {
     const sentence = await screen.findByText(NEW_MAILBOX_NL);
     expect(sentence).not.toHaveAttribute('lang');
     expect(screen.getByRole('button', { name: 'Genoteerd, ik regel het zelf' })).toBeInTheDocument();
-    expect(screen.queryByText(/is on the old system|mapping/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/is in the old account|mapping/i)).not.toBeInTheDocument();
   });
 
   it('a Dutch reader reads the shared-address question in Dutch, with its Dutch reason', async () => {
@@ -836,7 +836,7 @@ describe('the question in the reader’s language', () => {
       await screen.findByText(
         'Lezen de mensen die mail krijgen op info@acme.nl die samen in één gedeeld postvak, ' +
           'of moet ieder een eigen kopie krijgen (een distributielijst)? ' +
-          'Dat konden we niet zien op het oude systeem: de bron gaf het niet aan.',
+          'Dat konden we niet zien in het oude account: de bron gaf het niet aan.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Eén gedeeld postvak' })).toBeInTheDocument();

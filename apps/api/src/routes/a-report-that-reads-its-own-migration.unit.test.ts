@@ -341,7 +341,7 @@ describe('a source that is neither a Microsoft account nor a Google account with
     );
     // None of these migrations copies calendars, which is why (workplan 0171 T7).
     expect(calendars).toContain('this migration does not copy calendars, so who they are shared with was not read');
-    expect(files).toContain('file and folder sharing is not read by Ownpace for this kind of source');
+    expect(files).toContain('file and folder sharing is not read by Ownpace for this kind of account');
     // And no Drive was read for it.
     expect(h.built).toEqual([]);
   });

@@ -122,7 +122,7 @@ export function mapGrant(
       verdict: 'manual',
       target: say(
         'configure Send-As for this address on the target platform',
-        'stel Send-As voor dit adres in op het nieuwe systeem',
+        'stel Send-As voor dit adres in in het nieuwe account',
       ),
       note: 'Send-As is a platform setting on the target, not a permission this tool can grant.',
     };
@@ -155,9 +155,9 @@ function mapCalendar(
   const byHand = (en: string, nl: string): PermissionMapping => ({ verdict: 'manual', target: say(en, nl) });
   if (grant.viaLink) {
     return byHand(
-      'this calendar is public, or opens for whoever has its link: decide whether it should be so on the new ' +
-        'system too, and if so, make it public there yourself',
-      'deze agenda is openbaar, of gaat open voor iedereen met de link. Beslis of dat op het nieuwe systeem ' +
+      'this calendar is public, or opens for whoever has its link: decide whether it should be so in the new ' +
+        'account too, and if so, make it public there yourself',
+      'deze agenda is openbaar, of gaat open voor iedereen met de link. Beslis of dat in het nieuwe account ' +
         'ook moet. Zo ja, maak de agenda daar dan zelf openbaar',
     );
   }
@@ -165,68 +165,68 @@ function mapCalendar(
   if (access === 'part') {
     return byHand(
       'this access did not show everything in the calendar, for example only when there is an event. A share on ' +
-        'the new system can show every event, so decide yourself whether to share this calendar',
+        'the new provider can show every event, so decide yourself whether to share this calendar',
       'deze toegang liet niet alles in de agenda zien, bijvoorbeeld alleen wanneer er een afspraak is. Delen op ' +
-        'het nieuwe systeem kan elke afspraak tonen. Beslis daarom zelf of u deze agenda deelt',
+        'de nieuwe aanbieder kan elke afspraak tonen. Beslis daarom zelf of u deze agenda deelt',
     );
   }
   switch (holder) {
     case 'group':
       return byHand(
-        'a group had this access, not one person: share this calendar yourself on the new system, with the ' +
+        'a group had this access, not one person: share this calendar yourself in the new account, with the ' +
           'people of that group who need it',
-        'een groep had deze toegang, niet één persoon. Deel deze agenda zelf op het nieuwe systeem, met de ' +
+        'een groep had deze toegang, niet één persoon. Deel deze agenda zelf in het nieuwe account, met de ' +
           'mensen uit die groep die hem nodig hebben',
       );
     case 'domain':
       return byHand(
-        'everybody in an organisation had this access, not one person: share this calendar yourself on the new ' +
-          'system, with the people who need it',
-        'iedereen in een organisatie had deze toegang, niet één persoon. Deel deze agenda zelf op het nieuwe ' +
-          'systeem, met de mensen die hem nodig hebben',
+        'everybody in an organisation had this access, not one person: share this calendar yourself in the new ' +
+          'account, with the people who need it',
+        'iedereen in een organisatie had deze toegang, niet één persoon. Deel deze agenda zelf in het nieuwe ' +
+          'account, met de mensen die hem nodig hebben',
       );
     case 'not answered':
       return byHand(
-        'this person was invited and had not answered: share this calendar yourself on the new system, if they ' +
+        'this person was invited and had not answered: share this calendar yourself in the new account, if they ' +
           'still need it',
-        'deze persoon was uitgenodigd, maar had nog niet geantwoord. Deel deze agenda zelf op het nieuwe ' +
-          'systeem, als die persoon hem nog nodig heeft',
+        'deze persoon was uitgenodigd, maar had nog niet geantwoord. Deel deze agenda zelf in het nieuwe ' +
+          'account, als die persoon hem nog nodig heeft',
       );
     case 'unknown':
       return byHand(
-        'the old system does not say who this is: look it up there, then share this calendar yourself on the new ' +
-          'system',
-        'het oude systeem zegt niet wie dit is. Zoek dat daar op en deel deze agenda daarna zelf op het nieuwe ' +
-          'systeem',
+        'the old provider does not say who this is: look it up there, then share this calendar yourself in the new ' +
+          'account',
+        'de oude aanbieder zegt niet wie dit is. Zoek dat daar op en deel deze agenda daarna zelf in het nieuwe ' +
+          'account',
       );
     case undefined:
       break;
   }
   if (access === 'unknown') {
     return byHand(
-      'it is not known what this access allowed: look it up at the old system, then share this calendar yourself ' +
-        'on the new system',
-      'het is niet bekend wat deze toegang toestond. Zoek dat op bij het oude systeem en deel deze agenda ' +
-        'daarna zelf op het nieuwe systeem',
+      'it is not known what this access allowed: look it up in the old account, then share this calendar yourself ' +
+        'in the new account',
+      'het is niet bekend wat deze toegang toestond. Zoek dat op in het oude account en deel deze agenda ' +
+        'daarna zelf in het nieuwe account',
     );
   }
   const yourself =
     access === 'write'
       ? {
-          en: 'share this calendar yourself on the new system, with write access',
-          nl: 'deel deze agenda zelf op het nieuwe systeem, met schrijfrechten',
+          en: 'share this calendar yourself in the new account, with write access',
+          nl: 'deel deze agenda zelf in het nieuwe account, met schrijfrechten',
         }
       : {
-          en: 'share this calendar yourself on the new system, read-only',
-          nl: 'deel deze agenda zelf op het nieuwe systeem, alleen lezen',
+          en: 'share this calendar yourself in the new account, read-only',
+          nl: 'deel deze agenda zelf in het nieuwe account, alleen lezen',
         };
   if (calendars !== 'nextcloud') return byHand(yourself.en, yourself.nl);
   // A row stored before the readers said which calendar it is on.
   if (grant.itemKey === undefined) {
     return byHand(
-      'refresh this list from the source first: Ownpace does not know yet which calendar this is. ' +
+      'refresh this list from the old account first: Ownpace does not know yet which calendar this is. ' +
         `Or ${yourself.en}`,
-      'lees deze lijst eerst opnieuw in van de bron: Ownpace weet nog niet welke agenda dit is. ' +
+      'lees deze lijst eerst opnieuw in uit het oude account: Ownpace weet nog niet welke agenda dit is. ' +
         `Of ${yourself.nl}`,
     );
   }

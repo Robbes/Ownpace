@@ -68,7 +68,7 @@ describe('an address the source could not describe', () => {
     expect(q).toContain('read it together in one shared mailbox');
     expect(q).toContain('(a distribution list)');
     expect(q).toContain('Info (info@acme.nl)');
-    expect(q).toContain(`We could not tell from the old system: ${classifyStoreSignal('unknown').reason}.`);
+    expect(q).toContain(`We could not tell from the old account: ${classifyStoreSignal('unknown').reason}.`);
   });
 
   it('names the bare address when the group has no display name', () => {
@@ -96,10 +96,10 @@ describe('the reason in Dutch (the owner, 2026-10-18)', () => {
     expect(reasonNl).not.toMatch(/verhui/);
   });
 
-  it('reads on after the question’s colon, about the old system, in plain words', () => {
+  it('reads on after the question’s colon, about the old account, in plain words', () => {
     // It is the one Dutch reason a person reads: a decision is raised only
     // for an address that could not be classified. It follows *Dat konden we
-    // niet zien op het oude systeem:*, so it does not name *de bron* again;
+    // niet zien in het oude account:*, so it does not name *de bron* again;
     // an answer does not migrate, what is copied does; and no jargon
     // (review of the owner's 2026-10-18 answers).
     const { reasonNl } = classifyStoreSignal('unknown');

@@ -385,9 +385,9 @@ describe('what the reminders say of the copy kept here', () => {
   it('says of an export that Ownpace keeps the path to it and no copy, and both places it can be', () => {
     // On managed it is always in the destination's files (0148 T9), which *on your own disk* denied.
     expect(said('archive', 'en')).toContain('keeps no copy of it, only the path');
-    expect(said('archive', 'en')).toContain('on your own computer or drive, or in a folder on your destination');
+    expect(said('archive', 'en')).toContain('on your own computer or drive, or in a folder in your new account');
     expect(said('archive', 'nl')).toContain('bewaart er geen kopie van, alleen het pad');
-    expect(said('archive', 'nl')).toContain('op uw eigen computer of schijf, of in een map in uw bestemming');
+    expect(said('archive', 'nl')).toContain('op uw eigen computer of schijf, of in een map in uw nieuwe account');
     for (const locale of ['en', 'nl'] as const) {
       const body = accessThatOutlivesErasure(['archive'], locale)[0]!.body;
       expect(body).not.toMatch(/on your own disk|op uw eigen schijf/);

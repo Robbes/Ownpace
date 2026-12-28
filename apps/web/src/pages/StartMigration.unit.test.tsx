@@ -388,9 +388,9 @@ describe('What moves? (screen 3)', () => {
     expect(all).toBeChecked();
     expect(recent).not.toBeChecked();
     expect(all).toHaveAccessibleDescription('The last 90 days come first, then everything older.');
-    expect(recent).toHaveAccessibleDescription('To try destinations with your current data.');
+    expect(recent).toHaveAccessibleDescription('To try a new provider with your current data.');
     // The rest under Why?, and the guide's section beside it.
-    expect(within(howMuch).getByText(/Try as many destinations as you like this way\./)).not.toBeVisible();
+    expect(within(howMuch).getByText(/Try as many providers as you like this way\./)).not.toBeVisible();
     expect(within(howMuch).getByRole('link', { name: /How a migration copies/ })).toHaveAttribute(
       'href',
       '/docs/start#last-90-days-only',
@@ -999,7 +999,7 @@ describe('Where does it go? (screen 5)', () => {
     await user.click(within(soverin).getByRole('button', { name: 'Check the sign-in' }));
     await screen.findByText('Its last test found that Anna Soverin does not take email.');
     expect(screen.getByRole('combobox', { name: 'Where email goes' })).toHaveValue('c-soverin');
-    expect(setUp()).toHaveAccessibleDescription('Choose a destination that takes email.');
+    expect(setUp()).toHaveAccessibleDescription('Choose an account that takes email.');
   });
 
   it('says that leaving it sets the migrations up, paused, and that nothing is copied before Start', async () => {

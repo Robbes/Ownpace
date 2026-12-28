@@ -121,7 +121,7 @@ describe('one calendar’s row', () => {
     expect((await rows()).map((r) => r.state)).toEqual(['open', 'open', 'open', 'open']);
   });
 
-  it('that the new system refuses stays open, with why in both languages', async () => {
+  it('that the new account refuses stays open, with why in both languages', async () => {
     const { rows, press } = await found([calendar()]);
     const refused = press({ createCalendarShare: async () => ({ ok: false, reason: 'No such account.', reasonNl: 'Geen account.' }) });
     expect(await applyShareGrant(refused, await idOf(rows, 'Family'))).toEqual({
@@ -138,7 +138,7 @@ describe('one calendar’s row', () => {
     const { rows, press, asked } = await found([calendar()]);
     const outcome = await applyShareGrant(press({ createCalendarShare: undefined }), await idOf(rows, 'Family'));
     expect(outcome).toMatchObject({ ok: false, code: 'manual_only' });
-    if (!outcome.ok) expect(outcome.reason).toContain('share this calendar yourself on the new system, with write access');
+    if (!outcome.ok) expect(outcome.reason).toContain('share this calendar yourself in the new account, with write access');
     expect(asked).toEqual([]);
   });
 });
@@ -159,7 +159,7 @@ describe('all of them in one go', () => {
     expect(asked).toEqual([`calendar ${FAMILY} -> anna@example.org`]);
   });
 
-  it('a calendar refused does not count toward the new system’s limit on file shares', async () => {
+  it('a calendar refused does not count toward the new account’s limit on file shares', async () => {
     const { press } = await found([calendar(), FILE]);
     const outcome = await applyAllOpenShareGrants(
       press({
@@ -214,7 +214,7 @@ describe('a row found earlier', () => {
     verdictTarget:
       verdict === 'clean'
         ? 'a Nextcloud calendar share with write access'
-        : 'share this calendar yourself on the new system, with write access — CalDAV calendar sharing is the same idea on both sides; this tool cannot create one yet.',
+        : 'share this calendar yourself in the new account, with write access — CalDAV calendar sharing is the same idea on both sides; this tool cannot create one yet.',
   });
 
   it('is a person’s until the list is read again, and says so in both languages, whatever it was stored as', async () => {
@@ -224,8 +224,8 @@ describe('a row found earlier', () => {
       const [row] = await rows();
       const now = asJudgedNow(row!, 'nextcloud');
       expect(now.verdict, verdict).toBe('manual');
-      expect(now.verdictTarget, verdict).toMatch(/^refresh this list from the source first/);
-      expect(verdictTargetFor(row!, 'nl', 'nextcloud'), verdict).toMatch(/^lees deze lijst eerst opnieuw in van de bron/);
+      expect(now.verdictTarget, verdict).toMatch(/^refresh this list from the old account first/);
+      expect(verdictTargetFor(row!, 'nl', 'nextcloud'), verdict).toMatch(/^lees deze lijst eerst opnieuw in uit het oude account/);
       expect(await applyShareGrant(press(), row!.id), verdict).toMatchObject({ ok: false, code: 'manual_only' });
       expect(asked, verdict).toEqual([]);
 
@@ -233,7 +233,7 @@ describe('a row found earlier', () => {
       const elsewhere = asJudgedNow(row!, 'other');
       expect([elsewhere.verdict, elsewhere.verdictTarget], verdict).toEqual([
         'manual',
-        'share this calendar yourself on the new system, with write access',
+        'share this calendar yourself in the new account, with write access',
       ]);
     }
   });

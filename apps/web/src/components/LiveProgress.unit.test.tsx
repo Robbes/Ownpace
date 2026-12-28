@@ -58,7 +58,7 @@ describe('what the strip says about items nothing happened to', () => {
   it('says what it means where it is read, not only in a tooltip', () => {
     render(<LiveProgress domains={[row({ itemsAdopted: 402 })]} />);
     expect(
-      screen.getByText(/402 left as they are: already on the new system, or changed there since/),
+      screen.getByText(/402 left as they are: already in the new account, or changed there since/),
     ).toBeTruthy();
   });
 
@@ -92,7 +92,7 @@ describe('what the strip says about items nothing happened to', () => {
   it('explains it without inventing a split the ledger cannot support', () => {
     render(<LiveProgress domains={[row({ itemsAdopted: 3 })]} />);
     const why = STRINGS.en['confirm.progress.leftAsIs.why'];
-    expect(why).toMatch(/already on the new system/i);
+    expect(why).toMatch(/already in the new account/i);
     expect(why).toMatch(/changed there since/i);
     // And it never promises which of the two any particular item was. Said
     // in a fold a finger opens, under the line (0145 T7 (b)), not in a title.
@@ -160,7 +160,7 @@ describe('a failed domain says what to do about it', () => {
     );
     expect(screen.getByText(/press Replace credentials and enter an internet address of the server/)).toBeTruthy();
     expect(screen.queryByText(/own network/)).toBeNull();
-    expect(screen.getByText(/It happened at the destination/)).toBeTruthy();
+    expect(screen.getByText(/It happened at your new account/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open Accounts' })).toHaveAttribute('href', '/connections');
     expect(screen.queryByText(/We could not classify this one/)).toBeNull();
     expect(screen.queryByText(/provider\u2019s own message/)).toBeNull();
@@ -306,10 +306,12 @@ describe('which side it happened on (workplan 0094 T5, second slice)', () => {
 
   // *Trad op aan de bronkant* was awkward Dutch, and *doelkant* the word the
   // glossary retired; the English said *the source side* (the owner,
-  // 2026-10-18): the reader's old account, and the destination.
+  // 2026-10-18): the reader's old account, and the destination. Since workplan
+  // 0189 T8 the destination is the reader's new account, as its twin already was
+  // their old one (the owner on question 10: *"Account everywhere"*).
   it.each([
     ['source', 'It happened at your old account.', 'Dit gebeurde bij uw oude account.'],
-    ['target', 'It happened at the destination.', 'Dit gebeurde bij de bestemming.'],
+    ['target', 'It happened at your new account.', 'Dit gebeurde bij uw nieuwe account.'],
   ] as const)('names the %s side as the reader knows it, in both languages', (side, en, nl) => {
     expect(STRINGS.en[`failure.side.${side}`]).toBe(en);
     expect(STRINGS.nl[`failure.side.${side}`]).toBe(nl);
@@ -332,7 +334,7 @@ describe('which side it happened on (workplan 0094 T5, second slice)', () => {
  *
  * The strip hid every switched-off data type, because they were all `skipped`
  * and `skipped` means one the migration never had. A calendar with four
- * hundred copies that no longer follow the source vanished from the page with
+ * hundred copies that no longer follow the old account vanished from the page with
  * them. `stopped` keeps its line, its count and a sentence; `skipped` still
  * has none.
  */
@@ -340,7 +342,7 @@ describe('a stopped data type keeps its line', () => {
   const calendar = (state: LiveProgressRow['state']) =>
     row({ domain: 'calendar', state, itemsSynced: 412, itemsFailed: 0 });
 
-  it('shows it, with how many copies stay and that they no longer follow the source', () => {
+  it('shows it, with how many copies stay and that they no longer follow the old account', () => {
     render(<LiveProgress domains={[calendar('stopped')]} />);
     expect(screen.getByText('Calendar')).toBeTruthy();
     expect(screen.getByText(STRINGS.en['confirm.state.stopped'])).toBeTruthy();
@@ -349,12 +351,12 @@ describe('a stopped data type keeps its line', () => {
   });
 
   it('says the three things the owner named, in both languages', () => {
-    // The copies stay, they no longer follow the source, and switching it back
+    // The copies stay, they no longer follow the old account, and switching it back
     // on continues where it stopped (0125 T7). The Dutch says the third as what
     // switching on does: new items migrated again, edits picked up.
-    expect(STRINGS.en['confirm.progress.stopped']).toMatch(/copies stay, but no longer follow the source/);
+    expect(STRINGS.en['confirm.progress.stopped']).toMatch(/copies stay, but no longer follow the old account/);
     expect(STRINGS.en['confirm.progress.stopped.why']).toMatch(/continues where it stopped/);
-    expect(STRINGS.nl['confirm.progress.stopped']).toMatch(/kopieën blijven, maar blijven niet langer in sync met de bron/);
+    expect(STRINGS.nl['confirm.progress.stopped']).toMatch(/kopieën blijven, maar blijven niet langer in sync met het oude account/);
     expect(STRINGS.nl['confirm.progress.stopped.why']).toMatch(
       /Bij inschakelen worden nieuwe items weer gemigreerd, wijzigingen opgepakt/,
     );
@@ -408,7 +410,7 @@ describe('of about how many', () => {
     );
     expect(screen.getByText('18.234 van ~19.000 · 3,1 van ~3,4 GB')).toBeTruthy();
     expect(
-      screen.getByText(/12 ongemoeid gelaten: deze stonden al op het nieuwe systeem, of waren sindsdien gewijzigd/),
+      screen.getByText(/12 ongemoeid gelaten: deze stonden al in het nieuwe account, of waren sindsdien gewijzigd/),
     ).toBeTruthy();
   });
 
@@ -450,7 +452,7 @@ describe('of about how many', () => {
     const failed = screen.getByText('12 failed');
     const line = failed.parentElement;
     expect(line?.textContent).toBe(
-      '12 failed · 3 retrying · 402 left as they are: already on the new system, or changed there since',
+      '12 failed · 3 retrying · 402 left as they are: already in the new account, or changed there since',
     );
   });
 });

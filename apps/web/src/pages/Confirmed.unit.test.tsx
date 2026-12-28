@@ -143,12 +143,12 @@ describe('the confirmed list screen', () => {
     show(queue({ verified: 6079, total: 7468, rows: [row()] }));
     expect(await screen.findByText('6,079')).toBeInTheDocument();
     expect(screen.getByText(/7,468/)).toBeInTheDocument();
-    expect(screen.getByText(/items on your new system were read back and match\./)).toBeInTheDocument();
+    expect(screen.getByText(/items in your new account were read back and match\./)).toBeInTheDocument();
   });
 
   it.each([
-    ['en', 'items on your new system were read back and match.', 'The rest of the account:'],
-    ['nl', 'items op uw nieuwe systeem zijn teruggelezen en komen overeen.', 'De rest van het account:'],
+    ['en', 'items in your new account were read back and match.', 'The rest of the account:'],
+    ['nl', 'items in uw nieuwe account zijn teruggelezen en komen overeen.', 'De rest van het account:'],
   ] as const)(
     'says what the headline counts without saying how it was compared, in %s (owner, 2026-10-18)',
     async (locale, headline, rest) => {
@@ -357,7 +357,7 @@ describe('the confirmed list screen', () => {
     // to include `yours`: nobody re-read those bytes.
     expect(within(rest).queryByText('Verified')).toBeNull();
     expect(
-      screen.getByText(/items on your new system were read back and match/),
+      screen.getByText(/items in your new account were read back and match/),
     ).toBeInTheDocument();
   });
 
@@ -876,7 +876,7 @@ describe('read on a phone, by keyboard and by finger (the UX sweep)', () => {
   it('lets the table be scrolled by keyboard: its wrapper is a named, focusable region', async () => {
     show(queue({ verified: 0, total: 1, rows: [row()] }));
     const table = await screen.findByRole('table');
-    const region = screen.getByRole('region', { name: 'What can your destination confirm?' });
+    const region = screen.getByRole('region', { name: 'What can the new provider confirm?' });
     expect(region).toHaveAttribute('tabindex', '0');
     expect(region).toContainElement(table);
   });
@@ -920,10 +920,10 @@ describe('read on a phone, by keyboard and by finger (the UX sweep)', () => {
     show(queue({ verified: 1, total: 2, rows: [row({ state: 'unchecked', naturalKey: '/a.pdf', confirmedAt: null })] }));
     const fold = (await screen.findByText('What the results mean')).closest('details')!;
     expect(within(fold).getByText(/Not read back since it was last copied/)).toHaveTextContent(
-      /or the destination could not be asked\. Nothing is known either way/,
+      /or the new provider could not be asked\. Nothing is known either way/,
     );
     expect(STRINGS.nl['confirmed.help.unchecked']).toMatch(
-      /^Niet teruggelezen sinds het voor het laatst is gekopieerd, of de bestemming kon niet worden bevraagd\./,
+      /^Niet teruggelezen sinds het voor het laatst is gekopieerd, of de nieuwe aanbieder kon niet worden bevraagd\./,
     );
   });
 
@@ -1100,7 +1100,7 @@ describe('a declared address change, never a silent one (workplan 0168 §3.1, T5
     const counts = await screen.findByText((_, el) => el?.hasAttribute('data-address-counts') === true);
     expect(counts).toHaveTextContent(
       'Copies with a new address: 6 · Copies from before the latest address change: 1 · ' +
-        'Keep the old address: 2. The new system offers no safe way to update them. · ' +
+        'Keep the old address: 2. The new provider offers no safe way to update them. · ' +
         'Changed in your old account after the switch, not updated: 1',
     );
   });

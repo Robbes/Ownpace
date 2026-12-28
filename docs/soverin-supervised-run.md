@@ -200,7 +200,7 @@ may write to):
    that is a finding too — unmeasured is not safe, and the writer
    neutralises regardless. The Test in A no longer shows the verdict, so
    this row is the only place to read it for a Soverin target: the
-   permission report's *"What the target will do with what we write"*
+   permission report's *"What the new provider will do with what we write"*
    section looks for a CalDAV, Nextcloud or WebDAV target, and a `soverin`
    connection is none of those (`tenantTargetConduct` in
    `apps/api/src/routes/permissions.ts`).

@@ -303,7 +303,7 @@ describe("a person's page (0153 T5)", () => {
     attentionMock.mockResolvedValue({ mappings: [quiet('m-files')] });
     renderAt();
     await answered();
-    await vi.waitFor(() => expect(step('finish').textContent).toContain('Switch to the new system, then end'));
+    await vi.waitFor(() => expect(step('finish').textContent).toContain('Switch to the new account, then end'));
     // Never run: its empty queues are not yet done.
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Not yet');
@@ -584,7 +584,7 @@ describe('what waits for their grant, on their page (start when granted, per per
     expect(
       await mail.findByText('Waits for Anna Jansen to connect, then starts by itself: another migration of theirs has been started.'),
     ).toBeInTheDocument();
-    expect(mail.getByText('Waits for Anna Jansen to connect the destination anna@soverin.invalid.')).toBeInTheDocument();
+    expect(mail.getByText('Waits for Anna Jansen to connect the new account anna@soverin.invalid.')).toBeInTheDocument();
     expect(mail.getByText('Wrong passwords for anna@icloud.invalid on this link: 2. Tries left: 3.')).toBeInTheDocument();
     expect(
       mail.getByText('anna@soverin.invalid is locked on this link after five tries. Make Anna Jansen a new link.'),

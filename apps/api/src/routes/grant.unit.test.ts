@@ -553,7 +553,7 @@ describe('what the page may know before the button', () => {
     const { token } = await mintLink(NO_TARGET);
     const get = await request(app).get(`/api/grant/${token}`);
     expect(get.status).toBe(409);
-    expect(get.body.message).toMatch(/it has no destination to copy to/);
+    expect(get.body.message).toMatch(/it has no new account to copy to/);
     expect(get.body.message).toMatch(/tell the person who sent you the link/);
     // And the button cannot start a consent the page would not describe.
     const post = await request(app).post(`/api/grant/${token}/google/authorize`).send({});

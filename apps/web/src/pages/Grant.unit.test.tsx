@@ -169,7 +169,7 @@ describe('what a person sees before consenting', () => {
     expect(screen.getByText('Nextcloud at cloud.example.org')).toBeInTheDocument();
     // With the question that makes the two facts worth reading.
     const check = screen.getByText(
-      'Only continue if you know who asked and the destination is yours or your organisation’s.',
+      'Only continue if you know who asked and the new account is yours or your organisation’s.',
     );
     // Both before the button: a check read after the redirect is no check.
     const button = screen.getByRole('button', { name: /Continue with Google/ });

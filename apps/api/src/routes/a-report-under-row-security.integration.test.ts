@@ -215,7 +215,7 @@ describe('the permission report reads one organisation, under row security', () 
     expect(
       res.text,
       "the report did not find A's own target: its lookup read another organisation's rows, or none",
-    ).toContain('What the target will do with what we write');
+    ).toContain('What the new provider will do with what we write');
     // And it is A's target that was measured, never B's.
     expect(res.text).not.toContain('dav.b.example.test');
   });

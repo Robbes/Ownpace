@@ -140,11 +140,11 @@ export const en = {
   'addresses.mapping.lastPass': 'Changed in the last pass: {count}',
   'addresses.mapping.apply': 'Apply the new addresses here too',
   'addresses.mapping.apply.line':
-    'Past the switch, a change to the address table reaches this migration only when somebody presses this. Waiting for it: {count}. Copies somebody edited on the new system are left as they are.',
+    'Past the switch, a change to the address table reaches this migration only when somebody presses this. Waiting for it: {count}. Copies somebody edited in the new account are left as they are.',
   // Copies an address change should reach with no version to guard the write
   // (workplan 0168 S1): left as they are, and said.
   'addresses.mapping.unguarded':
-    'Keep the old address: {count}. The new system offers no safe way to update them, so they are left as they are.',
+    'Keep the old address: {count}. The new provider offers no safe way to update them, so they are left as they are.',
   // A data type that has ended runs no pass, so no press reaches its copies
   // (2026-12-23): said, with what comes first, and never in the press's count.
   'addresses.mapping.ended':
@@ -163,7 +163,7 @@ export const en = {
   'addresses.confirmedList.changedCount': 'Copies with a new address: {count}',
   'addresses.confirmedList.olderCount': 'Copies from before the latest address change: {count}',
   'addresses.confirmedList.unguardedCount':
-    'Keep the old address: {count}. The new system offers no safe way to update them.',
+    'Keep the old address: {count}. The new provider offers no safe way to update them.',
   'addresses.confirmedList.leftCount': 'Changed in your old account after the switch, not updated: {count}',
   'addresses.sharing.fromTable': 'From your address changes',
   'addresses.grant.yours': 'Your new address: {new}. Is that right?',
@@ -286,9 +286,9 @@ export const nl: Record<keyof typeof en, string> = {
   'addresses.mapping.lastPass': 'Gewijzigd in de laatste ronde: {count}',
   'addresses.mapping.apply': 'De nieuwe adressen hier ook toepassen',
   'addresses.mapping.apply.line':
-    'Na de overstap bereikt een wijziging in de adreswijzigingen deze migratie pas als iemand hierop drukt. Wachten hierop: {count}. Kopieën die iemand in het nieuwe systeem heeft bewerkt, blijven zoals ze zijn.',
+    'Na de overstap bereikt een wijziging in de adreswijzigingen deze migratie pas als iemand hierop drukt. Wachten hierop: {count}. Kopieën die iemand in het nieuwe account heeft bewerkt, blijven zoals ze zijn.',
   'addresses.mapping.unguarded':
-    'Houden het oude adres: {count}. Het nieuwe systeem biedt geen veilige manier om ze bij te werken, dus blijven ze zoals ze zijn.',
+    'Houden het oude adres: {count}. De nieuwe aanbieder biedt geen veilige manier om ze bij te werken, dus blijven ze zoals ze zijn.',
   'addresses.mapping.ended':
     'Houden het oude adres: {count}. Hun gegevenstype is hier beëindigd, dus geen ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst op de pagina Afronden om het te blijven kopiëren.',
   'addresses.mapping.graceEnded':
@@ -301,7 +301,7 @@ export const nl: Record<keyof typeof en, string> = {
   'addresses.confirmedList.changedCount': 'Kopieën met een nieuw adres: {count}',
   'addresses.confirmedList.olderCount': 'Kopieën van vóór de laatste adreswijziging: {count}',
   'addresses.confirmedList.unguardedCount':
-    'Houden het oude adres: {count}. Het nieuwe systeem biedt geen veilige manier om ze bij te werken.',
+    'Houden het oude adres: {count}. De nieuwe aanbieder biedt geen veilige manier om ze bij te werken.',
   'addresses.confirmedList.leftCount': 'Na de overstap gewijzigd in uw oude account, niet bijgewerkt: {count}',
   'addresses.sharing.fromTable': 'Uit uw adreswijzigingen',
   'addresses.grant.yours': 'Uw nieuwe adres: {new}. Klopt dat?',

@@ -42,8 +42,8 @@ export const en = {
   'mappings.action.pause': 'Pause',
   'hub.connections': 'From {source} to {target}',
   // Where the copies land (0153 open question 5, item 4).
-  'hub.lands.folder': 'The copies land in the folder {folder} of the destination.',
-  'hub.lands.merged': "The copies land in the destination's own folders.",
+  'hub.lands.folder': 'The copies land in the folder {folder} of the new account.',
+  'hub.lands.merged': "The copies land in the new account's own folders.",
   // WHERE ITS FILES START (0153 open question 5, item 4), said beside where
   // the copies land.
   'hub.filesFrom.all': 'Its files are read from {place}.',
@@ -96,19 +96,19 @@ export const en = {
   // was deleted or moved on the new side matches nothing, so it is copied
   // back. Pausing keeps the record, and with it the updates.
   'mappings.delete.explain':
-    'Removes the migration’s settings and record; nothing at your source or destination is touched.',
+    'This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.',
   'mappings.delete.more':
-    'No mail, calendars, tasks, contacts or files are deleted anywhere. Set the same migration up again later and it recognises what is already there and migrates only what is new. What it finds already there is no longer updated when it changes at the source, and anything you deleted or moved on the new side comes back. To keep changes flowing, pause the migration instead.',
+    'No mail, calendars, tasks, contacts or files are deleted anywhere. Set the same migration up again later and it recognises what is already there and migrates only what is new. What it finds already there is no longer updated when it changes in the old account, and anything you deleted or moved in the new account comes back. To keep changes flowing, pause the migration instead.',
   'mappings.delete.confirm': 'Delete migration',
   'mappings.delete.cancel': 'Cancel',
   'mappings.delete.failed': 'The migration was not deleted.',
-  'evidence.reported.title': 'The source itself reported the object gone.',
+  'evidence.reported.title': 'The old provider itself reported the object gone.',
   'evidence.trashed.title': 'Found in the owner’s Deleted Items.',
   'evidence.inferred.title': 'Missing from complete scans: a suspicion, never applied.',
   // The chip's word for each evidence token (the owner, 2026-10-18): the
   // token itself closes the chip's title, and the API keeps it.
-  'evidence.reported': 'Reported by the source',
-  'evidence.trashed': "In the source's bin",
+  'evidence.reported': 'Reported by the old provider',
+  'evidence.trashed': "In the old account's bin",
   'evidence.inferred': 'Assumed: missing from full scans',
   'guidance.summary': 'What this means and what you can do',
   'lifecycle.paused': 'This migration has not started (paused).',
@@ -129,22 +129,21 @@ export const en = {
   'hub.grantWithdrawn': 'The person being migrated withdrew their permission on {date}, so this migration copies nothing.',
   'hub.grantWithdrawn.next': 'Send them a new grant link if they agree to continue. Links are made per person: see Links below.',
   'hub.deletions.name': 'Deletions',
-  'hub.deletions.blurb': 'Deleted on the old system, still on the new; your call, per item.',
+  'hub.deletions.blurb': 'Deleted in the old account, still in the new one; your call, per item.',
   'hub.moves.name': 'Moves',
   'hub.moves.blurb':
-    'Items the old system reorganised since they were copied. An old copy goes only when you remove it, or by automatic removal (if you turned that on).',
+    'Items moved in the old account since they were copied. An old copy goes only when you remove it, or by automatic removal (if you turned that on).',
   'hub.failures.name': 'Failures',
   'hub.failures.blurb':
     'Items that could not be migrated and now wait for you to decide. These block finishing.',
   'hub.sharing.name': 'Sharing',
   'hub.sharing.blurb':
-    'Who could reach shared content on the old system; a checklist worked after finishing.',
+    'Who could reach shared content in the old account; a checklist worked after finishing.',
   'hub.check.name': 'Check',
   'hub.check.blurb':
     'Compare the two systems and sample the content.',
   'hub.confirmed.name': 'Confirmed',
-  'hub.confirmed.blurb':
-    'What is in the new home, item by item, and what was compared.',
+  'hub.confirmed.blurb': 'What is in the new account, item by item, and what was compared.',
   'hub.finish.name': 'Finish',
   // Under each step page of a migration, the way on to the next (NextStepLink).
   'hub.nextStep': 'Next step: {step} →',
@@ -483,7 +482,7 @@ export const en = {
   // sentence below, and no button: it is drawn under one item and under a whole
   // data type, and only an item has *Try again*.
   'failure.targetFull':
-    'The destination is full: this no longer fits there. Make room there, or ask that provider for more. Then try again.',
+    'The new account is full: this no longer fits there. Make room there, or ask that provider for more. Then try again.',
   // The last clause was added on 2026-09-17, when two contacts were refused
   // with a bare `TypeError` five times over and the only readable account of
   // WHY was in the customer's own Nextcloud log. Nothing on this screen pointed
@@ -500,7 +499,7 @@ export const en = {
   // three causes this named were all fine. The item's own reason names the
   // file's size and the setting; this is the line a whole group shares.
   'failure.targetRefused':
-    'The destination refused to accept this. Common causes are no space left, a limit on the size of one upload, a read-only folder or missing permission on the target account. If it answered with an internal error, the reason is in the destination\u2019s own log rather than in what it sent back.',
+    'The new provider refused to accept this. Common causes are no space left, a limit on the size of one upload, a read-only folder or missing permission on the new account. If it answered with an internal error, the reason is in that provider’s own log rather than in what it sent back.',
   // "Rename it in the old account" was added on 2026-09-23. The export format
   // is a remedy only for a Google file, and a name the destination will never
   // store (Nextcloud refuses `.htaccess`) can come from any source.
@@ -526,7 +525,7 @@ export const en = {
   // quotes when they report it.
   'failure.reference': 'Reference: {reference}',
   'failure.side.source': 'It happened at your old account.',
-  'failure.side.target': 'It happened at the destination.',
+  'failure.side.target': 'It happened at your new account.',
   // One state, three reasons (see pause-reason.ts); the sentence says which.
   'pause.ceiling':
     '{provider} reached its daily download limit. Migration continues after {resets}.',
@@ -570,16 +569,12 @@ export const en = {
   // complaint. `.why` is unbudgeted (0118) and carries the whole of it.
   'lane.intro': 'The old account keeps feeding the new one, and nothing is deleted.',
   'lane.why':
-    'Your tier will not fall while this runs: the path keeps its slot until you end it, ' +
-    'the same as a migration that has not finished. Deletions at the old provider stop ' +
-    'being mirrored — anything you remove there stays in your new home. Changes you make ' +
-    'there no longer overwrite the copies in your new home. We will not bill past twelve ' +
-    'months without asking you again.',
+    'Your tier will not fall while this runs: the path keeps its slot until you end it, the same as a migration that has not finished. Deletions in the old account stop being mirrored — anything you remove there stays in the new account. Changes you make there no longer overwrite the copies in the new account. We will not bill past twelve months without asking you again.',
   'lane.confirm': 'Keep syncing, and keep the tier',
   'lane.cancel': 'Not now',
   // The lane on the appliance (0128 D4): the same choice, and no tier to keep.
   'lane.selfhost.why':
-    'Deletions at the old provider stop being mirrored — anything you remove there stays in your new home. People often clean out or close an old account, and mirroring that would risk deleting from your new system. Syncing runs on this appliance until you end it.',
+    'Deletions in the old account stop being mirrored — anything you remove there stays in the new account. People often clean out or close an old account, and mirroring that would risk deleting from the new account. Syncing runs on this appliance until you end it.',
   'lane.selfhost.confirm': 'Keep copying',
   // The lane during the Alpha (workplan 0189 T6, F29): the same two facts, and
   // no tier or bill, because nothing is charged. Only the safe choice came with
@@ -646,8 +641,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Gratis omvat één migratieronde per dag. De volgende ronde begint op {time}. Een hoger pakket kijkt zo vaak als tot elke 15 minuten naar wijzigingen en migreert deze.',
   'mappings.action.pause': 'Pauzeren',
   'hub.connections': 'Van {source} naar {target}',
-  'hub.lands.folder': 'De kopieën komen in de map {folder} van de bestemming.',
-  'hub.lands.merged': 'De kopieën komen in de eigen mappen van de bestemming.',
+  'hub.lands.folder': 'De kopieën komen in de map {folder} van het nieuwe account.',
+  'hub.lands.merged': 'De kopieën komen in de eigen mappen van het nieuwe account.',
   'hub.filesFrom.all': 'De bestanden worden uit {place} gelezen.',
   'hub.filesFrom.path': 'De bestanden worden alleen uit {folder} gelezen.',
   'hub.filesFrom.id': 'De bestanden worden alleen uit één map gelezen: {folder}.',
@@ -677,17 +672,17 @@ export const nl: Record<keyof typeof en, string> = {
   'mappings.action.reviewAndStart': 'Controleer en start',
   'mappings.action.delete': 'Verwijderen',
   'mappings.delete.explain':
-    'Verwijdert enkel instellingen en registratie van uw migratie in Ownpace, niets bij uw bron of bestemming.',
+    'Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.',
   'mappings.delete.more':
-    'Er worden nergens e-mail, agenda, taken, contacten of bestanden verwijderd. Stelt u later dezelfde migratie opnieuw in, dan wordt herkend wat u al in uw doelsysteem had staan, en migreert alleen wat nieuw is. Let op: wat er al stond, wordt niet meer bijgewerkt vanuit wijzigingen in uw bron, en wat u aan de nieuwe kant hebt verwijderd of verplaatst, komt terug. Wilt u wijzigingen blijven meenemen, pauzeer dan de migratie in plaats van die te verwijderen.',
+    'Er worden nergens e-mail, agenda, taken, contacten of bestanden verwijderd. Stelt u later dezelfde migratie opnieuw in, dan wordt herkend wat u al in het nieuwe account had staan, en migreert alleen wat nieuw is. Let op: wat er al stond, wordt niet meer bijgewerkt als het in het oude account wijzigt, en wat u in het nieuwe account hebt verwijderd of verplaatst, komt terug. Wilt u wijzigingen blijven meenemen, pauzeer dan de migratie in plaats van die te verwijderen.',
   'mappings.delete.confirm': 'Migratie verwijderen',
   'mappings.delete.cancel': 'Annuleren',
   'mappings.delete.failed': 'De migratie is niet verwijderd.',
-  'evidence.reported.title': 'De bron zelf meldde het object als verwijderd.',
-  'evidence.trashed.title': 'Gevonden in Verwijderde items van de bron.',
+  'evidence.reported.title': 'De oude aanbieder meldde het object als verwijderd.',
+  'evidence.trashed.title': 'Gevonden in Verwijderde items van het oude account.',
   'evidence.inferred.title': 'Ontbreekt in volledige scans: een vermoeden, nooit toegepast.',
-  'evidence.reported': 'Gemeld door de bron',
-  'evidence.trashed': 'In de prullenbak van de bron',
+  'evidence.reported': 'Gemeld door de oude aanbieder',
+  'evidence.trashed': 'In de prullenbak van het oude account',
   'evidence.inferred': 'Vermoeden: ontbreekt in volledige scans',
   'guidance.summary': 'Wat dit betekent en wat u kunt doen',
   'lifecycle.paused':
@@ -707,23 +702,20 @@ export const nl: Record<keyof typeof en, string> = {
   'hub.grantWithdrawn.next':
     'Stuur een nieuwe toegangslink als die persoon akkoord is om verder te gaan. Links worden per persoon gemaakt: zie Links hieronder.',
   'hub.deletions.name': 'Verwijderingen',
-  'hub.deletions.blurb':
-    'Verwijderd op het oude systeem, nog op het nieuwe; beslis per item.',
+  'hub.deletions.blurb': 'Verwijderd in het oude account, nog in het nieuwe; beslis per item.',
   'hub.moves.name': 'Verplaatsingen',
   'hub.moves.blurb':
-    'Items die het oude systeem heeft herschikt sinds de migratie. Een bestand in het nieuwe systeem dat had moeten meeverplaatsen, kunt u handmatig verwijderen, of automatisch als u dat hebt aangezet.',
+    'Items die in het oude account zijn verplaatst sinds de migratie. Een bestand in het nieuwe account dat had moeten meeverplaatsen, kunt u handmatig verwijderen, of automatisch als u dat hebt aangezet.',
   'hub.failures.name': 'Mislukkingen',
   'hub.failures.blurb':
     'Items die niet gemigreerd konden worden en op uw beslissing wachten; ze blokkeren het afronden.',
   'hub.sharing.name': 'Delen',
-  'hub.sharing.blurb':
-    'Wie wat kon bereiken op het oude systeem; een checklist voor na het afronden.',
+  'hub.sharing.blurb': 'Wie wat kon bereiken in het oude account; een checklist voor na het afronden.',
   'hub.check.name': 'Verificatie',
   'hub.check.blurb':
     'Vergelijk de twee systemen en controleer steekproeven van de inhoud.',
   'hub.confirmed.name': 'Bevestigd',
-  'hub.confirmed.blurb':
-    'Wat er in het nieuwe systeem staat, item voor item, en wat is vergeleken.',
+  'hub.confirmed.blurb': 'Wat er in het nieuwe account staat, item voor item, en wat is vergeleken.',
   'hub.finish.name': 'Afronden',
   'hub.nextStep': 'Volgende stap: {step} →',
   'hub.stepOf': 'Stap {n} van {total}.',
@@ -934,9 +926,9 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.sourceRefused':
     'Niet gemigreerd: het oude account wilde dit niet laten lezen, dus er is niets naar het nieuwe gestuurd \u2014 daar valt niets te controleren. Probeer opnieuw als dat veranderd is, of laat deze items achter.',
   'failure.targetFull':
-    'De bestemming is vol: dit past er niet meer bij. Maak daar ruimte, of vraag die aanbieder om meer ruimte. Probeer het daarna opnieuw.',
+    'Het nieuwe account is vol: dit past er niet meer bij. Maak daar ruimte, of vraag die aanbieder om meer ruimte. Probeer het daarna opnieuw.',
   'failure.targetRefused':
-    'De bestemming weigerde dit te accepteren. Veelvoorkomende oorzaken: geen vrije ruimte meer, een grens aan de grootte van één geüpload bestand, een alleen-lezen map, of ontbrekende rechten op het doelaccount. Als de doelserver antwoord gaf met een interne fout, dan kan die terug worden gelezen in het logboek van de bestemming zelf, niet in het antwoord dat wij terugkregen.',
+    'De nieuwe aanbieder weigerde dit te accepteren. Veelvoorkomende oorzaken: geen vrije ruimte meer, een grens aan de grootte van één geüpload bestand, een alleen-lezen map, of ontbrekende rechten op het nieuwe account. Als de aanbieder antwoord gaf met een interne fout, dan kan die terug worden gelezen in het logboek van de aanbieder zelf, niet in het antwoord dat wij terugkregen.',
   'failure.formatRefused':
     'De nieuwe aanbieder accepteert dit soort bestand niet. Met het account zelf is niets mis. Het ligt aan het formaat of de naam van dit bestand. Geef het in het oude account een andere naam, wijzig het exportformaat op de pagina van de migratie, of laat deze items achter.',
   'failure.formatRefused.cirrux':
@@ -948,7 +940,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.sendItToUs': 'Stuur naar ons',
   'failure.reference': 'Referentie: {reference}',
   'failure.side.source': 'Dit gebeurde bij uw oude account.',
-  'failure.side.target': 'Dit gebeurde bij de bestemming.',
+  'failure.side.target': 'Dit gebeurde bij uw nieuwe account.',
   'pause.ceiling':
     '{provider} heeft de daglimiet voor downloaden bereikt. Migreren gaat verder na {resets}.',
   'pause.ceiling.unknown':
@@ -972,12 +964,11 @@ export const nl: Record<keyof typeof en, string> = {
     'Deze pauze geldt alleen voor uw organisatie en verandert niets aan wat al gemigreerd is. Een migratierun die bezig was, is gestopt. Het migreren gaat vanaf daar vanzelf verder zodra we de pauze opheffen. Wat u tijdens de pauze probeerde te starten, is niet gestart: probeer het daarna opnieuw.',
   'lane.intro': 'Het oude account blijft het nieuwe voeden en er wordt niets verwijderd.',
   'lane.why':
-    'Uw pakket daalt niet zolang dit loopt: het pad houdt zijn plek tot u het beëindigt, net als een migratie die nog niet klaar is. Verwijderingen in uw oude bron worden niet meer gesynchroniseerd — wat u daar weghaalt, blijft op uw nieuwe bestemming staan. Wat u daar wijzigt, overschrijft de kopieën op uw nieuwe bestemming niet meer. We factureren niet langer dan twaalf maanden zonder het u opnieuw te vragen.',
+    'Uw pakket daalt niet zolang dit loopt: het pad houdt zijn plek tot u het beëindigt, net als een migratie die nog niet klaar is. Verwijderingen in het oude account worden niet meer gesynchroniseerd — wat u daar weghaalt, blijft in het nieuwe account staan. Wat u daar wijzigt, overschrijft de kopieën in het nieuwe account niet meer. We factureren niet langer dan twaalf maanden zonder het u opnieuw te vragen.',
   'lane.confirm': 'Blijven synchroniseren, uw pakket blijft gelijk',
   'lane.cancel': 'Nu niet',
   'lane.selfhost.why':
-    'Verwijderen in uw oude bron worden niet meer gesynchroniseerd — wat u daar weghaalt ' +
-    'blijft in uw nieuwe bestemming staan. Dat komt omdat veelal mensen oude omgevingen opschonen/verwijderen, en het risico te groot is dat dit leidt tot verwijdering in uw nieuwe systeem. Synchronisatie loopt op dit apparaat door tot u het beëindigt.',
+    'Verwijderingen in het oude account worden niet meer gesynchroniseerd — wat u daar weghaalt, blijft in het nieuwe account staan. Mensen ruimen een oud account vaak op of zeggen het op. Het risico is te groot dat dit ook in het nieuwe account iets verwijdert. Synchronisatie loopt op dit apparaat door tot u het beëindigt.',
   'lane.selfhost.confirm': 'Blijven migreren',
   'lane.alpha.why':
     'Wat u in het oude account verwijdert, blijft in het nieuwe account staan. Wat u in het oude account wijzigt, overschrijft de kopie in het nieuwe account niet meer. Dit loopt door tot u het beëindigt. Tijdens de Alpha kost dit niets.',

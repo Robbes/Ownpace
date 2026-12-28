@@ -176,14 +176,14 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
       expect(list.grants.find((g) => g.id === CALENDAR_SHARE)).toMatchObject({
         verdict: 'manual',
         verdictTargetNl:
-          'lees deze lijst eerst opnieuw in van de bron: Ownpace weet nog niet welke agenda dit is. ' +
-          'Of deel deze agenda zelf op het nieuwe systeem, alleen lezen',
+          'lees deze lijst eerst opnieuw in uit het oude account: Ownpace weet nog niet welke agenda dit is. ' +
+          'Of deel deze agenda zelf in het nieuwe account, alleen lezen',
       });
       const calendar = await apply(booted.base, CALENDAR_SHARE);
       expect(calendar.status).toBe(409);
       expect(calendar.body.error).toBe('manual_only');
       // In the one shape (workplan 0182 T4): the refusal as `message`.
-      expect(calendar.body.message).toContain('share this calendar yourself on the new system, read-only');
+      expect(calendar.body.message).toContain('share this calendar yourself in the new account, read-only');
       expect(calendar.body).not.toHaveProperty('reason');
       const known = await apply(booted.base, KNOWN_CALENDAR);
       expect(known).toMatchObject({ status: 409, body: { error: 'target_refused' } });

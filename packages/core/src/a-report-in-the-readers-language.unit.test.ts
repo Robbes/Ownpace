@@ -120,10 +120,10 @@ describe('the Dutch report', () => {
     expect(nl).toContain(
       '**Testmigratie:** alleen de rechten op items waarvan de eigen naam `[Ownpace-test]` bevat, staan hierin.',
     );
-    expect(nl).toContain('## Wat het nieuwe systeem doet met wat wij schrijven');
+    expect(nl).toContain('## Wat de nieuwe aanbieder doet met wat wij schrijven');
     expect(nl).toContain('## Lees dit eerst: wat NIET is gelezen');
     expect(nl).toContain('## Wat is gevonden');
-    expect(nl).toContain('| Wat | Wie | Recht | Op het nieuwe systeem |');
+    expect(nl).toContain('| Wat | Wie | Recht | In het nieuwe account |');
     expect(nl).toContain('## De stappen die alleen u kunt doen');
     expect(nlEmpty).toContain('## Wat is gevonden');
     expect(nlEmpty).toContain('## De stappen die alleen u kunt doen');
@@ -152,8 +152,8 @@ describe('the Dutch report', () => {
 
   it('says the mapping on the target in Dutch, and marks a manual one by hand', () => {
     expect(nl).toContain('een Nextcloud-deling met bewerkrechten');
-    expect(nl).toContain('**handmatig** — deel deze agenda zelf op het nieuwe systeem, alleen lezen');
-    expect(nl).toContain('**handmatig** — deel deze agenda zelf op het nieuwe systeem, met schrijfrechten');
+    expect(nl).toContain('**handmatig** — deel deze agenda zelf in het nieuwe account, alleen lezen');
+    expect(nl).toContain('**handmatig** — deel deze agenda zelf in het nieuwe account, met schrijfrechten');
     expect(nl).toContain('_iedereen met de link_');
     expect(nl).toContain('_niet vermeld_');
   });
@@ -218,15 +218,15 @@ describe('the inventory pass, in the same language', () => {
     expect(md).toContain('### Wie verder toegang had tot het postvak');
     expect(md).toContain("### Gedeelde agenda's");
     expect(md).toContain('### Gedeelde bestanden en mappen');
-    expect(md).toContain('Deze bron heeft hier niets van om te inventariseren');
-    expect(md).toContain('Het gedrag van het nieuwe systeem kon niet worden gemeten: MEASUREMENT-FAILED');
+    expect(md).toContain('Het oude account heeft hier niets van om te inventariseren');
+    expect(md).toContain('Het gedrag van de nieuwe aanbieder kon niet worden gemeten: MEASUREMENT-FAILED');
     // The delegation reason is the source's, and stays as it was given.
     expect(md).toContain(DATA.blindReason);
     // The pass's own unmeasured line is Dutch, so no note says otherwise.
     expect(md).not.toContain('Deze metingen staan nog in het Engels.');
     expect(md).not.toContain('Who else had access to the mailbox');
     expect(md).not.toContain('Calendar sharing');
-    expect(md).not.toContain('This source has nothing of this kind');
+    expect(md).not.toContain('The old account has nothing of this kind');
   });
 
   it("carries the delegation reason's Dutch through to a Dutch report", async () => {

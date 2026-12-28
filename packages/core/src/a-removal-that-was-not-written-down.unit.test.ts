@@ -180,7 +180,7 @@ describe.each(OPERATIONS)('$name, when our own database fails once the copy is g
 
     expect(outcome).toMatchObject({ ok: false, code: 'removed_record_pending' });
     if (outcome.ok) throw new Error('unreachable');
-    expect(outcome.reason).toMatch(/was removed from the new system/);
+    expect(outcome.reason).toMatch(/was removed from the new account/);
     expect(outcome.reason).not.toMatch(/fail(ed)? to remove|nothing (was|has been) (removed|changed)/i);
     expect(target.removeItem).toHaveBeenCalledTimes(1);
     // A request waits for this answer: seconds, not minutes.

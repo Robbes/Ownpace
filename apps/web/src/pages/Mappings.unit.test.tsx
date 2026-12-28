@@ -740,7 +740,7 @@ describe('Migrations — Delete takes two presses, and says what it does (0037 T
     fireEvent.click(await screen.findByTitle('Delete'));
     expect(deleteMock).not.toHaveBeenCalled();
     expect(screen.getByText(/settings and record/)).toBeInTheDocument();
-    expect(screen.getByText(/nothing at your source or destination is touched/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing in the old account or the new account is touched/)).toBeInTheDocument();
     expect(screen.queryByText(/Type the migration name/)).not.toBeInTheDocument();
 
     const confirmButton = screen.getByRole('button', { name: 'Delete migration' });
@@ -760,8 +760,8 @@ describe('Migrations — Delete takes two presses, and says what it does (0037 T
     fireEvent.click(await screen.findByTitle('Delete'));
 
     expect(screen.getByText(/migrates only what is new/)).toBeInTheDocument();
-    expect(screen.getByText(/no longer updated when it changes at the source/)).toBeInTheDocument();
-    expect(screen.getByText(/deleted or moved on the new side comes back/)).toBeInTheDocument();
+    expect(screen.getByText(/no longer updated when it changes in the old account/)).toBeInTheDocument();
+    expect(screen.getByText(/deleted or moved in the new account comes back/)).toBeInTheDocument();
     expect(screen.getByText(/pause the migration instead/)).toBeInTheDocument();
   });
 

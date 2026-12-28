@@ -21,7 +21,7 @@ Doe eerst deze vier dingen. Zo raakt er geen mail zoek terwijl u uw lijst afwerk
 3. Zet bij de oude aanbieder doorsturen aan naar uw nieuwe adres. Mail aan het oude adres wordt dan doorgestuurd naar het nieuwe.
 4. Zet bij de oude aanbieder een automatisch antwoord aan dat zegt dat uw adres is veranderd, met het nieuwe adres erbij. Wie u zelf een bericht schrijft, weet het dan meteen.
 
-Doorsturen en het automatische antwoord zijn instellingen van de oude aanbieder: u zet ze zelf aan, in de instellingen daar. Ownpace wijzigt daar niets. Bij **Afronden** staan dezelfde twee dingen, onder **Zet de e-mailbezorging om naar het nieuwe systeem**. Biedt de oude aanbieder geen doorsturen, kijk dan zelf af en toe in de oude mailbox.
+Doorsturen en het automatische antwoord zijn instellingen van de oude aanbieder: u zet ze zelf aan, in de instellingen daar. Ownpace wijzigt daar niets. Bij **Afronden** staan dezelfde twee dingen, onder **Zet de e-mailbezorging om naar het nieuwe account**. Biedt de oude aanbieder geen doorsturen, kijk dan zelf af en toe in de oude mailbox.
 
 Sluit of verwijder nog niets. [Wanneer u het oude account sluit](#when-to-close) zegt wanneer het zover is.
 

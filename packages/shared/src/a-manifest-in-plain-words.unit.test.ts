@@ -113,7 +113,7 @@ describe('the manifest says nothing a tester needs us to explain', () => {
     expect(developerWordsIn('Mail with no Message-ID')).toEqual([HEADER_BY_NAME]);
     // …and leaves alone what a tester does read: a destination card's name,
     // a message identifier in plain words, a product.
-    expect(developerWordsIn('a JMAP destination cannot hand a contact back')).toEqual([]);
+    expect(developerWordsIn('a new provider that uses JMAP cannot hand a contact back')).toEqual([]);
     expect(developerWordsIn('Mail without a message identifier')).toEqual([]);
     expect(developerWordsIn('Mail zonder berichtkenmerk')).toEqual([]);
     expect(developerWordsIn('OneDrive and SharePoint libraries: files and folders.')).toEqual([]);

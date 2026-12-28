@@ -437,7 +437,7 @@ describe("createNextcloudShare: the target's limit on new shares", () => {
       const result = await createNextcloudShare(OPTIONS(httpClient), REQUEST);
       expect(result, header).toMatchObject({ ok: false, said: { kind: 'answered', status: 429, retryAfterNotBelieved: true } });
       expect(result.ok ? undefined : (result.said as { retryAfterSeconds?: number }).retryAfterSeconds).toBeUndefined();
-      expect(result.ok ? undefined : shareRefusalSaid(result.said).en, header).toContain('apply again later, as the new system asked');
+      expect(result.ok ? undefined : shareRefusalSaid(result.said).en, header).toContain('apply again later, as the new provider asked');
     }
     // No header, or an empty one, is no wait asked for: Nextcloud's own ten minutes.
     for (const headers of [{}, { 'Retry-After': '  ' }] as Array<Record<string, string>>) {

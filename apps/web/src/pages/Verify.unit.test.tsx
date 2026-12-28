@@ -358,9 +358,9 @@ describe('the check on a phone, and in the reader’s numbers', () => {
     finishedAt: '2026-07-31T12:03:00Z',
     report: { 'mapping-1': RESULT },
   } as const;
-  const COLUMNS = ['On the old system', 'On the new system', 'Missing', 'Content sample', 'Size on the new system'];
+  const COLUMNS = ['In the old account', 'In the new account', 'Missing', 'Content sample', 'Size in the new account'];
 
-  it('names its columns by the new system, the words the old one’s column already uses', async () => {
+  it('names its columns by the new account, the words the old one’s column already uses', async () => {
     fetched.mockResolvedValue(DONE);
     render(<MemoryRouter><Verify /></MemoryRouter>);
     await screen.findByRole('link', { name: 'mapping-1' });
@@ -368,11 +368,11 @@ describe('the check on a phone, and in the reader’s numbers', () => {
     for (const name of ['Type', 'Result', ...COLUMNS]) {
       expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
     }
-    // A size the new system does not give was not compared; it is not a mismatch.
+    // A size the new account does not give was not compared; it is not a mismatch.
     // Each row says so, and the fold under the table says why (0145 T7 (b)).
     expect(screen.getAllByText('not measured')).toHaveLength(VERIFICATION_DOMAINS.length);
     const fold = screen.getByText('What the results mean').closest('details')!;
-    expect(within(fold).getByText('The new system gives no size, so the size was not compared.', { exact: false })).toBeInTheDocument();
+    expect(within(fold).getByText('The new provider gives no size, so the size was not compared.', { exact: false })).toBeInTheDocument();
   });
 
   it('says each count’s column beside it, for a phone, where the header row is not drawn', async () => {
@@ -426,8 +426,8 @@ describe('the check on a phone, and in the reader’s numbers', () => {
     );
     await screen.findByRole('link', { name: 'mapping-1' });
     expect(screen.getByText('score 100,0%')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Op het nieuwe systeem' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Grootte op het nieuwe systeem' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'In het nieuwe account' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Grootte in het nieuwe account' })).toBeInTheDocument();
     unmount();
 
     window.localStorage.setItem('ownpace.locale', 'en');
@@ -456,7 +456,7 @@ describe('the check on a phone, and in the reader’s numbers', () => {
 describe('what the check found, in the reader’s words (owner, 2026-10-18)', () => {
   const issue = (id: string, severity: 'ERROR' | 'WARNING', message: string) => ({ id, severity, message });
   const UNREAD = '811 contacts item(s) were copied, but the target could not be read for this domain: PROPFIND on / failed with 401 Unauthorized.';
-  const GONE = 'The folder /Ownpace does not exist on the new system any more, so none of the 40 files item(s) copied into it are there.';
+  const GONE = 'The folder /Ownpace does not exist in the new account any more, so none of the 40 files item(s) copied into it are there.';
   const MISSING = '1234 mail item(s) missing on target';
   const DIFFERS = '2 mail item(s) have content mismatches';
   // An id this client has no sentence for: what a finding added to the check tomorrow would be.
@@ -521,9 +521,9 @@ describe('what the check found, in the reader’s words (owner, 2026-10-18)', ()
       warning: 'Warning',
       fold: 'Technical details',
       sentences: [
-        'The files folder is gone from the new system, so the copies in it are missing. Restore it (on Nextcloud: Deleted files), then check again.',
-        'The new system did not answer for contacts, so it could not be checked. Look at the account on the Accounts page, then check again.',
-        '1,234 email items are on the old system but not on the new one. Let another pass run, then check again.',
+        'The files folder is gone from the new account, so the copies in it are missing. Restore it (on Nextcloud: Deleted files), then check again.',
+        'The new provider did not answer for contacts, so it could not be checked. Look at the account on the Accounts page, then check again.',
+        '1,234 email items are in the old account but not in the new one. Let another pass run, then check again.',
         '2 sampled email items differ from the original. Confirmed shows which.',
       ],
     },
@@ -534,9 +534,9 @@ describe('what the check found, in the reader’s words (owner, 2026-10-18)', ()
       warning: 'Waarschuwing',
       fold: 'Technische details',
       sentences: [
-        'De map voor bestanden staat niet meer op het nieuwe systeem, dus de kopieën daarin ontbreken. Zet de map terug (in Nextcloud: Verwijderde bestanden) en verifieer opnieuw.',
-        'Het nieuwe systeem gaf geen antwoord voor contacten, dus dit kon niet worden geverifieerd. Bekijk het account op de pagina Accounts en verifieer daarna opnieuw.',
-        '1.234 items (e-mail) staan op het oude systeem maar niet op het nieuwe. Laat nog een ronde lopen en verifieer daarna opnieuw.',
+        'De map voor bestanden staat niet meer in het nieuwe account, dus de kopieën daarin ontbreken. Zet de map terug (in Nextcloud: Verwijderde bestanden) en verifieer opnieuw.',
+        'De nieuwe aanbieder gaf geen antwoord voor contacten, dus dit kon niet worden geverifieerd. Bekijk het account op de pagina Accounts en verifieer daarna opnieuw.',
+        '1.234 items (e-mail) staan in het oude account maar niet in het nieuwe. Laat nog een ronde lopen en verifieer daarna opnieuw.',
         '2 items (e-mail) uit de steekproef wijken af van het origineel. Bevestigd laat zien welke.',
       ],
     },
@@ -847,13 +847,13 @@ describe('a new address in what the check found (workplan 0168)', () => {
     [
       'en',
       '1 contacts items wait for an address change, which the next pass makes',
-      '2 contacts items keep the old address: the new system offers no safe way to update them',
+      '2 contacts items keep the old address: the new provider offers no safe way to update them',
       '3 calendar items were changed in your old account after the switch, and are not updated',
     ],
     [
       'nl',
       '1 items (contacten) wachten op een adreswijziging, die de volgende ronde doorvoert',
-      '2 items (contacten) houden het oude adres: het nieuwe systeem biedt geen veilige manier om ze bij te werken',
+      '2 items (contacten) houden het oude adres: de nieuwe aanbieder biedt geen veilige manier om ze bij te werken',
       '3 items (agenda) zijn na de overstap in uw oude account gewijzigd en worden niet bijgewerkt',
     ],
   ] as const)('says the copies nothing changes apart from those that wait, in %s', async (locale, waiting, unguarded, left) => {
@@ -947,7 +947,7 @@ describe('a test migration’s check (workplan 0162 T3)', () => {
 /**
  * COUNTED BY THE OLD ACCOUNT ITSELF (the owner, 2026-11-24). What Gmail held
  * before the last completed pass started and no pass copied is said in the
- * reader's language, apart from copies the new system lost. Past the switch,
+ * reader's language, apart from copies the new account lost. Past the switch,
  * when the old account can no longer be asked, the screen says the count is
  * our own record.
  */
@@ -974,9 +974,9 @@ describe("the old account's own count (2026-11-24)", () => {
   const shown = (text: string) => screen.queryAllByText(text, { exact: false }).filter((el) => el.closest('details') === null);
 
   it.each([
-    ['en', '2 email items in your old account were never copied', '1 email items are on the old system but not on the new one'],
-    ['nl', '2 items (e-mail) in uw oude account zijn nooit gekopieerd', '1 items (e-mail) staan op het oude systeem maar niet op het nieuwe'],
-  ] as const)('says never copied apart from missing on the new system, in %s', async (locale, never, missing) => {
+    ['en', '2 email items in your old account were never copied', '1 email items are in the old account but not in the new one'],
+    ['nl', '2 items (e-mail) in uw oude account zijn nooit gekopieerd', '1 items (e-mail) staan in het oude account maar niet in het nieuwe'],
+  ] as const)('says never copied apart from missing in the new account, in %s', async (locale, never, missing) => {
     await renderIn(locale, {
       ...RESULT,
       overallStatus: 'FAIL',
@@ -1029,7 +1029,7 @@ describe('every finding the check writes has a sentence (workplan 0189 T1)', () 
   const NOT_SAMPLED =
     'No mail item could be sampled for content verification, though 50 item(s) are recorded. The checksum half of the gate did not run at all — this is an ABSENCE of content evidence, not evidence of a match. ';
   const NOT_COMPARED =
-    'The new system can be asked for files content, and it answered nothing for any of the 12 sampled item(s), so no content was compared. The cutover is held. Check the connection to the new system and verify again.';
+    'The new account can be asked for files content, and it answered nothing for any of the 12 sampled item(s), so no content was compared. The cutover is held. Check the connection to the new account and verify again.';
 
   const found = (dataType: string, change: Record<string, unknown>) =>
     ({ ...(domainFor(dataType) as object), ...change }) as never;
@@ -1045,7 +1045,7 @@ describe('every finding the check writes has a sentence (workplan 0189 T1)', () 
         issue(
           'CHECKSUM_NOT_SAMPLED_mail',
           mailHeld ? 'ERROR' : 'WARNING',
-          NOT_SAMPLED + (mailHeld ? 'The new system can be asked for content, so the cutover is held. Verify again.' : 'Count parity still applies.'),
+          NOT_SAMPLED + (mailHeld ? 'The new account can be asked for content, so the cutover is held. Verify again.' : 'Count parity still applies.'),
         ),
       ],
     }),

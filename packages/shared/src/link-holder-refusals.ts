@@ -160,7 +160,7 @@ export const NOT_READY_BECAUSE = {
     en: 'it does not name the Google account it reads',
     nl: 'die noemt niet welk Google-account wordt gelezen',
   },
-  no_target: { en: 'it has no destination to copy to', nl: 'die heeft geen bestemming om naartoe te kopiëren' },
+  no_target: { en: 'it has no new account to copy to', nl: 'die heeft geen nieuw account om naartoe te kopiëren' },
   nothing_to_ask: { en: 'it has nothing to copy at the moment', nl: 'die heeft op dit moment niets om te kopiëren' },
   client_not_configured: {
     en: 'its Google application is not set up yet',

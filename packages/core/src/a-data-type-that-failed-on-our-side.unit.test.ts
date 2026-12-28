@@ -14,7 +14,7 @@
  * organisation's own row, asked before each read of a target. A statement of
  * ours that ran past its timeout was quoted as the target's answer:
  * `Failed query: select …`, the query and its parameters, on a report a person
- * reads, which told them the new system did not answer and to look at its
+ * reads, which told them the new account did not answer and to look at its
  * account.
  *
  * Our own database failing is now said in the sentence every fault on our side
@@ -316,7 +316,7 @@ describe('what is not our database is said as before, word for word', () => {
     `2 mail item(s) were copied, but the target could not be read for this domain: ${answer}. Cutover is ` +
     'blocked: their completeness is unknown.';
   const TARGETS_ADVICE =
-    'Cannot verify mail: the new system did not answer for it (the issue quotes its answer). Put that right and ' +
+    'Cannot verify mail: the new provider did not answer for it (the issue quotes its answer). Put that right and ' +
     'verify again.';
 
   const REFUSALS: Array<readonly [string, () => unknown, string]> = [

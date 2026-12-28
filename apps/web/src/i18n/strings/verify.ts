@@ -14,7 +14,7 @@ export const en = {
     'Compares old against new and samples contents; read-only, it never writes to either side.',
   'verify.run': 'Run the check',
   'verify.runAgain': 'Check again',
-  'verify.durationHint': 'Reads the whole destination — on large content this takes minutes.',
+  'verify.durationHint': 'Reads the whole new account — on large content this takes minutes.',
   'verify.applianceScope':
     'On this appliance the check always covers every configured migration.',
   'verify.runningSince': 'Running since',
@@ -34,17 +34,17 @@ export const en = {
   'verify.evidence.help.none': 'No item’s content was compared. Counts and sizes only.',
   'verify.th.type': 'Type',
   'verify.th.result': 'Result',
-  'verify.th.source': 'On the old system',
-  'verify.th.target': 'On the new system',
+  'verify.th.source': 'In the old account',
+  'verify.th.target': 'In the new account',
   'verify.th.missing': 'Missing',
   'verify.th.sample': 'Content sample',
-  'verify.th.bytes': 'Size on the new system',
+  'verify.th.bytes': 'Size in the new account',
   // How many of the sample matched, in words, as the report of a migration says it (F23).
   'verify.sample.same': '{matched} of {sampled} the same',
   'verify.differed': 'differed',
   'verify.notComparable': 'not comparable',
   'verify.notMeasured': 'not measured',
-  'verify.notMeasured.help': 'The new system gives no size, so the size was not compared.',
+  'verify.notMeasured.help': 'The new provider gives no size, so the size was not compared.',
   'verify.issues': 'Issues',
   // The heading where nothing found is an error: warnings are no "issues" (F23).
   'verify.found': 'What the check found',
@@ -65,11 +65,11 @@ export const en = {
   // word in lower case, {n} a count in the reader's digits. Any other id says
   // the server's text.
   'verify.issue.folderMissing':
-    'The {type} folder is gone from the new system, so the copies in it are missing. Restore it (on Nextcloud: Deleted files), then check again.',
+    'The {type} folder is gone from the new account, so the copies in it are missing. Restore it (on Nextcloud: Deleted files), then check again.',
   'verify.issue.targetUnread':
-    'The new system did not answer for {type}, so it could not be checked. Look at the account on the Accounts page, then check again.',
+    'The new provider did not answer for {type}, so it could not be checked. Look at the account on the Accounts page, then check again.',
   'verify.issue.missing':
-    '{n} {type} items are on the old system but not on the new one. Let another pass run, then check again.',
+    '{n} {type} items are in the old account but not in the new one. Let another pass run, then check again.',
   'verify.issue.checksum': '{n} sampled {type} items differ from the original. Confirmed shows which.',
   // The four findings that had no sentence of the client's (workplan 0189 T1, F23).
   // The first is what any new account that was not empty gives.
@@ -116,7 +116,7 @@ export const en = {
   // (workplan 0168 S1). Checked as copied, and never holding the switch (the
   // owner, 2026-11-23; ADR-0055 decision 5).
   'verify.issue.addressUnguarded':
-    '{n} {type} items keep the old address: the new system offers no safe way to update them. They were checked as copied, and do not block the switch.',
+    '{n} {type} items keep the old address: the new provider offers no safe way to update them. They were checked as copied, and do not block the switch.',
   // Changed at the old account after the switch: no press rewrites these
   // (the owner, 2026-11-23; ADR-0055 decision 6).
   'verify.issue.addressLeft':
@@ -128,14 +128,14 @@ export const en = {
   'verify.verdict.NOT_VERIFIABLE': 'Could not be checked',
   'verify.help.PASS': 'Counts matched and the sampled content compared clean.',
   'verify.help.WARN': 'Discrepancies within tolerance. Read the issues before proceeding.',
-  'verify.help.FAIL': 'Items are missing on the target, or sampled content did not match.',
+  'verify.help.FAIL': 'Items are missing in the new account, or sampled content did not match.',
   // Three causes answer SKIPPED (`verifyDomain` in core): the data type is
   // switched off, you stopped it, or nothing of it was recorded. The server's
   // own reason stands beside this; the help covers all three.
   'verify.help.SKIPPED':
     'Switched off or stopped, or there was nothing to check. It does not block switching over.',
   'verify.help.NOT_VERIFIABLE':
-    'Enabled, but the target cannot be read for it; unchecked, so it blocks cutover.',
+    'Enabled, but the new account cannot be read for it; unchecked, so it blocks cutover.',
 } as const;
 
 export const nl: Record<keyof typeof en, string> = {
@@ -145,8 +145,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Vergelijkt oud met nieuw en controleert via steekproeven; alleen-lezen, er wordt aan geen kant geschreven.',
   'verify.run': 'Voer de verificatie uit',
   'verify.runAgain': 'Verifieer opnieuw',
-  'verify.durationHint':
-    'Leest de volledige bestemming — bij grote hoeveelheden duurt dit minuten.',
+  'verify.durationHint': 'Leest het hele nieuwe account — bij grote hoeveelheden duurt dit minuten.',
   'verify.applianceScope':
     'Op deze appliance omvat de verificatie altijd elke geconfigureerde migratie.',
   'verify.runningSince': 'Bezig sinds',
@@ -168,16 +167,16 @@ export const nl: Record<keyof typeof en, string> = {
   'verify.evidence.help.none': 'Van geen enkel item is de inhoud vergeleken. Alleen aantallen en omvang.',
   'verify.th.type': 'Type',
   'verify.th.result': 'Resultaat',
-  'verify.th.source': 'Op het oude systeem',
-  'verify.th.target': 'Op het nieuwe systeem',
+  'verify.th.source': 'In het oude account',
+  'verify.th.target': 'In het nieuwe account',
   'verify.th.missing': 'Ontbrekend',
   'verify.th.sample': 'Inhoudssteekproef',
-  'verify.th.bytes': 'Grootte op het nieuwe systeem',
+  'verify.th.bytes': 'Grootte in het nieuwe account',
   'verify.sample.same': '{matched} van {sampled} gelijk',
   'verify.differed': 'afwijkend',
   'verify.notComparable': 'niet vergelijkbaar',
   'verify.notMeasured': 'niet gemeten',
-  'verify.notMeasured.help': 'Het nieuwe systeem geeft geen grootte, dus die is niet vergeleken.',
+  'verify.notMeasured.help': 'De nieuwe aanbieder geeft geen grootte, dus die is niet vergeleken.',
   'verify.issues': 'Problemen',
   'verify.found': 'Wat de verificatie vond',
   'verify.whatToDo': 'Wat te doen',
@@ -186,11 +185,11 @@ export const nl: Record<keyof typeof en, string> = {
   'verify.severity.ERROR': 'Probleem',
   'verify.severity.WARNING': 'Waarschuwing',
   'verify.issue.folderMissing':
-    'De map voor {type} staat niet meer op het nieuwe systeem, dus de kopieën daarin ontbreken. Zet de map terug (in Nextcloud: Verwijderde bestanden) en verifieer opnieuw.',
+    'De map voor {type} staat niet meer in het nieuwe account, dus de kopieën daarin ontbreken. Zet de map terug (in Nextcloud: Verwijderde bestanden) en verifieer opnieuw.',
   'verify.issue.targetUnread':
-    'Het nieuwe systeem gaf geen antwoord voor {type}, dus dit kon niet worden geverifieerd. Bekijk het account op de pagina Accounts en verifieer daarna opnieuw.',
+    'De nieuwe aanbieder gaf geen antwoord voor {type}, dus dit kon niet worden geverifieerd. Bekijk het account op de pagina Accounts en verifieer daarna opnieuw.',
   'verify.issue.missing':
-    '{n} items ({type}) staan op het oude systeem maar niet op het nieuwe. Laat nog een ronde lopen en verifieer daarna opnieuw.',
+    '{n} items ({type}) staan in het oude account maar niet in het nieuwe. Laat nog een ronde lopen en verifieer daarna opnieuw.',
   'verify.issue.checksum':
     '{n} items ({type}) uit de steekproef wijken af van het origineel. Bevestigd laat zien welke.',
   'verify.issue.extra':
@@ -224,7 +223,7 @@ export const nl: Record<keyof typeof en, string> = {
   'verify.issue.addressNotComparedChoice':
     'Elk item ({type}) uit de steekproef houdt een oud adres, dus is er niets vergeleken. Dit gegevenstype wordt pas weer gekopieerd als iemand {type} blijven kopiëren kiest op de pagina Afronden. Kies dat eerst, dan De nieuwe adressen hier ook toepassen op de pagina van de migratie, en verifieer opnieuw na de volgende ronde.',
   'verify.issue.addressUnguarded':
-    '{n} items ({type}) houden het oude adres: het nieuwe systeem biedt geen veilige manier om ze bij te werken. Ze zijn gecontroleerd zoals ze zijn gekopieerd en houden de overstap niet tegen.',
+    '{n} items ({type}) houden het oude adres: de nieuwe aanbieder biedt geen veilige manier om ze bij te werken. Ze zijn gecontroleerd zoals ze zijn gekopieerd en houden de overstap niet tegen.',
   'verify.issue.addressLeft':
     '{n} items ({type}) zijn na de overstap in uw oude account gewijzigd en worden niet bijgewerkt. Ze zijn gecontroleerd zoals ze zijn gekopieerd en houden niets tegen.',
   'verify.verdict.PASS': 'Geslaagd',
@@ -236,7 +235,7 @@ export const nl: Record<keyof typeof en, string> = {
   'verify.help.WARN':
     'Afwijkingen binnen de tolerantie. Beoordeel de problemen voordat u verdergaat.',
   'verify.help.FAIL':
-    'Er ontbreken items op het doelsysteem, of gecontroleerde inhoud kwam niet overeen.',
+    'Er ontbreken items in het nieuwe account, of gecontroleerde inhoud kwam niet overeen.',
   'verify.help.SKIPPED':
     'Uitgeschakeld of gestopt, of er was niets te controleren. Het blokkeert de overstap niet.',
   'verify.help.NOT_VERIFIABLE':

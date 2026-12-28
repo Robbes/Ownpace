@@ -215,10 +215,10 @@ export const en = {
   // is shown, disabled, with the line under it (the owner: "'Only on a
   // self-hosted appliance': ok").
   'account.archiveWhere': 'Where the export is',
-  'account.archiveWhere.target': "In a folder on your destination (Nextcloud or WebDAV)",
+  'account.archiveWhere.target': 'In a folder in the new account (Nextcloud or WebDAV)',
   'account.archiveWhere.disk': "On this appliance's disk",
   'account.archiveWhere.disk.onlyAppliance': 'Only on a self-hosted appliance',
-  'account.archivePath.target': "Folder in your destination for files",
+  'account.archivePath.target': "Folder in the new account's files",
   'account.archivePath.target.hint': 'The folder as your files show it, from the top.',
   'account.archivePath.target.why':
     'For example Exports/takeout-20260904, or one .zip in that folder: we read the other parts beside it too. Upload the .zip parts of the export into one folder of the files this migration writes to, and name that folder here. The parts stay there after the migration and take up space; delete them once you have checked the result.',
@@ -313,7 +313,7 @@ export const en = {
     'Not copied, not lost: each one appears on the Failures screen, and you can choose a format for them later, or leave them behind.',
   'account.paperFormat.arrives': 'Each Paper doc arrives as a file you can edit.',
   'account.paperFormat.arrives.why':
-    'An export is a rendering Dropbox makes, not the Paper doc itself: fine formatting can shift, and nothing you change on the new system goes back to Dropbox. You can change the format later; docs already copied keep the format they arrived in.',
+    'An export is a rendering Dropbox makes, not the Paper doc itself: fine formatting can shift, and nothing you change in the new account goes back to Dropbox. You can change the format later; docs already copied keep the format they arrived in.',
   'account.proto.jmap.hint': 'Modern email protocol',
   'account.proto.caldav.hint': 'Calendar protocol',
   'account.proto.carddav.hint': 'Contact protocol',
@@ -541,7 +541,7 @@ export const en = {
   'probe.connected': 'Connected.',
   'probe.connectedSession': 'Connected.',
   'probe.targetStatus': 'The server at {url} answered {status}.',
-  'probe.targetStatus.check': 'Check the target host and port.',
+  'probe.targetStatus.check': 'Check the host and port.',
   'probe.noProbe': 'A {kind} connection cannot be tested yet.',
   // The deadline (2026-09-02): unknown, not refused, and the connection is
   // kept so it can be tested again.
@@ -756,7 +756,7 @@ export const en = {
   'setup.google.create_oauth_client.yields': 'a Client ID and a Client Secret.',
   'setup.google.enable_api.title': 'Enable the product’s API',
   'setup.google.enable_api.detail':
-    'In the same project, enable the API that matches the source you picked — Google Drive API, Gmail API, CalDAV API, Google Contacts CardDAV API or Google Tasks API. A client without it fails on the first call.',
+    'In the same project, enable the API of the Google service you picked — Google Drive API, Gmail API, CalDAV API, Google Contacts CardDAV API or Google Tasks API. A client without it fails on the first call.',
   'setup.google.consent_scope.title': 'Consent a refresh token for that product',
   'setup.google.consent_scope.detail':
     'Have the account owner consent with the scope for that product; a token consented for one Google product does not work for another. Or use a service account with domain-wide delegation, which an admin authorises once for the whole domain.',
@@ -802,9 +802,9 @@ export const en = {
   'setup.davsource.app_password.detail':
     'Many servers refuse the account’s own password for CalDAV, CardDAV and WebDAV when two-factor authentication is on. Create an app password for the account you are leaving; it is only read, never written to.',
   'setup.davsource.app_password.yields': 'a username and an app password.',
-  'setup.webdav.account_exists.title': 'Make sure the destination account exists',
+  'setup.webdav.account_exists.title': 'Make sure the new account exists',
   'setup.webdav.account_exists.detail':
-    'Create the account on the target server first, with enough quota for what is coming. Nothing here creates accounts.',
+    'Create the account at the new provider first, with enough quota for what is coming. Nothing here creates accounts.',
   'setup.webdav.app_password.title': 'Create an app password for it',
   'setup.webdav.app_password.detail':
     'In Nextcloud: Settings → Security → Devices & sessions → Create new app password. Use that rather than the account\u2019s own password.',
@@ -813,16 +813,16 @@ export const en = {
   'setup.webdav.base_url.detail':
     'The server\u2019s WebDAV base URL for that account — Nextcloud shows it at the bottom of the Files settings page.',
   'setup.webdav.base_url.yields': 'the host, port and path to put in the form.',
-  'setup.jmap.account_exists.title': 'Make sure the destination account exists',
+  'setup.jmap.account_exists.title': 'Make sure the new account exists',
   'setup.jmap.account_exists.detail':
     'Create the mailbox on the JMAP server first, with enough quota. Nothing here creates accounts.',
   'setup.jmap.api_token.title': 'Create an app password for it',
   'setup.jmap.api_token.detail':
     'Create an app password for that account in the server\u2019s own settings, where it offers one; this product signs in with the username and that password.',
   'setup.jmap.api_token.yields': 'a username and an app password.',
-  'setup.davbasic.account_exists.title': 'Make sure the destination account exists',
+  'setup.davbasic.account_exists.title': 'Make sure the new account exists',
   'setup.davbasic.account_exists.detail':
-    'Create the account on the target server first, with enough quota for what is coming. Nothing here creates accounts.',
+    'Create the account at the new provider first, with enough quota for what is coming. Nothing here creates accounts.',
   'setup.davbasic.app_password.title': 'Create an app password for it',
   'setup.davbasic.app_password.detail':
     'Use an app-specific password rather than the account\u2019s own login where the server offers one — it can be revoked without changing the person\u2019s password.',
@@ -871,7 +871,7 @@ export const en = {
     'The form fills in Mail server, imap.cirrux.co, and Mail port, 993, from Cirrux’s published settings. If mail moves, leave Mail server filled in: an account saved without it carries no mail. Calendars, contacts and tasks need no mail server.',
   'setup.cirrux.drive.title': 'Files moving too? Connect Cirrux Drive afterwards',
   'setup.cirrux.drive.detail':
-    'Files go to Cirrux Drive, which takes your own Cirrux sign-in rather than the app password. Once the account is saved, press Connect Cirrux Drive beside it on the Accounts page and sign in to Cirrux as the person whose Drive it is. A service that Cirrux has not registered shows no such button, and says so: then send the files to another destination.',
+    'Files go to Cirrux Drive, which takes your own Cirrux sign-in rather than the app password. Once the account is saved, press Connect Cirrux Drive beside it on the Accounts page and sign in to Cirrux as the person whose Drive it is. A service that Cirrux has not registered shows no such button, and says so: then send the files to another account.',
   // ---- What comes first for Infomaniak (workplan 0161 T1), in infomaniak.md's words ----
   'setup.infomaniak.account_exists.title': 'Make sure the Infomaniak account and mailbox exist',
   'setup.infomaniak.account_exists.detail':
@@ -1003,10 +1003,10 @@ export const nl: Record<keyof typeof en, string> = {
   'account.archivePath.why':
     'Bestaat de export uit meerdere delen, zet die dan in één map en wijs er een willekeurig deel van aan: wij lezen ze allemaal, en zeggen het als er een ontbreekt. Of pak ze eerst allemaal uit in dezelfde map. Er wordt niets naar geschreven: wij lezen alleen.',
   'account.archiveWhere': 'Waar de export staat',
-  'account.archiveWhere.target': 'In een map in uw bestemming (Nextcloud of WebDAV)',
+  'account.archiveWhere.target': 'In een map in het nieuwe account (Nextcloud of WebDAV)',
   'account.archiveWhere.disk': 'Op de schijf van deze appliance',
   'account.archiveWhere.disk.onlyAppliance': 'Alleen op een eigen appliance',
-  'account.archivePath.target': 'Map in de bestanden van uw bestemming',
+  'account.archivePath.target': 'Map in de bestanden van het nieuwe account',
   'account.archivePath.target.hint': 'De map zoals u die in uw bestanden ziet, vanaf de hoofdmap.',
   'account.archivePath.target.why':
     'Bijvoorbeeld Exports/takeout-20260904, of één .zip in die map: de andere delen ernaast lezen wij ook. Zet de .zip-bestanden in één map in waar deze migratie naartoe schrijft, en vul die map hier in. De delen blijven daar na de migratie staan en nemen ruimte in; verwijder ze zodra u het resultaat hebt gecontroleerd.',
@@ -1053,7 +1053,7 @@ export const nl: Record<keyof typeof en, string> = {
   'account.nativePolicy.hint':
     'Hiervan is geen bestand te migreren, alleen een weergave van Google.',
   'account.nativePolicy.hint.why':
-    'Een Google-document is geen bestand: er is niets om over te zetten. Drive kan er een document of een PDF-export van maken, en dat bestand kan worden gemigreerd. Het alternatief is deze achterlaten in de bron (de standaard).',
+    'Een Google-document is geen bestand: er is niets om over te zetten. Drive kan er een document of een PDF-export van maken, en dat bestand kan worden gemigreerd. Het alternatief is deze achterlaten in het oude account (de standaard).',
   'account.nativePolicy.leave': 'Laten staan, en elk bestand melden',
   'account.nativePolicy.as.odf': 'OpenDocument ({ext})',
   'account.nativePolicy.as.office': 'Microsoft Office ({ext})',
@@ -1073,7 +1073,7 @@ export const nl: Record<keyof typeof en, string> = {
   'account.paperFormat': 'Dropbox Paper-documenten',
   'account.paperFormat.hint': 'Geen te migreren bestandsformaat, kan alleen via Dropbox-export-bestandsformaat.',
   'account.paperFormat.hint.why':
-    'Een Paper-document is geen bestand: er is niets om over te zetten. Dropbox kan er een Markdown- of HTML-export van maken, en dat bestand kan worden gemigreerd. Het krijgt dan aanvullend aan de naam een andere bestandsextensie: Notities.paper komt over als Notities.paper.md. Paper-sjablonen volgen dezelfde keuze. Het alternatief is deze bestanden achterlaten in de bron.',
+    'Een Paper-document is geen bestand: er is niets om over te zetten. Dropbox kan er een Markdown- of HTML-export van maken, en dat bestand kan worden gemigreerd. Het krijgt dan aanvullend aan de naam een andere bestandsextensie: Notities.paper komt over als Notities.paper.md. Paper-sjablonen volgen dezelfde keuze. Het alternatief is deze bestanden achterlaten in het oude account.',
   'account.paperFormat.leave': 'Laten staan, en elk document melden',
   'account.paperFormat.as.markdown': 'Markdown (.md), opent in Nextcloud Text',
   'account.paperFormat.as.html': 'HTML (.html), opent in een webbrowser',
@@ -1082,7 +1082,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Wordt niet gemigreerd, maar is ook niet verloren: elk document staat in de lijst bij Mislukkingen, en u kunt voor alle items nog een export-bestandsformaat kiezen, of deze bestanden achterlaten.',
   'account.paperFormat.arrives': 'Elk Paper-document komt aan als bestand dat u kunt bewerken.',
   'account.paperFormat.arrives.why':
-    'Een export is een weergave die Dropbox maakt in een ander bestandsformaat, niet het Paper-document zelf: fijne opmaak kan verschuiven, en wat u op het nieuwe systeem wijzigt, gaat niet terug naar Dropbox. U kunt het bestandsformaat later nog wijzigen, maar de al gemigreerde documenten houden het formaat waarin deze al waren gemigreerd.',
+    'Een export is een weergave die Dropbox maakt in een ander bestandsformaat, niet het Paper-document zelf: fijne opmaak kan verschuiven, en wat u in het nieuwe account wijzigt, gaat niet terug naar Dropbox. U kunt het bestandsformaat later nog wijzigen, maar de al gemigreerde documenten houden het formaat waarin deze al waren gemigreerd.',
   'account.proto.jmap.hint': 'Modern e-mailprotocol',
   'account.proto.caldav.hint': 'Agendaprotocol',
   'account.proto.carddav.hint': 'Contactenprotocol',
@@ -1216,7 +1216,7 @@ export const nl: Record<keyof typeof en, string> = {
   'probe.connected': 'Verbonden.',
   'probe.connectedSession': 'Verbonden.',
   'probe.targetStatus': 'De server op {url} antwoordde {status}.',
-  'probe.targetStatus.check': 'Controleer de host en poort van het doel.',
+  'probe.targetStatus.check': 'Controleer de host en de poort.',
   'probe.noProbe': 'Een {kind}-verbinding kan nog niet worden getest.',
   'probe.timedOut':
     'Geen antwoord binnen {seconds} seconden; toch bewaard, dus test later opnieuw.',
@@ -1373,7 +1373,7 @@ export const nl: Record<keyof typeof en, string> = {
   'setup.google.create_oauth_client.yields': 'een Client-ID en een Clientsecret.',
   'setup.google.enable_api.title': 'Zet de API van het product aan',
   'setup.google.enable_api.detail':
-    'Zet in hetzelfde project de API aan die past bij de gekozen bron — Google Drive API, Gmail API, CalDAV API, Google Contacts CardDAV API of Google Tasks API. Zonder dat mislukt de eerste aanroep.',
+    'Zet in hetzelfde project de API aan van de Google-dienst die u koos — Google Drive API, Gmail API, CalDAV API, Google Contacts CardDAV API of Google Tasks API. Zonder dat mislukt de eerste aanroep.',
   'setup.google.consent_scope.title': 'Laat een refresh-token voor dat product toestemmen',
   'setup.google.consent_scope.detail':
     'Laat de accounthouder instemmen met de scope-grants van dat product; een token voor het ene Google-product werkt niet voor het andere. Of gebruik een service-account met domain-wide delegation, dat een beheerder eenmalig voor het hele domein autoriseert.',
@@ -1414,9 +1414,9 @@ export const nl: Record<keyof typeof en, string> = {
   'setup.davsource.app_password.detail':
     'Veel servers weigeren het eigen wachtwoord van het account voor CalDAV, CardDAV en WebDAV zodra tweestapsverificatie aanstaat. Maak een app-wachtwoord voor het account dat u verlaat; het wordt alleen gelezen, nooit beschreven.',
   'setup.davsource.app_password.yields': 'een gebruikersnaam en een app-wachtwoord.',
-  'setup.webdav.account_exists.title': 'Zorg dat het doelaccount bestaat',
+  'setup.webdav.account_exists.title': 'Zorg dat het nieuwe account bestaat',
   'setup.webdav.account_exists.detail':
-    'Maak het account eerst aan op de doelserver, met genoeg quota voor wat eraan komt. Dit product maakt zelf geen accounts aan.',
+    'Maak het account eerst aan bij de nieuwe aanbieder, met genoeg quota voor wat eraan komt. Dit product maakt zelf geen accounts aan.',
   'setup.webdav.app_password.title': 'Maak er een app-wachtwoord voor',
   'setup.webdav.app_password.detail':
     'In Nextcloud: Instellingen → Beveiliging → Apparaten & sessies → Nieuw app-wachtwoord. Gebruik dat in plaats van het accountwachtwoord zelf.',
@@ -1425,16 +1425,16 @@ export const nl: Record<keyof typeof en, string> = {
   'setup.webdav.base_url.detail':
     'De WebDAV-basis-URL van de server voor dat account — Nextcloud toont deze onderaan de pagina met bestandsinstellingen.',
   'setup.webdav.base_url.yields': 'de host, poort en het pad voor in het formulier.',
-  'setup.jmap.account_exists.title': 'Zorg dat het doelaccount bestaat',
+  'setup.jmap.account_exists.title': 'Zorg dat het nieuwe account bestaat',
   'setup.jmap.account_exists.detail':
     'Maak het postvak eerst aan op de JMAP-server, met genoeg quota. Dit product maakt zelf geen accounts aan.',
   'setup.jmap.api_token.title': 'Maak er een app-wachtwoord voor',
   'setup.jmap.api_token.detail':
     'Maak in de instellingen van de server zelf een app-wachtwoord voor dat account, als die dat aanbiedt; dit product meldt zich aan met de gebruikersnaam en dat wachtwoord.',
   'setup.jmap.api_token.yields': 'een gebruikersnaam en een app-wachtwoord.',
-  'setup.davbasic.account_exists.title': 'Zorg dat het doelaccount bestaat',
+  'setup.davbasic.account_exists.title': 'Zorg dat het nieuwe account bestaat',
   'setup.davbasic.account_exists.detail':
-    'Maak het account eerst aan op de doelserver, met genoeg quota voor wat eraan komt. Dit product maakt zelf geen accounts aan.',
+    'Maak het account eerst aan bij de nieuwe aanbieder, met genoeg quota voor wat eraan komt. Dit product maakt zelf geen accounts aan.',
   'setup.davbasic.app_password.title': 'Maak er een app-wachtwoord voor',
   'setup.davbasic.app_password.detail':
     'Gebruik waar de server dat aanbiedt een app-specifiek wachtwoord in plaats van de gewone login — dat kan ingetrokken worden zonder het wachtwoord van de persoon te wijzigen.',
@@ -1476,7 +1476,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Het formulier vult Mailserver, imap.cirrux.co, en Mailpoort, 993, in met de gepubliceerde instellingen van Cirrux. Gaat er mail mee, laat Mailserver dan ingevuld: een account dat zonder Mailserver is bewaard, omvat geen mail. Agenda’s, contacten en taken hebben geen mailserver nodig.',
   'setup.cirrux.drive.title': 'Gaan er bestanden mee? Verbind daarna Cirrux Drive',
   'setup.cirrux.drive.detail':
-    'Bestanden gaan naar Cirrux Drive, en daarvoor is uw eigen aanmelding bij Cirrux nodig, niet het app-wachtwoord. Is het account bewaard, druk dan op de pagina Accounts naast het account op Cirrux Drive verbinden en meld u bij Cirrux aan als de persoon van wie de Drive is. Een dienst die Cirrux niet heeft geregistreerd, toont die knop niet en zegt dat: stuur de bestanden dan naar een andere bestemming.',
+    'Bestanden gaan naar Cirrux Drive, en daarvoor is uw eigen aanmelding bij Cirrux nodig, niet het app-wachtwoord. Is het account bewaard, druk dan op de pagina Accounts naast het account op Cirrux Drive verbinden en meld u bij Cirrux aan als de persoon van wie de Drive is. Een dienst die Cirrux niet heeft geregistreerd, toont die knop niet en zegt dat: stuur de bestanden dan naar een ander account.',
   'setup.infomaniak.account_exists.title': 'Zorg dat het Infomaniak-account en de mailbox bestaan',
   'setup.infomaniak.account_exists.detail':
     'Het Infomaniak-account moet al bestaan, met het mailadres waar de mail naartoe gaat en ruimte voor wat eraan komt. Deze dienst maakt zelf geen accounts aan.',

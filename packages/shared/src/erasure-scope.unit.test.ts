@@ -76,7 +76,7 @@ describe('the source reassurance is unconditional', () => {
     expect(source.body).toMatch(/close/i);
   });
 
-  it('says reading is the only thing done to a source (hard rule 2)', () => {
+  it('says reading is the only thing done to an old account (hard rule 2)', () => {
     expect(source.body).toMatch(/read/i);
   });
 });

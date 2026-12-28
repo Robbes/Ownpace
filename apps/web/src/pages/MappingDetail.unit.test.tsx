@@ -656,14 +656,14 @@ describe('where the copies land (0153 open question 5, item 4)', () => {
     mappingApiGet.mockResolvedValue(aMapping({ targetFolderPrefix: 'anna@gmail.com' }));
     renderHub();
     expect(
-      await screen.findByText('The copies land in the folder anna@gmail.com of the destination.'),
+      await screen.findByText('The copies land in the folder anna@gmail.com of the new account.'),
     ).toBeInTheDocument();
   });
 
   it('says they merge into the destination’s own folders where none was', async () => {
     mappingApiGet.mockResolvedValue(aMapping({ targetFolderPrefix: null }));
     renderHub();
-    expect(await screen.findByText("The copies land in the destination's own folders.")).toBeInTheDocument();
+    expect(await screen.findByText("The copies land in the new account's own folders.")).toBeInTheDocument();
   });
 
   it('says nothing where the read does not say', async () => {
@@ -702,14 +702,14 @@ describe('the owner’s words of 2026-10-18 on a migration’s page', () => {
   it('nl: the copies land, not the files, with or without a folder', async () => {
     mappingApiGet.mockResolvedValue(aMapping({ targetFolderPrefix: null }));
     const merged = renderHubIn('nl');
-    expect(await screen.findByText('De kopieën komen in de eigen mappen van de bestemming.')).toBeInTheDocument();
+    expect(await screen.findByText('De kopieën komen in de eigen mappen van het nieuwe account.')).toBeInTheDocument();
     expect(screen.queryByText(/De bestanden komen/)).toBeNull();
     merged.unmount();
 
     mappingApiGet.mockResolvedValue(aMapping({ targetFolderPrefix: 'anna@gmail.com' }));
     renderHubIn('nl');
     expect(
-      await screen.findByText('De kopieën komen in de map anna@gmail.com van de bestemming.'),
+      await screen.findByText('De kopieën komen in de map anna@gmail.com van het nieuwe account.'),
     ).toBeInTheDocument();
   });
 
@@ -723,10 +723,10 @@ describe('the owner’s words of 2026-10-18 on a migration’s page', () => {
     expect(step('finish').textContent).not.toMatch(/cutover/i);
   });
 
-  it('nl: Moves speaks of the new system, not a doelsysteem', async () => {
+  it('nl: Moves speaks of the new account, not a doelsysteem', async () => {
     renderHubIn('nl');
     await vi.waitFor(() => expect(step('moves')).toBeTruthy());
-    expect(step('moves').textContent).toContain('Een bestand in het nieuwe systeem dat had moeten meeverplaatsen');
+    expect(step('moves').textContent).toContain('Een bestand in het nieuwe account dat had moeten meeverplaatsen');
     expect(step('moves').textContent).not.toContain('doelsysteem');
   });
 });
@@ -1455,7 +1455,7 @@ describe('the steps, of this migration’s own facts', () => {
   it('says Finish without the mail for a migration that moves none', async () => {
     mappingApiGet.mockResolvedValue(aMapping({ syncConfig: { domains: ['file'] } }));
     renderHub();
-    await vi.waitFor(() => expect(step('finish').textContent).toContain('Switch to the new system, then end'));
+    await vi.waitFor(() => expect(step('finish').textContent).toContain('Switch to the new account, then end'));
     expect(step('finish').textContent).not.toContain('mail');
   });
 
@@ -1546,7 +1546,7 @@ describe('the new address, on a migration’s page (0168 §6.3, D5)', () => {
     mappingApiGet.mockResolvedValue(contacts('active', { addressChangesUnguarded: 2 }));
     renderHub();
     expect(
-      await screen.findByText(/^Keep the old address: 2\. The new system offers no safe way to update them/),
+      await screen.findByText(/^Keep the old address: 2\. The new provider offers no safe way to update them/),
     ).toBeInTheDocument();
   });
 

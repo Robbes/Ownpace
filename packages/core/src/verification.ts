@@ -460,7 +460,7 @@ function targetFolderMissing(
         id: `${TARGET_FOLDER_MISSING}_${dataType}`,
         severity: 'ERROR',
         message:
-          `The folder ${folder} does not exist on the new system any more, so none of the ` +
+          `The folder ${folder} does not exist in the new account any more, so none of the ` +
           `${recorded} ${dataType} item(s) copied into it are there. It was deleted or ` +
           'renamed after the copy.',
       },
@@ -1021,7 +1021,7 @@ async function verifyDataType(
         `item(s) are recorded. The checksum half of the gate did not run at all — this is an ` +
         `ABSENCE of content evidence, not evidence of a match. ` +
         (contentHeld
-          ? 'The new system can be asked for content, so the cutover is held. Verify again.'
+          ? 'The new provider can be asked for content, so the cutover is held. Verify again.'
           : 'Count parity still applies.'),
     });
   } else if (contentHeld && allWaitForAnAddress) {
@@ -1052,9 +1052,9 @@ async function verifyDataType(
       id: `CHECKSUM_NOT_COMPARED_${dataType}`,
       severity: 'ERROR',
       message:
-        `The new system can be asked for ${dataType} content, and it answered nothing for any ` +
+        `The new provider can be asked for ${dataType} content, and it answered nothing for any ` +
         `of the ${sourceSamples.length} sampled item(s), so no content was compared. The ` +
-        `cutover is held. Check the connection to the new system and verify again.`,
+        `cutover is held. Check the connection to the new account and verify again.`,
     });
   }
 
@@ -1144,7 +1144,7 @@ async function verifyDataType(
       id: `ADDRESS_UNGUARDED_${dataType}`,
       severity: 'WARNING',
       message:
-        `${unguardedCount} ${dataType} item(s) keep the old address, because the new system offers no ` +
+        `${unguardedCount} ${dataType} item(s) keep the old address, because the new provider offers no ` +
         'safe way to update them: it gave no version to guard the write. They are checked as copied' +
         (unguardedSampled > 0 ? `; ${unguardedSampled} sampled item(s) were compared that way.` : '.'),
     });
@@ -1504,7 +1504,7 @@ function generateRecommendations(
           ? `Cannot verify ${v.dataType}: something went wrong on our side, not at either account ` +
               `(reference ${ours}). Verify again.`
           : said(TARGET_UNREAD)
-            ? `Cannot verify ${v.dataType}: the new system did not answer for it (the issue ` +
+            ? `Cannot verify ${v.dataType}: the new provider did not answer for it (the issue ` +
                 'quotes its answer). Put that right and verify again.'
             : `Cannot verify ${v.dataType}: no way to read the target for this domain. ` +
                 `Either supply a reindexer for it or turn ${v.dataType} verification off explicitly.`,
@@ -1515,7 +1515,7 @@ function generateRecommendations(
       // Not "Re-sync": a pass skips every item the ledger records as copied,
       // so it would copy none of these back (0156 T2).
       recommendations.push(
-        `Restore the ${v.dataType} folder on the new system (on Nextcloud: Deleted files), then ` +
+        `Restore the ${v.dataType} folder in the new account (on Nextcloud: Deleted files), then ` +
           'verify again. A sync will not copy these back by itself: the record says they were ' +
           'copied.',
       );
@@ -1530,8 +1530,8 @@ function generateRecommendations(
       // Not the sentence below: its target has a way to hash, so counts alone
       // do not decide (0149 T4).
       recommendations.push(
-        `No ${v.dataType} content was compared, though the new system can be asked for it, so ` +
-          `the cutover is held. Check the connection to the new system and verify again.`,
+        `No ${v.dataType} content was compared, though the new provider can be asked for it, so ` +
+          `the cutover is held. Check the connection to the new account and verify again.`,
       );
     } else if (v.checksumUnavailable > 0) {
       recommendations.push(
