@@ -67,12 +67,16 @@ export interface CredentialInputProps {
    */
   readonly heldByTheBrowser?: boolean | undefined;
   readonly disabled?: boolean | undefined;
-  /** The id of the line that explains the box. */
+  /** The ids of the lines that explain the box, in the order they are read. */
   readonly describedBy?: string | undefined;
+  /** The box itself, for a form that gives it the focus back after an answer (workplan 0189 T15). */
+  readonly inputRef?: React.Ref<HTMLInputElement> | undefined;
   /** The box's own classes. The default is the form's shared box. */
   readonly className?: string | undefined;
   /** The button's classes: a relative's page draws it larger. */
   readonly buttonClassName?: string | undefined;
+  /** The classes of the row that holds the box and its button: a relative's page lets the button go under the box. */
+  readonly rowClassName?: string | undefined;
 }
 
 const BUTTON =
@@ -89,8 +93,10 @@ export const CredentialInput: React.FC<CredentialInputProps> = ({
   heldByTheBrowser,
   disabled,
   describedBy,
+  inputRef,
   className = 'input w-full',
   buttonClassName = BUTTON,
+  rowClassName = 'flex gap-2',
 }) => {
   const [shown, setShown] = React.useState(false);
   const secret = field.secret === true;
@@ -99,6 +105,7 @@ export const CredentialInput: React.FC<CredentialInputProps> = ({
   const box = (
     <input
       id={id}
+      ref={inputRef}
       // Masked for the same reason no door hands a secret back: nothing should
       // read one over a shoulder. A number is a number here too (0072).
       type={secret && !shown ? 'password' : field.numeric === true ? 'number' : 'text'}
@@ -119,7 +126,7 @@ export const CredentialInput: React.FC<CredentialInputProps> = ({
   );
   if (!canShow) return box;
   return (
-    <div className="flex gap-2">
+    <div className={rowClassName}>
       {box}
       <button type="button" className={buttonClassName} aria-controls={id} onClick={() => setShown((s) => !s)}>
         {shown ? words.hide : words.show}

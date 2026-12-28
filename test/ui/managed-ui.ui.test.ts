@@ -178,6 +178,16 @@ const PASSWORD_GRANT_LINK = 'a0000000-0000-4000-8000-0000000000f5.ui-smoke-not-a
 /** What the smoke types into the password box: a placeholder, plainly not anybody's password. */
 const TYPED_IN_THE_BOX = 'ui-smoke-placeholder-typed';
 /**
+ * A person's link whose addresses are of an ordinary length (workplan 0189
+ * T15, finding F27). The suite's own address has 16 characters and its links
+ * have hyphens, where a browser breaks a line of itself. A real address often
+ * has more than 30 characters and no hyphen: this one has 45.
+ */
+const LONG_ADDRESS_GRANT_LINK = 'a0000000-0000-4000-8000-0000000000f7.ui-smoke-not-a-secret';
+const LONG_ADDRESS = 'annemarieke.vandenheijden.janssen@example.com';
+const LONG_MAIL_ADDRESS = 'annemarieke.vandenheijden.janssen@example.net';
+const LONG_NEW_ADDRESS = 'annemarieke.vandenheijden.janssen@example.org';
+/**
  * What a link asks Google for, as `grant-link-readiness.ts` words it: the data
  * types' scopes, then the two that say who signed in.
  */
@@ -651,6 +661,73 @@ const FIXTURES: Record<string, unknown> = {
   },
   [`GET /api/grant/${PASSWORD_GRANT_LINK}/report`]: { available: true },
   [`PUT /api/grant/${PASSWORD_GRANT_LINK}/password`]: { connected: true, faces: ['email'] },
+  /**
+   * A PERSON'S LINK WITH ADDRESSES OF AN ORDINARY LENGTH (workplan 0189 T15,
+   * F27): a Google account to sign in to and a mailbox with a password, each
+   * under an address of 45 characters, copied to a new address as long. The
+   * password door refuses the first password, as a provider does for a typing
+   * mistake, with four tries left.
+   */
+  [`GET /api/grant/${LONG_ADDRESS_GRANT_LINK}`]: {
+    kind: 'person',
+    organisation: 'Acme Families',
+    checkedCompany: null,
+    askedBy: 'owner-a@demo.openmigrate.test',
+    organisationPhone: null,
+    accounts: [
+      {
+        ref: 'a0000000000000000000000000000f71',
+        account: LONG_ADDRESS,
+        granted: false,
+        again: false,
+        domains: ['email', 'calendar'],
+        scope: MAIL_AND_CALENDAR_SCOPE,
+        readOnlyAtProvider: false,
+        notReady: null,
+        migrations: [
+          { domains: ['email'], to: { provider: 'soverin', host: null, account: LONG_NEW_ADDRESS }, granted: false },
+          { domains: ['calendar'], to: { provider: 'nextcloud', host: 'cloud.example.org', account: LONG_NEW_ADDRESS }, granted: false },
+        ],
+      },
+      {
+        ref: 'a0000000000000000000000000000f72',
+        role: 'source',
+        way: 'password',
+        provider: 'imap',
+        account: LONG_MAIL_ADDRESS,
+        server: { hosts: ['imap.example.net'], published: false, domains: ['example.net'], notTheAddressMail: [] },
+        fields: [
+          { key: 'host', who: 'owner', labelKey: 'account.host', secret: false, value: 'imap.example.net' },
+          { key: 'port', who: 'owner', labelKey: 'account.port', secret: false, value: '993' },
+          { key: 'username', who: 'owner', labelKey: 'account.sourceUsername', secret: false, value: LONG_MAIL_ADDRESS },
+          { key: 'password', who: 'person', labelKey: 'account.sourcePassword', secret: true, autoComplete: 'off', revealable: true },
+        ],
+        tries: { left: 5, locked: false },
+        granted: false,
+        again: false,
+        domains: ['email'],
+        scope: null,
+        readOnlyAtProvider: false,
+        notReady: null,
+        migrations: [
+          {
+            domains: ['email'],
+            to: { provider: 'soverin', host: null, account: LONG_NEW_ADDRESS },
+            from: { provider: 'imap', account: LONG_MAIL_ADDRESS },
+            granted: false,
+          },
+        ],
+      },
+    ],
+    expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    addressChanges: [],
+  },
+  [`GET /api/grant/${LONG_ADDRESS_GRANT_LINK}/report`]: { available: true },
+  [`PUT /api/grant/${LONG_ADDRESS_GRANT_LINK}/password`]: new Answer(422, {}, {
+    error: 'refused_login',
+    message: 'The server did not accept this password.',
+    tries: { left: 4, locked: false },
+  }),
   [`GET /api/view/${VIEW_LINK}`]: {
     organisation: 'Acme Families',
     state: 'active',
@@ -3820,6 +3897,201 @@ describe('a person types their own password on their grant link (0174 T4)', () =
     expectClean(l, 'the own-password card on a phone');
     await l.page.close();
   });
+});
+
+/**
+ * A PERSON'S LINK WITH ADDRESSES OF AN ORDINARY LENGTH, AND THE PASSWORD BOX
+ * AFTER AN ANSWER (workplan 0189 T15, finding F27).
+ *
+ * The walks above use an address of 16 characters. A review with one of an
+ * ordinary length found a phone of 390 pixels zoomed out to fit a page of 480:
+ * a sentence that holds an address held its line as wide as the address, on
+ * the first screen, on *Have this ready*, on the screen before the provider
+ * and on the password card. *Verbergen* stood 8 pixels out of a button that
+ * had given way to the box beside it. This walks every screen of such a link
+ * at 390 pixels, at 320, and at 390 with the text twice as large, which is
+ * what a phone's own text size setting does to it.
+ *
+ * And what only a browser shows of the box after an answer. The box goes dark
+ * while the password is checked, and a browser drops its focus then. After an
+ * answer the focus is back in it, the sentence stands at the box and in view,
+ * and after *not reachable* the box still holds what was typed.
+ */
+describe("a person's link with addresses of an ordinary length (0189 T15, F27)", () => {
+  /** Each button and fold whose words reach past its own edge. */
+  const whatSpillsOutOfItsButton = (page: Page): Promise<string[]> =>
+    page.evaluate(() => {
+      const found: string[] = [];
+      for (const button of document.querySelectorAll('button, summary')) {
+        if (button.getClientRects().length === 0) continue;
+        const box = button.getBoundingClientRect();
+        const words = document.createRange();
+        words.selectNodeContents(button);
+        for (const r of words.getClientRects()) {
+          const past = Math.max(r.right - box.right, box.left - r.left);
+          if (r.width > 0 && past > 1) found.push(`"${(button.textContent ?? '').trim().slice(0, 40)}": ${Math.round(past)}px`);
+        }
+      }
+      return [...new Set(found)];
+    });
+  /**
+   * What reads downwards: a value or a label squeezed until it stands a few
+   * letters to a line, and a button whose one word is broken. Neither is wider
+   * than the phone, so the measures of width pass them: with the text twice as
+   * large *imap.example.net* stood one letter to a line beside its label, and
+   * the language buttons read *Engli* over *sh*.
+   */
+  const whatReadsDownwards = (page: Page): Promise<string[]> =>
+    page.evaluate(() => {
+      const found: string[] = [];
+      const linesOf = (el: Element): number => {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        return new Set([...words.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+      };
+      for (const el of document.querySelectorAll('dt, dd, dd span, li, p, h1, h2, h3')) {
+        if (el.getClientRects().length === 0 || el.querySelector('dt, dd, li, p')) continue;
+        const text = (el.textContent ?? '').trim();
+        const lines = linesOf(el);
+        if (lines >= 4 && text.length / lines < 6) found.push(`"${text.slice(0, 40)}": ${text.length} letters on ${lines} lines`);
+      }
+      for (const button of document.querySelectorAll('button, summary')) {
+        if (button.getClientRects().length === 0) continue;
+        const text = (button.textContent ?? '').trim();
+        if (text !== '' && !/\s/.test(text) && linesOf(button) > 1) found.push(`the button "${text}": one word on ${linesOf(button)} lines`);
+      }
+      return found;
+    });
+  const PASSWORD_DOOR = `PUT /api/grant/${LONG_ADDRESS_GRANT_LINK}/password`;
+
+  for (const size of [
+    { what: '390 pixels', narrow: false, twice: false, width: 390 },
+    { what: '320 pixels', narrow: true, twice: false, width: 320 },
+    { what: '390 pixels with the text twice as large', narrow: false, twice: true, width: 390 },
+  ]) {
+    it(`fits a phone on every screen, in Dutch, at ${size.what}, and the box is ready for the next try`, async () => {
+      const refuses = FIXTURES[PASSWORD_DOOR];
+      try {
+        const l = await open(`/grant/${LONG_ADDRESS_GRANT_LINK}`, { signedIn: false, locale: 'nl', phone: !size.narrow, narrow: size.narrow });
+        const { page } = l;
+        await page.locator('h1').first().waitFor({ timeout: 15_000 });
+        // Twice the text size, through the element's own style, which the page's policy allows.
+        if (size.twice) {
+          await page.evaluate(() => {
+            document.documentElement.style.fontSize = '200%';
+          });
+        }
+        const fits = async (screen: string): Promise<void> => {
+          await expectItFitsAPhone(page, `${screen} at ${size.what}`, size.width);
+          expect(await whatSpillsOutOfItsButton(page), `${screen} at ${size.what}: words out of their button`).toEqual([]);
+          expect(await whatReadsDownwards(page), `${screen} at ${size.what}: read downwards`).toEqual([]);
+        };
+        /** Whether a label has its value beside it, or under it. */
+        const besideItsLabel = (label: string) =>
+          page
+            .locator('[data-fact]')
+            .filter({ has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) })
+            .first()
+            .evaluate((row) => {
+              const [dt, dd] = [row.querySelector('dt')!.getBoundingClientRect(), row.querySelector('dd')!.getBoundingClientRect()];
+              return dd.top < dt.bottom;
+            });
+        const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+
+        await fits('the first screen');
+        // A label and its value: side by side where both fit, the value under its label where they do not.
+        expect(await besideItsLabel('Afzender'), 'the sender beside its label').toBe(size.width === 390 && !size.twice); // grant.person.sender
+        await press('Ja, dat klopt'); // grant.person.yes
+        await page.getByRole('heading', { level: 1, name: 'Uw accounts' }).waitFor({ timeout: 10_000 });
+        await fits('the accounts');
+        await press(`${LONG_ADDRESS} verbinden`); // grant.person.connectAccount
+        await page.getByRole('button', { name: 'Verder', exact: true }).waitFor({ timeout: 10_000 });
+        await fits('have this ready, for a sign-in');
+        await press('Verder'); // grant.step.next
+        await page.getByRole('button', { name: 'Inloggen met Google', exact: true }).waitFor({ timeout: 10_000 });
+        await fits('the screen before Google');
+        await press('Terug'); // grant.step.back
+        await press('Terug');
+        await page.getByRole('heading', { level: 1, name: 'Uw accounts' }).waitFor({ timeout: 10_000 });
+        await press(`${LONG_MAIL_ADDRESS} verbinden`);
+        const box = page.getByLabel('Wachtwoord', { exact: true });
+        await box.waitFor({ timeout: 10_000 });
+        await fits('the password card');
+        expect(await besideItsLabel('Gebruikersnaam'), 'the username beside its label').toBe(size.width === 390 && !size.twice); // account.sourceUsername
+        // The server's name, which the reader is asked to check, whole on one line
+        // where a line holds it. Twice as large it is longer than its line.
+        expect(
+          await page.locator('[data-server-host]').evaluate((host) => new Set([...host.getClientRects()].map((r) => Math.round(r.top))).size),
+          'the lines the server\u2019s name stands on',
+        ).toBe(size.twice ? 2 : 1);
+        /** The button that shows the password: beside the box, or under it. */
+        const besideTheBox = async (name: string): Promise<boolean> => {
+          const [input, button] = [(await box.boundingBox())!, (await page.getByRole('button', { name, exact: true }).boundingBox())!];
+          return button.y < input.y + input.height;
+        };
+        const showIsBeside = await besideTheBox('Tonen');
+        expect(showIsBeside, 'Tonen beside the box').toBe(size.width === 390 && !size.twice);
+        await box.fill(TYPED_IN_THE_BOX);
+        await press('Tonen'); // grant.password.show
+        await page.getByRole('button', { name: 'Verbergen', exact: true }).waitFor(); // grant.password.hide
+        expect(await besideTheBox('Verbergen'), 'the button does not move at the press').toBe(showIsBeside);
+        await fits('the password card with the password shown');
+
+        /** Where the keyboard is, as the page names it. */
+        const focused = () => page.evaluate(() => document.activeElement?.id ?? '');
+        /** Whether all of it lies inside the window. */
+        const inView = (locator: Locator) =>
+          locator.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top >= 0 && r.bottom <= window.innerHeight;
+          });
+        /**
+         * Whether the sentence can be read where the page stands: all of it,
+         * or its beginning where the text is twice as large and the box and
+         * the sentence are together taller than the window.
+         */
+        const sentenceInView = (locator: Locator) =>
+          size.twice
+            ? locator.evaluate((el) => {
+                const r = el.getBoundingClientRect();
+                return r.top >= 0 && r.top < window.innerHeight - 100;
+              })
+            : inView(locator);
+        const boxId = await box.getAttribute('id');
+        const said = page.getByRole('alert');
+
+        // NOT REACHABLE: the server was at fault, so the box keeps what was typed, masked again.
+        FIXTURES[PASSWORD_DOOR] = new Answer(422, {}, { error: 'unreachable', message: 'The server could not be reached.', tries: { left: 5, locked: false } });
+        await press('Controleren en verbinden'); // grant.password.submit
+        await said.waitFor({ timeout: 15_000 });
+        expect(await said.innerText()).toContain('imap.example.net was niet bereikbaar. Dat ligt niet aan uw wachtwoord.'); // grant.password.unreachable
+        expect(await box.inputValue(), 'what was typed is still there').toBe(TYPED_IN_THE_BOX);
+        expect(await box.getAttribute('type'), 'and masked again').toBe('password');
+        expect(await focused(), 'the focus is back in the box').toBe(boxId);
+        expect((await box.getAttribute('aria-describedby'))?.split(' '), 'the box is described by the sentence').toContain(await said.getAttribute('id'));
+        expect(await sentenceInView(said), 'the sentence is in view').toBe(true);
+        expect(await inView(box), 'and so is the box').toBe(true);
+        await fits('the password card after not reachable');
+
+        // REFUSED: the password was judged, so the box is emptied, and the focus is back in it all the same.
+        FIXTURES[PASSWORD_DOOR] = refuses;
+        await box.press('Enter');
+        await page.getByText('Pogingen over: 4', { exact: false }).waitFor({ timeout: 15_000 }); // grant.password.refused
+        expect(await box.inputValue(), 'a password that was refused is not kept').toBe('');
+        expect(await focused()).toBe(boxId);
+        expect(await sentenceInView(said), 'the sentence is in view').toBe(true);
+        await fits('the password card after a refusal');
+
+        // The two answers were refusals this walk asked for.
+        expect(l.errors.filter((e) => !e.includes('status of 422')), 'the page raised errors in the browser').toEqual([]);
+        expect(l.badResponses.filter((r) => !r.endsWith('-> 422')), 'the page had failed requests').toEqual([]);
+        expect(l.badResponses.filter((r) => r.endsWith('-> 422')), 'the door was asked more or less than twice').toHaveLength(2);
+        await page.close();
+      } finally {
+        FIXTURES[PASSWORD_DOOR] = refuses;
+      }
+    });
+  }
 });
 
 describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {

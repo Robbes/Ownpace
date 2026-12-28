@@ -1062,6 +1062,14 @@ The page says, in the person's language, by category:
 
 The owner sees the category and the count (§4.6), never the server's words.
 
+**Changed on 2026-12-28 for `unreachable` alone** (workplan 0189 T15, finding F27; the owner on
+2026-12-27: *"Yes, keep it then"*). After *not reachable* the boxes keep what was typed: the
+server was at fault and the password was never judged. It is kept in the card's own state and
+written nowhere, and a password that was shown is masked again. After every other answer the
+form stays, empty, as above. That holds for an answer that never came too, since nobody can say
+whether that password was judged. Since the same change the sentence stands at the box, the box
+is described by it, and the focus goes back into the box.
+
 ### 5.8 Anti-phishing (T4; D3)
 
 A password link is shaped exactly like phishing (ADR-0035 *Consequences*, *"the sharpest edge

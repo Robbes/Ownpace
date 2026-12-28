@@ -82,6 +82,7 @@ import AccessibilityLink from '../components/AccessibilityLink.tsx';
 import { isAlpha } from '../components/AlphaNote.tsx';
 import { supportAddress } from '../components/SupportLine.tsx';
 import { PersonsPageProvider } from '../components/persons-page.tsx';
+import { PersonsFact, PersonsFacts } from '../components/PersonsFacts.tsx';
 import {
   checkCode,
   giverOf,
@@ -456,10 +457,9 @@ const CodeDoor: React.FC = () => {
             {/* Who sent it (0177 §12, T9): the name the giver gave, as something to check,
                 never as proof; the question below asks about the same name. No name, no row. */}
             {giver !== null && (
-              <dl data-sender className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-lg">
-                <dt className="text-gray-800">{t('code.sender')}</dt>
-                <dd className="text-gray-900 wrap-anywhere">{giver}</dd>
-              </dl>
+              <PersonsFacts data-sender className="mt-4">
+                <PersonsFact label={t('code.sender')}>{giver}</PersonsFact>
+              </PersonsFacts>
             )}
             <p className={SENTENCE}>{t('code.what')}</p>
             <ul className="mt-3 space-y-2 list-disc pl-6 text-lg text-gray-900">
