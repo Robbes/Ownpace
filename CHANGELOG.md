@@ -38,6 +38,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   often you test, the list keeps one account. *Setup steps* opens a tab of its own, so what you
   typed stays. And *Delete* asks first: *"Delete {name}? The saved sign-in is deleted here, and
   its access at the provider is revoked where that is possible."*
+- **PGlite 0.6.4, with its dump tool pglite-tools 0.5.4** (0119). The appliance's embedded database
+  moves from 0.6.3 to 0.6.4, PostgreSQL 19.0 both, so a data directory needs no carry-over. The
+  dump tool moves with it, as each release of the tool names the one PGlite it pairs with. The
+  appliance's end-to-end suite ran on it, with a data directory that the previous release wrote
+  and this build opened, and so did the Windows payload.
 
 ### Security
 

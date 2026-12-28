@@ -4,6 +4,26 @@
 
 ## Status — 2026-12-28 (update this block at the end of every session)
 
+**2026-12-28, evening: PGlite 0.6.4 with its dump tool 0.5.4, together.** The morning's entry left
+the tool out (#2584): its one change is its peer, PGlite 0.6.4, and the lockfile installed 0.6.3,
+so Dependabot's pull request was red on the test that holds the pair together. It offered the tool
+alone for the reason it did on 2026-12-18: the engine's range, `^0.6.3`, already admitted 0.6.4.
+The range now names 0.6.4. PGlite 0.6.4 was published on 2026-12-21 and the tool on 2026-12-22,
+seven and six days old, past the three-day floor. **What was read:** both packages as the lockfile
+pins them (`sha512-iRuBmkwJ…` and `sha512-sBjDE0td…`). The engine's package carries no notes of
+its own, so it was held against 0.6.3's, file by file. Its 90 declaration files are the same, byte
+for byte, so nothing the code calls changed its shape. The engine itself, `pglite.wasm`,
+`initdb.wasm` and `pglite.data`, and each of its 39 extension archives were built anew, and name
+PostgreSQL 19.0 as 0.6.3's did, so a data directory needs no carry-over. One file is new, a usage
+guide. The tool's notes name one change, its peer. The old engine, PGlite 0.5.17 under
+`pglite-postgres18`, is untouched. **What was run:** the ledger's unit tests, which start the engine and apply both
+migration chains, with the test that holds the pair together and the payload's own: 87 files, 838
+passed. **On the pull request's head, before it merged:**
+the appliance's end-to-end suite on PGlite, whose upgrade gate has alpha.53's appliance, on PGlite
+0.6.3, write a data directory that this build then opens; and the Windows payload, started on a
+Windows machine and then on the rows that alpha.53's payload wrote. The pull request names both
+runs.
+
 **2026-12-28, evening: nodemailer 11.1.0, in a pull request of its own.** The morning's entry left it
 out (#2585), because 11.0.0 refuses addresses that release 10 repaired, and said that it would go in
 with the product's own address forms tried against it first. They are tried now. **What was read:**
