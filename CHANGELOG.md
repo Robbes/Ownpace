@@ -64,6 +64,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   service's history and support mail. The form now names what goes on that day, says that a few
   things stay longer and that section 9 lists them, with the policy beside it. The answer to the
   press says it too. A test holds the form to the policy's rows.
+- **Billing during the free Alpha reads as a measurement** (0189 T6). A tester opened Billing and
+  read *"Not needed while your tier is free: nothing is invoiced."* at the top, where it had lost
+  the form it speaks of, and under it *Small · €5.00 per month · €30.00 for a year*. A person
+  afraid of a charge reads a price under the word Billing. The line now ends: *"This page shows
+  what you use. It is not a bill."* A paid tier's name stands without a price beside it, and one
+  sentence under it says what this use would cost after the Alpha, by the month and by the year.
+  The invoice form sits in a fold under its own *"Not needed"*, shut until somebody gave details.
+  The sentence the owner chose for the top on 2026-09-24 stays on that card.
+- **Keeping a data type copying costs nothing during the Alpha, and says so** (0189 T6). On
+  Finish only the safe choice came with money words: a tier that does not fall, and billing for
+  twelve months. That pushed towards the final one. During the Alpha the panel says the same
+  two facts about deleting and changing, then *"During the Alpha this costs nothing."*, and its
+  button reads *Keep copying*. Outside the Alpha the words are as they were.
 - **A password box says which password many providers want** (0189 T4). The cards for another
   mail provider, the DAV servers, Soverin and Nextcloud asked for *Password* and said nothing
   under it. A normal password came back as *"The server did not accept these sign-in details"*,

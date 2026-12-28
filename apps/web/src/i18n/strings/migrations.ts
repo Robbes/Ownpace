@@ -575,6 +575,12 @@ export const en = {
   'lane.selfhost.why':
     'Deletions at the old provider stop being mirrored — anything you remove there stays in your new home. People often clean out or close an old account, and mirroring that would risk deleting from your new system. Syncing runs on this appliance until you end it.',
   'lane.selfhost.confirm': 'Keep copying',
+  // The lane during the Alpha (workplan 0189 T6, F29): the same two facts, and
+  // no tier or bill, because nothing is charged. Only the safe choice came with
+  // money words, which pushed towards the final one.
+  'lane.alpha.why':
+    'What you delete in the old account stays in the new account. What you change in the old account no longer overwrites the copy in the new account. This keeps running until you end it. During the Alpha this costs nothing.',
+  'lane.alpha.confirm': 'Keep copying',
   'attention.title': 'Per migration',
   'attention.intro': 'One line per migration, and a link to each thing waiting.',
   'attention.empty': 'Nothing is waiting. Every migration is running by itself.',
@@ -964,6 +970,9 @@ export const nl: Record<keyof typeof en, string> = {
     'Verwijderen in uw oude bron worden niet meer gesynchroniseerd — wat u daar weghaalt ' +
     'blijft in uw nieuwe bestemming staan. Dat komt omdat veelal mensen oude omgevingen opschonen/verwijderen, en het risico te groot is dat dit leidt tot verwijdering in uw nieuwe systeem. Synchronisatie loopt op dit apparaat door tot u het beëindigt.',
   'lane.selfhost.confirm': 'Blijven migreren',
+  'lane.alpha.why':
+    'Wat u in het oude account verwijdert, blijft in het nieuwe account staan. Wat u in het oude account wijzigt, overschrijft de kopie in het nieuwe account niet meer. Dit loopt door tot u het beëindigt. Tijdens de Alpha kost dit niets.',
+  'lane.alpha.confirm': 'Blijven kopiëren',
   'attention.title': 'Per migratie',
   'attention.intro': 'Eén regel per migratie, met een link naar alles wat wacht.',
   'attention.empty': 'Er wacht niets. Elke migratie loopt rustig door.',

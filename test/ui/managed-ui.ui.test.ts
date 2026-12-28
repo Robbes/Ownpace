@@ -6737,6 +6737,52 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
     await l.page.close();
   });
 
+  // A tester opened Billing in the free Alpha and read a price under the
+  // sentence that nothing is charged (workplan 0189 T6, F29). Here with what
+  // the Alpha's API answers: nothing holds, and the use so far is Small's.
+  it('Billing reads as a measurement: what the page is, what this use would cost afterwards, and the invoice form folded shut', async () => {
+    const small = { id: 'small', name: 'Small', paths: 20, dataGb: 500, monthlyCents: 500, annualCents: 3000 };
+    const notHeld = (path: string) => ({ ...(BILLING_ANSWERS[path] as object), holds: false });
+    const added: Record<string, unknown> = {
+      ...BILLING_ANSWERS,
+      'GET /api/billing/usage': { ...notHeld('GET /api/billing/usage'), tier: small, billed: { tier: small, beyond: [] } },
+      'GET /api/billing/ceiling': notHeld('GET /api/billing/ceiling'),
+      'GET /api/billing/pick': notHeld('GET /api/billing/pick'),
+      'GET /api/billing/year': notHeld('GET /api/billing/year'),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/billing', { locale: 'nl', phone: true, base: ALPHA });
+      const page = l.page;
+      // The panel that names the tier this use comes to. Another card names tiers too.
+      const panel = page.getByRole('heading', { level: 3, name: 'Waar u hiermee op uitkomt' }).locator('xpath=..');
+      const tier = panel.getByText('Klein', { exact: true });
+      await tier.waitFor({ timeout: 15_000 });
+      await l.settled();
+      const words = async () => (await page.innerText('main')).replace(/\u00a0/g, ' ');
+      expect(await words()).toContain(
+        'Tijdens de Alpha-fase wordt niets in rekening gebracht. Deze pagina laat zien wat u gebruikt. Het is geen rekening.',
+      );
+      // The name alone, and the price in a sentence about afterwards.
+      expect(await tier.locator('xpath=..').innerText()).toBe('Klein');
+      expect(await words()).toContain('Na de Alpha zou dit gebruik € 5,00 per maand kosten, of € 30,00 voor een jaar.');
+      // The card says not needed, and its boxes are in a fold that is shut.
+      const card = page.locator('#invoice-details');
+      expect(await card.innerText()).toContain('Niet nodig zolang uw pakket gratis is: er wordt niets gefactureerd.');
+      const name = card.getByLabel('Naam op de factuur');
+      expect(await name.isVisible(), 'the invoice form stands open under "not needed"').toBe(false);
+      await card.getByText('Toch factuurgegevens invullen', { exact: true }).click();
+      await name.waitFor({ state: 'visible', timeout: 5_000 });
+      await expectItFitsAPhone(page, 'Billing during the Alpha, with the invoice form open');
+      expect(apiMisses.slice(missesBefore), 'Billing called endpoints with no fixture').toEqual([]);
+      expectClean(l, "Billing in the Alpha's build on a phone");
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
   it("Start a migration's accounts fit a phone with the Alpha's Google line above the Google card", async () => {
     const { added } = startFlowFixtures();
     Object.assign(FIXTURES, added);

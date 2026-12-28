@@ -84,6 +84,7 @@ import { isSelfHost } from '../../services/edition.ts';
 import { useFormatters, useLocale, type StringKey } from '../../i18n/index.tsx';
 import { DOMAIN_STRING_KEY } from '../../i18n/domain-words.ts';
 import { Hint } from '../Hint.tsx';
+import { isAlpha } from '../AlphaNote.tsx';
 
 /** A data type's phase in words; one outside these says nothing. */
 const PHASE_KEY: Readonly<Record<string, StringKey>> = {
@@ -290,7 +291,7 @@ const EachDataTypeEnds: React.FC<{
               <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded">
                 <Hint
                   text={t('lane.intro')}
-                  why={t(isSelfHost() ? 'lane.selfhost.why' : 'lane.why')}
+                  why={t(isSelfHost() ? 'lane.selfhost.why' : isAlpha() ? 'lane.alpha.why' : 'lane.why')}
                   tone="body"
                   open
                 />
@@ -302,7 +303,7 @@ const EachDataTypeEnds: React.FC<{
                     onClick={() => void press(e.domain, 'keep')}
                     className="px-3 py-1.5 text-sm rounded bg-blue-700 text-white disabled:opacity-50"
                   >
-                    {t(isSelfHost() ? 'lane.selfhost.confirm' : 'lane.confirm')}
+                    {t(isSelfHost() ? 'lane.selfhost.confirm' : isAlpha() ? 'lane.alpha.confirm' : 'lane.confirm')}
                   </button>
                   <button
                     type="button"

@@ -104,6 +104,25 @@ const labelClass = 'block text-sm text-gray-600 mb-1';
 const isFreeTier = (tier: { monthlyCents: number; annualCents: number }): boolean =>
   tier.monthlyCents === 0 && tier.annualCents === 0;
 
+/**
+ * THE INVOICE FORM, FOLDED SHUT WHILE NOTHING IS INVOICED (workplan 0189 T6,
+ * F29). During the Alpha the card said *"Not needed"* over eight boxes and a
+ * Save button, which is a form all the same. So the boxes sit in a fold there:
+ * shut while nobody gave details, and open once somebody did, so what was
+ * saved can be read. One element either way, so a Save inside it keeps the
+ * focus where it was. Outside the Alpha the form stands open, as it did.
+ */
+const WhileNothingIsInvoiced: React.FC<{ open: boolean; children: React.ReactNode }> = ({ open, children }) => {
+  const t = useT();
+  if (!isAlpha()) return <>{children}</>;
+  return (
+    <details className="rounded-md border border-gray-200 p-3" open={open || undefined}>
+      <summary className="cursor-pointer text-sm text-gray-700">{t('billing.party.fillAnyway')}</summary>
+      <div className="mt-4 space-y-4">{children}</div>
+    </details>
+  );
+};
+
 const InvoiceDetailsCard: React.FC<{ free: boolean }> = ({ free }) => {
   const t = useT();
   const { locale } = useLocale();
@@ -271,216 +290,218 @@ const InvoiceDetailsCard: React.FC<{ free: boolean }> = ({ free }) => {
                 </p>
               ))}
 
-            <div className="flex gap-6">
-              {(['consumer', 'business'] as const).map((kind) => (
-                <label key={kind} className="flex items-center gap-2 text-sm text-gray-700">
+            <WhileNothingIsInvoiced open={party != null}>
+              <div className="flex gap-6">
+                {(['consumer', 'business'] as const).map((kind) => (
+                  <label key={kind} className="flex items-center gap-2 text-sm text-gray-700">
+                    <input
+                      type="radio"
+                      name="billing-party-kind"
+                      checked={form.kind === kind}
+                      onChange={() => set('kind', kind)}
+                    />
+                    {kind === 'consumer'
+                      ? t('billing.party.kindConsumer')
+                      : t('billing.party.kindBusiness')}
+                  </label>
+                ))}
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="party-name">{t('billing.party.name')}</label>
+                <input
+                  id="party-name"
+                  className={inputClass}
+                  value={form.name}
+                  onChange={(e) => set('name', e.target.value)}
+                  required
+                  maxLength={200}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="party-address1">{t('billing.party.addressLine1')}</label>
+                <input
+                  id="party-address1"
+                  className={inputClass}
+                  value={form.addressLine1}
+                  onChange={(e) => set('addressLine1', e.target.value)}
+                  required
+                  maxLength={200}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="party-address2">{t('billing.party.addressLine2')}</label>
+                <input
+                  id="party-address2"
+                  className={inputClass}
+                  value={form.addressLine2 ?? ''}
+                  onChange={(e) => set('addressLine2', e.target.value)}
+                  maxLength={200}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className={labelClass} htmlFor="party-postal">{t('billing.party.postalCode')}</label>
                   <input
-                    type="radio"
-                    name="billing-party-kind"
-                    checked={form.kind === kind}
-                    onChange={() => set('kind', kind)}
+                    id="party-postal"
+                    className={inputClass}
+                    value={form.postalCode}
+                    onChange={(e) => set('postalCode', e.target.value)}
+                    required
+                    maxLength={16}
                   />
-                  {kind === 'consumer'
-                    ? t('billing.party.kindConsumer')
-                    : t('billing.party.kindBusiness')}
-                </label>
-              ))}
-            </div>
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="party-city">{t('billing.party.city')}</label>
+                  <input
+                    id="party-city"
+                    className={inputClass}
+                    value={form.city}
+                    onChange={(e) => set('city', e.target.value)}
+                    required
+                    maxLength={100}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="party-country">{t('billing.party.country')}</label>
+                  <select
+                    id="party-country"
+                    className={inputClass}
+                    value={form.countryCode}
+                    onChange={(e) => set('countryCode', e.target.value)}
+                  >
+                    {countries.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-            <div>
-              <label className={labelClass} htmlFor="party-name">{t('billing.party.name')}</label>
-              <input
-                id="party-name"
-                className={inputClass}
-                value={form.name}
-                onChange={(e) => set('name', e.target.value)}
-                required
-                maxLength={200}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass} htmlFor="party-address1">{t('billing.party.addressLine1')}</label>
-              <input
-                id="party-address1"
-                className={inputClass}
-                value={form.addressLine1}
-                onChange={(e) => set('addressLine1', e.target.value)}
-                required
-                maxLength={200}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass} htmlFor="party-address2">{t('billing.party.addressLine2')}</label>
-              <input
-                id="party-address2"
-                className={inputClass}
-                value={form.addressLine2 ?? ''}
-                onChange={(e) => set('addressLine2', e.target.value)}
-                maxLength={200}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label className={labelClass} htmlFor="party-postal">{t('billing.party.postalCode')}</label>
+                <label className={labelClass} htmlFor="party-invoice-email">{t('billing.party.invoiceEmail')}</label>
                 <input
-                  id="party-postal"
+                  id="party-invoice-email"
+                  type="email"
                   className={inputClass}
-                  value={form.postalCode}
-                  onChange={(e) => set('postalCode', e.target.value)}
+                  value={form.invoiceEmail ?? ''}
+                  onChange={(e) => set('invoiceEmail', e.target.value)}
                   required
-                  maxLength={16}
+                  maxLength={254}
+                  autoComplete="email"
                 />
+                <p className="mt-1 text-xs text-gray-500">{t('billing.party.invoiceEmailHint')}</p>
               </div>
-              <div>
-                <label className={labelClass} htmlFor="party-city">{t('billing.party.city')}</label>
-                <input
-                  id="party-city"
-                  className={inputClass}
-                  value={form.city}
-                  onChange={(e) => set('city', e.target.value)}
-                  required
-                  maxLength={100}
-                />
-              </div>
-              <div>
-                <label className={labelClass} htmlFor="party-country">{t('billing.party.country')}</label>
-                <select
-                  id="party-country"
-                  className={inputClass}
-                  value={form.countryCode}
-                  onChange={(e) => set('countryCode', e.target.value)}
-                >
-                  {countries.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
 
-            <div>
-              <label className={labelClass} htmlFor="party-invoice-email">{t('billing.party.invoiceEmail')}</label>
-              <input
-                id="party-invoice-email"
-                type="email"
-                className={inputClass}
-                value={form.invoiceEmail ?? ''}
-                onChange={(e) => set('invoiceEmail', e.target.value)}
-                required
-                maxLength={254}
-                autoComplete="email"
-              />
-              <p className="mt-1 text-xs text-gray-500">{t('billing.party.invoiceEmailHint')}</p>
-            </div>
-
-            {form.kind === 'business' && (
-              <div>
-                <label className={labelClass} htmlFor="party-vat">{t('billing.party.vatNumber')}</label>
-                <input
-                  id="party-vat"
-                  className={inputClass}
-                  value={form.vatNumber ?? ''}
-                  onChange={(e) => set('vatNumber', e.target.value)}
-                  maxLength={32}
-                />
-                {/* The check status describes the STORED number (the server
-                    joins on it), so it renders only when one exists — a draft
-                    in the field above has no status until it is saved. */}
-                {party?.kind === 'business' && party.vatNumber && (
-                  <div className="mt-2 text-sm space-y-1">
-                    {/* Each answer is announced on its own line, not on this
-                        wrapper: it also holds the check button, and a live
-                        region must not hold a control. */}
-                    {checkMutation.isPending ? (
-                      <p role="status" className="flex items-center gap-1 text-gray-500">
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        {t('billing.party.vat.checking')}
-                      </p>
-                    ) : consultation ? (
-                      consultation.valid ? (
-                        <div role="status" className="space-y-1">
-                          <p className="text-green-700">
-                            {t('billing.party.vat.valid', { date: dateTime(consultation.checkedAt) })}
-                          </p>
-                          {consultation.traderName && (
-                            <p className="text-gray-600">
-                              {t('billing.party.vat.registeredTo', { name: consultation.traderName })}
-                            </p>
-                          )}
-                          <p className="text-gray-600">
-                            {consultation.consultationNumber
-                              ? t('billing.party.vat.consultationNumber', {
-                                  number: consultation.consultationNumber,
-                                })
-                              : t('billing.party.vat.unqualified')}
-                          </p>
-                        </div>
-                      ) : (
-                        <p role="status" className="text-red-800">
-                          {t('billing.party.vat.invalid', { date: dateTime(consultation.checkedAt) })}
+              {form.kind === 'business' && (
+                <div>
+                  <label className={labelClass} htmlFor="party-vat">{t('billing.party.vatNumber')}</label>
+                  <input
+                    id="party-vat"
+                    className={inputClass}
+                    value={form.vatNumber ?? ''}
+                    onChange={(e) => set('vatNumber', e.target.value)}
+                    maxLength={32}
+                  />
+                  {/* The check status describes the STORED number (the server
+                      joins on it), so it renders only when one exists — a draft
+                      in the field above has no status until it is saved. */}
+                  {party?.kind === 'business' && party.vatNumber && (
+                    <div className="mt-2 text-sm space-y-1">
+                      {/* Each answer is announced on its own line, not on this
+                          wrapper: it also holds the check button, and a live
+                          region must not hold a control. */}
+                      {checkMutation.isPending ? (
+                        <p role="status" className="flex items-center gap-1 text-gray-500">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          {t('billing.party.vat.checking')}
                         </p>
-                      )
-                    ) : (
-                      <p className="text-gray-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
-                        {t('billing.party.vat.notChecked')}
-                      </p>
-                    )}
-                    {checkMutation.isError && (
-                      <p role="alert" className="text-red-800">
-                        <span className="font-medium">{t('billing.party.vat.checkFailed')}</span>{' '}
-                        {serverMessage(checkMutation.error)}
-                      </p>
-                    )}
-                    {!checkMutation.isPending && (
-                      <button
-                        type="button"
-                        onClick={() => checkMutation.mutate()}
-                        className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                      >
-                        {t('billing.party.vat.checkNow')}
-                      </button>
-                    )}
-                  </div>
+                      ) : consultation ? (
+                        consultation.valid ? (
+                          <div role="status" className="space-y-1">
+                            <p className="text-green-700">
+                              {t('billing.party.vat.valid', { date: dateTime(consultation.checkedAt) })}
+                            </p>
+                            {consultation.traderName && (
+                              <p className="text-gray-600">
+                                {t('billing.party.vat.registeredTo', { name: consultation.traderName })}
+                              </p>
+                            )}
+                            <p className="text-gray-600">
+                              {consultation.consultationNumber
+                                ? t('billing.party.vat.consultationNumber', {
+                                    number: consultation.consultationNumber,
+                                  })
+                                : t('billing.party.vat.unqualified')}
+                            </p>
+                          </div>
+                        ) : (
+                          <p role="status" className="text-red-800">
+                            {t('billing.party.vat.invalid', { date: dateTime(consultation.checkedAt) })}
+                          </p>
+                        )
+                      ) : (
+                        <p className="text-gray-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                          {t('billing.party.vat.notChecked')}
+                        </p>
+                      )}
+                      {checkMutation.isError && (
+                        <p role="alert" className="text-red-800">
+                          <span className="font-medium">{t('billing.party.vat.checkFailed')}</span>{' '}
+                          {serverMessage(checkMutation.error)}
+                        </p>
+                      )}
+                      {!checkMutation.isPending && (
+                        <button
+                          type="button"
+                          onClick={() => checkMutation.mutate()}
+                          className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                        >
+                          {t('billing.party.vat.checkNow')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* The treatment describes the STORED buyer, like the VIES status
+                  above — a draft in the form has no treatment until saved. */}
+              {party != null && treatmentText != null && (
+                <p className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg p-3">
+                  <span className="font-medium text-gray-700">
+                    {t('billing.party.vat.treatmentLabel')}
+                  </span>{' '}
+                  {treatmentText}
+                </p>
+              )}
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={mutation.isPending}
+                  className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium"
+                >
+                  {mutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {t('billing.party.save')}
+                </button>
+                {saved && (
+                  <span role="status" className="text-sm text-green-700">
+                    {t('billing.party.saved')}
+                  </span>
+                )}
+                {mutation.isError && (
+                  <span role="alert" className="text-sm text-red-800">
+                    <span className="font-medium">{t('billing.party.saveFailed')}</span>{' '}
+                    {serverMessage(mutation.error)}
+                  </span>
                 )}
               </div>
-            )}
-
-            {/* The treatment describes the STORED buyer, like the VIES status
-                above — a draft in the form has no treatment until saved. */}
-            {party != null && treatmentText != null && (
-              <p className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg p-3">
-                <span className="font-medium text-gray-700">
-                  {t('billing.party.vat.treatmentLabel')}
-                </span>{' '}
-                {treatmentText}
-              </p>
-            )}
-
-            <div className="flex items-center gap-3">
-              <button
-                type="submit"
-                disabled={mutation.isPending}
-                className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium"
-              >
-                {mutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                {t('billing.party.save')}
-              </button>
-              {saved && (
-                <span role="status" className="text-sm text-green-700">
-                  {t('billing.party.saved')}
-                </span>
-              )}
-              {mutation.isError && (
-                <span role="alert" className="text-sm text-red-800">
-                  <span className="font-medium">{t('billing.party.saveFailed')}</span>{' '}
-                  {serverMessage(mutation.error)}
-                </span>
-              )}
-            </div>
+            </WhileNothingIsInvoiced>
           </form>
         )}
       </div>
@@ -502,14 +523,19 @@ const InvoiceDetailsCard: React.FC<{ free: boolean }> = ({ free }) => {
  * T8). The two agree: the line says nothing is charged during the alpha, the
  * tier says nothing is invoiced on Free.
  *
- * The second sentence is the free tier's own, word for word (owner,
+ * The second sentence was the free tier's own, word for word (owner,
  * 2026-09-24, 0131 open question 7: *"show the free tier's 'not needed' text
  * instead, also in the second sentence"*), and the invoice details card says
- * the same during the alpha, on every tier.
+ * that sentence during the alpha, on every tier, as it did.
+ *
+ * SINCE WORKPLAN 0189 T6 (F29) the second sentence says what the page is:
+ * *"This page shows what you use. It is not a bill."* Up here *"Not needed
+ * while your tier is free"* had lost the form it speaks of, and a tester read
+ * it over a tier's price. The card keeps it, beside its form.
  *
  * A viewer or member is shown no figures and no invoice details (the reads
  * are owner and admin only), so they read the first sentence alone: the
- * second is about a form they are not shown.
+ * second is about figures they are not shown.
  */
 const Subtitle: React.FC<{ figuresShown: boolean }> = ({ figuresShown }) => {
   const t = useT();
@@ -520,7 +546,7 @@ const Subtitle: React.FC<{ figuresShown: boolean }> = ({ figuresShown }) => {
       {figuresShown && (
         <>
           {' '}
-          {t('billing.party.notNeeded')}
+          {t('billing.alpha.measure')}
         </>
       )}
     </p>
@@ -641,6 +667,12 @@ const WhatMoved: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
  * bought cover the data (a top-up keeps the tier), more ran at the same time
  * than the tier runs, or more moved than its ceiling. During the alpha the
  * panel names what was used, as it always did, under its old title.
+ *
+ * NO PRICE BESIDE THE NAME DURING THE ALPHA (workplan 0189 T6, F29). *Small ·
+ * €5.00 per month* under the word Billing read as owed, to a person the line
+ * above had just told nothing is charged. The prices stay, because the
+ * measurement is worth trying (0121 T4): one sentence under the name says
+ * what this use would cost after the Alpha, by the month and by the year.
  */
 const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
   const t = useT();
@@ -658,7 +690,7 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
             <span className="text-lg font-semibold text-gray-900">{tierName(t, tier)}</span>
             {isFreeTier(tier) ? (
               <span className="font-medium">{t('billing.tierFree')}</span>
-            ) : (
+            ) : isAlpha() ? null : (
               <span className="font-medium">
                 {currency(tier.monthlyCents, 'EUR')} {t('billing.tierPerMonth')}
                 {' · '}
@@ -666,6 +698,14 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
               </span>
             )}
           </div>
+          {isAlpha() && !isFreeTier(tier) && (
+            <p className="text-sm text-gray-700">
+              {t('billing.alpha.after', {
+                monthly: currency(tier.monthlyCents, 'EUR'),
+                annual: currency(tier.annualCents, 'EUR'),
+              })}
+            </p>
+          )}
           {usage.holds && usage.billed.picked ? (
             // A tier the person picked is above what was used (0157 T6).
             <p className="text-sm text-gray-600">{t('billing.tierPicked', { tier: tierName(t, tier) })}</p>
