@@ -26,6 +26,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the page said nothing. It now says: *"The sign-in at Google was not finished. Nothing was
   saved. Press Connect with Google to try again."* Once the test has answered, the line that
   said it was being tested goes.
+- **One address for the Google cards** (0189 T11). Where Google asks for mail and files apart, you
+  sign in three times. Each card asked for the address again, and said the same four paragraphs
+  about its button. The address is typed once now. The later cards say *Same address as above*,
+  with a tick you can take off. The paragraphs stand once, above the cards. One line says how
+  often and for what: *"You sign in at Google three times: for calendar and contacts, for email,
+  and for files. It is the same account each time."* On a phone the screen is 150 words shorter.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

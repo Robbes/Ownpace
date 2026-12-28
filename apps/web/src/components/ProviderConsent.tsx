@@ -911,9 +911,26 @@ export const ProviderConsentPanel: React.FC<{
    * button, and leaves this out.
    */
   readonly result?: React.ReactNode;
-}> = ({ consent, className = 'mt-4', primary = false, tokenInView = !consent.deploymentClient, saveButton, result }) => {
+  /**
+   * The lines about the button stand elsewhere, once for several buttons of
+   * one provider (workplan 0189 T11, F6: three Google cards each said the same
+   * four paragraphs). The door draws `ConsentLines` itself, above its cards,
+   * and hands in the `idBase` it gave them. The panel then draws none, and its
+   * button is still described by the line that must be heard before pressing.
+   */
+  readonly linesAt?: string | undefined;
+}> = ({
+  consent,
+  className = 'mt-4',
+  primary = false,
+  tokenInView = !consent.deploymentClient,
+  saveButton,
+  result,
+  linesAt,
+}) => {
   const t = useT();
-  const linesId = React.useId();
+  const ownLinesId = React.useId();
+  const linesId = linesAt ?? ownLinesId;
   if (!consent.isGrantKind) return null;
   const { words, toCheck } = consent;
   const cameBack = consent.note === 'received' || toCheck !== null;
@@ -984,12 +1001,14 @@ export const ProviderConsentPanel: React.FC<{
         </p>
       )}
       {result}
-      <ConsentLines
-        provider={consent.provider}
-        asked={consent.asked}
-        idBase={linesId}
-        tokenInView={tokenInView}
-      />
+      {linesAt === undefined && (
+        <ConsentLines
+          provider={consent.provider}
+          asked={consent.asked}
+          idBase={linesId}
+          tokenInView={tokenInView}
+        />
+      )}
       {/* Where it was: it reads on from the line about an app's own browser,
           above it (`ConsentWindowLink`). Brought into view like an answer,
           since a press that opened no window looks like one that did nothing. */}

@@ -7948,7 +7948,10 @@ describe('two windows of one provider, open at once (0108 T8 (e))', () => {
       await next();
       // One Google account, where mail and files each take a sign-in of their own.
       const cards = ['email', 'files'].map((type) => page.getByRole('listitem').filter({ hasText: `One sign-in: ${type}` })); // start.connect.asks
-      for (const card of cards) await card.getByRole('textbox', { name: 'Username' }).fill('anna@example.org');
+      // Its address is typed once, in the first Google card, and the cards for
+      // mail and files follow it (workplan 0189 T11, F6).
+      await page.getByRole('listitem').filter({ hasText: 'One sign-in: calendar' }).getByRole('textbox', { name: 'Username' }).fill('anna@example.org');
+      for (const card of cards) expect(await card.getByRole('textbox', { name: 'Username' }).count()).toBe(0);
       const own = ['gmail', 'google-drive'].map((type) => `${type}, anna@example.org: ${signInFor(type)}`);
       await connectsEach(l, cards, 0, own, 'Connected as anna@example.org'); // start.connect.as
     } finally {
@@ -8113,6 +8116,122 @@ describe('the answer after the provider’s window, on a phone, in Dutch (0189 T
       await expectItFitsAPhone(page, 'Add an account with the result of a sign-in under the button');
       expect(apiMisses.slice(missesBefore), 'the form called endpoints with no fixture').toEqual([]);
       expectClean(l, 'the answer after the provider’s window, on a phone');
+      await page.context().close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * ONE ADDRESS FOR THE GOOGLE CARDS, ON A PHONE, IN DUTCH (workplan 0189 T11
+ * and T20; the review of 2026-12-27, F6).
+ *
+ * Where Google's restricted scopes are not declared, a Gmail user signs in at
+ * Google three times. The review walked it on a phone: three cards, each with
+ * its own *Gebruikersnaam*, the same four paragraphs about its button, two
+ * folds, a question and two links. The address typed in the first card left
+ * the other two empty. For Google alone the screen was 3,226 pixels high and
+ * 470 words long.
+ *
+ * The unit tests hold what each card asks and what each press names. What only
+ * a browser shows is the screen a person scrolls through: how many words it
+ * holds, whether it fits a phone, and what the served bundle sends when the
+ * button of a card without a box is tapped.
+ */
+describe('one address for the Google cards, on a phone, in Dutch (0189 T11)', () => {
+  /** Words a person reads on the screen: what stands between spaces, with a letter or a digit in it. */
+  const wordsOf = (text: string): number => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  /**
+   * How many words the screen may hold with Google's three cards on it. It
+   * held 410 in this build, and holds 256 since the address and the lines
+   * about the button are said once. The ceiling leaves room for a sentence,
+   * and not for a paragraph in every card again.
+   */
+  const WORDS_AT_MOST = 280;
+
+  it('asks for the address once, says the lines about the button once, and sends the first card’s address for the others', async () => {
+    const ACCOUNT = 'anna@example.org';
+    const redirectUri = `${BASE}/api/migrations/google/callback`;
+    const AUTHORIZE = 'POST /api/migrations/google/authorize';
+    const added: Record<string, unknown> = {
+      ...startFlowFixtures().added,
+      'GET /api/connections': { connections: [] },
+      [AUTHORIZE]: new FromBody(() => ({ url: `https://accounts.google.com/o/oauth2/v2/auth?state=ui-smoke`, redirectUri })),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    const asked = (): Array<{ sourceType?: string; account?: string }> =>
+      apiBodies.slice(bodiesBefore).filter((b) => b.key === AUTHORIZE).map((b) => b.body as { sourceType?: string; account?: string });
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.context().route('https://accounts.google.com/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html><p>Google</p>' }),
+      );
+      const next = () => page.getByRole('button', { name: 'Volgende', exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+      await next();
+      await page.getByRole('checkbox', { name: 'Google' }).check();
+      await next();
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await next();
+      await page.getByRole('heading', { level: 2, name: 'Uw accounts verbinden' }).waitFor({ timeout: 10_000 }); // start.connect.heading
+
+      // ONE LINE says how often, and what each sign-in is for (start.connect.googleSignIns).
+      await page
+        .getByText(
+          'U meldt zich drie keer aan bij Google: voor agenda, contacten en taken, voor e-mail en voor bestanden. Het is steeds hetzelfde account.',
+        )
+        .waitFor({ timeout: 10_000 });
+
+      // THE ADDRESS IS ASKED ONCE. The first card has the box, the other two a tick.
+      const card = (asks: string): Locator => page.getByRole('listitem').filter({ hasText: `Eén aanmelding: ${asks}` }); // start.connect.asks
+      const [account, mail, files] = [card('agenda'), card('e-mail'), card('bestanden')];
+      const boxes = page.getByRole('textbox', { name: /^Gebruikersnaam/ }); // account.sourceUsername
+      expect(await boxes.count()).toBe(1);
+      expect(await account.getByRole('textbox', { name: /^Gebruikersnaam/ }).count()).toBe(1);
+      for (const later of [mail, files]) {
+        expect(await later.getByRole('checkbox', { name: 'Hetzelfde adres als hierboven', exact: true }).isChecked()).toBe(true); // start.connect.sameAddress
+      }
+
+      // THE LINES ABOUT THE BUTTON STAND ONCE, above the three cards.
+      for (const line of [
+        'Opent de aanmeldpagina van Google, waar u Ownpace toegang geeft.', // account.google.connect.hint
+        'Wat we met uw gegevens doen, en onder welke voorwaarden:', // account.consent.legal
+      ]) {
+        expect(await page.getByText(line).count(), `"${line}" is said more than once`).toBe(1);
+        expect(await page.getByRole('listitem').filter({ hasText: line }).count(), `"${line}" is said inside a card`).toBe(0);
+      }
+
+      // HOW MUCH THERE IS TO READ (`WORDS_AT_MOST`).
+      await l.settled();
+      const words = wordsOf(await page.innerText('main'));
+      expect(words, `the screen holds ${words} words`).toBeLessThanOrEqual(WORDS_AT_MOST);
+
+      // A CARD WITHOUT A BOX SENDS THE FIRST CARD'S ADDRESS.
+      const connect = (at: Locator): Locator => at.getByRole('button', { name: 'Verbinden met Google', exact: true }); // account.google.connect
+      expect(await connect(mail).isDisabled(), 'the button of a later card did not wait for the address').toBe(true);
+      await boxes.fill(ACCOUNT);
+      for (const [at, sourceType] of [[mail, 'gmail'], [files, 'google-drive']] as const) {
+        await expect.poll(() => connect(at).isEnabled(), { timeout: 10_000 }).toBe(true);
+        const opened = page.waitForEvent('popup', { timeout: 10_000 });
+        await connect(at).tap();
+        await (await opened).close();
+        await expect.poll(() => asked().find((a) => a.sourceType === sourceType)?.account, { timeout: 10_000 }).toBe(ACCOUNT);
+      }
+
+      // A CARD CAN STILL TAKE ITS OWN: the tick off, and its box is back, empty.
+      await files.getByRole('checkbox', { name: 'Hetzelfde adres als hierboven', exact: true }).tap();
+      const own = files.getByRole('textbox', { name: /^Gebruikersnaam/ });
+      await own.waitFor({ timeout: 5_000 });
+      expect(await own.inputValue()).toBe('');
+      expect(await boxes.count()).toBe(2);
+
+      await expectItFitsAPhone(page, 'Connect your accounts with three Google cards');
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expect(l.errors, 'the page raised errors in the browser').toEqual([]);
       await page.context().close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];

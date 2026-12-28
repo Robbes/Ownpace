@@ -424,14 +424,19 @@ describe('What moves? (screen 3)', () => {
 });
 
 describe('Connect your accounts (screen 4, what it will ask)', () => {
-  it('says before the first sign-in that Google takes three here, and why', async () => {
+  it('says before the first sign-in that Google takes three here, and what each is for', async () => {
     const user = userEvent.setup();
     renderAt();
     await toWhatMoves(user, ['Google']);
     await user.click(next());
     expect(screen.getByRole('heading', { level: 2, name: 'Connect your accounts' })).toHaveFocus();
+    // It counted (*so this takes 3 sign-ins*) and gave no reason a person
+    // could use. It says what each sign-in is for now (workplan 0189 T11, F6;
+    // `one-address-for-the-google-cards.unit.test.tsx` holds the rest).
     expect(
-      screen.getByText('Google asks for mail and files apart on this service, so this takes 3 sign-ins.'),
+      screen.getByText(
+        'You sign in at Google three times: for calendar, contacts, and tasks, for email, and for files. It is the same account each time.',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -443,7 +448,7 @@ describe('Connect your accounts (screen 4, what it will ask)', () => {
     renderAt();
     await toWhatMoves(user, ['Google']);
     await user.click(next());
-    expect(screen.queryByText(/Google asks for mail and files apart/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You sign in at Google/)).not.toBeInTheDocument();
     expect(screen.getByText('One sign-in: email, calendar, contacts, files, and tasks')).toBeInTheDocument();
   });
 });
@@ -1347,6 +1352,9 @@ describe('someone else connects their own accounts, by a link where one reaches 
         signed: () => undefined,
         keep: () => undefined,
         choose: () => undefined,
+        // The address typed for a link is kept with the accounts (0189 T11).
+        values: () => ({}),
+        onValues: () => () => undefined,
       } as unknown as Accounts;
       render(
         <LocaleProvider>

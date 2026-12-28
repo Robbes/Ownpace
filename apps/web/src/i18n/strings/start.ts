@@ -86,7 +86,18 @@ export const en = {
     'Google lets other apps read only the photos they uploaded themselves, so its export is the one way to a whole library.',
   'start.what.export.askNow': 'It can take a few days to prepare, so ask for it now:',
   'start.connect.heading': 'Connect your accounts',
-  'start.connect.googleApart': 'Google asks for mail and files apart on this service, so this takes {n} sign-ins.',
+  // Above the Google cards, where there is more than one to sign in to
+  // (workplan 0189 T11, F6). It said *Google asks for mail and files apart on
+  // this service, so this takes {n} sign-ins.*, which counted and gave no
+  // reason a person could use. {times} is one of the two below, and {what}
+  // lists what each sign-in is for, from the kinds that were ticked.
+  'start.connect.googleSignIns': 'You sign in at Google {times}: {what}. It is the same account each time.',
+  'start.connect.googleSignIns.2': 'twice',
+  'start.connect.googleSignIns.3': 'three times',
+  'start.connect.googleSignIns.for': 'for {types}',
+  // On each Google card after the first, in place of its own address box
+  // (0189 T11, F6): the same address was typed three times.
+  'start.connect.sameAddress': 'Same address as above',
   'start.connect.asks': 'One sign-in: {types}',
   'start.connect.check': 'Check the sign-in',
   'start.connect.as': 'Connected as {account}',
@@ -332,7 +343,11 @@ export const nl: Record<keyof typeof en, string> = {
     "Google laat andere apps alleen de foto's lezen die via die app waren geüpload, dus de Takeout-export is de enige manier om alles te kopiëren.",
   'start.what.export.askNow': 'Het klaarzetten kan een paar dagen duren, dus vraag het alvast aan:',
   'start.connect.heading': 'Uw accounts verbinden',
-  'start.connect.googleApart': 'Google vraagt op deze dienst apart om e-mail en bestanden, dus dit zijn {n} aanmeldingen.',
+  'start.connect.googleSignIns': 'U meldt zich {times} aan bij Google: {what}. Het is steeds hetzelfde account.',
+  'start.connect.googleSignIns.2': 'twee keer',
+  'start.connect.googleSignIns.3': 'drie keer',
+  'start.connect.googleSignIns.for': 'voor {types}',
+  'start.connect.sameAddress': 'Hetzelfde adres als hierboven',
   'start.connect.asks': 'Eén aanmelding: {types}',
   'start.connect.check': 'Aanmelding controleren',
   'start.connect.as': 'Verbonden als {account}',
