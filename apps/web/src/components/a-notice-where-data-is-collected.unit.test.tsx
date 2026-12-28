@@ -292,6 +292,92 @@ describe('the Connect buttons', () => {
   }
 });
 
+/**
+ * A PASSWORD THE MEMBER TYPES (workplan 0189 T4, F8). The notice stood beside
+ * the Google, Microsoft and Dropbox buttons only. A card that takes a password
+ * said nothing of what becomes of it and linked no policy, while a relative's
+ * own password card says all of it. At each door where a member types one: the
+ * account form on Accounts, and the same form in *Start a migration*.
+ */
+describe('a card that takes a password', () => {
+  const KEPT = {
+    en: 'We store it encrypted, and no screen shows it again. Whoever runs Ownpace’s server could technically read it. Delete the account under Accounts and our copy is gone.',
+    nl: 'Wij bewaren het versleuteld, en geen scherm toont het nog. Wie de server van Ownpace beheert, kan het technisch gezien lezen. Verwijdert u het account onder Accounts, dan is onze kopie weg.',
+  } as const;
+  const form = (role: 'source' | 'target', type: string, variant?: 'flow') => (
+    <AccountForm
+      role={role}
+      type={type}
+      {...(variant ? { variant } : {})}
+      values={{}}
+      onValues={() => {}}
+      displayName="Anna"
+      onDisplayName={() => {}}
+      onAdded={() => {}}
+    />
+  );
+  const notice = () => document.querySelector<HTMLElement>('[data-password-notice]');
+
+  for (const locale of LOCALES) {
+    for (const [role, type] of [
+      ['source', 'imap'],
+      ['source', 'apple'],
+      ['target', 'soverin'],
+      ['target', 'nextcloud'],
+    ] as const) {
+      it(`${locale}: ${role} ${type} says what becomes of the password, and links the policy beside it`, async () => {
+        wrap(locale, form(role, type), '/connections', '/connections');
+        await waitFor(() => expect(notice()).not.toBeNull());
+        expect(notice()!.textContent).toContain(KEPT[locale]);
+        expect(notice()).toContainElement(await theLink('privacy', locale));
+      });
+    }
+
+    it(`${locale}: and in Start a migration, on the same form`, async () => {
+      wrap(locale, form('source', 'imap', 'flow'), '/start', '/start');
+      await waitFor(() => expect(notice()).not.toBeNull());
+      expect(notice()!.textContent).toContain(KEPT[locale]);
+      expect(notice()).toContainElement(await theLink('privacy', locale));
+    });
+
+    it(`${locale}: stands under the password box, before the button that sends it`, async () => {
+      wrap(locale, form('source', 'imap'), '/connections', '/connections');
+      await waitFor(() => expect(notice()).not.toBeNull());
+      const box = document.querySelector('input[type="password"]')!;
+      const send = screen.getByRole('button', { name: STRINGS[locale]['connections.addAndTest'] });
+      expect(box.compareDocumentPosition(notice()!) & Node.DOCUMENT_POSITION_FOLLOWING, 'the notice stands above the box').toBeTruthy();
+      expect(notice()!.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING, 'the notice stands under the button').toBeTruthy();
+    });
+
+    it(`${locale}: a card that asks for no password says nothing of one`, async () => {
+      wrap(locale, form('source', 'google'), '/connections', '/connections');
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: STRINGS[locale]['account.google.connect'] })).toBeTruthy(),
+      );
+      expect(notice()).toBeNull();
+    });
+
+    it(`${locale}: an appliance says nothing of Ownpace's server, which is not the one it runs on`, async () => {
+      editionFlag.selfhost = true;
+      wrap(locale, form('source', 'imap'), '/connections', '/connections');
+      await waitFor(() => expect(document.querySelector('input[type="password"]')).not.toBeNull());
+      expect(notice()).toBeNull();
+    });
+  }
+
+  it('says what the privacy policy says: encrypted, the person who runs the machine, and gone when the account is deleted', async () => {
+    // §4.1: "Encrypted at rest". §4.5: "The person who runs the machine can
+    // technically reach the database, and the key that protects your
+    // credentials." §9: "The access on a connection goes when you delete that
+    // connection".
+    expect(KEPT.en).toMatch(/encrypted/);
+    expect(KEPT.en).toMatch(/Whoever runs Ownpace’s server could technically read it/);
+    expect(KEPT.en).toMatch(/Delete the account .* our copy is gone/);
+    expect(STRINGS.en['account.password.kept']).toBe(KEPT.en);
+    expect(STRINGS.nl['account.password.kept']).toBe(KEPT.nl);
+  });
+});
+
 describe('the report form', () => {
   beforeEach(() => {
     getMock.mockImplementation(async (url: string) => {

@@ -77,6 +77,49 @@ describe('the provider\'s own vocabulary', () => {
   });
 });
 
+/**
+ * A normal password typed into such a box came back as *"The server did not
+ * accept these sign-in details"*, and a frightened person typed the same one
+ * again (workplan 0189 T4, F8). Apple's card said which password it wants, and
+ * the plain cards said nothing.
+ */
+describe('a card that takes a password says an app password may be wanted (workplan 0189 T4)', () => {
+  const passwordOf = (role: 'source' | 'target', type: string) =>
+    credentialFieldsFor(role, type).find((f) => f.key === 'password');
+
+  it.each([
+    ['source', 'imap'],
+    ['source', 'caldav'],
+    ['source', 'carddav'],
+    ['source', 'webdav'],
+    ['target', 'jmap'],
+    ['target', 'imap'],
+    ['target', 'caldav'],
+    ['target', 'carddav'],
+    ['target', 'webdav'],
+    ['target', 'soverin'],
+    ['target', 'nextcloud'],
+  ] as const)('%s %s', (role, type) => {
+    expect(passwordOf(role, type)?.hintKey).toBe('account.password.hint');
+  });
+
+  it('leaves a card its own sentence where it has one', () => {
+    expect(passwordOf('source', 'apple')?.hintKey).toBe('account.appleAppPassword.hint');
+    expect(passwordOf('target', 'cirrux')?.hintKey).toBe('account.cirruxAppPassword.hint');
+    expect(passwordOf('target', 'infomaniak')?.hintKey).toBe('account.infomaniakSyncPassword.hint');
+  });
+
+  it('says it of no box that is not a password', () => {
+    for (const role of ['source', 'target'] as const) {
+      for (const type of ['imap', 'caldav', 'jmap', 'soverin', 'nextcloud']) {
+        for (const field of credentialFieldsFor(role, type)) {
+          if (field.key !== 'password') expect(field.hintKey).not.toBe('account.password.hint');
+        }
+      }
+    }
+  });
+});
+
 describe('unknown types', () => {
   it('answer an empty list rather than a plausible default', () => {
     expect(credentialFieldsFor('source', 'not-a-provider')).toEqual([]);
@@ -250,8 +293,11 @@ describe('the cirrux door (workplan 0160 T1)', () => {
     // Cirrux refuses the account's own password over IMAP and DAV, so the box
     // says which password it wants before Test has to.
     expect(fields.find((f) => f.key === 'password')?.hintKey).toBe('account.cirruxAppPassword.hint');
-    // And only Cirrux's box says so: Soverin's password box is unchanged.
-    expect(credentialFieldsFor('target', 'soverin').find((f) => f.key === 'password')?.hintKey).toBeUndefined();
+    // And only Cirrux's box says Cirrux's sentence: Soverin's says the one
+    // every plain password box says (workplan 0189 T4).
+    expect(credentialFieldsFor('target', 'soverin').find((f) => f.key === 'password')?.hintKey).toBe(
+      'account.password.hint',
+    );
   });
 
   it('is named Cirrux on screen, in both languages', () => {

@@ -58,6 +58,7 @@ import { WhoWritesAccountLink } from '../components/WhoWritesEntry.tsx';
 import { FAILURE_KEY } from '../i18n/failure-key.ts';
 import { SendItToUs } from '../components/SendItToUs.tsx';
 import { theirLinkPage } from '../components/SignInEnded.tsx';
+import { PasswordNotice } from '../components/PasswordNotice.tsx';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { serverMessage } from '../services/api.ts';
 import { Hint } from '../components/Hint.tsx';
@@ -750,6 +751,11 @@ const Row: React.FC<{
               </details>
             )}
           </div>
+          {/* What becomes of a new password typed above, and the policy
+              (workplan 0189 T4): under the box, before the button. */}
+          {[...fieldsInView, ...moreFields].some((f) => f.secret === true && /password/i.test(f.key)) && (
+            <PasswordNotice className="mt-3" />
+          )}
           {/* The lines under the button say the token box is below only
               where it is: in view, not folded away. */}
           <ProviderConsentPanel

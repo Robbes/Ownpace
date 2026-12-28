@@ -24,7 +24,7 @@ export const en = {
   'account.google.connect.needsClient': 'Enter the Client ID and client secret first.',
   // One sentence for every provider's consent: what lands is the same
   // token in the same box, and the same save-and-test follows.
-  'account.consent.received': 'Consent received — saving and testing this connection.',
+  'account.consent.received': 'Signed in. The account is being saved and tested.',
   // Said instead of it where nobody can tell whether the account that signed in
   // is the one that was named (2026-12-23, workplan 0108 T8 (e)): the person
   // looks, and presses the form's own button. {button} is that button's name,
@@ -390,6 +390,24 @@ export const en = {
   'account.sourcePassword': 'Password',
   'account.targetUsername': 'Username',
   'account.targetPassword': 'Password',
+  // Under a plain password box (workplan 0189 T4, F8): the cards for another mail
+  // provider, the DAV servers, Soverin and Nextcloud. *The* normal password and
+  // *the* provider, since a member often types a relative's.
+  'account.password.hint': 'Many providers want an app password here, not the normal password.',
+  'account.password.why':
+    'An app password is a separate password that you make for one app, in the security settings at the provider. You can delete it there whenever you like. The account’s own password stays as it is.',
+  // After a Test the server refused for its sign-in, on a card with that box. The
+  // refusal itself names no password, by its own rule (`REFUSED_LOGIN`): a token
+  // is refused the same way. This line stands only where a password was typed.
+  'account.password.refused':
+    'Was this the account’s normal password? Then make an app password at the provider and type that one.',
+  // WHAT BECOMES OF A PASSWORD A MEMBER TYPES (workplan 0189 T4, F8), under the
+  // box, with the privacy policy beside it. Held to that policy: encrypted at
+  // rest (§4.1), the person who runs the machine can technically reach the key
+  // (§4.5), and it goes when the account is deleted (§9). A relative's own card
+  // says the same of theirs (`grant.password.nobody`).
+  'account.password.kept':
+    'We store it encrypted, and no screen shows it again. Whoever runs Ownpace’s server could technically read it. Delete the account under Accounts and our copy is gone.',
   // The automatic cadence (workplan 0157 T7; the owner, 2026-10-05: "sync
   // slow down once a migration is in step: yes"): no schedule of its own,
   // what Start a migration makes, first in the chooser.
@@ -880,7 +898,7 @@ export const nl: Record<keyof typeof en, string> = {
   'account.google.connect.needsDomains':
     'Vink eerst aan wat u wilt migreren; de toestemming vraagt alleen daarom.',
   'account.google.connect.needsClient': 'Vul eerst de Client-ID en het clientsecret in.',
-  'account.consent.received': 'Toestemming ontvangen — de verbinding wordt opgeslagen en getest.',
+  'account.consent.received': 'Aangemeld. Het account wordt opgeslagen en getest.',
   'account.consent.whose':
     'U hebt zich aangemeld als {account}. Er is nog niets opgeslagen. Is dit het juiste account? Druk dan op {button}. Zo niet, druk dan opnieuw op {connect} en meld u aan met het juiste account.',
   'account.consent.whoseUnknown':
@@ -1112,6 +1130,13 @@ export const nl: Record<keyof typeof en, string> = {
   'account.sourcePassword': 'Wachtwoord',
   'account.targetUsername': 'Gebruikersnaam',
   'account.targetPassword': 'Wachtwoord',
+  'account.password.hint': 'Veel aanbieders vragen hier een app-wachtwoord, niet het gewone wachtwoord.',
+  'account.password.why':
+    'Een app-wachtwoord is een apart wachtwoord dat u voor één app maakt, in de beveiligingsinstellingen bij de aanbieder. U kunt het daar altijd weer verwijderen. Het eigen wachtwoord van het account blijft zoals het is.',
+  'account.password.refused':
+    'Was dit het gewone wachtwoord van het account? Maak dan bij de aanbieder een app-wachtwoord en typ dat.',
+  'account.password.kept':
+    'Wij bewaren het versleuteld, en geen scherm toont het nog. Wie de server van Ownpace beheert, kan het technisch gezien lezen. Verwijdert u het account onder Accounts, dan is onze kopie weg.',
   'account.schedule.automatic': 'Automatisch',
   'account.schedule.automatic.hint': '14 dagen elk uur, daarna elke 6 uur, vanaf dag 30 dagelijks.',
   'account.schedule.hourly': 'Elk uur',

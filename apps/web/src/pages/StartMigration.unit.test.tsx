@@ -534,6 +534,11 @@ describe('Connect your accounts (screen 4)', () => {
     await toWhatMoves(user, ['Another mail provider']);
     await onTo(user, 'Connect your accounts');
     await user.type(await screen.findByRole('textbox', { name: /^Username/ }), 'anna@example.org');
+    // Before the press, under the password box: which password many providers
+    // want, and in its fold what an app password is (workplan 0189 T4, F8).
+    expect(screen.getByText('Many providers want an app password here, not the normal password.')).toBeInTheDocument();
+    expect(screen.getByText(/An app password is a separate password that you make for one app/)).toBeInTheDocument();
+    expect(screen.queryByText(/Was this the account’s normal password\?/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Check the sign-in' }));
 
     expect(
@@ -541,6 +546,11 @@ describe('Connect your accounts (screen 4)', () => {
         'The server did not accept these sign-in details. Check them and test again. ' +
           'The mail server answered: NO [AUTHENTICATIONFAILED] Invalid credentials. Reference 1a2b3c4d.',
       ),
+    ).toBeInTheDocument();
+    // And after it, what to do if that was the normal one. The frightened
+    // answer was to type the same password again.
+    expect(
+      screen.getByText('Was this the account’s normal password? Then make an app password at the provider and type that one.'),
     ).toBeInTheDocument();
   });
 
