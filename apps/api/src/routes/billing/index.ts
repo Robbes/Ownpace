@@ -550,7 +550,7 @@ router.post('/ceiling/yes', authenticate, requireBillingWrite, async (req: Authe
     if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const parsed = YesSchema.safeParse(req.body);
     if (!parsed.success) {
-      const message = 'Say which way on (move_up or top_up), the tier and the price you were shown.';
+      const message = 'Say which way on (move_up or top_up), the plan and the price you were shown.';
       return void writeRefusal(res, 400, { error: 'invalid_yes', message });
     }
     if (!holdsAtCeiling(process.env.OWNPACE_STAGE)) {
@@ -579,7 +579,7 @@ router.post('/ceiling/yes', authenticate, requireBillingWrite, async (req: Authe
           ? 'What is offered has changed since the page was shown. Look at the new offer before saying yes.'
           : outcome.refused === 'no_top_up_on_free'
             ? 'Free has no top-up: from Free the way on is moving up.'
-            : 'There is no tier past this one. Talk to us.';
+            : 'There is no plan past this one. Talk to us.';
       return void writeRefusal(
         res,
         409,
@@ -670,7 +670,7 @@ router.post('/paths/yes', authenticate, requireBillingWrite, async (req: Authent
     if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const parsed = PathsYesSchema.safeParse(req.body);
     if (!parsed.success) {
-      const message = 'Say the tier and the price you were shown.';
+      const message = 'Say the plan and the price you were shown.';
       return void writeRefusal(res, 400, { error: 'invalid_yes', message });
     }
     if (!holdsAtCeiling(process.env.OWNPACE_STAGE)) {
@@ -757,7 +757,7 @@ router.get('/pick', authenticate, requireBillingRead, async (req: AuthenticatedR
     );
     res.json(pickBody(state, holdsAtCeiling(process.env.OWNPACE_STAGE)));
   } catch (error) {
-    serverFault(res, 'pick_failed', 'reading the tiers you may pick', error);
+    serverFault(res, 'pick_failed', 'reading the plans you may pick', error);
   }
 });
 
@@ -785,7 +785,7 @@ router.post('/pick', authenticate, requireBillingWrite, async (req: Authenticate
     if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const parsed = PickSchema.safeParse(req.body);
     if (!parsed.success) {
-      const message = 'Say the tier you pick and the monthly price you were shown.';
+      const message = 'Say the plan you pick and the monthly price you were shown.';
       return void writeRefusal(res, 400, { error: 'invalid_pick', message });
     }
     if (!holdsAtCeiling(process.env.OWNPACE_STAGE)) {
@@ -817,7 +817,7 @@ router.post('/pick', authenticate, requireBillingWrite, async (req: Authenticate
     }
     const holds = holdsAtCeiling(process.env.OWNPACE_STAGE);
     if (outcome.refused !== undefined) {
-      const message = 'What may be picked has changed since the page was shown. Look at the tiers again before picking.';
+      const message = 'What may be picked has changed since the page was shown. Look at the plans again before picking.';
       return void writeRefusal(res, 409, { error: outcome.refused, message }, { pick: pickBody(outcome.state, holds) });
     }
     if (outcome.order) await confirmOrder(req, tenantId, outcome.order);
@@ -903,7 +903,7 @@ router.post('/year', authenticate, requireBillingWrite, async (req: Authenticate
     if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const parsed = YearSchema.safeParse(req.body);
     if (!parsed.success) {
-      const message = 'Say the tier, the price of the year you were shown, and how many years you saw.';
+      const message = 'Say the plan, the price of the year you were shown, and how many years you saw.';
       return void writeRefusal(res, 400, { error: 'invalid_year', message });
     }
     if (!holdsAtCeiling(process.env.OWNPACE_STAGE)) {

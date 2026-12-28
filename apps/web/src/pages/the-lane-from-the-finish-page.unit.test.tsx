@@ -230,7 +230,7 @@ describe('a data type ended, kept copying again', () => {
     expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'email', 'keep', false);
   });
 
-  it('during the Alpha, says that it costs nothing, and no word about a tier or a bill (0189 T6)', async () => {
+  it('during the Alpha, says that it costs nothing, and no word about a plan or a bill (0189 T6)', async () => {
     vi.stubEnv('VITE_OWNPACE_STAGE', 'alpha');
     fetchStatus.mockResolvedValue(statusReport('continuous'));
     endOrKeepDataType.mockResolvedValue({ changed: true });
@@ -248,8 +248,8 @@ describe('a data type ended, kept copying again', () => {
     expect(screen.getByText(EN['lane.alpha.why'])).toBeInTheDocument();
     expect(screen.queryByText(EN['lane.why'])).not.toBeInTheDocument();
     // Only the safe choice came with money words, which pushed towards the
-    // final one: nothing here says tier, bill or invoice.
-    expect(`${EN['lane.alpha.why']} ${EN['lane.alpha.confirm']}`).not.toMatch(/tier|bill|invoice/i);
+    // final one: nothing here says plan, tier, bill or invoice.
+    expect(`${EN['lane.alpha.why']} ${EN['lane.alpha.confirm']}`).not.toMatch(/plan|tier|bill|invoice/i);
     expect(`${STRINGS.nl['lane.alpha.why']} ${STRINGS.nl['lane.alpha.confirm']}`).not.toMatch(/pakket|factur|rekening/i);
     expect(screen.queryByRole('button', { name: EN['lane.confirm'] })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: EN['lane.alpha.confirm'] }));

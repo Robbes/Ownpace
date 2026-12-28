@@ -156,7 +156,7 @@ describe('the words', () => {
         'voor de helft van de maandprijs (een jaar vooruit), min € 12,00 uit uw tegoed',
     );
     expect(monthLine(facts, 'en')).toBe(
-      'Ownpace Large, January 2027: the tier you picked, less Medium already billed this month, ' +
+      'Ownpace Large, January 2027: the plan you picked, less Medium already billed this month, ' +
         'at half the monthly price (a year ahead), less €12.00 from your credit',
     );
   });

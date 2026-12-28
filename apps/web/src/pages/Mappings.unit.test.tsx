@@ -631,7 +631,7 @@ describe('Migrations — every migration keeps its controls', () => {
     const when = formatDateTime('2026-10-06T07:12:00.000Z', 'en');
     expect(
       await screen.findByText(
-        `On Free a migration runs one pass a day. Its next pass starts at ${when}. A higher tier looks for changes as often as every 15 minutes.`,
+        `On Free a migration runs one pass a day. Its next pass starts at ${when}. A higher plan looks for changes as often as every 15 minutes.`,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/2026-10-06T07:12:00\.000Z/)).not.toBeInTheDocument();

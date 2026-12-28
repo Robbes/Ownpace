@@ -128,7 +128,7 @@ describe('the trap a person never reaches', () => {
     await user.type(screen.getByLabelText(/email address/i), 'someone@example.test');
     await user.type(screen.getByLabelText(/your name/i), 'Ana');
     await user.type(screen.getByLabelText(/what are you moving/i), 'two mailboxes');
-    await user.selectOptions(screen.getByLabelText(/which package/i), 'Medium');
+    await user.selectOptions(screen.getByLabelText(/which plan/i), 'Medium');
     await user.click(screen.getByRole('button', { name: /send request/i }));
 
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));

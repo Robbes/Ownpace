@@ -766,12 +766,12 @@ describe('the price on the screen is the published price (0121 T4)', () => {
     });
     renderBilling();
 
-    expect(await screen.findByText('Free: nothing is invoiced on this tier')).toBeInTheDocument();
+    expect(await screen.findByText('Free: nothing is invoiced on this plan')).toBeInTheDocument();
     expect(screen.queryByText(/per month/)).not.toBeInTheDocument();
     expect(screen.queryByText(/€0\.00|€ 0,00/)).not.toBeInTheDocument();
     // "Invoices cannot be issued until this is filled in" is a nag for a
     // tier that invoices nothing: the card says it is not needed.
-    expect(await screen.findByText('Not needed while your tier is free: nothing is invoiced.')).toBeInTheDocument();
+    expect(await screen.findByText('Not needed while your plan is free: nothing is invoiced.')).toBeInTheDocument();
     expect(screen.queryByText(/Not provided yet/)).not.toBeInTheDocument();
   });
 
@@ -782,7 +782,7 @@ describe('the price on the screen is the published price (0121 T4)', () => {
     renderBilling();
 
     expect(
-      await screen.findByText(/Past the highest tier\. Contact us\./),
+      await screen.findByText(/Past the highest plan\. Contact us\./),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Could not load/)).not.toBeInTheDocument();
   });

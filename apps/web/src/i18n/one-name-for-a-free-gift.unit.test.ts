@@ -77,7 +77,7 @@ const SECTION_7: ReadonlyArray<readonly [string, string]> = [
     'Tijdens de Alpha kost Ownpace niets. Uw nieuwe mailbox staat bij een Europese aanbieder. Daarvoor betaalt u die aanbieder, niet Ownpace.',
   ],
   [
-    'After the Alpha there are paid packages and a free one. You pay nothing before you have accepted the new conditions.',
+    'After the Alpha there are paid plans and a free one. You pay nothing before you have accepted the new conditions.',
     'Na de Alpha zijn er betaalde pakketten en een gratis pakket. U betaalt niets voordat u de nieuwe voorwaarden hebt geaccepteerd.',
   ],
   ['Go to {address}. Type it in the bar at the top, not in a search box.', 'Ga naar {address}. Typ dit bovenaan in de adresbalk, niet in een zoekvak.'],

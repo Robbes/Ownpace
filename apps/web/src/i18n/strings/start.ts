@@ -257,11 +257,11 @@ export const en = {
   // 2026-10-04: "side by side"): a start past the agreed tier's paths waits
   // for a yes, so both ways on are offered beside each other, with the price.
   'paths.atStart':
-    'Starting now makes {after} migrations run at the same time (each kind of data counts as one), and your tier, {tier}, runs {paths}.',
+    'Starting now makes {after} migrations run at the same time (each kind of data counts as one), and your plan, {tier}, runs {paths}.',
   'paths.atStart.moveUp': 'Move up to {tier}',
   'paths.atStart.moveUp.what': '{paths} at the same time, for {monthly} a month. Everything here starts.',
   'paths.atStart.moveUp.button': 'Move up to {tier} and start',
-  'paths.atStart.talkToUs': 'No tier runs that many at the same time. Contact us.',
+  'paths.atStart.talkToUs': 'No plan runs that many at the same time. Contact us.',
   'paths.atStart.fits': 'Start what fits now',
   'paths.atStart.fits.what': '{count} of {total} start now, on {tier}. The rest stay set up, to start when fewer run.',
   'paths.atStart.fits.button': 'Start {count} of {total}',

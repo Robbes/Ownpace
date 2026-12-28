@@ -221,7 +221,7 @@ describe('POST /api/billing/ceiling/yes', () => {
     expect(res.status).toBe(409);
     expect(res.body).toEqual({
       error: 'talk_to_us',
-      message: 'There is no tier past this one. Talk to us.',
+      message: 'There is no plan past this one. Talk to us.',
       ceiling: expect.objectContaining({ moveUp: null }),
     });
     expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 1 });
@@ -260,7 +260,7 @@ describe('POST /api/billing/ceiling/yes', () => {
     expect(res.status).toBe(400);
     expect(res.body).toEqual({
       error: 'invalid_yes',
-      message: 'Say which way on (move_up or top_up), the tier and the price you were shown.',
+      message: 'Say which way on (move_up or top_up), the plan and the price you were shown.',
     });
   });
 

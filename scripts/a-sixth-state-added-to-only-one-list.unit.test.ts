@@ -260,8 +260,9 @@ describe('but the DOOR into the lane is deliberately still shut', () => {
     expect(why, 'lane.why is gone — the screen no longer says what entering costs').not.toBeNull();
     // 2026-12-28 (workplan 0189 T10): the sentence said *Your tier will not
     // fall* and *the path keeps its slot*. It says both facts in the words
-    // Finish uses during the Alpha.
-    expect(why![1]!).toMatch(/tier does not go down/);
+    // Finish uses during the Alpha. The same day the owner chose *plan* as
+    // the English word for *pakket* (T8), so the screen says *Your plan*.
+    expect(why![1]!).toMatch(/plan does not go down/);
     expect(why![1]!).toMatch(/counts like a migration that has not finished/);
   });
 

@@ -1629,7 +1629,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     arrivedCheck: 'When you are ready, check what arrived: open the migration in the app and choose Check.',
     // Free's pace (workplan 0157 T5): what keeping in step means on Free.
     arrivedOnFree:
-      'On Free that is one pass a day. A higher tier looks for changes as often as every 15 minutes: check tiers in the Billing section in the app.',
+      'On Free that is one pass a day. A higher plan looks for changes as often as every 15 minutes: check plans in the Billing section in the app.',
     // The automatic cadence's slower steps (workplan 0157 T7), in the owner's
     // words of 2026-10-05: *"Everything is in step. We now look every 6 hours;
     // choose more often any time."* Then what a visit does (`visits.ts`).
@@ -1694,7 +1694,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     orderedYear: 'a year ahead,',
     orderedYearTo: 'to',
     orderedBilledYear:
-      'It is billed now, as credit: each month of the year pays half the monthly price of the tier it used, and what is left after the year pays the months after it, at the full price. It is not refunded, and what is left ends if you close your account (terms §8).',
+      'It is billed now, as credit: each month of the year pays half the monthly price of the plan it used, and what is left after the year pays the months after it, at the full price. It is not refunded, and what is left ends if you close your account (terms §8).',
     orderedWithdrawUntil: 'As a consumer you may withdraw from this contract without giving a reason, until the end of',
     orderedWithdrawHow:
       'Use Withdraw from contract here on the Billing page in the app, or send an unambiguous statement to support@ownpace.eu. You may use the model form in §15 of the terms.',
@@ -1866,7 +1866,7 @@ const ACCESS_REQUESTED = {
   intro: 'Someone has asked for access. Nothing has been granted.',
   from: 'From:',
   organisation: 'Organisation:',
-  tier: 'Package they guessed at:',
+  tier: 'Plan they guessed at:',
   // A code let somebody in at the door (workplan 0177 §8, D6): nothing waits.
   letIn: 'Someone was let in with a recommendation. Nothing is waiting for you. The queue shows whose it was.',
   // After a yes to the door's question about Google (0177 D14 (a)).

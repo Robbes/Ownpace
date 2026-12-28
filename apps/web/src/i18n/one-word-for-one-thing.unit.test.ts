@@ -33,6 +33,12 @@
  * gevraagd*. A migration waited *op haar beurt*. The opening *Kon* is held by
  * `scripts/one-thought-then-a-full-stop.unit.test.ts`, which counts it in
  * every file a person reads from.
+ *
+ * The last part is the English for *pakket*. The screens said *tier* in 28
+ * places and *package* in three, and the glossary's row said *package*. The
+ * owner chose *plan* on 2026-12-28. Dutch says *pakket*, as it always did. The
+ * code keeps its own name: a key, a placeholder or a field called `tier` is
+ * not a word that somebody reads.
  */
 import { describe, it, expect } from 'vitest';
 import { STRINGS } from './strings.ts';
@@ -290,5 +296,36 @@ describe('the Dutch says it as a Dutch reader would', () => {
     expect(nl['connections.test']).toBe('Testen');
     expect(saying(/\bTest (controleert|meet|leest|checkt)\b/)).toEqual([]);
     expect(nl['connections.intro']).toMatch(/Testen controleert ze/);
+  });
+});
+
+describe('what Dutch calls *pakket* is a *plan* in English', () => {
+  /**
+   * Cirrux has storage tiers of its own, and this sentence is about theirs.
+   * Dutch says *opslagniveau* there, not *pakket*.
+   */
+  const ANOTHER_PROVIDERS_OWN = new Set(['setup.cirrux.account_exists.detail']);
+
+  it('says so often enough that an empty walk cannot pass', () => {
+    expect(sayingInEnglish(/\bplans?\b/i).length).toBeGreaterThan(20);
+    expect(saying(/\bpakket(ten)?\b/i).length).toBeGreaterThan(20);
+  });
+
+  it('never *tier* and never *package*', () => {
+    expect(sayingInEnglish(/\btiers?\b/i, ANOTHER_PROVIDERS_OWN)).toEqual([]);
+    expect(sayingInEnglish(/\bpackages?\b/i)).toEqual([]);
+  });
+
+  it('the sentence that is left alone still says *storage tier*, so the list holds no dead entry', () => {
+    const en = STRINGS.en as Record<string, string>;
+    expect([...ANOTHER_PROVIDERS_OWN].filter((key) => !/\bstorage tier\b/.test(en[key] ?? ''))).toEqual([]);
+    expect((STRINGS.nl as Record<string, string>)['setup.cirrux.account_exists.detail']).toMatch(/opslagniveau/);
+  });
+
+  it('the request form asks which plan, and Billing lets somebody pick one', () => {
+    const en = STRINGS.en as Record<string, string>;
+    expect(en['access.tier']).toBe('Which plan looks right?');
+    expect(en['billing.pick.title']).toBe('Pick a plan');
+    expect((STRINGS.nl as Record<string, string>)['billing.pick.title']).toBe('Kies een pakket');
   });
 });

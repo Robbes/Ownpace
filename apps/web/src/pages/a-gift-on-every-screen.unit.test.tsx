@@ -145,7 +145,7 @@ describe('the giver’s page', () => {
       'Ownpace copies your mail, calendars, contacts and files to a European provider.',
       'Ownpace is in a free Alpha. With this card you are let in at once.',
       'Ownpace charges nothing during the Alpha.',
-      'After the Alpha there are paid packages and a free one.',
+      'After the Alpha there are paid plans and a free one.',
       'Go to app.example.test/code.',
       'Type the code from this card.',
       'Answer one question.',

@@ -81,9 +81,9 @@ export async function issuePersonLinkWithinTheLimit(
 export function atTheLimit(live: number, allowed: LiveLinkLimit): string {
   const why =
     allowed.from.kind === 'tier'
-      ? `as many as its tier, ${allowed.from.tier.name}, runs migrations at the same time`
+      ? `as many as its plan, ${allowed.from.tier.name}, runs migrations at the same time`
       : allowed.from.kind === 'past_the_table'
-        ? 'the most any tier allows'
+        ? 'the most any plan allows'
         : allowed.from.kind === 'room'
           ? allowed.from.until
             ? `as many as the room set for this organisation through ${lastDayOf(allowed.from.until)} runs migrations at the same time`

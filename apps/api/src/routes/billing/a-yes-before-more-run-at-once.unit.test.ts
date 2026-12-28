@@ -335,7 +335,7 @@ describe('POST /api/billing/paths/yes', () => {
   it('wants the tier and the price', async () => {
     const res = await request(app).post('/api/billing/paths/yes').send({ tierId: 'small' });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: 'invalid_yes', message: 'Say the tier and the price you were shown.' });
+    expect(res.body).toEqual({ error: 'invalid_yes', message: 'Say the plan and the price you were shown.' });
   });
 
   it('is for owners and admins', async () => {
