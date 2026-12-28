@@ -91,7 +91,7 @@ export const en = {
   'code.cost':
     'Ownpace charges nothing during the Alpha. Your new mailbox is at a European provider. You pay that provider for it, not Ownpace.',
   'code.after':
-    'After the Alpha there are paid packages and a free one. You pay nothing before you have accepted the new conditions.',
+    'After the Alpha there are paid plans and a free one. You pay nothing before you have accepted the new conditions.',
   // ---- The door, `/code` (0177 T1, §5). Step 1: the code, alone.
   'code.step1.title': 'Type your code',
   'code.field': 'The code',

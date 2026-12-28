@@ -64,6 +64,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   another account it said so in the reason, and again in the line under it. The line under it says
   the rest now: *"Your link still works."* Where the reason does not say it, the page says *"Nothing
   was stored. Your link still works."* The same in Dutch, formal and informal.
+- **A *pakket* is a *plan* in English** (0189 T8). English had three words for it: *tier* on
+  Billing and in the mails, *package* on the request form, and *plan* on the site. The owner chose
+  *plan*. Billing says *Pick a plan*, the request form asks *Which plan looks right?*, and Finish
+  says *Keep copying, on the same plan*. The mails and the server's answers say it too. A new
+  invoice's line reads *the plan you picked*. An invoice made before keeps its words. Dutch did
+  not change, and neither did the site or the conditions.
 - **The no mail, the recommendation card, the request page and the accessibility page no longer
   say that a person reads what you send** (0177, 0189). The mail closed *"Reply to this email. A
   person reads it."* and *"Beantwoord dan deze e-mail. Een mens leest uw antwoord."* The owner:

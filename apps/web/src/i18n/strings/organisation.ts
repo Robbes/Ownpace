@@ -74,8 +74,8 @@ export const en = {
   // the link after it as the way to a higher tier. Also what a schedule the
   // route refused at the pace says (`free_pace_schedule`).
   'settings.schedule.freePace':
-    'On Free a migration looks for changes once a day. A higher tier syncs as often as every 15 minutes.',
-  'settings.schedule.freePace.link': 'See the tiers on the Billing page.',
+    'On Free a migration looks for changes once a day. A higher plan syncs as often as every 15 minutes.',
+  'settings.schedule.freePace.link': 'See the plans on the Billing page.',
   'settings.schedule.save': 'Save this schedule',
   // Why the button is pale, under it (workplan 0189 T7, small finding g).
   'settings.schedule.needs': 'Choose another schedule first.',

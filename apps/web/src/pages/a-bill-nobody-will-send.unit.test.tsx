@@ -134,11 +134,11 @@ const SAID = {
     after: /^After the Alpha this use would cost €\s?12\.00 a month, or €\s?72\.00 for a year\.$/,
     fillAnyway: 'Fill in invoice details anyway',
     partyName: 'Name on the invoice',
-    notNeeded: 'Not needed while your tier is free: nothing is invoiced.',
+    notNeeded: 'Not needed while your plan is free: nothing is invoiced.',
     missing: 'Not provided yet. Invoices cannot be issued until this is filled in.',
     // Today's words, for the control.
     subtitle: 'What you use and what you pay',
-    tierHint: 'A guess is fine, because your package follows what you actually copy.',
+    tierHint: 'A guess is fine, because your plan follows what you actually copy.',
     // Every kind the app moves, in its order, as Current usage names them,
     // and their counts over every migration: tasks moved none, and say 0.
     moved: ['Email', 'Calendar', 'Contacts', 'Files', 'Tasks'],
@@ -149,8 +149,8 @@ const SAID = {
     gone: ['Storage', 'Data Transfer', 'Compute Time', 'API calls'],
     currentUsage: 'Current usage',
     paymentMethods: 'Payment methods',
-    free: 'Free: nothing is invoiced on this tier',
-    package: /which package looks right/i,
+    free: 'Free: nothing is invoiced on this plan',
+    package: /which plan looks right/i,
     // The usage fixture's plan, by its name in the page's language.
     medium: 'Medium',
   },

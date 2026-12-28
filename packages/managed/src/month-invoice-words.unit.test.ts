@@ -37,13 +37,13 @@ describe("the line's words, as decision 8 took them", () => {
   it('says the pick', () => {
     const small = facts({ tier: tier('small'), by: 'picked' });
     expect(monthLine(small, 'nl')).toBe('Ownpace Small, oktober 2026: het pakket dat u koos');
-    expect(monthLine(small, 'en')).toBe('Ownpace Small, October 2026: the tier you picked');
+    expect(monthLine(small, 'en')).toBe('Ownpace Small, October 2026: the plan you picked');
   });
 
   it('says the tier agreed to, when what was used went past it', () => {
     const agreed = facts({ by: 'agreed' });
     expect(monthLine(agreed, 'nl')).toBe('Ownpace Medium, oktober 2026: het pakket waarmee u akkoord ging');
-    expect(monthLine(agreed, 'en')).toBe('Ownpace Medium, October 2026: the tier you agreed to');
+    expect(monthLine(agreed, 'en')).toBe('Ownpace Medium, October 2026: the plan you agreed to');
   });
 
   it('says what was invoiced before a move up', () => {

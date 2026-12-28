@@ -160,7 +160,7 @@ describe('RequestAccess', () => {
     renderPage();
 
     await user.type(screen.getByLabelText(/email address/i), 'someone@example.test');
-    await user.selectOptions(screen.getByLabelText(/which package/i), 'Medium');
+    await user.selectOptions(screen.getByLabelText(/which plan/i), 'Medium');
     await user.click(screen.getByRole('button', { name: /send request/i }));
 
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));

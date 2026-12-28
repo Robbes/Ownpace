@@ -145,7 +145,7 @@ export async function freePaceRefusal(
     error: 'free_pace',
     message:
       `On Free a migration runs one pass a day, and this one's next pass starts at ${nextPassAt}. ` +
-      'A higher tier looks for changes as often as every 15 minutes.',
+      'A higher plan looks for changes as often as every 15 minutes.',
     nextPassAt,
   };
 }
@@ -178,7 +178,7 @@ export async function scheduleRefusalAtPace(
     error: 'free_pace_schedule',
     message:
       'On Free a migration looks for changes once a day, so this schedule would run no more often than that. ' +
-      'Choose Automatic or Daily, or a higher tier on the Billing page, which looks as often as every 15 minutes.',
+      'Choose Automatic or Daily, or a higher plan on the Billing page, which looks as often as every 15 minutes.',
     leastMinutesBetweenPasses: least,
   };
 }

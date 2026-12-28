@@ -6,7 +6,7 @@
  * The API refuses a yes or a pick of a paid tier with 409
  * `invoice_details_first` while the organisation has given no invoice
  * details: an invoice is made out to somebody. Where a yes or a pick can be
- * refused for that (the data ceiling, *Pick a tier*, and the question at
+ * refused for that (the data ceiling, *Pick a plan*, and the question at
  * *Start*), this line says why in the page's language, and links to the card
  * that asks for them, `/billing#invoice-details`. The card brings itself into
  * view (`useBroughtIntoView`, `BroughtIntoView.tsx`), from another page and

@@ -35,7 +35,7 @@ export const en = {
     'More was moved than {tier} covers, so this month bills {tier}. New items wait until you choose.',
   'billing.tierPerYear': 'for a year',
   'billing.tierPerMonth': 'per month',
-  'billing.tierFree': 'Free: nothing is invoiced on this tier',
+  'billing.tierFree': 'Free: nothing is invoiced on this plan',
   // DURING THE ALPHA (workplan 0189 T6, F29). Under the title, after *Nothing is
   // charged during the Alpha*: what the page is. Under a paid tier's name:
   // what this use would cost afterwards, so no price stands beside the name
@@ -47,7 +47,7 @@ export const en = {
   'billing.tierDecidedByBoth': 'Set by both what ran at once and how much was moved.',
   'billing.tierPeakPaths': 'Most migrations at once',
   'billing.tierDataMoved': 'Moved in total, counted',
-  'billing.tierBeyondTable': 'Past the highest tier. Contact us.',
+  'billing.tierBeyondTable': 'Past the highest plan. Contact us.',
   'billing.noUsage': 'No usage data available yet',
   // The data ceiling and the yes that moves it (workplan 0109 T6, ADR-0014's
   // amendment of 2026-10-03): both ways on from 80%, with the break-even.
@@ -56,7 +56,7 @@ export const en = {
   'billing.ceiling.bands': 'That includes {count} extra band(s) bought.',
   'billing.ceiling.alphaMoved': 'Another {moved} was moved during the Alpha, which never counts toward your ceiling.',
   'billing.ceiling.under':
-    'From 80% of the ceiling, this card offers you a choice: moving up a tier, or another band once.',
+    'From 80% of the ceiling, this card offers you a choice: moving to a larger plan, or another band once.',
   'billing.ceiling.near':
     'You have moved {share} of your data ceiling. At the ceiling, new items wait until you choose; changes to what is already copied carry on.',
   'billing.ceiling.reached':
@@ -66,11 +66,11 @@ export const en = {
   'billing.ceiling.moveUp':
     'Move up to {tier}: {monthly} a month. Your ceiling becomes {ceiling}, and {paths} migrations can run at once.',
   'billing.ceiling.moveUp.button': 'Move up to {tier}',
-  'billing.ceiling.talkToUs': 'There is no tier past {tier}. Contact us.',
+  'billing.ceiling.talkToUs': 'There is no plan past {tier}. Contact us.',
   'billing.ceiling.topUp':
     'Or buy another {band} once, for {price}. Your ceiling becomes {ceiling}, and your monthly price stays the same.',
   'billing.ceiling.topUp.button': 'Buy another {band}',
-  'billing.ceiling.noTopUp': '{tier} has no top-up: move up a tier.',
+  'billing.ceiling.noTopUp': '{tier} has no top-up: move to a larger plan.',
   'billing.ceiling.breakEven':
     'Topping up costs {extra} more once and saves {saved} a month, so it pays back in about {days} day(s).',
   'billing.ceiling.breakEven.cheaper': 'Topping up costs no more once, and saves {saved} a month.',
@@ -89,22 +89,22 @@ export const en = {
   // pick from the next month. A paid pick is ordered with the button terms §6
   // promises, which says plainly that it carries an obligation to pay.
   'billing.tierPicked': 'You picked {tier}, so each month you pay at least the {tier} price.',
-  'billing.pick.title': 'Pick a tier',
+  'billing.pick.title': 'Pick a plan',
   'billing.pick.lead':
-    'Your tier follows what you use. You may pick a higher one for a faster sync (up to every 15 minutes) or more data room: each month then bills at least that tier, until you lower it.',
+    'Your plan follows what you use. You may pick a higher one for a faster sync (up to every 15 minutes) or more data room: each month then bills at least that plan, until you lower it.',
   'billing.pick.standing': 'You picked {tier}. Each month bills at least {tier}, until you lower it.',
   'billing.pick.standingThisMonth': 'You picked {tier}: this month bills at least {tier}.',
   'billing.pick.lowered': 'From {date}, each month bills at least {tier}.',
-  'billing.pick.loweredToNone': 'From {date}, what you use decides your tier again.',
+  'billing.pick.loweredToNone': 'From {date}, what you use decides your plan again.',
   'billing.pick.alpha':
-    'During the Alpha every tier is free, so there is nothing to pick now. The limits below count from when it ends. Until then the Alpha has its own: you see them before you start a migration.',
+    'During the Alpha every plan is free, so there is nothing to pick now. The limits below count from when it ends. Until then the Alpha has its own: you see them before you start a migration.',
   'billing.pick.monthly': '{monthly} a month',
   'billing.pick.room': '{paths} migrations at the same time, up to {data}.',
   'billing.pick.pace':
-    'Every tier here copies pass after pass until the first migration is done, then looks for changes every hour, or as often as every 15 minutes if you choose.',
+    'Every plan here copies pass after pass until the first migration is done, then looks for changes every hour, or as often as every 15 minutes if you choose.',
   'billing.pick.button': 'Pick {tier}',
   'billing.pick.keep': 'Keep {tier}',
-  'billing.pick.top': '{tier} is the highest tier. For more, talk to us.',
+  'billing.pick.top': '{tier} is the highest plan. For more, talk to us.',
   'billing.pick.confirm':
     'From today each month bills at least {tier}, {monthly} a month, until you lower it. Lowering counts from the next month.',
   'billing.pick.confirm.keep': 'Each month keeps billing at least {tier}, {monthly} a month, until you lower it.',
@@ -122,18 +122,18 @@ export const en = {
   'billing.pick.drop': 'Drop the pick',
   'billing.pick.lower.confirm': 'From {date}, each month bills at least {tier}. Until then, at least {now}.',
   'billing.pick.lower.confirmNone':
-    'From {date}, what you use decides your tier again. Until then, each month bills at least {now}.',
+    'From {date}, what you use decides your plan again. Until then, each month bills at least {now}.',
   'billing.pick.lower.yes': 'Lower the pick',
   'billing.pick.lowerDone': 'Done: your pick changes on {date}.',
   'billing.pick.offerChanged':
-    'What may be picked has changed since this page was shown. Look at the tiers again before picking.',
+    'What may be picked has changed since this page was shown. Look at the plans again before picking.',
   'billing.pick.failed': 'Your pick was not recorded:',
-  'billing.pick.loadFailed': 'The tiers you may pick could not be read',
+  'billing.pick.loadFailed': 'The plans you may pick could not be read',
   // A year paid ahead (0111 T11; ADR-0014, Amendment 2026-10-04; terms §8): credit
   // at six months' price, each month of the year at half its tier's monthly price.
   'billing.year.title': 'A year ahead',
   'billing.year.lead':
-    "Pay a year ahead at six months' price. It is credit: each month of the year pays half the monthly price of the tier it used, and a month on Free pays nothing. What is left after the year pays the months after it, at the full price. Apart from the 14 days the law gives you to change your mind, it is not refunded; close your account and what is left ends with it. A year never renews by itself.",
+    "Pay a year ahead at six months' price. It is credit: each month of the year pays half the monthly price of the plan it used, and a month on Free pays nothing. What is left after the year pays the months after it, at the full price. Apart from the 14 days the law gives you to change your mind, it is not refunded; close your account and what is left ends with it. A year never renews by itself.",
   'billing.year.alpha': 'During the Alpha nothing is charged, so there is no year to buy yet.',
   'billing.year.credit': 'Credit left: {left}.',
   'billing.year.halfMonths': 'Half price from {from} to {to}.',
@@ -144,7 +144,7 @@ export const en = {
     'Its credit would pay from {credit}; its twelve months at half price follow your current year, {from} to {to}.',
   'billing.year.button': 'A year of {tier}',
   'billing.year.confirm':
-    'A year of {tier} for {year}, invoiced now. It is credit: each month pays half the monthly price of the tier it used, and it is not refunded.',
+    'A year of {tier} for {year}, invoiced now. It is credit: each month pays half the monthly price of the plan it used, and it is not refunded.',
   'billing.year.confirm.pick': 'From today each month bills at least {tier}, until you lower it.',
   'billing.year.done': 'Ordered: a year of {tier}, from {from}. Its invoice follows within the hour, under Invoices.',
   'billing.year.offerChanged':
@@ -211,7 +211,7 @@ export const en = {
   'billing.party.intro': 'Who invoices are addressed to.',
   'billing.party.missing':
     'Not provided yet. Invoices cannot be issued until this is filled in.',
-  'billing.party.notNeeded': 'Not needed while your tier is free: nothing is invoiced.',
+  'billing.party.notNeeded': 'Not needed while your plan is free: nothing is invoiced.',
   // The fold the invoice form sits in during the Alpha, where nothing is invoiced.
   'billing.party.fillAnyway': 'Fill in invoice details anyway',
   'billing.party.kindConsumer': 'Private person',

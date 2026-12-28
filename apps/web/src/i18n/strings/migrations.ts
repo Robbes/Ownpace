@@ -20,7 +20,7 @@ export const en = {
   'pace.free.oneMigration': 'one pass a day, up to 50 minutes.',
   'pace.free.eachMigration': 'one pass a day for each migration, up to 50 minutes.',
   'pace.free.next': 'Next pass: {time}.',
-  'pace.free.higher': 'A higher tier copies pass after pass.',
+  'pace.free.higher': 'A higher plan copies pass after pass.',
   // A slower step a visit ended (workplan 0157 T7): the morning mail said
   // *"Everything is in step, so we now look for changes less often"*, and
   // opening the migration brought back the hour. Said once, on that visit.
@@ -38,7 +38,7 @@ export const en = {
   // Free's pace held a press (workplan 0157 T2, `free_pace`): one pass a day,
   // and when the next one starts. The server's `message` is the English.
   'mappings.sync.freePace':
-    'On Free a migration runs one pass a day. Its next pass starts at {time}. A higher tier looks for changes as often as every 15 minutes.',
+    'On Free a migration runs one pass a day. Its next pass starts at {time}. A higher plan looks for changes as often as every 15 minutes.',
   'mappings.action.pause': 'Pause',
   'hub.connections': 'From {source} to {target}',
   // Where the copies land (0153 open question 5, item 4).
@@ -538,7 +538,7 @@ export const en = {
   'pause.dataCeiling.moveUp': 'Move up to {tier}: €{monthly} a month.',
   'pause.dataCeiling.topUp': 'Or buy another {band} once, for €{price}.',
   'pause.dataCeiling.why':
-    'Every step up is your choice. Nothing moves your tier or adds data room without your yes. Choose on the Billing page, and copying carries on from where it stopped.',
+    'Every step up is your choice. Nothing moves your plan or adds data room without your yes. Choose on the Billing page, and copying carries on from where it stopped.',
   'pause.hold.heading': 'Copying is paused',
   // The DEFAULT sentence: always present, so a hold is never wordless when
   // nobody typed one. An operator's own words replace it, verbatim.
@@ -567,8 +567,8 @@ export const en = {
   // complaint. `.why` is unbudgeted (0118) and carries the whole of it.
   'lane.intro': 'The old account keeps feeding the new one, and nothing is deleted.',
   'lane.why':
-    'Your tier does not go down while this runs. It counts like a migration that has not finished, until you end it. What you delete in the old account stays in the new account. What you change in the old account no longer overwrites the copy in the new account. We will not bill past twelve months without asking you again.',
-  'lane.confirm': 'Keep copying, at the same tier',
+    'Your plan does not go down while this runs. It counts like a migration that has not finished, until you end it. What you delete in the old account stays in the new account. What you change in the old account no longer overwrites the copy in the new account. We will not bill past twelve months without asking you again.',
+  'lane.confirm': 'Keep copying, on the same plan',
   'lane.cancel': 'Not now',
   // The lane on the appliance (0128 D4): the same choice, and no tier to keep.
   'lane.selfhost.why':

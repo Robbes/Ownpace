@@ -16,7 +16,7 @@
  *
  *   - the month bills the tier agreed to while what was used went past it (a
  *     band bought covers the data, or more ran than the tier runs):
- *     *het pakket waarmee u akkoord ging* / *the tier you agreed to*;
+ *     *het pakket waarmee u akkoord ging* / *the plan you agreed to*;
  *   - a move up, invoiced for the difference: the line names the tier the
  *     month now bills and adds what was invoiced before it,
  *     *, min het al gefactureerde pakket Small* / *, less Small already
@@ -29,6 +29,11 @@
  *
  * Plain tables and arithmetic, no `Intl`: a legal document's words should not
  * depend on which locale data the runtime was built with.
+ *
+ * The English said *the tier you picked* and *the tier you agreed to* until
+ * 2026-12-28, when the owner chose *plan* as the one English word for *pakket*
+ * (workplan 0189 T8). A line is written once, when its invoice is made, and
+ * stored. So an invoice from before that day keeps the words it was sent with.
  */
 
 import type { NotificationLocale } from '@openmig/shared';
@@ -116,9 +121,9 @@ function because(facts: MonthLineFacts, locale: NotificationLocale): string {
       return locale === 'nl' ? `${amount} gemigreerd in totaal` : `${amount} migrated in total`;
     }
     case 'picked':
-      return locale === 'nl' ? 'het pakket dat u koos' : 'the tier you picked';
+      return locale === 'nl' ? 'het pakket dat u koos' : 'the plan you picked';
     case 'agreed':
-      return locale === 'nl' ? 'het pakket waarmee u akkoord ging' : 'the tier you agreed to';
+      return locale === 'nl' ? 'het pakket waarmee u akkoord ging' : 'the plan you agreed to';
   }
 }
 

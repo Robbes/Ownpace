@@ -94,7 +94,7 @@ describe('past the tier', () => {
   it('says the numbers, and both ways on side by side, with the price', async () => {
     const { onAsking } = renderQuestion();
     expect(await screen.findByText(/makes 7 migrations run at the same time/)).toBeInTheDocument();
-    expect(screen.getByText(/your tier, Small, runs 4/)).toBeInTheDocument();
+    expect(screen.getByText(/your plan, Small, runs 4/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Move up to Medium' })).toBeInTheDocument();
     expect(screen.getByText(/20 at the same time, for €\s?12(\.00)? a month/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Start what fits now' })).toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('past the tier', () => {
   it('past Large, says talk to us instead of a tier', async () => {
     getPathsAtStart.mockResolvedValue({ ...PAST, needs: null });
     renderQuestion();
-    expect(await screen.findByText(/No tier runs that many at the same time. Contact us/)).toBeInTheDocument();
+    expect(await screen.findByText(/No plan runs that many at the same time. Contact us/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Move up/ })).toBeNull();
   });
 

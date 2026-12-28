@@ -56,7 +56,7 @@ Signed in as Walk A's owner, on the Billing page:
 
 1. Fill in the **invoice details** as a consumer. With `MONEYBIRD_DELIVERY` manual, Moneybird mails
    nobody, whatever the invoice address.
-2. In *Pick a tier*, press **Pick Small**, read the question, and press **Order with obligation to pay**.
+2. In *Pick a plan*, press **Pick Small**, read the question, and press **Order with obligation to pay**.
 
 **Check:**
 - the page says Small is yours, and *What this month bills* says Small;
