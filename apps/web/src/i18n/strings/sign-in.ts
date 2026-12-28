@@ -250,12 +250,17 @@ export const en = {
   // back to the form, how long it can take and what a yes brings. The yes
   // mail's first step is the link to the sign-in page, where the account is
   // made (`grantedStep1`, `grantedStep2` in notifications.ts).
+  //
+  // How long it takes is the owner's sentence of 2026-12-28. The page said *A
+  // person reads every request, so it can take a few days.* The owner: *"We
+  // can just say: uw aanvraag wordt beoordeeld, veelal binnen een dag."* The
+  // Dutch is that sentence, and the English says the same.
   'access.sent': 'Thank you. We have your request.',
   'access.sent.answer': 'We send our answer to the address you filled in.',
   'access.sent.wrong': 'Was the address wrong?',
   'access.sent.again': 'Send the form again',
   'access.sent.when':
-    'A person reads every request, so it can take a few days. If the answer is yes, the mail has a link to make your account.',
+    'Your request is reviewed, usually within a day. If the answer is yes, the mail has a link to make your account.',
   // During the Alpha, in place of the welcome: nobody is in yet.
   'access.sent.meanwhile': 'To read while you wait:',
   'access.failed': 'We could not send that:',
@@ -436,7 +441,7 @@ export const nl: Record<keyof typeof en, string> = {
   'access.sent.wrong': 'Klopte het adres niet?',
   'access.sent.again': 'Verstuur het formulier opnieuw',
   'access.sent.when':
-    'Een mens leest elke aanvraag, dus het kan een paar dagen duren. Is het antwoord ja, dan staat in de mail een link om uw account aan te maken.',
+    'Uw aanvraag wordt beoordeeld, veelal binnen een dag. Is het antwoord ja, dan staat in de mail een link om uw account aan te maken.',
   'access.sent.meanwhile': 'Om te lezen terwijl u wacht:',
   'access.failed': 'Versturen is niet gelukt:',
   'access.checkFields': 'Controleer wat u invulde, te beginnen met het e-mailadres.',
