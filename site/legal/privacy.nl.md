@@ -6,6 +6,10 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-28 once more: the sentence "Een mens leest wat daar
+  binnenkomt." under the contact address is out, as "A person reads what arrives there." is in
+  the English (the owner, that day: "Yes, remove it from both", and of the number: "Privacy
+  policy stays on 1.0"; workplan 0139). privacy.md's briefing has why.
   Still 1.0, edited in place on 2026-12-28 (only the Last updated line: the English §4.4 says plan
   where it said package, and the Dutch said pakket all along; workplan 0189 T8; the owner, that
   day: "Yes, site and conditions as well. Keep all on 1.0 though."). privacy.md's briefing has why.
@@ -112,9 +116,9 @@ Archico B.V., handelend onder de naam Ownpace, KvK 73922706, btw NL8597.110.06.B
      number is written as the owner gave it (fact-vat (a)). -->
 
 **Contact over alles in deze verklaring, inclusief uw rechten onder de AVG:
-support@ownpace.eu.** Wij corresponderen per e-mail. Een mens leest wat daar binnenkomt. We
-streven naar antwoord binnen vijf werkdagen en zijn gebonden aan de termijn van één maand die de
-AVG stelt voor verzoeken over uw rechten.
+support@ownpace.eu.** Wij corresponderen per e-mail. We streven naar antwoord binnen vijf
+werkdagen en zijn gebonden aan de termijn van één maand die de AVG stelt voor verzoeken over uw
+rechten.
 
 ## 2. Wat Ownpace doet, want dat bepaalt al het onderstaande
 

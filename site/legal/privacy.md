@@ -7,6 +7,16 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-28 once more, on the owner's word that day (workplan
+  0139). Under the contact address the policy said "A person reads what arrives there." The
+  owner had the same words taken out of the mail that says no, the recommendation card, the page
+  after a request and the accessibility page (verbatim, of the first: "that is over the top:
+  ofcourse a human reads mail."), was asked about this policy and the accessibility page, and
+  answered: "Yes, remove it from both". Asked whether the policy keeps its number for it, the
+  owner answered: "Privacy policy stays on 1.0". The sentence is out, in both languages. What
+  the paragraph promises stays: an answer within five working days, and the GDPR's one month.
+  ACCEPTED_WORDS re-pins both files under 1.0.
+
   Still 1.0, edited in place on 2026-12-28, on the owner's word that day (workplan 0189 T8).
   English had three words for what the Dutch calls a pakket: tier in the terms and on Billing,
   package here and on the request form, and plan on the pricing page. The owner chose plan
@@ -914,9 +924,8 @@ Archico B.V., trading as Ownpace, KvK 73922706, VAT NL8597.110.06.B01.
      number is written as the owner gave it (fact-vat (a)). -->
 
 **Contact for anything in this policy, including your rights under the GDPR:
-support@ownpace.eu.** We correspond by email. A person reads what arrives there. We aim to
-answer within five working days and are bound by the GDPR's one-month limit for rights
-requests.
+support@ownpace.eu.** We correspond by email. We aim to answer within five working days and are
+bound by the GDPR's one-month limit for rights requests.
 
 ## 2. What Ownpace does, because it decides everything below
 

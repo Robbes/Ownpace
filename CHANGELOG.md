@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **The privacy policy no longer says that a person reads what arrives** (0139). Under its contact
+  address it said *"A person reads what arrives there."* and *"Een mens leest wat daar
+  binnenkomt."* The owner had those words taken out of four other places in alpha.53, and of the
+  policy too: *"Yes, remove it from both"*. The policy stays version 1.0, on the owner's word
+  (*"Privacy policy stays on 1.0"*), so nobody is asked to accept again. The five working days
+  and the GDPR's one month stay.
+
 ## [0.2.0-alpha.53] - 2026-12-28
 
 The words of the first step of workplan 0189, and two security releases of libraries the product
