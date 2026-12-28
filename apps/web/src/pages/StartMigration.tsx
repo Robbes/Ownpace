@@ -494,29 +494,51 @@ const StartMigration: React.FC = () => {
    * entry. Each screen is an entry now, and the press that leaves one is made
    * from its bottom, where the button is. So the browser's Back opened the
    * screen before at its bottom, with focus on a heading that was out of
-   * view. And after *Set up*, when the browser goes back to the flow's first
-   * entry to make it the check, the check opened scrolled down by as much as
-   * the first screen had been (CI's browser, 2026-12-28).
+   * view (the browser of the first run, 1,830 pixels down).
    *
    * The history takes the word for it: with `manual` an entry's scroll is not
    * put back, and an entry made from here on takes the same setting. Every
-   * screen then opens at its top however it was reached, by the effect below
-   * that follows `step`. Leaving the flow hands the scroll back to the
-   * browser, for the entry the page is on by then.
-   *
-   * An arrival by Back or Forward from another page is this effect's too: the
-   * frame leaves such an arrival to the browser (`useNewPageAtTheTop`), and
-   * the browser no longer acts on this flow's entries.
+   * screen then opens at its top however it was reached, by the two effects
+   * below. Leaving the flow hands the scroll back to the browser, for the
+   * entry the page is on by then.
    */
   const arrivedBy = useNavigationType();
   React.useLayoutEffect(() => {
     if (!('scrollRestoration' in window.history)) return;
     window.history.scrollRestoration = 'manual';
-    if (arrivedBy === 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     return () => {
       window.history.scrollRestoration = 'auto';
     };
   }, []);
+  /**
+   * AND WHEN THE BROWSER ARRIVES AT AN ENTRY, THE TOP IS ASKED FOR AT ONCE,
+   * AND ONCE MORE WHEN IT HAS ARRIVED (2026-12-28, second run on CI). A newer
+   * browser than the first run's ends a move that is under way when it goes
+   * through the history. The smooth move to the top, begun as the screen
+   * changed, stopped where it was: at the bottom after the browser's Back,
+   * and 135 pixels down after *Set up*. So an arrival by the history goes to
+   * the top without a move that can be ended, and asks again two frames
+   * later, once the browser is done with its own part.
+   *
+   * Every arrival by the history is this effect's: Back and Forward between
+   * the screens, the way back to the first entry after *Set up*, and an
+   * arrival from another page, which the frame leaves to the browser
+   * (`useNewPageAtTheTop`) while the browser no longer acts on this flow's
+   * entries. The frames outlive the next change of entry, which follows at
+   * once after *Set up*, and are dropped when the flow is left.
+   */
+  const frames = React.useRef<number[]>([]);
+  React.useEffect(() => () => frames.current.forEach((frame) => cancelAnimationFrame(frame)), []);
+  React.useLayoutEffect(() => {
+    if (arrivedBy !== 'POP') return;
+    const toTheTop = (): void => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    toTheTop();
+    frames.current.push(
+      requestAnimationFrame(() => {
+        frames.current.push(requestAnimationFrame(toTheTop));
+      }),
+    );
+  }, [location.key]);
   const peopleQuery = useQuery({ queryKey: ['people'], queryFn: fetchPeople });
   // What this deployment serves per provider account, as the wizard reads it.
   // A failed or pending read falls back to the static tables, which ask for
@@ -1282,7 +1304,9 @@ const StartMigration: React.FC = () => {
     if (shownStep.current === step) return;
     shownStep.current = step;
     headingRef.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, left: 0, behavior: motionWelcome() ? 'smooth' : 'instant' });
+    // Smoothly after a press. Not when the browser brought the screen: it
+    // ends a move that is under way as it arrives (see `arrivedBy`).
+    window.scrollTo({ top: 0, left: 0, behavior: arrivedBy !== 'POP' && motionWelcome() ? 'smooth' : 'instant' });
   }, [step]);
 
   const index = steps.indexOf(step);
