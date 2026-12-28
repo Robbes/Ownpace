@@ -40,15 +40,15 @@ To move one folder rather than the whole account, choose **Only one folder**, un
 
 On the **Accounts** page, the Box form also has a **Root folder ID** field. Left empty it means `0`, the account root ("All Files"); a folder id scopes every migration of that account to that folder.
 
-A folder somebody invited the account to (a **collaborated folder**) sits in the account's own tree and migrates as ordinary content; root a separate migration at its folder id to migrate just it.
+A folder somebody invited the account to (a **collaborated folder**) sits in the account's own tree and is copied as ordinary content; root a separate migration at its folder id to copy just it.
 
 ## What moves {#what-moves}
 
-File bytes, verbatim and sha1-checked, and the folder tree do migrate. Sharing state, collaborations, comments, tasks, Box Notes rendering guarantees, version history and **web links** (bookmarks — pointers, not files) stay behind.
+File bytes, verbatim and sha1-checked, and the folder tree are copied. Sharing state, collaborations, comments, tasks, Box Notes rendering guarantees, version history and **web links** (bookmarks — pointers, not files) stay behind.
 
 ### The trash, and why it matters {#trash}
 
-Each pass reads the account's trash, read-only. An item the owner deleted is found where they put it, which is **positive** deletion evidence — the only kind that may gate removing the target's copy. Absence alone is never enough by design, so with no trash the Deletions queue can only tell the owner what to delete by hand.
+Each pass reads the account's trash, read-only. An item the owner deleted is found where they put it, which is **positive** deletion evidence — the only kind that may gate removing the copy in the new account. Absence alone is never enough by design, so with no trash the Deletions queue can only tell the owner what to delete by hand.
 
 Two enterprise settings therefore change what the owner can do, not just what they see:
 

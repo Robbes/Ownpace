@@ -1,6 +1,6 @@
 # Nextcloud — calendars, contacts, files and tasks in one account
 
-The **Nextcloud** card is one account for what a Nextcloud keeps: calendars, contacts, files and task lists. Mail is not among them. A Nextcloud is not a mail server, so your mail lives somewhere else; mail goes to an IMAP or JMAP target, in a migration of its own ([the IMAP guide](imap.md), [the JMAP guide](jmap.md)). This service signs in with your user name and an app password; there is no consent button.
+The **Nextcloud** card is one account for what a Nextcloud keeps: calendars, contacts, files and task lists. Mail is not among them. A Nextcloud is not a mail server, so your mail lives somewhere else; mail goes to an IMAP or JMAP account, in a migration of its own ([the IMAP guide](imap.md), [the JMAP guide](jmap.md)). This service signs in with your user name and an app password; there is no consent button.
 
 ## What you need {#before}
 
@@ -37,7 +37,7 @@ You can also add the account in advance, under **Accounts** → **Add an account
 
 ## If the account is somebody else's {#somebody-else}
 
-If the account belongs to a colleague, a family member or a client, you do not need their password. In **Start a migration**, under **Who signs in to the accounts?**, choose **They do, with a link**. Fill in the server and the account, leave the password out, and press **Save for** *them*. The destination step asks **Whose account is …?**: choose *their own*, and they connect it with the link. They type the password themselves, on the page your grant link opens: it names the server the password is checked with, tests it before anything is stored, and no screen shows it again, not to you either. Five wrong passwords lock that account on that link; a new link starts again. They need an app password, made as [above](#app-password) says; the page shows them the same steps.
+If the account belongs to a colleague, a family member or a client, you do not need their password. In **Start a migration**, under **Who signs in to the accounts?**, choose **They do, with a link**. Fill in the server and the account, leave the password out, and press **Save for** *them*. The step for the new account asks **Whose account is …?**: choose *their own*, and they connect it with the link. They type the password themselves, on the page your grant link opens: it names the server the password is checked with, tests it before anything is stored, and no screen shows it again, not to you either. Five wrong passwords lock that account on that link; a new link starts again. They need an app password, made as [above](#app-password) says; the page shows them the same steps.
 
 ## What moves {#what-moves}
 
@@ -46,7 +46,7 @@ If the account belongs to a colleague, a family member or a client, you do not n
 - **Files** go into your own files, with the folders they are in.
 - Each event is written with a marker, `SCHEDULE-AGENT=CLIENT`, that tells the server not to send invitations for it. Attendees and the organiser stay in your copy of each event. A server that ignores the marker could still send invitations.
 - **Email** does not go to a Nextcloud: on **Where does it go?**, the row for email does not offer it.
-- A migration may run again and again: what is already in the target is recognised and not copied a second time.
+- A migration may run again and again: what is already in the new account is recognised and not copied a second time.
 
 ## When the test reports a problem {#when-test-says}
 

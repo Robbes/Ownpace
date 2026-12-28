@@ -2,7 +2,7 @@
 
 Een Box-migratie meldt zich aan met **uw eigen Box-platformapp** via de **Client Credentials Grant**: een client-ID en clientsecret, plus het numerieke **gebruikers-ID** van het account dat u migreert (één account per migratie).
 
-**Waarom geen refresh-token, anders dan bij Google en Dropbox:** Box vernieuwt refresh-tokens bij elk gebruik. Elke vernieuwing geeft een nieuw token en maakt het net gebruikte ongeldig. Deze dienst bewaart inloggegevens één keer, versleuteld, en schrijft ze nooit terug, dus een bewaard Box-refresh-token zou precies één ronde werken en de tweede breken. De Client Credentials Grant heeft geen wisselende toestand, en daarom is dit de vorm waar deze koppeling niet van afwijkt.
+**Waarom geen refresh-token, anders dan bij Google en Dropbox:** Box vernieuwt refresh-tokens bij elk gebruik. Elke vernieuwing geeft een nieuw token en maakt het net gebruikte ongeldig. Deze dienst bewaart inloggegevens één keer, versleuteld, en schrijft ze nooit terug, dus een bewaard Box-refresh-token zou precies één ronde werken en de tweede breken. De Client Credentials Grant heeft geen wisselende toestand, en daarom is dit de vorm waar deze verbinding niet van afwijkt.
 
 ## Wat u nodig hebt {#before}
 
@@ -10,7 +10,7 @@ Een Box-migratie meldt zich aan met **uw eigen Box-platformapp** via de **Client
 - Een **Box-beheerder** van de organisatie, die de app één keer toestaat.
 - Het numerieke gebruikers-ID van het account dat u migreert, dat een beheerder kan opzoeken.
 
-## Koppelen {#connect}
+## Verbinden {#connect}
 
 De schermen van Box staan hieronder met hun Engelse namen.
 
@@ -50,7 +50,7 @@ De inhoud van de bestanden, precies en met een sha1-controle, en de mappenboom g
 
 ### De prullenbak, en waarom die ertoe doet {#trash}
 
-Elke ronde leest de prullenbak van het account, alleen lezend. Een item dat de eigenaar verwijderde, wordt gevonden waar hij het liet, en dat is **echt** bewijs van een verwijdering: de enige soort die het weghalen van de kopie op het doel mag toestaan. Alleen iets missen is nooit genoeg, en dat is zo bedoeld; zonder prullenbak kan de wachtrij **Verwijderingen** de eigenaar alleen vertellen wat hij met de hand moet verwijderen.
+Elke ronde leest de prullenbak van het account, alleen lezend. Een item dat de eigenaar verwijderde, wordt gevonden waar hij het liet, en dat is **echt** bewijs van een verwijdering: de enige soort die het weghalen van de kopie in het nieuwe account mag toestaan. Alleen iets missen is nooit genoeg, en dat is zo bedoeld; zonder prullenbak kan de wachtrij **Verwijderingen** de eigenaar alleen vertellen wat hij met de hand moet verwijderen.
 
 Twee instellingen van de organisatie veranderen daarom wat de eigenaar kan doen, en niet alleen wat hij ziet:
 

@@ -211,7 +211,8 @@ describe('the grant’s mail says what happened (workplan 0177 §8, D11 (a))', (
     expect(res.status).toBe(201);
     expect(mail).toHaveLength(1);
     expect(mail[0]!.body.split('\n')[0]).toBe(
-      locale === 'en' ? 'You asked Ownpace for access. The answer is yes.' : 'U hebt Ownpace om toegang gevraagd. Het antwoord is ja.',
+      // The Dutch is the owner's own sentence of 2026-12-28.
+      locale === 'en' ? 'You asked Ownpace for access. The answer is yes.' : 'U hebt Ownpace om toegang gevraagd, en bent toegelaten.',
     );
     // Step 3's code is the sign-in service's, which every yes mail names; the
     // opening for a code, and the sentence about Google, are not this mail's.

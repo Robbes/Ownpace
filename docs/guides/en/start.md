@@ -1,6 +1,6 @@
 # How a migration copies
 
-Every migration copies in the same order, whatever it reads from: the last 90 days first, then everything older. You can also make a migration of only the last 90 days, to try destinations with your current data, and copy everything later.
+Every migration copies in the same order, whatever it reads from: the last 90 days first, then everything older. You can also make a migration of only the last 90 days, to try a new provider with your current data, and copy everything later.
 
 ## The last 90 days first {#last-90-days-first}
 
@@ -16,7 +16,7 @@ This is how every migration copies. It is not a setting, and nothing has to be c
 On the migration's page, the line under its name says how far it is:
 
 - **Copying your last 90 days first.** The first part is still running.
-- **Your last 90 days are in. Older items are still coming.** The first part is done, for mail, files and calendars, and the older items are on their way. A folder that looks half full at the destination is one whose older items have not arrived yet.
+- **Your last 90 days are in. Older items are still coming.** The first part is done, for mail, files and calendars, and the older items are on their way. A folder that looks half full in the new account is one whose older items have not arrived yet.
 
 Mail arrives in the new mailbox newest first. Each message keeps its own date, so your mail program sorts it as it was.
 
@@ -27,30 +27,30 @@ On **What moves?**, under **How much?**, choose **Only the last 90 days**. The m
 - mail, files and calendars of the last 90 days, as in the first part above;
 - every contact and every task.
 
-It is meant for trying destinations with your current data before you decide. Make one such migration for each destination you want to try: each copies the same 90 days to its own destination.
+It is meant for trying new providers with your current data before you decide. Make one such migration for each provider you want to try: each copies the same 90 days to its own new account.
 
-- **Nothing older is deleted or changed**, at the source or at the destination. An item older than 90 days is left where it is, and never counted as deleted.
+- **Nothing older is deleted or changed**, in the old account or in the new one. An item older than 90 days is left where it is, and never counted as deleted.
 - **The 90 days are counted from the day you made the migration.** The window grows from there as new mail and changes arrive; it never moves on. What was copied stays copied.
 - **The migration page shows a chip, Last 90 days**, beside its stage. Once the 90 days are in, its stage reads **Kept in step**, and the line under it **Kept in step for the last 90 days.**
-- **A deletion in a calendar.** While a migration copies only the last 90 days, an event deleted at a calendar server reaches **Deletions** only when it is in the source's bin. After **Copy everything**, deletions are reported as for any migration.
+- **A deletion in a calendar.** While a migration copies only the last 90 days, an event deleted at a calendar server reaches **Deletions** only when it is in the old account's bin. After **Copy everything**, deletions are reported as for any migration.
 - **No switch-over.** A migration of only the last 90 days is not switched over: on its page, **Finish** reads **After Copy everything**. Switching over is for a migration that has copied everything.
 - **No mail that the first copy is done.** We send that mail when a migration that copies everything has finished its first copy: here, after **Copy everything**, once the older items are in. Its report says that it holds only the last 90 days.
 
 ## Copy everything {#copy-everything}
 
-When you have chosen a destination, open that migration's page and press **Copy everything**. It asks once: **Copy everything older too? What is there stays.** Press **Copy everything** again to go ahead.
+When you have chosen a provider, open that migration's page and press **Copy everything**. It asks once: **Copy everything older too? What is there stays.** Press **Copy everything** again to go ahead.
 
-- The migration does not start over. Its next pass copies the older items; what is already at the destination stays as it is, and nothing is copied twice. Until they are in, its stage reads **Copying** again.
+- The migration does not start over. Its next pass copies the older items; what is already in the new account stays as it is, and nothing is copied twice. Until they are in, its stage reads **Copying** again.
 - A check you made before compared the last 90 days only, so it no longer counts: check the migration again once the older items are in.
 - Then it goes on as any migration of everything: kept in step, checked, and switched over under **Finish** when you are ready.
 - There is no way back. A migration of everything does not become one of only the last 90 days; for that, start a new migration.
 
 ## Calendars somebody shares with you {#shared-calendars}
 
-A calendar that somebody else shares with the account is not copied by itself. If its owner migrates too, it goes along with their own migration, and they can share it again in the new place. A copy would be a separate calendar: nobody else sees it, and its owner's later changes do not reach it.
+A calendar that somebody else shares with the account is not copied by itself. If its owner migrates too, it goes along with their own migration, and they can share it again in the new account. A copy would be a separate calendar: nobody else sees it, and its owner's later changes do not reach it.
 
 - **Review and start** lists these calendars under **Calendars shared with this account**, with their owner where the provider names one, and how many events each holds. Tick **Copy anyway, as a separate copy** at each calendar you want. The same list is on the migration's page until you finish.
-- **You can change your mind.** A calendar you tick is copied from the next pass on. One without its tick is no longer copied: what is already at the destination stays there, and nothing is deleted.
+- **You can change your mind.** A calendar you tick is copied from the next pass on. One without its tick is no longer copied: what is already in the new account stays there, and nothing is deleted.
 - **A calendar that is not on the list is copied.** Not every provider tells us whose a calendar is. One it says nothing about is copied with the account's own calendars.
 - **A calendar you follow at Google**, such as public holidays, is somebody else's too, so the same goes for it. You can add it again in the new account.
 - **A calendar that is shared with the account later** is not copied either. To see it on the list, pause the migration and open **Review and start**, which counts again.
@@ -64,10 +64,10 @@ This is about calendars. Task lists are all copied, shared ones too.
 Who you share your own calendars with does not come along by itself. The migration's **Sharing checklist** lists it: press **Refresh from the old account** there, and each person on each calendar the migration copies is a row.
 
 - **Where it can be read.** At Google, and at a calendar server that keeps a list of who a calendar is shared with, as Nextcloud does. Where it was not read, the checklist says so, and why. That is not the same as sharing nothing: then note it yourself before you switch over. For a Microsoft account connected with your own sign-in it is not read.
-- **Is your new home a Nextcloud?** Then press **Share in the new account** at the row, once your calendars have switched. Ownpace shares the calendar there, reads back that it worked, and leaves a share that is there already as it is.
+- **Is your new account a Nextcloud?** Then press **Share in the new account** at the row, once your calendars have switched. Ownpace shares the calendar there, reads back that it worked, and leaves a share that is there already as it is.
 - **The other person needs an account there.** Enter the name of their account, or the address it has. A calendar cannot be shared by mail.
 - **They see the whole calendar there**, also what was in it before; only events marked as private stay hidden at a Nextcloud. Somebody who could only see when you are busy is therefore not shared with by Ownpace: that row says so, and you decide.
-- **Yours to do yourself**: a group, a whole organisation, a public calendar, an invitation nobody had answered, and every calendar at a new home that is no Nextcloud. Share it there, then press **Mark done**.
+- **Yours to do yourself**: a group, a whole organisation, a public calendar, an invitation nobody had answered, and every calendar in a new account that is no Nextcloud. Share it there, then press **Mark done**.
 
 ## On a self-hosted appliance {#self-hosted}
 

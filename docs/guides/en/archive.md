@@ -109,14 +109,14 @@ On a self-hosted appliance, the **Accounts** page offers it: press **Add an acco
 - The folder, in a box whose name follows that choice. **Folder in the new account's files**: the folder as your files show it, from the top, such as `Exports/takeout-20260904`, or one `.zip` in it (see [Your export in your own Nextcloud](#own-nextcloud)). **Where the archive is**, for a disk: the folder you extracted the download into, or the `.zip` itself.
 - For Apple's export, **How many parts did Apple give you?**, as [Getting it ready](#apple-ready) says. Choosing Apple also shows the [Advanced Data Protection](#apple-adp) line.
 
-Then press **Add and test**. Testing does not move anything. For an export on a disk, it opens the archive and tells you what is in it; for an export in your destination's files, it says the export is counted when you review the migration, because the destination comes with a migration and until then there is nowhere to look. Either way, before anything moves, you learn:
+Then press **Add and test**. Testing does not move anything. For an export on a disk, it opens the archive and tells you what is in it; for an export in your new account's files, it says the export is counted when you review the migration, because the new account comes with a migration and until then there is nowhere to look. Either way, before anything moves, you learn:
 
 - how many items,
 - how many bytes,
 - how many folders or albums,
 - and **the range of dates the export covers**, so you can see at a glance whether it is the export you think it is.
 
-Elsewhere, the **Accounts** page does not offer it: **Start a migration** reads Google's photos from the folder `Takeout` of the destination's files, as [From Start a migration](#from-the-flow) describes. An archive added here tells you what an export holds.
+Elsewhere, the **Accounts** page does not offer it: **Start a migration** reads Google's photos from the folder `Takeout` of the new account's files, as [From Start a migration](#from-the-flow) describes. An archive added here tells you what an export holds.
 
 ### Your export in your own Nextcloud {#own-nextcloud}
 
@@ -130,7 +130,7 @@ The export does not have to be on a disk. If the files you are moving to are in 
 
 **Your photos arrive as ordinary files and folders.** What we write into your files is never a `.zip`: every album becomes a folder, a photo in no album goes into a folder for its year, such as `Photos from 2019`, and one file at the top lists everything the export knew about each photo. See [Where things land](#where-things-land).
 
-This works with a Nextcloud or a WebDAV destination only. An account that holds no files, or a JMAP account, cannot hand us the export: JMAP does not let us read a file in pieces, so **Where does it go?** offers only those two for the photos.
+This works only when the new account is a Nextcloud or a WebDAV account. An account that holds no files, or a JMAP account, cannot hand us the export: JMAP does not let us read a file in pieces, so **Where does it go?** offers only those two for the photos.
 
 **The `.zip` files stay where you put them.** We only read them, so after the migration they are still in that folder, and they take up as much space in your account as the export itself. Once you have checked that everything arrived, delete them yourself.
 
@@ -144,7 +144,7 @@ Beside each photo sits a small file holding what Google knew and the photo itsel
 
 **This is why the count we show you is larger than the number Google Photos shows.** Three thousand photos can arrive as four thousand files. Nothing has been duplicated — the screen breaks the number down so you can see exactly what the extra ones are.
 
-**Your albums come across; who you shared them with does not.** We carry each album as a folder, under the name you gave it — even where Google had to change it to write it to disk, because the album's own details still hold your spelling. What Google does **not** put in the export is the list of people an album was shared with. So **if you shared albums in Google Photos, note which ones before you delete anything, and share them again on your new home.** We cannot do it for you, and we would rather say so than let you find out later. Where the export shows that somebody had been in an album — a comment, for instance — we flag it, but treat that as a reminder rather than a complete list.
+**Your albums come across; who you shared them with does not.** We carry each album as a folder, under the name you gave it — even where Google had to change it to write it to disk, because the album's own details still hold your spelling. What Google does **not** put in the export is the list of people an album was shared with. So **if you shared albums in Google Photos, note which ones before you delete anything, and share them again in your new account.** We cannot do it for you, and we would rather say so than let you find out later. Where the export shows that somebody had been in an album — a comment, for instance — we flag it, but treat that as a reminder rather than a complete list.
 
 **Photos you deleted do not travel.** Google exports the bin like any other album if you leave it ticked. We recognise it and leave it behind, and the summary tells you how many were in it, so a count that looks short has a reason you can read.
 

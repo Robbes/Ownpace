@@ -1,6 +1,6 @@
 # Nextcloud — agenda's, contacten, bestanden en taken in één account
 
-De kaart **Nextcloud** is één account voor wat een Nextcloud bewaart: agenda's, contacten, bestanden en takenlijsten. Mail hoort daar niet bij. Een Nextcloud is geen mailserver, dus uw mail staat ergens anders; mail gaat naar een IMAP- of JMAP-doel, in een eigen migratie ([de IMAP-handleiding](imap.md), [de JMAP-handleiding](jmap.md)). Deze dienst meldt zich aan met uw gebruikersnaam en een app-wachtwoord; er is geen knop om toestemming te geven.
+De kaart **Nextcloud** is één account voor wat een Nextcloud bewaart: agenda's, contacten, bestanden en takenlijsten. Mail hoort daar niet bij. Een Nextcloud is geen mailserver, dus uw mail staat ergens anders; mail gaat naar een IMAP- of JMAP-account, in een eigen migratie ([de IMAP-handleiding](imap.md), [de JMAP-handleiding](jmap.md)). Deze dienst meldt zich aan met uw gebruikersnaam en een app-wachtwoord; er is geen knop om toestemming te geven.
 
 ## Wat u nodig hebt {#before}
 
@@ -8,7 +8,7 @@ De kaart **Nextcloud** is één account voor wat een Nextcloud bewaart: agenda's
 - Het adres waarop u Nextcloud opent in de browser, zoals `https://cloud.example.com`.
 - Een [app-wachtwoord](#app-password) voor dat account.
 
-## Koppelen {#connect}
+## Verbinden {#connect}
 
 ### Een app-wachtwoord maken {#app-password}
 
@@ -37,7 +37,7 @@ U kunt het account ook vooraf toevoegen, onder **Accounts** → **Account toevoe
 
 ## Als het account van iemand anders is {#somebody-else}
 
-Is het account van een collega, een familielid of een klant, dan hebt u diens wachtwoord niet nodig. Kies in **Migratie starten**, bij **Wie meldt zich aan bij de accounts?**, voor **Die persoon zelf, met een link** (met een naam ingevuld staat daar die naam). Vul de server en het account in, laat het wachtwoord leeg, en druk op **Bewaren voor** *die persoon*. De stap voor de bestemming vraagt **Van wie is het account bij …?**: kies *van die persoon zelf*, en die verbindt het met de link. Die persoon typt het wachtwoord zelf, op de pagina die uw toegangslink opent: die noemt de server waarbij het wachtwoord wordt gecontroleerd, test het voordat er iets wordt bewaard, en geen scherm toont het daarna nog, ook niet aan u. Na vijf verkeerde wachtwoorden is dat account voor die link geblokkeerd; een nieuwe link begint opnieuw. Die persoon heeft een app-wachtwoord nodig, gemaakt zoals [hierboven](#app-password) staat; de pagina toont dezelfde stappen.
+Is het account van een collega, een familielid of een klant, dan hebt u diens wachtwoord niet nodig. Kies in **Migratie starten**, bij **Wie meldt zich aan bij de accounts?**, voor **Die persoon zelf, met een link** (met een naam ingevuld staat daar die naam). Vul de server en het account in, laat het wachtwoord leeg, en druk op **Bewaren voor** *die persoon*. De stap voor het nieuwe account vraagt **Van wie is het account bij …?**: kies *van die persoon zelf*, en die verbindt het met de link. Die persoon typt het wachtwoord zelf, op de pagina die uw toegangslink opent: die noemt de server waarbij het wachtwoord wordt gecontroleerd, test het voordat er iets wordt bewaard, en geen scherm toont het daarna nog, ook niet aan u. Na vijf verkeerde wachtwoorden is dat account voor die link geblokkeerd; een nieuwe link begint opnieuw. Die persoon heeft een app-wachtwoord nodig, gemaakt zoals [hierboven](#app-password) staat; de pagina toont dezelfde stappen.
 
 ## Wat er meegaat {#what-moves}
 
@@ -46,7 +46,7 @@ Is het account van een collega, een familielid of een klant, dan hebt u diens wa
 - **Bestanden** komen in uw eigen bestanden, met de mappen waarin ze staan.
 - Elke afspraak wordt geschreven met een markering, `SCHEDULE-AGENT=CLIENT`, die de server vraagt er geen uitnodigingen voor te versturen. Deelnemers en organisator blijven in uw kopie van elke afspraak staan. Een server die de markering negeert, kan toch uitnodigingen versturen.
 - **E-mail** gaat niet naar een Nextcloud: bij **Waar gaat het naartoe?** biedt de rij voor e-mail haar niet aan.
-- Een migratie mag vaker lopen: wat al in het doel staat, wordt herkend en niet nog eens gemigreerd.
+- Een migratie mag vaker lopen: wat al in het nieuwe account staat, wordt herkend en niet nog eens gekopieerd.
 
 ## Als de test iets meldt {#when-test-says}
 
@@ -55,10 +55,10 @@ Wat Nextcloud zelf antwoordt, toont deze dienst woordelijk, in de taal van de se
 - **De server accepteerde deze inloggegevens niet.** Nextcloud weigert de gebruikersnaam of het wachtwoord. Controleer beide. Is het app-wachtwoord ingetrokken, maak dan een nieuw.
 - **De server antwoordde** met een getal, zoals 404: het adres leidt niet naar de DAV-root van uw Nextcloud. Controleer of **DAV-basis-URL** eindigt op `/remote.php/dav`.
 - **Geen antwoord binnen 20 seconden.** De test zegt dat.
-- **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterd adres getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gemigreerd.
+- **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterd adres getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gekopieerd.
 
 ## Stoppen {#leaving}
 
-- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gemigreerd is, blijft in uw Nextcloud staan.
+- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gekopieerd is, blijft in uw Nextcloud staan.
 - Een account verwijdert u onder **Accounts** met **Verwijderen**. Daarmee verdwijnt de kopie van het app-wachtwoord bij deze dienst. Het app-wachtwoord zelf blijft bij Nextcloud geldig, en het scherm zegt dat ook: **Wij hebben onze kopie verwijderd; deze aanbieder biedt geen manier om intrekking door ons te forceren.**
 - Trek daarom het app-wachtwoord in bij Nextcloud, onder **Instellingen** → **Beveiliging** → **Apparaten & sessies**, waar u het maakte.

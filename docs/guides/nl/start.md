@@ -1,6 +1,6 @@
 # Hoe een migratie kopieert
 
-Elke migratie kopieert in dezelfde volgorde, waar ze ook uit leest: eerst de afgelopen 90 dagen, daarna alles wat ouder is. U kunt ook een migratie maken van alleen de afgelopen 90 dagen, om bestemmingen met uw actuele gegevens uit te proberen, en later alles kopiëren.
+Elke migratie kopieert in dezelfde volgorde, waar ze ook uit leest: eerst de afgelopen 90 dagen, daarna alles wat ouder is. U kunt ook een migratie maken van alleen de afgelopen 90 dagen, om een nieuwe aanbieder met uw actuele gegevens uit te proberen, en later alles kopiëren.
 
 ## Eerst de afgelopen 90 dagen {#last-90-days-first}
 
@@ -16,7 +16,7 @@ Zo kopieert elke migratie. Het is geen instelling, en u hoeft er niets voor te k
 Op de pagina van de migratie zegt de regel onder de naam hoe ver ze is:
 
 - **Eerst de afgelopen 90 dagen.** Het eerste deel loopt nog.
-- **De afgelopen 90 dagen staan erin. Oudere items komen nog.** Het eerste deel is klaar, voor mail, bestanden en agenda's, en de oudere items komen eraan. Een map die er bij de bestemming half leeg uitziet, is een map waarvan de oudere items er nog niet zijn.
+- **De afgelopen 90 dagen staan erin. Oudere items komen nog.** Het eerste deel is klaar, voor mail, bestanden en agenda's, en de oudere items komen eraan. Een map die er in het nieuwe account half leeg uitziet, is een map waarvan de oudere items er nog niet zijn.
 
 Mail komt in de nieuwe mailbox met de nieuwste eerst binnen. Elk bericht houdt zijn eigen datum, dus uw mailprogramma sorteert het zoals het was.
 
@@ -27,34 +27,34 @@ Kies bij **Wat wilt u migreren?**, onder **Hoeveel?**, voor **Alleen de afgelope
 - mail, bestanden en agenda's van de afgelopen 90 dagen, zoals in het eerste deel hierboven;
 - alle contacten en alle taken.
 
-Dit is bedoeld om bestemmingen met uw actuele gegevens uit te proberen voordat u besluit. Maak zo'n migratie voor elke bestemming die u wilt proberen: elke migratie kopieert dezelfde 90 dagen naar haar eigen bestemming.
+Dit is bedoeld om nieuwe aanbieders met uw actuele gegevens uit te proberen voordat u besluit. Maak zo'n migratie voor elke aanbieder die u wilt proberen: elke migratie kopieert dezelfde 90 dagen naar haar eigen nieuwe account.
 
-- **Niets wat ouder is, wordt verwijderd of gewijzigd**, bij de bron noch bij de bestemming. Een item dat ouder is dan 90 dagen blijft waar het is, en telt nooit als verwijderd.
+- **Niets wat ouder is, wordt verwijderd of gewijzigd**, in het oude account noch in het nieuwe. Een item dat ouder is dan 90 dagen blijft waar het is, en telt nooit als verwijderd.
 - **De 90 dagen tellen vanaf de dag waarop u de migratie maakte.** Vanaf daar groeit de periode mee met nieuwe mail en wijzigingen; ze schuift nooit op. Wat gekopieerd is, blijft gekopieerd.
 - **De pagina van de migratie toont een label, Afgelopen 90 dagen**, naast de fase. Zodra de 90 dagen erin staan, is de fase **Wordt bijgehouden**, en de regel eronder **Wordt bijgehouden voor de afgelopen 90 dagen.**
-- **Een verwijdering in een agenda.** Zolang een migratie alleen de afgelopen 90 dagen kopieert, komt een afspraak die op een agendaserver is verwijderd alleen bij **Verwijderingen** als ze in de prullenbak van de bron staat. Na **Alles kopiëren** worden verwijderingen gemeld zoals bij elke migratie.
+- **Een verwijdering in een agenda.** Zolang een migratie alleen de afgelopen 90 dagen kopieert, komt een afspraak die op een agendaserver is verwijderd alleen bij **Verwijderingen** als ze in de prullenbak van het oude account staat. Na **Alles kopiëren** worden verwijderingen gemeld zoals bij elke migratie.
 - **Geen overstap.** Een migratie van alleen de afgelopen 90 dagen stapt niet over: op haar pagina staat bij **Afronden** **Na Alles kopiëren**. Overstappen is voor een migratie die alles heeft gekopieerd.
 - **Geen mail dat de eerste kopie klaar is.** Die mail sturen we als een migratie van alles haar eerste kopie af heeft: hier dus na **Alles kopiëren**, als de oudere items erin staan. Haar rapport zegt dat ze alleen de afgelopen 90 dagen bevat.
 
 ## Alles kopiëren {#copy-everything}
 
-Hebt u een bestemming gekozen, open dan de pagina van die migratie en druk op **Alles kopiëren**. Er wordt één keer gevraagd: **Ook alles wat ouder is kopiëren? Wat er staat, blijft.** Druk nog eens op **Alles kopiëren** om door te gaan.
+Hebt u een aanbieder gekozen, open dan de pagina van die migratie en druk op **Alles kopiëren**. Er wordt één keer gevraagd: **Ook alles wat ouder is kopiëren? Wat er staat, blijft.** Druk nog eens op **Alles kopiëren** om door te gaan.
 
-- De migratie begint niet opnieuw. Haar volgende ronde kopieert de oudere items; wat al bij de bestemming staat, blijft zoals het is, en niets wordt twee keer gekopieerd. Tot ze erin staan, is de fase weer **Wordt gekopieerd**.
+- De migratie begint niet opnieuw. Haar volgende ronde kopieert de oudere items; wat al in het nieuwe account staat, blijft zoals het is, en niets wordt twee keer gekopieerd. Tot ze erin staan, is de fase weer **Wordt gekopieerd**.
 - Een verificatie van daarvoor vergeleek alleen de afgelopen 90 dagen, en telt niet meer: verifieer de migratie opnieuw als de oudere items erin staan.
 - Daarna gaat ze verder zoals elke migratie van alles: ze wordt bijgehouden, geverifieerd, en stapt over bij **Afronden** zodra u zover bent.
 - Terug kan niet. Een migratie van alles wordt geen migratie van alleen de afgelopen 90 dagen; begin daarvoor een nieuwe migratie.
 
 ## Agenda's die iemand met u deelt {#shared-calendars}
 
-Een agenda die iemand anders met het account deelt, wordt niet vanzelf gekopieerd. Migreert de eigenaar ook, dan gaat de agenda mee met diens eigen migratie, en kan de eigenaar die op de nieuwe plek opnieuw delen. Een kopie zou een losse agenda zijn: niemand anders ziet die, en latere wijzigingen van de eigenaar komen er niet in.
+Een agenda die iemand anders met het account deelt, wordt niet vanzelf gekopieerd. Migreert de eigenaar ook, dan gaat de agenda mee met diens eigen migratie, en kan de eigenaar die in het nieuwe account opnieuw delen. Een kopie zou een losse agenda zijn: niemand anders ziet die, en latere wijzigingen van de eigenaar komen er niet in.
 
 - **Controleer en start** toont deze agenda's onder **Agenda's die met dit account gedeeld zijn**, met hun eigenaar als de aanbieder die noemt, en met hoeveel afspraken erin staan. Vink **Toch kopiëren, als eigen kopie** aan bij elke agenda die u wilt. Dezelfde lijst staat op de pagina van de migratie tot u afrondt.
-- **U kunt van gedachten veranderen.** Een agenda die u aanvinkt, wordt vanaf de volgende ronde gekopieerd. Een agenda zonder vinkje wordt niet meer gekopieerd: wat al bij de bestemming staat, blijft daar, en er wordt niets verwijderd.
+- **U kunt van gedachten veranderen.** Een agenda die u aanvinkt, wordt vanaf de volgende ronde gekopieerd. Een agenda zonder vinkje wordt niet meer gekopieerd: wat al in het nieuwe account staat, blijft daar, en er wordt niets verwijderd.
 - **Een agenda die niet in de lijst staat, wordt gekopieerd.** Niet elke aanbieder vertelt ons van wie een agenda is. Zegt die er niets over, dan gaat de agenda mee met de eigen agenda's van het account.
 - **Een agenda die u bij Google volgt**, zoals feestdagen, is ook van iemand anders, dus daarvoor geldt hetzelfde. Die kunt u in het nieuwe account opnieuw toevoegen.
 - **Een agenda die later met het account wordt gedeeld**, wordt ook niet gekopieerd. Wilt u die in de lijst zien, pauzeer de migratie dan en open **Controleer en start**: daar wordt opnieuw geteld.
-- **Heeft iemand het eigen account via een link gekoppeld?** Dan staat er hoeveel van zulke agenda's er zijn, zonder hun namen.
+- **Heeft iemand het eigen account via een link verbonden?** Dan staat er hoeveel van zulke agenda's er zijn, zonder hun namen.
 - **Een migratie van voordat deze lijst bestond**, gaat door zoals ze deed: ze kopieert elke agenda die het account toont.
 
 Dit gaat over agenda's. Takenlijsten worden allemaal gekopieerd, ook gedeelde.
@@ -63,11 +63,11 @@ Dit gaat over agenda's. Takenlijsten worden allemaal gekopieerd, ook gedeelde.
 
 Met wie u uw eigen agenda's deelt, gaat niet vanzelf mee. De **Deel-checklist** van de migratie noemt het: druk daar op **Opnieuw inlezen uit het oude account**. Dan is elke persoon bij elke agenda die de migratie kopieert, een regel.
 
-- **Waar het gelezen kan worden.** Bij Google, en bij een agendaserver die bijhoudt met wie een agenda gedeeld is, zoals Nextcloud. Is het niet gelezen, dan staat dat in de checklist, met de reden. Dat betekent niet dat u niets deelt: noteer het dan zelf voordat u overstapt. Bij een Microsoft-account dat met uw eigen aanmelding is gekoppeld, wordt het niet gelezen.
-- **Is uw nieuwe thuis een Nextcloud?** Druk dan bij de regel op **Delen in het nieuwe account**, zodra uw agenda's zijn overgestapt. Ownpace deelt de agenda daar, leest terug of dat gelukt is, en laat een deelrecht dat er al is zoals het is.
+- **Waar het gelezen kan worden.** Bij Google, en bij een agendaserver die bijhoudt met wie een agenda gedeeld is, zoals Nextcloud. Is het niet gelezen, dan staat dat in de checklist, met de reden. Dat betekent niet dat u niets deelt: noteer het dan zelf voordat u overstapt. Bij een Microsoft-account dat met uw eigen aanmelding is verbonden, wordt het niet gelezen.
+- **Is uw nieuwe account een Nextcloud?** Druk dan bij de regel op **Delen in het nieuwe account**, zodra uw agenda's zijn overgestapt. Ownpace deelt de agenda daar, leest terug of dat gelukt is, en laat een deelrecht dat er al is zoals het is.
 - **De ander heeft daar een account nodig.** Vul de naam van dat account in, of het adres dat erbij hoort. Een agenda delen per mail kan niet.
 - **Diegene ziet daar de hele agenda**, ook wat er al in stond; alleen afspraken die als privé gemarkeerd zijn, blijven bij een Nextcloud verborgen. Iemand die alleen kon zien wanneer u bezet bent, krijgt de agenda daarom niet via Ownpace: die regel zegt dat, en u beslist.
-- **Doet u zelf**: een groep, een hele organisatie, een openbare agenda, een uitnodiging waar nog niemand op antwoordde, en elke agenda bij een nieuw thuis dat geen Nextcloud is. Deel hem daar, en druk dan op **Afvinken**.
+- **Doet u zelf**: een groep, een hele organisatie, een openbare agenda, een uitnodiging waar nog niemand op antwoordde, en elke agenda in een nieuw account dat geen Nextcloud is. Deel hem daar, en druk dan op **Afvinken**.
 
 ## Op een zelf gehoste appliance {#self-hosted}
 

@@ -1741,7 +1741,12 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'wordt bewaard. Houd uw oude account dus aan tot u hebt gecontroleerd wat er is aangekomen.',
     grantedConditions: 'Lees de voorwaarden:',
     grantedGuide: 'Lees de handleiding:',
-    grantedAsked: 'U hebt Ownpace om toegang gevraagd. Het antwoord is ja.',
+    // The owner's own words, 2026-12-28, on reading the list of sentences that
+    // workplan 0189's first step changed: *"U hebt Ownpace om toegang gevraagd,
+    // en bent toegelaten."* It said *"… gevraagd. Het antwoord is ja."*, and
+    // before 0189 T8 *"U vroeg Ownpace om toegang. Het antwoord is ja."* The
+    // English keeps its two sentences.
+    grantedAsked: 'U hebt Ownpace om toegang gevraagd, en bent toegelaten.',
     grantedByCode: 'U gebruikte een code van iemand die u kent. U bent toegelaten.',
     grantedByCodeFrom: 'U gebruikte een code van {giver}. U bent toegelaten.',
     grantedStep1: '1. Open de aanmeldpagina met deze link:',
