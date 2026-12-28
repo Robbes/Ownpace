@@ -13,6 +13,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   of the thing, and *migreren* what a person does as a whole. English says *copied* where it
   still said *migrated*. Billing's own numbers keep the conditions' word. The home page's
   picture of the app is taken again, with the new word.
+- **Node 26.15.1 in the four images and in the Windows payload** (0119). The patch release of
+  2026-12-17 in the LTS line: mends in `url`, `util` and `zlib`, and no security fix named.
+  Dependabot proposed it for the images (#2581). The payload's `node.exe` moves with it, held to
+  the sums of the release's signed list, which was checked with the pinned keys.
 
 ## [0.2.0-alpha.52] - 2026-12-28
 

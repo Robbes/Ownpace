@@ -2,7 +2,26 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-28 (update this block at the end of every session)
+
+**2026-12-28: Node 26.15.1, for alpha.53.** Dependabot proposed it for the four `FROM node:` lines
+(#2581) and cannot move the Windows payload's sums, so one pull request carries both.
+`node:26.15.1-trixie-slim@sha256:a74d6378…`, the digest Docker Hub's own tag list gives, pushed
+2026-12-19 08:41. It is the patch release of 2026-12-17 in the LTS line: mends in `url`, `util` and
+`zlib`, and no security fix named. It is eleven days old, past the three-day floor. **The Windows
+payload's `node.exe`.** `SHASUMS256.txt` and `SHASUMS256.txt.sig` from
+`https://nodejs.org/dist/v26.15.1/`: `gpgv --status-fd 1` with
+`scripts/node-release/release-keys.kbx` alone prints `[GNUPG:] GOODSIG` and one `VALIDSIG` whose
+primary key is `890C08DB8579162FEE0DF9DB8BEAB4DFCF555EF4`. That is another releaser's key than the
+one that signed 26.15.0's list, and it is in the keyring pinned at nodejs/release-keys `481637f8`,
+so the keyring does not move; signature made 2026-12-17 17:10. The list's 34 lines name v26.15.1
+and no other version, and give win-x64 `b1ace379…` and win-arm64 `149eaec8…`,
+`NODE_RUNTIME_SHA256`'s new entry. Read twice more. The release announcement on nodejs.org's own
+page for v26.15.1 gives the same two sums; its own signature was not checked this time, because
+the page was read through a reader that does not hand over its last part word for word. And each
+`node.exe` was downloaded and hashed, never run: 100,523,336 bytes for win-x64 (99,895,112 at
+26.15.0) and 88,213,832 for win-arm64 (87,750,984), the first naming `v26.15.1` in its strings.
+`apps/api/Dockerfile`'s comment by its `FROM` line says what moved.
 
 **2026-12-23, later still: the identity provider and the status page carry their index digest.**
 They were the last two images in `managed.yml` pinned by tag alone, besides busybox, which floats for
