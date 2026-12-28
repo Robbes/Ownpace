@@ -1614,6 +1614,13 @@ Nextcloud or WebDAV files (0148 D11), built by 0148 T9.
   owner's answer to open question 7 (2026-09-24); it replaced *"What you see here is measured so
   you can see how it works; it is not a bill."* A viewer or member, who is shown neither figures
   nor the invoice details form, reads the first sentence alone (the T3 build's reading).
+  *(2026-12-28, workplan 0189 T6, finding F29: a tester read the second sentence over a tier's
+  price, where it had lost the form it speaks of. It now reads "This page shows what you use. It
+  is not a bill." / "Deze pagina laat zien wat u gebruikt. Het is geen rekening." The free tier's
+  sentence stays on the invoice details card, whose form is folded shut during the Alpha, and a
+  paid tier's price is one sentence about after the Alpha. This takes back the owner's choice of
+  2026-09-24 for this one place, by the owner's answer of 2026-12-27 to change such sentences and
+  list them; the pull request lists it first.)*
 - The tier block stays, prices included, under that line. The measurement is one of the things
   worth trying: 0121 T4 records the owner's decision of 2026-09-09 that the customer gets to see
   it. The prices shown are ADR-0014's (`MANAGED_TIERS` in

@@ -36,6 +36,12 @@ export const en = {
   'billing.tierPerYear': 'for a year',
   'billing.tierPerMonth': 'per month',
   'billing.tierFree': 'Free: nothing is invoiced on this tier',
+  // DURING THE ALPHA (workplan 0189 T6, F29). Under the title, after *Nothing is
+  // charged during the Alpha*: what the page is. Under a paid tier's name:
+  // what this use would cost afterwards, so no price stands beside the name
+  // as if it were owed. `{monthly}` and `{annual}` are amounts with their sign.
+  'billing.alpha.measure': 'This page shows what you use. It is not a bill.',
+  'billing.alpha.after': 'After the Alpha this use would cost {monthly} a month, or {annual} for a year.',
   'billing.tierDecidedByPaths': 'Set by how many migrations ran at the same time.',
   'billing.tierDecidedByData': 'Set by how much data has been moved.',
   'billing.tierDecidedByBoth': 'Set by both what ran at once and how much was moved.',
@@ -206,6 +212,8 @@ export const en = {
   'billing.party.missing':
     'Not provided yet. Invoices cannot be issued until this is filled in.',
   'billing.party.notNeeded': 'Not needed while your tier is free: nothing is invoiced.',
+  // The fold the invoice form sits in during the Alpha, where nothing is invoiced.
+  'billing.party.fillAnyway': 'Fill in invoice details anyway',
   'billing.party.kindConsumer': 'Private person',
   'billing.party.kindBusiness': 'Business',
   'billing.party.name': 'Name on the invoice',
@@ -276,6 +284,8 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.tierPerYear': 'voor een jaar',
   'billing.tierPerMonth': 'per maand',
   'billing.tierFree': 'Gratis: op dit pakket wordt niets gefactureerd',
+  'billing.alpha.measure': 'Deze pagina laat zien wat u gebruikt. Het is geen rekening.',
+  'billing.alpha.after': 'Na de Alpha zou dit gebruik {monthly} per maand kosten, of {annual} voor een jaar.',
   'billing.tierDecidedByPaths': 'Bepaald door het aantal gelijktijdige migraties.',
   'billing.tierDecidedByData': 'Bepaald door hoeveelheid verplaatste gegevens.',
   'billing.tierDecidedByBoth':
@@ -430,6 +440,7 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.party.missing':
     'Nog niet ingevuld. Er kunnen geen facturen worden uitgereikt totdat dit is ingevuld.',
   'billing.party.notNeeded': 'Niet nodig zolang uw pakket gratis is: er wordt niets gefactureerd.',
+  'billing.party.fillAnyway': 'Toch factuurgegevens invullen',
   'billing.party.kindConsumer': 'Particulier',
   'billing.party.kindBusiness': 'Zakelijk',
   'billing.party.name': 'Naam op de factuur',

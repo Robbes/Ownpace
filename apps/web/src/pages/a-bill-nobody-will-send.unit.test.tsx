@@ -45,11 +45,27 @@
  * Methods card keeps its credit card: it is about payment methods. Its icon is
  * also how this guard shows it can see an icon by its name at all.
  *
+ * A MEASUREMENT, AND NO PRICE THAT LOOKS OWED (workplan 0189 T6, F29). A tester
+ * opened Billing in the free Alpha and read *"Not needed while your tier is
+ * free: nothing is invoiced."* at the top, where it had lost the form it
+ * speaks of, and under it *Small · €5.00 per month · €30.00 for a year*. A
+ * person afraid of a charge reads a price under the word Billing. So, during
+ * the Alpha: the line's second sentence says what the page is (*"This page
+ * shows what you use. It is not a bill."*); a paid tier's name stands without
+ * a price beside it, and one sentence under it says what this use would cost
+ * after the Alpha, by the month and by the year; and the invoice form is
+ * folded shut under its own "not needed". The three things the owner decided
+ * stay: the line says nothing is charged, the card says the free tier's own
+ * sentence, and usage shows what has moved (2026-09-24, 2026-10-05). What
+ * changes is the owner's second sentence under the title (2026-09-24), which
+ * the card keeps.
+ *
  * The setting is stubbed the way Vite bakes it, as in
  * `components/an-alpha-said-out-loud.unit.test.tsx`; the edition is mocked
  * through `services/edition`, the sanctioned seam.
  */
 import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -112,7 +128,12 @@ import { renderEvent } from '@openmig/shared';
 const SAID = {
   en: {
     charged: 'Nothing is charged during the Alpha.',
-    line: 'Nothing is charged during the Alpha. Not needed while your tier is free: nothing is invoiced.',
+    line: 'Nothing is charged during the Alpha. This page shows what you use. It is not a bill.',
+    measure: 'This page shows what you use. It is not a bill.',
+    // ADR-0014's Medium: €12 a month, €72 a year.
+    after: /^After the Alpha this use would cost €\s?12\.00 a month, or €\s?72\.00 for a year\.$/,
+    fillAnyway: 'Fill in invoice details anyway',
+    partyName: 'Name on the invoice',
     notNeeded: 'Not needed while your tier is free: nothing is invoiced.',
     missing: 'Not provided yet. Invoices cannot be issued until this is filled in.',
     // Today's words, for the control.
@@ -136,8 +157,12 @@ const SAID = {
   nl: {
     charged: 'Tijdens de Alpha-fase wordt niets in rekening gebracht.',
     line:
-      'Tijdens de Alpha-fase wordt niets in rekening gebracht. Niet nodig zolang uw pakket gratis is: ' +
-      'er wordt niets gefactureerd.',
+      'Tijdens de Alpha-fase wordt niets in rekening gebracht. Deze pagina laat zien wat u gebruikt. ' +
+      'Het is geen rekening.',
+    measure: 'Deze pagina laat zien wat u gebruikt. Het is geen rekening.',
+    after: /^Na de Alpha zou dit gebruik €\s?12,00 per maand kosten, of €\s?72,00 voor een jaar\.$/,
+    fillAnyway: 'Toch factuurgegevens invullen',
+    partyName: 'Naam op de factuur',
     notNeeded: 'Niet nodig zolang uw pakket gratis is: er wordt niets gefactureerd.',
     missing: 'Nog niet ingevuld. Er kunnen geen facturen worden uitgereikt totdat dit is ingevuld.',
     subtitle: 'Beheer uw abonnement, verbruik en betalingen',
@@ -340,17 +365,22 @@ describe('with the alpha setting on', () => {
     expect(document.body.textContent).not.toContain(SAID[locale].subtitle);
   });
 
-  it.each(LOCALES)('the tier block stays under it, prices included, in %s', async (locale) => {
-    await billingPage(locale);
-    const tier = await screen.findByText(SAID[locale].medium);
-    const title = screen.getByRole('heading', { level: 1 });
-    expect(title.compareDocumentPosition(tier) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // ADR-0014's Medium: €12 a month, €72 a year. The measurement is one of
-    // the things worth trying (0121 T4), so the prices are not taken away.
-    const money = squash(tier.parentElement?.textContent);
-    expect(money).toMatch(/12[.,]00/);
-    expect(money).toMatch(/72[.,]00/);
-  });
+  it.each(LOCALES)(
+    'the tier stays under it, and its price is what this use would cost after the Alpha, in %s',
+    async (locale) => {
+      await billingPage(locale);
+      const tier = await screen.findByText(SAID[locale].medium);
+      const title = screen.getByRole('heading', { level: 1 });
+      expect(title.compareDocumentPosition(tier) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // The name stands alone: no price beside it, as if it were owed (0189 T6).
+      expect(squash(tier.parentElement?.textContent)).toBe(SAID[locale].medium);
+      // The measurement is one of the things worth trying (0121 T4), so the
+      // prices are not taken away: one sentence says them, about afterwards.
+      const after = tier.parentElement?.nextElementSibling;
+      expect(after?.tagName).toBe('P');
+      expect(squash(after?.textContent)).toMatch(SAID[locale].after);
+    },
+  );
 
   it.each(LOCALES)('on a free tier, the line and 0109\'s "free" say the same thing, in %s', async (locale) => {
     vi.mocked(billingApi.getCurrentUsage).mockResolvedValue(usage(FREE));
@@ -381,7 +411,7 @@ describe('with the alpha setting on', () => {
     expect(packageHint(locale)).toBe(`${SAID[locale].tierHint} ${SAID[locale].charged}`);
   });
 
-  it.each(LOCALES)('says "charged", as the Alpha mails do, then the free tier\'s own sentence, in %s', (locale) => {
+  it.each(LOCALES)('says "charged", as the Alpha mails do, then what the page is, in %s', (locale) => {
     // One promise in three places: the Alpha paragraph of both mails (T1),
     // the Billing line and the request hint. The alpha covers every tier and
     // says "charged". If the mails' word changes, this line changes with it.
@@ -393,20 +423,54 @@ describe('with the alpha setting on', () => {
     // fails when the product's words change, not only when the test's do.
     const charged = STRINGS[locale]['alpha.nothingCharged'];
     expect(charged).toContain(verb);
-    // The second sentence IS the free tier's key (owner, 2026-09-24): one
-    // sentence, so the line and the card cannot drift apart.
+    // The second sentence says what the page is (0189 T6). The free tier's
+    // own sentence (the owner, 2026-09-24) stays where its form is, on the card.
+    expect(STRINGS[locale]['billing.alpha.measure']).toBe(SAID[locale].measure);
+    expect(SAID[locale].line).toBe(`${charged} ${STRINGS[locale]['billing.alpha.measure']}`);
     expect(STRINGS[locale]['billing.party.notNeeded']).toBe(SAID[locale].notNeeded);
-    expect(SAID[locale].line).toBe(`${charged} ${STRINGS[locale]['billing.party.notNeeded']}`);
   });
 
   it.each(LOCALES)('on a paid tier, the invoice details card says "not needed", not the amber ask, in %s', async (locale) => {
     await billingPage(locale);
     await screen.findByText(SAID[locale].medium);
-    // The card's own paragraph; the line under the title holds it as its
-    // second sentence, which the first case checks.
-    expect(await screen.findByText(SAID[locale].notNeeded)).toBeInTheDocument();
+    // The card's own paragraph, and the one place that says it (0189 T6).
+    expect(await screen.findAllByText(SAID[locale].notNeeded)).toHaveLength(1);
     expect(underTheTitle()).toBe(SAID[locale].line);
     expect(document.body.textContent).not.toContain(SAID[locale].missing);
+  });
+
+  it.each(LOCALES)('the invoice form is folded shut under it, and opens for whoever wants it, in %s', async (locale) => {
+    const user = userEvent.setup();
+    await billingPage(locale);
+    const notNeeded = await screen.findByText(SAID[locale].notNeeded);
+    const fold = notNeeded.nextElementSibling as HTMLDetailsElement;
+    expect(fold.tagName).toBe('DETAILS');
+    expect(fold.open).toBe(false);
+    const name = within(fold).getByLabelText(SAID[locale].partyName);
+    expect(name).not.toBeVisible();
+    await user.click(within(fold).getByText(SAID[locale].fillAnyway));
+    expect(fold.open).toBe(true);
+    expect(name).toBeVisible();
+  });
+
+  it.each(LOCALES)('invoice details somebody already gave are shown, open, in %s', async (locale) => {
+    vi.mocked(billingApi.getBillingParty).mockResolvedValue({
+      party: {
+        kind: 'consumer',
+        name: 'Eva de Vries',
+        addressLine1: 'Dorpsstraat 1',
+        postalCode: '1234 AB',
+        city: 'Ons Dorp',
+        countryCode: 'NL',
+        invoiceEmail: 'eva@example.test',
+      },
+      vatConsultation: null,
+      vatTreatment: null,
+    } as Awaited<ReturnType<typeof billingApi.getBillingParty>>);
+    await billingPage(locale);
+    const name = await screen.findByLabelText(SAID[locale].partyName);
+    await waitFor(() => expect(name).toHaveValue('Eva de Vries'));
+    expect(name).toBeVisible();
   });
 });
 
@@ -417,6 +481,12 @@ describe('without the setting: the page as it is today (the control)', () => {
     // A paid tier still asks for the invoice details, in amber.
     expect(await screen.findByText(SAID[locale].missing)).toBeInTheDocument();
     expect(underTheTitle()).toBe(SAID[locale].subtitle);
+    // Its price stands beside its name, and the form it asks for is open.
+    const money = squash(screen.getByText(SAID[locale].medium).parentElement?.textContent);
+    expect(money).toMatch(/12[.,]00/);
+    expect(money).toMatch(/72[.,]00/);
+    expect(screen.getByLabelText(SAID[locale].partyName)).toBeVisible();
+    expect(screen.queryByText(SAID[locale].fillAnyway)).not.toBeInTheDocument();
     for (const label of SAID[locale].moved) expect(await screen.findByText(label)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(SAID[locale].charged);
     noAlphaAnywhere();

@@ -11,7 +11,7 @@
  * lane, the Keep of one ended, the reason a press failed, and the appliance's
  * own words (0128 D4: the same choice, on its own terms).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -132,6 +132,10 @@ function renderScreen() {
   );
 }
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   edition.selfhost = false;
@@ -224,6 +228,42 @@ describe('a data type ended, kept copying again', () => {
     expect(screen.queryByText(EN['lane.why'])).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: EN['lane.selfhost.confirm'] }));
     expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'email', 'keep', false);
+  });
+
+  it('during the Alpha, says that it costs nothing, and no word about a tier or a bill (0189 T6)', async () => {
+    vi.stubEnv('VITE_OWNPACE_STAGE', 'alpha');
+    fetchStatus.mockResolvedValue(statusReport('continuous'));
+    endOrKeepDataType.mockResolvedValue({ changed: true });
+    renderScreen();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep copying email' }));
+    expect(EN['lane.alpha.why']).toBe(
+      'What you delete in the old account stays in the new account. What you change in the old account no longer overwrites the copy in the new account. This keeps running until you end it. During the Alpha this costs nothing.',
+    );
+    expect(STRINGS.nl['lane.alpha.why']).toBe(
+      'Wat u in het oude account verwijdert, blijft in het nieuwe account staan. Wat u in het oude account wijzigt, overschrijft de kopie in het nieuwe account niet meer. Dit loopt door tot u het beëindigt. Tijdens de Alpha kost dit niets.',
+    );
+    expect(EN['lane.alpha.confirm']).toBe('Keep copying');
+    expect(STRINGS.nl['lane.alpha.confirm']).toBe('Blijven kopiëren');
+    expect(screen.getByText(EN['lane.alpha.why'])).toBeInTheDocument();
+    expect(screen.queryByText(EN['lane.why'])).not.toBeInTheDocument();
+    // Only the safe choice came with money words, which pushed towards the
+    // final one: nothing here says tier, bill or invoice.
+    expect(`${EN['lane.alpha.why']} ${EN['lane.alpha.confirm']}`).not.toMatch(/tier|bill|invoice/i);
+    expect(`${STRINGS.nl['lane.alpha.why']} ${STRINGS.nl['lane.alpha.confirm']}`).not.toMatch(/pakket|factur|rekening/i);
+    expect(screen.queryByRole('button', { name: EN['lane.confirm'] })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: EN['lane.alpha.confirm'] }));
+    expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'email', 'keep', false);
+  });
+
+  it('on the appliance, the Alpha changes nothing: its own words stay', async () => {
+    vi.stubEnv('VITE_OWNPACE_STAGE', 'alpha');
+    edition.selfhost = true;
+    fetchStatus.mockResolvedValue(statusReport('continuous'));
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep copying email' }));
+    expect(screen.getByText(EN['lane.selfhost.why'])).toBeInTheDocument();
+    expect(screen.queryByText(EN['lane.alpha.why'])).not.toBeInTheDocument();
   });
 
   it('on managed, says what the tier does before the press, and Not now takes it back', async () => {
