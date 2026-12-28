@@ -48,6 +48,15 @@ import AlphaNote from '../components/AlphaNote.tsx';
 import SupportLine from '../components/SupportLine.tsx';
 import BuildStamp from '../components/BuildStamp.tsx';
 
+/** The Alpha's facts, in the order the screen says them (`acceptance.short.*`). */
+const SHORT: ReadonlyArray<StringKey> = [
+  'acceptance.short.free',
+  'acceptance.short.backups',
+  'acceptance.short.weeks',
+  'acceptance.short.after',
+  'acceptance.short.stays',
+];
+
 /** Each text's name on the screen, in the reader's language. */
 const NAME: Readonly<Record<AcceptedDocument, StringKey>> = {
   alpha: 'acceptance.doc.alpha',
@@ -67,6 +76,7 @@ const Acceptance: React.FC<{
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const shortId = React.useId();
 
   // The page this person was going to is replaced by this one, so focus moves
   // to its heading and a screen reader announces where they are.
@@ -115,6 +125,26 @@ const Acceptance: React.FC<{
         <AlphaNote />
 
         {changed && <p className="text-sm text-amber-800">{t('acceptance.changed')}</p>}
+
+        {/* THE ALPHA'S FACTS, IN FIVE LINES, ABOVE THE TEXTS (workplan 0189 T6,
+            F5). Together the texts are some thirteen thousand words, and the
+            one deadline in them is the Alpha's end. Each line is held to the
+            conditions' own sentence. Shown where the Alpha's conditions are
+            among the texts the server asks for: the lines are theirs, and the
+            server's list says so, whatever this bundle was built with. */}
+        {acceptance.documents.some((d) => d.document === 'alpha') && (
+          <section aria-labelledby={shortId} className="rounded-lg border border-gray-200 bg-white p-4">
+            <h2 id={shortId} className="text-sm font-medium text-gray-900">
+              {t('acceptance.short.title')}
+            </h2>
+            {/* Body text, not the small print around it: these are the facts. */}
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-base text-gray-900">
+              {SHORT.map((key) => (
+                <li key={key}>{t(key)}</li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <ul aria-label={t('acceptance.list')} className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-200">
           {acceptance.documents.map((d) => (
@@ -171,6 +201,8 @@ const Acceptance: React.FC<{
             {t('acceptance.notNow')}
           </button>
         </div>
+        {/* What the second button does, before it is pressed. */}
+        <p className="text-sm text-gray-600">{t('acceptance.notNow.says')}</p>
 
         <div className="text-center space-y-2">
           <SupportLine />

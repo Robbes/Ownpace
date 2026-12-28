@@ -157,6 +157,19 @@ export const en = {
   // review of 2026-09-29): the heading says so, and the text is marked.
   'acceptance.changedTitle': 'The texts have changed',
   'acceptance.lead': 'Read these three texts. They say what we do with your accounts and your data.',
+  // THE ALPHA'S FACTS AT THE GATE (workplan 0189 T6, F5; the owner, 2026-12-27:
+  // *"Yes, right away"*): five lines above the texts, each held to the Alpha
+  // conditions' own sentence by `the-alphas-facts-at-the-gate.unit.test.tsx`.
+  // A number that changes there changes here.
+  'acceptance.short.title': 'In short',
+  'acceptance.short.free': 'It is free. Nothing is charged.',
+  'acceptance.short.backups':
+    'We make no backups of our own records. So keep your old account until you have checked what arrived.',
+  'acceptance.short.weeks':
+    'The Alpha lasts a few weeks. We mail you at least 7 days before it ends or starts over.',
+  'acceptance.short.after':
+    'After the Alpha there are new conditions. If you do not accept them, we close your account and erase what we keep 7 days later.',
+  'acceptance.short.stays': 'What was copied to your new provider stays there.',
   'acceptance.list': 'The texts to accept',
   'acceptance.doc.alpha': 'Alpha conditions',
   'acceptance.doc.privacy': 'Privacy policy',
@@ -168,6 +181,8 @@ export const en = {
   'acceptance.accept': 'Accept all three to proceed',
   'acceptance.accepting': 'Recording…',
   'acceptance.notNow': 'Not now, sign out',
+  // Under the two buttons: what the second one does, before it is pressed.
+  'acceptance.notNow.says': 'Not now signs you out. Nothing is recorded, and we ask again next time.',
   'acceptance.notCurrent':
     'These texts changed while this page was open. Read the current versions, then accept those.',
   'acceptance.checking': 'Checking your account…',
@@ -326,6 +341,15 @@ export const nl: Record<keyof typeof en, string> = {
   'acceptance.title': 'Voordat u begint',
   'acceptance.changedTitle': 'De teksten zijn gewijzigd',
   'acceptance.lead': 'Lees deze teksten. Ze zeggen wat we met uw accounts en uw gegevens doen.',
+  'acceptance.short.title': 'In het kort',
+  'acceptance.short.free': 'Het is gratis. Er wordt niets in rekening gebracht.',
+  'acceptance.short.backups':
+    'Wij maken geen back-ups van onze eigen gegevens. Houd uw oude account dus aan tot u hebt gecontroleerd wat er is aangekomen.',
+  'acceptance.short.weeks':
+    'De Alpha duurt een paar weken. Wij mailen u minstens 7 dagen voordat de Alpha eindigt of opnieuw begint.',
+  'acceptance.short.after':
+    'Na de Alpha gelden nieuwe voorwaarden. Aanvaardt u die niet, dan sluiten wij uw account en wissen wij 7 dagen later wat wij bewaren.',
+  'acceptance.short.stays': 'Wat naar uw nieuwe aanbieder is gekopieerd, blijft daar staan.',
   'acceptance.list': 'De teksten om te aanvaarden',
   'acceptance.doc.alpha': 'Voorwaarden voor de Alpha',
   'acceptance.doc.privacy': 'Privacyverklaring',
@@ -337,6 +361,8 @@ export const nl: Record<keyof typeof en, string> = {
   'acceptance.accept': 'Allemaal aanvaarden',
   'acceptance.accepting': 'Bezig met vastleggen…',
   'acceptance.notNow': 'Nu niet, afmelden',
+  'acceptance.notNow.says':
+    'Met Nu niet wordt u afgemeld. Er wordt niets vastgelegd en wij vragen het de volgende keer opnieuw.',
   'acceptance.notCurrent':
     'Deze teksten zijn gewijzigd terwijl deze pagina openstond. Lees de huidige versies en aanvaard die.',
   'acceptance.checking': 'Uw account wordt gecontroleerd…',

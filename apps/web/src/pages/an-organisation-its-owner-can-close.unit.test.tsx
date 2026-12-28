@@ -58,6 +58,7 @@ import { isTheName } from '../components/CloseOrganisation.tsx';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { formatDateTime } from '../i18n/datetime.ts';
+import { legalUrl } from '../services/legal-links.ts';
 import Tenants from './Tenants.tsx';
 
 const EN = STRINGS.en;
@@ -299,6 +300,31 @@ describe('what the owner is told', () => {
     first.unmount();
     open('nl');
     await said();
+  });
+
+  it('that a few things stay longer, with the policy beside it, before the press and after it (0189 T6)', async () => {
+    const user = userEvent.setup();
+    open('nl');
+    const close = await section(NL['tenants.close.heading']);
+    const policy = (within_: HTMLElement) => {
+      const said = within(within_).getByText((_, el) => el?.tagName === 'P' && (el.textContent ?? '').startsWith(NL['tenants.close.longer']));
+      const link = within(said).getByRole('link', { name: new RegExp(`^${NL['acceptance.doc.privacy']}`) });
+      expect(link).toHaveAttribute('href', legalUrl('privacy', 'nl'));
+      expect(link).toHaveAttribute('target', '_blank');
+      return said;
+    };
+    // Before the press, between what goes and what is not touched at all.
+    const before = policy(close);
+    expect(before.previousElementSibling).toHaveTextContent(NL['tenants.close.effect']);
+    expect(before.nextElementSibling).toHaveTextContent(NL['tenants.close.untouched']);
+
+    await user.click(within(close).getByRole('radio', { name: fill(NL['tenants.close.window.n'], { days: 30 }) }));
+    await user.click(within(close).getByRole('button', { name: NL['tenants.close.arm'] }));
+    await user.click(within(close).getByRole('button', { name: NL['tenants.close.yes'] }));
+    // After it, under the sentence that says when the erasure completes.
+    const done = await section(NL['tenants.closed.heading']);
+    const after = policy(done);
+    expect(after.previousElementSibling).toHaveTextContent(promise(closed!.closedAt, 30).erasureCompletesText.nl);
   });
 
   it('what is left of a year paid ahead ends with it, said wherever it can be paid', async () => {

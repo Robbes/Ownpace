@@ -321,7 +321,12 @@ export const en = {
   'tenants.close.heading': 'Close this organisation',
   'tenants.close.intro': 'Closing ends the service for everyone in this organisation.',
   'tenants.close.effect':
-    'No new pass starts, and what we keep is erased when you choose below. Your data at your old and your new provider stays where it is.',
+    'No new pass starts. On the day you choose below, we erase what we keep about your organisation. That includes the access to your accounts, your migrations with their records, and your members.',
+  // Held to section 9 of the privacy policy, row by row, by
+  // `a-close-that-says-what-the-policy-keeps.unit.test.ts` (workplan 0189 T6,
+  // F28). The policy's link stands beside it, before the press and after it.
+  'tenants.close.longer': 'A few things stay longer. The privacy policy lists them in section 9.',
+  'tenants.close.untouched': 'What is at your old and your new provider stays where it is.',
   'tenants.close.keep':
     'Until then you can still sign in, read, and download the reports of your migrations. Download what you want to keep first.',
   'tenants.close.credit': 'If credit is left of a year you paid ahead, it ends with the close.',
@@ -573,7 +578,10 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.close.heading': 'Organisatie sluiten',
   'tenants.close.intro': 'Sluiten beëindigt de dienst voor iedereen in deze organisatie.',
   'tenants.close.effect':
-    'Er begint geen nieuwe ronde meer, en wat wij bewaren wordt gewist op het moment dat u hieronder kiest. Uw gegevens bij uw oude en nieuwe aanbieder blijven staan.',
+    'Er begint geen nieuwe ronde meer. Op de dag die u hieronder kiest, wissen wij wat wij over uw organisatie bewaren. Daarbij horen de toegang tot uw accounts, uw migraties met hun gegevens en uw leden.',
+  'tenants.close.longer':
+    'Een paar dingen blijven langer staan. De privacyverklaring noemt ze in paragraaf 9.',
+  'tenants.close.untouched': 'Wat bij uw oude en uw nieuwe aanbieder staat, blijft daar staan.',
   'tenants.close.keep':
     'Tot dan kunt u nog inloggen, lezen en de rapporten van uw migraties downloaden. Download eerst wat u wilt bewaren.',
   'tenants.close.credit': 'Is er nog tegoed van een vooruitbetaald jaar, dan vervalt dat bij het sluiten.',
