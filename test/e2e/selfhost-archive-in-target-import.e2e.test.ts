@@ -53,6 +53,7 @@ import {
   runPassNow,
   statusAfterAPass,
   startMapping,
+  nextcloudFetch,
 } from './apply-deletion-lib.ts';
 
 const MAPPING_ID = (
@@ -93,7 +94,7 @@ const isManifest = (name: string): boolean =>
 
 /** MKCOL, tolerating "already there" so a re-run against a kept stack works. */
 async function makeCollection(relative: string): Promise<void> {
-  const response = await fetch(target(relative) + '/', { method: 'MKCOL', headers: auth() });
+  const response = await nextcloudFetch(target(relative) + '/', { method: 'MKCOL', headers: auth() });
   // 201 created it; 405 is "already there" (RFC 4918 §9.3.1).
   expect([201, 405], `MKCOL ${relative} -> ${response.status}`).toContain(response.status);
 }
@@ -101,7 +102,7 @@ async function makeCollection(relative: string): Promise<void> {
 /** The names directly under a directory of the target account, from a Depth 1 PROPFIND. */
 async function namesUnder(relativeDir: string): Promise<string[]> {
   const url = target(relativeDir) + (relativeDir ? '/' : '');
-  const response = await fetch(url, {
+  const response = await nextcloudFetch(url, {
     method: 'PROPFIND',
     headers: { ...auth(), 'Content-Type': 'application/xml', Depth: '1' },
     body: `<?xml version="1.0" encoding="utf-8"?>
@@ -124,7 +125,7 @@ async function namesUnder(relativeDir: string): Promise<string[]> {
 }
 
 async function bytesAt(relative: string): Promise<Buffer> {
-  const response = await fetch(target(relative), { headers: auth() });
+  const response = await nextcloudFetch(target(relative), { headers: auth() });
   expect(response.status, `${relative} is missing from the target`).toBe(200);
   return Buffer.from(await response.arrayBuffer());
 }
@@ -134,7 +135,7 @@ describe('archive import from inside the target — the relay’s route, read by
     await makeCollection(SUBFOLDER);
     await makeCollection(PARTS_DIR);
     for (const name of PARTS) {
-      const response = await fetch(target(`${PARTS_DIR}/${name}`), {
+      const response = await nextcloudFetch(target(`${PARTS_DIR}/${name}`), {
         method: 'PUT',
         headers: { ...auth(), 'Content-Type': 'application/zip' },
         body: new Uint8Array(partBytes(name)),
@@ -178,7 +179,7 @@ describe('archive import from inside the target — the relay’s route, read by
 
     const year = await namesUnder(`${SUBFOLDER}/Photos from 2024`);
     expect(year.sort()).toEqual(['IMG_0001-edited.jpg', 'IMG_0002.jpg']);
-    const duplicate = await fetch(target(`${SUBFOLDER}/Photos from 2024/IMG_0001.jpg`), { headers: auth() });
+    const duplicate = await nextcloudFetch(target(`${SUBFOLDER}/Photos from 2024/IMG_0001.jpg`), { headers: auth() });
     expect(duplicate.status, 'the album photo was written under its year too').toBe(404);
 
     expect(await bytesAt(`${SUBFOLDER}/Photos from 2024/IMG_0001-edited.jpg`)).toEqual(

@@ -50,6 +50,7 @@ import {
   getDomainStatus,
   waitForNextPass,
   davAuthHeader,
+  nextcloudFetch,
 } from './apply-deletion-lib.ts';
 
 describe('apply — calendar domain (CalDAV/Nextcloud)', () => {
@@ -76,7 +77,7 @@ describe('apply — calendar domain (CalDAV/Nextcloud)', () => {
   );
 
   it('apply removes the target copy, verified directly against the real Nextcloud', async () => {
-    const before = await fetch(TARGET_HREF, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
+    const before = await nextcloudFetch(TARGET_HREF, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
     expect(before.status, 'the event must still be live on the target before apply').toBe(200);
 
     const { status, body } = await applyDeletion(mappingId, EVENT_HASH);
@@ -91,7 +92,7 @@ describe('apply — calendar domain (CalDAV/Nextcloud)', () => {
     expect(body.effectNl).toEqual(expect.stringMatching(/\S/));
     expect(body.effectNl).not.toBe(body.effect);
 
-    const after = await fetch(TARGET_HREF, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
+    const after = await nextcloudFetch(TARGET_HREF, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
     expect(after.status, 'the event must no longer exist at its target href').toBe(404);
   }, 30000);
 
@@ -106,7 +107,7 @@ describe('apply — calendar domain (CalDAV/Nextcloud)', () => {
     async () => {
       await waitForNextPass('calendar', lastSyncedAtBeforeApply, PASS_WAIT_MS);
 
-      const after = await fetch(TARGET_HREF, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
+      const after = await nextcloudFetch(TARGET_HREF, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
       expect(after.status, 'apply must not be silently undone by the next pass').toBe(404);
 
       const q = await getDeletions();

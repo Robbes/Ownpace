@@ -42,6 +42,7 @@
 // each, in order.
 
 import { describe, it, expect, beforeAll } from 'vitest';
+import { nextcloudFetch } from './apply-deletion-lib.ts';
 
 const SELFHOST_PORT = process.env.SELFHOST_PORT || '8081';
 const SELFHOST_BIND = process.env.SELFHOST_BIND || '127.0.0.1';
@@ -308,7 +309,7 @@ describe('binary file fidelity, source vs target', () => {
 
   async function davGet(user: string, password: string, path: string): Promise<Uint8Array> {
     const url = `${NEXTCLOUD_URL}/remote.php/dav/files/${user}/${path}`;
-    const response = await fetch(url, {
+    const response = await nextcloudFetch(url, {
       headers: { Authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}` },
     });
     if (!response.ok) throw new Error(`GET ${url} -> ${response.status}`);
@@ -386,7 +387,7 @@ describe('calendar reminder fidelity, source vs target', () => {
 
   async function calendarGet(user: string, password: string): Promise<string> {
     const url = `${NEXTCLOUD_URL}/remote.php/dav/calendars/${user}/personal/${ALARM_UID}.ics`;
-    const response = await fetch(url, {
+    const response = await nextcloudFetch(url, {
       headers: { Authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}` },
     });
     if (!response.ok) throw new Error(`GET ${url} -> ${response.status}`);
