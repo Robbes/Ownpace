@@ -16,6 +16,8 @@
 //   SEED_DAV_SOURCE_USER       source account userid (default e2e-source)
 //   SEED_DAV_SOURCE_PASSWORD   source account password (required)
 
+import { davFetch } from './dav-retry.mjs';
+
 const baseUrl = (process.env.SEED_DAV_URL || 'http://127.0.0.1:8082').replace(/\/$/, '');
 const user = process.env.SEED_DAV_SOURCE_USER || 'e2e-source';
 const password = process.env.SEED_DAV_SOURCE_PASSWORD;
@@ -61,7 +63,11 @@ const card = [
 const auth = `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
 
 async function put(url, contentType, body) {
-  const res = await fetch(url, { method: 'PUT', headers: { Authorization: auth, 'Content-Type': contentType }, body });
+  const res = await davFetch(
+    url,
+    { method: 'PUT', headers: { Authorization: auth, 'Content-Type': contentType }, body },
+    { label: 'seed-address' },
+  );
   if (res.status !== 201 && res.status !== 204) {
     throw new Error(`PUT ${url} -> ${res.status} ${(await res.text()).slice(0, 200)}`);
   }

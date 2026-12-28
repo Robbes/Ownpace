@@ -81,6 +81,7 @@ import {
   DAV_TARGET_USER,
   NEXTCLOUD_URL,
   TARGET_DAV_PASSWORD,
+  nextcloudFetch,
   startMapping,
   statusAfterAPass,
   type DomainStatus,
@@ -217,13 +218,13 @@ const asTarget = (): Record<string, string> => ({
 
 /** The gate's folder on the target, before the released appliance writes (upgrade-gate-lib.ts says why). */
 async function makeTheFolder(): Promise<void> {
-  const res = await fetch(`${NEXTCLOUD_URL}${prefixFolderPath(DAV_TARGET_USER)}`, { method: 'MKCOL', headers: asTarget() });
+  const res = await nextcloudFetch(`${NEXTCLOUD_URL}${prefixFolderPath(DAV_TARGET_USER)}`, { method: 'MKCOL', headers: asTarget() });
   console.log(`[upgrade] the gate's folder on the target: ${folderMade(res.status)}`);
 }
 
 /** The folder, and everything the gate wrote in it, taken back. */
 async function takeTheFolderBack(): Promise<void> {
-  const res = await fetch(`${NEXTCLOUD_URL}${prefixFolderPath(DAV_TARGET_USER)}`, { method: 'DELETE', headers: asTarget() });
+  const res = await nextcloudFetch(`${NEXTCLOUD_URL}${prefixFolderPath(DAV_TARGET_USER)}`, { method: 'DELETE', headers: asTarget() });
   folderTakenBack(res.status);
 }
 

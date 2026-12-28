@@ -46,6 +46,7 @@ import {
   runPassNow,
   statusAfterAPass,
   startMapping,
+  nextcloudFetch,
 } from './apply-deletion-lib.ts';
 
 const ZIP_MAPPING_ID = (
@@ -72,7 +73,7 @@ const isManifest = (name: string): boolean =>
 /** The names directly under a directory of the target account, from a Depth 1 PROPFIND. */
 async function namesUnder(relativeDir: string): Promise<string[]> {
   const url = target(relativeDir) + (relativeDir ? '/' : '');
-  const response = await fetch(url, {
+  const response = await nextcloudFetch(url, {
     method: 'PROPFIND',
     headers: { ...auth(), 'Content-Type': 'application/xml', Depth: '1' },
     body: `<?xml version="1.0" encoding="utf-8"?>
@@ -95,14 +96,14 @@ async function namesUnder(relativeDir: string): Promise<string[]> {
 }
 
 async function bytesAt(relative: string): Promise<Buffer> {
-  const response = await fetch(target(relative), { headers: auth() });
+  const response = await nextcloudFetch(target(relative), { headers: auth() });
   expect(response.status, `${relative} is missing from the target`).toBe(200);
   return Buffer.from(await response.arrayBuffer());
 }
 
 describe('archive import from the .zip itself — the download, never extracted, into the real Nextcloud (0116 T10, zip route)', () => {
   it('creates the empty subfolder the zip route writes into', async () => {
-    const response = await fetch(target(SUBFOLDER) + '/', { method: 'MKCOL', headers: auth() });
+    const response = await nextcloudFetch(target(SUBFOLDER) + '/', { method: 'MKCOL', headers: auth() });
     // 201 created it; 405 is "already there" (RFC 4918 §9.3.1), which a second
     // run of this gate against a kept stack answers.
     expect([201, 405], `MKCOL ${SUBFOLDER} -> ${response.status}`).toContain(response.status);
@@ -137,7 +138,7 @@ describe('archive import from the .zip itself — the download, never extracted,
 
     const year = await namesUnder(`${SUBFOLDER}/Photos from 2024`);
     expect(year.sort()).toEqual(['IMG_0001-edited.jpg', 'IMG_0002.jpg']);
-    const duplicate = await fetch(target(`${SUBFOLDER}/Photos from 2024/IMG_0001.jpg`), { headers: auth() });
+    const duplicate = await nextcloudFetch(target(`${SUBFOLDER}/Photos from 2024/IMG_0001.jpg`), { headers: auth() });
     expect(duplicate.status, 'the album photo was written under its year too').toBe(404);
 
     expect(await bytesAt(`${SUBFOLDER}/Photos from 2024/IMG_0001-edited.jpg`)).toEqual(
