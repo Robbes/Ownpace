@@ -1110,6 +1110,7 @@ This is the worklist of T10. Two helpers read every sentence a person can meet, 
   - "U hebt Ownpace om toegang gevraagd. Wij kunnen u nu niet toelaten."
 - *"Denkt u dat wij u verkeerd begrepen? …"* (`packages/shared/src/notifications.ts:1759`)
   - "Denkt u dat wij u verkeerd hebben begrepen? Beantwoord dan deze e-mail. Een mens leest uw antwoord."
+  - **The owner, 2026-12-28, after this was built:** *"don't say 'Een mens leest uw antwoord.'. that is over the top: ofcourse a human reads mail."* The mail closes *"Denkt u dat wij u verkeerd hebben begrepen? Beantwoord dan deze e-mail."*, and the English closes without *A person reads it.* (0177 §8 has the record.)
 - *"Open de app om actie te ondernemen."* (`packages/shared/src/notifications.ts:1774`)
   - "Open de app om te zien wat u kunt doen."
 

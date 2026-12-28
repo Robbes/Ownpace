@@ -994,6 +994,13 @@ No promise of a later message.
 | The open source | *Ownpace is open source: you can also run it yourself.* | *Ownpace is open source: u kunt het ook zelf draaien.* |
 | Closes | *Do you think we misunderstood you? Reply to this email. A person reads it.* | *Denkt u dat wij u verkeerd begrepen? Beantwoord deze e-mail. Een mens leest uw antwoord.* |
 
+**2026-12-28, the owner on the mail's last line:** *"don't say 'Een mens leest uw antwoord.'. that is
+over the top: ofcourse a human reads mail."* The mail closes *Do you think we misunderstood you?
+Reply to this email.* and *Denkt u dat wij u verkeerd hebben begrepen? Beantwoord dan deze e-mail.*
+The perfect and *dan* came the same day, with workplan 0189's sentences. Point 5 stays true of
+the address a reply goes to (0133), and the mail no longer says it. The table above is the text
+as it was chosen.
+
 **The operator's notice,** English only, gets new words for a code: *Someone was let in with
 a recommendation. Nothing is waiting for you. The queue shows whose it was.* It names the
 address, as today's notice does (`packages/shared/src/notifications.ts:1664`). After a yes to
