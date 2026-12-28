@@ -11,8 +11,8 @@ export const en = {
   'confirmed.toReport': 'What happened: the report',
   'receipt.queued': 'Removal requested. We check again that it is safe before anything is removed.',
   'receipt.applied.binned':
-    "Removed — moved to the new account's own bin; a copy may still be recoverable there.",
-  'receipt.applied.deleted': 'Removed — gone, with no recovery path from here.',
+    'Removed. It is in the new account’s bin, and you may still be able to get it back there.',
+  'receipt.applied.deleted': 'Removed for good. Ownpace cannot bring it back.',
   'receipt.applied.unknown': 'Removed. How final the removal was is not recorded on the receipt.',
   'receipt.failedPrefix': 'The removal failed:',
   // The confirmed list (workplan 0117 T2, D10) — the page somebody deletes
@@ -96,7 +96,7 @@ export const en = {
   'confirmed.help.missing':
     'We placed it and the re-read cannot find it. Keep your original.',
   'confirmed.help.neverPlaced':
-    'It was never copied — skipped, failed, or left behind by choice.',
+    'It was never copied. It was skipped, it failed, or it was left behind by choice.',
   'confirmed.help.removed':
     'We removed our own copy, on a decision recorded at the time.',
   // Two reasons, and the first is the ordinary one: a document that changed is
@@ -118,8 +118,8 @@ export const nl: Record<keyof typeof en, string> = {
   'receipt.queued':
     'Verwijderen aangevraagd. We controleren nog een keer of het veilig is voordat er iets wordt verwijderd.',
   'receipt.applied.binned':
-    'Verwijderd; nu in de prullenbak van het nieuwe account, mogelijk daar nog terug te halen.',
-  'receipt.applied.deleted': 'Verwijderd — weg, zonder herstelmogelijkheid vanaf hier.',
+    'Verwijderd. Het staat in de prullenbak van het nieuwe account, en mogelijk kunt u het daar nog terughalen.',
+  'receipt.applied.deleted': 'Definitief verwijderd. Ownpace kan het niet terughalen.',
   'receipt.applied.unknown':
     'Verwijderd. Hoe definitief de verwijdering was, is (hier) onbekend.',
   'receipt.failedPrefix': 'Het verwijderen is mislukt:',
@@ -185,7 +185,8 @@ export const nl: Record<keyof typeof en, string> = {
   // RSK-01 F2; the owner's Dutch, 2026-12-01).
   'confirmed.help.missing':
     'Wij hebben het geplaatst, maar bij het teruglezen is het niet gevonden. Bewaar uw origineel.',
-  'confirmed.help.neverPlaced': 'Het is nooit gekopieerd — overgeslagen, mislukt, of bewust achtergelaten.',
+  'confirmed.help.neverPlaced':
+    'Het is nooit gekopieerd. Het is overgeslagen, mislukt of bewust achtergelaten.',
   'confirmed.help.removed':
     'Wij verwijderden onze eigen kopie, op een destijds vastgelegd besluit.',
   'confirmed.help.unchecked':

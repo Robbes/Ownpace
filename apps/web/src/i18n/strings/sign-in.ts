@@ -26,7 +26,7 @@ export const en = {
   // started appearing only where the API accepts a seed token (0102 T1). In
   // that state a provider token is not what this API verifies against either,
   // so the old sentence offered a second way in that does not exist.
-  'login.help.post': '\u2014 this deployment has no identity provider configured.',
+  'login.help.post': 'This deployment has no identity provider configured.',
   // ---- Signing in with the configured issuer (ADR-0042) ----
   'login.withProvider': 'Sign in',
   'login.redirecting': 'Taking you to sign in…',
@@ -286,7 +286,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Dit token is verlopen; maak een nieuw token (seedscript of identityprovider) en plak dat.',
   'login.submit': 'Dit token gebruiken',
   'login.help.pre': 'Plak het toegangstoken uit het seedscript',
-  'login.help.post': '\u2014 deze omgeving heeft geen identiteitsprovider ingesteld.',
+  'login.help.post': 'Deze omgeving heeft geen identiteitsprovider ingesteld.',
   // ---- Signing in with the configured issuer (ADR-0042) ----
   'login.withProvider': 'Aanmelden',
   'login.redirecting': 'U wordt doorgestuurd om aan te melden…',

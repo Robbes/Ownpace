@@ -258,8 +258,11 @@ describe('but the DOOR into the lane is deliberately still shut', () => {
     const strings = dictionarySource(ROOT);
     const why = /'lane\.why':\s*([\s\S]*?),\n\s*'lane\.confirm'/.exec(strings);
     expect(why, 'lane.why is gone — the screen no longer says what entering costs').not.toBeNull();
-    expect(why![1]!).toMatch(/tier will not fall/);
-    expect(why![1]!).toMatch(/slot/);
+    // 2026-12-28 (workplan 0189 T10): the sentence said *Your tier will not
+    // fall* and *the path keeps its slot*. It says both facts in the words
+    // Finish uses during the Alpha.
+    expect(why![1]!).toMatch(/tier does not go down/);
+    expect(why![1]!).toMatch(/counts like a migration that has not finished/);
   });
 
   it('says it on the pricing page too, beside the promise it qualifies', () => {

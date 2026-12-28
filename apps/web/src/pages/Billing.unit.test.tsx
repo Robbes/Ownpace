@@ -544,7 +544,7 @@ describe('a VAT number that was actually checked (0111 T2)', () => {
 
     renderBilling();
 
-    expect(await screen.findByText(/No consultation number — the check ran without/)).toBeInTheDocument();
+    expect(await screen.findByText(/No consultation number\. The check ran without/)).toBeInTheDocument();
   });
 
   it('saving a business number that was never checked triggers the check unasked', async () => {
@@ -782,7 +782,7 @@ describe('the price on the screen is the published price (0121 T4)', () => {
     renderBilling();
 
     expect(
-      await screen.findByText(/Past the highest tier — contact us/),
+      await screen.findByText(/Past the highest tier\. Contact us\./),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Could not load/)).not.toBeInTheDocument();
   });

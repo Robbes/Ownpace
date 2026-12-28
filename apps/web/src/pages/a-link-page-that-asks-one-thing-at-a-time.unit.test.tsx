@@ -350,7 +350,7 @@ describe('9. before any button that leaves the page or sends a password', () => 
     await press('Next');
     const button = await screen.findByRole('button', { name: 'Sign in with Google' });
     for (const said of [
-      screen.getByText('To anna@soverin.net, Soverin: your email — messages, folders and labels.'),
+      screen.getByText('To anna@soverin.net, Soverin: your email: messages, folders and labels.'),
       screen.getByText(/^Sign in as anna@work\.example\./),
       screen.getByText(/^This link works until /),
       screen.getByText(/^How Ownpace handles your data:/),
@@ -368,7 +368,7 @@ describe('9. before any button that leaves the page or sends a password', () => 
     const box = document.querySelector('input[type="password"]');
     expect(box).not.toBeNull();
     for (const said of [
-      screen.getByText('To anna@soverin.net, Soverin: your email — messages, folders and labels.'),
+      screen.getByText('To anna@soverin.net, Soverin: your email: messages, folders and labels.'),
       screen.getByText(/^This link works until /),
       screen.getByText(/^How Ownpace handles your data:/),
       screen.getByRole('link', { name: 'Privacy policy' }),

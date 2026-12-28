@@ -436,7 +436,7 @@ describe('the two groups (0174 §4.5)', () => {
     const soverin = await accountCard('anna-soverin@example.com');
     expect(soverin.dataset.cardState).toBe('waiting');
     expect(within(soverin).getByText('Waiting')).toBeInTheDocument();
-    expect(within(soverin).getByText('From anna@gmail.example, Gmail: your email — messages, folders and labels.')).toBeInTheDocument();
+    expect(within(soverin).getByText('From anna@gmail.example, Gmail: your email: messages, folders and labels.')).toBeInTheDocument();
   });
 });
 

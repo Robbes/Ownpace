@@ -21,7 +21,7 @@ export const en = {
   'grantLink.expiry.180': '180 days',
   'grantLink.issue': 'Create grant link',
   'grantLink.issuing': 'Creating…',
-  'grantLink.issued.once': 'Here it is — this is the only time it can be shown.',
+  'grantLink.issued.once': 'Here it is. This is the only time it can be shown.',
   'grantLink.issued.urlLabel': 'The grant link',
   'grantLink.issued.until': 'It works until {date}.',
   'grantLink.issued.youSend':
@@ -56,7 +56,7 @@ export const en = {
   // What each data type reads, in the words a person would use about their
   // own account, joined into `grant.reads` as the page's language joins a list
   // (workplan 0145 T6). The server names the data types; the words are ours.
-  'grant.reads.email': 'your email — messages, folders and labels',
+  'grant.reads.email': 'your email: messages, folders and labels',
   'grant.reads.calendar': 'your calendars and their events',
   'grant.reads.contact': 'your contacts',
   'grant.reads.file': 'your files in Google Drive',

@@ -137,7 +137,7 @@ export const en = {
   'sharing.openManualNote.many':
     '{count} rows need a step from you in the new account; mark them done here afterwards.',
   'sharing.rescan': 'Refresh from the old account…',
-  'sharing.blindSpots': 'Not read — note these by hand before you switch over:',
+  'sharing.blindSpots': 'Not read. Note these by hand before you switch over:',
   'sharing.empty': 'No shares on the list yet. Refresh from the old account to scan.',
   'sharing.apply': 'Share in the new account',
   'sharing.applyArmed': 'Press again: this shares and sends an invitation',
@@ -458,7 +458,7 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.openManualNote.many':
     '{count} regels vragen een stap van u in het nieuwe account; vink ze hier daarna af.',
   'sharing.rescan': 'Opnieuw inlezen uit het oude account…',
-  'sharing.blindSpots': 'Niet gelezen — noteer deze zelf voordat u overstapt:',
+  'sharing.blindSpots': 'Niet gelezen. Noteer deze zelf voordat u overstapt:',
   'sharing.empty': 'Nog geen gedeelde rechten. Lees opnieuw in uit het oude account om te scannen.',
   'sharing.apply': 'Delen in het nieuwe account',
   'sharing.applyArmed': 'Druk nogmaals: dit deelt en stuurt een uitnodiging',

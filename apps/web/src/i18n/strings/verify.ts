@@ -14,7 +14,7 @@ export const en = {
     'Compares old against new and samples contents; read-only, it never writes to either side.',
   'verify.run': 'Run the check',
   'verify.runAgain': 'Check again',
-  'verify.durationHint': 'Reads the whole new account — on large content this takes minutes.',
+  'verify.durationHint': 'Reads the whole new account, so a large one takes minutes.',
   'verify.applianceScope':
     'On this appliance the check always covers every configured migration.',
   'verify.runningSince': 'Running since',
@@ -145,7 +145,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Vergelijkt oud met nieuw en controleert via steekproeven; alleen-lezen, er wordt aan geen kant geschreven.',
   'verify.run': 'Voer de verificatie uit',
   'verify.runAgain': 'Verifieer opnieuw',
-  'verify.durationHint': 'Leest het hele nieuwe account — bij grote hoeveelheden duurt dit minuten.',
+  'verify.durationHint': 'Leest het hele nieuwe account, dus bij een groot account duurt dit minuten.',
   'verify.applianceScope':
     'Op deze appliance omvat de verificatie altijd elke geconfigureerde migratie.',
   'verify.runningSince': 'Bezig sinds',

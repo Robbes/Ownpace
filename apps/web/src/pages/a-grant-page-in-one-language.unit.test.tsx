@@ -62,7 +62,7 @@ import View from './View.tsx';
 
 /** What the server used to send, in English only (`READS`, `grant.ts`). */
 const ENGLISH_READS = [
-  'your email — messages, folders and labels',
+  'your email: messages, folders and labels',
   'your calendars and their events',
   'your contacts',
   'your files in Google Drive',
@@ -145,7 +145,7 @@ describe('what will be read, from the dictionary (0145 T6)', () => {
     renderAt('/grant/abc.def');
     expect(
       await screen.findByText(
-        'You are about to give (read) access to your email — messages, folders and labels, your calendars and their events, and your tasks.',
+        'You are about to give (read) access to your email: messages, folders and labels, your calendars and their events, and your tasks.',
       ),
     ).toBeInTheDocument();
   });

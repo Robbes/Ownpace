@@ -30,21 +30,19 @@ export const en = {
   'discovery.th.existing': 'Already in the new account',
   'discovery.th.problem': 'Problem',
   'discovery.keptAsIs': 'kept as-is',
-  'discovery.generatedId.pre.one':
-    'message arrived without a Message-ID; we generate one and add it to',
-  'discovery.generatedId.pre.many':
-    'messages arrived without a Message-ID; we generate one and add it to',
-  'discovery.generatedId.strong': 'the copy in your new account',
+  'discovery.generatedId.pre.one': 'message arrived without a Message-ID. We generate one and add it to',
+  'discovery.generatedId.pre.many': 'messages arrived without a Message-ID. We generate one and add it to',
+  'discovery.generatedId.strong': 'the copy in your new account.',
   'discovery.generatedId.post':
-    '— the original in your old account is not changed; they are copied with the rest.',
+    'The original in your old account is not changed. Such a message is copied with the rest.',
   // The other half of the same absence (ADR-0020's amendment of 2026-10-03):
   // a source that cannot give a message an id, Microsoft 365 through Graph,
   // leaves it behind. Said here, before Start, and never as a generated id.
   'discovery.unlisted.pre.one': 'message has no Message-ID, and this connection cannot give it one, so it',
   'discovery.unlisted.pre.many': 'messages have no Message-ID, and this connection cannot give them one, so they',
-  'discovery.unlisted.strong.one': 'will not be copied',
-  'discovery.unlisted.strong.many': 'will not be copied',
-  'discovery.unlisted.post': '— nothing in your old account changes.',
+  'discovery.unlisted.strong.one': 'will not be copied.',
+  'discovery.unlisted.strong.many': 'will not be copied.',
+  'discovery.unlisted.post': 'Nothing in your old account changes.',
   // Mail in Trash and Spam (2026-12-23): counted, never copied, and said
   // here. {folders} is each folder's own name with its count.
   'discovery.leftOut.one': '{count} message stays behind: {folders}.',
@@ -272,8 +270,8 @@ export const en = {
   'permissions.failed': 'The list of shares could not be fetched.',
   // Shared addresses, on Review & confirm (workplan 0027 T4).
   'sharedAddresses.heading': 'Shared addresses found',
-  'sharedAddresses.pattern.shared_s': 'Shared mailbox — the store is copied',
-  'sharedAddresses.pattern.distribution_d': 'Distribution list — the members are recreated',
+  'sharedAddresses.pattern.shared_s': 'Shared mailbox (the store is copied)',
+  'sharedAddresses.pattern.distribution_d': 'Distribution list (the members are recreated)',
   'sharedAddresses.pattern.unknown': 'Which kind? Waiting on you',
   'sharedAddresses.members': 'members',
   // Not "0 members": the list could not be read, and recreating a group from
@@ -347,17 +345,17 @@ export const nl: Record<keyof typeof en, string> = {
   'discovery.th.problem': 'Probleem',
   'discovery.keptAsIs': 'blijven ongewijzigd',
   'discovery.generatedId.pre.one':
-    'bericht kwam aan zonder Message-ID; we genereren er een en voegen die toe aan',
+    'bericht kwam aan zonder Message-ID. We genereren er een en voegen die toe aan',
   'discovery.generatedId.pre.many':
-    'berichten kwamen aan zonder Message-ID; we genereren er een en voegen die toe aan',
-  'discovery.generatedId.strong': 'de kopie in uw nieuwe account',
+    'berichten kwamen aan zonder Message-ID. We genereren er een en voegen die toe aan',
+  'discovery.generatedId.strong': 'de kopie in uw nieuwe account.',
   'discovery.generatedId.post':
-    '— het origineel in uw oude account verandert niet; ze worden met de rest gekopieerd.',
+    'Het origineel in uw oude account verandert niet. Zo’n bericht wordt met de rest gekopieerd.',
   'discovery.unlisted.pre.one': 'bericht heeft geen Message-ID, en deze verbinding kan het er geen geven, dus het',
   'discovery.unlisted.pre.many': 'berichten hebben geen Message-ID, en deze verbinding kan ze er geen geven, dus ze',
-  'discovery.unlisted.strong.one': 'wordt niet gekopieerd',
-  'discovery.unlisted.strong.many': 'worden niet gekopieerd',
-  'discovery.unlisted.post': '— er verandert niets in uw oude account.',
+  'discovery.unlisted.strong.one': 'wordt niet gekopieerd.',
+  'discovery.unlisted.strong.many': 'worden niet gekopieerd.',
+  'discovery.unlisted.post': 'Er verandert niets in uw oude account.',
   'discovery.leftOut.one': '{count} bericht blijft achter: {folders}.',
   'discovery.leftOut.many': '{count} berichten blijven achter: {folders}.',
   'discovery.leftOut.trash': 'Prullenbak',
@@ -507,8 +505,8 @@ export const nl: Record<keyof typeof en, string> = {
   'permissions.download': 'Haal de lijst met deelrechten op',
   'permissions.failed': 'De lijst met deelrechten kon niet worden opgehaald.',
   'sharedAddresses.heading': 'Gevonden gedeelde adressen',
-  'sharedAddresses.pattern.shared_s': 'Gedeeld postvak — het postvak wordt gekopieerd',
-  'sharedAddresses.pattern.distribution_d': 'Distributielijst — de leden worden opnieuw aangemaakt',
+  'sharedAddresses.pattern.shared_s': 'Gedeeld postvak (het postvak wordt gekopieerd)',
+  'sharedAddresses.pattern.distribution_d': 'Distributielijst (de leden worden opnieuw aangemaakt)',
   'sharedAddresses.pattern.unknown': 'Welke soort? Wacht op u',
   'sharedAddresses.members': 'leden',
   'sharedAddresses.membersUnknown': 'leden konden niet worden gelezen',

@@ -156,8 +156,8 @@ export const en = {
   'runs.blurb':
     'Every pass this migration has made, newest first, with what each one said.',
   'runs.empty': 'No passes have run yet. They appear here after the first pass.',
-  'runs.truncated': 'Showing the newest passes only — older ones exist but are not listed.',
-  'runs.eventsTruncated': 'Newest log entries only — earlier ones are not shown.',
+  'runs.truncated': 'Showing the newest passes only. Older ones exist but are not listed.',
+  'runs.eventsTruncated': 'Newest log entries only. Earlier ones are not shown.',
   'runs.error': "Could not read this migration's run history.",
   'runs.items.one': '1 item this pass',
   'runs.items.many': '{n} items this pass',
@@ -404,7 +404,7 @@ export const en = {
   // Reconnect), so the sentence leaves the choice to the row and says nothing
   // about passwords.
   'failure.authExpired':
-    'The connection to this account has expired. On the Accounts page, press Reconnect or Replace credentials, whichever its row shows, and this will carry on from where it stopped \u2014 nothing is lost.',
+    'The connection to this account has expired. On the Accounts page, press Reconnect or Replace credentials, whichever its row shows. The migration then carries on from where it stopped, and nothing is lost.',
   // A Cirrux account's FILES (workplan 0160, T2b): they fail on its Drive
   // sign-in, and its row's button for that is Connect Cirrux Drive, by the
   // words on it (`account.cirrux.connect`), not either of the two above.
@@ -425,7 +425,7 @@ export const en = {
   // the setting by the words on its own screen (`settings.exportPolicy`) and
   // the button by its own label (`failures.retry`), so a reader can find both.
   'failure.policyRefused':
-    'Not copied yet: Google files in a format the new account cannot receive. Choose one both sides can handle under Export format for Google files, then press Try again — or leave these items behind.',
+    'Not copied yet: Google files in a format the new account cannot receive. Choose one both sides can handle under Export format for Google files, then press Try again. Or leave these items behind.',
   // The same category on a DROPBOX migration (workplan 0150 D9, the owner's
   // choice of 2026-09-26): a Paper doc, which Dropbox hands over only as an
   // export. Since 0150 T3 (d) it names the setting that exports one, by the
@@ -434,7 +434,7 @@ export const en = {
   // it. The other kinds of Dropbox's own are exported by no setting, so the
   // second sentence keeps their remedy. `remedyKey` chooses by source.
   'failure.policyRefused.dropbox':
-    'Not copied yet: Dropbox Paper docs, which Dropbox hands over only as an export. Choose a format under Export format for Paper docs, then press Try again — or leave these items behind. Other documents Dropbox keeps in a format of its own are not exported here: export them from Dropbox yourself, or leave them behind.',
+    'Not copied yet: Dropbox Paper docs, which Dropbox hands over only as an export. Choose a format under Export format for Paper docs, then press Try again. Or leave these items behind. Other documents Dropbox keeps in a format of its own are not exported here: export them from Dropbox yourself, or leave them behind.',
   // The tenth category (0143 T4), the owner's choice of 2026-09-27: a file
   // larger than this service copies, refused before a byte was read. No
   // setting changes the answer, so the remedy names none. Since 2026-12-23 a
@@ -475,7 +475,7 @@ export const en = {
   // that was never sent the file. The first shortening dropped it and the
   // Failures page test caught it.
   'failure.sourceRefused':
-    'Not copied: the old provider would not hand this over, so nothing was copied to the new account — there is nothing to check there. Try again if that has changed, or leave these items behind.',
+    'Not copied. The old provider would not hand this over. So nothing reached the new account, and there is nothing to check there. Try again if that has changed, or leave these items behind.',
   // The thirteenth category (2026-12-23): a destination with no room left. It
   // read `quota_exceeded` when the server said so in the words of a quota, and
   // promised to resume tomorrow on its own. It names no kind's storage, as the
@@ -515,7 +515,7 @@ export const en = {
     'We could not reach the server. This is usually brief, and it retries by itself.',
   // The one whose text must carry the way OUT of self-service.
   'failure.unknown':
-    'We could not classify this one. The provider\u2019s own message is below \u2014 if it does not help, send it to us and we will look.',
+    'We do not know what went wrong here. The provider’s own message is below. If it does not help, send it to us and we will look.',
   // The link that sentence's last clause promises (0130 T3): the report form,
   // with the failure's category and reference filled in.
   'failure.sendItToUs': 'Send it to us',
@@ -533,7 +533,7 @@ export const en = {
   'pause.ceiling.unknown':
     '{provider} reached its daily download limit. Copying continues when the limit is free again.',
   'pause.ceiling.why':
-    'The limit belongs to your old provider, not ours. Moving past it can lock you out of your own live mailbox for about a day, so copying stops before that happens. Nothing has failed and nothing is lost — the next pass carries on where this one stopped.',
+    'The limit belongs to your old provider, not ours. Moving past it can lock you out of your own live mailbox for about a day, so copying stops before that happens. Nothing has failed and nothing is lost. The next pass carries on where this one stopped.',
   'pause.dataCeiling':
     'New items wait at your data ceiling of {ceiling}: {held} not copied yet. Changes to what is already copied carry on.',
   'pause.dataCeiling.moveUp': 'Move up to {tier}: €{monthly} a month.',
@@ -568,12 +568,12 @@ export const en = {
   // complaint. `.why` is unbudgeted (0118) and carries the whole of it.
   'lane.intro': 'The old account keeps feeding the new one, and nothing is deleted.',
   'lane.why':
-    'Your tier will not fall while this runs: the path keeps its slot until you end it, the same as a migration that has not finished. Deletions in the old account stop being mirrored — anything you remove there stays in the new account. Changes you make there no longer overwrite the copies in the new account. We will not bill past twelve months without asking you again.',
+    'Your tier does not go down while this runs. It counts like a migration that has not finished, until you end it. What you delete in the old account stays in the new account. What you change in the old account no longer overwrites the copy in the new account. We will not bill past twelve months without asking you again.',
   'lane.confirm': 'Keep syncing, and keep the tier',
   'lane.cancel': 'Not now',
   // The lane on the appliance (0128 D4): the same choice, and no tier to keep.
   'lane.selfhost.why':
-    'Deletions in the old account stop being mirrored — anything you remove there stays in the new account. People often clean out or close an old account, and mirroring that would risk deleting from the new account. Syncing runs on this appliance until you end it.',
+    'Deletions in the old account stop being mirrored. Anything you remove there stays in the new account. People often clean out or close an old account, and mirroring that would risk deleting from the new account. Syncing runs on this appliance until you end it.',
   'lane.selfhost.confirm': 'Keep copying',
   // The lane during the Alpha (workplan 0189 T6, F29): the same two facts, and
   // no tier or bill, because nothing is charged. Only the safe choice came with
@@ -606,7 +606,7 @@ export const en = {
   'attention.sharingOpen.one': 'row open on the sharing checklist',
   'attention.couldNotRead': 'One queue could not be read, so these numbers may be low.',
   'attention.couldNotRead.why':
-    'The count shown is what we were able to read, not what is there — a queue system we could not read is reported as unreadable rather than as empty. The reason one gave is listed beneath it, in the words the server used.',
+    'The count shown is what we were able to read, not what is there. A queue we could not read is reported as unreadable rather than as empty. The reason one gave is listed beneath it, in the words the server used.',
   'attention.failed': 'This list could not be loaded... try refreshing the page.',
   // A TEST MIGRATION (workplan 0162 T1; ADR-0053): the banner on every page of
   // one, with its own marker, which `{marker}` is drawn as; and the badge
@@ -726,8 +726,8 @@ export const nl: Record<keyof typeof en, string> = {
   'runs.blurb':
     'Iedere ronde van deze migratie, nieuwste eerst, met wat elke ronde meldde.',
   'runs.empty': 'Er zijn nog geen rondes uitgevoerd. Ze verschijnen hier na de eerste ronde.',
-  'runs.truncated': 'Alleen de nieuwste rondes worden getoond — oudere bestaan, maar staan niet in de lijst.',
-  'runs.eventsTruncated': 'Alleen de nieuwste logregels — eerdere worden niet getoond.',
+  'runs.truncated': 'Alleen de nieuwste rondes worden getoond. Oudere bestaan, maar staan niet in de lijst.',
+  'runs.eventsTruncated': 'Alleen de nieuwste logregels. Eerdere worden niet getoond.',
   'runs.error': 'Het is niet gelukt de uitvoeringsgeschiedenis van deze migratie te lezen.',
   'runs.items.one': '1 item in deze ronde',
   'runs.items.many': '{n} items in deze ronde',
@@ -905,7 +905,7 @@ export const nl: Record<keyof typeof en, string> = {
   'mappings.loadFailed': 'De migratielijst kon niet worden geladen.',
   'mappings.syncFailed': 'Het synchronisatieverzoek is niet voltooid.',
   'failure.authExpired':
-    'De verbinding met dit account is verlopen. Druk op de pagina Accounts op Opnieuw verbinden of Inloggegevens vervangen, welke van de twee er bij dit account staat; daarna wordt verdergegaan waar gestopt was \u2014 er gaat niets verloren.',
+    'De verbinding met dit account is verlopen. Ga naar de pagina Accounts en druk daar op Opnieuw verbinden of Inloggegevens vervangen, welke van de twee er bij dit account staat. Daarna gaat de migratie verder waar die was gebleven. Er gaat niets verloren.',
   'failure.authExpired.cirruxDrive':
     'Cirrux Drive is niet verbonden met dit account. Druk op de pagina Accounts bij dit account op Cirrux Drive verbinden; daarna gaan de bestanden verder waar ze gestopt waren.',
   'failure.openAccounts': 'Naar Accounts',
@@ -914,9 +914,9 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.quotaExceeded':
     'Dit account heeft bereikt wat de aanbieder op één dag toestaat. Morgen gaat het kopiëren verder. U hoeft niets te doen.',
   'failure.policyRefused':
-    'Nog niet gekopieerd: Google-bestanden in een formaat dat het nieuwe account niet kan ontvangen. Kies een formaat dat beide kanten aankan onder Exportformaat voor Google-bestanden, en klik op Probeer opnieuw — of laat deze items achter.',
+    'Nog niet gekopieerd: Google-bestanden in een formaat dat het nieuwe account niet kan ontvangen. Kies een formaat dat beide kanten aankan onder Exportformaat voor Google-bestanden, en klik op Probeer opnieuw. Of laat deze items achter.',
   'failure.policyRefused.dropbox':
-    'Nog niet gekopieerd: Dropbox Paper-documenten, die Dropbox alleen als export kan laten ophalen. Kies een bestandsformaat onder Exportformaat voor Paper-documenten, en klik op Probeer opnieuw — of laat deze items achter. Andere documenten die Dropbox in een eigen (intern)formaat bewaart, worden niet geëxporteerd: exporteer ze zelf vanuit Dropbox, of laat ze achter.',
+    'Nog niet gekopieerd: Dropbox Paper-documenten, die Dropbox alleen als export kan laten ophalen. Kies een bestandsformaat onder Exportformaat voor Paper-documenten, en klik op Probeer opnieuw. Of laat deze items achter. Andere documenten die Dropbox in een eigen (intern)formaat bewaart, worden niet geëxporteerd: exporteer ze zelf vanuit Dropbox, of laat ze achter.',
   'failure.tooLarge':
     'Niet gekopieerd: te groot voor één ronde. Kopieer deze bestanden met de hand, of laat ze achter. Was de verbinding traag, klik dan op Probeer opnieuw zodra deze sneller is.',
   'failure.internalAddress':
@@ -924,7 +924,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.faultOnOurSide':
     'Er ging bij ons iets mis, niet bij een van uw accounts, dus u hoeft niets te veranderen. Het gaat verder zodra wij het hebben hersteld; blijft het zo, stuur het dan naar ons met de referentie.',
   'failure.sourceRefused':
-    'Niet gekopieerd: de oude aanbieder wilde dit niet laten lezen, dus er is niets naar het nieuwe account gestuurd — daar valt niets te controleren. Probeer opnieuw als dat veranderd is, of laat deze items achter.',
+    'Niet gekopieerd. De oude aanbieder liet dit niet lezen. Er is daarom niets naar het nieuwe account gegaan, en daar hoeft u niets te controleren. Probeer het opnieuw als dat is veranderd, of laat deze items achter.',
   'failure.targetFull':
     'Het nieuwe account is vol: dit past er niet meer bij. Maak daar ruimte, of vraag die aanbieder om meer ruimte. Probeer het daarna opnieuw.',
   'failure.targetRefused':
@@ -936,7 +936,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.network':
     'We konden de server niet bereiken. Dit is meestal tijdelijk, en er wordt vanzelf opnieuw geprobeerd.',
   'failure.unknown':
-    'We konden dit niet classificeren. De melding van de aanbieder zelf staat hieronder \u2014 biedt dat geen duidelijkheid, stuur hem ons dan en we kijken mee.',
+    'Wij weten niet wat hier misging. De melding van de aanbieder staat hieronder. Wordt u daar niet wijzer van? Stuur die dan naar ons, dan kijken wij mee.',
   'failure.sendItToUs': 'Stuur naar ons',
   'failure.reference': 'Referentie: {reference}',
   'failure.side.source': 'Dit gebeurde bij uw oude account.',
@@ -946,7 +946,7 @@ export const nl: Record<keyof typeof en, string> = {
   'pause.ceiling.unknown':
     '{provider} heeft de daglimiet voor downloaden bereikt. Het kopiëren gaat verder zodra de limiet weer vrij is.',
   'pause.ceiling.why':
-    'Deze limiet is van uw oude aanbieder, niet van ons. Als wij daar overheen gaan, kan dat u ongeveer een dag buitensluiten uit uw eigen live mailbox, dus is de migratie voordien al gestopt. Er is niets misgegaan en er gaat niets verloren — de volgende ronde gaan we weer rustig verder.',
+    'Deze limiet is van uw oude aanbieder, niet van ons. Als wij daar overheen gaan, kan dat u ongeveer een dag buitensluiten uit uw eigen live mailbox, dus is de migratie voordien al gestopt. Er is niets misgegaan en er gaat niets verloren. De volgende ronde gaat verder waar deze stopte.',
   'pause.dataCeiling':
     'Nieuwe items wachten bij uw datalimiet van {ceiling}: {held} nog niet gekopieerd. Wijzigingen in wat al gekopieerd is, gaan wel door.',
   'pause.dataCeiling.moveUp': 'Ga naar {tier}: €{monthly} per maand.',
@@ -965,11 +965,11 @@ export const nl: Record<keyof typeof en, string> = {
     'Deze pauze geldt alleen voor uw organisatie en verandert niets aan wat al gekopieerd is. Een migratie die bezig was, is gestopt. Het kopiëren gaat vanaf daar vanzelf verder zodra we de pauze opheffen. Wat u tijdens de pauze probeerde te starten, is niet gestart: probeer het daarna opnieuw.',
   'lane.intro': 'Nieuwe items in het oude account komen ook in het nieuwe, en niets wordt verwijderd.',
   'lane.why':
-    'Uw pakket daalt niet zolang dit loopt: het pad houdt zijn plek tot u het beëindigt, net als een migratie die nog niet klaar is. Verwijderingen in het oude account worden niet meer gesynchroniseerd — wat u daar weghaalt, blijft in het nieuwe account staan. Wat u daar wijzigt, overschrijft de kopieën in het nieuwe account niet meer. We factureren niet langer dan twaalf maanden zonder het u opnieuw te vragen.',
+    'Uw pakket daalt niet zolang dit loopt: het pad houdt zijn plek tot u het beëindigt, net als een migratie die nog niet klaar is. Verwijderingen in het oude account worden niet meer gesynchroniseerd. Wat u daar weghaalt, blijft in het nieuwe account staan. Wat u daar wijzigt, overschrijft de kopieën in het nieuwe account niet meer. We factureren niet langer dan twaalf maanden zonder het u opnieuw te vragen.',
   'lane.confirm': 'Blijven synchroniseren, uw pakket blijft gelijk',
   'lane.cancel': 'Nu niet',
   'lane.selfhost.why':
-    'Verwijderingen in het oude account worden niet meer gesynchroniseerd — wat u daar weghaalt, blijft in het nieuwe account staan. Mensen ruimen een oud account vaak op of zeggen het op. Het risico is te groot dat dit ook in het nieuwe account iets verwijdert. Synchronisatie loopt op dit apparaat door tot u het beëindigt.',
+    'Verwijderingen in het oude account worden niet meer gesynchroniseerd. Wat u daar weghaalt, blijft in het nieuwe account staan. Mensen ruimen een oud account vaak op of zeggen het op. Het risico is te groot dat dit ook in het nieuwe account iets verwijdert. Synchronisatie loopt op dit apparaat door tot u het beëindigt.',
   'lane.selfhost.confirm': 'Blijven kopiëren',
   'lane.alpha.why':
     'Wat u in het oude account verwijdert, blijft in het nieuwe account staan. Wat u in het oude account wijzigt, overschrijft de kopie in het nieuwe account niet meer. Dit loopt door tot u het beëindigt. Tijdens de Alpha kost dit niets.',
@@ -996,7 +996,7 @@ export const nl: Record<keyof typeof en, string> = {
   'attention.sharingOpen.one': 'regel open op de deel-checklist',
   'attention.couldNotRead': 'Eén wachtrij kon niet gelezen worden; deze aantallen kunnen te laag zijn.',
   'attention.couldNotRead.why':
-    'Het getoonde aantal is wat we konden lezen, en niet per se compleet — wat niet te raadplegen was, wordt als onleesbaar geregistreerd, niet als afwezig. We weten nog niet of alles is gekopieerd. De redenen voor het niet kunnen lezen staan per item aangegeven, met daarbij wat de server aangaf.',
+    'Het getoonde aantal is wat we konden lezen, en niet per se compleet. Wat niet te raadplegen was, wordt als onleesbaar geregistreerd, niet als afwezig. We weten nog niet of alles is gekopieerd. De redenen voor het niet kunnen lezen staan per item aangegeven, met daarbij wat de server aangaf.',
   'attention.failed': 'Deze lijst kon niet geladen worden.',
   // *Gemigreerd* for the migration's copying, and *afgerond* for finished, as
   // the glossary says them; *testmigratie* as T3's refusals say it.

@@ -162,7 +162,8 @@ describe('a failed domain says what to do about it', () => {
     expect(screen.queryByText(/own network/)).toBeNull();
     expect(screen.getByText(/It happened at your new account/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open Accounts' })).toHaveAttribute('href', '/connections');
-    expect(screen.queryByText(/We could not classify this one/)).toBeNull();
+    // `unknown`'s sentence, as it reads since workplan 0189 T10.
+    expect(screen.queryByText(/We do not know what went wrong here/)).toBeNull();
     expect(screen.queryByText(/provider\u2019s own message/)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Send it to us' })).toBeNull();
   });

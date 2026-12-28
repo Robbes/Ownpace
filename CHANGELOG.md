@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **The long dash leaves the screens' sentences** (0189 T10). A dash joined two thoughts in 75
+  texts. They are two sentences now, or a list after a colon: *"Showing the newest passes only.
+  Older ones exist but are not listed."* A receipt reads *"Removed for good. Ownpace cannot
+  bring it back."* The note about a message without a Message-ID ends its bold part with a
+  full stop. The name a new migration is given keeps its dash, because it is a name.
+
 ## [0.2.0-alpha.53] - 2026-12-28
 
 The rest of the first step of workplan 0189 as it stood on the morning after alpha.52, and two

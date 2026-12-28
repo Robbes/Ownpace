@@ -88,7 +88,7 @@ describe('the two things the customer has to be told', () => {
     expect(note).toHaveTextContent(/the copy in your new account/);
     expect(note).toHaveTextContent(/original in your old account is not changed/);
     // And that they are still migrated — otherwise it reads as items being lost.
-    expect(note).toHaveTextContent(/are copied with the rest/);
+    expect(note).toHaveTextContent(/Such a message is copied with the rest/);
   });
 
   it('warns that matching items on the destination are KEPT, not overwritten', () => {
@@ -107,7 +107,7 @@ describe('the two things the customer has to be told', () => {
     const note = screen.getByRole('note');
     expect(note).toHaveTextContent(/2 messages have no Message-ID/);
     expect(note).toHaveTextContent(/will not be copied/);
-    expect(note).not.toHaveTextContent(/are copied with the rest/);
+    expect(note).not.toHaveTextContent(/copied with the rest/);
   });
 
   // 2026-12-23: the count promised the mail in Trash and Spam, no pass copied
