@@ -461,9 +461,15 @@ describe('a paused migration that already copied (UX sweep, 2026-10-17)', () => 
 
     renderWithClient(<ConfirmMigration mappingId="m1" onStarted={vi.fn()} />);
 
-    expect(await screen.findByRole('heading', { name: STRINGS.en['confirm.title'] })).toBeInTheDocument();
+    // The screen is up: its button is drawn, and waits.
+    expect(await screen.findByRole('button', { name: /start migration/i })).toBeDisabled();
     expect(screen.queryByText(STRINGS.en['confirm.intro'])).toBeNull();
     expect(screen.queryByText(STRINGS.en['confirm.introResume'])).toBeNull();
+    // Nor a heading, since 0189 T14: a migration that copied before is headed
+    // *Continue this migration*, and a heading that changed under the reader
+    // would be the same fault as a sentence that did.
+    expect(screen.queryByRole('heading', { name: STRINGS.en['confirm.title'] })).toBeNull();
+    expect(screen.queryByRole('heading', { name: STRINGS.en['confirm.titleResume'] })).toBeNull();
   });
 
   it('says the first-pass sentence when the migration cannot be read', async () => {

@@ -8647,6 +8647,61 @@ describe('Google Docs through Start a migration, on a phone, in Dutch (0189 T13,
 });
 
 /**
+ * CONTINUING AFTER A PAUSE, ON A PHONE, IN DUTCH (workplan 0189 T14, finding
+ * F18; the owner, 2026-12-27). *Pauzeren* is one press. The way back was a
+ * page headed *Controleer en bevestig uw migratie*, with *Start migratie*
+ * greyed out until a count was in, fifteen minutes at most. A migration that
+ * copied before is now continued at once: the count is still taken and shown,
+ * and Start does not wait for it. The unit tests hold the rule and that the
+ * first start is as it was. What only a browser shows is the page a paused
+ * migration opens on, on a phone, with its count still coming and its button
+ * live.
+ */
+describe('continuing a paused migration, on a phone, in Dutch (0189 T14, F18)', () => {
+  it('is headed as a continue, and Start is open while the count is still coming', async () => {
+    const { NEW, added } = startFlowFixtures();
+    const detail = added[`GET /api/migrations/${NEW}`] as Record<string, unknown>;
+    Object.assign(added, {
+      // It ran for a while and was paused: 12,450 mails are in the new account.
+      [`GET /api/migrations/${NEW}`]: {
+        ...detail,
+        lastSyncAt: new Date(Date.now() - 86_400_000).toISOString(),
+        domainStatus: [
+          { domain: 'email', state: 'in_progress', itemsSynced: 12450, itemsFailed: 0, bytesTransferred: 2_100_000_000, itemsRetrying: 0, itemsNeedingDecision: 0 },
+        ],
+      },
+      // The count this page asks for has not landed.
+      [`GET /api/migrations/${NEW}/discovery`]: { mappingId: NEW, discovered: false, domains: [] },
+    });
+    Object.assign(FIXTURES, added);
+    const [missesBefore, askedBefore] = [apiMisses.length, apiAsked.length];
+    try {
+      const l = await open(`/mappings/${NEW}/confirm`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('heading', { level: 2, name: 'Verder gaan met deze migratie' }).waitFor({ timeout: 15_000 }); // confirm.titleResume
+      await page.getByText('Deze migratie is gepauzeerd. Wat al gekopieerd is, blijft staan.', { exact: false }).waitFor(); // confirm.introResume
+      // The count is being taken, and says so.
+      await page.getByText('Wij tellen wat er in het oude account staat. Daar verandert niets.').waitFor({ timeout: 10_000 }); // discovery.scanning
+      const start = page.getByRole('button', { name: 'Start migratie', exact: true }); // confirm.start
+      expect(await start.isEnabled(), 'Start waits for the count on a continue').toBe(true);
+      expect(await page.getByText('U kunt starten zodra de inventarisatie binnen is', { exact: false }).count(), 'a line still says Start waits').toBe(0);
+      expect(await page.getByRole('heading', { name: 'Controleer en bevestig uw migratie' }).count()).toBe(0);
+      await expectItFitsAPhone(page, 'Review and start, as a continue');
+
+      await start.click();
+      await page.waitForURL('**/mappings', { timeout: 10_000 });
+      expect(apiAsked.slice(askedBefore), 'the press started the migration').toContain(`POST /api/migrations/${NEW}/start`);
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'continuing a paused migration, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
  * A SAVED ACCOUNT'S ADDRESS, PUT RIGHT ON A PHONE (workplan 0108 T8 (e),
  * 2026-12-24), as somebody does it whose account was saved with a typing
  * mistake: from its row on *Accounts*, in the panel that takes a new password

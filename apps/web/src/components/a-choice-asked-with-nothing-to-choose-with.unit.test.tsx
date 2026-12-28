@@ -273,10 +273,12 @@ describe('the count that says to choose a format', () => {
     expect(screen.queryByText(EN['settings.exportPolicy.consequence'])).toBeNull();
     first.unmount();
 
-    // *Review and start* on a migration that ran before.
+    // *Review and start* on a migration that ran before. It is asked no tick
+    // (0189 T14), and the chooser stands under its count all the same.
     vi.mocked(mappingApi.get).mockResolvedValue(drive({ lastSyncAt: '2026-12-20T09:00:00Z' }));
     renderScreen();
-    await screen.findByRole('checkbox');
+    await screen.findByLabelText(EN[nativeKindKey('document')]);
+    expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByText(EN['settings.exportPolicy.consequence'])).toBeNull();
     fireEvent.change(selectFor('document'), { target: { value: 'export-office' } });
     expect(screen.getByText(EN['settings.exportPolicy.consequence'])).toBeInTheDocument();
