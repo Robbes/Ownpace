@@ -47,7 +47,7 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
-import { DISCOVERY_DOMAINS } from '@openmig/shared';
+import { CONSENT_STATE_TTL_MS, DISCOVERY_DOMAINS } from '@openmig/shared';
 import {
   grantApi,
   type GrantProvider,
@@ -789,6 +789,11 @@ export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> =
             </ol>
             <p className="mt-6 text-lg text-gray-900">{t('grant.person.see.stop')}</p>
             <p className="mt-3 text-lg text-gray-900">{t('grant.until', { date })}</p>
+            {/* A time limit is said before it starts (workplan 0189 T5, F24):
+                the server waits this long for the sign-in to come back. */}
+            <p className="mt-3 text-lg text-gray-900" data-minutes>
+              {t('grant.person.see.minutes', { provider: name, minutes: CONSENT_STATE_TTL_MS / 60_000 })}
+            </p>
             {textsAccepted}
             {/* One size whatever wraps: each row of the grid is as tall as the taller answer. */}
             <div data-answers className="mt-6 grid auto-rows-fr gap-3">

@@ -43,6 +43,13 @@ export const en = {
   // The migrator's page. Written for somebody with no account and no reason to
   // trust us, so: second person, no jargon, and nothing they have to look up.
   'grant.title': 'Connect your account',
+  // THE SECOND DAY (workplan 0189 T5, F25): a link that cannot be used any more,
+  // under a heading that says so. The server's one sentence for it follows
+  // (`LINK_REFUSAL`), which never says the cause. This adds what is true in
+  // every case for somebody who already gave permission.
+  'grant.unusable.title': 'This link no longer works',
+  'grant.unusable.already':
+    'If you already gave permission through this link, nothing is wrong. Your own page is at the address you got afterwards.',
   'grant.loading': 'One moment…',
   'grant.asking': '{organisation} is migrating your email, calendar and files to a new provider, and needs your permission to read what you currently store.',
   'grant.reads': 'You are about to give (read) access to {reads}.',
@@ -198,7 +205,8 @@ export const en = {
   'grant.person.whatOne': '{who} wants to copy your {what} from {source} to {destination}.',
   'grant.person.whatMany': '{who} wants to copy your {what}. The next screen shows from where and to where.',
   'grant.person.fact.stays': 'Everything also stays in {source}.',
-  'grant.person.fact.reads': 'Ownpace only reads there. It deletes nothing and changes nothing.',
+  'grant.person.fact.reads':
+    'Ownpace only makes a copy. It does not delete or change anything there. You can stop it whenever you like.',
   'grant.person.fact.noHurry': 'There is no hurry. You can do this until {date}.',
   'grant.person.told': 'Did {who} tell you about this link themselves?',
   'grant.person.yes': 'Yes, that is right',
@@ -234,6 +242,10 @@ export const en = {
     'Does Google not allow the connection? Then this address is not on Google’s list yet. Close the page and tell {who}. You did nothing wrong.',
   // Until one link is built (T4), the stop is on the page the ending hands over.
   'grant.person.see.stop': 'You can stop this at any time, on the page you get afterwards.',
+  // How long the sign-in may take (workplan 0189 T5, F24): the server waits
+  // `CONSENT_STATE_TTL_MS` for it, and the number is read from there.
+  'grant.person.see.minutes':
+    'After you press the button you have {minutes} minutes to sign in at {provider}.',
   'grant.person.see.next': 'The next step is on {provider}’s own page.',
   'grant.person.signIn': 'Sign in with {provider}',
   'grant.person.ratherNot': 'No, rather not',
@@ -333,6 +345,9 @@ export const nl: Record<keyof typeof en, string> = {
   'grantLink.revoke': 'Intrekken',
   'grantLink.revokeArmed': 'Bevestig intrekken',
   'grant.title': 'Verbind uw account',
+  'grant.unusable.title': 'Deze link werkt niet meer',
+  'grant.unusable.already':
+    'Hebt u via deze link al toestemming gegeven? Dan is er niets mis. Uw eigen pagina staat op het adres dat u daarna kreeg.',
   'grant.loading': 'Een moment…',
   'grant.asking': '{organisation} migreert uw e-mail, agenda en bestanden naar een nieuwe aanbieder en heeft uw toestemming nodig om te lezen wat u nu bewaart.',
   'grant.reads': 'U staat op het punt (lees)toegang te geven tot {reads}.',
@@ -439,7 +454,8 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.person.whatOne': '{who} wil uw {what} kopiëren van {source} naar {destination}.',
   'grant.person.whatMany': '{who} wil uw {what} kopiëren. Op het volgende scherm staat waarvandaan en waarnaartoe.',
   'grant.person.fact.stays': 'Alles blijft ook in {source} staan.',
-  'grant.person.fact.reads': 'Ownpace leest daar alleen. Het verwijdert niets en wijzigt niets.',
+  'grant.person.fact.reads':
+    'Ownpace maakt alleen een kopie. Het verwijdert en wijzigt daar niets. Stoppen kan altijd.',
   'grant.person.fact.noHurry': 'Er is geen haast. Dit kan tot {date}.',
   'grant.person.told': 'Heeft {who} u zelf over deze link verteld?',
   'grant.person.yes': 'Ja, dat klopt',
@@ -472,6 +488,7 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.person.see.blocked':
     'Laat Google de verbinding niet toe? Dan staat dit adres nog niet op de lijst van Google. Sluit de pagina en vertel het {who}. U hebt niets fout gedaan.',
   'grant.person.see.stop': 'U kunt dit altijd weer stoppen, op de pagina die u hierna krijgt.',
+  'grant.person.see.minutes': 'Na de knop hebt u {minutes} minuten om bij {provider} in te loggen.',
   'grant.person.see.next': 'De volgende stap doet u op de pagina van {provider} zelf.',
   'grant.person.signIn': 'Inloggen met {provider}',
   'grant.person.ratherNot': 'Nee, liever niet',

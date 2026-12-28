@@ -51,7 +51,7 @@ import React from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
-import { DISCOVERY_DOMAINS } from '@openmig/shared';
+import { CONSENT_STATE_TTL_MS, DISCOVERY_DOMAINS } from '@openmig/shared';
 import { grantApi, type GrantProvider, type GrantSubject, type PersonGrantCard, type PersonGrantSubject } from '../services/grant-service.ts';
 import { linkRefusal } from '../services/link-refusal.ts';
 import { legalLinks } from '../services/legal-links.ts';
@@ -273,6 +273,10 @@ const Everything: React.FC<{ data: PersonGrantSubject; link: string }> = ({ data
               {alpha && <li>{t('grant.person.see.blocked', { who })}</li>}
             </ol>
             <p className="mt-6 text-lg text-gray-900">{t('grant.person.see.stop')}</p>
+            {/* How long the sign-in may take (workplan 0189 T5, F24). */}
+            <p className="mt-3 text-lg text-gray-900" data-minutes>
+              {t('grant.person.see.minutes', { provider: name, minutes: CONSENT_STATE_TTL_MS / 60_000 })}
+            </p>
           </>
         ) : null}
         <p className="mt-3 text-lg text-gray-900">{t('grant.until', { date })}</p>

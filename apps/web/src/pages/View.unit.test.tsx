@@ -300,6 +300,13 @@ describe('when something is wrong', () => {
     // And no counts of any kind: a refusal is not a migration with nothing in it.
     expect(screen.queryByText(/copied|migrated/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing has been copied yet/)).not.toBeInTheDocument();
+    // The stop is on this page only, and the page no longer opens (workplan
+    // 0189 T5, F25): it says that the access can be ended without it.
+    expect(
+      screen.getByText(
+        'You do not need this page to end the access. At your own provider, remove Ownpace from the apps that have access, or change the password you gave.',
+      ),
+    ).toBeInTheDocument();
   });
 });
 

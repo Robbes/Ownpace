@@ -285,6 +285,36 @@ describe('pressing the button', () => {
 });
 
 describe('when the link is refused', () => {
+  /**
+   * THE SECOND DAY (workplan 0189 T5, F25). A relative taps the only link they
+   * have, to see how it is going. Under *Connect your account* it said that the
+   * link cannot be used and to ask for a new one, which reads as *it went
+   * wrong* to somebody who gave permission yesterday.
+   */
+  it('says in its heading that the link no longer works, and that nothing is wrong if permission was given', async () => {
+    readMock.mockRejectedValue(
+      refused(401, { error: 'link_unusable', message: 'This link cannot be used. Ask them for a fresh link.' }),
+    );
+    renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'This link no longer works' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Connect your account' })).toBeNull();
+    // The server's sentence stays, and one more follows it.
+    expect(screen.getByText(/Ask them for a fresh link/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'If you already gave permission through this link, nothing is wrong. Your own page is at the address you got afterwards.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps its own heading for any other refusal, and adds nothing to it', async () => {
+    readMock.mockRejectedValue(refused(429, { error: 'too_many_requests', message: 'Too many tries. Wait a minute.' }));
+    renderPage();
+    expect(await screen.findByText(/Too many tries/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Connect your account' })).toBeInTheDocument();
+    expect(screen.queryByText(/If you already gave permission through this link/)).toBeNull();
+  });
+
   it("shows the server's sentence and offers no button to press", async () => {
     readMock.mockRejectedValue(
       refused(401, { error: 'link_unusable', message: 'This link cannot be used. Ask them for a fresh link.' }),

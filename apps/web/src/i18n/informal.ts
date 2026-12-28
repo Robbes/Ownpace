@@ -52,6 +52,8 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'answer.fault':
     'Er ging bij ons iets mis, niet door iets wat je invoerde. Probeer het zo opnieuw. Referentie {reference}: noem die als je contact met ons opneemt.',
   'answer.unreachable': 'De dienst was niet bereikbaar. Controleer je verbinding en probeer het opnieuw.',
+  'view.unusable.stop':
+    'Om de toegang te stoppen heb je deze pagina niet nodig. Verwijder Ownpace bij je eigen aanbieder uit de lijst met apps die toegang hebben, of wijzig het wachtwoord dat je hebt gegeven.',
   'view.state.cutover': 'Je gebruikt nu je nieuwe account.',
   'view.state.continuous': 'Wat nieuw binnenkomt op je oude account, wordt ook nog gekopieerd.',
   'view.failure.authExpired': 'De koppeling met je account moet worden vernieuwd. {who} kan dat.',
@@ -176,6 +178,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'grant.person.see.blocked':
     'Laat Google de verbinding niet toe? Dan staat dit adres nog niet op de lijst van Google. Sluit de pagina en vertel het {who}. Je hebt niets fout gedaan.',
   'grant.person.see.stop': 'Je kunt dit altijd weer stoppen, op de pagina die je hierna krijgt.',
+  'grant.person.see.minutes': 'Na de knop heb je {minutes} minuten om bij {provider} in te loggen.',
   'grant.person.see.next': 'De volgende stap doe je op de pagina van {provider} zelf.',
   'grant.person.ratherNot.body':
     'Er is niets gebeurd. Je kunt deze pagina sluiten, of later terugkomen: de link werkt tot {date}.',

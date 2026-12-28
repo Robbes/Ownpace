@@ -103,6 +103,18 @@ export function linkRefusal(
 }
 
 /**
+ * The server's one answer for a link that is unknown, expired, withdrawn or
+ * used already (`link_unusable`, `LINK_REFUSAL` in shared). It never says
+ * which, so what a page adds to it has to be true of every one (workplan 0189
+ * T5, F25).
+ */
+export function isUnusableLink(err: unknown): boolean {
+  if (!axios.isAxiosError(err) || !err.response) return false;
+  const data: unknown = err.response.data;
+  return typeof data === 'object' && data !== null && (data as { error?: unknown }).error === 'link_unusable';
+}
+
+/**
  * A request that got no answer at all: the connection dropped, or it timed
  * out. A page that refreshes keeps what it showed then (workplan 0176 T6.4),
  * where an answer that refuses the link replaces it.

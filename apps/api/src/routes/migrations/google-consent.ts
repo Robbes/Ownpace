@@ -1070,9 +1070,16 @@ export function grantResultPage(
   // It starts `hidden` and the script shows it, so a page whose script does
   // not run offers no button that does nothing. Its words ride data
   // attributes, so the script is one text in both languages.
+  //
+  // A BUTTON THAT OPENS IT, AND AN ADDRESS THAT FITS A PHONE (workplan 0189
+  // T5, F24). A real link's secret has no hyphen, so the address could not
+  // break, and the page was laid out wider than the phone. It may break
+  // anywhere now. And the way to the page is a main button first: the address
+  // under it is for keeping.
   const keepThis = outcome.progressUrl
     ? `<p>${words.yourPage}</p>` +
-      `<p><a id="progress-link" href="${esc(outcome.progressUrl)}">${esc(outcome.progressUrl)}</a></p>` +
+      `<p><a href="${esc(outcome.progressUrl)}" style="${BACK_LINK_STYLE}">${words.openIt}</a></p>` +
+      `<p><a id="progress-link" href="${esc(outcome.progressUrl)}" style="${PROGRESS_LINK_STYLE}">${esc(outcome.progressUrl)}</a></p>` +
       `<p><button type="button" id="copy-link" hidden data-copied="${esc(words.copied)}" ` +
       `data-refused="${esc(words.copyRefused)}" style="${COPY_BUTTON_STYLE}">${words.copy}</button> ` +
       `<span id="copy-status" role="status"></span></p>` +
@@ -1121,6 +1128,8 @@ export function grantResultPage(
  * A 16-pixel gutter keeps it off a phone's edge at 320 pixels.
  */
 const GRANT_PAGE_STYLE = `${PAGE_STYLE} font-size:1.125rem; padding:0 16px;`;
+/** The address of the person's own page, as text: free to break anywhere, so it never widens a phone's page. */
+const PROGRESS_LINK_STYLE = 'overflow-wrap:anywhere;word-break:break-word';
 /** *Copy link*: a target that stands alone, at least 44 by 44 (§13). */
 const COPY_BUTTON_STYLE = 'min-height:44px;min-width:44px;padding:8px 16px;font-size:1.125rem';
 /**
@@ -1168,6 +1177,8 @@ const GRANT_ENDING: Readonly<
       readonly done: string;
       readonly connected: string;
       readonly yourPage: string;
+      /** The button that opens the person's own page (workplan 0189 T5, F24). */
+      readonly openIt: string;
       readonly keepIt: string;
       readonly copy: string;
       readonly copied: string;
@@ -1202,6 +1213,7 @@ const GRANT_ENDING: Readonly<
     yourPage:
       'Here is your own page. <strong>Keep this one.</strong> It shows how far the copying is, ' +
       'and nothing from inside your account:',
+    openIt: 'Open your own page',
     keepIt:
       'Keep this link: bookmark it or copy it somewhere safe. If this page opened inside another ' +
       'app, that app may not keep it for you.',
@@ -1245,6 +1257,7 @@ const GRANT_ENDING: Readonly<
     yourPage:
       'Hier is uw eigen pagina. <strong>Bewaar deze.</strong> Die laat zien hoe ver het kopiëren ' +
       'is, en niets uit uw account:',
+    openIt: 'Uw eigen pagina openen',
     keepIt:
       'Bewaar deze link: zet hem bij uw favorieten of kopieer hem naar een veilige plek. Is deze ' +
       'pagina in een andere app geopend, dan bewaart die app hem misschien niet.',
@@ -1297,6 +1310,7 @@ const GRANT_ENDING_JE: (typeof GRANT_ENDING)['nl'] = {
   yourPage:
     'Hier is je eigen pagina. <strong>Bewaar deze.</strong> Die laat zien hoe ver het kopiëren ' +
     'is, en niets uit je account:',
+  openIt: 'Je eigen pagina openen',
   keepIt:
     'Bewaar deze link: zet hem bij je favorieten of kopieer hem naar een veilige plek. Is deze ' +
     'pagina in een andere app geopend, dan bewaart die app hem misschien niet.',

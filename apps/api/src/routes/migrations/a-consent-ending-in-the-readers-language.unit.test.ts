@@ -301,6 +301,51 @@ describe('the ending is as large as a person’s pages (0176 T9)', () => {
   });
 });
 
+/**
+ * THE ADDRESS A PERSON MUST KEEP RAN OFF THE PHONE (workplan 0189 T5, F24). A
+ * real link's secret is 43 characters with no hyphen in it, so the address had
+ * nowhere to break: the page laid out 576 pixels wide on a 390-pixel phone. The
+ * smoke's own links have hyphens, so it never saw that. The address may now
+ * break anywhere, and a button opens the page, so nobody has to press a line
+ * of small text.
+ */
+describe('the ending hands over the person’s own page so that a phone can show it and open it (workplan 0189 T5)', () => {
+  /** A secret of a real link's shape: 43 characters of base64url, no hyphen, nothing to break at. */
+  const REAL = 'p.8f2c1d7a9b3e4f60a1c2d3e4f5a6b7c8.' + 'Zq3Xv7Lm2Tn9Rk4Hs8Wb1Yc6Pd0Gj5FeAaBbCcDdEeF';
+  const progressUrl = progressPageUrl(ORIGIN, REAL);
+  const ending = (locale: 'en' | 'nl', register?: 'informal') =>
+    grantResultPage({ ok: true, progressUrl, permission: 'read-only', provider: 'google' }, locale, register);
+
+  it('lets the address break anywhere, so it never makes the page wider than the phone', () => {
+    const style = /<a id="progress-link" href="[^"]+" style="([^"]*)">/.exec(ending('en'))?.[1] ?? '';
+    expect(style).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(style).toMatch(/word-break:\s*break-word/);
+  });
+
+  it.each([
+    ['en', undefined, 'Open your own page'],
+    ['nl', undefined, 'Uw eigen pagina openen'],
+    ['nl', 'informal', 'Je eigen pagina openen'],
+  ] as const)('offers a button that opens it (%s %s): 60 pixels high, as wide as the column', (locale, register, words) => {
+    const html = ending(locale, register);
+    const found = new RegExp(`<a href="([^"]+)" style="([^"]*)">${words}</a>`).exec(html);
+    expect(found?.[1], 'the button does not open the person’s own page').toBe(progressUrl);
+    expect(found?.[2]).toMatch(/min-height:\s*60px/);
+    expect(found?.[2]).toMatch(/width:\s*100%/);
+  });
+
+  it('keeps the address itself on the page, to copy and to keep, after the button', () => {
+    const html = ending('en');
+    expect(html.indexOf('>Open your own page</a>')).toBeLessThan(html.indexOf('id="progress-link"'));
+    expect(html).toContain('id="copy-link"');
+  });
+
+  it('offers no button where there is no page to open', () => {
+    const html = grantResultPage({ ok: true, permission: 'read-only', provider: 'google' }, 'en');
+    expect(html).not.toContain('Open your own page');
+  });
+});
+
 describe("the owner's ending, in Dutch", () => {
   it('a refusal frames its reason in Dutch', () => {
     const reason = 'REASON_AS_GIVEN';

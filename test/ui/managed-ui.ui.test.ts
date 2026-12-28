@@ -2809,7 +2809,7 @@ const PERSON_LINK_WALK: readonly WalkScreen[] = [
         // An English list takes the serial comma, as every list the app joins (`formatList`, 0145 T6).
         `${ASKED_BY} wants to copy your email, calendar, and files. The next screen shows from where and to where.`, // grant.person.whatMany
         'Everything also stays in Google.', // grant.person.fact.stays
-        'Ownpace only reads there. It deletes nothing and changes nothing.', // grant.person.fact.reads
+        'Ownpace only makes a copy. It does not delete or change anything there. You can stop it whenever you like.', // grant.person.fact.reads
         'There is no hurry. You can do this until', // grant.person.fact.noHurry
         `Did ${ASKED_BY} tell you about this link themselves?`, // grant.person.told
       ],
@@ -2818,7 +2818,7 @@ const PERSON_LINK_WALK: readonly WalkScreen[] = [
         'Afzender',
         `${ASKED_BY} wil uw e-mail, agenda en bestanden kopiëren. Op het volgende scherm staat waarvandaan en waarnaartoe.`,
         'Alles blijft ook in Google staan.',
-        'Ownpace leest daar alleen. Het verwijdert niets en wijzigt niets.',
+        'Ownpace maakt alleen een kopie. Het verwijdert en wijzigt daar niets. Stoppen kan altijd.',
         'Er is geen haast. Dit kan tot',
         `Heeft ${ASKED_BY} u zelf over deze link verteld?`,
       ],
@@ -2894,6 +2894,7 @@ const PERSON_LINK_WALK: readonly WalkScreen[] = [
         'Make sure everything Ownpace asks for is ticked.', // grant.person.see.ticks
         'You can stop this at any time, on the page you get afterwards.', // grant.person.see.stop
         'This link works until', // grant.until
+        'After you press the button you have 10 minutes to sign in at Google.', // grant.person.see.minutes
         'How Ownpace handles your data:', // grant.disclosure
         'The next step is on Google’s own page.', // grant.person.see.next
       ],
@@ -2906,6 +2907,7 @@ const PERSON_LINK_WALK: readonly WalkScreen[] = [
         'Zorg dat alles wat Ownpace vraagt een vinkje heeft.',
         'U kunt dit altijd weer stoppen, op de pagina die u hierna krijgt.',
         'Deze link werkt tot',
+        'Na de knop hebt u 10 minuten om bij Google in te loggen.',
         'Zo gaat Ownpace met uw gegevens om:',
         'De volgende stap doet u op de pagina van Google zelf.',
       ],
