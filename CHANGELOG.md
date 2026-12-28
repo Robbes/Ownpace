@@ -38,6 +38,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   no answer says *item(s)*. After the switch the queues say *"You have switched over for Calendar.
   From then on, what happens in the old account removes nothing in the new one."* The button outside
   the Alpha reads *Keep copying, at the same tier*.
+- **What erasing covers, without the dashes** (0189 T10). The page after closing an organisation
+  says what erasing never touches. Each sentence keeps every reassurance and loses its long dash and
+  its capitals: *"What we erase is our record of the migration, not the copies themselves."* It says
+  *your own account* where it said *your own system*. The line above the closing form reads *"Als u
+  sluit, stopt de dienst voor iedereen in deze organisatie."*
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

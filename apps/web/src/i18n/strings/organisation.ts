@@ -597,7 +597,7 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.invite.submit': 'Uitnodigen',
   'tenants.invite.needs': 'Vul eerst een e-mailadres in.',
   'tenants.close.heading': 'Organisatie sluiten',
-  'tenants.close.intro': 'Sluiten beëindigt de dienst voor iedereen in deze organisatie.',
+  'tenants.close.intro': 'Als u sluit, stopt de dienst voor iedereen in deze organisatie.',
   'tenants.close.effect':
     'Er begint geen nieuwe ronde meer. Op de dag die u hieronder kiest, wissen wij wat wij over uw organisatie bewaren. Daarbij horen de toegang tot uw accounts, uw migraties met hun gegevens en uw leden.',
   'tenants.close.longer':
