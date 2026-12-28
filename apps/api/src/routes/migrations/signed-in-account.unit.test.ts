@@ -228,12 +228,12 @@ describe('the refusals per provider (0171 §3.2)', () => {
     const said = signedInAccountRefusal('someone@example.org', { address: 'other@example.org', confirmed: true }, 'microsoft');
     expect(said?.code).toBe('another_account');
     expect(said?.reason).toBe(
-      'You signed in as other@example.org; this link is for someone@example.org. Nothing was stored. ' +
+      'You signed in as other@example.org, but this link is for someone@example.org. Nothing was stored. ' +
         'Open your link again and choose someone@example.org at Microsoft.',
     );
     expect(said?.reasonNl).toBe(
-      'U hebt zich aangemeld als other@example.org; deze link is voor someone@example.org. Er is niets ' +
-        'opgeslagen. Open uw link opnieuw en kies someone@example.org bij Microsoft.',
+      'U hebt zich aangemeld als other@example.org, maar deze link is voor someone@example.org. Er is ' +
+        'niets opgeslagen. Open uw link opnieuw en kies someone@example.org bij Microsoft.',
     );
   });
 

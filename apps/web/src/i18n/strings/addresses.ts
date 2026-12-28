@@ -175,7 +175,7 @@ export const en = {
     'Sent back. It changes nothing until it is confirmed again. {who} sees that it waits.',
   // Under a row nobody has confirmed: a proposed row already changes nothing.
   'addresses.grant.leaveIt':
-    'Not right? Then leave it: it changes nothing until it is confirmed. {who} sees that it waits.',
+    'If it is not right, leave it. Nothing changes until it is confirmed, and {who} sees that it is waiting.',
   // The progress page's last line, when it shows the person's new address.
   'addresses.view.readOnly': 'This page shows numbers, and the new address set up for you; it holds nothing from your account.',
 } as const;

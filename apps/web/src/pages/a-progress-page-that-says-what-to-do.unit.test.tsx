@@ -266,13 +266,13 @@ describe('the numbers refresh by themselves (T6.4)', () => {
   });
 
   it('shows the refusal of a link that was refused meanwhile', async () => {
-    readMock.mockResolvedValueOnce(person()).mockRejectedValue(refused(401, { message: 'This link cannot be used.' }));
+    readMock.mockResolvedValueOnce(person()).mockRejectedValue(refused(401, { message: 'This link no longer works.' }));
     renderPage();
     await screen.findByText(/4,211 of ~5,000/);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(await screen.findByRole('alert')).toHaveTextContent('This link cannot be used.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('This link no longer works.');
   });
 
   it('reads nothing again once every migration is done or held', async () => {

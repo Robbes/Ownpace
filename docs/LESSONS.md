@@ -3725,6 +3725,10 @@ reading a file drops off its entry by itself.
 
 - [after-cutover-the-source-is-not-the-authority](../scripts/after-cutover-the-source-is-not-the-authority.unit.test.ts) — After cutover the source is no longer the authority on what exists (workplan 0117 **D4**, owner 2026-09-09).
 
+### `packages/shared/src/link-holder-refusals.ts`
+
+- [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
+
 ### `packages/shared/src/loggable-error.ts`
 
 - [a-log-line-that-names-a-folder](../scripts/a-log-line-that-names-a-folder.unit.test.ts) — A LOG LINE THAT NAMES A FOLDER: nothing the service runs writes a folder, a file or a calendar by its name into the operator's log, nor an error's own words, which repeat one, or the address a mail server refused (2026-12-24; workplans 0…
@@ -9125,6 +9129,7 @@ Reads:
 - `docs/guides/nl/nextcloud.md`
 - `docs/guides/nl/soverin.md`
 - `docs/guides/nl/start.md`
+- `packages/shared/src/link-holder-refusals.ts`
 - `packages/shared/src/notifications.ts`
 - `site/copy.mjs`
 - `site/pages/en/accessibility.md`

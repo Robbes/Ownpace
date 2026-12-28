@@ -282,7 +282,7 @@ describe('where the password goes, before any box (0174 §5.8, D3)', () => {
     ],
     [
       'nl',
-      'Het wordt versleuteld bewaard, en geen scherm toont het nog: niet aan owner@example.org, niet aan Acme Families, niet aan de medewerkers van Ownpace. Wie de server van Ownpace beheert, heeft de sleutel en kan het technisch gezien lezen.',
+      'Het wordt versleuteld bewaard. Daarna is het op geen enkel scherm meer te zien. owner@example.org, Acme Families en de medewerkers van Ownpace zien het dus niet. Wie de server van Ownpace beheert, heeft de sleutel en kan het technisch gezien lezen.',
     ],
   ] as const)('%s: says no screen shows it, and who could still read it', async (locale, sentence) => {
     readMock.mockResolvedValue(subject([card('source', 'imap')]));
@@ -507,7 +507,7 @@ describe('what the card says after the route answers (0174 §5.7)', () => {
     const en =
       'This link names its server by a number instead of a name, so your password is not sent to it. Tell the person who sent you the link.';
     const nl =
-      'Deze link noemt de server met een nummer in plaats van een naam, dus uw wachtwoord wordt er niet naartoe gestuurd. Laat het de persoon weten die u de link stuurde.';
+      'Deze link noemt de server met een nummer in plaats van een naam, dus uw wachtwoord wordt er niet naartoe gestuurd. Laat het weten aan de persoon die u de link stuurde.';
     const el = await answer(passwordAnswerOf(409, { error: 'server_not_a_name', message: en, messageNl: nl }), 'imap', locale);
     expect(await within(el).findByRole('alert')).toHaveTextContent(locale === 'nl' ? nl : en);
   });
@@ -515,13 +515,13 @@ describe('what the card says after the route answers (0174 §5.7)', () => {
   it.each(['en', 'nl'] as const)('%s: a server inside a private network (409 `server_not_public`): the route’s sentence', async (locale) => {
     const en = 'This link names a server inside a private network, so your password is not sent to it. Tell the person who sent you the link.';
     const nl =
-      'Deze link noemt een server in een afgeschermd netwerk, dus uw wachtwoord wordt er niet naartoe gestuurd. Laat het de persoon weten die u de link stuurde.';
+      'Deze link noemt een server in een afgeschermd netwerk, dus uw wachtwoord wordt er niet naartoe gestuurd. Laat het weten aan de persoon die u de link stuurde.';
     const el = await answer(passwordAnswerOf(409, { error: 'server_not_public', message: en, messageNl: nl }), 'imap', locale);
     expect(await within(el).findByRole('alert')).toHaveTextContent(locale === 'nl' ? nl : en);
   });
 
   it('revoked while the test ran (401 `link_spent`): the server’s sentence that nothing was stored', async () => {
-    const en = 'This link can no longer be used — it may have been used already, it may have expired, or the person who sent it may have withdrawn it. Nothing was stored.';
+    const en = 'This link no longer works. It may have been used already, it may have expired, or the person who sent it may have turned it off. Nothing was stored.';
     const el = await answer(passwordAnswerOf(401, { error: 'link_spent', message: en, messageNl: 'Er is niets opgeslagen.' }));
     expect(await within(el).findByRole('alert')).toHaveTextContent(en);
   });

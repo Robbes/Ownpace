@@ -151,11 +151,11 @@ export const SERVER_NOT_A_NAME: Bilingual = {
     'Tell the person who sent you the link.',
   nl:
     'Deze link noemt de server met een nummer in plaats van een naam, dus uw wachtwoord wordt er niet ' +
-    'naartoe gestuurd. Laat het de persoon weten die u de link stuurde.',
+    'naartoe gestuurd. Laat het weten aan de persoon die u de link stuurde.',
   // With je, for a person whose pages say je (workplan 0176 T7, §11).
   nlJe:
     'Deze link noemt de server met een nummer in plaats van een naam, dus je wachtwoord wordt er niet ' +
-    'naartoe gestuurd. Laat het de persoon weten die je de link stuurde.',
+    'naartoe gestuurd. Laat het weten aan de persoon die je de link stuurde.',
 };
 
 type PersonLink = NonNullable<PersonLinkRequest['personLink']>;
@@ -174,10 +174,10 @@ export const SERVER_NOT_PUBLIC: Bilingual = {
     'Tell the person who sent you the link.',
   nl:
     'Deze link noemt een server in een afgeschermd netwerk, dus uw wachtwoord wordt er niet ' +
-    'naartoe gestuurd. Laat het de persoon weten die u de link stuurde.',
+    'naartoe gestuurd. Laat het weten aan de persoon die u de link stuurde.',
   nlJe:
     'Deze link noemt een server in een afgeschermd netwerk, dus je wachtwoord wordt er niet ' +
-    'naartoe gestuurd. Laat het de persoon weten die je de link stuurde.',
+    'naartoe gestuurd. Laat het weten aan de persoon die je de link stuurde.',
 };
 
 /**

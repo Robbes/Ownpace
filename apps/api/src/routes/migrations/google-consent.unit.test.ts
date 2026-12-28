@@ -545,10 +545,10 @@ describe("the link holder's ending says read-only only where Google holds the gr
 });
 
 describe("the link holder's ending, when nothing was stored", () => {
-  it('says to ask for a fresh link when this one can no longer be used', () => {
-    const page = grantResultPage({ ok: false, reason: 'This link can no longer be used.' });
-    expect(page).toContain('This link can no longer be used.');
-    expect(page).toMatch(/ask the person who sent it for a fresh one/);
+  it('says to ask for a new link when this one no longer works', () => {
+    const page = grantResultPage({ ok: false, reason: 'This link no longer works.' });
+    expect(page).toContain('This link no longer works.');
+    expect(page).toMatch(/ask the person who sent it for a new one/);
   });
 
   it('says the SAME link still works when it was never spent (0108 T8 (b))', () => {
@@ -560,7 +560,7 @@ describe("the link holder's ending, when nothing was stored", () => {
       link: 'works',
     });
     expect(page).toContain('your link still works');
-    expect(page).not.toMatch(/fresh one/);
+    expect(page).not.toMatch(/for a new one/);
     expect(page).toContain('Nothing was stored');
   });
 
@@ -571,7 +571,7 @@ describe("the link holder's ending, when nothing was stored", () => {
     const page = grantResultPage({ ok: false, reason: 'Permission was not given at Google.', link: 'unused' });
     expect(page).toContain('Permission was not given at Google.');
     expect(page).toContain('your link was not used up, so you can open it again');
-    expect(page).not.toMatch(/still works|fresh one/);
+    expect(page).not.toMatch(/still works|for a new one/);
   });
 
   it('escapes the reason it is handed', () => {

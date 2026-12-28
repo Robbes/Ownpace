@@ -165,7 +165,7 @@ describe('the two lifetimes cannot be opened at each other’s address', () => {
     expect(res.status).toBe(401);
     // The one sentence, for every way a link can fail — the purpose mismatch
     // is deliberately indistinguishable from the rest.
-    expect(res.body.message).toContain('This link cannot be used');
+    expect(res.body.message).toContain('This link no longer works');
   });
 
   it('refuses a progress token at the credential page', async () => {

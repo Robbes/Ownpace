@@ -161,11 +161,11 @@ export async function withdrawGrant(
       code: 'not_found',
       reason: {
         en:
-          'This migration no longer exists, so it holds no permission of yours. Nothing you can do ' +
-          'from here will change that; please tell the person who sent you the link.',
+          'This migration no longer exists, so it holds no permission of yours. You cannot fix ' +
+          'this yourself. Please tell the person who sent you the link.',
         nl:
-          'Deze migratie bestaat niet meer, dus er staat geen toestemming van u in. U kunt dat ' +
-          'vanaf hier niet veranderen; laat het de persoon weten die u de link stuurde.',
+          'Deze migratie bestaat niet meer, dus er staat geen toestemming van u in. U kunt hier ' +
+          'zelf niets aan doen. Laat het weten aan de persoon die u de link stuurde.',
       },
     };
   }

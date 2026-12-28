@@ -93,8 +93,8 @@ describe('what the page reads from each answer (0174 §5.3, §5.7)', () => {
     [
       'revoked while the test ran (`link_spent`)',
       401,
-      { error: 'link_spent', message: 'This link can no longer be used.', messageNl: 'Deze link kan niet meer worden gebruikt.' },
-      { kind: 'refusal', sentence: { en: 'This link can no longer be used.', nl: 'Deze link kan niet meer worden gebruikt.' } },
+      { error: 'link_spent', message: 'This link no longer works. Nothing was stored.', messageNl: 'Deze link werkt niet meer. Er is niets opgeslagen.' },
+      { kind: 'refusal', sentence: { en: 'This link no longer works. Nothing was stored.', nl: 'Deze link werkt niet meer. Er is niets opgeslagen.' } },
     ],
     [
       'a server named by a number (T3’s sentence)',

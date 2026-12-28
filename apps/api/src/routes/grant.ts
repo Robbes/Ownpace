@@ -188,14 +188,14 @@ const linkAuth: RequestHandler = (req, res, next) =>
  */
 export const NOTHING_TO_GRANT: Bilingual = {
   en:
-    'Nothing on this link can be connected yet. Nothing you can do from here will fix that; ' +
-    'please tell the person who sent you the link.',
+    'Nothing on this link can be connected yet. You cannot fix this yourself. ' +
+    'Please tell the person who sent you the link.',
   nl:
-    'Op deze link staat nog niets wat kan worden verbonden. U kunt dat vanaf hier niet oplossen; ' +
-    'laat het de persoon weten die u de link stuurde.',
+    'Op deze link staat nog niets wat kan worden verbonden. U kunt hier zelf niets aan doen. ' +
+    'Laat het weten aan de persoon die u de link stuurde.',
   nlJe:
-    'Op deze link staat nog niets wat kan worden verbonden. Je kunt dat vanaf hier niet oplossen; ' +
-    'laat het de persoon weten die je de link stuurde.',
+    'Op deze link staat nog niets wat kan worden verbonden. Je kunt hier zelf niets aan doen. ' +
+    'Laat het weten aan de persoon die je de link stuurde.',
 };
 
 /** When the button named an account this person's link does not ask for. */

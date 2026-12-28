@@ -83,11 +83,11 @@ const SUBJECT = {
 };
 
 const LINK_EN =
-  'This link cannot be used. It may have been used already, it may have expired, or the person ' +
-  'who sent it may have withdrawn it. Ask them for a fresh link — issuing one takes them a moment.';
+  'This link no longer works. It may have been used already, it may have expired, or the person ' +
+  'who sent it may have turned it off. Ask them for a new link. Making one takes them a moment.';
 const LINK_NL =
-  'Deze link kan niet worden gebruikt. Misschien is hij al gebruikt, verlopen of ingetrokken door ' +
-  'wie hem stuurde. Vraag om een nieuwe link; die is zo gemaakt.';
+  'Deze link werkt niet meer. Misschien is hij al gebruikt of verlopen, of heeft de afzender hem ' +
+  'ingetrokken. Vraag om een nieuwe link. Die is zo gemaakt.';
 
 /** A refusal as the link client delivers one. */
 function refusal(status: number, data: unknown): AxiosError {

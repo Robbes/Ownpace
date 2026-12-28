@@ -258,7 +258,7 @@ describe('the grant ending names the provider that was signed in to, and says ko
     }
     const html = grantResultPage({ ok: true, progressUrl, permission: 'read-only', provider: 'google' }, 'nl');
     expect(words(html)).toContain('Uw account is nu verbonden, en Ownpace kan eruit lezen. U hoeft verder niets te doen, en deze link werkt niet meer.');
-    expect(words(html)).toContain('Hier is uw eigen pagina. Bewaar deze. Die laat zien hoe ver het kopiëren is, en niets uit uw account:');
+    expect(words(html)).toContain('Bewaar het adres van uw eigen pagina. U ziet daar hoe ver het kopiëren is, en er staat niets uit uw account op. Dit is het adres:');
     expect(words(html)).toContain('Hij werkt de komende 90 dagen, en wie u de link stuurde, kan hem op elk moment uitzetten.');
   });
 

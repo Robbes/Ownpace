@@ -251,7 +251,7 @@ describe('with the link, a message to send (§12, §15)', () => {
   it('names what was said aloud, what is copied, where to and until when, and holds the link', async () => {
     const box = await madeIn('en');
     expect(box.value).toMatch(
-      /^This is the link I told you about\. It opens a page of Ownpace\. There you give permission to copy your email and calendar to Soverin\. There is no hurry: the link works until .+\. Shall we do it together\? Call me when you want to start\.\n\nhttps:\/\/app\.example\/grant\/p\.link-2\.sekrit$/,
+      /^This is the link I told you about\. It opens a page from Ownpace, where you give permission to copy your email and calendar to Soverin\. There is no hurry\. The link works until .+\. Shall we do it together\? Call me when you want to start\.\n\nhttps:\/\/app\.example\/grant\/p\.link-2\.sekrit$/,
     );
     // No greeting written for the member, and no urgency (R2).
     expect(box.value).not.toMatch(/^(Hi|Hello|Dear|Hallo|Beste)\b|urgent|today|now\b|vandaag|meteen/i);

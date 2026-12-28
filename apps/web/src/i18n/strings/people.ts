@@ -41,7 +41,7 @@ export const en = {
   // The message itself is in the person's language and voice, not the
   // member's (§12): its words are `message.*` below, chosen by that.
   'message.toPerson':
-    'This is the link I told you about. It opens a page of Ownpace. There you give permission to copy your {what} to {destination}. There is no hurry: the link works until {date}. Shall we do it together? Call me when you want to start.',
+    'This is the link I told you about. It opens a page from Ownpace, where you give permission to copy your {what} to {destination}. There is no hurry. The link works until {date}. Shall we do it together? Call me when you want to start.',
   'personLink.asksAgain':
     'Every Google account of theirs is connected, so this link asks them to connect each one again. Send it when a connection has stopped working.',
   'personLink.view.title': 'One progress link for everything',

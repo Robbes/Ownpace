@@ -406,7 +406,7 @@ describe('10. Google’s screens, told before they come', () => {
       'Google has not checked Ownpace yet. That is why Google warns, and Google is right to. Go on to Ownpace there. Do this only here, because owner@example.org told you about it themselves. At any other warning, stop.',
     );
     expect(steps[3]!.textContent).toBe(
-      'Does Google not allow the connection? Then this address is not on Google’s list yet. Close the page and tell owner@example.org. You did nothing wrong.',
+      'If Google does not allow the connection, this address is not on Google’s list yet. Close the page and tell owner@example.org. You did nothing wrong.',
     );
     // Nothing of Google's is quoted until T0 has its words.
     expect(`${steps[1]!.textContent}${steps[3]!.textContent}`).not.toMatch(/[«»“”"]/);

@@ -16,7 +16,9 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { AxiosError, AxiosHeaders } from 'axios';
+import { LINK_REFUSAL } from '@openmig/shared';
 import { LocaleProvider } from '../i18n/index.tsx';
+import { STRINGS } from '../i18n/strings.ts';
 
 const { readMock, authorizeMock, serverMessageMock, assignMock, reportAvailableMock } = vi.hoisted(() => ({
   readMock: vi.fn(),
@@ -230,7 +232,7 @@ describe('what a person sees before consenting', () => {
     // Google will also ask to share their address.
     renderPage();
     const line = await screen.findByText(
-      'Sign in as someone@example.invalid. Google shares your address to confirm it; other accounts are refused.',
+      'Sign in as someone@example.invalid. Google tells Ownpace which address signed in. Only that account will work.',
     );
     const button = screen.getByRole('button', { name: /Continue with Google/ });
     expect(line.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -272,7 +274,8 @@ describe('pressing the button', () => {
     authorizeMock.mockRejectedValue(
       refused(409, {
         error: 'not_ready',
-        message: 'This migration is not ready to be connected — please tell the person who sent you the link.',
+        message:
+          'This migration is not ready to be connected, because it has nothing to copy at the moment. You cannot fix this yourself. Please tell the person who sent you the link.',
       }),
     );
     renderPage();
@@ -293,18 +296,58 @@ describe('when the link is refused', () => {
    */
   it('says in its heading that the link no longer works, and that nothing is wrong if permission was given', async () => {
     readMock.mockRejectedValue(
-      refused(401, { error: 'link_unusable', message: 'This link cannot be used. Ask them for a fresh link.' }),
+      refused(401, { error: 'link_unusable', message: 'This link no longer works. Ask them for a new link.' }),
     );
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: 'This link no longer works' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Connect your account' })).toBeNull();
     // The server's sentence stays, and one more follows it.
-    expect(screen.getByText(/Ask them for a fresh link/)).toBeInTheDocument();
+    expect(screen.getByText(/Ask them for a new link/)).toBeInTheDocument();
     expect(
       screen.getByText(
         'If you already gave permission through this link, nothing is wrong. Your own page is at the address you got afterwards.',
       ),
     ).toBeInTheDocument();
+  });
+
+  /**
+   * THE HEADING'S WORDS, ONCE (workplan 0189 T10). The server's sentence for
+   * such a link opens with the words this page's heading has, since §11 made
+   * it say *no longer works* too. Under the heading the eye would read them
+   * twice. A screen reader hears an alert on its own, so it still gets them.
+   */
+  it.each(['en', 'nl'] as const)('%s: shows the words of its heading once, and still says them in the alert', async (locale) => {
+    const heading = STRINGS[locale]['grant.unusable.title'];
+    const sentence = LINK_REFUSAL[locale];
+    // What the page relies on: the sentence opens with the heading, as written.
+    expect(sentence.startsWith(`${heading}. `)).toBe(true);
+    window.localStorage.setItem('ownpace.locale', locale);
+    readMock.mockRejectedValue(
+      refused(401, { error: 'link_unusable', message: LINK_REFUSAL.en, messageNl: LINK_REFUSAL.nl }),
+    );
+    renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    // Heard whole.
+    expect(alert).toHaveTextContent(sentence);
+    // Seen once: the opening is there for a screen reader only.
+    const heard = alert.querySelector('.sr-only');
+    expect(heard).toHaveTextContent(`${heading}.`);
+    const seen = Array.from(alert.childNodes)
+      .filter((n) => n !== heard)
+      .map((n) => n.textContent)
+      .join('');
+    expect(seen).toBe(sentence.slice(`${heading}. `.length));
+  });
+
+  it('shows a sentence that opens otherwise as the server sent it', async () => {
+    readMock.mockRejectedValue(
+      refused(401, { error: 'link_unusable', message: 'This link was turned off. Ask them for a new link.' }),
+    );
+    renderPage();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This link was turned off. Ask them for a new link.');
+    expect(alert.querySelector('.sr-only')).toBeNull();
   });
 
   it('keeps its own heading for any other refusal, and adds nothing to it', async () => {
@@ -317,10 +360,10 @@ describe('when the link is refused', () => {
 
   it("shows the server's sentence and offers no button to press", async () => {
     readMock.mockRejectedValue(
-      refused(401, { error: 'link_unusable', message: 'This link cannot be used. Ask them for a fresh link.' }),
+      refused(401, { error: 'link_unusable', message: 'This link no longer works. Ask them for a new link.' }),
     );
     renderPage();
-    expect(await screen.findByText(/Ask them for a fresh link/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ask them for a new link/)).toBeInTheDocument();
     // Only the language switch (0145 T6): nothing that starts a consent.
     expect(screen.queryByRole('button', { name: /Continue with Google/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['EN', 'NL']);
@@ -629,7 +672,7 @@ describe('a Microsoft account’s link (0171 §3.4)', () => {
     expect(await screen.findByRole('button', { name: 'Continue with Microsoft as someone@example.invalid' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Sign in as someone@example.invalid. Microsoft confirms which account signed in; other accounts are refused.',
+        'Sign in as someone@example.invalid. Microsoft tells Ownpace which account signed in. Only that account will work.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('The permission Microsoft will ask you for:')).toBeInTheDocument();
@@ -686,7 +729,7 @@ describe('a Dropbox link (0174 §6)', () => {
     expect(await screen.findByRole('button', { name: 'Continue with Dropbox as someone@example.invalid' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Sign in as someone@example.invalid. Dropbox confirms which account signed in; other accounts are refused. If Dropbox offers another account, sign out of it first.',
+        'Sign in as someone@example.invalid. Dropbox tells Ownpace which account signed in. Only that account will work. If Dropbox offers another account, sign out of it first.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('The permission Dropbox will ask you for:')).toBeInTheDocument();

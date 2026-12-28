@@ -194,7 +194,7 @@ describe('one sentence answers every failure', () => {
         // Never the cause: telling a guesser WHICH half was right is the whole
         // thing this sentence exists to avoid.
         expect(verdict.reason.toLowerCase()).not.toMatch(/revok|expired on|already used at/);
-        expect(verdict.reason).toContain('Ask them for a fresh link');
+        expect(verdict.reason).toContain('Ask them for a new link');
       }
     });
   }

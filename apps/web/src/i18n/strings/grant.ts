@@ -101,7 +101,8 @@ export const en = {
   'grant.until': 'This link works until {date}.',
   // The account is a condition (0108 T8 (b)): what to sign in with, and why
   // Google also asks for their address.
-  'grant.signInAs': 'Sign in as {account}. Google shares your address to confirm it; other accounts are refused.',
+  'grant.signInAs':
+    'Sign in as {account}. Google tells Ownpace which address signed in. Only that account will work.',
   // Above the button (workplan 0140 T3 (a)): a link sent by chat or mail opens
   // in that app's own browser, where Google is reported to refuse the consent.
   // Opening the link again elsewhere spends nothing (grant.ts), so it says so.
@@ -144,7 +145,7 @@ export const en = {
   'grant.scope.microsoft.offline': 'Keep this access while you are away, until you withdraw it.',
   'grant.scope.technical.line.microsoft': 'Microsoft records this permission as:',
   'grant.signInAs.microsoft':
-    'Sign in as {account}. Microsoft confirms which account signed in; other accounts are refused.',
+    'Sign in as {account}. Microsoft tells Ownpace which account signed in. Only that account will work.',
   'grant.withdraw.microsoft':
     'You can withdraw this access at any time: on the progress page you get once you have granted it, or in your Microsoft account, under the apps that have access.',
   // A Dropbox link (workplan 0174 §6): the same page, in Dropbox's words.
@@ -174,7 +175,7 @@ export const en = {
   'grant.scope.dropbox.account': 'Your Dropbox account: read your name, your email address and how much space you use.',
   'grant.scope.technical.line.dropbox': 'Dropbox records this permission as:',
   'grant.signInAs.dropbox':
-    'Sign in as {account}. Dropbox confirms which account signed in; other accounts are refused. If Dropbox offers another account, sign out of it first.',
+    'Sign in as {account}. Dropbox tells Ownpace which account signed in. Only that account will work. If Dropbox offers another account, sign out of it first.',
   'grant.withdraw.dropbox':
     'You can withdraw this access at any time: on the progress page you get once you have granted it, or in your Dropbox settings, under Connected apps.',
   'grant.disclosure': 'How Ownpace handles your data:',
@@ -215,7 +216,7 @@ export const en = {
   'grant.person.wait.ask':
     'Ask {who} first, in a way you trust. Call the number you already have. Or ask when you see each other.',
   'grant.person.wait.until': 'This page can wait. The link works until {date}.',
-  'grant.person.wait.unknown': 'Do you not know {who}? Then close this page. You can also report this link.',
+  'grant.person.wait.unknown': 'If you do not know {who}, close this page. You can also report this link.',
   'grant.person.accounts.title': 'Your accounts',
   'grant.person.connectAccount': 'Connect {account}',
   'grant.person.ready.title': 'Have this ready',
@@ -225,7 +226,8 @@ export const en = {
   'grant.person.ready.typeIt': 'You type it only on {provider}’s own page. Ownpace never sees it. {who} does not either.',
   'grant.person.ready.phone': 'Your phone. {provider} may send a code to it.',
   'grant.person.ready.code': 'Give that code to nobody. Not to {who} either.',
-  'grant.person.ready.unknownPassword': 'Do you not know the password? Then stop here, and do this together with {who}.',
+  'grant.person.ready.unknownPassword':
+    'If you do not know the password, stop here and do this together with {who}.',
   'grant.person.ready.together': 'Do this together with {who} if you can: on the phone, or at the table.',
   'grant.person.see.title': 'What you will see at {provider}',
   'grant.person.see.signIn': '{provider} asks you to sign in.',
@@ -239,7 +241,7 @@ export const en = {
     'Google’s words are broader than what Ownpace does. Ownpace only reads. It sends nothing and deletes nothing.',
   'grant.person.see.ticks': 'Make sure everything Ownpace asks for is ticked.',
   'grant.person.see.blocked':
-    'Does Google not allow the connection? Then this address is not on Google’s list yet. Close the page and tell {who}. You did nothing wrong.',
+    'If Google does not allow the connection, this address is not on Google’s list yet. Close the page and tell {who}. You did nothing wrong.',
   // Until one link is built (T4), the stop is on the page the ending hands over.
   'grant.person.see.stop': 'You can stop this at any time, on the page you get afterwards.',
   // How long the sign-in may take (workplan 0189 T5, F24): the server waits
@@ -314,7 +316,7 @@ export const en = {
 export const nl: Record<keyof typeof en, string> = {
   'grantLink.title': 'Toegangslinks',
   'grantLink.blurb':
-    'De persoon van wie het account is, geeft zelf toegang, zonder een wachtwoord met u te delen.',
+    'De persoon van wie het account is, geeft zelf toegang. U krijgt het wachtwoord niet te zien.',
   'grantLink.why':
     'Een Ownpace-account is niet nodig. Deel de link zelf met de ontvanger.',
   'grantLink.expiryLabel': 'De link werkt',
@@ -325,11 +327,10 @@ export const nl: Record<keyof typeof en, string> = {
   'grantLink.expiry.180': '180 dagen',
   'grantLink.issue': 'Toegangslink maken',
   'grantLink.issuing': 'Bezig met maken…',
-  'grantLink.issued.once': 'Stel deze link veilig, omdat hij maar één keer wordt getoond.',
+  'grantLink.issued.once': 'Bewaar deze link goed. U ziet hem maar één keer.',
   'grantLink.issued.urlLabel': 'De toegangslink',
   'grantLink.issued.until': 'Werkt tot {date}.',
-  'grantLink.issued.youSend':
-    'Stuur hem zelf; niet opnieuw te tonen, dus bij verlies intrekken en opnieuw maken.',
+  'grantLink.issued.youSend': 'Stuur de link zelf. Bent u hem kwijt? Trek hem dan in en maak een nieuwe.',
   'grantLink.copy': 'Kopiëren',
   'grantLink.copied': 'Gekopieerd',
   'grantLink.empty': 'Nog geen links voor deze migratie.',
@@ -383,7 +384,8 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.scope.technical': 'Technische details',
   'grant.scope.technical.line': 'Google legt deze toestemming vast als:',
   'grant.until': 'Deze link werkt tot {date}.',
-  'grant.signInAs': 'Log in als {account}. Google deelt uw adres ter controle; andere accounts worden geweigerd.',
+  'grant.signInAs':
+    'Log in als {account}. Google laat ons uw adres zien, zodat wij kunnen controleren of het klopt. Met een ander account lukt het niet.',
   'grant.inAppBrowser':
     'Is deze pagina geopend in een andere app, zoals een chat- of mailapp? Kies daar \'Openen in browser\' of kopieer de link naar uw favoriete browser, zoals Firefox, Safari of Chrome. De link blijft werken.',
   'grant.connect': 'Doorgaan met Google',
@@ -411,11 +413,11 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.scope.microsoft.offline': 'Deze toegang houden terwijl u weg bent, tot u die intrekt.',
   'grant.scope.technical.line.microsoft': 'Microsoft legt deze toestemming vast als:',
   'grant.signInAs.microsoft':
-    'Log in als {account}. Microsoft bevestigt met welk account u zich aanmeldt; andere accounts worden geweigerd.',
+    'Log in als {account}. Microsoft laat ons weten met welk account u zich aanmeldt. Met een ander account lukt het niet.',
   'grant.withdraw.microsoft':
     'U kunt deze toegang op elk moment intrekken: op de voortgangspagina die u krijgt zodra u toegang hebt gegeven, of in uw Microsoft-account, bij de apps die toegang hebben.',
   'grant.person.yourPage':
-    'Hier is uw eigen pagina. Bewaar deze. Die laat zien hoe ver het kopiëren is, en niets uit uw account:',
+    'Bewaar het adres van uw eigen pagina. U ziet daar hoe ver het kopiëren is, en er staat niets uit uw account op. Dit is het adres:',
   'grant.person.keepIt':
     'Bewaar deze link: zet hem bij uw favorieten of kopieer hem naar een veilige plek. Hij werkt de komende 90 dagen, en {who} kan hem op elk moment uitzetten.',
   'grant.connecting.cirrux': 'Cirrux wordt geopend…',
@@ -432,7 +434,7 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.scope.dropbox.account': 'Uw Dropbox-account: uw naam, uw e-mailadres en uw gebruikte ruimte lezen.',
   'grant.scope.technical.line.dropbox': 'Dropbox legt deze toestemming vast als:',
   'grant.signInAs.dropbox':
-    'Log in als {account}. Dropbox bevestigt met welk account u zich aanmeldt; andere accounts worden geweigerd. Biedt Dropbox een ander account aan, meld u daar dan eerst af.',
+    'Log in als {account}. Dropbox laat ons weten met welk account u zich aanmeldt. Met een ander account lukt het niet. Biedt Dropbox een ander account aan, meld u daar dan eerst af.',
   'grant.withdraw.dropbox':
     'U kunt deze toegang op elk moment intrekken: op de voortgangspagina die u krijgt zodra u toegang hebt gegeven, of in uw Dropbox-instellingen, bij Verbonden apps.',
   'grant.disclosure': 'Zo gaat Ownpace met uw gegevens om:',
@@ -505,7 +507,7 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.password.notAddressMail':
     'Deze server hoort niet bij de mail van uw adres, voor zover wij kunnen zien. Typ uw wachtwoord alleen als u zeker weet dat het de server van uw aanbieder is.',
   'grant.password.nobody':
-    'Het wordt versleuteld bewaard, en geen scherm toont het nog: niet aan {askedBy}, niet aan {organisation}, niet aan de medewerkers van Ownpace. Wie de server van Ownpace beheert, heeft de sleutel en kan het technisch gezien lezen.',
+    'Het wordt versleuteld bewaard. Daarna is het op geen enkel scherm meer te zien. {askedBy}, {organisation} en de medewerkers van Ownpace zien het dus niet. Wie de server van Ownpace beheert, heeft de sleutel en kan het technisch gezien lezen.',
   'grant.password.never': 'Ownpace mailt u nooit een link en vraagt nooit per e-mail of telefoon om uw wachtwoord.',
   'grant.password.noPhone':
     '{organisation} heeft geen telefoonnummer opgegeven. Weet u niet zeker of deze link van {askedBy} komt? Vraag het dan op een andere manier voordat u iets typt.',
@@ -535,7 +537,7 @@ export const nl: Record<keyof typeof en, string> = {
   'linkReport.replyTo': 'Uw e-mailadres (niet verplicht)',
   'linkReport.replyTo.hint': 'Alleen zodat wij op uw melding kunnen antwoorden.',
   'linkReport.sentWith':
-    'Meegestuurd, uit onze gegevens: welke link dit is; de organisatie en het kopiëren waar hij bij hoort, en hoe ver dat is; het adres van wie de link heeft gemaakt; het account waaruit wordt gekopieerd en het account waarnaar; en of u toegang hebt gegeven.',
+    'Met uw melding sturen wij uit onze eigen gegevens mee: welke link dit is, bij welke organisatie hij hoort en hoe ver het kopiëren is. Ook het adres van wie de link heeft gemaakt, de twee accounts waartussen wordt gekopieerd, en of u toegang hebt gegeven.',
   'linkReport.send': 'Melding versturen',
   'linkReport.sending': 'Versturen…',
   'linkReport.sent': 'Verstuurd. Uw melding heeft nummer {ticket}, en we antwoorden naar {email}.',

@@ -844,7 +844,7 @@ describe('the ending', () => {
     expect(res.status).toBe(409);
     expect(res.text).toMatch(/Nothing was stored/);
     // The one ending that sends them to the sender: this link cannot be used.
-    expect(res.text).toMatch(/ask the person who sent it for a fresh one/);
+    expect(res.text).toMatch(/ask the person who sent it for a new one/);
     expect(res.text).not.toMatch(/not used up|still works/);
     expect((await mappingRow(MAPPING))?.source_secret_ref).toBeNull();
   });
@@ -876,7 +876,7 @@ describe('the ending', () => {
     // up, so the page no longer sends them to ask for another.
     expect(res.text).not.toMatch(/wizard/i);
     expect(res.text).toMatch(/open it again/i);
-    expect(res.text).not.toMatch(/fresh one/);
+    expect(res.text).not.toMatch(/for a new one/);
   });
 
   it('cannot be replayed: the state is single-use', async () => {
@@ -923,7 +923,7 @@ describe("Google's side did not finish, and the link is not used up", () => {
   /** Nothing stored, the link as it was, and the page saying so. */
   async function expectNotUsedUp(res: { text: string }, id: string): Promise<void> {
     expect(res.text).toContain('your link was not used up, so you can open it again');
-    expect(res.text).not.toMatch(/fresh one|still works/);
+    expect(res.text).not.toMatch(/for a new one|still works/);
     expect(res.text).not.toContain(REFRESH);
     expect((await mappingRow(MAPPING))?.source_secret_ref).toBeNull();
     expect(await linkState(id)).toBe('live');
@@ -1010,7 +1010,7 @@ describe("Google's side did not finish, and the link is not used up", () => {
       const { token, id } = await mintLink(MAPPING);
       const res = await back(await begin(token), { code: 'auth-code' });
       expect(res.status).toBe(500);
-      expect(res.text).toContain('ours to fix, not yours');
+      expect(res.text).toContain('This is ours to fix');
       await expectNotUsedUp(res, id);
     } finally {
       boom.mockRestore();
@@ -1074,7 +1074,7 @@ describe('the account that signs in must be the one the page named (0108 T8 (b))
     expect(res.text).toContain('You signed in to Google as personal@gmail.com');
     expect(res.text).toContain(`this migration reads ${NAMED}`);
     expect(res.text).toMatch(/your link still works/);
-    expect(res.text).not.toMatch(/fresh one/);
+    expect(res.text).not.toMatch(/for a new one/);
     expect(res.text).not.toContain(REFRESH);
     expect((await mappingRow(MAPPING))?.source_secret_ref).toBeNull();
     expect(await linkState(id)).toBe('live');
@@ -1141,7 +1141,7 @@ describe('the account that signs in must be the one the page named (0108 T8 (b))
     signedInAs('personal@gmail.com');
     const res = await end(state);
     expect(res.status).toBe(409);
-    expect(res.text).toMatch(/can no longer be used/);
+    expect(res.text).toMatch(/This link no longer works/);
     expect(res.text).not.toMatch(/your link still works/);
     expect((await mappingRow(MAPPING))?.source_secret_ref).toBeNull();
   });
@@ -1359,8 +1359,8 @@ describe('one language through the grant (0145 T6)', () => {
     expect(get.status).toBe(409);
     expect(get.body.message).toMatch(/it does not name the Google account it reads/);
     expect(get.body.messageNl).toBe(
-      'Deze migratie is nog niet klaar om te verbinden: die noemt niet welk Google-account wordt ' +
-        'gelezen. U kunt dat vanaf hier niet oplossen; laat het de persoon weten die u de link stuurde.',
+      'Deze migratie is nog niet klaar om te verbinden, want die noemt niet welk Google-account wordt ' +
+        'gelezen. U kunt hier zelf niets aan doen. Laat het weten aan de persoon die u de link stuurde.',
     );
     const post = await request(app).post(`/api/grant/${token}/google/authorize`).send({ locale: 'nl' });
     expect(post.status).toBe(409);
@@ -1377,7 +1377,7 @@ describe('one language through the grant (0145 T6)', () => {
   it('a link that cannot be used answers in both languages', async () => {
     const res = await request(app).get('/api/grant/not-a-link');
     expect(res.status).toBe(401);
-    expect(res.body.messageNl).toMatch(/^Deze link kan niet worden gebruikt\./);
+    expect(res.body.messageNl).toMatch(/^Deze link werkt niet meer\./);
   });
 
   it('a grant begun in Dutch ends in Dutch, with the link to keep', async () => {
