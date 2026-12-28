@@ -29,6 +29,13 @@ export const en = {
   'personLink.voice.child': 'Is {name} under 16? Then a parent completes the link together with {name}.',
   'personLink.name.label': 'Your name, as {name} knows you',
   'personLink.name.hint': 'Shown on {name}’s page, so {name} can check it is you.',
+  // THE NUMBER, ASKED WHERE THE LINK IS MADE (workplan 0189 T15, finding F26).
+  // The person's page offers a number to check, and the form asked for the
+  // name alone: the number was asked on Team, where few go before their first
+  // link. The label says which number, the one the person already has, since
+  // that is what makes it worth checking. The line says what it is for.
+  'personLink.phone.label': 'Your phone number, as {name} has it',
+  'personLink.phone.hint': 'Shown on {name}’s page, so {name} can call you to check.',
   'personLink.alpha.testUsers':
     "During the Alpha, Google only lets in addresses on its list of test users. Mail us {name}'s Google address first, and wait for our answer.",
   'personLink.alpha.guide': 'How this goes, in the tester guide',
@@ -251,6 +258,8 @@ export const nl: Record<keyof typeof en, string> = {
   'personLink.voice.child': 'Is {name} jonger dan 16? Dan rondt een ouder de link samen met {name} af.',
   'personLink.name.label': 'Uw naam, zoals {name} u kent',
   'personLink.name.hint': 'Staat op de pagina van {name}, zodat {name} u herkent.',
+  'personLink.phone.label': 'Uw telefoonnummer, zoals {name} het heeft',
+  'personLink.phone.hint': 'Staat op de pagina van {name}, zodat {name} u kan bellen.',
   'personLink.alpha.testUsers':
     'Tijdens de Alpha laat Google alleen adressen toe die op de lijst van testgebruikers staan. Mail ons eerst het Google-adres van {name}, en wacht op ons antwoord.',
   'personLink.alpha.guide': 'Hoe dat gaat, in de handleiding',

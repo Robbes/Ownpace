@@ -1826,9 +1826,11 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     FIXTURES[listKey] = {
       mappings: [{ ...(savedList as { mappings: Record<string, unknown>[] }).mappings[0], sourceType: 'gmail' }],
     };
-    // Making the link saves the sender's name first, then answers with its address.
+    // Making the link saves the sender's name and number first, then answers with its address.
     const myself = `PUT /api/tenants/${TENANT}/members/me`;
-    FIXTURES[myself] = { displayName: 'Karin', phone: null };
+    // Answered from what was sent, so the case can hold what the form saved.
+    FIXTURES[myself] = new FromBody((sent) => new Answer(200, {}, { displayName: null, phone: null, ...(sent as object) }));
+    const bodiesBefore = apiBodies.length;
     const made = `POST /api/people/${PERSON}/links`;
     FIXTURES[made] = new FromBody(() => ({
       id: 'd0000000-0000-4000-8000-0000000000d1',
@@ -1861,6 +1863,12 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       // Anna. Beside it is a sheet to print: the page it opens, on one page.
       const create = l.page.getByRole('button', { name: 'Create grant link', exact: true });
       await l.page.getByLabel('Your name, as Anna knows you', { exact: true }).fill('Karin');
+      // And their own number, for Anna to check (workplan 0189 T15, F26): a
+      // box a phone gives its number keys to, with what it is for under it.
+      const number = l.page.getByLabel('Your phone number, as Anna has it', { exact: true }); // personLink.phone.label
+      expect(await number.getAttribute('type')).toBe('tel');
+      await l.page.getByText('Shown on Anna’s page, so Anna can call you to check.').waitFor(); // personLink.phone.hint
+      await number.fill('020 000 0000');
       expect(await create.isDisabled(), 'a link can be made before anybody told Anna').toBe(true);
       await l.page.getByRole('checkbox', { name: /^I have told Anna that a link is coming/ }).check();
       await create.click();
@@ -1869,6 +1877,13 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       const sheet = await opened;
       await sheet.getByRole('heading', { level: 1, name: 'Everything on one page' }).waitFor({ timeout: 10_000 }); // grant.onePage.title
       expect(new URL(sheet.url()).pathname).toBe(`/grant/${PERSON_GRANT_LINK}/all`);
+      // Both were saved in one go, before the link was made.
+      const sent = apiBodies.slice(bodiesBefore).map((b) => b.key);
+      expect(apiBodies.slice(bodiesBefore).find((b) => b.key === myself)?.body, 'what the form saved for the member').toEqual({
+        displayName: 'Karin',
+        phone: '020 000 0000',
+      });
+      expect(sent.indexOf(myself), 'the name and number are saved before the link is made').toBeLessThan(sent.indexOf(made));
       expectClean(l, "a person's page");
       await l.page.close();
     } finally {

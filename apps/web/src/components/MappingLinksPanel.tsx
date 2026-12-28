@@ -586,6 +586,11 @@ const MessageToSend: React.FC<{ issued: IssuedGrantLink; voice: PersonVoice; nam
  * - the member's name, as the person knows them, asked here once: only while
  *   they have given none, and saved for them before the link is made
  *   (`PUT …/members/me`); Team holds it afterwards;
+ * - the member's own number, the same way (workplan 0189 T15, finding F26).
+ *   The person's page offers it as a number to check, which is the page's
+ *   whole answer to *is this a scam?*, and this form asked for the name
+ *   alone. Asked, never required: a link without it shows the organisation's
+ *   number, or none, as before;
  * - during the Alpha, where the link asks a Google account: that the address
  *   must be on Google's list of test users first, with the tester guide's
  *   part for a family member's link, and that the Google step is best done
@@ -625,8 +630,10 @@ export const PersonGrantLinkSection: React.FC<{
   });
   const me = members.data?.find((m) => m.userId === user?.id);
   const asksName = me !== undefined && !me.displayName;
+  const asksPhone = me !== undefined && !me.phone;
 
   const [yourName, setYourName] = React.useState('');
+  const [yourPhone, setYourPhone] = React.useState('');
   const [told, setTold] = React.useState(false);
   // As chosen for this person before, else your own language with u (§11).
   const [voice, setVoice] = React.useState<PersonVoice | null>(null);
@@ -637,17 +644,25 @@ export const PersonGrantLinkSection: React.FC<{
     issue: (purpose, expiryDays) => personLinkApi.issue(personId, purpose, expiryDays, { voice: spoken }),
   };
 
-  // Your name, before the link that shows it is made: a refusal makes no link.
+  // Your name and your number, before the link that shows them is made: a
+  // refusal makes no link. Only what was typed is sent, and the door leaves
+  // what is left out as it is.
   const beforeIssue = async (): Promise<string | null> => {
-    const typed = yourName.trim();
-    if (!asksName || typed === '' || !tenantId) return null;
+    const name = asksName ? yourName.trim() : '';
+    const phone = asksPhone ? yourPhone.trim() : '';
+    if ((name === '' && phone === '') || !tenantId) return null;
     try {
-      await memberApi.setMine(tenantId, { displayName: typed });
+      await memberApi.setMine(tenantId, {
+        ...(name === '' ? {} : { displayName: name }),
+        ...(phone === '' ? {} : { phone }),
+      });
       await queryClient.invalidateQueries({ queryKey: ['members', tenantId] });
       return null;
     } catch (err) {
       const code = (err as { response?: { data?: { error?: unknown } } })?.response?.data?.error;
-      return code === 'sender_name_refused' ? t('tenants.sender.name.refused') : serverMessage(err);
+      if (code === 'sender_name_refused') return t('tenants.sender.name.refused');
+      if (code === 'sender_phone_refused') return t('tenants.sender.phone.refused');
+      return serverMessage(err);
     }
   };
 
@@ -666,6 +681,25 @@ export const PersonGrantLinkSection: React.FC<{
             maxLength={60}
             value={yourName}
             onChange={(e) => setYourName(e.target.value)}
+            className="mt-1 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 w-72 max-w-full"
+          />
+        </div>
+      )}
+      {asksPhone && (
+        <div className="flex w-full flex-col text-sm text-gray-700">
+          <label htmlFor={`${fieldId}-phone`}>{t('personLink.phone.label', { name })}</label>
+          <p id={`${fieldId}-phone-hint`} className="text-xs text-gray-600">
+            {t('personLink.phone.hint', { name })}
+          </p>
+          <input
+            id={`${fieldId}-phone`}
+            // A phone's keyboard for a number, and the phone's own number offered.
+            type="tel"
+            aria-describedby={`${fieldId}-phone-hint`}
+            autoComplete="tel"
+            maxLength={30}
+            value={yourPhone}
+            onChange={(e) => setYourPhone(e.target.value)}
             className="mt-1 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 w-72 max-w-full"
           />
         </div>
