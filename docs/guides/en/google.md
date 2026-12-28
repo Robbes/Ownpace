@@ -45,7 +45,7 @@ On the **Accounts** page, this card's form also has a **Root folder ID** field, 
 
 **Forms, My Maps, Sites, Jamboards and Apps Scripts have no export in any format.** No choice changes that; they are reported one by one with a reason that says so, rather than pointing at a setting that would not help.
 
-The exported file lands under the document's name **plus the extension of whatever was rendered** — a Doc called "Voorbeeldtekst" arrives as `Voorbeeldtekst.odt`. **Leaving them behind is the default**, and still the honest one: nothing is copied and nothing is guessed at, each file is reported by name, and you decide. The trade between the formats is editability: OpenDocument and Office keep a file editable, and PDF is a picture of the document rather than a document anyone can edit again.
+The exported file lands under the document's name **plus the extension of whatever was rendered** — a Doc called "Voorbeeldtekst" arrives as `Voorbeeldtekst.odt`. **Each kind starts on a format you can edit.** That is Microsoft Office for Docs, Sheets and Slides, and SVG for Drawings. You can choose another format for each kind, or leave a kind behind. A kind you leave behind is not copied, and each file of it is reported by name. The last screen, **Check, then start**, names every kind you left behind, with the same choice under it. The trade between the formats is editability: OpenDocument and Office keep a file editable, and PDF is a picture of the document rather than a document anyone can edit again.
 
 ### Gmail {#gmail}
 
