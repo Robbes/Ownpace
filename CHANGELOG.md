@@ -43,6 +43,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   its capitals: *"What we erase is our record of the migration, not the copies themselves."* It says
   *your own account* where it said *your own system*. The line above the closing form reads *"Als u
   sluit, stopt de dienst voor iedereen in deze organisatie."*
+- **The mails, one thought at a time** (0189 T10). The mail about a connection that ended says
+  *"Tijdens de Alpha stopt Google een verbinding na ongeveer zeven dagen. Dat is normaal. Er is
+  niets stuk."* and *"Ga in de app naar Accounts en kies bij dit account 'Opnieuw verbinden'. De
+  migratie gaat dan verder waar die was gebleven."*, as the screens say it. After a rollback it
+  reads *"If you changed the MX record for your mail, change it back yourself. Ownpace does not
+  change DNS."* The digest's Dutch footer says *"Open de app om te zien wat u kunt doen."*
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

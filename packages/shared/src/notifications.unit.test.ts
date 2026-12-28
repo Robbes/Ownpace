@@ -205,10 +205,10 @@ describe('immediate events', () => {
       'en',
     );
     expect(msg.body).toContain('rolled back');
-    expect(msg.body).toContain('authoritative again');
+    expect(msg.body).toContain('the one that counts again');
     // DNS is verify-only: claiming the MX record was put back would be a lie
     // about the one thing that decides where mail actually lands.
-    expect(msg.body).toContain('revert it by hand');
+    expect(msg.body).toContain('change it back yourself');
     // The operator's sentence, untouched — the prose boundary covers a
     // human's words for the same reason it covers the server's.
     expect(msg.body).toContain('target rejected 4% of messages during the first hour');
@@ -318,7 +318,7 @@ describe('the first copy is done, once per person (0154 T7)', () => {
     expect(en.body).toContain(
       'The first copy is done. What arrived:\n  - email: 18,234\n  - calendar: 120\n  - contacts: 210 (402 left as they are)\n',
     );
-    expect(en.body).toContain('It is kept in step until you switch. Nothing needs your attention urgently.');
+    expect(en.body).toContain('It is kept in step until you switch. Nothing needs you right now.');
     const nl = renderEvent(anna, 'nl');
     expect(nl.subject).toBe('Ownpace — de eerste kopie is klaar');
     expect(nl.body).toContain('Persoon: Anna Jansen');
@@ -350,7 +350,7 @@ describe('the first copy is done, once per person (0154 T7)', () => {
     );
     // Three files may be waiting on them, so not "nothing needs your attention".
     expect(en).toContain('It is kept in step until you switch.');
-    expect(en).not.toContain('Nothing needs your attention urgently.');
+    expect(en).not.toContain('Nothing needs you right now.');
     const nl = renderEvent(withFailures, 'nl').body;
     expect(nl).toContain('  - bestanden: 900 (1 ongemoeid gelaten, 3 niet gekopieerd)\n');
     expect(nl).toContain(
@@ -372,7 +372,7 @@ describe('the first copy is done, once per person (0154 T7)', () => {
     ] as const) {
       const en = renderEvent(event, 'en').body;
       expect(en).not.toContain('It is kept in step until you switch.');
-      expect(en).not.toContain('Nothing needs your attention urgently.');
+      expect(en).not.toContain('Nothing needs you right now.');
       // Free's pace explains keeping in step, and goes with it.
       expect(en).not.toContain('On Free');
       expect(en).not.toContain('\n\n\n');
@@ -401,7 +401,7 @@ describe('the first copy is done, once per person (0154 T7)', () => {
     // Its own paragraph, after Free's pace: "that is one pass a day" explains
     // keeping in step, and must still follow the sentence it explains.
     const free = renderEvent({ ...anna, onePassADay: true }, 'en').body;
-    expect(free).toContain('It is kept in step until you switch. Nothing needs your attention urgently.\nOn Free that is one pass a day.');
+    expect(free).toContain('It is kept in step until you switch. Nothing needs you right now.\nOn Free that is one pass a day.');
     expect(free).toContain('in the app.\n\nWhen you are ready, check what arrived');
     // And where something could not be copied, it still explains keeping in step.
     expect(renderEvent({ ...withFailures, onePassADay: true }, 'en').body).toContain(
@@ -448,7 +448,7 @@ describe('the first copy is done, once per person (0154 T7)', () => {
     for (const locale of ['en', 'nl'] as const) {
       const body = renderEvent(anna, locale).body;
       expect(body).not.toContain('Open the app to act on this.');
-      expect(body).not.toContain('Open de app om actie te ondernemen.');
+      expect(body).not.toContain('Open de app om te zien wat u kunt doen.');
     }
   });
 });
@@ -506,7 +506,7 @@ describe('everything is in step, so we look less often (0157 T7)', () => {
     for (const locale of ['en', 'nl'] as const) {
       const body = renderEvent(two, locale).body;
       expect(body).not.toContain('Open the app to act on this.');
-      expect(body).not.toContain('Open de app om actie te ondernemen.');
+      expect(body).not.toContain('Open de app om te zien wat u kunt doen.');
     }
   });
 });
@@ -550,7 +550,7 @@ describe('a migration that stopped until somebody acts', () => {
       const [en, nl] = nameOf(file, key);
       expect(en, `${key} was not found in the web app's words`).toBeDefined();
       expect(said([{ ...google, wayBack }], 'en'), key).toContain(`press ${en} on this account. The migration then carries on from where it stopped.`);
-      expect(said([{ ...google, wayBack }], 'nl'), key).toContain(`bij dit account '${nl}'. De migratie gaat dan verder waar die stopte.`);
+      expect(said([{ ...google, wayBack }], 'nl'), key).toContain(`bij dit account '${nl}'. De migratie gaat dan verder waar die was gebleven.`);
     }
     for (const locale of ['en', 'nl'] as const) {
       const either = said(
@@ -566,7 +566,7 @@ describe('a migration that stopped until somebody acts', () => {
 
   it('says that nothing was lost before it says what to do, and ends on the page to open', () => {
     const lines = said([google], 'en').split('\n');
-    const lost = lines.indexOf('Nothing is lost, and nothing was changed in either account because of this.');
+    const lost = lines.indexOf('Nothing is lost. Nothing in either account was changed because of this.');
     const todo = lines.findIndex((l) => l.includes('press Reconnect'));
     expect(lost).toBeGreaterThan(-1);
     expect(todo).toBeGreaterThan(lost);
@@ -575,7 +575,7 @@ describe('a migration that stopped until somebody acts', () => {
 
   it('does not close with "open the app to act on this": it has just said what to do', () => {
     expect(said([google], 'en')).not.toContain('Open the app to act on this.');
-    expect(said([google], 'nl')).not.toContain('Open de app om actie te ondernemen.');
+    expect(said([google], 'nl')).not.toContain('Open de app om te zien wat u kunt doen.');
   });
 
   it('says of two accounts that stopped which one each step is for', () => {
@@ -591,7 +591,7 @@ describe('a migration that stopped until somebody acts', () => {
   it('writes a name as it is, whatever it looks like', () => {
     const body = said([{ ...google, wayBack: 'new_grant_link', linkFor: '$& de Vries' }], 'nl');
     expect(body).toContain('$& de Vries heeft dit account zelf verbonden.');
-    expect(body).toContain('Zodra $& de Vries de link heeft gebruikt, gaat de migratie verder waar die stopte.');
+    expect(body).toContain('Zodra $& de Vries de link heeft gebruikt, gaat de migratie verder waar die was gebleven.');
     expect(body).not.toContain('{person}');
   });
 });
@@ -993,7 +993,7 @@ describe('the no mail, one text in both languages (workplan 0177 §8, D12 (a))',
       'U hebt Ownpace om toegang gevraagd. Wij kunnen u nu niet toelaten.',
       'Wij bewaren uw aanvraag nog 30 dagen en verwijderen die daarna.',
       'Ownpace is open source: u kunt het ook zelf draaien.',
-      'Denkt u dat wij u verkeerd begrepen? Beantwoord deze e-mail. Een mens leest uw antwoord.',
+      'Denkt u dat wij u verkeerd hebben begrepen? Beantwoord dan deze e-mail. Een mens leest uw antwoord.',
     ]);
   });
 

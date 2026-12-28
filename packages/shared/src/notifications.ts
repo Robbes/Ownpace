@@ -447,7 +447,7 @@ const LINE: Record<NotificationLocale, DigestLines> = {
       'old copies of moved or renamed files removed automatically (auto-apply)',
     sharingOpen: 'rows open on the sharing checklist',
     graceEnded:
-      'grace period ended without a decision, so migration ended (on the Finish page: end each or keep it active):',
+      'grace period ended and nobody chose, so copying stopped (choose on the Finish page):',
     failing: 'failed, and does not go on without you (its page says what you can do):',
     couldNotRead: 'this summary is incomplete, because this could not be read:',
     footer:
@@ -471,7 +471,7 @@ const LINE: Record<NotificationLocale, DigestLines> = {
     couldNotRead: 'deze samenvatting is onvolledig, want dit is niet gelezen:',
     footer:
       'U ontvangt dit omdat u ingesteld hebt staan een samenvatting te willen ontvangen. ' +
-      'Open de app om actie te ondernemen.',
+      'Open de app om te zien wat u kunt doen.',
   },
 };
 
@@ -1525,9 +1525,9 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     // Says what is true NOW, because that is the question somebody reading
     // this at 22:00 actually has: where is my mail arriving?
     rolledBack:
-      'This migration was rolled back. The old account is authoritative again ' +
-      'and syncing has resumed. If the MX mail record was changed, revert it by hand — ' +
-      'this system does not change DNS.',
+      'This migration was rolled back. The old account is the one that counts again, and ' +
+      'copying has started again. If you changed the MX record for your mail, change it back ' +
+      'yourself. Ownpace does not change DNS.',
     rollbackReason: 'The reason given was:',
     grantedOrganisation: 'Organisation',
     grantedSignIn: 'Sign in here:',
@@ -1622,7 +1622,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     arrivedNotWhere:
       'What was not copied, and why, is in the report: open the migration in the app and choose The report.',
     arrivedKept: 'It is kept in step until you switch.',
-    arrivedNothingUrgent: 'Nothing needs your attention urgently.',
+    arrivedNothingUrgent: 'Nothing needs you right now.',
     // What to do next, when the reader is ready (the owner, 2026-10-18): the
     // step the tester guide names next, by the name the migration's page
     // gives it (`hub.check.name`; notifications.unit.test.ts reads it there).
@@ -1650,11 +1650,11 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     needsOneExpired: 'The connection to one of these accounts has expired:',
     needsStopped: 'Stopped because of it:',
     needsGoogleEndsIt:
-      'During the Alpha, Google ends a connection after about seven days: that is normal, and nothing is broken.',
+      'During the Alpha, Google ends a connection after about seven days. That is normal, and nothing is broken.',
     needsKeepsFailing: 'This migration keeps failing on:',
     needsAtSource: 'It goes wrong at the old account:',
     needsAtTarget: 'It goes wrong at the new account:',
-    needsNothingLost: 'Nothing is lost, and nothing was changed in either account because of this.',
+    needsNothingLost: 'Nothing is lost. Nothing in either account was changed because of this.',
     needsButton:
       'On the Accounts page in the app, press {button} on this account. The migration then carries on from where it stopped.',
     needsReconnect: 'Reconnect',
@@ -1763,7 +1763,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     declinedAsked: 'U hebt Ownpace om toegang gevraagd. Wij kunnen u nu niet toelaten.',
     declinedKept: 'Wij bewaren uw aanvraag nog 30 dagen en verwijderen die daarna.',
     declinedOpenSource: 'Ownpace is open source: u kunt het ook zelf draaien.',
-    declinedReply: 'Denkt u dat wij u verkeerd begrepen? Beantwoord deze e-mail. Een mens leest uw antwoord.',
+    declinedReply: 'Denkt u dat wij u verkeerd hebben begrepen? Beantwoord dan deze e-mail. Een mens leest uw antwoord.',
     invitedIntro: 'U bent uitgenodigd om deel te nemen in een organisatie bij Ownpace.',
     invitedFrom: 'De uitnodiging komt van:',
     invitedUseThisAddress:
@@ -1778,7 +1778,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'Ownpace, de migratiedienst die dit bericht verstuurde, bewaart uw e-mailadres, de rol waarvoor ' +
       'u bent uitgenodigd en of u bent toegetreden; waarom en hoelang staat in de ' +
       'privacyverklaring:',
-    act: 'Open de app om actie te ondernemen.',
+    act: 'Open de app om te zien wat u kunt doen.',
     person: 'Persoon',
     arrived: 'De eerste kopie is klaar. Dit is aangekomen:',
     arrivedLeft: { one: 'ongemoeid gelaten', many: 'ongemoeid gelaten' },
@@ -1799,24 +1799,24 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'Opent u een migratie, dan kijken we weer 14 dagen elk uur.',
     needsExpired: 'De verbinding met dit account is verlopen:',
     needsOneExpired: 'De verbinding met een van deze accounts is verlopen:',
-    needsStopped: 'Daardoor gestopt:',
+    needsStopped: 'Daardoor staat nu stil:',
     needsGoogleEndsIt:
-      'Tijdens de Alpha beëindigt Google een verbinding na ongeveer zeven dagen: dat is normaal, er is niets stuk.',
+      'Tijdens de Alpha stopt Google een verbinding na ongeveer zeven dagen. Dat is normaal. Er is niets stuk.',
     needsKeepsFailing: 'Deze migratie blijft mislukken bij:',
     needsAtSource: 'Het gaat mis bij het oude account:',
     needsAtTarget: 'Het gaat mis bij het nieuwe account:',
-    needsNothingLost: 'Er gaat niets verloren, en in geen van beide accounts is hierdoor iets veranderd.',
+    needsNothingLost: 'Er gaat niets verloren. In geen van beide accounts is hierdoor iets veranderd.',
     needsButton:
-      "Kies in de app op de pagina Accounts bij dit account '{button}'. De migratie gaat dan verder waar die stopte.",
+      "Ga in de app naar Accounts en kies bij dit account '{button}'. De migratie gaat dan verder waar die was gebleven.",
     needsReconnect: 'Opnieuw verbinden',
     needsReplace: 'Inloggegevens vervangen',
     needsCirruxDrive: 'Cirrux Drive verbinden',
     needsEither:
-      "Kies in de app op de pagina Accounts 'Opnieuw verbinden' of 'Inloggegevens vervangen', welke van de twee er bij het account staat. " +
-      'De migratie gaat dan verder waar die stopte.',
+      "Ga in de app naar Accounts en kies 'Opnieuw verbinden' of 'Inloggegevens vervangen', welke van de twee er bij het account staat. " +
+      'De migratie gaat dan verder waar die was gebleven.',
     needsNewLink:
       '{person} heeft dit account zelf verbonden. Maak in de app op de pagina van {person} een nieuwe toegangslink, en stuur die zelf. ' +
-      'Zodra {person} de link heeft gebruikt, gaat de migratie verder waar die stopte.',
+      'Zodra {person} de link heeft gebruikt, gaat de migratie verder waar die was gebleven.',
     needsItsPage: 'Open de migratie in de app. Op die pagina staat wat er misging en wat u kunt doen.',
     withdrawnReceived: 'We hebben uw herroeping van de overeenkomst ontvangen op',
     withdrawnConfirms: 'Met deze e-mail bevestigen we dat.',

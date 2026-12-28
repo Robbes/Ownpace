@@ -236,7 +236,7 @@ describe('a sign-in that ended', () => {
         'The connection to this account has expired: Gmail.',
         'Stopped because of it: email, calendar, contacts and files.',
         '',
-        'Nothing is lost, and nothing was changed in either account because of this.',
+        'Nothing is lost. Nothing in either account was changed because of this.',
         '',
         'On the Accounts page in the app, press Reconnect on this account. The migration then carries on from where it stopped.',
         `${WEB}/connections`,
@@ -252,7 +252,7 @@ describe('a sign-in that ended', () => {
     vi.stubEnv('OWNPACE_STAGE', 'alpha');
     await failingPass(ANNA_GMAIL, 'job-1', [], SIGNED_OUT);
     expect(sent[0]!.message.body).toContain(
-      'During the Alpha, Google ends a connection after about seven days: that is normal, and nothing is broken.',
+      'During the Alpha, Google ends a connection after about seven days. That is normal, and nothing is broken.',
     );
     await failingPass(BRAM_IMAP, 'job-2', [], { email: ['auth_expired', 'source'] });
     expect(sent).toHaveLength(2);
@@ -282,12 +282,12 @@ describe('a sign-in that ended', () => {
         'Persoon: Anna Jansen',
         '',
         'De verbinding met dit account is verlopen: Gmail.',
-        'Daardoor gestopt: e-mail, agenda, contacten en bestanden.',
-        'Tijdens de Alpha beëindigt Google een verbinding na ongeveer zeven dagen: dat is normaal, er is niets stuk.',
+        'Daardoor staat nu stil: e-mail, agenda, contacten en bestanden.',
+        'Tijdens de Alpha stopt Google een verbinding na ongeveer zeven dagen. Dat is normaal. Er is niets stuk.',
         '',
-        'Er gaat niets verloren, en in geen van beide accounts is hierdoor iets veranderd.',
+        'Er gaat niets verloren. In geen van beide accounts is hierdoor iets veranderd.',
         '',
-        "Kies in de app op de pagina Accounts bij dit account 'Opnieuw verbinden'. De migratie gaat dan verder waar die stopte.",
+        "Ga in de app naar Accounts en kies bij dit account 'Opnieuw verbinden'. De migratie gaat dan verder waar die was gebleven.",
         `${WEB}/connections`,
       ].join('\n'),
     );
@@ -391,7 +391,7 @@ describe('the other causes only a person can end', () => {
         'This migration keeps failing on: calendar.',
         'It goes wrong at the new account: Nextcloud.',
         '',
-        'Nothing is lost, and nothing was changed in either account because of this.',
+        'Nothing is lost. Nothing in either account was changed because of this.',
         '',
         'Open the migration in the app. Its page says what went wrong and what you can do.',
         `${WEB}/mappings/${ANNA_GMAIL}`,
