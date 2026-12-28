@@ -526,12 +526,18 @@ const StartMigration: React.FC = () => {
    * (`useNewPageAtTheTop`) while the browser no longer acts on this flow's
    * entries. The frames outlive the next change of entry, which follows at
    * once after *Set up*, and are dropped when the flow is left.
+   *
+   * Only where the page is not at its top already. So opening the flow moves
+   * nothing, which is the frame's to do (0145 T3 (a)), and a screen is sent
+   * to the top once, by the effect that follows `step`.
    */
   const frames = React.useRef<number[]>([]);
   React.useEffect(() => () => frames.current.forEach((frame) => cancelAnimationFrame(frame)), []);
   React.useLayoutEffect(() => {
     if (arrivedBy !== 'POP') return;
-    const toTheTop = (): void => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    const toTheTop = (): void => {
+      if (window.scrollY !== 0) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    };
     toTheTop();
     frames.current.push(
       requestAnimationFrame(() => {
