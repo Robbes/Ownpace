@@ -8,6 +8,7 @@ import {
 } from './confirm/native-refusals.tsx';
 import ScopeManifestPanel from './confirm/ScopeManifestPanel.tsx';
 import { LimitsBeforeStart } from './confirm/LimitsBeforeStart.tsx';
+import { WhatStartDoes } from './confirm/WhatStartDoes.tsx';
 import { scopeFamilyOfConnectionKind, scopeManifestFor, timeBeforeStart, type DiscoveryDomain } from '@openmig/shared';
 import { TimeBeforeStartLine } from './TimeBeforeStartLine.tsx';
 import { CeilingAtStartNote, measuredBytes } from './CeilingAtStartNote.tsx';
@@ -481,6 +482,8 @@ export function ConfirmMigration({ mappingId, onStarted }: ConfirmMigrationProps
         </p>
       )}
       <LimitsBeforeStart carries={count.expected} />
+      {/* What a start does and does not do, before the press (workplan 0189 T3). */}
+      <WhatStartDoes carries={count.expected} />
 
       {/* The server's sentence, not the transport's: a refused Start (an
           operator hold, 0132 T6 (b), or a grant still awaited or withdrawn)

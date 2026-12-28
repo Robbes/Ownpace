@@ -16,6 +16,7 @@
 import React from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router';
 import { ConfirmMigration } from '../components/ConfirmMigration.tsx';
+import { STARTED } from '../components/JustStarted.tsx';
 
 const ConfirmMapping: React.FC = () => {
   const { mappingId } = useParams();
@@ -27,7 +28,8 @@ const ConfirmMapping: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <ConfirmMigration mappingId={mappingId} onStarted={() => navigate('/mappings')} />
+      {/* The list says that it started (`JustStarted`, workplan 0189 T3). */}
+      <ConfirmMigration mappingId={mappingId} onStarted={() => navigate('/mappings', { state: STARTED })} />
     </div>
   );
 };

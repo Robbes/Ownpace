@@ -34,6 +34,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   person signed in to has no *Reconnect*, and its line about a sign-in that ended said to press
   it. It now says to make that person a new grant link, and links to their page, which brings the
   card that makes one into view.
+- **Before Start, the page says what a start does** (0189 T3). The two screens with a Start
+  button said what they hold a person to, the counts and the limits, and nothing of what Ownpace
+  promises. Above the button now: *"Ownpace copies what is listed above to the new account. You
+  can close this page. The copying carries on. Nothing is deleted in the old account, and it keeps
+  working until you close it yourself."* Where mail is copied it adds that new mail keeps arriving
+  there, and that whoever writes to that address notices nothing until the switch. It ends with
+  *"You can pause whenever you like."* The page a start lands on says once that it started, and
+  that copying usually begins within a few minutes.
+- **A paused migration says what paused means** (0189 T3). Under its lines: *"Nothing is copied
+  until you start again. What was copied stays."*
 - **A line that is still copying says when it last moved** (0189 T2). *"1,204 of ~2,000 · last
   active 4 minutes ago"*. The count alone read the same four minutes after a pass as a day
   after it.

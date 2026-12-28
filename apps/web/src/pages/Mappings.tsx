@@ -53,6 +53,7 @@ import { SendItToUs } from '../components/SendItToUs.tsx';
 import StateChip from '../components/StateChip.tsx';
 import { providerName } from '../components/ProviderTile.tsx';
 import { MigrationLines, MigrationTiles, lineChips } from '../components/MigrationLines.tsx';
+import { JustStarted } from '../components/JustStarted.tsx';
 import { TestBadge } from '../components/TestMigration.tsx';
 import { fetchProgress } from '../services/progress-service.ts';
 import { progressRefetchInterval } from '../services/progress-poll.ts';
@@ -390,6 +391,9 @@ const Mappings: React.FC = () => {
           {t('mappings.new')}
         </Link>
       </div>
+
+      {/* A start that landed here says so, once (workplan 0189 T3). */}
+      <JustStarted />
 
       {statusFilter && failures.length === 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm bg-blue-50 border border-blue-200 rounded-lg px-4 py-2">

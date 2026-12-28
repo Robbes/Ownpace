@@ -994,6 +994,29 @@ describe('Migrations — a line per data type says where it is (0154 T1 (b))', (
     expect(within(card).queryByText('Ready to switch')).not.toBeInTheDocument();
   });
 
+  /** After Start the page said nothing (workplan 0189 T3, F12). */
+  it('says once that a migration started, where a start landed here, and nothing on any other visit', async () => {
+    const drawAt = (state: unknown) =>
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={[{ pathname: '/mappings', state }]}>
+            <Mappings />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+    const { unmount } = drawAt({ started: true });
+    await screen.findByRole('region', { name: 'Anna' });
+    expect(document.querySelector('[data-just-started]')!.textContent).toBe(
+      'Started. Copying begins by itself, usually within a few minutes. This page keeps itself up to date.',
+    );
+    unmount();
+
+    drawAt(null);
+    await screen.findByRole('region', { name: 'Anna' });
+    expect(document.querySelector('[data-just-started]')).toBeNull();
+  });
+
   /**
    * A SIGN-IN THAT ENDED (workplan 0189 T2, F15; the owner's Q2, 2026-12-27).
    * The card said *Anna · Failed · Needs you: 1 →* and under it *Email ·

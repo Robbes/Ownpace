@@ -125,7 +125,7 @@ const ANNA = person('p-anna', 'Anna Jansen', [
 /** The client of the page `renderAt` drew last, which `answered` reads. */
 let client: QueryClient;
 
-const renderAt = (path = '/people/p-anna') => {
+const renderAt = (path: string | { pathname: string; state: unknown } = '/people/p-anna') => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -195,6 +195,22 @@ beforeEach(() => {
 });
 
 describe("a person's page (0153 T5)", () => {
+  /** After Start the page said nothing (workplan 0189 T3, F12). */
+  it('says once that a migration started, where a start landed here, and nothing on any other visit', async () => {
+    const { unmount } = renderAt({ pathname: '/people/p-anna', state: { started: true } });
+    await answered();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Anna Jansen' })).toBeInTheDocument();
+    expect(document.querySelector('[data-just-started]')!.textContent).toBe(
+      'Started. Copying begins by itself, usually within a few minutes. This page keeps itself up to date.',
+    );
+    unmount();
+
+    renderAt();
+    await answered();
+    await screen.findByRole('heading', { level: 1, name: 'Anna Jansen' });
+    expect(document.querySelector('[data-just-started]')).toBeNull();
+  });
+
   it('says who, where from and where to, one stage, and what waits on them', async () => {
     renderAt();
     await answered();

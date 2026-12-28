@@ -307,6 +307,71 @@ describe('a line still copying says when a pass last touched it (workplan 0189 T
   });
 });
 
+/**
+ * Pause is one press, and the card said the word and no more (workplan 0189
+ * T3, F18). Pause is also what the app recommends in place of deleting.
+ */
+describe('a paused migration says what paused means (workplan 0189 T3)', () => {
+  const PAUSED = { ...MAIL, status: 'paused' as const };
+  const paused = (): LinesProgress => {
+    const p = progress({ state: 'not_run' });
+    return { ...p, report: { ...p.report, domains: p.report.domains.map((d) => ({ ...d, phase: 'paused', lastSyncedAt: ago(120_000) })) } };
+  };
+  const said = () => document.querySelector<HTMLElement>('[data-paused]');
+
+  it('says once under its lines that nothing is copied until it is started again, and that what was copied stays', () => {
+    render(
+      <LocaleProvider>
+        <MigrationLines migration={PAUSED} progress={paused()} />
+      </LocaleProvider>,
+    );
+    expect(screen.getAllByText('Paused')).toHaveLength(2);
+    expect(said()!.textContent).toBe('Nothing is copied until you start again. What was copied stays.');
+    expect(document.querySelectorAll('[data-paused]')).toHaveLength(1);
+  });
+
+  it('nl', () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    render(
+      <LocaleProvider>
+        <MigrationLines migration={PAUSED} progress={paused()} />
+      </LocaleProvider>,
+    );
+    expect(said()!.textContent).toBe('Er wordt niets gekopieerd tot u weer start. Wat al gekopieerd is, blijft staan.');
+  });
+
+  it('says it from what the list carries too, while the progress is not read', () => {
+    render(
+      <LocaleProvider>
+        <MigrationLines migration={PAUSED} />
+      </LocaleProvider>,
+    );
+    expect(said()).not.toBeNull();
+  });
+
+  it('says nothing of it for a migration that never started: nothing was copied, and its chip says Not started', () => {
+    render(
+      <LocaleProvider>
+        <MigrationLines migration={{ ...PAUSED, lastSyncAt: null }} />
+      </LocaleProvider>,
+    );
+    expect(screen.getAllByText('Not started').length).toBeGreaterThan(0);
+    expect(said()).toBeNull();
+  });
+
+  it('says nothing of it for a migration that runs, though one data type was stopped', () => {
+    const p = progress({ state: 'not_run' });
+    const [email, calendar] = p.report.domains;
+    render(
+      <LocaleProvider>
+        <MigrationLines migration={MAIL} progress={{ ...p, report: { ...p.report, domains: [email!, { ...calendar!, stopped: true as const, lastSyncedAt: ago(120_000) }] } }} />
+      </LocaleProvider>,
+    );
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(said()).toBeNull();
+  });
+});
+
 describe('a line says which way it goes, to a screen reader too', () => {
   // The arrow is drawn (aria-hidden) and each tile's letter is hidden, so the
   // line was heard as *Gmail Soverin*: nothing said which was the source.

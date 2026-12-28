@@ -107,6 +107,9 @@ export const en = {
   // does not move, and that nobody has to press anything. Never how many
   // others wait.
   'people.line.waitsForItsTurn': 'Waiting its turn: the next pass starts by itself as soon as there is room.',
+  // Under a paused migration that copied before (workplan 0189 T3, F18): what
+  // paused means. Its chip says the word already.
+  'people.line.paused': 'Nothing is copied until you start again. What was copied stays.',
   // Between the two providers' tiles, for a screen reader: the arrow is
   // drawn, and the tiles' letters are hidden, so without it the line was
   // heard as *Gmail Soverin*, with no way to tell which is the source.
@@ -303,6 +306,7 @@ export const nl: Record<keyof typeof en, string> = {
   'people.line.leftAsIs': '{count} ongemoeid gelaten',
   'people.line.checkPassed': 'De verificatie is {when} geslaagd',
   'people.line.waitsForItsTurn': 'Wacht op haar beurt: de volgende ronde begint vanzelf zodra er plaats is.',
+  'people.line.paused': 'Er wordt niets gekopieerd tot u weer start. Wat al gekopieerd is, blijft staan.',
   'people.line.to': 'naar',
   'people.line.keptForRecent': 'Wordt bijgehouden voor de afgelopen 90 dagen.',
   'people.line.recentFirst': 'Eerst de afgelopen 90 dagen.',
