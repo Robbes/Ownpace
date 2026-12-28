@@ -198,6 +198,10 @@ export const en = {
   // has my mail arrived yet. So the states are sentences rather than the
   // operator's chips, and every count says what it counts.
   'view.title': 'Your migration',
+  // A progress page that no longer opens (workplan 0189 T5, F25): the stop is on
+  // that page only, so it says that the access can be ended without it.
+  'view.unusable.stop':
+    'You do not need this page to end the access. At your own provider, remove Ownpace from the apps that have access, or change the password you gave.',
   'view.loading': 'One moment…',
   'view.who': '{organisation} is migrating your email, calendar and files to a new provider.',
   // One sentence per state, in a person's words (workplan 0176 D1, §15): the
@@ -736,6 +740,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Er ging bij ons iets mis, niet door iets wat u invoerde. Probeer het zo opnieuw. Referentie {reference}: noem die als u contact met ons opneemt.',
   'answer.unreachable': 'De dienst was niet bereikbaar. Controleer uw verbinding en probeer het opnieuw.',
   'view.title': 'Uw migratie',
+  'view.unusable.stop':
+    'Om de toegang te stoppen hebt u deze pagina niet nodig. Verwijder Ownpace bij uw eigen aanbieder uit de lijst met apps die toegang hebben, of wijzig het wachtwoord dat u hebt gegeven.',
   'view.loading': 'Een moment…',
   'view.who': '{organisation} migreert uw e-mail, agenda en bestanden naar een nieuwe aanbieder.',
   'view.state.active': 'Het kopiëren is bezig.',

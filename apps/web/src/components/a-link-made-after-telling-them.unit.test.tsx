@@ -174,7 +174,7 @@ describe('your name, as they know you (§7)', () => {
     memberList.mockResolvedValue([member({ displayName: null })]);
     renderSection();
     const name = await screen.findByLabelText('Your name, as Anna knows you');
-    expect(screen.getByText('Shown on the page Anna opens.')).toBeInTheDocument();
+    expect(screen.getByText('Shown on Anna’s page, so Anna can check it is you.')).toBeInTheDocument();
     await userEvent.type(name, 'Pat de Vries');
     await userEvent.click(tick());
     await userEvent.click(make());

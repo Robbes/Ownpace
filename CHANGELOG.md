@@ -34,6 +34,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   person signed in to has no *Reconnect*, and its line about a sign-in that ended said to press
   it. It now says to make that person a new grant link, and links to their page, which brings the
   card that makes one into view.
+- **A relative's first screen says what Ownpace does, in three short sentences** (0189 T5). It
+  said *"Ownpace leest daar alleen"*. To somebody asked for the key to their mail, *leest* is the
+  frightening word. It reads: *"Ownpace only makes a copy. It does not delete or change anything
+  there. You can stop it whenever you like."* Where the member makes the link, the line under
+  their own name says what the name is for.
+- **The second day's link says what it is** (0189 T5). A relative who taps their link again, to
+  see how it is going, read under *Connect your account* that it cannot be used and to ask for a
+  new one. The heading now says *This link no longer works*, and one sentence follows: if
+  permission was already given through it, nothing is wrong, and their own page is at the address
+  they got afterwards. A progress page that no longer opens says that the access can be ended
+  without it, at the person's own provider.
+- **Ten minutes at the provider, said before the button** (0189 T5). The server waits ten minutes
+  for a sign-in to come back. Two screens earlier the page says there is no hurry, and somebody
+  who took longer was told it had failed. The screen before the button says it, with the number.
+- **The page after the sign-in fits a phone, and opens the person's own page** (0189 T5). The
+  address a relative is told to keep could not break, so the page was wider than the phone. It
+  breaks anywhere now, and a button above it opens the page: *Open your own page*.
 - **A password box says which password many providers want** (0189 T4). The cards for another
   mail provider, the DAV servers, Soverin and Nextcloud asked for *Password* and said nothing
   under it. A normal password came back as *"The server did not accept these sign-in details"*,

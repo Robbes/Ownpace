@@ -26,7 +26,7 @@ export const en = {
   'personLink.voice.english': 'English',
   'personLink.voice.child': 'Is {name} under 16? Then a parent completes the link together with {name}.',
   'personLink.name.label': 'Your name, as {name} knows you',
-  'personLink.name.hint': 'Shown on the page {name} opens.',
+  'personLink.name.hint': 'Shown on {name}’s page, so {name} can check it is you.',
   'personLink.alpha.testUsers':
     "During the Alpha, Google only lets in addresses on its list of test users. Mail us {name}'s Google address first, and wait for our answer.",
   'personLink.alpha.guide': 'How this goes, in the tester guide',
@@ -245,7 +245,7 @@ export const nl: Record<keyof typeof en, string> = {
   'personLink.voice.english': 'Engels',
   'personLink.voice.child': 'Is {name} jonger dan 16? Dan rondt een ouder de link samen met {name} af.',
   'personLink.name.label': 'Uw naam, zoals {name} u kent',
-  'personLink.name.hint': 'Staat op de pagina die {name} opent.',
+  'personLink.name.hint': 'Staat op de pagina van {name}, zodat {name} u herkent.',
   'personLink.alpha.testUsers':
     'Tijdens de Alpha laat Google alleen adressen toe die op de lijst van testgebruikers staan. Mail ons eerst het Google-adres van {name}, en wacht op ons antwoord.',
   'personLink.alpha.guide': 'Hoe dat gaat, in de handleiding',

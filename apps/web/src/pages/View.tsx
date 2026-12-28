@@ -78,7 +78,7 @@ import {
   type ViewRow,
   type WithdrawalPayload,
 } from '../services/view-service.ts';
-import { isUnreachable, linkRefusal } from '../services/link-refusal.ts';
+import { isUnreachable, isUnusableLink, linkRefusal } from '../services/link-refusal.ts';
 import { InTheirVoice, useT, useFormatters, useLocale } from '../i18n/index.tsx';
 import type { Locale, StringKey } from '../i18n/index.tsx';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
@@ -1121,6 +1121,13 @@ const ViewPage: React.FC<{
           // either would lose that half.
           <p role="alert" className={`mt-4 ${LOOK.warn}`}>
             {linkRefusal(view.error, locale, t)}
+          </p>
+        )}
+        {refused && isUnusableLink(view.error) && (
+          // THE STOP IS ON THIS PAGE ONLY, and the page no longer opens
+          // (workplan 0189 T5, F25): the access can be ended without it.
+          <p className={`mt-3 ${LOOK.sentence}`} data-unusable-link>
+            {t('view.unusable.stop')}
           </p>
         )}
 

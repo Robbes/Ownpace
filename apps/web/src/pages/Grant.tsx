@@ -106,7 +106,7 @@ import { useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
 import { grantApi, type GrantSubject, type PersonGrantSubject } from '../services/grant-service.ts';
-import { linkRefusal } from '../services/link-refusal.ts';
+import { isUnusableLink, linkRefusal } from '../services/link-refusal.ts';
 import { consentToFollow } from '../services/address-to-follow.ts';
 import { legalLinks } from '../services/legal-links.ts';
 import { InTheirVoice, useT, useFormatters, useLocale } from '../i18n/index.tsx';
@@ -184,8 +184,13 @@ const Grant: React.FC = () => {
   // the tab after its step, and the frame takes a person's sizes.
   const personsSubject = subject.data !== undefined && isPersonSubject(subject.data);
   const personsPage = subject.data !== undefined ? personsSubject : isPersonsLink(link);
+  // A LINK THAT CANNOT BE USED ANY MORE (workplan 0189 T5, F25). A relative
+  // taps the only link they have, the day after, to see how it is going. Under
+  // *Connect your account* the refusal read as *it went wrong, ask again*.
+  // The heading says what it is, and one sentence follows the server's own.
+  const unusable = subject.error != null && isUnusableLink(subject.error);
   // The tab's name, as the page's own title says it (the UX sweep, 2026-10-17).
-  const title = t('grant.title');
+  const title = t(unusable ? 'grant.unusable.title' : 'grant.title');
   React.useEffect(() => {
     if (personsSubject) return;
     document.title = `${title} — Ownpace`;
@@ -246,6 +251,11 @@ const Grant: React.FC = () => {
         // tell them. An alert, because it replaces the whole page.
         <p role="alert" className={personsPage ? 'mt-4 text-lg text-amber-900' : 'mt-4 text-sm text-amber-800'}>
           {linkRefusal(subject.error, locale, t)}
+        </p>
+      )}
+      {unusable && (
+        <p className={personsPage ? 'mt-3 text-lg text-gray-900' : 'mt-3 text-sm text-gray-800'} data-unusable-link>
+          {t('grant.unusable.already')}
         </p>
       )}
 
