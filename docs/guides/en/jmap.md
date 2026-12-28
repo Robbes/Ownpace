@@ -1,6 +1,6 @@
 # JMAP — a mailbox on a JMAP server
 
-JMAP is a newer protocol for mail and contacts, which a mail server offers over the web. This service writes mail, contacts and files to a JMAP target. It signs in with a user name and a password; there is no consent button.
+JMAP is a newer protocol for mail and contacts, which a mail server offers over the web. This service writes mail, contacts and files to a JMAP account. It signs in with a user name and a password; there is no consent button.
 
 ## What you need {#before}
 
@@ -22,19 +22,19 @@ The test asks for the session document every JMAP server offers, at `/.well-know
 
 **Where the copies land**, under the rows, says where the mail goes in that account. Left as it is, it merges into the account. Open **Put it in a folder of its own** and type a name in **Folder**, and everything lands under that folder.
 
-You can also add a JMAP account in advance, under **Accounts** → **Add an account**: choose **Destinations** under **Source or destination?**, then the **JMAP** card, and press **Add and test**. The **Setup checklist** has the preparation for a JMAP target as a list that remembers what you have done.
+You can also add a JMAP account in advance, under **Accounts** → **Add an account**: choose **Destinations** under **Source or destination?**, then the **JMAP** card, and press **Add and test**. The **Setup checklist** has the preparation for a JMAP account as a list that remembers what you have done.
 
 ## If the account is somebody else's {#somebody-else}
 
-If the account belongs to a colleague, a family member or a client, you do not need their password. In **Start a migration**, under **Who signs in to the accounts?**, choose **They do, with a link**. Fill in the server and the account, leave the password out, and press **Save for** *them*. The destination step asks **Whose account is …?**: choose *their own*, and they connect it with the link. They type the password themselves, on the page your grant link opens: it names the server the password is checked with, tests it before anything is stored, and no screen shows it again, not to you either. Five wrong passwords lock that account on that link; a new link starts again. Ask them to use an app password if their provider offers one.
+If the account belongs to a colleague, a family member or a client, you do not need their password. In **Start a migration**, under **Who signs in to the accounts?**, choose **They do, with a link**. Fill in the server and the account, leave the password out, and press **Save for** *them*. The step for the new account asks **Whose account is …?**: choose *their own*, and they connect it with the link. They type the password themselves, on the page your grant link opens: it names the server the password is checked with, tests it before anything is stored, and no screen shows it again, not to you either. Five wrong passwords lock that account on that link; a new link starts again. Ask them to use an app password if their provider offers one.
 
 ## What moves {#what-moves}
 
-- **Email**: the folders and the messages in them. Folders the target does not have yet are created.
+- **Email**: the folders and the messages in them. Folders the new account does not have yet are created.
 - **Contacts**.
-- **Files**, with one limit: the largest file the JMAP server takes in one upload. The server states that limit itself. The migration reports a larger file as failed, under **Failures**, with the server's limit, and carries on with the rest. To take such a file along, raise the server's upload limit, or send the files to a WebDAV target ([the DAV guide](dav.md)) or a Nextcloud ([the Nextcloud guide](nextcloud.md)).
-- **Calendar** and **Tasks** do not go to a JMAP target. Recurring events cannot yet travel over JMAP intact: a series would arrive as single events. So this service writes calendars and task lists over CalDAV: on **Where does it go?**, their rows offer no JMAP, and they go to a CalDAV target in their own rows, for which **Start a migration** makes a migration of its own.
-- A migration may run again and again: what is already in the target is recognised and not copied a second time.
+- **Files**, with one limit: the largest file the JMAP server takes in one upload. The server states that limit itself. The migration reports a larger file as failed, under **Failures**, with the server's limit, and carries on with the rest. To take such a file along, raise the server's upload limit, or send the files to a WebDAV account ([the DAV guide](dav.md)) or a Nextcloud ([the Nextcloud guide](nextcloud.md)).
+- **Calendar** and **Tasks** do not go to a JMAP account. Recurring events cannot yet travel over JMAP intact: a series would arrive as single events. So this service writes calendars and task lists over CalDAV: on **Where does it go?**, their rows offer no JMAP, and they go to a CalDAV account in their own rows, for which **Start a migration** makes a migration of its own.
+- A migration may run again and again: what is already in the new account is recognised and not copied a second time.
 
 ## When the test reports a problem {#when-test-says}
 
@@ -47,6 +47,6 @@ What the server itself answers, this service shows word for word, in the server'
 
 ## Stopping {#leaving}
 
-- A migration is deleted under **Migrations**. The confirmation says what that does: **This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.** What was already copied stays in the target.
+- A migration is deleted under **Migrations**. The confirmation says what that does: **This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.** What was already copied stays in the new account.
 - An account is deleted under **Accounts**, with **Delete**. That deletes this service's copy of the password. The password itself stays valid at the server, and the screen says so too: **We deleted our copy; this provider has no revocation we can trigger.**
 - So revoke the app password at the server, or change the password. Only the account holder can.

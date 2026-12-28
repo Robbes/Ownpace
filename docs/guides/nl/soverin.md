@@ -13,7 +13,7 @@ Soverin verkoopt twee soorten mailbox. Een persoonlijke mailbox bewaart zijn age
 
 **Zet Suite aan vóórdat u agenda's en contacten naar Soverin migreert.** Zet u het daarna aan, dan verplaatst Soverin ze naar een nieuwe server, en terugschakelen kost bij Soverin gegevens. Deze dienst volgt die verplaatsing niet: test het account opnieuw en maak een nieuwe migratie voor agenda's en contacten.
 
-## Koppelen {#connect}
+## Verbinden {#connect}
 
 ### Soverin {#soverin}
 
@@ -47,7 +47,7 @@ U kunt het account ook vooraf toevoegen, onder **Accounts** → **Account toevoe
 
 ## Als het account van iemand anders is {#somebody-else}
 
-Is het account van een collega, een familielid of een klant, dan hebt u diens wachtwoord niet nodig. Kies in **Migratie starten**, bij **Wie meldt zich aan bij de accounts?**, voor **Die persoon zelf, met een link** (met een naam ingevuld staat daar die naam). Vul de server en het account in, laat het wachtwoord leeg, en druk op **Bewaren voor** *die persoon*. De stap voor de bestemming vraagt **Van wie is het account bij …?**: kies *van die persoon zelf*, en die verbindt het met de link. Die persoon typt het wachtwoord zelf, op de pagina die uw toegangslink opent: die noemt de server waarbij het wachtwoord wordt gecontroleerd, test het voordat er iets wordt bewaard, en geen scherm toont het daarna nog, ook niet aan u. Na vijf verkeerde wachtwoorden is dat account voor die link geblokkeerd; een nieuwe link begint opnieuw. Biedt Soverin een app-wachtwoord aan, dan gebruikt die persoon dat.
+Is het account van een collega, een familielid of een klant, dan hebt u diens wachtwoord niet nodig. Kies in **Migratie starten**, bij **Wie meldt zich aan bij de accounts?**, voor **Die persoon zelf, met een link** (met een naam ingevuld staat daar die naam). Vul de server en het account in, laat het wachtwoord leeg, en druk op **Bewaren voor** *die persoon*. De stap voor het nieuwe account vraagt **Van wie is het account bij …?**: kies *van die persoon zelf*, en die verbindt het met de link. Die persoon typt het wachtwoord zelf, op de pagina die uw toegangslink opent: die noemt de server waarbij het wachtwoord wordt gecontroleerd, test het voordat er iets wordt bewaard, en geen scherm toont het daarna nog, ook niet aan u. Na vijf verkeerde wachtwoorden is dat account voor die link geblokkeerd; een nieuwe link begint opnieuw. Biedt Soverin een app-wachtwoord aan, dan gebruikt die persoon dat.
 
 ## Wat er meegaat {#what-moves}
 
@@ -55,7 +55,7 @@ Is het account van een collega, een familielid of een klant, dan hebt u diens wa
 - **Agenda**, **Contacten** en **Taken**. Takenlijsten zijn agenda's die taken bevatten, op dezelfde server als uw agenda's.
 - Elke afspraak wordt geschreven met een markering, `SCHEDULE-AGENT=CLIENT`, die de server vraagt er geen uitnodigingen voor te versturen. Deelnemers en organisator blijven in uw kopie van elke afspraak staan. Een server die de markering negeert, kan toch uitnodigingen versturen.
 - **Bestanden** gaan niet naar Soverin: bij **Waar gaat het naartoe?** biedt de rij voor bestanden het niet aan. Een persoonlijke mailbox heeft geen bestandsopslag; die van Suite wordt aangeboden zodra die is gemeten.
-- Een migratie mag vaker lopen: wat al in het doel staat, wordt herkend en niet nog eens gemigreerd.
+- Een migratie mag vaker lopen: wat al in het nieuwe account staat, wordt herkend en niet nog eens gekopieerd.
 
 ## Als de test iets meldt {#when-test-says}
 
@@ -66,10 +66,10 @@ Wat Soverin zelf antwoordt, toont deze dienst woordelijk, in de taal van de serv
 - **E-mail** met daarachter **Bij dit account staat geen adres van een mailserver, dus is de e-mail niet gemeten**: het account is bewaard zonder **Mailserver**. Gaat er mail mee, zie dan het volgende punt.
 - Een account dat zonder **Mailserver** is bewaard, omvat geen mail. Een migratie met **E-mail** aangevinkt wordt er toch op gemaakt; zodra die loopt, mislukt de mail met **This soverin connection stores no mail server, so its mail face cannot be built**. Verwijder die migratie onder **Migraties**, daarna het account onder **Accounts**, en begin opnieuw met de **Mailserver** ingevuld. Agenda's en contacten hebben geen mailserver nodig, dus een migratie zonder **E-mail** kan op dat account blijven.
 - **Geen antwoord binnen 20 seconden.** De test zegt dat.
-- **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat verbeterde servers en poorten getest worden zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gemigreerd.
+- **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat verbeterde servers en poorten getest worden zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gekopieerd.
 
 ## Stoppen {#leaving}
 
-- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gemigreerd is, blijft bij Soverin staan.
+- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gekopieerd is, blijft bij Soverin staan.
 - Een account verwijdert u onder **Accounts** met **Verwijderen**. Daarmee verdwijnt de kopie van het wachtwoord bij deze dienst. Het wachtwoord zelf blijft bij Soverin geldig, en het scherm zegt dat ook: **Wij hebben onze kopie verwijderd; deze aanbieder biedt geen manier om intrekking door ons te forceren.**
 - Trek daarom het app-wachtwoord in bij Soverin, of wijzig het wachtwoord van het account. Dat kan alleen de houder van het account.

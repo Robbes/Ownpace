@@ -17,7 +17,7 @@ U typt geen van die servers. Het zijn de gepubliceerde waarden van Apple, in dez
 - Uw Apple-account, en het adres waarmee u zich bij iCloud aanmeldt.
 - Een [app-specifiek wachtwoord](#app-password) daarvoor, gemaakt op `account.apple.com`. Niet het wachtwoord van uw Apple-account.
 
-## Koppelen {#connect}
+## Verbinden {#connect}
 
 ### 1. Maak een app-specifiek wachtwoord {#app-password}
 
@@ -57,9 +57,9 @@ E-mail, agenda's en contacten, wat u aanvinkt, en de paar herinneringen die een 
 
 **De meeste herinneringen zijn niet te lezen, door Ownpace of door welke app dan ook behalve die van Apple.** Sinds iOS 13 en macOS Catalina biedt de app Herinneringen aan om uw lijsten bij te werken, en een bijgewerkte lijst gaat van de agendaserver van iCloud naar een opslag die alleen de eigen apps van Apple lezen. Bijna elke iPhone heeft die stap gezet, en die is niet terug te draaien. Wat het agenda-account nog bevat, een lijst die nooit is bijgewerkt of een takenlijst uit een andere agenda-app, wordt gelezen zoals hieronder staat. Wilt u bijgewerkte herinneringen meenemen, neem ze dan met de hand over, of deel ze eerst vanuit de app Herinneringen naar een andere app.
 
-De herinneringen van Apple zijn `VTODO`-objecten op dezelfde CalDAV-server als uw agenda's, dus dezelfde inloggegevens bereiken beide. Maar het zijn **geen** afspraken, en deze dienst doet ook niet alsof. Taken zijn een eigen soort gegevens, apart van afspraken. Een herinnering als afspraak in de agenda zetten, zou iets opleveren wat gemigreerd lijkt en fout is.
+De herinneringen van Apple zijn `VTODO`-objecten op dezelfde CalDAV-server als uw agenda's, dus dezelfde inloggegevens bereiken beide. Maar het zijn **geen** afspraken, en deze dienst doet ook niet alsof. Taken zijn een eigen soort gegevens, apart van afspraken. Een herinnering als afspraak in de agenda zetten, zou iets opleveren wat gekopieerd lijkt en fout is.
 
-Het doel moet dus ook taken kunnen dragen. Een CalDAV-doel dat in zijn `supported-calendar-component-set` alleen `VEVENT` noemt, kan ze niet aannemen, en dat blijkt pas bij de eerste ronde: zijn test telt de takenlijsten die het heeft, en kan niet zien of het taken aanneemt. In de ronde wordt elke taak bij het schrijven geweigerd, en staat ze onder **Mislukkingen** met een zin die zegt wat er geschreven werd en wat het doel aanneemt. Kies voor taken een doel dat takenlijsten bewaart, zoals een Nextcloud.
+Het nieuwe account moet dus ook taken kunnen bewaren. Een CalDAV-account dat in zijn `supported-calendar-component-set` alleen `VEVENT` noemt, kan ze niet aannemen, en dat blijkt pas bij de eerste ronde: zijn test telt de takenlijsten die het heeft, en kan niet zien of het taken aanneemt. In de ronde wordt elke taak bij het schrijven geweigerd, en staat ze onder **Mislukkingen** met een zin die zegt wat er geschreven werd en wat het nieuwe account aanneemt. Kies voor taken een account dat takenlijsten bewaart, zoals een Nextcloud.
 
 ### Bestanden: iCloud Drive, en waarom het een nee is en geen ? {#files}
 
