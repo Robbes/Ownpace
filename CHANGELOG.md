@@ -34,6 +34,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   person signed in to has no *Reconnect*, and its line about a sign-in that ended said to press
   it. It now says to make that person a new grant link, and links to their page, which brings the
   card that makes one into view.
+- **A password box says which password many providers want** (0189 T4). The cards for another
+  mail provider, the DAV servers, Soverin and Nextcloud asked for *Password* and said nothing
+  under it. A normal password came back as *"The server did not accept these sign-in details"*,
+  and the frightened answer was to type it again. Under the box now: *"Many providers want an app
+  password here, not the normal password."*, and in its fold what an app password is. After a
+  refused sign-in on such a card the form adds what to do if that was the normal one.
+- **Where a member types a password, the form says what becomes of it** (0189 T4). The notice
+  stood beside the Google, Microsoft and Dropbox buttons only. Under a password box, on Accounts,
+  in *Start a migration* and in *Replace credentials*: *"We store it encrypted, and no screen
+  shows it again. Whoever runs Ownpace's server could technically read it. Delete the account
+  under Accounts and our copy is gone."*, with the privacy policy beside it.
+- **The sign-in window ends in words a screen still uses** (0189 T4). Its last page said
+  *"Handing the result back to the wizard"*, and no screen has been called a wizard since the
+  flow replaced it. It says *Signed in* and that Ownpace carries on in the tab the person came
+  from. After a no at the provider it says that the sign-in was not finished, that nothing was
+  saved, and which button to press in that tab. A sign-in that was used already, which is where a
+  refresh of that page lands, is told what holds either way: if it worked it did, and if not,
+  nothing was saved. The page behind the window says *"Signed in. The account is being saved and
+  tested."* where it said *"Consent received"*.
 - **Before Start, the page says what a start does** (0189 T3). The two screens with a Start
   button said what they hold a person to, the counts and the limits, and nothing of what Ownpace
   promises. Above the button now: *"Ownpace copies what is listed above to the new account. You

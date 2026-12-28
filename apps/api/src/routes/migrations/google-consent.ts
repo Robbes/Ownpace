@@ -708,13 +708,31 @@ export const PROVIDER_NAME: Readonly<Record<'google' | 'dropbox' | 'microsoft', 
  * The owner's ending, in both languages (workplan 0145 T6). Beside each other
  * and typed by locale, so a sentence added to one language and not the other
  * is a compile error. The owner reads the Dutch before it ships (0144 D1).
+ *
+ * IN WORDS A SCREEN STILL USES (workplan 0189 T4, F9). It said *consent
+ * received* and *back to the wizard*. A person signed in, and no screen has
+ * been called a wizard since plan 0153 retired it: the page behind this window
+ * is *the tab you came from*. After a no it now says what happened, that
+ * nothing was saved, and the button to press there. That page is the whole
+ * answer to a no: the page behind is told nothing, because a refusal's page
+ * carries no script (`callbackPageHeaders`), and saying it there too is
+ * workplan 0189 T11's.
+ *
+ * NOT AFTER A SIGN-IN NOBODY IS WAITING FOR (`CONSENT_NOT_AWAITED`). That
+ * state may have been used already: somebody who pulls the page down to
+ * refresh it after *it worked* lands here, and their sign-in was stored. It
+ * may also be a relative's, on a link, who has no button of that name. So that
+ * page says neither that nothing was saved nor which button to press.
  */
 const OWNER_ENDING: Readonly<
   Record<
     ConsentLocale,
     {
       readonly failed: string;
-      readonly closeAndRetry: string;
+      readonly closeAndRetry: (provider: string) => string;
+      /** The heading and the last words for a sign-in nobody is waiting for (`CONSENT_NOT_AWAITED`). */
+      readonly notAwaited: string;
+      readonly notAwaitedThen: string;
       readonly received: string;
       readonly handingBack: string;
       readonly noOpener: (provider: string) => string;
@@ -724,30 +742,42 @@ const OWNER_ENDING: Readonly<
   >
 > = {
   en: {
-    failed: 'Consent did not complete',
-    closeAndRetry: 'You can close this window and try again from the wizard.',
-    received: 'Consent received',
-    handingBack: 'Handing the result back to the wizard… you can close this window.',
+    failed: 'The sign-in was not finished',
+    closeAndRetry: (provider) =>
+      'Nothing was saved. You can close this window. ' +
+      `To try again, press Connect with ${provider} in the tab you came from.`,
+    notAwaited: 'This sign-in can no longer be finished here',
+    notAwaitedThen:
+      'If you already saw that it worked, it did, and nothing more is needed. ' +
+      'If you did not, nothing was saved. Go back to where you started and begin again.',
+    received: 'Signed in',
+    handingBack: 'You can close this window. Ownpace carries on in the tab you came from.',
     noOpener: (provider) =>
       'This window was not opened by Ownpace, so the result could not be handed back. ' +
       `Close it and press Connect with ${provider} again from the same browser tab.`,
     noWebOrigin:
       'No web address is configured for this API, so the token could not be handed back ' +
-      'automatically. Copy the refresh token below into the wizard’s Refresh token field:',
+      'automatically. Copy the refresh token below into the Refresh token box of the account’s form:',
     signedInAs: (account) => `You signed in as ${account}.`,
   },
   nl: {
-    failed: 'Toestemming niet afgerond',
-    closeAndRetry: 'U kunt dit venster sluiten en het opnieuw proberen vanuit de wizard.',
-    received: 'Toestemming ontvangen',
-    handingBack: 'Het resultaat gaat terug naar de wizard… u kunt dit venster sluiten.',
+    failed: 'De aanmelding is niet afgerond',
+    closeAndRetry: (provider) =>
+      'Er is niets opgeslagen. U kunt dit venster sluiten. ' +
+      `Druk in het tabblad waar u vandaan kwam op Verbinden met ${provider} om het opnieuw te proberen.`,
+    notAwaited: 'Deze aanmelding kan hier niet meer worden afgerond',
+    notAwaitedThen:
+      'Zag u al dat het gelukt was? Dan is het gelukt, en hoeft u niets meer te doen. ' +
+      'Zo niet, dan is er niets opgeslagen. Ga terug naar waar u begon en begin opnieuw.',
+    received: 'Aangemeld',
+    handingBack: 'U kunt dit venster sluiten. Ownpace gaat verder in het tabblad waar u vandaan kwam.',
     noOpener: (provider) =>
       'Dit venster is niet door Ownpace geopend, dus het resultaat kon niet worden ' +
       `teruggegeven. Sluit het en druk opnieuw op Verbinden met ${provider}, in hetzelfde ` +
       'browsertabblad.',
     noWebOrigin:
       'Voor deze API is geen webadres ingesteld, dus het token kon niet automatisch worden ' +
-      'teruggegeven. Kopieer het refresh-token hieronder naar het veld Refresh-token in de wizard:',
+      'teruggegeven. Kopieer het refresh-token hieronder naar het vak Refresh-token van het accountformulier:',
     signedInAs: (account) => `U hebt zich aangemeld als ${account}.`,
   },
 };
@@ -876,10 +906,13 @@ export function consentResultPage(p: {
   const type = `ownpace-${provider}-consent`;
   if (!p.outcome.ok) {
     const told = p.outcome.toThePage;
+    // Nobody is waiting for this sign-in: it may have worked already, so the
+    // page says what holds either way (`OWNER_ENDING`'s header).
+    const notAwaited = p.outcome.reason === CONSENT_NOT_AWAITED.en || p.outcome.reason === CONSENT_NOT_AWAITED.nl;
     return shell(
-      `<main style="${PAGE_STYLE}"><h1>${words.failed}</h1>` +
+      `<main style="${PAGE_STYLE}"><h1>${notAwaited ? words.notAwaited : words.failed}</h1>` +
         `<p>${esc(p.outcome.reason)}</p>` +
-        `<p>${words.closeAndRetry}</p></main>` +
+        `<p>${notAwaited ? words.notAwaitedThen : words.closeAndRetry(PROVIDER_NAME[provider])}</p></main>` +
         (told && p.webOrigin
           ? handBackScript(
               { type, state: p.state, connectionId: told.connectionId, refused: { message: told.said.en, messageNl: told.said.nl } },

@@ -286,6 +286,23 @@ export function choiceDefaults(
 }
 
 /** Fields for one wizard source type, in the order a person meets them. */
+/**
+ * WHICH PASSWORD A PLAIN PASSWORD BOX WANTS (workplan 0189 T4, F8). The cards
+ * for another mail provider, the DAV servers, Soverin and Nextcloud asked for
+ * *Password* and said nothing under it. Many of those providers refuse the
+ * account's own password to an app and want one made for the app. A normal
+ * password typed there came back as *"The server did not accept these sign-in
+ * details"*, and the person typed the same one again. The sentence says it
+ * before Test has to, and its fold says what an app password is
+ * (`account.password.why`). A card whose provider has a rule of its own keeps
+ * its own sentence: Apple, Cirrux, Infomaniak (`PASSWORD_HINT`).
+ *
+ * THE MEMBER'S FORM ONLY. A person's own password card says this in a line of
+ * its own, in the words read for that page (`grant.password.appPassword`), so
+ * `personFieldsFor` leaves this hint off it.
+ */
+export const APP_PASSWORD_HINT = 'account.password.hint';
+
 const USER = {
   key: 'username',
   labelKey: 'account.sourceUsername',
@@ -711,6 +728,7 @@ const SOURCE_FIELDS: Readonly<Record<string, ReadonlyArray<CredentialField>>> = 
       required: true,
       secret: true,
       placeholder: '••••••••',
+      hintKey: APP_PASSWORD_HINT,
       autoComplete: 'new-password',
       revealable: true,
     },
@@ -734,6 +752,7 @@ function davSourceFields(): ReadonlyArray<CredentialField> {
       required: true,
       secret: true,
       placeholder: '••••••••',
+      hintKey: APP_PASSWORD_HINT,
       autoComplete: 'new-password',
       revealable: true,
     },
@@ -784,6 +803,7 @@ const TARGET_FIELDS: ReadonlyArray<CredentialField> = [
     required: true,
     secret: true,
     placeholder: '••••••••',
+    hintKey: APP_PASSWORD_HINT,
     autoComplete: 'new-password',
     revealable: true,
   },

@@ -7507,7 +7507,11 @@ describe('what a new account starts with, on a phone, in Dutch (0153)', () => {
       expect(box.y, 'the first box is not under the picked card').toBeGreaterThan(card.y);
       expect(box.y + box.height, 'the first box is below the window').toBeLessThanOrEqual(height);
       expect(await hasFocus(chosen), 'focus is not on the picked card').toBe(true);
-      expect(await pageHeight(), 'the page is still about as long as with the list').toBeLessThan(before / 2);
+      // A third shorter at the least. It was half, until a card that takes a
+      // password gained the sentence under its box and what becomes of the
+      // password (workplan 0189 T4): the card picked here, the last, is one.
+      // That the list is gone is counted above. This holds that it left no gap.
+      expect(await pageHeight(), 'the page is still about as long as with the list').toBeLessThan((before * 2) / 3);
       await expectItFitsAPhone(page, 'the Accounts page with a card picked');
 
       // Back to the list, which begins where the picked card stood; and the
@@ -8211,6 +8215,67 @@ describe('a sign-in that Google ended, on a phone, in Dutch (0189 T2)', () => {
       FIXTURES[PROGRESS] = saved.progress;
       FIXTURES[ATTENTION] = saved.attention;
       for (const [key, was] of [[ACCOUNTS, saved.accounts], [CLIENTS, saved.clients]] as const) {
+        if (was === undefined) delete FIXTURES[key];
+        else FIXTURES[key] = was;
+      }
+    }
+  });
+});
+
+/**
+ * A PASSWORD THE MEMBER TYPES (workplan 0189 T4, F8), on a phone, in Dutch. The
+ * card for another mail provider asked for *Wachtwoord* and said nothing under
+ * it. A normal password came back refused, and nothing said what becomes of
+ * one that is accepted. The box now says which password many providers want,
+ * its fold says what an app password is, and under it stand what becomes of
+ * the password and the privacy policy.
+ */
+describe('a card that takes a password, on a phone, in Dutch (0189 T4)', () => {
+  it('says which password many providers want, what an app password is, and what becomes of it', async () => {
+    const added: Record<string, unknown> = {
+      'GET /api/connections': { connections: [] },
+      'GET /api/provider-accounts': {},
+      'GET /api/provider-clients': {},
+    };
+    const before = Object.fromEntries(Object.keys(added).map((key) => [key, FIXTURES[key]]));
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('button', { name: 'Account toevoegen', exact: true }).tap();
+      const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+      await form.waitFor({ timeout: 10_000 });
+      await form.getByRole('button', { name: /^IMAP/ }).tap();
+      const box = form.getByLabel(/^Wachtwoord/);
+      await box.waitFor({ timeout: 10_000 });
+
+      // Under the box: which password, and in its fold what an app password is (account.password.hint, .why).
+      const hint = form.getByText('Veel aanbieders vragen hier een app-wachtwoord, niet het gewone wachtwoord.', { exact: true });
+      await hint.waitFor({ timeout: 10_000 });
+      expect((await hint.boundingBox())!.y, 'the sentence stands above the box it is about').toBeGreaterThan((await box.boundingBox())!.y);
+      await openEveryFold(page);
+      await form
+        .getByText('Een app-wachtwoord is een apart wachtwoord dat u voor één app maakt, in de beveiligingsinstellingen bij de aanbieder.', { exact: false })
+        .waitFor({ timeout: 10_000 });
+
+      // What becomes of it, with the privacy policy beside it, before the button that sends it (account.password.kept).
+      const notice = form.locator('[data-password-notice]');
+      expect((await notice.innerText()).replace(/\s+/g, ' ')).toContain(
+        'Wij bewaren het versleuteld, en geen scherm toont het nog. Wie de server van Ownpace beheert, kan het technisch gezien lezen. Verwijdert u het account onder Accounts, dan is onze kopie weg.',
+      );
+      const policy = notice.getByRole('link', { name: /^Privacyverklaring/ });
+      expect(await policy.getAttribute('href')).toMatch(/^https:\/\/[^/]+\/nl\/privacy\.html$/);
+      expect(await policy.getAttribute('target')).toBe('_blank');
+      const send = form.getByRole('button', { name: 'Toevoegen en testen', exact: true }); // connections.addAndTest
+      expect((await notice.boundingBox())!.y, 'the notice stands under the button').toBeLessThan((await send.boundingBox())!.y);
+      await expectItFitsAPhone(page, 'the account form with a password box');
+
+      expect(apiMisses.slice(missesBefore), 'the account form called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'a card that takes a password, on a phone, in Dutch');
+      await page.close();
+    } finally {
+      for (const [key, was] of Object.entries(before)) {
         if (was === undefined) delete FIXTURES[key];
         else FIXTURES[key] = was;
       }

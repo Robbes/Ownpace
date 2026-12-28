@@ -54,6 +54,7 @@ import { Link } from 'react-router';
 import {
   choiceDefaults,
   credentialFieldRequired,
+  APP_PASSWORD_HINT,
   credentialFieldsFor,
   fieldsAsked,
   followedField,
@@ -67,6 +68,7 @@ import { ChoiceField } from './ChoiceField.tsx';
 import { ExperimentalTag, wholeDomainOptionIsExperimental } from './ExperimentalTag.tsx';
 import { Hint, whyKeyOf } from './Hint.tsx';
 import { ProviderConsentPanel, useProviderConsent, withoutToken } from './ProviderConsent.tsx';
+import { PasswordNotice } from './PasswordNotice.tsx';
 import { isSelfHost } from '../services/edition.ts';
 import { connectionsApi, type TestConnectionResult } from '../services/mapping-service.ts';
 import {
@@ -202,6 +204,13 @@ export interface AccountFormProps {
    */
   readonly companyAnswer?: boolean;
 }
+
+/**
+ * A box a person types a password into: a password, a mailbox's own, an app
+ * password. Not a token, a key or a client secret, which nobody keeps in their
+ * head and the notice does not speak of.
+ */
+const isAPassword = (field: CredentialField): boolean => field.secret === true && /password/i.test(field.key);
 
 export const AccountForm: React.FC<AccountFormProps> = ({
   role,
@@ -603,6 +612,10 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         })}
       </div>
 
+      {/* What becomes of a password typed above, and the policy (workplan
+          0189 T4): under the box, before the button that sends it. */}
+      {fields.some((f) => isAPassword(f) && placement(f) === 'shown') && <PasswordNotice className="mt-3" />}
+
       <ProviderConsentPanel
         consent={consent}
         primary={flow}
@@ -625,6 +638,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({
                 </React.Fragment>
               ))}
           </div>
+          {/* The same notice, where the password is typed in this fold. */}
+          {fields.some((f) => isAPassword(f) && placement(f) === 'alternative') && <PasswordNotice className="mt-3" />}
         </details>
       )}
 
@@ -754,6 +769,14 @@ export const AccountForm: React.FC<AccountFormProps> = ({
             result.refusedLogin,
           )}
           {!result.ok && <GuideLink handle={result.guide} />}
+          {/* A REFUSED SIGN-IN ON A CARD WITH A PLAIN PASSWORD BOX (workplan
+              0189 T4, F8): what to do if that was the account's normal
+              password. The frightened answer was to type it again. */}
+          {result.refusedLogin === true && fields.some((f) => f.hintKey === APP_PASSWORD_HINT) && (
+            <span className="block mt-1" data-app-password>
+              {t('account.password.refused')}
+            </span>
+          )}
           {signInText(t, result.signIn) && <span className="block mt-1">{signInText(t, result.signIn)}</span>}
           {result.qualification && (
             <span className="block mt-1">{qualificationText(t, result.qualification)}</span>

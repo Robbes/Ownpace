@@ -273,7 +273,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/billing.ts': { en: { dash: 2, semicolon: 9, colon: 9, long: 3 }, nl: { dash: 2, semicolon: 12, colon: 12, long: 2 } },
   'apps/web/src/i18n/strings/confirm.ts': { en: { dash: 4, semicolon: 17, colon: 10, long: 4 }, nl: { dash: 4, semicolon: 15, colon: 8, long: 7, kon: 3 } },
   'apps/web/src/i18n/strings/confirmed.ts': { en: { dash: 3, semicolon: 4, colon: 1 }, nl: { dash: 2, semicolon: 4, colon: 1 } },
-  'apps/web/src/i18n/strings/connect.ts': { en: { dash: 13, semicolon: 38, colon: 28, long: 15 }, nl: { dash: 13, semicolon: 42, colon: 30, long: 18, kon: 1 } },
+  'apps/web/src/i18n/strings/connect.ts': { en: { dash: 12, semicolon: 38, colon: 28, long: 15 }, nl: { dash: 12, semicolon: 42, colon: 30, long: 18, kon: 1 } },
   'apps/web/src/i18n/strings/finish.ts': {},
   'apps/web/src/i18n/strings/gifts.ts': { en: { colon: 6 }, nl: { colon: 9 } },
   'apps/web/src/i18n/strings/grant.ts': { en: { dash: 2, semicolon: 6, colon: 8, long: 5 }, nl: { semicolon: 5, colon: 8, long: 4, kon: 1 } },

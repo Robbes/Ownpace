@@ -18,7 +18,7 @@
  * where `PERSON_MAY_FILL` says so and the owner left it empty.
  */
 
-import { credentialFieldsFor } from './credential-fields.ts';
+import { APP_PASSWORD_HINT, credentialFieldsFor } from './credential-fields.ts';
 import type { PasswordKind } from './password-grant-kinds.ts';
 import { signsInToMailApart } from './provider-accounts.ts';
 
@@ -67,7 +67,9 @@ export function personFieldsFor(
     const common = {
       key: f.key,
       labelKey: f.labelKey,
-      ...(f.hintKey === undefined ? {} : { hintKey: f.hintKey }),
+      // Not the member's general sentence about app passwords: the card says
+      // that in a line of its own (`APP_PASSWORD_HINT`, workplan 0189 T4).
+      ...(f.hintKey === undefined || f.hintKey === APP_PASSWORD_HINT ? {} : { hintKey: f.hintKey }),
       ...(f.placeholder === undefined ? {} : { placeholder: f.placeholder }),
       ...(f.autoComplete === undefined ? {} : { autoComplete: f.autoComplete }),
       ...(f.revealable === undefined ? {} : { revealable: f.revealable }),

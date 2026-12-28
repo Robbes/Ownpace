@@ -57,7 +57,7 @@ const { default: googleOauthRoutes } = await import('./google-oauth-routes.ts');
 const { default: dropboxOauthRoutes } = await import('./dropbox-oauth-routes.ts');
 const { default: microsoftOauthRoutes } = await import('./microsoft-oauth-routes.ts');
 const { consentFlows } = await import('./consent-flows.ts');
-const { GOOGLE_SOURCE_SCOPES, consentResultPage, grantResultPage } = await import('./google-consent.ts');
+const { CONSENT_NOT_AWAITED, GOOGLE_SOURCE_SCOPES, consentResultPage, grantResultPage } = await import('./google-consent.ts');
 const { progressPageUrl } = await import('./progress-page-url.ts');
 
 const app = express();
@@ -94,6 +94,13 @@ function words(html: string): string {
 }
 
 /** The text a Dutch ending may not contain, with the findings a test passed in taken out. */
+/** What the script hands to the page behind the window: data for that page, never drawn on this one. */
+const PAYLOAD = /const payload = JSON\.parse\(("(?:[^"\\]|\\.)*")\);/;
+const handedBack = (html: string): { type?: string; state?: string; refused?: { message: string; messageNl: string } } | undefined => {
+  const found = PAYLOAD.exec(html);
+  return found ? (JSON.parse(JSON.parse(found[1]!) as string) as never) : undefined;
+};
+
 function englishIn(html: string, findings: ReadonlyArray<string> = []): string | undefined {
   const text = findings.reduce((acc, f) => acc.split(f).join(' '), words(html));
   // Script mechanics are not prose.
@@ -330,8 +337,98 @@ describe("the owner's ending, in Dutch", () => {
     const outcome = { ok: false as const, reason: 'r' };
     for (const html of [consentResultPage({ outcome }), consentResultPage({ outcome, locale: 'de' as never })]) {
       expect(lang(html)).toBe('en');
-      expect(html).toContain('Consent did not complete');
+      expect(html).toContain('The sign-in was not finished');
     }
+  });
+});
+
+/**
+ * THE WINDOW'S OWN LAST PAGE (workplan 0189 T4, F9). It said *"Handing the
+ * result back to the wizard… you can close this window"* and *"try again from
+ * the wizard"*. No screen has been called a wizard since plan 0153 retired it,
+ * and *consent received* is the provider's word for what a person did: they
+ * signed in. After a no the window says what happened, that nothing was saved,
+ * and the button to press in the tab behind it.
+ */
+describe("the owner's ending says what happened, in words a screen still uses (workplan 0189 T4)", () => {
+  const landed = { ok: true as const, refreshToken: 'TOKEN_AS_GIVEN', grantedScopes: [] };
+  const no = { ok: false as const, reason: 'Permission was not given at Google.' };
+
+  it('after a sign-in: signed in, the window may close, and where Ownpace carries on', () => {
+    const en = consentResultPage({ outcome: landed, webOrigin: 'https://app.example.test', state: 's-1' });
+    expect(en).toContain('<h1>Signed in</h1>');
+    expect(en).toContain('You can close this window. Ownpace carries on in the tab you came from.');
+    const nl = consentResultPage({ outcome: landed, webOrigin: 'https://app.example.test', state: 's-1', locale: 'nl' });
+    expect(nl).toContain('<h1>Aangemeld</h1>');
+    expect(nl).toContain('U kunt dit venster sluiten. Ownpace gaat verder in het tabblad waar u vandaan kwam.');
+  });
+
+  it('after a no: not finished, nothing saved, and the button to press in the tab behind', () => {
+    const en = consentResultPage({ outcome: no, webOrigin: 'https://app.example.test', state: 's-1' });
+    expect(en).toContain('<h1>The sign-in was not finished</h1>');
+    expect(en).toContain(
+      'Nothing was saved. You can close this window. To try again, press Connect with Google in the tab you came from.',
+    );
+    const nl = consentResultPage({ outcome: no, webOrigin: 'https://app.example.test', state: 's-1', locale: 'nl', provider: 'microsoft' });
+    expect(nl).toContain('<h1>De aanmelding is niet afgerond</h1>');
+    expect(nl).toContain(
+      'Er is niets opgeslagen. U kunt dit venster sluiten. Druk in het tabblad waar u vandaan kwam op Verbinden met Microsoft om het opnieuw te proberen.',
+    );
+  });
+
+  /**
+   * A SIGN-IN NOBODY IS WAITING FOR MAY HAVE WORKED. The callback answers it
+   * with one sentence for a state that is forged, too old or used already, and
+   * cannot tell them apart. A person who pulls the page down to refresh it
+   * after *it worked* reaches this page with a state that was used: their
+   * sign-in was stored. So this page never says that nothing was saved, and
+   * names no button: a relative on a link has none of that name.
+   */
+  it('a sign-in nobody is waiting for is not told that nothing was saved, since it may have worked', () => {
+    for (const provider of ['google', 'microsoft', 'dropbox'] as const) {
+      const en = consentResultPage({ outcome: { ok: false, reason: CONSENT_NOT_AWAITED.en }, provider });
+      expect(en).toContain('<h1>This sign-in can no longer be finished here</h1>');
+      expect(en).toContain(CONSENT_NOT_AWAITED.en);
+      expect(en).toContain(
+        'If you already saw that it worked, it did, and nothing more is needed. If you did not, nothing was saved. Go back to where you started and begin again.',
+      );
+      expect(en).not.toContain('Nothing was saved. You can close this window.');
+      expect(en).not.toContain('press Connect with');
+      const nl = consentResultPage({ outcome: { ok: false, reason: CONSENT_NOT_AWAITED.nl }, provider, locale: 'nl' });
+      expect(nl).toContain('<h1>Deze aanmelding kan hier niet meer worden afgerond</h1>');
+      expect(nl).toContain(
+        'Zag u al dat het gelukt was? Dan is het gelukt, en hoeft u niets meer te doen. Zo niet, dan is er niets opgeslagen. Ga terug naar waar u begon en begin opnieuw.',
+      );
+      expect(nl).not.toContain('Er is niets opgeslagen. U kunt dit venster sluiten.');
+      expect(nl).not.toContain('Verbinden met');
+    }
+  });
+
+  it('names no wizard, in either language, whatever it ends on', () => {
+    for (const locale of ['en', 'nl'] as const) {
+      for (const outcome of [landed, no]) {
+        for (const webOrigin of ['https://app.example.test', undefined]) {
+          const html = consentResultPage({ outcome, locale, state: 's-1', ...(webOrigin ? { webOrigin } : {}) });
+          expect(html, `${locale}, ${outcome.ok ? 'landed' : 'refused'}`).not.toMatch(/wizard/i);
+        }
+      }
+    }
+  });
+
+  /**
+   * A refusal's page carries no script, by the headers it is served under
+   * (`google-consent.unit.test.ts`), so the window's own words are the whole
+   * answer to a no. Only a refusal the door wrote for the page behind it is
+   * handed over, as before.
+   */
+  it('hands a no to the page behind it only where the door wrote a sentence for that page, as before', () => {
+    expect(handedBack(consentResultPage({ outcome: no, webOrigin: 'https://app.example.test', state: 's-1' }))).toBeUndefined();
+    const html = consentResultPage({
+      outcome: { ...no, toThePage: { said: { en: 'Another account signed in.', nl: 'Een ander account meldde zich aan.' } } },
+      webOrigin: 'https://app.example.test',
+      state: 's-1',
+    });
+    expect(handedBack(html)?.refused).toEqual({ message: 'Another account signed in.', messageNl: 'Een ander account meldde zich aan.' });
   });
 });
 

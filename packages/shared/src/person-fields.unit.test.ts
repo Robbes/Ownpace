@@ -20,6 +20,27 @@ describe('personFillableKeys', () => {
 });
 
 describe('personFieldsFor', () => {
+  /**
+   * The member's form says under a plain password box that many providers want
+   * an app password (workplan 0189 T4). A person's card says that in a line of
+   * its own, in the words the owner read for that page, and never twice.
+   */
+  it('leaves the member\'s general sentence about app passwords off a person\'s card', () => {
+    for (const [role, kind] of [
+      ['source', 'imap'],
+      ['target', 'soverin'],
+      ['target', 'nextcloud'],
+    ] as const) {
+      const password = personFieldsFor(role, kind, {}).find((f) => f.key === 'password');
+      expect(password, `${role} ${kind}`).toBeDefined();
+      expect(password?.hintKey, `${role} ${kind}`).toBeUndefined();
+    }
+    // A provider's own sentence still goes under its box.
+    expect(personFieldsFor('target', 'cirrux', {}).find((f) => f.key === 'password')?.hintKey).toBe(
+      'account.cirruxAppPassword.hint',
+    );
+  });
+
   it('gives the owner the sync user name when the owner filled it', () => {
     const fields = personFieldsFor('target', 'infomaniak', { username: 'AB12345', host: 'sync.infomaniak.com' });
     expect(fields.find((f) => f.key === 'username')).toMatchObject({ who: 'owner', value: 'AB12345' });

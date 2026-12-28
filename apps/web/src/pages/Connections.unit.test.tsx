@@ -683,6 +683,35 @@ describe('replacing credentials', () => {
     );
   });
 
+  /** Where a member types a new password, the panel said nothing of what becomes of it (workplan 0189 T4, F8). */
+  it('says under a new password what becomes of it, and links the privacy policy', async () => {
+    // Another mail provider's account: its panel asks for a password.
+    list.mockResolvedValue([conn({ kind: 'imap' })]);
+    renderPage();
+    fireEvent.click(await screen.findByText('Replace credentials'));
+
+    const notice = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-password-notice]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(notice.textContent).toContain(
+      'We store it encrypted, and no screen shows it again. Whoever runs Ownpace’s server could technically read it. Delete the account under Accounts and our copy is gone.',
+    );
+    expect(within(notice).getByRole('link', { name: /Privacy/ })).toHaveAttribute('target', '_blank');
+    // Under the box, before the button that stores it.
+    const box = document.querySelector('input[type="password"]')!;
+    expect(box.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says nothing of a password in a panel that asks for none', async () => {
+    list.mockResolvedValue([conn({ kind: 'box' })]);
+    renderPage();
+    fireEvent.click(await screen.findByText('Replace credentials'));
+    expect(await screen.findByText(/Client secret/)).toBeTruthy();
+    expect(document.querySelector('[data-password-notice]')).toBeNull();
+  });
+
   it('runs the consent from the rotate panel, and the token lands in its own box', async () => {
     // The whole point: the button is not decoration. It asks the provider,
     // opens the popup, and the token the popup posts back fills the SAME box
@@ -1299,7 +1328,7 @@ describe('adding a connection through the front door', () => {
           origin: window.location.origin,
         }),
       );
-      await screen.findByText(/Consent received/);
+      await screen.findByText(/Signed in\. The account is being saved and tested\./);
       expect((screen.getByPlaceholderText('1//…') as HTMLInputElement).value).toBe('1//granted');
       // …and it is saved and tested in one go (owner remark 2026-09-02): no
       // second press, the address as the name where none was typed.
@@ -1589,7 +1618,7 @@ describe('adding a connection through the front door', () => {
           origin: window.location.origin,
         }),
       );
-      await screen.findByText(/Consent received/);
+      await screen.findByText(/Signed in\. The account is being saved and tested\./);
       expect((screen.getByPlaceholderText('1//…') as HTMLInputElement).value).toBe('dbx-granted');
       // Saved and tested in one go, the address as the name; the connection
       // stores neither half of the pair (ADR-0041).
