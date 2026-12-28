@@ -823,16 +823,21 @@ describe('access declined — saying no is a courtesy too (0095 T5)', () => {
     }
   });
 
-  it('says a person read it, and that a reply reaches a person', () => {
+  it('says that a reply is the way to answer, and no longer that a person reads it', () => {
     // A refusal nobody can answer is the kind that gets forwarded to a
     // regulator rather than back to us. There is no address to write to in the
     // body on purpose — the reply-to of the mail is the channel, and hardcoding
     // one here would put a second, staler address into circulation.
+    //
+    // Until 2026-12-28 the line ended *A person reads it.* / *Een mens leest uw
+    // antwoord.* (0177, D12 (a)). The owner, that day: *"don't say 'Een mens
+    // leest uw antwoord.'. that is over the top: ofcourse a human reads mail."*
+    // That a reply reaches a person stays true of the address it goes to
+    // (0133); the mail no longer says so.
     for (const locale of ['en', 'nl'] as const) {
       const { body } = renderEvent(event, locale);
-      // The Dutch since 0177 (D12 (a)): *Beantwoord deze e-mail. Een mens leest uw antwoord.*
-      expect(body).toMatch(/reply|beantwoord/i);
-      expect(body).toMatch(/A person reads it|Een mens leest/);
+      expect(body).toMatch(/Reply to this email\.$|Beantwoord dan deze e-mail\.$/);
+      expect(body).not.toMatch(/person reads|mens leest/i);
     }
   });
 
@@ -987,13 +992,13 @@ describe('the no mail, one text in both languages (workplan 0177 §8, D12 (a))',
       'You asked Ownpace for access. We cannot let you in now.',
       'We keep your request for 30 days and then delete it.',
       'Ownpace is open source: you can also run it yourself.',
-      'Do you think we misunderstood you? Reply to this email. A person reads it.',
+      'Do you think we misunderstood you? Reply to this email.',
     ]);
     expect(paragraphs('nl')).toEqual([
       'U hebt Ownpace om toegang gevraagd. Wij kunnen u nu niet toelaten.',
       'Wij bewaren uw aanvraag nog 30 dagen en verwijderen die daarna.',
       'Ownpace is open source: u kunt het ook zelf draaien.',
-      'Denkt u dat wij u verkeerd hebben begrepen? Beantwoord dan deze e-mail. Een mens leest uw antwoord.',
+      'Denkt u dat wij u verkeerd hebben begrepen? Beantwoord dan deze e-mail.',
     ]);
   });
 

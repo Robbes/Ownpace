@@ -45,6 +45,7 @@ import {
   runPassNow,
   statusAfterAPass,
   startMapping,
+  nextcloudFetch,
 } from './apply-deletion-lib.ts';
 
 const ARCHIVE_MAPPING_ID = (
@@ -65,7 +66,7 @@ const auth = () => davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD);
 /** The names directly under a directory of the target account, from a Depth 1 PROPFIND. */
 async function namesUnder(relativeDir: string): Promise<string[]> {
   const url = target(relativeDir) + (relativeDir ? '/' : '');
-  const response = await fetch(url, {
+  const response = await nextcloudFetch(url, {
     method: 'PROPFIND',
     headers: { ...auth(), 'Content-Type': 'application/xml', Depth: '1' },
     body: `<?xml version="1.0" encoding="utf-8"?>
@@ -112,7 +113,7 @@ describe('archive import — a Takeout into the real Nextcloud (0116 T10)', () =
   );
 
   it('placed the photos where the person filed them, verified against the real Nextcloud', async () => {
-    const kent = await fetch(target('Holiday/IMG_0001.jpg'), { headers: auth() });
+    const kent = await nextcloudFetch(target('Holiday/IMG_0001.jpg'), { headers: auth() });
     expect(kent.status, 'the album copy is missing').toBe(200);
     expect(Buffer.from(await kent.arrayBuffer())).toEqual(fixtureBytes('Holiday/IMG_0001.jpg'));
 
@@ -120,10 +121,10 @@ describe('archive import — a Takeout into the real Nextcloud (0116 T10)', () =
     expect(year.sort()).toEqual(['IMG_0001-edited.jpg', 'IMG_0002.jpg']);
     // The year folder is Google's filing, not the person's: a photo that has
     // an album is not written under its year as well.
-    const duplicate = await fetch(target('Photos from 2024/IMG_0001.jpg'), { headers: auth() });
+    const duplicate = await nextcloudFetch(target('Photos from 2024/IMG_0001.jpg'), { headers: auth() });
     expect(duplicate.status, 'the album photo was written under its year too').toBe(404);
 
-    const edit = await fetch(target('Photos from 2024/IMG_0001-edited.jpg'), { headers: auth() });
+    const edit = await nextcloudFetch(target('Photos from 2024/IMG_0001-edited.jpg'), { headers: auth() });
     expect(Buffer.from(await edit.arrayBuffer())).toEqual(fixtureBytes('Photos from 2024/IMG_0001-edited.jpg'));
   }, 30000);
 
@@ -131,7 +132,7 @@ describe('archive import — a Takeout into the real Nextcloud (0116 T10)', () =
     const root = await namesUnder('');
     const manifests = root.filter((n) => n.startsWith('export-archive-manifest-') && n.endsWith('.json'));
     expect(manifests, `no manifest among ${JSON.stringify(root)}`).toHaveLength(1);
-    const response = await fetch(target(manifests[0]!), { headers: auth() });
+    const response = await nextcloudFetch(target(manifests[0]!), { headers: auth() });
     expect(response.status).toBe(200);
     const manifest = JSON.parse(await response.text()) as {
       provider: string;

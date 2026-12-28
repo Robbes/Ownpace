@@ -1584,12 +1584,14 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     // both languages. What they asked for, and that we cannot let them in now,
     // with no reason; that the request is kept 30 days and then deleted, which
     // is the privacy text's rule (`what-the-mails-say.unit.test.ts`); the open
-    // source; and that a reply reaches a person. No promise of a later
-    // message: nothing is kept to keep it with.
+    // source; and that a reply is the way to say we misunderstood. No promise
+    // of a later message: nothing is kept to keep it with. Until 2026-12-28
+    // the last line also said that a person reads the reply. The owner took
+    // that out: *"that is over the top: ofcourse a human reads mail."*
     declinedAsked: 'You asked Ownpace for access. We cannot let you in now.',
     declinedKept: 'We keep your request for 30 days and then delete it.',
     declinedOpenSource: 'Ownpace is open source: you can also run it yourself.',
-    declinedReply: 'Do you think we misunderstood you? Reply to this email. A person reads it.',
+    declinedReply: 'Do you think we misunderstood you? Reply to this email.',
     // The invitation (0156 T3). Who asked comes first: the reader never
     // asked us for anything, and a mail from a stranger that names nobody
     // they know reads as phishing.
@@ -1763,7 +1765,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     declinedAsked: 'U hebt Ownpace om toegang gevraagd. Wij kunnen u nu niet toelaten.',
     declinedKept: 'Wij bewaren uw aanvraag nog 30 dagen en verwijderen die daarna.',
     declinedOpenSource: 'Ownpace is open source: u kunt het ook zelf draaien.',
-    declinedReply: 'Denkt u dat wij u verkeerd hebben begrepen? Beantwoord dan deze e-mail. Een mens leest uw antwoord.',
+    declinedReply: 'Denkt u dat wij u verkeerd hebben begrepen? Beantwoord dan deze e-mail.',
     invitedIntro: 'U bent uitgenodigd om deel te nemen in een organisatie bij Ownpace.',
     invitedFrom: 'De uitnodiging komt van:',
     invitedUseThisAddress:

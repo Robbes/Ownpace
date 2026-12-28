@@ -50,6 +50,7 @@ import {
   davAuthHeader,
   getDomainStatus,
   runPassNow,
+  nextcloudFetch,
 } from './apply-deletion-lib.ts';
 
 const OLD = 'moving@example.org';
@@ -78,7 +79,7 @@ function unfold(text: string): string[] {
 async function targetObject(home: string, uid: string): Promise<string | undefined> {
   const auth = davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD);
   const hrefs = async (url: string): Promise<string[]> => {
-    const res = await fetch(url, { method: 'PROPFIND', headers: { ...auth, Depth: '1' } });
+    const res = await nextcloudFetch(url, { method: 'PROPFIND', headers: { ...auth, Depth: '1' } });
     if (res.status !== 207) throw new Error(`PROPFIND ${url} -> ${res.status}`);
     return [...(await res.text()).matchAll(/<[a-z]*:?href>([^<]+)<\/[a-z]*:?href>/gi)].map((m) => m[1]!);
   };
@@ -87,7 +88,7 @@ async function targetObject(home: string, uid: string): Promise<string | undefin
     if (!collection.endsWith('/') || `${NEXTCLOUD_URL}${collection}` === root) continue;
     for (const href of await hrefs(`${NEXTCLOUD_URL}${collection}`)) {
       if (href.endsWith('/')) continue;
-      const res = await fetch(`${NEXTCLOUD_URL}${href}`, { headers: auth });
+      const res = await nextcloudFetch(`${NEXTCLOUD_URL}${href}`, { headers: auth });
       if (!res.ok) continue;
       const text = await res.text();
       if (unfold(text).includes(`UID:${uid}`)) return text;

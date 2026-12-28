@@ -409,11 +409,11 @@ describe('RequestAccess, before and after Send request (0189 T7)', () => {
     const want = {
       en: [
         'We send our answer to the address you filled in.',
-        'A person reads every request, so it can take a few days. If the answer is yes, the mail has a link to make your account.',
+        'Your request is reviewed, usually within a day. If the answer is yes, the mail has a link to make your account.',
       ],
       nl: [
         'Wij sturen ons antwoord naar het adres dat u invulde.',
-        'Een mens leest elke aanvraag, dus het kan een paar dagen duren. Is het antwoord ja, dan staat in de mail een link om uw account aan te maken.',
+        'Uw aanvraag wordt beoordeeld, veelal binnen een dag. Is het antwoord ja, dan staat in de mail een link om uw account aan te maken.',
       ],
     }[locale];
     for (const sentence of want) expect(said).toHaveTextContent(sentence);

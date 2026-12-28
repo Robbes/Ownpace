@@ -50,6 +50,7 @@ import {
   waitForNextPass,
   davAuthHeader,
   readTargetTrashbin,
+  nextcloudFetch,
 } from './apply-deletion-lib.ts';
 
 describe('apply — file domain (WebDAV/Nextcloud)', () => {
@@ -76,7 +77,7 @@ describe('apply — file domain (WebDAV/Nextcloud)', () => {
   );
 
   it('apply removes the target copy, verified directly against the real Nextcloud', async () => {
-    const before = await fetch(LIVE_URL, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
+    const before = await nextcloudFetch(LIVE_URL, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
     expect(before.status, 'the file must still be live on the target before apply').toBe(200);
 
     const { status, body } = await applyDeletion(mappingId, FILE_HASH);
@@ -89,7 +90,7 @@ describe('apply — file domain (WebDAV/Nextcloud)', () => {
     expect(body.effectNl).toEqual(expect.stringMatching(/\S/));
     expect(body.effectNl).not.toBe(body.effect);
 
-    const afterLive = await fetch(LIVE_URL, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
+    const afterLive = await nextcloudFetch(LIVE_URL, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
     expect(afterLive.status, 'the file must no longer be at its live target path').toBe(404);
 
     const bin = await readTargetTrashbin();
@@ -107,7 +108,7 @@ describe('apply — file domain (WebDAV/Nextcloud)', () => {
     async () => {
       await waitForNextPass('file', lastSyncedAtBeforeApply, PASS_WAIT_MS);
 
-      const afterLive = await fetch(LIVE_URL, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
+      const afterLive = await nextcloudFetch(LIVE_URL, { headers: davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD) });
       expect(afterLive.status, 'apply must not be silently undone by the next pass').toBe(404);
 
       const q = await getDeletions();

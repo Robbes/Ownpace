@@ -3822,7 +3822,7 @@ describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
       const said = async () => page.innerText('main');
       for (const sentence of [
         'Wij sturen ons antwoord naar het adres dat u invulde.',
-        'Een mens leest elke aanvraag, dus het kan een paar dagen duren. Is het antwoord ja, dan staat in de mail een link om uw account aan te maken.',
+        'Uw aanvraag wordt beoordeeld, veelal binnen een dag. Is het antwoord ja, dan staat in de mail een link om uw account aan te maken.',
         'Klopte het adres niet?',
       ]) {
         expect(await said()).toContain(sentence);

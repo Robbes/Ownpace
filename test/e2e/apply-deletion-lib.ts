@@ -27,6 +27,8 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
+// @ts-expect-error -- the e2e helpers are plain .mjs with no type declarations.
+import { davFetch } from './dav-retry.mjs';
 
 // ---------------------------------------------------------------------------
 // Natural-key hashes, duplicated from packages/shared/src/hash.ts rather than
@@ -382,10 +384,27 @@ function decodeXmlEntities(text: string): string {
     .replace(/&amp;/g, '&');
 }
 
+/**
+ * A REQUEST TO THE GATES' OWN NEXTCLOUD, RETRIED WHILE THAT NEXTCLOUD IS ONLY
+ * BUSY (`dav-retry.mjs`). It runs on SQLite, a single-writer database, and a
+ * gate reads and writes it while the appliance's pass does. On 2026-12-28 a
+ * PUT of the owner-flows gate was answered `500 … database is locked`, and
+ * that gate's requests were put behind the retry (`owner-flows-lib.ts`).
+ * Twenty-eight more, in ten files, still asked once: a MKCOL, a PUT, a DELETE,
+ * and the reads by which a gate holds the product to what it says it did. They
+ * go through here. The retry returns the last answer, so what counts as
+ * success stays each caller's own rule. A request to the appliance is never
+ * retried: that answer is what a gate is for.
+ * `a-gate-that-asked-a-busy-nextcloud-once.unit.test.ts` holds both.
+ */
+export function nextcloudFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  return davFetch(url, init, { label: 'gate' }) as Promise<Response>;
+}
+
 /** Every original location the TARGET account's trashbin reports. */
 export async function readTargetTrashbin(): Promise<string[]> {
   const url = `${NEXTCLOUD_URL}/remote.php/dav/trashbin/${DAV_TARGET_USER}/trash/`;
-  const response = await fetch(url, {
+  const response = await nextcloudFetch(url, {
     method: 'PROPFIND',
     headers: {
       ...davAuthHeader(DAV_TARGET_USER, TARGET_DAV_PASSWORD),
