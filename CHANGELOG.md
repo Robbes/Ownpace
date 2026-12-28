@@ -43,6 +43,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   dump tool moves with it, as each release of the tool names the one PGlite it pairs with. The
   appliance's end-to-end suite ran on it, with a data directory that the previous release wrote
   and this build opened, and so did the Windows payload.
+- ***Start a migration* remembers** (0189 T13). Each screen is a step in your browser's history.
+  The phone's own Back goes one screen back, where it left for Migrations and threw your answers
+  away. A reload stays on the screen you were on, with what you answered. A password is never
+  kept: after a reload its box is empty. After *Set up* there is no way back to these screens,
+  and the screen says so before you press: *"If something is not right, delete the migration on
+  the Migrations page and set it up again."*
 
 ### Security
 

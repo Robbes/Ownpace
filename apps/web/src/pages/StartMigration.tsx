@@ -35,7 +35,7 @@
  */
 import React from 'react';
 import axios from 'axios';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ARCHIVE_PROVIDER_NAMES,
@@ -154,6 +154,7 @@ import { PaperFormatChooser, SUGGESTED_PAPER_FORMAT } from '../components/PaperF
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { useLocale, useFormatters, type StringKey } from '../i18n/index.tsx';
 import { STRINGS } from '../i18n/strings.ts';
+import { forgetKept, readKept, useKept, withoutSecrets } from './start-kept.ts';
 
 /** The six screens, in the drawing's order. */
 const STEPS = ['who', 'from', 'what', 'connect', 'to', 'check'] as const;
@@ -163,6 +164,26 @@ const STEPS = ['who', 'from', 'what', 'connect', 'to', 'check'] as const;
  */
 const WITH_ADDRESS = ['who', 'from', 'what', 'connect', 'to', 'address', 'check'] as const;
 type Step = (typeof WITH_ADDRESS)[number];
+const isStep = (name: string | null): name is Step => (WITH_ADDRESS as ReadonlyArray<string>).includes(name ?? '');
+
+/**
+ * What a history entry of the flow carries (workplan 0189 T13, F13): which
+ * flow it belongs to, so that a reload finds its answers and no other flow's,
+ * and how many of the flow's entries lie before it, so that *Set up* can take
+ * them out of the history.
+ */
+interface FlowEntry {
+  readonly startFlow: string;
+  readonly depth: number;
+}
+const flowEntryOf = (state: unknown): FlowEntry | null => {
+  const entry = state as Partial<FlowEntry> | null;
+  return entry !== null && typeof entry === 'object' && typeof entry.startFlow === 'string' && typeof entry.depth === 'number'
+    ? { startFlow: entry.startFlow, depth: entry.depth }
+    : null;
+};
+/** A name for a flow: only ever compared with itself, within one tab. */
+const newFlow = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 const HEADING: Readonly<Record<Step, StringKey>> = {
   who: 'start.who.heading',
@@ -420,7 +441,110 @@ const StartMigration: React.FC = () => {
   const { list } = useFormatters();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
+  /**
+   * THE FLOW REMEMBERS (workplan 0189 T13, F13; `start-kept.ts`). Each screen
+   * is an entry in the browser's history, so its Back goes one screen back and
+   * a reload stays where it was. The answers are kept for the tab, and never a
+   * password.
+   *
+   * An entry that carries a flow whose answers the tab still keeps goes on
+   * with them: a reload, or the browser's Back and Forward. Any other arrival
+   * begins a flow at the first screen, with nothing: a press on *Start a
+   * migration*, or an address that names a later screen with no flow behind
+   * it.
+   */
+  const arrivedOn = flowEntryOf(location.state);
+  const [began] = React.useState(() => {
+    const restored = arrivedOn === null ? null : readKept(arrivedOn.startFlow);
+    return restored === null || arrivedOn === null
+      ? { flow: newFlow(), restored: null }
+      : { flow: arrivedOn.startFlow, restored };
+  });
+  const { flow, restored } = began;
+  const useKeptState = useKept(flow, restored);
+  /** This entry, as the flow's own: the first one where the arrival carried no flow. */
+  const entry: FlowEntry = arrivedOn?.startFlow === flow ? arrivedOn : { startFlow: flow, depth: 0 };
+  /** The address of one of the flow's screens: the first has no `step`, and whatever else it holds stays. */
+  const addressOf = (screen: Step): { search: string } => {
+    const params = new URLSearchParams(searchParams);
+    if (screen === 'who') params.delete('step');
+    else params.set('step', screen);
+    const search = params.toString();
+    return { search: search === '' ? '' : `?${search}` };
+  };
+  // An entry that is not this flow's becomes its first screen, and a `step`
+  // goes out of its address, since nothing of this flow is behind it: the
+  // entry a new flow began on, and any other the browser brings the page to
+  // while it is open (a press on *Start a migration* in the menu, or an older
+  // flow's entry). What an earlier flow left in the tab goes when a new one
+  // begins.
+  const begun = React.useRef(false);
+  React.useEffect(() => {
+    if (!begun.current && restored === null) forgetKept();
+    begun.current = true;
+    if (arrivedOn?.startFlow === flow) return;
+    void navigate(addressOf('who'), { replace: true, state: { startFlow: flow, depth: 0 } satisfies FlowEntry });
+    // For each entry the browser brings the page to.
+  }, [location.key]);
+  /**
+   * WHERE A SCREEN OPENS IS THE FLOW'S TO SAY, NOT THE BROWSER'S (workplan
+   * 0189 T13). A browser puts an entry's scroll back when it returns to that
+   * entry. Each screen is an entry now, and the press that leaves one is made
+   * from its bottom, where the button is. So the browser's Back opened the
+   * screen before at its bottom, with focus on a heading that was out of
+   * view (the browser of the first run, 1,830 pixels down).
+   *
+   * The history takes the word for it: with `manual` an entry's scroll is not
+   * put back, and an entry made from here on takes the same setting. Every
+   * screen then opens at its top however it was reached, by the two effects
+   * below. Leaving the flow hands the scroll back to the browser, for the
+   * entry the page is on by then.
+   */
+  const arrivedBy = useNavigationType();
+  React.useLayoutEffect(() => {
+    if (!('scrollRestoration' in window.history)) return;
+    window.history.scrollRestoration = 'manual';
+    return () => {
+      window.history.scrollRestoration = 'auto';
+    };
+  }, []);
+  /**
+   * AND WHEN THE BROWSER ARRIVES AT AN ENTRY, THE TOP IS ASKED FOR AT ONCE,
+   * AND ONCE MORE WHEN IT HAS ARRIVED (2026-12-28, second run on CI). A newer
+   * browser than the first run's ends a move that is under way when it goes
+   * through the history. The smooth move to the top, begun as the screen
+   * changed, stopped where it was: at the bottom after the browser's Back,
+   * and 135 pixels down after *Set up*. So an arrival by the history goes to
+   * the top without a move that can be ended, and asks again two frames
+   * later, once the browser is done with its own part.
+   *
+   * Every arrival by the history is this effect's: Back and Forward between
+   * the screens, the way back to the first entry after *Set up*, and an
+   * arrival from another page, which the frame leaves to the browser
+   * (`useNewPageAtTheTop`) while the browser no longer acts on this flow's
+   * entries. The frames outlive the next change of entry, which follows at
+   * once after *Set up*, and are dropped when the flow is left.
+   *
+   * Only where the page is not at its top already. So opening the flow moves
+   * nothing, which is the frame's to do (0145 T3 (a)), and a screen is sent
+   * to the top once, by the effect that follows `step`.
+   */
+  const frames = React.useRef<number[]>([]);
+  React.useEffect(() => () => frames.current.forEach((frame) => cancelAnimationFrame(frame)), []);
+  React.useLayoutEffect(() => {
+    if (arrivedBy !== 'POP') return;
+    const toTheTop = (): void => {
+      if (window.scrollY !== 0) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    };
+    toTheTop();
+    frames.current.push(
+      requestAnimationFrame(() => {
+        frames.current.push(requestAnimationFrame(toTheTop));
+      }),
+    );
+  }, [location.key]);
   const peopleQuery = useQuery({ queryKey: ['people'], queryFn: fetchPeople });
   // What this deployment serves per provider account, as the wizard reads it.
   // A failed or pending read falls back to the static tables, which ask for
@@ -454,47 +578,50 @@ const StartMigration: React.FC = () => {
     return facts;
   }, [providerAccounts, providerClients]);
 
-  const [step, setStep] = React.useState<Step>('who');
+  // The screen the address names. Which one is drawn also depends on what is
+  // set up already (`step`, below).
+  const stepParam = searchParams.get('step');
+  const addressed: Step = arrivedOn?.startFlow === flow && isStep(stepParam) ? stepParam : 'who';
   const personParam = searchParams.get('person');
-  const [answeredWho, setWho] = React.useState<Who>({
+  const [answeredWho, setWho] = useKeptState<Who>('who', {
     personId: personParam,
     name: '',
     someoneElse: false,
   });
   // Whether a person or a name has been chosen on screen 1. The member's own
   // person, below, is chosen only until then.
-  const [whoChosen, setWhoChosen] = React.useState(false);
-  const [providers, setProviders] = React.useState<ReadonlyArray<StartProvider>>([]);
-  const [ticked, setTicked] = React.useState<Partial<Record<StartProvider, ReadonlyArray<DiscoveryDomain>>>>({});
-  const [nativeFormats, setNativeFormats] = React.useState<NativeFilePolicyByKind>(LEAVE_ALL_BEHIND);
-  const [paperFormat, setPaperFormat] = React.useState<DropboxPaperPolicy>(SUGGESTED_PAPER_FORMAT);
-  const [destination, setDestination] = React.useState<Partial<Record<DiscoveryDomain, string>>>({});
+  const [whoChosen, setWhoChosen] = useKeptState('whoChosen', false);
+  const [providers, setProviders] = useKeptState<ReadonlyArray<StartProvider>>('providers', []);
+  const [ticked, setTicked] = useKeptState<Partial<Record<StartProvider, ReadonlyArray<DiscoveryDomain>>>>('ticked', {});
+  const [nativeFormats, setNativeFormats] = useKeptState<NativeFilePolicyByKind>('nativeFormats', LEAVE_ALL_BEHIND);
+  const [paperFormat, setPaperFormat] = useKeptState<DropboxPaperPolicy>('paperFormat', SUGGESTED_PAPER_FORMAT);
+  const [destination, setDestination] = useKeptState<Partial<Record<DiscoveryDomain, string>>>('destination', {});
   // A company's mail through its own app (`PlanChoices`, 0153 open question 5).
-  const [microsoftMail, setMicrosoftMail] = React.useState<MicrosoftMailThrough | undefined>(undefined);
+  const [microsoftMail, setMicrosoftMail] = useKeptState<MicrosoftMailThrough | undefined>('microsoftMail', undefined);
   // The answer to *Is this a company account with an administrator?* under
   // Microsoft's mail, kept here so the account's form on *Connect your
   // accounts* does not ask it again (the UX sweep, 2026-10-17).
-  const [microsoftCompany, setMicrosoftCompany] = React.useState(false);
+  const [microsoftCompany, setMicrosoftCompany] = useKeptState('microsoftCompany', false);
   const choices: PlanChoices = React.useMemo(() => (microsoftMail ? { microsoftMail } : {}), [microsoftMail]);
   // The providers whose export was ticked under their tile, and where it is
   // read from (0153 open question 5, item 2).
-  const [exportsTicked, setExportsTicked] = React.useState<ReadonlyArray<StartProvider>>([]);
-  const [exportTo, setExportTo] = React.useState<string | undefined>(undefined);
+  const [exportsTicked, setExportsTicked] = useKeptState<ReadonlyArray<StartProvider>>('exportsTicked', []);
+  const [exportTo, setExportTo] = useKeptState<string | undefined>('exportTo', undefined);
   // The folder each migration's copies land in, as typed (0153 open question
   // 5, item 4); a migration not touched follows `prefixOf`.
-  const [prefixes, setPrefixes] = React.useState<Readonly<Record<string, string>>>({});
+  const [prefixes, setPrefixes] = useKeptState<Readonly<Record<string, string>>>('prefixes', {});
   // Where the files start (0153 open question 5, item 4): the providers whose
   // files move from one folder only, chosen on *What moves?*, and that folder
   // for each card, as typed or picked once its account is connected.
-  const [oneFolder, setOneFolder] = React.useState<ReadonlyArray<StartProvider>>([]);
-  const [folders, setFolders] = React.useState<Readonly<Record<string, string>>>({});
+  const [oneFolder, setOneFolder] = useKeptState<ReadonlyArray<StartProvider>>('oneFolder', []);
+  const [folders, setFolders] = useKeptState<Readonly<Record<string, string>>>('folders', {});
   /**
    * HOW MUCH (workplan 0170 §7.1): everything, the default, whose last 90 days
    * come first; or only the last 90 days, to try a destination with them. One
    * choice for every migration this flow makes, sent with those that carry a
    * data type a window applies to (mail, files, calendars).
    */
-  const [recentOnly, setRecentOnly] = React.useState(false);
+  const [recentOnly, setRecentOnly] = useKeptState('recentOnly', false);
 
   const people: ReadonlyArray<Person> = (peopleQuery.data?.people ?? []).filter(
     (p) => !p.implicit && p.displayName !== null,
@@ -540,7 +667,7 @@ const StartMigration: React.FC = () => {
 
   const personName =
     who.personId === null ? who.name.trim() : (people.find((p) => p.id === who.personId)?.displayName ?? '');
-  const accounts = useAccounts(personName);
+  const accounts = useAccounts(personName, useKeptState);
   const needs: ReadonlyArray<ConnectionNeed> = providers.flatMap((provider) =>
     connectionsFor(provider, movesFrom(provider), served, choices),
   );
@@ -657,7 +784,7 @@ const StartMigration: React.FC = () => {
   // another domain than an old address (the owner's decision (b), 2026-11-23;
   // never for a login under `onmicrosoft.com`), where the organisation's table
   // already holds a row for this person, or where the person says so on `to`.
-  const [alsoChanging, setAlsoChanging] = React.useState(false);
+  const [alsoChanging, setAlsoChanging] = useKeptState('alsoChanging', false);
   const addressTable = useQuery({ queryKey: ['address-changes'], queryFn: fetchAddressChanges, retry: false });
   const newAccount = (['email', 'contact', 'calendar', 'file'] as const)
     .filter((type) => types.includes(type))
@@ -670,7 +797,7 @@ const StartMigration: React.FC = () => {
   // twice, and only a No to it (or its *Others* row removed) deletes it. A
   // row of the table it confirmed goes back to waiting when its tick is taken
   // off. Nothing else is ever deleted here (B1).
-  const [writtenHere, setWrittenHere] = React.useState<Readonly<Record<string, WrittenHere>>>({});
+  const [writtenHere, setWrittenHere] = useKeptState<Readonly<Record<string, WrittenHere>>>('writtenHere', {});
   const addedHere = new Set(
     Object.entries(writtenHere)
       .filter(([, w]) => w.kind !== 'existing')
@@ -686,13 +813,13 @@ const StartMigration: React.FC = () => {
   });
   const showAddress = proposals.asked.length > 0 || proposals.existing.length > 0 || alsoChanging;
   const steps: ReadonlyArray<Step> = showAddress ? WITH_ADDRESS : STEPS;
-  const [answers, setAnswers] = React.useState<Readonly<Record<string, AddressAnswer>>>({});
-  const [others, setOthers] = React.useState<ReadonlyArray<OtherChange>>([]);
-  const [confirmExisting, setConfirmExisting] = React.useState<Readonly<Record<string, boolean>>>({});
+  const [answers, setAnswers] = useKeptState<Readonly<Record<string, AddressAnswer>>>('answers', {});
+  const [others, setOthers] = useKeptState<ReadonlyArray<OtherChange>>('others', []);
+  const [confirmExisting, setConfirmExisting] = useKeptState<Readonly<Record<string, boolean>>>('confirmExisting', {});
   const [addressFailures, setAddressFailures] = React.useState<ReadonlyArray<AddressFailure>>([]);
   // Once a migration has started, the way back to the step closes: its rows
   // were written with that Start, and are changed on the person's page.
-  const [startedAny, setStartedAny] = React.useState(false);
+  const [startedAny, setStartedAny] = useKeptState('startedAny', false);
   /**
    * WHO CONFIRMS (0168 §4.4, D6). Whoever signs in to the accounts confirms
    * the person's own rows with Start: their own, or, for a person who has no
@@ -1039,7 +1166,7 @@ const StartMigration: React.FC = () => {
     };
   };
 
-  const [made, setMade] = React.useState<Made>({ personId: undefined, migrations: {} });
+  const [made, setMade] = useKeptState<Made>('made', { personId: undefined, migrations: {} });
   const [settingUp, setSettingUp] = React.useState(false);
   const [personFailed, setPersonFailed] = React.useState<string | null>(null);
   /**
@@ -1067,6 +1194,56 @@ const StartMigration: React.FC = () => {
   };
   /** Once anything is made, going back would make it twice: the way back closes. */
   const madeAny = Object.values(made.migrations).some((m) => m.id !== undefined);
+
+  /**
+   * THE SCREEN THAT IS DRAWN: the one the address names, unless something is
+   * set up already (workplan 0189 T13). The page's own Back goes once a
+   * migration is made, because going back would make it twice. The browser's
+   * Back and Forward reach an earlier screen's address all the same, so that
+   * address then shows the screen the flow is on: *Where does it go?* while a
+   * part of the set-up was refused, and the screens after it once all is made.
+   */
+  const afterSetUp: ReadonlyArray<Step> = showAddress ? ['address', 'check'] : ['check'];
+  const allMade = planned.length > 0 && planned.every((m) => made.migrations[pairKey(m)]?.id !== undefined);
+  const step: Step = !madeAny
+    ? addressed
+    : !allMade
+      ? 'to'
+      : afterSetUp.includes(addressed)
+        ? addressed
+        : afterSetUp[0]!;
+  /** On to a screen: a new entry in the history, one deeper in the flow. */
+  const goTo = (screen: Step): void =>
+    void navigate(addressOf(screen), { state: { startFlow: flow, depth: entry.depth + 1 } satisfies FlowEntry });
+  /**
+   * The page's own Back is the browser's: one entry back, and none added.
+   * Where the flow has no entry before this one, the screen takes this
+   * entry's place.
+   */
+  const goBack = (screen: Step): void =>
+    void (entry.depth > 0 ? navigate(-1) : navigate(addressOf(screen), { replace: true, state: entry }));
+  /**
+   * THE SCREENS BEFORE THIS ONE LEAVE THE HISTORY, once everything is set up:
+   * the browser goes back to the flow's first entry, and that entry becomes
+   * the screen after the set-up. So the browser's Back leaves the flow from
+   * there, and does not walk through screens that no longer answer. `leaving`
+   * is the screen to end on while the browser is on its way back.
+   */
+  const leaving = React.useRef<Step | null>(null);
+  const closeTheScreensBefore = (screen: Step): void => {
+    const onto = (): void =>
+      void navigate(addressOf(screen), { replace: true, state: { startFlow: flow, depth: 0 } satisfies FlowEntry });
+    if (entry.depth === 0) return onto();
+    leaving.current = screen;
+    void navigate(-entry.depth);
+  };
+  React.useEffect(() => {
+    const screen = leaving.current;
+    if (screen === null) return;
+    leaving.current = null;
+    void navigate(addressOf(screen), { replace: true, state: { startFlow: flow, depth: 0 } satisfies FlowEntry });
+    // When the browser has arrived at the flow's first entry.
+  }, [location.key]);
 
   /**
    * SET UP, PAUSED (T4, *Review and start*): the person, if new, then one
@@ -1113,7 +1290,9 @@ const StartMigration: React.FC = () => {
       setMade({ personId, migrations });
       void queryClient.invalidateQueries({ queryKey: ['people'] });
       void queryClient.invalidateQueries({ queryKey: ['mappings'] });
-      if (planned.every((m) => migrations[pairKey(m)]?.id !== undefined)) setStep(showAddress ? 'address' : 'check');
+      if (planned.every((m) => migrations[pairKey(m)]?.id !== undefined)) {
+        closeTheScreensBefore(showAddress ? 'address' : 'check');
+      }
     } finally {
       setSettingUp(false);
     }
@@ -1131,7 +1310,9 @@ const StartMigration: React.FC = () => {
     if (shownStep.current === step) return;
     shownStep.current = step;
     headingRef.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, left: 0, behavior: motionWelcome() ? 'smooth' : 'instant' });
+    // Smoothly after a press. Not when the browser brought the screen: it
+    // ends a move that is under way as it arrives (see `arrivedBy`).
+    window.scrollTo({ top: 0, left: 0, behavior: arrivedBy !== 'POP' && motionWelcome() ? 'smooth' : 'instant' });
   }, [step]);
 
   const index = steps.indexOf(step);
@@ -1279,6 +1460,9 @@ const StartMigration: React.FC = () => {
               linkAsksGoogle={linkAsksGoogle}
               onStarted={(started) => {
                 void queryClient.invalidateQueries({ queryKey: ['people'] });
+                // The flow is over: the tab keeps none of its answers, so the
+                // browser's Back into it begins a new one (0189 T13).
+                forgetKept();
                 // The page it lands on says that it started (`JustStarted`,
                 // workplan 0189 T3), unless nothing did: *Done*, for exports.
                 void navigate(
@@ -1345,7 +1529,7 @@ const StartMigration: React.FC = () => {
         {back !== undefined && (!madeAny || (back === 'address' && !startedAny)) ? (
           <button
             type="button"
-            onClick={() => setStep(back)}
+            onClick={() => goBack(back)}
             className="min-h-[44px] px-5 py-2 bg-white border border-gray-300 text-gray-800 rounded-lg hover:bg-gray-50"
           >
             {t('account.back')}
@@ -1370,7 +1554,7 @@ const StartMigration: React.FC = () => {
                   setWho(who);
                   setWhoChosen(true);
                 }
-                setStep(next);
+                goTo(next);
               }}
               disabled={notYet !== undefined || settingUp}
               aria-describedby={notYet !== undefined ? reasonId : step === 'to' ? setUpLineId : undefined}
@@ -1384,8 +1568,10 @@ const StartMigration: React.FC = () => {
               </p>
             )}
             {step === 'to' && (
+              // Both sentences describe the button: what it does, and that
+              // there is no way back to these screens after it (0189 T13).
               <p id={setUpLineId} className="mt-2 max-w-xs text-sm text-gray-600">
-                {t('start.to.setUp.line')}
+                {t('start.to.setUp.line')} <span className="block mt-1">{t('start.to.setUp.noBack')}</span>
               </p>
             )}
             {step === 'to' && personFailed !== null && (
@@ -2112,13 +2298,16 @@ const cardOfDestination = (choice: string, accounts: Accounts): WizardTargetType
   (choice.startsWith('new:') ? choice.slice(4) : accounts.signed(choice)?.card) as WizardTargetType | undefined;
 
 /** The accounts, their forms and what was chosen, for screens 4 and 5. */
-function useAccounts(personName: string): Accounts {
+function useAccounts(personName: string, useKeptState: ReturnType<typeof useKept>): Accounts {
   const queryClient = useQueryClient();
   const connections = useQuery({ queryKey: ['connections'], queryFn: connectionsApi.list });
-  const [chosen, setChosen] = React.useState<Record<string, string>>({});
-  const [typed, setTyped] = React.useState<Record<string, Record<string, string>>>({});
-  const [addedHere, setAddedHere] = React.useState<Record<string, Signed>>({});
-  const [failedHere, setFailedHere] = React.useState<Record<string, string>>({});
+  // Kept for the tab with the flow's other answers (workplan 0189 T13). What
+  // is typed into a form is kept without its secrets: a password is typed
+  // again after a reload, and is never written anywhere but the box.
+  const [chosen, setChosen] = useKeptState<Record<string, string>>('accounts.chosen', {});
+  const [typed, setTyped] = useKeptState<Record<string, Record<string, string>>>('accounts.typed', {}, withoutSecrets);
+  const [addedHere, setAddedHere] = useKeptState<Record<string, Signed>>('accounts.addedHere', {});
+  const [failedHere, setFailedHere] = useKeptState<Record<string, string>>('accounts.failedHere', {});
   const [formKeys, setFormKeys] = React.useState<Record<string, number>>({});
   const saved = connections.data ?? [];
   return {
