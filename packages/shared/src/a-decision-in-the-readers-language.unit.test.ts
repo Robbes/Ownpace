@@ -218,7 +218,7 @@ describe('what answering says it did, in English and in Dutch', () => {
     // (*terzijde leggen*), never rejects, as the glossary and the button do.
     expect(DECISION_EFFECTS).toEqual({
       resolved: {
-        en: 'Answer recorded — the migration acts on it from here on.',
+        en: 'Answer recorded. The migration follows it from now on.',
         nl: 'Antwoord vastgelegd. De migratie handelt er vanaf nu naar.',
       },
       recorded: {
@@ -285,56 +285,56 @@ describe('what a queue decision says it did', () => {
     // The Dutch is the builder's, for the owner to read.
     expect(QUEUE_EFFECTS).toEqual({
       deletionKept: {
-        en: 'Acknowledged. The copy stays in the new account, and this stops being reported unless the item reappears in the old account and vanishes again.',
-        nl: 'Keuze vastgelegd. De kopie blijft in het nieuwe account staan, en dit wordt niet meer gemeld, tenzij het item in het oude account terugkomt en weer verdwijnt.',
+        en: 'Choice recorded. The copy stays in the new account. This item is not reported again, unless it comes back in the old account and then disappears again.',
+        nl: 'Keuze vastgelegd. De kopie blijft in het nieuwe account staan. Dit item wordt niet meer gemeld, tenzij het in het oude account terugkomt en weer verdwijnt.',
       },
       deletionRemoved: {
-        en: 'Removed from the new account with no recovery path from here.',
-        nl: 'Verwijderd in het nieuwe account, zonder herstelmogelijkheid vanaf hier.',
+        en: 'Removed from the new account for good. Ownpace cannot bring it back.',
+        nl: 'Definitief verwijderd in het nieuwe account. Ownpace kan het niet terughalen.',
       },
       deletionRemovedToBin: {
         en: "Removed from the new account. It is still in that account's bin, for as long as the provider keeps it. Ownpace cannot bring it back, but the provider may still be able to.",
         nl: 'Verwijderd in het nieuwe account. Het staat daar nog in de prullenbak, zolang die aanbieder het bewaart. Ownpace kan het niet terughalen, maar de nieuwe aanbieder misschien nog wel.',
       },
       moveKept: {
-        en: 'Acknowledged. Nothing changed in the old account or the new account; this move stops being reported unless the item moves somewhere else again.',
-        nl: 'Keuze vastgelegd. Aan geen van beide kanten is iets veranderd; deze verplaatsing wordt niet meer gemeld, tenzij het item weer ergens anders heen wordt verplaatst.',
+        en: 'Choice recorded. Nothing changed in the old account or the new account. This move is not reported again, unless the item moves somewhere else again.',
+        nl: 'Keuze vastgelegd. Aan geen van beide kanten is iets veranderd. Deze verplaatsing wordt niet meer gemeld, tenzij het item weer ergens anders heen wordt verplaatst.',
       },
       oldCopyRemoved: {
-        en: 'The old copy has been removed from the new account. The file itself is still there, under the name and folder it got in the old account — that copy was made before this removal and was checked again just now.',
-        nl: 'De oude kopie is verwijderd in het nieuwe account. Het bestand zelf staat er nog, onder de naam en in de map die het in het oude account kreeg; die kopie is gemaakt vóór deze verwijdering en is zojuist opnieuw gecontroleerd.',
+        en: 'The old copy is removed from the new account. The file itself is still there, under the name and folder it got in the old account. That copy was made before this removal and was checked again just now.',
+        nl: 'De oude kopie is verwijderd in het nieuwe account. Het bestand zelf staat er nog, onder de naam en in de map die het in het oude account kreeg. Die kopie is gemaakt vóór deze verwijdering en is zojuist opnieuw gecontroleerd.',
       },
       oldCopyInBin: {
-        en: "The new account's own bin still holds the old copy for whatever retention window that provider keeps.",
+        en: "The old copy is still in the new account's bin, for as long as the provider keeps it.",
         nl: 'De oude kopie staat nog in de prullenbak van het nieuwe account, zolang die aanbieder die bewaart.',
       },
       failureRetried: {
-        en: 'Attempts reset and cursors cleared; the next scheduled pass will try again.',
+        en: 'The count of attempts is reset. The next scheduled pass goes through everything again and tries once more.',
         nl: 'De telling van de pogingen is teruggezet. De volgende geplande ronde doorloopt alles opnieuw en probeert het nog eens.',
       },
       failureAccepted: {
-        en: 'Left behind for good: no further retries, and excluded from the verification gate.',
-        nl: 'Dit item gaat definitief niet mee: het wordt niet meer opnieuw geprobeerd en telt niet mee bij de verificatie.',
+        en: 'This item is left behind for good. It is not tried again, and the check leaves it out.',
+        nl: 'Dit item gaat definitief niet mee. Het wordt niet meer opnieuw geprobeerd en telt niet mee bij de verificatie.',
       },
       failuresMatchedNothing: {
-        en: 'Nothing matched, so nothing changed. Check the domain and the wording — the substring is matched literally, not as a pattern.',
-        nl: 'Er paste niets, dus er is niets veranderd. Controleer de soort en de tekst; wat u typt, wordt precies zo vergeleken als u het typt, niet als patroon.',
+        en: 'Nothing matched, so nothing changed. Check the kind and the words you typed. They are compared exactly as you typed them, not as a pattern.',
+        nl: 'Er paste niets, dus er is niets veranderd. Controleer de soort en de tekst. Wat u typt, wordt precies zo vergeleken, niet als patroon.',
       },
       failuresRetried: {
-        en: 'Attempts reset on {count} item(s) and cursors cleared; the next scheduled pass will try them again.',
+        en: 'The count of attempts is reset for {count} items. The next scheduled pass goes through everything again and tries them once more.',
         nl: 'De telling van de pogingen is teruggezet voor {count} items. De volgende geplande ronde doorloopt alles opnieuw en probeert ze nog eens.',
       },
       failuresRetriedOne: {
-        en: 'Attempts reset on 1 item(s) and cursors cleared; the next scheduled pass will try them again.',
+        en: 'The count of attempts is reset for 1 item. The next scheduled pass goes through everything again and tries it once more.',
         nl: 'De telling van de pogingen is teruggezet voor 1 item. De volgende geplande ronde doorloopt alles opnieuw en probeert het nog eens.',
       },
       failuresAccepted: {
-        en: 'Left behind for good: {count} item(s) will not be retried, and are excluded from the verification gate.',
-        nl: '{count} items gaan definitief niet mee: ze worden niet meer opnieuw geprobeerd en tellen niet mee bij de verificatie.',
+        en: '{count} items are left behind for good. They are not tried again, and the check leaves them out.',
+        nl: '{count} items gaan definitief niet mee. Ze worden niet meer opnieuw geprobeerd en tellen niet mee bij de verificatie.',
       },
       failuresAcceptedOne: {
-        en: 'Left behind for good: 1 item(s) will not be retried, and are excluded from the verification gate.',
-        nl: '1 item gaat definitief niet mee: het wordt niet meer opnieuw geprobeerd en telt niet mee bij de verificatie.',
+        en: '1 item is left behind for good. It is not tried again, and the check leaves it out.',
+        nl: '1 item gaat definitief niet mee. Het wordt niet meer opnieuw geprobeerd en telt niet mee bij de verificatie.',
       },
     });
   });
@@ -348,9 +348,12 @@ describe('what a queue decision says it did', () => {
       // reads: the retry hint says *doorloopt alles opnieuw* for it.
       expect(said.nl, key).not.toMatch(/cursor|\bpass\b|\bpassage\b/i);
     }
-    // A group of one says the English it always did: the template's, with 1.
-    expect(QUEUE_EFFECTS.failuresRetriedOne.en).toBe(QUEUE_EFFECTS.failuresRetried.en.replace('{count}', '1'));
-    expect(QUEUE_EFFECTS.failuresAcceptedOne.en).toBe(QUEUE_EFFECTS.failuresAccepted.en.replace('{count}', '1'));
+    // A group of one said the template's English with a 1 in it, *1 item(s)*,
+    // until 2026-12-28 (workplan 0189 T10). It has its own singular now, as the
+    // Dutch always had, and no answer says *item(s)*.
+    expect(QUEUE_EFFECTS.failuresRetriedOne.en).toMatch(/^The count of attempts is reset for 1 item\. .* tries it once more\.$/);
+    expect(QUEUE_EFFECTS.failuresAcceptedOne.en).toMatch(/^1 item is left behind for good\. It is not tried again/);
+    for (const [key, said] of Object.entries(QUEUE_EFFECTS)) expect(said.en, key).not.toMatch(/item\(s\)/);
   });
 
   it('says whether the new account’s bin still holds what was removed', () => {
@@ -376,18 +379,20 @@ describe('what a queue decision says it did', () => {
     expect(failureGroupEffect('retry', 1)).toBe(QUEUE_EFFECTS.failuresRetriedOne);
     expect(failureGroupEffect('accept', 1)).toBe(QUEUE_EFFECTS.failuresAcceptedOne);
     expect(failureGroupEffect('retry', 82)).toEqual({
-      en: 'Attempts reset on 82 item(s) and cursors cleared; the next scheduled pass will try them again.',
+      en: 'The count of attempts is reset for 82 items. The next scheduled pass goes through everything again and tries them once more.',
       nl: 'De telling van de pogingen is teruggezet voor 82 items. De volgende geplande ronde doorloopt alles opnieuw en probeert ze nog eens.',
     });
     expect(failureGroupEffect('accept', 3)).toEqual({
-      en: 'Left behind for good: 3 item(s) will not be retried, and are excluded from the verification gate.',
-      nl: '3 items gaan definitief niet mee: ze worden niet meer opnieuw geprobeerd en tellen niet mee bij de verificatie.',
+      en: '3 items are left behind for good. They are not tried again, and the check leaves them out.',
+      nl: '3 items gaan definitief niet mee. Ze worden niet meer opnieuw geprobeerd en tellen niet mee bij de verificatie.',
     });
   });
 
   it('travels as `effect` in English and `effectNl` in Dutch, and is said in the reader’s half', () => {
     const served = decisionEffectFields(failureGroupEffect('retry', 3));
-    expect(served.effect).toBe('Attempts reset on 3 item(s) and cursors cleared; the next scheduled pass will try them again.');
+    expect(served.effect).toBe(
+      'The count of attempts is reset for 3 items. The next scheduled pass goes through everything again and tries them once more.',
+    );
     expect(decisionEffectText(served, 'nl')).toEqual({ text: served.effectNl, lang: 'nl' });
     expect(decisionEffectText(served, 'en')).toEqual({ text: served.effect, lang: 'en' });
   });

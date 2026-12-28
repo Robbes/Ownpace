@@ -28,7 +28,7 @@ export const en = {
     'Never started, so there is nothing to finish. Remove the migration to retire it.',
   'finish.note.active':
     'Copying on a schedule. What still arrives in the old account is copied to the new one.',
-  'finish.note.cutover': 'In cutover. If it was running, it copies until the grace period ends.',
+  'finish.note.cutover': 'Switching over. If it was running, it keeps copying until the grace period ends.',
   'finish.note.done':
     'Finished. Nothing is copied any more, and nothing more is reported for this migration. The old account is as it was. Ownpace deleted nothing there.',
   // After the last press, what is still the reader's own to do (workplan 0189 T1, F21):

@@ -230,7 +230,8 @@ describe('one press over a group of failures', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ status: 'ok', action: 'retry', matched: 3 });
-    expect(res.body.effect).toContain('3 item(s)');
+    // 2026-12-28 (workplan 0189 T10): the answer said *Attempts reset on 3 item(s)*. It says how many in plain words.
+    expect(res.body.effect).toContain('The count of attempts is reset for 3 items.');
     for (const n of [1, 2, 3]) expect(await attemptsOf(TENANT, `f${n}`)).toBe(0);
     expect(await attemptsOf(TENANT, 'c1')).toBe(5);
     expect(await cursorCount(TENANT)).toBe(0);

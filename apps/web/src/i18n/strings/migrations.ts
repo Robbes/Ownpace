@@ -568,7 +568,7 @@ export const en = {
   'lane.intro': 'The old account keeps feeding the new one, and nothing is deleted.',
   'lane.why':
     'Your tier does not go down while this runs. It counts like a migration that has not finished, until you end it. What you delete in the old account stays in the new account. What you change in the old account no longer overwrites the copy in the new account. We will not bill past twelve months without asking you again.',
-  'lane.confirm': 'Keep syncing, and keep the tier',
+  'lane.confirm': 'Keep copying, at the same tier',
   'lane.cancel': 'Not now',
   // The lane on the appliance (0128 D4): the same choice, and no tier to keep.
   'lane.selfhost.why':
@@ -963,7 +963,7 @@ export const nl: Record<keyof typeof en, string> = {
   'lane.intro': 'Nieuwe items in het oude account komen ook in het nieuwe, en niets wordt verwijderd.',
   'lane.why':
     'Uw pakket daalt niet zolang dit loopt: het pad houdt zijn plek tot u het beëindigt, net als een migratie die nog niet klaar is. Verwijderingen in het oude account worden niet meer gesynchroniseerd. Wat u daar weghaalt, blijft in het nieuwe account staan. Wat u daar wijzigt, overschrijft de kopieën in het nieuwe account niet meer. We factureren niet langer dan twaalf maanden zonder het u opnieuw te vragen.',
-  'lane.confirm': 'Blijven synchroniseren, uw pakket blijft gelijk',
+  'lane.confirm': 'Blijven kopiëren, uw pakket blijft gelijk',
   'lane.cancel': 'Nu niet',
   'lane.selfhost.why':
     'Verwijderingen in het oude account worden niet meer gesynchroniseerd. Wat u daar weghaalt, blijft in het nieuwe account staan. Mensen ruimen een oud account vaak op of zeggen het op. Het risico is te groot dat dit ook in het nieuwe account iets verwijdert. Synchronisatie loopt op dit apparaat door tot u het beëindigt.',

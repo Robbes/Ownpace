@@ -91,7 +91,8 @@ beforeEach(() => {
     action: 'retry',
     matched: 3,
     match: { errorContains: 'MKCOL' },
-    effect: 'Attempts reset on 3 item(s) and cursors cleared; the next scheduled pass will try them again.',
+    effect:
+      'The count of attempts is reset for 3 items. The next scheduled pass goes through everything again and tries them once more.',
   });
 });
 
@@ -193,7 +194,7 @@ describe('the press', () => {
       domain: 'file',
       errorContains: 'MKCOL',
     });
-    expect(await screen.findByText(/cursors cleared/)).toBeInTheDocument();
+    expect(await screen.findByText(/The count of attempts is reset for 3 items/)).toBeInTheDocument();
   });
 
   it('accepts a group through the same match', async () => {
@@ -202,7 +203,7 @@ describe('the press', () => {
       action: 'accept',
       matched: 2,
       match: { errorContains: 'Google-native' },
-      effect: 'Left behind for good: 2 item(s) will not be retried.',
+      effect: '2 items are left behind for good. They are not tried again, and the check leaves them out.',
     });
     renderPanel();
     await userEvent.type(screen.getByLabelText('Error contains'), 'MKCOL');
@@ -211,7 +212,7 @@ describe('the press', () => {
     expect(decideFailureGroupMock).toHaveBeenCalledWith('m-1', 'accept', {
       errorContains: 'MKCOL',
     });
-    expect(await screen.findByText(/Left behind for good/)).toBeInTheDocument();
+    expect(await screen.findByText(/2 items are left behind for good/)).toBeInTheDocument();
   });
 
   it('trims the wording, so a stray space is not part of the needle', async () => {
@@ -487,7 +488,7 @@ describe('the groups are read off the rows', () => {
         category: 'source_refused',
       }),
     );
-    const shown = await screen.findAllByText(/Attempts reset on 3 item/);
+    const shown = await screen.findAllByText(/The count of attempts is reset for 3 items/);
     expect(shown).toHaveLength(1);
   });
 

@@ -713,13 +713,13 @@ describe('keep', () => {
       status: 'ok',
       action: 'keep',
       naturalKeyHash: 'h3',
-      effect: 'Acknowledged. The target keeps its copy.',
+      effect: 'Choice recorded. The copy stays in the new account.',
     });
     renderScreen();
 
     fireEvent.click(await screen.findByText('Keep our copy'));
     await waitFor(() => expect(keepDeletion).toHaveBeenCalledWith('acme-mail', 'h3'));
-    expect(await screen.findByText('Acknowledged. The target keeps its copy.')).toBeInTheDocument();
+    expect(await screen.findByText('Choice recorded. The copy stays in the new account.')).toBeInTheDocument();
   });
 
   it("says a refused keep in its sentence, `message`, and never as its bare code (0182 T3)", async () => {
@@ -1048,7 +1048,7 @@ describe('after cutover', () => {
     renderScreen();
 
     expect(await screen.findByText('Delete it here too')).toBeInTheDocument();
-    expect(screen.queryByText(/Past the cutover of/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You have switched over for/)).not.toBeInTheDocument();
   });
 
   it('says nothing when the data types past their cutover have no row that would have offered it', async () => {
@@ -1062,6 +1062,6 @@ describe('after cutover', () => {
     renderScreen();
 
     expect(await screen.findByText('Keep our copy')).toBeInTheDocument();
-    expect(screen.queryByText(/Past the cutover of/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You have switched over for/)).not.toBeInTheDocument();
   });
 });
