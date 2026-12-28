@@ -19,13 +19,13 @@
     "@openmig/orchestration": "workspace:*",
     "@openmig/scheduler": "workspace:*",
     "@openmig/shared": "workspace:*",
-    "croner": "11.2.0",
+    "croner": "11.2.1",
     "drizzle-orm": "catalog:",
     "pg": "catalog:",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "imapflow": "^2.15.0",
+    "imapflow": "^2.15.2",
     "vitest": "^5.1.2"
   }
 }
