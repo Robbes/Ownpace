@@ -26,6 +26,13 @@
  * thing, and *migreren* what a person does as a whole: *Wilt u migreren?*
  * A reader hears in *uw mail wordt gemigreerd* that the mail goes away, and
  * *gekopieerd* says that the original stays.
+ *
+ * The fourth batch is the Dutch itself, which followed the English in a few
+ * shapes (`VOICE.md`). One person was *zij* and *hun*, because English says
+ * *they* of one. A sentence opened with *U vroeg* where Dutch says *U hebt
+ * gevraagd*. A migration waited *op haar beurt*. The opening *Kon* is held by
+ * `scripts/one-thought-then-a-full-stop.unit.test.ts`, which counts it in
+ * every file a person reads from.
  */
 import { describe, it, expect } from 'vitest';
 import { STRINGS } from './strings.ts';
@@ -215,6 +222,64 @@ describe('what happens to mail and files is kopiëren, and the thing is de migra
     expect(nl['state.stage.copying']).toBe('Wordt gekopieerd');
     expect(nl['confirm.progress.totalNotKnown']).toBe('{done} gekopieerd · totaal niet bekend');
     expect(nl['start.check.intro']).toMatch(/er wordt niets gekopieerd vóór Starten/);
-    expect(nl['failures.title']).toBe('Kon niet worden gekopieerd');
+    // *Kon niet worden gekopieerd* for one batch: a label says *Niet …*, with no *Kon* (VOICE.md).
+    expect(nl['failures.title']).toBe('Niet gekopieerd');
+  });
+});
+
+describe('the Dutch says it as a Dutch reader would', () => {
+  /**
+   * Several people or several things, where *zij*, *hun* and *hen* are right:
+   * owners and administrators, the guests of an appointment, everybody a
+   * file is shared with (*iedereen … met hen*), the copies, the kinds of
+   * data, the addresses that keep their old one.
+   */
+  const MORE_THAN_ONE = new Set([
+    'sharing.group.confirmFirst.why',
+    'addresses.mapping.ended',
+    'addresses.mapping.graceEnded',
+    'billing.adminOnly',
+    'confirm.progress.stopped.why',
+    'confirm.progress.stoppedByYou.why',
+    'finish.step2.doNotBlock',
+    'settings.exportPolicy.consequence',
+    'settings.exportPolicy.paper.consequence',
+    'settings.kinds.consequence.why',
+    'tenants.close.effect',
+    'moves.refused.keptForGuests',
+    'deletions.refused.keptForGuests',
+  ]);
+  /** *zij*, *hun* or *hen* as a word. Not the *zij-* of *de zij- of bovenknop*. */
+  const THEY = /\b(zij|hun|hen)\b(?!-)/i;
+
+  it('one person is never *zij*, *hun* or *hen*: Dutch has no *they* for one', () => {
+    expect(saying(THEY, MORE_THAN_ONE)).toEqual([]);
+  });
+
+  it('every key that list leaves alone still says one of the three, so it holds no dead entry', () => {
+    const nl = STRINGS.nl as Record<string, string>;
+    expect([...MORE_THAN_ONE].filter((key) => !THEY.test(nl[key] ?? ''))).toEqual([]);
+  });
+
+  it('the person a migration is for is *de persoon van wie het account is*, and nobody is *gemigreerd*', () => {
+    expect(saying(/\bdegene die gemigreerd wordt\b/i)).toEqual([]);
+    expect(saying(/\bdegene van wie het account is\b/i)).toEqual([]);
+    const nl = STRINGS.nl as Record<string, string>;
+    expect(nl['grantLink.blurb']).toMatch(/^De persoon van wie het account is, geeft zelf toegang/);
+  });
+
+  it('what somebody did is said in the perfect: *U hebt gekozen*, not *U koos*', () => {
+    const SIMPLE_PAST = /(^|[.!?:] )(U|Je) (vroeg|koos|meldde|gaf|kreeg|stuurde|maakte|startte|stopte|besloot)\b/;
+    expect(saying(SIMPLE_PAST)).toEqual([]);
+    expect((STRINGS.nl as Record<string, string>)['billing.pick.standing']).toMatch(/^U hebt \{tier\} gekozen\./);
+  });
+
+  it('a migration and a row are not yet *aan de beurt*, and a limit is *weer vrij*', () => {
+    const nl = STRINGS.nl as Record<string, string>;
+    expect(saying(/\bwacht op (haar|zijn) beurt\b/i)).toEqual([]);
+    expect(nl['people.line.waitsForItsTurn']).toMatch(/^Is nog niet aan de beurt:/);
+    expect(nl['deletions.all.waiting']).toBe('Nog niet aan de beurt');
+    expect(saying(/\bzodra die reset\b/i)).toEqual([]);
+    expect(nl['view.person.pause.ceiling.unknown']).toBe(nl['pause.ceiling.unknown']);
   });
 });

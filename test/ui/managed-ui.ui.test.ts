@@ -4337,7 +4337,7 @@ describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
         'Geslaagd: De aantallen kwamen overeen en de gecontroleerde inhoud was gelijk.',
         'Geslaagd, met waarschuwingen: Afwijkingen binnen de tolerantie. Beoordeel de problemen voordat u verdergaat.',
         'Niet geverifieerd: Uitgeschakeld of gestopt, of er was niets te controleren. Het blokkeert de overstap niet.',
-        'Kon niet worden geverifieerd: Ingeschakeld, maar de controle kon niet worden uitgevoerd (kon niet lezen); blokkeert de overstap.',
+        'Niet te verifiëren: Ingeschakeld, maar de controle kon niet worden uitgevoerd (kon niet lezen); blokkeert de overstap.',
         'Inhoud deels gecontroleerd: Sommige items uit de steekproef zijn vergeleken; andere konden niet gelezen worden.',
         'Niet gemeten: De nieuwe aanbieder geeft geen grootte, dus die is niet vergeleken.',
       ]); // verify.help.*
@@ -5526,7 +5526,7 @@ describe('who still writes to a mailbox, on a phone (0188 T6)', () => {
       await expectItFitsAPhone(page, 'the list of who writes');
 
       await row.click();
-      const link = page.getByRole('link', { name: 'Open hun afmeldpagina op winkel.example' });
+      const link = page.getByRole('link', { name: 'Open de afmeldpagina op winkel.example' });
       await link.waitFor({ timeout: 10_000 });
       expect(await row.getAttribute('aria-expanded')).toBe('true');
       expect(await link.getAttribute('href')).toBe('https://winkel.example/afmelden/4');
@@ -5986,7 +5986,7 @@ describe('what the server answers, to a Dutch reader, on a phone', () => {
       await confirm.click();
       await page
         .getByText(
-          'Iemand heeft de oude kopie in het nieuwe account gewijzigd nadat Ownpace die maakte, dus die is nu van hen ' +
+          'Iemand heeft de oude kopie in het nieuwe account gewijzigd nadat Ownpace die maakte. De kopie is nu van die persoon ' +
             'en is niet verwijderd.',
           { exact: true },
         )
@@ -7085,7 +7085,7 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
           there: async (p) => {
             await heading(3, 'Nieuwsbrieven en marketing')(p);
             await p.getByRole('button', { name: /^De Winkel \(winkel\.example\) / }).click();
-            await p.getByRole('link', { name: 'Open hun afmeldpagina op winkel.example' }).waitFor();
+            await p.getByRole('link', { name: 'Open de afmeldpagina op winkel.example' }).waitFor();
           },
         },
       ],

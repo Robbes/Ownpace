@@ -2637,7 +2637,10 @@ const LinkedNeedRow: React.FC<
       {choice === 'new' && !byPassword && (
         <div className="mt-3">
           <label htmlFor={addressId} className="block text-sm font-medium text-gray-700">
-            {t('start.connect.theirAddress', { provider: providerName(need.card, 'source', locale) })}
+            {t('start.connect.theirAddress', {
+              provider: providerName(need.card, 'source', locale),
+              person: accounts.personName,
+            })}
           </label>
           <div className="mt-1 flex flex-wrap items-start gap-3">
             <input
@@ -2660,7 +2663,7 @@ const LinkedNeedRow: React.FC<
               </button>
               {!typed.includes('@') && (
                 <p id={reasonId} className="mt-1 text-sm text-gray-600">
-                  {t('start.connect.addressNeeded')}
+                  {t('start.connect.addressNeeded', { person: accounts.personName })}
                 </p>
               )}
             </div>

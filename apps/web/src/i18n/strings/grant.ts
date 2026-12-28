@@ -314,7 +314,7 @@ export const en = {
 export const nl: Record<keyof typeof en, string> = {
   'grantLink.title': 'Toegangslinks',
   'grantLink.blurb':
-    'Degene die gemigreerd wordt geeft zelf toegang, zonder een wachtwoord met u te delen.',
+    'De persoon van wie het account is, geeft zelf toegang, zonder een wachtwoord met u te delen.',
   'grantLink.why':
     'Een Ownpace-account is niet nodig. Deel de link zelf met de ontvanger.',
   'grantLink.expiryLabel': 'De link werkt',
@@ -333,9 +333,9 @@ export const nl: Record<keyof typeof en, string> = {
   'grantLink.copy': 'Kopiëren',
   'grantLink.copied': 'Gekopieerd',
   'grantLink.empty': 'Nog geen links voor deze migratie.',
-  'grantLink.loadError': 'Kon de links van deze migratie niet lezen.',
+  'grantLink.loadError': 'Het is niet gelukt de links van deze migratie te lezen.',
   'grantLink.issuedBy': 'Gemaakt op {date} door {who}',
-  'grantLink.issuedByGrant': 'Gemaakt op {date}, toen zij toegang gaven',
+  'grantLink.issuedByGrant': 'Gemaakt op {date}, toen de persoon toegang gaf',
   'grantLink.worksUntil': 'Werkt tot {date}.',
   'grantLink.grantedOn': 'Op {date} is toegang gegeven. Deze link is gebruikt en werkt niet meer.',
   'grantLink.revokedOn': 'U hebt hem ingetrokken op {date}.',

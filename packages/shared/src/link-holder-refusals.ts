@@ -442,10 +442,10 @@ export function anotherAccountAt(provider: string, signedInAs: string, named: st
   return {
     en: `You signed in as ${signedInAs}; this link is for ${named}. Nothing was stored. ${again.en}`,
     nl:
-      `U meldde zich aan als ${signedInAs}; deze link is voor ${named}. Er is niets opgeslagen. ` +
+      `U hebt zich aangemeld als ${signedInAs}; deze link is voor ${named}. Er is niets opgeslagen. ` +
       again.nl,
     nlJe:
-      `Je meldde je aan als ${signedInAs}; deze link is voor ${named}. Er is niets opgeslagen. ` +
+      `Je hebt je aangemeld als ${signedInAs}; deze link is voor ${named}. Er is niets opgeslagen. ` +
       (again.nlJe ?? again.nl),
   };
 }

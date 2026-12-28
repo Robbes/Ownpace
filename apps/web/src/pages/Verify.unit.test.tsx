@@ -528,7 +528,7 @@ describe('what the check found, in the reader’s words (owner, 2026-10-18)', ()
       ],
     },
     nl: {
-      verdicts: { 'E-mail': ['Niet geslaagd', 'FAIL'], Agenda: ['Geslaagd, met waarschuwingen', 'WARN'], Contacten: ['Kon niet worden geverifieerd', 'NOT_VERIFIABLE'], Bestanden: ['Niet geslaagd', 'FAIL'], Taken: ['Niet geverifieerd', 'SKIPPED'] },
+      verdicts: { 'E-mail': ['Niet geslaagd', 'FAIL'], Agenda: ['Geslaagd, met waarschuwingen', 'WARN'], Contacten: ['Niet te verifiëren', 'NOT_VERIFIABLE'], Bestanden: ['Niet geslaagd', 'FAIL'], Taken: ['Niet geverifieerd', 'SKIPPED'] },
       failed: 'Niet geslaagd',
       problem: 'Probleem',
       warning: 'Waarschuwing',

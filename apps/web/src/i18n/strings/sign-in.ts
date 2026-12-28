@@ -340,8 +340,7 @@ export const nl: Record<keyof typeof en, string> = {
   'invite.skipHelp': 'Kiest u nu niet, dan vragen wij het opnieuw bij uw volgende aanmelding.',
   'invite.skipHelp.why':
     'Afwijzen wordt vastgelegd, en alleen eigenaren en beheerders van de organisatie kunnen u opnieuw uitnodigen.',
-  'invite.confirmDecline':
-    'De uitnodiging van {name} afwijzen? Alleen zij kunnen u opnieuw uitnodigen.',
+  'invite.confirmDecline': 'De uitnodiging van {name} afwijzen? Alleen {name} kan u opnieuw uitnodigen.',
   'somebodyElse.title': 'Iemand anders heeft zich aangemeld',
   'somebodyElse.now':
     'U was aangemeld als {you}. Deze browser is nu aangemeld als {other}, dus deze pagina is gestopt.',

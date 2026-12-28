@@ -189,7 +189,7 @@ describe('a grant link, offered only to a person a migration of whose reads Goog
 
   it('says it in Dutch too', () => {
     expect(STRINGS.nl['person.links.noGoogle']).toBe(
-      'Geen van de migraties van {name} leest een account dat een toegangslink kan verbinden. Hun accounts verbindt u op de pagina Accounts.',
+      'Geen van de migraties van {name} leest een account dat een toegangslink kan verbinden. De accounts van {name} verbindt u op de pagina Accounts.',
     );
   });
 });

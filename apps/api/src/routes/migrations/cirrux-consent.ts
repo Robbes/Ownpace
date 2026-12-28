@@ -141,13 +141,13 @@ export const ANOTHER_CIRRUX_WORKSPACE = {
     'before, so nothing was stored. Sign in to Cirrux with the account this mail address belongs to, ' +
     'and press Connect Cirrux Drive again.',
   nl:
-    'U meldde zich aan bij een andere Cirrux-werkruimte dan die waarin de Drive van dit account eerder ' +
-    'was verbonden, dus er is niets opgeslagen. Meld u bij Cirrux aan met het account waar dit ' +
+    'U hebt zich aangemeld bij een andere Cirrux-werkruimte dan die waarin de Drive van dit account ' +
+    'eerder was verbonden, dus er is niets opgeslagen. Meld u bij Cirrux aan met het account waar dit ' +
     'mailadres bij hoort, en druk opnieuw op Cirrux Drive verbinden.',
   // With je, for a person whose pages say je (workplan 0176 T7, §11).
   nlJe:
-    'Je meldde je aan bij een andere Cirrux-werkruimte dan die waarin de Drive van dit account eerder ' +
-    'was verbonden, dus er is niets opgeslagen. Meld je bij Cirrux aan met het account waar dit ' +
+    'Je hebt je aangemeld bij een andere Cirrux-werkruimte dan die waarin de Drive van dit account ' +
+    'eerder was verbonden, dus er is niets opgeslagen. Meld je bij Cirrux aan met het account waar dit ' +
     'mailadres bij hoort, en druk opnieuw op Cirrux Drive verbinden.',
 } as const satisfies Bilingual;
 

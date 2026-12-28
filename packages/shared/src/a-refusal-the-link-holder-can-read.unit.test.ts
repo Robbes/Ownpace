@@ -215,16 +215,16 @@ describe('another account at another provider: what to do is that provider’s o
   it('Microsoft asks which account, so the link is opened again and the named one chosen', () => {
     expect(prose.anotherAccountAt('microsoft', OTHER, NAMED)).toEqual({
       en: `You signed in as ${OTHER}; this link is for ${NAMED}. Nothing was stored. Open your link again and choose ${NAMED} at Microsoft.`,
-      nl: `U meldde zich aan als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Open uw link opnieuw en kies ${NAMED} bij Microsoft.`,
-      nlJe: `Je meldde je aan als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Open je link opnieuw en kies ${NAMED} bij Microsoft.`,
+      nl: `U hebt zich aangemeld als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Open uw link opnieuw en kies ${NAMED} bij Microsoft.`,
+      nlJe: `Je hebt je aangemeld als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Open je link opnieuw en kies ${NAMED} bij Microsoft.`,
     });
   });
 
   it('Dropbox takes the account this browser is signed in to, so that one is signed out of first', () => {
     expect(prose.anotherAccountAt('dropbox', OTHER, NAMED)).toEqual({
       en: `You signed in as ${OTHER}; this link is for ${NAMED}. Nothing was stored. Sign out of Dropbox in this browser, then use the link again.`,
-      nl: `U meldde zich aan als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Meld u in deze browser af bij Dropbox en gebruik de link opnieuw.`,
-      nlJe: `Je meldde je aan als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Meld je in deze browser af bij Dropbox en gebruik de link opnieuw.`,
+      nl: `U hebt zich aangemeld als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Meld u in deze browser af bij Dropbox en gebruik de link opnieuw.`,
+      nlJe: `Je hebt je aangemeld als ${OTHER}; deze link is voor ${NAMED}. Er is niets opgeslagen. Meld je in deze browser af bij Dropbox en gebruik de link opnieuw.`,
     });
   });
 });

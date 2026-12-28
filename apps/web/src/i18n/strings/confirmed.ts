@@ -144,7 +144,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.passFailed': 'Het teruglezen stopte om',
   'confirmed.passStopped.closed': 'Deze organisatie is gesloten, dus het teruglezen stopte om',
   'confirmed.passStopped.withdrawn':
-    'Degene die gemigreerd wordt, heeft de toegang ingetrokken, dus het teruglezen stopte om',
+    'De persoon van wie het account is, heeft de toegang ingetrokken, dus het teruglezen stopte om',
   'confirmed.passStopped.cutOff':
     'Het teruglezen is afgebroken voordat alles was teruggelezen. Wat al is teruggelezen, blijft staan. Druk op Alles teruglezen om opnieuw te beginnen. Het begon om',
   'confirmed.paused': 'Slechts een deel van het account is teruggelezen:',
