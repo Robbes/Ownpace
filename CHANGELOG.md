@@ -62,6 +62,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   page is. The count is still taken and shown. The first start of a migration is as it was: it
   follows its count.
 
+### Fixed
+
+- **A recipient that got no mail is said in the log** (0119). A mail to several recipients is
+  sent when one of them takes it. When the mail server refused another, or an entry was no
+  address, nothing said so. The log now has one line for it, with counts and no address.
+
 ### Security
 
 - **nodemailer 11.2.0** (0119). The library Ownpace sends its own mail through no longer repairs

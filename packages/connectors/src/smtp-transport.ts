@@ -28,7 +28,7 @@
 
 import { createTransport, type Transporter } from 'nodemailer';
 import type { MailTransport, SmtpSettings } from '@openmig/shared';
-import { tlsFloorFor } from '@openmig/shared';
+import { log, tlsFloorFor } from '@openmig/shared';
 
 /**
  * How long a send may wait on the relay, in milliseconds, at each of
@@ -97,7 +97,7 @@ export function smtpTransport(smtp: SmtpSettings, timeouts?: SmtpTimeouts): Mail
   };
 
   return async (message) => {
-    await connect().sendMail({
+    const sent: unknown = await connect().sendMail({
       from: message.from,
       to: [...message.to],
       subject: message.subject,
@@ -116,5 +116,30 @@ export function smtpTransport(smtp: SmtpSettings, timeouts?: SmtpTimeouts): Mail
           }
         : {}),
     });
+    saysWhoGotNone(sent);
   };
+}
+
+/**
+ * A RECIPIENT THAT GOT NO MESSAGE IS SAID (workplan 0119).
+ *
+ * A message to several recipients is sent when one of them takes it. The mail
+ * server may refuse another, and since its release 11 the mail library leaves
+ * out an entry that is no address. Either way the send resolves, and what it
+ * reports as `rejected` was read by nobody: a mail that reached two of three
+ * looked like a mail that reached all.
+ *
+ * One line in the log, with counts and no address: the privacy policy's
+ * *Server logs* names what a log may hold, and an address is not in it. A
+ * message that no recipient took does not come this far. The send fails, and
+ * its caller says so.
+ */
+function saysWhoGotNone(sent: unknown): void {
+  const report = (sent ?? {}) as { accepted?: unknown; rejected?: unknown };
+  const none = Array.isArray(report.rejected) ? report.rejected.length : 0;
+  if (none === 0) return;
+  const took = Array.isArray(report.accepted) ? report.accepted.length : 0;
+  log.warn(
+    `[mail] ${none} recipient(s) got no message: the mail server refused the address, or it is no address. ${took} got theirs.`,
+  );
 }

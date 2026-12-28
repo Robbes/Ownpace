@@ -4,6 +4,19 @@
 
 ## Status — 2026-12-28 (update this block at the end of every session)
 
+**2026-12-28, later that evening: a recipient that got no message is said in the log.** The
+trying of nodemailer 11 left two things open, and this closes the second. A send resolves when
+one recipient took the message. The server may refuse another, and release 11 leaves out an entry
+that is no address, and what the send reports as left out was read by nobody. `smtp-transport.ts`
+now writes one warning with counts and no address: *[mail] 1 recipient(s) got no message: the mail
+server refused the address, or it is no address. 2 got theirs.* A message that no recipient took
+still fails the send, so its caller says it. Five cases in
+`an-address-the-mail-library-refuses.unit.test.ts`, with a mail server of the test's own that
+refuses one mailbox; three breaks of the rule, each caught. **Still open:** a comma or a semicolon
+inside one entry is a list to the library. Handing it one address object for each recipient would
+close that and would refuse a recipient written with a name, which an operator's `NOTIFY_TO` may
+hold, so it waits for the owner's word.
+
 **2026-12-28, later that evening: nodemailer 11.2.0, as soon as Dependabot offered it.** Minutes
 after 11.1.0 merged, Dependabot moved its pull request (#2585) to 11.2.0, and the owner's word that
 evening was: *"Take the new dependabot asap."* 11.2.0 was published on 2026-12-25 at 11:11 UTC,

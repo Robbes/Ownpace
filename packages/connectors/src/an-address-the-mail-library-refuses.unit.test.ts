@@ -33,15 +33,17 @@
  * address is held where an address comes in, not here. The last case below
  * shows what happens, so that nobody has to guess.
  *
- * NOT HELD HERE, AND SAID: the transport does not report a recipient that was
- * left out, by the library or by the server. That was so before release 11,
- * for a recipient the server refused. Both points are written down as open in
- * workplan 0119.
+ * A RECIPIENT THAT GOT NO MESSAGE IS SAID. The send resolves when one
+ * recipient took the message, and what it reports as left out was read by
+ * nobody: by the library, for an entry that is no address, or by the server,
+ * for a mailbox it does not know. The transport writes one line in the log,
+ * with counts and no address. The last block holds it.
  */
 
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { log } from '@openmig/shared';
 import { smtpTransport } from './smtp-transport.ts';
 
 /** One message as the server took it down. */
@@ -55,13 +57,18 @@ const servers: net.Server[] = [];
 
 afterEach(() => {
   for (const server of servers.splice(0)) server.close();
+  vi.restoreAllMocks();
 });
 
 /**
- * A mail server that accepts everything and writes down the envelope and the
- * headers. It offers no STARTTLS and asks for no login, as a catcher does.
+ * A mail server that writes down the envelope and the headers. It accepts
+ * every recipient but the ones `unknown` names, which it refuses as a server
+ * refuses a mailbox it does not know. It offers no STARTTLS and asks for no
+ * login, as a catcher does.
  */
-async function catcher(): Promise<{ port: number; arrived: Arrived[]; said: string[] }> {
+async function catcher(
+  unknown: (address: string) => boolean = () => false,
+): Promise<{ port: number; arrived: Arrived[]; said: string[] }> {
   const arrived: Arrived[] = [];
   const said: string[] = [];
   const server = net.createServer((socket) => {
@@ -98,8 +105,12 @@ async function catcher(): Promise<{ port: number; arrived: Arrived[]; said: stri
           from = /<([^>]*)>/.exec(line)?.[1] ?? '';
           answer('250 sender ok');
         } else if (command.startsWith('RCPT TO:')) {
-          to.push(/<([^>]*)>/.exec(line)?.[1] ?? '');
-          answer('250 recipient ok');
+          const address = /<([^>]*)>/.exec(line)?.[1] ?? '';
+          if (unknown(address)) answer('550 5.1.1 no such mailbox');
+          else {
+            to.push(address);
+            answer('250 recipient ok');
+          }
         } else if (command === 'DATA') {
           inData = true;
           answer('354 go on');
@@ -213,5 +224,80 @@ describe('an entry that is no address', () => {
       transportTo(server.port)({ ...MESSAGE, from: '"no-reply@ownpace.example"', to: ['owner@example.org'] }),
     ).rejects.toMatchObject({ code: 'EENVELOPE' });
     expect(server.arrived).toEqual([]);
+  });
+});
+
+describe('a recipient that got no message is said, with counts and no address', () => {
+  /** What the transport wrote in the log as warnings, a line each. */
+  const warnings = () => {
+    const lines: string[] = [];
+    vi.spyOn(log, 'warn').mockImplementation((...parts: unknown[]) => void lines.push(parts.join(' ')));
+    return lines;
+  };
+
+  it('a mailbox the server does not know: the others get theirs, and one line says one got none', async () => {
+    const said = warnings();
+    const server = await catcher((address) => address === 'gone@example.org');
+    await transportTo(server.port)({
+      ...MESSAGE,
+      from: 'ownpace@ownpace.example',
+      to: ['admin@example.org', 'gone@example.org', 'second.admin@example.net'],
+    });
+    expect(server.arrived[0]?.to).toEqual(['admin@example.org', 'second.admin@example.net']);
+    expect(said).toEqual([
+      '[mail] 1 recipient(s) got no message: the mail server refused the address, or it is no address. 2 got theirs.',
+    ]);
+  });
+
+  it('an entry that is no address: the same line, and the entry is not in it', async () => {
+    const said = warnings();
+    const server = await catcher();
+    await transportTo(server.port)({
+      ...MESSAGE,
+      from: 'ownpace@ownpace.example',
+      to: ['admin@example.org', 'owner@example.org and friends'],
+    });
+    expect(server.arrived[0]?.to).toEqual(['admin@example.org']);
+    expect(said).toEqual([
+      '[mail] 1 recipient(s) got no message: the mail server refused the address, or it is no address. 1 got theirs.',
+    ]);
+    // An address is no part of a log line (the privacy policy's *Server logs*).
+    expect(said.join('\n')).not.toMatch(/@|friends/);
+  });
+
+  it('one of each: both are counted', async () => {
+    const said = warnings();
+    const server = await catcher((address) => address === 'gone@example.org');
+    await transportTo(server.port)({
+      ...MESSAGE,
+      from: 'ownpace@ownpace.example',
+      to: ['admin@example.org', 'gone@example.org', '"owner@example.org"'],
+    });
+    expect(server.arrived[0]?.to).toEqual(['admin@example.org']);
+    expect(said).toEqual([
+      '[mail] 2 recipient(s) got no message: the mail server refused the address, or it is no address. 1 got theirs.',
+    ]);
+  });
+
+  it('every recipient took the message: nothing is written', async () => {
+    const said = warnings();
+    const server = await catcher();
+    await transportTo(server.port)({
+      ...MESSAGE,
+      from: 'ownpace@ownpace.example',
+      to: ['admin@example.org', 'second.admin@example.net'],
+    });
+    expect(server.arrived).toHaveLength(1);
+    expect(said).toEqual([]);
+  });
+
+  it('the only recipient is a mailbox the server does not know: the send fails, so its caller says it', async () => {
+    const said = warnings();
+    const server = await catcher(() => true);
+    await expect(
+      transportTo(server.port)({ ...MESSAGE, from: 'ownpace@ownpace.example', to: ['gone@example.org'] }),
+    ).rejects.toThrow();
+    expect(server.arrived).toEqual([]);
+    expect(said).toEqual([]);
   });
 });
