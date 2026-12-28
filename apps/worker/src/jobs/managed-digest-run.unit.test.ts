@@ -225,7 +225,7 @@ describe('a grace period nobody chose at (0128 D7)', () => {
     await runDigest(d);
     expect(d.sent).toHaveLength(1);
     expect(d.sent[0]!.message.body).toContain(
-      'so migration ended (on the Finish page: end each or keep it active): Email, Files',
+      'so copying stopped (choose on the Finish page): Email, Files',
     );
   });
 

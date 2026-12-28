@@ -1212,7 +1212,7 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.standing.authExpired':
     'De verbinding met dit account is verlopen. Druk hier op {button}. De migratie gaat dan verder waar die was gebleven. Er gaat niets verloren.',
   'connections.standing.authExpired.theirs':
-    'De aanmelding bij dit account is beëindigd. Maak een nieuwe toegangslink voor {person}. Na het aanmelden gaat de migratie verder waar die stopte, en er gaat niets verloren.',
+    'De aanmelding bij dit account is beëindigd. Maak een nieuwe toegangslink voor {person}. Na het aanmelden gaat de migratie verder waar die was gebleven. Er gaat niets verloren.',
   'probe.connected': 'Verbonden.',
   'probe.connectedSession': 'Verbonden.',
   'probe.targetStatus': 'De server op {url} antwoordde {status}.',

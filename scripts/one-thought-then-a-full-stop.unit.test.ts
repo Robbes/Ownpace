@@ -289,7 +289,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/verify.ts': { en: { semicolon: 4, colon: 4, long: 2 }, nl: { semicolon: 3, colon: 5, long: 2 } },
   'apps/web/src/i18n/strings/who-writes.ts': { en: { semicolon: 5, colon: 4, long: 2 }, nl: { semicolon: 5, colon: 6, long: 1 } },
   'apps/web/src/i18n/informal.ts': { nl: { semicolon: 3, colon: 4 } },
-  'packages/shared/src/notifications.ts': { both: { dash: 41, semicolon: 4, colon: 25, long: 4, capitals: 2 } },
+  'packages/shared/src/notifications.ts': { both: { dash: 40, semicolon: 4, colon: 22, long: 4, capitals: 2 } },
   'site/copy.mjs': { both: { dash: 7, semicolon: 8, colon: 28, long: 16 } },
   'site/pages/en/accessibility.md': { en: { semicolon: 1, colon: 1 } },
   'site/pages/en/alpha-guide.md': { en: { dash: 1, semicolon: 1, colon: 3 } },

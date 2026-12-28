@@ -2339,7 +2339,7 @@ describe('what is standing against a connection (workplan 0094 T5)', () => {
       );
       const line = (await screen.findByText('Acme mail')).closest('span')!;
       expect(line.textContent).toContain(
-        'De aanmelding bij dit account is beëindigd. Maak een nieuwe toegangslink voor Anna. Na het aanmelden gaat de migratie verder waar die stopte, en er gaat niets verloren.',
+        'De aanmelding bij dit account is beëindigd. Maak een nieuwe toegangslink voor Anna. Na het aanmelden gaat de migratie verder waar die was gebleven. Er gaat niets verloren.',
       );
       expect(within(line).getByRole('link', { name: 'Een nieuwe toegangslink voor Anna' })).toBeInTheDocument();
     } finally {

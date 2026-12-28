@@ -42,7 +42,7 @@ describe('a grace period nobody chose at, in the digest', () => {
     const en = renderDigest([m], 'en', 'daily')!.body;
     expect(en).toContain('Migration: Acme');
     expect(en).toContain(
-      '  - grace period ended without a decision, so migration ended (on the Finish page: end each or keep it active): Email, Calendar',
+      '  - grace period ended and nobody chose, so copying stopped (choose on the Finish page): Email, Calendar',
     );
     const nl = renderDigest([m], 'nl', 'daily')!.body;
     expect(nl).toContain(
