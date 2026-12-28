@@ -6,6 +6,9 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-28 (only the Last updated line: the English §4.4 says plan
+  where it said package, and the Dutch said pakket all along; workplan 0189 T8; the owner, that
+  day: "Yes, site and conditions as well. Keep all on 1.0 though."). privacy.md's briefing has why.
   Still 1.0, edited in place on 2026-12-26 (the owner, of the words drafted in workplan 0188
   §5.3: "Privacy words are fine", and of the number: "keep 1.0"; no new acceptance step, as
   decided on 2026-12-25, 0188 §10 D9): a new §4.7, *De lijst van wie er naar een mailbox schrijft*, and lines in §2,
@@ -84,7 +87,7 @@
 
 **Geldt voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`, en deze website.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-26
+**Laatst bijgewerkt:** 2026-12-28
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,

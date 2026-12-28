@@ -32,13 +32,17 @@
      why.
      Still 1.0, edited in place on 2026-12-19 (§6 and §8: the free plan is Gratis, where it said
      Free, as Dutch copy names it; workplan 0180 L2; the owner, that day: "D: yes and now"); the end
-     of terms.md's second comment has why. -->
+     of terms.md's second comment has why.
+     Still 1.0, edited in place on 2026-12-28 (only the Last updated line: the English says plan
+     where it said tier, and the Dutch said pakket all along; workplan 0189 T8; the owner, that
+     day: "Yes, site and conditions as well. Keep all on 1.0 though."); the end of terms.md's
+     second comment has why. -->
 
 # Servicevoorwaarden
 
 **Gelden voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-24
+**Laatst bijgewerkt:** 2026-12-28
 
 > **Deze voorwaarden gelden niet voor de software.** Ownpace is open source onder de Apache
 > License 2.0, en het zelf draaien valt onder die licentie, niet onder deze voorwaarden. Deze

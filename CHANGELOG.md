@@ -69,7 +69,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *plan*. Billing says *Pick a plan*, the request form asks *Which plan looks right?*, and Finish
   says *Keep copying, on the same plan*. The mails and the server's answers say it too. A new
   invoice's line reads *the plan you picked*. An invoice made before keeps its words. Dutch did
-  not change, and neither did the site or the conditions.
+  not change.
+- **The site and the conditions say *plan* too** (0189 T8). The pricing page opened with *Plans
+  are counted in people* and said *You may choose a higher tier* eight lines on. Its twelve places
+  say *plan* now, and so do the home page's *All four plans, in full*, the gift page and the
+  description a search result shows. The English conditions say *plan* where they said *tier*,
+  eleven times, and the privacy text says *the plan you named*. Both stay version 1.0, on the
+  owner's word, so nobody is asked to accept again. The Dutch texts said *pakket* all along.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

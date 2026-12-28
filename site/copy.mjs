@@ -82,7 +82,7 @@ export const COPY = {
       'Ownpace copies your mail, contacts, calendar, tasks and files to a European provider you choose. After that it keeps the copy up to date until <em>you</em> decide to switch over. You can take weeks over it and do one thing at a time. Your old account stays as it is for as long as you keep it.',
     ctaOrder: 'Request access',
     ctaPricing: 'See what it costs',
-    ctaAllTiers: 'All four tiers, in full',
+    ctaAllTiers: 'All four plans, in full',
     // The first tier is free (ADR-0014, 2026-09-24): "From €0" would read as a
     // price that could be billed, so the line says what free covers instead,
     // and whom: plans are counted in people (the owner, 2026-12-06).
@@ -357,7 +357,7 @@ export const COPY = {
       heading: 'The parts worth knowing before you pay',
       questions: [
         ['Free is free.', 'Is there a free way?'],
-        ['You may choose a higher tier.', 'Can I choose a higher tier?'],
+        ['You may choose a higher plan.', 'Can I choose a higher plan?'],
         ['Finishing lowers your bill, automatically.', 'Does the bill go down when I finish?'],
         ['Pausing does not lower it.', 'Does pausing lower it?'],
         ['Unless you ask us to keep copying.', 'What if I keep copying after I switch?'],
@@ -365,7 +365,7 @@ export const COPY = {
         ['There is no setup fee.', 'Is there a setup fee?'],
         ['A year costs six months.', 'What does a year cost?'],
         ['The data figure only counts the first copy of anything.', 'What counts as data moved?'],
-        ['Running out of room does not have to mean moving up a tier.', 'What if I run out of room?'],
+        ['Running out of room does not have to mean moving to a larger plan.', 'What if I run out of room?'],
         ['We do not take money from inattention.', 'What if a migration has nothing left to do?'],
         ['Cancel whenever.', 'Can I stop whenever I like?'],
       ],

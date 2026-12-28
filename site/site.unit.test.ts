@@ -244,6 +244,42 @@ describe('four plans, and past Large we talk (the owner, 2026-11-24)', () => {
     }
   });
 
+  /**
+   * ONE ENGLISH WORD FOR A PAKKET (workplan 0189 T8; the owner, 2026-12-28:
+   * *"Pick English word for 'pakket': plan"*). The pricing page opened with
+   * *Plans are counted in people* and said *You may choose a higher tier*
+   * eight lines on. The app says *plan* since that day, and so does every
+   * English page here. A page's style sheet has a class called `tier`, which
+   * nobody reads, so the words are taken without it.
+   *
+   * The conditions and the privacy text are the owner's, and a legal text
+   * changes only with the owner's yes. Asked, the owner answered that day:
+   * *"Yes, site and conditions as well. Keep all on 1.0 though."* So the two
+   * legal pages are walked like the others, and their version is still 1.0.
+   */
+  it('says plan on every English page, the conditions and the privacy text too, and never tier or package for it', async () => {
+    const read = (html: string) => words(withoutElements(html, 'style'));
+    const english = [...(await renderedPages()), ...(await alphaBuild())].filter((p) => !p.file.startsWith('nl/'));
+    expect(english.length).toBeGreaterThan(20);
+    expect(english.map((p) => p.file)).toEqual(expect.arrayContaining(['terms.html', 'privacy.html', 'pricing.html']));
+    for (const page of english) {
+      expect(read(page.html), `${page.file} says tier`).not.toMatch(/\btiers?\b/i);
+      expect(read(page.html), `${page.file} says package`).not.toMatch(/\bpackages?\b/i);
+    }
+    const pricing = read(english.find((p) => p.file === 'pricing.html')!.html);
+    expect(pricing).toMatch(/You may choose a higher plan\./);
+    expect(pricing).toMatch(/Plans buy capacity; top-ups buy room\./);
+    expect(read(english.find((p) => p.file === 'index.html')!.html)).toMatch(/All four plans, in full/);
+    // The meta description is what a search result shows.
+    expect(english.find((p) => p.file === 'pricing.html')!.html).toMatch(/<meta name="description" content="Four plans, published in full/);
+    // A tag becomes a space and a line may break anywhere, so the words are compared with one space between them.
+    const said = (file: string) => read(english.find((p) => p.file === file)!.html).replace(/\s+/g, ' ');
+    expect(said('terms.html')).toContain('Your plan is derived from what you use');
+    expect(said('terms.html')).toContain('Version: 1.0');
+    expect(said('privacy.html')).toContain('the organisation and plan you named');
+    expect(said('privacy.html')).toContain('Version: 1.0');
+  });
+
   it("puts the end of the scale at Large's own numbers, and names no price past it", async () => {
     const { TIERS, BEYOND } = await import('./prices.mjs');
     const large = TIERS[TIERS.length - 1]!;

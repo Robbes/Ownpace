@@ -7,6 +7,17 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-28, on the owner's word that day (workplan 0189 T8).
+  English had three words for what the Dutch calls a pakket: tier in the terms and on Billing,
+  package here and on the request form, and plan on the pricing page. The owner chose plan
+  (verbatim: "Pick English word for 'pakket': plan"). Asked whether the site and the conditions
+  say it too, the owner answered: "Yes, site and conditions as well. Keep all on 1.0 though."
+  So §4.4's paragraph on a request for access says "the plan you had in mind" and "the
+  organisation and plan you named", where it said package, as the request form asks "Which plan
+  looks right?". Nothing else changed. The Dutch said pakket all along and is unchanged but for
+  its Last updated line, which moved to 2026-12-28 with the English; ACCEPTED_WORDS re-pins both
+  files under 1.0.
+
   Still 1.0, edited in place on 2026-12-26, in both languages, for the list of who writes to a
   mailbox (workplan 0188, ADR-0056). The owner decided on 2026-12-25 that the privacy texts are
   altered so that the feature can run, with no new acceptance step, since nobody has accepted the
@@ -878,7 +889,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-28
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -1008,10 +1019,10 @@ your data is erased (§9).
 
 **Your request for access.** During the Alpha, nobody is let into the service without asking us
 first, unless someone already in it invites them (§4.6). The request form keeps what you type:
-your email address, and if you give them, your name, an organisation, a note and the package you
+your email address, and if you give them, your name, an organisation, a note and the plan you
 had in mind; and your language. Then it keeps our decision, who made it, and when. We use it to
 decide on your request and to answer you. We get an email about each new request, with your
-address and the organisation and package you named, but not your note. Asking creates no
+address and the organisation and plan you named, but not your note. Asking creates no
 account.
 
 **Your sign-in account.** Signing in runs on a sign-in service we operate ourselves, on the same
