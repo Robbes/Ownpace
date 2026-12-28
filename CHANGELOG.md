@@ -44,6 +44,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   appliance's end-to-end suite ran on it, with a data directory that the previous release wrote
   and this build opened, and so did the Windows payload.
 
+### Fixed
+
+- **A recipient that got no mail is said in the log** (0119). A mail to several recipients is
+  sent when one of them takes it. When the mail server refused another, or an entry was no
+  address, nothing said so. The log now has one line for it, with counts and no address.
+
 ### Security
 
 - **nodemailer 11.1.0** (0119). The library Ownpace sends its own mail through no longer repairs
