@@ -9,7 +9,7 @@
 
 export const en = {
   'billing.title': 'Billing',
-  'billing.subtitle': 'Manage your subscription, usage, and payments',
+  'billing.subtitle': 'What you use and what you pay',
   'billing.currentUsage': 'Current usage',
   // What has moved (the owner, 2026-10-05: "show the usages that counts"),
   // in place of Storage, Data Transfer, Compute Time and API calls.
@@ -88,7 +88,7 @@ export const en = {
   // evening): each month bills at least it; a raise counts at once and a lower
   // pick from the next month. A paid pick is ordered with the button terms §6
   // promises, which says plainly that it carries an obligation to pay.
-  'billing.tierPicked': 'Picked by you: each month bills at least {tier}.',
+  'billing.tierPicked': 'You picked {tier}, so each month you pay at least the {tier} price.',
   'billing.pick.title': 'Pick a tier',
   'billing.pick.lead':
     'Your tier follows what you use. You may pick a higher one for a faster sync (up to every 15 minutes) or more data room: each month then bills at least that tier, until you lower it.',
@@ -116,7 +116,8 @@ export const en = {
   'billing.order.beginNow':
     'By ordering, you ask us to begin at once, within your 14 days to withdraw. If you then withdraw, you pay for the part already provided, in proportion to the agreed price, and no more.',
   'billing.pick.notNow': 'Not now',
-  'billing.pick.done': "Done: {tier}'s pace and data room are yours now, and each month bills at least {tier}.",
+  'billing.pick.done':
+    "Done. You now have {tier}'s pace and data room, and each month you pay at least the {tier} price.",
   'billing.pick.lowerTo': 'Lower to {tier}',
   'billing.pick.drop': 'Drop the pick',
   'billing.pick.lower.confirm': 'From {date}, each month bills at least {tier}. Until then, at least {now}.',
@@ -261,7 +262,7 @@ export const en = {
 
 export const nl: Record<keyof typeof en, string> = {
   'billing.title': 'Facturering',
-  'billing.subtitle': 'Beheer uw abonnement, verbruik en betalingen',
+  'billing.subtitle': 'Wat u gebruikt en wat u betaalt',
   'billing.currentUsage': 'Huidig verbruik',
   'billing.moved': 'Wat er is gemigreerd',
   'billing.moved.where': 'In totaal, over al uw migraties.',
@@ -354,7 +355,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Met uw bestelling vraagt u ons direct te beginnen, binnen uw bedenktijd van 14 dagen. Herroept u daarna, dan betaalt u voor het deel dat al geleverd is, naar verhouding van de afgesproken prijs, en niet meer.',
   'billing.pick.notNow': 'Nu niet',
   'billing.pick.done':
-    'Klaar: uw migraties hebben nu de frequentie en datalimiet van {tier}; u betaalt als basis elke maand {tier}.',
+    'Klaar. Uw migraties hebben nu de frequentie en de datalimiet van {tier}. Als basis betaalt u elke maand {tier}.',
   'billing.pick.lowerTo': 'Verlagen naar {tier}',
   'billing.pick.drop': 'Keuze laten vervallen',
   'billing.pick.lower.confirm':

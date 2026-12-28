@@ -922,7 +922,7 @@ describe("Google's side did not finish, and the link is not used up", () => {
 
   /** Nothing stored, the link as it was, and the page saying so. */
   async function expectNotUsedUp(res: { text: string }, id: string): Promise<void> {
-    expect(res.text).toContain('your link was not used up, so you can open it again');
+    expect(res.text).toContain('Your link was not used up, so you can open it again.');
     expect(res.text).not.toMatch(/for a new one|still works/);
     expect(res.text).not.toContain(REFRESH);
     expect((await mappingRow(MAPPING))?.source_secret_ref).toBeNull();
@@ -1073,7 +1073,7 @@ describe('the account that signs in must be the one the page named (0108 T8 (b))
     expect(res.status).toBe(403);
     expect(res.text).toContain('You signed in to Google as personal@gmail.com');
     expect(res.text).toContain(`this migration reads ${NAMED}`);
-    expect(res.text).toMatch(/your link still works/);
+    expect(res.text).toMatch(/Your link still works/);
     expect(res.text).not.toMatch(/for a new one/);
     expect(res.text).not.toContain(REFRESH);
     expect((await mappingRow(MAPPING))?.source_secret_ref).toBeNull();
@@ -1142,7 +1142,7 @@ describe('the account that signs in must be the one the page named (0108 T8 (b))
     const res = await end(state);
     expect(res.status).toBe(409);
     expect(res.text).toMatch(/This link no longer works/);
-    expect(res.text).not.toMatch(/your link still works/);
+    expect(res.text).not.toMatch(/Your link still works/);
     expect((await mappingRow(MAPPING))?.source_secret_ref).toBeNull();
   });
 });
@@ -1413,7 +1413,7 @@ describe('one language through the grant (0145 T6)', () => {
     expect(ended.text).toContain(
       `U bent bij Google ingelogd als personal@gmail.com, maar deze migratie leest ${NAMED}.`,
     );
-    expect(ended.text).toContain('Er is niets opgeslagen, en uw link werkt nog.');
+    expect(ended.text).toContain('Er is niets opgeslagen. Uw link werkt nog.');
   });
 
   /**

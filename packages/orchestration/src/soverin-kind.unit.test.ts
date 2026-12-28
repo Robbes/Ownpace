@@ -74,7 +74,7 @@ describe("§5.2's table, row by row (C, Suite's Nextcloud, is not asked before T
       at({ b: refused() }),
       at({ b: nothing('503') }),
       at({ c: principal() }),
-      at({ listing: 'PROPFIND failed with 403', listingNl: 'Niet gemeten — de controle werd geweigerd: PROPFIND failed with 403' }),
+      at({ listing: 'PROPFIND failed with 403', listingNl: 'Niet gemeten: de controle werd geweigerd: PROPFIND failed with 403' }),
       at({}),
       at({ collections: 0 }),
     ];
@@ -83,7 +83,7 @@ describe("§5.2's table, row by row (C, Suite's Nextcloud, is not asked before T
       expect(reasonNl, reason).toMatch(/persoonlijke server van Soverin/);
       expect(reasonNl, reason).not.toMatch(/\b(?:the|this|mailbox,? and|not|which)\b/);
     }
-    expect(reasons[3]!.reasonNl).toContain('konden niet worden opgehaald: Niet gemeten — de controle werd geweigerd: PROPFIND');
+    expect(reasons[3]!.reasonNl).toContain('konden niet worden opgehaald: Niet gemeten: de controle werd geweigerd: PROPFIND');
     // A record keeps it for the screens, and an older one without it still reads.
     const kept = { soverin: reasons[0] };
     expect(soverinRecordOf(JSON.parse(JSON.stringify(kept)))?.reasonNl).toBe(reasons[0]!.reasonNl);
@@ -110,11 +110,11 @@ describe("§5.2's table, row by row (C, Suite's Nextcloud, is not asked before T
     const record = decideSoverinKind({
       davRoot: ROOT,
       b: principal(),
-      listing: 'Unmeasured — the probe was refused: 403',
+      listing: 'Not measured: the probe was refused: 403',
       measuredAt: AT,
     });
     expect(record.kind).toBe('unknown');
-    expect(record.reason).toContain('Unmeasured — the probe was refused: 403');
+    expect(record.reason).toContain('Not measured: the probe was refused: 403');
   });
 });
 

@@ -337,7 +337,7 @@ describe('a server that answers with something that is not an error document', (
     const faces = await facesOfAnAdd();
     for (const name of ['calendar', 'task', 'contact', 'file'] as const) {
       expect(faces[name]?.detail, name).toMatch(
-        /^Unmeasured — the server answered 500 with something that is not a DAV, JMAP or IMAP error\. Reference [0-9a-f]{8}\.$/,
+        /^Not measured: the server answered 500 with something that is not a DAV, JMAP or IMAP error\. Reference [0-9a-f]{8}\.$/,
       );
     }
     expect(JSON.stringify(faces)).not.toContain(MARKER);
@@ -410,7 +410,7 @@ describe('a DAV server that turns the user name and password down', () => {
     const faces = await facesOfAnAdd();
     for (const name of ['calendar', 'task', 'contact', 'file'] as const) {
       expect(faces[name]?.detail, name).toContain(
-        `Unmeasured — the server did not accept these sign-in details. Check them and test again. ${words}`,
+        `Not measured: the server did not accept these sign-in details. Check them and test again. ${words}`,
       );
     }
   });

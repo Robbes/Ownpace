@@ -80,7 +80,7 @@ export const en = {
   // most likely a deploy while the tab stayed open. The page never reloads by
   // itself, so the sentence says what a reload costs.
   'reload.newer':
-    'A newer version of this page is available: reload the page to continue; anything you have not saved yet is lost.',
+    'There is a newer version of this page. Reload the page to go on. Anything you have not saved yet will be lost.',
   'reload.button': 'Reload the page',
   // In place of the app, a page or a part of one that could not be drawn
   // (workplan 0145, `FaultBoundary.tsx`): what happened, then what a reload
@@ -209,7 +209,7 @@ export const nl: Record<keyof typeof en, string> = {
   'link.unreadable':
     'Er ging iets mis op deze pagina. Probeer het later opnieuw; blijft het misgaan, vraag dan de persoon die u de link stuurde om contact op te nemen met support.',
   'reload.newer':
-    'Er is een nieuwere versie van deze pagina. Laad de pagina opnieuw; wat u niet had opgeslagen, gaat daarbij verloren.',
+    'Er is een nieuwere versie van deze pagina. Laad de pagina opnieuw. Wat u niet had opgeslagen, gaat daarbij verloren.',
   'reload.button': 'Pagina opnieuw laden',
   'fault.updated': 'Ownpace is bijgewerkt. Voor dit deel van de pagina is de nieuwe versie nodig.',
   'fault.notLoaded': 'Dit deel van de pagina kon niet worden geladen. Controleer eerst de verbinding.',

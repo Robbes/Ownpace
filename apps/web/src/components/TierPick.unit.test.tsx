@@ -180,7 +180,7 @@ describe('a pick', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Order with obligation to pay' }));
     await waitFor(() => expect(pickTier).toHaveBeenCalledWith({ tierId: 'small', priceEur: 5 }));
     expect(await screen.findByRole('status')).toHaveTextContent(
-      "Done: Small's pace and data room are yours now, and each month bills at least Small.",
+      "Done. You now have Small's pace and data room, and each month you pay at least the Small price.",
     );
     expect(screen.getByText('You picked Small. Each month bills at least Small, until you lower it.')).toBeVisible();
     expect(screen.queryByRole('alertdialog')).toBeNull();

@@ -559,7 +559,7 @@ describe("the link holder's ending, when nothing was stored", () => {
       reason: 'You signed in to Google as personal@gmail.com, but this migration reads someone@example.org.',
       link: 'works',
     });
-    expect(page).toContain('your link still works');
+    expect(page).toContain('Your link still works.');
     expect(page).not.toMatch(/for a new one/);
     expect(page).toContain('Nothing was stored');
   });
@@ -570,8 +570,42 @@ describe("the link holder's ending, when nothing was stored", () => {
     // "still works"; it says what is known, and what to do.
     const page = grantResultPage({ ok: false, reason: 'Permission was not given at Google.', link: 'unused' });
     expect(page).toContain('Permission was not given at Google.');
-    expect(page).toContain('your link was not used up, so you can open it again');
+    expect(page).toContain('Your link was not used up, so you can open it again.');
     expect(page).not.toMatch(/still works|for a new one/);
+  });
+
+  /**
+   * THE SAME SENTENCE, ONCE (workplan 0189 T10). A reason that already says
+   * that nothing was stored was followed by a line that opened with the same
+   * words: *"… Nothing was stored. Sign out of Google in this browser, then
+   * use the link again."* and under it *"Nothing was stored, and your link
+   * still works."* The closing line says the rest now.
+   */
+  it.each([
+    ['en', undefined, 'Nothing was stored'],
+    ['nl', undefined, 'Er is niets opgeslagen'],
+    ['nl', 'informal', 'Er is niets opgeslagen'],
+  ] as const)('%s %s: says that nothing was stored once, where the reason says it already', (locale, register, words) => {
+    for (const link of ['works', 'unused', undefined] as const) {
+      const page = grantResultPage(
+        { ok: false, reason: `It went wrong. ${words}. Try again.`, ...(link ? { link } : {}) },
+        locale,
+        register,
+      );
+      expect(page.split(words).length - 1, `${locale} ${link ?? 'spent'}`).toBe(1);
+    }
+  });
+
+  it('still says it, as a sentence of its own, where the reason does not', () => {
+    expect(grantResultPage({ ok: false, reason: 'Permission was not given at Google.', link: 'unused' })).toContain(
+      'Nothing was stored. Your link was not used up, so you can open it again.',
+    );
+    expect(grantResultPage({ ok: false, reason: 'Er is geen toestemming gegeven.', link: 'works' }, 'nl')).toContain(
+      'Er is niets opgeslagen. Uw link werkt nog.',
+    );
+    expect(grantResultPage({ ok: false, reason: 'Er is geen toestemming gegeven.' }, 'nl', 'informal')).toContain(
+      'Er is niets opgeslagen. Heb je een link gekregen, vraag de persoon die hem stuurde dan om een nieuwe.',
+    );
   });
 
   it('escapes the reason it is handed', () => {

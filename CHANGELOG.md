@@ -49,6 +49,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   migratie gaat dan verder waar die was gebleven."*, as the screens say it. After a rollback it
   reads *"If you changed the MX record for your mail, change it back yourself. Ownpace does not
   change DNS."* The digest's Dutch footer says *"Open de app om te zien wat u kunt doen."*
+- **Getting in and Billing, in plain English** (0189 T10). A page that has a newer version says
+  *"There is a newer version of this page. Reload the page to go on. Anything you have not saved yet
+  will be lost."* Outside the Alpha, Billing's line under its title reads *What you use and what you
+  pay*, and after a pick *"Done. You now have Small's pace and data room, and each month you pay at
+  least the Small price."* The request form's hint is one sentence: *"A guess is fine, because your
+  package follows what you actually copy."*
+- ***Not measured: …*, in one shape** (0189 T10). A test of an account that could not find something
+  out said *"Unmeasured — the probe was refused: …"* in fifteen sentences. Three already said *"Not
+  measured: …"*, in a tester's words. All of them do now, and in Dutch *"Niet gemeten: …"*. The long
+  dash is gone from every sentence of the screens. What was measured before keeps its words until
+  the next test.
+- **The page after a sign-in says *Nothing was stored* once** (0189 T10). After a sign-in with
+  another account it said so in the reason, and again in the line under it. The line under it says
+  the rest now: *"Your link still works."* Where the reason does not say it, the page says *"Nothing
+  was stored. Your link still works."* The same in Dutch, formal and informal.
 - **The no mail, the recommendation card and the request page no longer say that a person reads
   what you send** (0177, 0189). The mail closed *"Reply to this email. A person reads it."* and
   *"Beantwoord dan deze e-mail. Een mens leest uw antwoord."* The owner: *"that is over the top:

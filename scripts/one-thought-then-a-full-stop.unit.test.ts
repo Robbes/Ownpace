@@ -271,11 +271,11 @@ export function linesOf(markdown: string): Text[] {
  */
 const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both', Counts>>>>> = {
   'apps/web/src/i18n/strings/addresses.ts': { en: { semicolon: 2, colon: 1 }, nl: { semicolon: 2, colon: 2 } },
-  'apps/web/src/i18n/strings/app.ts': { en: { semicolon: 4, colon: 2 }, nl: { semicolon: 3, colon: 1 } },
-  'apps/web/src/i18n/strings/billing.ts': { en: { semicolon: 9, colon: 9, long: 3 }, nl: { semicolon: 12, colon: 12, long: 2 } },
+  'apps/web/src/i18n/strings/app.ts': { en: { semicolon: 3, colon: 1 }, nl: { semicolon: 2, colon: 1 } },
+  'apps/web/src/i18n/strings/billing.ts': { en: { semicolon: 9, colon: 9, long: 3 }, nl: { semicolon: 11, colon: 12, long: 2 } },
   'apps/web/src/i18n/strings/confirm.ts': { en: { semicolon: 13, colon: 9, long: 4 }, nl: { semicolon: 12, colon: 8, long: 7 } },
   'apps/web/src/i18n/strings/confirmed.ts': { en: { semicolon: 3, colon: 1 }, nl: { semicolon: 3, colon: 1 } },
-  'apps/web/src/i18n/strings/connect.ts': { en: { dash: 1, semicolon: 35, colon: 27, long: 15 }, nl: { dash: 1, semicolon: 39, colon: 29, long: 17 } },
+  'apps/web/src/i18n/strings/connect.ts': { en: { semicolon: 35, colon: 27, long: 15 }, nl: { semicolon: 39, colon: 29, long: 17 } },
   'apps/web/src/i18n/strings/finish.ts': {},
   'apps/web/src/i18n/strings/gifts.ts': { en: { colon: 5 }, nl: { colon: 8 } },
   'apps/web/src/i18n/strings/grant.ts': { en: { semicolon: 3, colon: 8, long: 5 }, nl: { colon: 7, long: 3 } },
@@ -284,7 +284,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/people.ts': { en: { semicolon: 2, colon: 4 }, nl: { semicolon: 2, colon: 8 } },
   'apps/web/src/i18n/strings/queues.ts': { en: { semicolon: 5, colon: 11, long: 3 }, nl: { semicolon: 8, colon: 10, long: 3 } },
   'apps/web/src/i18n/strings/report.ts': { en: { semicolon: 1, colon: 3, long: 2 }, nl: { colon: 3, long: 2 } },
-  'apps/web/src/i18n/strings/sign-in.ts': { en: { semicolon: 5, colon: 4 }, nl: { semicolon: 3, colon: 6 } },
+  'apps/web/src/i18n/strings/sign-in.ts': { en: { semicolon: 5, colon: 4 }, nl: { semicolon: 2, colon: 6 } },
   'apps/web/src/i18n/strings/start.ts': { en: { dash: 1, semicolon: 2, colon: 10, long: 1 }, nl: { dash: 1, semicolon: 3, colon: 10 } },
   'apps/web/src/i18n/strings/verify.ts': { en: { semicolon: 4, colon: 4, long: 2 }, nl: { semicolon: 3, colon: 5, long: 2 } },
   'apps/web/src/i18n/strings/who-writes.ts': { en: { semicolon: 5, colon: 4, long: 2 }, nl: { semicolon: 5, colon: 6, long: 1 } },

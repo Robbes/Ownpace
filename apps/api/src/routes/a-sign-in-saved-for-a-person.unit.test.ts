@@ -118,7 +118,7 @@ const READ_WITH_NO_TOKEN = (() => {
   const face = {
     answer: 'unknown',
     reason: 'refused',
-    detail: 'Unmeasured — the stored credentials carry no clientId/refreshToken pair to read the grant from.',
+    detail: 'Not measured: the stored credentials carry no clientId/refreshToken pair to read the grant from.',
   };
   return { domains: { mail: face, calendar: face, contact: face, file: face, task: face } };
 })();

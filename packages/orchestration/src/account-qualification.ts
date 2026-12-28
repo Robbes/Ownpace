@@ -410,8 +410,8 @@ async function askListable(
       answer: 'unknown',
       reason: 'refused',
       ...inBoth({
-        en: `Unmeasured — the probe was refused: ${words}`,
-        nl: `Niet gemeten — de controle werd geweigerd: ${words}`,
+        en: `Not measured: the probe was refused: ${words}`,
+        nl: `Niet gemeten: de controle werd geweigerd: ${words}`,
       }),
       ...(typedHost ? { said: whatHappened(err) } : {}),
       ...(typedHost && loginWasRefused(err) ? { refusedLogin: true as const } : {}),
@@ -1011,8 +1011,8 @@ export async function qualifyCirruxDrive(
       answer: 'unknown',
       reason: 'refused',
       ...inBoth({
-        en: `Unmeasured — Cirrux Drive refused: ${words}`,
-        nl: `Niet gemeten — Cirrux Drive weigerde: ${words}`,
+        en: `Not measured: Cirrux Drive refused: ${words}`,
+        nl: `Niet gemeten: Cirrux Drive weigerde: ${words}`,
       }),
     };
   }
@@ -1364,10 +1364,10 @@ export function domainsToScopes(
 
 const DWD_UNMEASURED: Bilingual = {
   en:
-    "Unmeasured — a service-account key's scopes live in the Workspace admin " +
+    "Not measured: a service-account key's scopes live in the Workspace admin " +
     'console domain-wide delegation grant, which no token response enumerates.',
   nl:
-    'Niet gemeten — wat een serviceaccount-sleutel mag lezen, staat bij de domeinbrede delegatie in ' +
+    'Niet gemeten: wat een serviceaccount-sleutel mag lezen, staat bij de domeinbrede delegatie in ' +
     'de Admin-console van Workspace, en Google noemt het niet in zijn antwoord.',
 };
 
@@ -1733,8 +1733,8 @@ export async function qualifyArchive(
       answer: 'unknown',
       reason: 'refused',
       ...inBoth({
-        en: `Unmeasured — the archive could not be opened: ${words}`,
-        nl: `Niet gemeten — het archief kon niet worden geopend: ${words}`,
+        en: `Not measured: the archive could not be opened: ${words}`,
+        nl: `Niet gemeten: het archief kon niet worden geopend: ${words}`,
       }),
     };
   }
@@ -1862,8 +1862,8 @@ export async function readGoogleGrant(
     } catch {
       // Not the parser's message: it quotes the start of the body.
       return notRead({
-        en: 'Unmeasured — Google answered something that is not a token.',
-        nl: 'Niet gemeten — Google gaf een antwoord dat geen token is.',
+        en: 'Not measured: Google answered something that is not a token.',
+        nl: 'Niet gemeten: Google gaf een antwoord dat geen token is.',
       });
     }
     return { ok: true, granted: new Set((token.scope ?? '').split(' ').filter(Boolean)) };
@@ -1877,8 +1877,8 @@ export async function readGoogleGrant(
     if (plain) return notRead(plainFailureText(plain), plain);
     const words = withoutABody(err instanceof Error ? err.message : String(err));
     return notRead({
-      en: `Unmeasured — the token exchange failed: ${words}`,
-      nl: `Niet gemeten — het ophalen van een token mislukte: ${words}`,
+      en: `Not measured: the token exchange failed: ${words}`,
+      nl: `Niet gemeten: het ophalen van een token mislukte: ${words}`,
     });
   }
 }
