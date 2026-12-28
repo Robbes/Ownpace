@@ -60,6 +60,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   measured: …"*, in a tester's words. All of them do now, and in Dutch *"Niet gemeten: …"*. The long
   dash is gone from every sentence of the screens. What was measured before keeps its words until
   the next test.
+- **The page after a sign-in says *Nothing was stored* once** (0189 T10). After a sign-in with
+  another account it said so in the reason, and again in the line under it. The line under it says
+  the rest now: *"Your link still works."* Where the reason does not say it, the page says *"Nothing
+  was stored. Your link still works."* The same in Dutch, formal and informal.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

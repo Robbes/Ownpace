@@ -513,10 +513,11 @@ one of them.
    *Toegangslink maken* ([`grant-links.md`](./grant-links.md), *Issuing one*).
    - Open it in a private window, press *Doorgaan met Google als …* on the account's card, and at
      Google sign in with the second Google account (*Before you start*).
-     **Expect:** it is refused. The page after Google names both addresses and says *"Er is
-     niets opgeslagen, en uw link werkt nog."* / *"Nothing was stored, and your link still
-     works."* If Google's own screen stops the account first, it is not on the test-user list:
-     add it and try again. That is not a result for this step.
+     **Expect:** it is refused. The page after Google names both addresses, says *"Er is
+     niets opgeslagen."* once, and ends *"Uw link werkt nog."* In English: *"Nothing was
+     stored."* once, and *"Your link still works."* If Google's own screen stops the account
+     first, it is not on the test-user list: add it and try again. That is not a result for
+     this step.
    - Open it again and sign in as A. **Expect:** it is accepted.
    - Open it a third time. **Expect:** it cannot be used. The grant page says *"Deze link werkt
      niet meer. Misschien is hij al gebruikt of verlopen, …"* / *"This link no longer works. It may
