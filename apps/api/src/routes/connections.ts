@@ -927,8 +927,8 @@ router.post('/:id/test', authenticate, async (req: AuthenticatedRequest, res: Re
       return void res.json({
         ok: false,
         reason:
-          `Waiting for ${name}: they have not signed in yet with the grant link, so there is ` +
-          'nothing to test. Nothing is wrong with this account.',
+          `Waiting for ${name}: they have not signed in with the grant link yet, so there is ` +
+          'nothing to test. The account itself is fine.',
         outcome: { code: 'waitingForPerson', person: name },
       });
     }

@@ -17,7 +17,7 @@ Soverin verkoopt twee soorten mailbox. Een persoonlijke mailbox bewaart zijn age
 
 ### Soverin {#soverin}
 
-Kies bij **Waar gaat het naartoe?** **Soverin toevoegen** onder **Een nieuw account**, in elke rij waarvan de gegevens daarheen gaan: e-mail, agenda's, contacten of taken. Eén formulier voegt het account voor allemaal toe. De servers zijn al ingevuld, ingeklapt onder **Serverinstellingen (ingevuld voor Soverin)**, met de regel **Vooraf ingevuld met de gepubliceerde instellingen van Soverin, gelezen op …. Test controleert deze.** Het zijn de waarden die Soverin publiceert, niet gemeten waarden: de test meet ze.
+Kies bij **Waar gaat het naartoe?** **Soverin toevoegen** onder **Een nieuw account**, in elke rij waarvan de gegevens daarheen gaan: e-mail, agenda's, contacten of taken. Eén formulier voegt het account voor allemaal toe. De servers zijn al ingevuld, ingeklapt onder **Serverinstellingen (ingevuld voor Soverin)**, met de regel **Vooraf ingevuld met de gepubliceerde instellingen van Soverin, gelezen op …. Testen controleert ze.** Het zijn de waarden die Soverin publiceert, niet gemeten waarden: de test meet ze.
 
 - **Host**: `caldav.soverin.net`, de server voor agenda's en contacten.
 - **Poort**: `443`.

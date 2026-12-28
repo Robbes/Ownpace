@@ -75,9 +75,11 @@ describe('probeText — the deadline and the floor (2026-09-02)', () => {
   it('a probe that did not answer says so, with the seconds, in both languages', () => {
     const late: ProbeOutcome = { code: 'timedOut', seconds: 20 };
     expect(probeText(en, late, 'ignored')).toBe(
-      'No answer within 20 seconds; kept anyway, so test later.',
+      'No answer came within 20 seconds. The account is saved anyway. Test it again later.',
     );
-    expect(probeText(nl, late, 'ignored')).toContain('binnen 20 seconden');
+    expect(probeText(nl, late, 'ignored')).toBe(
+      'Er kwam binnen 20 seconden geen antwoord. Het account is wel bewaard. Test het later opnieuw.',
+    );
   });
 
   it('an archive inside the migration\u2019s target says the counts come later, in both languages', () => {

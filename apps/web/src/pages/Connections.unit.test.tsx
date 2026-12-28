@@ -2214,7 +2214,7 @@ describe('what is standing against a connection (workplan 0094 T5)', () => {
     // The remedy, said for THIS row: the button it shows, and no trip to "the
     // Accounts page" somebody is already on (UX sweep 2026-10-17).
     expect(
-      screen.getByText(/The connection to this account has expired\. Press Replace credentials on this row:/),
+      screen.getByText(/The connection to this account has expired\. Press Replace credentials on this row\. The migration then carries on/),
     ).toBeTruthy();
     expect(screen.queryByText(/On the Accounts page/)).toBeNull();
     // And, because the category does not say which of the two sides failed:
@@ -2244,7 +2244,7 @@ describe('what is standing against a connection (workplan 0094 T5)', () => {
 
     const line = (await screen.findByText('Acme mail')).closest('span');
     expect(line?.textContent).toMatch(
-      /The connection to this account has expired\. Press Reconnect on this row: the migration then carries on/,
+      /The connection to this account has expired\. Press Reconnect on this row\. The migration then carries on/,
     );
     expect(line?.textContent).not.toContain('Replace credentials');
     expect(line?.textContent).not.toContain('Accounts page');
@@ -2274,7 +2274,7 @@ describe('what is standing against a connection (workplan 0094 T5)', () => {
       );
       const line = (await screen.findByText('Acme mail')).closest('span');
       expect(line?.textContent).toContain(
-        'De verbinding met dit account is verlopen. Druk hier op Inloggegevens vervangen: de migratie gaat dan verder',
+        'De verbinding met dit account is verlopen. Druk hier op Inloggegevens vervangen. De migratie gaat dan verder',
       );
     } finally {
       globalThis.localStorage.removeItem('ownpace.locale');

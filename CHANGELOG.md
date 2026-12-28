@@ -18,6 +18,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   sign-in line reads *"Google tells Ownpace which address signed in. Only that account will work."*
   In English a question followed by *Then* is one sentence: *"If you do not know the password, stop
   here and do this together with {who}."* The informal Dutch follows each change.
+- **Connecting an account, one thought at a time** (0189 T10). A test that got no answer says *"Er
+  kwam binnen 20 seconden geen antwoord. Het account is wel bewaard. Test het later opnieuw."* In
+  English a question followed by *Then* is one sentence: *"If this is the right account, press
+  {button}."* The line about somebody else's accounts says in English what the Dutch says: *"They
+  connect their own accounts, so their passwords never reach you."* Three Dutch lines called the
+  button *Test*, and it reads *Testen*. They say *"Testen controleert ze."* now, and so do three
+  guides.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

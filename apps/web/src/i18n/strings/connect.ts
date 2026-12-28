@@ -20,7 +20,7 @@ export const en = {
   // that half is said there, by `account.consent.pasteToken`.
   'account.google.connect.hint': 'Opens Google’s sign-in page, where you give Ownpace access to this account.',
   'account.google.connect.needsDomains':
-    'Tick what to migrate first; the consent asks only for that.',
+    'First tick what to migrate. Google then asks permission only for that.',
   'account.google.connect.needsClient': 'Enter the Client ID and client secret first.',
   // One sentence for every provider's consent: what lands is the same
   // token in the same box, and the same save-and-test follows.
@@ -30,7 +30,7 @@ export const en = {
   // looks, and presses the form's own button. {button} is that button's name,
   // {connect} the provider's.
   'account.consent.whose':
-    'You signed in as {account}. Nothing is saved yet. Is this the right account? Then press {button}. If not, press {connect} again and sign in with the right one.',
+    'You signed in as {account}. Nothing is saved yet. If this is the right account, press {button}. If it is not, press {connect} again and sign in with the right one.',
   'account.consent.whoseUnknown':
     '{provider} did not say which account signed in. Nothing is saved yet. Did you sign in as {account}? Then press {button}. If not, press {connect} again and sign in as {account}.',
   // The arm that must never be silent (workplan 0114): a credential field
@@ -523,7 +523,7 @@ export const en = {
   // failure.authExpired sends somebody to this page and names both buttons,
   // the row names the one beside it (UX sweep 2026-10-17).
   'connections.standing.authExpired':
-    'The connection to this account has expired. Press {button} on this row: the migration then carries on from where it stopped, and nothing is lost.',
+    'The connection to this account has expired. Press {button} on this row. The migration then carries on from where it stopped, and nothing is lost.',
   // On a row its person signed in to through their link (workplan 0189 T2): the
   // row has no *Reconnect*, and the sentence above named one. A new link asks
   // them again.
@@ -546,11 +546,12 @@ export const en = {
   'probe.noProbe': 'A {kind} connection cannot be tested yet.',
   // The deadline (2026-09-02): unknown, not refused, and the connection is
   // kept so it can be tested again.
-  'probe.timedOut': 'No answer within {seconds} seconds; kept anyway, so test later.',
+  'probe.timedOut':
+    'No answer came within {seconds} seconds. The account is saved anyway. Test it again later.',
   // A person's sign-in account that none of their migrations holds a
   // sign-in for yet (0174 §8.2): the API's `reason` in the same words.
   'probe.waitingForPerson':
-    'Waiting for {person}: they have not signed in yet with the grant link, so there is nothing to test. Nothing is wrong with this account.',
+    'Waiting for {person}: they have not signed in with the grant link yet, so there is nothing to test. The account itself is fine.',
   // The export is in the migration's own file target (0116 T4, the relay), and
   // a connection is tested before any migration names one. Unknown, never a
   // measured no — the owner's answer of 2026-09-20.
@@ -642,7 +643,7 @@ export const en = {
   // account's it is saved as, or the account has no address to show
   // (2026-12-23, workplan 0108 T8 (e)). {button} is the row's own, Reconnect.
   'connections.signIn.another':
-    'This account is saved as {named}, but it is signed in as {account}. What is copied from it can be {account}’s. Is {named} right? Then press {button} and sign in as {named}. Is {account} right? Then press {button} and fill that in as the username first.',
+    'This account is saved as {named}, but it is signed in as {account}. So what is copied from it may be {account}’s. If {named} is right, press {button} and sign in as {named}. If {account} is right, press {button} and first fill that in as the username.',
   'connections.signIn.whose': 'This account is signed in as {account}.',
   'connections.ok': 'Reached it. The credentials still work.',
   'connections.failed': 'Could not reach it.',
@@ -897,7 +898,7 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.googleFaces': 'Wat dit account gaat leveren',
   'account.google.connect.hint': 'Opent de aanmeldpagina van Google, waar u Ownpace toegang geeft.',
   'account.google.connect.needsDomains':
-    'Vink eerst aan wat u wilt migreren; de toestemming vraagt alleen daarom.',
+    'Vink eerst aan wat u wilt migreren. Google vraagt dan alleen daarvoor toestemming.',
   'account.google.connect.needsClient': 'Vul eerst de Client-ID en het clientsecret in.',
   'account.consent.received': 'Aangemeld. Het account wordt opgeslagen en getest.',
   'account.consent.whose':
@@ -1106,7 +1107,7 @@ export const nl: Record<keyof typeof en, string> = {
   'account.soverinMailHost': 'Mailserver',
   'account.soverinMailHost.hint': 'Alleen nodig als dit account ook e-mail gaat ontvangen.',
   'account.soverinMailHost.why':
-    'Agenda’s, taken en contacten hebben geen mailserver nodig. Test meet wat de host die u invult daadwerkelijk kan ondersteunen.',
+    'Agenda’s, taken en contacten hebben geen mailserver nodig. Testen meet wat de host die u invult daadwerkelijk kan ondersteunen.',
   'account.soverinMailPort': 'Mailpoort',
   'account.cirruxAppPassword.hint': 'Een app-wachtwoord van het tabblad Passwords van de mailbox in Cirrux Mail.',
   'account.cirruxAppPassword.why':
@@ -1125,7 +1126,7 @@ export const nl: Record<keyof typeof en, string> = {
   'account.infomaniakMailPassword.why':
     'In de Manager: Mail Service → het domein → het adres → Devices → Add a device, met No user. Infomaniak weigert een app-wachtwoord voor mail. Het toont het nieuwe wachtwoord één keer, en u kunt het daar later wijzigen. Laat beide mailboxvakken leeg als er geen mail meegaat.',
   'account.providerDefaults.note':
-    'Vooraf ingevuld met de gepubliceerde instellingen van {provider}, gelezen op {seen}. Test controleert deze.',
+    'Vooraf ingevuld met de gepubliceerde instellingen van {provider}, gelezen op {seen}. Testen controleert ze.',
   'account.sourceUsername': 'Gebruikersnaam',
   'account.sourcePassword': 'Wachtwoord',
   'account.targetUsername': 'Gebruikersnaam',
@@ -1189,9 +1190,8 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.type': 'Aanbieder',
   'connections.name': 'Naam voor dit account',
   'connections.title': 'Accounts',
-  'connections.intro':
-    'De accounts waarmee uw migraties inloggen. Test controleert met alleen-lezen.',
-  'connections.none': 'Nog geen accounts. Bij het starten van uw eerste migratie worden ze toegevoegd.',
+  'connections.intro': 'Hier staan de accounts voor uw migraties. Testen controleert ze en leest alleen.',
+  'connections.none': 'Er zijn nog geen accounts. U voegt ze toe als u uw eerste migratie start.',
   'connections.sources': 'Bronnen',
   'connections.targets': 'Bestemmingen',
   'connections.test': 'Testen',
@@ -1210,7 +1210,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Logt in met deze en één andere verbinding; test deze om te weten welke.',
   'connections.standing.thisSide': 'Het ging mis bij dit account.',
   'connections.standing.authExpired':
-    'De verbinding met dit account is verlopen. Druk hier op {button}: de migratie gaat dan verder waar die stopte, en er gaat niets verloren.',
+    'De verbinding met dit account is verlopen. Druk hier op {button}. De migratie gaat dan verder waar die was gebleven. Er gaat niets verloren.',
   'connections.standing.authExpired.theirs':
     'De aanmelding bij dit account is beëindigd. Maak een nieuwe toegangslink voor {person}. Na het aanmelden gaat de migratie verder waar die stopte, en er gaat niets verloren.',
   'probe.connected': 'Verbonden.',
@@ -1219,7 +1219,7 @@ export const nl: Record<keyof typeof en, string> = {
   'probe.targetStatus.check': 'Controleer de host en de poort.',
   'probe.noProbe': 'Een {kind}-verbinding kan nog niet worden getest.',
   'probe.timedOut':
-    'Geen antwoord binnen {seconds} seconden; toch bewaard, dus test later opnieuw.',
+    'Er kwam binnen {seconds} seconden geen antwoord. Het account is wel bewaard. Test het later opnieuw.',
   'probe.waitingForPerson':
     'Wacht op {person}: die heeft zich nog niet aangemeld met de toegangslink, dus er valt niets te testen. Er is niets mis met dit account.',
   'probe.countedAtPreflight':
