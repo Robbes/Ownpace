@@ -4,6 +4,33 @@
 
 ## Status — 2026-12-28 (update this block at the end of every session)
 
+**2026-12-28, evening: nodemailer 11.1.0, in a pull request of its own.** The morning's entry left it
+out (#2585), because 11.0.0 refuses addresses that release 10 repaired, and said that it would go in
+with the product's own address forms tried against it first. They are tried now. **What was read:**
+the package the lockfile pins (`sha512-Bg69Z1Pb…`), its changelog and its `mailer/index.js`. A
+sender that is no address throws `EENVELOPE`. A recipient that is none is left out of the envelope
+and named in the result's `rejected`, and with no recipient left the send throws. 11.0.1, 11.0.2
+and 11.1.0, all of 2026-12-22, mend its HTTP client and where an OAuth2 token is fetched from,
+neither of which the product uses: it logs in with a user and a password or not at all, and hands
+an attachment over as bytes. 11.1.0 is six days old, past the three-day floor. **What was tried**,
+through `smtp-transport.ts` itself and a mail server of the test's own that writes down the
+envelope (`an-address-the-mail-library-refuses.unit.test.ts`): the two sender forms the settings
+file names, a bare address and a name in quotes before an address in angle brackets, arrive with
+the envelope sender they had; every recipient of a list gets its own RCPT; a reporter stands in
+Reply-To. An entry that is no address gets no mail and nothing is made of it, while the good
+recipients beside it get theirs: an address where a name stands before another in angle brackets,
+two addresses in angle brackets, text after the address, an address inside quotes, white space in
+the domain, a comment never closed. Each of those as the only recipient, and a sender inside
+quotes, fails the send before anything is said to the server. Run against 10.6.11, eleven of the
+eighteen cases fail, the ones that say an entry is refused. **Two things the trying showed, both
+open, neither new with release 11.** A comma or a semicolon inside one entry is a list to the
+library, so one entry can name two mailboxes; the transport hands an entry on as it got it, and
+that an entry is one address is held where an address comes in. And the transport does not report
+a recipient that was left out, by the library or by the server. **Six releases followed 11.1.0**,
+11.2.0 of 2026-12-25 to 11.4.1 of 2026-12-27: DKIM and MIME mends, a rule for what a connection URL
+may set, and in 11.4.1 an address parser that reads a long address in linear time. 11.4.1 passes
+the three-day floor on 2026-12-30; Dependabot will propose it.
+
 **2026-12-28: Node 26.15.1, for alpha.53.** Dependabot proposed it for the four `FROM node:` lines
 (#2581) and cannot move the Windows payload's sums, so one pull request carries both.
 `node:26.15.1-trixie-slim@sha256:a74d6378…`, the digest Docker Hub's own tag list gives, pushed
