@@ -1,6 +1,6 @@
 # ADR-0046: A rendering is compared by its parts, not by its bytes
 
-- **Status:** Accepted 2026-09-16; amended 5 times (latest 2026-09-28); consolidated 2026-10-03
+- **Status:** Accepted 2026-09-16; amended 6 times (latest 2026-12-28); consolidated 2026-10-03
   (ADR-0051). Built (0042 T7); the per-part hash does not yet reach the ledger (0042 T8 (e)).
 - **Date:** 2026-09-16; consolidated 2026-10-03
 - **Deciders:** owner
@@ -41,10 +41,11 @@
   paired by its Drive or Dropbox id** ([ADR-0030](./0030-relocation-is-positive-evidence.md)).
   So **nothing is refused for what it measured**. Tests: `a-deck-copied-once-not-nightly`,
   `a-paper-doc-exported-once`.
-- **`nativeFilePolicy` defaults to `refuse`**; the owner chooses per migration and per kind
-  (0042 T9), and every format carries every kind. `EXPORT_STABILITY` records the measurements,
-  taken through the connector like any caller (`an-instrument-that-cannot-take-its-own-reading`),
-  and decides nothing. The confirm screen names a kind left behind.
+- **Unset, `nativeFilePolicy` means `refuse`. The screens start each kind on an editable
+  format** (`SUGGESTED_FORMATS`; the owner, 2026-12-27), chosen per migration and per kind (0042
+  T9); every format carries every kind. `EXPORT_STABILITY` records the measurements, taken through
+  the connector like any caller (`an-instrument-that-cannot-take-its-own-reading`), and decides
+  nothing. The confirm screen names a kind left behind, over the chooser.
 
 ## Context
 
@@ -159,6 +160,35 @@ so its stored hash is the whole file's. `packages/core/src/a-paper-doc-exported-
 holds it, a rename included. Whether a Paper edit moves `content_hash` or only `server_modified`
 is 0150 open question 3 (b).
 
+### The screens start on a format that can be edited (2026-12-28)
+
+*"Not decided here: whether `export-office` becomes the default"* stood under the Decision
+since acceptance. The owner decided it for the screens on 2026-12-27, asked by workplan 0189
+(finding F14): *"Yes, editable by default"*. The owner's rule for the kinds of data is that every
+one is ticked (0153, 2026-12-22). Inside *Files* the flow did the opposite: four selects that
+each read *Leave behind*, so a family's Docs, Sheets and Slides stayed in Google unless somebody
+found them.
+
+- ***Start a migration* starts each kind on a format that can be edited**: Microsoft Office for
+  a Doc, a Sheet and a deck, and `.svg` for a Drawing. It is what the press *Use an editable
+  format for every kind* gives, from the same function (`editableFormats`, as
+  `SUGGESTED_FORMATS` in `apps/web/src/components/NativeFilePolicyChooser.tsx`), so the two
+  cannot differ. Office first for the reasons the Context gives: lossless, editable, and the
+  format whose Doc and Sheet the parts hash settles.
+- **A person still chooses, per migration and per kind.** *Leave behind* is the first entry of
+  every select, and a kind left behind is named with its count before Start, as before.
+- **`nativeFilePolicy` unset still means `refuse`** (`nativeFilePoliciesOf`). The screens send
+  every kind by name, so no migration they make depends on what unset means. A mapping file
+  written by hand, and a migration made before this, keep what they do: a migration that exists
+  does not begin to copy what its owner was told would stay.
+- **The count before Start carries the chooser where it names a kind left behind**
+  (`apps/web/src/components/confirm/FormatBeforeStart.tsx`). The sentence there said *choose
+  one*, on a screen with nothing to choose with and no way back. A save starts a new count, and
+  the tick for the old one is asked again.
+
+Held by `apps/web/src/pages/StartMigration.unit.test.tsx` (the flow starts on the format and
+sends it) and `apps/web/src/components/a-choice-asked-with-nothing-to-choose-with.unit.test.tsx`.
+
 ### Built, and not yet reaching the ledger (0042 T8 (e))
 
 Rules 1–4 are built, and rule 5 on the confirmed list (0042 T7), and none of it is reached: the file pass's `fetchRaw`
@@ -246,6 +276,10 @@ owner chose to amend this one, and the two rules carry over to a Paper doc uncha
   rules (workplan 0150 D8)*.
 - **2026-10-03** — Consolidated in place (ADR-0051). Rules 1–6 keep their numbers, and the 0042
   T7 letters that code cites stand beside them.
+- **2026-12-28** — Amended (workplan 0189 T13, finding F14; the owner, 2026-12-27: *"Yes,
+  editable by default"*): the screens start each kind on a format that can be edited, and the
+  count before Start carries the chooser. Unset still means `refuse`. Record: *The screens start
+  on a format that can be edited (2026-12-28)*.
 
 The full record, word for word as it read before this consolidation:
 [history/0046-a-rendering-is-compared-by-its-parts.md](./history/0046-a-rendering-is-compared-by-its-parts.md).

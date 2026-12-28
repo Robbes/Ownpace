@@ -63,12 +63,12 @@ export type NativeFilePolicyByKind = Readonly<Record<GoogleEditorKind, GoogleNat
 type ExportPolicy = Exclude<GoogleNativeFilePolicy, 'refuse'>;
 
 /**
- * Every kind left behind — what a migration nobody has chosen for does, and
- * so what the wizard starts from.
+ * Every kind left behind: what a migration does whose settings name no format
+ * (`nativeFilePoliciesOf`). A mapping file written by hand, or a migration
+ * made before the screens chose for it.
  *
- * Of the two ways this can disappoint somebody — "your Docs did not migrate,
- * and here is why" and "your Docs arrived as something you cannot edit" — only
- * the first is one they can still act on.
+ * It was also what *Start a migration* started from, until 2026-12-28. See
+ * `SUGGESTED_FORMATS`.
  */
 export const LEAVE_ALL_BEHIND: NativeFilePolicyByKind = {
   document: 'refuse',
@@ -149,6 +149,27 @@ export function editableFormats(
     drawing: pick('drawing'),
   };
 }
+
+/**
+ * WHAT *START A MIGRATION* STARTS FROM: a format that can be edited, for each
+ * kind (workplan 0189 T13, finding F14; the owner, 2026-12-27: *"Yes,
+ * editable by default"*. ADR-0046, amended 2026-12-28).
+ *
+ * It started from `LEAVE_ALL_BEHIND`. The owner's rule for the kinds of data
+ * is that every one is ticked, and inside *Files* the flow did the opposite
+ * for what most families keep in Drive: their Docs, Sheets and Slides stayed
+ * in Google unless somebody found four selects. Now they come along unless
+ * somebody chooses that they stay.
+ *
+ * The same answer as the press *Use an editable format for every kind*, from
+ * the same function, so the two cannot differ. A person still chooses per
+ * kind, and *Leave behind* is still the first entry of every select.
+ *
+ * Only the screens start here. A migration whose settings name no format
+ * still leaves every kind behind, so one that exists does not begin to copy
+ * what its owner was told would stay.
+ */
+export const SUGGESTED_FORMATS: NativeFilePolicyByKind = editableFormats(LEAVE_ALL_BEHIND);
 
 /** The kinds this choice leaves behind: set to leave, or to a format that does not carry them. */
 export function kindsLeftBehind(value: NativeFilePolicyByKind): ReadonlyArray<GoogleEditorKind> {

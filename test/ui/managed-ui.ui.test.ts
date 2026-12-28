@@ -8491,6 +8491,217 @@ describe('Start a migration remembers, on a phone, in Dutch (0189 T13)', () => {
 });
 
 /**
+ * GOOGLE DOCS ON THE WAY THROUGH *START A MIGRATION*, ON A PHONE, IN DUTCH
+ * (workplan 0189 T13, finding F14). The third screen starts each kind of
+ * Google's own documents on a format that can be edited (the owner,
+ * 2026-12-27), where it started on *Laten staan*. And the last screen, whose
+ * count says *Kies er een die wel zou passen*, now has the chooser under that
+ * sentence: it stood over a tick-box alone, three screens after the choice
+ * and with no way back. The unit tests hold what is sent and when the count
+ * is taken again. What only a browser shows is the walk itself: the selects
+ * as a phone draws them, the last screen with four more of them on it, and a
+ * save that the page's own count follows.
+ */
+describe('Google Docs through Start a migration, on a phone, in Dutch (0189 T13, F14)', () => {
+  it('starts each kind on a format, and the last screen lets a kind left behind be given one', async () => {
+    const { NEW, added } = startFlowFixtures();
+    const now = Date.now();
+    const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
+    const LEFT = { document: 'refuse', spreadsheet: 'export-office', presentation: 'export-office', drawing: 'export-office' };
+    const detail = {
+      ...(added[`GET /api/migrations/${NEW}`] as Record<string, unknown>),
+      name: 'Anna — Google Drive naar Nextcloud',
+      // The source connection's kind, as the detail route answers it.
+      sourceType: 'google_drive',
+      targetType: 'nextcloud',
+      syncConfig: { domains: ['file'], schedule: '0 2 * * *' },
+      sourceConfig: { nativeFilePolicies: LEFT },
+      updatedAt: at(0),
+    };
+    const counted = (seconds: number, refusedNative?: Record<string, number>) => ({
+      mappingId: NEW,
+      discovered: true,
+      domains: [
+        {
+          domain: 'file',
+          collections: 40,
+          items: 1900,
+          bytes: 1_200_000_000,
+          discoveredAt: at(seconds),
+          ...(refusedNative === undefined ? {} : { refusedNative }),
+        },
+      ],
+    });
+    const DISCOVERY = `GET /api/migrations/${NEW}/discovery`;
+    const SAVE = `PUT /api/migrations/${NEW}`;
+    Object.assign(added, {
+      'GET /api/connections': {
+        connections: [
+          { id: 'c0000000-0000-4000-8000-000000000001', role: 'source', kind: 'google_drive', displayName: 'Anna Drive', status: 'connected', createdAt: at(0), usedByMigrations: 0, knownValues: { username: 'anna@gmail.com' } },
+          { id: 'c0000000-0000-4000-8000-000000000002', role: 'target', kind: 'nextcloud', displayName: 'Anna Nextcloud', status: 'connected', createdAt: at(0), usedByMigrations: 0, knownValues: { url: 'https://cloud.example.org', username: 'anna' } },
+        ],
+      },
+      // The create door echoes the wizard's own word for the card. The detail route says the connection's kind.
+      'POST /api/migrations': new FromBody(() => ({ ...detail, sourceType: 'google-drive' })),
+      [`GET /api/migrations/${NEW}`]: detail,
+      // The first count names what the choice of the third screen leaves behind.
+      [DISCOVERY]: counted(60, { document: 412 }),
+      // The save answers as the door does, and the count that follows it names nothing.
+      [SAVE]: new FromBody((sent) => {
+        FIXTURES[DISCOVERY] = counted(180);
+        return new Answer(200, {}, { id: NEW, ...(sent as object), updatedAt: at(120) });
+      }),
+      [`GET /api/migrations/${NEW}/destination-space`]: {
+        pools: [
+          {
+            pool: 'cloud.example.org',
+            destination: 'cloud.example.org',
+            dataTypes: ['file'],
+            needBytes: 1_200_000_000,
+            capacity: { known: true, freeBytes: 20_000_000_000, totalBytes: 25_000_000_000, pool: 'cloud.example.org' },
+          },
+        ],
+      },
+    });
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+      await next('Volgende');
+      await page.getByRole('checkbox', { name: /^Google/ }).first().check({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+
+      // THE THIRD SCREEN: only the files of this account, and each kind on a format.
+      const google = page.getByRole('group', { name: 'Van Google' }); // start.what.from
+      for (const kind of ['E-mail', 'Agenda', 'Contacten', /^Taken/]) await google.getByRole('checkbox', { name: kind }).uncheck();
+      const chooser = google.getByRole('group', { name: 'Google Documenten, Spreadsheets, Presentaties en Tekeningen' });
+      await chooser.getByText('Dit zijn geen bestanden, dus wij maken er bestanden van.').waitFor({ timeout: 10_000 }); // account.nativePolicy.hint
+      const docs = chooser.getByLabel('Google Documenten', { exact: true });
+      expect(await docs.inputValue(), 'Docs start on a format').toBe('export-office');
+      expect(await chooser.getByLabel('Google Presentaties', { exact: true }).inputValue()).toBe('export-office');
+      await chooser.getByText('Alle vier de soorten komen aan als bestanden die u kunt bewerken.').waitFor(); // account.nativePolicy.allEditable
+      await expectItFitsAPhone(page, 'What moves, with Google Docs on a format');
+      // Somebody chooses to leave the Docs, as they still can.
+      await docs.selectOption('refuse');
+      await chooser.getByText('Google Documenten blijven staan in Google, elk met naam gemeld.').waitFor(); // account.nativePolicy.leftBehind
+      await next('Volgende');
+      await page.getByText('Verbonden als anna@gmail.com').first().waitFor({ timeout: 10_000 }); // start.connect.as
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Waar gaat het naartoe?' }).waitFor({ timeout: 10_000 });
+      await next('Klaarzetten');
+      // A Google address is one nobody takes along, so the address step asks. Nothing changes here.
+      await page.getByRole('heading', { level: 2, name: 'Uw nieuwe adres' }).waitFor({ timeout: 15_000 });
+      await page.getByRole('radio', { name: 'Nee, laat het zoals het is', exact: true }).check(); // start.address.no
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Controleren, dan starten' }).waitFor({ timeout: 15_000 });
+      const made = apiBodies.slice(bodiesBefore).find((b) => b.key === 'POST /api/migrations')?.body as {
+        sourceConfig: { nativeFilePolicies: unknown };
+      };
+      expect(made.sourceConfig.nativeFilePolicies, 'what the third screen chose is what the migration is made with').toEqual(LEFT);
+
+      // THE LAST SCREEN: the count names the Docs, and the chooser stands under it.
+      await page.getByText('412 Google Documenten', { exact: false }).first().waitFor({ timeout: 15_000 });
+      const tick = page.getByRole('checkbox', { name: /^Ik begrijp dat 412 Google Documenten/ }); // confirm.refusedAck
+      await tick.waitFor({ timeout: 10_000 });
+      const start = page.getByRole('button', { name: 'Starten', exact: true }); // start.check.start
+      expect(await start.isDisabled(), 'Start waits for the tick').toBe(true);
+      const here = page.getByRole('group', { name: 'Google Documenten, Spreadsheets, Presentaties en Tekeningen' });
+      expect(await here.getByRole('combobox').count(), 'a box for each kind on the last screen').toBe(4);
+      expect(await here.getByLabel('Google Documenten', { exact: true }).inputValue()).toBe('refuse');
+      const save = page.getByRole('button', { name: 'Dit formaat opslaan', exact: true }); // settings.exportPolicy.save
+      expect(await save.isDisabled(), 'nothing to save before a choice').toBe(true);
+      await expectItFitsAPhone(page, 'Check, then start, with the format under the count');
+
+      // A CHOICE, A SAVE, AND THE COUNT AGAIN: no tick is asked, and Start opens.
+      await page.getByRole('button', { name: 'Kies voor elke soort een bewerkbaar formaat', exact: true }).click(); // account.nativePolicy.editable
+      await save.click();
+      await tick.waitFor({ state: 'detached', timeout: 15_000 });
+      await page.waitForFunction(
+        () => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Starten' && !b.disabled),
+        undefined,
+        { timeout: 15_000 },
+      );
+      expect(await page.getByText('412 Google Documenten', { exact: false }).count(), 'the count before the save is gone').toBe(0);
+      expect(await here.getByLabel('Google Documenten', { exact: true }).inputValue(), 'what was chosen stays on screen').toBe('export-office');
+      const saved = apiBodies.slice(bodiesBefore).find((b) => b.key === SAVE)?.body;
+      expect(saved, 'every kind is named in the save').toEqual({
+        sourceConfig: {
+          nativeFilePolicies: { document: 'export-office', spreadsheet: 'export-office', presentation: 'export-office', drawing: 'export-office' },
+        },
+      });
+      await expectItFitsAPhone(page, 'Check, then start, after the format was saved');
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Google Docs through Start a migration, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * CONTINUING AFTER A PAUSE, ON A PHONE, IN DUTCH (workplan 0189 T14, finding
+ * F18; the owner, 2026-12-27). *Pauzeren* is one press. The way back was a
+ * page headed *Controleer en bevestig uw migratie*, with *Start migratie*
+ * greyed out until a count was in, fifteen minutes at most. A migration that
+ * copied before is now continued at once: the count is still taken and shown,
+ * and Start does not wait for it. The unit tests hold the rule and that the
+ * first start is as it was. What only a browser shows is the page a paused
+ * migration opens on, on a phone, with its count still coming and its button
+ * live.
+ */
+describe('continuing a paused migration, on a phone, in Dutch (0189 T14, F18)', () => {
+  it('is headed as a continue, and Start is open while the count is still coming', async () => {
+    const { NEW, added } = startFlowFixtures();
+    const detail = added[`GET /api/migrations/${NEW}`] as Record<string, unknown>;
+    Object.assign(added, {
+      // It ran for a while and was paused: 12,450 mails are in the new account.
+      [`GET /api/migrations/${NEW}`]: {
+        ...detail,
+        lastSyncAt: new Date(Date.now() - 86_400_000).toISOString(),
+        domainStatus: [
+          { domain: 'email', state: 'in_progress', itemsSynced: 12450, itemsFailed: 0, bytesTransferred: 2_100_000_000, itemsRetrying: 0, itemsNeedingDecision: 0 },
+        ],
+      },
+      // The count this page asks for has not landed.
+      [`GET /api/migrations/${NEW}/discovery`]: { mappingId: NEW, discovered: false, domains: [] },
+    });
+    Object.assign(FIXTURES, added);
+    const [missesBefore, askedBefore] = [apiMisses.length, apiAsked.length];
+    try {
+      const l = await open(`/mappings/${NEW}/confirm`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByRole('heading', { level: 2, name: 'Verder gaan met deze migratie' }).waitFor({ timeout: 15_000 }); // confirm.titleResume
+      await page.getByText('Deze migratie is gepauzeerd. Wat al gekopieerd is, blijft staan.', { exact: false }).waitFor(); // confirm.introResume
+      // The count is being taken, and says so.
+      await page.getByText('Wij tellen wat er in het oude account staat. Daar verandert niets.').waitFor({ timeout: 10_000 }); // discovery.scanning
+      const start = page.getByRole('button', { name: 'Start migratie', exact: true }); // confirm.start
+      expect(await start.isEnabled(), 'Start waits for the count on a continue').toBe(true);
+      expect(await page.getByText('U kunt starten zodra de inventarisatie binnen is', { exact: false }).count(), 'a line still says Start waits').toBe(0);
+      expect(await page.getByRole('heading', { name: 'Controleer en bevestig uw migratie' }).count()).toBe(0);
+      await expectItFitsAPhone(page, 'Review and start, as a continue');
+
+      await start.click();
+      await page.waitForURL('**/mappings', { timeout: 10_000 });
+      expect(apiAsked.slice(askedBefore), 'the press started the migration').toContain(`POST /api/migrations/${NEW}/start`);
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'continuing a paused migration, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
  * A SAVED ACCOUNT'S ADDRESS, PUT RIGHT ON A PHONE (workplan 0108 T8 (e),
  * 2026-12-24), as somebody does it whose account was saved with a typing
  * mistake: from its row on *Accounts*, in the panel that takes a new password

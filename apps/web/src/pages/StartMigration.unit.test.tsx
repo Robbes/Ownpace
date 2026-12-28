@@ -74,7 +74,14 @@ vi.mock('../services/mapping-service', async (importOriginal) => ({
   providerAccountsApi: { get: vi.fn() },
   providerClientsApi: { get: vi.fn() },
   connectionsApi: { list: vi.fn(), add: vi.fn(), addForPerson: vi.fn(), remove: vi.fn(), folders: vi.fn() },
-  mappingApi: { create: vi.fn(), start: vi.fn(), discover: vi.fn(), getDiscovery: vi.fn(), get: vi.fn() },
+  mappingApi: {
+    create: vi.fn(),
+    start: vi.fn(),
+    discover: vi.fn(),
+    getDiscovery: vi.fn(),
+    get: vi.fn(),
+    setNativeFilePolicies: vi.fn(),
+  },
   scopeManifestApi: { get: vi.fn() },
 }));
 
@@ -1224,6 +1231,65 @@ describe('Check, then start (screen 6)', () => {
     await screen.findByRole('heading', { level: 2, name: 'Check, then start' });
     for (const [input] of createMock.mock.calls) expect(input).not.toHaveProperty('recentOnly');
     expect(document.querySelector('[data-recent-only]')).toBeNull();
+  });
+
+  it('lets the format be chosen under the count that names what stays behind, and asks no tick after (0189 T13, F14)', async () => {
+    // The files migration was set up with its Paper docs left behind, and the
+    // count names two of them.
+    let counted = { discoveredAt: '2026-09-29T08:05:00Z', refusedNative: { paper: 2 } as Record<string, number> };
+    vi.mocked(mappingApi.get).mockImplementation(async (id: string) =>
+      id === 'm-mail'
+        ? detail(id, ['email'])
+        : ({
+            ...detail(id, ['file']),
+            sourceType: 'dropbox',
+            sourceConfig: { nativeFilePolicies: { paper: 'refuse' } },
+          } as Mapping),
+    );
+    vi.mocked(mappingApi.getDiscovery).mockImplementation(async (id: string) => ({
+      mappingId: id,
+      discovered: true,
+      domains: [
+        id === 'm-mail'
+          ? { domain: 'email' as const, collections: 1, items: 10, bytes: 1024, discoveredAt: '2026-09-29T08:05:00Z' }
+          : { domain: 'file' as const, collections: 1, items: 10, bytes: 1024, ...counted },
+      ],
+    }) as never);
+    vi.mocked(mappingApi.setNativeFilePolicies).mockImplementation(async (id, nativeFilePolicies) => ({
+      id,
+      sourceConfig: { nativeFilePolicies: { ...nativeFilePolicies } },
+      updatedAt: '2026-09-29T08:10:00Z',
+    }));
+    const user = userEvent.setup();
+    renderAt();
+    await toCheck(user);
+    const filesCard = (await screen.findByRole('heading', { level: 3, name: 'Files: Dropbox → Nextcloud' })).closest(
+      'section',
+    )!;
+
+    // The sentence that says to choose, the chooser under it, and the tick.
+    const paper = await within(filesCard).findByLabelText('Dropbox Paper docs');
+    expect(paper).toHaveValue('refuse');
+    expect(within(filesCard).getByRole('checkbox', { name: /will not be copied/ })).not.toBeChecked();
+    const start = screen.getByRole('button', { name: 'Start' });
+    expect(start).toBeDisabled();
+    // The mail migration has nothing to choose.
+    const mailCard = screen.getByRole('heading', { level: 3, name: 'Email: example.nl → Soverin' }).closest('section')!;
+    expect(within(mailCard).queryByRole('combobox')).toBeNull();
+
+    await user.selectOptions(paper, 'markdown');
+    counted = { discoveredAt: '2026-09-29T08:11:00Z', refusedNative: {} };
+    await user.click(within(filesCard).getByRole('button', { name: 'Save this format' }));
+
+    expect(mappingApi.setNativeFilePolicies).toHaveBeenCalledWith('m-files', { paper: 'markdown' });
+    // Counted again, for the files migration alone.
+    await vi.waitFor(() => expect(vi.mocked(mappingApi.discover).mock.calls.filter(([id]) => id === 'm-files')).toHaveLength(2));
+    expect(vi.mocked(mappingApi.discover).mock.calls.filter(([id]) => id === 'm-mail')).toHaveLength(1);
+    // The new count names nothing, so no tick is asked and Start opens.
+    await vi.waitFor(() => expect(start).toBeEnabled(), { timeout: 4000 });
+    expect(within(filesCard).queryByRole('checkbox', { name: /will not be copied/ })).toBeNull();
+    expect(within(filesCard).getByLabelText('Dropbox Paper docs')).toHaveValue('markdown');
+    expect(startMock).not.toHaveBeenCalled();
   });
 
   it('says a refused set-up under Set up, and asks again only for what was not made', async () => {
@@ -2408,6 +2474,102 @@ describe('Only one folder (0153 open question 5, item 4)', () => {
     await onTo(user, 'Connect your accounts');
     expect(screen.queryByText('More options')).toBeNull();
     expect(screen.queryByLabelText('Root folder path')).toBeNull();
+  });
+});
+
+/**
+ * GOOGLE'S OWN DOCUMENTS COME ALONG UNLESS A PERSON SAYS OTHERWISE (workplan
+ * 0189 T13, finding F14; the owner, 2026-12-27: *"Yes, editable by default"*).
+ *
+ * Every kind of data is ticked by default, by the owner's rule. Inside *Files*
+ * the flow did the opposite: four selects that each read *Leave behind, and
+ * report each one*. A family's Docs, Sheets and Slides stayed in Google unless
+ * somebody found the four boxes. The flow now starts each kind on a format
+ * that can be edited, and leaving a kind behind is still there to choose.
+ */
+describe('Google Docs, Sheets and Slides start on a format that can be edited (0189 T13, F14)', () => {
+  const createMock = vi.mocked(mappingApi.create);
+  const EDITABLE = {
+    document: 'export-office',
+    spreadsheet: 'export-office',
+    presentation: 'export-office',
+    drawing: 'export-office',
+  };
+
+  beforeEach(() => {
+    listMock.mockResolvedValue([
+      account({ id: 'c-drive', kind: 'google_drive', displayName: 'Anna Drive', knownValues: { username: 'anna@gmail.com' } }),
+      account({ id: 'c-cloud', role: 'target', kind: 'nextcloud', displayName: 'Anna Nextcloud', knownValues: { username: 'anna' } }),
+    ]);
+    vi.mocked(createPerson).mockResolvedValue({ ...ANNA, id: 'p-new' });
+    // These cases read the create's body; they stop at it.
+    createMock.mockRejectedValue(new Error('not made here'));
+  });
+
+  /** Google's files, and nothing else of Google's. */
+  async function onlyFilesFromGoogle(user: ReturnType<typeof userEvent.setup>) {
+    const google = screen.getByRole('group', { name: 'From Google' });
+    for (const type of ['Email', 'Calendar', 'Contacts', 'Tasks Experimental']) {
+      await user.click(within(google).getByRole('checkbox', { name: type }));
+    }
+    return google;
+  }
+
+  async function setUpTheDrive(user: ReturnType<typeof userEvent.setup>) {
+    await onTo(user, 'Connect your accounts');
+    await screen.findByText('Connected as anna@gmail.com');
+    await onTo(user, 'Where does it go?');
+    await user.click(setUp());
+    await vi.waitFor(() => expect(createMock).toHaveBeenCalled());
+  }
+
+  it('shows each kind on a format, says they can all be edited, and sends that', async () => {
+    const user = userEvent.setup();
+    renderAt();
+    await toWhatMoves(user, ['Google']);
+    const google = await onlyFilesFromGoogle(user);
+    expect(within(google).getByLabelText('Google Docs')).toHaveDisplayValue('Microsoft Office (.docx)');
+    expect(within(google).getByLabelText('Google Sheets')).toHaveDisplayValue('Microsoft Office (.xlsx)');
+    expect(within(google).getByLabelText('Google Slides')).toHaveDisplayValue('Microsoft Office (.pptx)');
+    expect(within(google).getByLabelText('Google Drawings')).toHaveDisplayValue('Image (.svg)');
+    expect(within(google).getByText('All four kinds arrive as files you can edit.')).toBeInTheDocument();
+    // Nothing on the screen says that a kind stays behind.
+    expect(within(google).queryByText(/stay behind in Google/)).toBeNull();
+
+    await setUpTheDrive(user);
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceType: 'google-drive',
+        sourceConfig: expect.objectContaining({ nativeFilePolicies: EDITABLE }),
+      }),
+    );
+  });
+
+  it('still leaves a kind behind where a person chooses that, and says which', async () => {
+    const user = userEvent.setup();
+    renderAt();
+    await toWhatMoves(user, ['Google']);
+    const google = await onlyFilesFromGoogle(user);
+    await user.selectOptions(within(google).getByLabelText('Google Slides'), 'Leave behind, and report each one');
+    expect(within(google).getByText('Google Slides stay behind in Google, each reported by name.')).toBeInTheDocument();
+
+    await setUpTheDrive(user);
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceConfig: expect.objectContaining({ nativeFilePolicies: { ...EDITABLE, presentation: 'refuse' } }),
+      }),
+    );
+  });
+
+  it('says in one line what happens to them, and folds the rest', async () => {
+    const user = userEvent.setup();
+    renderAt();
+    await toWhatMoves(user, ['Google']);
+    const google = screen.getByRole('group', { name: 'From Google' });
+    expect(within(google).getByText('These are not files, so we make a file of each one.')).toBeVisible();
+    // The old line called it a rendering, and its fold called leaving them behind the default.
+    expect(within(google).queryByText('They have no file format to copy, only a rendering Google makes.')).toBeNull();
+    expect(google).not.toHaveTextContent(/and default/);
   });
 });
 

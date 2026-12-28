@@ -310,10 +310,15 @@ and Office keep a file editable, and PDF is a picture of the document rather tha
 anyone can edit again. *Start a migration* says which kinds arrive as a PDF where you choose,
 under **Files** on **What moves?**, and so does the migration's own page.
 
-**`refuse` is still the default**, and still the honest one: nothing is copied and nothing is
-guessed at, each file is reported by name, and you decide. It is a decision rather than a
-recommendation: if you want to go on editing your files you want OpenDocument or Office, and PDF
-if you only need to keep what they look like.
+***Start a migration* starts each kind on a format you can edit** since 2026-12-28 (ADR-0046,
+amended): Microsoft Office for Docs, Sheets and Slides, and SVG for Drawings. You can choose
+another format for each kind there, or leave a kind behind. The last screen names every kind
+left behind, with the same choice under it.
+
+**In a mapping file, `refuse` is still what an unset `nativeFilePolicy` means**: nothing is
+copied and nothing is guessed at, each file is reported by name, and you decide. A migration
+that exists keeps the formats it was made with. If you want to go on editing your files you
+want OpenDocument or Office, and PDF if you only need to keep what they look like.
 
 **What "the same" is and is not.** A difference settles a cell: one counterexample answers the
 question. A pass is weaker —

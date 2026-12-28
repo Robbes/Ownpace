@@ -282,9 +282,16 @@ export const en = {
   'account.serviceAccountKey.why':
     "Domain-wide delegation can read much of any Workspace user's data, though each migration still names one account. Authorise only the scopes you need in the Admin console, and revoke the delegation at cutover.",
   'account.nativePolicy': 'Google Docs, Sheets, Slides and Drawings',
-  'account.nativePolicy.hint': 'They have no file format to copy, only a rendering Google makes.',
+  // WHAT HAPPENS, IN THE WORDS OF SOMEBODY WHO HAS NEVER HEARD OF A RENDERING
+  // (workplan 0189 T13, finding F14). The line said *They have no file format
+  // to copy, only a rendering Google makes*, and its fold called leaving them
+  // behind the default. Since 2026-12-28 the flow starts each kind on a format
+  // that can be edited (the owner, 2026-12-27), so the fold says that leaving
+  // a kind behind is a choice. One sentence on screen, by the hint's budget
+  // (0118). The plan's three sentences did not fit it.
+  'account.nativePolicy.hint': 'These are not files, so we make a file of each one.',
   'account.nativePolicy.hint.why':
-    'A Google Doc lives in Google, not in a file: there is nothing to copy. Drive can (automatically) render one as a document or a PDF, and we can copy that rendering for you. The alternative (and default) is leaving them behind.',
+    'A Google Doc lives in Google and has no file of its own. Google Drive can make a document or a PDF of it, and that file is what we copy. You can also leave a kind behind. Each file of that kind is then reported by name.',
   // ONE SELECT PER KIND (0042 T9; the owner, 2026-09-23: "a per kind choice
   // makes more sense for the fileformats. Split that up."). Each select offers
   // the formats that carry that kind, so nothing on the list leaves its kind
@@ -1083,9 +1090,9 @@ export const nl: Record<keyof typeof en, string> = {
   'account.serviceAccountKey.why':
     'Domeinbrede delegatie kan veel van elke Workspace-gebruiker lezen, al benoemt elke migratie nog steeds één account. Autoriseer alleen de benodigde scopes in de Admin-console en trek de delegatie bij de overstap weer in.',
   'account.nativePolicy': 'Google Documenten, Spreadsheets, Presentaties en Tekeningen',
-  'account.nativePolicy.hint': 'Hiervan is geen bestand te kopiëren, alleen een weergave van Google.',
+  'account.nativePolicy.hint': 'Dit zijn geen bestanden, dus wij maken er bestanden van.',
   'account.nativePolicy.hint.why':
-    'Een Google-document is geen bestand: er is niets om over te zetten. Drive kan er een document of een PDF-export van maken, en dat bestand kan worden gekopieerd. Het alternatief is deze achterlaten in het oude account (de standaard).',
+    'Een Google-document staat bij Google en heeft geen eigen bestand. Google Drive kan er een document of een PDF van maken, en dat bestand kopiëren wij. U kunt een soort ook laten staan. Elk bestand van die soort wordt dan met naam gemeld.',
   'account.nativePolicy.leave': 'Laten staan, en elk bestand melden',
   'account.nativePolicy.as.odf': 'OpenDocument ({ext})',
   'account.nativePolicy.as.office': 'Microsoft Office ({ext})',
