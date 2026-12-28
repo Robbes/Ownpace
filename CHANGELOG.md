@@ -20,6 +20,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   in the perfect: *U hebt Ownpace om toegang gevraagd.*, *U hebt zich aangemeld als …*. A
   migration is *nog niet aan de beurt*, and *de persoon van wie het account is* stands where it
   said *degene die gemigreerd wordt*. Only the Dutch changed.
+- **The yes mail opens in the owner's own words** (0189). Its first Dutch sentence reads *"U hebt
+  Ownpace om toegang gevraagd, en bent toegelaten."*, as the owner wrote it on 2026-12-28. It said
+  *"… gevraagd. Het antwoord is ja."* The mail for somebody who came in with a code already ended in
+  *"U bent toegelaten."* The English keeps its two sentences.
 
 ## [0.2.0-alpha.52] - 2026-12-28
 
