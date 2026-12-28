@@ -10,7 +10,7 @@ De kaart **Microsoft 365-account** meldt zich aan met een **appregistratie in Mi
 - Als uw organisatie wil dat een beheerder apps goedkeurt: die beheerder. De toestemming zegt het als dat nodig is; zie [Als de test iets meldt](#when-test-says).
 - Voor de kaarten **Via IMAP** en **Via de Graph-API**: een appregistratie in uw eigen tenant, met toestemming van een beheerder. Zie [de registratie die ze nodig hebben](#application).
 
-## Koppelen {#connect}
+## Verbinden {#connect}
 
 ### Microsoft 365-account {#microsoft}
 
@@ -18,7 +18,7 @@ Eén Microsoft 365-account, één aanmelding: e-mail, agenda's, contacten en One
 
 **De korte weg: druk op Verbinden met Microsoft.** De knop opent het toestemmingsscherm van Microsoft voor het account dat u migreert. Keurt dat account het goed, dan komt het refresh-token vanzelf in het veld **Refresh-token**, en wordt de verbinding in één keer bewaard en getest. U typt niets, en het clientsecret verlaat de server niet.
 
-Het scherm vraagt eerst **welk account**, en dat is met opzet: kies het account onder **Gebruikersnaam**. Zonder die vraag geeft iemand die al met het verkeerde Microsoft-account is aangemeld stilzwijgend toestemming voor dát account, en leest de migratie het verkeerde postvak. Dat ziet eruit als succes, tot iemand merkt wiens mail er is aangekomen. Daarom wordt het account dat zich aanmeldt ook vergeleken met dat adres, of, als u op **Opnieuw verbinden** drukt, met het bewaarde account. Is het een ander, dan wordt er niets bewaard, en zegt de pagina welk account zich aanmeldde en welk account was genoemd. Zegt Microsoft niet welk account zich heeft aangemeld, dan vraagt de pagina het u voordat er iets wordt bewaard. Is het account bewaard met een tikfout, of onder een ander adres van hetzelfde account? Druk op **Opnieuw verbinden**, vul onder **Gebruikersnaam** het juiste adres in, en druk dan op de knop. Dat kan zolang er nog niets is gemigreerd. Daarna kan het alleen als Microsoft aangeeft dat beide hetzelfde account zijn; doet Microsoft dat niet, dan verandert er niets, en zegt de pagina wat u wel kunt doen.
+Het scherm vraagt eerst **welk account**, en dat is met opzet: kies het account onder **Gebruikersnaam**. Zonder die vraag geeft iemand die al met het verkeerde Microsoft-account is aangemeld stilzwijgend toestemming voor dát account, en leest de migratie het verkeerde postvak. Dat ziet eruit als succes, tot iemand merkt wiens mail er is aangekomen. Daarom wordt het account dat zich aanmeldt ook vergeleken met dat adres, of, als u op **Opnieuw verbinden** drukt, met het bewaarde account. Is het een ander, dan wordt er niets bewaard, en zegt de pagina welk account zich aanmeldde en welk account was genoemd. Zegt Microsoft niet welk account zich heeft aangemeld, dan vraagt de pagina het u voordat er iets wordt bewaard. Is het account bewaard met een tikfout, of onder een ander adres van hetzelfde account? Druk op **Opnieuw verbinden**, vul onder **Gebruikersnaam** het juiste adres in, en druk dan op de knop. Dat kan zolang er nog niets is gekopieerd. Daarna kan het alleen als Microsoft aangeeft dat beide hetzelfde account zijn; doet Microsoft dat niet, dan verandert er niets, en zegt de pagina wat u wel kunt doen.
 
 U kunt ook uw eigen registratie gebruiken: open **Uw eigen appregistratie gebruiken** en vul de **Client-ID (applicatie-ID)** en het **Clientsecret** in, **als paar**. Een half paar wordt geweigerd en niet aangevuld met de andere helft van deze dienst: een client-ID die niet van deze dienst is, samen met een geheim dat dat wel is, zou Entra uren later weigeren, midden in een ronde. [Met een eigen oauth-app](#own-app) heeft de stappen.
 
@@ -89,13 +89,13 @@ Herhaal stap 4 voor elk postvak dat de kaart moet lezen. FullAccess is het recht
 
 De kaart **Microsoft 365-account** is één verbinding met één gedelegeerde toestemming, voor **vier onderdelen**: e-mail, agenda's, contacten en OneDrive, wat u aanvinkt.
 
-**Taken** zijn Microsoft To Do. Vinkt u ze aan, dan vraagt de toestemming ook `Tasks.Read`. Elke To Do-lijst wordt een takenlijst op het doel, en elke taak houdt haar titel, notities, status, belang, vervaldatum, checklist en herhaling.
+**Taken** zijn Microsoft To Do. Vinkt u ze aan, dan vraagt de toestemming ook `Tasks.Read`. Elke To Do-lijst wordt een takenlijst in het nieuwe account, en elke taak houdt haar titel, notities, status, belang, vervaldatum, checklist en herhaling.
 
 ### Nog niet: bestanden in SharePoint en Teams, en het onlinearchief {#not-yet}
 
 **Bestanden** is de OneDrive van het account dat zich aanmeldt, en verder niets. De bibliotheken van een SharePoint-site, de bestanden van een Teams-kanaal (die in zo'n bibliotheek staan) en bestanden die anderen met u deelden, worden nog niet gelezen. Tot dat wel gebeurt: kopieer de bestanden die u nodig hebt naar uw eigen OneDrive voordat u start, bijvoorbeeld met **Kopiëren naar** in SharePoint, dan komen ze mee met de rest.
 
-**E-mail** is het postvak zelf. Exchange kan daarnaast een **onlinearchief** bewaren, en volgens het standaardbeleid van Microsoft gaat mail van meer dan twee jaar oud daar vanzelf naartoe. Geen van de kaarten leest het onlinearchief, dus die mail wordt niet gemigreerd en niet geteld. De map **Archief** in uw postvak is iets anders, en gaat wel mee. Zet voordat u start de mappen van het onlinearchief in Outlook terug in het postvak, als daar ruimte is, en vraag een beheerder het beleid dat mail naar het archief zet even stop te zetten, anders gaat de mail terug.
+**E-mail** is het postvak zelf. Exchange kan daarnaast een **onlinearchief** bewaren, en volgens het standaardbeleid van Microsoft gaat mail van meer dan twee jaar oud daar vanzelf naartoe. Geen van de kaarten leest het onlinearchief, dus die mail wordt niet gekopieerd en niet geteld. De map **Archief** in uw postvak is iets anders, en gaat wel mee. Zet voordat u start de mappen van het onlinearchief in Outlook terug in het postvak, als daar ruimte is, en vraag een beheerder het beleid dat mail naar het archief zet even stop te zetten, anders gaat de mail terug.
 
 ### Een nieuw adres, als het uwe niet mee kan {#new-address}
 
@@ -114,7 +114,7 @@ Beide verschijnen als zinnen en niet als codes, zodat wie ze leest weet dat hij 
 
 Met een eigen registratie betekent **`AADSTS700016`** — "Application with identifier '…' was not found in the directory '…'" — dat de instelling [supported account types](#own-app-account-types) niet klopt, niet dat er een tikfout in de client-ID zit.
 
-Klopte de **Tenant-ID** van een bewaard account niet? Druk op de pagina **Accounts** bij dat account op **Inloggegevens vervangen**, en vul de juiste in, met het **Clientsecret** erbij. Dat kan zolang er nog niets is gemigreerd.
+Klopte de **Tenant-ID** van een bewaard account niet? Druk op de pagina **Accounts** bij dat account op **Inloggegevens vervangen**, en vul de juiste in, met het **Clientsecret** erbij. Dat kan zolang er nog niets is gekopieerd.
 
 ## Stoppen {#leaving}
 
@@ -167,9 +167,9 @@ API permissions → Add a permission → **Microsoft Graph** → **Delegated per
 - `Tasks.Read` — diens Microsoft To Do-lijsten, alleen gevraagd als Taken is aangevinkt
 - `offline_access` — het refresh-token, waarzonder de toestemming na een uur vervalt
 
-**Verder niets, en zeker niet de `.All`-varianten.** `Files.Read.All` zou de OneDrive van de hele tenant lezen; `Files.Read` leest de eigen OneDrive van de aangemelde gebruiker. Deze dienst migreert het account dat u koppelt, en een token dat niet verder reikt, is daar de goedkoopste garantie voor.
+**Verder niets, en zeker niet de `.All`-varianten.** `Files.Read.All` zou de OneDrive van de hele tenant lezen; `Files.Read` leest de eigen OneDrive van de aangemelde gebruiker. Deze dienst migreert het account dat u verbindt, en een token dat niet verder reikt, is daar de goedkoopste garantie voor.
 
-**Geef hier geen beheerderstoestemming.** Dit zijn gedelegeerde rechten: de persoon die u migreert keurt ze zelf goed op het toestemmingsscherm, en daar is de knop voor.
+**Geef hier geen beheerderstoestemming.** Dit zijn gedelegeerde rechten: de persoon van wie het account is, keurt ze zelf goed op het toestemmingsscherm, en daar is de knop voor.
 
 #### Het clientsecret {#own-app-secret}
 

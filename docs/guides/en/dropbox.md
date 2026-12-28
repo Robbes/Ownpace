@@ -19,7 +19,7 @@ Dropbox offers the account this browser is signed in to there, which may not be 
 
 To move one folder rather than the whole Dropbox, choose **Only one folder**, under **Files** on **What moves?**. Once the account is connected, type the folder's path, paste its address from the Dropbox website, or press **Show shared folders** and pick one added to the account. The migration's page then says which folder its files are read from. The same tree lands the same way either way.
 
-A **mounted shared folder** lives in the account's tree and migrates like any other folder: its path is a valid folder path. **Show shared folders** lists what the account can see, paths included; an unmounted share is listed as not added to this Dropbox, since it has no path until the account adds it.
+A **mounted shared folder** lives in the account's tree and is copied like any other folder: its path is a valid folder path. **Show shared folders** lists what the account can see, paths included; an unmounted share is listed as not added to this Dropbox, since it has no path until the account adds it.
 
 On the **Accounts** page, the Dropbox form also has a **Root folder path** field. Left empty, the account's migrations read the whole Dropbox; a path scopes them to that folder.
 

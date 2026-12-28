@@ -47,7 +47,7 @@ You can also add the account in advance, under **Accounts** → **Add an account
 
 ## If the account is somebody else's {#somebody-else}
 
-If the account belongs to a colleague, a family member or a client, you do not need their password. In **Start a migration**, under **Who signs in to the accounts?**, choose **They do, with a link**. Fill in the server and the account, leave the password out, and press **Save for** *them*. The destination step asks **Whose account is …?**: choose *their own*, and they connect it with the link. They type the password themselves, on the page your grant link opens: it names the server the password is checked with, tests it before anything is stored, and no screen shows it again, not to you either. Five wrong passwords lock that account on that link; a new link starts again. If Soverin offers them an app password, they use it.
+If the account belongs to a colleague, a family member or a client, you do not need their password. In **Start a migration**, under **Who signs in to the accounts?**, choose **They do, with a link**. Fill in the server and the account, leave the password out, and press **Save for** *them*. The step for the new account asks **Whose account is …?**: choose *their own*, and they connect it with the link. They type the password themselves, on the page your grant link opens: it names the server the password is checked with, tests it before anything is stored, and no screen shows it again, not to you either. Five wrong passwords lock that account on that link; a new link starts again. If Soverin offers them an app password, they use it.
 
 ## What moves {#what-moves}
 
@@ -55,7 +55,7 @@ If the account belongs to a colleague, a family member or a client, you do not n
 - **Calendar**, **Contacts** and **Tasks**. Task lists are calendars that hold tasks, on the same server as your calendars.
 - Each event is written with a marker, `SCHEDULE-AGENT=CLIENT`, that tells the server not to send invitations for it. Attendees and the organiser stay in your copy of each event. A server that ignores the marker could still send invitations.
 - **Files** do not go to Soverin: on **Where does it go?**, the row for files does not offer it. A personal mailbox has no file storage; Suite's will be offered once it has been measured.
-- A migration may run again and again: what is already in the target is recognised and not copied a second time.
+- A migration may run again and again: what is already in the new account is recognised and not copied a second time.
 
 ## When the test reports a problem {#when-test-says}
 

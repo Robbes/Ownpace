@@ -981,6 +981,10 @@ reading a file drops off its entry by itself.
 
 - [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
+### `apps/web/src/i18n/one-word-for-one-thing.unit.test.ts`
+
+- [the-guides-say-one-word-for-one-thing](../scripts/the-guides-say-one-word-for-one-thing.unit.test.ts) — THE GUIDES SAY ONE WORD FOR ONE THING, AS THE SCREENS DO (workplan 0189 T8, finding F38).
+
 ### `apps/web/src/i18n/operator-strings.ts`
 
 - [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
@@ -1105,6 +1109,7 @@ reading a file drops off its entry by itself.
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
 - [a-refusal-that-links-its-guide](../scripts/a-refusal-that-links-its-guide.unit.test.ts) — A REFUSAL THAT LINKS ITS GUIDE (workplan 0148 T7, the second half).
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
+- [the-guides-say-one-word-for-one-thing](../scripts/the-guides-say-one-word-for-one-thing.unit.test.ts) — THE GUIDES SAY ONE WORD FOR ONE THING, AS THE SCREENS DO (workplan 0189 T8, finding F38).
 
 ### `apps/web/src/pages/Grant.tsx`
 
@@ -9453,6 +9458,15 @@ Reads:
 - `docs/workplans/0131-the-alpha-and-who-is-let-in.md`
 - `site/build.mjs`
 - `site/copy.mjs`
+
+### [the-guides-say-one-word-for-one-thing](../scripts/the-guides-say-one-word-for-one-thing.unit.test.ts)
+
+THE GUIDES SAY ONE WORD FOR ONE THING, AS THE SCREENS DO (workplan 0189 T8, finding F38).
+
+Reads:
+
+- `apps/web/src/i18n/one-word-for-one-thing.unit.test.ts`
+- `apps/web/src/pages/Docs.tsx`
 
 ### [the-headers-nobody-read-through-the-front](../scripts/the-headers-nobody-read-through-the-front.unit.test.ts)
 

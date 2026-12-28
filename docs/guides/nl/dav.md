@@ -1,14 +1,14 @@
 # CalDAV, CardDAV en WebDAV — agenda's, contacten en bestanden op een server
 
-Drie kaarten voor drie soorten gegevens, met dezelfde velden: **CalDAV** voor agenda's en takenlijsten, **CardDAV** voor contacten en **WebDAV** voor bestanden. Ze werken in beide richtingen: naar een server waar u naartoe gaat, en vanaf een server die u verlaat ([CalDAV als bron](#caldav-source) en de twee delen daarna). Veel servers bieden alle drie aan onder één account. Elke kaart omvat alleen haar eigen soort, dus elke soort gaat naar haar eigen kaart, en **Migratie starten** maakt voor elk een migratie. Is uw server een Nextcloud, dan combineert de kaart **Nextcloud** de drie in één account: zie [de Nextcloud-handleiding](nextcloud.md). Deze dienst meldt zich aan met een gebruikersnaam en een wachtwoord; er is geen knop om toestemming te geven.
+Drie kaarten voor drie soorten gegevens, met dezelfde velden: **CalDAV** voor agenda's en takenlijsten, **CardDAV** voor contacten en **WebDAV** voor bestanden. Ze werken in beide richtingen: naar een server waar u naartoe gaat, en vanaf een server die u verlaat ([CalDAV voor het oude account](#caldav-source) en de twee delen daarna). Veel servers bieden alle drie aan onder één account. Elke kaart omvat alleen haar eigen soort, dus elke soort gaat naar haar eigen kaart, en **Migratie starten** maakt voor elk een migratie. Is uw server een Nextcloud, dan combineert de kaart **Nextcloud** de drie in één account: zie [de Nextcloud-handleiding](nextcloud.md). Deze dienst meldt zich aan met een gebruikersnaam en een wachtwoord; er is geen knop om toestemming te geven.
 
 ## Wat u nodig hebt {#before}
 
-- Een account op de doelserver dat al bestaat, met genoeg ruimte voor wat eraan komt. Deze dienst maakt zelf geen accounts aan.
+- Een account op de nieuwe server dat al bestaat, met genoeg ruimte voor wat eraan komt. Deze dienst maakt zelf geen accounts aan.
 - De naam van de server en de poort, of het volledige adres als de DAV-root van de server niet op de hostroot staat.
 - De gebruikersnaam van het account en een wachtwoord. Gebruik waar de server dat aanbiedt een app-specifiek wachtwoord in plaats van de gewone login: dat kan ingetrokken worden zonder het wachtwoord van de persoon te wijzigen.
 
-## Koppelen {#connect}
+## Verbinden {#connect}
 
 Bij **Waar gaat het naartoe?** heeft elke soort gegevens een eigen rij. Kies in de lijst van de rij, onder **Een nieuw account**, **CalDAV toevoegen** voor agenda's en taken, **CardDAV toevoegen** voor contacten of **WebDAV toevoegen** voor bestanden; het formulier van de kaart opent onder de rijen. De drie kaarten vragen dezelfde velden; [De velden](#fields) hieronder zegt wat in elk vak hoort. Druk daarna op **Aanmelding controleren**; daarmee wordt het account getest. De test schrijft niets: hij meldt zich aan en toont wat het account omvat (**Omvat:**) en wat hij vond (**Gevonden:**).
 
@@ -33,23 +33,23 @@ Voor bestanden. Vul **Host**, **Poort**, **Gebruikersnaam** en **Wachtwoord** in
 
 U kunt het account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**: kies bij **Bron of bestemming?** **Bestemmingen**, dan de kaart, en druk op **Toevoegen en testen**. **Waar gaat het naartoe?** biedt het dan aan onder **Uw accounts**. In de **Instelchecklist** staat de voorbereiding voor elk van de drie als lijst die onthoudt wat u al gedaan hebt.
 
-### CalDAV als bron {#caldav-source}
+### CalDAV voor het oude account {#caldav-source}
 
 Dezelfde drie kaarten lezen ook vanaf een server die u verlaat, ook een Nextcloud: er is geen Nextcloud-kaart om er een te verlaten, dus een Nextcloud verlaat u via deze drie. Vink bij **Welk account verlaat of migreert u?** **Agendaserver (CalDAV)** aan voor agenda's en takenlijsten, **Contactenserver (CardDAV)** voor contacten of **Bestandsserver (WebDAV)** voor bestanden. Vul bij **Uw accounts verbinden** de velden in die [De velden](#fields) beschrijft, voor het account dat u verlaat. Dat account wordt alleen gelezen: er wordt niets naar geschreven of uit verwijderd. De drie dragen het label **Experimenteel** tot een echte migratie ze bewijst.
 
 Voor agenda's en takenlijsten. Vul **Host**, **Poort**, **Gebruikersnaam** en **Wachtwoord** in zoals onder [De velden](#fields) staat. De test toont de agenda's van het account, opgezocht vanaf het adres van de server. Staat de DAV-root van de server achter een pad, zoals `/remote.php/dav` bij een Nextcloud, vul dan dat volledige adres in bij **DAV-basis-URL**.
 
-### CardDAV als bron {#carddav-source}
+### CardDAV voor het oude account {#carddav-source}
 
 Voor contacten. Vul **Host**, **Poort**, **Gebruikersnaam** en **Wachtwoord** in zoals onder [De velden](#fields) staat, of **DAV-basis-URL** voor een root achter een pad. De test toont de adresboeken van het account, op dezelfde manier opgezocht als de agenda's hierboven.
 
-### WebDAV als bron {#webdav-source}
+### WebDAV voor het oude account {#webdav-source}
 
 Voor bestanden. Vul **Host**, **Poort**, **Gebruikersnaam** en **Wachtwoord** in zoals onder [De velden](#fields) staat. Ze worden gelezen uit de map waar het adres naartoe leidt, en uit elke map daaronder. Met alleen een host en een poort is dat de hoofdmap van de server. Voor de bestanden van één account vult u het volledige WebDAV-adres van zijn map in bij **DAV-basis-URL**: bij een Nextcloud is dat het adres onderaan de pagina met bestandsinstellingen, eindigend op `/remote.php/dav/files/` met de gebruikersnaam.
 
 ## Als het account van iemand anders is {#somebody-else}
 
-Is het account van een collega, een familielid of een klant, dan hebt u diens wachtwoord niet nodig. Kies in **Migratie starten**, bij **Wie meldt zich aan bij de accounts?**, voor **Die persoon zelf, met een link** (met een naam ingevuld staat daar die naam). Vul de server en het account in, laat het wachtwoord leeg, en druk op **Bewaren voor** *die persoon*. Is het de bestemming, dan vraagt de stap **Van wie is het account bij …?**: kies *van die persoon zelf*, en die verbindt het met de link. Die persoon typt het wachtwoord zelf, op de pagina die uw toegangslink opent: die noemt de server waarbij het wachtwoord wordt gecontroleerd, test het voordat er iets wordt bewaard, en geen scherm toont het daarna nog, ook niet aan u. Na vijf verkeerde wachtwoorden is dat account voor die link geblokkeerd; een nieuwe link begint opnieuw. Vraag die persoon een app-wachtwoord te gebruiken als de eigen aanbieder dat biedt.
+Is het account van een collega, een familielid of een klant, dan hebt u diens wachtwoord niet nodig. Kies in **Migratie starten**, bij **Wie meldt zich aan bij de accounts?**, voor **Die persoon zelf, met een link** (met een naam ingevuld staat daar die naam). Vul de server en het account in, laat het wachtwoord leeg, en druk op **Bewaren voor** *die persoon*. Gaat het om het nieuwe account, dan vraagt de stap **Van wie is het account bij …?**: kies *van die persoon zelf*, en die verbindt het met de link. Die persoon typt het wachtwoord zelf, op de pagina die uw toegangslink opent: die noemt de server waarbij het wachtwoord wordt gecontroleerd, test het voordat er iets wordt bewaard, en geen scherm toont het daarna nog, ook niet aan u. Na vijf verkeerde wachtwoorden is dat account voor die link geblokkeerd; een nieuwe link begint opnieuw. Vraag die persoon een app-wachtwoord te gebruiken als de eigen aanbieder dat biedt.
 
 ## Wat er meegaat {#what-moves}
 
@@ -57,8 +57,8 @@ Is het account van een collega, een familielid of een klant, dan hebt u diens wa
 - **CardDAV**: adresboeken en de contacten daarin.
 - **WebDAV**: bestanden en de mappen waarin ze staan.
 - Elke afspraak wordt geschreven met een markering, `SCHEDULE-AGENT=CLIENT`, die de server vraagt er geen uitnodigingen voor te versturen. Deelnemers en organisator blijven in uw kopie van elke afspraak staan. Een server die de markering negeert, kan toch uitnodigingen versturen.
-- Elke rij bij **Waar gaat het naartoe?** biedt alleen de kaarten aan die haar gegevens aannemen, en waar een kaart die in de ene rij gekozen is de gegevens van een andere rij niet aanneemt, zegt die rij dat: *CalDAV neemt geen contacten aan.* E-mail gaat nooit naar een DAV-doel: daarvoor is er het IMAP- of JMAP-doel ([de IMAP-handleiding](imap.md), [de JMAP-handleiding](jmap.md)).
-- Een migratie mag vaker lopen: wat al in het doel staat, wordt herkend en niet nog eens gemigreerd.
+- Elke rij bij **Waar gaat het naartoe?** biedt alleen de kaarten aan die haar gegevens aannemen, en waar een kaart die in de ene rij gekozen is de gegevens van een andere rij niet aanneemt, zegt die rij dat: *CalDAV neemt geen contacten aan.* E-mail gaat nooit naar een DAV-account: daarvoor is er een IMAP- of JMAP-account ([de IMAP-handleiding](imap.md), [de JMAP-handleiding](jmap.md)).
+- Een migratie mag vaker lopen: wat al in het nieuwe account staat, wordt herkend en niet nog eens gekopieerd.
 
 ## Als de test iets meldt {#when-test-says}
 
@@ -67,10 +67,10 @@ Wat de server zelf antwoordt, toont deze dienst woordelijk, in de taal van de se
 - **De server accepteerde deze inloggegevens niet.** De gebruikersnaam of het wachtwoord klopt niet. Controleer beide, en gebruik een app-wachtwoord als de server dat vraagt.
 - **De server antwoordde** met een getal, zoals 404, of **`Failed to discover calendar home set`** of **`Failed to discover address book home set`**: het adres leidt niet naar de agenda's, contacten of bestanden van dit account. Controleer **Host** en **Poort**, of vul bij **DAV-basis-URL** het volledige adres in.
 - **Geen antwoord binnen 20 seconden.** De test zegt dat.
-- **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterde **Host**, **Poort** of **DAV-basis-URL** getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gemigreerd.
+- **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterde **Host**, **Poort** of **DAV-basis-URL** getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gekopieerd.
 
 ## Stoppen {#leaving}
 
-- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gemigreerd is, blijft in het doel staan.
+- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gekopieerd is, blijft in het nieuwe account staan.
 - Een account verwijdert u onder **Accounts** met **Verwijderen**. Daarmee verdwijnt de kopie van het wachtwoord bij deze dienst. Het wachtwoord zelf blijft bij de server geldig, en het scherm zegt dat ook: **Wij hebben onze kopie verwijderd; deze aanbieder biedt geen manier om intrekking door ons te forceren.**
 - Trek daarom het app-wachtwoord in bij de server, of wijzig het wachtwoord. Dat kan alleen de houder van het account.
