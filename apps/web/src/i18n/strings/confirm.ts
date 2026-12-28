@@ -94,6 +94,21 @@ export const en = {
   // It is shown until the new count is in.
   'confirm.format.saved': 'Saved.',
   'confirm.format.countingAgain': 'The files are counted again.',
+  // THE FORMAT, ALWAYS SAID BEFORE START (the owner, 2026-12-28). Since the
+  // screens start each kind on a format that can be edited, the count names
+  // nothing, and the last screen named no format at all. So the format each
+  // kind arrives in is said under the count, in the chooser's own words, with
+  // one press that opens the chooser there. A kind that stays behind is said
+  // in the chooser's sentence for it (`account.nativePolicy.leftBehind`,
+  // `account.paperFormat.leftBehind`). `{kinds}` is the kinds as a list with
+  // the brand said once, and `{exts}` what each of them lands as.
+  'confirm.format.office': '{kinds} arrive as Microsoft Office files ({exts}).',
+  'confirm.format.odf': '{kinds} arrive as OpenDocument files ({exts}).',
+  'confirm.format.image': '{kinds} arrive as images ({exts}).',
+  'confirm.format.pdf': '{kinds} arrive as PDF files, which cannot be edited.',
+  'confirm.format.paper.markdown': 'Dropbox Paper docs arrive as Markdown files (.md).',
+  'confirm.format.paper.html': 'Dropbox Paper docs arrive as HTML files (.html).',
+  'confirm.format.change': 'Change the format',
   // The Deletions page's two switches (workplan 0156 T6). They shared a verb,
   // "applying", and the owner read "Applying deletions is ON" as deletions
   // happening by themselves. The first only lets the delete buttons work, one
@@ -393,6 +408,13 @@ export const nl: Record<keyof typeof en, string> = {
   'confirm.refusedAck': 'Ik begrijp dat {kinds} ({n} bestanden) niet worden gekopieerd.',
   'confirm.format.saved': 'Opgeslagen.',
   'confirm.format.countingAgain': 'De bestanden worden opnieuw geteld.',
+  'confirm.format.office': '{kinds} komen aan als Microsoft Office-bestanden ({exts}).',
+  'confirm.format.odf': '{kinds} komen aan als OpenDocument-bestanden ({exts}).',
+  'confirm.format.image': '{kinds} komen aan als afbeeldingen ({exts}).',
+  'confirm.format.pdf': '{kinds} komen aan als PDF-bestanden, die niet te bewerken zijn.',
+  'confirm.format.paper.markdown': 'Dropbox Paper-documenten komen aan als Markdown-bestanden (.md).',
+  'confirm.format.paper.html': 'Dropbox Paper-documenten komen aan als HTML-bestanden (.html).',
+  'confirm.format.change': 'Formaat wijzigen',
   'applyFlag.readFailed':
     'Het is niet gelukt te lezen of het automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden aan staat:',
   'applyFlag.config.pre': 'Op deze appliance staat de waarde in het configuratiebestand van de mapping',

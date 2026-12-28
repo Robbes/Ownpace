@@ -8501,13 +8501,26 @@ describe('Start a migration remembers, on a phone, in Dutch (0189 T13)', () => {
  * is taken again. What only a browser shows is the walk itself: the selects
  * as a phone draws them, the last screen with four more of them on it, and a
  * save that the page's own count follows.
+ *
+ * AND THE FORMAT IS ALWAYS SAID (the owner, 2026-12-28). With each kind on a
+ * format the count names nothing, and the last screen named no format at all.
+ * The second walk presses on at the third screen without a choice, and holds
+ * what the last screen then says: each kind's format in a sentence, one press
+ * under it that opens the same chooser, and a change that is saved and counted
+ * again.
  */
 describe('Google Docs through Start a migration, on a phone, in Dutch (0189 T13, F14)', () => {
-  it('starts each kind on a format, and the last screen lets a kind left behind be given one', async () => {
+  const EVERY_KIND_OFFICE = { document: 'export-office', spreadsheet: 'export-office', presentation: 'export-office', drawing: 'export-office' };
+  const now = Date.now();
+  const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
+
+  /**
+   * A Drive migration as the flow makes it, with the formats it holds, the
+   * count that answers first, and the door that saves a format. The count
+   * that follows a save names nothing.
+   */
+  function driveFixtures(policies: Record<string, string>, firstCountNames?: Record<string, number>) {
     const { NEW, added } = startFlowFixtures();
-    const now = Date.now();
-    const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
-    const LEFT = { document: 'refuse', spreadsheet: 'export-office', presentation: 'export-office', drawing: 'export-office' };
     const detail = {
       ...(added[`GET /api/migrations/${NEW}`] as Record<string, unknown>),
       name: 'Anna — Google Drive naar Nextcloud',
@@ -8515,7 +8528,7 @@ describe('Google Docs through Start a migration, on a phone, in Dutch (0189 T13,
       sourceType: 'google_drive',
       targetType: 'nextcloud',
       syncConfig: { domains: ['file'], schedule: '0 2 * * *' },
-      sourceConfig: { nativeFilePolicies: LEFT },
+      sourceConfig: { nativeFilePolicies: policies },
       updatedAt: at(0),
     };
     const counted = (seconds: number, refusedNative?: Record<string, number>) => ({
@@ -8544,8 +8557,7 @@ describe('Google Docs through Start a migration, on a phone, in Dutch (0189 T13,
       // The create door echoes the wizard's own word for the card. The detail route says the connection's kind.
       'POST /api/migrations': new FromBody(() => ({ ...detail, sourceType: 'google-drive' })),
       [`GET /api/migrations/${NEW}`]: detail,
-      // The first count names what the choice of the third screen leaves behind.
-      [DISCOVERY]: counted(60, { document: 412 }),
+      [DISCOVERY]: counted(60, firstCountNames),
       // The save answers as the door does, and the count that follows it names nothing.
       [SAVE]: new FromBody((sent) => {
         FIXTURES[DISCOVERY] = counted(180);
@@ -8563,53 +8575,82 @@ describe('Google Docs through Start a migration, on a phone, in Dutch (0189 T13,
         ],
       },
     });
+    return { added, SAVE };
+  }
+
+  /**
+   * The walk from the first screen to the last, with only the files of the
+   * Google account. `atTheChooser` is handed the third screen's chooser, each
+   * kind on the format the flow starts it on.
+   */
+  async function walkToTheLastScreen(page: Page, atTheChooser: (chooser: Locator) => Promise<void>): Promise<void> {
+    const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+    await next('Volgende');
+    await page.getByRole('checkbox', { name: /^Google/ }).first().check({ timeout: 10_000 });
+    await next('Volgende');
+    await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+
+    // THE THIRD SCREEN: only the files of this account, and each kind on a format.
+    const google = page.getByRole('group', { name: 'Van Google' }); // start.what.from
+    for (const kind of ['E-mail', 'Agenda', 'Contacten', /^Taken/]) await google.getByRole('checkbox', { name: kind }).uncheck();
+    const chooser = google.getByRole('group', { name: 'Google Documenten, Spreadsheets, Presentaties en Tekeningen' });
+    await chooser.getByText('Dit zijn geen bestanden, dus wij maken er bestanden van.').waitFor({ timeout: 10_000 }); // account.nativePolicy.hint
+    expect(await chooser.getByLabel('Google Documenten', { exact: true }).inputValue(), 'Docs start on a format').toBe('export-office');
+    expect(await chooser.getByLabel('Google Presentaties', { exact: true }).inputValue()).toBe('export-office');
+    await chooser.getByText('Alle vier de soorten komen aan als bestanden die u kunt bewerken.').waitFor(); // account.nativePolicy.allEditable
+    await atTheChooser(chooser);
+    await next('Volgende');
+    await page.getByText('Verbonden als anna@gmail.com').first().waitFor({ timeout: 10_000 }); // start.connect.as
+    await next('Volgende');
+    await page.getByRole('heading', { level: 2, name: 'Waar gaat het naartoe?' }).waitFor({ timeout: 10_000 });
+    await next('Klaarzetten');
+    // A Google address is one nobody takes along, so the address step asks. Nothing changes here.
+    await page.getByRole('heading', { level: 2, name: 'Uw nieuwe adres' }).waitFor({ timeout: 15_000 });
+    await page.getByRole('radio', { name: 'Nee, laat het zoals het is', exact: true }).check(); // start.address.no
+    await next('Volgende');
+    await page.getByRole('heading', { level: 2, name: 'Controleren, dan starten' }).waitFor({ timeout: 15_000 });
+  }
+
+  /** Waits until *Starten* can be pressed: the count is in, and nothing asks a tick. */
+  const startIsOpen = (page: Page) =>
+    page.waitForFunction(
+      () => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Starten' && !b.disabled),
+      undefined,
+      { timeout: 15_000 },
+    );
+
+  it('starts each kind on a format, and the last screen lets a kind left behind be given one', async () => {
+    const LEFT = { ...EVERY_KIND_OFFICE, document: 'refuse' };
+    // The first count names what the choice of the third screen leaves behind.
+    const { added, SAVE } = driveFixtures(LEFT, { document: 412 });
     Object.assign(FIXTURES, added);
     const missesBefore = apiMisses.length;
     const bodiesBefore = apiBodies.length;
     try {
       const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
       const { page } = l;
-      const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
-      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
-      await next('Volgende');
-      await page.getByRole('checkbox', { name: /^Google/ }).first().check({ timeout: 10_000 });
-      await next('Volgende');
-      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
-
-      // THE THIRD SCREEN: only the files of this account, and each kind on a format.
-      const google = page.getByRole('group', { name: 'Van Google' }); // start.what.from
-      for (const kind of ['E-mail', 'Agenda', 'Contacten', /^Taken/]) await google.getByRole('checkbox', { name: kind }).uncheck();
-      const chooser = google.getByRole('group', { name: 'Google Documenten, Spreadsheets, Presentaties en Tekeningen' });
-      await chooser.getByText('Dit zijn geen bestanden, dus wij maken er bestanden van.').waitFor({ timeout: 10_000 }); // account.nativePolicy.hint
-      const docs = chooser.getByLabel('Google Documenten', { exact: true });
-      expect(await docs.inputValue(), 'Docs start on a format').toBe('export-office');
-      expect(await chooser.getByLabel('Google Presentaties', { exact: true }).inputValue()).toBe('export-office');
-      await chooser.getByText('Alle vier de soorten komen aan als bestanden die u kunt bewerken.').waitFor(); // account.nativePolicy.allEditable
-      await expectItFitsAPhone(page, 'What moves, with Google Docs on a format');
-      // Somebody chooses to leave the Docs, as they still can.
-      await docs.selectOption('refuse');
-      await chooser.getByText('Google Documenten blijven staan in Google, elk met naam gemeld.').waitFor(); // account.nativePolicy.leftBehind
-      await next('Volgende');
-      await page.getByText('Verbonden als anna@gmail.com').first().waitFor({ timeout: 10_000 }); // start.connect.as
-      await next('Volgende');
-      await page.getByRole('heading', { level: 2, name: 'Waar gaat het naartoe?' }).waitFor({ timeout: 10_000 });
-      await next('Klaarzetten');
-      // A Google address is one nobody takes along, so the address step asks. Nothing changes here.
-      await page.getByRole('heading', { level: 2, name: 'Uw nieuwe adres' }).waitFor({ timeout: 15_000 });
-      await page.getByRole('radio', { name: 'Nee, laat het zoals het is', exact: true }).check(); // start.address.no
-      await next('Volgende');
-      await page.getByRole('heading', { level: 2, name: 'Controleren, dan starten' }).waitFor({ timeout: 15_000 });
+      await walkToTheLastScreen(page, async (chooser) => {
+        await expectItFitsAPhone(page, 'What moves, with Google Docs on a format');
+        // Somebody chooses to leave the Docs, as they still can.
+        await chooser.getByLabel('Google Documenten', { exact: true }).selectOption('refuse');
+        await chooser.getByText('Google Documenten blijven staan in Google, elk met naam gemeld.').waitFor(); // account.nativePolicy.leftBehind
+      });
       const made = apiBodies.slice(bodiesBefore).find((b) => b.key === 'POST /api/migrations')?.body as {
         sourceConfig: { nativeFilePolicies: unknown };
       };
       expect(made.sourceConfig.nativeFilePolicies, 'what the third screen chose is what the migration is made with').toEqual(LEFT);
 
-      // THE LAST SCREEN: the count names the Docs, and the chooser stands under it.
+      // THE LAST SCREEN: the count names the Docs, and the chooser stands open under it.
       await page.getByText('412 Google Documenten', { exact: false }).first().waitFor({ timeout: 15_000 });
       const tick = page.getByRole('checkbox', { name: /^Ik begrijp dat 412 Google Documenten/ }); // confirm.refusedAck
       await tick.waitFor({ timeout: 10_000 });
       const start = page.getByRole('button', { name: 'Starten', exact: true }); // start.check.start
       expect(await start.isDisabled(), 'Start waits for the tick').toBe(true);
+      expect(
+        await page.locator('[data-format-before-start] > details').evaluate((fold) => (fold as HTMLDetailsElement).open),
+        'the chooser is open where the count says to choose',
+      ).toBe(true);
       const here = page.getByRole('group', { name: 'Google Documenten, Spreadsheets, Presentaties en Tekeningen' });
       expect(await here.getByRole('combobox').count(), 'a box for each kind on the last screen').toBe(4);
       expect(await here.getByLabel('Google Documenten', { exact: true }).inputValue()).toBe('refuse');
@@ -8621,24 +8662,94 @@ describe('Google Docs through Start a migration, on a phone, in Dutch (0189 T13,
       await page.getByRole('button', { name: 'Kies voor elke soort een bewerkbaar formaat', exact: true }).click(); // account.nativePolicy.editable
       await save.click();
       await tick.waitFor({ state: 'detached', timeout: 15_000 });
-      await page.waitForFunction(
-        () => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Starten' && !b.disabled),
-        undefined,
-        { timeout: 15_000 },
-      );
+      await startIsOpen(page);
       expect(await page.getByText('412 Google Documenten', { exact: false }).count(), 'the count before the save is gone').toBe(0);
       expect(await here.getByLabel('Google Documenten', { exact: true }).inputValue(), 'what was chosen stays on screen').toBe('export-office');
       const saved = apiBodies.slice(bodiesBefore).find((b) => b.key === SAVE)?.body;
-      expect(saved, 'every kind is named in the save').toEqual({
-        sourceConfig: {
-          nativeFilePolicies: { document: 'export-office', spreadsheet: 'export-office', presentation: 'export-office', drawing: 'export-office' },
-        },
-      });
+      expect(saved, 'every kind is named in the save').toEqual({ sourceConfig: { nativeFilePolicies: EVERY_KIND_OFFICE } });
       await expectItFitsAPhone(page, 'Check, then start, after the format was saved');
 
       await l.settled();
       expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
       expectClean(l, 'Google Docs through Start a migration, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  /**
+   * THE FORMAT IS ALWAYS SAID (the owner, 2026-12-28). With each kind started
+   * on a format, the count names nothing, and the last screen named no format
+   * at all: somebody who pressed on at the third screen was not asked again.
+   * Now the last screen says what each kind arrives as, with one press that
+   * opens the chooser there. It informs and holds nothing back.
+   */
+  it('says the format on the last screen when nobody chose one, and one press changes it there', async () => {
+    const { added, SAVE } = driveFixtures(EVERY_KIND_OFFICE);
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      // Nobody touches the chooser on the third screen.
+      await walkToTheLastScreen(page, async () => {});
+      const made = apiBodies.slice(bodiesBefore).find((b) => b.key === 'POST /api/migrations')?.body as {
+        sourceConfig: { nativeFilePolicies: unknown };
+      };
+      expect(made.sourceConfig.nativeFilePolicies, 'the migration is made with a format for each kind').toEqual(EVERY_KIND_OFFICE);
+
+      // THE LAST SCREEN SAYS IT, FOLDED, AND START WAITS FOR NOTHING OF IT.
+      const format = page.locator('[data-format-before-start]');
+      const said = () => format.locator('[data-format-in-force] p').allInnerTexts();
+      await format.locator('[data-format-in-force]').waitFor({ timeout: 15_000 });
+      expect(await said()).toEqual([
+        'Google Documenten, Spreadsheets en Presentaties komen aan als Microsoft Office-bestanden (.docx, .xlsx en .pptx).', // confirm.format.office
+        'Google Tekeningen komen aan als afbeeldingen (.svg).', // confirm.format.image
+      ]);
+      // Its own fold and line: the chooser inside folds its reasons too.
+      const fold = format.locator('> details');
+      const change = fold.locator('> summary');
+      expect(await change.innerText()).toBe('Formaat wijzigen'); // confirm.format.change
+      expect(await fold.evaluate((el) => (el as HTMLDetailsElement).open), 'the chooser is folded until it is asked for').toBe(false);
+      expect((await change.boundingBox())!.height, 'a press a finger finds').toBeGreaterThanOrEqual(44);
+      await startIsOpen(page);
+      expect(await page.getByRole('checkbox', { name: /^Ik begrijp dat/ }).count(), 'no tick is asked').toBe(0);
+
+      // ONE PRESS OPENS THE ONE CHOOSER THERE, each kind on what the migration holds.
+      await change.click();
+      const here = page.getByRole('group', { name: 'Google Documenten, Spreadsheets, Presentaties en Tekeningen' });
+      await here.getByLabel('Google Documenten', { exact: true }).waitFor({ timeout: 10_000 });
+      expect(await here.getByRole('combobox').count(), 'a box for each kind').toBe(4);
+      expect(await here.getByLabel('Google Documenten', { exact: true }).inputValue()).toBe('export-office');
+      expect(await format.locator('[data-format-in-force]').count(), 'the boxes say it now, so the sentence is not said twice').toBe(0);
+      const save = page.getByRole('button', { name: 'Dit formaat opslaan', exact: true }); // settings.exportPolicy.save
+      expect(await save.isDisabled(), 'nothing to save before a choice').toBe(true);
+      await expectItFitsAPhone(page, 'Check, then start, with the chooser opened by a press');
+
+      // A CHANGE IS SAVED AND COUNTED AGAIN, as it was.
+      await here.getByLabel('Google Documenten', { exact: true }).selectOption('export-odf');
+      await save.click();
+      await page.getByRole('status').filter({ hasText: 'Opgeslagen.' }).waitFor({ timeout: 15_000 }); // confirm.format.saved
+      await startIsOpen(page);
+      const saved = apiBodies.slice(bodiesBefore).find((b) => b.key === SAVE)?.body;
+      expect(saved, 'every kind is named in the save').toEqual({
+        sourceConfig: { nativeFilePolicies: { ...EVERY_KIND_OFFICE, document: 'export-odf' } },
+      });
+
+      // FOLDED AGAIN, THE SENTENCE SAYS WHAT WAS SAVED.
+      await change.click();
+      await format.locator('[data-format-in-force]').waitFor({ timeout: 10_000 });
+      expect(await said()).toEqual([
+        'Google Documenten komen aan als OpenDocument-bestanden (.odt).', // confirm.format.odf
+        'Google Spreadsheets en Presentaties komen aan als Microsoft Office-bestanden (.xlsx en .pptx).',
+        'Google Tekeningen komen aan als afbeeldingen (.svg).',
+      ]);
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the format said on the last screen, on a phone');
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
