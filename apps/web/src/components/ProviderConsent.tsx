@@ -46,6 +46,34 @@
  * that provider. So an answer names its press: the `state` of the address that
  * press was given, which the server made for it and ends with it. A door waits
  * for its own press's and takes no other, whichever window it comes from.
+ *
+ * ## A window that went without an answer (workplan 0189 T11, F9)
+ *
+ * After a no at the provider, or a window that was closed, the page said
+ * nothing at all. The window's own last page says what happened, but a closed
+ * window says nothing, and the page behind it still looked as it did before
+ * the press. So a door that waits for a press's answer also looks at the
+ * window it sent to the provider (`WINDOW_LOOK_MS`). Once that window is gone
+ * and no answer came, the door says so, as one alert, and waits no longer.
+ *
+ * - An answer the window posted as its last act is still on its way when the
+ *   window is found closed, so the door waits a moment for it first
+ *   (`LAST_ANSWER_MS`).
+ * - Only a window this page holds can be looked at. One that the browser
+ *   opened from the link (`ConsentWindowLink`) is not this page's to see.
+ * - Nothing is asked of the provider's own page, which is another origin:
+ *   whether a window is closed is one of the few things a page may read of it.
+ * - After a no, the window stays open on our own ending, which says what
+ *   happened and asks the person to close it. The page behind speaks once
+ *   they have. Telling it at once would need a script on a refusal's page,
+ *   which carries none (`callbackPageHeaders`).
+ *
+ * ## Where the answer stands (0189 T11, F9)
+ *
+ * Directly under the button, before the lines about the button, and brought
+ * into view when it lands (`landsInView`). Back from the provider's window, a
+ * phone shows the screen it showed before. The line that says the sign-in
+ * landed stood 300 pixels under the button, and the result of the test 470.
  */
 
 import React from 'react';
@@ -81,6 +109,25 @@ import { useLocale, useT, type StringKey } from '../i18n/index.tsx';
 import { isSelfHost } from '../services/edition.ts';
 import { Hint } from './Hint.tsx';
 import LegalLinks from './LegalLinks.tsx';
+
+/** How often a door looks whether the window it waits for is still there. */
+const WINDOW_LOOK_MS = 500;
+/** How long a door waits, once that window is gone, for an answer it posted as its last act. */
+const LAST_ANSWER_MS = 400;
+
+/**
+ * WHAT JUST LANDED, BROUGHT INTO VIEW (workplan 0189 T11, F9). A `ref` for
+ * the line that answers a press: when it is put on the page it is scrolled
+ * into the window, and where the window already shows it nothing moves
+ * (`block: 'nearest'`). What it is scrolled to keeps clear of the bar at the
+ * top of the app (`scroll-margin-top`, `index.css`).
+ *
+ * A line shown again without a new press is not brought into view: each door
+ * clears its answer when it is shown again (`ConsentNote`), so there is none.
+ */
+export const landsInView = (line: HTMLElement | null): void => {
+  line?.scrollIntoView({ block: 'nearest' });
+};
 
 /** What a form holds, without this token where it still holds it: one typed over it is the person's own. */
 export const withoutToken =
@@ -333,6 +380,46 @@ export function useProviderConsent(opts: {
   }).current;
   React.useEffect(() => forget, [forget]);
 
+  // THE WINDOW WENT AND NO ANSWER CAME (the header). Each press that sent a
+  // window to the provider has it looked at until its answer comes, another
+  // press takes over, or the door stops waiting. What a look started is
+  // stopped when the door leaves the page.
+  const tRef = React.useRef(t);
+  tRef.current = t;
+  const stops = React.useRef(new Set<() => void>()).current;
+  React.useEffect(
+    () => () => {
+      for (const stop of [...stops]) stop();
+    },
+    [stops],
+  );
+  const lookAtTheWindow = (press: { state: string | null }, sent: ConsentWindow, at: string): void => {
+    const timers: { looking?: ReturnType<typeof setInterval>; last?: ReturnType<typeof setTimeout> } = {};
+    const stop = (): void => {
+      clearInterval(timers.looking);
+      clearTimeout(timers.last);
+      stops.delete(stop);
+    };
+    stops.add(stop);
+    timers.looking = setInterval(() => {
+      if (waiting.current !== press) return stop();
+      if (!sent.closed) return;
+      // Gone. An answer it posted as its last act is read first.
+      clearInterval(timers.looking);
+      timers.last = setTimeout(() => {
+        stop();
+        if (waiting.current !== press) return;
+        waiting.current = null;
+        setNote(
+          tRef.current('account.consent.notFinished', {
+            provider: consentProviderName(at),
+            button: tRef.current(`account.${at}.connect` as StringKey),
+          }),
+        );
+      }, LAST_ANSWER_MS);
+    }, WINDOW_LOOK_MS);
+  };
+
   const typedRef = React.useRef('');
   typedRef.current = (values.username ?? '').trim();
   React.useEffect(() => {
@@ -458,6 +545,8 @@ export function useProviderConsent(opts: {
       }
       press.state = new URL(address).searchParams.get('state');
       if (!sendConsentWindow(consentWindow, address)) setUnopened({ url: address, pressedAt });
+      // A window that was sent is looked at until its answer comes (the header).
+      else if (consentWindow !== null) lookAtTheWindow(press, consentWindow, provider);
     } catch (err) {
       if (over()) return;
       closeConsentWindow(consentWindow);
@@ -689,12 +778,13 @@ export function consentLineIds(provider: string | undefined, idBase: string): st
 export const ConsentNote: React.FC<{ readonly note: string | null }> = ({ note }) => {
   const t = useT();
   if (!note) return null;
+  // Each is brought into view when it is put on the page (`landsInView`).
   return note === 'received' ? (
-    <p key="received" role="status" className="mt-1 text-sm text-green-700">
+    <p key="received" ref={landsInView} role="status" className="mt-1 text-sm text-green-700">
       {t('account.consent.received')}
     </p>
   ) : (
-    <p key="refused" role="alert" className="mt-1 text-sm text-amber-800">
+    <p key="refused" ref={landsInView} role="alert" className="mt-1 text-sm text-amber-800">
       {note}
     </p>
   );
@@ -755,7 +845,7 @@ export const ConsentWindowLink: React.FC<{
     );
   }
   return (
-    <p role="status" className="mt-1 text-sm text-amber-800">
+    <p ref={landsInView} role="status" className="mt-1 text-sm text-amber-800">
       {t('account.consent.windowBlocked', { provider: name })}{' '}
       <a
         href={address}
@@ -814,7 +904,14 @@ export const ProviderConsentPanel: React.FC<{
   readonly tokenInView?: boolean;
   /** The name of the door's own button, which stores a sign-in that waits (`toCheck`). *Add and test* unless said. */
   readonly saveButton?: string;
-}> = ({ consent, className = 'mt-4', primary = false, tokenInView = !consent.deploymentClient, saveButton }) => {
+  /**
+   * How it went with a sign-in that landed and was stored at once: the door's
+   * own result, drawn where the answer stands, directly under the button
+   * (workplan 0189 T11, F9). A door draws the result of its own button by that
+   * button, and leaves this out.
+   */
+  readonly result?: React.ReactNode;
+}> = ({ consent, className = 'mt-4', primary = false, tokenInView = !consent.deploymentClient, saveButton, result }) => {
   const t = useT();
   const linesId = React.useId();
   if (!consent.isGrantKind) return null;
@@ -866,19 +963,18 @@ export const ProviderConsentPanel: React.FC<{
       >
         {words('connect')}
       </button>
+      {/* THE ANSWER STANDS HERE, DIRECTLY UNDER THE BUTTON (workplan 0189
+          T11, F9), and before the lines about the button: what came back,
+          whose sign-in it is, and how the door's test of it went. Under
+          those lines it was out of sight on a phone. A grey button has its
+          reason here and no answer. */}
       <ConnectReason reason={reason} />
-      <ConsentLines
-        provider={consent.provider}
-        asked={consent.asked}
-        idBase={linesId}
-        tokenInView={tokenInView}
-      />
       <ConsentNote note={consent.note} />
       {/* WHOSE SIGN-IN IT IS, BEFORE IT IS STORED (the header). A status, as
           the consent that landed is: nothing was refused, and the line says
           what to press. */}
       {toCheck !== null && (
-        <p key="whose" role="status" className="mt-1 text-sm text-amber-800">
+        <p key="whose" ref={landsInView} role="status" className="mt-1 text-sm text-amber-800">
           {t(toCheck.signedInAs === null ? 'account.consent.whoseUnknown' : 'account.consent.whose', {
             provider: consentProviderName(consent.provider ?? ''),
             account: toCheck.signedInAs ?? toCheck.named,
@@ -887,6 +983,16 @@ export const ProviderConsentPanel: React.FC<{
           })}
         </p>
       )}
+      {result}
+      <ConsentLines
+        provider={consent.provider}
+        asked={consent.asked}
+        idBase={linesId}
+        tokenInView={tokenInView}
+      />
+      {/* Where it was: it reads on from the line about an app's own browser,
+          above it (`ConsentWindowLink`). Brought into view like an answer,
+          since a press that opened no window looks like one that did nothing. */}
       {!cameBack && (
         <ConsentWindowLink provider={consent.provider} unopened={consent.unopened} />
       )}

@@ -19,6 +19,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   policy too: *"Yes, remove it from both"*. The policy stays version 1.0, on the owner's word
   (*"Privacy policy stays on 1.0"*), so nobody is asked to accept again. The five working days
   and the GDPR's one month stay.
+- **The answer after the provider's window, in view** (0189 T11). Back from Google, Microsoft or
+  Dropbox, the line that says you signed in stands directly under the button, and so does the
+  result of the test. On a phone both were out of sight, under five lines about the button. The
+  page brings them into view when they land. After a no at the provider, or a window you closed,
+  the page said nothing. It now says: *"The sign-in at Google was not finished. Nothing was
+  saved. Press Connect with Google to try again."* Once the test has answered, the line that
+  said it was being tested goes.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

@@ -62,7 +62,7 @@ import { PasswordNotice } from '../components/PasswordNotice.tsx';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { serverMessage } from '../services/api.ts';
 import { Hint } from '../components/Hint.tsx';
-import { ProviderConsentPanel, useProviderConsent, withoutToken } from '../components/ProviderConsent.tsx';
+import { ProviderConsentPanel, landsInView, useProviderConsent, withoutToken } from '../components/ProviderConsent.tsx';
 import { AccountForm, usePlaceholderFor, useRefusalText } from '../components/AccountForm.tsx';
 import { CredentialInput } from '../components/CredentialInput.tsx';
 import { CirruxDrivePanel, isCirruxAccount } from '../components/CirruxDrive.tsx';
@@ -783,6 +783,10 @@ const Row: React.FC<{
         // Heard as well as seen (0145 T4): a landed consent is stored with no
         // press of its own, so nothing else says how that went.
         <p
+          // Brought into view when it lands (workplan 0189 T11, F9): after a
+          // sign-in that landed it stands under the panel, which a phone may
+          // not show. Where the window shows it already, nothing moves.
+          ref={landsInView}
           role={result.ok ? 'status' : 'alert'}
           // Not drawn as good news where the sign-in turned out to be another account's.
           className={`mt-3 text-sm ${result.ok && result.signIn?.named === undefined ? 'text-green-800 bg-green-50 border-green-200' : 'text-amber-900 bg-amber-50 border-amber-200'} border rounded p-2`}

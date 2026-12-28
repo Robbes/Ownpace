@@ -51,6 +51,11 @@ export const en = {
   // server has forgotten it, and a tap would end on its English "expired"
   // refusal. So the link goes, and this asks for the press that starts anew.
   'account.consent.windowExpired': 'The link to {provider}’s page has expired. Press {button} again.',
+  // The provider's window went and no answer came (workplan 0189 T11, F9):
+  // the person said no there, or closed the window. The page said nothing at
+  // all. {button} is the provider's own button, which is pressed again.
+  'account.consent.notFinished':
+    'The sign-in at {provider} was not finished. Nothing was saved. Press {button} to try again.',
   // The consent address that came back is not on {provider}'s own host
   // (0163 T4): the window is closed, and nothing is opened or linked.
   'account.consent.notTheProvider': 'The address that came back is not {provider}’s own page, so it was not opened.',
@@ -918,6 +923,8 @@ export const nl: Record<keyof typeof en, string> = {
   'account.consent.windowBlocked':
     'Uw browser heeft de pagina van {provider} niet geopend. Open die met deze link:',
   'account.consent.windowExpired': 'De link naar de pagina van {provider} is verlopen. Druk opnieuw op {button}.',
+  'account.consent.notFinished':
+    'De aanmelding bij {provider} is niet afgerond. Er is niets opgeslagen. Druk op {button} om het opnieuw te proberen.',
   'account.consent.notTheProvider':
     'Het adres dat terugkwam is niet de eigen pagina van {provider}, dus het is niet geopend.',
   'account.consent.legal': 'Wat we met uw gegevens doen, en onder welke voorwaarden:',

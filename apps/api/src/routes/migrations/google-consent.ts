@@ -713,10 +713,10 @@ export const PROVIDER_NAME: Readonly<Record<'google' | 'dropbox' | 'microsoft', 
  * received* and *back to the wizard*. A person signed in, and no screen has
  * been called a wizard since plan 0153 retired it: the page behind this window
  * is *the tab you came from*. After a no it now says what happened, that
- * nothing was saved, and the button to press there. That page is the whole
- * answer to a no: the page behind is told nothing, because a refusal's page
- * carries no script (`callbackPageHeaders`), and saying it there too is
- * workplan 0189 T11's.
+ * nothing was saved, and the button to press there. The page behind is told
+ * nothing, because a refusal's page carries no script (`callbackPageHeaders`).
+ * It says the same once this window is closed, which it sees for itself
+ * (workplan 0189 T11, `apps/web/src/components/ProviderConsent.tsx`).
  *
  * NOT AFTER A SIGN-IN NOBODY IS WAITING FOR (`CONSENT_NOT_AWAITED`). That
  * state may have been used already: somebody who pulls the page down to
