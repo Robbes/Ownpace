@@ -66,6 +66,7 @@ import AccessibilityLink from '../components/AccessibilityLink.tsx';
 import { GrantPasswordCard } from '../components/GrantPasswordCard.tsx';
 import { YourNewAddress } from '../components/YourNewAddress.tsx';
 import { NumberToCheck, SenderName, numberToCheck, whoSent } from '../components/TheSender.tsx';
+import { PersonsFact, PersonsFacts } from '../components/PersonsFacts.tsx';
 import { WhereItRuns } from '../components/WhereItRuns.tsx';
 import { LinkToOnePage } from './PersonGrantOnePage.tsx';
 import {
@@ -489,30 +490,27 @@ export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> =
             {/* The sender's facts, under the label Sender (T3, §7): the name
                 the member gave, else their address, with the address under a
                 name, and a number to check, never as proof (D11). An address
-                breaks anywhere: in a grid, a line that breaks only between
-                words holds its column as wide as the address, and a phone of
-                320 pixels zooms out to fit it. */}
+                breaks anywhere: a line that breaks only between words holds
+                its row as wide as the address, and a phone of 320 pixels
+                zooms out to fit it. Side by side where both fit, and the value
+                under its label where they do not (`PersonsFacts`). */}
             <div data-sender className="mt-4 p-4 border border-gray-300 rounded-lg bg-white">
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-lg">
+              <PersonsFacts>
                 {data.checkedCompany && (
-                  <>
-                    <dt className="text-gray-800">{t('grant.company')}</dt>
-                    <dd className="text-gray-900">
-                      <span className="block">{data.checkedCompany}</span>
-                      <span className="block text-base text-gray-800">{t('grant.companyChecked')}</span>
-                    </dd>
-                  </>
+                  <PersonsFact label={t('grant.company')}>
+                    <span className="block">{data.checkedCompany}</span>
+                    <span className="block text-base text-gray-800">{t('grant.companyChecked')}</span>
+                  </PersonsFact>
                 )}
-                <dt className="text-gray-800">{t('grant.person.sender')}</dt>
-                <dd className="text-gray-900 wrap-anywhere">
+                <PersonsFact label={t('grant.person.sender')}>
                   <span className="block">
                     <SenderName facts={data} />
                   </span>
                   {data.sender?.name && data.askedBy && (
                     <span className="block text-base text-gray-800 break-all">{data.askedBy}</span>
                   )}
-                </dd>
-              </dl>
+                </PersonsFact>
+              </PersonsFacts>
               <NumberToCheck facts={data} className="mt-3 text-lg text-gray-900" />
             </div>
             <p className="mt-4 text-lg text-gray-900">

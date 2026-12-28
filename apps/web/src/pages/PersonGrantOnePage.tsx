@@ -65,6 +65,7 @@ import { isAlpha } from '../components/AlphaNote.tsx';
 import AccessibilityLink from '../components/AccessibilityLink.tsx';
 import { PersonsPageProvider } from '../components/persons-page.tsx';
 import { NumberToCheck, SenderName, numberToCheck, whoSent } from '../components/TheSender.tsx';
+import { PersonsFact, PersonsFacts } from '../components/PersonsFacts.tsx';
 import { WhereItRuns } from '../components/WhereItRuns.tsx';
 import { YourNewAddress } from '../components/YourNewAddress.tsx';
 import { GrantScope, cardReadsKey, providerName, roleOf, sourceName, wayOf, wordsOf } from './grant-parts.tsx';
@@ -320,26 +321,22 @@ const Everything: React.FC<{ data: PersonGrantSubject; link: string }> = ({ data
             name, else the address, with the address under a name, and a
             number to check (D11). The address breaks anywhere, as there. */}
         <div data-sender className="mt-4 p-4 border border-gray-300 rounded-lg bg-white">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-lg">
+          <PersonsFacts>
             {data.checkedCompany && (
-              <>
-                <dt className="text-gray-800">{t('grant.company')}</dt>
-                <dd className="text-gray-900">
-                  <span className="block">{data.checkedCompany}</span>
-                  <span className="block text-base text-gray-800">{t('grant.companyChecked')}</span>
-                </dd>
-              </>
+              <PersonsFact label={t('grant.company')}>
+                <span className="block">{data.checkedCompany}</span>
+                <span className="block text-base text-gray-800">{t('grant.companyChecked')}</span>
+              </PersonsFact>
             )}
-            <dt className="text-gray-800">{t('grant.person.sender')}</dt>
-            <dd className="text-gray-900 wrap-anywhere">
+            <PersonsFact label={t('grant.person.sender')}>
               <span className="block">
                 <SenderName facts={data} />
               </span>
               {data.sender?.name && data.askedBy && (
                 <span className="block text-base text-gray-800 break-all">{data.askedBy}</span>
               )}
-            </dd>
-          </dl>
+            </PersonsFact>
+          </PersonsFacts>
           <NumberToCheck facts={data} className="mt-3 text-lg text-gray-900" />
         </div>
         <p className="mt-4 text-lg text-gray-900">

@@ -384,6 +384,20 @@
 }
 
 /*
+ * A PERSON'S OWN PAGES, AN ADDRESS LONGER THAN ITS LINE (workplan 0189 T15,
+ * finding F27). An address is one word, and a browser breaks a line only
+ * between words. So a sentence that holds an address of 45 characters kept
+ * its line as wide as the address, and a phone of 390 pixels zoomed out to
+ * fit a page of 480. Here a word that does not fit its line may break. A
+ * rule on the pages' frame, so it holds for a sentence written tomorrow, on
+ * each of the four pages that carry the frame. A word that fits is never
+ * broken.
+ */
+[data-persons-page] {
+  overflow-wrap: break-word;
+}
+
+/*
  * A new page's heading, given focus so a screen reader says where the reader
  * is (workplan 0145 T3 (b), `useNewPageTakesFocus`). It is not a control, and
  * Tab does not stop on it, so no ring, as for `<main>` after the skip link.

@@ -106,6 +106,7 @@ import { TimeWhileCopyingLine } from '../components/TimeWhileCopyingLine.tsx';
 import { YourNewAddress } from '../components/YourNewAddress.tsx';
 import { PersonsPageProvider, usePersonsPage } from '../components/persons-page.tsx';
 import { NumberToCheck, SenderName, whoSent } from '../components/TheSender.tsx';
+import { PersonsFact, PersonsFacts } from '../components/PersonsFacts.tsx';
 
 type T = ReturnType<typeof useT>;
 
@@ -1166,12 +1167,11 @@ const ViewPage: React.FC<{
                 this page carries none. */}
             {person.sender && (
               <div data-sender className="mt-8 border-t border-gray-300 pt-6">
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-lg">
-                  <dt className="text-gray-800">{t('grant.person.sender')}</dt>
-                  <dd className="text-gray-900 break-words">
+                <PersonsFacts>
+                  <PersonsFact label={t('grant.person.sender')}>
                     <SenderName facts={person} />
-                  </dd>
-                </dl>
+                  </PersonsFact>
+                </PersonsFacts>
                 <NumberToCheck facts={person} className={`mt-3 ${LOOK.sentence}`} />
               </div>
             )}

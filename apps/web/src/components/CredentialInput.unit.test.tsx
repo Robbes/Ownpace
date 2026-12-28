@@ -106,4 +106,25 @@ describe('the box an account’s details are typed into', () => {
     // Said once: the browser's own `required` is read out as it is.
     expect(box).not.toHaveAttribute('aria-required');
   });
+
+  // A relative's card gives the box the focus back after an answer, and lets
+  // the button go under the box where the two do not fit (workplan 0189 T15).
+  it('hands the box itself to a form that asks for it', () => {
+    const handle = React.createRef<HTMLInputElement>();
+    render(<Box field={{ key: 'password', secret: true, revealable: true }} inputRef={handle} />);
+    expect(handle.current).toBe(screen.getByLabelText('The box'));
+    handle.current!.focus();
+    expect(document.activeElement).toBe(handle.current);
+  });
+
+  it('draws the box and its button in one row, with the caller\u2019s classes where it gives some', () => {
+    const first = render(<Box field={{ key: 'password', secret: true, revealable: true }} />);
+    const row = screen.getByLabelText('The box').parentElement!;
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Show' }));
+    expect(row.className).toBe('flex gap-2');
+    first.unmount();
+
+    render(<Box field={{ key: 'password', secret: true, revealable: true }} rowClassName="flex flex-wrap gap-2" />);
+    expect(screen.getByLabelText('The box').parentElement!.className).toBe('flex flex-wrap gap-2');
+  });
 });

@@ -35,7 +35,9 @@ const LanguageSwitch: React.FC<{ className?: string }> = ({ className = '' }) =>
   // A target like any other on a person's own page: 44 by 44, in full words.
   const personsPage = usePersonsPage() !== null;
   return (
-    <div role="group" aria-label={t('language.label')} className={`flex items-center gap-2 ${className}`}>
+    // On a person's page the two wrap, and neither gives way: with large text
+    // they stood as *Engli* over *sh* (workplan 0189 T15, F27).
+    <div role="group" aria-label={t('language.label')} className={`flex items-center gap-2 ${personsPage ? 'flex-wrap' : ''} ${className}`}>
       {LOCALES.map((l) => (
         <button
           key={l}
@@ -43,7 +45,7 @@ const LanguageSwitch: React.FC<{ className?: string }> = ({ className = '' }) =>
           lang={l}
           onClick={() => setLocale(l)}
           aria-pressed={locale === l}
-          className={`${personsPage ? 'min-h-[44px] min-w-[44px] px-3 py-2 text-base' : 'px-3 py-2 text-xs'} font-medium rounded ${
+          className={`${personsPage ? 'shrink-0 min-h-[44px] min-w-[44px] px-3 py-2 text-base' : 'px-3 py-2 text-xs'} font-medium rounded ${
             locale === l
               ? personsPage
                 ? 'bg-blue-50 text-blue-800 underline underline-offset-4'

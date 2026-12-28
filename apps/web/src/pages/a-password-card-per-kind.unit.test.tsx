@@ -20,6 +20,15 @@
  * in bold; D3's warning on a mismatch, and none on a published server; the
  * line for a link from an organisation with no phone; the two groups in their
  * order; and what each answer of the route makes the card say (§5.7).
+ *
+ * And the box after an answer (workplan 0189 T15, finding F27). A review on a
+ * phone found the focus nowhere after a refusal, the sentence under the button
+ * where a keyboard hides it, and the box emptied even when the server could
+ * not be reached and the password was never judged. Pinned: the sentence
+ * stands at the box and the box is described by it; the focus is back in the
+ * box; the box keeps what was typed after *not reachable* alone (the owner,
+ * 2026-12-27), in the page's memory only and masked again; and it is emptied
+ * after every other answer, as §5.7 says.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -440,19 +449,23 @@ describe('the two groups (0174 §4.5)', () => {
   });
 });
 
-describe('what the card says after the route answers (0174 §5.7)', () => {
-  const answer = async (got: PasswordAnswer, kind = 'imap', locale: Locale = 'en') => {
-    putMock.mockResolvedValue(got);
-    readMock.mockResolvedValue(subject([card('source', kind), card('target', 'soverin', { granted: true })]));
-    renderPage(locale);
-    const el = await cardOf(`anna-${kind}@example.com`);
-    const box = el.querySelector('input[type="password"]') as HTMLInputElement;
-    fireEvent.change(box, { target: { value: 'placeholder-not-a-password' } });
-    fireEvent.click(within(el).getByRole('button', { name: words(locale, 'grant.password.submit') }));
-    await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
-    return el;
-  };
+/** What the tests type: a placeholder, plainly not anybody's password. */
+const TYPED = 'placeholder-not-a-password';
 
+/** A card with its password typed and sent, and the route's answer `got`. */
+const answer = async (got: PasswordAnswer, kind = 'imap', locale: Locale = 'en') => {
+  putMock.mockResolvedValue(got);
+  readMock.mockResolvedValue(subject([card('source', kind), card('target', 'soverin', { granted: true })]));
+  renderPage(locale);
+  const el = await cardOf(`anna-${kind}@example.com`);
+  const box = el.querySelector('input[type="password"]') as HTMLInputElement;
+  fireEvent.change(box, { target: { value: TYPED } });
+  fireEvent.click(within(el).getByRole('button', { name: words(locale, 'grant.password.submit') }));
+  await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+  return el;
+};
+
+describe('what the card says after the route answers (0174 §5.7)', () => {
   it('sends the card’s ref and the person’s values, in the page’s language, and empties the box', async () => {
     const el = await answer({ kind: 'refused_login', left: 3 });
     expect(putMock).toHaveBeenCalledWith('p.abc.def', 'ref-source-imap', { password: 'placeholder-not-a-password' }, 'en');
@@ -582,4 +595,92 @@ describe('what the card says after the route answers (0174 §5.7)', () => {
     const el = await answer({ kind: 'no_answer' });
     expect(await within(el).findByRole('alert')).toHaveTextContent(words('en', 'link.unreachable'));
   });
+});
+
+describe('the box after an answer (workplan 0189 T15, finding F27)', () => {
+  const boxOf = (el: HTMLElement) => el.querySelector('input[type="password"], input[type="text"]') as HTMLInputElement;
+  const submitOf = (el: HTMLElement) => within(el).getByRole('button', { name: words('en', 'grant.password.submit') });
+
+  /** The answers that leave the form on screen, each with whether the password was judged. */
+  const LEAVES_THE_FORM = [
+    ['refused', { kind: 'refused_login', left: 3 }],
+    ['not reachable', { kind: 'unreachable' }],
+    ['a face refused', { kind: 'face_missing', faces: ['calendar'] }],
+    ['a refusal of the route', passwordAnswerOf(409, { error: 'server_not_a_name', message: 'An English sentence.', messageNl: 'Een zin.' })],
+    ['a body the route could not take', passwordAnswerOf(400, { error: 'values_not_the_fields', message: 'An English sentence.' })],
+    ['no answer at all', { kind: 'no_answer' }],
+  ] as ReadonlyArray<readonly [string, PasswordAnswer]>;
+
+  it.each(LEAVES_THE_FORM)('%s: the sentence stands at the box, before the button, and the box is described by it', async (_, got) => {
+    const el = await answer(got);
+    const said = await within(el).findByRole('alert');
+    const box = boxOf(el);
+    // Read where the eye and the keyboard are: after the box, before the press.
+    expect(box.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.compareDocumentPosition(submitOf(el)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Tied to the box, so a screen reader says it with the box's name.
+    expect(said.id).not.toBe('');
+    expect((box.getAttribute('aria-describedby') ?? '').split(' ')).toContain(said.id);
+  });
+
+  it.each(LEAVES_THE_FORM)('%s: the focus is back in the box', async (_, got) => {
+    const el = await answer(got);
+    await within(el).findByRole('alert');
+    await waitFor(() => expect(document.activeElement).toBe(boxOf(el)));
+  });
+
+  it('before any answer the box is described by nothing that is not there', async () => {
+    readMock.mockResolvedValue(subject([card('source', 'imap')]));
+    renderPage();
+    const el = await cardOf('anna-imap@example.com');
+    expect(within(el).queryByRole('alert')).toBeNull();
+    const described = (boxOf(el).getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+    for (const id of described) expect(document.getElementById(id), `the box is described by #${id}`).not.toBeNull();
+  });
+
+  it('keeps the line under the box in the description, before the sentence', async () => {
+    // Apple's box has a line of its own under it.
+    const el = await answer({ kind: 'refused_login', left: 4 }, 'apple');
+    const said = await within(el).findByRole('alert');
+    const hint = within(el).getByText(words('en', 'account.appleAppPassword.hint'));
+    expect(hint.id).not.toBe('');
+    expect(boxOf(el).getAttribute('aria-describedby')).toBe(`${hint.id} ${said.id}`);
+  });
+
+  it('not reachable: keeps what was typed, masked, in the page\u2019s memory only, and the next press sends it again', async () => {
+    readMock.mockResolvedValue(subject([card('source', 'imap'), card('target', 'soverin', { granted: true })]));
+    putMock.mockResolvedValue({ kind: 'unreachable' });
+    renderPage();
+    const el = await cardOf('anna-imap@example.com');
+    fireEvent.change(boxOf(el), { target: { value: TYPED } });
+    // Shown, to check it by eye before the press.
+    fireEvent.click(within(el).getByRole('button', { name: words('en', 'grant.password.show') }));
+    expect(boxOf(el).type).toBe('text');
+    fireEvent.click(submitOf(el));
+    await within(el).findByRole('alert');
+
+    // The server was at fault and the password was never judged: it is still there.
+    expect(boxOf(el).value).toBe(TYPED);
+    // Masked again: the sentence says to try again in a few minutes, and a phone lies on a table meanwhile.
+    expect(boxOf(el).type).toBe('password');
+    expect(within(el).getByRole('button', { name: words('en', 'grant.password.show') })).toBeInTheDocument();
+    // In the page's memory only.
+    const kept = JSON.stringify([{ ...globalThis.localStorage }, { ...globalThis.sessionStorage }, globalThis.location.href, document.cookie]);
+    expect(kept).not.toContain(TYPED);
+
+    // The next press sends it again, with nothing typed.
+    putMock.mockResolvedValue({ kind: 'connected', faces: ['email'] });
+    fireEvent.click(submitOf(el));
+    await waitFor(() => expect(putMock).toHaveBeenCalledTimes(2));
+    expect(putMock).toHaveBeenLastCalledWith('p.abc.def', 'ref-source-imap', { password: TYPED }, 'en');
+  });
+
+  it.each(LEAVES_THE_FORM.filter(([, got]) => got.kind !== 'unreachable'))(
+    '%s: the box is emptied, as after every answer but that one',
+    async (_, got) => {
+      const el = await answer(got);
+      await within(el).findByRole('alert');
+      expect(boxOf(el).value).toBe('');
+    },
+  );
 });

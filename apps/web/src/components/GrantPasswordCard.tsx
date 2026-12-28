@@ -34,14 +34,39 @@
  * By `fetch` (`grantApi.putPassword`), as a JSON body of a `PUT`. The page's
  * policy has `form-action 'none'`, and the form is never submitted: its submit
  * event is stopped, and no box has a `name`, so there is nothing a browser
- * could put into a URL. After every answer the boxes are emptied, and nothing
- * on the page keeps the password.
+ * could put into a URL. After every answer but one the boxes are emptied, and
+ * nothing on the page keeps the password.
  *
  * ## What it says after (§5.7)
  *
  * Only the category, in the person's language: refused (with the tries left),
  * not reachable (no try counted), a face refused, or locked after five tries.
  * Never the server's own words.
+ *
+ * ## The box after an answer (workplan 0189 T15, finding F27)
+ *
+ * A review on a phone found three things after an answer that leaves the form
+ * on screen. The focus was nowhere: the box is disabled while the password is
+ * checked, and a browser drops the focus of a box that goes dark. The
+ * sentence stood under the button, where a phone's keyboard lies over it. And
+ * the box was emptied even when the server could not be reached, so an app
+ * password of sixteen characters was typed again for a fault that was not the
+ * person's.
+ *
+ * - THE SENTENCE STANDS AT THE BOX, between the boxes and the button, and the
+ *   first password box is described by it (`aria-describedby`, after the
+ *   box's own line). A screen reader says it with the box's name.
+ * - THE FOCUS GOES BACK INTO THAT BOX, and the sentence is brought into view
+ *   with it. Enter in the box sends the form, so a try again is one key.
+ * - AFTER *NOT REACHABLE* THE BOXES KEEP WHAT WAS TYPED (the owner,
+ *   2026-12-27, which changes 0174 §5.7 for this one answer). The server was
+ *   at fault and the password was never judged. It is kept where it was
+ *   typed, in this card's own state, and written nowhere. After every other
+ *   answer the boxes are emptied as before, an answer that never came
+ *   included: nobody can say whether that password was judged.
+ * - A PASSWORD THAT WAS SHOWN IS MASKED AGAIN after any answer. *Not
+ *   reachable* says to try again in a few minutes, and a phone lies on a table
+ *   for those minutes.
  */
 
 import React from 'react';
@@ -57,6 +82,7 @@ import {
 } from '../services/grant-service.ts';
 import { useT, useFormatters, useLocale } from '../i18n/index.tsx';
 import { CredentialInput } from './CredentialInput.tsx';
+import { PersonsFact, PersonsFacts } from './PersonsFacts.tsx';
 import type { StringKey } from '../i18n/strings.ts';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 
@@ -90,18 +116,25 @@ const HOW: Readonly<Partial<Record<PasswordKind, { readonly question: StringKey;
 };
 const HINT_UNDER_THE_BOX: ReadonlySet<PasswordKind> = new Set(['cirrux', 'infomaniak']);
 
-/** A host with its registrable domain in bold: `imap.` then **example.com**. Whole host bold when the domain is not its tail. */
+/**
+ * A host with its registrable domain in bold: `imap.` then **example.com**. Whole host bold when the domain is not its tail.
+ *
+ * WHOLE ON A LINE WHERE IT FITS ONE (workplan 0189 T15). It broke wherever its
+ * line ended, so the name the reader is asked to check stood as *example.n*
+ * and *et*. Now it moves to the next line whole, and breaks only when it is
+ * longer than a line.
+ */
 const BoldDomain: React.FC<{ host: string; domain: string | undefined }> = ({ host, domain }) => {
   if (domain && host !== domain && host.endsWith(`.${domain}`)) {
     return (
-      <span className="font-mono break-all" data-server-host={host}>
+      <span className="font-mono wrap-anywhere" data-server-host={host}>
         {host.slice(0, host.length - domain.length)}
         <strong className="font-semibold text-gray-900">{domain}</strong>
       </span>
     );
   }
   return (
-    <span className="font-mono break-all" data-server-host={host}>
+    <span className="font-mono wrap-anywhere" data-server-host={host}>
       <strong className="font-semibold text-gray-900">{host}</strong>
     </span>
   );
@@ -149,10 +182,16 @@ const PersonBox: React.FC<{
   onChange: (v: string) => void;
   disabled: boolean;
   idBase: string;
-}> = ({ field, value, onChange, disabled, idBase }) => {
+  /** The id of the last answer's sentence, for the box it is said at. */
+  saidId?: string | undefined;
+  /** The box itself, for the card to give it the focus back. */
+  inputRef?: React.Ref<HTMLInputElement> | undefined;
+}> = ({ field, value, onChange, disabled, idBase, saidId, inputRef }) => {
   const t = useT();
   const id = `${idBase}-${field.key}`;
   const hintId = field.hintKey ? `${id}-hint` : undefined;
+  // The box's own line first, then what the last try was answered.
+  const describedBy = [hintId, saidId].filter(Boolean).join(' ') || undefined;
   return (
     <div className="text-lg" data-person-field={field.key}>
       <label htmlFor={id} className="block text-gray-900 mb-1">
@@ -170,9 +209,18 @@ const PersonBox: React.FC<{
         placeholder={field.placeholder}
         heldByTheBrowser
         disabled={disabled}
-        describedBy={hintId}
-        className="input w-full h-auto min-h-[44px] text-lg border-2 border-gray-600"
-        buttonClassName="min-h-[44px] min-w-[44px] px-3 text-base rounded-lg border-2 border-gray-600 text-gray-900"
+        describedBy={describedBy}
+        inputRef={inputRef}
+        // THE BOX AND ITS BUTTON, BESIDE EACH OTHER WHERE BOTH FIT (workplan
+        // 0189 T15, F27). The box asked for the whole row and the button gave
+        // way, so *Verbergen* stood 8 pixels out of it. Now the button is never
+        // narrower than its word, and as wide for *Tonen* as for *Verbergen*,
+        // so the row does not move at the press. Where the two do not fit, on
+        // a phone of 320 pixels or with large text, the button goes under the
+        // box, and the box has the row for a password of sixteen characters.
+        rowClassName="flex flex-wrap gap-2"
+        className="input flex-1 basis-[12rem] min-w-0 h-auto min-h-[44px] text-lg border-2 border-gray-600"
+        buttonClassName="shrink-0 min-h-[44px] min-w-[6.5rem] px-3 text-base rounded-lg border-2 border-gray-600 text-gray-900"
       />
       {field.hintKey && (
         <p id={hintId} className="mt-1 text-base text-gray-800">
@@ -220,6 +268,20 @@ export const GrantPasswordCard: React.FC<GrantPasswordCardProps> = ({
   const [checking, setChecking] = React.useState(false);
   const [answer, setAnswer] = React.useState<PasswordAnswer | null>(null);
   const hostsText = server.hosts.length > 0 ? list(server.hosts) : card.account;
+  // THE BOX AFTER AN ANSWER (F27, above). The answers so far: each one draws
+  // the boxes anew, masked, and gives the first password box the focus.
+  const [answers, setAnswers] = React.useState(0);
+  const box = React.useRef<HTMLInputElement>(null);
+  const said = React.useRef<HTMLParagraphElement>(null);
+  React.useEffect(() => {
+    if (answers === 0) return;
+    // Nothing to do where the form went with the answer: connected, or locked.
+    box.current?.focus({ preventScroll: true });
+    // The sentence first, since it stands under the box, and then the box, so
+    // a window too short for both shows the box.
+    said.current?.scrollIntoView({ block: 'nearest' });
+    box.current?.scrollIntoView({ block: 'nearest' });
+  }, [answers]);
 
   if (connectedHere) {
     return (
@@ -247,10 +309,13 @@ export const GrantPasswordCard: React.FC<GrantPasswordCardProps> = ({
     setAnswer(null);
     const sent = Object.fromEntries(persons.map((f) => [f.key, values[f.key] ?? '']));
     const got = await grantApi.putPassword(link, card.ref, sent, locale);
-    // Emptied after every answer: the form stays, empty (§5.7).
-    setValues({});
+    // Emptied after every answer but one: the form stays, empty (§5.7). After
+    // *not reachable* the server was at fault and the password was never
+    // judged, so what was typed stays where it was typed (F27, above).
+    if (got.kind !== 'unreachable') setValues({});
     setChecking(false);
     setAnswer(got);
+    setAnswers((n) => n + 1);
     onAnswer(card.ref, got);
   };
 
@@ -283,7 +348,10 @@ export const GrantPasswordCard: React.FC<GrantPasswordCardProps> = ({
         return null;
     }
   };
-  const said = answer ? failure(answer) : null;
+  const sentence = answer ? failure(answer) : null;
+  const saidId = `${idBase}-said`;
+  // The box the sentence is said at, and the focus goes back to: the first password.
+  const first = persons.find((f) => f.secret) ?? persons[0];
   const left = tries?.left ?? TRIES_PER_LINK;
   const how = HOW[kind];
   const provider = PROVIDER_NAME[kind];
@@ -314,16 +382,19 @@ export const GrantPasswordCard: React.FC<GrantPasswordCardProps> = ({
 
       {/* What the owner fixed (D2): shown, never a box. */}
       {owners.length > 0 && (
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-lg" data-owner-fields>
+        <PersonsFacts className="mt-3" data-owner-fields>
           {owners.map((f) => (
-            <React.Fragment key={f.key}>
-              <dt className="text-gray-800">{t(f.labelKey as StringKey)}</dt>
-              <dd className="text-gray-900 break-all" data-owner-field={f.key}>
-                {f.value}
-              </dd>
-            </React.Fragment>
+            <PersonsFact
+              key={f.key}
+              label={t(f.labelKey as StringKey)}
+              labels="long"
+              valueClassName="break-all"
+              valueAttributes={{ 'data-owner-field': f.key }}
+            >
+              {f.value}
+            </PersonsFact>
           ))}
-        </dl>
+        </PersonsFacts>
       )}
 
       {how && (
@@ -337,14 +408,23 @@ export const GrantPasswordCard: React.FC<GrantPasswordCardProps> = ({
       <form className="mt-3 space-y-3" onSubmit={(e) => void submit(e)} autoComplete="off">
         {persons.map((f) => (
           <PersonBox
-            key={f.key}
+            // Anew after each answer, so a password that was shown is masked again.
+            key={`${f.key}:${answers}`}
             field={f}
             idBase={idBase}
             value={values[f.key] ?? ''}
             disabled={checking}
             onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))}
+            saidId={sentence !== null && f === first ? saidId : undefined}
+            inputRef={f === first ? box : undefined}
           />
         ))}
+        {/* At the boxes, before the press: where the eye is, and above a phone's keyboard. */}
+        {sentence !== null && (
+          <p ref={said} id={saidId} role="alert" className="text-lg text-amber-900">
+            {sentence}
+          </p>
+        )}
         {left < TRIES_PER_LINK && answer === null && (
           <p className="text-lg text-gray-900">{t('grant.password.triesLeft', { left })}</p>
         )}
@@ -359,11 +439,6 @@ export const GrantPasswordCard: React.FC<GrantPasswordCardProps> = ({
         {checking && (
           <p role="status" className="text-lg text-gray-800">
             {t('grant.password.checking', { server: hostsText })}
-          </p>
-        )}
-        {said && (
-          <p role="alert" className="text-lg text-amber-900">
-            {said}
           </p>
         )}
       </form>

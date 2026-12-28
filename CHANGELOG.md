@@ -75,6 +75,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   One press under it, *Change the format*, opens the same choice there, and a change is counted
   again. It only informs. *Start* waits for nothing of it. A Dropbox migration says the format of
   its Paper docs the same way, and *Review and start* says it too.
+- **A relative's pages fit a phone with an address of an ordinary length, and the password box
+  is ready for the next try** (0189 T15). A sentence that held an address of 45 characters kept
+  its line as wide as the address, and a phone of 390 pixels zoomed out to fit a page of 480. Now
+  such a word breaks. With large text a label stood beside its value one letter to a line. Now
+  the value goes under its label where the two do not fit. After an answer the sentence stands at
+  the password box, and the focus is back in it. After *not reachable* the box keeps what was
+  typed, masked again. After every other answer it is emptied, as before.
 
 ### Fixed
 
