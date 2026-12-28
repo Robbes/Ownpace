@@ -13,6 +13,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   stops offering to make one up. *Show* beside it lets you check what you typed, on *Add an
   account* and *Replace credentials* as on a relative's own card. On the Dutch screen the example
   in the address box is *naam@voorbeeld.nl*.
+- **The privacy policy no longer says that a person reads what arrives** (0139). Under its contact
+  address it said *"A person reads what arrives there."* and *"Een mens leest wat daar
+  binnenkomt."* The owner had those words taken out of four other places in alpha.53, and of the
+  policy too: *"Yes, remove it from both"*. The policy stays version 1.0, on the owner's word
+  (*"Privacy policy stays on 1.0"*), so nobody is asked to accept again. The five working days
+  and the GDPR's one month stay.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

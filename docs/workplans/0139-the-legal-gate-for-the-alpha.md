@@ -2,7 +2,20 @@
 
 > **In one line:** Legal gate for the alpha: `site/legal` placeholders filled and published, a lawyer's pass, alpha conditions, acceptance recorded at first sign-in, notices where data is collected, sub-processors, retention, account closure, breach procedure, `SECURITY.md`.
 
-## Status — 2026-12-27 (update this block at the end of every session)
+## Status — 2026-12-28 (update this block at the end of every session)
+
+**2026-12-28: the privacy policy no longer says that a person reads what arrives, in place under
+1.0 (T3).** Under its contact address the policy said *A person reads what arrives there.* and
+*Een mens leest wat daar binnenkomt.* The owner had the same words taken out of the mail that
+says no, the recommendation card, the page after a request and the accessibility page that day
+(of the first: *"that is over the top: ofcourse a human reads mail."*), was asked about this
+policy with the accessibility page, and answered: *"Yes, remove it from both"*. Asked whether
+the policy keeps its number for it, with nobody asked to accept again, the owner answered:
+*"Privacy policy stays on 1.0"*. The sentence is out in both languages. What the paragraph
+promises stays: an answer within five working days, and the GDPR's one month. The *Last updated*
+line read 2026-12-28 already, for the word *plan* of the same day (0189 T8). The words pinned on
+2026-12-28 for this, by the start of their digest: `privacy.md` 71957dfcb176, `privacy.nl.md`
+332027e93665. The Alpha conditions and the terms are unchanged.
 
 **2026-12-27: two more settings are held to the policy, the switches of *who writes* (T3).** The
 privacy policy has a section since 2026-12-26, §4.7, that says what the list of who writes to a

@@ -317,13 +317,22 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // sentence says another thing than it did. The Dutch said pakket all along: its two files move
   // only their Last updated line, to 2026-12-28 with the English. Workplan 0189 has the day and
   // these words; the Alpha conditions hold neither word and are unchanged.
+  // PRIVACY RE-PINNED UNDER 1.0 on 2026-12-28 once more, for one sentence (workplan 0139). Under
+  // its contact address the policy said "A person reads what arrives there." and "Een mens leest
+  // wat daar binnenkomt." The owner had the same words taken out of the mail that says no, the
+  // recommendation card, the page after a request and the accessibility page that day, was asked
+  // about this policy, and answered: "Yes, remove it from both", and of the number: "Privacy
+  // policy stays on 1.0". The sentence is out in both languages. The five working days and the
+  // GDPR's one month stay, and so does the Last updated line, which read 2026-12-28 already.
+  // Workplan 0139 has the day and these words. Only the two privacy pins move; the terms' pins
+  // of the same day still point at workplan 0189.
   'privacy.md@1.0': {
-    words: '5540d357851285cd50683aef437683b58fd258cec2ed0e716e89645eeac7da23',
-    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0189-the-joins-between-the-screens.md' },
+    words: '71957dfcb1761e7508f94a7f5ade2f29506f479becd1e8928dbbf95994eba890',
+    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'privacy.nl.md@1.0': {
-    words: 'edf43cdba32d515cbb592ee0a6124c867bae4f0773f468dbb4336394d69c594f',
-    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0189-the-joins-between-the-screens.md' },
+    words: '332027e93665286d858b9845e6932052b38feed778fb0c6c1a60a047a4fdb33d',
+    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
