@@ -30,6 +30,27 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Ownpace om toegang gevraagd, en bent toegelaten."*, as the owner wrote it on 2026-12-28. It said
   *"… gevraagd. Het antwoord is ja."* The mail for somebody who came in with a code already ended in
   *"U bent toegelaten."* The English keeps its two sentences.
+- **Node 26.15.1 in the four images and in the Windows payload** (0119). The patch release of
+  2026-12-17 in the LTS line: mends in `url`, `util` and `zlib`, and no security fix named.
+  Dependabot proposed it for the images (#2581). The payload's `node.exe` moves with it, held to
+  the sums of the release's signed list, which was checked with the pinned keys.
+- **Dependabot's weekly group of twelve** (0119, #2583): axios 1.23.0, croner 11.2.1, vite 8.4.6 with
+  rolldown 1.6.0, @vitejs/plugin-react 6.4.0, typescript-eslint 8.77.0, TanStack Query 5.108.9,
+  lucide-react 1.96.0 and zustand 5.1.1, beside the two under *Security*. Each is more than three
+  days old. Two are left for a pull request of their own: the PGlite tool 0.5.4, which wants a
+  newer PGlite than is installed, and nodemailer 11, a major that refuses malformed addresses
+  where 10 repaired them.
+
+### Security
+
+- **imapflow 2.15.2, its security release of 2026-12-23** (0119). Its notes say that an IMAP server
+  could stall or crash the process that reads it, with short answers that name millions of
+  messages, and that one of its limits did not hold for every kind of answer. They name services
+  where people enter their own IMAP host, which is what Ownpace is. The library now bounds what
+  such answers cost. Ownpace asks nothing new of it: a move is read by whether it was done.
+- **nodemailer 10.6.11** (0119), the last of four patch releases of 19 to 22 December that all
+  harden how a mail address is read: text that could be taken for two mailboxes, or for another
+  one than it looks, now names no mailbox. Ownpace sends its own mail through it.
 
 ## [0.2.0-alpha.52] - 2026-12-28
 
