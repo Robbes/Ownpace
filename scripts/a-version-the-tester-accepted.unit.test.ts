@@ -307,13 +307,23 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // 2026-12-26, asked whether to open this pull request with the policy at 1.0 (verbatim: "yes,
   // open the privacy PR, keep 1.0"). Workplan 0188's Status has the day and these words; the Last
   // updated line moved to 2026-12-26 in both files. Only the two privacy pins move.
+  // PRIVACY AND TERMS RE-PINNED UNDER 1.0 on 2026-12-28, for one English word (workplan 0189 T8).
+  // English had three words for what the Dutch calls a pakket: tier in the terms and in the app,
+  // package in this policy and on the request form, and plan on the pricing page. The owner chose
+  // plan (verbatim: "Pick English word for 'pakket': plan") and, asked whether the site and the
+  // conditions say it too, answered: "Yes, site and conditions as well. Keep all on 1.0 though."
+  // Privacy §4.4 says "the plan you had in mind" and "the organisation and plan you named", where
+  // it said package. Terms §5, §6, §7 and §8 say plan where they said tier, eleven times. No
+  // sentence says another thing than it did. The Dutch said pakket all along: its two files move
+  // only their Last updated line, to 2026-12-28 with the English. Workplan 0189 has the day and
+  // these words; the Alpha conditions hold neither word and are unchanged.
   'privacy.md@1.0': {
-    words: 'c765c5274a1a2fb2d89755dddd6ea0067e254e4baa6cfe7d92410715442e945d',
-    kept: { by: 'the owner', on: '2026-12-26', where: 'docs/workplans/0188-who-writes-to-a-mailbox.md' },
+    words: '5540d357851285cd50683aef437683b58fd258cec2ed0e716e89645eeac7da23',
+    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0189-the-joins-between-the-screens.md' },
   },
   'privacy.nl.md@1.0': {
-    words: '80a2ccb19a362b191b618cbb4697cc8d99fa53dd7307d5e130490a827b4d2e0f',
-    kept: { by: 'the owner', on: '2026-12-26', where: 'docs/workplans/0188-who-writes-to-a-mailbox.md' },
+    words: 'edf43cdba32d515cbb592ee0a6124c867bae4f0773f468dbb4336394d69c594f',
+    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0189-the-joins-between-the-screens.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
@@ -327,13 +337,15 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // Re-pinned on 2026-12-19 with the other four (the comment above the alpha pins): the Dutch
   // names the free plan Gratis; the English moves only its Last updated line.
   // Re-pinned on 2026-12-24 with the other four (the comment above the alpha pins).
+  // Re-pinned on 2026-12-28 with the privacy policy (the comment above the privacy pins): the
+  // English says plan where it said tier, and the Dutch moves only its Last updated line.
   'terms.md@1.0': {
-    words: '34333d811839bfaf794863ab3937f40041d3871dc23d615ba40ea1139838470c',
-    kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: 'fe06a8c45e71bbe1fdcc68904295f7366a607f0568905679563d841cd31cadf9',
+    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0189-the-joins-between-the-screens.md' },
   },
   'terms.nl.md@1.0': {
-    words: '7fd2781474aae240bab34665eb446fe9188db2972f44a018ec6285b2c310018c',
-    kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: '28690229137f8d3f60486ba4155e3aa46f5146c3073a38c7098157ab1058b8db',
+    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0189-the-joins-between-the-screens.md' },
   },
 };
 

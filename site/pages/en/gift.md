@@ -33,7 +33,7 @@ will see that the code was used.
 Ownpace charges nothing during the Alpha. Your new mailbox is at a European provider. You pay that
 provider for it, not Ownpace.
 
-After the Alpha there are paid packages and a free one. You pay nothing before you have accepted the
+After the Alpha there are paid plans and a free one. You pay nothing before you have accepted the
 new conditions.
 
 ## Using your code {#using-your-code}

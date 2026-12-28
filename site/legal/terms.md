@@ -612,13 +612,23 @@
   of 2026-11-24 (workplan 0180 L2). §6's bullet opens "Gratis is gratis", as the pricing page does.
   The English is unchanged but for its Last updated line, which moved to 2026-12-19 with the
   Dutch; ACCEPTED_WORDS re-pins both files under 1.0.
+
+  Still 1.0, edited in place on 2026-12-28, on the owner's word that day (workplan 0189 T8).
+  English had three words for what the Dutch calls a pakket: tier here, on Billing and in the
+  mails, package on the request form, and plan on the pricing page. The owner chose plan
+  (verbatim: "Pick English word for 'pakket': plan"). Asked whether the site and the conditions
+  say it too, the owner answered: "Yes, site and conditions as well. Keep all on 1.0 though."
+  So §5, §6, §7 and §8 say plan where they said tier, eleven times, and no sentence says another
+  thing than it did. The comments keep the word they were written with. The Dutch said pakket
+  all along and is unchanged but for its Last updated line, which moved to 2026-12-28 with the
+  English; ACCEPTED_WORDS re-pins both files under 1.0.
 -->
 
 # Terms of service
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-28
 
 > **These terms do not govern the software.** Ownpace is open source under the Apache
 > License 2.0, and running it yourself is governed by that licence, not by these terms. These
@@ -707,7 +717,7 @@ requires, and aggregated figures that cannot be traced to a person. We do not se
 
 Do not use the service to infringe anyone's rights, to break the law, to migrate data you have
 no right to, or to attack the service or the providers it connects to. Do not resell the
-service as your own without a written agreement — an MSP tier exists for that and we would
+service as your own without a written agreement — an MSP plan exists for that and we would
 rather talk. A grant link that asks somebody for a password must name their own provider's
 server: sending one that names a server you run, to receive somebody's password, is an attack on
 them and we will close the account.
@@ -720,8 +730,8 @@ respond.**
 
 Prices are published in full on [the pricing page](./pricing.html).
 
-- Your tier is **derived from what you use** — how many migrations run at the same time, and
-  how much data you have migrated. You may choose a higher tier, for example for a higher
+- Your plan is **derived from what you use** — how many migrations run at the same time, and
+  how much data you have migrated. You may choose a higher plan, for example for a higher
   frequency or more data to migrate.
 - **Finishing migrations lowers your bill automatically**, without you asking. The amount of
   data you have migrated sets a floor.
@@ -730,9 +740,9 @@ Prices are published in full on [the pricing page](./pricing.html).
   disproportionately. The frequency and/or the amount of data may then be reduced, as a change
   under §12. You register no payment method for Free. If you grow out of Free, for example
   because you want to migrate more data or run more migrations at the same time, you move to a
-  paid tier. You are asked to choose that; nothing is billed for a month you did not agree to
+  paid plan. You are asked to choose that; nothing is billed for a month you did not agree to
   leave Free.
-- There is **no setup fee** on any tier. A year paid ahead costs six months' price.
+- There is **no setup fee** on any plan. A year paid ahead costs six months' price.
 - **Prices include VAT.** What you see is what you pay. Invoices to business customers state
   the VAT treatment that applies to them — Dutch VAT, intra-EU reverse charge on a validated
   VAT number, or supply outside the EU.
@@ -741,7 +751,7 @@ Prices are published in full on [the pricing page](./pricing.html).
 service. The servers and hosting, the support, and the time spent building and improving the
 software. A change of price for a subscription you already have is a change under §12: we tell
 you at least 30 days ahead, and you may cancel before a new price applies. We move you to a paid
-tier only after you confirm it, with a button that says plainly that you are ordering with an
+plan only after you confirm it, with a button that says plainly that you are ordering with an
 obligation to pay.
 
 ## 7. Your right of withdrawal
@@ -749,7 +759,7 @@ obligation to pay.
 If you are a **consumer**, you may withdraw from this contract within **14 days** of
 concluding it, without giving a reason.
 
-When you order a paid tier, the app says beside the order button that by ordering you ask us
+When you order a paid plan, the app says beside the order button that by ordering you ask us
 to begin at once, within the 14 days, and that if you then withdraw, you pay for the part of the
 service already provided, **in proportion to the agreed price**, and no more. We confirm your
 order, with that request, to you by email. Withdrawing does not touch your data at your source
@@ -765,19 +775,19 @@ If you are a business customer, this section does not apply to you.
 
 ## 8. Billing, renewal, and not billing you for forgetting
 
-Billing is **monthly in advance**: on the first day, for your tier, by the payment method you
+Billing is **monthly in advance**: on the first day, for your plan, by the payment method you
 registered, carried out by our payment provider Mollie. If the month
-moves up to a higher tier, the difference for that month is invoiced when it does. On Free
+moves up to a higher plan, the difference for that month is invoiced when it does. On Free
 nothing is billed, so there is nothing to register. If you choose to **pay a year ahead**, it is
 billed at its start, at six months' price, and it is credit: each month of the year pays half
-the monthly price of the tier it used, and a month on Free pays nothing.
+the monthly price of the plan it used, and a month on Free pays nothing.
 
 **You can cancel a monthly subscription at any time**, effective at the end of the current
 month. There is no minimum term, no notice period and no cancellation fee.
 
 **A year paid ahead is not refunded**, in whole or in part, because the discount was the price
 of paying ahead; your right of withdrawal (§7) is not affected. What is left of it when the
-year ends **pays for the months after it**, each at its tier's full monthly price, until it
+year ends **pays for the months after it**, each at its plan's full monthly price, until it
 runs out; then a subscription **continues month to month**, and you cancel it like any monthly
 subscription: at any time, effective at the end of the current month. **If you close your
 account (§11) while credit is left, what is left ends with it.** A year never renews as another

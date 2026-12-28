@@ -18,15 +18,15 @@ needs the higher plan.
 **Free is free.** For one person, 12 migrations at the same time and up to 150 GB cost
 nothing: nothing a month, no invoice, and no card or billing details to give us. That is
 everything one person moves, at one pass a day: the first right after you start, the small
-things first and the files last. A paid tier copies pass after pass. More than 12 migrations
+things first and the files last. A paid plan copies pass after pass. More than 12 migrations
 at the same time, or more than 150 GB, moves you to Small, and we ask you before it does.
 
-**You may choose a higher tier.** Your tier is worked out from what you move. You may also
-choose a higher one, Small for its pace while Free would do, for example; that tier is then the
+**You may choose a higher plan.** Your plan is worked out from what you move. You may also
+choose a higher one, Small for its pace while Free would do, for example; that plan is then the
 least you pay.
 
 **Finishing lowers your bill, automatically.** When a migration finishes it stops counting,
-and the tier falls on its own without you asking. So if you start everything at once, the bill
+and your plan goes down on its own without you asking. So if you start everything at once, the bill
 comes down as each thing finishes. We do not steer you either way.
 
 **Pausing does not lower it.** A paused migration is holding its place and can resume in a
@@ -36,13 +36,13 @@ second, which is the point of it. Finishing is what frees the space.
 new one after they have moved — new events in a calendar somebody else still writes to,
 new files in a folder a colleague still drops things into. Only new items keep arriving: what is
 changed or removed there no longer reaches your new home. That is a migration that never finishes, so it never stops
-counting: the tier stays where it is until you end it. We will not switch it on for you, and
+counting: your plan stays where it is until you end it. We will not switch it on for you, and
 we will not bill past twelve months without asking you again.
 
 **Stopping one kind of data works like a pause, until you have moved.** You can stop your
 mail while your contacts and calendar keep flowing, and start it again later. Before the move,
 a stopped kind keeps its place, as a pause does. Once you keep copying after the move, a
-stopped kind no longer counts. The tier reads the busiest moment of the month, so stopping and
+stopped kind no longer counts. Your plan follows the busiest moment of the month, so stopping and
 starting again within one month does not lower it.
 
 **There is no setup fee.** You pay for the months you use and nothing up front, so starting
@@ -50,7 +50,7 @@ small and growing costs the same as starting at full size. There is nothing to g
 understating what you need.
 
 **A year costs six months.** Pay a year ahead and it costs half the monthly price. It works as
-credit: each month pays half the monthly price of the tier it used, so finishing a migration
+credit: each month pays half the monthly price of the plan it used, so finishing a migration
 still lowers what a month costs, and a month on Free costs nothing. Apart from the 14 days the
 law gives you to change your mind, the credit is not refunded. What is left after the year pays
 for the months that follow, at the full monthly price, until it runs out; then you pay month by
@@ -61,8 +61,8 @@ changes do not count against it, and neither do our own mistakes. It is a measur
 much of your stuff we have moved, which is a number you can look up on your own provider's
 storage page before you start.
 
-**Running out of room does not have to mean moving up a tier.** You can buy another whole
-band of room for your tier's monthly price, once, and stay where you are. Tiers buy capacity;
+**Running out of room does not have to mean moving to a larger plan.** You can buy another whole
+band of room for your plan's monthly price, once, and stay where you are. Plans buy capacity;
 top-ups buy room. Whichever is cheaper for you is the one we will point at. Free has no
 top-up: past its 150 GB, it is Small.
 

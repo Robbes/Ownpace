@@ -1579,7 +1579,7 @@ const META = {
   en: {
     home: ['Ownpace — move your data at your own pace', 'Move your mail, contacts, calendar and files from Google or Microsoft to a European provider, continuously, and switch when you are ready.'],
     how: ['How it works — Ownpace', 'What a migration looks like from the first connection to the switch.'],
-    pricing: ['Pricing — Ownpace', 'Four tiers, published in full and counted in people: one person, two people, a family of up to five, or up to ten.'],
+    pricing: ['Pricing — Ownpace', 'Four plans, published in full and counted in people: one person, two people, a family of up to five, or up to ten.'],
     privacy: ['Privacy policy — Ownpace', 'What Ownpace holds, why, for how long, and what it never does.'],
     terms: ['Terms of service — Ownpace', 'The terms for the managed Ownpace service.'],
     alpha: ['Alpha conditions — Ownpace', 'The conditions for taking part in the Alpha of the managed Ownpace service.'],
