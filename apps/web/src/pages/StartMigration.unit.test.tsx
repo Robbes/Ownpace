@@ -8,9 +8,9 @@
  * is the default; a new one shows only what a person must type, and is kept
  * only once its check passes.
  */
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -24,6 +24,8 @@ import {
   type Person,
 } from '@openmig/shared';
 import StartMigration, { CheckStep, ConnectStep, ToStep, WhoStep, type Accounts } from './StartMigration.tsx';
+import { withoutSecrets } from './start-kept.ts';
+import { connectableTypes, credentialFieldsFor } from '@openmig/shared';
 import type { PlannedMigration } from '../services/start-plan.ts';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
@@ -1019,8 +1021,10 @@ describe('Where does it go? (screen 5)', () => {
     // Leaving this screen makes the person and the migrations: the button says so (the UX sweep, 2026-10-17).
     expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
     expect(setUp()).toBeEnabled();
+    // And that there is no way back to these screens after it (workplan 0189 T13).
     expect(setUp()).toHaveAccessibleDescription(
-      'This sets the migrations up, paused. Nothing is copied until you press Start.',
+      'This sets the migrations up, paused. Nothing is copied until you press Start. ' +
+        'After this you cannot come back to these screens. If something is not right, delete the migration on the Migrations page and set it up again.',
     );
   });
 
@@ -3438,3 +3442,279 @@ describe('Your new address (workplan 0168 §6.2)', () => {
     });
   });
 });
+
+/**
+ * START A MIGRATION REMEMBERS (workplan 0189 T13, finding F13).
+ *
+ * The step and every answer lived in the page's memory. A reload on the third
+ * screen showed the first one again, empty. The phone's own Back left for
+ * Migrations without a question, and threw away up to five screens. On a phone
+ * the system's Back is the way back.
+ *
+ * What is pinned:
+ *
+ * - **Each screen is an entry in the browser's history.** Its Back goes one
+ *   screen back, with the answers that were given there. The page's own Back
+ *   is the browser's, and adds no entry.
+ * - **A reload stays on the screen it was on,** with its answers.
+ * - **Never a password.** What the tab keeps of an account's form holds no
+ *   secret, for any card of the field table, and no box the table does not
+ *   know. A reload brings back the server and the address, and an empty
+ *   password box.
+ * - **A fresh arrival begins at the first screen, empty,** whatever an earlier
+ *   flow left in the tab. So does an address that names a screen with no flow
+ *   behind it.
+ * - **After *Set up* the screens before it leave the history,** and the screen
+ *   says so before the press. The browser's Back then leaves the flow.
+ *
+ * A real reload, and the browser's own Back, are asked of a browser in
+ * `test/ui`.
+ */
+describe('Start a migration remembers (0189 T13)', () => {
+  const routes = [
+    { path: '/mappings', element: <p>The migrations list</p> },
+    { path: '/start', element: <StartMigration /> },
+    { path: '/people/:personId', element: <p>The person’s page</p> },
+  ];
+  type Entry = string | { pathname: string; search?: string; state?: unknown };
+  /** The page in a browser's history: Migrations first, as a person comes from it. */
+  const opened = (entries: Entry[] = ['/mappings', '/start']) => {
+    const router = createMemoryRouter(routes, { initialEntries: entries, initialIndex: entries.length - 1 });
+    const view = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    return { router, view };
+  };
+  /** A reload: the page is drawn anew, at the address and with the entry's own state it had. */
+  const reloaded = (before: ReturnType<typeof opened>) => {
+    const { pathname, search, state } = before.router.state.location;
+    before.view.unmount();
+    return opened(['/mappings', { pathname, search, state }]);
+  };
+  const heading = (name: string) => screen.findByRole('heading', { level: 2, name });
+  const goes = async (router: ReturnType<typeof opened>['router'], delta: number) => {
+    await act(async () => {
+      await router.navigate(delta);
+    });
+  };
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('says itself where a screen opens: the browser puts no scroll back while the flow is open, and does again after', async () => {
+    // A browser puts an entry's scroll back when it returns to it. Each screen
+    // is an entry, left from its bottom, so the browser's Back opened the
+    // screen before at its bottom, and the check after *Set up* opened
+    // scrolled down. The browser suite holds where each screen opens. This
+    // holds the setting, and that leaving the flow hands it back. jsdom's
+    // history has no such setting, so the test gives it one, as a browser's has.
+    Object.defineProperty(window.history, 'scrollRestoration', { configurable: true, writable: true, value: 'auto' });
+    try {
+      const { router } = opened();
+      await screen.findByLabelText('Name');
+      expect(window.history.scrollRestoration).toBe('manual');
+      await goes(router, -1);
+      await screen.findByText('The migrations list');
+      expect(window.history.scrollRestoration).toBe('auto');
+    } finally {
+      delete (window.history as { scrollRestoration?: unknown }).scrollRestoration;
+    }
+  });
+
+  it('makes each screen an entry in the history: the browser’s Back goes one screen back, with the answers given there', async () => {
+    const user = userEvent.setup();
+    const { router } = opened();
+    await toWhatMoves(user, ['Google']);
+    expect(router.state.location.search).toBe('?step=what');
+
+    await goes(router, -1);
+    await heading('Which account are you leaving or moving?');
+    expect(router.state.location.search).toBe('?step=from');
+    expect(screen.getByRole('checkbox', { name: /^Google/ })).toBeChecked();
+
+    await goes(router, -1);
+    await heading('Who is it for?');
+    expect(router.state.location.pathname + router.state.location.search).toBe('/start');
+    expect(screen.getByLabelText('Name')).toHaveValue('Anna Jansen');
+
+    await goes(router, 1);
+    await heading('Which account are you leaving or moving?');
+  });
+
+  it('the page’s own Back is the browser’s: it adds no entry, so Forward still leads on', async () => {
+    const user = userEvent.setup();
+    const { router } = opened();
+    await toWhatMoves(user, ['Google']);
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await heading('Which account are you leaving or moving?');
+    await goes(router, 1);
+    await heading('What moves?');
+    // And from the first of its screens, the browser's Back leaves the flow.
+    await goes(router, -2);
+    await heading('Who is it for?');
+    await goes(router, -1);
+    expect(await screen.findByText('The migrations list')).toBeInTheDocument();
+  });
+
+  it('stays on its screen after a reload, with the answers', async () => {
+    const user = userEvent.setup();
+    const first = opened();
+    await toWhatMoves(user, ['Google']);
+    // An answer of this screen too: only the last 90 days.
+    await user.click(within(screen.getByRole('group', { name: 'How much?' })).getByRole('radio', { name: 'Only the last 90 days' }));
+
+    reloaded(first);
+    await heading('What moves?');
+    expect(screen.getByText('Step 3 of 6')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'From Google' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'How much?' })).getByRole('radio', { name: 'Only the last 90 days' })).toBeChecked();
+  });
+
+  it('begins at the first screen, empty, on a fresh arrival, whatever an earlier flow left in the tab', async () => {
+    const user = userEvent.setup();
+    const first = opened();
+    await toWhatMoves(user, ['Google']);
+    first.view.unmount();
+
+    opened();
+    await heading('Who is it for?');
+    expect(await screen.findByLabelText('Name')).toHaveValue('');
+  });
+
+  it('begins at the first screen for an address that names a later one with no flow behind it', async () => {
+    const { router } = opened(['/mappings', '/start?step=what']);
+    await heading('Who is it for?');
+    expect(router.state.location.search).toBe('');
+    // A person in the address stays: that is how Migrations hands one over.
+    const withPerson = opened(['/mappings', '/start?person=p-anna&step=connect']);
+    await waitFor(() => expect(withPerson.router.state.location.search).toBe('?person=p-anna'));
+  });
+
+  it('keeps no password for the tab, and none comes back after a reload', async () => {
+    const user = userEvent.setup();
+    const first = opened();
+    await toWhatMoves(user, ['Another mail provider']);
+    await onTo(user, 'Connect your accounts');
+    await user.type(screen.getByLabelText(/^Host/), 'imap.example.org');
+    await user.type(screen.getByLabelText(/^Username/), 'anna@example.org');
+    await user.type(screen.getByLabelText(/^Password/), 'the-app-password');
+
+    const kept = window.sessionStorage.getItem('ownpace.start') ?? '';
+    expect(kept).toContain('imap.example.org');
+    expect(kept).toContain('anna@example.org');
+    expect(kept, 'the tab keeps a password').not.toContain('the-app-password');
+
+    reloaded(first);
+    await heading('Connect your accounts');
+    expect(await screen.findByLabelText(/^Host/)).toHaveValue('imap.example.org');
+    expect(screen.getByLabelText(/^Username/)).toHaveValue('anna@example.org');
+    expect(screen.getByLabelText(/^Password/)).toHaveValue('');
+  });
+
+  it('keeps no secret of any card, and no box the field table does not know', () => {
+    let secrets = 0;
+    for (const role of ['source', 'target'] as const) {
+      for (const card of connectableTypes(role)) {
+        const fields = credentialFieldsFor(role, card);
+        const typed = { ...Object.fromEntries(fields.map((f) => [f.key, `typed in ${f.key}`])), somethingNew: 'not in the table' };
+        const kept = withoutSecrets({ [`${role}:${card}`]: typed })[`${role}:${card}`]!;
+        for (const field of fields) {
+          if (field.secret === true) {
+            secrets += 1;
+            expect(kept, `${role} ${card} keeps ${field.key}`).not.toHaveProperty(field.key);
+          } else {
+            expect(kept[field.key], `${role} ${card} loses ${field.key}`).toBe(`typed in ${field.key}`);
+          }
+        }
+        expect(kept, `${role} ${card} keeps a box the table does not know`).not.toHaveProperty('somethingNew');
+      }
+    }
+    // The walk met secrets, so an empty walk cannot pass.
+    expect(secrets).toBeGreaterThan(20);
+    expect(withoutSecrets({ 'elsewhere:imap': { password: 'x' } })).toEqual({});
+  });
+
+  describe('after Set up', () => {
+    const SAVED = [
+      account({ id: 'c-mail', knownValues: { username: 'anna@example.nl' } }),
+      account({ id: 'c-soverin', role: 'target', kind: 'soverin', displayName: 'Anna Soverin', knownValues: { username: 'anna@example.nl' } }),
+    ];
+    beforeEach(() => {
+      listMock.mockResolvedValue(SAVED);
+      vi.mocked(createPerson).mockResolvedValue({ ...ANNA, id: 'p-new' });
+      vi.mocked(addMigrationToPerson).mockResolvedValue({ ...ANNA, id: 'p-new' });
+      vi.mocked(mappingApi.create).mockResolvedValue({ id: 'm-mail' } as never);
+      vi.mocked(mappingApi.discover).mockResolvedValue({} as never);
+      vi.mocked(mappingApi.get).mockResolvedValue({
+        id: 'm-mail',
+        tenantId: 't1',
+        name: 'm-mail',
+        sourceType: 'imap',
+        targetType: 'soverin',
+        status: 'paused',
+        mode: 'mirror',
+        syncConfig: { domains: ['email'] },
+        sourceConfig: {},
+        targetConfig: {},
+        domainStatus: [],
+        createdAt: '2026-09-29T08:00:00Z',
+        updatedAt: '2026-09-29T08:00:00Z',
+      } as unknown as Mapping);
+      vi.mocked(mappingApi.getDiscovery).mockResolvedValue({ mappingId: 'm-mail', discovered: true, domains: [] } as never);
+      vi.mocked(scopeManifestApi.get).mockResolvedValue({ version: 'v1', migrates: [], partial: [], doesNotMigrate: [] });
+    });
+    const toWhereItGoes = async (user: ReturnType<typeof userEvent.setup>) => {
+      await toWhatMoves(user, ['Another mail provider']);
+      await onTo(user, 'Connect your accounts');
+      await screen.findByText('Connected as anna@example.nl');
+      await onTo(user, 'Where does it go?');
+    };
+
+    it('says before the press that there is no way back to these screens', async () => {
+      const user = userEvent.setup();
+      opened();
+      await toWhereItGoes(user);
+      // Not the plan's second sentence, that the kinds of data can be changed
+      // later on the migration's page: they cannot. What a person can do is said.
+      expect(
+        screen.getByText(
+          'After this you cannot come back to these screens. If something is not right, delete the migration on the Migrations page and set it up again.',
+        ),
+      ).toBeVisible();
+      expect(STRINGS.nl['start.to.setUp.noBack']).toBe(
+        'Hierna kunt u niet meer terug naar deze schermen. Klopt er iets niet? Verwijder dan de migratie op de pagina Migraties en zet die opnieuw klaar.',
+      );
+    });
+
+    it('takes the screens before it out of the history: the browser’s Back leaves the flow, and a reload stays on Check', async () => {
+      const user = userEvent.setup();
+      const first = opened();
+      await toWhereItGoes(user);
+      await user.click(setUp());
+      await heading('Check, then start');
+      await waitFor(() => expect(first.router.state.location.search).toBe('?step=check'));
+
+      const again = reloaded(first);
+      await heading('Check, then start');
+      // Set up once: the reload made nothing a second time.
+      expect(vi.mocked(mappingApi.create)).toHaveBeenCalledTimes(1);
+
+      await goes(again.router, -1);
+      expect(await screen.findByText('The migrations list')).toBeInTheDocument();
+    });
+
+    it('shows no earlier screen once the migrations are set up, whatever the address says', async () => {
+      const user = userEvent.setup();
+      const first = opened();
+      await toWhereItGoes(user);
+      await user.click(setUp());
+      await heading('Check, then start');
+      // Forward to an entry of before, should the browser still hold one.
+      await act(async () => {
+        await first.router.navigate('/start?step=from', { state: first.router.state.location.state });
+      });
+      await heading('Check, then start');
+    });
+  });
+});
+

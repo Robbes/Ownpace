@@ -17,6 +17,22 @@ inside one entry is a list to the library. Handing it one address object for eac
 close that and would refuse a recipient written with a name, which an operator's `NOTIFY_TO` may
 hold, so it waits for the owner's word.
 
+**2026-12-28, later that evening: nodemailer 11.2.0, as soon as Dependabot offered it.** Minutes
+after 11.1.0 merged, Dependabot moved its pull request (#2585) to 11.2.0, and the owner's word that
+evening was: *"Take the new dependabot asap."* 11.2.0 was published on 2026-12-25 at 11:11 UTC,
+three days and seven hours before, so it is past the three-day floor by itself and no waiver is
+used. **What was read:** the package the lockfile pins (`sha512-JZ4P/tTP…`) and its notes. One
+feature, DKIM over-signing, and four mends: a padded CRAM-MD5 login challenge is read in linear
+time, a calendar part keeps its place when it has headers, default headers may be given as a list,
+and two well-known services got their documented servers. The product signs nothing with DKIM,
+sends no calendar part, sets no default headers and names its relay by host and port. So one of the
+five is on a path a send of the product can take: the login challenge, where a relay offers that
+login. **What was tried:** the address forms again, through the transport (18 cases), with the
+three tests that stand in for the library and the notifications' own: 5 files, 131 passed. **Five
+releases follow**, each past the floor at its own hour: 11.2.1 on 2026-12-28 at 22:00 UTC, then
+11.3.0, 11.3.1 and 11.4.0 on 2026-12-29, and 11.4.1 on 2026-12-30 at 04:52 UTC. Each is taken when
+Dependabot offers it.
+
 **2026-12-28, evening: PGlite 0.6.4 with its dump tool 0.5.4, together.** The morning's entry left
 the tool out (#2584): its one change is its peer, PGlite 0.6.4, and the lockfile installed 0.6.3,
 so Dependabot's pull request was red on the test that holds the pair together. It offered the tool

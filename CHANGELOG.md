@@ -43,6 +43,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   dump tool moves with it, as each release of the tool names the one PGlite it pairs with. The
   appliance's end-to-end suite ran on it, with a data directory that the previous release wrote
   and this build opened, and so did the Windows payload.
+- ***Start a migration* remembers** (0189 T13). Each screen is a step in your browser's history.
+  The phone's own Back goes one screen back, where it left for Migrations and threw your answers
+  away. A reload stays on the screen you were on, with what you answered. A password is never
+  kept: after a reload its box is empty. After *Set up* there is no way back to these screens,
+  and the screen says so before you press: *"If something is not right, delete the migration on
+  the Migrations page and set it up again."*
 
 ### Fixed
 
@@ -52,13 +58,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Security
 
-- **nodemailer 11.1.0** (0119). The library Ownpace sends its own mail through no longer repairs
+- **nodemailer 11.2.0** (0119). The library Ownpace sends its own mail through no longer repairs
   an entry that is no address. It refuses it. Until its release 11, text after an address, an
   address inside quotes or an address where a name stands were made into an address, sometimes
   another mailbox than it looked like. Now such a recipient gets no mail while the good recipients
   beside it get theirs, and a sender that is no address, or a list without one, fails the send.
   The forms Ownpace hands it were tried first, and arrive as they did: a bare sender, a name in
   quotes before an address, a list of recipients and a reporter's reply address.
+  Release 11.2.0, taken right after 11.1.0, also reads one kind of login challenge from a mail
+  relay in linear time.
 
 ## [0.2.0-alpha.53] - 2026-12-28
 
