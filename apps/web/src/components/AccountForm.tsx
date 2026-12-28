@@ -65,6 +65,7 @@ import {
   providerDisplayName,
 } from '@openmig/shared';
 import { ChoiceField } from './ChoiceField.tsx';
+import { CredentialInput } from './CredentialInput.tsx';
 import { ExperimentalTag, wholeDomainOptionIsExperimental } from './ExperimentalTag.tsx';
 import { Hint, whyKeyOf } from './Hint.tsx';
 import { ProviderConsentPanel, useProviderConsent, withoutToken } from './ProviderConsent.tsx';
@@ -407,6 +408,9 @@ export const AccountForm: React.FC<AccountFormProps> = ({
       sideStepped: (values.serviceAccountKey ?? '').trim() !== '',
     });
 
+  /** A box's id, so that its label names it without wrapping it. */
+  const boxId = (field: CredentialField): string => `${chosenIdBase}-box-${field.key}`;
+
   /** The chosen option's own line key, where it has one (0148 T3, D7). */
   const chosenHintKey = (field: CredentialField): string | undefined =>
     field.options?.find((o) => o.value === (values[field.key] ?? ''))?.hintKey;
@@ -424,14 +428,23 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         onChange={(v) => setValues((prev) => ({ ...prev, [field.key]: v }))}
       />
     ) : (
-    <label className={`block text-sm ${field.multiline ? 'sm:col-span-2' : ''}`}>
-      <span className="block text-gray-700 mb-1">
+    // The label is tied to its box by id and does not wrap it (workplan 0189
+    // T11): a password has *Show* beside it, and a button inside a label
+    // would be read as part of the box's name.
+    <div className={`text-sm ${field.multiline ? 'sm:col-span-2' : ''}`}>
+      <label htmlFor={boxId(field)} className="block text-gray-700 mb-1">
         {t(field.labelKey as StringKey)}
         {role === 'source' && wholeDomainOptionIsExperimental(field.key) && <ExperimentalTag />}
         {requiredHere(field) && <span className="text-red-600"> *</span>}
-      </span>
+      </label>
       {field.multiline ? (
         <textarea
+          id={boxId(field)}
+          // A pasted key file is no prose either: no capital, no correcting.
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-required={requiredHere(field) ? true : undefined}
           className="input w-full font-mono text-xs"
           rows={4}
           placeholder={placeholderFor(field)}
@@ -445,7 +458,9 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         // selects the reader, and a misspelt `google-takeout` is not refused
         // — the wrong reader finds none of its landmarks and reports nothing.
         <select
+          id={boxId(field)}
           className="input w-full"
+          aria-required={requiredHere(field) ? true : undefined}
           aria-describedby={chosenHintKey(field) ? `${chosenIdBase}-${field.key}` : undefined}
           value={values[field.key] ?? ''}
           onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
@@ -458,20 +473,20 @@ export const AccountForm: React.FC<AccountFormProps> = ({
           ))}
         </select>
       ) : (
-        <input
-          // Secrets are masked here for the same reason they are never
-          // returned by the API: nothing should read one over a shoulder;
-          // a numeric field is numeric here too (0072).
-          type={field.secret ? 'password' : field.numeric ? 'number' : 'text'}
-          inputMode={field.numeric ? 'numeric' : undefined}
-          autoComplete={field.autoComplete ?? (field.secret ? 'new-password' : 'off')}
-          placeholder={placeholderFor(field)}
-          className="input w-full"
+        // The one box every form draws for an account's details (workplan
+        // 0189 T11): the keyboard that fits, no capital and no correcting,
+        // never marked as a new password, and *Show* beside a password.
+        <CredentialInput
+          id={boxId(field)}
+          field={field}
           value={values[field.key] ?? ''}
-          onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
+          onChange={(typed) => setValues((v) => ({ ...v, [field.key]: typed }))}
+          words={{ show: t('account.secret.show'), hide: t('account.secret.hide') }}
+          placeholder={placeholderFor(field)}
+          required={requiredHere(field)}
         />
       )}
-    </label>
+    </div>
     );
 
   /**
@@ -571,6 +586,13 @@ export const AccountForm: React.FC<AccountFormProps> = ({
               id={addressId}
               className="input w-full"
               autoComplete="url"
+              // A web address: the keyboard for one, no capital to start
+              // with and no correcting (workplan 0189 T11).
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-required
               placeholder={t('start.to.nextcloudAddress.placeholder')}
               value={address}
               onChange={(e) => {

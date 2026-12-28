@@ -4,6 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **Boxes a phone can fill** (0189 T11). On a phone every box you type in has letters of 16
+  pixels, so an iPhone no longer zooms in when you tap one. A box for an address shows the e-mail
+  keyboard, and a box for a server shows the one for web addresses. Neither starts with a capital
+  or corrects what you type. A password box is no longer marked as a new password, so a phone
+  stops offering to make one up. *Show* beside it lets you check what you typed, on *Add an
+  account* and *Replace credentials* as on a relative's own card. On the Dutch screen the example
+  in the address box is *naam@voorbeeld.nl*.
+
 ## [0.2.0-alpha.53] - 2026-12-28
 
 The words of the first step of workplan 0189, and two security releases of libraries the product

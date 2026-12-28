@@ -166,8 +166,16 @@ export interface CredentialField {
   readonly placeholder?: string;
   /** A sentence under the field. Ours, so it is a key. */
   readonly hintKey?: string;
-  /** What the browser should offer to autofill here. */
-  readonly autoComplete?: 'username' | 'new-password' | 'off';
+  /**
+   * What the browser should offer to autofill here. Never `new-password`
+   * (workplan 0189 T11, F7): every password typed into this table's boxes
+   * exists at the provider already, and a phone that reads *new password*
+   * offers to make one up. The wizard marked its password boxes so in 2026
+   * (workplan 0037 T3), to keep a browser from filling in the member's own
+   * login. The app has had no password box of its own since the sign-in page
+   * became the front door, so there is no login of this address to fill in.
+   */
+  readonly autoComplete?: 'username' | 'off';
   /**
    * Offers a show/hide toggle. Deliberately NOT every secret: a masked
    * password is worth being able to check after a paste, while a refresh
@@ -307,7 +315,7 @@ const USER = {
   key: 'username',
   labelKey: 'account.sourceUsername',
   required: true,
-  placeholder: 'someone@example.com',
+  placeholderKey: 'account.address.placeholder',
   autoComplete: 'username',
 } as const;
 
@@ -317,7 +325,7 @@ const SECRET = {
   required: true,
   secret: true,
   placeholder: '••••••••',
-  autoComplete: 'new-password',
+  autoComplete: 'off',
   revealable: true,
 } as const;
 
@@ -437,7 +445,9 @@ function microsoftAccountFields(): ReadonlyArray<CredentialField> {
  */
 function appleAccountFields(): ReadonlyArray<CredentialField> {
   return [
-    { ...USER, placeholder: 'someone@icloud.com' },
+    // Apple's own domain in the example, and the word before it in the
+    // reader's language like every other address box (workplan 0189 T11).
+    { ...USER, placeholderKey: 'account.appleAddress.placeholder' },
     {
       key: 'password',
       labelKey: 'account.appleAppPassword',
@@ -445,7 +455,7 @@ function appleAccountFields(): ReadonlyArray<CredentialField> {
       secret: true,
       placeholder: 'abcd-efgh-ijkl-mnop',
       hintKey: 'account.appleAppPassword.hint',
-      autoComplete: 'new-password',
+      autoComplete: 'off',
       revealable: true,
     },
   ];
@@ -729,7 +739,7 @@ const SOURCE_FIELDS: Readonly<Record<string, ReadonlyArray<CredentialField>>> = 
       secret: true,
       placeholder: '••••••••',
       hintKey: APP_PASSWORD_HINT,
-      autoComplete: 'new-password',
+      autoComplete: 'off',
       revealable: true,
     },
   ],
@@ -753,7 +763,7 @@ function davSourceFields(): ReadonlyArray<CredentialField> {
       secret: true,
       placeholder: '••••••••',
       hintKey: APP_PASSWORD_HINT,
-      autoComplete: 'new-password',
+      autoComplete: 'off',
       revealable: true,
     },
   ];
@@ -794,7 +804,7 @@ const TARGET_FIELDS: ReadonlyArray<CredentialField> = [
     key: 'username',
     labelKey: 'account.targetUsername',
     required: true,
-    placeholder: 'someone@example.com',
+    placeholderKey: 'account.address.placeholder',
     autoComplete: 'username',
   },
   {
@@ -804,7 +814,7 @@ const TARGET_FIELDS: ReadonlyArray<CredentialField> = [
     secret: true,
     placeholder: '••••••••',
     hintKey: APP_PASSWORD_HINT,
-    autoComplete: 'new-password',
+    autoComplete: 'off',
     revealable: true,
   },
 ];
@@ -955,7 +965,7 @@ const MAIL_LOGIN_FIELDS: ReadonlyArray<CredentialField> = [
   {
     key: 'mailUsername',
     labelKey: 'account.mailUsername',
-    placeholder: 'someone@example.com',
+    placeholderKey: 'account.address.placeholder',
     autoComplete: 'off',
     loginPairedWith: 'mailPassword',
   },
@@ -964,7 +974,7 @@ const MAIL_LOGIN_FIELDS: ReadonlyArray<CredentialField> = [
     labelKey: 'account.mailPassword',
     secret: true,
     placeholder: '••••••••',
-    autoComplete: 'new-password',
+    autoComplete: 'off',
     revealable: true,
     loginPairedWith: 'mailUsername',
   },
@@ -1020,6 +1030,35 @@ export function credentialFieldsFor(
 /** The wizard types each side offers — what an "add a connection" form can list. */
 export function connectableTypes(role: 'source' | 'target'): ReadonlyArray<string> {
   return role === 'target' ? [...TARGET_TYPES] : Object.keys(SOURCE_FIELDS).sort();
+}
+
+/** The boxes that hold an address somebody signs in with. */
+const ADDRESS_KEYS: ReadonlyArray<string> = ['username', 'mailUsername'];
+/** The boxes that hold a server's name or address. */
+const SERVER_KEYS: ReadonlyArray<string> = ['host', 'mailHost', 'url'];
+
+/**
+ * THE KEYBOARD A PHONE OFFERS FOR A BOX (workplan 0189 T11, F7).
+ *
+ * A plain text box starts with a capital and corrects words, which breaks an
+ * address and a server's name. So a box for an address asks for the e-mail
+ * keyboard, a box for a server for the one for web addresses, and a number for
+ * the digits. A secret asks for none: it is typed in a password box, which a
+ * phone neither capitalises nor corrects. Every other box keeps the plain
+ * keyboard, and the form that draws it turns capitals and correcting off, since
+ * no box of this table holds prose.
+ *
+ * Read by key, so a person's own card, which is sent only a box's key and
+ * whether it is a secret, asks for the same keyboard as the member's form.
+ */
+export function keyboardOf(
+  field: Pick<CredentialField, 'key'> & Partial<Pick<CredentialField, 'numeric' | 'secret'>>,
+): 'numeric' | 'email' | 'url' | undefined {
+  if (field.numeric === true) return 'numeric';
+  if (field.secret === true) return undefined;
+  if (ADDRESS_KEYS.includes(field.key)) return 'email';
+  if (SERVER_KEYS.includes(field.key)) return 'url';
+  return undefined;
 }
 
 /** Just the secret ones — what must never be rendered in the clear or echoed back. */

@@ -24,7 +24,7 @@
  * One case for each of §21.4's thirteen points.
  */
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryRouter } from 'react-router';
@@ -99,7 +99,7 @@ const PASSWORD = {
   account: 'anna@mail.example',
   server: { hosts: ['imap.mail.example'], published: false },
   fields: [
-    { key: 'password', who: 'person', labelKey: 'connections.field.password', secret: true, autoComplete: 'new-password' },
+    { key: 'password', who: 'person', labelKey: 'connections.field.password', secret: true, autoComplete: 'off' },
   ],
   tries: { left: 5, locked: false },
   granted: false,
@@ -483,5 +483,37 @@ describe('13. the person’s new address', () => {
     await press('Yes, that is right');
     expect(await screen.findByRole('heading', { level: 1, name: 'Your accounts' })).toBeInTheDocument();
     expect(screen.getByText('Your new address: anna@soverin.net. Is that right?')).toBeInTheDocument();
+  });
+});
+
+describe('14. the password box, on a phone (workplan 0189 T11)', () => {
+  const REVEALABLE = { ...PASSWORD.fields[0]!, revealable: true };
+
+  it('is never called a new password, where a wrong try costs one of five, and is no prose', async () => {
+    readMock.mockResolvedValue(subject([{ ...PASSWORD, fields: [REVEALABLE] }]));
+    renderPage();
+    await toReady();
+    const box = document.querySelector('input[type="password"]') as HTMLInputElement;
+    expect(box).toHaveAttribute('autocomplete', 'off');
+    expect(box).toHaveAttribute('autocapitalize', 'none');
+    expect(box).toHaveAttribute('autocorrect', 'off');
+    // The browser holds an empty box, so an empty try is never sent.
+    expect(box).toHaveAttribute('required');
+    // Nothing a browser could put into an address (0174 §5.6).
+    expect(box).not.toHaveAttribute('name');
+
+    fireEvent.change(box, { target: { value: 'abcd-efgh-ijkl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(box).toHaveAttribute('type', 'text');
+    expect(box).toHaveValue('abcd-efgh-ijkl');
+    expect(screen.getByRole('button', { name: 'Hide' })).not.toHaveAttribute('aria-pressed');
+  });
+
+  it('also when the server is one from before, which still says new-password', async () => {
+    readMock.mockResolvedValue(subject([{ ...PASSWORD, fields: [{ ...REVEALABLE, autoComplete: 'new-password' }] }]));
+    renderPage();
+    await toReady();
+    expect(document.querySelector('input[type="password"]')).toHaveAttribute('autocomplete', 'off');
+    expect(document.querySelector('[autocomplete="new-password"]')).toBeNull();
   });
 });

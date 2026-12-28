@@ -64,6 +64,7 @@ import { serverMessage } from '../services/api.ts';
 import { Hint } from '../components/Hint.tsx';
 import { ProviderConsentPanel, useProviderConsent, withoutToken } from '../components/ProviderConsent.tsx';
 import { AccountForm, usePlaceholderFor, useRefusalText } from '../components/AccountForm.tsx';
+import { CredentialInput } from '../components/CredentialInput.tsx';
 import { CirruxDrivePanel, isCirruxAccount } from '../components/CirruxDrive.tsx';
 
 /**
@@ -334,26 +335,29 @@ const Row: React.FC<{
           : 'connections.address.becomes';
     return (
       <div key={field.key} className="text-sm">
-        <label className="block">
-          <span className="block text-gray-700 mb-1">{t(field.labelKey as StringKey)}</span>
-          <input
-            // A numeric field says so (0072): a port asked for in a bare
-            // text box came back as `port: Invalid input: expected
-            // number, received NaN` — a zod path, in English, for a
-            // mistake the input could have prevented.
-            type={field.secret ? 'password' : field.numeric ? 'number' : 'text'}
-            inputMode={field.numeric ? 'numeric' : undefined}
-            autoComplete={field.autoComplete ?? (field.secret ? 'new-password' : 'off')}
-            // The example the wizard has always shown, from the same
-            // descriptor (0077) — an App key is a good deal easier to
-            // paste correctly when the box says what one looks like.
-            placeholder={placeholderFor(field)}
-            className="input w-full"
-            value={newValues[field.key] ?? ''}
-            onChange={(e) => setNewValues((v) => ({ ...v, [field.key]: e.target.value }))}
-            aria-describedby={to === null ? undefined : becomes}
-          />
+        {/* The label is tied to its box by id and does not wrap it (workplan
+            0189 T11): a password has *Show* beside it, and a button inside a
+            label would be read as part of the box's name. */}
+        <label htmlFor={`${connection.id}-${field.key}-box`} className="block text-gray-700 mb-1">
+          {t(field.labelKey as StringKey)}
         </label>
+        <CredentialInput
+          id={`${connection.id}-${field.key}-box`}
+          // The one box every form draws for an account's details (0189 T11).
+          // A numeric field says so (0072): a port asked for in a bare text
+          // box came back as `port: Invalid input: expected number, received
+          // NaN`, a zod path, in English, for a mistake the box could have
+          // prevented.
+          field={field}
+          value={newValues[field.key] ?? ''}
+          onChange={(typed) => setNewValues((v) => ({ ...v, [field.key]: typed }))}
+          words={{ show: t('account.secret.show'), hide: t('account.secret.hide') }}
+          // The example the wizard has always shown, from the same descriptor
+          // (0077): an App key is a good deal easier to paste correctly when
+          // the box says what one looks like.
+          placeholder={placeholderFor(field)}
+          describedBy={to === null ? undefined : becomes}
+        />
         {to !== null && (
           <p id={becomes} className="mt-1 text-amber-900 break-words">
             {t(says, { from: connection.savedAs?.[field.key] ?? '', to })}

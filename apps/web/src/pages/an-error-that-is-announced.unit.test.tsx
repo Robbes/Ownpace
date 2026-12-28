@@ -193,7 +193,8 @@ const liveConnect = async (locale: Locale): Promise<HTMLElement> => {
 /** Pick Gmail and type the address. */
 const pickGmail = async (locale: Locale): Promise<HTMLElement> => {
   fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
-  fireEvent.change(screen.getByPlaceholderText('someone@example.com'), {
+  // The example is in the reader's language (workplan 0189 T11).
+  fireEvent.change(screen.getByPlaceholderText(words(locale, 'account.address.placeholder')), {
     target: { value: 'owner@gmail.com' },
   });
   return liveConnect(locale);
