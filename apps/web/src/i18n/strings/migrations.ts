@@ -589,8 +589,11 @@ export const en = {
   'attention.quiet.one': '1 running by itself, with nothing waiting.',
   'attention.decisions': 'changes needing a decision',
   'attention.decisions.one': 'change needing a decision',
-  'attention.deletions': 'deletions to confirm',
-  'attention.deletions.one': 'deletion to confirm',
+  // *To look at*, in every place that counts them (workplan 0189 T14, F17).
+  // *To confirm* asked for the one answer that deletes, and a person's page
+  // said *to decide*. Keeping is usually the right answer.
+  'attention.deletions': 'deletions to look at',
+  'attention.deletions.one': 'deletion to look at',
   'attention.moves': 'moves to acknowledge',
   'attention.moves.one': 'move to acknowledge',
   'attention.failures': 'items that could not be copied',
@@ -980,8 +983,8 @@ export const nl: Record<keyof typeof en, string> = {
   'attention.quiet.one': '1 loopt rustig door, er wacht niets op u.',
   'attention.decisions': 'wijzigingen die een beslissing vragen',
   'attention.decisions.one': 'wijziging die een beslissing vraagt',
-  'attention.deletions': 'verwijderingen om te bevestigen',
-  'attention.deletions.one': 'verwijdering om te bevestigen',
+  'attention.deletions': 'verwijderingen om te bekijken',
+  'attention.deletions.one': 'verwijdering om te bekijken',
   'attention.moves': 'verplaatsingen om te bevestigen',
   'attention.moves.one': 'verplaatsing om te bevestigen',
   'attention.failures': 'items die niet gekopieerd konden worden',

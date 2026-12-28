@@ -259,7 +259,7 @@ describe("a person's page (0153 T5)", () => {
     const keys = [...document.querySelectorAll('[data-step]')].map((el) => el.getAttribute('data-step'));
     expect(keys).toEqual(['deletions', 'moves', 'failures', 'sharing', 'check', 'confirmed', 'finish']);
 
-    expect(step('deletions').textContent).toContain('2 to decide');
+    expect(step('deletions').textContent).toContain('2 to look at');
     expect(step('deletions').textContent).toContain('Needs you');
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Done');
@@ -380,7 +380,7 @@ describe("a person's page (0153 T5)", () => {
     expect(step('check').textContent).not.toContain('Not yet');
     expect(step('confirmed').textContent).toContain('Could not be read');
     // The queues have a read of their own, and say what it found.
-    expect(step('deletions').textContent).toContain('2 to decide');
+    expect(step('deletions').textContent).toContain('2 to look at');
   });
 
   it('says nothing yet while what waits is still being read, rather than that it could not be', async () => {

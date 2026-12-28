@@ -379,6 +379,8 @@ export const DeleteAllPanel: React.FC<{
   confirmGuardMs?: number;
   /** What a row is called, as its row says it. */
   nameOf: (row: ItemDeletion) => React.ReactNode;
+  /** Told at the press that opens the confirmation (workplan 0189 T14). */
+  onAsk?: () => void;
 }> = ({
   mappingId,
   rows,
@@ -389,6 +391,7 @@ export const DeleteAllPanel: React.FC<{
   receiptDeadlineMs = RECEIPT_DEADLINE_MS,
   confirmGuardMs = CONFIRM_GUARD_MS,
   nameOf,
+  onAsk,
 }) => {
   const t = useT();
   const { locale } = useLocale();
@@ -693,7 +696,10 @@ export const DeleteAllPanel: React.FC<{
           <button
             ref={allRef}
             type="button"
-            onClick={open}
+            onClick={() => {
+              onAsk?.();
+              open();
+            }}
             className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium rounded border border-red-300 text-red-700 hover:bg-red-50"
           >
             <Trash2 className="w-3 h-3" />

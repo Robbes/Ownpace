@@ -421,7 +421,7 @@ describe("the digest writes each organisation its own, read in that organisation
     expect(toB.message.body).not.toContain(A_NAME);
     expect(linesUnder(toA.message.body, A_NAME)).toEqual([
       '1 changes needing a decision',
-      '3 deletions to confirm',
+      '3 deletions to look at',
       '1 moves to acknowledge',
       '2 items that could not be copied',
       'checked and ready to finish',
@@ -431,7 +431,7 @@ describe("the digest writes each organisation its own, read in that organisation
     ]);
     expect(linesUnder(toB.message.body, B_NAME)).toEqual([
       '2 changes needing a decision',
-      '1 deletions to confirm',
+      '1 deletions to look at',
       '2 moves to acknowledge',
       '1 items that could not be copied',
       'checked and ready to finish',

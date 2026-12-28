@@ -95,6 +95,11 @@ export const en = {
     'To reach this item, the next pass looks through everything in the old account again; nothing already copied is copied twice.',
   'failures.accept': 'Migrate without it',
   'failures.acceptAll': 'Migrate without all of these ({count})',
+  // The answer for every row asks a second press and says beside it that it
+  // is final, and each row says where its item is (workplan 0189 T14, F17).
+  'failures.acceptAllArmed': 'Confirm for all {count}',
+  'failures.acceptAll.final': 'This cannot be undone.',
+  'failures.stillThere': 'It is still in your old account.',
   'failures.group.title': 'Decide a whole group at once',
   'failures.group.hint': 'These wait for your decision, even after we fix the cause.',
   'failures.group.hint.why':
@@ -145,6 +150,12 @@ export const en = {
   'deletions.empty.watching': 'Nothing is being watched.',
   'deletions.empty.acknowledged': 'Nothing has been decided yet.',
   'deletions.keep': 'Keep our copy',
+  // Keeping is the safe answer, and the cheap one (workplan 0189 T14, F17):
+  // said above the rows, with one press that keeps every copy. And what a
+  // delete does, as the name of the fold the long text went into.
+  'deletions.safe': 'Doing nothing is safe. The copy stays.',
+  'deletions.keepAll': 'Keep all copies ({count})',
+  'deletions.whatADeleteDoes': 'What a delete does',
   'deletions.apply': 'Delete it here too',
   'deletions.applyArmed': 'Confirm delete',
   // ONE PRESS FOR THE ROWS WITH A DELETE BUTTON (workplan 0164 T3; ADR-0024,
@@ -344,6 +355,9 @@ export const nl: Record<keyof typeof en, string> = {
     'Om dit item te bereiken, doorloopt de volgende ronde alles in het oude account opnieuw; wat al gekopieerd is, wordt niet nog eens gekopieerd.',
   'failures.accept': 'Migreer zonder dit item',
   'failures.acceptAll': 'Migreer zonder deze items ({count})',
+  'failures.acceptAllArmed': 'Bevestig voor alle {count}',
+  'failures.acceptAll.final': 'Dit kunt u niet terugdraaien.',
+  'failures.stillThere': 'Staat nog in uw oude account.',
   'failures.group.title': 'Beslis over een hele groep',
   'failures.group.hint': 'Deze wachten op uw beslissing, ook als wij de oorzaak hebben verholpen.',
   'failures.group.hint.why':
@@ -381,6 +395,9 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.empty.watching': 'Er wordt niets in de gaten gehouden.',
   'deletions.empty.acknowledged': 'Er is nog niets besloten.',
   'deletions.keep': 'Behoud de kopie',
+  'deletions.safe': 'Niets doen is veilig. De kopie blijft staan.',
+  'deletions.keepAll': 'Behoud alle kopieën ({count})',
+  'deletions.whatADeleteDoes': 'Wat verwijderen doet',
   'deletions.apply': 'Verwijder het hier ook',
   'deletions.applyArmed': 'Bevestig verwijderen',
   'deletions.all': 'Verwijder deze allemaal hier ook',

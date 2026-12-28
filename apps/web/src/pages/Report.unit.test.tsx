@@ -194,7 +194,7 @@ describe('a migration’s report, as a page', () => {
   it('lists what waits on a decision, each opening its own queue', async () => {
     renderAt();
     expect(await screen.findByRole('link', { name: 'Deletions' })).toHaveAttribute('href', '/mappings/m1/deletions');
-    expect(screen.getByText(/2 to decide/)).toBeInTheDocument();
+    expect(screen.getByText(/2 to look at/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Failures' })).toHaveAttribute('href', '/mappings/m1/failures');
     expect(screen.getByText(/3 could not be copied/)).toBeInTheDocument();
   });

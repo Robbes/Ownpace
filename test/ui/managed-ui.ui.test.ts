@@ -8702,6 +8702,146 @@ describe('continuing a paused migration, on a phone, in Dutch (0189 T14, F18)', 
 });
 
 /**
+ * DELETIONS AND FAILURES, ROWS FIRST, ON A PHONE, IN DUTCH (workplan 0189 T14,
+ * finding F17). *Verwijderd in het oude account* opened with the press for
+ * the automatic removal, about 120 words in amber and the press that deletes
+ * every row, all before the first row. Keeping had a press per row and
+ * deleting had one for all. The unit tests hold the order, that *Behoud alle
+ * kopieën* never calls a delete, and the two presses on Failures. What only a
+ * browser shows is where the first row stands on a phone, and that nothing
+ * moves under a finger between the press that arms a delete and the one that
+ * confirms it.
+ */
+describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F17)', () => {
+  const row = (naturalKeyHash: string, displayName: string, evidence = 'reported') => ({
+    naturalKeyHash,
+    domain: 'email',
+    collection: 'INBOX',
+    displayName,
+    absentPasses: evidence === 'inferred' ? 3 : 0,
+    confirmed: true,
+    evidence,
+  });
+
+  it('Deletions: the first row is on the first screen, keeping is one press, and an armed delete stays where it is', async () => {
+    const QUEUE = `GET /api/migrations/${MAPPING}/deletions`;
+    const FLAG = `GET /api/migrations/${MAPPING}/apply-deletions`;
+    FIXTURES[QUEUE] = {
+      [MAPPING]: {
+        migrationStatus: 'active',
+        afterCutover: [],
+        confirmed: [row('a'.repeat(64), 'Factuur maart'), row('b'.repeat(64), 'Factuur april'), row('c'.repeat(64), 'Nieuwsbrief', 'inferred')],
+        watching: [],
+        acknowledged: [],
+        whatThisMeans: DELETIONS_MEANING,
+        howToResolve: DELETION_GUIDANCE,
+        earlierExports: { waiting: [], kept: [] },
+      },
+    };
+    FIXTURES[FLAG] = { autoApplyRelocations: false, source: 'mapping' };
+    const [missesBefore, askedBefore] = [apiMisses.length, apiAsked.length];
+    try {
+      const l = await open(`/mappings/${MAPPING}/deletions`, { locale: 'nl', phone: true });
+      const { page } = l;
+      // A row names its item and, in small type after it, its folder.
+      const first = page.getByRole('listitem').filter({ hasText: 'Factuur maart' });
+      await first.waitFor({ timeout: 15_000 });
+      await page.getByText('Niets doen is veilig. De kopie blijft staan.', { exact: true }).waitFor(); // deletions.safe
+      const keepAll = page.getByRole('button', { name: 'Behoud alle kopieën (3)', exact: true }); // deletions.keepAll
+      await keepAll.waitFor({ timeout: 10_000 });
+
+      // THE FIRST ROW IS ON THE FIRST SCREEN, with the page at its top.
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      const height = await page.evaluate(() => window.innerHeight);
+      const top = (await first.boundingBox())!.y;
+      expect(top, `the first row starts ${Math.round(top)} px down a screen of ${height}`).toBeLessThan(height);
+      // And every press that deletes stands under the press that keeps.
+      const keepAllAt = (await keepAll.boundingBox())!.y;
+      for (const name of ['Verwijder het hier ook', 'Verwijder deze allemaal hier ook', 'Automatisch verwijderen inschakelen']) {
+        const press = page.getByRole('button', { name, exact: true }).first();
+        await press.scrollIntoViewIfNeeded();
+        const at = (await press.boundingBox())!.y + (await page.evaluate(() => window.scrollY));
+        expect(at, `${name} stands above Behoud alle kopieën`).toBeGreaterThan(keepAllAt);
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+
+      // WHAT A DELETE DOES IS FOLDED, and the press that arms a delete opens it without moving that press.
+      const fold = page.locator('details', { has: page.getByText('Wat verwijderen doet', { exact: true }) }); // deletions.whatADeleteDoes
+      expect(await fold.getAttribute('open'), 'the long text is closed until a delete is pressed').toBeNull();
+      const del = page.getByRole('button', { name: 'Verwijder het hier ook', exact: true }).first(); // deletions.apply
+      await del.scrollIntoViewIfNeeded();
+      const before = (await del.boundingBox())!;
+      await del.click();
+      const armed = page.getByRole('button', { name: 'Bevestig verwijderen', exact: true }); // deletions.applyArmed
+      await armed.waitFor({ timeout: 5_000 });
+      const after = (await armed.boundingBox())!;
+      expect(Math.abs(after.y - before.y), 'the armed press moved under the finger').toBeLessThan(1);
+      expect(await fold.getAttribute('open'), 'the press on a delete opened what a delete does').not.toBeNull();
+      expect(apiAsked.slice(askedBefore).filter((k) => k.startsWith('POST') && k.includes('/deletions')), 'arming a delete ordered nothing').toEqual([]);
+      await expectItFitsAPhone(page, 'Deletions, rows first, with what a delete does open');
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Deletions, rows first, on a phone');
+      await page.close();
+    } finally {
+      delete FIXTURES[QUEUE];
+      delete FIXTURES[FLAG];
+    }
+  });
+
+  it('Failures: the answer for all rows stands under them, says it cannot be undone, and asks a second press', async () => {
+    const QUEUE = `GET /api/migrations/${MAPPING}/failures`;
+    const failed = (naturalKeyHash: string, displayName: string) => ({
+      naturalKeyHash,
+      domain: 'file',
+      collection: '/Documenten',
+      displayName,
+      lastError: 'Drive exports nothing for a Form',
+      attempts: 1,
+      needsDecision: true,
+      parkedAt: new Date().toISOString(),
+    });
+    FIXTURES[QUEUE] = {
+      [MAPPING]: {
+        migrationStatus: 'active',
+        needsDecision: [failed('d'.repeat(64), 'Enquête zomerfeest'), failed('e'.repeat(64), 'Routekaart'), failed('f'.repeat(64), 'Aanmeldformulier')],
+        retrying: [],
+        howToResolve: FAILURE_GUIDANCE,
+      },
+    };
+    const [missesBefore, askedBefore] = [apiMisses.length, apiAsked.length];
+    try {
+      const l = await open(`/mappings/${MAPPING}/failures`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const last = page.getByRole('listitem').filter({ hasText: 'Aanmeldformulier' });
+      await last.waitFor({ timeout: 15_000 });
+      expect(await page.getByText('Staat nog in uw oude account.', { exact: true }).count(), 'each row says where its item is').toBe(3); // failures.stillThere
+      const all = page.getByRole('button', { name: 'Migreer zonder deze items (3)', exact: true }); // failures.acceptAll
+      await all.scrollIntoViewIfNeeded();
+      const scrolled = await page.evaluate(() => window.scrollY);
+      expect((await all.boundingBox())!.y + scrolled, 'the answer for all rows stands above the last row').toBeGreaterThan(
+        (await last.boundingBox())!.y + scrolled,
+      );
+      await page.getByText('Dit kunt u niet terugdraaien.', { exact: true }).waitFor(); // failures.acceptAll.final
+      await expectItFitsAPhone(page, 'Failures, with the answer for all rows under them');
+
+      await all.click();
+      await page.getByRole('button', { name: 'Bevestig voor alle 3', exact: true }).waitFor({ timeout: 5_000 }); // failures.acceptAllArmed
+      expect(apiAsked.slice(askedBefore).filter((k) => k.startsWith('POST') && k.includes('/failures')), 'the first press answered for a row').toEqual([]);
+      await expectItFitsAPhone(page, 'Failures, with the answer for all rows armed');
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Failures, rows first, on a phone');
+      await page.close();
+    } finally {
+      delete FIXTURES[QUEUE];
+    }
+  });
+});
+
+/**
  * A SAVED ACCOUNT'S ADDRESS, PUT RIGHT ON A PHONE (workplan 0108 T8 (e),
  * 2026-12-24), as somebody does it whose account was saved with a typing
  * mistake: from its row on *Accounts*, in the panel that takes a new password
