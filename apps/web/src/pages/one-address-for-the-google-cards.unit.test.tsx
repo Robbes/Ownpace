@@ -34,6 +34,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
+import { DISCOVERY_DOMAINS } from '@openmig/shared';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { STRINGS } from '../i18n/strings.ts';
 import type { ConnectionNeed } from '../services/start-plan.ts';
@@ -285,7 +286,8 @@ describe('one address for the Google cards (0189 T11, F6)', () => {
       });
 
       it('leaves one Google card as it was: no line, no tick, and its lines in the card', () => {
-        drawn(locale, <Step needs={[{ provider: 'google', card: 'google', types: ['email', 'calendar', 'contact', 'file', 'task'] }]} />);
+        // Every kind in one card: what a stack that declares the restricted scopes asks for.
+        drawn(locale, <Step needs={[{ provider: 'google', card: 'google', types: [...DISCOVERY_DOMAINS] }]} />);
         const [only] = cards() as [HTMLElement];
         expect(screen.queryByText(/Google (three times|twice)|(drie|twee) keer aan bij Google/)).toBeNull();
         expect(screen.queryByRole('checkbox', { name: words(locale, 'start.connect.sameAddress') })).toBeNull();
