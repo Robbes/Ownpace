@@ -9,6 +9,7 @@
  * flow that tries it must fail, and for that reason.
  */
 
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BASE_URL, DAV_TARGET_USER, NEXTCLOUD_URL } from './apply-deletion-lib.ts';
 import { fakeWorld, type FakeWorld, type Mutation } from './owner-flows-fake.ts';
@@ -164,5 +165,67 @@ describe('the owner-flows gate, red for the reason it names, on one break at a t
   it('G6 fails when the appliance takes a person it cannot hold', async () => {
     withWorld('people-takes-a-person');
     await expect(theOnePersonHere(ALL)).rejects.toThrow(/one_person_here/);
+  });
+});
+
+describe('the owner-flows gate, where its own Nextcloud is busy for a moment', () => {
+  /**
+   * What the gate's Nextcloud answered in E2E (self-hosted) on 2026-12-28, to
+   * the PUT of G7's event, while the appliance's pass wrote to the same
+   * single-writer database. The gate failed there, for a reason that had
+   * nothing to do with the product. The e2e scripts already had a retry for
+   * this answer (`dav-retry.mjs`), and the gate's own requests did not go
+   * through it.
+   */
+  const LOCKED =
+    '<?xml version="1.0" encoding="utf-8"?>\n' +
+    '<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">\n' +
+    '  <s:exception>OC\\DB\\Exceptions\\DbalException</s:exception>\n' +
+    '  <s:message>An exception occurred while executing a query: SQLSTATE[HY000]: General error: 5 database is locked</s:message>\n' +
+    '</d:error>';
+
+  /** The fake world, with each kind of request to its Nextcloud answered busy the first time it is made. */
+  function busyOnce(): string[] {
+    const real = withWorld().fetch;
+    const nextcloud = new URL(NEXTCLOUD_URL).origin;
+    const busy: string[] = [];
+    const once: typeof fetch = async (input, init) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      if (url.origin === nextcloud) {
+        const kind = `${init?.method ?? 'GET'} ${url.pathname.split('/').slice(1, 4).join('/')}`;
+        if (!busy.includes(kind)) {
+          busy.push(kind);
+          return new Response(LOCKED, { status: 500, headers: { 'Content-Type': 'application/xml' } });
+        }
+      }
+      return real(input, init);
+    };
+    vi.stubGlobal('fetch', once);
+    return busy;
+  }
+
+  it('G7 passes when the PUT of its event is answered "database is locked" once', async () => {
+    const busy = busyOnce();
+    await stopAndResumeOne(RUN);
+    await expect(endOneKeepOne(RUN)).resolves.toBeDefined();
+    expect(busy).toContain('PUT remote.php/dav/calendars');
+  }, 30_000);
+
+  it('every flow passes when each kind of request to that Nextcloud is answered busy once', async () => {
+    const busy = busyOnce();
+    await expect(retryAFailedItem(RUN)).resolves.toBeDefined();
+    await expect(applyAMove(RUN)).resolves.toBeDefined();
+    await expect(stopAndResumeOne(RUN)).resolves.toBeDefined();
+    await expect(endOneKeepOne(RUN)).resolves.toBeDefined();
+    await expect(answerTheSharingQueue(RUN)).resolves.toBeDefined();
+    await takeBack(RUN);
+    // Files, calendars and shares were each asked, written and removed.
+    expect(busy).toEqual(expect.arrayContaining(['PUT remote.php/dav/files', 'PUT remote.php/dav/calendars', 'POST ocs/v2.php/apps']));
+  }, 60_000);
+
+  it('has one bare request, to the appliance, and asks its Nextcloud through the retry', () => {
+    const source = readFileSync(new URL('./owner-flows-lib.ts', import.meta.url), 'utf8');
+    const bare = [...source.matchAll(/(?<![A-Za-z.])fetch\((.*)/g)].map((m) => m[1]);
+    expect(bare).toEqual([expect.stringContaining('${BASE_URL}')]);
   });
 });

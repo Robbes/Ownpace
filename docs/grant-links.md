@@ -147,8 +147,9 @@ person](#a-password-typed-by-the-person); the sign-in accounts go as below.
    (VIES) confirmed, they see your company's name as the register gives it: the one name on the
    page nobody typed for it. Then what is asked, in one sentence: what is copied, from where and
    to where (with more than one account, the next screen shows where). Then a few facts:
-   everything also stays where it is, Ownpace only reads there, your organisation can open the
-   copy too where it connected the destination, and there is no hurry: the link works until its
+   everything also stays where it is, Ownpace only makes a copy and deletes or changes nothing
+   there, they can stop it whenever they like, your organisation can open the copy too where it
+   connected the destination, and there is no hurry: the link works until its
    date. Then one question: did you tell them about this link yourself? Two answers of one
    size: **Yes, that is right** and **No, not yet**. The answer only opens the next screen. It is
    kept in that browser tab and never sent, so a return from Google does not ask again.
