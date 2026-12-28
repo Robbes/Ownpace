@@ -47,8 +47,7 @@ export const en = {
   'billing.tierDecidedByBoth': 'Set by both what ran at once and how much was moved.',
   'billing.tierPeakPaths': 'Most migrations at once',
   'billing.tierDataMoved': 'Moved in total, counted',
-  'billing.tierBeyondTable':
-    'Past the highest tier — contact us.',
+  'billing.tierBeyondTable': 'Past the highest tier. Contact us.',
   'billing.noUsage': 'No usage data available yet',
   // The data ceiling and the yes that moves it (workplan 0109 T6, ADR-0014's
   // amendment of 2026-10-03): both ways on from 80%, with the break-even.
@@ -238,7 +237,7 @@ export const en = {
   'billing.party.vat.registeredTo': 'Registered to: {name}',
   'billing.party.vat.consultationNumber': 'Consultation number: {number}',
   'billing.party.vat.unqualified':
-    'No consultation number — the check ran without the seller’s own VAT number configured.',
+    'No consultation number. The check ran without the seller’s own VAT number configured.',
   'billing.party.vat.checkFailed': 'The check did not run.',
   'billing.party.vat.treatmentLabel': 'VAT on your invoices:',
   'billing.party.vat.treatment.domestic': 'Invoices will include VAT at the standard rate.',
@@ -292,7 +291,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Bepaald door zowel wat er gelijktijdig migreerde als de hoeveelheid verplaatste data.',
   'billing.tierPeakPaths': 'Hoogste aantal gelijktijdige migraties',
   'billing.tierDataMoved': 'In totaal gemigreerd, telt mee',
-  'billing.tierBeyondTable': 'Voorbij het hoogste pakket — neem contact op met ons.',
+  'billing.tierBeyondTable': 'Voorbij het hoogste pakket. Neem contact met ons op.',
   'billing.noUsage': 'Nog geen verbruiksgegevens beschikbaar',
   'billing.ceiling.title': 'Uw datalimiet',
   'billing.ceiling.moved': '{moved} van {ceiling} gemigreerd, op {tier}.',
@@ -464,7 +463,7 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.party.vat.registeredTo': 'Geregistreerd op naam van: {name}',
   'billing.party.vat.consultationNumber': 'Consultatienummer: {number}',
   'billing.party.vat.unqualified':
-    'Geen consultatienummer — de controle werd gedaan zonder geconfigureerd btw-nummer van de verkoper.',
+    'Geen consultatienummer. De controle werd gedaan zonder geconfigureerd btw-nummer van de verkoper.',
   'billing.party.vat.checkFailed': 'De controle is niet uitgevoerd.',
   'billing.party.vat.treatmentLabel': 'Btw op uw facturen:',
   'billing.party.vat.treatment.domestic': 'Facturen bevatten btw tegen het standaardtarief.',

@@ -624,7 +624,7 @@ describe('the managed receipt lifecycle (workplan 0019 T2)', () => {
     expect(await screen.findByText(/Removal requested/)).toBeInTheDocument();
     // ...and the poll lands on the terminal state, kind included.
     expect(
-      await screen.findByText(/moved to the new account's own bin/),
+      await screen.findByText(/It is in the new account’s bin/),
     ).toBeInTheDocument();
     await waitFor(() => expect(fetchApplyReceipt).toHaveBeenCalledWith('acme-mail', 'hq1'));
   });
@@ -699,7 +699,7 @@ describe('the managed receipt lifecycle (workplan 0019 T2)', () => {
     fireEvent.click(screen.getByText('Confirm delete'));
 
     expect(
-      await screen.findByText(/gone, with no recovery path from here/),
+      await screen.findByText(/Removed for good\. Ownpace cannot bring it back\./),
     ).toBeInTheDocument();
   });
 });

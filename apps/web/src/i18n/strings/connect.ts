@@ -323,17 +323,18 @@ export const en = {
   'account.proto.caldavSource.hint': 'Calendars and tasks, from any CalDAV server',
   'account.proto.carddavSource.hint': 'Contacts, from any CardDAV server',
   'account.proto.webdavSource.hint': 'Files, from any WebDAV server',
-  'account.proto.soverin.hint': 'One account — email, calendars and contacts',
+  'account.proto.soverin.hint': 'One account for email, calendars and contacts',
   // Says what it carries AND what it does not: a person whose mail is
   // elsewhere should not have to discover that by ticking Email and
   // finding no writer behind it.
-  'account.proto.nextcloud.hint': 'One account — calendars, contacts, files and tasks (no email)',
+  'account.proto.nextcloud.hint': 'One account for calendars, contacts, files and tasks (no email)',
   // Says how its files come, as Nextcloud's says what it does not take: Cirrux
   // Drive is a sign-in added to the account once it is saved (workplan 0160 T5).
-  'account.proto.cirrux.hint': 'One account — email, calendars, contacts and tasks; Drive files once connected',
+  'account.proto.cirrux.hint':
+    'One account for email, calendars, contacts, tasks and, with Drive connected, files',
   // Says what it does not take, as Nextcloud's does: Infomaniak has kDrive,
   // and nothing here writes to it yet (workplan 0161).
-  'account.proto.infomaniak.hint': 'One account — email, calendars, contacts and tasks (no files)',
+  'account.proto.infomaniak.hint': 'One account for email, calendars, contacts and tasks (no files)',
   'account.host': 'Host',
   'account.port': 'Port',
   // The DAV escape hatch (0105 T1) — see credential-fields.ts. It is the
@@ -347,7 +348,7 @@ export const en = {
   'account.nextcloudDavUrl.hint':
     'The address you open Nextcloud at, with /remote.php/dav on the end.',
   'account.nextcloudDavUrl.why':
-    'Nextcloud serves calendars, contacts, tasks and files under /remote.php/dav rather than at the root of the site, so a host and a port cannot say where it is. Paste the address from your browser’s bar — https://cloud.example.com — and add /remote.php/dav.',
+    'Nextcloud serves calendars, contacts, tasks and files under /remote.php/dav rather than at the root of the site, so a host and a port cannot say where it is. Paste the address from your browser’s bar, such as https://cloud.example.com, and add /remote.php/dav.',
   'account.soverinMailHost': 'Mail server',
   'account.soverinMailHost.hint': 'Only needed if this account will also receive mail.',
   'account.soverinMailHost.why':
@@ -590,7 +591,7 @@ export const en = {
     'You have tested too many connections in the last hour. Wait a little, then test again.',
   'probe.testsUnderWay':
     'Four of your tests are still running. Wait until one has answered, then test again.',
-  'probe.measuring': 'Still measuring what this account can carry — refresh in a minute.',
+  'probe.measuring': 'Still measuring what this account can carry. Refresh the page in a minute.',
   // What a Test's connections used (workplan 0185 T2): each host as it came,
   // and its TLS version as people write it, or that it was not encrypted.
   'probe.tls.lead': 'Connection security:',
@@ -712,7 +713,7 @@ export const en = {
   'setup.skip': 'Skip',
   'setup.unskip': 'Un-skip',
   'setup.state.done': 'Done',
-  'setup.state.skipped': 'Skipped — deliberately not needed',
+  'setup.state.skipped': 'Skipped, because it is not needed',
   'setup.needsAnotherPerson': 'needs an administrator',
   'setup.needsAnotherPerson.hint':
     'Needs admin rights.',
@@ -756,7 +757,7 @@ export const en = {
   'setup.google.create_oauth_client.yields': 'a Client ID and a Client Secret.',
   'setup.google.enable_api.title': 'Enable the product’s API',
   'setup.google.enable_api.detail':
-    'In the same project, enable the API of the Google service you picked — Google Drive API, Gmail API, CalDAV API, Google Contacts CardDAV API or Google Tasks API. A client without it fails on the first call.',
+    'In the same project, enable the API of the Google service you picked: Google Drive API, Gmail API, CalDAV API, Google Contacts CardDAV API or Google Tasks API. A client without it fails on the first call.',
   'setup.google.consent_scope.title': 'Consent a refresh token for that product',
   'setup.google.consent_scope.detail':
     'Have the account owner consent with the scope for that product; a token consented for one Google product does not work for another. Or use a service account with domain-wide delegation, which an admin authorises once for the whole domain.',
@@ -773,7 +774,7 @@ export const en = {
     'API permissions → Add a permission → Microsoft Graph → Application permissions → Mail.Read. Nothing else: this card reads one mailbox’s mail. Then an administrator presses Grant admin consent for your organisation. As an application permission, Mail.Read can read every mailbox in the organisation; this service reads only the one the connection names.',
   'setup.graph.client_secret.title': 'Create a client secret',
   'setup.graph.client_secret.detail':
-    'Certificates & secrets → New client secret. Copy it immediately — Entra shows the value once.',
+    'Certificates & secrets → New client secret. Copy it immediately. Entra shows the value once.',
   'setup.graph.client_secret.yields': 'a Client Secret.',
   // Via IMAP (0148 T5 (a)): its token carries only what Office 365 Exchange
   // Online gives, so its recipe is the Microsoft guide's {#application-imap}.
@@ -811,7 +812,7 @@ export const en = {
   'setup.webdav.app_password.yields': 'a username and an app password.',
   'setup.webdav.base_url.title': 'Note the WebDAV address',
   'setup.webdav.base_url.detail':
-    'The server\u2019s WebDAV base URL for that account — Nextcloud shows it at the bottom of the Files settings page.',
+    'The server’s WebDAV base URL for that account. Nextcloud shows it at the bottom of the Files settings page.',
   'setup.webdav.base_url.yields': 'the host, port and path to put in the form.',
   'setup.jmap.account_exists.title': 'Make sure the new account exists',
   'setup.jmap.account_exists.detail':
@@ -825,7 +826,7 @@ export const en = {
     'Create the account at the new provider first, with enough quota for what is coming. Nothing here creates accounts.',
   'setup.davbasic.app_password.title': 'Create an app password for it',
   'setup.davbasic.app_password.detail':
-    'Use an app-specific password rather than the account\u2019s own login where the server offers one — it can be revoked without changing the person\u2019s password.',
+    'Use an app-specific password rather than the account’s own login where the server offers one. It can be revoked without changing the person’s password.',
   'setup.davbasic.app_password.yields': 'a username and an app password.',
   // ---- What comes first for Apple, Nextcloud and Soverin (0148 T5 (a)) ----
   // Each in its card guide's words: apple.md {#app-password}, nextcloud.md
@@ -1089,11 +1090,11 @@ export const nl: Record<keyof typeof en, string> = {
   'account.proto.caldavSource.hint': 'Agenda’s en taken, van elke CalDAV-server',
   'account.proto.carddavSource.hint': 'Contacten, van elke CardDAV-server',
   'account.proto.webdavSource.hint': 'Bestanden, van elke WebDAV-server',
-  'account.proto.soverin.hint': 'Eén account — e-mail, agenda’s en contacten',
-  'account.proto.nextcloud.hint':
-    'Eén account — agenda’s, contacten, bestanden en taken (geen e-mail)',
-  'account.proto.cirrux.hint': 'Eén account — e-mail, agenda’s, contacten, taken; bestanden zodra Drive verbonden is',
-  'account.proto.infomaniak.hint': 'Eén account — e-mail, agenda’s, contacten en taken (geen bestanden)',
+  'account.proto.soverin.hint': 'Eén account voor e-mail, agenda’s en contacten',
+  'account.proto.nextcloud.hint': 'Eén account voor agenda’s, contacten, bestanden en taken (geen e-mail)',
+  'account.proto.cirrux.hint':
+    'Eén account voor e-mail, agenda’s, contacten, taken en, met Drive verbonden, bestanden',
+  'account.proto.infomaniak.hint': 'Eén account voor e-mail, agenda’s, contacten en taken (geen bestanden)',
   'account.host': 'Host',
   'account.port': 'Poort',
   'account.targetDavUrl': 'DAV-basis-URL',
@@ -1101,7 +1102,7 @@ export const nl: Record<keyof typeof en, string> = {
   'account.nextcloudDavUrl.hint':
     'Het adres waarop u Nextcloud opent, met /remote.php/dav erachter.',
   'account.nextcloudDavUrl.why':
-    'Nextcloud biedt agenda’s, contacten, taken en bestanden aan onder /remote.php/dav en niet op de root van de site, dus een host en poort kunnen niet zeggen waar het staat. Plak het adres uit de adresbalk — https://cloud.example.com — en zet er /remote.php/dav achter.',
+    'Nextcloud biedt agenda’s, contacten, taken en bestanden aan onder /remote.php/dav en niet op de root van de site, dus een host en poort kunnen niet zeggen waar het staat. Plak het adres uit de adresbalk, zoals https://cloud.example.com, en zet er /remote.php/dav achter.',
   'account.soverinMailHost': 'Mailserver',
   'account.soverinMailHost.hint': 'Alleen nodig als dit account ook e-mail gaat ontvangen.',
   'account.soverinMailHost.why':
@@ -1247,7 +1248,7 @@ export const nl: Record<keyof typeof en, string> = {
     'U hebt het afgelopen uur (te) veel verbindingen getest. Wacht even en test dan opnieuw.',
   'probe.testsUnderWay':
     'Er lopen nog vier tests van u. Wacht tot er een klaar is en test dan opnieuw.',
-  'probe.measuring': 'Er wordt nog gemeten wat dit account kan omvatten — ververs over een minuut.',
+  'probe.measuring': 'Er wordt nog gemeten wat dit account omvat. Ververs de pagina over een minuut.',
   'probe.tls.lead': 'Beveiliging van de verbinding:',
   'probe.tls.none': 'niet versleuteld',
   'probe.measured.atLeast': 'ten minste {count} {unit}',
@@ -1332,7 +1333,7 @@ export const nl: Record<keyof typeof en, string> = {
   'setup.skip': 'Overslaan',
   'setup.unskip': 'Niet overslaan',
   'setup.state.done': 'Gedaan',
-  'setup.state.skipped': 'Overgeslagen — bewust niet nodig',
+  'setup.state.skipped': 'Overgeslagen, omdat het niet nodig is',
   'setup.needsAnotherPerson': 'beheerder nodig',
   'setup.needsAnotherPerson.hint': 'Vereist beheerdersrechten.',
   'setup.box.create_app.title': 'Maak een Box-platform-OAuth-app',
@@ -1372,7 +1373,7 @@ export const nl: Record<keyof typeof en, string> = {
   'setup.google.create_oauth_client.yields': 'een Client-ID en een Clientsecret.',
   'setup.google.enable_api.title': 'Zet de API van het product aan',
   'setup.google.enable_api.detail':
-    'Zet in hetzelfde project de API aan van de Google-dienst die u koos — Google Drive API, Gmail API, CalDAV API, Google Contacts CardDAV API of Google Tasks API. Zonder dat mislukt de eerste aanroep.',
+    'Zet in hetzelfde project de API aan van de Google-dienst die u koos: Google Drive API, Gmail API, CalDAV API, Google Contacts CardDAV API of Google Tasks API. Zonder dat mislukt de eerste aanroep.',
   'setup.google.consent_scope.title': 'Laat een refresh-token voor dat product toestemmen',
   'setup.google.consent_scope.detail':
     'Laat de accounthouder instemmen met de scope-grants van dat product; een token voor het ene Google-product werkt niet voor het andere. Of gebruik een service-account met domain-wide delegation, dat een beheerder eenmalig voor het hele domein autoriseert.',
@@ -1386,7 +1387,7 @@ export const nl: Record<keyof typeof en, string> = {
     'API permissions → Add a permission → Microsoft Graph → Application permissions → Mail.Read. Verder niets: deze kaart leest de mail van één postvak. Daarna drukt een beheerder op Grant admin consent for uw organisatie. Als toepassingsrecht kan Mail.Read elk postvak in de organisatie lezen; deze dienst leest alleen het postvak dat de verbinding noemt.',
   'setup.graph.client_secret.title': 'Maak een clientsecret',
   'setup.graph.client_secret.detail':
-    'Certificates & secrets → New client secret. Kopieer de waarde meteen — Entra toont deze één keer.',
+    'Certificates & secrets → New client secret. Kopieer de waarde meteen. Entra toont deze één keer.',
   'setup.graph.client_secret.yields': 'een Clientsecret.',
   'setup.exchange.permission.title': 'Voeg IMAP.AccessAsApp toe en laat een beheerder toestemmen',
   'setup.exchange.permission.detail':
@@ -1422,7 +1423,7 @@ export const nl: Record<keyof typeof en, string> = {
   'setup.webdav.app_password.yields': 'een gebruikersnaam en een app-wachtwoord.',
   'setup.webdav.base_url.title': 'Noteer het WebDAV-adres',
   'setup.webdav.base_url.detail':
-    'De WebDAV-basis-URL van de server voor dat account — Nextcloud toont deze onderaan de pagina met bestandsinstellingen.',
+    'De WebDAV-basis-URL van de server voor dat account. Nextcloud toont deze onderaan de pagina met bestandsinstellingen.',
   'setup.webdav.base_url.yields': 'de host, poort en het pad voor in het formulier.',
   'setup.jmap.account_exists.title': 'Zorg dat het nieuwe account bestaat',
   'setup.jmap.account_exists.detail':
@@ -1436,7 +1437,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Maak het account eerst aan bij de nieuwe aanbieder, met genoeg quota voor wat eraan komt. Dit product maakt zelf geen accounts aan.',
   'setup.davbasic.app_password.title': 'Maak er een app-wachtwoord voor',
   'setup.davbasic.app_password.detail':
-    'Gebruik waar de server dat aanbiedt een app-specifiek wachtwoord in plaats van de gewone login — dat kan ingetrokken worden zonder het wachtwoord van de persoon te wijzigen.',
+    'Gebruik waar de server dat aanbiedt een app-specifiek wachtwoord in plaats van de gewone login. Dat kan worden ingetrokken zonder het wachtwoord van de persoon te wijzigen.',
   'setup.davbasic.app_password.yields': 'een gebruikersnaam en een app-wachtwoord.',
   'setup.apple.app_password.title': 'Maak een app-specifiek wachtwoord',
   'setup.apple.app_password.detail':

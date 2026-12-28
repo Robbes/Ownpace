@@ -95,7 +95,7 @@ describe('what a person sees before consenting', () => {
 
   it('says what will be read, and that nothing is deleted or changed', async () => {
     renderPage();
-    expect(await screen.findByText(/your email — messages, folders and labels/)).toBeInTheDocument();
+    expect(await screen.findByText(/your email: messages, folders and labels/)).toBeInTheDocument();
     // Not "Read-only" above Gmail's scope, which Google describes as sending
     // and deleting too (0144 T3 (c)): what Ownpace does, and what Google says.
     expect(screen.getByText(/Ownpace only reads/)).toBeInTheDocument();

@@ -131,7 +131,7 @@ export const en = {
   'start.to.doesNotTake': '{provider} does not take {type}.',
   // A saved account whose last test found it does not take a ticked type
   // (the owner, 2026-10-04, on 0153's *not carried over*: "4. C, without D").
-  'start.to.cannotTake.option': '{account} — does not take {type}',
+  'start.to.cannotTake.option': '{account} (does not take {type})',
   'start.to.cannotTake': 'Its last test found that {account} does not take {type}.',
   'start.to.cannotTake.why': 'What the test found',
   'start.to.cannotTake.retest': 'If the account has changed since, test it again on the Accounts page.',
@@ -372,7 +372,7 @@ export const nl: Record<keyof typeof en, string> = {
   'start.to.add': '{provider} toevoegen',
   'start.to.sameNew': 'Gaat naar het account dat u hierboven toevoegt: {provider}.',
   'start.to.doesNotTake': '{provider} neemt geen {type} aan.',
-  'start.to.cannotTake.option': '{account} — neemt geen {type} aan',
+  'start.to.cannotTake.option': '{account} (neemt geen {type} aan)',
   'start.to.cannotTake': 'Bij de laatste test bleek dat {account} geen {type} aanneemt.',
   'start.to.cannotTake.why': 'Wat de test vond',
   'start.to.cannotTake.retest': 'Is het account sindsdien veranderd, test het dan opnieuw op de pagina Accounts.',

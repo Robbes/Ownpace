@@ -871,7 +871,7 @@ describe('Where does it go? (screen 5)', () => {
     expect(mail).toHaveDisplayValue('Add Soverin');
     const marked = within(mail).getByRole('option', { name: /^Anna Soverin/ }) as HTMLOptionElement;
     expect(marked.disabled).toBe(true);
-    expect(marked.textContent).toContain('— does not take email');
+    expect(marked.textContent).toContain('(does not take email)');
     expect(screen.getByText('Its last test found that Anna Soverin does not take email.')).toBeInTheDocument();
     // Its own evidence, in a fold.
     const fold = screen.getByText('What the test found').closest('details')!;

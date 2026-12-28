@@ -311,7 +311,7 @@ describe('the relocation apply button', () => {
       finishedAt: '2026-08-16T08:00:02Z',
     });
     // The terminal sentence, not the requested one (which says *removed* too).
-    expect(await screen.findByText(/^Removed — gone/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Removed for good\./)).toBeInTheDocument();
     expect(fetchMoveApplyReceiptMock).toHaveBeenCalledWith('acme-mail', 'Docs/report.pdf');
   });
 

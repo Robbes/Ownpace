@@ -2706,7 +2706,7 @@ describe('the grant and progress links, opened by the person they were sent to (
           'anna@example.com', // from
           'anna@example.org', // to
           'Nextcloud at cloud.example.org', // grant.toWhere
-          'You are about to give (read) access to your email — messages, folders and labels and your calendars and their events.', // grant.reads
+          'You are about to give (read) access to your email: messages, folders and labels and your calendars and their events.', // grant.reads
           // Google does not hold the mail scope to reading, so the box says
           // that Ownpace only reads (0144 T3 (c)).
           'Ownpace only reads.', // grant.readsOnly
@@ -2943,7 +2943,7 @@ const PERSON_LINK_WALK: readonly WalkScreen[] = [
     says: {
       en: [
         'The accounts your data is copied from', // grant.group.from
-        'To anna@soverin.example, Soverin: your email — messages, folders and labels.', // grant.person.migration
+        'To anna@soverin.example, Soverin: your email: messages, folders and labels.', // grant.person.migration
         'To anna@example.org, Nextcloud at cloud.example.org: your calendars and their events.',
         'Waiting', // grant.state.waiting
       ],
@@ -2994,7 +2994,7 @@ const PERSON_LINK_WALK: readonly WalkScreen[] = [
     step: { en: 'Step 4 of 5', nl: 'Stap 4 van 5' },
     says: {
       en: [
-        'To anna@soverin.example, Soverin: your email — messages, folders and labels.',
+        'To anna@soverin.example, Soverin: your email: messages, folders and labels.',
         'Google asks you to sign in.', // grant.person.see.signIn
         'Sign in as anna@example.com.', // grant.signInAs
         'Gmail: read, send and permanently delete all your email.', // grant.scope.mail
