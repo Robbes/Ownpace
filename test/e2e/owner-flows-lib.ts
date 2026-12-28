@@ -44,6 +44,8 @@ import {
   statusAfterAPass,
   type DomainStatus,
 } from './apply-deletion-lib.ts';
+// @ts-expect-error -- the e2e helpers are plain .mjs with no type declarations.
+import { davFetch } from './dav-retry.mjs';
 
 export const DAV_SOURCE_USER = process.env.NEXTCLOUD_SOURCE_USER || 'e2e-source';
 const SOURCE_DAV_PASSWORD = process.env.SOURCE_DAV_PASSWORD || '';
@@ -102,8 +104,24 @@ function fileUrl(side: Side, path: string): string {
   return `${NEXTCLOUD_URL}/remote.php/dav/files/${ACCOUNT[side].user}/${encoded}`;
 }
 
+/**
+ * EVERY REQUEST TO THE GATE'S OWN NEXTCLOUD GOES THROUGH THE E2E RETRY
+ * (`dav-retry.mjs`). That Nextcloud runs on SQLite, a single-writer database,
+ * and this gate writes to it while the appliance's pass does. On 2026-12-28
+ * the PUT of G7's event was answered `500 … database is locked`, and the gate
+ * failed for a reason that had nothing to do with the product. The scripts
+ * that seed and trash that Nextcloud had this retry since 2026-08-14; the
+ * gate's own requests did not go through it. The retry returns the last
+ * answer, so what counts as success is still each caller's own rule.
+ * `owner-flows-lib.unit.test.ts` answers each kind of request busy once, and
+ * holds that only the appliance is asked without it.
+ */
+function nextcloud(url: string, init: RequestInit = {}): Promise<Response> {
+  return davFetch(url, init, { label: 'owner-flows' }) as Promise<Response>;
+}
+
 async function dav(side: Side, method: string, path: string, init: { body?: string; headers?: Record<string, string> } = {}): Promise<Response> {
-  return fetch(fileUrl(side, path), {
+  return nextcloud(fileUrl(side, path), {
     method,
     headers: { ...auth(side), ...(init.headers ?? {}) },
     ...(init.body !== undefined ? { body: init.body } : {}),
@@ -155,7 +173,7 @@ interface OcsShare {
 }
 
 async function ocs(side: Side, method: string, suffix: string, form?: Record<string, string>): Promise<unknown> {
-  const res = await fetch(`${OCS}${suffix}${suffix.includes('?') ? '&' : '?'}format=json`, {
+  const res = await nextcloud(`${OCS}${suffix}${suffix.includes('?') ? '&' : '?'}format=json`, {
     method,
     headers: {
       ...auth(side),
@@ -493,7 +511,7 @@ function unfold(text: string): string[] {
 async function calendarObject(side: Side, uid: string): Promise<string | undefined> {
   const home = `${NEXTCLOUD_URL}/remote.php/dav/calendars/${ACCOUNT[side].user}/`;
   const hrefs = async (url: string): Promise<string[]> => {
-    const res = await fetch(url, { method: 'PROPFIND', headers: { ...auth(side), Depth: '1' } });
+    const res = await nextcloud(url, { method: 'PROPFIND', headers: { ...auth(side), Depth: '1' } });
     if (res.status !== 207) throw new Error(`PROPFIND ${url} -> ${res.status}`);
     return [...(await res.text()).matchAll(/<[a-z]*:?href>([^<]+)<\/[a-z]*:?href>/gi)].map((m) => m[1]!);
   };
@@ -501,7 +519,7 @@ async function calendarObject(side: Side, uid: string): Promise<string | undefin
     if (!collection.endsWith('/') || `${NEXTCLOUD_URL}${collection}` === home) continue;
     for (const href of await hrefs(`${NEXTCLOUD_URL}${collection}`)) {
       if (href.endsWith('/')) continue;
-      const res = await fetch(`${NEXTCLOUD_URL}${href}`, { headers: auth(side) });
+      const res = await nextcloud(`${NEXTCLOUD_URL}${href}`, { headers: auth(side) });
       if (!res.ok) continue;
       if (unfold(await res.text()).includes(`UID:${uid}`)) return href;
     }
@@ -529,7 +547,7 @@ async function putEvent(uid: string, summary: string): Promise<void> {
     '',
   ].join('\r\n');
   const url = `${NEXTCLOUD_URL}/remote.php/dav/calendars/${DAV_SOURCE_USER}/personal/${encodeURIComponent(uid)}.ics`;
-  const res = await fetch(url, { method: 'PUT', headers: { ...auth('source'), 'Content-Type': 'text/calendar' }, body: ics });
+  const res = await nextcloud(url, { method: 'PUT', headers: { ...auth('source'), 'Content-Type': 'text/calendar' }, body: ics });
   await expectStatus(`PUT source event ${uid}`, res, [201, 204]);
 }
 
@@ -740,7 +758,7 @@ export async function takeBack(run: string): Promise<string[]> {
     for (const which of ['before-end', 'after-end']) {
       await attempt(`${side} event ${which}`, async () => {
         const href = await calendarObject(side, eventUid(run, which));
-        if (href) await expectStatus(`DELETE ${href}`, await fetch(`${NEXTCLOUD_URL}${href}`, { method: 'DELETE', headers: auth(side) }), [204]);
+        if (href) await expectStatus(`DELETE ${href}`, await nextcloud(`${NEXTCLOUD_URL}${href}`, { method: 'DELETE', headers: auth(side) }), [204]);
       });
     }
   }
