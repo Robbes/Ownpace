@@ -282,7 +282,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/people.ts': { en: { semicolon: 2, colon: 5 }, nl: { semicolon: 2, colon: 8, kon: 7 } },
   'apps/web/src/i18n/strings/queues.ts': { en: { semicolon: 5, colon: 11, long: 4 }, nl: { semicolon: 8, colon: 11, long: 5, kon: 1 } },
   'apps/web/src/i18n/strings/report.ts': { en: { semicolon: 1, colon: 3, long: 2 }, nl: { colon: 3, long: 2, kon: 4 } },
-  'apps/web/src/i18n/strings/sign-in.ts': { en: { dash: 2, semicolon: 5, colon: 4 }, nl: { dash: 2, semicolon: 4, colon: 6 } },
+  'apps/web/src/i18n/strings/sign-in.ts': { en: { dash: 1, semicolon: 5, colon: 4 }, nl: { dash: 1, semicolon: 4, colon: 6 } },
   'apps/web/src/i18n/strings/start.ts': { en: { dash: 2, semicolon: 2, colon: 12, long: 1 }, nl: { dash: 2, semicolon: 3, colon: 11 } },
   'apps/web/src/i18n/strings/verify.ts': { en: { dash: 1, semicolon: 4, colon: 4, long: 2 }, nl: { dash: 1, semicolon: 3, colon: 5, long: 2, kon: 1 } },
   'apps/web/src/i18n/strings/who-writes.ts': { en: { semicolon: 5, colon: 4, long: 2 }, nl: { semicolon: 5, colon: 6, long: 1 } },

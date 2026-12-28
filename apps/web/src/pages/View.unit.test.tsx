@@ -480,7 +480,11 @@ describe('a person’s progress page', () => {
     renderPage();
     // In a person's own words (2026-11-26, workplan 0176 D1, T2, T6, §15).
     expect(await screen.findByRole('heading', { level: 1, name: 'How far is the copying?' })).toBeInTheDocument();
-    expect(screen.getByText(/Example family copies your email, calendar and files to a new provider/)).toBeInTheDocument();
+    // What was asked, and no more: these migrations copy a calendar and mail,
+    // and no files (workplan 0189 T7, small finding f).
+    expect(
+      screen.getByText('Example family copies your email and calendar to a new provider. This page shows how far that is.'),
+    ).toBeInTheDocument();
 
     const account = screen.getByRole('region', { name: 'Your Google account' });
     expect(within(account).getByRole('heading', { name: 'Google to Nextcloud' })).toBeInTheDocument();
@@ -488,11 +492,30 @@ describe('a person’s progress page', () => {
     expect(within(account).getByText('Copying is in progress.')).toBeInTheDocument();
     expect(within(account).getByRole('heading', { name: 'Google to Soverin' })).toBeInTheDocument();
     expect(within(account).getByText('Nothing has been copied yet.')).toBeInTheDocument();
-    expect(within(account).getByText(/reads this Google account for the copying above/)).toBeInTheDocument();
+    // Ownpace reads it, for whoever asked: no name the person never met.
+    expect(
+      within(account).getByText(
+        'Ownpace reads this Google account for the copying above. You allowed that when Example family asked.',
+      ),
+    ).toBeInTheDocument();
 
     const others = screen.getByRole('region', { name: 'Your other accounts' });
     expect(within(others).getByText('4211 copied')).toBeInTheDocument();
     expect(within(others).queryByRole('button', { name: 'Stop copying' })).not.toBeInTheDocument();
+  });
+
+  it('says the owner’s three kinds while nothing has started, since the page does not know yet what was asked', async () => {
+    readMock.mockResolvedValue(
+      personPayload({
+        migrations: [{ from: 'google', to: 'soverin', state: 'paused' as const, started: false, domains: [], account: ACCOUNT }],
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText(
+        'Example family copies your email, calendar and files to a new provider. This page shows how far that is.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('offers Report this link, for the person’s own progress link (0108 T8 (d))', async () => {

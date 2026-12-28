@@ -78,12 +78,14 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'view.stopped.nothingToDo': 'Je hoeft niets te doen.',
   'view.person.who':
     '{who} kopieert je e-mail, agenda en bestanden naar een nieuwe aanbieder. Op deze pagina zie je hoe ver dat is.',
+  'view.person.whoWhat':
+    '{who} kopieert je {what} naar een nieuwe aanbieder. Op deze pagina zie je hoe ver dat is.',
   'view.person.first.nothingToDo': 'Je hoeft nu niets te doen. Je mag deze pagina sluiten.',
   'view.person.first.renew': 'De verbinding met je {provider}-account is gestopt. {who} kan je een nieuwe link sturen.',
   'view.person.account.only': 'Je {provider}-account',
   'view.person.account.only.inSentence': 'je {provider}-account',
   'view.person.others': 'Je andere accounts',
-  'view.person.grant.body': '{organisation} leest dit {provider}-account voor het kopiëren hierboven, omdat je dat toestond.',
+  'view.person.grant.body': 'Ownpace leest dit {provider}-account voor het kopiëren hierboven. Dat stond je toe toen {who} het vroeg.',
   'view.person.pause.ceiling.why':
     'Deze limiet is van jouw oude aanbieder, niet van ons. Gaan wij eroverheen, dan kun je ongeveer een dag niet in je eigen mailbox. Daarom stopt het kopiëren al eerder. De volgende keer gaat het verder waar het was gebleven.',
   'view.destination.title': 'Je account bij {provider}',

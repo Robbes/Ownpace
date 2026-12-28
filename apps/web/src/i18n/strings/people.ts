@@ -20,6 +20,8 @@ export const en = {
   // lines, and a message to send with the link, in their language and voice.
   // Nothing asks who you are to them (D7, reversed by the owner, 2026-11-26).
   'personLink.told': 'I have told {name} that a link is coming: by phone, or in person.',
+  // Why *Create grant link* is pale, under it (workplan 0189 T7, small finding g).
+  'personLink.issueNeeds': 'Tick the box above first.',
   'personLink.voice.label': 'How does the page speak to {name}?',
   'personLink.voice.dutchU': 'Dutch, with u',
   'personLink.voice.dutchJe': 'Dutch, with je',
@@ -154,6 +156,8 @@ export const en = {
   'people.new.name': 'Name',
   'people.new.email': 'Email address, for a grant link (optional)',
   'people.new.submit': 'Add person',
+  // Why the button is pale, under it (workplan 0189 T7, small finding g).
+  'people.new.needs': 'Type a name first.',
   'people.new.failed': 'The person was not added.',
   // THE PERSON YOU ARE (ADR-0050, amended 2026-11-19): *Myself* when adding a
   // person, *This is me* on a person's page. *Who is it for?* then chooses
@@ -239,6 +243,7 @@ export const nl: Record<keyof typeof en, string> = {
   'personLink.empty': 'Nog geen link voor deze persoon.',
   'personLink.tellFirst': 'Vertel het {name} eerst, aan de telefoon of persoonlijk. De pagina vraagt of u dat hebt gedaan.',
   'personLink.told': 'Ik heb {name} verteld dat er een link komt: aan de telefoon, of persoonlijk.',
+  'personLink.issueNeeds': 'Zet eerst het vinkje hierboven.',
   'personLink.voice.label': 'Hoe spreekt de pagina {name} aan?',
   'personLink.voice.dutchU': 'Nederlands, met u',
   'personLink.voice.dutchJe': 'Nederlands, met je',
@@ -335,6 +340,7 @@ export const nl: Record<keyof typeof en, string> = {
   'people.new.name': 'Naam',
   'people.new.email': 'E-mailadres, voor een toegangslink (optioneel)',
   'people.new.submit': 'Persoon toevoegen',
+  'people.new.needs': 'Typ eerst een naam.',
   'people.new.failed': 'De persoon is niet toegevoegd.',
   'people.new.who': 'Wie is dit?',
   'people.new.myself': 'Ikzelf',

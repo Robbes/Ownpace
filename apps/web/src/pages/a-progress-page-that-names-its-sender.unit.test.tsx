@@ -107,7 +107,8 @@ describe('every {who} is the name the member gave', () => {
     readMock.mockResolvedValue(person());
     renderPage('en');
     expect(
-      await screen.findByText('Pat copies your email, calendar and files to a new provider. This page shows how far that is.'),
+      // The fixture copies mail, and the line names what is copied (0189 T7, f).
+      await screen.findByText('Pat copies your email to a new provider. This page shows how far that is.'),
     ).toBeInTheDocument();
   });
 

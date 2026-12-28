@@ -203,7 +203,7 @@ export const COPY = {
       anyProvider: (protocol) => `any ${protocol} provider`,
       or: 'or',
       experimental: 'Experimental',
-      experimentalWhy: 'Built, but needs more testing against a real account of this kind. Keep your old account and check what arrives.',
+      experimentalWhy: 'Built, but not yet used with a real account of this kind. Keep your old account and check what arrives.',
       staysBehind: 'Stays behind:',
       staysBehindItems: {
         'Trash and Spam': 'mail in Trash and Spam (move a message to another folder and it comes along)',
@@ -555,7 +555,7 @@ export const COPY = {
       or: 'of',
       experimental: 'Experimenteel',
       experimentalWhy:
-        'Gebouwd, maar moet nog meer vlieguren maken qua tests. Houd uw oude account aan en controleer wat er aankomt.',
+        'Gebouwd, maar nog niet gebruikt met een echt account van deze soort. Houd uw oude account aan en controleer wat er aankomt.',
       staysBehind: 'Blijft achter:',
       staysBehindItems: {
         'Trash and Spam': 'mail in de prullenbak en in spam (een bericht in een andere map komt wel mee)',

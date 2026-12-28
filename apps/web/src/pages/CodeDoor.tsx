@@ -210,6 +210,7 @@ const CodeDoor: React.FC = () => {
     question: React.useId(),
     emailHint: React.useId(),
     googleHint: React.useId(),
+    googleList: React.useId(),
   };
 
   /** `?locale=`, as the request form reads it: the site's link carries the page's language. Once, on arrival. */
@@ -236,6 +237,8 @@ const CodeDoor: React.FC = () => {
   const [email, setEmail] = React.useState('');
   const [name, setName] = React.useState('');
   const [google, setGoogle] = React.useState<boolean | null>(null);
+  /** *Use my code* was pressed with the question about Google left open. */
+  const [answerMissing, setAnswerMissing] = React.useState(false);
   const [using, setUsing] = React.useState(false);
   /** The answer for an address that has access already, and the address it was said of. */
   const [alreadyIn, setAlreadyIn] = React.useState<{ readonly kept: KeptCode; readonly email: string } | null>(null);
@@ -327,8 +330,19 @@ const CodeDoor: React.FC = () => {
   const use = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
-    if (!form.checkValidity() || google === null) {
-      form.reportValidity();
+    // The address first, where the browser says in its own words what is
+    // wrong with it, at a box a person can see.
+    const address = form.elements.namedItem('email');
+    if (address instanceof HTMLInputElement && !address.checkValidity()) {
+      address.reportValidity();
+      return;
+    }
+    // A QUESTION LEFT OPEN IS THE PAGE'S TO SAY (workplan 0189 T7, small
+    // finding a). The radios are drawn as two large answers and are themselves
+    // one pixel wide, so the browser's bubble pointed at nothing.
+    if (google === null) {
+      setAnswerMissing(true);
+      form.querySelector<HTMLInputElement>('input[name="google"]')?.focus();
       return;
     }
     if (using) return;
@@ -527,7 +541,7 @@ const CodeDoor: React.FC = () => {
               onChange={(e) => setName(e.target.value)}
               className={FIELD}
             />
-            <fieldset className="mt-6" aria-describedby={ids.googleHint}>
+            <fieldset className="mt-6" aria-describedby={`${ids.googleHint} ${ids.googleList}`}>
               <legend className="text-lg font-semibold text-gray-900">{t('code.google')}</legend>
               <div data-answers className="mt-3 grid grid-cols-2 gap-3">
                 {([true, false] as const).map((answer) => (
@@ -537,7 +551,10 @@ const CodeDoor: React.FC = () => {
                       name="google"
                       required
                       checked={google === answer}
-                      onChange={() => setGoogle(answer)}
+                      onChange={() => {
+                        setGoogle(answer);
+                        setAnswerMissing(false);
+                      }}
                       className="sr-only"
                     />
                     <Check className="hidden h-6 w-6 shrink-0 group-has-checked:block" aria-hidden="true" />
@@ -545,8 +562,17 @@ const CodeDoor: React.FC = () => {
                   </label>
                 ))}
               </div>
+              {answerMissing && (
+                <p role="alert" className="mt-3 rounded-lg border-2 border-amber-700 bg-amber-50 p-3 text-lg text-gray-900">
+                  {t('code.google.missing')}
+                </p>
+              )}
               <p id={ids.googleHint} className="mt-2 text-lg text-gray-900">
                 {t('code.google.hint')}
+              </p>
+              {/* What a yes does, before the press and not after it. */}
+              <p id={ids.googleList} className="mt-2 text-lg text-gray-900">
+                {t('code.google.list')}
               </p>
             </fieldset>
 

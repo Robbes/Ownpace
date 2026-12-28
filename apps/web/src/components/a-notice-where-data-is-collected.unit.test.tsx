@@ -173,18 +173,22 @@ afterEach(() => {
 });
 
 describe('the request form', () => {
-  /** The form's last line before it ends: the submit button, which the notice follows. */
+  /**
+   * The press the notice is about. The notice stood under it, in 12-pixel
+   * grey, read after the press if at all. Since workplan 0189 T7 (small
+   * finding b) it stands above it, in the form, in the page's own text size.
+   */
   const submit = (locale: Locale) => screen.getByRole('button', { name: STRINGS[locale]['access.submit'] });
 
   for (const locale of LOCALES) {
-    it(`${locale}: links the privacy policy under the form`, async () => {
+    it(`${locale}: links the privacy policy in the form, above the button it is about`, async () => {
       wrap(locale, <RequestAccess />, '/request-access', '/request-access');
       const link = await theLink('privacy', locale);
       const button = submit(locale);
       expect(button.closest('form'), 'the link is not with the form it is about').toContainElement(link);
       expect(
-        button.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
-        'the link is not under the form',
+        link.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
+        'the link stands under the button',
       ).toBeTruthy();
     });
 

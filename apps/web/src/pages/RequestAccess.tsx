@@ -41,7 +41,7 @@
  * are unchanged.
  */
 import React, { useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import axios from 'axios';
 import apiClient, { serverMessage } from '../services/api.ts';
@@ -107,6 +107,9 @@ function refusedAField(err: unknown): boolean {
   return Array.isArray(body?.details);
 }
 
+/** What the press leaves in the browser's history for this address: that it was sent, and no more. */
+const SENT = { requestSent: true } as const;
+
 const RequestAccess: React.FC = () => {
   const t = useT();
   const { locale, setLocale } = useLocale();
@@ -146,6 +149,10 @@ const RequestAccess: React.FC = () => {
    * again on arrival. What it BUYS is more than a saved retype: it shows which
    * identity signed in, which a social button can get wrong silently.
    */
+  const navigate = useNavigate();
+  const location = useLocation();
+  const here = { pathname: location.pathname, search: location.search };
+  const sent = (location.state as { requestSent?: unknown } | null)?.requestSent === true;
   const [email, setEmail] = useState(() => search.get('email')?.trim() ?? '');
   const [name, setName] = useState('');
   const [organisation, setOrganisation] = useState('');
@@ -186,7 +193,23 @@ const RequestAccess: React.FC = () => {
       if (trap.trim()) body[TRAP_FIELD] = trap.trim();
       return (await apiClient.post('/access-requests', body)).data;
     },
+    // That it was sent is kept with this address in the browser's history,
+    // so a reload still says so. No address is kept: `SENT` is all of it.
+    onSuccess: () => navigate(here, { replace: true, state: SENT }),
   });
+
+  /** The form again, with what was typed still in it. */
+  const again = () => {
+    send.reset();
+    void navigate(here, { replace: true, state: null });
+  };
+
+  // The heading of what happened takes the focus, so a screen reader starts
+  // there, and the sentences under it are announced as they arrive.
+  const sentHeading = React.useRef<HTMLHeadingElement>(null);
+  React.useEffect(() => {
+    if (sent) sentHeading.current?.focus();
+  }, [sent]);
 
   const field =
     'appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 ' +
@@ -200,7 +223,7 @@ const RequestAccess: React.FC = () => {
     return <Navigate to={asked === 'en' || asked === 'nl' ? `/code?locale=${asked}` : '/code'} replace />;
   }
 
-  if (send.isSuccess) {
+  if (sent) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4">
         <main className="max-w-md w-full text-center space-y-4">
@@ -210,11 +233,36 @@ const RequestAccess: React.FC = () => {
           <div className="flex justify-center">
             <SiteMark className="w-12 h-12" />
           </div>
-          <h1 className="text-2xl font-extrabold text-gray-900">{t('access.sent')}</h1>
-          <p className="text-sm text-gray-600">{t('access.sentDetail')}</p>
-          {/* Still here once the request has gone (workplan 0131 T1): the page
-              is the same address, and what was asked to join has not changed. */}
-          <AlphaNote className="text-left" />
+          <h1 ref={sentHeading} tabIndex={-1} className="text-2xl font-extrabold text-gray-900 focus:outline-none">
+            {t('access.sent')}
+          </h1>
+          {/* WHAT A WAITING PERSON NEEDS (workplan 0189 T7, F4): where the
+              answer goes, how long it can take, and what a yes brings. No
+              address is repeated here: it was shown back above the button,
+              where a mistake could still be mended. */}
+          <div role="status" className="space-y-3 text-left text-base text-gray-800">
+            <p>{t('access.sent.answer')}</p>
+            <p>{t('access.sent.when')}</p>
+          </div>
+          <p className="text-left text-base text-gray-800">
+            <span>{t('access.sent.wrong')}</span>{' '}
+            <button
+              type="button"
+              onClick={again}
+              className="text-site-teal underline hover:no-underline focus:outline-none focus:ring-2 focus:ring-site-teal rounded"
+            >
+              {t('access.sent.again')}
+            </button>
+          </p>
+          {/* THE WELCOME LEAVES THIS ONE STATE (0189 T7; it stood here since
+              0131 T1). Under *we have your request* it read as *you are in*,
+              and nobody is in yet. What the note linked stays, to read while
+              waiting: the Alpha conditions and the guide. */}
+          {isAlpha() && (
+            <p className="text-left text-sm text-gray-700">
+              <span>{t('access.sent.meanwhile')}</span> <LegalLinks pages={['alpha']} guide />
+            </p>
+          )}
           <Link to="/login" className="inline-block text-sm text-site-teal hover:underline">
             {t('access.backToSignIn')}
           </Link>
@@ -395,6 +443,26 @@ const RequestAccess: React.FC = () => {
             />
           </div>
 
+          {/* WHAT IS KEPT, ABOVE THE BUTTON (workplan 0189 T7, small finding
+              b): it stood under it in 12-pixel grey, after the press it is
+              about. Privacy §4.4's two purposes and §9's period (0139 T4),
+              and the texts the line stands on, in the reader's language: the
+              policy, and during the alpha the conditions. */}
+          <div className="space-y-1 text-sm text-gray-600">
+            <p>{t('access.privacy')}</p>
+            <p>
+              <LegalLinks pages={isAlpha() ? ['privacy', 'alpha'] : ['privacy']} />
+            </p>
+          </div>
+
+          {/* The address, shown back where the eye is before the press, as
+              the code door shows it (0189 T7, F4). */}
+          {email.trim() !== '' && (
+            <p data-shown-back className="text-sm font-medium text-gray-900 break-words">
+              {t('access.shownBack', { email: email.trim() })}
+            </p>
+          )}
+
           {send.isError && (
             <p role="alert" className="text-sm text-red-600">
               {t('access.failed')}{' '}
@@ -421,12 +489,6 @@ const RequestAccess: React.FC = () => {
             )}
           </div>
 
-          <p className="text-xs text-gray-500">{t('access.privacy')}</p>
-          {/* The texts the line above stands on, in the reader's language
-              (0139 T4): the policy, and during the alpha the conditions. */}
-          <p className="text-xs text-gray-500">
-            <LegalLinks pages={isAlpha() ? ['privacy', 'alpha'] : ['privacy']} />
-          </p>
           <p className="text-center">
             <Link to="/login" className="text-sm text-site-teal hover:underline">
               {t('access.backToSignIn')}

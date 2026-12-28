@@ -192,7 +192,8 @@ describe('the register: je where the member chose it, and u where not (T7)', () 
     viewReadMock.mockResolvedValue(progressPage({ language: 'nl', register: 'informal' }));
     renderProgressPage();
     expect(
-      await screen.findByText('Pat kopieert je e-mail, agenda en bestanden naar een nieuwe aanbieder. Op deze pagina zie je hoe ver dat is.'),
+      // What is copied, as the page now names it (0189 T7, f): this fixture copies mail.
+      await screen.findByText('Pat kopieert je e-mail naar een nieuwe aanbieder. Op deze pagina zie je hoe ver dat is.'),
     ).toBeInTheDocument();
     expect(document.querySelector('[data-sender]')?.textContent).toMatch(/Pat/);
     expect(words()).not.toMatch(FORMAL);

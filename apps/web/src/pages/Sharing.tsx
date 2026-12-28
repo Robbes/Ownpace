@@ -40,9 +40,13 @@ import {
   UserPlus,
 } from 'lucide-react';
 import {
+  CALENDAR_SHARE_HOLDERS,
   addressKey,
+  calendarShareIn,
   groupShareGrants,
   readGrant,
+  type CalendarAccess,
+  type CalendarShareHolder,
   type ShareGrantRow,
   type ShareGroup,
   type ShareStandalone,
@@ -58,7 +62,7 @@ import {
   type ShareRowRefused,
   type ShareRowWaiting,
 } from '../services/operating-service.ts';
-import { useT, useFormatters, useLocale } from '../i18n/index.tsx';
+import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
 import { formatDateTime } from '../i18n/datetime.ts';
 import { serverMessage } from '../services/api.ts';
 import { refusalSentence, refusalWords } from '../services/refusal-words.ts';
@@ -206,6 +210,40 @@ const WaitingForLimit: React.FC<{ waiting: WaitingRows }> = ({ waiting }) => {
 /** Whether a row is a calendar's: no item of a folder, and shared in a way of its own (workplan 0171 T7). */
 const isCalendar = (row: ShareGrantRow): boolean => row.subject === 'calendar';
 
+/**
+ * A CALENDAR'S RIGHT, IN WORDS (workplan 0189 T7, small finding j).
+ *
+ * A row showed `read-write` and `reader (group)` on a Dutch page. The right
+ * keeps the old system's own word, because a word of ours would be a claim we
+ * did not make. For a calendar the claim is made already: `calendarShareIn`
+ * reads the word apart, and the row is judged by that reading. So the row says
+ * that reading in words, then whose right it is where that is not one
+ * person's, and the old system's word after it in brackets, as it came.
+ *
+ * A word that reading does not know stays as it came. So does a file's right:
+ * nothing reads those apart here, and the row says no more than the app reads.
+ */
+const ACCESS_WORDS: Readonly<Record<Exclude<CalendarAccess, 'unknown'>, StringKey>> = {
+  read: 'sharing.role.read',
+  write: 'sharing.role.write',
+  part: 'sharing.role.part',
+};
+const HOLDER_WORDS: Readonly<Partial<Record<CalendarShareHolder, StringKey>>> = {
+  group: 'sharing.role.holder.group',
+  domain: 'sharing.role.holder.domain',
+  'not answered': 'sharing.role.holder.notAnswered',
+};
+
+function calendarRoleSaid(row: ShareGrantRow, t: (key: StringKey) => string): string {
+  const { access, holder } = calendarShareIn({ role: row.role, ...(row.grantee ? { grantee: row.grantee } : {}) });
+  if (access === 'unknown') return row.role;
+  // The old system's word, without what `calendarRole` wrote behind it.
+  const behind = CALENDAR_SHARE_HOLDERS.find((one) => row.role.endsWith(` (${one})`));
+  const word = behind === undefined ? row.role : row.role.slice(0, -` (${behind})`.length);
+  const whose = holder !== undefined && HOLDER_WORDS[holder] ? `, ${t(HOLDER_WORDS[holder])}` : '';
+  return `${t(ACCESS_WORDS[access])}${whose} (${word})`;
+}
+
 const StateBadge: React.FC<{ row: ShareGrantRow }> = ({ row }) => {
   const t = useT();
   const { relativeToNow, dateTime } = useFormatters();
@@ -305,7 +343,7 @@ const Row: React.FC<{
             {t('domain.calendar')}
           </span>
         )}
-        <span className="text-xs text-gray-500 flex-shrink-0">{row.role}</span>
+        <span className="text-xs text-gray-500 flex-shrink-0">{calendar ? calendarRoleSaid(row, t) : row.role}</span>
         {row.viaLink ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-amber-100 text-amber-800 flex-shrink-0">
             <Link2 className="w-3 h-3" />

@@ -203,7 +203,7 @@ export const en = {
   'access.title': 'Request access',
   'access.intro': 'Invite-only for now.',
   'access.email': 'Email address',
-  'access.emailHint': 'Where we reply. Nothing else is sent here.',
+  'access.emailHint': 'We send our answer to this address.',
   'access.name': 'Your name',
   'access.organisation': 'Organisation',
   'access.optional': 'optional',
@@ -236,9 +236,23 @@ export const en = {
   'access.tier.large': 'Large',
   'access.submit': 'Send request',
   'access.submitNeeds': 'Fill in your email address first.',
+  // The address, shown back above the button once one is typed (workplan 0189
+  // T7, F4), as the code door shows it: a typing mistake is caught while it
+  // can still be mended. The page after the press repeats no address.
+  'access.shownBack': 'Our answer goes to {email}. Check that it is right.',
   'access.sending': 'Sending…',
-  'access.sent': 'Thank you — we have your request.',
-  'access.sentDetail': 'You will hear back by email.',
+  // AFTER THE PRESS (workplan 0189 T7, F4): where the answer goes, the way
+  // back to the form, how long it can take and what a yes brings. The yes
+  // mail's first step is the link to the sign-in page, where the account is
+  // made (`grantedStep1`, `grantedStep2` in notifications.ts).
+  'access.sent': 'Thank you. We have your request.',
+  'access.sent.answer': 'We send our answer to the address you filled in.',
+  'access.sent.wrong': 'Was the address wrong?',
+  'access.sent.again': 'Send the form again',
+  'access.sent.when':
+    'A person reads every request, so it can take a few days. If the answer is yes, the mail has a link to make your account.',
+  // During the Alpha, in place of the welcome: nobody is in yet.
+  'access.sent.meanwhile': 'To read while you wait:',
   'access.failed': 'We could not send that:',
   // Instead of a check's own words, which are the schema's English.
   'access.checkFields': 'Check what you filled in, starting with the email address.',
@@ -380,7 +394,7 @@ export const nl: Record<keyof typeof en, string> = {
   'access.intro':
     'Voorlopig op uitnodiging.',
   'access.email': 'E-mailadres',
-  'access.emailHint': 'Waar moet ons antwoord naartoe?',
+  'access.emailHint': 'Wij sturen ons antwoord naar dit adres.',
   'access.name': 'Uw naam',
   'access.organisation': 'Organisatie',
   'access.optional': 'optioneel',
@@ -408,9 +422,15 @@ export const nl: Record<keyof typeof en, string> = {
   'access.tier.large': 'Groot',
   'access.submit': 'Aanvraag versturen',
   'access.submitNeeds': 'Vul eerst uw e-mailadres in.',
+  'access.shownBack': 'Ons antwoord gaat naar {email}. Controleer of dat klopt.',
   'access.sending': 'Versturen…',
-  'access.sent': 'Dank u — wij hebben uw aanvraag ontvangen.',
-  'access.sentDetail': 'U hoort per e-mail van ons.',
+  'access.sent': 'Dank u. Wij hebben uw aanvraag ontvangen.',
+  'access.sent.answer': 'Wij sturen ons antwoord naar het adres dat u invulde.',
+  'access.sent.wrong': 'Klopte het adres niet?',
+  'access.sent.again': 'Verstuur het formulier opnieuw',
+  'access.sent.when':
+    'Een mens leest elke aanvraag, dus het kan een paar dagen duren. Is het antwoord ja, dan staat in de mail een link om uw account aan te maken.',
+  'access.sent.meanwhile': 'Om te lezen terwijl u wacht:',
   'access.failed': 'Versturen is niet gelukt:',
   'access.checkFields': 'Controleer wat u invulde, te beginnen met het e-mailadres.',
   'access.privacy':

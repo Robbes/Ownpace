@@ -72,6 +72,7 @@ import { ownerOrAdminOnly } from '../services/api.ts';
 import { sentenceForThePerson } from '../services/refusal-words.ts';
 import { AddressChanges } from '../components/AddressChanges.tsx';
 import CloseOrganisation from '../components/CloseOrganisation.tsx';
+import PaleBecause from '../components/PaleBecause.tsx';
 
 /** The two roles there are (0137 T7), in the order a row's choice lists them. */
 const ROLES: ReadonlyArray<Member['role']> = ['owner', 'admin'];
@@ -157,8 +158,10 @@ const Tenants: React.FC = () => {
   const isOwner = user?.role === 'owner';
 
   const [inviteEmail, setInviteEmail] = React.useState('');
+  const inviteNeedsId = React.useId();
   const [inviteRole, setInviteRole] = React.useState<Member['role']>('admin');
   const [inviteBusy, setInviteBusy] = React.useState(false);
+  const inviteNeedsAddress = !inviteBusy && !inviteEmail.trim();
   const [inviteError, setInviteError] = React.useState<string | null>(null);
   // What became of the last invitation's mail, said under the form (0156 T3).
   const [inviteMail, setInviteMail] = React.useState<{
@@ -850,11 +853,16 @@ const Tenants: React.FC = () => {
             <button
               type="submit"
               disabled={inviteBusy || !inviteEmail.trim()}
+              aria-describedby={inviteNeedsAddress ? inviteNeedsId : undefined}
               className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
             >
               <UserPlus className="w-4 h-4" />
               {t('tenants.invite.submit')}
             </button>
+            {/* Why the button is pale, while it is pale for that reason (0189 T7, g). */}
+            <PaleBecause id={inviteNeedsId} when={inviteNeedsAddress} className="w-full text-sm text-gray-600">
+              {t('tenants.invite.needs')}
+            </PaleBecause>
             {inviteError && <p className="w-full text-amber-700">{inviteError}</p>}
             {inviteMail && (
               <p role="status" className={`w-full ${MAIL_OUTCOME_TONE[inviteMail.notified]}`}>

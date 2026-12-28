@@ -240,6 +240,17 @@ describe('inviting', () => {
     expect(STRINGS.nl['tenants.invite.hint']).toBe('We mailen hoe zij zich aanmelden; hierboven staan ze als uitgenodigd.');
   });
 
+  it('says under a pale Invite that an address comes first, and stops once one is typed (0189 T7, g)', async () => {
+    renderScreen();
+    await screen.findByText('collega@acme.nl');
+    const invite = screen.getByRole('button', { name: /Invite/ });
+    expect(invite).toBeDisabled();
+    expect(invite).toHaveAccessibleDescription('Fill in an email address first.');
+    await userEvent.type(screen.getByLabelText('Email address'), 'dubbel@acme.nl');
+    expect(invite).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText('Fill in an email address first.')).toBeNull();
+  });
+
   it("renders the server's refusal verbatim when the invite fails", async () => {
     memberInvite.mockRejectedValue({
       response: { data: { error: 'invalid_body', message: 'Failed to invite member' } },

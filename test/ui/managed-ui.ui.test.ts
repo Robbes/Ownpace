@@ -2748,7 +2748,9 @@ describe('the grant and progress links, opened by the person they were sent to (
       asks: [`/api/view/${PERSON_VIEW_LINK}`, `/api/view/${PERSON_VIEW_LINK}/report`],
       says: {
         en: [
-          'Acme Families copies your email, calendar and files to a new provider. This page shows how far that is.', // view.person.who
+          // What was asked, and no more: this person's migrations copy mail (workplan 0189 T7, f).
+          'Acme Families copies your email to a new provider. This page shows how far that is.', // view.person.whoWhat
+          'Ownpace reads this Google account for the copying above. You allowed that when Acme Families asked.', // view.person.grant.body
           'How far is the copying?', // view.person.title
           'You do not have to do anything now. You may close this page.', // view.person.first.nothingToDo
           'Your Google account', // view.person.account.only
@@ -2761,7 +2763,8 @@ describe('the grant and progress links, opened by the person they were sent to (
           'This page only shows numbers; it holds nothing from your account.', // view.readOnly
         ],
         nl: [
-          'Acme Families kopieert uw e-mail, agenda en bestanden naar een nieuwe aanbieder. Op deze pagina ziet u hoe ver dat is.',
+          'Acme Families kopieert uw e-mail naar een nieuwe aanbieder. Op deze pagina ziet u hoe ver dat is.',
+          'Ownpace leest dit Google-account voor het kopiëren hierboven. Dat stond u toe toen Acme Families het vroeg.',
           'Hoe ver is het kopiëren?',
           'U hoeft nu niets te doen. U mag deze pagina sluiten.',
           'Uw Google-account',
@@ -3755,6 +3758,50 @@ describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
     await expectItFitsAPhone(l.page, 'the request-access page');
     expectClean(l, 'the request-access page on a phone');
     await l.page.close();
+  });
+
+  // After *Send request* the page said thanks and nothing a waiting person
+  // needs, and a reload showed the empty form again (workplan 0189 T7, F4).
+  it('a request sent: the address shown back before the press, what happens next after it, and still there after a reload', async () => {
+    const sent = 'POST /api/access-requests';
+    FIXTURES[sent] = { received: true };
+    try {
+      const l = await open('/request-access?locale=nl', { signedIn: false, locale: 'nl', phone: true });
+      const page = l.page;
+      await page.getByLabel('E-mailadres').fill('anna@voorbeeld.test');
+      // Shown back above the button, where a typing mistake can still be mended.
+      const back = page.locator('[data-shown-back]');
+      expect(await back.innerText()).toBe('Ons antwoord gaat naar anna@voorbeeld.test. Controleer of dat klopt.');
+      const button = page.getByRole('button', { name: 'Aanvraag versturen' });
+      expect((await back.boundingBox())!.y).toBeLessThan((await button.boundingBox())!.y);
+      await expectItFitsAPhone(page, 'the request form with the address shown back');
+      await button.click();
+
+      const thanks = page.getByRole('heading', { level: 1, name: 'Dank u. Wij hebben uw aanvraag ontvangen.' });
+      await thanks.waitFor({ timeout: 10_000 });
+      const said = async () => page.innerText('main');
+      for (const sentence of [
+        'Wij sturen ons antwoord naar het adres dat u invulde.',
+        'Een mens leest elke aanvraag, dus het kan een paar dagen duren. Is het antwoord ja, dan staat in de mail een link om uw account aan te maken.',
+        'Klopte het adres niet?',
+      ]) {
+        expect(await said()).toContain(sentence);
+      }
+      // No address is repeated, and none is kept for the reload.
+      expect(await said()).not.toContain('anna@voorbeeld.test');
+      await expectItFitsAPhone(page, 'the page after a request is sent');
+
+      await page.reload();
+      await thanks.waitFor({ timeout: 10_000 });
+      expect(await page.evaluate(() => JSON.stringify(window.history.state))).not.toContain('voorbeeld');
+      // The way back to the form, for an address that was wrong.
+      await page.getByRole('button', { name: 'Verstuur het formulier opnieuw' }).click();
+      await page.getByRole('heading', { level: 1, name: 'Toegang aanvragen' }).waitFor({ timeout: 10_000 });
+      expectClean(l, 'the request-access page, sent and reloaded');
+      await page.close();
+    } finally {
+      delete FIXTURES[sent];
+    }
   });
 
   it('Migrations fits a phone, and its menu takes focus and gives it back on Escape (0145 T1)', async () => {

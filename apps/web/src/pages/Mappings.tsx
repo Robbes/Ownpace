@@ -61,6 +61,7 @@ import { leastAdvancedChip, linesProgressOf } from '../services/stage-line.ts';
 import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
 import type { Locale } from '../i18n/strings.ts';
 import { Hint } from '../components/Hint.tsx';
+import PaleBecause from '../components/PaleBecause.tsx';
 import { waitingOn, whereItWaits } from '../services/needs-you.ts';
 
 
@@ -625,6 +626,7 @@ const NewPerson: React.FC = () => {
   const t = useT();
   const queryClient = useQueryClient();
   const nameId = React.useId();
+  const needsId = React.useId();
   const emailId = React.useId();
   const whoName = React.useId();
   const [name, setName] = React.useState('');
@@ -649,6 +651,9 @@ const NewPerson: React.FC = () => {
       setPending(false);
     }
   };
+
+  // Why the button is pale, while it is pale for that reason (0189 T7, g).
+  const needsName = !pending && name.trim() === '';
 
   return (
     <form onSubmit={(e) => void submit(e)} className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6">
@@ -711,10 +716,14 @@ const NewPerson: React.FC = () => {
       <button
         type="submit"
         disabled={pending || name.trim() === ''}
+        aria-describedby={needsName ? needsId : undefined}
         className="mt-3 px-4 py-2 bg-white border border-gray-300 text-gray-800 rounded-lg hover:bg-gray-50 disabled:opacity-50"
       >
         {t('people.new.submit')}
       </button>
+      <PaleBecause id={needsId} when={needsName}>
+        {t('people.new.needs')}
+      </PaleBecause>
       {failed !== null && (
         <p role="alert" className="mt-2 text-sm text-red-800">
           <span className="font-medium">{t('people.new.failed')}</span> {failed}

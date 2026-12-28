@@ -141,6 +141,16 @@ describe('a tick before the button (§12)', () => {
     await waitFor(() => expect(issueMock).toHaveBeenCalledTimes(1));
   });
 
+  it('says under the pale button that the tick comes first, and stops once it is set (0189 T7, g)', async () => {
+    renderSection();
+    await screen.findByRole('checkbox', { name: /I have told Anna/ });
+    expect(make()).toBeDisabled();
+    expect(make()).toHaveAccessibleDescription('Tick the box above first.');
+    await userEvent.click(tick());
+    expect(make()).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText('Tick the box above first.')).toBeNull();
+  });
+
   it('and the tick stands before the button', async () => {
     renderSection();
     const box = await screen.findByRole('checkbox', { name: /I have told Anna/ });

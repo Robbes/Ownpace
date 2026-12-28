@@ -108,6 +108,15 @@ describe('the press', () => {
     expect(save()).toBeEnabled();
   });
 
+  it('says under the pale button that another schedule comes first, and stops once one is chosen (0189 T7, g)', async () => {
+    renderPanel('0 * * * *');
+    expect(save()).toBeDisabled();
+    expect(save()).toHaveAccessibleDescription('Choose another schedule first.');
+    await userEvent.click(cadence('account.schedule.quarterHourly'));
+    expect(save()).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText('Choose another schedule first.')).toBeNull();
+  });
+
   it('is not offered for Automatic on a migration that runs it already', async () => {
     renderPanel(undefined);
     await userEvent.click(cadence('account.schedule.automatic'));

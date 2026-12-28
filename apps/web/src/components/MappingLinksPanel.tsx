@@ -87,6 +87,7 @@ import { useAuthStore } from '../stores/auth-store.ts';
 import { testerGuideSectionUrl } from '../services/tester-guide-link.ts';
 import { linkableAddress } from '../services/address-to-follow.ts';
 import { isAlpha } from './AlphaNote.tsx';
+import PaleBecause from './PaleBecause.tsx';
 import { providerName } from './ProviderTile.tsx';
 
 /**
@@ -209,6 +210,8 @@ const LinkSection: React.FC<{
   fieldsAfter?: React.ReactNode;
   /** Whether the button may be pressed: false until the form's own condition holds (0176 T8's tick). */
   ready?: boolean;
+  /** Why it may not be pressed yet, said under the pale button (0189 T7, g). */
+  notReady?: string;
   /** Run before the link is made: a sentence it answers refuses it, and no link is made. */
   beforeIssue?: () => Promise<string | null>;
   /** What else goes with the link once it is made (0176 T8's message). */
@@ -224,6 +227,7 @@ const LinkSection: React.FC<{
   fieldsBefore,
   fieldsAfter,
   ready = true,
+  notReady,
   beforeIssue,
   withIssued,
 }) => {
@@ -240,6 +244,9 @@ const LinkSection: React.FC<{
   const [issued, setIssued] = React.useState<IssuedGrantLink | null>(null);
   const [issueError, setIssueError] = React.useState('');
   const [issuing, setIssuing] = React.useState(false);
+  // Why the button is pale, while it is pale for the form's own reason (0189 T7, g).
+  const notReadyId = React.useId();
+  const waitsForTheForm = !issuing && !ready && notReady !== undefined;
   const [copied, setCopied] = React.useState(false);
   const [armedRevoke, setArmedRevoke] = React.useState<string | null>(null);
   const [rowErrors, setRowErrors] = React.useState<Record<string, string>>({});
@@ -331,11 +338,15 @@ const LinkSection: React.FC<{
         <button
           type="submit"
           disabled={issuing || !ready}
+          aria-describedby={waitsForTheForm ? notReadyId : undefined}
           className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
         >
           {purpose === 'grant' ? <KeyRound className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           {issuing ? t('grantLink.issuing') : t(words.issue)}
         </button>
+        <PaleBecause id={notReadyId} when={waitsForTheForm} className="w-full text-sm text-gray-600">
+          {notReady}
+        </PaleBecause>
       </form>
       )}
 
@@ -719,6 +730,7 @@ export const PersonGrantLinkSection: React.FC<{
       fieldsBefore={fieldsBefore}
       fieldsAfter={fieldsAfter}
       ready={told}
+      notReady={t('personLink.issueNeeds')}
       beforeIssue={beforeIssue}
       withIssued={(issued) => <MessageToSend key={issued.id} issued={issued} voice={spoken} name={name} />}
     />

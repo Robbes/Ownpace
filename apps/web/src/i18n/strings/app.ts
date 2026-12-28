@@ -49,9 +49,13 @@ export const en = {
   // The tag on a source that has not yet met a real account (workplan 0131
   // T2, the owner's D6). Text inside the card's button, so a screen reader
   // reads it as part of the card's name (0145 T2); the why folds beside it.
+  // The why says what the Alpha conditions say the label means (§7): never
+  // yet used with a real account. It said "needs more testing", which reads
+  // as tested somewhat (workplan 0189 T7, F3). The site's Leaving pages say
+  // the same sentence (`site/copy.mjs`), and a guard keeps the two alike.
   'frontDoor.experimental': 'Experimental',
   'frontDoor.experimental.why':
-    'Built, but needs more testing against a real account of this kind. Keep your old account and check what arrives.',
+    'Built, but not yet used with a real account of this kind. Keep your old account and check what arrives.',
   // The page of the site the fold links, by its own title (0144 T2).
   'frontDoor.experimental.more': 'Known limitations',
   'frontDoor.experimental.wholeDomain.why':
@@ -194,7 +198,7 @@ export const nl: Record<keyof typeof en, string> = {
   'asof.refresh': 'Vernieuwen',
   'frontDoor.experimental': 'Experimenteel',
   'frontDoor.experimental.why':
-    'Gebouwd, maar moet nog meer vlieguren maken qua tests. Houd uw oude account aan en controleer wat er aankomt.',
+    'Gebouwd, maar nog niet gebruikt met een echt account van deze soort. Houd uw oude account aan en controleer wat er aankomt.',
   'frontDoor.experimental.more': 'Bekende beperkingen',
   'frontDoor.experimental.wholeDomain.why':
     'Domeinbrede delegatie is gebouwd, maar nog niet gebruikt met een echte Workspace. Houd uw oude account aan en controleer wat er aankomt.',

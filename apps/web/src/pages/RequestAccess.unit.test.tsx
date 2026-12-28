@@ -12,9 +12,10 @@
 
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import React from 'react';
 import RequestAccess from './RequestAccess.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
 
@@ -54,6 +55,7 @@ beforeEach(() => {
 
 afterEach(() => {
   window.localStorage.clear();
+  vi.unstubAllEnvs();
 });
 
 describe('RequestAccess', () => {
@@ -330,3 +332,139 @@ describe('RequestAccess, as a page', () => {
     expect(button).toHaveAccessibleDescription('Vul eerst uw e-mailadres in.');
   });
 });
+
+/**
+ * AFTER *SEND REQUEST* (workplan 0189 T7, F4 and small finding b).
+ *
+ * The page said thank you and *"You will hear back by email"*, then the
+ * Alpha's welcome. A typing mistake in the address meant silence for ever,
+ * the welcome under *we have your request* read as *I am in*, a reload showed
+ * the empty form again, and a screen reader was told nothing.
+ *
+ * THE ADDRESS IS SHOWN BACK BEFORE THE PRESS, as the code door shows it, and
+ * not after it: the case above keeps the thank-you from repeating an address,
+ * and a mistake is better caught while it can still be mended. So nothing of
+ * an address is kept for the reload either. After the press the page says
+ * where the answer goes, how long it can take and what a yes brings, and
+ * offers the form again.
+ */
+describe('RequestAccess, before and after Send request (0189 T7)', () => {
+  /** What the page left in the browser's history for this address, read beside it. */
+  let kept: unknown;
+  const Kept: React.FC = () => {
+    kept = useLocation().state;
+    return null;
+  };
+  const page = (entry: string | { pathname: string; search?: string; state?: unknown }) =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
+        <LocaleProvider>
+          <MemoryRouter initialEntries={[entry]}>
+            <RequestAccess />
+            <Kept />
+          </MemoryRouter>
+        </LocaleProvider>
+      </QueryClientProvider>,
+    );
+  const SENT = { en: 'Thank you. We have your request.', nl: 'Dank u. Wij hebben uw aanvraag ontvangen.' } as const;
+
+  it('shows the address back above the button, once one is typed', async () => {
+    const user = userEvent.setup();
+    page('/request-access');
+    expect(document.querySelector('[data-shown-back]')).toBeNull();
+    await user.type(screen.getByLabelText(/email address/i), 'someone@example.test');
+    const back = document.querySelector('[data-shown-back]')!;
+    expect(back).toHaveTextContent('Our answer goes to someone@example.test. Check that it is right.');
+    const button = screen.getByRole('button', { name: /send request/i });
+    expect(back.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING, 'it stands under the button').toBeTruthy();
+  });
+
+  it('says under the address box what the address is for, the same in both languages', async () => {
+    page('/request-access');
+    expect(screen.getByText('We send our answer to this address.')).toBeInTheDocument();
+    cleanup();
+    page('/request-access?locale=nl');
+    expect(await screen.findByText('Wij sturen ons antwoord naar dit adres.')).toBeInTheDocument();
+  });
+
+  it('says what is kept above the button, in the page’s own text size', () => {
+    page('/request-access');
+    const notice = screen.getByText(/^We keep what you fill in to decide on your request/);
+    const button = screen.getByRole('button', { name: /send request/i });
+    expect(notice.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING, 'the notice stands under the button').toBeTruthy();
+    expect(notice).not.toHaveClass('text-xs');
+    // The policy's link stays with it.
+    const policy = screen.getByRole('link', { name: /^Privacy policy/ });
+    expect(policy.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each(['en', 'nl'] as const)('%s: says where the answer goes, how long it can take and what a yes brings', async (locale) => {
+    const user = userEvent.setup();
+    page(`/request-access?email=someone%40example.test&locale=${locale}`);
+    await user.click(await screen.findByRole('button', { name: locale === 'en' ? /send request/i : /aanvraag versturen/i }));
+    const heading = await screen.findByRole('heading', { level: 1, name: SENT[locale] });
+    // A screen reader starts on what happened, and hears the rest as it arrives.
+    expect(heading).toHaveFocus();
+    const said = screen.getByRole('status');
+    const want = {
+      en: [
+        'We send our answer to the address you filled in.',
+        'A person reads every request, so it can take a few days. If the answer is yes, the mail has a link to make your account.',
+      ],
+      nl: [
+        'Wij sturen ons antwoord naar het adres dat u invulde.',
+        'Een mens leest elke aanvraag, dus het kan een paar dagen duren. Is het antwoord ja, dan staat in de mail een link om uw account aan te maken.',
+      ],
+    }[locale];
+    for (const sentence of want) expect(said).toHaveTextContent(sentence);
+    expect(document.body.textContent).not.toContain('someone@example.test');
+  });
+
+  it('offers the form again, with what was typed still in it', async () => {
+    const user = userEvent.setup();
+    page('/request-access?email=someone%40example.test');
+    await user.click(screen.getByRole('button', { name: /send request/i }));
+    await screen.findByRole('heading', { level: 1, name: SENT.en });
+    expect(screen.getByText('Was the address wrong?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send the form again' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Request access' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/email address/i)).toHaveValue('someone@example.test');
+    expect(kept).toBeNull();
+    await user.click(screen.getByRole('button', { name: /send request/i }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('is still there after a reload, and keeps no address for it', async () => {
+    const user = userEvent.setup();
+    const first = page('/request-access?email=someone%40example.test');
+    await user.click(screen.getByRole('button', { name: /send request/i }));
+    await screen.findByRole('heading', { level: 1, name: SENT.en });
+    // What the press left for this address in the browser's history.
+    expect(JSON.stringify(kept)).not.toContain('example.test');
+    const left = kept;
+    first.unmount();
+    // A reload: the same address with what history kept, and nothing else.
+    page({ pathname: '/request-access', state: left });
+    expect(screen.getByRole('heading', { level: 1, name: SENT.en })).toBeInTheDocument();
+    expect(postMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the welcome out once the request has gone: nobody is in yet', async () => {
+    vi.stubEnv('VITE_OWNPACE_STAGE', 'alpha');
+    const user = userEvent.setup();
+    page('/request-access?email=someone%40example.test');
+    // On the form it welcomes whoever asks.
+    expect(screen.getByRole('note')).toHaveTextContent('Welcome to the Alpha!');
+    await user.click(screen.getByRole('button', { name: /send request/i }));
+    await screen.findByRole('heading', { level: 1, name: SENT.en });
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(document.body.textContent).not.toContain('Welcome to the Alpha!');
+    // What the note linked is still offered, to read while waiting.
+    const reading = screen.getByText('To read while you wait:').parentElement!;
+    expect(within(reading).getAllByRole('link').map((a) => a.textContent)).toEqual([
+      'Alpha conditions (opens in a new tab)',
+      'Guide to the Alpha (opens in a new tab)',
+    ]);
+  });
+});
+

@@ -173,7 +173,8 @@ const FACTS = {
   nl: [
     'Gedurende de Alpha-fase zijn alle pakketten gratis: er wordt niets in rekening gebracht.',
     'Er worden geen back-ups gemaakt, op één kopie vlak voor elke update na, die hoogstens 7 dagen wordt bewaard.',
-    'Controleer dus goed of alles is aangekomen op de nieuwe bestemming voordat u iets verwijdert uit uw oude systeem.',
+    // Since 2026-12-28 the Dutch says to keep the old account, as the English does (0189 T7, l).
+    'Houd uw oude account dus aan tot u hebt gecontroleerd wat er is aangekomen.',
   ],
 } as const;
 
@@ -231,21 +232,6 @@ const PAGES = {
         </LocaleProvider>
       </QueryClientProvider>,
     ),
-  /** The same page once the request has gone: the form is replaced by a confirmation. */
-  requestAccessSent: async () => {
-    vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { received: true } });
-    render(
-      <QueryClientProvider client={client()}>
-        <LocaleProvider>
-          <MemoryRouter initialEntries={['/request-access?email=tester%40example.test']}>
-            <RequestAccess />
-          </MemoryRouter>
-        </LocaleProvider>
-      </QueryClientProvider>,
-    );
-    fireEvent.click(document.querySelector('form button[type="submit"]') as HTMLElement);
-    await waitFor(() => expect(document.querySelector('form')).toBeNull());
-  },
   /** Signed in, outside `Layout` (0099). No token in the store, so it asks nothing. */
   invitations: () =>
     render(
@@ -258,6 +244,28 @@ const PAGES = {
       </QueryClientProvider>,
     ),
 } as const;
+
+/**
+ * The request page once the request has gone: the form is replaced by a
+ * confirmation. NOT one of `PAGES` since workplan 0189 T7 (F4): the welcome
+ * under *we have your request* read as *you are in*, and nobody is in yet. So
+ * the note leaves this one state, and what it linked stays to read while
+ * waiting. Its own cases are at the end of the first block.
+ */
+async function requestAccessSent(): Promise<void> {
+  vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { received: true } });
+  render(
+    <QueryClientProvider client={client()}>
+      <LocaleProvider>
+        <MemoryRouter initialEntries={['/request-access?email=tester%40example.test']}>
+          <RequestAccess />
+        </MemoryRouter>
+      </LocaleProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(document.querySelector('form button[type="submit"]') as HTMLElement);
+  await waitFor(() => expect(document.querySelector('form')).toBeNull());
+}
 
 type Page = keyof typeof PAGES;
 const PAGE_NAMES = Object.keys(PAGES) as Page[];
@@ -349,13 +357,11 @@ describe('with the alpha setting on', () => {
 
   it.each([
     // What each page shows below its title: the sign-in page's line while it
-    // asks the API what it accepts, the request form's first field, the way
-    // back to sign-in once the request has gone, and the invitation screen's
-    // closing line. Each title is the page's one first-level heading (the
-    // UX sweep, 2026-10-17).
+    // asks the API what it accepts, the request form's first field, and the
+    // invitation screen's closing line. Each title is the page's one
+    // first-level heading (the UX sweep, 2026-10-17).
     ['login', 1, () => screen.getByText(/checking how to sign in/i)],
     ['requestAccess', 1, () => screen.getByLabelText(/email address/i)],
-    ['requestAccessSent', 1, () => screen.getByRole('link', { name: /sign in/i })],
     ['invitations', 1, () => screen.getByText(/not now changes nothing/i)],
   ] as const)('%s: stands under the title, above the rest of the page', async (page, level, rest) => {
     await PAGES[page]();
@@ -415,6 +421,21 @@ describe('with the alpha setting on', () => {
     expect(theNote('en')).toHaveAttribute('role', 'note');
     expect(theNote('en').closest('[role="alert"]')).toBeNull();
   });
+
+  it.each(LOCALES)(
+    'once a request has gone, nobody is welcomed yet: no note, and its two links to read while waiting, in %s',
+    async (locale) => {
+      inLocale(locale);
+      await requestAccessSent();
+      expect(screen.queryByRole('note')).toBeNull();
+      expect(document.body.textContent).not.toContain(SAID[locale].lead);
+      const reading = screen.getByText(STRINGS[locale]['access.sent.meanwhile']).parentElement!;
+      const links = within(reading).getAllByRole('link') as HTMLAnchorElement[];
+      const want = await addresses(locale);
+      expect(links.map((a) => a.href)).toEqual([want.conditions, want.guide]);
+      for (const link of links) expect(link.target).toBe('_blank');
+    },
+  );
 });
 
 describe('without the setting', () => {
@@ -425,6 +446,12 @@ describe('without the setting', () => {
       noAlphaAnywhere();
     });
   }
+
+  it.each(LOCALES)('the request page once the request has gone says nothing about an alpha, in %s', async (locale) => {
+    inLocale(locale);
+    await requestAccessSent();
+    noAlphaAnywhere();
+  });
 
   it('and a value that is not "alpha" is not the alpha', () => {
     vi.stubEnv('VITE_OWNPACE_STAGE', 'beta');
@@ -446,6 +473,11 @@ describe('on an appliance, never', () => {
       noAlphaAnywhere();
     });
   }
+
+  it('the request page once the request has gone says nothing about an alpha either', async () => {
+    await requestAccessSent();
+    noAlphaAnywhere();
+  });
 });
 
 describe('both Alpha mails open with their welcome, then say what the note does not', () => {
