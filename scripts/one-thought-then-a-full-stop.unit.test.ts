@@ -280,7 +280,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/migrations.ts': { en: { dash: 11, semicolon: 11, colon: 12, long: 6 }, nl: { dash: 11, semicolon: 17, colon: 13, long: 5, kon: 1 } },
   'apps/web/src/i18n/strings/organisation.ts': { en: { dash: 1, semicolon: 14, colon: 9, long: 9 }, nl: { dash: 1, semicolon: 10, colon: 11, long: 8 } },
   'apps/web/src/i18n/strings/people.ts': { en: { semicolon: 2, colon: 5 }, nl: { semicolon: 2, colon: 8, kon: 7 } },
-  'apps/web/src/i18n/strings/queues.ts': { en: { semicolon: 5, colon: 11, long: 4 }, nl: { semicolon: 8, colon: 11, long: 5, kon: 1 } },
+  'apps/web/src/i18n/strings/queues.ts': { en: { semicolon: 5, colon: 11, long: 4 }, nl: { semicolon: 8, colon: 10, long: 5, kon: 1 } },
   'apps/web/src/i18n/strings/report.ts': { en: { semicolon: 1, colon: 3, long: 2 }, nl: { colon: 3, long: 2, kon: 4 } },
   'apps/web/src/i18n/strings/sign-in.ts': { en: { dash: 1, semicolon: 5, colon: 4 }, nl: { dash: 1, semicolon: 4, colon: 6 } },
   'apps/web/src/i18n/strings/start.ts': { en: { dash: 2, semicolon: 2, colon: 12, long: 1 }, nl: { dash: 2, semicolon: 3, colon: 11 } },

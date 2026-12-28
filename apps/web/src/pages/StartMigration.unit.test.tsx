@@ -13,7 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, AxiosHeaders } from 'axios';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   DISCOVERY_DOMAINS,
   SCOPE_MANIFEST,
@@ -23,7 +23,7 @@ import {
   sourceFaceIsExperimental,
   type Person,
 } from '@openmig/shared';
-import StartMigration, { CheckStep, ToStep, type Accounts } from './StartMigration.tsx';
+import StartMigration, { CheckStep, ToStep, WhoStep, type Accounts } from './StartMigration.tsx';
 import type { PlannedMigration } from '../services/start-plan.ts';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
@@ -1285,6 +1285,53 @@ describe('someone else connects their own accounts, by a link where one reaches 
     const legend = within(question).getByText('Who signs in to the accounts?');
     expect(legend).toBeVisible();
     expect(legend).not.toHaveClass('sr-only');
+  });
+
+  // *Zij zelf, met een link* stood on a screen that had just asked for one
+  // name. Dutch has no *they* for one person, so it read as *she herself* or as
+  // several people. The owner, 2026-12-27: *"Use the name"* (workplan 0189 T8,
+  // question 9). English has a *they* for one person and keeps its words.
+  describe('the choice names the person, in Dutch', () => {
+    const drawn = (who: { personId: string | null; name: string; someoneElse: boolean }, locale: 'nl' | 'en' = 'nl') => {
+      window.localStorage.setItem('ownpace.locale', locale);
+      return render(
+        <LocaleProvider>
+          <WhoStep
+            people={[{ id: 'p-bram', displayName: 'Bram' }] as never}
+            peopleFailed={false}
+            who={who}
+            onWho={() => undefined}
+          />
+        </LocaleProvider>,
+      );
+    };
+    afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+    const REST = 'verbindt de eigen accounts zelf, zodat u de wachtwoorden nooit in handen krijgt. Waar geen link werkt, meldt u zich samen aan.';
+
+    it('with the name that was typed', () => {
+      drawn({ personId: null, name: ' Anna ', someoneElse: true });
+      expect(screen.getByRole('radio', { name: 'Anna zelf, met een link' })).toBeChecked();
+      expect(screen.getByText(`Anna ${REST}`)).toBeInTheDocument();
+    });
+
+    it('with the name of somebody picked from the list', () => {
+      drawn({ personId: 'p-bram', name: '', someoneElse: false });
+      expect(screen.getByRole('radio', { name: 'Bram zelf, met een link' })).toBeInTheDocument();
+      expect(screen.getByText(`Bram ${REST}`)).toBeInTheDocument();
+    });
+
+    it('and as that person until there is a name', () => {
+      drawn({ personId: null, name: '', someoneElse: false });
+      expect(screen.getByRole('radio', { name: 'Die persoon zelf, met een link' })).toBeInTheDocument();
+      expect(screen.getByText(`Die persoon ${REST}`)).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/Zij zelf|hun eigen accounts/);
+    });
+
+    it('English keeps its words, with a name or without', () => {
+      drawn({ personId: null, name: 'Anna', someoneElse: true }, 'en');
+      expect(screen.getByRole('radio', { name: 'They do, with a link' })).toBeChecked();
+      expect(screen.getByText(/^They connect their own accounts themselves/)).toBeInTheDocument();
+    });
   });
 
   it('asks for their Google address in place of a sign-in, and signs in together where no link reaches', async () => {

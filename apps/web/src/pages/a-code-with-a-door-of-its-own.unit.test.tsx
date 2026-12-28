@@ -520,7 +520,7 @@ describe('8. let in', () => {
     expect(await h1('U bent toegelaten')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'U wilt weg bij Google. Wij zetten cato@example.test met de hand op een lijst bij Google, en schrijven u als dat is gebeurd. Tot dan laat Google de koppeling niet toe.',
+        'U wilt weg bij Google. Wij zetten cato@example.test met de hand op een lijst bij Google, en schrijven u als dat is gebeurd. Tot dan laat Google de verbinding niet toe.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Wij hebben u ook een e-mail gestuurd/)).toBeNull();

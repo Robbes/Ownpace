@@ -131,7 +131,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.check': 'Alles teruglezen',
   'confirmed.export': 'Download de volledige lijst',
   'confirmed.withheld':
-    'Namen van items worden niet getoond: de persoon heeft dit account zelf gekoppeld, en de namen zeggen welke berichten en bestanden zij hebben. Hieronder staat per type hoeveel items welk resultaat hebben.',
+    'Namen van items worden niet getoond: de persoon heeft dit account zelf verbonden, en de namen zeggen welke berichten en bestanden die persoon heeft. Hieronder staat per type hoeveel items welk resultaat hebben.',
   'confirmed.export.counts': 'Download de aantallen',
   'confirmed.durationHint':
     'Leest de bestemming item voor item. Bij een groot account duurt dit uren; u kunt deze pagina intussen sluiten.',

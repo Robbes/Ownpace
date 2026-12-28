@@ -1785,7 +1785,7 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       const next = () => l.page.getByRole('button', { name: 'Next' }).click();
       await l.page.getByRole('link', { name: 'Add a migration' }).click();
       await l.page.waitForURL(`**/start?person=${PERSON}`, { timeout: 10_000 });
-      expect(await l.page.getByRole('radio', { name: 'Anna' }).isChecked()).toBe(true);
+      expect(await l.page.getByRole('radio', { name: 'Anna', exact: true }).isChecked()).toBe(true);
       await next();
       await l.page.getByRole('checkbox', { name: 'Another mail provider' }).check();
       await next();
@@ -3863,7 +3863,12 @@ describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
           .poll(() => page.evaluate(() => document.activeElement?.tagName ?? null), { timeout: 5_000, message: `focus after the press, on ${what}` })
           .toBe('H2');
       };
-      await page.getByRole('radio', { name: 'Anna' }).waitFor({ timeout: 15_000 });
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+      // The choice of who signs in names the person (workplan 0189 T8; the
+      // owner on question 9: *"Use the name"*). It read *Zij zelf, met een
+      // link*, which Dutch hears as *she herself* or as several people.
+      await page.getByRole('radio', { name: 'Anna zelf, met een link', exact: true }).waitFor({ timeout: 5_000 });
+      expect(await page.getByText('Zij zelf', { exact: false }).count(), 'no "Zij zelf" for one person').toBe(0);
       await expectItFitsAPhone(page, 'Start a migration, who');
       await onToTheNext('Volgende', 'the screen after who');
       await page.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).waitFor({ timeout: 10_000 });
@@ -4397,7 +4402,7 @@ describe('Start a migration, from an address nobody can take along, on a phone (
       const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
       const page = l.page;
       const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
-      await page.getByRole('radio', { name: 'Anna' }).waitFor({ timeout: 15_000 });
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
       await next('Volgende');
       await page.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).check({ timeout: 10_000 });
       await next('Volgende');
@@ -4483,7 +4488,7 @@ describe('Start a migration, a second move, on a phone (0168)', () => {
       const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
       const page = l.page;
       const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
-      await page.getByRole('radio', { name: 'Anna' }).waitFor({ timeout: 15_000 });
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
       await next('Volgende');
       await page.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).check({ timeout: 10_000 });
       await next('Volgende');
@@ -4574,7 +4579,7 @@ describe('Start a migration, a second move, on a phone (0168)', () => {
       const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
       const page = l.page;
       const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
-      await page.getByRole('radio', { name: 'Anna' }).waitFor({ timeout: 15_000 });
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
       await next('Volgende');
       await page.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).check({ timeout: 10_000 });
       await next('Volgende');
@@ -4636,7 +4641,7 @@ describe('Start a migration, from an own domain to a login on another domain, on
       const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
       const page = l.page;
       const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
-      await page.getByRole('radio', { name: 'Anna' }).waitFor({ timeout: 15_000 });
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
       await next('Volgende');
       await page.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).check({ timeout: 10_000 });
       await next('Volgende');
@@ -4992,7 +4997,7 @@ describe('Review and start, for an account its person connected, on a phone (ADR
       expect(said).toContain('500 berichten blijven achter: Prullenbak (412) en Spam (88).');
       expect(said).toContain('Deze mappen worden niet gemigreerd.'); // discovery.leftOut.how, in part
       expect(said).toContain('Gestopt op een fout'); // discovery.errorWithheld.cell
-      expect(said).toContain('de persoon heeft dit account zelf gekoppeld'); // discovery.errorWithheld, in part
+      expect(said).toContain('de persoon heeft dit account zelf verbonden'); // discovery.errorWithheld, in part
       for (const theirs of ['Postvak IN', 'Verjaardag', 'Weggegooid', 'Reclame', 'Gedicht']) {
         expect(said, "the owner reads a name out of the person's own account").not.toContain(theirs);
       }
@@ -5066,7 +5071,7 @@ describe('What is confirmed, for an account its person connected, on a phone (AD
         ['Bestanden', 'Niet gecontroleerd', '1'],
       ]);
       const said = await l.text();
-      expect(said).toContain('de persoon heeft dit account zelf gekoppeld'); // confirmed.withheld, in part
+      expect(said).toContain('de persoon heeft dit account zelf verbonden'); // confirmed.withheld, in part
       expect(said).not.toContain('Elk item is teruggelezen en kwam overeen'); // confirmed.allVerified
       for (const name of [...theirs, 'naam niet vastgelegd']) expect(said).not.toContain(name);
       await expectItFitsAPhone(page, "what is confirmed of a person's own account");
@@ -5198,7 +5203,7 @@ describe('a calendar somebody else shares with the account, on a phone (0171 T6)
       await list.waitFor({ timeout: 15_000 });
       const said = await list.innerText();
       expect(said).toContain("2 agenda's · 180 afspraken");
-      expect(said).toContain('Namen worden niet getoond: de persoon heeft dit account zelf gekoppeld.');
+      expect(said).toContain('Namen worden niet getoond: de persoon heeft dit account zelf verbonden.');
       await expectItFitsAPhone(page, "a person's own shared calendars");
       const everything = await l.text();
       for (const theirs of ['Voetbalteam', 'Rooster van', 'trainer@example.nl', 'Een collega', '/dav/']) {
@@ -6809,7 +6814,7 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
       await l.settled();
       const words = async () => (await page.innerText('main')).replace(/\u00a0/g, ' ');
       expect(await words()).toContain(
-        'Tijdens de Alpha-fase wordt niets in rekening gebracht. Deze pagina laat zien wat u gebruikt. Het is geen rekening.',
+        'Tijdens de Alpha wordt niets in rekening gebracht. Deze pagina laat zien wat u gebruikt. Het is geen rekening.',
       );
       // The name alone, and the price in a sentence about afterwards.
       expect(await tier.locator('xpath=..').innerText()).toBe('Klein');
@@ -6837,7 +6842,7 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
     try {
       const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true, base: ALPHA });
       const next = () => l.page.getByRole('button', { name: 'Volgende', exact: true }).click();
-      await l.page.getByRole('radio', { name: 'Anna' }).waitFor({ timeout: 15_000 });
+      await l.page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
       await next();
       // A Google account to leave, so the screen that connects it asks for a
       // Google sign-in: the line stands above that card.
@@ -6974,7 +6979,7 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
         return added;
       },
       screens: [
-        { what: 'Start a migration, who', there: (p) => p.getByRole('radio', { name: 'Anna' }).waitFor(), on: press('Volgende') },
+        { what: 'Start a migration, who', there: (p) => p.getByRole('radio', { name: 'Anna', exact: true }).waitFor(), on: press('Volgende') },
         {
           what: 'Start a migration, from where',
           there: (p) => p.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).waitFor(),

@@ -72,9 +72,18 @@ describe('the owner’s words of 2026-10-18', () => {
     expect(en['start.who.someoneElse.line']).toBe(
       'They connect their own accounts themselves, so you never hold those credentials. Where no link can reach, you sign in together.',
     );
-    expect(nl['start.who.someoneElse.line']).toBe(
-      'Zij verbinden hun eigen accounts zelf, zodat u hun wachtwoorden nooit in handen krijgt. Waar geen link werkt, meldt u zich samen aan.',
+    // 2026-12-27, the owner on question 9 of workplan 0189: *"Use the name"*.
+    // Dutch has no *they* for one person, so the line names the person, and
+    // says *Die persoon* until a name is typed. The rest is the owner's
+    // sentence of 2026-11-25, word for word.
+    expect(nl['start.who.someoneElse.line.named']).toBe(
+      '{person} verbindt de eigen accounts zelf, zodat u de wachtwoorden nooit in handen krijgt. Waar geen link werkt, meldt u zich samen aan.',
     );
+    expect(nl['start.who.someoneElse.line']).toBe(
+      'Die persoon verbindt de eigen accounts zelf, zodat u de wachtwoorden nooit in handen krijgt. Waar geen link werkt, meldt u zich samen aan.',
+    );
+    // English has a *they* for one person: both forms keep the owner's words.
+    expect(en['start.who.someoneElse.line.named']).toBe(en['start.who.someoneElse.line']);
   });
 
   it('asks what is moving in Dutch postvakken, the glossary’s word for a mailbox', () => {
@@ -118,7 +127,12 @@ describe('a provider is an aanbieder in Dutch (GLOSSARY.md)', () => {
 describe('the owner’s wording fixes of 2026-11-26', () => {
   it('the start wizard: someone new, and they sign in themselves', () => {
     expect(nl['start.who.someoneNew']).toBe('Iemand nieuw');
-    expect(nl['start.who.someoneElse']).toBe('Zij zelf, met een link');
+    // It read *Zij zelf, met een link* until 2026-12-27 (workplan 0189, question
+    // 9; the owner: *"Use the name"*): with the name where there is one.
+    expect(nl['start.who.someoneElse.named']).toBe('{person} zelf, met een link');
+    expect(nl['start.who.someoneElse']).toBe('Die persoon zelf, met een link');
+    expect(en['start.who.someoneElse']).toBe('They do, with a link');
+    expect(en['start.who.someoneElse.named']).toBe('They do, with a link');
   });
 
   it('a migration in cutover is switching over, not switched', () => {

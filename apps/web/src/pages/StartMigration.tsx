@@ -1414,6 +1414,11 @@ export const WhoStep: React.FC<{
 }> = ({ people, peopleFailed, who, onWho }) => {
   const { t } = useLocale();
   const nameId = React.useId();
+  // WHO THE CHOICE BELOW IS ABOUT, BY NAME (workplan 0189 T8; the owner on
+  // question 9: "Use the name"): the person picked, or the name being typed.
+  // Empty until there is one, and the choice then says *that person*.
+  const person =
+    (who.personId === null ? who.name : (people.find((p) => p.id === who.personId)?.displayName ?? '')).trim();
   const nameField = (
     <div>
       <label htmlFor={nameId} className="block text-sm font-medium text-gray-700">
@@ -1498,9 +1503,13 @@ export const WhoStep: React.FC<{
                 onChange={() => onWho({ ...who, someoneElse: true })}
                 className="h-4 w-4"
               />
-              <span className="text-gray-900">{t('start.who.someoneElse')}</span>
+              <span className="text-gray-900">
+                {person ? t('start.who.someoneElse.named', { person }) : t('start.who.someoneElse')}
+              </span>
             </label>
-            <p className="pl-7 text-sm text-gray-600">{t('start.who.someoneElse.line')}</p>
+            <p className="pl-7 text-sm text-gray-600">
+              {person ? t('start.who.someoneElse.line.named', { person }) : t('start.who.someoneElse.line')}
+            </p>
           </div>
         </fieldset>
       </div>

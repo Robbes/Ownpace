@@ -278,7 +278,7 @@ export const nl: Record<keyof typeof en, string> = {
   'queue.loadFailed': 'Deze lijst kon niet worden geladen.',
   'queue.noMappings': 'Geen migraties geconfigureerd.',
   'failures.withheld':
-    'Namen van items en de meldingen van de aanbieder worden niet getoond: de persoon heeft dit account zelf gekoppeld, en deze kunnen hun bestanden vermelden. Elke fout zegt nog steeds welke fout het is en wat u zelf kunt doen.',
+    'Namen van items en de meldingen van de aanbieder worden niet getoond. De persoon heeft dit account zelf verbonden, en ze kunnen bestanden van die persoon vermelden. Elke fout zegt nog steeds welke fout het is en wat u zelf kunt doen.',
   'queue.waitingOnYou': 'Wacht op u',
   'queue.alreadyDecided': 'Al besloten',
   'queue.afterCutover':

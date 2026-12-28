@@ -47,8 +47,8 @@ const SAID = {
     'before each update, kept up to 7 days. So do keep your old account until you have checked ' +
     'what arrived at your new destination.',
   nl:
-    'Welkom bij Ownpace in de Alpha-fase! Probeer Ownpace rustig uit op uw eigen tempo, en help anderen makkelijker over te ' +
-    'stappen naar Europese alternatieven. Gedurende de Alpha-fase zijn alle pakketten gratis: er wordt niets in rekening gebracht. ' +
+    'Welkom bij Ownpace in de Alpha! Probeer Ownpace rustig uit in uw eigen tempo, en help anderen makkelijker over te ' +
+    'stappen naar Europese alternatieven. Gedurende de Alpha zijn alle pakketten gratis: er wordt niets in rekening gebracht. ' +
     'Er worden geen back-ups gemaakt, op één kopie vlak voor elke update na, die hoogstens 7 dagen ' +
     // 2026-12-28 (workplan 0189 T7, small finding l): the Dutch said *"before
     // you delete anything from your old system"* where the English says to

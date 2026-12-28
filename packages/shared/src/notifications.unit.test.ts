@@ -967,7 +967,7 @@ describe('the yes mail, as the owner chose it (workplan 0177 §8, D11 (a))', () 
     const said =
       locale === 'en'
         ? 'You want to move away from Google. We add stranger@example.test to a list at Google by hand, and write to you when that is done. Until then Google does not allow the connection.'
-        : 'U wilt weg bij Google. Wij zetten stranger@example.test met de hand op een lijst bij Google, en schrijven u als dat is gebeurd. Tot dan laat Google de koppeling niet toe.';
+        : 'U wilt weg bij Google. Wij zetten stranger@example.test met de hand op een lijst bij Google, en schrijven u als dat is gebeurd. Tot dan laat Google de verbinding niet toe.';
     expect(renderEvent({ ...byCode, google: true }, locale).body.split('\n')).toContain(said);
     expect(renderEvent(byCode, locale).body).not.toContain('Google');
   });

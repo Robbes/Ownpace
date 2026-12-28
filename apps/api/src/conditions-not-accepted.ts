@@ -116,9 +116,11 @@ export function acceptanceAtStart(
 // shown, and read after the texts are accepted as well as before.
 const REFUSAL_EN =
   'Please accept the Alpha conditions, privacy policy and terms.';
+// The Dutch names the first text by its own title, and says *aanvaarden*, as
+// the screen that asks does (workplan 0189 T8). It said *"de voorwaarden
+// gedurende de Alpha-fase"* and *accepteren*.
 const REFUSAL_NL =
-  'U dient de voorwaarden gedurende de Alpha-fase, de privacyverklaring en de ' +
-  'servicevoorwaarden te accepteren.';
+  'Aanvaard eerst de Voorwaarden voor de Alpha, de privacyverklaring en de servicevoorwaarden.';
 
 /** What a door answers while the current texts are not accepted. */
 export interface ConditionsNotAcceptedAnswer {

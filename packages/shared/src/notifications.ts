@@ -1732,8 +1732,8 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     grantedOrganisation: 'Organisatie',
     grantedSignIn: 'Meld u hier aan:',
     grantedAlpha:
-      'Welkom bij Ownpace in de Alpha-fase! Probeer Ownpace rustig uit op uw eigen tempo, en help anderen makkelijker over te ' +
-      'stappen naar Europese alternatieven. Gedurende de Alpha-fase zijn alle pakketten gratis: er wordt niets in rekening gebracht. ' +
+      'Welkom bij Ownpace in de Alpha! Probeer Ownpace rustig uit in uw eigen tempo, en help anderen makkelijker over te ' +
+      'stappen naar Europese alternatieven. Gedurende de Alpha zijn alle pakketten gratis: er wordt niets in rekening gebracht. ' +
       'Er worden geen back-ups gemaakt, op één kopie vlak voor elke update na, die hoogstens 7 dagen ' +
       // The last sentence says to keep the old account, as the English does and
       // as the screen that asks for the yes says it (workplan 0189 T7, small
@@ -1752,7 +1752,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'Daarmee bevestigt u dat het van u is.',
     grantedGoogle:
       'U wilt weg bij Google. Wij zetten {email} met de hand op een lijst bij Google, ' +
-      'en schrijven u als dat is gebeurd. Tot dan laat Google de koppeling niet toe.',
+      'en schrijven u als dat is gebeurd. Tot dan laat Google de verbinding niet toe.',
     grantedGuideFirst: 'Lees de handleiding voordat u begint:',
     grantedName: 'In de app heet uw eigen ruimte een organisatie. De uwe heet:',
     declinedAsked: 'U vroeg Ownpace om toegang. Wij kunnen u nu niet toelaten.',

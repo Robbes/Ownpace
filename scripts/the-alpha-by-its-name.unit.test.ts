@@ -100,7 +100,7 @@ const WELCOMED = { en: 'Welcome to the Alpha!', nl: 'Welkom bij de Alpha!' } as 
  * How the mails' Alpha paragraph opens: the note's welcome in English, and in
  * Dutch the owner's own mail welcome (their text review, 2026-10-10).
  */
-const MAIL_WELCOMED = { en: 'Welcome to the Alpha!', nl: 'Welkom bij Ownpace in de Alpha-fase!' } as const;
+const MAIL_WELCOMED = { en: 'Welcome to the Alpha!', nl: 'Welkom bij Ownpace in de Alpha!' } as const;
 
 describe('1. the web dictionary', () => {
   it('has the values this reads, so an empty dictionary cannot pass', () => {

@@ -224,7 +224,7 @@ describe('the grant mail says alpha when the deployment does', () => {
     // The welcome's first sentence (the owner, 2026-10-04, 0131 D4's amendment;
     // the Dutch mail's own since the owner's text review, 2026-10-10).
     ['en', 'Welcome to the Alpha!'],
-    ['nl', 'Welkom bij Ownpace in de Alpha-fase!'],
+    ['nl', 'Welkom bij Ownpace in de Alpha!'],
   ] as const)('what is sent in %s carries the paragraph with the setting, and not without', async (locale, lead) => {
     __setChannelForTests(channel() as never);
 

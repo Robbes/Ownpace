@@ -365,7 +365,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Gmail telt zelf {count} berichten, zonder Spam en Prullenbak. De verificatie vergelijkt met dit aantal.',
   'discovery.errorWithheld.cell': 'Gestopt op een fout',
   'discovery.errorWithheld':
-    'De melding van de aanbieder bij een inventarisatie die stopte, wordt niet getoond: de persoon heeft dit account zelf gekoppeld, en de melding kan hun bestanden vermelden.',
+    'De melding van de aanbieder bij een inventarisatie die stopte, wordt niet getoond: de persoon heeft dit account zelf verbonden, en de melding kan bestanden van die persoon vermelden.',
   'discovery.colliding.pre.one': 'item dat al op uw bestemming staat, komt overeen met iets in uw bron. We',
   'discovery.colliding.pre.many': 'items die al op uw bestemming staan, komen overeen met iets in uw bron. We',
   'discovery.colliding.strong': 'behouden de kopie op de bestemming',
@@ -493,7 +493,7 @@ export const nl: Record<keyof typeof en, string> = {
   'permissions.blindSpot.microsoftAccount':
     'Drie blinde vlekken: wie dit postvak nog meer kon openen of eruit kon verzenden, delen van agenda’s, en delen op OneDrive.',
   'permissions.blindSpot.microsoftAccount.more':
-    'Bij een Microsoft-account dat met uw eigen aanmelding is gekoppeld, leest Ownpace niet aan wie u toegang gaf. Noteer vanuit de instellingen van Outlook en OneDrive wie uw postvak kon openen of eruit kon verzenden, en met wie u agenda’s, bestanden en mappen deelde, voordat u overstapt. Het document noemt dezelfde drie.',
+    'Bij een Microsoft-account dat met uw eigen aanmelding is verbonden, leest Ownpace niet aan wie u toegang gaf. Noteer vanuit de instellingen van Outlook en OneDrive wie uw postvak kon openen of eruit kon verzenden, en met wie u agenda’s, bestanden en mappen deelde, voordat u overstapt. Het document noemt dezelfde drie.',
   'permissions.blindSpot.google': 'Eén blinde vlek: Gmail-gemachtigden en verzenden-als.',
   'permissions.blindSpot.google.more':
     "Wie iemand anders' Gmail kon lezen of uit die mailbox kon verzenden: dat leest Ownpace niet uit bij Google, dus noteer deze instellingen zelf en zet ze over. Met wie bestanden op Google Drive en gekopieerde agenda's gedeeld zijn, wordt wel gelezen en staat in de lijst. Wilde Google het niet zeggen, dan staat dat in het document.",
