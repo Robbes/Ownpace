@@ -65,7 +65,7 @@ import { STRINGS } from '../i18n/strings.ts';
 const NEW_MAILBOX_EN =
   'nieuw@acme.nl is in the old account, and no migration covers it. Nothing is copied from it.';
 const NEW_MAILBOX_NL =
-  'nieuw@acme.nl staat in het oude account, en geen migratie omvat het. Er wordt niets van gemigreerd.';
+  'nieuw@acme.nl staat in het oude account, en geen migratie omvat het. Er wordt niets van gekopieerd.';
 
 const PENDING = {
   id: 'dec-1',

@@ -84,11 +84,11 @@ describe('the two things the customer has to be told', () => {
     render(<DiscoveryCounts domains={[record({ generatedIdItems: 4 })]} />);
     const note = screen.getByRole('note');
     expect(note).toHaveTextContent(/4 messages arrived without a Message-ID/);
-    // The distinction that stops this reading as "we modify your old server".
-    expect(note).toHaveTextContent(/the copy on your new server/);
-    expect(note).toHaveTextContent(/original on your old server is not changed/);
+    // The distinction that stops this reading as "we modify your old account".
+    expect(note).toHaveTextContent(/the copy in your new account/);
+    expect(note).toHaveTextContent(/original in your old account is not changed/);
     // And that they are still migrated — otherwise it reads as items being lost.
-    expect(note).toHaveTextContent(/migrate with the rest/);
+    expect(note).toHaveTextContent(/are copied with the rest/);
   });
 
   it('warns that matching items on the destination are KEPT, not overwritten', () => {
@@ -106,8 +106,8 @@ describe('the two things the customer has to be told', () => {
     render(<DiscoveryCounts domains={[record({ unlistedItems: 2 })]} />);
     const note = screen.getByRole('note');
     expect(note).toHaveTextContent(/2 messages have no Message-ID/);
-    expect(note).toHaveTextContent(/will not be migrated/);
-    expect(note).not.toHaveTextContent(/migrate with the rest/);
+    expect(note).toHaveTextContent(/will not be copied/);
+    expect(note).not.toHaveTextContent(/are copied with the rest/);
   });
 
   // 2026-12-23: the count promised the mail in Trash and Spam, no pass copied
@@ -128,7 +128,7 @@ describe('the two things the customer has to be told', () => {
     it('says how much, in which folders, and how to bring it along', () => {
       render(<DiscoveryCounts domains={[counted()]} />);
       expect(screen.getByRole('note')).toHaveTextContent(
-        '1,252 messages stay behind: Deleted Items (1,240) and Junk (12). These folders are not migrated. ' +
+        '1,252 messages stay behind: Deleted Items (1,240) and Junk (12). These folders are not copied. ' +
           'To bring a message along, move it to another folder in your old account.',
       );
     });
@@ -143,7 +143,7 @@ describe('the two things the customer has to be told', () => {
         </LocaleProvider>,
       );
       expect(screen.getByRole('note')).toHaveTextContent(
-        '1 bericht blijft achter: Prullenbak (1). Deze mappen worden niet gemigreerd. Wilt u een bericht toch ' +
+        '1 bericht blijft achter: Prullenbak (1). Deze mappen worden niet gekopieerd. Wilt u een bericht toch ' +
           'meenemen, verplaats het dan in uw oude account naar een andere map.',
       );
       window.localStorage.removeItem('ownpace.locale');
@@ -163,7 +163,7 @@ describe('the two things the customer has to be told', () => {
       it('says Trash and Spam in the reader’s own words', () => {
         render(<DiscoveryCounts domains={[unnamed()]} />);
         expect(screen.getByRole('note')).toHaveTextContent(
-          '1,252 messages stay behind: Trash (1,240) and Spam (12). These folders are not migrated.',
+          '1,252 messages stay behind: Trash (1,240) and Spam (12). These folders are not copied.',
         );
       });
 
@@ -180,7 +180,7 @@ describe('the two things the customer has to be told', () => {
           </LocaleProvider>,
         );
         expect(screen.getByRole('note')).toHaveTextContent(
-          '1.252 berichten blijven achter: Prullenbak (1.240) en Spam (12). Deze mappen worden niet gemigreerd.',
+          '1.252 berichten blijven achter: Prullenbak (1.240) en Spam (12). Deze mappen worden niet gekopieerd.',
         );
         window.localStorage.removeItem('ownpace.locale');
       });

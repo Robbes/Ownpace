@@ -400,7 +400,7 @@ describe.each(table(LOGINS))('%s: another address, once something was copied', (
     expect(res.body.message).toMatch(/fill in ana@example\.org again/);
     expect(res.body.message).toMatch(/add it as an account of its own and start a new migration/);
     expect(res.body.message).toMatch(k.side === 'source' ? /copying from it has already begun/ : /copying into it has already begun/);
-    expect(res.body.messageNl).toMatch(k.side === 'source' ? /migreren uit dit account is al begonnen/ : /migreren naar dit account is al begonnen/);
+    expect(res.body.messageNl).toMatch(k.side === 'source' ? /kopiëren uit dit account is al begonnen/ : /kopiëren naar dit account is al begonnen/);
     expect(probed).toEqual([]);
     expect([await kept(id), await mappingRow(mappingId)]).toEqual(before);
     expect((await one('SELECT primary_address FROM mailbox WHERE id = $1', [mailbox])).primary_address).toBe(SAVED);
@@ -615,7 +615,7 @@ describe('a pass of a migration on the account', () => {
     expect(res.body.error).toBe('pass_running');
     // It may have copied something by then, so nothing is promised.
     expect(res.body.message).toMatch(/Try again once it is done\. If it has copied something by then, the account may have to stay as it is/);
-    expect(res.body.messageNl).toMatch(/Probeer het opnieuw als die ronde klaar is\. Is er dan al iets gemigreerd, dan moet het account misschien blijven/);
+    expect(res.body.messageNl).toMatch(/Probeer het opnieuw als die ronde klaar is\. Is er dan al iets gekopieerd, dan moet het account misschien blijven/);
     expect((await kept(id)).config).toEqual(k.config(SAVED));
 
     await sql(`UPDATE run SET status = 'succeeded'`);

@@ -287,7 +287,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Na de overstap van {dataTypes} bepaalt het oude account niet meer wat er bestaat, dus wordt er in het nieuwe account niets verwijderd vanwege wat daar is gebeurd. Die regels hebben geen verwijderknop. Wilt u er toch een verwijderen, doe dat dan zelf in het nieuwe account.',
   'moves.title': 'Verplaatst in het oude account',
   'moves.intro':
-    'Iemand verplaatste deze nadat wij ze migreerden. Wij veranderden aan geen van beide kanten iets.',
+    'Iemand verplaatste deze nadat wij ze kopieerden. Wij veranderden aan geen van beide kanten iets.',
   'moves.intro.more':
     'Het nieuwe account heeft deze nog, waar wij ze hadden geplaatst; beslis over elke regel.',
   'moves.empty.open': 'Er is niets verplaatst.',
@@ -328,7 +328,7 @@ export const nl: Record<keyof typeof en, string> = {
     'De oude kopie is in het nieuwe account verwijderd, maar deze verwijdering kon niet worden vastgelegd: het item veranderde terwijl die liep. Heeft een andere verwijdering het al vastgelegd, dan hoeft er niets meer; zo niet, dan meldt de verificatie het als ontbrekend totdat dat met de hand is rechtgezet.',
   'moves.refused.removedRecordPending':
     'De oude kopie is in het nieuwe account verwijderd. Direct daarna ging er bij ons iets mis, dus dat is nog niet vastgelegd. Verwijder de oude kopie hier later nog een keer: dan leggen wij het alleen vast, en verwijderen wij niets meer.',
-  'failures.title': 'Kon niet worden gemigreerd',
+  'failures.title': 'Kon niet worden gekopieerd',
   'failures.technical': 'Technische melding:',
   'failures.intro':
     'Items die niet zijn overgekomen, wat er misging, en hoe vaak is geprobeerd.',
@@ -342,7 +342,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failures.retryCost':
     'Opnieuw proberen doorloopt alles opnieuw tot dit item, dus de volgende ronde duurt langer.',
   'failures.retryCost.why':
-    'Om dit item te bereiken, doorloopt de volgende ronde alles in het oude account opnieuw; wat al gemigreerd is, wordt niet nog eens gemigreerd.',
+    'Om dit item te bereiken, doorloopt de volgende ronde alles in het oude account opnieuw; wat al gekopieerd is, wordt niet nog eens gekopieerd.',
   'failures.accept': 'Migreer zonder dit item',
   'failures.acceptAll': 'Migreer zonder deze items ({count})',
   'failures.group.title': 'Beslis over een hele groep',
@@ -371,7 +371,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failures.parked': 'wacht op u',
   'deletions.title': 'Verwijderd in het oude account',
   'deletions.intro':
-    'Iemand verwijderde deze nadat wij ze migreerden. Het nieuwe account heeft de kopie nog.',
+    'Iemand verwijderde deze nadat wij ze kopieerden. Het nieuwe account heeft de kopie nog.',
   'deletions.evidence.lead':
     'Gemeld door de oude aanbieder: die aanbieder meldde dat het item verwijderd is. In de prullenbak van het oude account: het item is daar in de prullenbak gevonden.',
   'deletions.evidence.lead.inferred':
@@ -455,7 +455,7 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.refused.afterCutover':
     'Na de overstap van deze soort bepaalt het oude account niet meer wat er bestaat, dus het is niet verwijderd.',
   'deletions.refused.editedOnTarget':
-    'Iemand heeft het in het nieuwe account gewijzigd nadat Ownpace het migreerde, dus het is nu van hen en is niet verwijderd.',
+    'Iemand heeft het in het nieuwe account gewijzigd nadat Ownpace het kopieerde, dus het is nu van hen en is niet verwijderd.',
   'deletions.refused.versionUnknown':
     'Ownpace bewaarde geen versie van deze kopie en kan dus niet zien of iemand die heeft gewijzigd; daarom is die niet verwijderd.',
   'deletions.refused.keptForGuests':
@@ -468,9 +468,9 @@ export const nl: Record<keyof typeof en, string> = {
     'Het is in het nieuwe account verwijderd. Direct daarna ging er bij ons iets mis, dus dat is nog niet vastgelegd. Verwijder het hier later nog een keer: dan leggen wij het alleen vast, en verwijderen wij niets meer.',
   'deletions.refused.other': 'Het is geweigerd, om de reden onder Technische details.',
   'deletions.refused.held':
-    'Ownpace heeft het migreren gepauzeerd voor een update, dus er is niets in gang gezet en het is niet verwijderd.',
+    'Ownpace heeft het kopiëren gepauzeerd voor een update, dus er is niets in gang gezet en het is niet verwijderd.',
   'deletions.refused.organisationHeld':
-    'We hebben het migreren voor uw organisatie gepauzeerd, dus er is niets in gang gezet en het is niet verwijderd.',
+    'We hebben het kopiëren voor uw organisatie gepauzeerd, dus er is niets in gang gezet en het is niet verwijderd.',
   'deletions.refused.accountClosed': 'Dit account is gesloten, dus er is niets in gang gezet en het is niet verwijderd.',
   'deletions.refused.notQueued':
     'De verwijdering kon niet in de wachtrij worden gezet, dus er is niets in gang gezet en het is niet verwijderd.',

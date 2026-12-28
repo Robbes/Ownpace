@@ -4995,7 +4995,7 @@ describe('Review and start, for an account its person connected, on a phone (ADR
       const said = await l.text();
       // discovery.leftOut.many, with discovery.leftOut.trash and .junk for the two names
       expect(said).toContain('500 berichten blijven achter: Prullenbak (412) en Spam (88).');
-      expect(said).toContain('Deze mappen worden niet gemigreerd.'); // discovery.leftOut.how, in part
+      expect(said).toContain('Deze mappen worden niet gekopieerd.'); // discovery.leftOut.how, in part
       expect(said).toContain('Gestopt op een fout'); // discovery.errorWithheld.cell
       expect(said).toContain('de persoon heeft dit account zelf verbonden'); // discovery.errorWithheld, in part
       for (const theirs of ['Postvak IN', 'Verjaardag', 'Weggegooid', 'Reclame', 'Gedicht']) {
@@ -6272,11 +6272,11 @@ describe('an operator holds one organisation, on a phone (0143 T2d)', () => {
     try {
       for (const [message, words] of [
         [TYPED, TYPED],
-        [undefined, 'We hebben het migreren voor uw organisatie gepauzeerd terwijl we iets nakijken.'],
+        [undefined, 'We hebben het kopiëren voor uw organisatie gepauzeerd terwijl we iets nakijken.'],
       ] as const) {
         FIXTURES[HOLD] = { held: true, since: HELD_SINCE, ...(message ? { message } : {}) };
         const l = await open('/mappings', { locale: 'nl', phone: true });
-        const line = l.page.getByRole('note').filter({ hasText: 'Migreren is gepauzeerd voor uw organisatie' });
+        const line = l.page.getByRole('note').filter({ hasText: 'Het kopiëren is gepauzeerd voor uw organisatie' });
         await line.waitFor({ timeout: 15_000 });
         await line.getByText(words, { exact: true }).waitFor();
         await expectItFitsAPhone(l.page, `a page of an organisation that is held, ${message ? 'in the operator’s words' : 'in ours'}`);
@@ -7301,7 +7301,7 @@ describe('opened as an Android phone and as an iPhone, in Dutch (0145 T8 (c))', 
     FIXTURES[PAUSE] = { held: true, since: AS_THE_DATABASE_WRITES_IT };
     try {
       const l = await open('/mappings', { locale: 'nl', device: devices[name]!, on });
-      const line = l.page.getByRole('note').filter({ hasText: 'Migreren is gepauzeerd' }); // pause.hold.heading
+      const line = l.page.getByRole('note').filter({ hasText: 'Het kopiëren is gepauzeerd' }); // pause.hold.heading
       await line.waitFor({ timeout: 15_000 });
       const reads = await l.page.evaluate((time) => !Number.isNaN(Date.parse(time)), AS_THE_DATABASE_WRITES_IT);
       // Read, it is a day in the reader's words; not read, it is what was sent.
@@ -7934,7 +7934,7 @@ describe('a saved account’s address, put right on a phone (0108 T8 (e))', () =
       becomes: `Dit account is opgeslagen als ${SAVED}. U wijzigt dat in ${RIGHT}.`,
       changed: `Dit account is nu opgeslagen als ${RIGHT}.`,
       refused:
-        `Dit account is opgeslagen als ${SAVED}, en het migreren naar dit account is al begonnen. Nergens blijkt uit dat ${RIGHT} ` +
+        `Dit account is opgeslagen als ${SAVED}, en het kopiëren naar dit account is al begonnen. Nergens blijkt uit dat ${RIGHT} ` +
         `hetzelfde account is. Daarom is er niets gewijzigd. Wilt u dit account opnieuw verbinden, vul dan weer ${SAVED} ` +
         `in. Wilt u ${RIGHT} gebruiken, voeg dat dan toe als apart account en start een nieuwe migratie.`,
     },

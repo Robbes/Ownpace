@@ -124,9 +124,9 @@ describe('the manifest says nothing a tester needs us to explain', () => {
     // in plain words, and the header's own name kept once behind the fold.
     const row = everyEntry().find((e) => e.item === 'Mail without a message identifier');
     expect(row).toBeDefined();
-    expect(row!.detail).toBe('Migrated with an identifier of our own on the copy, where the connection allows it.');
+    expect(row!.detail).toBe('Copied with an identifier of our own on the copy, where the connection allows it.');
     expect(row!.nl?.item).toBe('Mail zonder berichtkenmerk');
-    expect(row!.nl?.detail).toBe('Gemigreerd met een eigen kenmerk op de kopie, waar de verbinding dat toelaat.');
+    expect(row!.nl?.detail).toBe('Gekopieerd met een eigen kenmerk op de kopie, waar de verbinding dat toelaat.');
     for (const more of [row!.more ?? '', row!.nl?.more ?? '']) {
       expect(more.match(/\bMessage-ID\b/g), more).toHaveLength(1);
     }

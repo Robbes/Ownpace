@@ -842,10 +842,10 @@ export function finishTransition(
     // /failures", "re-send with ?force=true") beside a UI whose link and
     // button already do those things.
     return {
-      refuse: `${unresolvedFailures} item(s) could not be migrated and are awaiting a decision`,
+      refuse: `${unresolvedFailures} item(s) could not be copied and are awaiting a decision`,
       hint:
         'Resolve them first — retry each item, or accept it to leave it behind; the failure ' +
-        'queue lists every one. Finishing anyway leaves them unmigrated, knowingly.',
+        'queue lists every one. Finishing anyway leaves them uncopied, knowingly.',
       code: 'unresolved_failures',
     };
   }

@@ -20,8 +20,12 @@
  * *bron*, *bestemming* and *doel*. Both languages are held, because the
  * English had as many words as the Dutch.
  *
- * It grows with the task: *kopiëren* for what happens to mail joins it in the
- * change that brings the strings to it.
+ * The third batch added the verb (question 3; the owner: *"Yes, kopiëren"*).
+ * What happens to mail, files and other items is *kopiëren*, *copying*, on a
+ * member's screens as on a person's own. *De migratie* stays the name of the
+ * thing, and *migreren* what a person does as a whole: *Wilt u migreren?*
+ * A reader hears in *uw mail wordt gemigreerd* that the mail goes away, and
+ * *gekopieerd* says that the original stays.
  */
 import { describe, it, expect } from 'vitest';
 import { STRINGS } from './strings.ts';
@@ -98,8 +102,9 @@ describe('where somebody leaves is the old account, and where they go is the new
     expect(sayingInEnglish(/\b(old|new) provider\b/i).length).toBeGreaterThan(20);
   });
 
-  it('Dutch: never *het oude systeem*, *het nieuwe systeem*, *doelsysteem* or *nieuwe thuis*', () => {
+  it('Dutch: never *het oude systeem*, *het nieuwe systeem*, *doelsysteem*, *nieuwe thuis* or *uw nieuwe server*', () => {
     expect(saying(/\b(oude|nieuwe) systeem\b|doelsysteem|bronsysteem|nieuwe thuis/i)).toEqual([]);
+    expect(saying(/\b(oude|nieuwe) server\b/i)).toEqual([]);
   });
 
   it('Dutch: *bron*, *bestemming* and *doel* only where the Accounts page names its two lists', () => {
@@ -111,8 +116,9 @@ describe('where somebody leaves is the old account, and where they go is the new
     expect((STRINGS.nl as Record<string, string>)['connections.sources']).toBe('Bronnen');
   });
 
-  it('English: never *the old system*, *the new system* or *new home*', () => {
+  it('English: never *the old system*, *the new system*, *new home* or *your new server*', () => {
     expect(sayingInEnglish(/\b(old|new) system\b|\bnew home\b/i)).toEqual([]);
+    expect(sayingInEnglish(/\b(old|new) server\b/i)).toEqual([]);
   });
 
   it('English: *source*, *destination* and *target* only where the Accounts page names its two lists', () => {
@@ -121,5 +127,94 @@ describe('where somebody leaves is the old account, and where they go is the new
     expect(sayingInEnglish(/\btargets?\b/i, KEPT)).toEqual([]);
     expect((STRINGS.en as Record<string, string>)['connections.targets']).toBe('Destinations');
     expect((STRINGS.en as Record<string, string>)['connections.sources']).toBe('Sources');
+  });
+});
+
+describe('what happens to mail and files is kopiëren, and the thing is de migratie', () => {
+  /** Any form of the verb, and never the noun: *migreert*, *gemigreerd*, *migreren*; not *migratie*. */
+  const MIGREREN = /(gemigreerde?|migreert|migreerden?|migreren|\bmigreer)\b/i;
+  const TO_MIGRATE = /\bmigrat(e|es|ed|ing)\b/i;
+
+  /** What a person does as a whole: they migrate, away from one provider and to another. */
+  const WHAT_A_PERSON_DOES = [
+    'invite.subtitle',
+    'access.note',
+    'access.answers.noFrom',
+    'start.from.heading',
+    'start.what.heading',
+    'start.what.needOne',
+    'mappings.empty.hint',
+    'account.google.connect.needsDomains',
+    'setup.choose.sources',
+    'setup.choose.targets',
+    // The page nobody was looking for, which says it of Ownpace itself.
+    'notFound.heading',
+  ];
+  /** An account or a person is migrated. No mail of theirs is said to go anywhere. */
+  const AN_ACCOUNT_OR_A_PERSON = [
+    'setup.box.subject_user_id.title',
+    'setup.box.subject_user_id.detail',
+    'setup.dropbox.consent.detail',
+    'setup.graph.app_registration.detail',
+    'setup.imap.app_password.detail',
+    'grantLink.blurb',
+    'hub.grantWithdrawn',
+    'confirmed.passStopped.withdrawn',
+    'start.who.peopleFailed',
+  ];
+  /** The button on Failures, and the sentence that names it: the migration goes on without the item. */
+  const MIGRATE_WITHOUT_IT = ['failures.accept', 'failures.acceptAll', 'failures.group.accept', 'failures.acceptedLeave'];
+  /**
+   * Billing's own numbers. The conditions count a package in *gemigreerde
+   * gegevens*, *data moved*, and Billing says the conditions' word for what
+   * it counts. What happens to an item there is still *kopiëren*.
+   */
+  const WHAT_A_PACKAGE_IS_COUNTED_IN = [
+    'billing.moved',
+    'billing.moved.none',
+    'billing.moved.failed',
+    'billing.tierAlphaMoved',
+    'billing.tierDecidedByBoth',
+    'billing.tierDataMoved',
+    'billing.ceiling.moved',
+    'billing.ceiling.alphaMoved',
+    'billing.pick.lead',
+  ];
+  /** What only an old link's page says, left as the owner read it (`a-persons-pages-say-kopieren`). */
+  const ONLY_AN_OLD_LINKS_PAGE = ['grant.asking', 'view.who', 'view.notStarted.why'];
+
+  const KEPT = new Set([
+    ...WHAT_A_PERSON_DOES,
+    ...AN_ACCOUNT_OR_A_PERSON,
+    ...MIGRATE_WITHOUT_IT,
+    ...WHAT_A_PACKAGE_IS_COUNTED_IN,
+    ...ONLY_AN_OLD_LINKS_PAGE,
+  ]);
+
+  it('says kopiëren and copying often enough that an empty walk cannot pass', () => {
+    expect(saying(/gekopieerd|kopieert|kopiëren/i).length).toBeGreaterThan(200);
+    expect(sayingInEnglish(/\bcop(y|ies|ied|ying)\b/i).length).toBeGreaterThan(250);
+  });
+
+  it('Dutch: *gemigreerd*, *migreert* and *migreren* only where a person, an account or a package is meant', () => {
+    expect(saying(MIGREREN, KEPT)).toEqual([]);
+  });
+
+  it('English: *migrate* as a verb only in those same places', () => {
+    expect(sayingInEnglish(TO_MIGRATE, KEPT)).toEqual([]);
+  });
+
+  it('every key it leaves alone still says the verb in one language at least, so the list holds no dead entry', () => {
+    const nl = STRINGS.nl as Record<string, string>;
+    const en = STRINGS.en as Record<string, string>;
+    expect([...KEPT].filter((key) => !MIGREREN.test(nl[key] ?? '') && !TO_MIGRATE.test(read(en[key] ?? '')))).toEqual([]);
+  });
+
+  it('the stage and the count say it, where a member looks first', () => {
+    const nl = STRINGS.nl as Record<string, string>;
+    expect(nl['state.stage.copying']).toBe('Wordt gekopieerd');
+    expect(nl['confirm.progress.totalNotKnown']).toBe('{done} gekopieerd · totaal niet bekend');
+    expect(nl['start.check.intro']).toMatch(/er wordt niets gekopieerd vóór Starten/);
+    expect(nl['failures.title']).toBe('Kon niet worden gekopieerd');
   });
 });

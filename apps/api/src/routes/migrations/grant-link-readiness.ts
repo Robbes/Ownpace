@@ -619,7 +619,7 @@ function sourceAwaitingRefusal(r: Parameters<typeof awaitingGrantRefusal>[0]): B
         'the Accounts page.)',
       nl:
         'Deze migratie kan nog niet starten: niemand heeft het wachtwoord gegeven van het account ' +
-        'waaruit wordt gemigreerd. Maak een toegangslink en stuur die naar degene die gemigreerd ' +
+        'waaruit wordt gekopieerd. Maak een toegangslink en stuur die naar degene die gemigreerd ' +
         'wordt: die typt het wachtwoord zelf, en u krijgt het niet te zien. (Is het account van u, ' +
         'vul het wachtwoord dan in op de pagina Accounts.)',
     };

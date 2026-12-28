@@ -98,7 +98,7 @@ describe('the caveats a customer acts on are still there', () => {
     // on the copy*, where it said *a generated Message-ID on the copy*.
     ['an identifier of our own goes on the copy', /identifier of our own on the copy/i],
     ['…and the original is never modified', /original in your old account is never modified/i],
-    ['…and mail a connection cannot give one is not migrated', /cannot give one, which are not migrated/i],
+    ['…and mail a connection cannot give one is not copied', /cannot give one, which are not copied/i],
     // Since 0171 T7 a press can share a calendar again, as it could a file.
     ['permissions are not given again by themselves', /nothing is shared again by itself/i],
     ['mailbox delegation cannot be read', /Send As\)\s+cannot be read by Ownpace at all/i],
@@ -107,10 +107,10 @@ describe('the caveats a customer acts on are still there', () => {
     ['distribution lists are manual', /you recreate them yourself/i],
     // OneDrive's, and only OneDrive's, since 2026-11-24 (the owner): it said
     // the SharePoint files came across, and the source reads no site at all.
-    ['OneDrive files DO migrate', /OneDrive's files and folders[^.]*are migrated/i],
+    ['OneDrive files DO migrate', /OneDrive's files and folders[^.]*are copied/i],
     ['…a SharePoint site\'s or Teams\' files do not, yet', /SharePoint site[^.]*Teams channel[^.]*are not read yet/i],
     ['…and they can be copied into OneDrive first', /copy the files you need into your own OneDrive/i],
-    ['the online archive is not migrated', /mail in the online archive is not migrated/i],
+    ['the online archive is not migrated', /mail in the online archive is not copied/i],
     ['…and its folders can be moved into the mailbox first', /move the online archive’s folders into the mailbox/i],
     ['Google Photos come from a Takeout export', /Google Takeout export/i],
     // 2026-12-23. No pass copies them, and nothing said so.

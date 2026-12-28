@@ -163,9 +163,9 @@ describe('Finish, refused', () => {
     expect(res.body).toEqual({
       error: 'finish_refused',
       message:
-        '2 item(s) could not be migrated and are awaiting a decision. ' +
+        '2 item(s) could not be copied and are awaiting a decision. ' +
         'Resolve them first — retry each item, or accept it to leave it behind; the failure queue lists every ' +
-        'one. Finishing anyway leaves them unmigrated, knowingly.',
+        'one. Finishing anyway leaves them uncopied, knowingly.',
       code: 'unresolved_failures',
     });
   });

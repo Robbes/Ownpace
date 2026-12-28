@@ -163,7 +163,7 @@ describe('before anything has started', () => {
     renderScreen();
 
     expect(await screen.findByText('Teams chat')).toBeInTheDocument();
-    expect(screen.getByText('Does not migrate')).toBeInTheDocument();
+    expect(screen.getByText('Not copied')).toBeInTheDocument();
   });
 
   it('starts the migration and reports it', async () => {

@@ -127,7 +127,7 @@ describe('the press', () => {
     expect(stopOrResumeDataType).toHaveBeenCalledWith('m-1', 'email', 'stop');
     await waitFor(() =>
       expect(
-        screen.getByText('Email is stopped. What was migrated stays; resume to continue.'),
+        screen.getByText('Email is stopped. What was copied stays; resume to continue.'),
       ).toBeTruthy(),
     );
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mapping', 'm-1'] });

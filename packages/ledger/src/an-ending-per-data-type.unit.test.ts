@@ -243,7 +243,7 @@ describe('a refusal in words', () => {
       if ('status' in refusal) for (const said of [en, nl]) expect(said).not.toContain(`'${refusal.status}'`);
     }
     expect(pathEndingRefusalReason({ refused: 'unresolved_failures', count: 1 }, 'file').nl).toMatch(
-      /^1 item \(bestanden\) kon niet worden gemigreerd en wacht op uw beslissing\./,
+      /^1 item \(bestanden\) kon niet worden gekopieerd en wacht op uw beslissing\./,
     );
   });
 });
@@ -256,8 +256,8 @@ describe('what holds a data type back', () => {
     const refused = await press('calendar', 'end', { unresolvedFailures: 2 });
     expect(refused).toEqual({ refused: 'unresolved_failures', count: 2 });
     const said = pathEndingRefusalReason(refused as { refused: 'unresolved_failures'; count: number }, 'calendar');
-    expect(said.en).toMatch(/^2 item\(s\) of calendar could not be migrated and are awaiting a decision\./);
-    expect(said.nl).toMatch(/^2 items \(agenda's\) konden niet worden gemigreerd en wachten op uw beslissing\./);
+    expect(said.en).toMatch(/^2 item\(s\) of calendar could not be copied and are awaiting a decision\./);
+    expect(said.nl).toMatch(/^2 items \(agenda's\) konden niet worden gekopieerd en wachten op uw beslissing\./);
     expect(await paths()).toMatchObject({ calendar: { state: 'active' } });
 
     expect(await press('calendar', 'end', { unresolvedFailures: 2, force: true })).toMatchObject({

@@ -46,7 +46,7 @@ describe('a grace period nobody chose at, in the digest', () => {
     );
     const nl = renderDigest([m], 'nl', 'daily')!.body;
     expect(nl).toContain(
-      '  - overgangsperiode voorbij en geen keuze gemaakt, dus het migreren staat uit (Op de afrondingspagina: beëindig alles, of laat de migratie actief): E-mail, Agenda',
+      '  - overgangsperiode voorbij en geen keuze gemaakt, dus het kopiëren staat uit (Op de afrondingspagina: beëindig alles, of laat de migratie actief): E-mail, Agenda',
     );
   });
 });

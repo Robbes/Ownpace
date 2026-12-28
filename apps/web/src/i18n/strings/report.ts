@@ -108,12 +108,12 @@ export const en = {
   'migrationReport.verdict.complete':
     'The copy is done. Arrived: {arrived}. Nothing failed, and nothing waits on a decision.',
   'migrationReport.verdict.notAllCopied':
-    'The copy is done, but not every item could be copied. Arrived: {arrived}. Could not migrate: {notCopied}.',
+    'The copy is done, but not every item could be copied. Arrived: {arrived}. Could not be copied: {notCopied}.',
   'migrationReport.verdict.decisionsPending':
-    'The copy is done, but some items still wait on your decision. Arrived: {arrived}. Could not migrate: {notCopied}.',
+    'The copy is done, but some items still wait on your decision. Arrived: {arrived}. Could not be copied: {notCopied}.',
   // {types}: the data types it carries that have a window, never contacts or tasks.
   'migrationReport.verdict.recentOnly':
-    'Only the last 90 days of {types}: what is older is still only in the old account. Arrived: {arrived}. Could not migrate: {notCopied}.',
+    'Only the last 90 days of {types}: what is older is still only in the old account. Arrived: {arrived}. Could not be copied: {notCopied}.',
   'migrationReport.verdict.recentOnly.decisions': 'Some items still wait on your decision.',
   'migrationReport.verdict.inProgress': 'Still under way: this is where it stands, not a closing report.',
   'migrationReport.arrived.heading': 'What arrived',
@@ -121,7 +121,7 @@ export const en = {
   'migrationReport.col.found': 'Found',
   'migrationReport.col.arrived': 'Arrived',
   'migrationReport.col.leftAsIs': 'Left as it was',
-  'migrationReport.col.couldNotCome': 'Could not migrate',
+  'migrationReport.col.couldNotCome': 'Could not be copied',
   'migrationReport.leftBehind': 'Of these, {n} left behind by a decision.',
   'migrationReport.notCounted': 'not counted',
   'migrationReport.why': 'Why:',
@@ -230,7 +230,7 @@ export const nl: Record<keyof typeof en, string> = {
   'report.unavailable': 'Een probleem melden is op deze dienst niet ingesteld.',
   'migrationReport.title': 'Rapport',
   'migrationReport.person.title': 'Rapport: {name}',
-  'migrationReport.lead': 'Wat is aangetroffen, gemigreerd en gecontroleerd? Wat kwam niet mee en waarom?',
+  'migrationReport.lead': 'Wat is aangetroffen, gekopieerd en gecontroleerd? Wat kwam niet mee en waarom?',
   'migrationReport.loadFailed': 'Dit rapport kon niet worden gelezen.',
   'migrationReport.verdict.complete':
     'De kopie is klaar. Aangekomen: {arrived}. Er is niets mislukt, en niets wacht op uw beslissing.',

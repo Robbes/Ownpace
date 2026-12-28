@@ -217,7 +217,7 @@ export const nl: Record<keyof typeof en, string> = {
   'whoWrites.loadFailed': 'De lijst kon niet worden gelezen.',
 
   'whoWrites.overview.off': 'Deze lijst staat hier niet aan.',
-  'whoWrites.overview.none': 'Er is hier geen mailbox van u waarvan Ownpace de mail migreert.',
+  'whoWrites.overview.none': 'Er is hier geen mailbox van u waarvan Ownpace de mail kopieert.',
   'whoWrites.overview.yes': 'U zei ja',
   'whoWrites.overview.noYes': 'Nog geen lijst',
   'whoWrites.overview.termOver': 'Meer dan 90 dagen geleden afgerond',

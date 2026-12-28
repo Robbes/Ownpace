@@ -49,7 +49,7 @@ describe('finishTransition', () => {
     // Surface-neutral since 0038 T7 (the old hint spoke curl to UI
     // operators); the STABLE part of the contract is the code, which is
     // what a UI keys the force affordance on.
-    expect((result as { hint: string }).hint).toMatch(/leaves them unmigrated, knowingly/);
+    expect((result as { hint: string }).hint).toMatch(/leaves them uncopied, knowingly/);
     expect((result as { code: string }).code).toBe('unresolved_failures');
   });
 

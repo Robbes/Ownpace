@@ -20,7 +20,7 @@ export const en = {
   'pace.free.oneMigration': 'one pass a day, up to 50 minutes.',
   'pace.free.eachMigration': 'one pass a day for each migration, up to 50 minutes.',
   'pace.free.next': 'Next pass: {time}.',
-  'pace.free.higher': 'A higher tier migrates pass after pass.',
+  'pace.free.higher': 'A higher tier copies pass after pass.',
   // A slower step a visit ended (workplan 0157 T7): the morning mail said
   // *"Everything is in step, so we now look for changes less often"*, and
   // opening the migration brought back the hour. Said once, on that visit.
@@ -75,7 +75,7 @@ export const en = {
   // (0145 T7 (b)): one sentence, and the rest folded.
   'mappings.action.pause.hint': 'Pausing loses nothing: Review and start continues from where it stopped.',
   'mappings.action.pause.why':
-    'No new passes are started. A pass already running stops migrating new items within about fifteen seconds, and finishes the ones it has begun; a very large file can take longer.',
+    'No new passes are started. A pass already running stops copying new items within about fifteen seconds, and finishes the ones it has begun; a very large file can take longer.',
   'mappings.action.startSync': 'Sync now',
   // 0037 T2: a paused mapping's row leads to the confirm screen — the Play
   // button it used to render could only earn a 409.
@@ -98,7 +98,7 @@ export const en = {
   'mappings.delete.explain':
     'This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.',
   'mappings.delete.more':
-    'No mail, calendars, tasks, contacts or files are deleted anywhere. Set the same migration up again later and it recognises what is already there and migrates only what is new. What it finds already there is no longer updated when it changes in the old account, and anything you deleted or moved in the new account comes back. To keep changes flowing, pause the migration instead.',
+    'No mail, calendars, tasks, contacts or files are deleted anywhere. Set the same migration up again later and it recognises what is already there and copies only what is new. What it finds already there is no longer updated when it changes in the old account, and anything you deleted or moved in the new account comes back. To keep changes flowing, pause the migration instead.',
   'mappings.delete.confirm': 'Delete migration',
   'mappings.delete.cancel': 'Cancel',
   'mappings.delete.failed': 'The migration was not deleted.',
@@ -135,7 +135,7 @@ export const en = {
     'Items moved in the old account since they were copied. An old copy goes only when you remove it, or by automatic removal (if you turned that on).',
   'hub.failures.name': 'Failures',
   'hub.failures.blurb':
-    'Items that could not be migrated and now wait for you to decide. These block finishing.',
+    'Items that could not be copied and now wait for you to decide. These block finishing.',
   'hub.sharing.name': 'Sharing',
   'hub.sharing.blurb':
     'Who could reach shared content in the old account; a checklist worked after finishing.',
@@ -425,7 +425,7 @@ export const en = {
   // the setting by the words on its own screen (`settings.exportPolicy`) and
   // the button by its own label (`failures.retry`), so a reader can find both.
   'failure.policyRefused':
-    'Not migrated yet: Google files in a format the new account cannot receive. Choose one both sides can handle under Export format for Google files, then press Try again \u2014 or leave these items behind.',
+    'Not copied yet: Google files in a format the new account cannot receive. Choose one both sides can handle under Export format for Google files, then press Try again — or leave these items behind.',
   // The same category on a DROPBOX migration (workplan 0150 D9, the owner's
   // choice of 2026-09-26): a Paper doc, which Dropbox hands over only as an
   // export. Since 0150 T3 (d) it names the setting that exports one, by the
@@ -434,7 +434,7 @@ export const en = {
   // it. The other kinds of Dropbox's own are exported by no setting, so the
   // second sentence keeps their remedy. `remedyKey` chooses by source.
   'failure.policyRefused.dropbox':
-    'Not migrated yet: Dropbox Paper docs, which Dropbox hands over only as an export. Choose a format under Export format for Paper docs, then press Try again \u2014 or leave these items behind. Other documents Dropbox keeps in a format of its own are not exported here: export them from Dropbox yourself, or leave them behind.',
+    'Not copied yet: Dropbox Paper docs, which Dropbox hands over only as an export. Choose a format under Export format for Paper docs, then press Try again — or leave these items behind. Other documents Dropbox keeps in a format of its own are not exported here: export them from Dropbox yourself, or leave them behind.',
   // The tenth category (0143 T4), the owner's choice of 2026-09-27: a file
   // larger than this service copies, refused before a byte was read. No
   // setting changes the answer, so the remedy names none. Since 2026-12-23 a
@@ -443,7 +443,7 @@ export const en = {
   // too large for one pass; only the second is worth another try, over a
   // faster connection, and each file's own line says which of the two it is.
   'failure.tooLarge':
-    'Not migrated: too large to copy in one pass. Copy these files by hand, or leave them behind. If the connection was slow, press Try again once it is faster.',
+    'Not copied: too large for one pass. Copy these files by hand, or leave them behind. If the connection was slow, press Try again once it is faster.',
   // The eleventh category (2026-11-24): our own refusal of an address inside
   // this service's network (`HostInsideOurNetwork`, workplan 0136). It read
   // `unknown` until then, which called our sentence the provider's and
@@ -475,7 +475,7 @@ export const en = {
   // that was never sent the file. The first shortening dropped it and the
   // Failures page test caught it.
   'failure.sourceRefused':
-    'Not migrated: the old account would not hand this over, so nothing was migrated to the new one \u2014 there is nothing to check there. Try again if that has changed, or leave these items behind.',
+    'Not copied: the old provider would not hand this over, so nothing was copied to the new account — there is nothing to check there. Try again if that has changed, or leave these items behind.',
   // The thirteenth category (2026-12-23): a destination with no room left. It
   // read `quota_exceeded` when the server said so in the words of a quota, and
   // promised to resume tomorrow on its own. It names no kind's storage, as the
@@ -510,7 +510,7 @@ export const en = {
   // accents, and refuses a few names. The owner read `target_refused`'s
   // sentence over a capitals clash, naming causes that were none of them.
   'failure.formatRefused.cirrux':
-    'Not migrated: Cirrux Drive will not store it under this name. A file there may have the same name in other capitals or accents, or Cirrux refuses the name itself. Rename one of them, then press Try again, or leave it behind.',
+    'Not copied: Cirrux Drive will not store it under this name. A file there may have the same name in other capitals or accents, or Cirrux refuses the name itself. Rename one of them, then press Try again, or leave it behind.',
   'failure.network':
     'We could not reach the server. This is usually brief, and it retries by itself.',
   // The one whose text must carry the way OUT of self-service.
@@ -527,12 +527,11 @@ export const en = {
   'failure.side.source': 'It happened at your old account.',
   'failure.side.target': 'It happened at your new account.',
   // One state, three reasons (see pause-reason.ts); the sentence says which.
-  'pause.ceiling':
-    '{provider} reached its daily download limit. Migration continues after {resets}.',
+  'pause.ceiling': '{provider} reached its daily download limit. Copying continues after {resets}.',
   // Same fact, no window to name: the meter reported no running window, and
   // inventing a time would be worse than saying "when it resets".
   'pause.ceiling.unknown':
-    '{provider} reached its daily download limit. Migration continues when that resets.',
+    '{provider} reached its daily download limit. Copying continues when the limit is free again.',
   'pause.ceiling.why':
     'The limit belongs to your old provider, not ours. Moving past it can lock you out of your own live mailbox for about a day, so copying stops before that happens. Nothing has failed and nothing is lost — the next pass carries on where this one stopped.',
   'pause.dataCeiling':
@@ -625,7 +624,7 @@ export const nl: Record<keyof typeof en, string> = {
   'pace.free.oneMigration': 'één ronde per dag, van maximaal 50 minuten.',
   'pace.free.eachMigration': 'één ronde per dag voor elke migratie, van maximaal 50 minuten.',
   'pace.free.next': 'Volgende ronde: {time}.',
-  'pace.free.higher': 'Een hoger pakket migreert ronde na ronde.',
+  'pace.free.higher': 'Een hoger pakket kopieert ronde na ronde.',
   'cadence.broughtBack.sixHourly':
     'Alles was bijgewerkt, dus we gingen het iets rustiger aan doen en keken nog slechts iedere 6 uur naar nieuwe items en wijzigingen. Nu u deze migratie hebt geopend, kijken we 14 dagen lang weer elk uur.',
   'cadence.broughtBack.daily':
@@ -638,7 +637,7 @@ export const nl: Record<keyof typeof en, string> = {
   'mappings.empty.cta': 'Migratie starten',
   'mappings.action.triggerSync': 'Synchroniseer nu',
   'mappings.sync.freePace':
-    'Gratis omvat één migratieronde per dag. De volgende ronde begint op {time}. Een hoger pakket kijkt zo vaak als tot elke 15 minuten naar wijzigingen en migreert deze.',
+    'Gratis omvat één migratieronde per dag. De volgende ronde begint op {time}. Een hoger pakket kijkt zo vaak als tot elke 15 minuten naar wijzigingen en kopieert die.',
   'mappings.action.pause': 'Pauzeren',
   'hub.connections': 'Van {source} naar {target}',
   'hub.lands.folder': 'De kopieën komen in de map {folder} van het nieuwe account.',
@@ -674,7 +673,7 @@ export const nl: Record<keyof typeof en, string> = {
   'mappings.delete.explain':
     'Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.',
   'mappings.delete.more':
-    'Er worden nergens e-mail, agenda, taken, contacten of bestanden verwijderd. Stelt u later dezelfde migratie opnieuw in, dan wordt herkend wat u al in het nieuwe account had staan, en migreert alleen wat nieuw is. Let op: wat er al stond, wordt niet meer bijgewerkt als het in het oude account wijzigt, en wat u in het nieuwe account hebt verwijderd of verplaatst, komt terug. Wilt u wijzigingen blijven meenemen, pauzeer dan de migratie in plaats van die te verwijderen.',
+    'Er worden nergens e-mail, agenda, taken, contacten of bestanden verwijderd. Stelt u later dezelfde migratie opnieuw in, dan wordt herkend wat u al in het nieuwe account had staan, en kopieert alleen wat nieuw is. Let op: wat er al stond, wordt niet meer bijgewerkt als het in het oude account wijzigt, en wat u in het nieuwe account hebt verwijderd of verplaatst, komt terug. Wilt u wijzigingen blijven meenemen, pauzeer dan de migratie in plaats van die te verwijderen.',
   'mappings.delete.confirm': 'Migratie verwijderen',
   'mappings.delete.cancel': 'Annuleren',
   'mappings.delete.failed': 'De migratie is niet verwijderd.',
@@ -708,7 +707,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Items die in het oude account zijn verplaatst sinds de migratie. Een bestand in het nieuwe account dat had moeten meeverplaatsen, kunt u handmatig verwijderen, of automatisch als u dat hebt aangezet.',
   'hub.failures.name': 'Mislukkingen',
   'hub.failures.blurb':
-    'Items die niet gemigreerd konden worden en op uw beslissing wachten; ze blokkeren het afronden.',
+    'Items die niet gekopieerd konden worden en op uw beslissing wachten; ze blokkeren het afronden.',
   'hub.sharing.name': 'Delen',
   'hub.sharing.blurb': 'Wie wat kon bereiken in het oude account; een checklist voor na het afronden.',
   'hub.check.name': 'Verificatie',
@@ -879,7 +878,7 @@ export const nl: Record<keyof typeof en, string> = {
   'state.lifecycle.continuous': 'Doorlopend',
   'state.stage.not_started': 'Nog niet gestart',
   'state.stage.paused': 'Gepauzeerd',
-  'state.stage.copying': 'Wordt gemigreerd',
+  'state.stage.copying': 'Wordt gekopieerd',
   'state.stage.kept_in_step': 'Wordt bijgehouden',
   'state.stage.ready_to_switch': 'Klaar om over te stappen',
   'state.stage.switching': 'Bezig met overstappen',
@@ -914,17 +913,17 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.quotaExceeded':
     'Dit account heeft bereikt wat de aanbieder op één dag toestaat. Morgen gaat het kopiëren verder. U hoeft niets te doen.',
   'failure.policyRefused':
-    'Nog niet gemigreerd: Google-bestanden in een formaat dat het nieuwe account niet kan ontvangen. Kies een formaat dat beide kanten aankan onder Exportformaat voor Google-bestanden, en klik op Probeer opnieuw \u2014 of laat deze items achter.',
+    'Nog niet gekopieerd: Google-bestanden in een formaat dat het nieuwe account niet kan ontvangen. Kies een formaat dat beide kanten aankan onder Exportformaat voor Google-bestanden, en klik op Probeer opnieuw — of laat deze items achter.',
   'failure.policyRefused.dropbox':
-    'Nog niet gemigreerd: Dropbox Paper-documenten, die Dropbox alleen als export kan laten ophalen. Kies een bestandsformaat onder Exportformaat voor Paper-documenten, en klik op Probeer opnieuw \u2014 of laat deze items achter. Andere documenten die Dropbox in een eigen (intern)formaat bewaart, worden niet geëxporteerd: exporteer ze zelf vanuit Dropbox, of laat ze achter.',
+    'Nog niet gekopieerd: Dropbox Paper-documenten, die Dropbox alleen als export kan laten ophalen. Kies een bestandsformaat onder Exportformaat voor Paper-documenten, en klik op Probeer opnieuw — of laat deze items achter. Andere documenten die Dropbox in een eigen (intern)formaat bewaart, worden niet geëxporteerd: exporteer ze zelf vanuit Dropbox, of laat ze achter.',
   'failure.tooLarge':
-    'Niet gemigreerd: te groot om in één ronde te kopiëren. Kopieer deze bestanden met de hand, of laat ze achter. Was de verbinding traag, klik dan op Probeer opnieuw zodra deze sneller is.',
+    'Niet gekopieerd: te groot voor één ronde. Kopieer deze bestanden met de hand, of laat ze achter. Was de verbinding traag, klik dan op Probeer opnieuw zodra deze sneller is.',
   'failure.internalAddress':
     'Geen verbinding gemaakt, pas het serveradres aan. Druk op de pagina Accounts op Inloggegevens vervangen en vul een internetadres van de server in; daarna wordt verdergegaan waar gestopt was.',
   'failure.faultOnOurSide':
     'Er ging bij ons iets mis, niet bij een van uw accounts, dus u hoeft niets te veranderen. Het gaat verder zodra wij het hebben hersteld; blijft het zo, stuur het dan naar ons met de referentie.',
   'failure.sourceRefused':
-    'Niet gemigreerd: het oude account wilde dit niet laten lezen, dus er is niets naar het nieuwe gestuurd \u2014 daar valt niets te controleren. Probeer opnieuw als dat veranderd is, of laat deze items achter.',
+    'Niet gekopieerd: de oude aanbieder wilde dit niet laten lezen, dus er is niets naar het nieuwe account gestuurd — daar valt niets te controleren. Probeer opnieuw als dat veranderd is, of laat deze items achter.',
   'failure.targetFull':
     'Het nieuwe account is vol: dit past er niet meer bij. Maak daar ruimte, of vraag die aanbieder om meer ruimte. Probeer het daarna opnieuw.',
   'failure.targetRefused':
@@ -932,7 +931,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.formatRefused':
     'De nieuwe aanbieder accepteert dit soort bestand niet. Met het account zelf is niets mis. Het ligt aan het formaat of de naam van dit bestand. Geef het in het oude account een andere naam, wijzig het exportformaat op de pagina van de migratie, of laat deze items achter.',
   'failure.formatRefused.cirrux':
-    'Niet gemigreerd: Cirrux Drive slaat het onder deze naam niet op. Er staat daar misschien een bestand met dezelfde naam in andere hoofdletters of accenten, of Cirrux weigert de naam zelf. Geef een van beide een andere naam en klik daarna op Probeer opnieuw, of laat het achter.',
+    'Niet gekopieerd: Cirrux Drive slaat het onder deze naam niet op. Er staat daar misschien een bestand met dezelfde naam in andere hoofdletters of accenten, of Cirrux weigert de naam zelf. Geef een van beide een andere naam en klik daarna op Probeer opnieuw, of laat het achter.',
   'failure.network':
     'We konden de server niet bereiken. Dit is meestal tijdelijk, en er wordt vanzelf opnieuw geprobeerd.',
   'failure.unknown':
@@ -942,26 +941,27 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.side.source': 'Dit gebeurde bij uw oude account.',
   'failure.side.target': 'Dit gebeurde bij uw nieuwe account.',
   'pause.ceiling':
-    '{provider} heeft de daglimiet voor downloaden bereikt. Migreren gaat verder na {resets}.',
+    '{provider} heeft de daglimiet voor downloaden bereikt. Het kopiëren gaat verder na {resets}.',
   'pause.ceiling.unknown':
-    '{provider} heeft de daglimiet voor downloaden bereikt. Migreren gaat verder zodra die reset.',
+    '{provider} heeft de daglimiet voor downloaden bereikt. Het kopiëren gaat verder zodra de limiet weer vrij is.',
   'pause.ceiling.why':
     'Deze limiet is van uw oude aanbieder, niet van ons. Als wij daar overheen gaan, kan dat u ongeveer een dag buitensluiten uit uw eigen live mailbox, dus is de migratie voordien al gestopt. Er is niets misgegaan en er gaat niets verloren — de volgende ronde gaan we weer rustig verder.',
   'pause.dataCeiling':
-    'Nieuwe items wachten bij uw datalimiet van {ceiling}: {held} nog niet gemigreerd. Wijzigingen in items die al gemigreerd waren worden nog wel gemigreerd.',
+    'Nieuwe items wachten bij uw datalimiet van {ceiling}: {held} nog niet gekopieerd. Wijzigingen in wat al gekopieerd is, gaan wel door.',
   'pause.dataCeiling.moveUp': 'Ga naar {tier}: €{monthly} per maand.',
   'pause.dataCeiling.topUp': 'Of koop eenmalig nog {band} erbij, voor €{price}.',
   'pause.dataCeiling.why':
-    'Elke stap omhoog is uw keuze: niets verhoogt uw pakket of uw datalimiet zonder uw ja. Kies zo nodig voor een stap omhoog via de pagina Facturering, en het migreren gaat verder waar het stopte.',
-  'pause.hold.heading': 'Migreren is gepauzeerd',
-  'pause.hold.default': 'We hebben het migreren gepauzeerd terwijl we het platform bijwerken.',
+    'Elke stap omhoog is uw keuze: niets verhoogt uw pakket of uw datalimiet zonder uw ja. Kies zo nodig voor een stap omhoog via de pagina Facturering, en het kopiëren gaat verder waar het stopte.',
+  'pause.hold.heading': 'Het kopiëren is gepauzeerd',
+  'pause.hold.default': 'We hebben het kopiëren gepauzeerd terwijl we het platform bijwerken.',
   'pause.hold.since': 'Gepauzeerd sinds',
   'pause.hold.why':
     'Er is niets mis met uw migratie, niets gaat verloren. Een migratierun die al liep wordt normaal afgerond, en geplande migratieruns starten vanzelf weer zodra de update klaar is. Migraties die u tijdens de pauze probeerde te starten, zijn niet gestart: probeer het na de update opnieuw.',
-  'pause.organisation.heading': 'Migreren is gepauzeerd voor uw organisatie',
-  'pause.organisation.default': 'We hebben het migreren voor uw organisatie gepauzeerd terwijl we iets nakijken.',
+  'pause.organisation.heading': 'Het kopiëren is gepauzeerd voor uw organisatie',
+  'pause.organisation.default':
+    'We hebben het kopiëren voor uw organisatie gepauzeerd terwijl we iets nakijken.',
   'pause.organisation.why':
-    'Deze pauze geldt alleen voor uw organisatie en verandert niets aan wat al gemigreerd is. Een migratierun die bezig was, is gestopt. Het migreren gaat vanaf daar vanzelf verder zodra we de pauze opheffen. Wat u tijdens de pauze probeerde te starten, is niet gestart: probeer het daarna opnieuw.',
+    'Deze pauze geldt alleen voor uw organisatie en verandert niets aan wat al gekopieerd is. Een migratie die bezig was, is gestopt. Het kopiëren gaat vanaf daar vanzelf verder zodra we de pauze opheffen. Wat u tijdens de pauze probeerde te starten, is niet gestart: probeer het daarna opnieuw.',
   'lane.intro': 'Het oude account blijft het nieuwe voeden en er wordt niets verwijderd.',
   'lane.why':
     'Uw pakket daalt niet zolang dit loopt: het pad houdt zijn plek tot u het beëindigt, net als een migratie die nog niet klaar is. Verwijderingen in het oude account worden niet meer gesynchroniseerd — wat u daar weghaalt, blijft in het nieuwe account staan. Wat u daar wijzigt, overschrijft de kopieën in het nieuwe account niet meer. We factureren niet langer dan twaalf maanden zonder het u opnieuw te vragen.',
@@ -969,7 +969,7 @@ export const nl: Record<keyof typeof en, string> = {
   'lane.cancel': 'Nu niet',
   'lane.selfhost.why':
     'Verwijderingen in het oude account worden niet meer gesynchroniseerd — wat u daar weghaalt, blijft in het nieuwe account staan. Mensen ruimen een oud account vaak op of zeggen het op. Het risico is te groot dat dit ook in het nieuwe account iets verwijdert. Synchronisatie loopt op dit apparaat door tot u het beëindigt.',
-  'lane.selfhost.confirm': 'Blijven migreren',
+  'lane.selfhost.confirm': 'Blijven kopiëren',
   'lane.alpha.why':
     'Wat u in het oude account verwijdert, blijft in het nieuwe account staan. Wat u in het oude account wijzigt, overschrijft de kopie in het nieuwe account niet meer. Dit loopt door tot u het beëindigt. Tijdens de Alpha kost dit niets.',
   'lane.alpha.confirm': 'Blijven kopiëren',
@@ -986,8 +986,8 @@ export const nl: Record<keyof typeof en, string> = {
   'attention.deletions.one': 'verwijdering om te bevestigen',
   'attention.moves': 'verplaatsingen om te bevestigen',
   'attention.moves.one': 'verplaatsing om te bevestigen',
-  'attention.failures': 'items die niet gemigreerd konden worden',
-  'attention.failures.one': 'item dat niet gemigreerd kon worden',
+  'attention.failures': 'items die niet gekopieerd konden worden',
+  'attention.failures.one': 'item dat niet gekopieerd kon worden',
   'attention.readyForCutover': 'gecontroleerd en klaar om af te ronden',
   'attention.graceEnded': 'overgangsperiode voorbij en niets gekozen, migraties die uit staan: {kinds}',
   'attention.failing': 'mislukt, en gaat niet verder zonder u: {kinds}',
@@ -995,11 +995,11 @@ export const nl: Record<keyof typeof en, string> = {
   'attention.sharingOpen.one': 'regel open op de deel-checklist',
   'attention.couldNotRead': 'Eén wachtrij kon niet gelezen worden; deze aantallen kunnen te laag zijn.',
   'attention.couldNotRead.why':
-    'Het getoonde aantal is wat we konden lezen, en niet per se compleet — wat niet te raadplegen was, wordt als onleesbaar geregistreerd, niet als afwezig. We weten nog niet of u klaar bent met migreren. De redenen voor het niet kunnen lezen staan per item aangegeven, met daarbij wat de server aangaf.',
+    'Het getoonde aantal is wat we konden lezen, en niet per se compleet — wat niet te raadplegen was, wordt als onleesbaar geregistreerd, niet als afwezig. We weten nog niet of alles is gekopieerd. De redenen voor het niet kunnen lezen staan per item aangegeven, met daarbij wat de server aangaf.',
   'attention.failed': 'Deze lijst kon niet geladen worden.',
   // *Gemigreerd* for the migration's copying, and *afgerond* for finished, as
   // the glossary says them; *testmigratie* as T3's refusals say it.
   'testMigration.banner':
-    'Test: alleen items waarvan de titel {marker} bevat, worden gemigreerd. Deze migratie kan niet worden afgerond.',
+    'Test: alleen items waarvan de titel {marker} bevat, worden gekopieerd. Deze migratie kan niet worden afgerond.',
   'testMigration.badge': 'Test',
 };

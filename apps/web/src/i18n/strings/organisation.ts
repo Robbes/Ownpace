@@ -68,7 +68,7 @@ export const en = {
   // copied for 50 minutes a day, which was true and was the defect.
   'settings.schedule.hint': 'Passes run back to back until the first copy is done.',
   'settings.schedule.hint.why':
-    'A pass runs at most 50 minutes. Until every data type has been copied once in full, the next pass starts as soon as the last one ends, and no sooner than 15 minutes after it started, whatever this schedule says. A daily download limit at the old provider is waited out first. After that, passes follow this schedule and migrate only what is new or has changed. Items that could not be migrated wait for you on the Failures screen. On Automatic the days count from when everything was migrated, or from the last time someone opened this migration or pressed Sync now, whichever is later.',
+    'A pass runs at most 50 minutes. Until every data type has been copied once in full, the next pass starts as soon as the last one ends, and no sooner than 15 minutes after it started, whatever this schedule says. A daily download limit at the old provider is waited out first. After that, passes follow this schedule and copy only what is new or has changed. Items that could not be copied wait for you on the Failures screen. On Automatic the days count from when everything was copied, or from the last time someone opened this migration or pressed Sync now, whichever is later.',
   // Free's pace (workplan 0157 T4): one pass a day outside the alpha, whatever
   // the schedule; the faster cadences are not offered, and this says why, with
   // the link after it as the way to a higher tier. Also what a schedule the
@@ -93,7 +93,7 @@ export const en = {
   'settings.kinds.consequence':
     'An added data type is copied from the next pass. Nothing already copied changes.',
   'settings.kinds.consequence.why':
-    'The new data type is copied in full from the next pass on, the way every data type is copied the first time: pass after pass, whatever the schedule, until it has been copied once. The ones this migration already migrated carry on where they were. A data type cannot be taken off again here: what it had migrated would stay in the new account with nothing keeping it up to date.',
+    'The new data type is copied in full from the next pass on, the way every data type is copied the first time: pass after pass, whatever the schedule, until it has been copied once. The ones this migration already copied carry on where they were. A data type cannot be taken off again here: what it had copied would stay in the new account with nothing keeping it up to date.',
   'settings.kinds.failed': 'That was not added:',
   // STOP AND RESUME ONE DATA TYPE (workplan 0128 T4, slice 3c). Offered where
   // the stop door accepts the press; what a stop does is said before it.
@@ -103,12 +103,12 @@ export const en = {
   'settings.kinds.stopping': 'Stopping…',
   'settings.kinds.resuming': 'Resuming…',
   'settings.kinds.stoppedByYou': 'stopped by you',
-  'settings.kinds.stopped': '{kind} is stopped. What was migrated stays; resume to continue.',
+  'settings.kinds.stopped': '{kind} is stopped. What was copied stays; resume to continue.',
   'settings.kinds.resumed': '{kind} is resumed. The next pass continues where we left off.',
   'settings.kinds.stop.consequence':
-    'A stopped data type keeps what it migrated, but no longer follows the old account. Resuming it continues where it stopped.',
+    'A stopped data type keeps what it copied, but no longer follows the old account. Resuming it continues where it stopped.',
   'settings.kinds.stop.consequence.why':
-    'For an account that closes before the others: stop the mail on the day the old mailbox closes, while such as calendars, contacts, files keep migrating. Nothing is removed on either side. The last data type still migrating cannot be stopped; to stop everything, end the migration.',
+    'For an account that closes before the others: stop the mail on the day the old mailbox closes, while calendars, contacts and files, for example, are still copied. Nothing is removed on either side. The last data type still being copied cannot be stopped; to stop everything, end the migration.',
   'settings.kinds.held.lastOne':
     'The last data type is still active. To stop it, end the migration instead.',
   'settings.kinds.held.notRunning': 'This can be resumed once the migration runs again.',
@@ -378,9 +378,9 @@ export const nl: Record<keyof typeof en, string> = {
   'settings.exportPolicy.saving': 'Opslaan…',
   'settings.exportPolicy.saved': 'Opgeslagen. De volgende ronde gebruikt het.',
   'settings.exportPolicy.consequence':
-    'Gewijzigde soorten worden onder hun nieuwe namen gemigreerd. Oude kopieën blijven, vermeld als eerdere exports.',
+    'Gewijzigde soorten worden onder hun nieuwe namen gekopieerd. Oude kopieën blijven, vermeld als eerdere exports.',
   'settings.exportPolicy.consequence.why':
-    'Een Google-document heeft geen eigen bestandsformaat: het gekozen exportformaat geeft het er een (Rapport.docx, Rapport.odt), en aan de naam herkent een migratie een bestand. Onder een nieuw formaat migreert de volgende ronde dus elk document onder die nieuwe naam. In het nieuwe account wordt niets overschreven of verwijderd: een kopie in het oude formaat blijft staan, en het scherm Verwijderingen vermeldt die als eerder geëxporteerd, nooit als verwijderd in Google. Behoud, of verwijder hem zelf in het nieuwe account. Geeft een nieuw formaat een document dezelfde naam, dan staat bij elke kopie onder welk formaat die was gemaakt, dus een latere ronde leest de wijziging als een formaatwijziging en niet als een bewerking.',
+    'Een Google-document heeft geen eigen bestandsformaat: het gekozen exportformaat geeft het er een (Rapport.docx, Rapport.odt), en aan de naam herkent een migratie een bestand. Onder een nieuw formaat kopieert de volgende ronde dus elk document onder die nieuwe naam. In het nieuwe account wordt niets overschreven of verwijderd: een kopie in het oude formaat blijft staan, en het scherm Verwijderingen vermeldt die als eerder geëxporteerd, nooit als verwijderd in Google. Behoud, of verwijder hem zelf in het nieuwe account. Geeft een nieuw formaat een document dezelfde naam, dan staat bij elke kopie onder welk formaat die was gemaakt, dus een latere ronde leest de wijziging als een formaatwijziging en niet als een bewerking.',
   'settings.exportPolicy.refusedBefore':
     'De volgende ronde probeert Google-bestanden die het oude formaat weigerde opnieuw, maar dan in dit formaat.',
   'settings.exportPolicy.refusedBefore.count':
@@ -392,20 +392,20 @@ export const nl: Record<keyof typeof en, string> = {
   'settings.exportPolicy.failed': 'Dat is niet opgeslagen:',
   'settings.exportPolicy.paper': 'Exportformaat voor Paper-documenten',
   'settings.exportPolicy.paper.consequence':
-    'Paper-documenten worden opnieuw gemigreerd onder hun nieuwe namen. Oude kopieën blijven, vermeld als eerdere exports.',
+    'Paper-documenten worden opnieuw gekopieerd onder hun nieuwe namen. Oude kopieën blijven, vermeld als eerdere exports.',
   'settings.exportPolicy.paper.consequence.why':
-    'Een Paper-document heeft geen eigen bestandsformaat: het formaat voegt een extensie toe aan de naam (Notities.paper.md, Notities.paper.html), en aan de naam herkent een migratie een bestand. Onder een nieuw formaat migreert de volgende ronde dus elk Paper-document onder de nieuwe naam. In het nieuwe account wordt niets overschreven of verwijderd: een kopie in het oude formaat blijft staan, en het scherm Verwijderingen vermeldt deze als eerdere export, nooit als verwijderd in Dropbox. Behoud, of verwijder zelf in het nieuwe account.',
+    'Een Paper-document heeft geen eigen bestandsformaat: het formaat voegt een extensie toe aan de naam (Notities.paper.md, Notities.paper.html), en aan de naam herkent een migratie een bestand. Onder een nieuw formaat kopieert de volgende ronde dus elk Paper-document onder de nieuwe naam. In het nieuwe account wordt niets overschreven of verwijderd: een kopie in het oude formaat blijft staan, en het scherm Verwijderingen vermeldt deze als eerdere export, nooit als verwijderd in Dropbox. Behoud, of verwijder zelf in het nieuwe account.',
   'settings.exportPolicy.paper.refusedBefore':
     'De volgende ronde probeert de Paper-documenten die tot nu toe bleven staan opnieuw, in dit formaat.',
   'settings.exportPolicy.paper.refusedBefore.count':
     'De volgende ronde probeert {count} Paper-document(en) die tot nu toe bleven staan opnieuw, in dit formaat.',
   'settings.exportPolicy.paper.refusedBefore.why':
-    'Onder een bestandsformaat komt een Paper-document aan met een nieuwe naam (Notities.paper.md), dus het is nieuw voor de migratie. De volgende ronde migreert elk document, en de regel die onder de oude naam is vastgelegd, sluit vanzelf, omdat het document niet meer onder die naam voorkomt. Een document dat Dropbox niet in dit formaat aanbiedt, komt bij Mislukkingen te staan met die reden. Opslaan verandert zelf niets: de migratieronde moet dit tegenkomen. Andere documenten die Dropbox in een eigen formaat bewaart, blijven achter.',
+    'Onder een bestandsformaat komt een Paper-document aan met een nieuwe naam (Notities.paper.md), dus het is nieuw voor de migratie. De volgende ronde kopieert elk document, en de regel die onder de oude naam is vastgelegd, sluit vanzelf, omdat het document niet meer onder die naam voorkomt. Een document dat Dropbox niet in dit formaat aanbiedt, komt bij Mislukkingen te staan met die reden. Opslaan verandert zelf niets: dat doet de volgende ronde. Andere documenten die Dropbox in een eigen formaat bewaart, blijven achter.',
   'settings.schedule': 'Frequentie om naar wijzigingen te kijken',
   'settings.schedule.own': 'Nu: {schedule}, buiten deze pagina ingesteld.',
   'settings.schedule.hint': 'Rondes lopen direct na elkaar tot de eerste volledige migratie klaar is.',
   'settings.schedule.hint.why':
-    'Een ronde duurt maximaal 50 minuten. Totdat elk gegevenstype één keer volledig is gemigreerd, start de volgende ronde na de vorige, en niet eerder dan 15 minuten na de start, wat dit schema ook zegt. Er wordt rekening gehouden met (dag)limieten, zoals voor downloaden bij de oude aanbieder. Daarna volgen de rondes dit schema en migreren alleen wat nieuw of gewijzigd is. Items die niet gemigreerd konden worden, worden geparkeerd bij Mislukkingen. Bij Automatisch tellen de dagen vanaf het moment dat alles was gemigreerd, of vanaf de laatste keer dat iemand deze migratie opende of op Synchroniseer nu drukte, wat het laatst was.',
+    'Een ronde duurt maximaal 50 minuten. Totdat elk gegevenstype één keer volledig is gekopieerd, start de volgende ronde na de vorige, en niet eerder dan 15 minuten na de start, wat dit schema ook zegt. Er wordt rekening gehouden met (dag)limieten, zoals voor downloaden bij de oude aanbieder. Daarna volgen de rondes dit schema en kopiëren alleen wat nieuw of gewijzigd is. Items die niet gekopieerd konden worden, worden geparkeerd bij Mislukkingen. Bij Automatisch tellen de dagen vanaf het moment dat alles was gekopieerd, of vanaf de laatste keer dat iemand deze migratie opende of op Synchroniseer nu drukte, wat het laatst was.',
   'settings.schedule.freePace':
     'Bij Gratis wordt er eenmaal per dag naar wijzigingen gekeken. Een hoger pakket kijkt tot maximaal elke 15 minuten.',
   'settings.schedule.freePace.link': 'Bekijk de pakketten op de pagina Facturering.',
@@ -418,11 +418,11 @@ export const nl: Record<keyof typeof en, string> = {
   'settings.kinds': 'Gegevenstypen in deze migratie',
   'settings.kinds.add': '{kind} toevoegen',
   'settings.kinds.adding': 'Toevoegen…',
-  'settings.kinds.added': '{kind} toegevoegd. De volgende ronde start migreren.',
+  'settings.kinds.added': '{kind} toegevoegd. De volgende ronde kopieert het.',
   'settings.kinds.consequence':
-    'Een toegevoegd gegevenstype wordt vanaf de volgende ronde gemigreerd. Wat al gemigreerd was, verandert niet.',
+    'Een toegevoegd gegevenstype wordt vanaf de volgende ronde gekopieerd. Wat al gekopieerd was, verandert niet.',
   'settings.kinds.consequence.why':
-    'Het nieuwe gegevenstype wordt vanaf de volgende ronde volledig gemigreerd, zoals elk gegevenstype de eerste keer: ronde na ronde, wat het schema ook zegt, tot het één keer volledig is gemigreerd. De gegevenstypen die deze migratie al bevat, gaan verder waar zij waren. Een gegevenstype kan hier niet meer worden weggehaald: wat het al had gemigreerd, zou in het nieuwe account blijven staan zonder dat iets het nog bijwerkt.',
+    'Het nieuwe gegevenstype wordt vanaf de volgende ronde volledig gekopieerd, zoals elk gegevenstype de eerste keer: ronde na ronde, wat het schema ook zegt, tot het één keer volledig is gekopieerd. De gegevenstypen die deze migratie al bevat, gaan verder waar zij waren. Een gegevenstype kan hier niet meer worden weggehaald: wat het al had gekopieerd, zou in het nieuwe account blijven staan zonder dat iets het nog bijwerkt.',
   'settings.kinds.failed': 'Dat is niet toegevoegd:',
   'settings.kinds.stop': '{kind} stoppen',
   'settings.kinds.resume': '{kind} hervatten',
@@ -430,14 +430,14 @@ export const nl: Record<keyof typeof en, string> = {
   'settings.kinds.resuming': 'Hervatten…',
   'settings.kinds.stoppedByYou': 'door u gestopt',
   'settings.kinds.stopped':
-    '{kind} is gestopt. Wat al gemigreerd is, blijft staan; hervat het om verder te gaan.',
+    '{kind} is gestopt. Wat al gekopieerd is, blijft staan; hervat het om verder te gaan.',
   'settings.kinds.resumed': '{kind} is hervat. De volgende ronde gaat straks verder.',
   'settings.kinds.stop.consequence':
-    'Een gestopt gegevenstype onthoudt wat al was gemigreerd, maar volgt het oude account niet meer. Hervatten gaat verder waar het stopte.',
+    'Een gestopt gegevenstype houdt wat al was gekopieerd, maar volgt het oude account niet meer. Hervatten gaat verder waar het stopte.',
   'settings.kinds.stop.consequence.why':
-    'Voor een account dat eerder moet stoppen met migreren: stop de e-mailmigratie op de dag dat het oude postvak sluit, terwijl bijvoorbeeld agenda, contacten en bestanden blijven migreren. Aan geen van beide kanten wordt iets verwijderd. Het laatste gegevenstype waarvoor nog een migratie actief is kan niet worden gestopt: wilt u alles stoppen, beëindig dan de migratie.',
+    'Voor een account dat eerder sluit dan de rest: stop de e-mail op de dag dat het oude postvak sluit, terwijl bijvoorbeeld agenda, contacten en bestanden nog worden gekopieerd. Aan geen van beide kanten wordt iets verwijderd. Het laatste gegevenstype dat nog wordt gekopieerd, kan niet worden gestopt: wilt u alles stoppen, beëindig dan de migratie.',
   'settings.kinds.held.lastOne':
-    'Het laatste gegevenstype dat nog wordt gemigreerd. Wilt u het stoppen, beëindig dan de migratie.',
+    'Het laatste gegevenstype dat nog wordt gekopieerd. Wilt u het stoppen, beëindig dan de migratie.',
   'settings.kinds.held.notRunning': 'Dit kan worden hervat zodra de migratie weer actief is.',
   'settings.kinds.stop.failed': 'Dat is niet gewijzigd:',
   'settings.kinds.refused.afterCutover':

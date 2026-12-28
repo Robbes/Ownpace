@@ -187,7 +187,8 @@ describe('the 0035 T5 copy corrections stay corrected', () => {
   // native-copy-editor pass; pinned so a future retranslation cannot
   // silently reintroduce the wrong claim.
   it('NL: the auto-answer preset names a mailbox nothing migrates FOR', () => {
-    expect(STRINGS.nl['decisions.presets.newMailbox']).toContain('waarvoor niets migreert');
+    // *waarvoor niets migreert* until workplan 0189 T8: the decision's own sentence says *geen migratie omvat het*.
+    expect(STRINGS.nl['decisions.presets.newMailbox']).toContain('dat geen migratie omvat');
   });
 
   it('NL: dismiss sets aside, it does not reject', () => {

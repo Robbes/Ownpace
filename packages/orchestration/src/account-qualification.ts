@@ -1676,11 +1676,11 @@ export async function qualifyArchive(
     ...inBoth({
       en:
         `An export archive is imported for files and photos only, so ${face} is not carried from ` +
-        'it. The export does contain them — they are migrated from the account itself instead, ' +
+        'it. The export does contain them — they are copied from the account itself instead, ' +
         'live, rather than from a snapshot taken on the day the export was prepared.',
       nl:
         `Uit een exportarchief komen alleen bestanden en foto's, en geen ${faceNl}. De export bevat die ` +
-        'wel, maar ze worden uit het account zelf gemigreerd: zoals ze nu zijn, en niet zoals op de dag ' +
+        'wel, maar ze worden uit het account zelf gekopieerd: zoals ze nu zijn, en niet zoals op de dag ' +
         'van de export.',
     }),
   });

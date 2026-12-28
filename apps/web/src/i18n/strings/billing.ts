@@ -255,7 +255,7 @@ export const en = {
   'ceiling.atStart':
     'What these migrations hold, about {size}, and the {moved} already moved pass your data ceiling of {ceiling}.',
   'ceiling.atStart.holds':
-    'At the ceiling, new items wait until you choose; changes to what is already migrated continue to sync.',
+    'At the ceiling, new items wait until you choose; changes to what is already copied continue to sync.',
   'ceiling.atStart.choose': 'Choose now, or start anyway and choose when they wait:',
   'ceiling.atStart.billing': 'your data ceiling on the Billing page',
 } as const;
@@ -303,7 +303,7 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.ceiling.near':
     'U hebt {share} van uw datalimiet verbruikt. Bij de limiet stopt migratie van nieuwe items, totdat u een keuze maakt; synchronisatie van wijzigingen gaat wel door.',
   'billing.ceiling.reached':
-    'Uw datalimiet is bereikt. Nieuwe items worden niet gemigreerd, totdat u een keuze maakt; synchronisatie van wijzigingen gaat wel door.',
+    'Uw datalimiet is bereikt. Nieuwe items worden niet gekopieerd, totdat u een keuze maakt; synchronisatie van wijzigingen gaat wel door.',
   'billing.ceiling.alpha':
     'Tijdens de Alpha loopt alles gewoon door en wordt er niets in rekening gebracht. De prijzen hieronder zijn indicatief voor de fase daarna.',
   'billing.ceiling.moveUp':
@@ -341,7 +341,7 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.pick.monthly': '{monthly} per maand',
   'billing.pick.room': '{paths} migraties gelijktijdig, tot {data}.',
   'billing.pick.pace':
-    'Elk pakket hier migreert ronde na ronde, tot de eerste migratie klaar is. Daarna wordt elk uur (tot iedere 15 minuten mogelijk) gecontroleerd of er nieuwe of gewijzigde items zijn.',
+    'Elk pakket hier kopieert ronde na ronde, tot de eerste migratie klaar is. Daarna wordt elk uur (tot iedere 15 minuten mogelijk) gecontroleerd of er nieuwe of gewijzigde items zijn.',
   'billing.pick.button': 'Kies {tier}',
   'billing.pick.keep': '{tier} houden',
   'billing.pick.top': '{tier} is het hoogste pakket. Wilt u meer, neem dan contact op.',
@@ -477,7 +477,7 @@ export const nl: Record<keyof typeof en, string> = {
   'ceiling.atStart':
     'Wat deze migraties bevatten, ongeveer {size}, en de {moved} die al verplaatst is, gaan samen over uw datalimiet van {ceiling}.',
   'ceiling.atStart.holds':
-    'Bij de limiet wachten nieuwe items op uw keuze; wijzigingen aan wat al gemigreerd is gaan door.',
+    'Bij de limiet wachten nieuwe items op uw keuze; wijzigingen aan wat al gekopieerd is gaan door.',
   'ceiling.atStart.choose': 'Kies nu, of start toch en kies wanneer u tegen de limiet loopt:',
   'ceiling.atStart.billing': 'uw datalimiet op de pagina Facturering',
 };

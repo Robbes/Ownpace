@@ -1794,7 +1794,7 @@ holds it, and *Lift the hold*, in the same place, lifts it.
   begins after the lift. Pausing a migration is not refused either, so one that must stay still
   after the lift is paused first.
 - **What its members see.** A note at the top of every page, *Copying is paused for your
-  organisation* (*Migreren is gepauzeerd voor uw organisatie*), with your sentence and since when.
+  organisation* (*Het kopiëren is gepauzeerd voor uw organisatie*), with your sentence and since when.
   Nobody is mailed: write to them. Somebody who opens a link does not see it.
 - **After the lift** what is due starts within a minute or two. Nothing of theirs was changed, so
   nothing has to be put back.

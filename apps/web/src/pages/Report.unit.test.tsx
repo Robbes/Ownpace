@@ -54,7 +54,7 @@ const REPORT: ReadReport = {
 
 /** The verdict on that report, in counts and never as *everything* (2026-12-23). */
 const PENDING =
-  'The copy is done, but some items still wait on your decision. Arrived: 18,444. Could not migrate: 3.';
+  'The copy is done, but some items still wait on your decision. Arrived: 18,444. Could not be copied: 3.';
 
 const check = (canProceedToCutover: boolean) => ({
   state: 'done',
@@ -120,14 +120,14 @@ describe('a migration’s report, as a page', () => {
   it.each([
     [
       'complete_with_items_not_copied',
-      'The copy is done, but not every item could be copied. Arrived: 18,444. Could not migrate: 10.',
+      'The copy is done, but not every item could be copied. Arrived: 18,444. Could not be copied: 10.',
       'De kopie is klaar, maar niet elk item kon mee. Aangekomen: 18.444. Kon niet mee: 10.',
     ],
     [
       // Of what it carries (2026-12-23): it carries no files or calendars, and its contacts came whole.
       'last_90_days_only',
       'Only the last 90 days of email: what is older is still only in the old account. ' +
-        'Arrived: 18,444. Could not migrate: 10. Some items still wait on your decision.',
+        'Arrived: 18,444. Could not be copied: 10. Some items still wait on your decision.',
       'Alleen de afgelopen 90 dagen van e-mail: wat ouder is, staat alleen nog in het oude account. ' +
         'Aangekomen: 18.444. Kon niet mee: 10. Sommige items wachten nog op uw beslissing.',
     ],

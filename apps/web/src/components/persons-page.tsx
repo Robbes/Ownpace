@@ -8,8 +8,10 @@
  * build stamp) say a person's own words and draw a person's sizes inside one,
  * and nothing else: outside it the context is null, and the member's screens
  * draw what they always drew. D14: *"the rows of a person's progress page get
- * their own words"*, so that a stage says *Wordt gekopieerd* to the person and
- * *Wordt gemigreerd* to the member, about the same numbers.
+ * their own words"*, so that a stage says *Ligt stil* to the person and
+ * *Gepauzeerd* to the member, about the same numbers. (Until workplan 0189 T8
+ * the member also read *Wordt gemigreerd* where the person read *Wordt
+ * gekopieerd*. Both read *Wordt gekopieerd* now.)
  *
  * `who` is whoever the page names as having sent the link (`whoSent`,
  * `TheSender.tsx`): since step B the name the member gave (T3, T6), else the

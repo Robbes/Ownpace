@@ -107,7 +107,7 @@ const renderAt = (path: string, locale: 'en' | 'nl' = 'en') => {
 
 const BANNER_EN = 'Test: only items whose title contains [Ownpace-test] are copied. This migration cannot be finished.';
 const BANNER_NL =
-  'Test: alleen items waarvan de titel [Ownpace-test] bevat, worden gemigreerd. Deze migratie kan niet worden afgerond.';
+  'Test: alleen items waarvan de titel [Ownpace-test] bevat, worden gekopieerd. Deze migratie kan niet worden afgerond.';
 
 const banner = () => document.querySelector('[data-test-migration]');
 

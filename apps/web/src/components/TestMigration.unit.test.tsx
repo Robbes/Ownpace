@@ -30,7 +30,7 @@ describe('the banner', () => {
   it('and in Dutch, with the migration’s own marker, whatever it is', () => {
     inLocale('nl', <TestMigrationBanner marker="TEST-ONLY" />);
     expect(screen.getByRole('note')).toHaveTextContent(
-      'Test: alleen items waarvan de titel TEST-ONLY bevat, worden gemigreerd. Deze migratie kan niet worden afgerond.',
+      'Test: alleen items waarvan de titel TEST-ONLY bevat, worden gekopieerd. Deze migratie kan niet worden afgerond.',
     );
   });
 

@@ -358,7 +358,7 @@ describe('a stopped data type keeps its line', () => {
     expect(STRINGS.en['confirm.progress.stopped.why']).toMatch(/continues where it stopped/);
     expect(STRINGS.nl['confirm.progress.stopped']).toMatch(/kopieën blijven, maar blijven niet langer in sync met het oude account/);
     expect(STRINGS.nl['confirm.progress.stopped.why']).toMatch(
-      /Bij inschakelen worden nieuwe items weer gemigreerd, wijzigingen opgepakt/,
+      /Bij inschakelen worden nieuwe items weer gekopieerd, wijzigingen opgepakt/,
     );
   });
 

@@ -232,7 +232,7 @@ export const nl: Record<keyof typeof en, string> = {
   'start.address.confirmAtStart': '{old} → {new} bevestigen als ik op Starten druk',
   // *Gemigreerd* for the migration's copying (GLOSSARY.md), and *Starten* as the button says it.
   'start.address.nothingYet':
-    'Er is nog niets gemigreerd. U kunt dit wijzigen tot u op Starten drukt, en daarna op uw pagina.',
+    'Er is nog niets gekopieerd. U kunt dit wijzigen tot u op Starten drukt, en daarna op uw pagina.',
   'start.address.needAnswer': 'Beantwoord eerst de vraag.',
   'start.address.needOldAddress': 'Typ elk oud adres als adres, zoals naam@example.org.',
   'start.address.needAddress': 'Typ elk nieuw adres als adres, zoals naam@example.org.',

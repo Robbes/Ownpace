@@ -185,8 +185,7 @@ export const nl: Record<keyof typeof en, string> = {
   // RSK-01 F2; the owner's Dutch, 2026-12-01).
   'confirmed.help.missing':
     'Wij hebben het geplaatst, maar bij het teruglezen is het niet gevonden. Bewaar uw origineel.',
-  'confirmed.help.neverPlaced':
-    'Het is nooit gemigreerd — overgeslagen, mislukt, of bewust achtergelaten.',
+  'confirmed.help.neverPlaced': 'Het is nooit gekopieerd — overgeslagen, mislukt, of bewust achtergelaten.',
   'confirmed.help.removed':
     'Wij verwijderden onze eigen kopie, op een destijds vastgelegd besluit.',
   'confirmed.help.unchecked':

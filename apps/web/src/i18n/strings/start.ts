@@ -8,10 +8,10 @@
  */
 
 export const en = {
-  'scope.migrates': 'Migrates',
+  'scope.migrates': 'Copied',
   'scope.partial': 'Partial',
-  'scope.doesNotMigrate': 'Does not migrate',
-  'scope.title': 'What migrates, and what does not',
+  'scope.doesNotMigrate': 'Not copied',
+  'scope.title': 'What is copied, and what is not',
   'domain.email': 'Email',
   'domain.calendar': 'Calendar',
   'domain.contact': 'Contacts',
@@ -271,10 +271,10 @@ export const en = {
 } as const;
 
 export const nl: Record<keyof typeof en, string> = {
-  'scope.migrates': 'Migreert',
+  'scope.migrates': 'Wordt gekopieerd',
   'scope.partial': 'Gedeeltelijk',
-  'scope.doesNotMigrate': 'Migreert niet',
-  'scope.title': 'Wat migreert, en wat niet',
+  'scope.doesNotMigrate': 'Wordt niet gekopieerd',
+  'scope.title': 'Wat wordt gekopieerd, en wat niet',
   'domain.email': 'E-mail',
   'domain.calendar': 'Agenda',
   'domain.contact': 'Contacten',
@@ -329,7 +329,7 @@ export const nl: Record<keyof typeof en, string> = {
   'start.what.export.google-takeout.line':
     'U vraagt de export zelf aan bij Google en zet hem in uw nieuwe bestanden zodra hij binnen is.',
   'start.what.export.google-takeout.why':
-    "Google laat andere apps alleen de foto's lezen die via die app waren geüpload, dus de Takeout-export is de enige manier om alles te migreren.",
+    "Google laat andere apps alleen de foto's lezen die via die app waren geüpload, dus de Takeout-export is de enige manier om alles te kopiëren.",
   'start.what.export.askNow': 'Het klaarzetten kan een paar dagen duren, dus vraag het alvast aan:',
   'start.connect.heading': 'Uw accounts verbinden',
   'start.connect.googleApart': 'Google vraagt op deze dienst apart om e-mail en bestanden, dus dit zijn {n} aanmeldingen.',
@@ -384,7 +384,8 @@ export const nl: Record<keyof typeof en, string> = {
   'start.to.whose.theirs': 'Van {person} zelf: die verbindt het met de link',
   'start.to.settingUp': 'Bezig met klaarzetten…',
   'start.to.setUp': 'Klaarzetten',
-  'start.to.setUp.line': 'Dit zet de migraties klaar, gepauzeerd. Er wordt niets gemigreerd tot u op Starten drukt.',
+  'start.to.setUp.line':
+    'Dit zet de migraties klaar, gepauzeerd. Er wordt niets gekopieerd tot u op Starten drukt.',
   'start.to.failed': 'Niet klaargezet: {migration}.',
   'start.to.exportFolder': 'Gelezen uit de map {folder} in deze bestanden, zodra de export daar staat.',
   'start.to.lands': 'Waar de kopieën komen',
@@ -393,7 +394,7 @@ export const nl: Record<keyof typeof en, string> = {
   'start.to.ownFolder.hint': 'Leeg gelaten komen de kopieën in de eigen mappen van het account.',
   'start.to.ownFolder.shared': 'Een andere migratie stuurt hetzelfde soort gegevens hierheen, dus elk krijgt een eigen map.',
   'start.migrationName': '{person} — {provider} naar {destination}',
-  'start.check.intro': 'Klaargezet en gepauzeerd: er wordt niets gemigreerd vóór Starten.',
+  'start.check.intro': 'Klaargezet en gepauzeerd: er wordt niets gekopieerd vóór Starten.',
   'start.check.route': '{types}: {from} → {to}',
   'start.check.start': 'Starten',
   'start.check.space.fits': '{need} te kopiëren; {free} vrij bij {destination}.',

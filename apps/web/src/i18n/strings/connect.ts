@@ -272,7 +272,7 @@ export const en = {
   'account.nativePolicy': 'Google Docs, Sheets, Slides and Drawings',
   'account.nativePolicy.hint': 'They have no file format to copy, only a rendering Google makes.',
   'account.nativePolicy.hint.why':
-    'A Google Doc lives in Google, not in a file: there is nothing to migrate. Drive can (automatically) render one as a document or a PDF, and we can migrate that rendering for you. The alternative (and default) is leaving them behind.',
+    'A Google Doc lives in Google, not in a file: there is nothing to copy. Drive can (automatically) render one as a document or a PDF, and we can copy that rendering for you. The alternative (and default) is leaving them behind.',
   // ONE SELECT PER KIND (0042 T9; the owner, 2026-09-23: "a per kind choice
   // makes more sense for the fileformats. Split that up."). Each select offers
   // the formats that carry that kind, so nothing on the list leaves its kind
@@ -304,7 +304,7 @@ export const en = {
   'account.paperFormat': 'Dropbox Paper docs',
   'account.paperFormat.hint': 'They have no file to copy, only an export Dropbox makes.',
   'account.paperFormat.hint.why':
-    'A Paper doc lives in Dropbox without a file format: there is nothing to download. Dropbox can export one as Markdown or HTML, and that export is what we can migrate for you, like under the doc’s own name with the format’s suffix added: Notes.paper arrives as Notes.paper.md. Paper templates follow the same choice. The alternative is leaving them behind.',
+    'A Paper doc lives in Dropbox without a file format: there is nothing to download. Dropbox can export one as Markdown or HTML, and that export is what we can copy for you, like under the doc’s own name with the format’s suffix added: Notes.paper arrives as Notes.paper.md. Paper templates follow the same choice. The alternative is leaving them behind.',
   'account.paperFormat.leave': 'Leave behind, and report each one',
   'account.paperFormat.as.markdown': 'Markdown (.md), for example opens in Nextcloud Text',
   'account.paperFormat.as.html': 'HTML (.html), opens in a web browser',
@@ -1050,10 +1050,9 @@ export const nl: Record<keyof typeof en, string> = {
   'account.serviceAccountKey.why':
     'Domeinbrede delegatie kan veel van elke Workspace-gebruiker lezen, al benoemt elke migratie nog steeds één account. Autoriseer alleen de benodigde scopes in de Admin-console en trek de delegatie bij de overstap weer in.',
   'account.nativePolicy': 'Google Documenten, Spreadsheets, Presentaties en Tekeningen',
-  'account.nativePolicy.hint':
-    'Hiervan is geen bestand te migreren, alleen een weergave van Google.',
+  'account.nativePolicy.hint': 'Hiervan is geen bestand te kopiëren, alleen een weergave van Google.',
   'account.nativePolicy.hint.why':
-    'Een Google-document is geen bestand: er is niets om over te zetten. Drive kan er een document of een PDF-export van maken, en dat bestand kan worden gemigreerd. Het alternatief is deze achterlaten in het oude account (de standaard).',
+    'Een Google-document is geen bestand: er is niets om over te zetten. Drive kan er een document of een PDF-export van maken, en dat bestand kan worden gekopieerd. Het alternatief is deze achterlaten in het oude account (de standaard).',
   'account.nativePolicy.leave': 'Laten staan, en elk bestand melden',
   'account.nativePolicy.as.odf': 'OpenDocument ({ext})',
   'account.nativePolicy.as.office': 'Microsoft Office ({ext})',
@@ -1063,26 +1062,26 @@ export const nl: Record<keyof typeof en, string> = {
   'account.nativePolicy.editable': 'Kies voor elke soort een bewerkbaar formaat',
   'account.nativePolicy.leftBehind': '{kinds} blijven staan in Google, elk met naam gemeld.',
   'account.nativePolicy.leftBehind.why':
-    'Hier wordt niets van gemigreerd of verwijderd: elk bestand verschijnt met naam op het scherm Mislukkingen, waar u ze per stuk of allemaal tegelijk accepteert of opnieuw probeert. Formulieren, My Maps, Sites en Apps Scripts blijven altijd achter, omdat Google daar geen exportformaat voor heeft.',
+    'Hier wordt niets van gekopieerd of verwijderd: elk bestand verschijnt met naam op het scherm Mislukkingen, waar u ze per stuk of allemaal tegelijk accepteert of opnieuw probeert. Formulieren, My Maps, Sites en Apps Scripts blijven altijd achter, omdat Google daar geen exportformaat voor heeft.',
   'account.nativePolicy.notEditable': '{kinds} komen aan als PDF.',
   'account.nativePolicy.notEditable.why':
     'Een PDF legt vast hoe het document eruitziet, maar bij export kan fijnere opmaak verloren gaan. Kies deze weergave als u dit bestand nooit meer hoeft te bewerken.',
   'account.nativePolicy.allEditable': 'Alle vier de soorten komen aan als bestanden die u kunt bewerken.',
   'account.nativePolicy.allEditable.why':
-    'Elk bestand komt aan in door Google gegenereerd export-bestandsformaat, niet als origineel: fijnere opmaak kan verschuiven, en tekeningen komen als .svg-afbeelding omdat Drive geen bewerkbaar formaat voor tekeningen aanbiedt. U kunt een formaat later wijzigen, maar de al gemigreerde bestanden houden het formaat waarin ze aankwamen.',
+    'Elk bestand komt aan in door Google gegenereerd export-bestandsformaat, niet als origineel: fijnere opmaak kan verschuiven, en tekeningen komen als .svg-afbeelding omdat Drive geen bewerkbaar formaat voor tekeningen aanbiedt. U kunt een formaat later wijzigen, maar de al gekopieerde bestanden houden het formaat waarin ze aankwamen.',
   'account.paperFormat': 'Dropbox Paper-documenten',
-  'account.paperFormat.hint': 'Geen te migreren bestandsformaat, kan alleen via Dropbox-export-bestandsformaat.',
+  'account.paperFormat.hint': 'Hiervan is geen bestand te kopiëren, alleen een export van Dropbox.',
   'account.paperFormat.hint.why':
-    'Een Paper-document is geen bestand: er is niets om over te zetten. Dropbox kan er een Markdown- of HTML-export van maken, en dat bestand kan worden gemigreerd. Het krijgt dan aanvullend aan de naam een andere bestandsextensie: Notities.paper komt over als Notities.paper.md. Paper-sjablonen volgen dezelfde keuze. Het alternatief is deze bestanden achterlaten in het oude account.',
+    'Een Paper-document is geen bestand: er is niets om over te zetten. Dropbox kan er een Markdown- of HTML-export van maken, en dat bestand kan worden gekopieerd. Het krijgt dan aanvullend aan de naam een andere bestandsextensie: Notities.paper komt over als Notities.paper.md. Paper-sjablonen volgen dezelfde keuze. Het alternatief is deze bestanden achterlaten in het oude account.',
   'account.paperFormat.leave': 'Laten staan, en elk document melden',
   'account.paperFormat.as.markdown': 'Markdown (.md), opent in Nextcloud Text',
   'account.paperFormat.as.html': 'HTML (.html), opent in een webbrowser',
   'account.paperFormat.leftBehind': 'Paper-documenten blijven staan in Dropbox, elk met naam gemeld.',
   'account.paperFormat.leftBehind.why':
-    'Wordt niet gemigreerd, maar is ook niet verloren: elk document staat in de lijst bij Mislukkingen, en u kunt voor alle items nog een export-bestandsformaat kiezen, of deze bestanden achterlaten.',
+    'Wordt niet gekopieerd, maar is ook niet verloren: elk document staat in de lijst bij Mislukkingen, en u kunt voor alle items nog een export-bestandsformaat kiezen, of deze bestanden achterlaten.',
   'account.paperFormat.arrives': 'Elk Paper-document komt aan als bestand dat u kunt bewerken.',
   'account.paperFormat.arrives.why':
-    'Een export is een weergave die Dropbox maakt in een ander bestandsformaat, niet het Paper-document zelf: fijne opmaak kan verschuiven, en wat u in het nieuwe account wijzigt, gaat niet terug naar Dropbox. U kunt het bestandsformaat later nog wijzigen, maar de al gemigreerde documenten houden het formaat waarin deze al waren gemigreerd.',
+    'Een export is een weergave die Dropbox maakt in een ander bestandsformaat, niet het Paper-document zelf: fijne opmaak kan verschuiven, en wat u in het nieuwe account wijzigt, gaat niet terug naar Dropbox. U kunt het bestandsformaat later nog wijzigen, maar de al gekopieerde documenten houden het formaat waarin ze aankwamen.',
   'account.proto.jmap.hint': 'Modern e-mailprotocol',
   'account.proto.caldav.hint': 'Agendaprotocol',
   'account.proto.carddav.hint': 'Contactenprotocol',
@@ -1175,11 +1174,11 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.rotate.server.why':
     'Elke migratie op dit account leest of schrijft daar. Wilt u een andere server gebruiken, voeg die dan toe als nieuw account.',
   'connections.address.becomes':
-    'Dit account is opgeslagen als {from}. U wijzigt dat in {to}. Dat kan zolang er nog niets is gemigreerd.',
+    'Dit account is opgeslagen als {from}. U wijzigt dat in {to}. Dat kan zolang er nog niets is gekopieerd.',
   'connections.address.becomes.signIn':
-    'Dit account is opgeslagen als {from}. U wijzigt dat in {to}. Dat kan zolang er nog niets is gemigreerd, of als de aanbieder aangeeft dat beide hetzelfde account zijn.',
+    'Dit account is opgeslagen als {from}. U wijzigt dat in {to}. Dat kan zolang er nog niets is gekopieerd, of als de aanbieder aangeeft dat beide hetzelfde account zijn.',
   'connections.tenant.becomes':
-    'Dit account is opgeslagen met de tenant {from}. U wijzigt die in {to}. Dat kan zolang er nog niets is gemigreerd.',
+    'Dit account is opgeslagen met de tenant {from}. U wijzigt die in {to}. Dat kan zolang er nog niets is gekopieerd.',
   'connections.address.changed': 'Dit account is nu opgeslagen als {to}.',
   'connections.add': 'Account toevoegen',
   'connections.addAndTest': 'Toevoegen en testen',

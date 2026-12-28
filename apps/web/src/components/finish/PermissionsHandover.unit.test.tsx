@@ -56,7 +56,7 @@ describe('what it says before anybody clicks', () => {
     // and send-as on a mailbox cannot be read at all (Exchange's FullAccess and
     // Send-As, in a tester's words since 2026-10-14).
     expect(screen.getByText(/who could open or send from someone else's mailbox/)).toBeInTheDocument();
-    expect(screen.getByText(/does not give us that to migrate/)).toBeInTheDocument();
+    expect(screen.getByText(/Microsoft does not give us that, so you set it up again yourself/)).toBeInTheDocument();
   });
 
   it('does not promise file sharing this installation may not have read', () => {
